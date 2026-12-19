@@ -7,7 +7,7 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: __ATTACHMENT_CSP__; connect-src 'none'; base-uri 'none'; form-action 'none'"
   />
-  <title>DriveIn</title>
+  <title>Check-in</title>
   <style>
     * {
       box-sizing: border-box;
@@ -406,7 +406,7 @@
         <path
           d="M3 18L6 13Q13 12 21 7Q33 0 48 12Q59 13 61 18M23 14Q32 6 43 14Z"
         /></svg
-      >DriveIn
+      >Check-in
       <span id="car-chip" class="chip" hidden></span>
     </header>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -1021,12 +1021,12 @@
 
     function renderHostError(params) {
       clear(root);
-      const title = el("h1", "DriveIn");
-      title.textContent = "DriveIn";
+      const title = el("h1", "Check-in");
+      title.textContent = "Check-in";
       const text = parseContentText(params);
       if (state.toolName === "get_car_passport")
         el("p", "Паспорт недоступен. Для просмотра VIN и паспорта нужно разрешение passport.");
-      else el("p", "Данные недоступны. Повторите запрос в DriveIn.");
+      else el("p", "Данные недоступны. Повторите запрос в Check-in.");
       if (text && text.length <= 300) el("p", text, root, "error");
       state.currentData = null;
     }
@@ -1037,7 +1037,7 @@
       setToast("");
       openBackBar();
       if (d == null || (typeof d === "object" && !Array.isArray(d) && Object.keys(d).length === 0)) {
-        el("p", "Данные недоступны. Повторите запрос в DriveIn.");
+        el("p", "Данные недоступны. Повторите запрос в Check-in.");
         return;
       }
       if (d && d.byCategory) return renderAnalytics(d);
@@ -1245,7 +1245,7 @@
         d.archivedAt ? "В архиве" : "В гараже",
         d.odometerUpdatedAt
           ? "Пробег обновлён " + date(d.odometerUpdatedAt)
-          : "Добавьте показания в DriveIn.",
+          : "Добавьте показания в Check-in.",
       );
       if (state.carId) mountOdometerAction(root, d);
     }
@@ -2987,7 +2987,7 @@
       if (!shown) el("p", "Данных нет.", parent, "muted");
     }
     function renderGeneric(d) {
-      el("h1", "DriveIn");
+      el("h1", "Check-in");
       if (Array.isArray(d)) {
         if (!d.length) el("p", "Записей нет.");
         for (const item of d) {
@@ -3011,7 +3011,7 @@
         "ui/initialize",
         {
           protocolVersion: "2026-01-26",
-          appInfo: { name: "DriveIn", version: "1.0.0" },
+          appInfo: { name: "Check-in", version: "1.0.0" },
           appCapabilities: {},
         },
         1,

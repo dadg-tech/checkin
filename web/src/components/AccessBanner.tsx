@@ -5,7 +5,7 @@ export function AccessBanner() {
   const { readOnly, editor, canSubscribe, onRefresh, refreshing, refreshMessage, onDismissCheckoutError } = useGarageAccess();
   if (onDismissCheckoutError) return (
     <section className="access-banner" role="alert">
-      <p>Оформление подписки временно недоступно. Если вы уже оплатили, проверьте доступ через «DriveIn Club» в профиле.</p>
+      <p>Оформление подписки временно недоступно. Если вы уже оплатили, проверьте доступ через «Клуб Чек-ин» в профиле.</p>
       <div className="access-banner-actions">
         <button type="button" className="access-banner-btn" onClick={onDismissCheckoutError}>Понятно</button>
       </div>

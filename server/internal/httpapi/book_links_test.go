@@ -60,7 +60,7 @@ func TestPublicDossier(t *testing.T) {
 	for _, want := range []string{
 		`property="og:title"`, `property="og:description"`, `property="og:url" content="https://example.com/v/`,
 		`property="og:image" content="https://example.com/icons/icon-512.png"`, "Верифицированная хроника Чек-ин",
-		"2 г. 4 мес.", "3 замера пробега", "Из архива владельца", "WBA••••••••••3456", "Ремонт …", "&lt;script&gt;", `href="/" rel="noreferrer">Собрано в Чек-ине · DriveIn`,
+		"2 г. 4 мес.", "3 замера пробега", "Из архива владельца", "WBA••••••••••3456", "Ремонт …", "&lt;script&gt;", `href="/" rel="noreferrer">Собрано в Чек-ине`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q", want)

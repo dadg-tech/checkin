@@ -39,7 +39,7 @@ Session IDs are stored as SHA-256 digests. Migration 70 signs everyone out. Idle
 
 Mini App exchanges expire after 5 minutes by default. A signed launch can establish only one session. Reopening the same WebView with its valid cookie and original launch data preserves that session without refreshing the login time. After logout, reopen the Mini App from the bot.
 
-## DriveIn Club poll and service directory
+## Check-in Club poll and service directory
 
 All routes require personal `club_member` access (`403 club_required` for non-members; `403 READ_ONLY` on writes).
 
@@ -154,13 +154,13 @@ All ownership tools use RUB. Amounts in results are decimal strings of kopecks. 
 
 ### MCP Apps
 
-Clients can render `ui://drivein/garage-v1.html` from `resources/read` for tools with `_meta.ui.resourceUri`. The same template is advertised in `openai/outputTemplate`. Tool calls go through the MCP Apps host or the ChatGPT bridge. The widget can display private image previews from DriveIn. Direct network connections are disabled. Imports and edits require an explicit confirmation in the widget. The Sites proxy only accepts this UI resource. The server checks the selected car and permissions on each tool call. Clients without an app host can use the text and structured results.
+Clients can render `ui://drivein/garage-v1.html` from `resources/read` for tools with `_meta.ui.resourceUri`. The same template is advertised in `openai/outputTemplate`. Tool calls go through the MCP Apps host or the ChatGPT bridge. The widget can display private image previews from Check-in. Direct network connections are disabled. Imports and edits require an explicit confirmation in the widget. The Sites proxy only accepts this UI resource. The server checks the selected car and permissions on each tool call. Clients without an app host can use the text and structured results.
 
 ### MCP OAuth
 
 Requires a canonical HTTPS origin in `APP_PUBLIC_URL`. The MCP challenge points to `/.well-known/oauth-protected-resource/api/v1/mcp`. Also available at `/.well-known/oauth-protected-resource`. Discovery at `/.well-known/oauth-authorization-server` advertises S256 PKCE and public clients. Use the exact MCP URL as `resource`.
 
-- `POST /api/v1/oauth/register` accepts a registered HTTPS callback for ChatGPT, DriveIn on OpenAI Sites, Grok or Grok Bot and client authentication method `none`. Returns `201` with a fixed public client ID. Grok Bot can include the desktop loopback URL alongside its cloud callback. Only the HTTPS callback is registered for Grok Bot. Codex may register a single exact `http://127.0.0.1:<port>/callback` (canonical decimal 1–65535). The public client ID binds this port throughout PKCE and refresh. The consent page shows the local address instead of trusting a supplied client name.
+- `POST /api/v1/oauth/register` accepts a registered HTTPS callback for ChatGPT, Check-in on OpenAI Sites, Grok or Grok Bot and client authentication method `none`. Returns `201` with a fixed public client ID. Grok Bot can include the desktop loopback URL alongside its cloud callback. Only the HTTPS callback is registered for Grok Bot. Codex may register a single exact `http://127.0.0.1:<port>/callback` (canonical decimal 1–65535). The public client ID binds this port throughout PKCE and refresh. The consent page shows the local address instead of trusting a supplied client name.
 - `GET /api/v1/auth/mcp/authorize` starts Telegram login if needed, then presents the requested scopes (default `read`). The `checkin-chatgpt-sites` client accepts `read` alone or `read write edit_car` with optional permissions. Sites requests `manage` and `manage_records` together. Each additional permission needs explicit consent. Sites is enabled when `MCP_SITES_REDIRECT_URL` supplies its exact HTTPS callback. Hosted ChatGPT, Grok and Grok Bot can request only `read` and `write`. Local loopback clients can request all named scopes. Existing grants require fresh consent for broader scopes.
 - `POST /api/v1/auth/mcp/authorize` checks the session-bound form nonce, one or more displayed owned cars (`car_<id>=yes`) and separate approval for every scope except read (`allow_<scope>=yes`). Missing consent returns `access_denied`. Redirects to the registered callback with `iss`, original `state` and a two-minute single-use code or an error.
 - `POST /api/v1/oauth/token` accepts URL-encoded `authorization_code` with the matching redirect and verifier, or `refresh_token`, bound to client and resource. The grant ends 90 days after exchange. Rotation invalidates the old pair without moving that deadline. Access lasts at most one hour, with `expires_in` clipped to the remaining seconds. Replaying a used refresh or a code with the matching client, redirect, resource and PKCE verifier revokes the connection, including its rotated credentials. After expiry or revocation, refresh returns `400 invalid_grant`, MCP returns `401` and the user must authorize again.

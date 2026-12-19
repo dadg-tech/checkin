@@ -33,8 +33,8 @@ function ClientSetup({ url: serverLink, client, onChange }: { url: string; clien
   const garageLink = useAppInfo()?.mcpSitesUrl;
   const chatGPT = client === "ChatGPT";
   const giga = client === "ГигаЧат";
-  const prompt = "Помоги подключить мой гараж Чек-ин (DriveIn). Если доступ уже есть, покажи мои машины. Ничего не меняй без моего подтверждения. " +
-    (chatGPT && garageLink ? `Если нужно войти, дай ссылку ${garageLink} и объясни, как выбрать DriveIn в ChatGPT.`
+  const prompt = "Помоги подключить мой гараж Check-in. Если доступ уже есть, покажи мои машины. Ничего не меняй без моего подтверждения. " +
+    (chatGPT && garageLink ? `Если нужно войти, дай ссылку ${garageLink} и объясни, как выбрать Check-in в ChatGPT.`
       : `Если нужна настройка, помоги подключить ${serverLink} в ${chatGPT ? "ChatGPT" : giga ? "GigaAgent" : "Grok Bot"}. Не проси присылать ключи или пароли в чат.`);
   const href = giga ? "https://giga.chat/" :
     (chatGPT ? "https://chatgpt.com/" : "https://grok.com/") + "?q=" + encodeURIComponent(prompt);
@@ -81,7 +81,7 @@ function ClientSetup({ url: serverLink, client, onChange }: { url: string; clien
       ) : null}
       <details key={client + "-manual"}>
         <summary>Настроить вручную</summary>
-        <p>{chatGPT ? "Если DriveIn нет в списке, в веб-версии ChatGPT добавьте приложение с адресом ниже. Выберите OAuth и автоматическую регистрацию."
+        <p>{chatGPT ? "Если Check-in нет в списке, в веб-версии ChatGPT добавьте приложение с адресом ниже. Выберите OAuth и автоматическую регистрацию."
           : giga ? "В GigaAgent откройте «Коннекторы» → «Свой коннектор». Вставьте адрес ниже, выберите Bearer и добавьте ключ в поле авторизации."
           : "В настройках Grok Bot укажите адрес ниже в поле CHECKIN_MCP_URL и войдите через Telegram."}</p>
         <CopyField label="Адрес гаража" value={serverLink} onFeedback={setNotice} />
@@ -156,7 +156,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
     void api.getMcpTokens(controller.signal).then(
       (response) => {
         if (!controller.signal.aborted) setList({ items: response.items.map(item =>
-          item.oauthClientId === "checkin-chatgpt-sites" ? { ...item, name: "DriveIn в ChatGPT" } : item,
+          item.oauthClientId === "checkin-chatgpt-sites" ? { ...item, name: "Check-in в ChatGPT" } : item,
         ) });
       },
       (err) => {

@@ -1,4 +1,4 @@
-# DriveIn in ChatGPT
+# Connect Check-in to ChatGPT
 
 Replace `https://garage.example` in the manifests and commands with your public Check-in origin.
 
@@ -6,11 +6,11 @@ The instructions below cover direct connection to the Go server.
 
 ## Connecting via OAuth
 
-1. In ChatGPT web, open your private DriveIn plugin and connect the server. For manual developer-mode setup, use `https://garage.example/api/v1/mcp` with OAuth and dynamic client registration.
-2. Sign in via Telegram on the same DriveIn account. Check the domain and scopes before approving (`read` suffices for cards). Never paste tokens into chat.
-3. In a new chat in the Car project, select DriveIn and ask «Покажи мои машины», then «Покажи карточку моей машины». Cross-check odometer and request timestamp in DriveIn Profile → **Помощники в чате** → ChatGPT → **Обновить статус** (an active grant and timestamp alone do not prove data was rendered).
-4. On iPhone in the same account/workspace, start a new chat, select DriveIn, and repeat: verify card expansion, odometer match, and theme switching. Revoke the test connection in Profile and confirm a new request prompts for login (do not treat cached responses as proof of access).
-5. [Custom MCP servers](https://help.openai.com/en/articles/12584461) are documented for web only. [Sites](https://help.openai.com/en/articles/20001256) supports hosting apps with private access, with no guarantee of iOS execution — if the plugin is missing on iOS, test in Safari web. This repo's Sites preview does not include the Go API.
+1. In ChatGPT web, open your private Check-in plugin and connect the server. For manual developer-mode setup, use `https://garage.example/api/v1/mcp` with OAuth and dynamic client registration.
+2. Sign in via Telegram on the same Check-in account. Check the domain and scopes before approving (`read` suffices for cards). Never paste tokens into chat.
+3. In a new chat, select Check-in and ask «Покажи мои машины», then «Покажи карточку моей машины». Cross-check odometer and request timestamp in Check-in Profile → **Помощники в чате** → ChatGPT → **Обновить статус** (an active grant and timestamp alone do not prove data was rendered).
+4. On iPhone in the same account/workspace, start a new chat, select Check-in, and repeat: verify card expansion, odometer match, and theme switching. Revoke the test connection in Profile and confirm a new request prompts for login (do not treat cached responses as proof of access).
+5. If the connector is unavailable on mobile, use [ChatGPT on the web](https://chatgpt.com/).
 
 ## Implementation
 

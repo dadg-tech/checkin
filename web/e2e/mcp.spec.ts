@@ -52,7 +52,7 @@ test("владелец выпускает токен, пишет через MCP 
   const link = settings.getByRole("link", { name: "Открыть в ChatGPT" });
   const chat = new URL((await link.getAttribute("href"))!);
   expect(chat.origin).toBe("https://chatgpt.com");
-  expect(chat.searchParams.get("q")).toContain("DriveIn");
+  expect(chat.searchParams.get("q")).toContain("Check-in");
   expect(chat.searchParams.get("q")).not.toMatch(/Bearer|ckr_|cku_|localhost|127\.0\.0\.1/);
   await settings.getByText("Если чат открылся без сообщения").click();
   await expect(settings.getByRole("textbox", { name: "Сообщение для помощника" })).toHaveValue(chat.searchParams.get("q")!);
@@ -260,13 +260,16 @@ test("Помощник заполняет карточку и ставит со�
   }
   await call("update_car", { carId: car.id, name: "Мой седан", spec: "2022", idempotencyKey: "profile" });
   const style = await call("get_car_cover_style", {});
-  const reference = await request.get(new URL(style.referenceUrl, baseURL).href);
+  // The test server advertises a public origin but listens on loopback.
+  expect(style.referenceUrl).toBe("https://garage.example/bmw-g30-studio.webp");
+  const reference = await request.get(new URL(style.referenceUrl).pathname);
   expect(reference.headers()["content-type"]).toBe("image/webp");
   const file = await reference.body();
   const ticket = await call("prepare_car_cover_upload", {
     carId: car.id, sha256: createHash("sha256").update(file).digest("hex"), idempotencyKey: "cover",
   });
-  const upload = await request.post(new URL(ticket.uploadUrl, baseURL).href, {
+  expect(ticket.uploadUrl).toBe("https://garage.example/api/v1/mcp/cover");
+  const upload = await request.post(new URL(ticket.uploadUrl).pathname, {
     headers: { Authorization: `Bearer ${ticket.uploadToken}` }, data: file,
   });
   await expect(upload).toBeOK();
