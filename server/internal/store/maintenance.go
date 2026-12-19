@@ -68,6 +68,34 @@ func (s *CarStore) Maintenance(ctx context.Context, today string) (domain.Car, [
 	return car, items, tx.Commit()
 }
 
+func (s *CarStore) MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error) {
+	rows, err := s.summaryDB().QueryContext(ctx, `
+		WITH completion_days AS (
+			SELECT sl.maintenance_item_id, sl.done_date, MAX(sl.odometer_km) AS odometer_km,
+			       ROW_NUMBER() OVER (PARTITION BY sl.maintenance_item_id ORDER BY sl.done_date DESC) AS day_rank
+			FROM maintenance_items mi
+			JOIN service_logs sl ON sl.car_id = mi.car_id AND sl.maintenance_item_id = mi.id
+			WHERE mi.car_id = ? AND mi.kind = 'service' AND sl.kind = 'service' AND sl.done_date <= ?
+			GROUP BY sl.maintenance_item_id, sl.done_date
+		)
+		SELECT maintenance_item_id, done_date, odometer_km FROM completion_days
+		WHERE day_rank <= 7
+		ORDER BY maintenance_item_id, day_rank`, s.scope.CarID, today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	history := make([]domain.ServiceCompletion, 0)
+	for rows.Next() {
+		var completion domain.ServiceCompletion
+		if err := rows.Scan(&completion.MaintenanceItemID, &completion.DoneDate, &completion.OdometerKm); err != nil {
+			return nil, err
+		}
+		history = append(history, completion)
+	}
+	return history, rows.Err()
+}
+
 func maintenanceMileageForecast(ctx context.Context, tx *sql.Tx, carID domain.CarID, car domain.Car, today string) (domain.MileageForecast, error) {
 	if car.OdometerUpdatedAt == nil || *car.OdometerUpdatedAt > today {
 		return domain.MileageForecast{}, nil

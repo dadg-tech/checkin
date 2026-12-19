@@ -63,3 +63,18 @@ test("a service linked to open issues only deducts the difference", () => {
   assert.equal(healthIndex(overview, [linked, { ...linked, id: 2 }], today)?.score, 70);
   assert.equal(healthIndex(overview, [{ ...linked, status: "resolved" }], today)?.score, 80);
 });
+
+test("individual improvements account for linked tasks and the zero floor", () => {
+  const overview = { ...reading, items: [{ ...plan, status: "overdue" as const }] };
+  const linked = { ...problem, maintenanceItemId: plan.id };
+  const partial = healthIndex(overview, [linked], today);
+  assert.equal(partial?.total, 20);
+  assert.deepEqual(partial?.factors?.map(f => [f.kind, f.gain]), [["issue", 0], ["service", 5]]);
+  const two = healthIndex(overview, [linked, { ...linked, id: 2 }], today);
+  assert.deepEqual(two?.factors?.map(f => f.gain), [10, 10]);
+  const high = Array.from({ length: 3 }, (_, i) => ({ ...problem, id: i, severity: "high" as const }));
+  const capped = healthIndex(overview, high, today);
+  assert.equal(capped?.score, 0);
+  assert.equal(capped?.total, 125);
+  assert.deepEqual(capped?.factors?.map(f => f.gain), [10, 10, 10, 0]);
+});

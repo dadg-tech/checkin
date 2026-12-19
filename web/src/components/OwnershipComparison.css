@@ -1,0 +1,96 @@
+.ownership-comparison {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-block: 1px solid var(--sep);
+  padding-block: var(--space-2);
+}
+
+.ownership-comparison summary,
+.ownership-comparison output,
+.ownership-comparison legend,
+.ownership-comparison caption {
+  font-weight: var(--weight-semibold);
+}
+
+.ownership-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.ownership-fields fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px solid var(--sep);
+  border-radius: var(--radius-small);
+}
+
+.ownership-fields label {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.ownership-fields input[type="text"],
+.ownership-comparison button {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-size);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  padding: var(--space-2);
+  color: var(--label);
+  background: var(--fill-2);
+  font-size: 1rem;
+}
+
+.ownership-fields input[aria-invalid="true"] {
+  border-color: var(--red, #cc3333);
+}
+
+.ownership-fields .ownership-loan {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+}
+
+.ownership-comparison table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: var(--space-3);
+  font-size: var(--text-meta);
+}
+
+.ownership-comparison th,
+.ownership-comparison td {
+  padding: var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--sep);
+  text-align: right;
+}
+
+.ownership-comparison th:first-child {
+  text-align: left;
+  width: 38%;
+}
+
+.ownership-comparison .ownership-total {
+  background: var(--fill-2);
+  font-weight: var(--weight-semibold);
+}
+
+.ownership-comparison output {
+  display: block;
+  margin-block: var(--space-2);
+}
+
+.ownership-comparison button {
+  color: var(--tint);
+  cursor: pointer;
+}

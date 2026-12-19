@@ -1,0 +1,48 @@
+import { expect, getActiveCar, test } from "./garage.ts";
+
+test("compare keeping and replacing in EUR, including loan interest and miles", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-04-28T12:00:00Z"));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.addInitScript(() => {
+    localStorage.setItem("checkin.language", "en");
+    localStorage.setItem("checkin.region.v1", JSON.stringify({ region: "en-US", distance: "mi" }));
+  });
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 805491000 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Example", currency: "EUR" } })).toBeOK();
+  await expect(await page.request.post(path + "/expenses", {
+    data: { date: "2026-04-01", category: "fuel", ledgerCurrency: "EUR", amountKopecks: 5000, odometerKm: 10000 },
+  })).toBeOK();
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Expenses", exact: true }).click();
+  await page.getByRole("button", { name: "Analytics", exact: true }).click();
+  await page.getByRole("button", { name: "Ownership cost", exact: true }).click();
+  await page.getByText("Ownership cost simulator", { exact: true }).click();
+  await page.getByText("Keep or replace your car", { exact: true }).click();
+  const keep = page.getByRole("group", { name: "Keep", exact: true });
+  const replace = page.getByRole("group", { name: "Replace", exact: true });
+  await keep.getByLabel("Sale value today").fill("10000");
+  await keep.getByLabel("Resale at period end").fill("8000");
+  await replace.getByLabel("Purchase price").fill("15000");
+  await replace.getByLabel("Resale at period end").fill("12000");
+  for (const side of [keep, replace]) {
+    await side.getByLabel("Annual running costs and tax").fill("2000");
+    await side.getByLabel("Annual insurance and documents").fill("500");
+  }
+  const table = page.getByRole("table", { name: "Ownership cost over the selected period" });
+  await expect(table).toContainText("Cost per mi");
+  await expect(table.getByRole("row", { name: /Total for period/ })).toContainText("4,500 EUR");
+  await expect(page.getByText(/Savings from keeping/)).toContainText("1,000 EUR");
+  await replace.getByLabel("Include loan interest").check();
+  await expect(page.getByText(/Savings from keeping/)).toHaveCount(0);
+  await replace.getByLabel("Amount borrowed").fill("10000");
+  await replace.getByLabel("Annual rate").fill("12");
+  await replace.getByLabel("Remaining months").fill("24");
+  await expect(page.getByText(/Savings from keeping/)).toContainText("1,946.98 EUR");
+  expect(await page.getByRole("main").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
+  await page.getByRole("button", { name: "2 years", exact: true }).click();
+  await expect(table).toHaveCount(0);
+  await expect(keep.getByLabel("Sale value today")).toHaveValue("");
+});

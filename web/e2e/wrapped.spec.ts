@@ -136,9 +136,12 @@ test("экспорт использует фото машины, а скрыти
     ctx.drawImage(image, -540, -300);
     return Array.from(ctx.getImageData(0, 0, 1, 1).data);
   });
-  expect(await exportedPixel()).toEqual([0, 204, 255, 255]);
+  // WebKit may round one color channel by a level during the PNG round trip.
+  const isPhotoMarker = (pixel: number[]) =>
+    [0, 204, 255, 255].every((channel, i) => Math.abs(pixel[i]! - channel) <= 1);
+  expect(isPhotoMarker(await exportedPixel())).toBe(true);
   await sheet.getByRole("button", { name: "Без фото" }).click();
-  expect(await exportedPixel()).not.toEqual([0, 204, 255, 255]);
+  expect(isPhotoMarker(await exportedPixel())).toBe(false);
   if (await page.evaluate(() => !!window.MediaRecorder?.isTypeSupported && !!HTMLCanvasElement.prototype.captureStream &&
     ["video/mp4", "video/webm"].some((mime) => MediaRecorder.isTypeSupported(mime)))) {
     await sheet.getByRole("button", { name: "Создать видео" }).click();
@@ -150,8 +153,8 @@ test("экспорт использует фото машины, а скрыти
     expect(clip.suggestedFilename()).toMatch(/\.(mp4|webm)$/);
     await clip.saveAs(testInfo.outputPath(clip.suggestedFilename()));
     await sheet.getByRole("button", { name: "Вернуться к PNG" }).click();
-    expect(await exportedPixel()).not.toEqual([0, 204, 255, 255]);
+    expect(isPhotoMarker(await exportedPixel())).toBe(false);
   }
   await sheet.getByRole("button", { name: "С фото", exact: true }).click();
-  expect(await exportedPixel()).toEqual([0, 204, 255, 255]);
+  expect(isPhotoMarker(await exportedPixel())).toBe(true);
 });

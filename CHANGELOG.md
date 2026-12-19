@@ -2,6 +2,12 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.5.0
+
+- Compare keeping your car with buying another. The [ownership calculator](docs/ownership-comparison.md) breaks costs into depreciation, insurance, running expenses, loan interest and fees.
+- Review [service predictions and health scores](docs/vehicle-health.md). Expand a task to inspect its mileage and service history. The forecast leaves the actual schedule unchanged.
+- Share an [annual report](docs/annual-report.md) with identifying details omitted and spending hidden by default. Review unusual changes in fuel consumption against earlier full-tank intervals.
+
 ## 0.4.0
 
 - Select English and set regional dates, numbers, fuel economy, distances and volumes. [Contribute translations](docs/translations.md).

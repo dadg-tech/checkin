@@ -40,6 +40,16 @@ export function healthIndex(
     if (points > 0) factors.push({ kind: "service", item, points });
   }
   factors.sort((a, b) => b.points - a.points);
-  const score = Math.max(0, 100 - factors.reduce((sum, factor) => sum + factor.points, 0));
-  return { score, factors, planned: planned.length, open: open.length };
+  const total = factors.reduce((sum, factor) => sum + factor.points, 0);
+  const score = Math.max(0, 100 - total);
+  const deadlines = new Map(planned.map(item => [item.id, servicePoints[item.status]]));
+  const explained = factors.map(factor => {
+    // Resolving one issue can expose a previously covered task penalty.
+    const id = factor.kind === "issue" ? factor.issue.maintenanceItemId : null;
+    const removed = id == null ? factor.points : Math.min(
+      factor.points, Math.max(0, (linked.get(id) ?? 0) - (deadlines.get(id) ?? 0)),
+    );
+    return { ...factor, gain: Math.max(0, 100 - total + removed) - score };
+  });
+  return { score, factors: explained, planned: planned.length, open: open.length, total };
 }

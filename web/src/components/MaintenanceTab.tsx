@@ -1,6 +1,7 @@
 import { t } from "../lib/i18n.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { PartsAppLink } from "./ShopLinks.tsx";
+import { ServicePredictions } from "./ServicePredictions.tsx";
 import { HealthIndex } from "./HealthIndex.tsx";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -317,6 +318,9 @@ function MaintenanceSchedule({
         <HealthIndex maintenance={maintenance} issues={issues} isOffline={isOffline}
           onOpenIssue={onOpenIssue} onOpenItem={onOpenItem} onAddItem={onAddItem}
           onOpenOdometer={onOpenOdometer} onOpenInspections={onOpenInspections} />
+        {maintenance.data && !maintenance.isError && !isOffline && (
+          <ServicePredictions maintenance={maintenance.data} onOpenItem={onOpenItem} />
+        )}
         {hasVisit && (
           <section className="ios-group maintenance-visit" aria-labelledby="maintenance-visit-heading">
             <h2 id="maintenance-visit-heading">{t("MaintenanceTab.activeVisit")}</h2>

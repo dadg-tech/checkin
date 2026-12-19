@@ -48,12 +48,19 @@ func (p maintenancePatch) apply(item *domain.MaintenanceItem) {
 }
 
 func (a *API) maintenance(w http.ResponseWriter, r *http.Request) {
-	car, items, err := carRequest(r).repo.Maintenance(r.Context(), domain.Today())
+	repo := carRequest(r).repo
+	today := domain.Today()
+	car, items, err := repo.Maintenance(r.Context(), today)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	subsystems, err := carRequest(r).repo.SubsystemSummary(r.Context(), items)
+	history, err := repo.MaintenanceServiceHistory(r.Context(), today)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	subsystems, err := repo.SubsystemSummary(r.Context(), items)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -62,6 +69,7 @@ func (a *API) maintenance(w http.ResponseWriter, r *http.Request) {
 		OdometerKm:        car.OdometerKm,
 		OdometerUpdatedAt: car.OdometerUpdatedAt,
 		Items:             items,
+		ServiceHistory:    history,
 		Subsystems:        &subsystems,
 	}
 	for _, item := range items {

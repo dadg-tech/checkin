@@ -119,11 +119,11 @@ func baseline90dFuelConsumption(ctx context.Context, db carQuerier, carID domain
 	if latest != nil && *latest > 0 && len(rates) > 1 {
 		rates = rates[:len(rates)-1]
 	}
-	var total float64
+	var totalTenths float64
 	for _, rate := range rates {
-		total += rate
+		totalTenths += math.Round(rate * 10)
 	}
-	return new(math.Round(total/float64(len(rates))*10) / 10), nil
+	return new(math.Round(totalTenths/float64(len(rates))) / 10), nil
 }
 
 func (s *CarStore) FuelHistory(ctx context.Context, from, to string) (domain.FuelHistory, error) {
