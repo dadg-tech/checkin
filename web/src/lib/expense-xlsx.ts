@@ -1,15 +1,17 @@
 import { strToU8, zipSync } from "fflate";
 import { csvRecords } from "./bank-csv.ts";
 import { spreadsheetTables } from "./bank-xlsx.ts";
+import { t } from "./i18n.ts";
 
-const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-const tooLarge = "Слишком большая таблица для Excel. Используйте CSV.";
+const spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+const mime = `${spreadsheet}.sheet`;
+const tooLarge = t("Слишком большая таблица для Excel. Используйте CSV.", "This workbook is too large. Use CSV.");
 const maxBytes = 5 * 1024 * 1024;
 
 export function expenseCsv(data: Uint8Array): File {
   const tables = spreadsheetTables(data);
   const first = tables.next();
-  if (first.done || !first.value[0] || !tables.next().done) throw new Error("Выберите книгу с одним листом расходов.");
+  if (first.done || !first.value[0] || !tables.next().done) throw new Error(t("Выберите книгу с одним листом расходов.", "Choose a workbook with one expense sheet."));
   const rows = first.value;
   if (rows.length > 10001) throw new Error(tooLarge);
   const header = first.value[0];
@@ -53,7 +55,7 @@ export function expenseWorkbook(csv: string) {
         sheet += `<c r="${address}"><v>${value}</v></c>`;
       } else {
         if (/[^\x09\x0A\x0D\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u.test(value)) {
-          throw new Error("Текст содержит недопустимые для Excel символы. Используйте CSV.");
+          throw new Error(t("Текст содержит недопустимые для Excel символы. Используйте CSV.", "The text contains characters Excel cannot display. Use CSV."));
         }
         const text = value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
         sheet += `<c r="${address}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`;
@@ -68,7 +70,7 @@ export function expenseWorkbook(csv: string) {
     "[Content_Types].xml": strToU8(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
       <Override PartName="/xl/workbook.xml" ContentType="${mime}.main+xml"/>
-      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="${mime}.worksheet+xml"/>
+      <Override PartName="/xl/worksheets/sheet1.xml" ContentType="${spreadsheet}.worksheet+xml"/>
     </Types>`),
     "_rels/.rels": relationship("officeDocument", "xl/workbook.xml"),
     "xl/workbook.xml": strToU8(`<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Expenses" sheetId="1" r:id="rId1"/></sheets></workbook>`),
@@ -79,8 +81,14 @@ export function expenseWorkbook(csv: string) {
 
 export async function downloadExpenses(url: string) {
   const response = await fetch(url, { cache: "no-store" });
+  if (response.status === 403) {
+    const body = await response.json().catch(() => null);
+    if (body?.error?.code === "reauth_required") {
+      throw new Error(t("Войдите заново с ключом или через Telegram и повторите экспорт.", "Sign in again with your key or Telegram, then export again."));
+    }
+  }
   if (!response.ok || !response.headers.get("content-type")?.startsWith("text/csv")) {
-    throw new Error("Не удалось скачать расходы. Попробуйте ещё раз.");
+    throw new Error(t("Не удалось скачать расходы. Попробуйте ещё раз.", "Could not download expenses. Try again."));
   }
   const data = expenseWorkbook(await response.text());
   const anchor = document.createElement("a");

@@ -97,7 +97,7 @@ export function CarSheet({
       const { downloadExpenses } = await import("../lib/expense-xlsx.ts");
       await downloadExpenses(api.exportExpensesCsvUrl());
     } catch (err) {
-      setExcelError(err instanceof Error && !(err instanceof TypeError) ? err.message : getErrorMessage(err));
+      setExcelError(err instanceof Error && !(err instanceof TypeError) ? err.message : t(getErrorMessage(err), "Could not download the spreadsheet. Try again."));
     } finally {
       setExcelBusy(false);
     }
@@ -878,7 +878,7 @@ export function CarSheet({
           {advancedDataOpen && (
             <div id={advancedDataId}>
               <button type="button" className="pwa-install-row btn-control" onClick={exportExcel} disabled={excelBusy}>
-                <span><DownloadIcon size={15} /><span>{excelBusy ? "Готовим Excel…" : "Скачать расходы в Excel"}</span></span>
+                <span><DownloadIcon size={15} /><span>{excelBusy ? t("Готовим Excel…", "Preparing Excel…") : t("Скачать расходы в Excel", "Download expenses as Excel")}</span></span>
               </button>
               {excelError && <p className="car-field-error" role="alert">{excelError}</p>}
               <button type="button" className="pwa-install-row btn-control" onClick={onImportCsv}

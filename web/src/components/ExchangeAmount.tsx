@@ -13,7 +13,12 @@ export function ExchangeAmount({ comment, apply }: {
   const converted = exchangeToKopecks(amount, rate);
   const note = [comment, `${amount.trim()} ${currency} × ${rate.trim()} RUB`].filter(Boolean).join(" · ");
   return (
-    <details className="form-group">
+    <details className="form-group" onKeyDown={event => {
+      if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+        event.preventDefault();
+        event.currentTarget.querySelector("button")?.click();
+      }
+    }}>
       <summary className="form-cell">{t("Другая валюта", "Foreign currency")}</summary>
       <label className="form-cell">{t("Валюта", "Currency")}
         <select value={currency} onChange={e => setCurrency(e.target.value)}>

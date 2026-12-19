@@ -22,6 +22,7 @@ test("mobile garage accessibility, initial payload and foreign expense", async (
   await form.getByText("Другая валюта", { exact: true }).click();
   await form.getByLabel("Сумма (USD)").fill("1.25");
   await form.getByLabel("RUB / USD").fill("93.5");
-  await form.getByRole("button", { name: /Применить.*116,88/ }).click();
+  await expect(form.getByRole("button", { name: /Применить.*116,88/ })).toBeEnabled();
+  await form.getByLabel("RUB / USD").press("Enter");
   await expect(form.locator("#expense-amount")).toHaveValue(/116[.,]88/);
 });

@@ -13,6 +13,6 @@ Use a fresh data volume and a dedicated browser origin for this instance. The fi
 
 ## Replace a key
 
-Generate a new key, replace the old value in `.env` and recreate the service with `docker compose up -d --force-recreate --wait app`. Sign in with the new key to access the same garage. Clearing the setting disables local login. Previous sessions are rejected on their next server request. Never reuse an old key.
+Generate a new key, replace the old value in `.env` and recreate the service by repeating your original install command (`./scripts/install.sh` for the pinned image or `./scripts/install.sh --source` for a local build). Sign in with the new key to access the same garage. Clearing the setting disables local login. Previous sessions are rejected on their next server request. Never reuse an old key.
 
 Changing a key does not remove offline data from other devices or revoke separately issued API credentials and shared links. Sign out on shared devices, clear site data and revoke any exposed integrations or links separately. The login key does not encrypt the database or backups.
