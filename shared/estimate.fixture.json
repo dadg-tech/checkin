@@ -1,0 +1,119 @@
+[
+  {
+    "name": "Скидка и дробное количество",
+    "text": "1. Замена масла — 1 800 ₽\nМасло 4,5 л × 901,21 руб.\nФильтр 2x500 = 950\nСкидка -200\nИтого к оплате: 6 604,45 ₽",
+    "expected": {
+      "rows": [
+        { "line": 1, "name": "Замена масла", "amountKopecks": 180000 },
+        { "line": 2, "name": "Масло", "amountKopecks": 405545 },
+        { "line": 3, "name": "Фильтр", "amountKopecks": 95000, "calculatedKopecks": 100000 },
+        { "line": 4, "name": "Скидка", "amountKopecks": -20000 }
+      ],
+      "totalKopecks": 660545, "quotedKopecks": 660445, "skipped": []
+    }
+  },
+  {
+    "name": "Табличные цены и группировка разрядов",
+    "text": "Фильтр 2 x 500 950\nРабота 1 x 500 500\nДиагностика 2 × 1 200\nМатериал 2 x 500 1 000\nИтого 4850",
+    "expected": {
+      "rows": [
+        { "line": 1, "name": "Фильтр", "amountKopecks": 95000, "calculatedKopecks": 100000, "inferredColumns": true },
+        { "line": 2, "name": "Работа", "amountKopecks": 50000, "calculatedKopecks": 50000, "inferredColumns": true },
+        { "line": 3, "name": "Диагностика", "amountKopecks": 240000 },
+        { "line": 4, "name": "Материал", "amountKopecks": 100000, "calculatedKopecks": 100000 }
+      ],
+      "totalKopecks": 485000, "quotedKopecks": 485000, "skipped": []
+    }
+  },
+  {
+    "name": "Реквизиты и повторные итоги",
+    "text": "Смета № 312\nПробег 65 500\nНДС 200\nРемонт 3 000\nДеталь\nИтого 3000\nИтого 3100",
+    "expected": {
+      "rows": [{ "line": 4, "name": "Ремонт", "amountKopecks": 300000 }],
+      "totalKopecks": 300000, "quotedKopecks": null, "skipped": [1, 2, 3, 5],
+      "warning": "Несколько итогов. Оставьте одну строку «Итого» для сверки."
+    }
+  },
+  {
+    "name": "Итог со скидкой и список",
+    "text": "Работы по ремонту 2000, Фильтр 500,45\nПодытог 2500,45\nСкидка -100\nСумма со скидкой 2400,45",
+    "expected": {
+      "rows": [
+        { "line": 1, "name": "Работы по ремонту", "amountKopecks": 200000 },
+        { "line": 2, "name": "Фильтр", "amountKopecks": 50045 },
+        { "line": 4, "name": "Скидка", "amountKopecks": -10000 }
+      ],
+      "totalKopecks": 240045, "quotedKopecks": 240045, "skipped": [3]
+    }
+  },
+  {
+    "name": "Артикул и пустые строки",
+    "text": "Заказ-наряд 52645\r\nТел. 8 923 123 22 22\r\n\r\nФильтр HU 816 X 950;Колодки ATE 12345 4500\nИТОГ 5\u202f450 ₽",
+    "expected": {
+      "rows": [
+        { "line": 4, "name": "Фильтр HU 816 X", "amountKopecks": 95000 },
+        { "line": 5, "name": "Колодки ATE 12345", "amountKopecks": 450000 }
+      ],
+      "totalKopecks": 545000, "quotedKopecks": 545000, "skipped": [1, 2]
+    }
+  },
+  {
+    "name": "Округление до копеек и лимит",
+    "text": "Масло 0,5 л × 0,01 руб\nСмазка 0,1 x 0,01\nРемонт 2 x 50 000 000,01\nРабота 100 000 001\nК оплате 0,01",
+    "expected": {
+      "rows": [{ "line": 1, "name": "Масло", "amountKopecks": 1 }],
+      "totalKopecks": 1, "quotedKopecks": 1, "skipped": [2, 3, 4]
+    }
+  },
+  {
+    "name": "Заголовок предварительной сметы и строки с ошибками",
+    "text": "Предварительная смета № 44\nЗаказчик Иван 112\nГос. номер А 123\nСмазка -1 250\nМасло 2 × 0 = 500\nРабота 1.0001 ч x 500\nМасло 10000 x 2\n2 шт. × 25\nРемонт\t2 н/ч ×\t3800\t7600\nИтого 7600",
+    "expected": {
+      "rows": [{ "line": 9, "name": "Ремонт", "amountKopecks": 760000, "calculatedKopecks": 760000 }],
+      "totalKopecks": 760000, "quotedKopecks": 760000, "skipped": [1, 2, 3, 4, 5, 6, 7, 8]
+    }
+  },
+  {
+    "name": "Указанный состав цены и неизвестный состав",
+    "text": "Замена пары передних дисков без колодок с материалами 85 000 ₽\nЗамена антифриза — без материалов 3500\nЗамена пары задних дисков без колодок 4000",
+    "expected": {
+      "rows": [
+        { "line": 1, "name": "Замена пары передних дисков без колодок с материалами", "amountKopecks": 8500000, "withMaterials": true },
+        { "line": 2, "name": "Замена антифриза — без материалов", "amountKopecks": 350000, "withMaterials": false },
+        { "line": 3, "name": "Замена пары задних дисков без колодок", "amountKopecks": 400000 }
+      ],
+      "totalKopecks": 9250000, "quotedKopecks": null, "skipped": []
+    }
+  },
+  {
+    "name": "Количество комплектов не исчезает из названия операции",
+    "text": "Замена пары передних дисков без колодок 2 × 30000\nЗамена антифриза 1,5 ч x 3000 = 4500\nЗамена ОЖ 1 × 7000",
+    "expected": {
+      "rows": [
+        { "line": 1, "name": "Замена пары передних дисков без колодок 2", "amountKopecks": 6000000 },
+        { "line": 2, "name": "Замена антифриза 1,5 ч", "amountKopecks": 450000, "calculatedKopecks": 450000 },
+        { "line": 3, "name": "Замена ОЖ", "amountKopecks": 700000 }
+      ],
+      "totalKopecks": 7150000, "quotedKopecks": null, "skipped": []
+    }
+  },
+  {
+    "name": "Смета без позиций",
+    "text": "Заказ № 12345\nИтого 900",
+    "expected": {
+      "rows": [], "totalKopecks": 0, "quotedKopecks": 90000, "skipped": [1],
+      "warning": "Укажите название и цену в рублях в каждой строке."
+    }
+  },
+  {
+    "name": "Явный ноль в итоге и скидка со знаком",
+    "text": "Работа 1000\nСкидка: −200\nКрепёж 0\nИтого 0",
+    "expected": {
+      "rows": [
+        { "line": 1, "name": "Работа", "amountKopecks": 100000 },
+        { "line": 2, "name": "Скидка", "amountKopecks": -20000 }
+      ],
+      "totalKopecks": 80000, "quotedKopecks": 0, "skipped": [3]
+    }
+  }
+]

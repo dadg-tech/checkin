@@ -1,0 +1,375 @@
+.cost-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.cost-surface {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--glass-panel, var(--glass-bg, var(--card-bg)));
+  border: 1px solid var(--card-border);
+  box-shadow: var(--glass-specular, var(--card-specular));
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+  border-radius: var(--radius-group);
+  overflow-wrap: anywhere;
+}
+
+.cost-surface-reserve {
+  border-color: color-mix(in srgb, var(--tint) 20%, var(--card-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--tint) 9%, transparent), transparent 62%), var(--glass-panel, var(--glass-bg, var(--card-bg)));
+}
+
+.cost-surface-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cost-surface-title-group {
+  min-width: 0;
+}
+
+.cost-surface-kicker {
+  margin: 0;
+  color: var(--tint);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  letter-spacing: .045em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.cost-surface-title {
+  margin: 2px 0 0;
+  color: var(--label);
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.cost-surface-tag {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+}
+
+.cost-surface-realized .cost-surface-tag {
+  background: var(--fill);
+  color: var(--label-2);
+}
+
+.cost-realized-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.cost-realized-summary,
+.cost-surface .cost-layers {
+  min-width: 0;
+}
+
+.cost-realized-summary .expenses-tracking-note {
+  margin-top: var(--space-2);
+}
+
+.cost-reserve-badge {
+  justify-self: start;
+  max-width: 100%;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: var(--radius-small);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+}
+
+.cost-reserve-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cost-reserve-switch {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px;
+  background: var(--glass-bg, var(--card-bg));
+  border: 1px solid var(--card-border);
+  box-shadow: var(--glass-specular, var(--card-specular));
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+  border-color: var(--glass-border, var(--card-border));
+  border-radius: var(--radius-pill);
+}
+
+.cost-reserve-switch button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--label-2);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cost-reserve-switch button[aria-pressed="true"] {
+  background: var(--glass-lens, var(--seg-active));
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--glass-specular, var(--card-specular)), var(--glass-ring, 0 0 0 1px var(--card-border));
+}
+
+.cost-reserve-switch button:focus-visible,
+.cost-reserve-entry-button:focus-visible,
+.cost-reserve-more summary:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.cost-reserve-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.cost-reserve-metrics > div {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--glass-bg, var(--card-bg));
+  box-shadow: var(--glass-specular, var(--card-specular));
+}
+
+.cost-reserve-metrics dt {
+  color: var(--ink-secondary);
+  font-size: var(--text-meta);
+}
+
+.cost-reserve-metrics dd {
+  margin: var(--space-1) 0 0;
+  color: var(--label);
+  font-size: clamp(var(--text-row), 4.5cqi, var(--text-title));
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cost-reserve-groups {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.cost-reserve-month {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--sep);
+}
+
+.cost-reserve-month:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.cost-reserve-month-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.cost-reserve-month-head strong {
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+}
+
+.cost-reserve-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.cost-reserve-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tint);
+}
+
+.cost-reserve-entries {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.cost-reserve-entry {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.cost-reserve-entry-button {
+  min-height: var(--tap-size);
+  background: var(--card-bg);
+  cursor: pointer;
+}
+
+.cost-reserve-entry-main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cost-reserve-entry-title {
+  color: var(--label);
+  font-size: var(--text-row);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+}
+
+.cost-reserve-entry-main .expenses-meta {
+  line-height: 1.35;
+}
+
+.cost-reserve-entry-amount {
+  flex: 0 1 auto;
+  max-width: 48%;
+  min-width: 0;
+  color: var(--label);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.cost-reserve-gaps {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--orange) 26%, var(--card-border));
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--orange) 10%, transparent);
+}
+
+.cost-reserve-gap {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cost-reserve-status {
+  margin-top: 0;
+}
+
+.cost-reserve-more summary {
+  min-height: var(--tap-size);
+  align-content: center;
+  color: var(--tint);
+  cursor: pointer;
+}
+
+.cost-reserve-more p {
+  margin: var(--space-2) 0 0;
+  line-height: 1.45;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cost-reserve-switch button:not([aria-pressed="true"]):hover {
+    background: var(--fill-2);
+  }
+
+  .cost-reserve-entry-button:hover {
+    background: var(--fill);
+  }
+}
+
+.cost-reserve-switch button:active,
+.cost-reserve-entry-button:active {
+  background: var(--press);
+}
+
+@container expenses-dashboard (min-width: 45rem) {
+  .cost-screen {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@container expenses-dashboard (width < 22rem) {
+  .cost-surface {
+    padding: var(--space-3);
+  }
+
+  .cost-reserve-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cost-reserve-switch {
+    width: 100%;
+  }
+
+  .cost-reserve-switch button {
+    flex: 1 1 0;
+    padding-inline: 6px;
+  }
+}

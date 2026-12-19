@@ -1,0 +1,118 @@
+.before-after,
+.before-after-controls {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.before-after {
+  padding: var(--space-3);
+  margin-block: var(--space-2);
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  background: var(--card-bg);
+}
+
+.before-after-controls { padding: 0; margin: 0; border: 0; }
+
+.before-after-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-2);
+}
+
+.before-after-pickers label { display: grid; gap: var(--space-1); min-width: 0; }
+.before-after-pickers input,
+.before-after-pickers select { width: 100%; min-width: 0; font: inherit; }
+
+.before-after-photos {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--control-radius);
+  background: #101722;
+}
+
+.before-after-photos:focus-within { outline: 2px solid var(--tint); outline-offset: 3px; }
+
+.before-after-photos img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.before-after-pill {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 999px;
+  background: #101722e6;
+  color: #fff;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-meta);
+}
+
+.before-after-pill-end { left: auto; right: var(--space-2); }
+
+.before-after-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: grid;
+  width: 2px;
+  place-content: center;
+  background: #fff;
+  pointer-events: none;
+}
+
+.before-after-handle span {
+  display: grid;
+  place-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #101722;
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.before-after-photos .before-after-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  touch-action: pan-y;
+  cursor: ew-resize;
+}
+
+.before-after-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.before-after-actions button,
+.before-after-actions a,
+.before-after-toggle {
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--tap-size);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+}
+
+.before-after-toggle { margin: var(--space-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .before-after * { transition: none; }
+}

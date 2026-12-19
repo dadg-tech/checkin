@@ -1,0 +1,807 @@
+{
+  "family": "euro-japan",
+  "label": "Volvo / Mazda / Land Rover / Subaru / Honda",
+  "brands": [
+    "Volvo",
+    "Вольво",
+    "Mazda",
+    "Мазда",
+    "Land Rover",
+    "Range Rover",
+    "Ленд Ровер",
+    "Рендж Ровер",
+    "Subaru",
+    "Субару",
+    "Honda",
+    "Хонда",
+    "Acura",
+    "Акура",
+    "Genesis",
+    "Дженезис"
+  ],
+  "hints": [
+    "XC40",
+    "XC60",
+    "XC90",
+    "SPA",
+    "CMA",
+    "CX-5",
+    "CX-9",
+    "SkyActiv",
+    "Discovery Sport",
+    "Velar",
+    "Evoque",
+    "L494",
+    "L405",
+    "Forester",
+    "Outback",
+    "XV",
+    "CR-V",
+    "Accord",
+    "GV70",
+    "GV80",
+    "G70",
+    "Drive-E",
+    "Lineartronic",
+    "Ingenium"
+  ],
+  "generations": [
+    {
+      "code": "volvo-xc40",
+      "brand": "Volvo",
+      "model": "XC40",
+      "since": 2017,
+      "platform": "CMA"
+    },
+    {
+      "code": "volvo-xc60",
+      "brand": "Volvo",
+      "model": "XC60",
+      "since": 2017,
+      "platform": "SPA"
+    },
+    {
+      "code": "volvo-xc90",
+      "brand": "Volvo",
+      "model": "XC90",
+      "since": 2015,
+      "platform": "SPA"
+    },
+    {
+      "code": "mazda-cx-5",
+      "brand": "Mazda",
+      "model": "CX-5",
+      "since": 2017,
+      "platform": "SkyActiv"
+    },
+    {
+      "code": "mazda-cx-9",
+      "brand": "Mazda",
+      "model": "CX-9",
+      "since": 2016,
+      "platform": "SkyActiv"
+    },
+    {
+      "code": "mazda-6",
+      "brand": "Mazda",
+      "model": "6",
+      "since": 2012,
+      "platform": "SkyActiv"
+    },
+    {
+      "code": "mazda-3",
+      "brand": "Mazda",
+      "model": "3",
+      "since": 2013,
+      "platform": "SkyActiv"
+    },
+    {
+      "code": "lr-discovery-sport",
+      "brand": "Land Rover",
+      "model": "Discovery Sport",
+      "since": 2014,
+      "platform": "L550"
+    },
+    {
+      "code": "lr-velar",
+      "brand": "Land Rover",
+      "model": "Velar",
+      "since": 2017,
+      "platform": "L560"
+    },
+    {
+      "code": "lr-evoque",
+      "brand": "Land Rover",
+      "model": "Evoque",
+      "aliases": ["Range Rover Evoque"],
+      "since": 2011,
+      "platform": "L538/L551"
+    },
+    {
+      "code": "lr-rr-sport",
+      "brand": "Land Rover",
+      "model": "Range Rover Sport",
+      "since": 2013,
+      "platform": "L494"
+    },
+    {
+      "code": "lr-range-rover",
+      "brand": "Land Rover",
+      "model": "Range Rover",
+      "since": 2012,
+      "platform": "L405"
+    },
+    {
+      "code": "subaru-forester",
+      "brand": "Subaru",
+      "model": "Forester",
+      "since": 2018
+    },
+    {
+      "code": "subaru-outback",
+      "brand": "Subaru",
+      "model": "Outback",
+      "since": 2014
+    },
+    {
+      "code": "subaru-xv",
+      "brand": "Subaru",
+      "model": "XV",
+      "since": 2017
+    },
+    {
+      "code": "honda-crv",
+      "brand": "Honda",
+      "model": "CR-V",
+      "since": 2016
+    },
+    {
+      "code": "honda-accord",
+      "brand": "Honda",
+      "model": "Accord",
+      "since": 2017
+    },
+    {
+      "code": "genesis-gv70",
+      "brand": "Genesis",
+      "model": "GV70",
+      "since": 2021
+    },
+    {
+      "code": "genesis-gv80",
+      "brand": "Genesis",
+      "model": "GV80",
+      "since": 2020
+    },
+    {
+      "code": "genesis-g70",
+      "brand": "Genesis",
+      "model": "G70",
+      "since": 2017
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "volvo-drive-e",
+      "kind": "engine",
+      "label": "Volvo Drive-E B4204T / D4204T",
+      "aliases": ["B4204T", "D4204T", "Drive-E"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "aisin-tg81sc",
+      "kind": "gearbox",
+      "label": "Aisin TG-81SC 8AT",
+      "aliases": ["TG-81SC"],
+      "traits": ["at"]
+    },
+    {
+      "id": "volvo-haldex",
+      "kind": "drive",
+      "label": "Volvo Haldex AWD",
+      "aliases": ["Haldex"],
+      "traits": ["awd"]
+    },
+    {
+      "id": "skyactiv-g",
+      "kind": "engine",
+      "label": "Mazda SkyActiv-G 2.0/2.5",
+      "aliases": ["SkyActiv-G"],
+      "traits": ["direct_injection"]
+    },
+    {
+      "id": "skyactiv-25t",
+      "kind": "engine",
+      "label": "Mazda SkyActiv-G 2.5T",
+      "aliases": ["SkyActiv 2.5T"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "mazda-6at",
+      "kind": "gearbox",
+      "label": "Mazda FW6A-EL 6AT",
+      "aliases": ["FW6A-EL", "SkyActiv-Drive 6AT"],
+      "traits": ["at"]
+    },
+    {
+      "id": "lr-ingenium",
+      "kind": "engine",
+      "label": "Land Rover Ingenium 2.0D/2.0T",
+      "aliases": ["Ingenium"],
+      "traits": ["turbo", "direct_injection", "diesel"]
+    },
+    {
+      "id": "lr-zf8hp",
+      "kind": "gearbox",
+      "label": "ZF 8HP",
+      "aliases": ["8HP"],
+      "traits": ["at"]
+    },
+    {
+      "id": "lr-air",
+      "kind": "suspension",
+      "label": "Land Rover пневмоподвеска",
+      "traits": ["air_suspension"]
+    },
+    {
+      "id": "subaru-fb",
+      "kind": "engine",
+      "label": "Subaru FB20/FB25 Boxer",
+      "aliases": ["FB20", "FB25"],
+      "traits": ["awd"]
+    },
+    {
+      "id": "subaru-cvt",
+      "kind": "gearbox",
+      "label": "Subaru Lineartronic CVT",
+      "aliases": ["Lineartronic"],
+      "traits": ["cvt"]
+    },
+    {
+      "id": "honda-15t",
+      "kind": "engine",
+      "label": "Honda 1.5T L15B",
+      "aliases": ["L15B"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "honda-k24",
+      "kind": "engine",
+      "label": "Honda K24 2.4",
+      "aliases": ["K24"],
+      "traits": ["at"]
+    }
+  ],
+  "configs": [
+    {
+      "id": "volvo-xc40-drive-e",
+      "brand": "Volvo",
+      "model": "XC40",
+      "generation": "volvo-xc40",
+      "engine": "volvo-drive-e",
+      "gearbox": "aisin-tg81sc",
+      "drive": "volvo-haldex",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2017
+    },
+    {
+      "id": "volvo-xc60-drive-e",
+      "brand": "Volvo",
+      "model": "XC60",
+      "generation": "volvo-xc60",
+      "engine": "volvo-drive-e",
+      "gearbox": "aisin-tg81sc",
+      "drive": "volvo-haldex",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2017
+    },
+    {
+      "id": "volvo-xc90-drive-e",
+      "brand": "Volvo",
+      "model": "XC90",
+      "generation": "volvo-xc90",
+      "engine": "volvo-drive-e",
+      "gearbox": "aisin-tg81sc",
+      "drive": "volvo-haldex",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2015
+    },
+    {
+      "id": "mazda-cx-5-skyactiv-g",
+      "brand": "Mazda",
+      "model": "CX-5",
+      "generation": "mazda-cx-5",
+      "engine": "skyactiv-g",
+      "gearbox": "mazda-6at",
+      "traits": ["direct_injection", "at"],
+      "since": 2017
+    },
+    {
+      "id": "mazda-cx-9-skyactiv-25t",
+      "brand": "Mazda",
+      "model": "CX-9",
+      "generation": "mazda-cx-9",
+      "engine": "skyactiv-25t",
+      "gearbox": "mazda-6at",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2016
+    },
+    {
+      "id": "mazda-6-skyactiv-g",
+      "brand": "Mazda",
+      "model": "6",
+      "generation": "mazda-6",
+      "engine": "skyactiv-g",
+      "gearbox": "mazda-6at",
+      "traits": ["direct_injection", "at"],
+      "since": 2012
+    },
+    {
+      "id": "mazda-3-skyactiv-g",
+      "brand": "Mazda",
+      "model": "3",
+      "generation": "mazda-3",
+      "engine": "skyactiv-g",
+      "gearbox": "mazda-6at",
+      "traits": ["direct_injection", "at"],
+      "since": 2013
+    },
+    {
+      "id": "lr-discovery-sport-ingenium",
+      "brand": "Land Rover",
+      "model": "Discovery Sport",
+      "generation": "lr-discovery-sport",
+      "engine": "lr-ingenium",
+      "gearbox": "lr-zf8hp",
+      "traits": ["turbo", "direct_injection", "diesel", "at", "awd"],
+      "since": 2014
+    },
+    {
+      "id": "lr-velar-ingenium",
+      "brand": "Land Rover",
+      "model": "Velar",
+      "generation": "lr-velar",
+      "engine": "lr-ingenium",
+      "gearbox": "lr-zf8hp",
+      "suspension": "lr-air",
+      "traits": ["turbo", "direct_injection", "diesel", "at", "awd", "air_suspension"],
+      "since": 2017
+    },
+    {
+      "id": "lr-evoque-ingenium",
+      "brand": "Land Rover",
+      "model": "Evoque",
+      "generation": "lr-evoque",
+      "engine": "lr-ingenium",
+      "gearbox": "lr-zf8hp",
+      "traits": ["turbo", "direct_injection", "diesel", "at", "awd"],
+      "since": 2011
+    },
+    {
+      "id": "lr-rr-sport-ingenium",
+      "brand": "Land Rover",
+      "model": "Range Rover Sport",
+      "generation": "lr-rr-sport",
+      "engine": "lr-ingenium",
+      "gearbox": "lr-zf8hp",
+      "suspension": "lr-air",
+      "traits": ["turbo", "direct_injection", "diesel", "at", "awd", "air_suspension"],
+      "since": 2013
+    },
+    {
+      "id": "lr-range-rover-ingenium",
+      "brand": "Land Rover",
+      "model": "Range Rover",
+      "generation": "lr-range-rover",
+      "engine": "lr-ingenium",
+      "gearbox": "lr-zf8hp",
+      "suspension": "lr-air",
+      "traits": ["turbo", "direct_injection", "diesel", "at", "awd", "air_suspension"],
+      "since": 2012
+    },
+    {
+      "id": "subaru-forester-fb",
+      "brand": "Subaru",
+      "model": "Forester",
+      "generation": "subaru-forester",
+      "engine": "subaru-fb",
+      "gearbox": "subaru-cvt",
+      "traits": ["awd", "cvt"],
+      "since": 2018
+    },
+    {
+      "id": "subaru-outback-fb",
+      "brand": "Subaru",
+      "model": "Outback",
+      "generation": "subaru-outback",
+      "engine": "subaru-fb",
+      "gearbox": "subaru-cvt",
+      "traits": ["awd", "cvt"],
+      "since": 2014
+    },
+    {
+      "id": "subaru-xv-fb",
+      "brand": "Subaru",
+      "model": "XV",
+      "generation": "subaru-xv",
+      "engine": "subaru-fb",
+      "gearbox": "subaru-cvt",
+      "traits": ["awd", "cvt"],
+      "since": 2017
+    },
+    {
+      "id": "honda-crv-15t",
+      "brand": "Honda",
+      "model": "CR-V",
+      "generation": "honda-crv",
+      "engine": "honda-15t",
+      "traits": ["turbo", "direct_injection"],
+      "since": 2016
+    },
+    {
+      "id": "honda-accord-15t",
+      "brand": "Honda",
+      "model": "Accord",
+      "generation": "honda-accord",
+      "engine": "honda-15t",
+      "traits": ["turbo", "direct_injection"],
+      "since": 2017
+    },
+    {
+      "id": "honda-accord-k24",
+      "brand": "Honda",
+      "model": "Accord",
+      "generation": "honda-accord",
+      "engine": "honda-k24",
+      "traits": ["at"],
+      "since": 2012,
+      "until": 2017
+    },
+    {
+      "id": "genesis-gv70",
+      "brand": "Genesis",
+      "model": "GV70",
+      "generation": "genesis-gv70",
+      "traits": ["turbo", "at", "awd"],
+      "since": 2021
+    },
+    {
+      "id": "genesis-gv80",
+      "brand": "Genesis",
+      "model": "GV80",
+      "generation": "genesis-gv80",
+      "traits": ["turbo", "at", "awd"],
+      "since": 2020
+    },
+    {
+      "id": "genesis-g70",
+      "brand": "Genesis",
+      "model": "G70",
+      "generation": "genesis-g70",
+      "traits": ["turbo", "at", "awd"],
+      "since": 2017
+    }
+  ],
+  "cards": [
+    {
+      "id": "volvo-drive-e-timing-belt",
+      "kind": "maintenance",
+      "title": "Volvo Drive-E: ремень ГРМ к 90–120 тыс. км",
+      "system": "Двигатель",
+      "check": "Уточните, менялся ли ремень ГРМ с роликами, и попросите осмотреть ремень, натяжитель и следы масла на защитном кожухе.",
+      "topic": "timing-belt",
+      "rules": [
+        {
+          "aggregates": ["volvo-drive-e"],
+          "fromKm": 70000,
+          "untilKm": 130000,
+          "intervalKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "volvo-drive-e-egr-cooler",
+      "kind": "weak_point",
+      "title": "Volvo Drive-E: охладитель EGR и утечки антифриза",
+      "system": "Охлаждение",
+      "check": "Попросите проверить охладитель EGR и патрубки на подтёки антифриза, а также считать коды по системе рециркуляции выхлопных газов.",
+      "rules": [
+        {
+          "aggregates": ["volvo-drive-e"],
+          "fromKm": 60000,
+          "untilKm": 140000
+        }
+      ]
+    },
+    {
+      "id": "volvo-drive-e-pcv",
+      "kind": "weak_point",
+      "title": "Volvo Drive-E: маслоотделитель PCV и расход масла",
+      "system": "Двигатель",
+      "check": "Спросите о состоянии маслоотделителя и вентиляции картера, попросите оценить расход масла и наличие дыма из маслозаливной горловины.",
+      "rules": [
+        {
+          "aggregates": ["volvo-drive-e"],
+          "fromKm": 60000,
+          "untilKm": 120000
+        }
+      ]
+    },
+    {
+      "id": "volvo-aisin-8at-fluid",
+      "kind": "maintenance",
+      "title": "Volvo Aisin TG-81SC: масло АКПП к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Уточните регламент и способ замены масла, попросите проверить цвет жидкости, адаптации коробки и отсутствие рывков при переключениях.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["aisin-tg81sc"],
+          "fromKm": 40000,
+          "untilKm": 70000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "volvo-haldex-oil",
+      "kind": "maintenance",
+      "title": "Volvo Haldex AWD: масло и фильтр муфты к 40–60 тыс.",
+      "system": "Полный привод",
+      "check": "Попросите заменить масло и фильтр муфты Haldex, проверить насос и сетку, а также отсутствие ошибок по полному приводу.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "aggregates": ["volvo-haldex"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "mazda-skyactiv-intake-valves",
+      "kind": "weak_point",
+      "title": "Mazda SkyActiv-G: нагар на впускных клапанах",
+      "system": "Впуск",
+      "check": "Попросите оценить отложения на клапанах и работу заслонок, а также проверить ровность холостого хода и коррекции топлива.",
+      "topic": "intake-carbon",
+      "rules": [
+        {
+          "aggregates": ["skyactiv-g", "skyactiv-25t"],
+          "fromKm": 50000,
+          "untilKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "mazda-belt-tensioner",
+      "kind": "maintenance",
+      "title": "Mazda SkyActiv-G: ремень навесного и натяжитель",
+      "system": "Двигатель",
+      "check": "Попросите проверить ремень навесного оборудования, натяжитель и ролики, а также наличие постороннего шума при холодном запуске.",
+      "topic": "accessory-belt",
+      "rules": [
+        {
+          "aggregates": ["skyactiv-g", "skyactiv-25t"],
+          "fromKm": 60000,
+          "untilKm": 100000,
+          "intervalKm": 80000
+        }
+      ]
+    },
+    {
+      "id": "mazda-6at-fluid",
+      "kind": "maintenance",
+      "title": "Mazda FW6A-EL: масло АКПП к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Уточните, выполнялась ли замена ATF, попросите проверить уровень и цвет жидкости, а также плавность переключений под нагрузкой.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["mazda-6at"],
+          "fromKm": 40000,
+          "untilKm": 70000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "mazda-25t-turbo",
+      "kind": "weak_point",
+      "title": "Mazda 2.5T: турбина, масло и контуры охлаждения",
+      "system": "Двигатель",
+      "check": "Попросите проверить состояние масла, отсутствие следов антифриза в масле, работу турбины и отсутствие ошибок по наддуву.",
+      "topic": "turbo-boost",
+      "rules": [
+        {
+          "aggregates": ["skyactiv-25t"],
+          "fromKm": 50000,
+          "untilKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "lr-ingenium-timing-chain",
+      "kind": "weak_point",
+      "title": "Land Rover Ingenium: цепь ГРМ и растяжение к 80–120 тыс.",
+      "system": "Двигатель",
+      "check": "Попросите оценить шум привода ГРМ на холодном пуске и уточнить историю замены цепи, натяжителя и маслосъёмных колпачков.",
+      "topic": "timing-chain",
+      "rules": [
+        {
+          "aggregates": ["lr-ingenium"],
+          "fromKm": 70000,
+          "untilKm": 130000
+        }
+      ]
+    },
+    {
+      "id": "lr-ingenium-dpf-oil",
+      "kind": "weak_point",
+      "title": "Ingenium 2.0D: разжижение масла и DPF в городе",
+      "system": "Двигатель",
+      "check": "Попросите проверить уровень и состояние масла на запах топлива, историю регенераций DPF и долю коротких поездок в эксплуатации.",
+      "topic": "dpf-egr",
+      "rules": [
+        {
+          "aggregates": ["lr-ingenium"],
+          "fromKm": 40000,
+          "untilKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "lr-zf8hp-fluid",
+      "kind": "maintenance",
+      "title": "Land Rover ZF 8HP: масло АКПП к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Уточните, менялось ли масло в поддоне с фильтром, попросите проверить уровень, адаптации и отсутствие рывков при переключениях.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["lr-zf8hp"],
+          "fromKm": 40000,
+          "untilKm": 70000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "lr-air-suspension",
+      "kind": "weak_point",
+      "title": "Land Rover: пневмоподвеска, компрессор и датчики",
+      "system": "Подвеска",
+      "check": "Спросите о состоянии компрессора, ресивера и баллонов, попросите считать ошибки по высоте кузова и проверить утечки после стоянки.",
+      "topic": "air-suspension",
+      "rules": [
+        {
+          "aggregates": ["lr-air"],
+          "fromKm": 50000,
+          "untilKm": 120000
+        }
+      ]
+    },
+    {
+      "id": "lr-ingenium-coolant",
+      "kind": "weak_point",
+      "title": "Ingenium: патрубки и утечки охлаждающей жидкости",
+      "system": "Охлаждение",
+      "check": "Попросите осмотреть патрубки, помпу и теплообменники на подтёки, проверить уровень антифриза и отсутствие ошибок по температуре.",
+      "topic": "coolant-radiators",
+      "rules": [
+        {
+          "aggregates": ["lr-ingenium"],
+          "fromKm": 60000,
+          "untilKm": 120000
+        }
+      ]
+    },
+    {
+      "id": "subaru-fb-oil-seepage",
+      "kind": "weak_point",
+      "title": "Subaru FB20/FB25: течи масла и камеры распредвалов",
+      "system": "Двигатель",
+      "check": "Попросите осмотреть двигатель снизу на течи масла, проверить герметичность камер распредвалов и оценить расход масла на 1000 км.",
+      "rules": [
+        {
+          "aggregates": ["subaru-fb"],
+          "fromKm": 50000,
+          "untilKm": 110000
+        }
+      ]
+    },
+    {
+      "id": "subaru-cvt-fluid",
+      "kind": "maintenance",
+      "title": "Subaru Lineartronic CVT: масло к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Уточните регламент замены жидкости Lineartronic, попросите проверить цвет и уровень масла, а также отсутствие ошибок по вариатору.",
+      "topic": "cvt-fluid",
+      "rules": [
+        {
+          "aggregates": ["subaru-cvt"],
+          "fromKm": 40000,
+          "untilKm": 70000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "subaru-cvt-behavior",
+      "kind": "weak_point",
+      "title": "Subaru CVT: перегрев, толчки и состояние жидкости",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить состояние жидкости и радиатор охлаждения CVT, оценить толчки при трогании и работу в пробках после прогрева.",
+      "rules": [
+        {
+          "aggregates": ["subaru-cvt"],
+          "fromKm": 60000,
+          "untilKm": 120000
+        }
+      ]
+    },
+    {
+      "id": "honda-15t-oil-dilution",
+      "kind": "weak_point",
+      "title": "Honda 1.5T: разжижение масла и короткие поездки",
+      "system": "Двигатель",
+      "check": "Попросите проверить уровень масла и его запах на топливо, оценить преобладание коротких поездок и работу термостата в холодный сезон.",
+      "rules": [
+        {
+          "aggregates": ["honda-15t"],
+          "fromKm": 30000,
+          "untilKm": 80000
+        }
+      ]
+    },
+    {
+      "id": "honda-15t-spark-intake",
+      "kind": "maintenance",
+      "title": "Honda 1.5T: свечи и нагар на клапанах к 40–60 тыс.",
+      "system": "Зажигание",
+      "check": "Попросите проверить свечи, зазоры и состояние впускных клапанов, а также оценить пропуски и коррекции топлива на холостом ходу.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "aggregates": ["honda-15t"],
+          "fromKm": 40000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "honda-k24-valve-clearance",
+      "kind": "maintenance",
+      "title": "Honda K24: регулировка клапанов к 45–90 тыс. км",
+      "system": "Двигатель",
+      "check": "Уточните, выполнялась ли регулировка тепловых зазоров клапанов, попросите проверить стук на холодном запуске и состояние крышки ГБЦ.",
+      "topic": "valve-clearance",
+      "rules": [
+        {
+          "aggregates": ["honda-k24"],
+          "fromKm": 45000,
+          "untilKm": 95000,
+          "intervalKm": 90000
+        }
+      ]
+    },
+    {
+      "id": "genesis-atf-transfer",
+      "kind": "maintenance",
+      "title": "Genesis GV70/GV80: масло АКПП и раздатки к 50–60 тыс.",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить состояние масла в АКПП и раздаточной коробке, уровень жидкостей и отсутствие толчков при переключениях.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "brands": ["Genesis", "Дженезис"],
+          "fromKm": 40000,
+          "untilKm": 70000,
+          "intervalKm": 55000
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+The English and Russian models come from [Tesseract tessdata_fast at 8741641](https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd), distributed under the accompanying Apache 2.0 license. The upstream `.traineddata` files are compressed with `gzip -n -9` for on-demand delivery to the browser.

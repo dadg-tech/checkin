@@ -1,0 +1,29 @@
+rest_command:
+  checkin_odometer:
+    url: !secret checkin_odometer_url
+    method: post
+    headers:
+      Authorization: !secret checkin_odometer_auth
+      Idempotency-Key: "ha-{{ day }}-{{ km }}"
+    content_type: "application/json"
+    payload: '{"odometerKm":"{{ km | int }}","date":"{{ day }}"}'
+
+automation:
+  - alias: "Чек-ин. Пробег после поездки"
+    triggers:
+      - trigger: state
+        entity_id: sensor.car_odometer
+        to: null
+        for: "00:05:00"
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state is not none
+             and trigger.to_state.attributes.get('unit_of_measurement') == 'km'
+             and is_number(trigger.to_state.state)
+             and 0 < trigger.to_state.state | int(0) <= 9999999 }}
+    actions:
+      - action: rest_command.checkin_odometer
+        data:
+          km: "{{ trigger.to_state.state | int }}"
+          day: "{{ as_local(trigger.to_state.last_changed).date().isoformat() }}"

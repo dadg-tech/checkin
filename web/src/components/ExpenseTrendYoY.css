@@ -1,0 +1,155 @@
+.expenses-yoy-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.expenses-yoy-toggle[aria-pressed="true"] {
+  color: var(--tint);
+  background: var(--tint-soft);
+  border-color: color-mix(in srgb, var(--tint) 32%, transparent);
+  font-weight: var(--weight-semibold);
+}
+
+.expenses-yoy-hint {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.expenses-yoy-retry {
+  padding-block: 4px;
+  font-weight: var(--weight-semibold);
+  color: var(--tint);
+  background: var(--tint-soft);
+  border-color: transparent;
+}
+
+.expenses-yoy-month-delta {
+  flex: 1 1 100%;
+  color: var(--ink-secondary);
+  font-size: var(--text-meta);
+  line-height: 1.35;
+}
+
+.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark {
+  gap: 3px;
+}
+
+.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark > span {
+  width: min(34%, 26px);
+}
+
+.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous {
+  background: color-mix(in srgb, var(--label-2) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label-2) 36%, transparent);
+}
+
+.expenses-trend-plot .expenses-trend-mark > .expenses-trend-bar[data-partial="true"] {
+  opacity: 0.62;
+}
+
+.expenses-trend-plot .expenses-trend-mark > .expenses-trend-bar[data-negative="true"],
+.expenses-trend-plot [aria-pressed="true"] .expenses-trend-mark > .expenses-trend-bar[data-negative="true"] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--red) 45%, var(--fill)) 0 5px,
+    color-mix(in srgb, var(--red) 18%, var(--fill)) 5px 10px
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 44%, transparent);
+}
+
+.expenses-trend-plot .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous[data-negative="true"],
+.expenses-trend-plot [aria-pressed="true"] .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous[data-negative="true"] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--red) 30%, transparent) 0 4px,
+    transparent 4px 8px
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 40%, transparent);
+}
+
+.expenses-trend-plot [aria-pressed="true"] .expenses-trend-mark.expenses-yoy-mark > .expenses-yoy-previous {
+  background: color-mix(in srgb, var(--label-2) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label-2) 42%, transparent);
+}
+
+.expenses-yoy-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--fill-2);
+  color: var(--ink-secondary);
+  font-size: var(--text-meta);
+  line-height: 1.35;
+}
+
+.expenses-yoy-summary-scope {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.expenses-yoy-summary-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.expenses-yoy-summary strong {
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.expenses-yoy-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+}
+
+.expenses-yoy-dot-current {
+  background: var(--tint);
+}
+
+.expenses-yoy-dot-previous {
+  background: color-mix(in srgb, var(--label-2) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--label-2) 46%, transparent);
+}
+
+.expenses-yoy-summary-delta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-inline-start: auto;
+  color: var(--label-2);
+}
+
+.expenses-yoy-summary-delta[data-trend="up"] strong {
+  color: var(--red);
+}
+
+.expenses-yoy-summary-delta[data-trend="down"] strong {
+  color: var(--green);
+}
+
+@media (hover: hover) {
+  .expenses-yoy-toggle:not([aria-pressed="true"]):hover {
+    color: var(--label);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expenses-yoy-mark > span {
+    transition: none;
+  }
+}

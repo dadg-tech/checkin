@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest a change to a garage workflow.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task using fictional vehicle and account details.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make that task easier?
+      description: Include the platform you use and any workaround you have tried.
+    validations:
+      required: true

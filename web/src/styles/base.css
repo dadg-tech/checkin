@@ -1,0 +1,219 @@
+@font-face {
+  font-family: Manrope;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/manrope-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Manrope;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../assets/manrope-cyrillic.woff2") format("woff2");
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  background: var(--outer-backdrop);
+  color: var(--label);
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Manrope, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
+}
+
+body {
+  overscroll-behavior: none;
+  background: var(--outer-backdrop);
+  color: var(--label);
+  line-height: var(--leading-body);
+  font-kerning: normal;
+}
+
+button,
+a,
+[role="button"],
+[role="tab"],
+label.btn-control {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Minimum 16px prevents iOS Safari auto-zoom on input focus */
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: max(16px, var(--text-body));
+  color: inherit;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, .empty-state-sub, .sheet-error-box, .toast-message {
+  text-wrap: pretty;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  button:active,
+  .btn-control:active,
+  .app-canvas,
+  .ios-sheet,
+  .toast-pill {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app-chrome[data-scrolled="true"],
+  .sheet-header[data-scrolled="true"],
+  .sheet-nav .sheet-nav-btn,
+  .sheet-nav .sheet-glass-btn,
+  .mini-app-tabs,
+  .mini-app-bar .chrome-add-btn,
+  .mini-app-bar .chrome-mic-btn,
+  .garage-modes,
+  .toast-pill,
+  .sheet-scrim {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .app-chrome[data-scrolled="true"],
+  .sheet-header[data-scrolled="true"],
+  .sheet-nav .sheet-nav-btn,
+  .sheet-nav .sheet-glass-btn,
+  .mini-app-tabs {
+    background: var(--card-bg) !important;
+  }
+
+  .mini-app-bar .chrome-add-btn,
+  .sheet-nav .sheet-glass-btn.sheet-glass-primary {
+    background: var(--action) !important;
+  }
+
+  .mini-app-bar .chrome-mic-btn {
+    background: var(--card-bg) !important;
+  }
+
+  .toast-pill {
+    background: var(--surface-elevated) !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  :root[data-theme="dark"] {
+    --sep: light-dark(#969da8, #858994);
+    --label-2: var(--label);
+    --label-3: var(--label);
+    --card-border: var(--sep);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-scroll,
+  .sheet-body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sep) transparent;
+  }
+
+  .app-scroll::-webkit-scrollbar,
+  .sheet-body::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .app-scroll::-webkit-scrollbar-track,
+  .sheet-body::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .app-scroll::-webkit-scrollbar-thumb,
+  .sheet-body::-webkit-scrollbar-thumb {
+    background: var(--sep);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  .app-scroll::-webkit-scrollbar-thumb:hover,
+  .sheet-body::-webkit-scrollbar-thumb:hover {
+    background: var(--label-3);
+    background-clip: content-box;
+  }
+}
+
+@media (forced-colors: active) {
+  button, .btn-control, input, select, textarea {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+
+  [aria-selected="true"], [aria-pressed="true"], [aria-current="page"] {
+    color: Highlight;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+
+  :focus-visible {
+    outline: 3px solid Highlight !important;
+    outline-offset: -3px !important;
+  }
+}

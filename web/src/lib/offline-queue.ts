@@ -1,0 +1,565 @@
+import {
+  ApiError,
+  createCarApi,
+  getErrorMessage,
+  isRetryableWriteError,
+  NetworkError,
+} from "./api.ts";
+import { OfflineStorageUnavailableError } from "./offline-storage-error.ts";
+import {
+  markOperationFailed,
+  markOperationRetry,
+  markOperationSynced,
+  parseOfflineOperation,
+  pendingState,
+  resetOperationForRetry,
+  safeParseOfflineOperation,
+  type NewOfflineOperation,
+  type OfflineOperation,
+  type OfflineQueuePayload,
+} from "./offline-queue-model.ts";
+
+export const OFFLINE_QUEUE_DB_NAME = "checkin-offline-queue";
+const DB_VERSION = 1;
+const STORE = "operations";
+export const SYNCED_RETENTION_MS = 24 * 60 * 60_000;
+export const SYNCED_MAX_RECORDS = 30;
+
+export interface OfflineQueueStorage {
+  list(): Promise<OfflineOperation[]>;
+  add(operation: NewOfflineOperation): Promise<OfflineOperation>;
+  update(operation: OfflineOperation): Promise<void>;
+  remove(seq: number): Promise<void>;
+  clearUser(userId: number): Promise<void>;
+  clearAll(): Promise<void>;
+}
+
+function clone<T>(value: T): T {
+  if (typeof structuredClone === "function") return structuredClone(value);
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+export class MemoryOfflineQueueStorage implements OfflineQueueStorage {
+  private records = new Map<number, OfflineOperation>();
+  private nextSeq = 1;
+
+  async list(): Promise<OfflineOperation[]> {
+    return Array.from(this.records.values())
+      .sort((a, b) => a.seq - b.seq)
+      .map(clone);
+  }
+
+  async add(operation: NewOfflineOperation): Promise<OfflineOperation> {
+    const seq = this.nextSeq;
+    const parsed = parseOfflineOperation({ ...operation, seq });
+    if (Array.from(this.records.values()).some((record) => record.id === parsed.id)) {
+      throw new Error("duplicate offline operation id");
+    }
+    this.nextSeq++;
+    this.records.set(seq, clone(parsed));
+    return clone(parsed);
+  }
+
+  async update(operation: OfflineOperation): Promise<void> {
+    const parsed = parseOfflineOperation(operation);
+    if (!this.records.has(parsed.seq)) throw new Error("offline operation not found");
+    this.records.set(parsed.seq, clone(parsed));
+  }
+
+  async remove(seq: number): Promise<void> {
+    this.records.delete(seq);
+  }
+
+  async clearUser(userId: number): Promise<void> {
+    for (const [seq, record] of this.records) {
+      if (record.userId === userId) this.records.delete(seq);
+    }
+  }
+
+  async clearAll(): Promise<void> {
+    this.records.clear();
+  }
+}
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
+  });
+}
+
+function transactionDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("IndexedDB transaction failed"));
+    tx.onabort = () => reject(tx.error ?? new Error("IndexedDB transaction aborted"));
+  });
+}
+
+const openDatabases = new Set<IDBDatabase>();
+
+function trackDatabase(db: IDBDatabase): IDBDatabase {
+  openDatabases.add(db);
+  db.onclose = () => openDatabases.delete(db);
+  db.onversionchange = () => {
+    openDatabases.delete(db);
+    db.close();
+  };
+  return db;
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") {
+    return Promise.reject(new Error("IndexedDB is unavailable"));
+  }
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(OFFLINE_QUEUE_DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) {
+        const store = db.createObjectStore(STORE, { keyPath: "seq", autoIncrement: true });
+        store.createIndex("id", "id", { unique: true });
+        store.createIndex("userId", "userId", { unique: false });
+      }
+    };
+    request.onsuccess = () => resolve(trackDatabase(request.result));
+    request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
+    request.onblocked = () => reject(new Error("IndexedDB open blocked"));
+  });
+}
+
+export class IndexedDbOfflineQueueStorage implements OfflineQueueStorage {
+  private db: Promise<IDBDatabase> | null = null;
+  private readonly databaseName: string;
+
+  constructor(databaseName = OFFLINE_QUEUE_DB_NAME) {
+    this.databaseName = databaseName;
+  }
+
+  private open(): Promise<IDBDatabase> {
+    if (this.databaseName === OFFLINE_QUEUE_DB_NAME) {
+      if (!this.db) {
+        this.db = openDatabase().catch((error) => {
+          this.db = null;
+          throw error;
+        });
+      }
+      return this.db;
+    }
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(this.databaseName, DB_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE)) {
+          const store = db.createObjectStore(STORE, { keyPath: "seq", autoIncrement: true });
+          store.createIndex("id", "id", { unique: true });
+          store.createIndex("userId", "userId", { unique: false });
+        }
+      };
+      request.onsuccess = () => resolve(trackDatabase(request.result));
+      request.onerror = () => reject(request.error ?? new Error("IndexedDB open failed"));
+    });
+  }
+
+  private async openDurably(): Promise<IDBDatabase> {
+    try {
+      return await this.open();
+    } catch (error) {
+      if (error instanceof OfflineStorageUnavailableError) throw error;
+      throw new OfflineStorageUnavailableError();
+    }
+  }
+
+  async list(): Promise<OfflineOperation[]> {
+    const db = await this.open();
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const records = await requestResult(store.getAll());
+    const valid: OfflineOperation[] = [];
+    for (const raw of records) {
+      const parsed = safeParseOfflineOperation(raw);
+      if (parsed.success) {
+        valid.push(parsed.data);
+      } else if (raw && typeof raw === "object" && typeof (raw as { seq?: unknown }).seq === "number") {
+        // Corrupt records never enter the queue surface.
+        store.delete((raw as { seq: number }).seq);
+      }
+    }
+    await transactionDone(tx);
+    return valid.sort((a, b) => a.seq - b.seq);
+  }
+
+  async add(operation: NewOfflineOperation): Promise<OfflineOperation> {
+    // Validate before touching the database so corrupt input is never stored.
+    parseOfflineOperation({ ...operation, seq: 1 });
+    const db = await this.openDurably();
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const key = await requestResult(store.add(clone(operation)));
+    await transactionDone(tx);
+    return parseOfflineOperation({ ...operation, seq: Number(key) });
+  }
+
+  async update(operation: OfflineOperation): Promise<void> {
+    const parsed = parseOfflineOperation(operation);
+    const db = await this.open();
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).put(clone(parsed));
+    await transactionDone(tx);
+  }
+
+  async remove(seq: number): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).delete(seq);
+    await transactionDone(tx);
+  }
+
+  async clearUser(userId: number): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    const records = await requestResult(store.getAll());
+    for (const raw of records) {
+      if (raw && typeof raw === "object" && (raw as { userId?: unknown }).userId === userId &&
+          typeof (raw as { seq?: unknown }).seq === "number") {
+        store.delete((raw as { seq: number }).seq);
+      }
+    }
+    await transactionDone(tx);
+  }
+
+  async clearAll(): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORE, "readwrite");
+    tx.objectStore(STORE).clear();
+    await transactionDone(tx);
+  }
+}
+
+class UnavailableOfflineQueueStorage implements OfflineQueueStorage {
+  async list(): Promise<OfflineOperation[]> {
+    return [];
+  }
+
+  async add(): Promise<OfflineOperation> {
+    throw new OfflineStorageUnavailableError();
+  }
+
+  async update(): Promise<void> {
+    throw new OfflineStorageUnavailableError();
+  }
+
+  async remove(): Promise<void> {
+    throw new OfflineStorageUnavailableError();
+  }
+
+  async clearUser(): Promise<void> {
+    throw new OfflineStorageUnavailableError();
+  }
+
+  async clearAll(): Promise<void> {
+    throw new OfflineStorageUnavailableError();
+  }
+}
+
+export function createOfflineQueueStorage(): OfflineQueueStorage {
+  if (typeof indexedDB !== "undefined") return new IndexedDbOfflineQueueStorage();
+  return new UnavailableOfflineQueueStorage();
+}
+
+/** A new account on the device never inherits pending writes from an earlier one. */
+export async function clearOfflineQueueExceptUser(userId: number): Promise<void> {
+  try {
+    const storage = createOfflineQueueStorage();
+    const operations = await storage.list();
+    await Promise.all(
+      operations.filter((operation) => operation.userId !== userId).map((operation) => storage.remove(operation.seq)),
+    );
+  } catch {
+    // Account scoping in the engine still prevents sending another user's queue.
+  }
+}
+
+/** Account departure clears queued writes; callers fire-and-forget this. */
+export function deleteOfflineQueueDatabase(): Promise<void> {
+  if (typeof indexedDB === "undefined") return Promise.resolve();
+  for (const db of openDatabases) {
+    try {
+      db.close();
+    } catch {
+      // A closing connection must not block account cleanup.
+    }
+  }
+  openDatabases.clear();
+  return new Promise((resolve) => {
+    try {
+      const request = indexedDB.deleteDatabase(OFFLINE_QUEUE_DB_NAME);
+      request.onsuccess = () => resolve();
+      request.onerror = () => resolve();
+      request.onblocked = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export type QueueFailure =
+  | { retryable: true; message: string }
+  | { retryable: false; code: string; message: string; httpStatus?: number };
+
+export function classifyQueueError(error: unknown): QueueFailure {
+  if (error instanceof NetworkError) {
+    return { retryable: true, message: error.message || "Нет связи с сервером." };
+  }
+  if (error instanceof ApiError) {
+    if (isRetryableWriteError(error)) {
+      return { retryable: true, message: error.message || getErrorMessage(error) };
+    }
+    if (error.status === 401) {
+      return {
+        retryable: false,
+        code: error.code || "unauthorized",
+        message: "Сессия истекла. Войдите снова — после входа очередь отправится.",
+        httpStatus: 401,
+      };
+    }
+    return {
+      retryable: false,
+      code: error.code || `http_${error.status}`,
+      message: error.message || getErrorMessage(error),
+      httpStatus: error.status,
+    };
+  }
+  return {
+    retryable: false,
+    code: "unknown_error",
+    message: error instanceof Error && error.message
+      ? error.message
+      : "Не удалось отправить запись.",
+  };
+}
+
+export interface QueueSendResult {
+  resultId?: number;
+}
+
+export async function sendOfflineOperation(operation: OfflineOperation): Promise<QueueSendResult> {
+  const carApi = createCarApi(operation.carId);
+  const { payload } = operation;
+  switch (payload.kind) {
+    case "fuel":
+    case "expense": {
+      const saved = await carApi.createExpense(payload.body, operation.id);
+      return { resultId: saved.id };
+    }
+    case "odometer": {
+      const saved = await carApi.createOdometer(payload.body, operation.id);
+      return { resultId: saved.reading.id };
+    }
+    case "symptom": {
+      const saved = await carApi.createSymptom({
+        note: payload.note,
+        date: payload.date,
+        zones: payload.zones,
+        ...(payload.odometerKm !== null ? { odometerKm: payload.odometerKm } : {}),
+      }, operation.id);
+      return { resultId: saved.id };
+    }
+  }
+}
+
+export interface EnqueueOperationInput {
+  id: string;
+  carId: number;
+  carName: string;
+  date: string;
+  payload: OfflineQueuePayload;
+  attempts?: number;
+  nextAttemptAt?: number;
+  lastError?: string;
+}
+
+export interface OfflineQueueEngineOptions {
+  storage: OfflineQueueStorage;
+  userId: number;
+  send?: (operation: OfflineOperation) => Promise<QueueSendResult | void>;
+  now?: () => number;
+  random?: () => number;
+  onSynced?: (operation: OfflineOperation) => void | Promise<void>;
+  onChange?: (operations: OfflineOperation[]) => void;
+  onActiveChange?: (active: ReadonlySet<number>) => void;
+}
+
+export class OfflineQueueEngine {
+  private readonly options: OfflineQueueEngineOptions;
+  private readonly storage: OfflineQueueStorage;
+  private readonly userId: number;
+  private readonly send: (operation: OfflineOperation) => Promise<QueueSendResult | void>;
+  private readonly now: () => number;
+  private readonly random: () => number;
+  private drainPromise: Promise<void> | null = null;
+  private readonly active = new Set<number>();
+
+  constructor(options: OfflineQueueEngineOptions) {
+    this.options = options;
+    this.storage = options.storage;
+    this.userId = options.userId;
+    this.send = options.send ?? sendOfflineOperation;
+    this.now = options.now ?? Date.now;
+    this.random = options.random ?? Math.random;
+  }
+
+  list(): Promise<OfflineOperation[]> {
+    return this.storage.list().then((records) => this.scope(records));
+  }
+
+  private scope(records: OfflineOperation[]): OfflineOperation[] {
+    return records
+      .filter((record) => record.userId === this.userId)
+      .sort((a, b) => a.seq - b.seq);
+  }
+
+  private async emit(): Promise<void> {
+    const operations = await this.list();
+    this.options.onChange?.(operations);
+  }
+
+  private setActive(seq: number, active: boolean): void {
+    if (active) this.active.add(seq);
+    else this.active.delete(seq);
+    this.options.onActiveChange?.(new Set(this.active));
+  }
+
+  async enqueue(input: EnqueueOperationInput): Promise<OfflineOperation> {
+    const now = this.now();
+    const operation: NewOfflineOperation = {
+      id: input.id,
+      userId: this.userId,
+      carId: input.carId,
+      carName: input.carName,
+      createdAt: now,
+      date: input.date,
+      payload: input.payload,
+      state: pendingState(now, {
+        attempts: input.attempts,
+        nextAttemptAt: input.nextAttemptAt,
+        lastError: input.lastError,
+      }),
+    };
+    const added = await this.storage.add(operation);
+    await this.emit();
+    return added;
+  }
+
+  async retry(seq: number): Promise<OfflineOperation | null> {
+    const operation = (await this.list()).find((item) => item.seq === seq);
+    if (!operation || operation.state.status !== "failed") return null;
+    const updated = resetOperationForRetry(operation, this.now());
+    await this.storage.update(updated);
+    await this.emit();
+    return updated;
+  }
+
+  /** Re-arm failures caused by an expired session once, on a fresh sign-in mount. */
+  async requeueUnauthorized(): Promise<number> {
+    const now = this.now();
+    const unauthorized = (await this.list()).filter(
+      (operation) => operation.state.status === "failed" &&
+        (operation.state.httpStatus === 401 || operation.state.code === "unauthorized"),
+    );
+    for (const operation of unauthorized) {
+      await this.storage.update(resetOperationForRetry(operation, now));
+    }
+    if (unauthorized.length > 0) await this.emit();
+    return unauthorized.length;
+  }
+
+  async remove(seq: number): Promise<boolean> {
+    if (this.active.has(seq)) return false;
+    const operation = (await this.list()).find((item) => item.seq === seq);
+    if (!operation) return false;
+    await this.storage.remove(seq);
+    await this.emit();
+    return true;
+  }
+
+  async pruneSynced(): Promise<number> {
+    const now = this.now();
+    const synced = (await this.list())
+      .filter((operation) => operation.state.status === "synced")
+      .sort((a, b) => {
+        const left = a.state.status === "synced" ? a.state.syncedAt : 0;
+        const right = b.state.status === "synced" ? b.state.syncedAt : 0;
+        return right - left || b.seq - a.seq;
+      });
+    const expired = synced.filter((operation, index) => {
+      if (index >= SYNCED_MAX_RECORDS) return true;
+      return operation.state.status === "synced" && now - operation.state.syncedAt > SYNCED_RETENTION_MS;
+    });
+    for (const operation of expired) await this.storage.remove(operation.seq);
+    if (expired.length > 0) await this.emit();
+    return expired.length;
+  }
+
+  drain(options: { force?: boolean } = {}): Promise<void> {
+    if (this.drainPromise) return this.drainPromise;
+    const run = async () => {
+      const pending = (await this.list()).filter(
+        (operation): operation is OfflineOperation => operation.state.status === "pending",
+      );
+      const byCar = new Map<number, OfflineOperation[]>();
+      for (const operation of pending) {
+        const group = byCar.get(operation.carId) ?? [];
+        group.push(operation);
+        byCar.set(operation.carId, group);
+      }
+      try {
+        await Promise.all(Array.from(byCar.values()).map(async (operations) => {
+          for (const snapshot of operations) {
+            const operation = (await this.list()).find((item) => item.seq === snapshot.seq);
+            if (!operation || operation.state.status !== "pending" || this.active.has(operation.seq)) continue;
+            if (!options.force && operation.state.nextAttemptAt > this.now()) break;
+            this.setActive(operation.seq, true);
+            try {
+              let result: QueueSendResult | void;
+              try {
+                result = await this.send(operation);
+              } catch (error) {
+                const finishedAt = this.now();
+                const current = (await this.list()).find((item) => item.seq === operation.seq);
+                if (!current || current.state.status !== "pending") continue;
+                const failure = classifyQueueError(error);
+                if (failure.retryable) {
+                  await this.storage.update(
+                    markOperationRetry(current, finishedAt, this.random, failure.message),
+                  );
+                  break;
+                }
+                await this.storage.update(markOperationFailed(current, finishedAt, failure));
+                continue;
+              }
+              const current = (await this.list()).find((item) => item.seq === operation.seq);
+              if (!current) continue;
+              const synced = markOperationSynced(current, this.now(), result?.resultId);
+              await this.storage.update(synced);
+              try {
+                await this.options.onSynced?.(synced);
+              } catch {
+                // A UI refresh failure must not turn a committed write into a retry.
+              }
+            } finally {
+              this.setActive(operation.seq, false);
+            }
+          }
+        }));
+      } finally {
+        await this.emit();
+      }
+    };
+    this.drainPromise = run().finally(() => {
+      this.drainPromise = null;
+    });
+    return this.drainPromise;
+  }
+}

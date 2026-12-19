@@ -1,0 +1,53 @@
+import { Component, type ReactNode } from "react";
+import { reportClientError } from "../lib/error-tracker.ts";
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+}
+
+export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(): void {
+    reportClientError("render");
+  }
+
+  render(): ReactNode {
+    if (!this.state.hasError) {
+      return this.props.children;
+    }
+    return (
+      <div className="app-stage">
+        <div className="app-viewport">
+          <div className="app-canvas">
+            <main className="auth-screen">
+              <div className="auth-card" role="alert">
+                <div className="auth-brand">
+                  <h1 className="auth-title">Чек-ин</h1>
+                  <p className="auth-subtitle">
+                    Экран не смог обновиться из-за сбоя. Отчёт уже отправлен — нажмите «Обновить», ваши сохранённые записи на месте.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="auth-primary-btn"
+                  onClick={() => window.location.reload()}
+                >
+                  Обновить
+                </button>
+              </div>
+            </main>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}

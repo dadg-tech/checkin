@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildMasterBrief } from "./master-brief.ts";
+import type { RecurrenceMatch } from "./recurrence.ts";
+
+test("renders the car and only populated sections", () => {
+  assert.equal(buildMasterBrief({
+    carName: "Volvo V60", carSpec: "D4", symptoms: [], recurrences: [], parts: [],
+  }), "Volvo V60 · D4");
+});
+
+test("formats workshop details, caps symptoms and deduplicates recurring work", () => {
+  const match: RecurrenceMatch = {
+    logId: 5, title: "Замена стойки", doneDate: "2026-03-14", daysAgo: 100, odometerKm: null,
+    distanceSinceKm: null, amountKopecks: 10000, matchedBy: "zone",
+    activeWarranty: { title: "Стойка", endDate: "2027-03-14", endKm: 150000 },
+  };
+  const brief = buildMasterBrief({
+    carName: "Volvo V60", vin: "WBA12345678901234", plate: "А123ВС77", odometerKm: 115000,
+    symptoms: Array.from({ length: 9 }, (_, i) => ({
+      note: i === 0 ? "Стук\n№1, WBA12345678901234, A 123 BC 77, +7 (999) 123-45-67, 12 500 ₽" : `Стук\n№${i + 1}`, date: "2026-07-01", odometerKm: null,
+    })),
+    recurrences: [{ symptomNote: "Стук", matches: [match] }, { symptomNote: "Другой стук", matches: [match] }],
+    parts: [{ zone: "front", name: "Стойка", side: "left", manufacturer: "Sachs", sku: "123456" }],
+    stoUrl: "https://example.test/sto/#token",
+  });
+  assert.match(brief, /VIN: WBA••••••••••1234\nПробег: 115/);
+  assert.match(brief, /Жалобы \/ симптомы:\n• Стук №1/);
+  assert.doesNotMatch(brief, /№9|WBA12345678901234|A 123 BC 77|999|12 500/);
+  assert.equal(brief.match(/Замена стойки/g)?.length, 1);
+  assert.match(brief, /гарантия до 14 мар[а-я.]* 2027/);
+  assert.match(brief, /Стойка · слева · Sachs · 123456/);
+  assert.ok(brief.endsWith("Ссылка с деталями и медиа: https://example.test/sto/#token"));
+});

@@ -1,0 +1,916 @@
+{
+  "family": "nissan",
+  "label": "Nissan / Infiniti",
+  "brands": [
+    "Nissan",
+    "Ниссан",
+    "Infiniti",
+    "Инфинити"
+  ],
+  "hints": [
+    "X-Trail",
+    "T31",
+    "T32",
+    "Qashqai",
+    "J10",
+    "J11",
+    "Murano",
+    "Z51",
+    "Z52",
+    "Teana",
+    "J32",
+    "L33",
+    "Pathfinder",
+    "R52",
+    "Patrol",
+    "Y62",
+    "QX50",
+    "QX60",
+    "QX70",
+    "QX80",
+    "FX35",
+    "FX37",
+    "Q50",
+    "QR25DE",
+    "MR20DE",
+    "MR20DD",
+    "VQ35DE",
+    "VQ37VHR",
+    "VR30DDTT",
+    "VK56VD",
+    "JF011E",
+    "JF016E",
+    "JF017E",
+    "JR710E"
+  ],
+  "generations": [
+    {
+      "code": "xtrail-t31",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "aliases": ["T31", "X-Trail T31", "Икс-Трейл T31"],
+      "since": 2007,
+      "until": 2014,
+      "platform": "Nissan C"
+    },
+    {
+      "code": "xtrail-t32",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "aliases": ["T32", "X-Trail T32", "Икс-Трейл T32"],
+      "since": 2013,
+      "until": 2021,
+      "platform": "CMF"
+    },
+    {
+      "code": "qashqai-j10",
+      "brand": "Nissan",
+      "model": "Qashqai",
+      "aliases": ["J10", "Qashqai J10", "Кашкай J10"],
+      "since": 2007,
+      "until": 2013,
+      "platform": "Nissan C"
+    },
+    {
+      "code": "qashqai-j11",
+      "brand": "Nissan",
+      "model": "Qashqai",
+      "aliases": ["J11", "Qashqai J11", "Кашкай J11"],
+      "since": 2013,
+      "until": 2021,
+      "platform": "CMF"
+    },
+    {
+      "code": "murano-z51",
+      "brand": "Nissan",
+      "model": "Murano",
+      "aliases": ["Z51", "Murano Z51", "Мурано Z51"],
+      "since": 2008,
+      "until": 2014,
+      "platform": "Nissan D"
+    },
+    {
+      "code": "murano-z52",
+      "brand": "Nissan",
+      "model": "Murano",
+      "aliases": ["Z52", "Murano Z52", "Мурано Z52"],
+      "since": 2014,
+      "until": 2021,
+      "platform": "Nissan D"
+    },
+    {
+      "code": "teana-j32",
+      "brand": "Nissan",
+      "model": "Teana",
+      "aliases": ["J32", "Teana J32", "Теана J32"],
+      "since": 2008,
+      "until": 2014,
+      "platform": "Nissan D"
+    },
+    {
+      "code": "teana-l33",
+      "brand": "Nissan",
+      "model": "Teana",
+      "aliases": ["L33", "Teana L33", "Теана L33"],
+      "since": 2014,
+      "until": 2020,
+      "platform": "Nissan D"
+    },
+    {
+      "code": "pathfinder-r52",
+      "brand": "Nissan",
+      "model": "Pathfinder",
+      "aliases": ["R52", "Pathfinder R52", "Патфайндер R52"],
+      "since": 2013,
+      "until": 2020,
+      "platform": "Nissan D"
+    },
+    {
+      "code": "patrol-y62",
+      "brand": "Nissan",
+      "model": "Patrol",
+      "aliases": ["Y62", "Patrol Y62", "Патрол Y62"],
+      "since": 2010,
+      "until": 2025,
+      "platform": "Y62"
+    },
+    {
+      "code": "infiniti-qx50",
+      "brand": "Infiniti",
+      "model": "QX50",
+      "aliases": ["QX50", "QX 50"],
+      "since": 2013,
+      "until": 2025
+    },
+    {
+      "code": "infiniti-qx60",
+      "brand": "Infiniti",
+      "model": "QX60",
+      "aliases": ["QX60", "QX 60", "JX35"],
+      "since": 2013,
+      "until": 2025
+    },
+    {
+      "code": "infiniti-qx70",
+      "brand": "Infiniti",
+      "model": "QX70",
+      "aliases": ["QX70", "QX 70"],
+      "since": 2014,
+      "until": 2018
+    },
+    {
+      "code": "infiniti-fx35",
+      "brand": "Infiniti",
+      "model": "FX",
+      "aliases": ["FX35", "FX 35", "Infiniti FX"],
+      "since": 2008,
+      "until": 2012
+    },
+    {
+      "code": "infiniti-fx37",
+      "brand": "Infiniti",
+      "model": "FX",
+      "aliases": ["FX37", "FX 37", "Infiniti FX"],
+      "since": 2012,
+      "until": 2014
+    },
+    {
+      "code": "infiniti-q50",
+      "brand": "Infiniti",
+      "model": "Q50",
+      "aliases": ["Q50", "Q 50"],
+      "since": 2013,
+      "until": 2025
+    },
+    {
+      "code": "infiniti-qx80",
+      "brand": "Infiniti",
+      "model": "QX80",
+      "aliases": ["QX80", "QX 80", "QX56"],
+      "since": 2010,
+      "until": 2025
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "qr25de",
+      "kind": "engine",
+      "label": "2.5 QR25DE",
+      "aliases": ["QR25DE", "QR25"],
+      "traits": ["general"]
+    },
+    {
+      "id": "mr20de",
+      "kind": "engine",
+      "label": "2.0 MR20DE",
+      "aliases": ["MR20DE", "MR20"],
+      "traits": ["general"]
+    },
+    {
+      "id": "mr20dd",
+      "kind": "engine",
+      "label": "2.0 MR20DD",
+      "aliases": ["MR20DD"],
+      "traits": ["direct_injection"]
+    },
+    {
+      "id": "vq35de",
+      "kind": "engine",
+      "label": "3.5 VQ35DE V6",
+      "aliases": ["VQ35DE", "VQ35"],
+      "traits": ["general"]
+    },
+    {
+      "id": "vq37vhr",
+      "kind": "engine",
+      "label": "3.7 VQ37VHR V6",
+      "aliases": ["VQ37VHR", "VQ37"],
+      "traits": ["general"]
+    },
+    {
+      "id": "vr30ddtt",
+      "kind": "engine",
+      "label": "3.0 VR30DDTT V6 Twin Turbo",
+      "aliases": ["VR30DDTT", "VR30"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "vk56vd",
+      "kind": "engine",
+      "label": "5.6 VK56VD V8",
+      "aliases": ["VK56VD", "VK56"],
+      "traits": ["direct_injection"]
+    },
+    {
+      "id": "jatco-jf011e",
+      "kind": "gearbox",
+      "label": "Вариатор Jatco JF011E (RE0F10A)",
+      "aliases": ["JF011E", "RE0F10A", "CVT"],
+      "traits": ["cvt"]
+    },
+    {
+      "id": "jatco-jf016e",
+      "kind": "gearbox",
+      "label": "Вариатор Jatco JF016E (RE0F10D)",
+      "aliases": ["JF016E", "RE0F10D", "CVT"],
+      "traits": ["cvt"]
+    },
+    {
+      "id": "jatco-jf017e",
+      "kind": "gearbox",
+      "label": "Вариатор Jatco JF017E (RE0F10E)",
+      "aliases": ["JF017E", "RE0F10E", "CVT"],
+      "traits": ["cvt"]
+    },
+    {
+      "id": "jr710e",
+      "kind": "gearbox",
+      "label": "7AT Jatco JR710E",
+      "aliases": ["JR710E", "7AT"],
+      "traits": ["at"]
+    },
+    {
+      "id": "nissan-awd",
+      "kind": "drive",
+      "label": "Nissan AWD: муфта, раздатка и редукторы",
+      "aliases": ["AWD", "4WD", "4x4", "Полный привод"],
+      "traits": ["awd"]
+    }
+  ],
+  "configs": [
+    {
+      "id": "xtrail-t31-mr20de-cvt",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "generation": "xtrail-t31",
+      "engine": "mr20de",
+      "gearbox": "jatco-jf011e",
+      "traits": ["general", "cvt"],
+      "since": 2007,
+      "until": 2014
+    },
+    {
+      "id": "xtrail-t31-mr20de-cvt-awd",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "generation": "xtrail-t31",
+      "engine": "mr20de",
+      "gearbox": "jatco-jf011e",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2007,
+      "until": 2014
+    },
+    {
+      "id": "xtrail-t31-qr25de-cvt-awd",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "generation": "xtrail-t31",
+      "engine": "qr25de",
+      "gearbox": "jatco-jf011e",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2007,
+      "until": 2014
+    },
+    {
+      "id": "xtrail-t32-mr20dd-cvt",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "generation": "xtrail-t32",
+      "engine": "mr20dd",
+      "gearbox": "jatco-jf016e",
+      "traits": ["direct_injection", "cvt"],
+      "since": 2013,
+      "until": 2021
+    },
+    {
+      "id": "xtrail-t32-mr20dd-cvt-awd",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "generation": "xtrail-t32",
+      "engine": "mr20dd",
+      "gearbox": "jatco-jf016e",
+      "drive": "nissan-awd",
+      "traits": ["direct_injection", "cvt", "awd"],
+      "since": 2013,
+      "until": 2021
+    },
+    {
+      "id": "xtrail-t32-qr25de-cvt-awd",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "generation": "xtrail-t32",
+      "engine": "qr25de",
+      "gearbox": "jatco-jf016e",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2013,
+      "until": 2021
+    },
+    {
+      "id": "qashqai-j10-mr20de-cvt",
+      "brand": "Nissan",
+      "model": "Qashqai",
+      "generation": "qashqai-j10",
+      "engine": "mr20de",
+      "gearbox": "jatco-jf011e",
+      "traits": ["general", "cvt"],
+      "since": 2007,
+      "until": 2013
+    },
+    {
+      "id": "qashqai-j10-mr20de-cvt-awd",
+      "brand": "Nissan",
+      "model": "Qashqai",
+      "generation": "qashqai-j10",
+      "engine": "mr20de",
+      "gearbox": "jatco-jf011e",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2007,
+      "until": 2013
+    },
+    {
+      "id": "qashqai-j11-mr20dd-cvt",
+      "brand": "Nissan",
+      "model": "Qashqai",
+      "generation": "qashqai-j11",
+      "engine": "mr20dd",
+      "gearbox": "jatco-jf016e",
+      "traits": ["direct_injection", "cvt"],
+      "since": 2013,
+      "until": 2021
+    },
+    {
+      "id": "qashqai-j11-mr20dd-cvt-awd",
+      "brand": "Nissan",
+      "model": "Qashqai",
+      "generation": "qashqai-j11",
+      "engine": "mr20dd",
+      "gearbox": "jatco-jf016e",
+      "drive": "nissan-awd",
+      "traits": ["direct_injection", "cvt", "awd"],
+      "since": 2013,
+      "until": 2021
+    },
+    {
+      "id": "murano-z51-vq35de",
+      "brand": "Nissan",
+      "model": "Murano",
+      "generation": "murano-z51",
+      "engine": "vq35de",
+      "traits": ["general", "cvt"],
+      "since": 2008,
+      "until": 2014
+    },
+    {
+      "id": "murano-z51-vq35de-awd",
+      "brand": "Nissan",
+      "model": "Murano",
+      "generation": "murano-z51",
+      "engine": "vq35de",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2008,
+      "until": 2014
+    },
+    {
+      "id": "murano-z52-vq35de-cvt-awd",
+      "brand": "Nissan",
+      "model": "Murano",
+      "generation": "murano-z52",
+      "engine": "vq35de",
+      "gearbox": "jatco-jf017e",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2014,
+      "until": 2021
+    },
+    {
+      "id": "teana-j32-qr25de-cvt",
+      "brand": "Nissan",
+      "model": "Teana",
+      "generation": "teana-j32",
+      "engine": "qr25de",
+      "gearbox": "jatco-jf011e",
+      "traits": ["general", "cvt"],
+      "since": 2008,
+      "until": 2014
+    },
+    {
+      "id": "teana-j32-vq35de",
+      "brand": "Nissan",
+      "model": "Teana",
+      "generation": "teana-j32",
+      "engine": "vq35de",
+      "traits": ["general", "cvt"],
+      "since": 2008,
+      "until": 2014
+    },
+    {
+      "id": "teana-l33-qr25de-cvt",
+      "brand": "Nissan",
+      "model": "Teana",
+      "generation": "teana-l33",
+      "engine": "qr25de",
+      "gearbox": "jatco-jf016e",
+      "traits": ["general", "cvt"],
+      "since": 2014,
+      "until": 2020
+    },
+    {
+      "id": "teana-l33-vq35de-cvt",
+      "brand": "Nissan",
+      "model": "Teana",
+      "generation": "teana-l33",
+      "engine": "vq35de",
+      "gearbox": "jatco-jf017e",
+      "traits": ["general", "cvt"],
+      "since": 2014,
+      "until": 2020
+    },
+    {
+      "id": "pathfinder-r52-vq35de-cvt-awd",
+      "brand": "Nissan",
+      "model": "Pathfinder",
+      "generation": "pathfinder-r52",
+      "engine": "vq35de",
+      "gearbox": "jatco-jf017e",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2013,
+      "until": 2020
+    },
+    {
+      "id": "patrol-y62-vk56vd-7at-awd",
+      "brand": "Nissan",
+      "model": "Patrol",
+      "generation": "patrol-y62",
+      "engine": "vk56vd",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["direct_injection", "at", "awd"],
+      "since": 2010,
+      "until": 2025
+    },
+    {
+      "id": "qx50-vq37vhr-7at-awd",
+      "brand": "Infiniti",
+      "model": "QX50",
+      "generation": "infiniti-qx50",
+      "engine": "vq37vhr",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["general", "at", "awd"],
+      "since": 2013,
+      "until": 2017
+    },
+    {
+      "id": "qx60-vq35de-cvt-awd",
+      "brand": "Infiniti",
+      "model": "QX60",
+      "generation": "infiniti-qx60",
+      "engine": "vq35de",
+      "gearbox": "jatco-jf017e",
+      "drive": "nissan-awd",
+      "traits": ["general", "cvt", "awd"],
+      "since": 2013,
+      "until": 2025
+    },
+    {
+      "id": "qx70-vq37vhr-7at-awd",
+      "brand": "Infiniti",
+      "model": "QX70",
+      "generation": "infiniti-qx70",
+      "engine": "vq37vhr",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["general", "at", "awd"],
+      "since": 2014,
+      "until": 2018
+    },
+    {
+      "id": "fx35-vq35de-7at-awd",
+      "brand": "Infiniti",
+      "model": "FX",
+      "generation": "infiniti-fx35",
+      "engine": "vq35de",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["general", "at", "awd"],
+      "since": 2008,
+      "until": 2012
+    },
+    {
+      "id": "fx37-vq37vhr-7at-awd",
+      "brand": "Infiniti",
+      "model": "FX",
+      "generation": "infiniti-fx37",
+      "engine": "vq37vhr",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["general", "at", "awd"],
+      "since": 2012,
+      "until": 2014
+    },
+    {
+      "id": "q50-vq37vhr-7at",
+      "brand": "Infiniti",
+      "model": "Q50",
+      "generation": "infiniti-q50",
+      "engine": "vq37vhr",
+      "gearbox": "jr710e",
+      "traits": ["general", "at"],
+      "since": 2013,
+      "until": 2025
+    },
+    {
+      "id": "q50-vq37vhr-7at-awd",
+      "brand": "Infiniti",
+      "model": "Q50",
+      "generation": "infiniti-q50",
+      "engine": "vq37vhr",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["general", "at", "awd"],
+      "since": 2013,
+      "until": 2025
+    },
+    {
+      "id": "q50-vr30ddtt-7at-awd",
+      "brand": "Infiniti",
+      "model": "Q50",
+      "generation": "infiniti-q50",
+      "aliases": ["Q50 3.0t"],
+      "engine": "vr30ddtt",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2015,
+      "until": 2025
+    },
+    {
+      "id": "qx80-vk56vd-7at-awd",
+      "brand": "Infiniti",
+      "model": "QX80",
+      "generation": "infiniti-qx80",
+      "engine": "vk56vd",
+      "gearbox": "jr710e",
+      "drive": "nissan-awd",
+      "traits": ["direct_injection", "at", "awd"],
+      "since": 2010,
+      "until": 2025
+    }
+  ],
+  "cards": [
+    {
+      "id": "jatco-jf011e-fluid-filter",
+      "kind": "maintenance",
+      "title": "JF011E: ATF, фильтр и магниты поддона к 40–50 тыс.",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить жидкость CVT с фильтром тонкой очистки, снять поддон для осмотра магнитов и проверить чистоту радиатора вариатора.",
+      "topic": "cvt-fluid",
+      "rules": [
+        {
+          "aggregates": ["jatco-jf011e"],
+          "fromKm": 40000,
+          "untilKm": 200000,
+          "intervalKm": 45000
+        }
+      ]
+    },
+    {
+      "id": "jatco-jf016e-fluid-filter",
+      "kind": "maintenance",
+      "title": "JF016E: ATF, фильтр и магниты поддона к 40–50 тыс.",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить жидкость CVT с фильтром тонкой очистки, осмотреть магниты поддона и проверить, не забит ли радиатор вариатора грязью.",
+      "topic": "cvt-fluid",
+      "rules": [
+        {
+          "aggregates": ["jatco-jf016e"],
+          "fromKm": 40000,
+          "untilKm": 200000,
+          "intervalKm": 45000
+        }
+      ]
+    },
+    {
+      "id": "jatco-jf017e-fluid-filter",
+      "kind": "maintenance",
+      "title": "JF017E: ATF, фильтр и магниты поддона к 40–50 тыс.",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить жидкость CVT с фильтром, осмотреть магниты поддона и проверить радиатор с теплообменником: V6 сильнее нагревает вариатор.",
+      "topic": "cvt-fluid",
+      "rules": [
+        {
+          "aggregates": ["jatco-jf017e"],
+          "fromKm": 40000,
+          "untilKm": 200000,
+          "intervalKm": 45000
+        }
+      ]
+    },
+    {
+      "id": "jatco-cvt-radiator-clean",
+      "kind": "maintenance",
+      "title": "Вариатор Jatco: чистка радиатора и контура охлаждения",
+      "system": "Охлаждение",
+      "check": "Попросите очистить радиатор и теплообменник CVT от грязи, проверить состояние трубок и оценить температуру жидкости после поездки в пробке.",
+      "topic": "cvt-cooler",
+      "rules": [
+        {
+          "aggregates": ["jatco-jf011e", "jatco-jf016e", "jatco-jf017e"],
+          "fromKm": 50000,
+          "untilKm": 200000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "jatco-cvt-hydraulic-check",
+      "kind": "weak_point",
+      "title": "Jatco CVT: давление и адаптации при рывках",
+      "system": "Трансмиссия",
+      "check": "При рывках или задержках попросите считать адаптации, проверить давление в контурах, состояние степ-мотора и загрязнение масла до замены агрегата.",
+      "topic": "cvt-diagnostics",
+      "rules": [
+        {
+          "aggregates": ["jatco-jf011e", "jatco-jf016e", "jatco-jf017e"],
+          "fromKm": 80000,
+          "untilKm": 220000
+        }
+      ]
+    },
+    {
+      "id": "mr20dd-intake-valves",
+      "kind": "weak_point",
+      "title": "MR20DD: нагар на впускных клапанах",
+      "system": "Впуск",
+      "check": "Попросите оценить холостой ход, коррекции смеси и при необходимости провести эндоскопию впускных клапанов: непосредственный впрыск не смывает нагар.",
+      "topic": "intake-valves",
+      "rules": [
+        {
+          "aggregates": ["mr20dd"],
+          "fromKm": 80000,
+          "untilKm": 200000
+        }
+      ]
+    },
+    {
+      "id": "mr20dd-spark-plug-torque",
+      "kind": "maintenance",
+      "title": "MR20DD: свечи и аккуратная затяжка в ГБЦ",
+      "system": "Зажигание",
+      "check": "Попросите менять свечи с динамометрическим ключом и моментом по руководству: алюминиевая резьба в ГБЦ чувствительна к перетяжке.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "aggregates": ["mr20dd"],
+          "fromKm": 80000,
+          "untilKm": 160000,
+          "intervalKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "qr25de-catalyst",
+      "kind": "weak_point",
+      "title": "QR25DE: катализатор — противодавление и ошибки",
+      "system": "Выпуск",
+      "check": "Попросите проверить эффективность катализатора, противодавление в выпуске и топливные коррекции при потере тяги или ошибках по лямбда-зондам.",
+      "topic": "catalyst",
+      "rules": [
+        {
+          "aggregates": ["qr25de"],
+          "fromKm": 80000,
+          "untilKm": 220000
+        }
+      ]
+    },
+    {
+      "id": "qr25de-oil-consumption",
+      "kind": "weak_point",
+      "title": "QR25DE: контроль расхода масла и вентиляции картера",
+      "system": "Двигатель",
+      "check": "Попросите зафиксировать расход масла на 1000 км, проверить утечки, компрессию, работу клапана PCV и состояние свечей перед выводами о ремонте.",
+      "topic": "oil-consumption",
+      "rules": [
+        {
+          "aggregates": ["qr25de"],
+          "fromKm": 80000,
+          "untilKm": 220000
+        }
+      ]
+    },
+    {
+      "id": "qr25de-timing-chain",
+      "kind": "weak_point",
+      "title": "QR25DE: цепь ГРМ, натяжитель и направляющие",
+      "system": "Двигатель",
+      "check": "Попросите прослушать холодный запуск, проверить натяжитель и ошибки по положению распредвала, а также историю замены масла.",
+      "topic": "timing-chain",
+      "rules": [
+        {
+          "aggregates": ["qr25de"],
+          "fromKm": 120000,
+          "untilKm": 250000
+        }
+      ]
+    },
+    {
+      "id": "vq35-vq37-oil-gallery-gaskets",
+      "kind": "weak_point",
+      "title": "VQ35/VQ37: прокладки масляных каналов",
+      "system": "Двигатель",
+      "check": "Попросите измерить давление масла на прогретом холостом ходу и проверить шумы в зоне ГРМ: ранние бумажные прокладки каналов могут терять герметичность.",
+      "topic": "oil-gallery",
+      "rules": [
+        {
+          "aggregates": ["vq35de", "vq37vhr"],
+          "fromKm": 100000,
+          "untilKm": 240000
+        }
+      ]
+    },
+    {
+      "id": "vq35-vq37-cooling-system",
+      "kind": "maintenance",
+      "title": "VQ35/VQ37: охлаждение — радиатор, помпа и антифриз",
+      "system": "Охлаждение",
+      "check": "Попросите проверить радиатор, помпу, патрубки и состояние антифриза, а также отсутствие воздуха в контуре после замены жидкости.",
+      "topic": "cooling-system",
+      "rules": [
+        {
+          "aggregates": ["vq35de", "vq37vhr"],
+          "fromKm": 80000,
+          "untilKm": 200000,
+          "intervalKm": 90000
+        }
+      ]
+    },
+    {
+      "id": "vr30ddtt-belt-alignment",
+      "kind": "weak_point",
+      "title": "VR30DDTT: ремень навесного и соосность шкивов",
+      "system": "Двигатель",
+      "check": "Попросите осмотреть ремень, натяжитель и шкивы на износ и соосность, а также проверить отсутствие свиста и ошибок по генератору после запуска.",
+      "topic": "belt-drive",
+      "rules": [
+        {
+          "aggregates": ["vr30ddtt"],
+          "fromKm": 60000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vr30ddtt-intercooler-seals",
+      "kind": "weak_point",
+      "title": "VR30DDTT: герметичность интеркулера и уплотнений турбин",
+      "system": "Впуск",
+      "check": "Попросите проверить герметичность тракта наддува, состояние соединений интеркулера и следы масла у турбин при падении тяги или ошибках давления.",
+      "topic": "boost-leak",
+      "rules": [
+        {
+          "aggregates": ["vr30ddtt"],
+          "fromKm": 60000,
+          "untilKm": 180000
+        }
+      ]
+    },
+    {
+      "id": "vr30ddtt-turbo-oil-lines",
+      "kind": "weak_point",
+      "title": "VR30DDTT: маслоподача и трубки турбин",
+      "system": "Двигатель",
+      "check": "Попросите осмотреть трубки подачи и слива масла турбин на подтёки, проверить давление масла и отсутствие дыма после длительной стоянки на холостом ходу.",
+      "topic": "turbo-oil",
+      "rules": [
+        {
+          "aggregates": ["vr30ddtt"],
+          "fromKm": 80000,
+          "untilKm": 200000
+        }
+      ]
+    },
+    {
+      "id": "vk56vd-timing-chains",
+      "kind": "weak_point",
+      "title": "VK56VD: цепи ГРМ и гидронатяжители",
+      "system": "Двигатель",
+      "check": "Попросите прослушать запуск на холодную, проверить натяжители, ошибки по фазам и историю замены масла; при дребезге не откладывайте диагностику.",
+      "topic": "timing-chain",
+      "rules": [
+        {
+          "aggregates": ["vk56vd"],
+          "fromKm": 120000,
+          "untilKm": 280000
+        }
+      ]
+    },
+    {
+      "id": "vk56vd-catalysts",
+      "kind": "weak_point",
+      "title": "VK56VD: катализаторы и контроль эффективности",
+      "system": "Выпуск",
+      "check": "Попросите проверить ошибки по катализаторам, противодавление выпуска, расход масла и состояние лямбда-зондов до замены дорогих элементов.",
+      "topic": "catalyst",
+      "rules": [
+        {
+          "aggregates": ["vk56vd"],
+          "fromKm": 100000,
+          "untilKm": 260000
+        }
+      ]
+    },
+    {
+      "id": "jr710e-atf",
+      "kind": "maintenance",
+      "title": "JR710E 7AT: замена ATF к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Попросите выполнить частичную замену ATF с фильтром и прокладкой поддона, проверить магниты, цвет жидкости и адаптации после обслуживания.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["jr710e"],
+          "fromKm": 50000,
+          "untilKm": 200000,
+          "intervalKm": 60000
+        }
+      ]
+    },
+    {
+      "id": "nissan-awd-transfer-diff-oil",
+      "kind": "maintenance",
+      "title": "Nissan AWD: масло раздатки и заднего редуктора",
+      "system": "Полный привод",
+      "check": "Уточните, менялось ли масло в раздаточной коробке и заднем редукторе, попросите проверить уровень, сальники и отсутствие стружки в слитом масле.",
+      "topic": "awd-diff-oil",
+      "rules": [
+        {
+          "aggregates": ["nissan-awd"],
+          "fromKm": 50000,
+          "untilKm": 200000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "nissan-awd-coupling-check",
+      "kind": "weak_point",
+      "title": "Nissan AWD: муфта заднего привода — шумы и ошибки",
+      "system": "Полный привод",
+      "check": "Попросите проверить работу муфты и её насоса по диагностике, состояние разъёмов, жгута и сальников, а также ошибки после пробуксовки.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "aggregates": ["nissan-awd"],
+          "fromKm": 60000,
+          "untilKm": 200000
+        }
+      ]
+    }
+  ]
+}

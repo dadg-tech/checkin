@@ -1,0 +1,98 @@
+.vin-lookup, .vin-spec, .vin-match {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  gap: 6px;
+  font-size: var(--text-label);
+}
+
+.vin-model {
+  flex: 1 1 175px;
+  min-width: 0;
+}
+
+.vin-lookup .garage-name-input, .vin-model .garage-name-input, .vin-spec .garage-name-input {
+  width: 100%;
+}
+
+.vin-lookup .vin-open, .vin-selected, .vin-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+
+.vin-selected, .vin-heading {
+  justify-content: space-between;
+}
+
+.vin-note, .vin-match span, .vin-selected span {
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.vin-selected strong, .vin-match strong {
+  display: block;
+  color: var(--label);
+  font-size: var(--text-row);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.vin-match {
+  background: var(--tint-soft);
+  padding: 12px;
+  border-radius: var(--control-radius);
+  overflow-wrap: anywhere;
+}
+
+.vin-match .sheet-nav-btn {
+  text-align: left;
+  font-size: var(--text-label);
+  font-weight: 650;
+  padding: 0;
+}
+
+.car-passport .passport-values + .vin-match {
+  margin: 4px 14px 8px;
+}
+
+.sts-scan, .sts-review {
+  display: grid;
+  flex-basis: 100%;
+  min-width: 0;
+  gap: 6px;
+}
+
+.sts-scan .sts-review {
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 2px 0 0;
+  border: 1px solid var(--tint-soft);
+  border-radius: var(--control-radius);
+}
+
+.sts-review legend {
+  padding-inline: 4px;
+  font-size: var(--text-label);
+  font-weight: 650;
+}
+
+.sts-scan-button {
+  justify-self: start;
+  text-align: start;
+  min-height: 44px;
+}
+
+.sts-scan-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.sts-scan-status button {
+  min-height: 44px;
+}

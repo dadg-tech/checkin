@@ -1,0 +1,21 @@
+[
+  {
+    "id": "ru-bmw-e46-takata",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "Сообщение Росстандарта № 6673",
+    "market": "RU",
+    "source": "Росстандарт",
+    "url": "https://www.gost.ru/newsRST/redirect/news/1/6673",
+    "vinCheckUrl": "https://easy.gost.ru/",
+    "title": "Газогенератор подушки водителя",
+    "scope": "Часть BMW 3-й серии E46, проданных в России с января 1998 по декабрь 2000 года.",
+    "check": "Уточнить по VIN, требуется ли проверка и замена газогенератора NADI.",
+    "chassis": [
+      "E46"
+    ],
+    "engines": [],
+    "since": 1998,
+    "until": 2000
+  }
+]

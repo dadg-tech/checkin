@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { todayIso } from "../lib/date.ts";
+import { healthIndex, issuePoints, servicePoints } from "../lib/health-index.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { ChevronRightIcon } from "./Icons.tsx";
+import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
+import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
+import "./HealthIndex.css";
+
+function healthTone(score: number): { tone: "good" | "warn" | "bad"; label: string } {
+  if (score >= 80) return { tone: "good", label: "Отлично" };
+  if (score >= 55) return { tone: "warn", label: "Внимание" };
+  return { tone: "bad", label: "Требует ТО" };
+}
+
+type Props = Pick<MaintenanceTabProps, "maintenance" | "issues" | "isOffline" | "onOpenIssue" |
+  "onOpenItem" | "onAddItem" | "onOpenOdometer" | "onOpenInspections">;
+
+export function HealthIndex({
+  maintenance, issues, isOffline, onOpenIssue, onOpenItem, onAddItem, onOpenOdometer, onOpenInspections,
+}: Props) {
+  const { readOnly } = useGarageAccess();
+  const [expanded, setExpanded] = useState(false);
+  if (!maintenance.data || !issues.data) return null;
+  const index = healthIndex(maintenance.data, issues.data.items, todayIso());
+  if (!index) return null;
+  if (isOffline || maintenance.isError || issues.isError) {
+    return <p className="ios-group maintenance-empty">Индекс здоровья недоступен до обновления записей.</p>;
+  }
+  if ("missing" in index) {
+    const plan = index.missing === "schedule";
+    return (
+      <div className="ios-group maintenance-query-state">
+        <span>Для индекса здоровья {plan ? "нужен план ТО" : "нужен замер пробега за последние 30 дней"}.</span>
+        {!readOnly && (
+          <button type="button" className="section-action" onClick={plan ? () => onAddItem("service") : onOpenOdometer}>
+            {plan ? "Добавить дело" : "Внести замер"}
+          </button>
+        )}
+      </div>
+    );
+  }
+  const { tone, label } = healthTone(index.score);
+  const healthClass = index.score >= 90 ? "S" : index.score >= 80 ? "A" : index.score >= 60 ? "B" : "C";
+  return (
+    <section className="ios-group health-index" data-tone={tone} aria-label="Индекс здоровья">
+      <button type="button" className="ios-row maintenance-row-main health-index-hero" aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>
+        <span className="health-gauge">
+          <svg viewBox="0 0 72 72" width="72" height="72" aria-hidden="true">
+            <circle cx="36" cy="36" r="33" className="health-gauge-track" />
+            {index.score > 0 && (
+              <circle cx="36" cy="36" r="33" pathLength="100" className="health-gauge-arc"
+                strokeDasharray={`${index.score} 100`} transform="rotate(-90 36 36)" />
+            )}
+          </svg>
+          <span className="health-score">{index.score}<span className="sr-only"> из 100</span></span>
+          <span className="health-class">{healthClass}-Class</span>
+        </span>
+        <span className="maintenance-row-text">
+          <span className="sr-only">Индекс здоровья</span>
+          <span className="health-index-title">Состояние авто</span>
+          <span className="maintenance-meta">{label}</span>
+          <span className="health-index-pills">
+            <span>Регламент: {index.planned}</span>
+            <span>Проблемы: {index.open}</span>
+          </span>
+        </span>
+        <span className="chevron"><ChevronRightIcon /></span>
+      </button>
+      {expanded && (
+        <>
+          <div className="health-explanation">
+            <strong>Дел ТО · {index.planned} &nbsp; Открытых проблем · {index.open}</strong>
+            <p className="maintenance-meta">Индекс отражает только ваши записи. Даже 100 баллов не гарантируют исправность машины.</p>
+          </div>
+          {index.factors.map((factor) => {
+            const issue = factor.kind === "issue";
+            const record = issue ? factor.issue : factor.item;
+            return (
+              <button type="button" key={factor.kind + record.id} className="ios-row plain-sep maintenance-row-main"
+                onClick={() => issue ? onOpenIssue(factor.issue) : onOpenItem(factor.item)}>
+                <span className="maintenance-row-text">
+                  <span className="maintenance-row-title">{record.title}</span>
+                  <span className="maintenance-meta">{issue
+                    ? `Проблема · ${SEVERITY_LABELS[factor.issue.severity]} важность`
+                    : factor.item.status === "overdue" ? "ТО просрочено" : "Скоро ТО"}</span>
+                </span>
+                <strong className="tnum">−{factor.points}</strong>
+                <span className="chevron"><ChevronRightIcon /></span>
+              </button>
+            );
+          })}
+          <div className="health-explanation">
+            <strong>Как считаем</strong>
+            <p className="maintenance-meta">
+              Из 100 вычитаем {servicePoints.overdue} за каждое просроченное ТО и {servicePoints.due_soon} за близкий срок.
+              За открытую проблему высокой важности снимаем {issuePoints.high} баллов, средней — {issuePoints.medium}, низкой — {issuePoints.low}.
+              Минимум — 0.
+            </p>
+            <p className="maintenance-meta">
+              Если к делу привязаны проблемы, за срок вычитаем только разницу сверх их суммы.
+              Документы не влияют на баллы. Замечания осмотра учитываем через открытые проблемы.
+            </p>
+            <button type="button" className="section-action" onClick={onOpenInspections}>Перейти к осмотрам</button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

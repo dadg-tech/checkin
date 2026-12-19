@@ -1,0 +1,166 @@
+.bmw-diagram {
+  --bmw-blue: #087aff;
+  --bmw-selected: var(--tint-soft);
+  --bmw-symbol: #29323e;
+  --bmw-backdrop: var(--card-bg);
+  --bmw-core: #e9edf4;
+  container-type: inline-size;
+  background: radial-gradient(ellipse closest-side, var(--bmw-core) 20%, transparent), var(--bmw-backdrop);
+}
+
+:root[data-theme="dark"] .bmw-diagram {
+  --bmw-blue: #38bdf8;
+  --bmw-selected: #123049;
+  --bmw-symbol: #d9dce2;
+  --bmw-core: #273e54;
+  --bmw-backdrop: #0d1522;
+}
+
+.bmw-diagram-stage {
+  --size: min(100cqi, 414px);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, calc(50% - var(--size) * .21));
+  grid-template-rows: repeat(4, minmax(min-content, 1fr));
+  justify-content: space-between;
+  min-height: var(--size);
+  padding: 8px;
+  user-select: none;
+}
+
+.bmw-car,
+.bmw-overhead {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.bmw-car {
+  width: calc(var(--size) * .425);
+  height: calc(var(--size) * .9);
+  filter: drop-shadow(0 8px 9px #121c3040) drop-shadow(0 2px 2px #0a142435);
+}
+
+.bmw-overhead {
+  width: var(--size);
+  height: var(--size);
+  color: var(--bmw-blue);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--bmw-blue) 68%, transparent));
+}
+
+.bmw-target > path {
+  cursor: pointer;
+  pointer-events: fill;
+}
+
+.bmw-leader {
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
+.bmw-active > circle:last-child { stroke: #dff7ff; }
+
+.bmw-callout {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .15rem;
+  min-width: 0;
+  min-height: 78px;
+  padding: 4px 2px;
+  border: 1px solid var(--glass-border);
+  border-radius: clamp(16px, 5.4cqi, 21px);
+  margin: 1px 0;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular), var(--glass-ring);
+  color: var(--label);
+  font: inherit;
+  font-size: clamp(.8125rem, 3.8cqi, .9375rem);
+  font-weight: 630;
+  line-height: 1.16;
+  letter-spacing: -.018em;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.bmw-label { max-width: 7.5em; }
+
+.bmw-symbol {
+  position: relative;
+  display: flex;
+  color: var(--bmw-symbol);
+  margin-bottom: 1px;
+}
+
+.bmw-symbol > svg:first-child {
+  width: clamp(1.25rem, 6.4cqi, 1.625rem);
+  height: auto;
+}
+
+.bmw-symbol [data-status] {
+  position: absolute;
+  top: 0;
+  right: -14px;
+  color: #d57300;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--bmw-backdrop);
+}
+
+.bmw-symbol [data-status="urgent"] { color: #f33e37; }
+:root[data-theme="dark"] .bmw-symbol [data-status="soon"] { color: #f59e0b; }
+
+.bmw-count {
+  font-size: clamp(.75rem, 3.4cqi, .8125rem);
+  font-weight: 450;
+  letter-spacing: 0;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.bmw-callout[aria-pressed="true"] {
+  background: var(--bmw-selected);
+  color: var(--tint);
+  border-color: color-mix(in srgb, var(--bmw-blue) 50%, var(--glass-border));
+}
+
+:root[data-theme="dark"] .bmw-callout[aria-pressed="true"] {
+  color: #b9edff;
+  background: linear-gradient(160deg, var(--bmw-selected), #10284488), var(--glass-bg);
+}
+
+.bmw-callout[aria-pressed="true"] :is(.bmw-symbol, .bmw-count) { color: inherit; }
+.bmw-callout[aria-pressed="true"] [data-status] { box-shadow: 0 0 0 1.5px var(--bmw-selected); }
+
+@container (width < 21rem) {
+  .bmw-callout { font-size: .75rem; gap: .125rem; }
+  .bmw-count { font-size: .6875rem; }
+  .bmw-symbol [data-status] { width: 14px; height: 14px; right: -12px; }
+}
+
+@container (width < 19rem) {
+  .bmw-diagram-stage { padding-inline: 4px; }
+  .bmw-callout { padding-inline: 0; outline-offset: 1px; }
+  /* Fit the longest label across system fonts while respecting larger text settings. */
+  .bmw-label { font-size: clamp(.8em, 4.4cqi, 1em); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .bmw-callout[aria-pressed="false"]:hover { background: var(--glass-lens), var(--glass-bg); }
+}
+
+.bmw-callout:active { opacity: .68; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .bmw-callout { transition: transform 160ms var(--ease-out), opacity 120ms ease; }
+  .bmw-callout:active { transform: scale(.96); }
+  .bmw-active { animation: bmw-highlight-in 180ms ease-out; }
+}
+
+@keyframes bmw-highlight-in {
+  from { opacity: 0; }
+}

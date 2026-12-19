@@ -1,0 +1,121 @@
+.parts-app {
+  width: min(100%, 47rem);
+  margin-inline: auto;
+  padding: calc(var(--safe-top) + var(--space-3)) max(var(--safe-right), var(--space-3))
+    calc(var(--safe-bottom) + var(--space-6)) max(var(--safe-left), var(--space-3));
+}
+
+.parts-app-top, .parts-app-tabs {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.parts-app-top select { flex: 1; min-width: 0; }
+.parts-app-tabs button { flex: 1; }
+
+.parts-control, .parts-app-tabs button {
+  min-height: var(--tap-size);
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--control-radius);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-elevated);
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.parts-app-tabs button[aria-pressed="true"] {
+  background: var(--tint-soft);
+  border-color: var(--tint);
+  color: var(--tint-hover);
+}
+
+.parts-panel {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.parts-panel > :is(h1, h2, p) { margin: 0; }
+.parts-panel > h1 { font-size: var(--text-title); }
+.parts-panel > h2 { font-size: var(--text-body); }
+.parts-panel > .parts-control { justify-self: start; }
+
+.parts-package-list {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.parts-package-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--sep);
+  padding-block: var(--space-2);
+}
+
+.parts-package-list li > div:first-child { min-width: 0; }
+.parts-package-list .own-actions { flex: none; }
+.parts-sku { display: block; color: var(--label-2); font-size: var(--text-meta); }
+
+.parts-badge {
+  display: inline-block;
+  margin-top: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: 1rem;
+  color: var(--label);
+  background: color-mix(in srgb, #d39234 24%, transparent);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.parts-tire-shopping, .parts-tire-wear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.parts-tire-shopping { padding-inline: var(--space-3); }
+.parts-tire-wear { flex-basis: 100%; color: var(--label-2); font-size: var(--text-meta); }
+.parts-tire-wear progress { flex: 1; min-width: 4rem; accent-color: var(--tint); }
+
+.parts-tire-shopping a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  color: var(--tint-hover);
+}
+
+.parts-toast {
+  position: fixed;
+  z-index: var(--layer-update);
+  bottom: calc(var(--safe-bottom) + var(--space-3));
+  inset-inline: var(--space-3);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-group);
+  background: var(--surface-elevated);
+  color: var(--label);
+}
+
+.parts-toast button {
+  min-height: var(--tap-size);
+  min-width: var(--tap-size);
+  border: 0;
+  background: transparent;
+  color: inherit;
+}

@@ -1,0 +1,91 @@
+package reminders
+
+import (
+	"strconv"
+	"time"
+
+	"checkin/server/internal/domain"
+	"checkin/server/internal/weather"
+)
+
+type weatherForecast interface {
+	Forecast(code string, now time.Time) weather.Daily
+}
+
+func (s *Service) SetWeatherForecast(forecast weatherForecast) {
+	s.weather = forecast
+}
+
+func (s *Service) weatherTriggers(user domain.User, now time.Time) []domain.WeatherTrigger {
+	if s.weather == nil || !user.Notifications.WeatherAlerts {
+		return nil
+	}
+	city, ok := weather.Lookup(user.CityCode)
+	if !ok {
+		return nil
+	}
+	return forecastTriggers(user.CityCode, city.LocalTime(now), s.weather.Forecast(user.CityCode, now))
+}
+
+func forecastTriggers(code string, localNow time.Time, forecast weather.Daily) []domain.WeatherTrigger {
+	if len(forecast.Dates) != len(forecast.Min) {
+		return nil
+	}
+	today := localNow.Format(time.DateOnly)
+	month := localNow.Month()
+	autumn := month >= time.September
+	frostSeason := month >= time.November || month <= time.March
+	frostEnd := localNow.AddDate(0, 0, 2).Format(time.DateOnly)
+	var coolingDays, frostDays int
+	var cooling, frost bool
+	var last time.Time
+	for i, iso := range forecast.Dates {
+		day, err := time.Parse(time.DateOnly, iso)
+		if err != nil || iso < today || iso <= last.Format(time.DateOnly) {
+			continue
+		}
+		if !day.Equal(last.AddDate(0, 0, 1)) {
+			coolingDays, frostDays = 0, 0
+		}
+		last = day
+		temp := forecast.Min[i]
+		if temp == nil {
+			coolingDays, frostDays = 0, 0
+			continue
+		}
+		if *temp <= 5 {
+			coolingDays++
+		} else {
+			coolingDays = 0
+		}
+		if iso <= frostEnd && *temp <= -15 {
+			frostDays++
+			frost = frost || frostDays >= 2 || *temp <= -18
+		} else {
+			frostDays = 0
+		}
+		cooling = cooling || coolingDays >= 3
+	}
+
+	var triggers []domain.WeatherTrigger
+	if autumn && cooling {
+		triggers = append(triggers, domain.WeatherTrigger{
+			Kind: domain.ColdTires, SeasonKey: strconv.Itoa(localNow.Year()) + "-autumn", CityCode: code, LocalDate: today,
+		})
+	}
+	if frostSeason && frost {
+		triggers = append(triggers, domain.WeatherTrigger{
+			Kind: domain.FrostBattery, SeasonKey: today, CityCode: code, LocalDate: today,
+		})
+	}
+	return triggers
+}
+
+func weatherDigestLine(trigger domain.WeatherTrigger) digestLine {
+	detail := "В прогнозе три дня подряд до +5 °C или холоднее"
+	if trigger.Kind == domain.FrostBattery {
+		detail = "Сильный мороз в ближайшие три дня"
+	}
+	city, _ := weather.Lookup(trigger.CityCode)
+	return digestLine{Title: trigger.Title(), Detail: city.Name + " · " + detail}
+}

@@ -1,0 +1,5 @@
+/* Keep the same glyph metrics in Chromium reference images on macOS and Linux. */
+html, body, #root, input, button, select, textarea {
+  font-family: Manrope, sans-serif !important;
+  font-synthesis: none;
+}

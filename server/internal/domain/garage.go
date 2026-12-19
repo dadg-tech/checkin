@@ -1,0 +1,142 @@
+package domain
+
+import "strings"
+
+type UserID int64
+type CarID int64
+
+const FamilyMemberLimit = 3
+
+type AccessRole string
+
+const (
+	RoleOwner  AccessRole = "owner"
+	RoleEditor AccessRole = "editor"
+)
+
+// RecordAuthor is the person who added a garage record.
+// Older rows use the car owner when created_by_user_id is null.
+type RecordAuthor struct {
+	ID          UserID `json:"id"`
+	DisplayName string `json:"displayName"`
+}
+
+type CarScope struct {
+	UserID        UserID
+	CarID         CarID
+	ActorID       UserID
+	Role          string
+	OwnerName     string
+	WritesAllowed bool
+}
+
+type User struct {
+	ID                   UserID               `json:"id"`
+	TelegramID           int64                `json:"telegramId"`
+	DisplayName          string               `json:"displayName"`
+	AvatarURL            string               `json:"avatarUrl,omitempty"`
+	InterfaceTourVersion string               `json:"interfaceTourVersion"`
+	CarLimit             int                  `json:"carLimit"`
+	ActiveCarCount       int                  `json:"activeCarCount"`
+	CityCode             string               `json:"cityCode,omitempty"`
+	SuggestedCityCode    string               `json:"suggestedCityCode,omitempty"`
+	Notifications        NotificationSettings `json:"notifications"`
+	Access               Access               `json:"-"`
+	InvitesLeft          *int                 `json:"-"`
+	Whitelisted          bool                 `json:"-"`
+	ChannelMember        bool                 `json:"-"`
+	WhitelistNote        string               `json:"-"`
+}
+
+func (u User) AllowsCarCount(active int) bool {
+	return u.CarLimit == UnlimitedCarLimit || active <= u.CarLimit
+}
+
+type NotificationSettings struct {
+	DueSoon       bool `json:"dueSoon"`
+	Overdue       bool `json:"overdue"`
+	MonthlyReport bool `json:"monthlyReport"`
+	AIInsights    bool `json:"aiInsights"`
+	WeeklyDigest  bool `json:"weeklyDigest"`
+	MissedFuel    bool `json:"missedFuel"`
+	WeatherAlerts bool `json:"weatherAlerts"`
+}
+
+func (n NotificationSettings) Allows(status MaintenanceStatus) bool {
+	return status == MaintenanceDueSoon && n.DueSoon || status == MaintenanceOverdue && n.Overdue
+}
+
+type NotificationSettingsPatch struct {
+	DueSoon       *bool
+	Overdue       *bool
+	MonthlyReport *bool
+	AIInsights    *bool
+	WeeklyDigest  *bool
+	MissedFuel    *bool
+	WeatherAlerts *bool
+	CityCode      *string
+}
+
+type CarOption struct {
+	OnboardingPending bool       `json:"onboardingPending"`
+	ID                CarID      `json:"id"`
+	Name              string     `json:"name"`
+	ArchivedAt        *string    `json:"archivedAt"`
+	AccessRole        AccessRole `json:"accessRole"`
+	OwnerDisplayName  string     `json:"ownerDisplayName,omitempty"`
+	OwnerUserID       UserID     `json:"-"`
+	WritesAllowed     bool       `json:"writesAllowed"`
+}
+
+type CarProfileInput struct {
+	Name string  `json:"name"`
+	Spec *string `json:"spec,omitempty"`
+}
+
+func (in *CarProfileInput) Trim() {
+	in.Name = strings.TrimSpace(in.Name)
+	if in.Spec != nil {
+		in.Spec = new(strings.TrimSpace(*in.Spec))
+	}
+}
+
+func (in CarProfileInput) Validate() error {
+	return in.validateWithPlate(nil)
+}
+
+func (in CarProfileInput) validateWithPlate(plate *string) error {
+	car := Car{Name: in.Name, PhotoStyle: Cover}
+	if in.Spec != nil {
+		car.Spec = *in.Spec
+	}
+	if plate != nil {
+		car.Plate = *plate
+	}
+	return ValidateCar(car)
+}
+
+type CarSetup struct {
+	CarProfileInput
+	VIN            *string `json:"vin,omitempty"`
+	CoverCatalogID *string `json:"coverCatalogId,omitempty"`
+	Plate          *string `json:"plate,omitempty"`
+}
+
+func (in *CarSetup) Normalize() error {
+	in.Trim()
+	if in.Plate != nil {
+		in.Plate = new(strings.TrimSpace(*in.Plate))
+	}
+	if in.VIN != nil {
+		vin, err := normalizeVIN(*in.VIN)
+		if err != nil {
+			return err
+		}
+		in.VIN = &vin
+	}
+	return nil
+}
+
+func (in CarSetup) Validate() error {
+	return in.CarProfileInput.validateWithPlate(in.Plate)
+}

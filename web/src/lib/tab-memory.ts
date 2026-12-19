@@ -1,0 +1,82 @@
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { ExpenseCategory, ExpenseSummaryPeriod, ServiceZone } from "@shared/types";
+import type { ComparePreset, computePresetRanges } from "./stage4.ts";
+import type { HistoryFilter } from "./car-history.ts";
+
+export type TabId = "overview" | "maintenance" | "journal" | "expenses";
+
+export interface TabFilters {
+  studioLights: boolean;
+  garageView: "overview" | "diagram" | "xray" | "list";
+  garageZone: ServiceZone | null;
+  search: string;
+  jobsOnly: boolean;
+  history: HistoryFilter;
+  maintenanceView: "schedule" | "map" | "stock";
+  period: ExpenseSummaryPeriod;
+  costMode: "cash" | "ownership";
+  includeMarket: boolean;
+  trend: 6 | 12;
+  comparison: ComparePreset;
+  customRange: ReturnType<typeof computePresetRanges>;
+  comparisonCategory: ExpenseCategory | "";
+}
+
+// A separate instance belongs to each mounted car. Keep inactive panels unmounted
+// so their queries and large lists don't stay live just to preserve a filter.
+export const TabFiltersContext = createContext<Partial<TabFilters> | null>(null);
+
+export function useTabFilter<K extends keyof TabFilters>(key: K, initial: TabFilters[K] | (() => TabFilters[K])) {
+  const filters = useContext(TabFiltersContext);
+  const [value, setValue] = useState<TabFilters[K]>(() =>
+    filters?.[key] ?? (typeof initial === "function" ? initial() : initial)
+  );
+  useLayoutEffect(() => {
+    if (filters) filters[key] = value;
+  }, [filters, key, value]);
+  return [value, setValue] as const;
+}
+
+export function useTabScroll(tab: TabId, scrollRef: RefObject<HTMLElement | null>) {
+  const positions = useRef<Partial<Record<TabId, number>>>({});
+  const active = useRef(tab);
+  const pending = useRef<ResizeObserver | null>(null);
+
+  useLayoutEffect(() => {
+    active.current = tab;
+    const pane = scrollRef.current;
+    const content = pane?.firstElementChild;
+    if (!pane || !content) return;
+    const top = positions.current[tab] ?? 0;
+    pane.scrollTop = top;
+    if (top <= pane.scrollTop + 1) return;
+
+    // Lazy tabs and search results may initially be shorter than the saved position.
+    const stop = () => pending.current?.disconnect();
+    const observer = new ResizeObserver(() => {
+      pane.scrollTop = top;
+      if (pane.scrollTop + 1 >= top) stop();
+    });
+    pending.current = observer;
+    observer.observe(content);
+    const events = ["pointerdown", "touchstart", "wheel", "keydown"];
+    for (const name of events) pane.addEventListener(name, stop, { passive: true });
+    return () => {
+      observer.disconnect();
+      pending.current = null;
+      for (const name of events) pane.removeEventListener(name, stop);
+    };
+  }, [tab, scrollRef]);
+
+  return useCallback((next: TabId, reset: boolean) => {
+    pending.current?.disconnect();
+    const pane = scrollRef.current;
+    if (!pane) return;
+    positions.current[active.current] = pane.scrollTop;
+    if (reset || active.current === next) {
+      positions.current[next] = 0;
+      if (active.current === next) pane.scrollTop = 0;
+    }
+    return (positions.current[next] ?? 0) > 12;
+  }, [scrollRef]);
+}

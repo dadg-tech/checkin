@@ -1,0 +1,23 @@
+[
+  {
+    "id": "ru-geely-atlas-parking",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "Сообщение Росстандарта № 10204",
+    "market": "RU",
+    "source": "Росстандарт",
+    "url": "https://www.rst.gov.ru/portal/gost/home/presscenter/REVOCABLE_PROGRAMS?navigationalstate=JBPNS_rO0ABXc0AAZhY3Rpb24AAAABAA5zaW5nbGVOZXdzVmlldwACaWQAAAABAAUxMDIwNAAHX19FT0ZfXw%2A%2A&portal%3AcomponentId=3e08321a-c5f1-4023-977c-0be5271c7e47",
+    "vinCheckUrl": "https://easy.gost.ru/",
+    "title": "Электрическая цепь датчиков парковки",
+    "scope": "Часть Geely Atlas FX11-J1, проданных в РФ с декабря 2023 до объявления в апреле 2026 года.",
+    "check": "Уточнить у Geely по VIN, требуется ли замена предохранителя цепи датчиков парковки.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "Atlas",
+      "Атлас"
+    ],
+    "since": 2023,
+    "until": 2026
+  }
+]

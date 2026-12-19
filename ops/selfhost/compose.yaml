@@ -1,0 +1,152 @@
+name: checkin
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+    compress: "true"
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    environment:
+      CHECKIN_DOMAIN: ${CHECKIN_DOMAIN:?Set CHECKIN_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - certificates:/data
+      - caddy_config:/config
+
+  app:
+    build:
+      context: ../..
+      dockerfile: ops/selfhost/Dockerfile
+    # MCP trusts a plaintext hop only over loopback. Expose only Caddy's ports.
+    network_mode: service:caddy
+    depends_on:
+      caddy:
+        condition: service_started
+        restart: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging: *default-logging
+    mem_limit: 1024m
+    cpus: 1.5
+    pids_limit: 256
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      ADDR: "127.0.0.1:8080"
+      COOKIE_SECURE: "1"
+      DEV_ALLOW_BYPASS: "0"
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WATCHDOG_EXIT_ON_HANG: ${WATCHDOG_EXIT_ON_HANG:-1}
+      OPS_HEALTH_TOKEN: ${OPS_HEALTH_TOKEN:-}
+      REMINDER_HEARTBEAT_URL: ${REMINDER_HEARTBEAT_URL:-}
+      OPS_ALERT_WEBHOOK_URL: ${OPS_ALERT_WEBHOOK_URL:-}
+      OPS_ALERT_WEBHOOK_AUTH: ${OPS_ALERT_WEBHOOK_AUTH:-}
+      OPS_ALERT_TELEGRAM_BOT_TOKEN: ${OPS_ALERT_TELEGRAM_BOT_TOKEN:-}
+      OPS_ALERT_TELEGRAM_CHAT_ID: ${OPS_ALERT_TELEGRAM_CHAT_ID:-}
+      TZ: ${TZ:-Europe/Moscow}
+      APP_PUBLIC_URL: https://${CHECKIN_DOMAIN}
+      TELEGRAM_OIDC_REDIRECT_URL: https://${CHECKIN_DOMAIN}/api/v1/auth/telegram/callback
+      TELEGRAM_OIDC_CLIENT_ID: ${TELEGRAM_OIDC_CLIENT_ID:?Set TELEGRAM_OIDC_CLIENT_ID in .env}
+      TELEGRAM_OIDC_CLIENT_SECRET: ${TELEGRAM_OIDC_CLIENT_SECRET:?Set TELEGRAM_OIDC_CLIENT_SECRET in .env}
+      UPLOAD_ENCRYPTION_KEYS_FILE: ${UPLOAD_ENCRYPTION_KEYS_FILE:-}
+      UPLOAD_ENCRYPTION_KEYS: ${UPLOAD_ENCRYPTION_KEYS:-}
+      SUPPORT_BOT_URL: ${SUPPORT_BOT_URL:-}
+      COMMUNITY_TELEGRAM_URL: ${COMMUNITY_TELEGRAM_URL:-}
+      MCP_SITES_REDIRECT_URL: ${MCP_SITES_REDIRECT_URL:-}
+      OWNER_TELEGRAM_ID: ${OWNER_TELEGRAM_ID:?Set OWNER_TELEGRAM_ID in .env}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?Set TELEGRAM_BOT_TOKEN in .env}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_BOT_POLLING: ${TELEGRAM_BOT_POLLING:-1}
+      REMINDER_CHECK_INTERVAL: ${REMINDER_CHECK_INTERVAL:-1h}
+      REMINDER_SEND_HOURS: ${REMINDER_SEND_HOURS:-09-21}
+      ENABLE_BMW_PACK: ${ENABLE_BMW_PACK:-true}
+      ENABLE_CLUB: ${ENABLE_CLUB:-}
+      ENABLE_PILOT: ${ENABLE_PILOT:-}
+      CLUB_CHANNEL_IDS: ${CLUB_CHANNEL_IDS:-}
+      ACCESS_CACHE_TTL_SEC: ${ACCESS_CACHE_TTL_SEC:-}
+      TRIBUTE_SUBSCRIBE_URL: ${TRIBUTE_SUBSCRIBE_URL:-}
+      # Старые имена для установок, ещё не обновивших .env.
+      ACCESS_CHAT_ID: ${ACCESS_CHAT_ID:-}
+      ACCESS_CHECK_TTL: ${ACCESS_CHECK_TTL:-}
+      CLUB_SERVICES: ${CLUB_SERVICES:-}
+      TRIBUTE_URL: ${TRIBUTE_URL:-}
+      WHITELIST_TELEGRAM_IDS: ${WHITELIST_TELEGRAM_IDS:-}
+      LOCAL_STT_URL: ${LOCAL_STT_URL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_TRANSCRIBE_MODEL: ${OPENAI_TRANSCRIBE_MODEL:-}
+      OPENAI_ASSISTANT_MODEL: ${OPENAI_ASSISTANT_MODEL:-}
+      OPENAI_FAST_MODEL: ${OPENAI_FAST_MODEL:-}
+      OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-}
+      OPENAI_STUDIO_VISION_MODEL: ${OPENAI_STUDIO_VISION_MODEL:-}
+      OPENAI_IMAGE_QUALITY: ${OPENAI_IMAGE_QUALITY:-medium}
+      AI_TEXT_MONTHLY_LIMIT: ${AI_TEXT_MONTHLY_LIMIT:-80}
+      AI_STUDIO_MONTHLY_LIMIT: ${AI_STUDIO_MONTHLY_LIMIT:-3}
+      PARTNER_BOT_TOKEN: ${PARTNER_BOT_TOKEN:-}
+      PILOT_PARTNERS: ${PILOT_PARTNERS:-}
+      OPEN_METEO_API_KEY: ${OPEN_METEO_API_KEY:-}
+      INBOUND_EMAIL_DOMAIN: ${INBOUND_EMAIL_DOMAIN:-}
+      INBOUND_EMAIL_WEBHOOK_SECRET: ${INBOUND_EMAIL_WEBHOOK_SECRET:-}
+    volumes:
+      - garage:/state
+      - ${CHECKIN_UPLOAD_SECRETS_DIR:-/etc/checkin/upload-secrets}:/run/checkin-upload-secrets:ro
+      - /var/lib/checkin-ops/dashboard:/run/checkin-dashboard:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # Optional local GigaAM v3 sidecar. Enable with: docker compose --profile stt up -d
+  stt:
+    profiles: ["stt"]
+    build:
+      context: ./stt
+    # Shares Caddy's network namespace so the app reaches it at 127.0.0.1:8081.
+    network_mode: service:caddy
+    depends_on:
+      caddy:
+        condition: service_started
+        restart: true
+    restart: unless-stopped
+    read_only: true
+    logging: *default-logging
+    mem_limit: 1024m
+    cpus: 1.5
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    environment:
+      GIGAAM_MODEL: ${GIGAAM_MODEL:-gigaam-v3-e2e-rnnt}
+      GIGAAM_QUANTIZATION: ${GIGAAM_QUANTIZATION:-int8}
+      HF_HOME: /cache/huggingface
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      TZ: ${TZ:-Europe/Moscow}
+    volumes:
+      - stt_cache:/cache
+    tmpfs:
+      - /tmp:size=128m,mode=1777,uid=10002,gid=10002
+
+volumes:
+  garage:
+    name: ${CHECKIN_DATA_VOLUME:-checkin_garage}
+  stt_cache:
+  certificates:
+  caddy_config:

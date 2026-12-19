@@ -1,0 +1,483 @@
+[
+  {
+    "chassis": "G28",
+    "model": "320Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g28/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/3-series/sedan/2022/20220825/G28_20220826.pdf.asset.1661482824084.pdf#page=4",
+    "specification": "BMW China · август 2022 · 1 998 см³ · 156 л.с. · 250 Н·м · база 2 961 мм",
+    "volume": "2,0 л"
+  },
+  {
+    "chassis": "G28",
+    "model": "325Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g28/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/3-series/sedan/2022/20220825/G28_20220826.pdf.asset.1661482824084.pdf#page=4",
+    "specification": "BMW China · август 2022 · 1 998 см³ · 184 л.с. · 300 Н·м · база 2 961 мм",
+    "volume": "2,0 л"
+  },
+  {
+    "chassis": "G28",
+    "model": "325Li xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g28/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/3-series/sedan/2022/20220825/G28_20220826.pdf.asset.1661482824084.pdf#page=4",
+    "specification": "BMW China · август 2022 · 1 998 см³ · 184 л.с. · 300 Н·м · база 2 961 мм",
+    "volume": "2,0 л"
+  },
+  {
+    "chassis": "G28",
+    "model": "330Li xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g28/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/3-series/sedan/2022/20220825/G28_20220826.pdf.asset.1661482824084.pdf#page=4",
+    "specification": "BMW China · август 2022 · 1 998 см³ · 245 л.с. · 400 Н·м · база 2 961 мм",
+    "volume": "2,0 л"
+  },
+  {
+    "chassis": "G28",
+    "model": "330Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g28n/"
+  },
+  {
+    "chassis": "G28",
+    "model": "320Ld",
+    "engine": "B47",
+    "drive": "",
+    "gearbox": "АКПП",
+    "market": "Индия",
+    "url": "https://bimer.ru/etk/to/bmw/g28/"
+  },
+  {
+    "chassis": "G28",
+    "model": "i3 eDrive35L",
+    "engine": "eDrive 5",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/i-series/i3/2023/G28_BEV_i3_specsheet.pdf.asset.1694406491774.pdf#page=4"
+  },
+  {
+    "chassis": "G28",
+    "model": "i3 eDrive40L",
+    "engine": "eDrive 5",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/i-series/i3/2023/G28_BEV_i3_specsheet.pdf.asset.1694406491774.pdf#page=4"
+  },
+  {
+    "chassis": "G38",
+    "model": "525Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g38n/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/5-series/sedan/2022/G38%20LCI_%E6%96%B0BMW%205%E7%B3%BBLi_0123_%E5%8D%B0%E5%88%B7%E7%89%88.pdf.asset.1671514712461.pdf#page=4"
+  },
+  {
+    "chassis": "G38",
+    "model": "530Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g38n/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/5-series/sedan/2022/G38%20LCI_%E6%96%B0BMW%205%E7%B3%BBLi_0123_%E5%8D%B0%E5%88%B7%E7%89%88.pdf.asset.1671514712461.pdf#page=4"
+  },
+  {
+    "chassis": "G38",
+    "model": "530Li xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g38n/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/5-series/sedan/2022/G38%20LCI_%E6%96%B0BMW%205%E7%B3%BBLi_0123_%E5%8D%B0%E5%88%B7%E7%89%88.pdf.asset.1671514712461.pdf#page=4"
+  },
+  {
+    "chassis": "G38",
+    "model": "528Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g38/"
+  },
+  {
+    "chassis": "G38",
+    "model": "530Le",
+    "engine": "B48",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g38/"
+  },
+  {
+    "chassis": "G38",
+    "model": "540Li",
+    "engine": "B58",
+    "drive": "Задний",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g38/"
+  },
+  {
+    "chassis": "G38",
+    "model": "535Le",
+    "engine": "B48",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g38n/"
+  },
+  {
+    "chassis": "G68",
+    "model": "525Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g68/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/G68.pdf.asset.1743656472645.pdf#page=4"
+  },
+  {
+    "chassis": "G68",
+    "model": "530Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g68/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/G68.pdf.asset.1743656472645.pdf#page=4"
+  },
+  {
+    "chassis": "G68",
+    "model": "530Li xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g68/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/G68.pdf.asset.1743656472645.pdf#page=4"
+  },
+  {
+    "chassis": "G68",
+    "model": "i5 eDrive35L",
+    "engine": "eDrive 5",
+    "drive": "",
+    "gearbox": "",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g68/"
+  },
+  {
+    "chassis": "G68",
+    "model": "i5 eDrive40L",
+    "engine": "eDrive 5",
+    "drive": "",
+    "gearbox": "",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g68/"
+  },
+  {
+    "chassis": "G68",
+    "model": "i5 xDrive50L",
+    "engine": "eDrive 5",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g68/"
+  },
+  {
+    "chassis": "G08",
+    "model": "X3 xDrive25i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g08/"
+  },
+  {
+    "chassis": "G08",
+    "model": "X3 xDrive28i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g08/"
+  },
+  {
+    "chassis": "G08",
+    "model": "X3 xDrive30i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g08/"
+  },
+  {
+    "chassis": "G48",
+    "model": "X3 xDrive25L",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g48/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/G48.pdf.asset.1796028996815.pdf#page=4"
+  },
+  {
+    "chassis": "G48",
+    "model": "X3 xDrive30L",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g48/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/G48.pdf.asset.1796028996815.pdf#page=4"
+  },
+  {
+    "chassis": "G18",
+    "model": "X5 xDrive30Li",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g18n/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/G18.pdf.asset.1756168143946.pdf#page=4"
+  },
+  {
+    "chassis": "G18",
+    "model": "X5 xDrive40Li",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/g18n/",
+    "gearboxUrl": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/G18.pdf.asset.1756168143946.pdf#page=4"
+  },
+  {
+    "chassis": "F35",
+    "model": "318Li",
+    "engine": "B38",
+    "drive": "Задний",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f35n/"
+  },
+  {
+    "chassis": "F35",
+    "model": "320Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f35n/"
+  },
+  {
+    "chassis": "F35",
+    "model": "320Li xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f35n/"
+  },
+  {
+    "chassis": "F35",
+    "model": "330Li",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f35n/"
+  },
+  {
+    "chassis": "F35",
+    "model": "330Li xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f35n/"
+  },
+  {
+    "chassis": "F49",
+    "model": "X1 sDrive20Li",
+    "engine": "B38",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f49n/"
+  },
+  {
+    "chassis": "F49",
+    "model": "X1 xDrive30Le",
+    "engine": "B38",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f49n/"
+  },
+  {
+    "chassis": "F49",
+    "model": "X1 sDrive25Li",
+    "engine": "B48",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f49n/"
+  },
+  {
+    "chassis": "F49",
+    "model": "X1 xDrive25Li",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f49n/"
+  },
+  {
+    "chassis": "U12",
+    "model": "iX1 eDrive25L",
+    "engine": "eDrive 5",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/u12/"
+  },
+  {
+    "chassis": "U12",
+    "model": "iX1 xDrive30L",
+    "engine": "eDrive 5",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/u12/"
+  },
+  {
+    "chassis": "U12",
+    "model": "X1 sDrive20Li",
+    "engine": "B38",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/u12/"
+  },
+  {
+    "chassis": "U12",
+    "model": "X1 sDrive25Li",
+    "engine": "B48",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/u12/"
+  },
+  {
+    "chassis": "U12",
+    "model": "X1 xDrive25Li",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/u12/"
+  },
+  {
+    "chassis": "U12",
+    "model": "X1 M35Li xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/u12/"
+  },
+  {
+    "chassis": "F78",
+    "model": "225L",
+    "engine": "B48",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f78/"
+  },
+  {
+    "chassis": "F78",
+    "model": "M235L xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://bimer.ru/etk/to/bmw/f78/"
+  },
+  {
+    "chassis": "NA6",
+    "model": "iX3 30L",
+    "engine": "eDrive 6",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA6.pdf#page=4"
+  },
+  {
+    "chassis": "NA6",
+    "model": "iX3 40L xDrive",
+    "engine": "eDrive 6",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA6.pdf#page=4"
+  },
+  {
+    "chassis": "NA6",
+    "model": "iX3 50L xDrive",
+    "engine": "eDrive 6",
+    "drive": "Полный",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA6.pdf#page=4"
+  },
+  {
+    "chassis": "NA8",
+    "model": "i3 30L",
+    "engine": "eDrive 6",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA8.pdf#page=6"
+  },
+  {
+    "chassis": "NA8",
+    "model": "i3 40L",
+    "engine": "eDrive 6",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA8.pdf#page=6"
+  },
+  {
+    "chassis": "NA8",
+    "model": "i3 50L",
+    "engine": "eDrive 6",
+    "drive": "",
+    "gearbox": "",
+    "market": "Китай",
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA8.pdf#page=6"
+  }
+]

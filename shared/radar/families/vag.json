@@ -1,0 +1,1266 @@
+{
+  "family": "vag",
+  "label": "VAG (VW / Audi / Škoda / Porsche)",
+  "brands": [
+    "Volkswagen",
+    "VW",
+    "Фольксваген",
+    "Audi",
+    "Ауди",
+    "Skoda",
+    "Škoda",
+    "Шкода",
+    "Seat",
+    "Porsche",
+    "Порше"
+  ],
+  "hints": [
+    "Tiguan",
+    "Touareg",
+    "Passat",
+    "Golf",
+    "Octavia",
+    "Kodiaq",
+    "Superb",
+    "Macan",
+    "Cayenne",
+    "EA888",
+    "EA211",
+    "EA839",
+    "EA288",
+    "DQ200",
+    "DQ250",
+    "DQ381",
+    "DQ500",
+    "DL501",
+    "Haldex",
+    "4Motion",
+    "Quattro",
+    "TSI",
+    "TFSI",
+    "TDI"
+  ],
+  "generations": [
+    {
+      "code": "Tiguan-1",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "aliases": ["Tiguan I", "Tiguan 1", "5N", "5N1", "5N2"],
+      "since": 2007,
+      "until": 2016,
+      "platform": "PQ35"
+    },
+    {
+      "code": "Tiguan-2",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "aliases": ["Tiguan II", "Tiguan 2", "AD1", "BW2", "Tiguan Allspace"],
+      "since": 2016,
+      "until": 2024,
+      "platform": "MQB"
+    },
+    {
+      "code": "Touareg-NF",
+      "brand": "Volkswagen",
+      "model": "Touareg",
+      "aliases": ["Touareg NF", "Touareg 2", "7P", "7P5", "7P6"],
+      "since": 2010,
+      "until": 2018,
+      "platform": "PL71"
+    },
+    {
+      "code": "Touareg-CR",
+      "brand": "Volkswagen",
+      "model": "Touareg",
+      "aliases": ["Touareg CR", "Touareg 3", "CR7", "CR"],
+      "since": 2018,
+      "until": 2024,
+      "platform": "MLB Evo"
+    },
+    {
+      "code": "Passat-B7",
+      "brand": "Volkswagen",
+      "model": "Passat",
+      "aliases": ["Passat B7", "B7", "3C", "7N"],
+      "since": 2010,
+      "until": 2014,
+      "platform": "PQ46"
+    },
+    {
+      "code": "Passat-B8",
+      "brand": "Volkswagen",
+      "model": "Passat",
+      "aliases": ["Passat B8", "B8", "3G0", "3G2"],
+      "since": 2014,
+      "until": 2023,
+      "platform": "MQB"
+    },
+    {
+      "code": "Golf-7",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "aliases": ["Golf VII", "Golf 7", "5G", "5G1"],
+      "since": 2012,
+      "until": 2020,
+      "platform": "MQB"
+    },
+    {
+      "code": "Golf-8",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "aliases": ["Golf VIII", "Golf 8", "CD", "CD1"],
+      "since": 2019,
+      "until": 2024,
+      "platform": "MQB Evo"
+    },
+    {
+      "code": "Octavia-A7",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "aliases": ["Octavia III", "Octavia A7", "A7", "5E", "5E3", "5E5"],
+      "since": 2012,
+      "until": 2020,
+      "platform": "MQB"
+    },
+    {
+      "code": "Octavia-A8",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "aliases": ["Octavia IV", "Octavia A8", "A8", "NX", "NX3"],
+      "since": 2019,
+      "until": 2024,
+      "platform": "MQB"
+    },
+    {
+      "code": "Kodiaq",
+      "brand": "Skoda",
+      "model": "Kodiaq",
+      "aliases": ["Kodiaq I", "NS7", "Kodiaq 1"],
+      "since": 2016,
+      "until": 2024,
+      "platform": "MQB"
+    },
+    {
+      "code": "Superb-3",
+      "brand": "Skoda",
+      "model": "Superb",
+      "aliases": ["Superb III", "Superb 3", "3V", "3V3"],
+      "since": 2015,
+      "until": 2023,
+      "platform": "MQB"
+    },
+    {
+      "code": "A4-B8",
+      "brand": "Audi",
+      "model": "A4",
+      "aliases": ["A4 B8", "B8", "8K", "8K2", "8K5"],
+      "since": 2007,
+      "until": 2015,
+      "platform": "MLB"
+    },
+    {
+      "code": "A4-B9",
+      "brand": "Audi",
+      "model": "A4",
+      "aliases": ["A4 B9", "B9", "8W", "8W2", "8W5"],
+      "since": 2015,
+      "until": 2024,
+      "platform": "MLB Evo"
+    },
+    {
+      "code": "A6-C7",
+      "brand": "Audi",
+      "model": "A6",
+      "aliases": ["A6 C7", "C7", "4G", "4G2", "4G5"],
+      "since": 2011,
+      "until": 2018,
+      "platform": "MLB"
+    },
+    {
+      "code": "A6-C8",
+      "brand": "Audi",
+      "model": "A6",
+      "aliases": ["A6 C8", "C8", "4A", "4A2", "4K"],
+      "since": 2018,
+      "until": 2024,
+      "platform": "MLB Evo"
+    },
+    {
+      "code": "Q5-8R",
+      "brand": "Audi",
+      "model": "Q5",
+      "aliases": ["Q5 8R", "8R", "8R2", "Q5 I"],
+      "since": 2008,
+      "until": 2017,
+      "platform": "MLB"
+    },
+    {
+      "code": "Q5-FY",
+      "brand": "Audi",
+      "model": "Q5",
+      "aliases": ["Q5 FY", "FY", "FY2", "Q5 II", "Q5 80A"],
+      "since": 2016,
+      "until": 2024,
+      "platform": "MLB Evo"
+    },
+    {
+      "code": "Q7-4M",
+      "brand": "Audi",
+      "model": "Q7",
+      "aliases": ["Q7 4M", "4M", "4M2", "Q7 II"],
+      "since": 2015,
+      "until": 2024,
+      "platform": "MLB Evo"
+    },
+    {
+      "code": "Macan-95B",
+      "brand": "Porsche",
+      "model": "Macan",
+      "aliases": ["Macan 95B", "95B", "95B1", "95B2", "Macan I"],
+      "since": 2014,
+      "until": 2024,
+      "platform": "MLB"
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "ea888-gen3",
+      "kind": "engine",
+      "label": "EA888 Gen3 (1.8/2.0 TSI/TFSI)",
+      "aliases": ["EA888 Gen3", "EA888.3", "1.8 TSI", "2.0 TSI", "2.0 TFSI", "TSI"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "ea888-gen4",
+      "kind": "engine",
+      "label": "EA888 Gen4 (2.0 TSI/TFSI)",
+      "aliases": ["EA888 Gen4", "EA888.4", "2.0 TSI evo", "2.0 TFSI evo"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "ea211-14",
+      "kind": "engine",
+      "label": "EA211 1.4 TSI",
+      "aliases": ["EA211", "1.4 TSI", "1.4 TSI EA211"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "ea839-30",
+      "kind": "engine",
+      "label": "EA839 3.0 TFSI",
+      "aliases": ["EA839", "3.0 TFSI", "3.0 V6 TFSI"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "ea288-20d",
+      "kind": "engine",
+      "label": "EA288 2.0 TDI",
+      "aliases": ["EA288", "2.0 TDI", "TDI 2.0"],
+      "traits": ["diesel", "turbo"]
+    },
+    {
+      "id": "ea897-30d",
+      "kind": "engine",
+      "label": "EA897 3.0 TDI",
+      "aliases": ["EA897", "3.0 TDI", "3.0 V6 TDI", "V6 TDI 3.0"],
+      "traits": ["diesel", "turbo"]
+    },
+    {
+      "id": "dq200",
+      "kind": "gearbox",
+      "label": "DSG7 DQ200 (сухой)",
+      "aliases": ["DQ200", "DSG7 DQ200", "7-ст. DSG DQ200", "сухая DSG7"],
+      "traits": ["dct"]
+    },
+    {
+      "id": "dq250",
+      "kind": "gearbox",
+      "label": "DSG6 DQ250 (мокрый)",
+      "aliases": ["DQ250", "DSG6 DQ250", "мокрая DSG6"],
+      "traits": ["dct"]
+    },
+    {
+      "id": "dq381",
+      "kind": "gearbox",
+      "label": "DSG7 DQ381 (мокрый)",
+      "aliases": ["DQ381", "DSG7 DQ381", "0GC"],
+      "traits": ["dct"]
+    },
+    {
+      "id": "dq500",
+      "kind": "gearbox",
+      "label": "DSG7 DQ500 (мокрый)",
+      "aliases": ["DQ500", "DSG7 DQ500", "0BH"],
+      "traits": ["dct"]
+    },
+    {
+      "id": "dl501",
+      "kind": "gearbox",
+      "label": "S-tronic DL501 (7-ступ.)",
+      "aliases": ["DL501", "S tronic", "S-tronic 7", "0B5"],
+      "traits": ["dct"]
+    },
+    {
+      "id": "haldex-5",
+      "kind": "drive",
+      "label": "Haldex 5 / 4Motion / Quattro Ultra",
+      "aliases": ["Haldex 5", "Haldex Gen5", "4Motion", "Quattro Ultra", "quattro"],
+      "traits": ["awd"]
+    }
+  ],
+  "configs": [
+    {
+      "id": "vw-tiguan-1-14tsi-dq200",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-1",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2012,
+      "until": 2016
+    },
+    {
+      "id": "vw-tiguan-1-20tsi-dq250",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-1",
+      "engine": "ea888-gen3",
+      "gearbox": "dq250",
+      "since": 2013,
+      "until": 2016
+    },
+    {
+      "id": "vw-tiguan-1-20tsi-dq500-4motion",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-1",
+      "engine": "ea888-gen3",
+      "gearbox": "dq500",
+      "drive": "haldex-5",
+      "since": 2013,
+      "until": 2016
+    },
+    {
+      "id": "vw-tiguan-2-14tsi-dq250",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-2",
+      "engine": "ea211-14",
+      "gearbox": "dq250",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "vw-tiguan-2-20tsi-dq500-4motion",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-2",
+      "engine": "ea888-gen3",
+      "gearbox": "dq500",
+      "drive": "haldex-5",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "vw-tiguan-2-20tsi-gen4-dq381-4motion",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-2",
+      "engine": "ea888-gen4",
+      "gearbox": "dq381",
+      "drive": "haldex-5",
+      "since": 2021,
+      "until": 2024
+    },
+    {
+      "id": "vw-tiguan-2-20tdi-dq381",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-2",
+      "engine": "ea288-20d",
+      "gearbox": "dq381",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "vw-tiguan-2-20tdi-dq500-4motion",
+      "brand": "Volkswagen",
+      "model": "Tiguan",
+      "generation": "Tiguan-2",
+      "engine": "ea288-20d",
+      "gearbox": "dq500",
+      "drive": "haldex-5",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "vw-touareg-nf-30tdi",
+      "brand": "Volkswagen",
+      "model": "Touareg",
+      "generation": "Touareg-NF",
+      "engine": "ea897-30d",
+      "since": 2010,
+      "until": 2018
+    },
+    {
+      "id": "vw-touareg-cr-30tdi",
+      "brand": "Volkswagen",
+      "model": "Touareg",
+      "generation": "Touareg-CR",
+      "engine": "ea897-30d",
+      "since": 2018,
+      "until": 2024
+    },
+    {
+      "id": "vw-touareg-cr-30tsi",
+      "brand": "Volkswagen",
+      "model": "Touareg",
+      "generation": "Touareg-CR",
+      "engine": "ea839-30",
+      "since": 2018,
+      "until": 2024
+    },
+    {
+      "id": "vw-passat-b7-20tsi-dq250",
+      "brand": "Volkswagen",
+      "model": "Passat",
+      "generation": "Passat-B7",
+      "engine": "ea888-gen3",
+      "gearbox": "dq250",
+      "since": 2013,
+      "until": 2014
+    },
+    {
+      "id": "vw-passat-b7-20tdi-dq250",
+      "brand": "Volkswagen",
+      "model": "Passat",
+      "generation": "Passat-B7",
+      "engine": "ea288-20d",
+      "gearbox": "dq250",
+      "since": 2012,
+      "until": 2014
+    },
+    {
+      "id": "vw-passat-b8-14tsi-dq200",
+      "brand": "Volkswagen",
+      "model": "Passat",
+      "generation": "Passat-B8",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2014,
+      "until": 2023
+    },
+    {
+      "id": "vw-passat-b8-20tsi-dq381-4motion",
+      "brand": "Volkswagen",
+      "model": "Passat",
+      "generation": "Passat-B8",
+      "engine": "ea888-gen3",
+      "gearbox": "dq381",
+      "drive": "haldex-5",
+      "since": 2014,
+      "until": 2023
+    },
+    {
+      "id": "vw-passat-b8-20tdi-dq381",
+      "brand": "Volkswagen",
+      "model": "Passat",
+      "generation": "Passat-B8",
+      "engine": "ea288-20d",
+      "gearbox": "dq381",
+      "since": 2014,
+      "until": 2023
+    },
+    {
+      "id": "vw-golf-7-14tsi-dq200",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "generation": "Golf-7",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2012,
+      "until": 2020
+    },
+    {
+      "id": "vw-golf-7-20tsi-dq381",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "generation": "Golf-7",
+      "engine": "ea888-gen3",
+      "gearbox": "dq381",
+      "since": 2014,
+      "until": 2020
+    },
+    {
+      "id": "vw-golf-7-20tdi-dq250",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "generation": "Golf-7",
+      "engine": "ea288-20d",
+      "gearbox": "dq250",
+      "since": 2012,
+      "until": 2020
+    },
+    {
+      "id": "vw-golf-8-14tsi-dq200",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "generation": "Golf-8",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "vw-golf-8-20tsi-gen4-dq381",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "generation": "Golf-8",
+      "engine": "ea888-gen4",
+      "gearbox": "dq381",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "vw-golf-8-20tdi-dq381",
+      "brand": "Volkswagen",
+      "model": "Golf",
+      "generation": "Golf-8",
+      "engine": "ea288-20d",
+      "gearbox": "dq381",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "skoda-octavia-a7-14tsi-dq200",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "generation": "Octavia-A7",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2012,
+      "until": 2020
+    },
+    {
+      "id": "skoda-octavia-a7-20tsi-dq381-4x4",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "generation": "Octavia-A7",
+      "engine": "ea888-gen3",
+      "gearbox": "dq381",
+      "drive": "haldex-5",
+      "since": 2014,
+      "until": 2020
+    },
+    {
+      "id": "skoda-octavia-a7-20tdi-dq250-4x4",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "generation": "Octavia-A7",
+      "engine": "ea288-20d",
+      "gearbox": "dq250",
+      "drive": "haldex-5",
+      "since": 2013,
+      "until": 2020
+    },
+    {
+      "id": "skoda-octavia-a8-14tsi-dq200",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "generation": "Octavia-A8",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "skoda-octavia-a8-20tsi-gen4-dq381-4x4",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "generation": "Octavia-A8",
+      "engine": "ea888-gen4",
+      "gearbox": "dq381",
+      "drive": "haldex-5",
+      "since": 2020,
+      "until": 2024
+    },
+    {
+      "id": "skoda-octavia-a8-20tdi-dq381",
+      "brand": "Skoda",
+      "model": "Octavia",
+      "generation": "Octavia-A8",
+      "engine": "ea288-20d",
+      "gearbox": "dq381",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "skoda-kodiaq-14tsi-dq200",
+      "brand": "Skoda",
+      "model": "Kodiaq",
+      "generation": "Kodiaq",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "skoda-kodiaq-20tsi-dq500-4x4",
+      "brand": "Skoda",
+      "model": "Kodiaq",
+      "generation": "Kodiaq",
+      "engine": "ea888-gen3",
+      "gearbox": "dq500",
+      "drive": "haldex-5",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "skoda-kodiaq-20tdi-dq500-4x4",
+      "brand": "Skoda",
+      "model": "Kodiaq",
+      "generation": "Kodiaq",
+      "engine": "ea288-20d",
+      "gearbox": "dq500",
+      "drive": "haldex-5",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "skoda-superb-3-14tsi-dq200",
+      "brand": "Skoda",
+      "model": "Superb",
+      "generation": "Superb-3",
+      "engine": "ea211-14",
+      "gearbox": "dq200",
+      "since": 2015,
+      "until": 2023
+    },
+    {
+      "id": "skoda-superb-3-20tsi-dq381-4x4",
+      "brand": "Skoda",
+      "model": "Superb",
+      "generation": "Superb-3",
+      "engine": "ea888-gen3",
+      "gearbox": "dq381",
+      "drive": "haldex-5",
+      "since": 2015,
+      "until": 2023
+    },
+    {
+      "id": "skoda-superb-3-20tdi-dq250",
+      "brand": "Skoda",
+      "model": "Superb",
+      "generation": "Superb-3",
+      "engine": "ea288-20d",
+      "gearbox": "dq250",
+      "since": 2015,
+      "until": 2023
+    },
+    {
+      "id": "audi-a4-b8-20tsi-dl501",
+      "brand": "Audi",
+      "model": "A4",
+      "generation": "A4-B8",
+      "engine": "ea888-gen3",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2012,
+      "until": 2015
+    },
+    {
+      "id": "audi-a4-b8-20tdi-dl501",
+      "brand": "Audi",
+      "model": "A4",
+      "generation": "A4-B8",
+      "engine": "ea288-20d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2012,
+      "until": 2015
+    },
+    {
+      "id": "audi-a4-b8-30tdi-dl501",
+      "brand": "Audi",
+      "model": "A4",
+      "generation": "A4-B8",
+      "engine": "ea897-30d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2012,
+      "until": 2015
+    },
+    {
+      "id": "audi-a4-b9-20tsi-fwd",
+      "brand": "Audi",
+      "model": "A4",
+      "generation": "A4-B9",
+      "aliases": ["A4 B9 2.0 TFSI FWD", "2.0 TFSI FWD", "A4 B9 FWD"],
+      "engine": "ea888-gen3",
+      "gearbox": "dl501",
+      "since": 2015,
+      "until": 2024
+    },
+    {
+      "id": "audi-a4-b9-20tsi-dl501",
+      "brand": "Audi",
+      "model": "A4",
+      "generation": "A4-B9",
+      "aliases": ["A4 B9 2.0 TFSI quattro", "2.0 TFSI quattro"],
+      "engine": "ea888-gen3",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2015,
+      "until": 2024
+    },
+    {
+      "id": "audi-a4-b9-20tdi-dl501",
+      "brand": "Audi",
+      "model": "A4",
+      "generation": "A4-B9",
+      "engine": "ea288-20d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2015,
+      "until": 2024
+    },
+    {
+      "id": "audi-a4-b9-30tdi-dl501",
+      "brand": "Audi",
+      "model": "A4",
+      "generation": "A4-B9",
+      "engine": "ea897-30d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2015,
+      "until": 2024
+    },
+    {
+      "id": "audi-a6-c7-20tsi-dl501",
+      "brand": "Audi",
+      "model": "A6",
+      "generation": "A6-C7",
+      "engine": "ea888-gen3",
+      "gearbox": "dl501",
+      "since": 2011,
+      "until": 2018
+    },
+    {
+      "id": "audi-a6-c7-30tdi-dl501",
+      "brand": "Audi",
+      "model": "A6",
+      "generation": "A6-C7",
+      "engine": "ea897-30d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2011,
+      "until": 2018
+    },
+    {
+      "id": "audi-a6-c8-20tsi-gen4-dl501",
+      "brand": "Audi",
+      "model": "A6",
+      "generation": "A6-C8",
+      "engine": "ea888-gen4",
+      "gearbox": "dl501",
+      "since": 2018,
+      "until": 2024
+    },
+    {
+      "id": "audi-a6-c8-30tsi-dl501",
+      "brand": "Audi",
+      "model": "A6",
+      "generation": "A6-C8",
+      "engine": "ea839-30",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2018,
+      "until": 2024
+    },
+    {
+      "id": "audi-a6-c8-30tdi-dl501",
+      "brand": "Audi",
+      "model": "A6",
+      "generation": "A6-C8",
+      "engine": "ea897-30d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2018,
+      "until": 2024
+    },
+    {
+      "id": "audi-q5-8r-20tsi-dl501",
+      "brand": "Audi",
+      "model": "Q5",
+      "generation": "Q5-8R",
+      "engine": "ea888-gen3",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2012,
+      "until": 2017
+    },
+    {
+      "id": "audi-q5-8r-20tdi-dl501",
+      "brand": "Audi",
+      "model": "Q5",
+      "generation": "Q5-8R",
+      "engine": "ea288-20d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2012,
+      "until": 2017
+    },
+    {
+      "id": "audi-q5-fy-20tsi-dl501",
+      "brand": "Audi",
+      "model": "Q5",
+      "generation": "Q5-FY",
+      "engine": "ea888-gen3",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "audi-q5-fy-20tsi-gen4-dl501",
+      "brand": "Audi",
+      "model": "Q5",
+      "generation": "Q5-FY",
+      "engine": "ea888-gen4",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2021,
+      "until": 2024
+    },
+    {
+      "id": "audi-q5-fy-20tdi-dl501",
+      "brand": "Audi",
+      "model": "Q5",
+      "generation": "Q5-FY",
+      "engine": "ea288-20d",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2016,
+      "until": 2024
+    },
+    {
+      "id": "audi-q7-4m-20tsi",
+      "brand": "Audi",
+      "model": "Q7",
+      "generation": "Q7-4M",
+      "engine": "ea888-gen3",
+      "since": 2015,
+      "until": 2024
+    },
+    {
+      "id": "audi-q7-4m-30tsi",
+      "brand": "Audi",
+      "model": "Q7",
+      "generation": "Q7-4M",
+      "engine": "ea839-30",
+      "since": 2015,
+      "until": 2024
+    },
+    {
+      "id": "audi-q7-4m-30tdi",
+      "brand": "Audi",
+      "model": "Q7",
+      "generation": "Q7-4M",
+      "engine": "ea897-30d",
+      "since": 2015,
+      "until": 2024
+    },
+    {
+      "id": "porsche-macan-95b-20tsi-dl501",
+      "brand": "Porsche",
+      "model": "Macan",
+      "generation": "Macan-95B",
+      "engine": "ea888-gen3",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2014,
+      "until": 2024
+    },
+    {
+      "id": "porsche-macan-95b-20tsi-gen4-dl501",
+      "brand": "Porsche",
+      "model": "Macan",
+      "generation": "Macan-95B",
+      "engine": "ea888-gen4",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "porsche-macan-95b-30tsi-dl501",
+      "brand": "Porsche",
+      "model": "Macan",
+      "generation": "Macan-95B",
+      "engine": "ea839-30",
+      "gearbox": "dl501",
+      "drive": "haldex-5",
+      "since": 2019,
+      "until": 2024
+    }
+  ],
+  "cards": [
+    {
+      "id": "vag-ea888-cooling-pump",
+      "kind": "weak_point",
+      "title": "Термостат и корпус помпы EA888 Gen3",
+      "system": "Охлаждение",
+      "check": "Попросите осмотреть корпус термостата и помпы на подтёки антифриза, проверить люфт насоса и герметичность соединений после прогрева.",
+      "topic": "cooling-pump",
+      "rules": [
+        {
+          "aggregates": ["ea888-gen3", "ea888-gen4"],
+          "fromKm": 60000,
+          "untilKm": 130000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea888-timing-chain",
+      "kind": "weak_point",
+      "title": "Вытяжка цепи ГРМ EA888 Gen3",
+      "system": "Двигатель",
+      "check": "Попросите проверить натяжитель и состояние цепи ГРМ по параметрам диагностики, а также выслушать двигатель на холодном пуске.",
+      "topic": "timing-chain",
+      "rules": [
+        {
+          "aggregates": ["ea888-gen3"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vag-tsi-intake-carbon",
+      "kind": "weak_point",
+      "title": "Нагар на впускных клапанах TSI",
+      "system": "Впуск",
+      "check": "Попросите оценить отложения на клапанах и вихревых заслонках, проверить тягу и работу заслонок до чистки.",
+      "topic": "intake-carbon",
+      "rules": [
+        {
+          "aggregates": ["ea888-gen3", "ea888-gen4", "ea211-14", "ea839-30"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea888-pcv",
+      "kind": "weak_point",
+      "title": "Маслоотделитель и вентиляция картера EA888",
+      "system": "Двигатель",
+      "check": "Попросите проверить давление в картере, герметичность маслоотделителя и следы масла на впуске и уплотнениях.",
+      "topic": "pcv",
+      "rules": [
+        {
+          "aggregates": ["ea888-gen3", "ea888-gen4"],
+          "fromKm": 60000,
+          "untilKm": 130000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea888-turbo",
+      "kind": "weak_point",
+      "title": "Актуатор и люфт турбины EA888",
+      "system": "Двигатель",
+      "check": "Попросите проверить давление масла, состояние маслоподающей трубки, люфт вала турбины и герметичность напорного контура.",
+      "topic": "turbo-boost",
+      "rules": [
+        {
+          "aggregates": ["ea888-gen3", "ea888-gen4"],
+          "fromKm": 70000,
+          "untilKm": 150000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea211-timing-belt",
+      "kind": "maintenance",
+      "title": "Ремень ГРМ и натяжитель 1.4 TSI EA211",
+      "system": "Двигатель",
+      "check": "Попросите проверить состояние ремня ГРМ, роликов и помпы, уточнить историю замены по заказ-нарядам.",
+      "topic": "timing-belt",
+      "rules": [
+        {
+          "aggregates": ["ea211-14"],
+          "fromKm": 60000,
+          "untilKm": 120000,
+          "intervalKm": 60000,
+          "intervalMonths": 60
+        }
+      ]
+    },
+    {
+      "id": "vag-ea211-turbo-actuator",
+      "kind": "weak_point",
+      "title": "Шток актуатора турбины 1.4 TSI",
+      "system": "Двигатель",
+      "check": "Попросите проверить ход штока актуатора и ошибки по наддуву, при необходимости проверить калибровку.",
+      "topic": "turbo-boost",
+      "rules": [
+        {
+          "aggregates": ["ea211-14"],
+          "fromKm": 60000,
+          "untilKm": 140000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea211-cooling-pump",
+      "kind": "weak_point",
+      "title": "Помпа и корпус термостата 1.4 TSI EA211",
+      "system": "Охлаждение",
+      "check": "Попросите проверить помпу и корпус термостата на подтёки антифриза, работу термостатирования и циркуляцию.",
+      "topic": "cooling-pump",
+      "rules": [
+        {
+          "aggregates": ["ea211-14"],
+          "fromKm": 70000,
+          "untilKm": 140000
+        }
+      ]
+    },
+    {
+      "id": "vag-wet-dsg-fluid",
+      "kind": "maintenance",
+      "title": "Масло и фильтр мокрой DSG DQ250/DQ381/DQ500",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить масло и фильтр в мокрой DSG по регламенту, проверить поддон и магниты на стружку, уточнить интервал по истории.",
+      "topic": "dct-fluid",
+      "rules": [
+        {
+          "aggregates": ["dq250", "dq381", "dq500"],
+          "fromKm": 60000,
+          "untilKm": 120000,
+          "intervalKm": 60000,
+          "intervalMonths": 48
+        }
+      ]
+    },
+    {
+      "id": "vag-dq200-mechatronics",
+      "kind": "weak_point",
+      "title": "Мехатроник и адаптация сцепления DQ200",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить адаптации сцепления, давление в мехатронике и ошибки по температуре, обсудить прогрев и режим езды.",
+      "topic": "dct-clutch",
+      "rules": [
+        {
+          "aggregates": ["dq200"],
+          "fromKm": 60000,
+          "untilKm": 140000
+        }
+      ]
+    },
+    {
+      "id": "vag-haldex5-service",
+      "kind": "maintenance",
+      "title": "Масло Haldex 5 и сетка насоса",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить масло Haldex 5 и очистить сетку насоса, проверить фильтр и работу муфты на подъёмнике.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "aggregates": ["haldex-5"],
+          "fromKm": 45000,
+          "untilKm": 90000,
+          "intervalKm": 45000,
+          "intervalMonths": 36
+        }
+      ]
+    },
+    {
+      "id": "vag-dl501-fluid",
+      "kind": "maintenance",
+      "title": "Масло и фильтр S-tronic DL501",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить масло и фильтр DL501, проверить поддон и магниты, уточнить температуру проверки уровня.",
+      "topic": "dct-fluid",
+      "rules": [
+        {
+          "aggregates": ["dl501"],
+          "fromKm": 60000,
+          "untilKm": 120000,
+          "intervalKm": 60000,
+          "intervalMonths": 48
+        }
+      ]
+    },
+    {
+      "id": "vag-ea897-timing-chain",
+      "kind": "weak_point",
+      "title": "Цепь ГРМ и натяжители 3.0 TDI EA897",
+      "system": "Двигатель",
+      "check": "Попросите проверить натяжители и состояние цепи ГРМ, оценить шум на холодном пуске и ошибки по фазам.",
+      "topic": "timing-chain",
+      "rules": [
+        {
+          "aggregates": ["ea897-30d"],
+          "fromKm": 90000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea897-egr-cooler",
+      "kind": "weak_point",
+      "title": "EGR и теплообменник 3.0 TDI EA897",
+      "system": "Впуск",
+      "check": "Попросите проверить герметичность теплообменника EGR, следы антифриза во впуске и отложения в клапане EGR.",
+      "topic": "dpf-egr",
+      "rules": [
+        {
+          "aggregates": ["ea897-30d"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea288-dpf-egr",
+      "kind": "weak_point",
+      "title": "Сажа EGR и DPF на 2.0 TDI EA288",
+      "system": "Выпуск",
+      "check": "Попросите проверить отложения во впуске и клапане EGR, оценить загрузку DPF по саже и золе и историю регенераций.",
+      "topic": "dpf-egr",
+      "rules": [
+        {
+          "aggregates": ["ea288-20d"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea288-timing-belt",
+      "kind": "maintenance",
+      "title": "Ремень ГРМ 2.0 TDI EA288",
+      "system": "Двигатель",
+      "check": "Попросите проверить ремень ГРМ, ролики и насос охлаждения, уточнить регламент и историю замены.",
+      "topic": "timing-belt",
+      "rules": [
+        {
+          "aggregates": ["ea288-20d"],
+          "fromKm": 90000,
+          "untilKm": 150000,
+          "intervalKm": 90000,
+          "intervalMonths": 60
+        }
+      ]
+    },
+    {
+      "id": "vag-ea839-cooling-pump",
+      "kind": "weak_point",
+      "title": "Термостат и помпа 3.0 TFSI EA839",
+      "system": "Охлаждение",
+      "check": "Попросите проверить корпус термостата и помпу на подтёки, работу термостатирования и циркуляцию антифриза.",
+      "topic": "cooling-pump",
+      "rules": [
+        {
+          "aggregates": ["ea839-30"],
+          "fromKm": 50000,
+          "untilKm": 120000
+        }
+      ]
+    },
+    {
+      "id": "vag-ea888-injectors",
+      "kind": "weak_point",
+      "title": "Форсунки и ТНВД EA888",
+      "system": "Топливная система",
+      "check": "Попросите проверить коррекции смеси, давление топлива и герметичность форсунок по параметрам диагностики.",
+      "topic": "fuel-injectors",
+      "rules": [
+        {
+          "aggregates": ["ea888-gen3", "ea888-gen4"],
+          "fromKm": 80000,
+          "untilKm": 150000
+        }
+      ]
+    },
+    {
+      "id": "vag-diesel-fuel-filter",
+      "kind": "maintenance",
+      "title": "Топливный фильтр дизеля TDI",
+      "system": "Топливная система",
+      "check": "Попросите заменить топливный фильтр, слить отстой из корпуса и проверить герметичность соединений после запуска.",
+      "topic": "fuel-filter",
+      "rules": [
+        {
+          "aggregates": ["ea288-20d", "ea897-30d"],
+          "fromKm": 30000,
+          "untilKm": 60000,
+          "intervalKm": 30000,
+          "intervalMonths": 24
+        }
+      ]
+    },
+    {
+      "id": "vag-ea897-turbo",
+      "kind": "weak_point",
+      "title": "Турбина и актуатор 3.0 TDI EA897",
+      "system": "Двигатель",
+      "check": "Попросите проверить люфт вала турбины, работу актуатора и герметичность патрубков наддува.",
+      "topic": "turbo-boost",
+      "rules": [
+        {
+          "aggregates": ["ea897-30d"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vag-mqb-front-suspension",
+      "kind": "weak_point",
+      "title": "Сайлентблоки и шаровые передней подвески MQB",
+      "system": "Подвеска",
+      "check": "Попросите проверить люфты шаровых опор, сайлентблоков рычагов и стоек стабилизатора на подъёмнике.",
+      "topic": "front-suspension",
+      "rules": [
+        {
+          "models": ["Tiguan", "Passat", "Golf", "Octavia", "Kodiaq", "Superb"],
+          "fromKm": 70000,
+          "untilKm": 150000
+        }
+      ]
+    },
+    {
+      "id": "vag-turbo-charge-pipes",
+      "kind": "weak_point",
+      "title": "Герметичность наддува и интеркулер",
+      "system": "Впуск",
+      "check": "Попросите проверить герметичность патрубков наддува, следы масла в интеркулере и состояние радиаторов.",
+      "topic": "turbo-boost",
+      "rules": [
+        {
+          "aggregates": ["ea888-gen3", "ea888-gen4", "ea211-14", "ea839-30", "ea288-20d", "ea897-30d"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "vag-wet-dsg-adaptation",
+      "kind": "weak_point",
+      "title": "Адаптации и рывки мокрой DSG",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить адаптации сцеплений и значения давления, оценить ошибки мехатроника по диагностике.",
+      "topic": "dct-adaptation",
+      "rules": [
+        {
+          "aggregates": ["dq250", "dq381", "dq500", "dl501"],
+          "fromKm": 70000,
+          "untilKm": 160000
+        }
+      ]
+    }
+  ]
+}

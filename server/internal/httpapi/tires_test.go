@@ -1,0 +1,130 @@
+package httpapi_test
+
+import (
+	"fmt"
+	"net/http"
+	"strconv"
+	"testing"
+
+	"checkin/server/internal/domain"
+)
+
+func TestTirePurchaseLink(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	alice, bob := loginAs(t, api, 101), loginAs(t, api, 202)
+	a := fmt.Sprintf("%s/%d", carsPath, listCars(t, api, alice)[0].ID)
+	b := fmt.Sprintf("%s/%d", carsPath, listCars(t, api, bob)[0].ID)
+	summer, winter := a+"/tires/sets/summer", a+"/tires/sets/winter"
+	const purchase = `{"date":"2025-03-01","category":"service","amountKopecks":2500010}`
+	expense := response[domain.Expense](t, request(api, "POST", a+"/expenses", purchase, alice), 201)
+	foreign := response[domain.Expense](t, request(api, "POST", b+"/expenses", purchase, bob), 201)
+	lot := response[domain.Supply](t, request(api, "POST", a+"/supplies",
+		`{"name":"Фильтр","location":"garage","unit":"pcs","quantity":1,"purchaseDate":"2025-03-01","amountKopecks":1000}`,
+		alice, "Idempotency-Key", "lot"), 201)
+	work := response[stage3Result](t, request(api, "POST", a+"/service-logs",
+		`{"title":"Монтаж","doneDate":"2025-03-01","amountKopecks":100000}`, alice, "Idempotency-Key", "work"), 201)
+	body := func(id int64) string {
+		return fmt.Sprintf(`{"purchaseDate":"2025-03-01","purchaseExpenseId":%d,"lifespanKm":40000}`, id)
+	}
+	for _, invalid := range []string{
+		body(foreign.ID), body(*lot.ExpenseID), body(work.Expense.ID), body(0),
+		fmt.Sprintf(`{"purchaseDate":"2025-03-02","purchaseExpenseId":%d,"lifespanKm":40000}`, expense.ID),
+		`{"purchaseExpenseId":1,"lifespanKm":40000}`,
+		`{"purchaseDate":"2025-03-01","lifespanKm":40000}`,
+	} {
+		requireErrorCode(t, request(api, "PUT", summer, invalid, alice), 400, "validation_error", "purchaseExpenseId")
+	}
+	for _, km := range []string{"null", "0", "10000000"} {
+		invalid := fmt.Sprintf(`{"purchaseDate":"2025-03-01","purchaseExpenseId":%d,"lifespanKm":%s}`, expense.ID, km)
+		requireErrorCode(t, request(api, "PUT", summer, invalid, alice), 400, "validation_error", "lifespanKm")
+	}
+
+	check := func(linked bool) {
+		t.Helper()
+		set := response[domain.Tires](t, request(api, "GET", a+"/tires", "", alice), 200).Sets[0]
+		if linked {
+			if set.PurchaseExpenseID == nil || *set.PurchaseExpenseID != expense.ID || set.LifespanKm == nil || *set.LifespanKm != 40000 {
+				t.Fatalf("missing purchase link: %+v", set)
+			}
+		} else if set.PurchaseExpenseID != nil || set.LifespanKm != nil {
+			t.Fatalf("stale purchase link: %+v", set)
+		}
+	}
+	check(false)
+	for range 2 {
+		requireStatus(t, request(api, "PUT", summer, body(expense.ID), alice), 204)
+	}
+	requireErrorCode(t, request(api, "PUT", winter, body(expense.ID), alice), 400, "validation_error", "purchaseExpenseId")
+	path := fmt.Sprintf("%s/expenses/%d", a, expense.ID)
+	requireStatus(t, request(api, "PATCH", path, `{"category":"other","amountKopecks":2100000}`, alice), 200)
+	check(true)
+	requireStatus(t, request(api, "PATCH", path, `{"date":"2025-03-02"}`, alice), 200)
+	check(false)
+	requireStatus(t, request(api, "PATCH", path, `{"date":"2025-03-01"}`, alice), 200)
+	requireStatus(t, request(api, "PUT", summer, body(expense.ID), alice), 204)
+	requireStatus(t, request(api, "PUT", summer, `{"purchaseExpenseId":null,"lifespanKm":null}`, alice), 204)
+	check(false)
+	requireStatus(t, request(api, "PUT", summer, body(expense.ID), alice), 204)
+	requireStatus(t, request(api, "DELETE", path, "", alice), 204)
+	check(false)
+}
+
+func TestTiresChangeovers(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	cookie := devLogin(t, api)
+	const path = "/api/v1/cars/1/tires"
+	const history = path + "/changeovers"
+	const winter = path + "/sets/winter"
+	requireStatus(t, request(api, "GET", path, "", nil), http.StatusUnauthorized)
+	requireStatus(t, request(api, "PUT", winter, `{}`, nil), http.StatusUnauthorized)
+	requireStatus(t, request(api, "POST", history, `{}`, nil), http.StatusUnauthorized)
+	initial := response[domain.Tires](t, request(api, "GET", path, "", cookie), http.StatusOK)
+	if len(initial.Sets) != 2 || initial.Sets[0].Season != domain.SummerTires || initial.Sets[1].Season != domain.WinterTires || initial.Changeovers == nil || len(initial.Changeovers) != 0 {
+		t.Fatalf("initial tires = %+v", initial)
+	}
+	requireStatus(t, request(api, "PUT", winter,
+		`{"model":" Hakkapeliitta 10 ","size":"205/55 R16","purchaseDate":"2023-10-01","storageLocation":"Гараж"}`, cookie), http.StatusNoContent)
+	requireStatus(t, request(api, "PUT", winter, `{"purchaseDate":"2023-02-29"}`, cookie), http.StatusBadRequest)
+	requireStatus(t, request(api, "PUT", path+"/sets/all", `{}`, cookie), http.StatusNotFound)
+
+	const spring = `{"season":"summer","date":"2024-04-15","odometerKm":45000}`
+	const fall = `{"season":"winter","date":"2023-11-05","odometerKm":42000}`
+	for _, body := range []string{spring, fall, fall} {
+		requireStatus(t, request(api, "POST", history, body, cookie), http.StatusNoContent)
+	}
+	for _, body := range []string{
+		`{"season":"summer","date":"2023-11-05","odometerKm":42000}`,
+		`{"season":"summer","date":"2023-11-06","odometerKm":41000}`,
+		`{"season":"summer","date":"2023-11-06","odometerKm":46000}`,
+		`{"season":"winter","date":"2999-11-06","odometerKm":46000}`,
+		`{"season":"winter","date":"2024-02-30","odometerKm":44000}`,
+		`{"season":"all","date":"2023-11-06","odometerKm":44000}`,
+		`{"season":"winter","date":"2023-11-06","odometerKm":0}`,
+	} {
+		requireStatus(t, request(api, "POST", history, body, cookie), http.StatusBadRequest)
+	}
+	loaded := response[domain.Tires](t, request(api, "GET", path, "", cookie), http.StatusOK)
+	set := loaded.Sets[1]
+	if set.Model != "Hakkapeliitta 10" || set.Size != "205/55 R16" || set.PurchaseDate == nil || *set.PurchaseDate != "2023-10-01" || set.StorageLocation != "Гараж" {
+		t.Fatalf("winter set = %+v", set)
+	}
+	if len(loaded.Changeovers) != 2 || loaded.Changeovers[0].OdometerKm != 45000 || loaded.Changeovers[1].OdometerKm != 42000 {
+		t.Fatalf("changeovers = %+v", loaded.Changeovers)
+	}
+
+	id := strconv.FormatInt(loaded.Changeovers[1].ID, 10)
+	const corrected = `{"season":"winter","date":"2023-11-04","odometerKm":41900}`
+	requireStatus(t, request(api, "PUT", history+"/"+id, corrected, cookie), http.StatusNoContent)
+	requireStatus(t, request(api, "PUT", history+"/"+id, corrected, cookie), http.StatusNoContent)
+	requireStatus(t, request(api, "PUT", history+"/9999", `{"season":"winter","date":"2023-11-03","odometerKm":41800}`, cookie), http.StatusNotFound)
+	updated := response[domain.Tires](t, request(api, "GET", path, "", cookie), http.StatusOK)
+	if len(updated.Changeovers) != 2 || updated.Changeovers[1].ID != loaded.Changeovers[1].ID || updated.Changeovers[1].OdometerKm != 41900 || updated.Changeovers[1].Date != "2023-11-04" {
+		t.Fatalf("corrected changeovers = %+v", updated.Changeovers)
+	}
+	car := response[testCar](t, request(api, "GET", "/api/v1/cars/1", "", cookie), http.StatusOK)
+	if car.OdometerUpdatedAt != nil || car.OdometerKm != 0 {
+		t.Fatalf("changeovers changed car odometer: %+v", car)
+	}
+}

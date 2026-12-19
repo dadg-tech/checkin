@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Name}} — контекст для СТО · Чек-ин</title>
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Чек-ин">
+  <meta property="og:title" content="{{.Name}} — контекст для СТО">
+  <meta property="og:description" content="Симптомы, модификации, прошлые ремонты и купленные детали. Только выбранные владельцем записи.">
+  <meta property="og:url" content="{{.Origin}}/sto/">
+  <meta property="og:image" content="{{.Origin}}/icons/icon-512.png">
+  <meta property="og:image:alt" content="Чек-ин">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <link rel="icon" href="/favicon.svg">
+  <style nonce="{{.Nonce}}">
+    * {box-sizing:border-box}
+    :root {--ink:#111b2e; --muted:#526179; --blue:#005bc5; --green:#116149; --line:#dce3ed; --soft:#f4f7fb}
+    body {margin:0; color:var(--ink); background:#edf0f5; font:16px/1.48 system-ui,sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+    main {width:min(900px,100%); margin:24px auto; padding:0 clamp(18px,5vw,52px); border-radius:22px; background:white}
+    header, .row, footer {display:flex; align-items:center; justify-content:space-between; gap:12px}
+    header, footer {padding:18px 0}
+    header {border-bottom:1px solid var(--line)}
+    .brand {display:flex; gap:10px; align-items:center; font-size:20px; font-weight:720; letter-spacing:-.04em}
+    .brand img {width:36px; height:36px}
+    button {display:flex; align-items:center; gap:8px; min-height:44px; padding:8px 14px; border:1px solid var(--line); border-radius:12px; background:white; color:var(--blue); cursor:pointer; font:600 14px/1.35 system-ui,sans-serif}
+    button:hover {color:#003881}
+    :focus-visible {outline:3px solid var(--blue); outline-offset:3px}
+    h1,h2,h3,p,ul,ol {margin:0}
+    h1,h2,h3 {line-height:1.2; letter-spacing:-.03em}
+    h1 {font-size:clamp(28px,5vw,42px)}
+    h2 {font-size:22px}
+    h3 {font-size:17px}
+    .intro {padding:26px 0 18px}
+    .intro p {margin-top:8px; color:var(--muted)}
+    .reading {font-size:clamp(22px,3vw,30px); white-space:nowrap; letter-spacing:-.03em}
+    .meta {font-size:13px; color:var(--muted)}
+    .notice {padding:14px 18px; border-radius:14px; background:var(--soft); color:#33465e; font-size:14px}
+    section {padding:26px 0; border-top:1px solid var(--line)}
+    .section-head {display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin-bottom:16px}
+    .list {display:grid; gap:14px; padding:0; list-style:none}
+    .card {padding:16px 18px; border:1px solid var(--line); border-radius:16px}
+    .card h3 {margin:6px 0}
+    .note {white-space:pre-wrap; margin:8px 0 10px}
+    .media {margin-top:10px}
+    .media :is(img,video,audio) {display:block; width:100%; max-width:520px; max-height:420px; border-radius:12px; background:#0e131a}
+    .media audio {background:transparent}
+    .pill {display:inline-block; padding:3px 9px; border-radius:999px; background:var(--soft); color:var(--muted); font-size:12px; font-weight:600}
+    .pill.done {background:#e8f5ef; color:var(--green)}
+    .items {display:grid; gap:6px; margin-top:10px; padding:0; list-style:none; font-size:15px}
+    .items li {display:flex; justify-content:space-between; gap:12px; padding-top:6px; border-top:1px dashed var(--line)}
+    .items li:first-child {border-top:0; padding-top:0}
+    .items .state {color:var(--muted); font-size:13px; white-space:nowrap}
+    .items .state.ok {color:var(--green)}
+    .parts {display:grid; gap:4px; margin-top:8px; padding:0; list-style:none; font-size:14px; color:var(--muted)}
+    .part-name {font-weight:600; color:var(--ink)}
+    footer {border-top:1px solid var(--line); color:var(--muted); font-size:13px; flex-wrap:wrap}
+    @media(max-width:620px) {
+      main {margin:0; border-radius:0}
+      header, section, .intro {padding-block:18px}
+      .intro .row {align-items:flex-start; flex-direction:column}
+      .card {padding:14px}
+      td,th {font-size:12px}
+    }
+    @page {size:A4; margin:14mm}
+    @media print {
+      body {background:white; font-size:11pt}
+      main {margin:0; padding:0}
+      button {display:none}
+      .card, li {break-inside:avoid}
+      h2 {break-after:avoid}
+      section, header {padding:14px 0}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="/favicon.svg" alt="">Чек-ин</div>
+    <button id="print" type="button">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6z"/></svg>
+      Печать / PDF
+    </button>
+  </header>
+  <div class="intro">
+    <div class="row">
+      <div>
+        <h1>{{.Name}}</h1>
+        {{with .Spec}}<p>{{.}} {{with $.BodyCode}}· {{.}}{{end}}</p>{{else}}{{with .BodyCode}}<p>{{.}}</p>{{end}}{{end}}
+        {{with .MaskedVIN}}<p class="meta">VIN {{.}}</p>{{end}}
+      </div>
+      {{if .OdometerKm}}<div><div class="meta">Последний пробег</div><strong class="reading">{{km .OdometerKm}}</strong></div>{{end}}
+    </div>
+    <p class="notice">Подборка для СТО. Здесь только записи, которые владелец отметил для мастера. Расходы, суммы, личные комментарии и остальная история не включены.</p>
+  </div>
+
+  {{if .Symptoms}}
+  <section aria-labelledby="sto-symptoms">
+    <div class="section-head"><h2 id="sto-symptoms">Симптомы</h2><span class="meta">{{len .Symptoms}}</span></div>
+    <ol class="list">
+      {{range .Symptoms}}
+      <li class="card">
+        <p class="meta"><time datetime="{{.Date}}">{{date .Date}}</time>{{with .OdometerKm}} · {{km .}}{{end}}{{if .ContentType}} · {{mediaLabel .ContentType}}{{end}}</p>
+        <p class="note">{{.Note}}</p>
+        {{if .ContentType}}
+        <div class="media">
+          {{if isImage .ContentType}}<img src="/api/v1/sto-share/media/{{.ID}}" alt="{{.Note}}" loading="lazy">
+          {{else if isVideo .ContentType}}<video controls playsinline preload="metadata" src="/api/v1/sto-share/media/{{.ID}}"></video>
+          {{else}}<audio controls preload="none" src="/api/v1/sto-share/media/{{.ID}}"></audio>{{end}}
+        </div>
+        {{end}}
+      </li>
+      {{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{if .Retrofits}}
+  <section aria-labelledby="sto-retrofits">
+    <div class="section-head"><h2 id="sto-retrofits">Модификации и дооснащение</h2><span class="meta">{{len .Retrofits}}</span></div>
+    <div class="list">
+      {{range .Retrofits}}
+      <article class="card">
+        <h3>{{.Title}}</h3>
+        <span class="pill{{if eq .Status "completed"}} done{{end}}">{{status .Status}}</span>
+        {{if .Items}}
+        <ul class="items">
+          {{range .Items}}
+          <li><span>{{.Title}}{{with .SKU}} <span class="meta">· {{.}}</span>{{end}}</span><span class="state{{if .Done}} ok{{end}}">{{if .Done}}Готово{{else}}{{itemKind .Kind}} в плане{{end}}</span></li>
+          {{end}}
+        </ul>
+        {{end}}
+      </article>
+      {{end}}
+    </div>
+  </section>
+  {{end}}
+
+  {{if .Repairs}}
+  <section aria-labelledby="sto-repairs">
+    <div class="section-head"><h2 id="sto-repairs">Связанные прошлые ремонты</h2><span class="meta">{{len .Repairs}}</span></div>
+    <ol class="list">
+      {{range .Repairs}}
+      <li class="card">
+        <p class="meta"><time datetime="{{.DoneDate}}">{{date .DoneDate}}</time> · {{logKind .Kind}}{{with .OdometerKm}} · {{km .}}{{end}}</p>
+        <h3>{{.Title}}</h3>
+        {{if .Parts}}
+        <ul class="parts">{{range .Parts}}<li><span class="part-name">{{.Name}}</span>{{with .SKU}} · арт. {{.}}{{end}}{{with .Manufacturer}} · {{.}}{{end}}</li>{{end}}</ul>
+        {{end}}
+      </li>
+      {{end}}
+    </ol>
+  </section>
+  {{end}}
+
+  {{if .Parts}}
+  <section aria-labelledby="sto-parts">
+    <div class="section-head"><h2 id="sto-parts">Купленные детали</h2><span class="meta">{{len .Parts}}</span></div>
+    <ul class="list">
+      {{range .Parts}}
+      <li class="card">
+        <p class="meta">{{zone .Zone}}{{with fitment .Side .Axle}} · {{.}}{{end}}</p>
+        <h3>{{.Name}}</h3>
+        <p class="note">{{if .Manufacturer}}{{.Manufacturer}} · {{end}}арт. {{.SKU}}</p>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{end}}
+
+  <footer>
+    <span>Подборка для СТО · Чек-ин</span>
+    <span>Данные на {{date .Today}} · ссылка действует до {{date .ExpiresAt}}</span>
+  </footer>
+</main>
+</body>
+</html>

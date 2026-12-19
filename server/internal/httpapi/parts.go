@@ -1,0 +1,83 @@
+package httpapi
+
+import (
+	"net/http"
+
+	"checkin/server/internal/domain"
+	"checkin/server/internal/store"
+)
+
+func (a *API) registerParts(registerCar func(string, ...route)) {
+	registerCar("/parts-plan", route{"GET", a.partsPlan})
+	registerCar("/parts-plan/{id}", route{"PUT", a.savePartCandidate}, route{"DELETE", a.deletePartCandidate})
+	registerCar("/parts", route{"GET", a.parts})
+	registerCar("/parts/{id}", route{"PUT", a.savePart}, route{"DELETE", a.deletePart})
+}
+
+func (a *API) parts(w http.ResponseWriter, r *http.Request) {
+	parts, err := carRequest(r).repo.Parts(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, itemList[store.InstalledPart]{parts})
+}
+
+func (a *API) savePart(w http.ResponseWriter, r *http.Request) {
+	var input store.PartInput
+	if !decodeJSON(w, r, &input, "amountKopecks") {
+		return
+	}
+	if err := carRequest(r).repo.SavePart(r.Context(), r.PathValue("id"), input); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) deletePart(w http.ResponseWriter, r *http.Request) {
+	if err := carRequest(r).repo.DeletePart(r.Context(), r.PathValue("id")); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) partsPlan(w http.ResponseWriter, r *http.Request) {
+	plan, err := carRequest(r).repo.PartsPlan(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, itemList[store.PartCandidate]{plan})
+}
+
+func (a *API) savePartCandidate(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		store.PartCandidateInput
+		PurchaseURL *string                       `json:"purchaseUrl"`
+		Amount      nullableField[domain.Kopecks] `json:"amountKopecks"`
+		Tier        *string                       `json:"tier"`
+	}
+	if !decodeJSON(w, r, &body, "amountKopecks") {
+		return
+	}
+	input := body.PartCandidateInput
+	input.Amount, input.AmountSet = body.Amount.Value, body.Amount.Set
+	input.PurchaseURLSet, input.TierSet = body.PurchaseURL != nil, body.Tier != nil
+	applyValue(&input.PurchaseURL, body.PurchaseURL)
+	applyValue(&input.Tier, body.Tier)
+	if err := carRequest(r).repo.SavePartCandidate(r.Context(), r.PathValue("id"), input); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) deletePartCandidate(w http.ResponseWriter, r *http.Request) {
+	if err := carRequest(r).repo.DeletePartCandidate(r.Context(), r.PathValue("id")); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

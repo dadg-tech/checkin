@@ -1,0 +1,191 @@
+import { useModuleFeatures } from "../../lib/module-features.ts";
+import { lazy } from "react";
+import type { CarResponse } from "@shared/types";
+import { LazySheet } from "../../components/LazySheet.tsx";
+import { ownershipTitles } from "../../components/ownership/titles.ts";
+import { isActive } from "../../lib/pilot.ts";
+import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
+import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
+import type { useGarageMaintenance } from "./useGarageMaintenance.ts";
+import type { MaintenanceForms } from "./useMaintenanceForms.ts";
+
+const OwnershipSheet = lazy(() => import("../../components/ownership/OwnershipSheet.tsx"));
+const ZoneSheets = lazy(() =>
+  import("../../components/bmw/ZoneSheets.tsx").then((m) => ({ default: m.ZoneSheets })),
+);
+const TripsSheet = lazy(() => import("../../components/TripsSheet.tsx"));
+const MaintenanceItemSheet = lazy(() =>
+  import("../../components/MaintenanceItemSheet.tsx").then((m) => ({ default: m.MaintenanceItemSheet })),
+);
+const PilotSheet = lazy(() => import("../../components/PilotSheet.tsx"));
+const SupplySheet = lazy(() =>
+  import("../../components/SupplySheet.tsx").then((m) => ({ default: m.SupplySheet })),
+);
+const IssueSheet = lazy(() =>
+  import("../../components/IssueSheet.tsx").then((m) => ({ default: m.IssueSheet })),
+);
+const BMWGuide = lazy(() => import("../../components/bmw/BMWGuide.tsx"));
+const InspectionsSheet = lazy(() =>
+  import("../../components/InspectionsSheet.tsx").then((m) => ({ default: m.InspectionsSheet })),
+);
+const SymptomsSheet = lazy(() =>
+  import("../../components/SymptomsSheet.tsx").then((m) => ({ default: m.SymptomsSheet })),
+);
+const CompleteWorkSheet = lazy(() =>
+  import("../../components/CompleteWorkSheet.tsx").then((m) => ({ default: m.CompleteWorkSheet })),
+);
+const PostponeSheet = lazy(() =>
+  import("../../components/PostponeSheet.tsx").then((m) => ({ default: m.PostponeSheet })),
+);
+
+interface MaintenanceSheetsProps {
+  sheets: GarageSheetsState;
+  maintenance: ReturnType<typeof useGarageMaintenance>;
+  forms: MaintenanceForms;
+  expenses: ExpenseForms;
+  car?: CarResponse;
+  carName: string;
+  isArchived: boolean;
+  isOnline: boolean;
+}
+
+export function MaintenanceSheets({
+  sheets, maintenance, forms, expenses, car, carName, isArchived, isOnline,
+}: MaintenanceSheetsProps) {
+  const features = useModuleFeatures();
+  const { handleCloseSheets, handleOpenServiceLog } = sheets;
+  const { receiptPicker, handleOpenAddExpense, handleOpenEditExpense, showToast } = expenses;
+  const { maintenanceSheet, setMaintenanceSheet, bmw, hasServices, pilotEnabled, pilot, maintenanceQuery, issuesQuery } = maintenance;
+  const { handleMaintenanceSaved, openCompletion, openPostpone, openResolve, openMaintenanceSheet } = forms;
+  const maintenanceItems = maintenanceQuery.data?.items ?? [];
+  const pilotSource = maintenanceSheet?.kind === "pilot" ? maintenanceSheet.source : undefined;
+  const ownershipOpen = maintenanceSheet?.kind === "ownership" &&
+    (maintenanceSheet.section !== "club" || features.bmwClub);
+  const guideOpen = features.bmw && maintenanceSheet?.kind === "guide";
+  const pilotDraft = pilotSource
+    ? !pilot.data?.requests.some((request) => isActive(request) && request.kind === pilotSource.kind && request.sourceId === pilotSource.id)
+    : !pilot.data?.requests.length;
+  return (
+    <>
+      <LazySheet open={maintenanceSheet?.kind === "assign" || maintenanceSheet?.kind === "repair"} title={maintenanceSheet?.kind === "assign" ? "Узлы записи" : "Записать ремонт"} onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "assign" || maintenanceSheet?.kind === "repair" ? (
+          <ZoneSheets sheet={maintenanceSheet} onClose={handleCloseSheets} onSaved={handleMaintenanceSaved} />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={maintenanceSheet?.kind === "addItem" || maintenanceSheet?.kind === "editItem"} title={maintenanceSheet?.kind === "editItem" ? "Дело" : "Новое дело"} onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "addItem" || maintenanceSheet?.kind === "editItem" ? (
+          <MaintenanceItemSheet
+            bmw={bmw}
+            key={maintenanceSheet.kind === "editItem" ? maintenanceSheet.item.id : maintenanceSheet.initialKind}
+            {...(maintenanceSheet.kind === "editItem"
+              ? { mode: "edit", item: maintenanceSheet.item }
+              : { mode: "add", initialKind: maintenanceSheet.initialKind })}
+            onClose={handleCloseSheets}
+            onSaved={handleMaintenanceSaved}
+            onComplete={openCompletion}
+            onPostpone={openPostpone}
+            onOrganize={hasServices ? (id) => openMaintenanceSheet({ kind: "pilot", source: { kind: "maintenance", id } }) : undefined}
+          />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={Boolean(maintenanceSheet?.kind === "pilot" && car && pilotEnabled && pilot.data)} title={pilotDraft ? "Заявка" : "Мои заявки"} onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "pilot" && car && pilotEnabled && pilot.data ? (
+          <PilotSheet
+            board={pilot.data}
+            car={car}
+            source={maintenanceSheet.source}
+            items={maintenanceItems}
+            issues={issuesQuery.data?.items ?? []}
+            isOffline={!isOnline}
+            stale={pilot.isError}
+            onClose={handleCloseSheets}
+            onNotify={(message) => showToast({ message })}
+          />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={Boolean(ownershipOpen && car)} title={maintenanceSheet?.kind === "ownership" ? ownershipTitles[maintenanceSheet.section] : ""} onClose={handleCloseSheets}>
+        {ownershipOpen && car ? (
+          <OwnershipSheet key={car.id} car={car} action={maintenanceSheet} onClose={handleCloseSheets}
+            onOpenServiceLog={handleOpenServiceLog}
+            onReceipt={() => receiptPicker.current?.click()} />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={Boolean(guideOpen && car)} title="Справочник" loadingLabel="Загружаем справочник BMW…" onClose={handleCloseSheets}>
+        {guideOpen && car ? (
+          <BMWGuide key={car.id} car={car} section={maintenanceSheet.section} onClose={handleCloseSheets}
+            onInspect={isArchived || !isOnline ? undefined : (draft) => setMaintenanceSheet({ kind: "inspections", draft })} />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={Boolean(maintenanceSheet?.kind === "trips" && car)} title="Поездки" loadingLabel="Загружаем поездки…" onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "trips" && car ? (
+          <TripsSheet car={car} archived={isArchived} offline={!isOnline} onClose={handleCloseSheets}
+            onAddExpense={() => handleOpenAddExpense()} onEditExpense={handleOpenEditExpense} />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={maintenanceSheet?.kind === "inspections"} title={maintenanceSheet?.kind === "inspections" && maintenanceSheet.draft ? "Новый шаблон" : "Осмотры"} onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "inspections" ? (
+          <InspectionsSheet draft={maintenanceSheet.draft} onClose={handleCloseSheets} onSaved={handleMaintenanceSaved} />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={maintenanceSheet?.kind === "symptoms"} title="Симптомы" onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "symptoms" ? (
+          <SymptomsSheet
+            bmw={bmw}
+            carName={carName}
+            carOdometerKm={car?.odometerKm ?? 0}
+            isOffline={!isOnline}
+            onNotify={(message) => showToast({ message })}
+            onClose={handleCloseSheets}
+          />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={maintenanceSheet?.kind === "addSupply"} title="Новый расходник" onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "addSupply" ? (
+          <SupplySheet
+            key={maintenanceSheet.idempotencyKey}
+            idempotencyKey={maintenanceSheet.idempotencyKey}
+            onClose={handleCloseSheets}
+            onSaved={handleMaintenanceSaved}
+          />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={maintenanceSheet?.kind === "issue"} title={maintenanceSheet?.kind === "issue" && maintenanceSheet.issue ? "Проблема" : "Новая проблема"} onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "issue" ? (
+          <IssueSheet
+            bmw={bmw}
+            key={maintenanceSheet.issue?.id ?? "new"}
+            issue={maintenanceSheet.issue}
+            items={maintenanceItems}
+            onClose={handleCloseSheets}
+            onSaved={handleMaintenanceSaved}
+            onResolve={openResolve}
+            onOrganize={hasServices ? (id) => openMaintenanceSheet({ kind: "pilot", source: { kind: "issue", id } }) : undefined}
+          />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={maintenanceSheet?.kind === "work"} title={maintenanceSheet?.kind === "work" && maintenanceSheet.target.kind === "issue" ? "Закрыть проблему" : "Отметить работу"} onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "work" ? (
+          <CompleteWorkSheet
+            key={maintenanceSheet.idempotencyKey}
+            target={maintenanceSheet.target}
+            idempotencyKey={maintenanceSheet.idempotencyKey}
+            carOdometerKm={car?.odometerKm ?? maintenanceQuery.data?.odometerKm ?? 0}
+            items={maintenanceItems}
+            onClose={handleCloseSheets}
+            onSaved={handleMaintenanceSaved}
+          />
+        ) : null}
+      </LazySheet>
+      <LazySheet open={maintenanceSheet?.kind === "postpone"} title="Отложить дело" onClose={handleCloseSheets}>
+        {maintenanceSheet?.kind === "postpone" ? (
+          <PostponeSheet
+            key={maintenanceSheet.item.id}
+            item={maintenanceSheet.item}
+            onClose={handleCloseSheets}
+            onSaved={handleMaintenanceSaved}
+          />
+        ) : null}
+      </LazySheet>
+    </>
+  );
+}

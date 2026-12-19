@@ -1,0 +1,303 @@
+.car-history {
+  display: grid;
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.history-heading,
+.history-options,
+.history-vehicle,
+.history-totals,
+.history-values {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.history-heading h2 {
+  flex: 1;
+  text-align: center;
+}
+
+.car-history select {
+  max-width: 100%;
+  min-height: var(--tap-size);
+  padding: 0 var(--space-2);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.history-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.history-panel {
+  background: var(--instrument-face);
+  box-shadow: var(--instrument-edge);
+  container-type: inline-size;
+}
+
+.history-vehicle {
+  padding: var(--space-4) var(--space-5) 0;
+  flex-wrap: nowrap;
+  min-height: 84px;
+}
+
+.history-vehicle h3 {
+  margin: 0;
+  font-size: var(--text-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.history-vehicle span,
+.history-chart-caption,
+.history-meta,
+.history-values {
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.history-vehicle > img,
+.history-vehicle .car-cover {
+  width: 43%;
+  height: auto;
+  flex: none;
+  border-radius: var(--radius-small);
+}
+
+.history-vehicle > svg { flex: none; color: var(--instrument); }
+
+.history-totals {
+  margin: var(--space-3) var(--space-5) var(--space-1);
+  border-top: 1px solid var(--sep);
+  padding-top: var(--space-3);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+}
+
+.history-totals strong {
+  font-size: var(--text-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.history-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  padding: var(--space-1) var(--space-3);
+}
+
+.history-months button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-1);
+  min-height: 88px;
+  color: var(--tint);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-caption);
+  overflow-wrap: normal;
+}
+
+.history-bar {
+  display: block;
+  background: currentColor;
+  border-radius: 5px 5px 2px 2px;
+  width: min(60%, 26px);
+  min-height: 6px;
+  transition: height var(--duration-tab) var(--ease-out);
+}
+
+.history-months button:disabled {
+  color: var(--label-3);
+  cursor: default;
+}
+
+.history-months :disabled .history-bar {
+  min-height: 3px;
+  background: var(--sep);
+}
+
+.history-months button:enabled:hover { background: var(--tint-soft); }
+.history-months button:focus-visible { outline-offset: -2px; }
+.history-months button[aria-pressed="true"]:enabled {
+  background: var(--action);
+  color: white;
+}
+
+.history-chart-caption {
+  min-height: var(--tap-size);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding-inline: var(--space-2);
+}
+
+@container (max-width: 22rem) {
+  .history-months { padding-inline: var(--space-1); }
+  .history-months button span span { display: none; }
+}
+
+.history-timeline { min-width: 0; }
+.history-options { margin-top: var(--space-2); }
+.history-group { margin-top: var(--space-5); }
+
+.history-group h3 {
+  font-size: var(--text-body);
+  letter-spacing: -.015em;
+  margin: 0 var(--space-1) var(--space-2);
+}
+
+.history-group ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--card-bg);
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+}
+
+.history-entry {
+  --marker: 38px;
+  --gutter: var(--space-4);
+  --inset: calc(var(--gutter) + var(--marker) + var(--space-3));
+  position: relative;
+}
+
+.history-entry:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--gutter) + var(--marker) / 2 - 1px);
+  width: 2px;
+  top: calc(var(--gutter) + var(--marker) + 4px);
+  height: calc(100% - var(--marker) - 8px);
+  background: var(--sep);
+  pointer-events: none;
+}
+
+.history-row {
+  display: flex;
+  align-items: start;
+  text-align: left;
+  gap: var(--space-3);
+  padding: var(--gutter);
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+button.history-row { cursor: pointer; }
+button.history-row:hover { background: var(--fill-2); }
+button.history-row:focus-visible { outline-offset: -3px; }
+
+.history-marker {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--marker);
+  height: var(--marker);
+  border-radius: 50%;
+  color: var(--cat-color, var(--tint));
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+[data-kind="issue"] .history-marker { color: var(--cat-service); }
+[data-kind="inspection"] .history-marker { color: var(--cat-wash); }
+
+.history-copy { flex: 1; min-width: 0; }
+.history-copy strong { display: block; margin-top: 2px; font-size: var(--text-body); }
+.history-meta { display: block; }
+.history-meta svg { vertical-align: middle; margin-left: var(--space-1); }
+.history-values { justify-content: start; gap: var(--space-3); }
+.history-values:not(:empty) { margin-top: var(--space-1); }
+.history-values b { font-size: var(--text-row); color: var(--label); }
+.history-row > svg { align-self: center; flex: none; color: var(--label-3); }
+.history-row[aria-expanded="false"] > svg { transform: rotate(90deg); }
+.history-row[aria-expanded="true"] > svg { transform: rotate(-90deg); }
+
+.history-visit,
+.history-inspection {
+  display: grid;
+  margin: 0 var(--gutter) var(--space-2) var(--inset);
+  padding: 0;
+}
+
+.history-visit button,
+.history-inspection li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: var(--text-label);
+  border: none;
+  border-top: 1px solid var(--sep);
+  overflow-wrap: anywhere;
+}
+
+.history-visit button {
+  min-height: var(--tap-size);
+  color: var(--tint);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.history-visit svg, .history-inspection b { flex: none; }
+.history-inspection b { color: var(--green); }
+.history-inspection b[data-failed="true"] { color: var(--red); }
+
+@media (max-width: 767px) {
+  .car-history { gap: var(--space-2); }
+  .history-heading h2 { font-size: clamp(1rem, 5vw, var(--text-title)); }
+  .history-heading .section-action { width: var(--tap-size); }
+  .history-heading .section-action span { display: none; }
+  .history-layout { gap: var(--space-3); }
+  .history-vehicle { padding: var(--space-3) var(--space-4) 0; min-height: 0; }
+  .history-vehicle h3 { font-size: var(--text-body); }
+  .history-vehicle > img, .history-vehicle .car-cover { max-width: 132px; }
+  .history-totals { margin: var(--space-2) var(--space-4) 0; padding-top: var(--space-2); }
+  .history-totals strong { font-size: var(--text-body); }
+  .history-months button { min-height: 76px; gap: var(--space-1); }
+  .history-chart-caption { min-height: 0; }
+  .history-chart-caption:not(:has(button)) { padding-bottom: var(--space-3); }
+  .history-group { margin-top: var(--space-3); }
+  .history-options .section-action { font-size: var(--text-meta); gap: var(--space-1); }
+  .history-entry { --gutter: var(--space-3); }
+}
+
+@media (min-width: 960px) {
+  .history-layout {
+    grid-template-columns: minmax(310px, 2fr) minmax(0, 3fr);
+    gap: var(--space-6);
+  }
+  .history-vehicle { flex-direction: column; padding-top: var(--space-6); text-align: center; }
+  .history-vehicle > img, .history-vehicle .car-cover { width: 90%; }
+  .history-vehicle > svg { margin-block: var(--space-3); }
+  .history-months button { min-height: 106px; }
+}
+
+@media (min-width: 960px) and (min-height: 640px) {
+  .history-panel { position: sticky; top: var(--space-4); }
+}

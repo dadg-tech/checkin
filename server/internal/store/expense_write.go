@@ -1,0 +1,184 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"checkin/server/internal/domain"
+)
+
+// An expenseBatch belongs to one car and one caller-owned transaction.
+// Write readings alongside their expenses, then reconcile once before commit.
+type expenseBatch struct {
+	tx          *sql.Tx
+	car         *CarStore
+	hasReadings bool
+}
+
+func (b *expenseBatch) reconcile(ctx context.Context) error {
+	if !b.hasReadings {
+		return nil
+	}
+	return reconcileOdometer(ctx, b.tx, b.car.scope.CarID)
+}
+
+func (s *CarStore) createExpenseWithTemplate(ctx context.Context, tx *sql.Tx, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
+	batch := expenseBatch{tx: tx, car: s}
+	carID := s.scope.CarID
+	e, created, err := batch.create(ctx, e, key)
+	if err != nil || !created {
+		return e, created, err
+	}
+	if err = batch.reconcile(ctx); err != nil {
+		return domain.Expense{}, false, err
+	}
+	if templateID != nil && *templateID > 0 {
+		if _, err = tx.ExecContext(ctx, `
+			UPDATE expense_templates
+			SET use_count = use_count + 1, last_used_at = ?, updated_at = ?
+			WHERE car_id = ? AND id = ?`, e.CreatedAt, e.CreatedAt, carID, *templateID); err != nil {
+			return domain.Expense{}, false, err
+		}
+	}
+	return e, true, nil
+}
+
+// create handles row-level idempotency for direct writes and MCP imports.
+func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string) (domain.Expense, bool, error) {
+	tx, carID := b.tx, b.car.scope.CarID
+	if err := domain.NormalizeExpense(&e); err != nil {
+		return domain.Expense{}, false, err
+	}
+	if key != "" {
+		var claimed bool
+		err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM receipt_expense_batches WHERE car_id = ?1 AND request_key = ?2
+			UNION ALL SELECT 1 FROM bank_imports WHERE car_id = ?1 AND request_key = ?2
+		)`, carID, key).Scan(&claimed)
+		if err != nil {
+			return domain.Expense{}, false, err
+		}
+		if claimed {
+			return domain.Expense{}, false, ErrIdempotencyConflict
+		}
+	}
+	if e.ExternalTransactionID != nil && *e.ExternalTransactionID != "" {
+		existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `
+			SELECT `+expenseSelectColumns+` FROM expenses e
+			WHERE e.car_id = ? AND e.source = ? AND e.external_transaction_id = ?`,
+			carID, e.Source, *e.ExternalTransactionID))
+		if err == nil {
+			if !domain.SameExpenseFields(existing, e) {
+				return domain.Expense{}, false, ErrIdempotencyConflict
+			}
+			return existing, false, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return domain.Expense{}, false, err
+		}
+	}
+
+	e, err := b.insertNormalized(ctx, e, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		e, err = expenseByKey(ctx, tx, carID, key)
+		return e, false, err
+	}
+	if err != nil {
+		return domain.Expense{}, false, err
+	}
+	return e, true, nil
+}
+
+func (s *CarStore) insertExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, key string) (domain.Expense, error) {
+	batch := expenseBatch{tx: tx, car: s}
+	saved, err := batch.insert(ctx, e, key)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	return saved, batch.reconcile(ctx)
+}
+
+// insert is used when the caller handles replay at the message or file level.
+func (b *expenseBatch) insert(ctx context.Context, e domain.Expense, key string) (domain.Expense, error) {
+	if err := domain.NormalizeExpense(&e); err != nil {
+		return domain.Expense{}, err
+	}
+	return b.insertNormalized(ctx, e, key)
+}
+
+func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, key string) (domain.Expense, error) {
+	tx, carID := b.tx, b.car.scope.CarID
+	if err := domain.ValidateExpense(e); err != nil {
+		return domain.Expense{}, err
+	}
+	if err := b.car.validateExpenseRefs(ctx, tx, &e); err != nil {
+		return domain.Expense{}, err
+	}
+	lineItems, err := encodeExpenseLineItems(e.LineItems)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	var external any
+	if e.ExternalTransactionID != nil {
+		external = *e.ExternalTransactionID
+	}
+	var refundOf any
+	if e.RefundOfExpenseID != nil {
+		refundOf = *e.RefundOfExpenseID
+	}
+	e.CreatedAt = domain.Timestamp()
+	e.UpdatedAt = e.CreatedAt
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO expenses (car_id, entry_date, category, subcategory, amount_kopecks, liters_ml, odometer_km,
+		    is_full_tank, tank_status, missed_previous, date_precision, line_items, refund_of_expense_id, refund_reason,
+		    external_transaction_id, comment, source, idempotency_key, created_by_user_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
+		ON CONFLICT (car_id, idempotency_key) DO NOTHING
+		RETURNING id`,
+		carID, e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
+		e.IsFullTank, e.TankStatus, e.MissedPrevious, e.DatePrecision, lineItems, refundOf, e.RefundReason,
+		external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt).Scan(&e.ID)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	e.CreatedBy = loadActor(ctx, tx)
+	if err = replaceExpenseLinks(ctx, tx, carID, e.ID, e.Links, e.CreatedAt); err != nil {
+		return domain.Expense{}, err
+	}
+	if retentionFlow(ctx) == "" {
+		ctx = WithRetentionFlow(ctx, key)
+	}
+	if err = recordUsefulAction(ctx, tx, carID, "expense", e.ID, e.CreatedAt); err != nil {
+		return domain.Expense{}, err
+	}
+	if e.OdometerKm != nil {
+		if err = writeExpenseReading(ctx, tx, carID, e); err != nil {
+			return domain.Expense{}, err
+		}
+		b.hasReadings = true
+	}
+	return e, nil
+}
+
+func syncExpenseReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, e domain.Expense) error {
+	if err := writeExpenseReading(ctx, tx, carID, e); err != nil {
+		return err
+	}
+	return reconcileOdometer(ctx, tx, carID)
+}
+
+func writeExpenseReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, e domain.Expense) error {
+	var err error
+	if e.OdometerKm == nil {
+		_, err = tx.ExecContext(ctx, "DELETE FROM odometer_readings WHERE car_id = ? AND expense_id = ?", carID, e.ID)
+	} else {
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO odometer_readings (car_id, odometer_km, recorded_date, source, expense_id, created_by_user_id, created_at)
+			VALUES (?1, ?2, ?3, 'expense', ?4, (SELECT created_by_user_id FROM expenses WHERE car_id=?1 AND id=?4), ?5)
+			ON CONFLICT (car_id, expense_id) DO UPDATE SET
+			    odometer_km = excluded.odometer_km, recorded_date = excluded.recorded_date`,
+			carID, *e.OdometerKm, e.Date, e.ID, e.UpdatedAt)
+	}
+	return err
+}

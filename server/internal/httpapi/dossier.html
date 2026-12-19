@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Name}} — сервисная книжка Чек-ин</title>
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Чек-ин">
+  <meta property="og:title" content="{{.Name}} — сервисная книжка">
+  <meta property="og:description" content="ТО, ремонты и пробег. {{.Measurements}} · {{.Receipts}}.{{if .Period}} Период наблюдений — {{.Period}}{{end}}">
+  <meta property="og:url" content="{{.Origin}}{{.Path}}">
+  <meta property="og:image" content="{{.Origin}}/icons/icon-512.png">
+  <meta property="og:image:alt" content="Чек-ин">
+  <link rel="icon" href="/favicon.svg">
+  <style nonce="{{.Nonce}}">
+    * {box-sizing:border-box}
+    :root {--ink:#111b2e; --muted:#526179; --blue:#005bc5; --green:#116149; --line:#dce3ed; --amber:#93500a}
+    body {margin:0; color:var(--ink); background:#edf0f5; font:16px/1.48 system-ui,sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+    main {width:min(980px,100%); margin:24px auto; padding:0 clamp(18px,5vw,60px); border-radius:22px; background:white}
+    header, .identity, .row, .axis, footer {display:flex; align-items:center; justify-content:space-between; gap:12px}
+    header, footer {padding:20px 0}
+    header {border-bottom:1px solid var(--line)}
+    .brand {display:flex; gap:10px; align-items:center; font-size:20px; font-weight:720; letter-spacing:-.04em}
+    button, summary {color:var(--blue); cursor:pointer; font:600 14px/1.35 system-ui,sans-serif; min-height:44px}
+    summary {display:flex; align-items:center; gap:10px; list-style:none}
+    summary::-webkit-details-marker {display:none}
+    summary::before {content:""; width:7px; height:7px; flex:none; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(-45deg)}
+    details[open] summary::before {transform:rotate(45deg)}
+    button {display:flex; align-items:center; gap:8px; background:white; border:1px solid var(--line); border-radius:12px; padding:8px 14px}
+    button:hover, summary:hover {color:#003881}
+    :focus-visible {outline:3px solid var(--blue); outline-offset:3px}
+    h1,h2,h3,p,ul,ol {margin:0}
+    h1,h2,h3 {line-height:1.2; letter-spacing:-.03em}
+    h1 {font-size:clamp(30px,5vw,46px)}
+    h2 {font-size:22px; margin-bottom:20px}
+    h3 {font-size:18px}
+    .identity {padding:30px 0 24px; flex-wrap:wrap}
+    .identity p {margin-top:6px}
+    .reading {font-size:clamp(22px,3vw,30px); white-space:nowrap; letter-spacing:-.03em}
+    .meta, footer, aside p, td, th {font-size:14px; color:var(--muted)}
+    .seal {background:#ebf7f3; color:var(--green); border-radius:14px; padding:16px 20px}
+    .seal.neutral {color:var(--muted); background:#f1f4f8}
+    .seal strong {display:flex; align-items:center; gap:8px; line-height:1.3}
+    .seal svg {flex-shrink:0}
+    .seal p {margin-top:6px; font-size:15px}
+    .counts {display:flex; flex-wrap:wrap; gap:3px 16px; font-weight:600}
+    .seal summary {color:inherit; padding:12px 0}
+    .seal details {margin-bottom:-10px}
+    .seal details p {padding-bottom:12px; margin-top:0; max-width:72ch}
+    section {padding:28px 0}
+    .chart {margin:32px 6px 0 90px; position:relative}
+    .chart svg {width:100%; height:145px; overflow:visible; display:block; border-block:1px solid var(--line)}
+    .chart .level {position:absolute; right:calc(100% + 12px); white-space:nowrap; font-size:13px; color:var(--muted); transform:translateY(-50%)}
+    .high {top:0} .low {top:100%} .same {top:50%}
+    .axis {font-size:13px; color:var(--muted); margin:16px 0 0 90px}
+    .axis.single {justify-content:center}
+    .archive {color:var(--amber)}
+    .dot {display:inline-block; border:2px solid currentColor; width:10px; height:10px; border-radius:50%; margin-right:6px}
+    .readings {margin-top:12px}
+    .readings summary {padding:12px 0}
+    table {width:100%; border-collapse:collapse}
+    td, th {padding:8px 4px; text-align:left; border-top:1px solid var(--line)}
+    th:last-child,td:last-child {text-align:right}
+    td span {display:block}
+    .body {display:grid; grid-template-columns:minmax(0,1.9fr) minmax(0,1fr); gap:clamp(24px,5vw,56px); border-block:1px solid var(--line)}
+    ul,ol {list-style:none; padding:0}
+    .timeline {padding-left:6px}
+    .timeline > li {position:relative; padding:0 0 28px 22px}
+    .timeline > li:not(:last-child) {border-left:2px solid #cee2fc}
+    .timeline > li:last-child {padding-bottom:0; border-left:2px solid transparent}
+    .timeline > li::before {content:""; position:absolute; left:-7px; top:3px; width:8px; height:8px; border:2px solid white; background:var(--blue); border-radius:50%; box-shadow:0 0 0 1px var(--blue)}
+    .timeline > li.old::before {background:white; box-shadow:0 0 0 2px var(--amber)}
+    .timeline h3 {margin:5px 0 8px}
+    .parts {margin:10px 0; padding-left:16px; list-style:disc; font-size:15px}
+    .parts li::marker {color:var(--muted)}
+    .parts span {color:var(--muted)}
+    .proof {color:var(--green); font-weight:600}
+    .tag {margin-top:5px; font-size:14px}
+    aside section+section {border-top:1px solid var(--line)}
+    aside li+li {margin-top:18px}
+    aside p {margin-top:4px}
+    aside .meta {margin-top:0}
+    .row {align-items:baseline; flex-wrap:wrap; gap:8px}
+    footer {flex-wrap:wrap}
+    footer a {color:inherit}
+    @media(max-width:700px) {
+      main {margin:0; border-radius:0}
+      .body {display:block}
+      aside {border-top:1px solid var(--line)}
+      .seal {padding:14px}
+      .identity {padding:22px 0 18px}
+      .chart {margin-left:78px}
+      .axis {margin-left:74px; gap:4px}
+      .chart svg {height:120px}
+      td,th,.axis,.chart .level {font-size:12px}
+      td,th {padding-inline:1px}
+      td:last-child {width:39%}
+    }
+    @page {size:A4; margin:14mm}
+    @media print {
+      body {font-size:11pt; background:white}
+      main {margin:0; padding:0}
+      button,.readings:not([open]),summary {display:none}
+      li,tr,.seal,.chart,.identity {break-inside:avoid}
+      h2 {break-after:avoid}
+      .body {display:block}
+      header,section {padding:14px 0}
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img src="/favicon.svg" width="36" height="36" alt="">Чек-ин</div>
+    <button id="print" type="button">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6z"/></svg>
+      Печать / PDF
+    </button>
+  </header>
+  <div class="identity">
+    <div>
+      <h1>{{.Name}}</h1>
+      {{with .Spec}}<p>{{.}}</p>{{end}}
+      {{with .MaskedVIN}}<p class="meta">VIN {{.}}</p>{{end}}
+    </div>
+    {{if .OdometerKm}}<div><div class="meta">Последний пробег</div><strong class="reading">{{km .OdometerKm}}</strong></div>{{end}}
+  </div>
+  <div class="seal{{if not .Period}} neutral{{end}}">
+    {{if .Period}}
+    <strong>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z"/><path d="m8 11 3 3 5-5"/></svg>
+      Верифицированная хроника Чек-ин
+    </strong>
+    <p>Записи в реальном времени за {{.Period}} · с {{date .LiveSince}} по {{date .LiveUntil}}</p>
+    {{else if .LiveCount}}
+    <strong>Хроника Чек-ин</strong>
+    <p>Пока все своевременные записи внесены в один день — {{date .LiveSince}}.</p>
+    {{else if .Total}}<strong>Из архива владельца</strong>{{else}}<strong>Хроника пока пуста</strong>{{end}}
+    {{if .Total}}<p>В срок до 30 дней внесено {{.LiveCount}} из {{.Total}}.</p>{{end}}
+    <p class="counts"><span>{{.Measurements}}</span><span>{{.Receipts}}</span>{{with .Attachments}}<span>{{.}}</span>{{end}}</p>
+    <details>
+      <summary>Как проверяется хроника</summary>
+      <p>Чек-ин сравнивает дату работы или замера с датой добавления на сервере.
+        В зачёт идут записи, сделанные в день события или в следующие 30 дней.
+        Остальные отмечены как архивные. Чек и QR обозначают источник записи в журнале.
+        Один заказ-наряд с несколькими работами учитывается один раз.
+        Чек-ин не сверяет документы с ФНС и не проверяет фактический пробег.</p>
+    </details>
+  </div>
+  <section>
+    <h2>История пробега</h2>
+    {{with .Graph}}
+    <div class="chart">
+      {{if eq .Min .Max}}<span class="level same">{{km .Min}}</span>
+      {{else}}<span class="level high">{{km .Max}}</span><span class="level low">{{km .Min}}</span>{{end}}
+      <svg role="img" aria-label="Пробег с {{date .First}} по {{date .Last}}. Значения приведены в таблице ниже.">
+        <line x1="0" x2="100%" y1="50%" y2="50%" stroke="#dce3ed" stroke-dasharray="4 4"/>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polyline points="{{.Points}}" fill="none" stroke="#005bc5" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+        </svg>
+        {{range .Markers}}<circle cx="{{.X}}%" cy="{{.Y}}%" r="4" stroke-width="2" {{if .Archived}}stroke="#93500a" fill="white"{{else}}stroke="white" fill="#005bc5"{{end}}/>{{end}}
+      </svg>
+    </div>
+    <div class="axis{{if eq .First .Last}} single{{end}}"><span>{{shortDate .First}}</span>{{if ne .First .Last}}<span>{{shortDate .Last}}</span>{{end}}</div>
+    {{if .HasArchive}}<p class="meta archive"><span class="dot"></span>Из архива владельца</p>{{end}}
+    <details class="readings">
+      <summary>Все замеры ({{len $.Readings}})</summary>
+      <table>
+        <thead><tr><th>Дата замера</th><th>Пробег</th><th>Внесено</th></tr></thead>
+        <tbody>{{range $.Readings}}
+          <tr>
+            <td>{{shortDate .RecordedDate}}</td><td>{{km .OdometerKm}}</td>
+            <td>{{with .CreatedDate}}{{shortDate .}}{{end}}{{if .Archived}}<span class="archive">Из архива владельца</span>{{end}}</td>
+          </tr>
+        {{end}}</tbody>
+      </table>
+    </details>
+    {{else}}<p class="meta">Замеров пробега пока нет.</p>{{end}}
+  </section>
+  <div class="body">
+    <section>
+      <h2>ТО и ремонты</h2>
+      <ol class="timeline">
+        {{range .Works}}
+        <li{{if .Archived}} class="old"{{end}}>
+          <p class="meta"><time datetime="{{.DoneDate}}">{{date .DoneDate}}</time> · {{if eq .Kind "repair"}}Ремонт{{else}}ТО{{end}}{{with .OdometerKm}} · {{km .}}{{end}}</p>
+          <h3>{{.Title}}</h3>
+          {{if .Parts}}
+          <ul class="parts">{{range .Parts}}
+            <li>{{.Name}}{{with .SKU}} <span>· арт. {{.}}</span>{{end}}</li>
+          {{end}}</ul>
+          {{end}}
+          <p class="meta">
+            {{with .PublishedAmount}}<span>{{rubles .}}</span> · {{end}}
+            {{if eq .Evidence "qr"}}<span class="proof">Указан QR чека</span>
+            {{else if eq .Evidence "receipt"}}<span class="proof">Из чека или заказ-наряда</span>
+            {{else if eq .Evidence "attachment"}}Файл прикреплён
+            {{else}}Без подтверждения{{end}}
+            {{with .CreatedDate}} · внесено {{shortDate .}}{{end}}
+          </p>
+          {{if .Archived}}<p class="tag archive">Из архива владельца</p>{{end}}
+        </li>
+        {{else}}<li class="meta">Записей о работах пока нет.</li>{{end}}
+      </ol>
+    </section>
+    <aside>
+      <section>
+        <h2>Действующие гарантии</h2>
+        <ul>{{range .Warranties}}
+          <li><strong>{{.Title}}</strong><p>До {{date .EndDate}}{{with .EndKm}} или {{km .}}{{end}}</p></li>
+        {{else}}<li class="meta">Нет активных гарантий.</li>{{end}}</ul>
+      </section>
+      <section>
+        <h2>Комплекты шин</h2>
+        <ul>{{range .TireSets}}
+          <li>
+            <div class="row"><strong>{{if eq .Season "winter"}}Зимние{{else}}Летние{{end}}</strong>{{if .Installed}}<span class="proof meta">На машине</span>{{end}}</div>
+            {{with .Model}}<p>{{.}}</p>{{end}}{{with .Size}}<p>{{.}}</p>{{end}}
+            {{with .PurchaseDate}}<p>Куплены {{date .}}</p>{{end}}
+          </li>
+        {{else}}<li class="meta">Комплекты не указаны.</li>{{end}}</ul>
+      </section>
+    </aside>
+  </div>
+  <footer><a href="/" rel="noreferrer">Собрано в Чек-ине · DriveIn</a><span>Данные на {{date .Today}}</span></footer>
+</main>
+</body>
+</html>

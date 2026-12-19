@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      web:
+        update-types: [minor, patch]
+  - package-ecosystem: gomod
+    directory: /server
+    schedule:
+      interval: weekly
+    # The parent scs repository's v0 and v1 tags do not contain the sqlite3store module.
+    ignore:
+      - dependency-name: github.com/alexedwards/scs/sqlite3store
+        versions: ["0.1.0", "0.1.1", "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.4.1"]
+    groups:
+      server:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /ops/selfhost
+    schedule:
+      interval: weekly

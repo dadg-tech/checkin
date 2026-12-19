@@ -1,0 +1,139 @@
+.trip-title {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.trip-title svg {
+  color: var(--tint);
+  flex: none;
+}
+
+.trip-title h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.trip-summary {
+  display: grid;
+  padding: var(--space-4);
+  gap: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.trip-total {
+  display: block;
+  font-size: var(--text-display);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-tight);
+}
+
+.trip-line,
+.trip-history-row,
+.trip-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.trip-line {
+  color: var(--label-2);
+  font-size: var(--text-row);
+}
+
+.trip-line strong {
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.trip-budget progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: none;
+  border-radius: var(--radius-pill);
+  margin: var(--space-3) 0 var(--space-2);
+  overflow: hidden;
+  background: var(--fill);
+  color: var(--tint);
+}
+
+.trip-budget progress::-webkit-progress-bar { background: transparent; }
+.trip-budget progress::-webkit-progress-value { background: currentColor; }
+.trip-budget progress::-moz-progress-bar { background: currentColor; }
+
+.trip-budget .trip-line,
+.trip-readings {
+  font-size: var(--text-meta);
+  color: var(--label-2);
+}
+
+.trip-budget[data-over="true"] progress,
+.trip-budget[data-over="true"] strong { color: var(--red); }
+
+.trip-distance {
+  border-top: 1px solid var(--sep);
+  padding-top: var(--space-3);
+}
+
+.trip-distance .trip-line strong { font-size: var(--text-title); }
+
+.trip-readings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+  position: relative;
+  padding-top: var(--space-4);
+}
+
+/* The two marks on the odometer line align with the readings below. */
+.trip-readings::before {
+  content: "";
+  position: absolute;
+  inset: 5px 4px auto;
+  border-top: 2px dashed var(--sep);
+}
+
+.trip-readings span::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--tint);
+  border-radius: 50%;
+  background: var(--sheet-surface);
+}
+
+.trip-readings span:last-child { text-align: right; }
+
+.trip-readings span:last-child::before {
+  left: auto;
+  right: 0;
+  background: var(--tint);
+}
+
+.trip-readings strong {
+  display: block;
+  font-size: var(--text-row);
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.trip-categories {
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-row);
+  overflow-wrap: anywhere;
+}
+
+.trip-history-row .maintenance-row-text { flex: 1 1 8rem; }
+.trip-history-row:focus-visible { outline-offset: -3px; }
+
+.trip-actions > button { flex: 1 1 11rem; }

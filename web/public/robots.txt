@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /assets/bmw-covers/
+Disallow: /checkin-fuel.shortcut
+Disallow: /checkin-watch.shortcut
+Disallow: /checkin-odometer.yaml

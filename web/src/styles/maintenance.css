@@ -1,0 +1,816 @@
+.maintenance-tab,
+.maintenance-form,
+.maintenance-grid,
+.maintenance-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.maintenance-tab {
+  container: maintenance / inline-size;
+}
+
+.maintenance-tab .section-head {
+  gap: 0 var(--space-2);
+  min-height: var(--tap-size);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.maintenance-tab .section-title {
+  justify-content: flex-start;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-tab .section-action {
+  min-height: var(--tap-size);
+  margin-inline-start: auto;
+}
+
+.maintenance-tab > .mini-seg {
+  max-width: 28rem;
+  background: var(--glass-bg, var(--card-bg));
+  border: 1px solid var(--card-border);
+  box-shadow: var(--glass-specular, var(--card-specular));
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+  border-color: var(--glass-border, var(--card-border));
+  padding: 3px;
+  border-radius: var(--radius-pill);
+}
+
+.maintenance-tab > .mini-seg button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap-size);
+  font-size: var(--text-row);
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-pill);
+  transition: transform var(--duration-press) var(--ease-out);
+}
+
+.maintenance-tab > .mini-seg button[aria-pressed="true"] {
+  background: var(--glass-lens, var(--seg-active));
+  box-shadow: var(--glass-specular, var(--card-specular)), var(--glass-ring, 0 0 0 1px var(--card-border));
+}
+
+.maintenance-tab > .mini-seg button:active {
+  transform: scale(.97);
+}
+
+.maintenance-tab > .mini-seg button[aria-pressed="false"] {
+  color: var(--label-2);
+}
+
+@container maintenance (max-width: 24rem) {
+  .maintenance-tab > .mini-seg:has(:nth-child(3)) button {
+    padding-inline: var(--space-1);
+    font-size: var(--text-meta);
+  }
+}
+
+@container maintenance (max-width: 17.5rem) {
+  .maintenance-tab > .mini-seg {
+    flex-direction: column;
+    border-radius: var(--control-radius);
+  }
+  .maintenance-tab > .mini-seg button {
+    border-radius: calc(var(--control-radius) - 3px);
+  }
+}
+
+.supply-quantity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-row);
+}
+
+.supply-amount-fields {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: start;
+  border-block: 0.5px solid var(--sep);
+}
+
+.supply-amount-fields .maintenance-field + .maintenance-field {
+  border-top: 0;
+  padding-left: 0;
+}
+
+.maintenance-odometer,
+.maintenance-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.maintenance-odometer {
+  padding: var(--space-4);
+}
+
+.maintenance-odometer .maintenance-row-text {
+  flex: 1 1 min-content;
+}
+
+.maintenance-odometer .maintenance-row-title {
+  /* Keep the reading together and let the update button wrap first. */
+  overflow-wrap: break-word;
+  font-size: var(--text-title);
+  letter-spacing: -.025em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.maintenance-odometer .maintenance-action {
+  flex-grow: 1;
+  max-width: 100%;
+}
+
+.maintenance-tab .ios-group:not(.health-index) {
+  background: var(--glass-panel, var(--glass-bg, var(--card-bg)));
+  border: 1px solid var(--card-border);
+  box-shadow: var(--glass-specular, var(--card-specular));
+  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+  backdrop-filter: var(--glass-blur, blur(16px));
+}
+
+.maintenance-agenda {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.maintenance-tab .ios-group.maintenance-visit {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-color: color-mix(in srgb, var(--tint) 24%, var(--glass-border, var(--card-border)));
+  background: radial-gradient(ellipse at top left, var(--tint-soft), transparent 72%),
+    var(--glass-panel, var(--glass-bg, var(--card-bg)));
+}
+
+.maintenance-visit h2 {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+
+.maintenance-visit-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.maintenance-visit-steps li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  line-height: 1.25;
+}
+
+.maintenance-visit-steps li + li::before {
+  content: "";
+  position: absolute;
+  inset: 6px calc(50% + 10px) auto calc(-50% + 10px);
+  height: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+}
+
+.maintenance-visit-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border, var(--card-border));
+  background: var(--fill-2);
+}
+
+.maintenance-visit-steps li[data-state="current"],
+.maintenance-visit-steps li[data-state="done"] {
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.maintenance-visit-steps li[data-state="done"] .maintenance-visit-dot,
+.maintenance-visit-steps li[data-state="done"]::before,
+.maintenance-visit-steps li[data-state="current"]::before {
+  background: var(--tint);
+}
+
+.maintenance-visit-steps li[data-state="current"] .maintenance-visit-dot {
+  background: var(--tint-soft);
+  border: 2px solid var(--tint);
+  box-shadow: 0 0 0 3px var(--tint-soft);
+}
+
+.maintenance-visit .maintenance-visit-actions {
+  padding: 0;
+}
+
+.maintenance-visit-actions .maintenance-action {
+  flex: 1 1 auto;
+  max-width: 100%;
+  background: var(--glass-lens, var(--fill));
+  border: 1px solid var(--glass-border, var(--card-border));
+  box-shadow: var(--glass-specular, var(--card-specular));
+}
+
+.maintenance-tab .ios-group.maintenance-next {
+  display: grid;
+  gap: var(--space-2);
+  overflow: visible;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.maintenance-next .maintenance-row {
+  background: var(--glass-panel, var(--glass-bg, var(--card-bg)));
+  border: 1px solid var(--glass-border, var(--card-border));
+  border-radius: var(--card-radius);
+  box-shadow: var(--glass-specular, var(--card-specular)), var(--card-shadow);
+  overflow: hidden;
+}
+
+.maintenance-deadline {
+  margin: 0 var(--space-1);
+  font-size: var(--text-caption);
+}
+
+.maintenance-next .maintenance-actions > button {
+  flex: 1 1 6rem;
+}
+
+.maintenance-next .maintenance-actions .primary {
+  background: var(--action);
+  color: #fff;
+}
+
+@container maintenance (max-width: 21.5rem) {
+  .maintenance-odometer {
+    padding: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .maintenance-odometer .maintenance-action { padding-inline: 8px; }
+  .maintenance-odometer .row-glyph { display: none; }
+}
+
+@container maintenance (min-width: 43rem) {
+  .maintenance-odometer .maintenance-action {
+    flex-grow: 0;
+  }
+
+  .maintenance-next .maintenance-row:has(.maintenance-row-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .maintenance-next .maintenance-row-actions {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .maintenance-next .maintenance-row-actions > button {
+    flex-basis: auto;
+  }
+}
+
+.maintenance-detail {
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.maintenance-detail strong,
+.maintenance-sheet-summary strong {
+  overflow-wrap: anywhere;
+}
+
+.maintenance-detail .row-glyph + strong {
+  flex: 1;
+}
+
+.maintenance-row {
+  position: relative;
+  container-type: inline-size;
+}
+
+.maintenance-row + .maintenance-row,
+.maintenance-reminder + .maintenance-row {
+  border-top: 1px solid var(--card-border);
+}
+
+.maintenance-row-main {
+  column-gap: var(--space-3);
+}
+
+.maintenance-summary .row-glyph,
+.maintenance-tools .row-glyph {
+  color: var(--tint);
+  background: var(--tint-soft);
+}
+
+@container maintenance (min-width: 40rem) {
+  .maintenance-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .maintenance-tools .ios-row + .ios-row::before {
+    inset: 12px auto 12px 0;
+    width: 1px;
+    height: auto;
+  }
+}
+
+.maintenance-row-main:focus-visible,
+.maintenance-entry:focus-visible {
+  outline-offset: -3px;
+}
+
+.maintenance-row-text {
+  display: grid;
+  flex: 1 1 120px;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.maintenance-row-title {
+  font-size: var(--text-row);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -.012em;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-meta,
+.maintenance-empty,
+.maintenance-note {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: 1.4;
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.maintenance-meta.is-stale {
+  color: color-mix(in srgb, var(--orange) 48%, var(--label));
+}
+
+.maintenance-progress {
+  display: block;
+  height: 6px;
+  margin-top: var(--space-1);
+  border-radius: 999px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+
+.maintenance-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  max-width: 100%;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--progress-fill, var(--tint)) 70%, transparent),
+    var(--progress-fill, var(--tint)));
+}
+
+.maintenance-progress[data-level="ok"] {
+  --progress-fill: var(--green);
+}
+
+.maintenance-progress[data-level="due_soon"] {
+  --progress-fill: var(--orange);
+}
+
+.maintenance-progress[data-level="overdue"] {
+  --progress-fill: var(--red);
+}
+
+.maintenance-empty,
+.maintenance-query-state {
+  padding: var(--space-4);
+}
+
+.maintenance-query-state {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: space-between;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.maintenance-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  border: 1px solid var(--card-border);
+  background: var(--fill);
+  color: var(--label);
+  font-size: var(--text-caption);
+  line-height: 1.2;
+  font-weight: 650;
+  padding: var(--space-1) var(--space-2);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-badge[data-level="overdue"],
+.maintenance-badge[data-level="high"] {
+  background: var(--red-soft);
+  color: color-mix(in srgb, var(--red) 73%, var(--label));
+}
+
+.maintenance-badge[data-level="due_soon"],
+.maintenance-badge[data-level="medium"] {
+  background: color-mix(in srgb, var(--orange) 18%, transparent);
+  color: color-mix(in srgb, var(--orange) 48%, var(--label));
+}
+
+.maintenance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px var(--space-2);
+}
+
+.maintenance-row-actions {
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.maintenance-overview-actions {
+  padding: var(--space-3) var(--space-4);
+  border-top: 0.5px solid var(--sep);
+}
+
+.maintenance-action {
+  appearance: none;
+  min-height: var(--tap-size);
+  padding: 6px var(--space-3);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  transition: opacity var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .maintenance-action:not(:disabled):hover {
+    opacity: 0.82;
+  }
+}
+
+.maintenance-action:not(:disabled):active {
+  opacity: 0.76;
+  transform: scale(.98);
+}
+
+.maintenance-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.maintenance-count-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.maintenance-action.primary {
+  background: var(--tint-soft);
+  color: color-mix(in srgb, var(--tint) 76%, var(--label));
+}
+
+.maintenance-action.danger {
+  background: var(--red-soft);
+  color: color-mix(in srgb, var(--red) 73%, var(--label));
+}
+
+.maintenance-entry {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+}
+
+@container maintenance (min-width: 46rem) {
+  .maintenance-col {
+    gap: var(--space-6);
+  }
+
+  .maintenance-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: var(--space-6);
+    align-items: start;
+  }
+}
+
+/* Long repair notes and warranty dates use the full row below the price. */
+.maintenance-history .operation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.maintenance-history .operation-row + .operation-row::before { left: var(--row-inset); }
+.maintenance-history .row-glyph { display: none; }
+.maintenance-history :is(.row-left, .row-text) { display: contents; }
+.maintenance-history .row-title { display: block; }
+
+.maintenance-history :is(.row-sub, .record-byline) {
+  display: block;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.maintenance-history .row-right {
+  grid-area: 1 / 2;
+  min-width: 0;
+}
+
+.maintenance-reminder,
+.maintenance-sheet-summary {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.maintenance-confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border-radius: 10px;
+  background: var(--fill-2);
+}
+
+.maintenance-confirm p {
+  margin: 0;
+  font-size: var(--text-row);
+  overflow-wrap: anywhere;
+}
+
+.maintenance-fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.maintenance-fields legend {
+  padding: 0 var(--space-1) var(--space-1);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.maintenance-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
+}
+
+.maintenance-field + .maintenance-field {
+  border-top: 0.5px solid var(--sep);
+}
+
+.maintenance-field label,
+.maintenance-toggle {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.maintenance-field :is(input, select, textarea) {
+  color-scheme: light dark;
+  border: 0;
+  background: var(--fill-2);
+  color: var(--label);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-size);
+  scroll-margin-block: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: calc(var(--control-radius) - var(--space-1));
+}
+
+:root[data-theme="light"] .maintenance-field :is(input, select, textarea) {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] .maintenance-field :is(input, select, textarea) {
+  color-scheme: dark;
+}
+
+.maintenance-field input[type="date"] {
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: start;
+}
+
+.maintenance-field textarea {
+  resize: vertical;
+}
+
+.maintenance-field [aria-invalid="true"] {
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+
+.maintenance-field-error {
+  color: color-mix(in srgb, var(--red) 73%, var(--label));
+  font-size: var(--text-meta);
+}
+
+.maintenance-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--tap-size);
+  padding: 6px 14px;
+  color: var(--label);
+}
+
+.maintenance-toggle input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--tint);
+}
+
+.maintenance-presets,
+.maintenance-note {
+  padding: var(--space-2) var(--space-4);
+}
+
+.maintenance-presets .cat-pill {
+  background: var(--fill);
+}
+
+.maintenance-presets .cat-pill[aria-pressed="true"] {
+  background: var(--tint-soft);
+  color: color-mix(in srgb, var(--tint) 76%, var(--label));
+}
+
+.car-odometer-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--space-2);
+}
+
+.car-odometer-heading > :last-child:not(:first-child) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* A badge beside a title steals most of the line in compact cards. */
+@container (max-width: 24rem) {
+  .maintenance-row-main:has(> .maintenance-badge) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .maintenance-row-main:has(> .maintenance-badge) .row-glyph {
+    display: none;
+  }
+
+  .maintenance-row-main > .maintenance-badge {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .maintenance-row-main:has(> .maintenance-badge) > :is(.chevron, .warranty-file-count) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .maintenance-row-main {
+    column-gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .maintenance-row-actions,
+  .maintenance-overview-actions {
+    padding-inline: var(--space-3);
+  }
+
+  .maintenance-tab .section-title {
+    font-size: var(--text-row);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maintenance-tab > .mini-seg button,
+  .maintenance-action,
+  .maintenance-presets .cat-pill {
+    transition: none !important;
+  }
+
+  .maintenance-tab > .mini-seg button:active,
+  .maintenance-action:not(:disabled):active,
+  .maintenance-presets .cat-pill:active {
+    transform: none;
+  }
+}
+
+.recall-title {
+  margin: 0;
+}
+
+.recall-status {
+  flex-basis: 100%;
+}
+
+.recall-status select {
+  appearance: auto;
+  max-width: 100%;
+}
+
+.recall-reviewed {
+  align-content: center;
+  min-height: var(--tap-size);
+  padding-inline: var(--space-4);
+  border-top: 0.5px solid var(--sep);
+  cursor: pointer;
+}
+
+@media (min-width: 1100px) {
+  .maintenance-tab:has(> .maintenance-agenda) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto min-content min-content minmax(min-content, 1fr);
+    align-items: start;
+    column-gap: var(--space-5);
+  }
+
+  .maintenance-tab:has(> .maintenance-agenda) > .mini-seg {
+    grid-column: 1 / -1;
+  }
+
+  .maintenance-tab > .maintenance-agenda {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .maintenance-tab:has(> .maintenance-agenda) > .ios-group {
+    grid-column: 1;
+  }
+
+  .maintenance-tab > .maintenance-grid {
+    display: flex;
+    grid-column: 2;
+    grid-row: 2 / span 3;
+    align-items: stretch;
+    gap: var(--space-4);
+  }
+
+  .maintenance-grid > .maintenance-col {
+    gap: var(--space-4);
+  }
+
+  .maintenance-agenda > .health-index {
+    background: radial-gradient(ellipse at 0 0, var(--tint-soft), transparent 72%), var(--glass-panel);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-specular), var(--card-shadow);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+
+  .maintenance-tab :is(.maintenance-agenda, .maintenance-grid) .ios-group:not(.health-index) {
+    border-color: var(--glass-border);
+    box-shadow: var(--glass-specular), var(--card-shadow);
+  }
+}

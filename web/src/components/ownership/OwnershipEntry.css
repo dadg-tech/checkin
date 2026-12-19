@@ -1,0 +1,65 @@
+.ownership-entry {
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  padding: var(--space-3);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.ownership-entry button {
+  display: flex;
+  align-items: center;
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  letter-spacing: -.015em;
+  cursor: pointer;
+  border: 0;
+  border-radius: var(--control-radius);
+  min-width: 0;
+  min-height: var(--tap-size);
+  color: inherit;
+  background: transparent;
+  overflow-wrap: anywhere;
+  gap: var(--space-2);
+  transition: background var(--duration-press);
+}
+
+.ownership-entry svg { color: var(--tint); flex: none; }
+.ownership-entry button:active { background: var(--press); }
+
+.ownership-entry .ownership-ask {
+  background: var(--tint-soft);
+  color: var(--tint);
+  width: 100%;
+  padding: var(--space-3);
+  font-size: var(--text-row);
+  text-align: left;
+}
+
+.ownership-ask svg:last-child { margin-left: auto; }
+
+.ownership-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-top: var(--space-2);
+}
+
+.ownership-links button {
+  justify-content: center;
+  flex-direction: column;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  padding: var(--space-2) 2px;
+  gap: var(--space-1);
+}
+
+@container (min-width: 24rem) {
+  .ownership-entry .ownership-ask { font-size: var(--text-body); padding: var(--space-4); }
+  .ownership-links button { flex-direction: row; font-size: var(--text-label); gap: var(--space-2); }
+}
+
+@media (hover: hover) {
+  .ownership-entry button:hover { background: var(--fill); }
+}

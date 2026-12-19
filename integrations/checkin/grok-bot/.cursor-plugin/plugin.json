@@ -1,0 +1,18 @@
+{
+  "name": "checkin-garage",
+  "version": "1.0.0",
+  "description": "Гараж «Чек-ин». Разбор чеков, расходы и заправки, сроки ТО, записка для СТО и сравнение периодов.",
+  "author": { "name": "Чек-ин" },
+  "logo": "assets/checkin.svg",
+  "variables": {
+    "type": "object",
+    "properties": {
+      "CHECKIN_MCP_URL": {
+        "type": "string",
+        "title": "URL MCP-сервера Чек-ина",
+        "description": "Скопируйте HTTPS-адрес из профиля. Войдите через Telegram и подтвердите права отдельно."
+      }
+    },
+    "required": ["CHECKIN_MCP_URL"]
+  }
+}

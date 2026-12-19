@@ -1,0 +1,340 @@
+package store
+
+import (
+	"context"
+
+	"database/sql"
+
+	"errors"
+	"net/url"
+
+	"checkin/server/internal/domain"
+)
+
+var (
+	ErrCarForbidden    = errors.New("car action forbidden")
+	ErrRecordForbidden = errors.New("record belongs to another participant")
+	ErrFamilyLimit     = errors.New("family member limit reached")
+	ErrFamilyForbidden = errors.New("family access is managed by the garage owner")
+)
+
+type CarPerm string
+
+const (
+	PermRead   CarPerm = "read"
+	PermRecord CarPerm = "record"
+	PermManage CarPerm = "manage"
+)
+
+type FamilyMember struct {
+	CarID       domain.CarID  `json:"carId"`
+	UserID      domain.UserID `json:"userId"`
+	DisplayName string        `json:"displayName"`
+	Role        string        `json:"role"`
+	CreatedAt   string        `json:"createdAt"`
+}
+
+type FamilyInvite struct {
+	CarID      domain.CarID `json:"carId"`
+	ID         int64        `json:"id"`
+	URL        string       `json:"url,omitempty"`
+	ShareURL   string       `json:"shareUrl,omitempty"`
+	CreatedAt  string       `json:"createdAt"`
+	RedeemedAt *string      `json:"redeemedAt"`
+	RevokedAt  *string      `json:"revokedAt"`
+	code       string
+}
+
+type FamilyStatus struct {
+	Limit     int            `json:"limit"`
+	Used      int            `json:"used"`
+	Remaining int            `json:"remaining"`
+	Members   []FamilyMember `json:"members"`
+	Invites   []FamilyInvite `json:"invites"`
+}
+
+func (s *Store) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm CarPerm) (domain.CarScope, error) {
+	var ownerID domain.UserID
+	var ownerName string
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT c.user_id, u.display_name
+		FROM cars c JOIN users u ON u.id = c.user_id
+		WHERE c.id = ?1 AND u.telegram_id IS NOT NULL
+		  AND (c.user_id = ?2 OR EXISTS (
+		      SELECT 1 FROM car_members m
+		      WHERE m.owner_user_id = c.user_id AND m.car_id = c.id
+		        AND m.member_user_id = ?2 AND m.revoked_at IS NULL
+		  ))`, carID, actorID).Scan(&ownerID, &ownerName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.CarScope{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.CarScope{}, err
+	}
+	role := domain.RoleOwner
+	if ownerID != actorID {
+		role = domain.RoleEditor
+	}
+	owner, err := s.User(ctx, ownerID)
+	if err != nil {
+		return domain.CarScope{}, err
+	}
+	scope := domain.CarScope{
+		UserID: ownerID, CarID: carID, ActorID: actorID, Role: string(role),
+		OwnerName: ownerName, WritesAllowed: owner.Access.AllowsWrite(),
+	}
+	if perm == PermRead {
+		return scope, nil
+	}
+	if !scope.WritesAllowed {
+		return domain.CarScope{}, domain.ErrAccessReadOnly
+	}
+	if perm == PermManage && role != domain.RoleOwner {
+		return domain.CarScope{}, ErrCarForbidden
+	}
+	if perm != PermRecord && perm != PermManage {
+		return domain.CarScope{}, ErrCarForbidden
+	}
+	return scope, nil
+}
+
+func (s *Store) ClassifyInvite(ctx context.Context, code string) (string, error) {
+	if code == "" {
+		return "", nil
+	}
+	var family, beta int
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT
+			EXISTS (SELECT 1 FROM garage_member_invites WHERE code = ?),
+			EXISTS (SELECT 1 FROM beta_invites WHERE code = ?)`, linkDigest(code), linkDigest(code)).Scan(&family, &beta)
+	if err != nil {
+		return "", err
+	}
+	if family == 1 {
+		return "family", nil
+	}
+	if beta == 1 {
+		return "beta", nil
+	}
+	return "", nil
+}
+
+func (s *Store) familyUsed(ctx context.Context, db rowQuerier, ownerID domain.UserID) (int, error) {
+	var used int
+	err := db.QueryRowContext(ctx, `
+		SELECT
+			(SELECT COUNT(DISTINCT member_user_id) FROM car_members WHERE owner_user_id = ? AND revoked_at IS NULL) +
+			(SELECT COUNT(*) FROM garage_member_invites
+			 WHERE owner_user_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now', '-7 days'))`,
+		ownerID, ownerID).Scan(&used)
+	return used, err
+}
+
+func familyStatusFrom(used int) FamilyStatus {
+	remaining := max(0, domain.FamilyMemberLimit-used)
+	return FamilyStatus{Limit: domain.FamilyMemberLimit, Used: used, Remaining: remaining, Members: []FamilyMember{}, Invites: []FamilyInvite{}}
+}
+
+func (s *Store) FamilyStatus(ctx context.Context, ownerID domain.UserID) (FamilyStatus, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return FamilyStatus{}, err
+	}
+	defer tx.Rollback()
+	used, err := s.familyUsed(ctx, tx, ownerID)
+	if err != nil {
+		return FamilyStatus{}, err
+	}
+	status := familyStatusFrom(used)
+	rows, err := tx.QueryContext(ctx, `
+		SELECT m.car_id, m.member_user_id, u.display_name, m.role, m.created_at
+		FROM car_members m JOIN users u ON u.id = m.member_user_id
+		WHERE m.owner_user_id = ? AND m.revoked_at IS NULL
+		ORDER BY m.created_at, m.member_user_id, m.car_id`, ownerID)
+	if err != nil {
+		return FamilyStatus{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var member FamilyMember
+		if err = rows.Scan(&member.CarID, &member.UserID, &member.DisplayName, &member.Role, &member.CreatedAt); err != nil {
+			return FamilyStatus{}, err
+		}
+		status.Members = append(status.Members, member)
+	}
+	if err = rows.Err(); err != nil {
+		return FamilyStatus{}, err
+	}
+	invites, err := tx.QueryContext(ctx, `
+		SELECT car_id, id, created_at FROM garage_member_invites
+		WHERE owner_user_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now', '-7 days')
+		ORDER BY id`, ownerID)
+	if err != nil {
+		return FamilyStatus{}, err
+	}
+	defer invites.Close()
+	for invites.Next() {
+		var invite FamilyInvite
+		if err = invites.Scan(&invite.CarID, &invite.ID, &invite.CreatedAt); err != nil {
+			return FamilyStatus{}, err
+		}
+		status.Invites = append(status.Invites, invite)
+	}
+	if err = invites.Err(); err != nil {
+		return FamilyStatus{}, err
+	}
+	return status, tx.Commit()
+}
+
+func (s *Store) CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (FamilyInvite, FamilyStatus, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return FamilyInvite{}, FamilyStatus{}, err
+	}
+	defer tx.Rollback()
+	archivedAt, err := carArchiveTime(ctx, tx, ownerID, carID)
+	if err != nil {
+		return FamilyInvite{}, FamilyStatus{}, err
+	}
+	if archivedAt != nil {
+		return FamilyInvite{}, FamilyStatus{}, ErrNotFound
+	}
+	user, err := s.queryUser(ctx, tx, ownerID)
+	if err != nil {
+		return FamilyInvite{}, FamilyStatus{}, err
+	}
+	if !user.Access.AllowsWrite() {
+		return FamilyInvite{}, FamilyStatus{}, domain.ErrAccessReadOnly
+	}
+	invite := FamilyInvite{CarID: carID}
+	var stored string
+	var expired bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT id, code, created_at, redeemed_at, revoked_at, julianday(created_at) <= julianday('now','-7 days')
+		FROM garage_member_invites WHERE owner_user_id = ? AND car_id = ? AND request_key = ?`, ownerID, carID, key).
+		Scan(&invite.ID, &stored, &invite.CreatedAt, &invite.RedeemedAt, &invite.RevokedAt, &expired)
+	if err == nil {
+		invite.code = s.inviteCode(ownerID, carID, key, invite.CreatedAt)
+		if invite.RevokedAt != nil || expired || linkDigest(invite.code) != stored {
+			return FamilyInvite{}, FamilyStatus{}, ErrInviteRevoked
+		}
+		used, err := s.familyUsed(ctx, tx, ownerID)
+		if err != nil {
+			return FamilyInvite{}, FamilyStatus{}, err
+		}
+		return invite, familyStatusFrom(used), tx.Commit()
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return FamilyInvite{}, FamilyStatus{}, err
+	}
+	used, err := s.familyUsed(ctx, tx, ownerID)
+	if err != nil {
+		return FamilyInvite{}, FamilyStatus{}, err
+	}
+	if used >= domain.FamilyMemberLimit {
+		return FamilyInvite{}, FamilyStatus{}, ErrFamilyLimit
+	}
+	now := domain.Timestamp()
+	invite.code = s.inviteCode(ownerID, carID, key, now)
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO garage_member_invites (code, owner_user_id, car_id, request_key, created_at)
+		VALUES (?, ?, ?, ?, ?) RETURNING id, created_at`,
+		linkDigest(invite.code), ownerID, carID, key, now).Scan(&invite.ID, &invite.CreatedAt)
+	if err != nil {
+		return FamilyInvite{}, FamilyStatus{}, err
+	}
+	if err = tx.Commit(); err != nil {
+		return FamilyInvite{}, FamilyStatus{}, err
+	}
+	return invite, familyStatusFrom(used + 1), nil
+}
+
+func (inv FamilyInvite) WithLinks(username string) FamilyInvite {
+	if username == "" || inv.code == "" {
+		return inv
+	}
+	link := "https://t.me/" + username + "?start=fam_" + inv.code
+	inv.URL = link
+	inv.ShareURL = "https://t.me/share/url?" + url.Values{"url": {link}}.Encode()
+	inv.code = ""
+	return inv
+}
+
+func (s *Store) RevokeFamilyInvite(ctx context.Context, ownerID domain.UserID, id int64) error {
+	var redeemed bool
+	err := s.DB.QueryRowContext(ctx, `
+		UPDATE garage_member_invites
+		SET revoked_at = CASE WHEN redeemed_at IS NULL THEN COALESCE(revoked_at, ?) ELSE revoked_at END
+		WHERE id = ? AND owner_user_id = ?
+		RETURNING redeemed_at IS NOT NULL`, domain.Timestamp(), id, ownerID).Scan(&redeemed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if redeemed {
+		return ErrInviteRedeemed
+	}
+	return err
+}
+
+func (s *Store) RemoveFamilyMember(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID) error {
+	result, err := s.DB.ExecContext(ctx, `
+		UPDATE car_members SET revoked_at = COALESCE(revoked_at, ?)
+		WHERE owner_user_id = ? AND member_user_id = ? AND car_id = ?`, domain.Timestamp(), ownerID, memberID, carID)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err == nil && count == 0 {
+		return ErrNotFound
+	}
+	return err
+}
+
+func (s *Store) AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {
+	if telegramID <= 0 {
+		return domain.User{}, errInvalidTelegram
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.User{}, err
+	}
+	defer tx.Rollback()
+	id, _, err := s.ensureUserRecord(ctx, tx, telegramID, name)
+	if err != nil {
+		return domain.User{}, err
+	}
+	if err = redeemFamilyInviteTx(ctx, tx, id, code); err != nil {
+		return domain.User{}, err
+	}
+	user, err := s.queryUser(ctx, tx, id)
+	if err != nil {
+		return domain.User{}, err
+	}
+	return user, tx.Commit()
+}
+
+func redeemFamilyInviteTx(ctx context.Context, tx *sql.Tx, memberID domain.UserID, code string) error {
+	var ownerID domain.UserID
+	var carID domain.CarID
+	now := domain.Timestamp()
+	err := tx.QueryRowContext(ctx, `
+		UPDATE garage_member_invites SET redeemed_by = ?, redeemed_at = ?
+		WHERE code = ? AND owner_user_id <> ? AND redeemed_at IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now', '-7 days')
+		  AND EXISTS (SELECT 1 FROM cars c WHERE c.id = garage_member_invites.car_id
+		              AND c.user_id = garage_member_invites.owner_user_id AND c.archived_at IS NULL)
+		RETURNING owner_user_id, car_id`, memberID, now, linkDigest(code), memberID).Scan(&ownerID, &carID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrInviteInvalid
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `
+		INSERT INTO car_members (owner_user_id, member_user_id, car_id, created_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT (owner_user_id, member_user_id, car_id) DO UPDATE SET
+			revoked_at = NULL, created_at = excluded.created_at
+		WHERE car_members.revoked_at IS NOT NULL`,
+		ownerID, memberID, carID, now)
+	return err
+}

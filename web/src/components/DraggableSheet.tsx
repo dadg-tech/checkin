@@ -1,0 +1,440 @@
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useLayoutEffect,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type PointerEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import { SheetHost, SheetPresence } from "./SheetHost.ts";
+import { Icon } from "./Icons.tsx";
+
+type SheetAnimation = {
+  finished: Promise<unknown>;
+  stop: () => void;
+};
+
+function animateTransform(
+  el: HTMLElement,
+  keyframes: string[],
+  durationSec: number,
+  ease: readonly [number, number, number, number],
+): SheetAnimation {
+  const anim = el.animate(
+    keyframes.map((transform) => ({ transform })),
+    {
+      duration: durationSec * 1000,
+      easing: `cubic-bezier(${ease.join(", ")})`,
+      fill: "forwards",
+    },
+  );
+  const stop = () => {
+    try {
+      anim.commitStyles();
+    } catch {
+      const transform = getComputedStyle(el).transform;
+      if (transform !== "none") el.style.transform = transform;
+    }
+    anim.cancel();
+  };
+  const target = keyframes.at(-1) ?? "";
+  const finished = anim.finished.then(
+    () => {
+      el.style.transform = target === "translateY(0)" ? "" : target;
+      anim.cancel();
+    },
+    () => undefined,
+  );
+  return { finished, stop };
+}
+
+export const SheetNotice = createContext<string | undefined>(undefined);
+
+interface DraggableSheetProps {
+  open: boolean;
+  loadingFallback?: boolean;
+  title: string;
+  leftAction?: ReactNode;
+  rightAction?: ReactNode;
+  bottomAction?: ReactNode;
+  formLayout?: boolean;
+  focusOnOpen?: boolean;
+  focusableBody?: boolean;
+  dismissDisabled?: boolean;
+  swipeToDismiss?: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function isDesktopModal(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(min-width: 768px) and (pointer: fine)").matches
+  );
+}
+
+function getTabbableControls(container: HTMLElement): HTMLElement[] {
+  const candidates = container.querySelectorAll<HTMLElement>(
+    'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], audio[controls], video[controls], [tabindex]:not([tabindex="-1"])',
+  );
+  return Array.from(candidates).filter((el) => {
+    if (el.tabIndex < 0 || el.hasAttribute("hidden") || el.closest("[hidden], [inert]")) {
+      return false;
+    }
+    if (el.getClientRects().length === 0) {
+      return false;
+    }
+    return window.getComputedStyle(el).visibility !== "hidden";
+  });
+}
+
+function cycleDialogFocus(event: KeyboardEvent, dialog: HTMLElement) {
+  const controls = getTabbableControls(dialog);
+  event.preventDefault();
+  if (!controls.length) {
+    dialog.focus({ preventScroll: true });
+    return;
+  }
+  const index = controls.indexOf(document.activeElement as HTMLElement);
+  const next = event.shiftKey
+    ? index <= 0 ? controls.length - 1 : index - 1
+    : index < 0 || index === controls.length - 1 ? 0 : index + 1;
+  controls[next]?.focus({ preventScroll: true });
+}
+
+interface SheetActionProps {
+  children?: ReactNode;
+  className?: string;
+  "aria-label"?: string;
+  title?: string;
+}
+
+function enhanceSheetAction(action: ReactNode, side: "left" | "right"): ReactNode {
+  if (!isValidElement<SheetActionProps>(action) || action.type !== "button") {
+    return action;
+  }
+  const label = typeof action.props.children === "string" ? action.props.children.trim() : "";
+  if (!label) return action;
+
+  let glyph: "close" | "previous" | "check" | null = null;
+  let primary = false;
+  if (side === "left") {
+    if (label === "Закрыть" || label === "Отмена") {
+      glyph = "close";
+    } else if (label === "Назад") {
+      glyph = "previous";
+    }
+  } else if (side === "right" && (label === "Сохранить" || label === "Готово")) {
+    glyph = "check";
+    primary = true;
+  }
+  if (!glyph) return action;
+
+  const existing = action.props.className ?? "";
+  const extra = primary ? "sheet-glass-btn sheet-glass-primary" : "sheet-glass-btn";
+  return cloneElement(action, {
+    className: `${existing} ${extra}`.trim(),
+    "aria-label": action.props["aria-label"] ?? label,
+    title: action.props.title ?? label,
+    children: (
+      <>
+        <Icon name={glyph} size={18} />
+        <span className="sr-only">{label}</span>
+      </>
+    ),
+  });
+}
+
+export function DraggableSheet({
+  open: requestedOpen,
+  loadingFallback = false,
+  title,
+  leftAction,
+  rightAction,
+  bottomAction,
+  formLayout = false,
+  focusOnOpen = false,
+  focusableBody = false,
+  dismissDisabled = false,
+  swipeToDismiss = !formLayout,
+  onClose,
+  children,
+}: DraggableSheetProps) {
+  const host = useContext(SheetHost);
+  const presence = useContext(SheetPresence);
+  const open = requestedOpen && (presence?.open ?? true);
+  const viewport = host?.viewport;
+  const registerOpenSheet = host?.registerOpenSheet;
+  const loadingShown = presence?.loadingShown;
+  const loadingEnter = presence?.loadingEnter;
+  const hasPresence = presence !== null;
+  const onExited = useRef(presence?.onExited);
+  const handoff = useRef<boolean | null>(null);
+  const scrimRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    onExited.current = presence?.open === false ? presence.onExited : undefined;
+  }, [presence]);
+
+  useLayoutEffect(() => {
+    if (open && viewport) return registerOpenSheet?.();
+  }, [open, viewport, registerOpenSheet]);
+
+  const titleId = useId();
+  const notice = useContext(SheetNotice);
+  const [rendered, setRendered] = useState(open);
+  const [bodyScrolled, setBodyScrolled] = useState(false);
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  if (!open && bodyScrolled) {
+    setBodyScrolled(false);
+  }
+  const animation = useRef<SheetAnimation | null>(null);
+  const drag = useRef<{
+    pointerId: number;
+    start: number;
+    offset: number;
+    distance: number;
+    previousY: number;
+    time: number;
+    velocity: number;
+  } | null>(null);
+  const swipe = open && swipeToDismiss && !dismissDisabled;
+
+  // Commit interrupted positions before reversing direction. An old exit must
+  // never unmount a sheet that was reopened while the animation was finishing.
+  useLayoutEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    drag.current = null;
+    const desktop = isDesktopModal();
+    const stop = () => {
+      animation.current?.stop();
+      animation.current = null;
+    };
+    if (open) {
+      handoff.current ??= !loadingFallback && (loadingShown?.current ?? false);
+      if (loadingShown) loadingShown.current = loadingFallback;
+      scrimRef.current?.toggleAttribute("data-handoff", handoff.current);
+    } else {
+      handoff.current = null;
+    }
+    if ((handoff.current && open) || prefersReducedMotion() || !el.animate ||
+        (!desktop && formLayout && (open || !hasPresence))) {
+      el.style.transform = "";
+      setRendered(open);
+      if (!open) onExited.current?.();
+      return stop;
+    }
+    if (open) setRendered(true);
+    const lift = desktop ? "12px" : "100%";
+    const rest = "translateY(0)";
+    const away = `translateY(${lift})`;
+    const controls = animateTransform(
+      el,
+      [el.style.transform || (open ? away : rest), open ? rest : away],
+      open && !desktop ? 0.32 : 0.16,
+      open ? [0.2, 0.85, 0.25, 1] : [0.4, 0, 0.9, 0.7],
+    );
+    animation.current = controls;
+    if (open && loadingFallback && loadingEnter) loadingEnter.current = controls.finished;
+    void controls.finished.then(() => {
+      if (animation.current !== controls) return;
+      animation.current = null;
+      if (!open) {
+        setRendered(false);
+        onExited.current?.();
+      }
+    });
+    return stop;
+  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence]);
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!swipe || !event.isPrimary || event.button !== 0 || isDesktopModal() ||
+      (event.target as Element).closest("button, a, input, select, textarea")) return;
+    const el = sheetRef.current;
+    if (!el) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+
+    // A second drag can interrupt the return animation. Preserve the visible offset.
+    const transform = getComputedStyle(el).transform;
+    const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+    animation.current?.stop();
+    animation.current = null;
+    if (offset) el.style.transform = `translateY(${offset}px)`;
+    drag.current = {
+      pointerId: event.pointerId, start: event.clientY, offset, distance: 0,
+      previousY: event.clientY, time: event.timeStamp, velocity: 0,
+    };
+  }
+
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const gesture = drag.current;
+    if (!gesture || gesture.pointerId !== event.pointerId || !swipe) return;
+    const elapsed = event.timeStamp - gesture.time;
+    if (elapsed > 0) {
+      gesture.velocity = (event.clientY - gesture.previousY) / elapsed;
+      gesture.previousY = event.clientY;
+      gesture.time = event.timeStamp;
+    }
+    gesture.distance = event.clientY - gesture.start;
+    if (prefersReducedMotion() || !sheetRef.current) return;
+    const offset = Math.max(0, gesture.offset + gesture.distance);
+    sheetRef.current.style.transform = `translateY(${offset}px)`;
+  }
+
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    const gesture = drag.current;
+    const el = sheetRef.current;
+    if (!gesture || !el || gesture.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const velocity = event.timeStamp - gesture.time < 80 ? gesture.velocity : 0;
+    const flick = gesture.distance > 48 && velocity > 0.65;
+    const crossed = gesture.distance >= Math.min(96, el.offsetHeight * 0.3) && velocity > -0.5;
+    if (swipe && event.type === "pointerup" && (crossed || flick)) {
+      onClose();
+      return;
+    }
+    if (!gesture.distance && !el.style.transform) return;
+    if (prefersReducedMotion() || !el.animate) el.style.transform = "";
+    else {
+      animation.current = animateTransform(
+        el,
+        [el.style.transform || "translateY(0)", "translateY(0)"],
+        0.16,
+        [0.2, 0.85, 0.25, 1],
+      );
+    }
+  }
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!open || !rendered || !sheet) return;
+    // Keep an input's autofocus, but never leave focus behind the scrim.
+    if (focusOnOpen || !sheet.contains(document.activeElement)) {
+      sheet.focus({ preventScroll: true });
+    }
+  }, [focusOnOpen, open, rendered, viewport]);
+
+  // Escape closes sheet & Tab focus trap applies to all open modal sheets
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const openSheets = viewport?.querySelectorAll(":scope > .sheet-layer > .ios-sheet[data-open='true']");
+      if (openSheets && openSheets[openSheets.length - 1] !== sheetRef.current) return;
+      // A nested native dialog handles its own Escape, while Tab cycles within it.
+      const dialog = document.querySelector<HTMLElement>("dialog[open]");
+      if (dialog) {
+        if (event.key === "Tab") cycleDialogFocus(event, dialog);
+        return;
+      }
+      if (event.key === "Escape") {
+        if (document.querySelector(":popover-open")) return;
+        event.preventDefault();
+        if (!dismissDisabled) {
+          onClose();
+        }
+        return;
+      }
+      if (event.key === "Tab" && sheetRef.current) {
+        const sheet = sheetRef.current;
+        const controls = getTabbableControls(sheet);
+        const first = controls[0];
+        const last = controls.at(-1);
+        const active = document.activeElement;
+        if (!first || !last) {
+          event.preventDefault();
+          sheet.focus({ preventScroll: true });
+        } else if (
+          active === sheet ||
+          !sheet.contains(active) ||
+          (event.shiftKey ? active === first : active === last)
+        ) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, onClose, dismissDisabled, viewport]);
+
+  if (!open && !rendered) {
+    return null;
+  }
+
+  const sheet = (
+    <>
+      <div
+        ref={scrimRef}
+        className="sheet-scrim"
+        data-open={open}
+        aria-hidden="true"
+        onClick={dismissDisabled ? undefined : onClose}
+      />
+      <div className="sheet-layer">
+        <div
+          ref={sheetRef}
+          className="ios-sheet"
+          data-form={formLayout ? "" : undefined}
+          data-open={open}
+          tabIndex={-1}
+          role="dialog"
+          inert={!open}
+          aria-hidden={!open}
+          aria-modal="true"
+          aria-labelledby={titleId}
+        >
+          <div
+            className="sheet-header"
+            data-swipe={swipe || undefined}
+            data-scrolled={bodyScrolled || undefined}
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
+          >
+            <div className="sheet-nav">
+              <div>{enhanceSheetAction(leftAction, "left")}</div>
+              <h2 id={titleId} className="sheet-nav-title">
+                {title}
+              </h2>
+              <div>{enhanceSheetAction(rightAction, "right")}</div>
+            </div>
+          </div>
+          {notice && open && <div className="sheet-notice" role="status">{notice}</div>}
+          <div
+            className="sheet-body"
+            tabIndex={focusableBody ? 0 : undefined}
+            onScroll={(e) => {
+              const next = e.currentTarget.scrollTop > 8;
+              if (next !== bodyScrolled) setBodyScrolled(next);
+            }}
+          >
+            {children}
+          </div>
+          {bottomAction ? <div className="sheet-footer">{bottomAction}</div> : null}
+        </div>
+      </div>
+    </>
+  );
+  return host ? viewport ? createPortal(sheet, viewport) : null : sheet;
+}

@@ -1,0 +1,169 @@
+package httpapi_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"checkin/server/internal/domain"
+)
+
+type bookLinkResponse struct{ Path string }
+
+func TestPublicDossier(t *testing.T) {
+	t.Parallel()
+	f := openGarage(t, t.TempDir(), devConfig(), "")
+	api := f.handler
+	owner := devLogin(t, api)
+	const car = "/api/v1/cars/1"
+	const share = car + "/service-book/share"
+
+	path := response[bookLinkResponse](t, request(api, "POST", share, "", owner), 200).Path
+	if !strings.HasPrefix(path, "/v/#") || len(path) != 47 {
+		t.Fatalf("unexpected path: %q", path)
+	}
+	const proxy = "/api/v1/dossier"
+	token := strings.TrimPrefix(path, "/v/#")
+	fromProxy := func(method string) *httptest.ResponseRecorder {
+		return request(api, method, proxy, "", nil, "X-Dossier-Token", token, "X-Forwarded-Proto", "https")
+	}
+	page := fromProxy("GET")
+	requireStatus(t, page, http.StatusOK)
+	if !strings.Contains(page.Body.String(), "Хроника пока пуста") || strings.Contains(page.Body.String(), "Верифицированная") {
+		t.Fatal("empty book must not claim a verified history")
+	}
+
+	_, err := f.db.DB.ExecContext(t.Context(), `
+		UPDATE cars SET name='BMW <script>bad()</script>', spec='G20', vin='WBA3B11000A123456', plate='Х777АА77' WHERE id=1;
+		INSERT INTO odometer_readings (car_id,recorded_date,odometer_km,source,created_at) VALUES
+		    (1,'2022-01-10',24000,'manual','2022-01-10'),
+		    (1,'2022-08-30',45000,'manual','2022-10-01'),
+		    (1,'2024-05-12',78000,'manual','2024-05-12');
+		INSERT INTO service_logs (car_id,kind,title,done_date,created_at,updated_at,amount_kopecks,comment)
+		    VALUES (1,'repair','Ремонт Х777АА77','2021-10-01','2024-02-01','2024-02-01',5321901,'private note');`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page = fromProxy("GET")
+	requireStatus(t, page, 200)
+	for key, value := range map[string]string{
+		"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer",
+		"Content-Type": "text/html", "Content-Security-Policy": "frame-ancestors 'none'",
+	} {
+		if !strings.Contains(page.Header().Get(key), value) {
+			t.Errorf("%s missing %s", key, value)
+		}
+	}
+	body := page.Body.String()
+	for _, want := range []string{
+		`property="og:title"`, `property="og:description"`, `property="og:url" content="https://example.com/v/`,
+		`property="og:image" content="https://example.com/icons/icon-512.png"`, "Верифицированная хроника Чек-ин",
+		"2 г. 4 мес.", "3 замера пробега", "Из архива владельца", "WBA••••••••••3456", "Ремонт …", "&lt;script&gt;", `href="/" rel="noreferrer">Собрано в Чек-ине · DriveIn`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	for _, private := range []string{"<script>bad", "private note", "Х777АА77", "WBA3B11000A123456", "5321901", domain.FormatRublesRU(5321901), "ZgotmplZ", "/api/"} {
+		if strings.Contains(body, private) {
+			t.Errorf("unexpected %q in public HTML", private)
+		}
+	}
+	head := fromProxy("HEAD")
+	requireStatus(t, head, 200)
+	if head.Body.Len() != 0 || len(page.Result().Cookies()) != 0 {
+		t.Fatal("unexpected response body or session")
+	}
+	if strings.Contains(body, token) {
+		t.Fatal("dossier embeds its secret")
+	}
+	requireStatus(t, fromProxy("POST"), 405)
+	requireStatus(t, request(api, "GET", proxy+"?token="+token, "", owner), 404)
+	requireStatus(t, request(api, "GET", proxy, "", nil, "Authorization", "Basic "+token), 404)
+	requireStatus(t, request(api, "GET", "/v/unknown", "", nil, "Authorization", "Bearer "+token), 404)
+	hiddenToken := token
+	token = strings.TrimPrefix(response[bookLinkResponse](t, request(api, "POST", share, `{"hideAmounts":false}`, owner), 200).Path, "/v/#")
+	requireStatus(t, request(api, "GET", proxy, "", nil, "X-Dossier-Token", hiddenToken), 404)
+	requireStatus(t, request(api, "GET", proxy, "", nil, "X-Dossier-Token", strings.TrimPrefix(token, "priced_")), 404)
+	page = fromProxy("GET")
+	requireStatus(t, page, 200)
+	if body := page.Body.String(); !strings.Contains(body, domain.FormatRublesRU(5321901)) || strings.Contains(body, "private note") {
+		t.Fatal("priced link must show only the recorded work amount")
+	}
+	pricedToken := token
+	token = strings.TrimPrefix(response[bookLinkResponse](t, request(api, "POST", share, `{"hideAmounts":true}`, owner), 200).Path, "/v/#")
+	requireStatus(t, request(api, "GET", proxy, "", nil, "X-Dossier-Token", pricedToken), 404)
+	requireStatus(t, request(api, "GET", proxy, "", nil, "X-Dossier-Token", "priced_"+token), 404)
+	page = fromProxy("GET")
+	requireStatus(t, page, 200)
+	if strings.Contains(page.Body.String(), domain.FormatRublesRU(5321901)) {
+		t.Fatal("new hidden link exposed the work amount")
+	}
+	requireStatus(t, request(api, "DELETE", share, "", owner), 204)
+	requireStatus(t, fromProxy("GET"), 404)
+	for _, token := range []string{"/v/" + token, "/v/unknown"} {
+		w := request(api, "GET", token, "", owner)
+		requireStatus(t, w, 404)
+		if strings.Contains(w.Body.String(), "BMW") || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
+			t.Fatal("unavailable dossier exposed data or allowed storage")
+		}
+	}
+}
+
+func TestBookLinkAccess(t *testing.T) {
+	t.Parallel()
+	f := openGarage(t, t.TempDir(), devConfig(), "")
+	api := f.handler
+	owner := loginAs(t, api, 100)
+	member := loginAs(t, api, 101)
+	stranger := loginAs(t, api, 102)
+	carID := listCars(t, api, owner)[0].ID
+	grantCarEditor(t, f, carID, 100, 101)
+	car := carPath(carID)
+	book := car + "/service-book"
+	requireStatus(t, request(api, "GET", book, "", member), 200)
+	for _, op := range []struct{ method, path string }{
+		{"GET", "/links"}, {"POST", "/share"}, {"POST", "/transfer"}, {"DELETE", "/share"}, {"DELETE", "/transfer"},
+	} {
+		requireStatus(t, request(api, op.method, book+op.path, "", nil), 401)
+		requireStatus(t, request(api, op.method, book+op.path, "", member), 403)
+		requireStatus(t, request(api, op.method, book+op.path, "", stranger), 404)
+	}
+	requireErrorCode(t, request(api, "POST", book+"/transfer", "", owner), 409, "history_empty", "")
+	requireStatus(t, request(api, "PUT", car+"/onboarding", `{"name":"BMW","odometerKm":54000}`, owner), 204)
+	path := response[bookLinkResponse](t, request(api, "POST", book+"/share", "", owner), 200).Path
+	transfer := response[bookLinkResponse](t, request(api, "POST", book+"/transfer", "", owner), 201).Path
+	token := strings.TrimPrefix(transfer, "/#transfer=")
+	links := response[map[string]any](t, request(api, "GET", book+"/links", "", owner), 200)
+	assertExactKeys(t, links, "shareActive", "transferActive")
+	if links["shareActive"] != true || links["transferActive"] != true {
+		t.Fatal("both links must be active")
+	}
+	payload := fmt.Sprintf(`{"token":%q}`, token)
+	const preview = "/api/v1/history-transfers/preview"
+	const accept = "/api/v1/history-transfers/accept"
+	data := response[map[string]any](t, request(api, "POST", preview, payload, nil), 200)
+	assertExactKeys(t, data, "name")
+	if data["name"] != "BMW" {
+		t.Fatalf("wrong transfer preview: %v", data)
+	}
+	requireStatus(t, request(api, "GET", "/v/#"+token, "", nil), 404)
+	requireStatus(t, request(api, "POST", accept, fmt.Sprintf(`{"token":%q}`, strings.TrimPrefix(path, "/v/#")), stranger), 404)
+	requireErrorCode(t, request(api, "POST", accept, payload, owner), 403, "own_transfer", "")
+	ownerID := memberID(t, f.db, 100)
+	if _, err := f.db.DB.ExecContext(t.Context(), "DELETE FROM beta_invites WHERE redeemed_by = ?", ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if user, err := f.db.User(t.Context(), ownerID); err != nil || user.Access.Status != domain.AccessReadOnly {
+		t.Fatalf("expected read-only owner, got %v (%v)", user.Access, err)
+	}
+	for _, link := range []string{"/share", "/transfer"} {
+		requireStatus(t, request(api, "POST", book+link, "", owner), 403)
+		requireStatus(t, request(api, "DELETE", book+link, "", owner), 204)
+	}
+	requireStatus(t, request(api, "GET", "/api/v1/dossier", "", nil, "X-Dossier-Token", strings.TrimPrefix(path, "/v/#")), 404)
+	requireStatus(t, request(api, "POST", preview, payload, nil), 404)
+	requireStatus(t, request(api, "POST", accept, payload, stranger), 404)
+}

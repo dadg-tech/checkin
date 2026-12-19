@@ -1,0 +1,3020 @@
+<!doctype html>
+<html lang="ru" data-attachment-preview="__ATTACHMENT_ORIGIN__/api/v1/mcp/attachments/preview/">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: __ATTACHMENT_CSP__; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  />
+  <title>DriveIn</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: light dark;
+      --ink: light-dark(#111923, #f3f6fb);
+      --muted: light-dark(#506175, #a8b6c9);
+      --line: light-dark(#dee5ec, #343b46);
+      --panel: light-dark(#f3f6fa, #1b2029);
+      --blue: light-dark(#075ba7, #8cd5ff);
+      --blue-ink: light-dark(#ffffff, #06131f);
+      --ok: light-dark(#176b3a, #7ee2a8);
+      --warn: light-dark(#8a5200, #ffd08a);
+      --danger: light-dark(#a3241c, #ff9d94);
+      --ok-bg: light-dark(#e4f5ea, #163023);
+      --warn-bg: light-dark(#fff3db, #3a2b12);
+      --danger-bg: light-dark(#fde9e7, #3b1c1b);
+    }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font:
+        15px/1.45 -apple-system,
+        BlinkMacSystemFont,
+        system-ui,
+        sans-serif;
+      overflow-wrap: anywhere;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      padding: 16px;
+      max-width: 660px;
+      margin: auto;
+    }
+    header,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.2px;
+    }
+    header svg {
+      width: 43px;
+      color: var(--blue);
+    }
+    .chip {
+      margin-left: auto;
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--muted);
+      background: var(--panel);
+      border-radius: 999px;
+      padding: 4px 9px;
+    }
+    h1 {
+      font-size: clamp(22px, 6vw, 30px);
+      line-height: 1.2;
+      letter-spacing: -0.8px;
+      margin: 18px 0 6px;
+    }
+    h2 {
+      font-size: 18px;
+      line-height: 1.25;
+      letter-spacing: -0.3px;
+      margin: 18px 0 8px;
+    }
+    h3 {
+      font-size: 15px;
+      margin: 0 0 8px;
+    }
+    p {
+      color: var(--muted);
+      margin: 4px 0 12px;
+      font-size: 14px;
+    }
+    nav {
+      margin: 14px 0;
+    }
+    button,
+    summary {
+      cursor: pointer;
+      font: inherit;
+      font-weight: 550;
+      min-height: 44px;
+      color: inherit;
+    }
+    button {
+      border: 0;
+      border-radius: 16px;
+      padding: 8px 13px;
+      background: var(--panel);
+      font-size: 14px;
+    }
+    button[aria-pressed="true"] {
+      color: var(--panel);
+      background: var(--ink);
+    }
+    button.primary {
+      background: var(--blue);
+      color: var(--blue-ink);
+    }
+    button.ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+    }
+    button.danger {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+    details {
+      border-top: 1px solid var(--line);
+    }
+    summary {
+      padding: 13px 0;
+    }
+    summary::marker {
+      color: var(--blue);
+    }
+    summary span {
+      display: block;
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 14px;
+      padding-top: 3px;
+    }
+    meter {
+      width: 100%;
+      height: 12px;
+      display: block;
+      accent-color: var(--blue);
+    }
+    strong {
+      display: block;
+      font-size: 21px;
+      letter-spacing: -0.4px;
+      color: var(--blue);
+      margin: 10px 0;
+    }
+    :focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+    .muted,
+    .hint {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .hint {
+      display: block;
+      margin-top: 2px;
+      font-weight: 400;
+    }
+    .error {
+      color: var(--danger);
+      font-size: 14px;
+      margin: 8px 0 0;
+    }
+    .ok {
+      color: var(--ok);
+    }
+    .card {
+      background: var(--panel);
+      border-radius: 14px;
+      padding: 12px;
+      margin: 12px 0;
+    }
+    .card.confirm {
+      border: 1px solid var(--blue);
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .field {
+      display: grid;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 550;
+    }
+    .field.wide {
+      grid-column: 1 / -1;
+    }
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 16px;
+      padding: 8px 10px;
+    }
+    textarea {
+      min-height: 66px;
+      resize: vertical;
+    }
+    fieldset {
+      border: 0;
+      padding: 0;
+      margin: 0;
+    }
+    legend {
+      font-size: 13px;
+      font-weight: 650;
+      margin-bottom: 6px;
+    }
+    .rows {
+      list-style: none;
+      margin: 8px 0 0;
+      padding: 0;
+    }
+    .row-item {
+      border-top: 1px solid var(--line);
+      padding: 12px 0;
+      display: grid;
+      gap: 6px;
+    }
+    .row-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .row-head strong {
+      display: inline;
+      font-size: 15px;
+      letter-spacing: 0;
+      color: var(--ink);
+      margin: 0;
+    }
+    .row-meta {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .row-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      font-size: 13px;
+      font-weight: 550;
+      cursor: pointer;
+    }
+    .row-check input {
+      width: 20px;
+      min-height: 20px;
+      height: 20px;
+      padding: 0;
+      accent-color: var(--blue);
+    }
+    .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 650;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .badge.ready,
+    .badge.created,
+    .badge.ok {
+      color: var(--ok);
+      background: var(--ok-bg);
+      border-color: transparent;
+    }
+    .badge.possible,
+    .badge.warn,
+    .badge.skipped {
+      color: var(--warn);
+      background: var(--warn-bg);
+      border-color: transparent;
+    }
+    .badge.duplicate,
+    .badge.invalid,
+    .badge.error,
+    .badge.rolled_back {
+      color: var(--danger);
+      background: var(--danger-bg);
+      border-color: transparent;
+    }
+    .summary-list {
+      margin: 8px 0;
+      display: grid;
+      gap: 5px;
+    }
+    .summary-row {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 14px;
+    }
+    .summary-row dt {
+      color: var(--muted);
+    }
+    .summary-row dd {
+      margin: 0;
+      text-align: right;
+      font-weight: 550;
+      white-space: pre-wrap;
+    }
+    .bars {
+      display: grid;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .bar-row {
+      display: grid;
+      gap: 4px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .bar-track {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--line);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: inherit;
+      background: var(--blue);
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.4px;
+    }
+    .kv {
+      display: grid;
+      gap: 8px;
+    }
+    .kv-row {
+      display: grid;
+      gap: 2px;
+    }
+    .kv-row dt {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .kv-row dd {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 550;
+    }
+    .back {
+      margin: 4px 0 8px;
+    }
+    .toast {
+      margin-top: 8px;
+    }
+    .toast:empty {
+      display: none;
+    }
+    .separator {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 12px 0;
+    }
+  </style>
+  <main>
+    <header>
+      <svg
+        viewBox="0 0 64 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.6"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path
+          d="M3 18L6 13Q13 12 21 7Q33 0 48 12Q59 13 61 18M23 14Q32 6 43 14Z"
+        /></svg
+      >DriveIn
+      <span id="car-chip" class="chip" hidden></span>
+    </header>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <section id="view" aria-live="polite">Загружаем данные…</section>
+  </main>
+  <script>
+    "use strict";
+    const root = document.getElementById("view");
+    const toast = document.getElementById("toast");
+    const carChip = document.getElementById("car-chip");
+    const labels = {
+      fuel: "Топливо",
+      service: "Обслуживание",
+      wash: "Мойка",
+      parking: "Парковка",
+      insurance: "Страхование",
+      tires: "Шины",
+      other: "Другое",
+    };
+    const statusLabel = {
+      overdue: "Срок прошёл",
+      due_soon: "Скоро",
+      ok: "По плану",
+    };
+    const categoryOptions = Object.entries(labels);
+    const tankLabels = { full: "Полный бак", partial: "Частичная заправка", unknown: "Неизвестно" };
+    const expenseDate = (item) => item?.datePrecision === "month" ? String(item.date).slice(0, 7) : item?.date;
+    const refundLabel = (item) => item?.refundOfExpenseId ? "Возврат к расходу №" + item.refundOfExpenseId : "";
+    const fieldLabels = {
+      vin: "VIN",
+      plate: "Госномер",
+      engine: "Двигатель",
+      engineNumber: "Номер двигателя",
+      trim: "Комплектация",
+      color: "Цвет",
+      productionDate: "Дата производства",
+      country: "Страна происхождения",
+      purchaseDate: "Дата покупки",
+      purchasePriceKopecks: "Стоимость покупки",
+      purchasePrice: "Стоимость покупки",
+      initialOdometerKm: "Начальный пробег",
+      receivedDate: "Дата получения",
+      ownership: "Владение и покупка",
+      insurancePolicies: "Страховые полисы",
+      items: "Дополнительные сведения",
+      company: "Страховая компания",
+      policyNumber: "Номер полиса",
+      kind: "Тип полиса",
+      startDate: "Начало действия",
+      endDate: "Окончание действия",
+      premiumKopecks: "Стоимость полиса",
+      notes: "Примечание",
+      originalName: "Файл",
+      contentType: "Тип файла",
+      sizeBytes: "Размер",
+      createdAt: "Добавлен",
+      expenseId: "Расход",
+      serviceLogId: "Работа",
+      targetType: "Тип связи",
+      targetId: "ID связи",
+      deletedAt: "Удалён",
+      odometerKm: "Пробег",
+      recordedDate: "Дата записи",
+      source: "Источник",
+      title: "Название",
+      date: "Дата",
+      amountKopecks: "Сумма",
+      comment: "Комментарий",
+      status: "Статус",
+    };
+    const importStatusLabels = {
+      preview: "Предпросмотр",
+      committed: "Записан",
+      rolled_back: "Откачен",
+      expired: "Истёк",
+    };
+    const rowStatusLabels = {
+      ready: "К записи",
+      possible: "Возможный дубль",
+      duplicate: "Дубль",
+      invalid: "Ошибка",
+      created: "Создан",
+      skipped: "Пропущен",
+      error: "Ошибка",
+      rolled_back: "Откачен",
+    };
+    const matchReasonLabels = {
+      sameFields: "совпадают все поля",
+      sameDateAndAmount: "совпадают дата и сумма",
+      externalTransactionId: "совпадает ID операции",
+    };
+    const fmt = (v) => Number(v).toLocaleString("ru-RU");
+    const km = (v) => (v == null ? "" : fmt(v) + " км");
+    const date = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join(".") : "");
+    const join = (...v) => v.filter(Boolean).join(" · ");
+    function money(v) {
+      if (v == null) return "";
+      const s = String(v);
+      if (!/^-?\d+$/.test(s)) return "";
+      const digits = s.replace(/^-/, "").padStart(3, "0");
+      return (
+        (s.startsWith("-") ? "−" : "") +
+        BigInt(digits.slice(0, -2)).toLocaleString("ru-RU") +
+        (digits.endsWith("00") ? "" : "," + digits.slice(-2)) +
+        " ₽"
+      );
+    }
+    function bytes(n) {
+      const value = Number(n);
+      if (!Number.isFinite(value) || value < 0) return "";
+      if (value < 1024) return fmt(value) + " Б";
+      if (value < 1024 * 1024) return (value / 1024).toFixed(1).replace(".", ",") + " КБ";
+      return (value / (1024 * 1024)).toFixed(1).replace(".", ",") + " МБ";
+    }
+    function truncate(text, max) {
+      const s = String(text ?? "");
+      return s.length > max ? s.slice(0, max - 1) + "…" : s;
+    }
+    function labelFor(key) {
+      return fieldLabels[key] || String(key).replace(/([a-z])([A-Z])/g, "$1 $2");
+    }
+    function categoryLabel(c) {
+      return labels[c] || String(c || "Другое");
+    }
+    function isSecretKey(key) {
+      return /token|secret|password|filepath|uploadurl/i.test(key);
+    }
+    let uidSeq = 0;
+    const uid = () => "f" + ++uidSeq;
+
+    function el(tag, value = "", parent = root, cls = "") {
+      const node = document.createElement(tag);
+      if (value !== "" && value != null) node.textContent = String(value);
+      if (cls) node.className = cls;
+      if (parent) parent.append(node);
+      return node;
+    }
+    function button(label, parent, onClick, cls = "") {
+      const node = el("button", label, parent, cls);
+      node.type = "button";
+      if (onClick) node.onclick = onClick;
+      return node;
+    }
+    function clear(node) {
+      node.replaceChildren();
+      return node;
+    }
+    function setToast(text, kind = "") {
+      clear(toast);
+      if (!text) return;
+      el("p", text, toast, kind || "muted");
+    }
+    function field(parent, labelText, control, hint, wide = false) {
+      const wrap = el("label", "", parent, "field" + (wide ? " wide" : ""));
+      el("span", labelText, wrap, "field-label");
+      wrap.append(control);
+      if (hint) el("small", hint, wrap, "hint");
+      return wrap;
+    }
+    function textInput(value, opts = {}) {
+      const input = document.createElement("input");
+      input.type = opts.type || "text";
+      input.value = value == null ? "" : String(value);
+      input.autocomplete = "off";
+      if (opts.inputmode) input.inputMode = opts.inputmode;
+      if (opts.min != null) input.min = String(opts.min);
+      if (opts.max != null) input.max = String(opts.max);
+      if (opts.step != null) input.step = String(opts.step);
+      if (opts.placeholder) input.placeholder = opts.placeholder;
+      if (opts.maxLength) input.maxLength = opts.maxLength;
+      return input;
+    }
+    function textArea(value) {
+      const input = document.createElement("textarea");
+      input.rows = 2;
+      input.maxLength = 500;
+      input.value = value == null ? "" : String(value);
+      return input;
+    }
+    function selectInput(options, value) {
+      const select = document.createElement("select");
+      const list = options.map(([v, l]) => [String(v), String(l)]);
+      const current = value == null ? "" : String(value);
+      if (current !== "" && !list.some(([v]) => v === current)) list.push([current, current]);
+      for (const [v, l] of list) {
+        const option = document.createElement("option");
+        option.value = v;
+        option.textContent = l;
+        select.append(option);
+      }
+      select.value = current;
+      return select;
+    }
+    function badge(text, parent, kind = "") {
+      return el("span", text, parent, "badge" + (kind ? " " + kind : ""));
+    }
+    function kvList(parent) {
+      const dl = el("dl", "", parent, "kv");
+      return function add(label, value) {
+        if (value === "" || value == null) return;
+        const row = el("div", "", dl, "kv-row");
+        el("dt", label, row);
+        el("dd", value, row);
+      };
+    }
+    function summaryRows(parent, rows) {
+      const dl = el("dl", "", parent, "summary-list");
+      for (const row of rows) {
+        const item = el("div", "", dl, "summary-row");
+        el("dt", row.label, item);
+        el("dd", row.value, item);
+      }
+    }
+    function bars(parent, items) {
+      const box = el("div", "", parent, "bars");
+      const max = Math.max(1, ...items.map((x) => Number(x.value) || 0));
+      for (const item of items) {
+        const row = el("div", "", box, "bar-row");
+        const head = el("div", "", row, "bar-label");
+        const name = el("span", item.label, head);
+        name.textContent = item.label;
+        el("span", item.text, head);
+        const track = el("div", "", row, "bar-track");
+        const fill = el("div", "", track, "bar-fill");
+        const pct = Math.max(0, Math.min(100, ((Number(item.value) || 0) / max) * 100));
+        fill.style.width = pct.toFixed(1) + "%";
+        fill.setAttribute("aria-hidden", "true");
+      }
+      return box;
+    }
+    function dateValid(value) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+      const time = Date.parse(value + "T00:00:00Z");
+      if (!Number.isFinite(time)) return false;
+      return new Date(time).toISOString().slice(0, 10) === value;
+    }
+    function todayString() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    }
+    function positiveInt(value, min, max) {
+      const s = String(value ?? "").trim();
+      if (!/^\d+$/.test(s)) return null;
+      const n = Number(s);
+      if (!Number.isSafeInteger(n) || n < min || n > max) return null;
+      return n;
+    }
+    function rublesToKopecks(raw) {
+      const s = String(raw ?? "").trim().replace(",", ".");
+      const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+      if (!m) return null;
+      const frac = (m[2] || "").padEnd(2, "0");
+      try {
+        const value = BigInt(m[1]) * 100n + BigInt(frac);
+        return value > 0n ? value : null;
+      } catch {
+        return null;
+      }
+    }
+    function kopecksString(raw) {
+      if (raw == null) return "";
+      const s = String(raw).trim();
+      return /^\d+$/.test(s) ? s : "";
+    }
+    function kopecksToRubles(raw) {
+      const s = kopecksString(raw).padStart(3, "0");
+      if (!s) return "";
+      return s.slice(0, -2) + "." + s.slice(-2);
+    }
+    function amountValue(item) {
+      const raw = item && (item.amountKopecks ?? item.amount);
+      return money(raw);
+    }
+    function rawStatus(row) {
+      return String(row?.status ?? row?.outcome ?? (row?.error ? "invalid" : "")).toLowerCase();
+    }
+    function summaryValue(data, key) {
+      const n = Number(data?.[key]);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function row(title, subtitle, body, parent = root) {
+      const box = el("details", "", parent),
+        summary = el("summary", title, box);
+      el("span", subtitle, summary);
+      el("p", body || "Дополнительных сведений нет", box);
+      return { box, summary, bodyHost: el("div", "", box) };
+    }
+    function tabs(options, render, parent = root) {
+      const bar = el("nav", "", parent),
+        content = el("div");
+      function select(button, key) {
+        for (const item of bar.children)
+          item.setAttribute("aria-pressed", String(button === item));
+        content.replaceChildren();
+        render(key, content);
+      }
+      for (const key of options) {
+        const b = el("button", key, bar);
+        b.type = "button";
+        b.onclick = () => select(b, key);
+      }
+      parent.append(content);
+      bar.firstChild.click();
+    }
+
+    let origin = "*",
+      ready = false,
+      nextId = 2;
+    const pendingCalls = new Map();
+    const keys = new Map();
+    const state = {
+      toolInput: null,
+      carId: null,
+      toolName: "",
+      currentData: null,
+      navStack: [],
+      legacyInput: undefined,
+      legacyOutput: undefined,
+    };
+    function send(method, params, id) {
+      parent.postMessage({ jsonrpc: "2.0", method, params, id }, origin);
+    }
+    function sendRequest(method, params) {
+      return new Promise((resolve, reject) => {
+        const id = nextId++;
+        const timer = setTimeout(() => {
+          pendingCalls.delete(id);
+          reject(new Error("Хост не ответил на вызов инструмента. Повторите попытку."));
+        }, 30000);
+        pendingCalls.set(id, { resolve, reject, timer });
+        parent.postMessage({ jsonrpc: "2.0", method, params, id }, origin);
+      });
+    }
+    function parseContentText(result) {
+      if (!Array.isArray(result?.content)) return "";
+      for (const item of result.content) {
+        if (item && item.type === "text" && typeof item.text === "string") return item.text;
+      }
+      return "";
+    }
+    function resultData(result) {
+      if (result == null) return {};
+      if (result.structuredContent !== undefined && result.structuredContent !== null) {
+        const data = result.structuredContent;
+        const previews = result._meta?.attachmentPreviews;
+        if (previews && Array.isArray(data.items))
+          return { ...data, items: data.items.map(x => ({ ...x, previewUrl: previews[x.id] })) };
+        return data;
+      }
+      const text = parseContentText(result);
+      if (text) {
+        try {
+          return JSON.parse(text);
+        } catch {
+          return { text };
+        }
+      }
+      if (Array.isArray(result.content)) return {};
+      return result;
+    }
+    function resultError(result) {
+      if (!result || !result.isError) return "";
+      return parseContentText(result) || "Инструмент вернул ошибку.";
+    }
+    async function callTool(name, args) {
+      if (ready && parent !== window) {
+        const result = await sendRequest("tools/call", { name, arguments: args });
+        const message = resultError(result);
+        if (message) throw new Error(message);
+        return resultData(result);
+      }
+      const legacyHost = window.openai;
+      if (legacyHost && typeof legacyHost.callTool === "function") {
+        const raw = await legacyHost.callTool(name, args);
+        const result = raw && raw.result && !raw.structuredContent ? raw.result : raw;
+        const message = resultError(result);
+        if (message) throw new Error(message);
+        return resultData(result);
+      }
+      throw new Error("Этот клиент не поддерживает вызов инструментов из приложения.");
+    }
+    function randomKey() {
+      if (globalThis.crypto && typeof crypto.randomUUID === "function")
+        return "ui-" + crypto.randomUUID();
+      const bytes = new Uint8Array(16);
+      if (globalThis.crypto && typeof crypto.getRandomValues === "function")
+        crypto.getRandomValues(bytes);
+      else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+      return (
+        "ui-" +
+        Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")
+      );
+    }
+    function stableStringify(value) {
+      if (value == null || typeof value !== "object") return JSON.stringify(value);
+      if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
+      return (
+        "{" +
+        Object.keys(value)
+          .sort()
+          .map((k) => JSON.stringify(k) + ":" + stableStringify(value[k]))
+          .join(",") +
+        "}"
+      );
+    }
+    function keyFor(tool, keyPart) {
+      const mapKey = tool + "|" + stableStringify(keyPart);
+      if (!keys.has(mapKey)) keys.set(mapKey, randomKey());
+      return keys.get(mapKey);
+    }
+    function captureToolInput(input, toolName) {
+      state.toolInput = input && typeof input === "object" && !Array.isArray(input) ? input : null;
+      const raw = state.toolInput ? state.toolInput.carId : undefined;
+      let carId = null;
+      if (typeof raw === "number" && Number.isInteger(raw) && raw > 0) carId = raw;
+      else if (typeof raw === "string" && /^[1-9]\d{0,15}$/.test(raw)) {
+        const n = Number(raw);
+        if (Number.isSafeInteger(n)) carId = n;
+      }
+      state.carId = carId;
+      if (typeof toolName === "string") state.toolName = toolName;
+      updateChip();
+    }
+    function updateChip() {
+      if (state.carId) {
+        carChip.hidden = false;
+        carChip.textContent = "Машина #" + state.carId;
+      } else {
+        carChip.hidden = true;
+        carChip.textContent = "";
+      }
+    }
+    function theme(ctx) {
+      const mode = ctx?.theme || ctx?.colorScheme || ctx?.hostContext?.theme;
+      if (["light", "dark"].includes(mode))
+        document.documentElement.style.colorScheme = mode;
+    }
+    function legacy() {
+      const host = window.openai;
+      theme(host);
+      const inputChanged = host?.toolInput !== state.legacyInput;
+      if (inputChanged) {
+        state.legacyInput = host?.toolInput;
+        captureToolInput(host?.toolInput, "");
+      }
+      if (host?.toolOutput !== state.legacyOutput || (inputChanged && host?.toolOutput !== undefined)) {
+        state.legacyOutput = host?.toolOutput;
+        state.navStack = [];
+        if (host?.toolOutput !== undefined) {
+          if (host.toolOutput === null) renderData({});
+          else renderData(resultData({structuredContent: host.toolOutput, _meta: host.toolResponseMetadata}));
+        }
+      }
+    }
+    window.addEventListener("openai:set_globals", legacy);
+    window.addEventListener("message", (e) => {
+      if (
+        e.source !== parent ||
+        e.source === window ||
+        (origin !== "*" && origin !== e.origin)
+      )
+        return;
+      const msg = e.data;
+      if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") return;
+      if (msg.id === 1 && msg.result && !ready) {
+        if (e.origin !== "null") origin = e.origin;
+        ready = true;
+        theme(msg.result.hostContext || msg.result);
+        if (msg.result.toolInfo?.name) state.toolName = String(msg.result.toolInfo.name);
+        send("ui/notifications/initialized", {});
+        new ResizeObserver(() => {
+          const height = Math.max(
+            document.querySelector("main").offsetHeight,
+            document.documentElement.scrollHeight,
+          );
+          send("ui/notifications/size-changed", { height });
+        }).observe(document.querySelector("main"));
+      }
+      if (msg.method === undefined) {
+        if (msg.id === 1) return;
+        const pending = pendingCalls.get(msg.id);
+        if (!pending) return;
+        pendingCalls.delete(msg.id);
+        clearTimeout(pending.timer);
+        if (msg.error) pending.reject(new Error(msg.error.message || "Ошибка хоста."));
+        else pending.resolve(msg.result);
+        return;
+      }
+      if (msg.method === "ui/notifications/host-context-changed")
+        theme(msg.params?.hostContext || msg.params);
+      if (
+        msg.method === "ui/notifications/tool-input" ||
+        msg.method === "ui/notifications/tool-input-partial"
+      ) {
+        const params = msg.params && typeof msg.params === "object" ? msg.params : {};
+        const args =
+          params.arguments && typeof params.arguments === "object"
+            ? params.arguments
+            : params.input && typeof params.input === "object"
+              ? params.input
+              : params;
+        const name = params.name || params.toolName || params.toolInfo?.name || "";
+        state.navStack = [];
+        captureToolInput(args, name);
+      }
+      if (msg.method === "ui/notifications/tool-result") {
+        const params = msg.params && typeof msg.params === "object" ? msg.params : {};
+        state.navStack = [];
+        if (params.isError) renderHostError(params);
+        else renderData(resultData(params));
+      }
+    });
+
+    function startWrite(parent, opts) {
+      clear(parent);
+      const card = el("div", "", parent, "card confirm");
+      el("h3", opts.title || "Подтвердите действие", card);
+      if (opts.intro) el("p", opts.intro, card);
+      if (opts.summary?.length) summaryRows(card, opts.summary);
+      if (opts.note) el("p", opts.note, card, "muted");
+      const actions = el("div", "", card, "actions");
+      const cancel = button("Отмена", actions, () => {
+        clear(parent);
+        if (opts.onCancel) opts.onCancel();
+      }, "ghost");
+      const confirm = button(opts.confirmLabel || "Подтвердить", actions, run,
+        opts.danger ? "danger" : "primary");
+      const live = el("div", "", card, "feedback");
+      live.setAttribute("role", "status");
+      live.setAttribute("aria-live", "polite");
+      let pending = false;
+      async function run() {
+        if (pending) return;
+        pending = true;
+        confirm.disabled = true;
+        cancel.disabled = true;
+        card.setAttribute("aria-busy", "true");
+        clear(live);
+        el("p", "Отправляем…", live, "muted");
+        const key = keyFor(opts.tool, opts.keyPart);
+        const args = Object.assign({}, opts.args, { idempotencyKey: key });
+        try {
+          const data = await callTool(opts.tool, args);
+          pending = false;
+          card.removeAttribute("aria-busy");
+          state.currentData = data;
+          clear(card);
+          el("h3", opts.successTitle || "Готово", card);
+          const message = opts.successText ? opts.successText(data) : "Сохранено.";
+          el("p", message, card, "ok");
+          const id = Number(data?.id);
+          if (Number.isInteger(id) && id > 0) el("p", "ID записи: " + id, card, "muted");
+          if (data && typeof data.created === "boolean")
+            el(
+              "p",
+              data.created
+                ? "Запись применена."
+                : "Повтор выполнен безопасно: запись уже была обработана ранее.",
+              card,
+              "muted",
+            );
+          if (data && data.replayed === true)
+            el("p", "Повтор выполнен безопасно: показан прежний результат.", card, "muted");
+          if (opts.onDone) opts.onDone(data, card);
+        } catch (err) {
+          pending = false;
+          card.removeAttribute("aria-busy");
+          confirm.disabled = false;
+          cancel.disabled = false;
+          confirm.textContent = "Повторить";
+          clear(live);
+          const p = el("p", err?.message || "Не удалось выполнить действие.", live, "error");
+          p.setAttribute("role", "alert");
+        }
+      }
+      confirm.focus();
+      return card;
+    }
+
+    function openBackBar() {
+      if (!state.navStack.length) return;
+      const bar = el("div", "", root, "back");
+      button("← Назад", bar, () => {
+        const prev = state.navStack.pop();
+        state.toolInput = prev.toolInput;
+        state.toolName = prev.toolName;
+        state.carId = prev.carId;
+        updateChip();
+        renderData(prev.data);
+      }, "ghost");
+    }
+    async function openTool(tool, args, label, trigger) {
+      setToast("");
+      if (trigger) trigger.disabled = true;
+      try {
+        const data = await callTool(tool, args);
+        state.navStack.push({
+          data: state.currentData,
+          toolInput: state.toolInput,
+          toolName: state.toolName,
+          carId: state.carId,
+        });
+        state.toolName = tool;
+        renderData(data);
+      } catch (err) {
+        setToast(err?.message || "Не удалось загрузить данные.", "error");
+        if (trigger) trigger.disabled = false;
+      }
+    }
+
+    function renderHostError(params) {
+      clear(root);
+      const title = el("h1", "DriveIn");
+      title.textContent = "DriveIn";
+      const text = parseContentText(params);
+      if (state.toolName === "get_car_passport")
+        el("p", "Паспорт недоступен. Для просмотра VIN и паспорта нужно разрешение passport.");
+      else el("p", "Данные недоступны. Повторите запрос в DriveIn.");
+      if (text && text.length <= 300) el("p", text, root, "error");
+      state.currentData = null;
+    }
+
+    function renderData(d) {
+      state.currentData = d;
+      clear(root);
+      setToast("");
+      openBackBar();
+      if (d == null || (typeof d === "object" && !Array.isArray(d) && Object.keys(d).length === 0)) {
+        el("p", "Данные недоступны. Повторите запрос в DriveIn.");
+        return;
+      }
+      if (d && d.byCategory) return renderAnalytics(d);
+      if (d && d.car && ("openIssueCount" in d || "activeWarranties" in d) && !d.recentWorks && !("cash" in d))
+        return renderHealth(d);
+      if (d && d.maintenance && d.openIssues && !("car" in d) && !("cash" in d)) return renderServiceVisit(d);
+      if (d && d.passport) return renderPassport(d.passport);
+      if (d && (typeof d.vin === "string" || Array.isArray(d.items) && d.items.some((x) => x && "key" in x && "value" in x)) && !d.byCategory && !d.maintenance)
+        return renderPassport(d);
+      if (d && Array.isArray(d.rows) && ("importId" in d || "status" in d || "total" in d))
+        return renderImport(d);
+      if (d && Array.isArray(d.items) && d.items.length && d.items.some((x) => x && ("originalName" in x || ("contentType" in x && "sizeBytes" in x))))
+        return renderAttachments(d);
+      if (d && state.toolName === "get_attachments" && (Array.isArray(d.items) || Array.isArray(d.attachments)))
+        return renderAttachments(d);
+      if (d && d.recordType && Array.isArray(d.items)) return renderRecordHistory(d);
+      if (d && d.recentWorks && d.cash && "ownershipCost" in d) return renderReport(d);
+      if (d && Array.isArray(d.items) && "hasMore" in d && d.period && !d.cash && !d.year && !("odometerKm" in d))
+        return renderCompare(d);
+      if (d && Array.isArray(d.items) && ("availableYears" in d || ("year" in d && "offset" in d && "total" in d && "hasMore" in d)))
+        return renderTimeline(d);
+      if (d && "depreciation" in d && !d.recentWorks) return renderDepreciation(d);
+      if (d && d.cash && d.ownershipCost && "costPerKmKopecks" in d) return renderCostPerKm(d);
+      if (d && d.forecast && Array.isArray(d.months)) return renderExpenseForecast(d);
+      if (d && d.forecast && d.items && "overdueCount" in d) return renderMaintenanceForecast(d);
+      if (d && (d.ownershipCost || "cashTotalKopecks" in d) && !d.byCategory && !d.name)
+        return renderOwnershipCost(d);
+      if (d && Array.isArray(d.items) && d.items.length && d.items.every((x) => x && "recordedDate" in x && "odometerKm" in x && !("title" in x)))
+        return renderOdometerHistory(d);
+      if (d && d.items) return renderItems(d);
+      if (d && d.name) return renderCar(d);
+      return renderGeneric(d);
+    }
+
+    function renderServiceVisit(d) {
+      el("h1", "Перед визитом в сервис");
+      el("p", join(d.name, d.odometerUpdatedAt && km(d.odometerKm)));
+      const tasks = d.maintenance?.items || [],
+        issues = d.openIssues?.items || [];
+      if (!tasks.length && !issues.length) el("p", "В плане нет работ и открытых проблем.");
+      for (const x of tasks)
+        row(
+          x.title,
+          join(statusLabel[x.status], date(x.dueDate), km(x.dueOdometerKm)),
+          x.status === "overdue"
+            ? "Согласуйте ближайшую дату с сервисом."
+            : x.status === "due_soon"
+              ? "Запланируйте визит до наступления срока."
+              : "Сверьте интервал с сервисной книжкой.",
+        );
+      for (const x of issues)
+        row(
+          x.title,
+          "Открытая проблема",
+          "Опишите мастеру условия появления проблемы и уточните план диагностики.",
+        );
+      if (d.maintenance?.hasMore || d.openIssues?.hasMore)
+        el("p", "Показана часть плана. Запросите больше записей.");
+    }
+
+    function renderAnalytics(d) {
+      const isPeriod = "months" in d || ("current" in d && "previous" in d);
+      el("h1", money(d.current?.totalKopecks ?? d.totalKopecks));
+      el(
+        "p",
+        d.current
+          ? join(
+              date(d.current.from),
+              date(d.current.to),
+              "Изменение " + money(d.deltaKopecks),
+            )
+          : join(
+              d.period === "all"
+                ? "За всё время"
+                : d.period === "year"
+                  ? d.month?.slice(0, 4)
+                  : d.month,
+              "Записей " + d.entryCount,
+            ),
+      );
+      if (isPeriod) {
+        const periodTabs = ["Категории", "12 месяцев", "Сравнение"];
+        tabs(
+          (d.months || []).length ? periodTabs : ["Категории", "Показатели"],
+          (key, box) => {
+            if (key === "Показатели") {
+              el(
+                "p",
+                join(
+                  km(d.distanceKm),
+                  d.costPerKmKopecks != null && money(d.costPerKmKopecks) + "/км",
+                  d.totalLiters != null && d.totalLiters + " л топлива",
+                ),
+                box,
+              );
+              return;
+            }
+            if (key === "Сравнение") {
+              const cur = d.current || {};
+              const prev = d.previous || {};
+              summaryRows(box, [
+                { label: "Текущий период", value: join(date(cur.from), date(cur.to), money(cur.totalKopecks)) },
+                { label: "Предыдущий период", value: join(date(prev.from), date(prev.to), money(prev.totalKopecks)) },
+                { label: "Разница", value: join(money(d.deltaKopecks), d.deltaPercent != null ? d.deltaPercent + "%" : "") },
+              ]);
+              const rows = (d.byCategory || []).map((x) => ({
+                label: join(categoryLabel(x.category), x.deltaPercent != null ? x.deltaPercent + "%" : ""),
+                value: join(money(x.currentKopecks), "ранее " + money(x.previousKopecks)),
+                raw: Number(x.currentKopecks) || 0,
+              }));
+              if (!rows.length) el("p", "Нет категорий для сравнения.", box);
+              else bars(box, rows.map((x) => ({ label: x.label, text: x.value, value: x.raw })));
+              return;
+            }
+            const list = key === "Категории" ? d.byCategory || [] : d.months || [];
+            const values = list.map((x) => Number(x.currentKopecks ?? x.totalKopecks ?? 0));
+            if (!list.length) el("p", "Расходов за период нет", box);
+            list.forEach((x, i) => {
+              const line = el(
+                "p",
+                join(
+                  key === "Категории" ? categoryLabel(x.category) : x.month,
+                  money(x.currentKopecks ?? x.totalKopecks),
+                  x.previousKopecks != null && "ранее " + money(x.previousKopecks),
+                ),
+                box,
+              );
+              const m = el("meter", "", line);
+              m.max = Math.max(1, ...values);
+              m.value = values[i];
+              m.setAttribute("aria-label", line.textContent);
+            });
+          },
+          root,
+        );
+      } else {
+        tabs(
+          ["Категории", "Показатели"],
+          (key, box) => {
+            if (key === "Показатели") {
+              summaryRows(box, [
+                { label: "Пробег", value: km(d.distanceKm) || "—" },
+                { label: "Стоимость км", value: d.costPerKmKopecks != null ? money(d.costPerKmKopecks) + "/км" : "—" },
+                { label: "Топливо", value: d.totalLiters != null ? d.totalLiters + " л" : "—" },
+                { label: "Резерв на ТО", value: money(d.monthlyReserveKopecks) || "—" },
+                { label: "Норма месяца", value: money(d.monthlyNormKopecks) || "—" },
+              ]);
+              if (d.ownershipCost) renderOwnershipDetails(box, d.ownershipCost);
+              return;
+            }
+            const list = d.byCategory || [];
+            const values = list.map((x) => Number(x.totalKopecks ?? x.currentKopecks ?? 0));
+            if (!list.length) el("p", "Расходов за период нет", box);
+            bars(
+              box,
+              list.map((x) => ({
+                label: categoryLabel(x.category),
+                text: join(money(x.totalKopecks ?? x.currentKopecks), x.sharePercent != null ? x.sharePercent + "%" : ""),
+                value: Number(x.totalKopecks ?? x.currentKopecks) || 0,
+              })),
+            );
+            list.forEach((x, i) => {
+              const line = el(
+                "p",
+                join(
+                  categoryLabel(x.category),
+                  money(x.totalKopecks ?? x.currentKopecks),
+                  x.previousKopecks != null && "ранее " + money(x.previousKopecks),
+                ),
+                box,
+              );
+              const m = el("meter", "", line);
+              m.max = Math.max(1, ...values);
+              m.value = values[i];
+              m.setAttribute("aria-label", line.textContent);
+            });
+          },
+          root,
+        );
+      }
+      if (d.ownershipCost && isPeriod) renderOwnershipDetails(root, d.ownershipCost);
+    }
+
+    function renderOwnershipDetails(parent, cost) {
+      const box = el("details", "", parent);
+      const summary = el("summary", "Стоимость владения", box);
+      el("span", join(date(cost.from), date(cost.through), cost.days + " дн."), summary);
+      const add = kvList(box);
+      add("Топливо и мойка", money(cost.fuelWashKopecks));
+      add("Парковки и дороги", money(cost.parkingKopecks));
+      add("Обслуживание", money(cost.serviceKopecks));
+      add("Страхование", money(cost.insuranceKopecks));
+      add("Шины", join(money(cost.tiresKopecks), cost.tireSets ? cost.tireSets + " компл." : ""));
+      add("Прочее", money(cost.otherKopecks));
+      add("Пробег", km(cost.distanceKm));
+      if (cost.tireMileageMissing) el("p", "Для части шин не указан пробег.", box, "muted");
+    }
+
+    function renderCar(d) {
+      el("h1", d.name);
+      el("p", d.spec);
+      el("strong", d.odometerUpdatedAt ? km(d.odometerKm) : "Пробег не указан");
+      row(
+        "Состояние записи",
+        d.archivedAt ? "В архиве" : "В гараже",
+        d.odometerUpdatedAt
+          ? "Пробег обновлён " + date(d.odometerUpdatedAt)
+          : "Добавьте показания в DriveIn.",
+      );
+      if (state.carId) mountOdometerAction(root, d);
+    }
+
+    function renderItems(d) {
+      const plan = "odometerKm" in d && !d.items.some((x) => x && ("date" in x || "doneDate" in x || "chassis" in x));
+      const reference = d.items[0]?.chassis;
+      const first = d.items[0];
+      if (!d.items.length) {
+        if (state.toolName === "get_expenses") {
+          el("h1", "Расходы");
+          el("p", "Расходов нет.");
+        } else if (state.toolName === "get_attachments") {
+          renderAttachments(d);
+        } else if (state.toolName === "get_odometer_history") {
+          renderOdometerHistory(d);
+        } else {
+          el("h1", "Нет совпадений");
+          el("p", "Попробуйте изменить запрос или период.");
+        }
+        return;
+      }
+      if (plan) {
+        el("h1", "Предстоящие ТО");
+        for (const x of d.items)
+          row(
+            x.title,
+            join(statusLabel[x.status], date(x.dueDate), km(x.dueOdometerKm)),
+            join(
+              x.kmRemaining != null && "Остаток " + km(x.kmRemaining),
+              x.estimatedDueDate && "Прогноз " + date(x.estimatedDueDate),
+              money(x.expectedAmountKopecks),
+              x.notes,
+            ),
+          );
+        if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+        return;
+      }
+      if (reference) {
+        el("h1", "Справочник BMW");
+        el("p", "Примеры комплектаций. Уточните вариант по документам автомобиля.");
+        for (const x of d.items)
+          row(
+            x.chassis + " · " + x.model,
+            join(x.engine, x.market),
+            join(x.drive, x.gearbox),
+          );
+        if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+        return;
+      }
+      if (first && ("date" in first || "amountKopecks" in first) && ("category" in first || "amount" in first)) {
+        renderExpenses(d);
+        return;
+      }
+      if (first && ("originalName" in first || ("contentType" in first && "sizeBytes" in first))) {
+        renderAttachments(d);
+        return;
+      }
+      if (first && "recordedDate" in first && "odometerKm" in first) {
+        renderOdometerHistory(d);
+        return;
+      }
+      if (first && ("doneDate" in first || "kind" in first) && "title" in first) {
+        renderServiceHistory(d);
+        return;
+      }
+      if (first && "reportedDate" in first && "severity" in first) {
+        el("h1", "Неисправности");
+        for (const x of d.items)
+          row(
+            x.title,
+            join(x.severity, x.status, date(x.reportedDate), km(x.reportedOdometerKm)),
+            x.description,
+          );
+        if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+        return;
+      }
+      el("h1", "История обслуживания");
+      if (!d.items.length) el("p", "Попробуйте изменить запрос или период.");
+      for (const x of d.items)
+        row(
+          x.title,
+          join(date(x.doneDate), km(x.odometerKm), money(x.amountKopecks)),
+          x.comment,
+        );
+      if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+    }
+
+    function renderServiceHistory(d) {
+      el("h1", "История обслуживания");
+      for (const x of d.items) {
+        const item = row(
+          x.title,
+          join(date(x.doneDate), km(x.odometerKm), money(x.amountKopecks)),
+          x.comment || "Дополнительных сведений нет",
+        );
+        if (state.carId && Number.isInteger(Number(x.id)) && Number(x.id) > 0) {
+          const actions = el("div", "", item.bodyHost, "actions");
+          const panel = el("div", "", item.bodyHost);
+          button("Исправить", actions, () => {
+            item.box.open = true;
+            renderServiceEditForm(panel, x, state.carId);
+          }, "ghost");
+          button("Вложения", actions, (event) => {
+            openTool("get_attachments", { carId: state.carId, serviceLogId: Number(x.id) }, "Вложения", event.currentTarget);
+          }, "ghost");
+          button("История", actions, (event) => {
+            openTool("get_record_history", { carId: state.carId, serviceLogId: Number(x.id) }, "История изменений", event.currentTarget);
+          }, "ghost");
+        }
+      }
+      if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+    }
+
+    function renderExpenses(d) {
+      el("h1", "Расходы");
+      el("p", "Записей: " + d.items.length + (d.hasMore ? " · показана часть" : ""));
+      if (!state.carId) el("p", "Изменение записей недоступно: в аргументах инструмента не передан carId.", root, "muted");
+      for (const x of d.items) {
+        const item = row(
+          join(refundLabel(x), categoryLabel(x.category), amountValue(x), date(expenseDate(x))),
+          join(
+            x.odometerKm != null && km(x.odometerKm),
+            x.litersMl != null && (x.litersMl / 1000).toLocaleString("ru-RU") + " л",
+            x.tankStatus === "unknown" ? "неизвестно, полный ли бак" : x.isFullTank === false && "частичная заправка",
+            x.attachmentCount ? "вложений: " + x.attachmentCount : "",
+          ),
+          join(x.refundReason, x.comment) || "Без комментария",
+        );
+        for (const part of x.lineItems || []) {
+          el("p", join(part.name, part.quantity + (part.unit ? " " + part.unit : ""), money(part.amountKopecks)), item.bodyHost);
+        }
+        const actions = el("div", "", item.bodyHost, "actions");
+        const panel = el("div", "", item.bodyHost);
+        const id = Number(x.id);
+        if (state.carId && Number.isInteger(id) && id > 0) {
+          button("Исправить", actions, () => {
+            item.box.open = true;
+            renderExpenseEditForm(panel, x, state.carId);
+          }, "ghost");
+          button("Вложения", actions, (event) => {
+            openTool("get_attachments", { carId: state.carId, expenseId: id }, "Вложения", event.currentTarget);
+          }, "ghost");
+          button("История", actions, (event) => {
+            openTool("get_record_history", { carId: state.carId, expenseId: id }, "История изменений", event.currentTarget);
+          }, "ghost");
+        }
+      }
+      if (d.hasMore) el("p", "Показана часть результатов. Уточните запрос.");
+    }
+
+    function renderAttachments(d) {
+      const items = Array.isArray(d.items) ? d.items : Array.isArray(d.attachments) ? d.attachments : [];
+      el("h1", "Вложения и чеки");
+      if (!items.length) {
+        el("p", "Вложений нет.");
+        return;
+      }
+      el("p", "Файлов: " + items.length + (d.hasMore ? " · показана часть" : ""));
+      for (const x of items) {
+        const kind = String(x.contentType || "").includes("pdf")
+          ? "PDF"
+          : String(x.contentType || "").startsWith("image/")
+            ? String(x.contentType).slice(6).toUpperCase()
+            : "Файл";
+        const box = el("div", "", root, "card");
+        const head = el("div", "", box, "row-head");
+        const name = el("strong", x.originalName || "Без имени", head);
+        name.style.color = "var(--ink)";
+        badge(kind, head, "ready");
+        if (x.deletedAt) badge("Удалён", head, "duplicate");
+        const previewPrefix = document.documentElement.dataset.attachmentPreview;
+        if (!x.deletedAt && typeof x.previewUrl === "string" && x.previewUrl.startsWith(previewPrefix) &&
+            /^cap_[a-zA-Z0-9_-]+$/.test(x.previewUrl.slice(previewPrefix.length))) {
+          const image = el("img", "", box);
+          image.alt = "Предпросмотр " + (x.originalName || "чека");
+          image.loading = "lazy";
+          image.referrerPolicy = "no-referrer";
+          image.style.maxWidth = "100%";
+          image.style.maxHeight = "50vh";
+          image.addEventListener("error", () => image.replaceWith("Предпросмотр недоступен. Обновите список вложений."));
+          image.src = x.previewUrl;
+        }
+        const meta = kvList(box);
+        meta("Размер", bytes(x.sizeBytes));
+        meta("Добавлен", date(x.createdAt));
+        if (x.expenseId != null) meta("Расход", "#" + x.expenseId);
+        if (x.serviceLogId != null) meta("Работа", "#" + x.serviceLogId);
+        if (x.targetType && x.targetId != null) meta("Связь", x.targetType + " #" + x.targetId);
+      }
+      if (d.hasMore) el("p", "Показана часть списка. Уточните запрос.");
+    }
+
+    function renderPassport(d) {
+      el("h1", "Паспорт автомобиля");
+      const vin = typeof d.vin === "string" ? d.vin : "";
+      if (vin) {
+        const box = el("div", "", root, "card");
+        el("p", "VIN", box, "muted");
+        const value = el("strong", vin, box, "mono");
+        value.style.fontSize = "18px";
+        value.style.color = "var(--ink)";
+        value.style.overflowWrap = "anywhere";
+      } else {
+        el("p", "VIN не указан.", root);
+      }
+      const details = [
+        ["plate", d.plate],
+        ["engine", d.engine],
+        ["engineNumber", d.engineNumber],
+        ["trim", d.trim],
+        ["color", d.color],
+        ["productionDate", d.productionDate ? date(d.productionDate) : ""],
+        ["country", d.country],
+      ].filter(([, value]) => value != null && String(value).trim() !== "");
+      if (details.length) {
+        el("h2", "Характеристики", root);
+        const add = kvList(root);
+        for (const [key, value] of details) add(labelFor(key), value);
+      }
+      const ownership = d.ownership && typeof d.ownership === "object" ? d.ownership : null;
+      const ownershipRows = ownership
+        ? [
+            ["purchaseDate", ownership.purchaseDate ? date(ownership.purchaseDate) : ""],
+            ["purchasePriceKopecks", money(ownership.purchasePriceKopecks)],
+            ["initialOdometerKm", ownership.initialOdometerKm != null ? km(ownership.initialOdometerKm) : ""],
+            ["receivedDate", ownership.receivedDate ? date(ownership.receivedDate) : ""],
+          ].filter(([, value]) => value !== "" && value != null)
+        : [];
+      if (ownershipRows.length) {
+        el("h2", "Владение и покупка", root);
+        const add = kvList(root);
+        for (const [key, value] of ownershipRows) add(labelFor(key), value);
+      }
+      const policies = Array.isArray(d.insurancePolicies) ? d.insurancePolicies : [];
+      if (policies.length) {
+        el("h2", "Страховые полисы", root);
+        for (const policy of policies) {
+          const box = el("div", "", root, "card");
+          const head = el("div", "", box, "row-head");
+          const label = policy.kind === "osago" ? "ОСАГО" : policy.kind === "kasko" ? "КАСКО" : "Полис";
+          const title = el("strong", join(label, policy.company), head);
+          title.style.color = "var(--ink)";
+          const add = kvList(box);
+          add("Номер полиса", policy.policyNumber);
+          add("Действие", join(date(policy.startDate), date(policy.endDate)));
+          add("Стоимость", money(policy.premiumKopecks));
+          add("Примечание", policy.notes);
+        }
+      }
+      const extra = Array.isArray(d.items) ? d.items : [];
+      if (extra.length) {
+        el("h2", "Дополнительные сведения", root);
+        const add = kvList(root);
+        for (const item of extra) {
+          if (item && (item.key != null || item.value != null)) add(item.key ?? "", item.value ?? "");
+        }
+      }
+      if (!vin && !details.length && !ownershipRows.length && !policies.length && !extra.length)
+        el("p", "Паспорт не заполнен.", root, "muted");
+      renderGenericExtras(d, ["vin", "items", "plate", "engine", "engineNumber", "trim", "color", "productionDate", "country", "ownership", "insurancePolicies"]);
+    }
+
+    function renderGenericExtras(d, skipKeys) {
+      const skip = new Set(skipKeys);
+      const entries = Object.entries(d).filter(
+        ([k, v]) =>
+          !skip.has(k) &&
+          v != null &&
+          v !== "" &&
+          !isSecretKey(k) &&
+          typeof v !== "object",
+      );
+      if (!entries.length) return;
+      const box = el("details", "", root);
+      el("summary", "Прочие поля", box);
+      const add = kvList(box);
+      for (const [key, value] of entries) add(labelFor(key), typeof value === "boolean" ? (value ? "Да" : "Нет") : String(value));
+    }
+
+    function renderOdometerHistory(d) {
+      el("h1", "История пробега");
+      const items = Array.isArray(d.items) ? d.items : [];
+      if (!items.length) el("p", "Показаний пробега пока нет.");
+      for (const x of items) {
+        const box = el("div", "", root, "card");
+        const head = el("div", "", box, "row-head");
+        const kmText = km(x.odometerKm);
+        const strong = el("strong", kmText, head);
+        strong.style.color = "var(--ink)";
+        strong.style.margin = "0";
+        el("span", date(x.recordedDate), head, "muted");
+        const add = kvList(box);
+        const source = x.source === "manual" ? "Вручную" : x.source === "expense" ? "Из расхода" : x.source === "service" ? "Из обслуживания" : x.source;
+        add("Источник", source);
+        if (x.expenseId != null) add("Расход", "#" + x.expenseId);
+        if (x.serviceLogId != null) add("Работа", "#" + x.serviceLogId);
+        const id = Number(x.id);
+        if (state.carId && Number.isInteger(id) && id > 0) {
+          const actions = el("div", "", box, "actions");
+          const panel = el("div", "", box);
+          if (x.source === "manual") {
+            button("Исправить", actions, () => {
+              renderOdometerReadingEditForm(panel, x, state.carId);
+            }, "ghost");
+          }
+          button("История", actions, (event) => {
+            openTool("get_record_history", { carId: state.carId, readingId: id }, "История изменений", event.currentTarget);
+          }, "ghost");
+        }
+      }
+      if (d.hasMore) el("p", "Показана часть истории. Уточните запрос.");
+      mountOdometerAction(root, d);
+    }
+    function mountOdometerAction(parent) {
+      if (!state.carId) {
+        el("p", "Добавление пробега недоступно: в аргументах инструмента не передан carId.", parent, "muted");
+        return;
+      }
+      const actions = el("div", "", parent, "actions");
+      const panel = el("div", "", parent);
+      button("Добавить пробег", actions, () => {
+        renderOdometerForm(panel, state.carId);
+      }, "primary");
+    }
+    function setupReview(form, panel, label, preview) {
+      const feedback = el("div", "", form);
+      feedback.setAttribute("role", "status");
+      const review = el("div", "", panel);
+      const actions = el("div", "", form, "actions");
+      button(label, actions, () =>
+        form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })), "primary");
+      button("Отмена", actions, () => clear(panel), "ghost");
+      function resetReview() {
+        clear(review);
+        clear(feedback);
+      }
+      form.addEventListener("input", resetReview);
+      form.addEventListener("change", resetReview);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        resetReview();
+        preview(review, feedback);
+      });
+    }
+
+    function renderOdometerForm(panel, carId) {
+      clear(panel);
+      const form = el("form", "", panel, "card form");
+      form.noValidate = true;
+      form.setAttribute("aria-label", "Добавление показания пробега");
+      el("h3", "Новое показание пробега", form);
+      const grid = el("div", "", form, "grid");
+      const dateInput = textInput(todayString(), { type: "date" });
+      const odoInput = textInput("", { type: "number", inputmode: "numeric", min: 1, max: 9999999, step: 1 });
+      field(grid, "Дата записи", dateInput);
+      field(grid, "Пробег, км", odoInput, "Целое число от 1 до 9 999 999.");
+      setupReview(form, panel, "Проверить", (review, feedback) => {
+        const recordedDate = dateInput.value.trim();
+        if (!dateValid(recordedDate)) {
+          el("p", "Укажите дату в формате ГГГГ-ММ-ДД.", feedback, "error");
+          return;
+        }
+        const odometerKm = positiveInt(odoInput.value, 1, 9999999);
+        if (odometerKm == null) {
+          el("p", "Укажите пробег целым числом от 1 до 9 999 999 км.", feedback, "error");
+          return;
+        }
+        const args = { carId, recordedDate, odometerKm };
+        startWrite(review, {
+          tool: "add_odometer_reading",
+          title: "Подтвердить показание пробега",
+          summary: [
+            { label: "Машина", value: "#" + carId },
+            { label: "Дата", value: date(recordedDate) },
+            { label: "Пробег", value: km(odometerKm) },
+          ],
+          args,
+          keyPart: args,
+          confirmLabel: "Записать пробег",
+          successTitle: "Пробег записан",
+          successText: () => "Показание пробега сохранено.",
+        });
+      });
+    }
+
+    function renderOdometerReadingEditForm(panel, reading, carId) {
+      clear(panel);
+      const readingId = Number(reading.id);
+      if (!Number.isInteger(readingId) || readingId <= 0) {
+        el("p", "Не удалось определить ID показания.", panel, "error");
+        return;
+      }
+      const orig = {
+        recordedDate: String(reading.recordedDate || "").slice(0, 10),
+        odometerKm: String(reading.odometerKm ?? ""),
+      };
+      const form = el("form", "", panel, "card form");
+      form.noValidate = true;
+      form.setAttribute("aria-label", "Исправление показания пробега");
+      el("h3", "Исправить показание пробега", form);
+      const grid = el("div", "", form, "grid");
+      const dateInput = textInput(orig.recordedDate, { type: "date" });
+      field(grid, "Дата записи", dateInput);
+      const odoInput = textInput(orig.odometerKm, { type: "number", inputmode: "numeric", min: 1, max: 9999999, step: 1 });
+      field(grid, "Пробег, км", odoInput);
+      setupReview(form, panel, "Проверить изменения", (review, feedback) => {
+        const changes = {};
+        const summary = [];
+        const nextDate = dateInput.value.trim();
+        const nextOdo = odoInput.value.trim();
+        if (nextDate !== orig.recordedDate) {
+          if (!dateValid(nextDate)) {
+            el("p", "Укажите дату в формате ГГГГ-ММ-ДД.", feedback, "error");
+            return;
+          }
+          changes.recordedDate = nextDate;
+          summary.push({ label: "Дата", value: date(orig.recordedDate) + " → " + date(nextDate) });
+        }
+        if (nextOdo !== orig.odometerKm) {
+          const value = positiveInt(nextOdo, 1, 9999999);
+          if (value == null) {
+            el("p", "Укажите пробег целым числом от 1 до 9 999 999 км.", feedback, "error");
+            return;
+          }
+          changes.odometerKm = value;
+          summary.push({ label: "Пробег", value: km(orig.odometerKm) + " → " + km(value) });
+        }
+        if (!Object.keys(changes).length) {
+          el("p", "Изменений нет.", feedback, "muted");
+          return;
+        }
+        const args = Object.assign({ carId, readingId }, changes);
+        startWrite(review, {
+          tool: "update_odometer_reading",
+          title: "Подтвердить изменение пробега",
+          summary,
+          args,
+          keyPart: args,
+          confirmLabel: "Сохранить изменения",
+          successTitle: "Показание обновлено",
+          successText: () => "Изменения показания пробега сохранены.",
+        });
+      });
+    }
+
+    function renderExpenseEditForm(panel, expense, carId) {
+      clear(panel);
+      const expenseId = Number(expense.id);
+      if (!Number.isInteger(expenseId) || expenseId <= 0) {
+        el("p", "Не удалось определить ID расхода.", panel, "error");
+        return;
+      }
+      const origAmountRaw = expense.amountKopecks ?? expense.amount;
+      const origKopecks = kopecksString(origAmountRaw);
+      const orig = {
+        date: String(expenseDate(expense) || "").slice(0, 10),
+        category: String(expense.category || "other"),
+        amountRubles: kopecksToRubles(origKopecks),
+        comment: String(expense.comment || ""),
+        odometerKm: expense.odometerKm == null ? "" : String(expense.odometerKm),
+        litersMl: expense.litersMl == null ? "" : String(expense.litersMl),
+        tankStatus: expense.tankStatus || (expense.isFullTank == null ? "" : expense.isFullTank ? "full" : "partial"),
+      };
+      const form = el("form", "", panel, "card form");
+      form.noValidate = true;
+      form.setAttribute("aria-label", "Исправление расхода");
+      el("h3", "Исправить расход", form);
+      const grid = el("div", "", form, "grid");
+      const monthOnly = expense.datePrecision === "month";
+      const dateInput = textInput(orig.date, { type: monthOnly ? "text" : "date" });
+      field(grid, monthOnly ? "Месяц или точная дата" : "Дата", dateInput);
+      const catInput = selectInput(categoryOptions, orig.category);
+      field(grid, "Категория", catInput);
+      const amountInput = textInput(orig.amountRubles, { inputmode: "decimal" });
+      field(grid, "Сумма, ₽", amountInput, "Например, 1250.50");
+      const commentInput = textArea(orig.comment);
+      field(grid, "Комментарий", commentInput, "Пустой комментарий очистит поле.", true);
+      const odoInput = textInput(orig.odometerKm, { type: "number", inputmode: "numeric", min: 1, max: 9999999, step: 1 });
+      field(grid, "Пробег, км", odoInput, "Оставьте пустым, чтобы не менять.");
+      const litersInput = textInput(orig.litersMl, { type: "number", inputmode: "numeric", min: 1, step: 1 });
+      field(grid, "Топливо, мл", litersInput, "Только для категории «Топливо».");
+      const tankInput = selectInput([["", "Не менять"], ...Object.entries(tankLabels)], orig.tankStatus);
+      field(grid, "Заправка", tankInput);
+      setupReview(form, panel, "Проверить изменения", (review, feedback) => {
+        const next = {
+          date: dateInput.value.trim(),
+          category: catInput.value,
+          amountRubles: amountInput.value.trim(),
+          comment: commentInput.value.trim(),
+          odometerKm: odoInput.value.trim(),
+          litersMl: litersInput.value.trim(),
+          tankStatus: tankInput.value,
+        };
+        const changes = {};
+        const summary = [];
+        if (next.date !== orig.date) {
+          const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(next.date);
+          if (!month && !dateValid(next.date)) {
+            el("p", "Укажите месяц ГГГГ-ММ или дату ГГГГ-ММ-ДД.", feedback, "error");
+            return;
+          }
+          changes.date = next.date;
+          if (monthOnly || month) changes.datePrecision = month ? "month" : "day";
+          summary.push({ label: "Дата", value: date(orig.date) + " → " + date(next.date) });
+        }
+        if (next.category !== orig.category) {
+          changes.category = next.category;
+          summary.push({ label: "Категория", value: categoryLabel(orig.category) + " → " + categoryLabel(next.category) });
+        }
+        const nextKopecks = rublesToKopecks(next.amountRubles);
+        if (nextKopecks == null) {
+          el("p", "Укажите сумму положительным числом с точностью до копеек.", feedback, "error");
+          return;
+        }
+        if (origKopecks && nextKopecks !== BigInt(origKopecks)) {
+          changes.amountRubles = kopecksToRubles(nextKopecks.toString());
+          summary.push({ label: "Сумма", value: money(origKopecks) + " → " + money(nextKopecks.toString()) });
+        } else if (!origKopecks && nextKopecks > 0n) {
+          changes.amountRubles = kopecksToRubles(nextKopecks.toString());
+          summary.push({ label: "Сумма", value: money(nextKopecks.toString()) });
+        }
+        if (next.comment !== orig.comment) {
+          changes.comment = next.comment;
+          summary.push({ label: "Комментарий", value: (orig.comment || "—") + " → " + (next.comment || "—") });
+        }
+        if (next.odometerKm !== "" && next.odometerKm !== orig.odometerKm) {
+          const value = positiveInt(next.odometerKm, 1, 9999999);
+          if (value == null) {
+            el("p", "Пробег должен быть целым числом от 1 до 9 999 999.", feedback, "error");
+            return;
+          }
+          changes.odometerKm = value;
+          summary.push({ label: "Пробег", value: (orig.odometerKm ? km(orig.odometerKm) : "—") + " → " + km(value) });
+        }
+        const fuelCategory = next.category === "fuel";
+        if (fuelCategory && next.litersMl !== "" && next.litersMl !== orig.litersMl) {
+          const value = positiveInt(next.litersMl, 1, 100000000);
+          if (value == null) {
+            el("p", "Объём топлива укажите в миллилитрах целым числом.", feedback, "error");
+            return;
+          }
+          changes.litersMl = value;
+          summary.push({ label: "Топливо, мл", value: (orig.litersMl ? fmt(orig.litersMl) : "—") + " → " + fmt(value) });
+        }
+        if (fuelCategory && next.tankStatus && next.tankStatus !== orig.tankStatus) {
+          changes.tankStatus = next.tankStatus;
+          summary.push({ label: "Заправка", value: (tankLabels[orig.tankStatus] || "—") + " → " + tankLabels[next.tankStatus] });
+        }
+        if (!Object.keys(changes).length) {
+          el("p", "Изменений нет. Поправьте нужные поля.", feedback, "muted");
+          return;
+        }
+        const args = Object.assign({ carId, expenseId }, changes);
+        startWrite(review, {
+          tool: "update_expense",
+          title: "Подтвердить изменение расхода",
+          intro: "Будут изменены только отмеченные поля расхода #" + expenseId + ".",
+          summary,
+          args,
+          keyPart: args,
+          confirmLabel: "Сохранить изменения",
+          successTitle: "Расход обновлён",
+          successText: () => "Изменения расхода сохранены.",
+        });
+      });
+    }
+
+    function renderServiceEditForm(panel, log, carId) {
+      clear(panel);
+      const serviceLogId = Number(log.id);
+      if (!Number.isInteger(serviceLogId) || serviceLogId <= 0) {
+        el("p", "Не удалось определить ID записи обслуживания.", panel, "error");
+        return;
+      }
+      const kindOptions = [
+        ["service", "ТО"],
+        ["repair", "Ремонт"],
+        ["document", "Документ"],
+      ];
+      const orig = {
+        kind: String(log.kind || "service"),
+        title: String(log.title || ""),
+        doneDate: String(log.doneDate || "").slice(0, 10),
+        odometerKm: log.odometerKm == null ? "" : String(log.odometerKm),
+        comment: String(log.comment || ""),
+      };
+      const form = el("form", "", panel, "card form");
+      form.noValidate = true;
+      form.setAttribute("aria-label", "Исправление записи обслуживания");
+      el("h3", "Исправить запись обслуживания", form);
+      if (log.amountKopecks != null) el("p", "Стоимость: " + money(log.amountKopecks) + ". Связанные платежи меняются в приложении.", form, "muted");
+      const grid = el("div", "", form, "grid");
+      const kindInput = selectInput(kindOptions, orig.kind);
+      field(grid, "Тип работы", kindInput);
+      const titleInput = textInput(orig.title);
+      field(grid, "Название", titleInput, "", true);
+      const dateInput = textInput(orig.doneDate, { type: "date" });
+      field(grid, "Дата выполнения", dateInput);
+      const odoInput = textInput(orig.odometerKm, { type: "number", inputmode: "numeric", min: 1, max: 9999999, step: 1 });
+      field(grid, "Пробег, км", odoInput, "Оставьте пустым, чтобы не менять.");
+      const commentInput = textArea(orig.comment);
+      field(grid, "Комментарий", commentInput, "Пустой комментарий очистит поле.", true);
+      setupReview(form, panel, "Проверить изменения", (review, feedback) => {
+        const next = {
+          kind: kindInput.value,
+          title: titleInput.value.trim(),
+          doneDate: dateInput.value.trim(),
+          odometerKm: odoInput.value.trim(),
+          comment: commentInput.value.trim(),
+        };
+        const changes = {};
+        const summary = [];
+        if (next.kind !== orig.kind) {
+          changes.kind = next.kind;
+          const label = (v) => (kindOptions.find(([k]) => k === v) || [v, v])[1];
+          summary.push({ label: "Тип", value: label(orig.kind) + " → " + label(next.kind) });
+        }
+        if (next.title !== orig.title) {
+          if (!next.title) {
+            el("p", "Название не может быть пустым.", feedback, "error");
+            return;
+          }
+          changes.title = next.title;
+          summary.push({ label: "Название", value: orig.title + " → " + next.title });
+        }
+        if (next.doneDate !== orig.doneDate) {
+          if (!dateValid(next.doneDate)) {
+            el("p", "Укажите дату в формате ГГГГ-ММ-ДД.", feedback, "error");
+            return;
+          }
+          changes.doneDate = next.doneDate;
+          summary.push({ label: "Дата", value: date(orig.doneDate) + " → " + date(next.doneDate) });
+        }
+        if (next.odometerKm !== "" && next.odometerKm !== orig.odometerKm) {
+          const value = positiveInt(next.odometerKm, 1, 9999999);
+          if (value == null) {
+            el("p", "Пробег должен быть целым числом от 1 до 9 999 999.", feedback, "error");
+            return;
+          }
+          changes.odometerKm = value;
+          summary.push({ label: "Пробег", value: (orig.odometerKm ? km(orig.odometerKm) : "—") + " → " + km(value) });
+        }
+        if (next.comment !== orig.comment) {
+          changes.comment = next.comment;
+          summary.push({ label: "Комментарий", value: (orig.comment || "—") + " → " + (next.comment || "—") });
+        }
+        if (!Object.keys(changes).length) {
+          el("p", "Изменений нет. Поправьте нужные поля.", feedback, "muted");
+          return;
+        }
+        const args = Object.assign({ carId, serviceLogId }, changes);
+        startWrite(review, {
+          tool: "update_service_log",
+          title: "Подтвердить изменение записи",
+          intro: "Будут изменены только отмеченные поля записи #" + serviceLogId + ".",
+          summary,
+          args,
+          keyPart: args,
+          confirmLabel: "Сохранить изменения",
+          successTitle: "Запись обновлена",
+          successText: () => "Изменения записи обслуживания сохранены.",
+        });
+      });
+    }
+
+    function importIdOf(d) {
+      const id = Number(d?.importId);
+      return Number.isInteger(id) && id > 0 ? id : null;
+    }
+    function renderImport(d) {
+      const status = String(d.status || "preview");
+      const importId = importIdOf(d);
+      const rows = Array.isArray(d.rows) ? d.rows : [];
+      const carId = state.carId;
+      const isPreview = status === "preview";
+      if (isPreview) {
+        el("h1", "Импорт расходов");
+        el("p", join(
+          "Предпросмотр" + (importId ? " #" + importId : ""),
+          "строк: " + summaryValue(d, "total"),
+          d.expiresAt && "действует до " + date(d.expiresAt),
+        ));
+        renderImportTotals(d, root, "preview");
+        if (!importId) el("p", "Не удалось определить importId предпросмотра.", root, "error");
+        if (!carId) el("p", "Подтверждение недоступно: в аргументах инструмента не передан carId.", root, "muted");
+        const skip = new Set();
+        const rowRefs = [];
+        const list = el("ul", "", root, "rows");
+        for (let i = 0; i < rows.length; i++) {
+          const rowData = rows[i];
+          const rowNumber = Number.isInteger(Number(rowData?.row)) && Number(rowData.row) > 0 ? Number(rowData.row) : i + 1;
+          const raw = rawStatus(rowData);
+          const kind = raw === "ready" ? "ready" : raw === "possible" ? "possible" : raw === "duplicate" ? "duplicate" : "invalid";
+          if (kind === "possible" || kind === "duplicate") skip.add(rowNumber);
+          const li = el("li", "", list, "row-item");
+          const head = el("div", "", li, "row-head");
+          let checkbox = null;
+          if (kind !== "invalid") {
+            const checkLabel = el("label", "", head, "row-check");
+            checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = skip.has(rowNumber);
+            checkbox.setAttribute("aria-label", "Пропустить строку " + rowNumber);
+            checkLabel.append(checkbox);
+            el("span", "Пропустить", checkLabel);
+            checkbox.addEventListener("change", () => {
+              if (checkbox.checked) skip.add(rowNumber);
+              else skip.delete(rowNumber);
+              clear(review);
+              commitButton.disabled = !importId || !carId;
+            });
+          } else {
+            const skipLabel = el("label", "", head, "row-check");
+            const disabled = document.createElement("input");
+            disabled.type = "checkbox";
+            disabled.checked = true;
+            disabled.disabled = true;
+            disabled.setAttribute("aria-label", "Строка " + rowNumber + " не будет импортирована");
+            skipLabel.append(disabled);
+            el("span", "Ошибка", skipLabel);
+          }
+          el("span", "Строка " + rowNumber, head, "muted");
+          badge(rowStatusLabels[raw] || raw || "Строка", head, kind);
+          const summary = el("div", "", li, "row-meta");
+          const amount = rowData?.amountKopecks != null ? money(rowData.amountKopecks) : "";
+          summary.textContent = join(
+            date(expenseDate(rowData)),
+            refundLabel(rowData),
+            rowData?.category && categoryLabel(rowData.category),
+            amount,
+            rowData?.odometerKm != null && km(rowData.odometerKm),
+            rowData?.litersMl != null && (Number(rowData.litersMl) / 1000).toLocaleString("ru-RU") + " л",
+          );
+          if (rowData?.comment) el("div", rowData.comment, li, "muted");
+          if (kind === "possible" || kind === "duplicate") {
+            const parts = [];
+            if (rowData?.matchReason) parts.push(matchReasonLabels[rowData.matchReason] || String(rowData.matchReason));
+            if (rowData?.matchRow) parts.push("строка " + rowData.matchRow);
+            if (rowData?.matchExpenseId) parts.push("расход #" + rowData.matchExpenseId);
+            if (parts.length) el("div", "Совпадение: " + parts.join(", "), li, "row-meta");
+            if (kind === "duplicate" && rowData?.matchRow) el("p", "Можно выбрать эту строку вместо совпавшей.", li, "muted");
+          }
+          if (rowData?.externalTransactionId) el("div", "ID операции: " + rowData.externalTransactionId, li, "row-meta");
+          if (rowData?.error) {
+            const message = rowData.error.message || "Ошибка строки";
+            const fieldName = rowData.error.field ? rowData.error.field + ": " : "";
+            el("div", fieldName + message, li, "error");
+          }
+          rowRefs.push({ rowNumber, kind, checkbox });
+        }
+        if (!rows.length) el("p", "В предпросмотре нет строк.", root, "muted");
+        const review = el("div", "", root);
+        const actions = el("div", "", root, "actions");
+        const commitButton = button("Подтвердить импорт…", actions, () => {
+          clear(review);
+          clear(feedback);
+          if (!importId || !carId) return;
+          const skipRows = Array.from(skip).sort((a, b) => a - b);
+          const selected = rowRefs.filter((x) => x.kind !== "invalid" && !skip.has(x.rowNumber)).length;
+          if (!selected) {
+            el("p", "Выберите хотя бы одну строку для импорта.", feedback, "error");
+            return;
+          }
+          const args = { carId, importId, skipRows };
+          const summary = [
+            { label: "Машина", value: "#" + carId },
+            { label: "Импорт", value: "#" + importId },
+            { label: "К записи", value: String(selected) },
+            { label: "Пропустить", value: String(skipRows.length) + (skipRows.length ? " (строки " + skipRows.join(", ") + ")" : "") },
+          ];
+          commitButton.disabled = true;
+          startWrite(review, {
+            tool: "commit_import_expenses",
+            title: "Импортировать расходы?",
+            intro: "Перед записью проверим совпадения ещё раз. Если расход уже есть в журнале, пропустим его.",
+            summary,
+            args,
+            keyPart: args,
+            confirmLabel: "Да, импортировать " + selected,
+            successTitle: "Импорт выполнен",
+            successText: (data) => importResultText(data),
+            onCancel: () => {
+              commitButton.disabled = !importId || !carId;
+            },
+            onDone: (data, card) => {
+              disableImportControls();
+              renderImportResultExtras(card, data, carId);
+            },
+          });
+        }, "primary");
+        commitButton.disabled = !importId || !carId;
+        button("Отмена", actions, () => {
+          clear(review);
+          commitButton.disabled = !importId || !carId;
+        }, "ghost");
+        const feedback = el("div", "", root);
+        feedback.setAttribute("role", "status");
+        function disableImportControls() {
+          commitButton.disabled = true;
+          for (const ref of rowRefs) if (ref.checkbox) ref.checkbox.disabled = true;
+        }
+        return;
+      }
+      el("h1", status === "rolled_back" ? "Импорт отменён" : status === "committed" ? "Импорт выполнен" : "Статус импорта");
+      el("p", join(
+        importId ? "Импорт #" + importId : "",
+        importStatusLabels[status] || status,
+        d.expiresAt && status === "preview" ? "до " + date(d.expiresAt) : "",
+      ));
+      renderImportTotals(d, root, status);
+      if (rows.length) {
+        el("h2", "Строки импорта", root);
+        const list = el("ul", "", root, "rows");
+        for (const rowData of rows) {
+          const raw = rawStatus(rowData);
+          const kind = ["ready", "possible", "duplicate", "invalid", "created", "skipped", "error", "rolled_back"].includes(raw) ? raw : "";
+          const li = el("li", "", list, "row-item");
+          const head = el("div", "", li, "row-head");
+          el("span", "Строка " + (rowData?.row ?? "?"), head, "muted");
+          badge(rowStatusLabels[raw] || raw || "Строка", head, kind === "created" ? "created" : kind === "ok" ? "created" : kind);
+          const meta = join(
+            date(expenseDate(rowData)),
+            refundLabel(rowData),
+            rowData?.category && categoryLabel(rowData.category),
+            rowData?.amountKopecks != null && money(rowData.amountKopecks),
+          );
+          if (meta) el("div", meta, li, "row-meta");
+          if (rowData?.comment) el("div", rowData.comment, li, "muted");
+          if (rowData?.expenseId != null) el("div", "Расход #" + rowData.expenseId, li, "row-meta");
+          if (rowData?.error) {
+            const fieldName = rowData.error.field ? rowData.error.field + ": " : "";
+            el("div", fieldName + (rowData.error.message || "Ошибка строки"), li, "error");
+          }
+        }
+      } else if (status === "expired") {
+        el("p", "Предпросмотр истёк. Запустите preview_import_expenses заново.", root, "muted");
+      }
+      if (!importId) {
+        el("p", "Не удалось определить importId.", root, "error");
+        return;
+      }
+      const actionHost = el("div", "", root);
+      const feedback = el("div", "", root);
+      feedback.setAttribute("role", "status");
+      if (carId && status === "committed") {
+        const actions = el("div", "", actionHost, "actions");
+        button("Откатить импорт…", actions, () => {
+          clear(feedback);
+          const args = { carId, importId };
+          startWrite(actionHost, {
+            tool: "rollback_import",
+            title: "Откатить импорт #" + importId + "?",
+            intro: "Будут удалены только неизменённые и несвязанные расходы, созданные этим импортом. Импорт с правками или вложениями откатить нельзя.",
+            summary: [
+              { label: "Машина", value: "#" + carId },
+              { label: "Импорт", value: "#" + importId },
+            ],
+            args,
+            keyPart: args,
+            confirmLabel: "Да, откатить",
+            danger: true,
+            successTitle: "Импорт отменён",
+            successText: (data) => importResultText(data),
+            onDone: (data, card) => renderImportResultExtras(card, data, carId),
+          });
+        }, "danger");
+        const statusButton = button("Проверить статус", actions, (event) => {
+          openTool("get_import_status", { carId, importId }, "Статус импорта", event.currentTarget);
+        }, "ghost");
+      } else if (!carId) {
+        el("p", "Действия с импортом недоступны: в аргументах инструмента не передан carId.", actionHost, "muted");
+      }
+    }
+    function renderImportTotals(d, parent, status) {
+      const isPreview = status === "preview";
+      const box = el("div", "", parent, "card");
+      if (isPreview) {
+        summaryRows(box, [
+          { label: "Всего строк", value: String(summaryValue(d, "total")) },
+          { label: "Готово к записи", value: summaryValue(d, "ready") + (d.readyKopecks != null ? " · " + money(d.readyKopecks) : "") },
+          { label: "Возможные дубли", value: summaryValue(d, "possible") + (d.possibleKopecks != null ? " · " + money(d.possibleKopecks) : "") },
+          { label: "Дубли", value: String(summaryValue(d, "duplicates")) },
+          { label: "Ошибки", value: String(summaryValue(d, "invalid")) },
+          { label: "Сумма строк", value: money(d.totalKopecks) || "—" },
+        ]);
+      } else {
+        summaryRows(box, [
+          { label: "Создано", value: summaryValue(d, "created") + (d.createdKopecks != null ? " · " + money(d.createdKopecks) : "") },
+          { label: "Пропущено", value: String(summaryValue(d, "skipped")) },
+          { label: "Дубли", value: String(summaryValue(d, "duplicate")) },
+          { label: "Ошибки", value: String(summaryValue(d, "error")) },
+          { label: "Откачено", value: String(summaryValue(d, "rolledBack")) },
+          { label: "Всего строк", value: String(summaryValue(d, "total")) },
+        ]);
+      }
+    }
+    function importResultText(data) {
+      return join(
+        "Создано: " + summaryValue(data, "created"),
+        "пропущено: " + summaryValue(data, "skipped"),
+        "дублей: " + summaryValue(data, "duplicate"),
+        "ошибок: " + summaryValue(data, "error"),
+        summaryValue(data, "rolledBack") ? "отменено: " + summaryValue(data, "rolledBack") : "",
+      );
+    }
+    function renderImportResultExtras(card, data, carId) {
+      const importId = importIdOf(data);
+      if (!importId) return;
+      const actions = el("div", "", card, "actions");
+      if (carId) {
+        const buttonId = importId;
+        button("Статус импорта", actions, (event) => {
+          openTool("get_import_status", { carId, importId: buttonId }, "Статус импорта", event.currentTarget);
+        }, "ghost");
+      }
+      if (carId && String(data.status) === "committed") {
+        button("Откатить импорт…", actions, () => {
+          const args = { carId, importId };
+          startWrite(card, {
+            tool: "rollback_import",
+            title: "Откатить импорт #" + importId + "?",
+            intro: "Будут удалены только неизменённые и несвязанные расходы, созданные этим импортом.",
+            summary: [
+              { label: "Машина", value: "#" + carId },
+              { label: "Импорт", value: "#" + importId },
+            ],
+            args,
+            keyPart: args,
+            confirmLabel: "Да, откатить",
+            danger: true,
+            successTitle: "Импорт отменён",
+            successText: (result) => importResultText(result),
+            onDone: (result, resultCard) => renderImportResultExtras(resultCard, result, carId),
+          });
+        }, "danger");
+      }
+    }
+
+    function periodText(d) {
+      if (d.period === "all") return "За всё время";
+      if (d.period === "year") return "Год " + String(d.month || "").slice(0, 4);
+      if (d.period === "month") return d.month || "";
+      return "";
+    }
+    function depreciationReasonText(reason) {
+      switch (reason) {
+        case "no_tracking_data":
+          return "Недостаточно данных о пробеге и периоде владения.";
+        case "no_saved_valuation":
+          return "Рыночная оценка не сохранена.";
+        case "stale_valuation":
+          return "Сохранённая рыночная оценка устарела.";
+        case "insufficient_quotes":
+          return "Недостаточно месячных котировок для расчёта.";
+        case "":
+        case undefined:
+          return "";
+        default:
+          return String(reason);
+      }
+    }
+    async function reloadWith(tool, args, trigger) {
+      setToast("");
+      if (trigger) trigger.disabled = true;
+      try {
+        const data = await callTool(tool, args);
+        state.currentData = data;
+        renderData(data);
+      } catch (err) {
+        setToast(err?.message || "Не удалось загрузить данные.", "error");
+        if (trigger) trigger.disabled = false;
+      }
+    }
+    function periodNav(parent, tool, current, extra = {}) {
+      if (!state.carId) return;
+      const nav = el("nav", "", parent);
+      nav.setAttribute("aria-label", "Период");
+      for (const [key, label] of [
+        ["all", "Всё время"],
+        ["year", "Год"],
+        ["month", "Месяц"],
+      ]) {
+        const b = button(label, nav, () => {
+          const args = Object.assign({ carId: state.carId, period: key }, extra);
+          reloadWith(tool, args, b);
+        }, "ghost");
+        b.setAttribute("aria-pressed", String((current || "all") === key));
+      }
+    }
+    function ownershipBarItems(cost) {
+      const fields = [
+        ["fuelWashKopecks", "Топливо и мойка"],
+        ["parkingKopecks", "Парковки и дороги"],
+        ["otherKopecks", "Прочее"],
+        ["runningKopecks", "Текущие расходы"],
+        ["serviceKopecks", "Сервис"],
+        ["insuranceKopecks", "Страхование"],
+        ["tiresKopecks", "Шины"],
+        ["maintenanceKopecks", "Обслуживание (начислено)"],
+        ["marketChangeKopecks", "Изменение рынка"],
+      ];
+      return fields
+        .map(([key, label]) => ({
+          label,
+          value: Number(cost[key]) || 0,
+          text: money(cost[key]),
+        }))
+        .filter((x) => x.text);
+    }
+    function renderOwnershipSummary(parent, cost) {
+      if (!cost) {
+        el("p", "Недостаточно данных о пробеге и периоде владения.", parent, "muted");
+        return;
+      }
+      const box = el("div", "", parent, "card");
+      const total = el("strong", money(cost.totalKopecks), box);
+      total.style.color = "var(--blue)";
+      el(
+        "p",
+        join(
+          date(cost.from),
+          date(cost.through),
+          cost.days ? cost.days + " дн." : "",
+          cost.distanceKm != null && km(cost.distanceKm),
+        ),
+        box,
+      );
+      summaryRows(box, [
+        { label: "Стоимость км", value: cost.costPerKmKopecks != null ? money(cost.costPerKmKopecks) + "/км" : "нет данных" },
+        { label: "Стоимость дня", value: cost.costPerDayKopecks != null ? money(cost.costPerDayKopecks) + "/день" : "—" },
+        { label: "Текущие расходы", value: money(cost.runningKopecks) || "—" },
+        { label: "Начислено за период", value: money(cost.maintenanceKopecks) || "—" },
+      ]);
+      const items = ownershipBarItems(cost);
+      if (items.length) bars(box, items);
+      if (cost.tireMileageMissing) el("p", "Для части шин не указан пробег.", box, "muted");
+    }
+    function marketChangeCard(parent, change, included) {
+      if (!change) return;
+      const box = el("div", "", parent, "card");
+      el("h3", included ? "Изменение рынка (учтено в стоимости)" : "Изменение рынка", box);
+      summaryRows(box, [
+        { label: "Начало", value: join(change.fromMonth, money(change.startPriceKopecks)) },
+        { label: "Конец", value: join(change.throughMonth, money(change.endPriceKopecks)) },
+        { label: "Изменение", value: money(change.amountKopecks) },
+      ]);
+      if (change.projected) el("p", "Последний месяц спрогнозирован по тренду.", box, "muted");
+    }
+    function marketWatchBox(parent, market) {
+      if (!market) {
+        el("p", "Сохранённой рыночной оценки нет.", parent, "muted");
+        return;
+      }
+      const box = el("div", "", parent, "card");
+      el("h3", "Рыночная оценка", box);
+      const model = market.model && typeof market.model === "object" ? market.model : null;
+      const modelName = model
+        ? model.name || model.title || join(model.brand || model.make, model.model)
+        : "";
+      const meta = join(modelName, market.year, market.updatedAt && "обновлено " + date(market.updatedAt));
+      if (meta) el("p", meta, box);
+      if (market.stale) el("p", "Оценка устарела.", box, "error");
+      const months = Array.isArray(market.months) ? market.months : [];
+      if (months.length) {
+        const ordered = months.slice().sort((a, b) => String(a.month || "").localeCompare(String(b.month || "")));
+        el("h3", "Цены по месяцам", box);
+        summaryRows(
+          box,
+          ordered.map((point) => ({
+            label: String(point.month || ""),
+            value: money(point.priceKopecks) || "—",
+          })),
+        );
+      } else {
+        el("p", "Котировок пока нет.", box, "muted");
+      }
+    }
+    function forecastBox(parent, forecast, showEntries = true) {
+      if (!forecast || typeof forecast !== "object") return;
+      const box = el("div", "", parent, "card");
+      summaryRows(box, [
+        { label: "Прогноз до", value: date(forecast.until) || "—" },
+        { label: "Сумма прогноза", value: money(forecast.totalKopecks) || "—" },
+        { label: "Резерв в месяц", value: money(forecast.monthlyReserveKopecks) || "—" },
+        { label: "Неизвестных сумм", value: String(summaryValue(forecast, "unknownCount")) },
+      ]);
+      if (forecast.incomplete) el("p", "Прогноз неполный: часть работ без сроков или сумм.", box, "muted");
+      if (showEntries) {
+        const entries = Array.isArray(forecast.entries) ? forecast.entries : [];
+        if (entries.length) {
+          el("h3", "Ближайшие работы", box);
+          for (const entry of entries) {
+            row(
+              entry.title || "Работа",
+              join(
+                date(entry.date),
+                entry.amountKopecks != null ? money(entry.amountKopecks) : "сумма неизвестна",
+              ),
+              join(
+                entry.source && "Источник: " + entry.source,
+                entry.reason && "Основание: " + entry.reason,
+              ),
+              box,
+            );
+          }
+        }
+      }
+      for (const [key, label] of [
+        ["missingTarget", "Без срока или пробега"],
+        ["unscheduled", "Без расписания"],
+        ["calendarOnly", "Только по календарю"],
+      ]) {
+        const values = Array.isArray(forecast[key]) ? forecast[key] : [];
+        if (values.length) {
+          el("h3", label, box);
+          el("p", values.join(", "), box, "muted");
+        }
+      }
+      return box;
+    }
+    function maintenanceItemRow(x, parent) {
+      return row(
+        x.title,
+        join(statusLabel[x.status], date(x.dueDate), km(x.dueOdometerKm)),
+        join(
+          x.kmRemaining != null && "Остаток " + km(x.kmRemaining),
+          x.estimatedDueDate && "Прогноз " + date(x.estimatedDueDate),
+          money(x.expectedAmountKopecks),
+          x.notes,
+        ),
+        parent,
+      );
+    }
+    function issueRow(x, parent, actions) {
+      const item = row(
+        x.title,
+        join(x.severity, x.status, date(x.reportedDate), km(x.reportedOdometerKm)),
+        x.description,
+        parent,
+      );
+      if (actions) actions(item);
+      return item;
+    }
+
+    function renderTimeline(d) {
+      const initialItems = Array.isArray(d.items) ? d.items : [];
+      el("h1", "Хронология событий");
+      el(
+        "p",
+        join(
+          d.year ? d.year + " год" : "",
+          "событий: " + (d.total ?? initialItems.length),
+          initialItems.length && d.offset ? "показаны с " + (Number(d.offset) + 1) : "",
+        ),
+      );
+      if (Array.isArray(d.availableYears) && d.availableYears.length && state.carId) {
+        const nav = el("nav", "", root);
+        nav.setAttribute("aria-label", "Год");
+        for (const year of d.availableYears) {
+          const b = button(String(year), nav, () => {
+            reloadWith("get_car_timeline", { carId: state.carId, year: String(year), limit: d.limit || 50, offset: 0 }, b);
+          }, "ghost");
+          b.setAttribute("aria-pressed", String(String(year) === String(d.year)));
+        }
+      } else if (!state.carId) {
+        el("p", "Выбор года и связи недоступны: в аргументах инструмента не передан carId.", root, "muted");
+      }
+      const allItems = initialItems.slice();
+      let hasMore = Boolean(d.hasMore);
+      let nextOffset = Number.isFinite(Number(d.offset)) ? Number(d.offset) + initialItems.length : initialItems.length;
+      let activeFilter = "all";
+      const filterBar = el("nav", "", root);
+      filterBar.setAttribute("aria-label", "Тип событий");
+      const listHost = el("div", "", root);
+      const footer = el("div", "", root);
+      const typeLabels = {
+        expense: "Расход",
+        service: "Обслуживание",
+        reading: "Пробег",
+        issue: "Неисправность",
+        inspection: "Осмотр",
+        tire_changeover: "Шины",
+      };
+      const typeFilter = (type) => {
+        if (activeFilter === "all") return true;
+        if (activeFilter === "service") return type === "service" || type === "inspection" || type === "tire_changeover";
+        return type === activeFilter;
+      };
+      function renderList() {
+        clear(listHost);
+        const shown = allItems.filter((event) => typeFilter(event.type));
+        if (!shown.length) el("p", "Событий нет.", listHost, "muted");
+        for (const event of shown) {
+          const box = el("div", "", listHost, "card");
+          const head = el("div", "", box, "row-head");
+          const type = String(event.type || "event");
+          badge(typeLabels[type] || type, head, type === "issue" ? "duplicate" : "ready");
+          el("span", date(expenseDate(event)), head, "muted");
+          const title = el(
+            "strong",
+            event.title || (event.season ? (event.season === "winter" ? "Зимние шины" : "Летние шины") : typeLabels[type] || "Событие"),
+            box,
+          );
+          title.style.color = "var(--ink)";
+          title.style.fontSize = "16px";
+          title.style.margin = "6px 0";
+          const meta = join(
+            refundLabel(event),
+            event.category && categoryLabel(event.category),
+            event.amountKopecks != null && money(event.amountKopecks),
+            event.odometerKm != null && km(event.odometerKm),
+            event.litersMl != null && (Number(event.litersMl) / 1000).toLocaleString("ru-RU") + " л",
+            event.status && "статус: " + event.status,
+            event.severity && "важность: " + event.severity,
+            event.itemCount != null && "пунктов: " + event.itemCount,
+            event.failedCount != null && "замечаний: " + event.failedCount,
+          );
+          if (meta) el("div", meta, box, "row-meta");
+          if (event.comment) el("p", event.comment, box);
+          const actions = el("div", "", box, "actions");
+          if (state.carId && (type === "expense" || type === "service")) {
+            const targetId = type === "expense" ? event.expenseId ?? event.id : event.id;
+            button("Вложения", actions, (click) => {
+              const args = { carId: state.carId };
+              if (type === "expense") args.expenseId = Number(targetId);
+              else args.serviceLogId = Number(targetId);
+              openTool("get_attachments", args, "Вложения", click.currentTarget);
+            }, "ghost");
+          }
+          if (state.carId && type === "service" && event.expenseId != null) {
+            button("Вложения расхода", actions, (click) => {
+              openTool("get_attachments", { carId: state.carId, expenseId: Number(event.expenseId) }, "Вложения", click.currentTarget);
+            }, "ghost");
+          }
+        }
+        renderFooter();
+      }
+      function renderFooter() {
+        clear(footer);
+        if (hasMore && state.carId) {
+          const more = button("Показать ещё", footer, async () => {
+            more.disabled = true;
+            setToast("");
+            try {
+              const args = {
+                carId: state.carId,
+                limit: Number(d.limit) || 50,
+                offset: nextOffset,
+              };
+              if (d.year) args.year = d.year;
+              const data = await callTool("get_car_timeline", args);
+              const nextItems = Array.isArray(data?.items) ? data.items : [];
+              allItems.push(...nextItems);
+              const base = Number.isFinite(Number(data?.offset)) ? Number(data.offset) : nextOffset;
+              nextOffset = base + nextItems.length;
+              hasMore = Boolean(data?.hasMore) && nextItems.length > 0;
+              renderList();
+            } catch (err) {
+              setToast(err?.message || "Не удалось загрузить продолжение.", "error");
+              more.disabled = false;
+            }
+          }, "ghost");
+          if (d.total != null) el("p", "Показано " + allItems.length + " из " + d.total, footer, "muted");
+        } else if (hasMore) {
+          el("p", "Показана часть событий. Уточните запрос.", footer, "muted");
+        } else if (d.total != null && allItems.length) {
+          el("p", "Показано " + allItems.length + " из " + d.total, footer, "muted");
+        }
+      }
+      const filters = [
+        ["all", "Все"],
+        ["expense", "Расходы"],
+        ["service", "Обслуживание"],
+        ["reading", "Пробег"],
+        ["issue", "Проблемы"],
+      ];
+      for (const [key, label] of filters) {
+        const b = button(label, filterBar, () => {
+          activeFilter = key;
+          for (const item of filterBar.children) item.setAttribute("aria-pressed", String(item === b));
+          renderList();
+        }, "ghost");
+        b.setAttribute("aria-pressed", String(key === activeFilter));
+      }
+      renderList();
+    }
+
+    function renderOwnershipCost(d) {
+      el("h1", "Стоимость владения");
+      el("p", join(periodText(d), d.currency, d.trackingStartedOn && "учёт с " + date(d.trackingStartedOn)));
+      if (d.ownershipCost) {
+        renderOwnershipSummary(root, d.ownershipCost);
+      } else {
+        el("p", "Недостаточно данных о пробеге и периоде владения.", root, "muted");
+      }
+      if (d.cashTotalKopecks != null) {
+        const box = el("div", "", root, "card");
+        el("h3", "Фактические расходы", box);
+        summaryRows(box, [
+          { label: "Сумма", value: money(d.cashTotalKopecks) || "—" },
+          { label: "Записей", value: String(summaryValue(d, "entryCount")) },
+        ]);
+      }
+      if (d.marketChange) marketChangeCard(root, d.marketChange, Boolean(d.marketIncluded));
+      else if ("marketIncluded" in d) el("p", "Рыночная оценка не включена в итог.", root, "muted");
+      periodNav(root, "get_ownership_cost", d.period || "all");
+    }
+
+    function renderCostPerKm(d) {
+      el(
+        "h1",
+        d.costPerKmKopecks != null ? money(d.costPerKmKopecks) + "/км" : "Стоимость километра",
+      );
+      el(
+        "p",
+        join(
+          periodText(d),
+          date(d.from) && date(d.from) + " — " + date(d.through),
+          d.days ? d.days + " дн." : "",
+          d.distanceKm != null && km(d.distanceKm),
+          d.currency,
+        ),
+      );
+      if (d.costPerKmKopecks == null)
+        el("p", "Нужны два показания пробега, чтобы посчитать стоимость километра.", root, "muted");
+      const box = el("div", "", root, "card");
+      summaryRows(box, [
+        { label: "Стоимость км", value: d.costPerKmKopecks != null ? money(d.costPerKmKopecks) + "/км" : "нет данных" },
+        { label: "Стоимость дня", value: d.costPerDayKopecks != null ? money(d.costPerDayKopecks) + "/день" : "—" },
+        { label: "Фактические расходы", value: money(d.cash?.totalKopecks) || "—" },
+        { label: "Записей", value: String(summaryValue(d.cash, "entryCount")) },
+        { label: "Заправок", value: String(summaryValue(d.cash, "fuelCount")) },
+        { label: "Литров топлива", value: d.cash?.totalLiters != null ? d.cash.totalLiters + " л" : "—" },
+      ]);
+      if (d.ownershipCost) renderOwnershipSummary(root, d.ownershipCost);
+      if (d.marketChange) marketChangeCard(root, d.marketChange, Boolean(d.marketIncluded));
+      periodNav(root, "get_cost_per_km", d.period || "all");
+    }
+
+    function renderExpenseForecast(d) {
+      el("h1", "Прогноз расходов");
+      el("p", join(d.month, d.currency));
+      tabs(
+        ["Норма месяца", "3 месяца", "Работы"],
+        (key, box) => {
+          if (key === "Норма месяца") {
+            if (!d.monthlyNorm) {
+              el("p", "Норма пока не рассчитана: нужно больше завершённых месяцев.", box, "muted");
+              return;
+            }
+            const card = el("div", "", box, "card");
+            const total = el("strong", money(d.monthlyNorm.totalKopecks), card);
+            total.style.color = "var(--blue)";
+            summaryRows(card, [
+              { label: "Регулярные траты", value: money(d.monthlyNorm.regularKopecks) || "—" },
+              { label: "Резерв", value: money(d.monthlyNorm.reserveKopecks) || "—" },
+              { label: "Разовые траты", value: money(d.monthlyNorm.oneOffKopecks) || "—" },
+              { label: "Учтено месяцев", value: String(summaryValue(d.monthlyNorm, "historyMonths")) },
+            ]);
+            if (d.monthlyNorm.reason)
+              el(
+                "p",
+                "Причина: " + categoryLabel(d.monthlyNorm.reason.category) + " · " + money(d.monthlyNorm.reason.totalKopecks),
+                card,
+                "muted",
+              );
+          } else if (key === "3 месяца") {
+            const months = Array.isArray(d.months) ? d.months : [];
+            if (months.length) {
+              el("h3", "Помесячный прогноз", box);
+              bars(
+                box,
+                months.map((m) => ({
+                  label: m.month || "",
+                  text: join(
+                    money(m.totalKopecks),
+                    m.unknownCount ? "неизвестно: " + m.unknownCount : "",
+                  ),
+                  value: Number(m.totalKopecks) || 0,
+                })),
+              );
+              summaryRows(
+                box,
+                months.map((m) => ({
+                  label: String(m.month || ""),
+                  value: join(
+                    "база " + (money(m.recurringBaseKopecks) || "—"),
+                    "план " + (money(m.plannedKopecks) || "—"),
+                    "итого " + (money(m.totalKopecks) || "—"),
+                  ),
+                })),
+              );
+            } else {
+              el("p", "Помесячный прогноз недоступен.", box, "muted");
+            }
+            forecastBox(box, d.forecast, false);
+          } else {
+            forecastBox(box, d.forecast, true);
+          }
+        },
+        root,
+      );
+      if (!d.monthlyNorm && !(d.months || []).length) forecastBox(root, d.forecast, true);
+    }
+
+    function renderMaintenanceForecast(d) {
+      el("h1", "Прогноз обслуживания");
+      el(
+        "p",
+        join(
+          d.odometerUpdatedAt ? km(d.odometerKm) : "Пробег не указан",
+          d.asOf && "на " + date(d.asOf),
+          d.currency,
+        ),
+      );
+      summaryRows(el("div", "", root, "card"), [
+        { label: "Просрочено", value: String(summaryValue(d, "overdueCount")) },
+        { label: "Скоро", value: String(summaryValue(d, "dueSoonCount")) },
+        { label: "По плану", value: String(summaryValue(d, "okCount")) },
+      ]);
+      tabs(
+        ["План ТО", "Прогноз"],
+        (key, box) => {
+          if (key === "План ТО") {
+            const items = d.items?.items || [];
+            if (!items.length) el("p", "В плане нет работ.", box, "muted");
+            for (const item of items) maintenanceItemRow(item, box);
+            if (d.items?.hasMore) el("p", "Показана часть плана. Уточните запрос.", box, "muted");
+          } else {
+            forecastBox(box, d.forecast, true);
+          }
+        },
+        root,
+      );
+    }
+
+    function renderHealth(d) {
+      const car = d.car || {};
+      el("h1", car.name || "Состояние автомобиля");
+      el(
+        "p",
+        join(car.spec, car.odometerUpdatedAt ? km(car.odometerKm) : "Пробег не указан", car.archivedAt && "в архиве"),
+      );
+      const box = el("div", "", root, "card");
+      summaryRows(box, [
+        { label: "Просрочено ТО", value: String(summaryValue(d, "overdueCount")) },
+        { label: "Скоро", value: String(summaryValue(d, "dueSoonCount")) },
+        { label: "По плану", value: String(summaryValue(d, "okCount")) },
+        {
+          label: "Открытые проблемы",
+          value:
+            String(summaryValue(d, "openIssueCount")) +
+            (summaryValue(d, "highSeverityOpenCount")
+              ? " · высоких: " + summaryValue(d, "highSeverityOpenCount")
+              : ""),
+        },
+        { label: "Решённые проблемы", value: String(summaryValue(d, "resolvedIssueCount")) },
+        { label: "Активные гарантии", value: String(summaryValue(d, "activeWarranties")) },
+        { label: "Истёкшие гарантии", value: String(summaryValue(d, "expiredWarranties")) },
+      ]);
+      tabs(
+        ["План ТО", "Проблемы"],
+        (key, content) => {
+          if (key === "План ТО") {
+            const items = d.maintenance?.items || [];
+            if (!items.length) el("p", "В плане нет работ.", content, "muted");
+            for (const item of items) maintenanceItemRow(item, content);
+            if (d.maintenance?.hasMore) el("p", "Показана часть плана. Уточните запрос.", content, "muted");
+          } else {
+            const issues = d.openIssues?.items || [];
+            if (!issues.length) el("p", "Открытых проблем нет.", content, "muted");
+            for (const issue of issues) issueRow(issue, content);
+            if (d.openIssues?.hasMore) el("p", "Показана часть проблем. Уточните запрос.", content, "muted");
+          }
+        },
+        root,
+      );
+    }
+
+    function renderReport(d) {
+      const car = d.car || {};
+      el("h1", "Отчёт к продаже");
+      el(
+        "p",
+        join(
+          car.name,
+          car.spec,
+          car.odometerUpdatedAt ? km(car.odometerKm) : "",
+          d.asOf && "на " + date(d.asOf),
+          d.currency,
+        ),
+      );
+      periodNav(root, "get_ownership_report", d.period || "all");
+      tabs(
+        ["Обзор", "Расходы", "Обслуживание", "Рынок"],
+        (key, box) => {
+          if (key === "Обзор") {
+            const card = el("div", "", box, "card");
+            summaryRows(card, [
+              { label: "Фактические расходы", value: money(d.cash?.totalKopecks) || "—" },
+              { label: "Стоимость владения", value: d.ownershipCost ? money(d.ownershipCost.totalKopecks) || "—" : "—" },
+              {
+                label: "Стоимость км",
+                value: d.ownershipCost?.costPerKmKopecks != null ? money(d.ownershipCost.costPerKmKopecks) + "/км" : "нет данных",
+              },
+              { label: "Пробег", value: km(d.ownershipCost?.distanceKm ?? d.cash?.distanceKm) || "—" },
+              {
+                label: "Обслуживание",
+                value: "просрочено " + summaryValue(d, "overdueCount") + " · скоро " + summaryValue(d, "dueSoonCount"),
+              },
+              {
+                label: "Проблемы",
+                value: "открыто " + summaryValue(d, "openIssueCount"),
+              },
+              {
+                label: "Гарантии",
+                value: "активных " + summaryValue(d, "activeWarranties") + " · истёкших " + summaryValue(d, "expiredWarranties"),
+              },
+            ]);
+            if (state.carId) {
+              const actions = el("div", "", box, "actions");
+              button("Открыть хронологию", actions, (click) => {
+                openTool("get_car_timeline", { carId: state.carId }, "Хронология событий", click.currentTarget);
+              }, "ghost");
+            }
+          } else if (key === "Расходы") {
+            const card = el("div", "", box, "card");
+            el("h3", "Фактические расходы", card);
+            summaryRows(card, [
+              { label: "Сумма", value: money(d.cash?.totalKopecks) || "—" },
+              { label: "Записей", value: String(summaryValue(d.cash, "entryCount")) },
+              { label: "Заправок", value: String(summaryValue(d.cash, "fuelCount")) },
+              { label: "Визитов в сервис", value: String(summaryValue(d.cash, "serviceVisitCount")) },
+              { label: "Литров топлива", value: d.cash?.totalLiters != null ? d.cash.totalLiters + " л" : "—" },
+              { label: "Стоимость дня", value: d.cash?.costPerDayKopecks != null ? money(d.cash.costPerDayKopecks) + "/день" : "—" },
+            ]);
+            renderOwnershipSummary(box, d.ownershipCost);
+            if (d.marketIncluded && d.depreciation)
+              marketChangeCard(box, d.depreciation, true);
+          } else if (key === "Обслуживание") {
+            el("h3", "Ближайшие работы", box);
+            const maintenance = d.maintenance?.items || [];
+            if (!maintenance.length) el("p", "В плане нет работ.", box, "muted");
+            for (const item of maintenance) maintenanceItemRow(item, box);
+            if (d.maintenance?.hasMore) el("p", "Показана часть плана.", box, "muted");
+            el("h3", "Открытые проблемы", box);
+            const issues = d.openIssues?.items || [];
+            if (!issues.length) el("p", "Открытых проблем нет.", box, "muted");
+            for (const issue of issues) issueRow(issue, box);
+            if (d.openIssues?.hasMore) el("p", "Показана часть проблем.", box, "muted");
+            el("h3", "Последние работы", box);
+            const works = d.recentWorks?.items || [];
+            if (!works.length) el("p", "Работ пока нет.", box, "muted");
+            for (const work of works) {
+              const item = row(
+                work.title,
+                join(date(work.doneDate), km(work.odometerKm), money(work.amountKopecks)),
+                work.comment || "Без комментария",
+                box,
+              );
+              if (state.carId && Number(work.id) > 0) {
+                const actions = el("div", "", item.bodyHost, "actions");
+                button("Вложения", actions, (click) => {
+                  openTool("get_attachments", { carId: state.carId, serviceLogId: Number(work.id) }, "Вложения", click.currentTarget);
+                }, "ghost");
+              }
+            }
+            if (d.recentWorks?.hasMore) el("p", "Показана часть работ.", box, "muted");
+          } else {
+            if (d.depreciation) {
+              marketChangeCard(box, d.depreciation, Boolean(d.marketIncluded));
+            } else {
+              el("p", depreciationReasonText(d.depreciationReason) || "Рыночная оценка недоступна.", box, "muted");
+            }
+            marketWatchBox(box, d.market);
+          }
+        },
+        root,
+      );
+    }
+
+    function renderCompare(d) {
+      el("h1", "Сравнение стоимости владения");
+      el("p", join(periodText(d), d.currency));
+      const items = Array.isArray(d.items) ? d.items : [];
+      if (!items.length) {
+        el("p", "Нет доступных автомобилей для сравнения.", root, "muted");
+        return;
+      }
+      bars(
+        root,
+        items.map((item) => ({
+          label: item.car?.name || "Автомобиль",
+          text: money(item.ownershipCost?.totalKopecks) || "нет данных",
+          value: Number(item.ownershipCost?.totalKopecks) || 0,
+        })),
+      );
+      for (const item of items) {
+        const car = item.car || {};
+        const cost = item.ownershipCost;
+        const box = el("div", "", root, "card");
+        const title = el("strong", car.name || "Автомобиль", box);
+        title.style.color = "var(--ink)";
+        el("p", join(car.spec, car.odometerKm != null && km(car.odometerKm), car.archivedAt && "в архиве"), box);
+        if (cost) {
+          summaryRows(box, [
+            { label: "Стоимость владения", value: money(cost.totalKopecks) || "—" },
+            { label: "Стоимость км", value: cost.costPerKmKopecks != null ? money(cost.costPerKmKopecks) + "/км" : "нет данных" },
+            { label: "Текущие расходы", value: money(cost.runningKopecks) || "—" },
+            { label: "Начислено за период", value: money(cost.maintenanceKopecks) || "—" },
+          ]);
+        } else {
+          el("p", "Недостаточно данных о пробеге и периоде.", box, "muted");
+        }
+        if (item.marketChange) marketChangeCard(box, item.marketChange, Boolean(item.marketIncluded));
+      }
+      if (d.hasMore) el("p", "Показана часть автомобилей. Уточните запрос.", root, "muted");
+    }
+
+    function renderDepreciation(d) {
+      el("h1", "Амортизация");
+      el(
+        "p",
+        join(
+          periodText(d),
+          date(d.from) && date(d.from) + " — " + date(d.through),
+          d.days ? d.days + " дн." : "",
+          d.distanceKm != null && km(d.distanceKm),
+          d.currency,
+        ),
+      );
+      if (d.depreciation) marketChangeCard(root, d.depreciation, false);
+      else el("p", depreciationReasonText(d.reason) || "Рыночная оценка недоступна.", root, "muted");
+      marketWatchBox(root, d.market);
+      periodNav(root, "get_depreciation", d.period || "all");
+    }
+
+    function formatChangeValue(value) {
+      if (value == null || value === "") return "—";
+      if (typeof value === "boolean") return value ? "Да" : "Нет";
+      if (typeof value === "object") {
+        try {
+          return JSON.stringify(value);
+        } catch {
+          return "[данные]";
+        }
+      }
+      const text = String(value);
+      return /^\d{4}-\d{2}-\d{2}/.test(text) ? date(text) : text;
+    }
+    function renderRecordHistory(d) {
+      const typeLabels = {
+        expense: "Расход",
+        service_log: "Запись обслуживания",
+        odometer_reading: "Показание пробега",
+      };
+      el("h1", "История изменений");
+      el(
+        "p",
+        join(typeLabels[d.recordType] || d.recordType, "#" + (d.recordId ?? ""), d.deleted && "удалена"),
+      );
+      if (d.deletedAt) el("p", "Удалена " + date(d.deletedAt), root, "muted");
+      const items = Array.isArray(d.items) ? d.items : [];
+      if (!items.length) {
+        el("p", "Изменений нет.", root, "muted");
+        return;
+      }
+      for (const entry of items) {
+        const box = el("div", "", root, "card");
+        const head = el("div", "", box, "row-head");
+        badge(entry.action || "изменение", head, "ready");
+        el("span", date(entry.at), head, "muted");
+        if (entry.actor?.displayName) el("p", "Автор: " + entry.actor.displayName, box, "muted");
+        const changes = Array.isArray(entry.changes) ? entry.changes : [];
+        if (!changes.length) el("p", "Поля не изменены.", box, "muted");
+        for (const change of changes) {
+          const add = kvList(box);
+          const format = (value) => {
+            if (/Kopecks$/i.test(String(change.field || "")) && value != null && /^-?\d+$/.test(String(value)))
+              return money(value) || formatChangeValue(value);
+            return formatChangeValue(value);
+          };
+          add(labelFor(change.field), format(change.old) + " → " + format(change.new));
+        }
+      }
+    }
+
+    function renderValue(value, parent, depth, labelText) {
+      if (value == null) return;
+      if (typeof value !== "object") {
+        const text = typeof value === "boolean" ? (value ? "Да" : "Нет") : String(value);
+        const add = kvList(parent);
+        add(labelText || "", text);
+        return;
+      }
+      if (depth > 3) {
+        const add = kvList(parent);
+        add(labelText || "Данные", "[вложенные данные]");
+        return;
+      }
+      if (Array.isArray(value)) {
+        if (!value.length) return;
+        const box = el("details", "", parent);
+        const summary = el("summary", labelText || "Список", box);
+        el("span", "Записей: " + value.length, summary);
+        for (const item of value) {
+          if (item && typeof item === "object") {
+            const card = el("div", "", box, "card");
+            renderObjectFields(item, card, depth + 1);
+          } else {
+            el("p", String(item ?? ""), box);
+          }
+        }
+        return;
+      }
+      const box = el("details", "", parent);
+      const summary = el("summary", labelText || "Подробности", box);
+      el("span", "", summary);
+      renderObjectFields(value, box, depth + 1);
+    }
+    function renderObjectFields(obj, parent, depth) {
+      let shown = 0;
+      for (const [key, value] of Object.entries(obj)) {
+        if (value == null || value === "" || isSecretKey(key)) continue;
+        if (typeof value === "object") {
+          renderValue(value, parent, depth, labelFor(key));
+          shown++;
+        } else {
+          const label = labelFor(key);
+          let text = typeof value === "boolean" ? (value ? "Да" : "Нет") : String(value);
+          if (/Kopecks$/.test(key)) text = money(value) || text;
+          if (key === "date" || /(Date|At)$/.test(key) && /^\d{4}-\d{2}-\d{2}/.test(text)) text = date(text);
+          const add = kvList(parent);
+          add(label, text);
+          shown++;
+        }
+      }
+      if (!shown) el("p", "Данных нет.", parent, "muted");
+    }
+    function renderGeneric(d) {
+      el("h1", "DriveIn");
+      if (Array.isArray(d)) {
+        if (!d.length) el("p", "Записей нет.");
+        for (const item of d) {
+          const box = el("div", "", root, "card");
+          if (item && typeof item === "object") renderObjectFields(item, box, 1);
+          else el("p", String(item ?? ""), box);
+        }
+        return;
+      }
+      if (typeof d !== "object") {
+        el("p", String(d), root);
+        return;
+      }
+      const box = el("div", "", root, "card");
+      renderObjectFields(d, box, 1);
+    }
+
+    legacy();
+    if (parent !== window)
+      send(
+        "ui/initialize",
+        {
+          protocolVersion: "2026-01-26",
+          appInfo: { name: "DriveIn", version: "1.0.0" },
+          appCapabilities: {},
+        },
+        1,
+      );
+  </script>
+</html>

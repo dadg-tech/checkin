@@ -1,0 +1,61 @@
+#include 'actions/text'
+#include 'actions/web'
+#include 'actions/crypto'
+#include 'actions/calendar'
+
+#define name Чек-ин • Заправка
+#define color blue
+#define glyph fuelstation
+#define version 18
+
+#question connection "Вставьте настройки из профиля Чек-ина. Откройте «Команды и вебхуки» и скопируйте настройки iOS." ""
+const setup = text(connection)
+const settings = trimWhitespace(setup)
+const valid = matchText('^https://[A-Za-z0-9.-]+(:[0-9]+)?/api/v1/hooks/fuel cka_[a-f0-9]{64}$', settings)
+if !valid {
+    show("Проверьте настройки iOS в профиле Чек-ина. Нужны адрес HTTPS и токен заправки через пробел.")
+    stop()
+}
+const fields = splitText(settings, " ")
+const endpoint = getFirstItem(fields)
+const token = getLastItem(fields)
+
+const volume = prompt("Сколько литров залили?", "Number")
+const total = prompt("Сколько заплатили, ₽?", "Number")
+const km = prompt("Пробег на одометре, км", "Number")
+const liters = replaceText('[\s\u00a0\u202f]', "", "{volume}", true, true)
+const amount = replaceText('[\s\u00a0\u202f]', "", "{total}", true, true)
+const odometer = replaceText('[\s\u00a0\u202f]', "", "{km}", true, true)
+@tank = "full"
+menu "{liters} л · {amount} ₽ · {odometer} км" {
+    item "До полного бака":
+        @tank = "full"
+    item "Частичная заправка":
+        @tank = "partial"
+}
+const now = currentDate()
+const day = formatDate("{now}", "Custom", "yyyy-MM-dd")
+const fill = text("{day}|{odometer}|{liters}|{amount}|{@tank}")
+const key = hash(fill, "SHA256")
+const response = jsonRequest("{endpoint}", "POST", {
+    "amountRub": "{amount}",
+    "liters": "{liters}",
+    "odometerKm": "{odometer}",
+    "date": "{day}",
+    "tank": "{@tank}"
+}, {
+    "Authorization": "Bearer {token}",
+    "Idempotency-Key": "{key}"
+})
+const result = getDictionary(response)
+const message = getValue(result, "message")
+if message {
+    show("{message}")
+} else {
+    const reason = getValue(result, "error.message")
+    if reason {
+        show("{reason}")
+    } else {
+        show("Проверьте историю заправок. Сервер не подтвердил запись.")
+    }
+}

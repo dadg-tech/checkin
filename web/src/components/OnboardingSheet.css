@@ -1,0 +1,299 @@
+.setup-body, .setup-body fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  border: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.setup-body h3 {
+  margin: 0 0 calc(-1 * var(--space-2));
+  font-size: clamp(var(--text-title), 6.3vw, var(--text-heading));
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+  outline: 0;
+}
+
+.setup-body p, .setup-link small {
+  margin: 0;
+  display: block;
+  color: var(--label-2);
+  font-size: var(--text-row);
+  font-weight: 460;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.setup-sts-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--tint-soft);
+  border: 1px solid color-mix(in srgb, var(--tint) 18%, transparent);
+  border-radius: var(--radius-group);
+}
+
+.setup-sts-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tint);
+  font-size: var(--text-label);
+}
+
+.setup-sts-head strong {
+  color: var(--label);
+  font-weight: var(--weight-bold);
+}
+
+.setup-sts-card .sts-scan-button {
+  justify-self: stretch;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--control-radius);
+  background: var(--sheet-surface);
+  color: var(--tint);
+  font-weight: var(--weight-semibold);
+}
+
+.setup-sts-card .sts-review {
+  background: var(--sheet-surface);
+}
+
+.setup-field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  scroll-margin-block: var(--space-2);
+}
+
+.setup-body label {
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.setup-body input {
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-3);
+  font-size: var(--text-body);
+  font-weight: 460;
+  font-variant-numeric: tabular-nums;
+  background: var(--sheet-surface);
+  border: 1px solid var(--sep);
+  border-radius: var(--control-radius);
+}
+
+.setup-body input::placeholder {
+  color: var(--label-3);
+  opacity: 1;
+}
+
+.setup-body input[aria-invalid="true"] {
+  border-color: var(--red);
+  outline-color: var(--red);
+}
+
+.setup-error {
+  color: var(--red);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  text-wrap: pretty;
+}
+
+.setup-body fieldset .sheet-nav-btn {
+  height: auto;
+  min-height: var(--tap-size);
+  white-space: normal;
+  font-size: var(--text-row);
+}
+
+.setup-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--text-row);
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font-family: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background-color var(--duration-state) var(--ease-out);
+}
+
+.setup-link-compact {
+  padding-block: var(--space-3);
+}
+
+.setup-link + .setup-link {
+  border-top: 1px solid var(--sep);
+}
+
+.setup-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.setup-link:focus-visible {
+  outline-offset: -3px;
+}
+
+.setup-link:not(:disabled):active {
+  background: var(--press);
+  transition-duration: var(--duration-press);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .setup-link:not(:disabled):hover {
+    background: var(--fill-2);
+  }
+}
+
+.setup-link svg {
+  flex: none;
+  color: var(--tint);
+}
+
+.setup-link svg:first-child {
+  width: 36px;
+  height: 36px;
+  padding: var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--tint-soft);
+}
+
+.setup-link svg:last-child {
+  color: var(--label-3);
+}
+
+.setup-link span {
+  flex: 1;
+}
+
+.setup-link small {
+  margin-top: var(--space-1);
+  font-size: var(--text-meta);
+}
+
+.setup-external-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap-size);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--control-radius);
+  background: var(--sheet-surface);
+  border: 1px solid var(--sep);
+  color: var(--tint);
+  text-decoration: none;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  transition: background-color var(--duration-state) var(--ease-out);
+}
+
+.setup-external-link span {
+  flex: 1;
+}
+
+.setup-external-link svg {
+  flex: none;
+}
+
+.setup-external-link svg:last-child {
+  color: var(--label-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .setup-external-link:hover {
+    background: var(--fill-2);
+  }
+}
+
+.setup-tour-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.setup-tour-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--sheet-surface);
+  border: 1px solid var(--sep);
+  border-radius: var(--radius-group);
+}
+
+.setup-tour-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.setup-tour-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-small);
+  background: var(--tint-soft);
+  color: var(--tint);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.setup-tour-text {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.setup-tour-text strong {
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  color: var(--label);
+}
+
+.setup-tour-text p {
+  font-size: var(--text-meta);
+}
+
+.setup-tour-try {
+  appearance: none;
+  border: 0;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: opacity var(--duration-state) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .setup-tour-try:hover {
+    opacity: 0.85;
+  }
+}
+
+.setup-tour-links {
+  display: grid;
+  gap: var(--space-2);
+}

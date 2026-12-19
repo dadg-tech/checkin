@@ -1,0 +1,73 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"slices"
+
+	"checkin/server/internal/pilot"
+)
+
+// Private chat message IDs are ordered even if handlers run concurrently.
+// A replayed /ready must not undo a later /pause.
+func (s *Store) SetPartnerAvailability(ctx context.Context, p pilot.Partner, messageID int, accepting bool) (bool, error) {
+	if messageID <= 0 {
+		return false, pilot.ErrConflict
+	}
+	var current bool
+	err := s.DB.QueryRowContext(ctx, `UPDATE pilot_recipients SET
+ accepting=CASE WHEN last_command<? THEN ? ELSE accepting END,
+ last_command=max(last_command,?)
+ WHERE partner_id=? AND kind=? AND telegram_id=? RETURNING accepting`,
+		messageID, accepting, messageID, p.ID, p.Kind, p.TelegramID).Scan(&current)
+	return current, err
+}
+
+type partnerQuery interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func acceptingPartners(ctx context.Context, db partnerQuery, partners []pilot.Partner) ([]pilot.Partner, error) {
+	ready := make([]pilot.Partner, 0, len(partners))
+	if len(partners) == 0 {
+		return ready, nil
+	}
+	rows, err := db.QueryContext(ctx, `SELECT partner_id,kind,telegram_id FROM pilot_recipients WHERE accepting=1`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type key struct {
+		id, kind string
+		chat     int64
+	}
+	active := map[key]bool{}
+	for rows.Next() {
+		var k key
+		if err := rows.Scan(&k.id, &k.kind, &k.chat); err != nil {
+			return nil, err
+		}
+		active[k] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, p := range partners {
+		if active[key{p.ID, p.Kind, p.TelegramID}] {
+			ready = append(ready, p)
+		}
+	}
+	return ready, nil
+}
+
+func (s *Store) AvailablePartners(ctx context.Context, partners []pilot.Partner) ([]pilot.Partner, error) {
+	ready, err := acceptingPartners(ctx, s.DB, partners)
+	if err != nil {
+		return nil, err
+	}
+	// A parts shop only participates in a request addressed to a service.
+	if !slices.ContainsFunc(ready, func(p pilot.Partner) bool { return p.Kind == "service" }) {
+		ready = slices.DeleteFunc(ready, func(p pilot.Partner) bool { return p.Kind == "shop" })
+	}
+	return ready, nil
+}

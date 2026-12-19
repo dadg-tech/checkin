@@ -1,0 +1,223 @@
+.parking-layout,
+.parking-card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.parking-sheet {
+  padding-block: var(--space-3) var(--space-4);
+}
+
+.parking-sheet fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.parking-sheet :is(h3, p) {
+  margin: 0;
+}
+
+.parking-sheet h3 {
+  font-size: var(--text-body);
+}
+
+.parking-sheet small {
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.parking-card {
+  padding: var(--space-4);
+  color: var(--label);
+  background: var(--sheet-surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg, 18px);
+  box-shadow: var(--card-shadow);
+}
+
+.parking-sheet label,
+.parking-capture {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.parking-sheet label {
+  font-size: var(--text-label);
+  color: var(--label-2);
+}
+
+.parking-sheet :is(input:not([type="checkbox"], [type="file"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: 1rem;
+  color: var(--label);
+  background: var(--fill-2);
+  border: 1px solid var(--sep);
+  border-radius: 10px;
+}
+
+.parking-sheet .parking-checkbox {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.parking-sheet input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--tint);
+}
+
+.parking-actions,
+.parking-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.parking-fields-pair,
+.parking-actions-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.parking-sheet :is(button:not(.sheet-primary-btn, .parking-photo), a),
+.parking-finish {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--fill-2);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-label);
+  text-align: center;
+  text-decoration: none;
+}
+
+.parking-sheet button[aria-pressed="true"] {
+  color: var(--tint);
+  background: var(--tint-soft);
+  border-color: var(--tint);
+}
+
+.parking-sheet button:disabled,
+.parking-finish:disabled {
+  opacity: .5;
+}
+
+.parking-sheet summary {
+  min-height: 44px;
+  padding-block: 12px;
+  color: var(--tint);
+  cursor: pointer;
+}
+
+.parking-clock {
+  --parking-ink: var(--tint);
+  background: var(--instrument-face);
+  box-shadow: var(--instrument-edge);
+}
+
+.parking-clock strong {
+  font-size: clamp(2rem, 9vw, 2.75rem);
+  line-height: 1;
+  color: var(--parking-ink);
+}
+
+.parking-clock[data-tone="warning"] {
+  --parking-ink: color-mix(in srgb, var(--orange) 58%, var(--label));
+}
+
+.parking-clock[data-tone="expired"] {
+  --parking-ink: var(--red);
+}
+
+.parking-clock[data-tone] {
+  border-color: color-mix(in srgb, var(--parking-ink) 40%, transparent);
+}
+
+.parking-photo {
+  max-width: 100%;
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+
+.parking-photo img {
+  display: block;
+  width: min(240px, 100%);
+  height: 136px;
+  object-fit: cover;
+}
+
+.parking-thumb {
+  width: 72px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.parking-full-photo {
+  width: 100%;
+  max-height: 75dvh;
+  object-fit: contain;
+}
+
+.parking-command {
+  display: block;
+  padding: var(--space-3);
+  background: var(--fill-2);
+  border: 1px solid var(--sep);
+  border-radius: 10px;
+  color: var(--label);
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.parking-recorded {
+  justify-self: start;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 12px;
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+.parking-finish {
+  width: 100%;
+}
+
+.parking-sms-warning {
+  color: color-mix(in srgb, var(--orange) 58%, var(--label));
+  font-size: var(--text-meta);
+}
+
+.parking-sms-help {
+  border-top: 1px solid var(--sep);
+  font-size: var(--text-meta);
+}
+
+.parking-sms-help ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  color: var(--label-2);
+}

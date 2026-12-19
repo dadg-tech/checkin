@@ -1,0 +1,65 @@
+[
+  {
+    "id": "us-mercedes-48v-ground",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "24V-207",
+    "market": "US",
+    "source": "NHTSA",
+    "url": "https://static.nhtsa.gov/odi/rcl/2024/RCAK-24V207-5456.pdf",
+    "vinCheckUrl": "https://www.nhtsa.gov/recalls",
+    "title": "Соединение массы 48 В",
+    "scope": "Часть Mercedes-Benz GLE и GLS платформы 167, 2019–2024 модельных годов. Диапазон зависит от модификации.",
+    "check": "Уточнить по VIN, нужна ли проверка и подтяжка соединения массы под пассажирским сиденьем.",
+    "chassis": [],
+    "engines": [],
+    "modelRanges": [
+      {
+        "models": [
+          "GLE 350"
+        ],
+        "since": 2023,
+        "until": 2024
+      },
+      {
+        "models": [
+          "GLE 450"
+        ],
+        "since": 2020,
+        "until": 2024
+      },
+      {
+        "models": [
+          "GLE 580",
+          "GLS 580"
+        ],
+        "since": 2020,
+        "until": 2023
+      },
+      {
+        "models": [
+          "GLS 450"
+        ],
+        "since": 2019,
+        "until": 2023
+      },
+      {
+        "models": [
+          "GLS 600",
+          "GLS 63"
+        ],
+        "since": 2021,
+        "until": 2023
+      },
+      {
+        "models": [
+          "GLE 53",
+          "GLE 63 S",
+          "GLE 63S"
+        ],
+        "since": 2021,
+        "until": 2024
+      }
+    ]
+  }
+]

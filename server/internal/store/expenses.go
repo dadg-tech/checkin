@@ -1,0 +1,391 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	"checkin/server/internal/domain"
+)
+
+const expenseColumns = `id, entry_date, category, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
+	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
+	COALESCE((SELECT json_group_array(json_object('type', l.link_type, 'targetType', l.target_type, 'targetId', l.target_id, 'targetKey', l.target_key))
+		FROM expense_links l WHERE l.car_id = expenses.car_id AND l.expense_id = expenses.id), '[]'),
+	created_at, updated_at` + authorColumn
+const expenseSignatureColumns = `e.id, e.entry_date, e.category, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
+	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
+	COALESCE((SELECT json_group_array(json_object('type', l.link_type, 'targetType', l.target_type, 'targetId', l.target_id, 'targetKey', l.target_key))
+		FROM expense_links l WHERE l.car_id = e.car_id AND l.expense_id = e.id), '[]')`
+const expenseSelectColumns = expenseSignatureColumns + `,
+	(SELECT COUNT(*) FROM attachments a WHERE a.car_id = e.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL), e.created_at, e.updated_at` + expenseAuthorColumn
+
+type scanner interface {
+	Scan(dest ...any) error
+}
+
+type rowQuerier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func scanExpense(row scanner) (domain.Expense, error) {
+	return scanExpenseRow(row, true, false)
+}
+
+func scanExpenseWithCount(row scanner, extra ...any) (domain.Expense, error) {
+	return scanExpenseRow(row, true, true, extra...)
+}
+
+func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (domain.Expense, error) {
+	var e domain.Expense
+	var author, refundReason, external sql.NullString
+	var tankStatus, datePrecision, subcategory, lineItems, links string
+	var refundOf sql.NullInt64
+	columns := make([]any, 0, 22+len(extra))
+	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
+		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &links)
+	if withCount {
+		columns = append(columns, &e.AttachmentCount)
+	}
+	if withMetadata {
+		columns = append(columns, &e.CreatedAt, &e.UpdatedAt, &author)
+	}
+	err := row.Scan(append(columns, extra...)...)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
+	}
+	if err != nil {
+		return e, err
+	}
+	e.CreatedBy = decodeAuthor(author)
+	if err := decodeExpenseExtras(&e, tankStatus, datePrecision, subcategory, lineItems, refundOf, refundReason.String, external, links); err != nil {
+		return e, err
+	}
+	return e, nil
+}
+
+func (s *CarStore) Expenses(ctx context.Context, month string) ([]domain.Expense, error) {
+	limit := 0
+	if month == "" {
+		limit = 100
+	}
+	return queryExpenses(ctx, s.DB, s.scope.CarID, month, limit)
+}
+
+func queryExpenses(ctx context.Context, db rowsQuerier, carID domain.CarID, month string, limit int) ([]domain.Expense, error) {
+	query := "SELECT " + expenseSelectColumns + " FROM expenses e WHERE e.car_id = ?"
+	args := []any{carID}
+	if month != "" {
+		query += " AND e.entry_date BETWEEN ? AND ?"
+		args = append(args, month+"-01", month+"-31")
+	}
+	query += " ORDER BY e.entry_date DESC, e.id DESC"
+	if limit > 0 {
+		query += " LIMIT ?"
+		args = append(args, limit)
+	}
+	rows, err := db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanExpenseList(rows)
+}
+
+func scanExpenseList(rows *sql.Rows) ([]domain.Expense, error) {
+	items := make([]domain.Expense, 0)
+	for rows.Next() {
+		e, err := scanExpenseWithCount(rows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, e)
+	}
+	return items, rows.Err()
+}
+
+func expenseByKey(ctx context.Context, db rowQuerier, carID domain.CarID, key string) (domain.Expense, error) {
+	return scanExpenseWithCount(db.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.idempotency_key = ?", carID, key))
+}
+
+func (s *CarStore) ExpenseByKey(ctx context.Context, key string) (domain.Expense, error) {
+	return expenseByKey(ctx, s.DB, s.scope.CarID, key)
+}
+
+func (s *CarStore) CreateExpenseWithTemplate(ctx context.Context, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
+	return s.CreateExpenseWithAttachment(ctx, e, key, templateID, nil, nil)
+}
+
+var ErrServicePaymentsChanged = errors.New("matching service payments changed")
+
+func (s *CarStore) CreateExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int) (domain.Expense, bool, error) {
+	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, nil)
+}
+
+func (s *CarStore) CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte) (domain.Expense, bool, error) {
+	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, &requestHash)
+}
+
+func (s *CarStore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte) (domain.Expense, bool, error) {
+	if expectedServicePayments != nil && (*expectedServicePayments < 0 || e.Category != domain.Service) {
+		return domain.Expense{}, false, &domain.ValidationError{Field: "expectedServicePayments", Message: "Для визита на сервис укажите число совпадающих платежей от нуля."}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Expense{}, false, err
+	}
+	defer tx.Rollback()
+
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.Expense{}, false, err
+	}
+	if requestHash != nil && key != "" {
+		receipt, found, err := s.lookupIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash)
+		if err != nil {
+			return domain.Expense{}, false, err
+		}
+		if found {
+			existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, receipt.RecordID))
+			return existing, false, err
+		}
+		// Old rows recorded only the unique key on the record itself.
+		existing, err := expenseByKey(ctx, tx, s.scope.CarID, key)
+		if err == nil {
+			if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash, existing.ID, false); err != nil {
+				return domain.Expense{}, false, err
+			}
+			if err = tx.Commit(); err != nil {
+				return domain.Expense{}, false, err
+			}
+			return existing, false, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return domain.Expense{}, false, err
+		}
+	}
+	e, inserted, err := s.createExpenseWithTemplate(ctx, tx, e, key, templateID)
+	if err != nil {
+		return domain.Expense{}, false, err
+	}
+	// Check under the write lock. A concurrent import may have committed
+	// since preview. A replay of this same key must still return its receipt.
+	if inserted && expectedServicePayments != nil {
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses
+			WHERE car_id = ? AND category = 'service' AND entry_date = ? AND amount_kopecks = ? AND id <> ?
+			  AND refund_of_expense_id IS NULL`,
+			s.scope.CarID, e.Date, e.Amount, e.ID).Scan(&count); err != nil {
+			return domain.Expense{}, false, err
+		}
+		if count != *expectedServicePayments {
+			return domain.Expense{}, false, ErrServicePaymentsChanged
+		}
+	}
+	if inserted && file != nil {
+		attachment := *file
+		attachment.ExpenseID = &e.ID
+		if _, err = createAttachment(ctx, tx, s.scope.CarID, attachment); err != nil {
+			return domain.Expense{}, false, err
+		}
+		e.AttachmentCount++
+	}
+	if requestHash != nil && key != "" {
+		if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash, e.ID, inserted); err != nil {
+			return domain.Expense{}, false, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return domain.Expense{}, false, err
+	}
+	return e, inserted, nil
+}
+
+// An owner may link a family editor's payment to a visit or a project.
+// Editing or deleting that payment would also change the owner's records.
+func (s *CarStore) requirePaymentAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
+	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil || s.scope.Role != string(domain.RoleEditor) {
+		return err
+	}
+	var forbidden bool
+	err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM attachments WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS NOT ?3
+			UNION ALL SELECT 1 FROM odometer_readings WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS NOT ?3
+			UNION ALL SELECT 1 FROM work_orders WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS NOT ?3
+			UNION ALL
+			SELECT 1 FROM service_payment_links p
+			JOIN service_logs sl ON sl.car_id = p.car_id AND sl.id = p.service_log_id
+			WHERE p.car_id = ?1 AND p.expense_id = ?2 AND sl.created_by_user_id IS NOT ?3
+			UNION ALL
+			SELECT 1 FROM retrofit_project_expenses link
+			JOIN retrofit_projects p ON p.car_id = link.car_id AND p.id = link.project_id
+			WHERE link.car_id = ?1 AND link.expense_id = ?2 AND p.created_by_user_id IS NOT ?3
+			UNION ALL
+			SELECT 1 FROM warranties WHERE car_id = ?1 AND expense_id = ?2
+			UNION ALL
+			SELECT 1 FROM expenses child WHERE child.car_id = ?1 AND child.refund_of_expense_id = ?2
+		)`, s.scope.CarID, id, s.scope.ActorID).Scan(&forbidden)
+	if err != nil {
+		return err
+	}
+	if forbidden {
+		return ErrRecordForbidden
+	}
+	return nil
+}
+
+func (s *CarStore) UpdateExpense(ctx context.Context, id int64, apply func(*domain.Expense) error) (domain.Expense, error) {
+	return s.UpdateExpenseChecked(ctx, id, nil, apply)
+}
+
+func (s *CarStore) UpdateExpenseChecked(ctx context.Context, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	defer tx.Rollback()
+	e, err := s.updateExpenseTx(ctx, tx, id, completion, apply)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	return e, tx.Commit()
+}
+
+func (s *CarStore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
+	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
+		return domain.Expense{}, err
+	}
+	e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	original := e
+	if err = apply(&e); err != nil {
+		return domain.Expense{}, err
+	}
+	if err = domain.PrepareExpense(&e); err != nil {
+		return domain.Expense{}, err
+	}
+	e.ID = id
+	if err = s.validateExpenseRefs(ctx, tx, &e); err != nil {
+		return domain.Expense{}, err
+	}
+	if completion != nil {
+		// A retry after a lost response must not clear a later reconciliation.
+		if original.Category == domain.Fuel && domain.SameExpenseFields(original, e) {
+			return original, nil
+		}
+		if err = s.checkFuelCompletion(ctx, tx, *completion, e); err != nil {
+			return domain.Expense{}, err
+		}
+	}
+	if original.Category == domain.Service && e.Category != domain.Service {
+		var linked bool
+		err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM work_orders WHERE car_id = ?1 AND expense_id = ?2
+			UNION ALL SELECT 1 FROM service_payment_links WHERE car_id = ?1 AND expense_id = ?2
+		)`, s.scope.CarID, id).Scan(&linked)
+		if err != nil {
+			return domain.Expense{}, err
+		}
+		if linked {
+			return domain.Expense{}, &domain.ValidationError{Field: "category", Message: "Этот платёж уже привязан к работам. Сохраните категорию «ТО и ремонт»."}
+		}
+	}
+	lineItems, err := encodeExpenseLineItems(e.LineItems)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	var external any
+	if e.ExternalTransactionID != nil {
+		external = *e.ExternalTransactionID
+	}
+	var refundOf any
+	if e.RefundOfExpenseID != nil {
+		refundOf = *e.RefundOfExpenseID
+	}
+	e.UpdatedAt = domain.Timestamp()
+	_, err = tx.ExecContext(ctx, `
+		UPDATE expenses
+		SET entry_date = ?, category = ?, subcategory = ?, amount_kopecks = ?, liters_ml = ?, odometer_km = ?,
+		    is_full_tank = ?, tank_status = ?, missed_previous = ?, date_precision = ?, line_items = ?,
+		    refund_of_expense_id = ?, refund_reason = ?, external_transaction_id = NULLIF(?, ''), comment = ?, source = ?,
+		    updated_at = ?
+		WHERE car_id = ? AND id = ?`,
+		e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
+		e.IsFullTank, e.TankStatus, e.MissedPrevious, e.DatePrecision, lineItems,
+		refundOf, e.RefundReason, external, e.Comment, e.Source,
+		e.UpdatedAt, s.scope.CarID, id)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	if err = replaceExpenseLinks(ctx, tx, s.scope.CarID, id, e.Links, e.UpdatedAt); err != nil {
+		return domain.Expense{}, err
+	}
+	if original.OdometerKm != nil || e.OdometerKm != nil {
+		if err = syncExpenseReading(ctx, tx, s.scope.CarID, e); err != nil {
+			return domain.Expense{}, err
+		}
+	}
+	if changes := diffAuditFields(expenseAuditFields(original), expenseAuditFields(e)); len(changes) > 0 {
+		if err := s.recordAuditTx(ctx, tx, RecordTypeExpense, id, "update", changes, e.UpdatedAt); err != nil {
+			return domain.Expense{}, err
+		}
+	}
+	return e, nil
+}
+
+func (s *CarStore) DeleteExpenseWithAttachments(ctx context.Context, id int64) ([]string, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	paths, err := s.deleteExpenseTx(ctx, tx, id)
+	if err != nil {
+		return nil, err
+	}
+	return paths, tx.Commit()
+}
+
+func (s *CarStore) requireExpenseDeletion(ctx context.Context, tx *sql.Tx, id int64) error {
+	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
+		return err
+	}
+	return s.requireIncomingLinkAuthors(ctx, tx, "expense", id)
+}
+
+func (s *CarStore) deleteExpenseTx(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+	if err := s.requireExpenseDeletion(ctx, tx, id); err != nil {
+		return nil, err
+	}
+	carID := s.scope.CarID
+	var hasRefunds bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM expenses WHERE car_id = ? AND refund_of_expense_id = ?
+	)`, carID, id).Scan(&hasRefunds); err != nil {
+		return nil, err
+	}
+	if hasRefunds {
+		return nil, &domain.ValidationError{Field: "refundOfExpenseId", Message: "Сначала удалите связанные возвраты."}
+	}
+	paths, err := attachmentPathsTx(ctx, tx, carID, "expense_id", id)
+	if err != nil {
+		return nil, err
+	}
+
+	var km *int64
+	err = tx.QueryRowContext(ctx, "DELETE FROM expenses WHERE car_id = ? AND id = ? RETURNING odometer_km", carID, id).Scan(&km)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if km != nil {
+		if err = reconcileOdometer(ctx, tx, carID); err != nil {
+			return nil, err
+		}
+	}
+	return paths, nil
+}

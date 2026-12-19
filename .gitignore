@@ -1,0 +1,68 @@
+# Keep project context and shared verification skills tracked despite global ignore rules
+!AGENTS.md
+!.agents/
+!.agents/skills/
+!.agents/skills/**
+!.codex/
+!.codex/skills/
+!.codex/skills/verify-checkin
+
+# OS and editor files
+.DS_Store
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# SQLite databases and local backups
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+backups/
+
+# Go
+server/data/
+*.test
+*.out
+coverage.html
+
+# Node, Vite, and PWA
+node_modules/
+web/dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+web/.e2e-bin/
+
+# Local audit results, binaries and operator credentials
+/.audit/
+.t3/
+/server/bin/
+/server/server
+/.codex/*
+!/.codex/skills/
+*.pem
+*.key
+*.p12
+*.pfx
+id_ed25519
+id_rsa
+*_ed25519
+*_known_hosts

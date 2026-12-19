@@ -1,0 +1,920 @@
+[
+  {
+    "chassis": "G01",
+    "model": "X3 M40d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 M40i",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 sDrive18d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 sDrive20i",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 sDrive30i",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive20d",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive20i",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive20i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive25d",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive30d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive30e",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive30e",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive30i",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G01",
+    "model": "X3 xDrive30i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g01n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x3_20260722114103902"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 M40d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 M40i",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 xDrive20d",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 xDrive20i",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 xDrive20i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 xDrive25d",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 xDrive30d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 xDrive30i",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G02",
+    "model": "X4 xDrive30i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g02/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-all-new-bmw-x4-is-coming"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 M50d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 M50i",
+    "engine": "N63",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 M60i xDrive",
+    "engine": "S68",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 sDrive40i",
+    "engine": "B58",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g05n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive25d",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive30d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive30i",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive40d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive40i",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive45e",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive50e",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G05",
+    "model": "X5 xDrive50i",
+    "engine": "N63",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g05/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x5-and-the-new-bmw-x6"
+  },
+  {
+    "chassis": "G07",
+    "model": "X7 M50d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g07/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x7"
+  },
+  {
+    "chassis": "G07",
+    "model": "X7 M50i",
+    "engine": "N63",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g07/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x7"
+  },
+  {
+    "chassis": "G07",
+    "model": "X7 M60i xDrive",
+    "engine": "S68",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g07n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x7"
+  },
+  {
+    "chassis": "G07",
+    "model": "X7 xDrive30d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g07/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x7"
+  },
+  {
+    "chassis": "G07",
+    "model": "X7 xDrive40d",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g07n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x7"
+  },
+  {
+    "chassis": "G07",
+    "model": "X7 xDrive40i",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g07n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x7"
+  },
+  {
+    "chassis": "G07",
+    "model": "X7 xDrive50i",
+    "engine": "N63",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g07/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-x7"
+  },
+  {
+    "chassis": "G20",
+    "model": "316d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП (LCI)",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "318d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП (LCI)",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "318i",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "320d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП (LCI)",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "320d xDrive",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "320e",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "320e",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "320i",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "320i",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "320i xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "325i",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330d",
+    "engine": "B57",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330d xDrive",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330e",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330e",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330e xDrive",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330e xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330i",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330i",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330i xDrive",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "330i xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "M340d xDrive",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "M340i",
+    "engine": "B58",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G20",
+    "model": "M340i xDrive",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g20n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-3-series-sedan-and-the-new-bmw-3-series-touring"
+  },
+  {
+    "chassis": "G30",
+    "model": "518d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП (LCI)",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "520d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "6-ст. МКПП / 8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series-sedan"
+  },
+  {
+    "chassis": "G30",
+    "model": "520d xDrive",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "520e",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "520i",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "520i",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "523d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "523d xDrive",
+    "engine": "B47",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "525d",
+    "engine": "B47",
+    "drive": "Задний",
+    "gearbox": "",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30/"
+  },
+  {
+    "chassis": "G30",
+    "model": "530d",
+    "engine": "B57",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530d xDrive",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530e",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530e",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530e xDrive",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "США",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530e xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530i",
+    "engine": "B46",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530i",
+    "engine": "B48",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530i xDrive",
+    "engine": "B46",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "530i xDrive",
+    "engine": "B48",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "540d xDrive",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "540i",
+    "engine": "B58",
+    "drive": "Задний",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "540i xDrive",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "545e xDrive",
+    "engine": "B58",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "M550d xDrive",
+    "engine": "B57",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "G30",
+    "model": "M550i xDrive",
+    "engine": "N63",
+    "drive": "Полный",
+    "gearbox": "8-ст. АКПП",
+    "market": "ECE",
+    "url": "https://bimer.ru/etk/to/bmw/g30n/",
+    "gearboxUrl": "https://newsroom.bmwgroup.com/global/the-new-bmw-5-series"
+  },
+  {
+    "chassis": "F30",
+    "model": "335i",
+    "engine": "N55",
+    "drive": "",
+    "gearbox": "",
+    "market": "США",
+    "url": "https://vpic.nhtsa.dot.gov/mid/home/displayfile/8f31c0b8-4af7-467d-bb40-bd4150cc18da"
+  }
+]

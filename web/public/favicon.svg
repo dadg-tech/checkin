@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1A1E26" />
+      <stop offset="100%" stop-color="#0B0D11" />
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#93C5FD" />
+      <stop offset="48%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#7DD3FC" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14.5" fill="url(#bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="14.5" fill="url(#glow)" />
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1" />
+  <!-- Glowing BMW coupe roofline silhouette with Hofmeister kink -->
+  <path d="M9.5 34.5 L11.5 30.2 C15.2 29.8 18.2 28.4 22.4 25.4 C26.4 22.7 32.8 22.4 37.8 24.4 C41.2 25.8 43.2 28.1 45.6 29.2 C50.0 29.6 53.2 31.2 54.6 33.4 L55.0 35.6" fill="none" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M9.5 34.5 L11.5 30.2 C15.2 29.8 18.2 28.4 22.4 25.4 C26.4 22.7 32.8 22.4 37.8 24.4 C41.2 25.8 43.2 28.1 45.6 29.2 C50.0 29.6 53.2 31.2 54.6 33.4 L55.0 35.6" fill="none" stroke="url(#line)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Subtle greenhouse window curve with Hofmeister kink -->
+  <path d="M20.5 30.2 C20.0 28.8 22.4 26.8 26.5 25.7 C30.8 24.6 36.2 25.2 39.8 28.6 L41.2 30.2 Z" fill="none" stroke="#E2EEFF" stroke-opacity="0.58" stroke-width="1.25" stroke-linejoin="round" />
+  <!-- Crisp ice-blue check-in mark below -->
+  <path d="M27.6 43.2 L30.8 46.4 L37.0 39.8" fill="none" stroke="#38BDF8" stroke-opacity="0.36" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M27.6 43.2 L30.8 46.4 L37.0 39.8" fill="none" stroke="#93D5FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

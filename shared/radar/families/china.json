@@ -1,0 +1,726 @@
+{
+  "family": "china",
+  "label": "Geely / LiXiang / Tank / Exeed",
+  "brands": [
+    "Geely",
+    "Джили",
+    "LiXiang",
+    "Li Auto",
+    "Лисян",
+    "Ли",
+    "Tank",
+    "Танк",
+    "Exeed",
+    "Эксид",
+    "Chery",
+    "Чери",
+    "Voyah",
+    "Воя"
+  ],
+  "hints": [
+    "Monjaro",
+    "KX11",
+    "Tugella",
+    "FY11",
+    "Coolray",
+    "SX11",
+    "Preface",
+    "LiXiang",
+    "L7",
+    "L8",
+    "L9",
+    "Tank 300",
+    "Tank 500",
+    "TXL",
+    "VX",
+    "RX",
+    "Tiggo 8",
+    "JLH-4G20",
+    "JLH-3G15",
+    "E20CB",
+    "E30Z",
+    "SQRF4J20",
+    "SQRF4J16"
+  ],
+  "generations": [
+    {
+      "code": "geely-monjaro",
+      "brand": "Geely",
+      "model": "Monjaro",
+      "aliases": ["KX11"],
+      "since": 2021,
+      "platform": "CMA"
+    },
+    {
+      "code": "geely-tugella",
+      "brand": "Geely",
+      "model": "Tugella",
+      "aliases": ["FY11"],
+      "since": 2019,
+      "platform": "CMA"
+    },
+    {
+      "code": "geely-coolray",
+      "brand": "Geely",
+      "model": "Coolray",
+      "aliases": ["SX11"],
+      "since": 2019,
+      "platform": "BMA"
+    },
+    {
+      "code": "geely-preface",
+      "brand": "Geely",
+      "model": "Preface",
+      "since": 2020,
+      "platform": "CMA"
+    },
+    {
+      "code": "lixiang-l7",
+      "brand": "LiXiang",
+      "model": "L7",
+      "aliases": ["Li Auto L7"],
+      "since": 2022
+    },
+    {
+      "code": "lixiang-l8",
+      "brand": "LiXiang",
+      "model": "L8",
+      "aliases": ["Li Auto L8"],
+      "since": 2022
+    },
+    {
+      "code": "lixiang-l9",
+      "brand": "LiXiang",
+      "model": "L9",
+      "aliases": ["Li Auto L9"],
+      "since": 2022
+    },
+    {
+      "code": "tank-300",
+      "brand": "Tank",
+      "model": "300",
+      "since": 2021
+    },
+    {
+      "code": "tank-500",
+      "brand": "Tank",
+      "model": "500",
+      "since": 2021
+    },
+    {
+      "code": "exeed-txl",
+      "brand": "Exeed",
+      "model": "TXL",
+      "since": 2019
+    },
+    {
+      "code": "exeed-vx",
+      "brand": "Exeed",
+      "model": "VX",
+      "since": 2020
+    },
+    {
+      "code": "exeed-rx",
+      "brand": "Exeed",
+      "model": "RX",
+      "since": 2023
+    },
+    {
+      "code": "chery-tiggo-8-pro-max",
+      "brand": "Chery",
+      "model": "Tiggo 8 Pro Max",
+      "since": 2022
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "geely-20t",
+      "kind": "engine",
+      "label": "JLH-4G20TDB 2.0T CMA",
+      "aliases": ["JLH-4G20TDB"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "geely-15t",
+      "kind": "engine",
+      "label": "JLH-3G15TD 1.5T",
+      "aliases": ["JLH-3G15TD"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "aisin-8at",
+      "kind": "gearbox",
+      "label": "Aisin TG-81SC 8AT",
+      "aliases": ["TG-81SC"],
+      "traits": ["at"]
+    },
+    {
+      "id": "geely-7dct",
+      "kind": "gearbox",
+      "label": "Geely 7DCT",
+      "traits": ["dct"]
+    },
+    {
+      "id": "cma-haldex",
+      "kind": "drive",
+      "label": "BorgWarner/Haldex AWD",
+      "aliases": ["BorgWarner", "Haldex"],
+      "traits": ["awd"]
+    },
+    {
+      "id": "li-rev",
+      "kind": "hybrid",
+      "label": "LiXiang L2E15M range extender + dual reducers + air suspension",
+      "aliases": ["L2E15M", "LiXiang EREV"],
+      "traits": ["hybrid", "turbo", "awd", "air_suspension"]
+    },
+    {
+      "id": "tank-20t",
+      "kind": "engine",
+      "label": "Tank E20CB 2.0T",
+      "aliases": ["E20CB"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "tank-30t",
+      "kind": "engine",
+      "label": "Tank E30Z 3.0T",
+      "aliases": ["E30Z"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "tank-awd",
+      "kind": "drive",
+      "label": "ZF 8HP / 9HAT + раздатка",
+      "aliases": ["ZF 8HP", "9HAT"],
+      "traits": ["awd", "at"]
+    },
+    {
+      "id": "chery-20t",
+      "kind": "engine",
+      "label": "Chery SQRF4J20 2.0T",
+      "aliases": ["SQRF4J20"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "chery-16t",
+      "kind": "engine",
+      "label": "Chery SQRF4J16 1.6T",
+      "aliases": ["SQRF4J16"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "chery-7dct",
+      "kind": "gearbox",
+      "label": "Chery 7DCT",
+      "traits": ["dct"]
+    }
+  ],
+  "configs": [
+    {
+      "id": "geely-monjaro-20t",
+      "brand": "Geely",
+      "model": "Monjaro",
+      "generation": "geely-monjaro",
+      "engine": "geely-20t",
+      "gearbox": "aisin-8at",
+      "drive": "cma-haldex",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2021
+    },
+    {
+      "id": "geely-tugella-20t",
+      "brand": "Geely",
+      "model": "Tugella",
+      "generation": "geely-tugella",
+      "engine": "geely-20t",
+      "gearbox": "aisin-8at",
+      "drive": "cma-haldex",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2019
+    },
+    {
+      "id": "geely-coolray-15t",
+      "brand": "Geely",
+      "model": "Coolray",
+      "generation": "geely-coolray",
+      "engine": "geely-15t",
+      "gearbox": "geely-7dct",
+      "traits": ["turbo", "direct_injection", "dct"],
+      "since": 2019
+    },
+    {
+      "id": "geely-preface-20t",
+      "brand": "Geely",
+      "model": "Preface",
+      "generation": "geely-preface",
+      "engine": "geely-20t",
+      "gearbox": "geely-7dct",
+      "traits": ["turbo", "direct_injection", "dct"],
+      "since": 2020
+    },
+    {
+      "id": "lixiang-l7-rev",
+      "brand": "LiXiang",
+      "model": "L7",
+      "generation": "lixiang-l7",
+      "engine": "li-rev",
+      "drive": "li-rev",
+      "suspension": "li-rev",
+      "traits": ["hybrid", "turbo", "awd", "air_suspension"],
+      "since": 2022
+    },
+    {
+      "id": "lixiang-l8-rev",
+      "brand": "LiXiang",
+      "model": "L8",
+      "generation": "lixiang-l8",
+      "engine": "li-rev",
+      "drive": "li-rev",
+      "suspension": "li-rev",
+      "traits": ["hybrid", "turbo", "awd", "air_suspension"],
+      "since": 2022
+    },
+    {
+      "id": "lixiang-l9-rev",
+      "brand": "LiXiang",
+      "model": "L9",
+      "generation": "lixiang-l9",
+      "engine": "li-rev",
+      "drive": "li-rev",
+      "suspension": "li-rev",
+      "traits": ["hybrid", "turbo", "awd", "air_suspension"],
+      "since": 2022
+    },
+    {
+      "id": "tank-300-20t",
+      "brand": "Tank",
+      "model": "300",
+      "generation": "tank-300",
+      "engine": "tank-20t",
+      "gearbox": "tank-awd",
+      "drive": "tank-awd",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2021
+    },
+    {
+      "id": "tank-500-30t",
+      "brand": "Tank",
+      "model": "500",
+      "generation": "tank-500",
+      "engine": "tank-30t",
+      "gearbox": "tank-awd",
+      "drive": "tank-awd",
+      "traits": ["turbo", "direct_injection", "at", "awd"],
+      "since": 2021
+    },
+    {
+      "id": "exeed-txl-20t",
+      "brand": "Exeed",
+      "model": "TXL",
+      "generation": "exeed-txl",
+      "engine": "chery-20t",
+      "gearbox": "chery-7dct",
+      "drive": "cma-haldex",
+      "traits": ["turbo", "direct_injection", "dct", "awd"],
+      "since": 2019
+    },
+    {
+      "id": "exeed-vx-20t",
+      "brand": "Exeed",
+      "model": "VX",
+      "generation": "exeed-vx",
+      "engine": "chery-20t",
+      "gearbox": "chery-7dct",
+      "drive": "cma-haldex",
+      "traits": ["turbo", "direct_injection", "dct", "awd"],
+      "since": 2020
+    },
+    {
+      "id": "exeed-rx-16t",
+      "brand": "Exeed",
+      "model": "RX",
+      "generation": "exeed-rx",
+      "engine": "chery-16t",
+      "gearbox": "chery-7dct",
+      "traits": ["turbo", "direct_injection", "dct"],
+      "since": 2023
+    },
+    {
+      "id": "chery-tiggo-8-pro-max-20t",
+      "brand": "Chery",
+      "model": "Tiggo 8 Pro Max",
+      "generation": "chery-tiggo-8-pro-max",
+      "engine": "chery-20t",
+      "gearbox": "chery-7dct",
+      "drive": "cma-haldex",
+      "traits": ["turbo", "direct_injection", "dct", "awd"],
+      "since": 2022
+    }
+  ],
+  "cards": [
+    {
+      "id": "geely-20t-timing-belt",
+      "kind": "maintenance",
+      "title": "Geely 2.0T: ремень ГРМ к 90–100 тыс. км",
+      "system": "Двигатель",
+      "check": "Уточните, менялся ли ремень ГРМ с роликами и помпой, и попросите показать состояние ремня и натяжителя до разборки.",
+      "topic": "timing-belt",
+      "rules": [
+        {
+          "aggregates": ["geely-20t"],
+          "fromKm": 60000,
+          "untilKm": 110000,
+          "intervalKm": 90000
+        }
+      ]
+    },
+    {
+      "id": "geely-20t-spark-plugs",
+      "kind": "maintenance",
+      "title": "Geely 2.0T: свечи зажигания к 30–40 тыс. км",
+      "system": "Зажигание",
+      "check": "Попросите проверить свечи, зазоры и цвет изоляторов, а также оценить катушки и отсутствие пропусков по диагностике.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "aggregates": ["geely-20t"],
+          "fromKm": 25000,
+          "untilKm": 45000,
+          "intervalKm": 35000
+        }
+      ]
+    },
+    {
+      "id": "geely-20t-cooling",
+      "kind": "maintenance",
+      "title": "Geely 2.0T: антифриз, помпа и патрубки к 60–100 тыс.",
+      "system": "Охлаждение",
+      "check": "Спросите о состоянии помпы, расширительного бачка и патрубков, проверьте следы утечек и срок замены антифриза.",
+      "topic": "coolant-radiators",
+      "rules": [
+        {
+          "aggregates": ["geely-20t"],
+          "fromKm": 60000,
+          "untilKm": 100000,
+          "intervalKm": 90000
+        }
+      ]
+    },
+    {
+      "id": "geely-20t-engine-electronics",
+      "kind": "weak_point",
+      "title": "Geely 2.0T: проверка катушек и форсунок после 60 тыс.",
+      "system": "Топливная система",
+      "check": "Попросите считать коррекции топлива, счётчики пропусков и проверить герметичность форсунок при первых признаках троения или роста расхода.",
+      "rules": [
+        {
+          "aggregates": ["geely-20t"],
+          "fromKm": 60000,
+          "untilKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "aisin-8at-fluid",
+      "kind": "maintenance",
+      "title": "Aisin 8AT TG-81SC: масло АКПП к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Уточните регламент и способ замены масла, попросите показать пробку и фильтр, оценить цвет жидкости и отсутствие рывков при переключениях.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["aisin-8at"],
+          "fromKm": 40000,
+          "untilKm": 70000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "geely-7dct-fluid",
+      "kind": "maintenance",
+      "title": "Geely 7DCT: масло коробки и адаптация к 50–60 тыс.",
+      "system": "Трансмиссия",
+      "check": "Спросите о замене масла в мехатронике и картере, состоянии фильтра, а также о сбросе адаптаций после обслуживания.",
+      "topic": "dct-fluid",
+      "rules": [
+        {
+          "aggregates": ["geely-7dct"],
+          "fromKm": 40000,
+          "untilKm": 65000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "cma-haldex-coupling",
+      "kind": "maintenance",
+      "title": "Geely AWD: масло и фильтр муфты Haldex к 40–60 тыс.",
+      "system": "Полный привод",
+      "check": "Попросите заменить масло и фильтр муфты, проверить насос и сетку на загрязнение, а также отсутствие ошибок по полному приводу.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "aggregates": ["cma-haldex"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "cma-haldex-bevel",
+      "kind": "maintenance",
+      "title": "Geely CMA AWD: масло заднего редуктора к 40–60 тыс.",
+      "system": "Полный привод",
+      "check": "Уточните объём и тип масла в угловом редукторе и задней главной паре, попросите проверить сальники и уровень перед зимним сезоном.",
+      "topic": "awd-bevel-oil",
+      "rules": [
+        {
+          "aggregates": ["cma-haldex"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 60000
+        }
+      ]
+    },
+    {
+      "id": "coolray-7dct-fluid",
+      "kind": "maintenance",
+      "title": "Coolray 1.5T 7DCT: масло и адаптация к 50–60 тыс.",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить уровень и состояние масла, наличие рывков при старте, а после замены выполнить адаптацию сцеплений.",
+      "topic": "dct-fluid",
+      "rules": [
+        {
+          "aggregates": ["geely-15t"],
+          "fromKm": 40000,
+          "untilKm": 65000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "coolray-engine-mounts",
+      "kind": "weak_point",
+      "title": "Coolray 1.5T: вибрации и опоры двигателя к 50–90 тыс.",
+      "system": "Двигатель",
+      "check": "Спросите о состоянии подушек двигателя, попросите проверить вибрации на холостом ходу и при включении передачи, осмотреть сайлентблоки.",
+      "rules": [
+        {
+          "aggregates": ["geely-15t"],
+          "generations": ["geely-coolray"],
+          "fromKm": 50000,
+          "untilKm": 90000
+        }
+      ]
+    },
+    {
+      "id": "li-reducer-front",
+      "kind": "maintenance",
+      "title": "LiXiang: масло переднего редуктора к 40–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Уточните, менялось ли масло в переднем редукторе, попросите проверить уровень, состояние сальников и отсутствие металлической стружки.",
+      "topic": "li-reducer-front",
+      "rules": [
+        {
+          "aggregates": ["li-rev"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "li-reducer-rear",
+      "kind": "maintenance",
+      "title": "LiXiang: масло заднего редуктора к 40–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить уровень и состояние масла в заднем редукторе, осмотреть приводы и уплотнения на предмет подтёков.",
+      "topic": "li-reducer-rear",
+      "rules": [
+        {
+          "aggregates": ["li-rev"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "li-air-suspension",
+      "kind": "maintenance",
+      "title": "LiXiang: пневмоподвеска — калибровка и компрессор",
+      "system": "Подвеска",
+      "check": "Спросите о калибровке датчиков высоты, состоянии компрессора и ресивера, а также об ошибках пневмобаллонов после мойки или мороза.",
+      "topic": "air-suspension",
+      "rules": [
+        {
+          "aggregates": ["li-rev"],
+          "fromKm": 50000,
+          "untilKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "li-rev-engine-oil-plugs",
+      "kind": "maintenance",
+      "title": "LiXiang L2E15M: масло и свечи ДВС к 40–60 тыс. км",
+      "system": "Двигатель",
+      "check": "Уточните пробег и состояние масла в ДВС-генераторе, попросите проверить свечи и отсутствие ошибок по пропускам при работе на бензине.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "aggregates": ["li-rev"],
+          "fromKm": 30000,
+          "untilKm": 65000,
+          "intervalKm": 40000
+        }
+      ]
+    },
+    {
+      "id": "li-rev-cooling",
+      "kind": "maintenance",
+      "title": "LiXiang: антифриз и охлаждение контуров батареи и ДВС",
+      "system": "Охлаждение",
+      "check": "Спросите о состоянии антифриза в контурах батареи и двигателя, наличии ошибок и уровне жидкости после длительных поездок.",
+      "topic": "hybrid-cooling",
+      "rules": [
+        {
+          "aggregates": ["li-rev"],
+          "fromKm": 40000,
+          "untilKm": 80000
+        }
+      ]
+    },
+    {
+      "id": "tank-transfer-case",
+      "kind": "maintenance",
+      "title": "Tank 300/500: масло раздатки к 40–60 тыс. км",
+      "system": "Полный привод",
+      "check": "Попросите проверить уровень и состояние масла в раздаточной коробке, работу блокировок и отсутствие шумов при движении.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "aggregates": ["tank-awd"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "tank-diff-oil",
+      "kind": "maintenance",
+      "title": "Tank 300/500: масло переднего и заднего мостов",
+      "system": "Полный привод",
+      "check": "Уточните объём и тип масла в мостах, попросите проверить сапуны и сальники перед бездорожьем, а также состояние масла на стружку.",
+      "topic": "awd-diff-oil",
+      "rules": [
+        {
+          "aggregates": ["tank-awd"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "tank-zf-at-fluid",
+      "kind": "maintenance",
+      "title": "Tank: масло АКПП ZF 8HP/9HAT к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить цвет и уровень жидкости, адаптации коробки и отсутствие рывков, уточните регламент замены масла в поддоне.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["tank-awd"],
+          "fromKm": 40000,
+          "untilKm": 70000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "tank-20t-spark-plugs",
+      "kind": "maintenance",
+      "title": "Tank 300 2.0T E20CB: свечи и катушки к 30–40 тыс.",
+      "system": "Зажигание",
+      "check": "Попросите проверить свечи, зазоры и катушки, а также считать пропуски воспламенения перед выездом на бездорожье.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "aggregates": ["tank-20t"],
+          "fromKm": 25000,
+          "untilKm": 45000,
+          "intervalKm": 35000
+        }
+      ]
+    },
+    {
+      "id": "exeed-20t-7dct-fluid",
+      "kind": "maintenance",
+      "title": "Exeed 2.0T 7DCT: масло коробки к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Уточните регламент обслуживания 7DCT, попросите проверить состояние масла и фильтра, а также адаптации после замены.",
+      "topic": "dct-fluid",
+      "rules": [
+        {
+          "aggregates": ["chery-20t"],
+          "fromKm": 40000,
+          "untilKm": 65000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "exeed-16t-7dct-fluid",
+      "kind": "maintenance",
+      "title": "Exeed 1.6T 7DCT: масло коробки к 50–60 тыс. км",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить уровень и цвет масла в коробке, наличие рывков и задержек при трогании, а также корректность адаптаций.",
+      "topic": "dct-fluid",
+      "rules": [
+        {
+          "aggregates": ["chery-16t"],
+          "fromKm": 40000,
+          "untilKm": 65000,
+          "intervalKm": 55000
+        }
+      ]
+    },
+    {
+      "id": "exeed-bw-awd-oil",
+      "kind": "maintenance",
+      "title": "Exeed AWD BorgWarner: масло муфты к 40–60 тыс.",
+      "system": "Полный привод",
+      "check": "Уточните обслуживание муфты полного привода, попросите проверить масло, фильтр и насос, а также отсутствие ошибок по задней оси.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "generations": ["exeed-txl", "exeed-vx"],
+          "fromKm": 35000,
+          "untilKm": 65000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "exeed-gdi-spark-plugs",
+      "kind": "maintenance",
+      "title": "Exeed 1.6T/2.0T: свечи к 30–40 тыс. км",
+      "system": "Зажигание",
+      "check": "Попросите проверить свечи и катушки, оценить нагар и зазоры, а также считать пропуски и коррекции топлива на холодном пуске.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "generations": ["exeed-txl", "exeed-vx", "exeed-rx"],
+          "fromKm": 25000,
+          "untilKm": 45000,
+          "intervalKm": 35000
+        }
+      ]
+    }
+  ]
+}

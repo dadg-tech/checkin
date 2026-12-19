@@ -1,0 +1,27 @@
+@import "./hero.css";
+@import "./list.css";
+@import "./sheet.css";
+@import "./maintenance.css";
+@import "./stage4.css";
+@import "./templates.css";
+
+.garage-portfolio-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--card-border);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.garage-portfolio-btn:hover {
+  filter: brightness(0.97);
+}

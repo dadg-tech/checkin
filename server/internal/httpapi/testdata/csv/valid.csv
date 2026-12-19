@@ -1,0 +1,4 @@
+date,category,amount_rub,liters,odometer_km,comment,is_full_tank,missed_previous
+2026-03-03,parking,250.50,,,Парковка у вокзала,,
+2026-03-08,fuel,2840,40.25,84720,АИ-95,true,false
+2026-03-15,wash,750,,,Мойка кузова,,

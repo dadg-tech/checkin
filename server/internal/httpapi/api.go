@@ -1,0 +1,929 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"checkin/server/internal/access"
+	"checkin/server/internal/ai"
+	"checkin/server/internal/auth"
+	"checkin/server/internal/bmwcover"
+	"checkin/server/internal/domain"
+	"checkin/server/internal/garagemcp"
+	"checkin/server/internal/intake"
+	"checkin/server/internal/market"
+	"checkin/server/internal/ops"
+	"checkin/server/internal/pilot"
+	"checkin/server/internal/receipts"
+	"checkin/server/internal/reminders"
+	"checkin/server/internal/store"
+	"checkin/server/internal/uploads"
+)
+
+const prefix = "/api/v1"
+
+type Config struct {
+	Features *ModuleFeatures
+	// OpenAIEnv looks up OpenAI settings. It defaults to os.Getenv.
+	OpenAIEnv func(string) string
+	AI        *ai.Service
+
+	SupportBotURL        string
+	CommunityURL         string
+	MCPSitesRedirectURL  string
+	ClubDirectory        []store.ClubService
+	Partners             []pilot.Partner
+	WashDay              func() string
+	Market               MarketSource
+	DataDir              string
+	Files                uploads.Store
+	WebDistDir           string
+	PublicURL            string
+	ShopLinks            ShopLinksConfig
+	BMWCoversDir         string
+	AssetsBaseURL        string
+	Reminders            *reminders.Service
+	ReceiptRecognizer    receipts.Recognizer
+	Intake               *intake.Engine
+	Invitations          *store.Invitations
+	Metrics              *ops.Metrics
+	Watchdog             *ops.Watchdog
+	ErrorTracker         *ops.ErrorTracker
+	Poller               *ops.PollerMonitor
+	OpsToken             string
+	InboundEmailDomain   string
+	InboundEmailSecret   string
+	InboundEmailNotifier InboundEmailNotifier
+}
+
+type API struct {
+	features                  ModuleFeatures
+	directory                 []store.ClubService
+	partners                  []pilot.Partner
+	washDay                   func() string
+	market                    MarketSource
+	store                     *store.Store
+	auth                      *auth.Service
+	shopLinks                 ShopLinksConfig
+	reminders                 *reminders.Service
+	receipts                  receipts.Recognizer
+	intake                    *intake.Engine
+	ai                        *ai.Service
+	invitations               *store.Invitations
+	metrics                   *ops.Metrics
+	watchdog                  *ops.Watchdog
+	errorTracker              *ops.ErrorTracker
+	poller                    *ops.PollerMonitor
+	opsToken                  string
+	inboundEmailDomain        string
+	inboundEmailWebhookSecret string
+	inboundEmailNotifier      InboundEmailNotifier
+	clientErrLimit            requestWindowLimiter
+	retentionLimit            requestWindowLimiter
+	voiceLimit                requestWindowLimiter
+	calendarLimit             requestWindowLimiter
+	files                     uploads.Store
+	coversDir                 string
+	assetsBase                string
+	manifest                  bmwcover.Manifest
+	photoMu                   sync.RWMutex
+	previews                  photoPreviews
+
+	recognitionSlots chan struct{}
+	voiceSlots       chan struct{}
+}
+
+type route struct {
+	method  string
+	handler http.HandlerFunc
+}
+
+func register(mux *http.ServeMux, path string, routes ...route) {
+	methods := make([]string, 0, len(routes)+1)
+	for _, r := range routes {
+		mux.HandleFunc(r.method+" "+path, r.handler)
+		methods = append(methods, r.method)
+		if r.method == http.MethodGet {
+			methods = append(methods, http.MethodHead)
+		}
+	}
+	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", strings.Join(methods, ", "))
+		sendError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Метод запроса не поддерживается.", "")
+	})
+}
+
+func New(db *store.Store, authService *auth.Service, config Config) http.Handler {
+	if config.Files == nil {
+		config.Files = uploads.WrapEncrypted(uploads.NewLocal(filepath.Join(config.DataDir, "uploads")), nil)
+	}
+	if config.OpenAIEnv == nil {
+		config.OpenAIEnv = os.Getenv
+	}
+	if config.AI == nil {
+		config.AI = ai.NewFromEnv(config.OpenAIEnv, db, db)
+	}
+	if config.Market == nil {
+		config.Market = market.NewClient()
+	}
+	coversDir := strings.TrimSpace(config.BMWCoversDir)
+	if coversDir == "" {
+		coversDir = filepath.Join(config.DataDir, "bmw-covers")
+	}
+	features := ModuleFeatures{BMW: true, Club: true, Pilot: len(config.Partners) > 0}
+	if config.Features != nil {
+		features = *config.Features
+		if !features.Pilot {
+			config.Partners = nil
+			config.WashDay = nil
+		}
+	}
+	manifest := bmwcover.Load(coversDir)
+	db.SetCovers(manifest)
+	metrics := config.Metrics
+	if metrics == nil {
+		metrics = ops.NewMetrics(nil)
+	}
+	errorTracker := config.ErrorTracker
+	if errorTracker == nil {
+		errorTracker = ops.NewErrorTracker(db, nil, metrics, nil)
+	}
+	a := &API{
+		features:  features,
+		directory: config.ClubDirectory,
+		partners:  config.Partners, washDay: config.WashDay,
+		market: config.Market,
+		store:  db, auth: authService, reminders: config.Reminders, receipts: config.ReceiptRecognizer,
+		shopLinks:                 config.ShopLinks,
+		intake:                    config.Intake,
+		ai:                        config.AI,
+		metrics:                   metrics,
+		watchdog:                  config.Watchdog,
+		errorTracker:              errorTracker,
+		poller:                    config.Poller,
+		opsToken:                  strings.TrimSpace(config.OpsToken),
+		inboundEmailDomain:        strings.ToLower(strings.TrimPrefix(strings.TrimSpace(config.InboundEmailDomain), "@")),
+		inboundEmailWebhookSecret: strings.TrimSpace(config.InboundEmailSecret),
+		inboundEmailNotifier:      config.InboundEmailNotifier,
+		files:                     config.Files,
+		coversDir:                 coversDir,
+		assetsBase:                config.AssetsBaseURL,
+		manifest:                  manifest,
+		invitations:               config.Invitations,
+
+		recognitionSlots: make(chan struct{}, maxDocumentRecognitions),
+		voiceSlots:       make(chan struct{}, maxVoiceConcurrency),
+	}
+	mux := http.NewServeMux()
+	register(mux, prefix+"/health", route{"GET", health})
+	register(mux, prefix+"/ready", route{"GET", a.ready})
+	issuer := mcpIssuer(config.PublicURL)
+	var sitesRedirect string
+	sitesCallback := publicHTTPSURL(config.MCPSitesRedirectURL)
+	if sitesCallback != nil && sitesCallback.RawQuery != "" {
+		sitesCallback = nil
+	}
+	if sitesCallback != nil {
+		sitesRedirect = sitesCallback.String()
+	}
+	register(mux, prefix+"/info", route{"GET", appInfo(config, sitesCallback)})
+	register(mux, prefix+"/expenses/csv/example", route{"GET", expensesCSVExample})
+	register(mux, prefix+"/club/poll", route{"GET", moduleRoute(features.Club, a.clubPoll)}, route{"POST", moduleRoute(features.Club, a.clubPoll)})
+	register(mux, prefix+"/club/services", route{"GET", moduleRoute(features.Club, a.clubServices)})
+	register(mux, prefix+"/club/services/{serviceId}/review", route{"PUT", moduleRoute(features.Club, a.clubServices)}, route{"DELETE", moduleRoute(features.Club, a.clubServices)})
+	register(mux, prefix+"/settings/notifications", route{"PATCH", a.updateNotifications})
+	register(mux, prefix+"/calendar/feed", route{"GET", a.calendarFeed}, route{"POST", a.createCalendarFeed}, route{"PATCH", a.updateCalendarFeed}, route{"DELETE", a.revokeCalendarFeed})
+	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken})
+	register(mux, prefix+"/settings/mcp-tokens/{id}", route{"DELETE", a.revokeMCPToken})
+	oauth := mcpOAuth{a, issuer, sitesRedirect}
+	oauthPublic := oauth.publicEndpoints()
+	register(mux, prefix+"/auth/mcp/authorize", route{"GET", oauth.authorize}, route{"POST", oauth.authorize})
+	mcpHandler := garagemcp.NewHTTPHandler(db, oauth.issuer, func(ctx context.Context, userID domain.UserID) error {
+		return a.ensureWritable(ctx, userID)
+	})
+	register(mux, prefix+"/auth/session", route{"GET", a.session})
+	register(mux, prefix+"/me", route{"GET", a.session})
+	register(mux, prefix+"/access/subscribe", route{"GET", a.subscribe})
+	register(mux, prefix+"/access/recheck", route{"POST", a.refreshAccess})
+	register(mux, prefix+"/auth/telegram/login", route{"GET", a.telegramLogin})
+	register(mux, prefix+"/auth/telegram/callback", route{"GET", a.telegramCallback})
+	register(mux, prefix+"/auth/telegram/miniapp", route{"POST", a.telegramMiniApp})
+	register(mux, prefix+"/auth/dev-login", route{"POST", a.devLogin})
+	register(mux, prefix+"/auth/logout", route{"POST", a.logout})
+	register(mux, prefix+"/auth/logout-all", route{"POST", a.logoutAll})
+	register(mux, prefix+"/auth/access/refresh", route{"POST", a.refreshAccess})
+	invites := inviteRoutes{authService, config.Invitations}
+	register(mux, prefix+"/invites", route{"GET", invites.status}, route{"POST", invites.create})
+	register(mux, prefix+"/family", route{"GET", a.familyStatus})
+	register(mux, prefix+"/family/invites/{id}", route{"DELETE", a.revokeFamilyInvite})
+	register(mux, prefix+"/family/redeem", route{"POST", a.redeemFamilyInvite})
+	mux.Handle(prefix+"/admin/", a.adminHandler())
+	register(mux, prefix+"/cars", route{"GET", a.cars}, route{"POST", a.createCar})
+	register(mux, prefix+"/garage/overview", route{"GET", a.garageOverview})
+	register(mux, prefix+"/onboarding/events", route{"POST", a.recordOnboardingEvent})
+	register(mux, prefix+"/onboarding/tour", route{"PUT", a.saveInterfaceTour})
+	register(mux, prefix+"/bmw-covers", route{"GET", moduleRoute(features.BMW, a.bmwCovers)})
+	registerCar := func(path string, routes ...route) {
+		for i, r := range routes {
+			routes[i].handler = a.withCarScope(r.handler)
+		}
+		pattern := prefix + "/cars/{carId}" + path
+		switch path {
+		case "/bank-imports/{id}", "/parts-plan/{id}", "/symptoms/{id}":
+			// Resolve the path before the method so literal draft endpoints take
+			// precedence over a journal record ID for every method.
+			methods := http.NewServeMux()
+			register(methods, pattern, routes...)
+			mux.Handle(pattern, methods)
+		default:
+			register(mux, pattern, routes...)
+		}
+	}
+	a.registerParts(registerCar)
+	registerCar("/parts-plan/compare-ai", route{"POST", a.comparePartsAI})
+	registerCar("/analytics/repair-vs-sell-ai", route{"POST", a.repairVsSellAI})
+	registerCar("/retrofit-projects", route{"GET", a.retrofitProjects}, route{"POST", a.createRetrofitProject})
+	registerCar("/retrofit-projects/{id}", route{"PUT", a.updateRetrofitProject}, route{"DELETE", a.deleteRetrofitProject})
+	a.registerAssistant(registerCar)
+	a.registerVisionAI(registerCar)
+	a.registerVoice(registerCar)
+	a.registerClub(mux)
+	registerCar("/estimates/recognize", route{"POST", a.recognizeEstimate})
+	registerCar("/estimates", route{"GET", a.estimates}, route{"POST", a.saveEstimate})
+	registerCar("/work-orders", route{"POST", a.commitWorkOrder})
+	registerCar("/work-orders/{id}", route{"GET", a.workOrder})
+	registerCar("", route{"GET", a.car}, route{"PATCH", a.updateCar}, route{"DELETE", a.deleteCar})
+	registerCar("/family/invites", route{"POST", a.createFamilyInvite})
+	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember})
+	registerCar("/onboarding", route{"PUT", a.onboarding})
+	registerCar("/passport", route{"GET", a.carPassport}, route{"PUT", a.updateCarPassport})
+	registerCar("/passport/ownership", route{"PUT", a.updateOwnership})
+	registerCar("/cheat-sheet", route{"GET", a.carCheatSheet}, route{"PUT", a.updateCarCheatSheet})
+	registerCar("/recall-checks", route{"GET", a.recallChecks})
+	registerCar("/recall-checks/{campaignId}", route{"PUT", a.saveRecallCheck}, route{"DELETE", a.deleteRecallCheck})
+	registerCar("/insurance-policies", route{"GET", a.insurancePolicies}, route{"POST", a.createInsurancePolicy})
+	registerCar("/insurance-policies/{id}", route{"PUT", a.updateInsurancePolicy})
+	registerCar("/market/models", route{"GET", a.marketModels})
+	registerCar("/market", route{"GET", a.marketWatch}, route{"PUT", a.saveMarketWatch}, route{"DELETE", a.deleteMarketWatch})
+	registerCar("/archive", route{"POST", a.archiveCar})
+	registerCar("/unarchive", route{"POST", a.unarchiveCar})
+	registerCar("/photo", route{"GET", a.photo}, route{"POST", a.uploadPhoto}, route{"DELETE", a.deletePhoto})
+	a.registerStudioCover(registerCar)
+	registerCar("/history", route{"GET", a.carHistory})
+	register(mux, prefix+"/telemetry/ingest", route{"POST", a.ingestTelemetry})
+	registerCar("/telemetry", route{"POST", a.ingestCarTelemetry})
+	registerCar("/telemetry/latest", route{"GET", a.latestTelemetry})
+	registerCar("/odometer", route{"GET", a.readings}, route{"POST", a.createReading})
+	registerCar("/trips", route{"GET", a.trips}, route{"POST", a.startTrip})
+	registerCar("/trips/{id}/expenses", route{"GET", a.tripExpenses})
+	registerCar("/trips/{id}/split", route{"GET", a.tripSplit}, route{"PUT", a.tripSplit})
+	registerCar("/trips/{id}/finish", route{"POST", a.finishTrip})
+	registerCar("/tires", route{"GET", a.tires})
+	registerCar("/tires/sets/{season}", route{"PUT", a.updateTireSet})
+	registerCar("/tires/changeovers", route{"POST", a.saveTireChangeover})
+	registerCar("/tires/changeovers/{id}", route{"PUT", a.saveTireChangeover})
+	registerCar("/pilot", route{"GET", moduleRoute(config.Features == nil || features.Pilot, a.pilotBoard)}, route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.createPilot)})
+	registerCar("/pilot/{id}/{action}", route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.pilotAction)})
+	registerCar("/supplies", route{"GET", a.supplies}, route{"POST", a.createSupply})
+	registerCar("/expenses", route{"GET", a.expenses}, route{"POST", a.createExpense})
+	registerCar("/expenses/export/all", route{"GET", a.exportExpenses})
+	registerCar("/receipts/recognize", route{"POST", a.recognizeReceipt})
+	registerCar("/receipts/recognize-ai", route{"POST", a.recognizeReceiptAI})
+	registerCar("/estimates/audit", route{"POST", a.auditEstimate})
+	registerCar("/receipts/parse-qr", route{"POST", a.parseReceiptQR})
+	registerCar("/receipts/expenses", route{"POST", a.createReceiptExpenses})
+	registerCar("/bank-imports/categorize-ai", route{"POST", a.categorizeBankAI})
+	registerCar("/bank-imports", route{"GET", a.bankHistory}, route{"POST", a.importBank})
+	registerCar("/bank-imports/{id}", route{"DELETE", a.undoBankImport})
+	registerCar("/expenses/csv/export", route{"GET", a.exportExpensesCSV})
+	registerCar("/expenses/csv/import", route{"POST", a.importExpensesCSV})
+	registerCar("/expenses/csv/preview", route{"POST", a.previewExpensesCSV})
+	registerCar("/expenses/csv/confirm", route{"POST", a.confirmExpensesCSV})
+	registerCar("/expenses/{id}", route{"GET", a.expense}, route{"PATCH", a.updateExpense}, route{"DELETE", a.deleteExpense})
+	registerCar("/summary", route{"GET", a.summary})
+	registerCar("/search", route{"GET", a.search})
+	registerCar("/analytics/compare", route{"GET", a.compareAnalytics})
+	registerCar("/analytics/monthly", route{"GET", a.monthlyAnalytics})
+	registerCar("/analytics/fuel", route{"GET", a.fuelHistory})
+	registerCar("/analytics/events", route{"POST", a.retentionEvent})
+	registerCar("/workshops", route{"GET", a.workshops}, route{"POST", a.createWorkshop})
+	registerCar("/workshops/{id}", route{"PATCH", a.updateWorkshop}, route{"DELETE", a.deleteWorkshop})
+	registerCar("/warranties", route{"GET", a.warranties})
+	registerCar("/warranties/{id}", route{"PUT", a.saveWarranty}, route{"DELETE", a.deleteWarranty})
+	registerCar("/attachments", route{"GET", a.listAttachments}, route{"POST", a.uploadAttachment})
+	registerCar("/attachments/{id}", route{"DELETE", a.deleteAttachment})
+	registerCar("/attachments/{id}/file", route{"GET", a.attachmentFile})
+	registerCar("/maintenance", route{"GET", a.maintenance}, route{"POST", a.createMaintenance})
+	registerCar("/maintenance/{id}", route{"PATCH", a.updateMaintenance}, route{"DELETE", a.deleteMaintenance})
+	registerCar("/maintenance/{id}/complete", route{"POST", a.completeMaintenance})
+	registerCar("/maintenance/{id}/postpone", route{"POST", a.postponeMaintenance})
+	registerCar("/issues", route{"GET", a.issues}, route{"POST", a.createIssue})
+	registerCar("/issues/{id}", route{"PATCH", a.updateIssue}, route{"DELETE", a.deleteIssue})
+	registerCar("/issues/{id}/resolve", route{"POST", a.resolveIssue})
+	registerCar("/inspection-templates", route{"GET", a.inspectionTemplates}, route{"POST", a.createInspectionTemplate})
+	registerCar("/inspection-templates/{id}", route{"PUT", a.updateInspectionTemplate}, route{"DELETE", a.deleteInspectionTemplate})
+	registerCar("/inspections", route{"GET", a.inspections}, route{"POST", a.createInspection})
+	registerCar("/parking", route{"GET", a.parking}, route{"POST", a.startParking})
+	registerCar("/parking/{id}", route{"PATCH", a.updateParking})
+	registerCar("/parking/{id}/photo", route{"GET", a.parkingPhoto}, route{"POST", a.setParkingPhoto})
+	registerCar("/parking/{id}/expense", route{"POST", a.recordParkingExpense})
+	registerCar("/parking/{id}/finish", route{"POST", a.finishParking})
+	registerCar("/symptoms/draft-ai", route{"POST", a.draftSymptomAI})
+	registerCar("/symptoms/workshop-brief-ai", route{"POST", a.workshopBriefAI})
+	registerCar("/symptoms", route{"GET", a.symptoms}, route{"POST", a.createSymptom})
+	registerCar("/symptoms/{id}", route{"DELETE", a.deleteSymptom})
+	registerCar("/symptoms/{id}/file", route{"GET", a.symptomFile})
+	registerCar("/symptom-report", route{"GET", a.symptomReport})
+	registerCar("/service-logs", route{"GET", a.serviceLogs}, route{"POST", a.createServiceLog})
+	registerCar("/service-logs/{id}", route{"DELETE", a.deleteServiceLog})
+	registerCar("/service-book/sale-listing-ai", route{"POST", a.saleListingAI})
+	registerCar("/service-book", route{"GET", a.serviceBook})
+	registerCar("/service-book/links", route{"GET", a.bookLinks})
+	registerCar("/service-book/share", route{"POST", a.shareDossier}, route{"DELETE", a.revokeDossier})
+	registerCar("/service-book/transfer", route{"POST", a.createHistoryTransfer}, route{"DELETE", a.revokeHistoryTransfer})
+	registerCar("/sto-link", route{"GET", a.stoLinkState}, route{"POST", a.createStoLink}, route{"DELETE", a.revokeStoLink})
+	register(mux, prefix+"/history-transfers/accept", route{"POST", a.acceptHistoryTransfer})
+	registerCar("/service-map", route{"GET", a.serviceMap})
+	registerCar("/service-map/{target}/{id}", route{"PUT", a.setServiceZones})
+	registerCar("/reminders", route{"GET", a.reminderStatus})
+	registerCar("/reminders/check", route{"POST", a.checkReminders})
+	registerCar("/templates", route{"GET", a.templates}, route{"POST", a.createTemplate})
+	registerCar("/templates/{id}", route{"PATCH", a.updateTemplate}, route{"DELETE", a.deleteTemplate})
+	registerCar("/templates/{id}/confirm", route{"POST", a.confirmRecurringTemplate})
+	registerCar("/templates/{id}/skip", route{"POST", a.skipRecurringTemplate})
+	registerCar("/automation-tokens", route{"GET", a.automationTokens}, route{"POST", a.issueAutomationToken})
+	registerCar("/automation-tokens/{id}", route{"DELETE", a.revokeAutomationToken})
+	registerCar("/inbound-email", route{"GET", a.inboundEmailStatus}, route{"POST", a.issueInboundEmailAddress}, route{"DELETE", a.revokeInboundEmailAddress})
+	registerCar("/inbound-email/drafts/{id}/confirm", route{"POST", a.confirmInboundEmailDraft})
+	registerCar("/inbound-email/drafts/{id}", route{"DELETE", a.dismissInboundEmailDraft})
+	hooksMux := http.NewServeMux()
+	register(hooksMux, prefix+"/hooks/fuel", route{"POST", a.withAutomationScope(domain.AutomationFuel, a.hookFuel)})
+	register(hooksMux, prefix+"/hooks/odometer", route{"POST", a.withAutomationScope(domain.AutomationOdometer, a.hookOdometer)})
+	register(hooksMux, prefix+"/hooks/watch/parse", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchParse)})
+	register(hooksMux, prefix+"/hooks/watch/pending", route{"GET", a.withAutomationScope(domain.AutomationWatch, a.hookWatchPending)})
+	register(hooksMux, prefix+"/hooks/watch/prepare", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchPrepare)})
+	register(hooksMux, prefix+"/hooks/watch/confirm", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchConfirm)})
+	register(hooksMux, prefix+"/hooks/watch/close", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchClose)})
+	register(hooksMux, prefix+"/hooks/inbound-email", route{"POST", a.hookInboundEmail})
+	hooksHandler := protectAutomationHook(hooksMux)
+	opsMux := http.NewServeMux()
+	register(opsMux, prefix+"/health/deep", route{"GET", a.deepHealth})
+	register(opsMux, prefix+"/metrics", route{"GET", a.metricsHandler})
+	opsHandler := a.protectOps(opsMux)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		sendError(w, http.StatusNotFound, "not_found", "Маршрут не найден.", "")
+	})
+
+	authService.Sessions.ErrorFunc = internalError
+	protection := http.NewCrossOriginProtection()
+	protection.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sendError(w, http.StatusForbidden, "forbidden_origin", "Запрос с этого источника запрещён.", "")
+	}))
+	protected := protection.Handler(mux)
+	public := http.NewServeMux()
+	dossier := a.publicDossier(config.PublicURL)
+	public.HandleFunc("GET /v/{$}", dossierEntry)
+	register(public, prefix+"/dossier", route{"GET", dossier})
+	public.HandleFunc("GET /sto/{$}", stoEntry)
+	public.HandleFunc("GET /cal/{file}", a.publicCalendarFeed)
+	register(public, prefix+"/sto-share", route{"GET", a.publicStoLink(config.PublicURL)})
+	register(public, prefix+"/sto-share/media/{symptomId}", route{"GET", a.publicStoMedia})
+	register(public, prefix+"/history-transfers/preview", route{"POST", a.previewHistoryTransfer})
+	register(public, prefix+"/mcp/cover", route{"POST", a.uploadMCPCover})
+	register(public, prefix+"/mcp/attachments", route{"POST", a.uploadMCPAttachment})
+	register(public, prefix+"/mcp/attachments/preview/{token}", route{"GET", a.previewMCPAttachment})
+	register(public, prefix+"/client-errors", route{"POST", a.reportClientError})
+	publicHandler := protection.Handler(public)
+	withSession := authService.Sessions.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := authService.CheckSession(r.Context()); err != nil {
+			internalError(w, r, err)
+			return
+		}
+		source := "web"
+		if authService.IsMiniAppSession(r.Context()) {
+			source = "miniapp"
+		}
+		r = r.WithContext(store.WithAnalyticsSource(r.Context(), source))
+		if !strings.HasPrefix(r.URL.Path, prefix+"/auth/") && authService.UserID(r.Context()) == 0 {
+			telegramID, _ := authService.PendingTransfer(r.Context())
+			if telegramID == 0 || r.Method != http.MethodPost || r.URL.Path != prefix+"/history-transfers/accept" {
+				sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите, чтобы открыть гараж.", "")
+				return
+			}
+		}
+		if !a.allowRequest(w, r) {
+			return
+		}
+		protected.ServeHTTP(w, r)
+	}))
+
+	webPolicy := frontendPolicy(config.AssetsBaseURL)
+	return a.withObservability(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		publicSto := strings.HasPrefix(r.URL.Path, "/sto/") || r.URL.Path == prefix+"/sto-share" || strings.HasPrefix(r.URL.Path, prefix+"/sto-share/media/")
+		publicCalendar := strings.HasPrefix(r.URL.Path, "/cal/")
+		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || r.URL.Path == prefix+"/history-transfers/preview" {
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
+			publicHandler.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/assets/bmw-covers/") {
+			a.serveCover(w, r)
+			return
+		}
+		oauthEndpoint := strings.HasPrefix(r.URL.Path, "/.well-known/oauth-") || strings.HasPrefix(r.URL.Path, prefix+"/oauth/")
+		if (oauthEndpoint || r.URL.Path == authorizePath) && !garagemcp.SecureTransport(r) {
+			http.Error(w, "OAuth requires HTTPS or a loopback proxy", http.StatusForbidden)
+			return
+		}
+		if oauthEndpoint {
+			if oauth.issuer == "" {
+				http.NotFound(w, r)
+				return
+			}
+			oauthPublic.ServeHTTP(w, r)
+			return
+		}
+		if r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Cache-Control", "no-store")
+			if r.URL.Path == prefix+"/health/deep" || r.URL.Path == prefix+"/metrics" {
+				opsHandler.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == prefix+"/client-errors" || r.URL.Path == prefix+"/mcp/cover" ||
+				r.URL.Path == prefix+"/mcp/attachments" || strings.HasPrefix(r.URL.Path, prefix+"/mcp/attachments/preview/") {
+				publicHandler.ServeHTTP(w, r)
+				return
+			}
+			// Route the subscription API aliases through the same session, CSRF
+			// and write protections as their versioned counterparts.
+			switch r.URL.Path {
+			case "/api/me", "/api/access/recheck", "/api/invites":
+				r = r.Clone(r.Context())
+				r.URL.Path = prefix + strings.TrimPrefix(r.URL.Path, "/api")
+				r.URL.RawPath = ""
+			}
+			if r.URL.Path == prefix+"/mcp" {
+				mcpHandler.ServeHTTP(w, r)
+				return
+			}
+			if isAutomationHookPath(r.URL.Path) {
+				hooksHandler.ServeHTTP(w, r)
+				return
+			}
+			if r.URL.Path == prefix+"/ready" || r.URL.Path == prefix+"/health" || r.URL.Path == prefix+"/access/subscribe" || r.URL.Path == prefix+"/info" || r.URL.Path == prefix+"/expenses/csv/example" {
+				mux.ServeHTTP(w, r)
+				return
+			}
+			withSession.ServeHTTP(w, r)
+			return
+		}
+		if serveCrawlerMetadata(w, r, config.WebDistDir, issuer) {
+			return
+		}
+		serveFrontend(w, r, config.WebDistDir, webPolicy)
+	}))
+}
+
+// Keep liveness independent of SQLite. Readiness reads a real table without exposing data.
+func (a *API) ready(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
+	defer cancel()
+	var exists int
+	if err := a.store.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM cars LIMIT 1)").Scan(&exists); err != nil {
+		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
+		return
+	}
+	sendJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func health(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Checkin-Garage-Scope", "account")
+	w.Header().Set("X-Checkin-Product-Analytics", "1")
+	sendJSON(w, http.StatusOK, struct {
+		Status string `json:"status"`
+	}{"ok"})
+}
+
+// Recheck the live checkout switch for previously opened pages. Never use a
+// redirect destination from a request or forward login/invitation parameters.
+func (a *API) subscribe(w http.ResponseWriter, r *http.Request) {
+	target := a.auth.Gate().TributeURL()
+	if target == "" {
+		target = "/?auth=access_unavailable"
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	http.Redirect(w, r, target, http.StatusFound)
+}
+
+type ShopLinksConfig struct {
+	KolesaDaromCPATemplate string `json:"kolesaDaromCpaTemplate,omitempty"`
+	PartsAppURL            string `json:"partsAppUrl,omitempty"`
+}
+
+type SessionResponse struct {
+	auth.Session
+	Features            ModuleFeatures   `json:"features"`
+	ShopLinks           *ShopLinksConfig `json:"shopLinks,omitempty"`
+	AIInsightsAvailable bool             `json:"aiInsightsAvailable,omitempty"`
+}
+
+func (a *API) session(w http.ResponseWriter, r *http.Request) {
+	session, err := a.auth.Session(r.Context())
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	response := SessionResponse{Session: session, Features: a.features}
+	if session.Authenticated && session.User != nil {
+		response.AIInsightsAvailable = session.User.Access.Tier == domain.TierClub && a.ai.HasAssistant()
+		if a.shopLinks != (ShopLinksConfig{}) {
+			response.ShopLinks = &a.shopLinks
+		}
+		source := "web"
+		if a.auth.IsMiniAppSession(r.Context()) {
+			source = "miniapp"
+		}
+		ctx := store.WithAnalyticsSource(r.Context(), source)
+		now := time.Now()
+		if err := a.store.RecordAnalyticsActivity(ctx, session.User.ID, now); err != nil {
+			slog.Error("record web analytics activity", "error", err)
+		}
+		a.store.RecordRetentionInteraction(ctx, session.User.ID, 0, store.RetentionSessionActive, "", "", now)
+	}
+	sendJSON(w, http.StatusOK, response)
+}
+
+func (a *API) devLogin(w http.ResponseWriter, r *http.Request) {
+	if !a.auth.DevEnabled() {
+		sendError(w, http.StatusNotFound, "not_found", "Маршрут не найден.", "")
+		return
+	}
+	var input struct {
+		TelegramID  *int64 `json:"telegramId"`
+		DisplayName string `json:"displayName"`
+	}
+	if r.Body != http.NoBody && r.ContentLength != 0 && !decodeJSON(w, r, &input) {
+		return
+	}
+	var telegramID int64
+	if input.TelegramID != nil {
+		telegramID = *input.TelegramID
+		if telegramID <= 0 {
+			sendError(w, http.StatusBadRequest, "validation_error", "Укажите положительный Telegram ID.", "telegramId")
+			return
+		}
+	}
+	if err := a.auth.DevLogin(r.Context(), telegramID, input.DisplayName); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	a.session(w, r)
+}
+
+func skipsActorWriteGate(r *http.Request) bool {
+	path := r.URL.Path
+	if strings.HasPrefix(path, prefix+"/cars/") {
+		return true
+	}
+	if r.Method == http.MethodPost && (path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events") {
+		return true
+	}
+	if r.Method == http.MethodPut && path == prefix+"/onboarding/tour" {
+		return true
+	}
+	if r.Method == http.MethodDelete && (strings.HasPrefix(path, prefix+"/family/invites/") ||
+		strings.HasPrefix(path, prefix+"/settings/mcp-tokens/") || path == prefix+"/calendar/feed") {
+		return true
+	}
+	return false
+}
+
+func (a *API) allowRequest(w http.ResponseWriter, r *http.Request) bool {
+	userID := a.auth.UserID(r.Context())
+	if userID == 0 {
+		return true
+	}
+	if r.URL.Path == prefix+"/access/recheck" || r.URL.Path == prefix+"/auth/access/refresh" || r.URL.Path == prefix+"/auth/logout" || r.URL.Path == prefix+"/auth/logout-all" {
+		return true
+	}
+	if needsFreshLogin(r) && !a.auth.Fresh(r.Context()) {
+		sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново через Telegram. В мини-приложении закройте окно и откройте его из меню бота.", "")
+		return false
+	}
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || strings.HasPrefix(r.URL.Path, prefix+"/auth/") || skipsActorWriteGate(r) {
+		if gate := a.auth.Gate(); gate != nil {
+			if err := gate.EnsureFresh(r.Context(), userID); err != nil {
+				internalError(w, r, err)
+				return false
+			}
+		}
+		return true
+	}
+	if err := a.ensureWritable(r.Context(), userID); err != nil {
+		handleError(w, r, err)
+		return false
+	}
+	return true
+}
+
+func (a *API) ensureWritable(ctx context.Context, userID domain.UserID) error {
+	if gate := a.auth.Gate(); gate != nil {
+		if err := gate.EnsureFresh(ctx, userID); err != nil {
+			return err
+		}
+	}
+	user, err := a.store.User(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !user.Access.AllowsWrite() {
+		return domain.ErrAccessReadOnly
+	}
+	return nil
+}
+
+func (a *API) refreshAccess(w http.ResponseWriter, r *http.Request) {
+	userID := a.auth.UserID(r.Context())
+	if userID == 0 {
+		sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите, чтобы проверить доступ.", "")
+		return
+	}
+	gate := a.auth.Gate()
+	if gate == nil {
+		a.session(w, r)
+		return
+	}
+	err := gate.Refresh(r.Context(), userID)
+	if errors.Is(err, access.ErrRefreshLimited) {
+		w.Header().Set("Retry-After", "10")
+		sendError(w, http.StatusTooManyRequests, "access_refresh_limited", "Проверка уже выполнялась. Подождите несколько секунд и попробуйте ещё раз.", "")
+		return
+	}
+	if errors.Is(err, access.ErrMembershipUnavailable) {
+		a.authError(w, r, err)
+		return
+	}
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	a.session(w, r)
+}
+
+func needsFreshLogin(r *http.Request) bool {
+	path := r.URL.Path
+	if r.Method == http.MethodGet {
+		return strings.HasSuffix(path, "/expenses/csv/export") || strings.HasSuffix(path, "/expenses/export/all")
+	}
+	if strings.HasPrefix(path, prefix+"/admin/") && r.Method != http.MethodHead {
+		return true
+	}
+	if r.Method != http.MethodPost {
+		return false
+	}
+	switch path {
+	case prefix + "/invites", prefix + "/settings/mcp-tokens", prefix + "/history-transfers/accept", prefix + "/calendar/feed":
+		return true
+	}
+	return strings.HasSuffix(path, "/family/invites") || strings.HasSuffix(path, "/service-book/share") ||
+		strings.HasSuffix(path, "/service-book/transfer") || strings.HasSuffix(path, "/sto-link") ||
+		strings.HasSuffix(path, "/automation-tokens") || strings.HasSuffix(path, "/inbound-email")
+}
+
+func (a *API) logoutAll(w http.ResponseWriter, r *http.Request) {
+	if err := a.auth.LogoutAll(r.Context()); err != nil {
+		if errors.Is(err, auth.ErrInvalidLogin) {
+			sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите в аккаунт.", "")
+			return
+		}
+		internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) logout(w http.ResponseWriter, r *http.Request) {
+	if err := a.auth.Sessions.Destroy(r.Context()); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
+	location, err := a.auth.StartTelegram(r.Context())
+	if err != nil {
+		a.authError(w, r, err)
+		return
+	}
+	launch, values := make(url.Values), r.URL.Query()
+	if values.Get("transfer") == "1" {
+		launch.Set("transfer", "1")
+	}
+	for _, key := range []string{"car", "tab", "item", "expense", "symptoms", "action", "bank", "month"} {
+		if value := values.Get(key); value != "" {
+			launch.Set(key, value)
+		}
+	}
+	if ref := values.Get("notification"); retentionRef.MatchString(ref) {
+		launch.Set("notification", ref)
+	}
+	if !launch.Has("transfer") && len(values["admin"]) == 1 {
+		switch section := values.Get("admin"); section {
+		case "users", "invites", "analytics", "ops":
+			launch = url.Values{"admin": {section}}
+		}
+	}
+	a.auth.Sessions.Put(r.Context(), "oidc.launchQuery", launch.Encode())
+	http.Redirect(w, r, location, http.StatusFound)
+}
+
+func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	launch := url.URL{Path: "/", RawQuery: a.auth.Sessions.GetString(r.Context(), "oidc.launchQuery")}
+	// Only the section saved before leaving for Telegram can choose the return page.
+	if section := launch.Query().Get("admin"); section != "" {
+		launch = url.URL{Path: "/admin"}
+		if section != "users" {
+			launch.Path += "/" + section
+		}
+	}
+	mcpRequest := a.auth.Sessions.GetString(r.Context(), "oidc.mcp")
+	err := a.auth.FinishTelegram(r.Context(), query.Get("state"), query.Get("code"), launch.Query().Get("transfer") == "1")
+	switch {
+	case err == nil:
+		a.auth.Sessions.Remove(r.Context(), "oidc.launchQuery")
+		if launch.Query().Get("mcp") == "1" && mcpRequest != "" {
+			a.auth.Sessions.Put(r.Context(), "mcp.resume", mcpRequest)
+			launch = url.URL{Path: authorizePath}
+		}
+	case errors.Is(err, store.ErrBetaClosed), errors.Is(err, access.ErrAccessRequired),
+		errors.Is(err, access.ErrMembershipUnavailable), errors.Is(err, auth.ErrInvalidLogin):
+		result := "invalid_login"
+		switch {
+		case errors.Is(err, access.ErrAccessRequired):
+			result = "access_required"
+		case errors.Is(err, access.ErrMembershipUnavailable):
+			result = "access_unavailable"
+		case errors.Is(err, store.ErrBetaClosed):
+			result = "closed_beta"
+		}
+		values := launch.Query()
+		values.Set("auth", result)
+		launch.RawQuery = values.Encode()
+	default:
+		a.authError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, launch.String(), http.StatusFound)
+}
+
+func (a *API) telegramMiniApp(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		InitData string `json:"initData"`
+		Transfer bool   `json:"transfer"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if strings.TrimSpace(input.InitData) == "" {
+		sendError(w, http.StatusBadRequest, "invalid_login", "Отсутствуют данные запуска Telegram.", "initData")
+		return
+	}
+	if err := a.auth.FinishMiniApp(r.Context(), input.InitData, input.Transfer); err != nil {
+		a.authError(w, r, err)
+		return
+	}
+	a.session(w, r)
+}
+
+func (a *API) authError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, auth.ErrUnavailable):
+		sendError(w, http.StatusServiceUnavailable, "oidc_unavailable", "Вход через Telegram сейчас недоступен. Попробуйте ещё раз через минуту.", "")
+	case errors.Is(err, auth.ErrInvalidLogin):
+		sendError(w, http.StatusBadRequest, "invalid_login", "Ссылка входа устарела. Начните вход через Telegram заново.", "")
+	case errors.Is(err, auth.ErrMiniAppUnavailable):
+		sendError(w, http.StatusServiceUnavailable, "miniapp_unavailable", "Вход из Telegram сейчас недоступен. Попробуйте ещё раз через минуту.", "")
+	case errors.Is(err, auth.ErrExpiredInitData):
+		sendError(w, http.StatusUnauthorized, "init_data_expired", "Данные входа Telegram устарели. Откройте приложение из меню бота заново.", "")
+	case errors.Is(err, auth.ErrInvalidInitData):
+		sendError(w, http.StatusUnauthorized, "invalid_init_data", "Не удалось проверить данные Telegram. Откройте приложение из меню бота заново.", "")
+	case errors.Is(err, store.ErrBetaClosed):
+		sendError(w, http.StatusForbidden, "closed_beta", store.BetaClosedMessage, "")
+	case errors.Is(err, access.ErrAccessRequired):
+		sendAccessRequired(w, a.auth.Gate())
+	case errors.Is(err, access.ErrMembershipUnavailable):
+		sendError(w, http.StatusServiceUnavailable, "access_unavailable", "Не удалось проверить участие в клубе. Попробуйте ещё раз через минуту.", "")
+	default:
+		internalError(w, r, err)
+	}
+}
+
+func sendAccessRequired(w http.ResponseWriter, gate *access.Gate) {
+	tributeURL := ""
+	if gate != nil {
+		tributeURL = gate.TributeURL()
+	}
+	sendJSON(w, http.StatusForbidden, map[string]any{
+		"error": map[string]string{
+			"code": "access_required", "message": "Вступите в закрытый канал обновлений или воспользуйтесь приглашением.",
+			"tributeUrl": tributeURL,
+		},
+		"access": map[string]any{"role": "no_access", "read_only": true, "max_cars": 0, "invites_left": 0, "subscribe_url": tributeURL},
+	})
+}
+
+func handleError(w http.ResponseWriter, r *http.Request, err error) {
+	var validation *domain.ValidationError
+	switch {
+	case errors.As(err, &validation):
+		sendError(w, http.StatusBadRequest, "validation_error", validation.Message, validation.Field)
+	case errors.Is(err, store.ErrNotFound):
+		sendError(w, http.StatusNotFound, "not_found", "Запись не найдена.", "")
+	case errors.Is(err, domain.ErrAccessReadOnly):
+		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку и вступите в закрытый канал, чтобы снова менять данные.", "")
+	case errors.Is(err, store.ErrCarForbidden):
+		sendError(w, http.StatusForbidden, "forbidden", "Эту машину может менять только владелец гаража.", "")
+	case errors.Is(err, store.ErrRecordForbidden):
+		sendError(w, http.StatusForbidden, "forbidden", "Можно изменять и удалять только свои записи.", "")
+	case errors.Is(err, store.ErrFamilyForbidden):
+		sendError(w, http.StatusForbidden, "forbidden", "Семейный доступ настраивает владелец гаража.", "")
+	case errors.Is(err, store.ErrFamilyLimit):
+		sendError(w, http.StatusConflict, "family_limit", "В семье уже три участника. Отзовите приглашение или исключите кого-то, чтобы пригласить ещё.", "")
+	case errors.Is(err, store.ErrInviteRevoked):
+		sendError(w, http.StatusConflict, "invite_revoked", "Это приглашение отозвано.", "")
+	case errors.Is(err, store.ErrInviteRedeemed):
+		sendError(w, http.StatusConflict, "invite_redeemed", "Приглашение уже принято.", "")
+	case errors.Is(err, store.ErrInviteInvalid):
+		sendError(w, http.StatusBadRequest, "invite_invalid", "Приглашение недействительно или уже использовано.", "")
+	case errors.Is(err, store.ErrInvitesUnavailable):
+		sendError(w, http.StatusServiceUnavailable, "invites_unavailable", "Приглашения через бота недоступны.", "")
+	case errors.Is(err, store.ErrCarLimit):
+		sendError(w, http.StatusForbidden, "car_limit_reached", "Достигнут лимит активных машин. Освободите место в гараже, чтобы продолжить.", "")
+	case errors.Is(err, store.ErrHistoryEmpty):
+		sendError(w, http.StatusConflict, "history_empty", "У машины пока нет технической истории для передачи.", "")
+	case errors.Is(err, store.ErrHistoryTransferred):
+		sendError(w, http.StatusConflict, "history_transferred", "Покупатель уже принял историю этой машины.", "")
+	case errors.Is(err, store.ErrOnboardingClosed):
+		sendError(w, http.StatusConflict, "onboarding_closed", "Настройка уже завершена или машина в архиве. Обновите страницу.", "")
+	case errors.Is(err, store.ErrCarNotArchived):
+		sendError(w, http.StatusConflict, "car_not_archived", "Перед удалением отправьте машину в архив.", "")
+	case errors.Is(err, store.ErrCheatSheetConflict):
+		sendError(w, http.StatusConflict, "cheat_sheet_conflict", "Шпаргалка была изменена в другой вкладке. Обновите данные перед сохранением.", "")
+	case errors.Is(err, pilot.ErrConflict):
+		sendError(w, http.StatusConflict, "pilot_conflict", "Условия заявки изменились. Обновите предложения и проверьте остатки.", "")
+	case errors.Is(err, store.ErrAlreadyResolved):
+		sendError(w, http.StatusConflict, "already_resolved", "Проблема уже закрыта.", "")
+	case errors.Is(err, store.ErrWorkOrderConflict):
+		sendError(w, http.StatusConflict, "work_order_conflict", "Платёж изменился или визит уже подтверждён. Обновите данные и проверьте наряд.", "")
+	case errors.Is(err, store.ErrRetrofitConflict):
+		sendError(w, http.StatusConflict, "retrofit_conflict", "Проект уже изменился. Откройте свежую версию и проверьте план.", "version")
+	case errors.Is(err, store.ErrRetrofitExpenseTaken):
+		sendError(w, http.StatusConflict, "retrofit_expense_taken", "Один из расходов уже добавлен в другой проект. Проверьте выбранные расходы.", "expenseIds")
+	case errors.Is(err, store.ErrTripSplitConflict):
+		sendError(w, http.StatusConflict, "trip_split_conflict", "Изменились расходы или состав участников. Обновите расчёт.", "revision")
+	case errors.Is(err, store.ErrCSVChanged):
+		sendError(w, http.StatusConflict, "csv_changed", "Файл или журнал изменились с момента проверки. Проверьте таблицу ещё раз.", "token")
+	case errors.Is(err, store.ErrTripConflict):
+		sendError(w, http.StatusConflict, "trip_conflict", "Поездка уже начата или завершена. Обновите список поездок.", "")
+	case errors.Is(err, store.ErrTemplateOccurrenceUnavailable):
+		sendError(w, http.StatusConflict, "template_occurrence_unavailable", "Этот платёж уже обработан или срок ещё не наступил.", "dueDate")
+	case errors.Is(err, store.ErrIdempotencyConflict):
+		sendError(w, http.StatusBadRequest, "validation_error", "Ключ уже использован для другой операции.", "Idempotency-Key")
+	case errors.Is(err, store.ErrInboundDraftClosed):
+		sendError(w, http.StatusConflict, "draft_closed", "Этот черновик чека уже обработан или скрыт.", "")
+	case errors.Is(err, reminders.ErrUnavailable):
+		sendError(w, http.StatusServiceUnavailable, "bot_unavailable", "Бот для напоминаний не настроен.", "")
+	default:
+		internalError(w, r, err)
+	}
+}
+
+func internalError(w http.ResponseWriter, r *http.Request, err error) {
+	reqID := ops.RequestID(r.Context())
+	route := r.Pattern
+	if route == "" {
+		route = ops.RouteGroup(r.URL.Path)
+	}
+	code := ops.ErrorCode(err, "http_5xx")
+	slog.Error("request failed", "requestId", reqID, "route", route, "code", code)
+	if tracker := errorTrackerFromContext(r.Context()); tracker != nil {
+		_, _ = tracker.Capture(r.Context(), ops.ErrorEvent{
+			Source: "server_http", Code: code, Route: route,
+		})
+	}
+	sendError(w, http.StatusInternalServerError, "internal_error", "Не удалось выполнить действие. Попробуйте ещё раз — введённые данные сохранятся.", "")
+}

@@ -1,0 +1,21 @@
+.recurrence-notice {
+  border-inline-start: 3px solid var(--tint);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--fill);
+  color: var(--label);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.recurrence-notice ul {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding-inline-start: 1.15em;
+}
+
+.recurrence-notice li span {
+  display: block;
+}

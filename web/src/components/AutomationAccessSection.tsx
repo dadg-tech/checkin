@@ -1,0 +1,227 @@
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import type { AutomationToken, AutomationTokenScope, CarOption, CreateAutomationTokenResponse } from "@shared/types";
+import { createCarApi, getErrorMessage } from "../lib/api.ts";
+import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
+import { ChevronRightIcon } from "./Icons.tsx";
+import { ActiveTokensList, CopyField, type TokenAction, type TokenListState } from "./TokenControls.tsx";
+
+const integrations = {
+  fuel: {
+    name: "Команда iOS", access: "Только заправки",
+    file: "/checkin-fuel.shortcut", filename: "Чек-ин Заправка.shortcut",
+    download: "Добавить команду iOS", issue: "Создать ключ для заправок",
+  },
+  watch: {
+    name: "Apple Watch", access: "Расходы, заправки, пробег и симптомы",
+    file: "/checkin-watch.shortcut", filename: "Записать в Чек-ин.shortcut",
+    download: "Скачать «Записать в Чек-ин»", issue: "Создать ключ для Apple Watch",
+  },
+  odometer: {
+    name: "Home Assistant", access: "Только пробег",
+    file: "/checkin-odometer.yaml", filename: "checkin-odometer.yaml",
+    download: "Скачать настройку Home Assistant", issue: "Создать ключ для пробега",
+  },
+} as const satisfies Record<AutomationTokenScope, {
+  name: string; access: string; file: string; filename: string; download: string; issue: string;
+}>;
+
+const integrationScopes = ["fuel", "watch", "odometer"] as const;
+
+interface Props {
+  car: CarOption;
+  isOnline: boolean;
+  readOnly: boolean;
+}
+
+export function AutomationAccessSection(props: Props) {
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (expanded) sectionRef.current?.scrollIntoView({ block: "start" });
+  }, [expanded]);
+
+  if (props.car.accessRole !== "owner") return null;
+
+  return (
+    <section ref={sectionRef} className="form-group" aria-label="Быстрые команды и умный дом">
+      <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
+        aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
+        Быстрые команды и умный дом
+        <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+      </button>
+      <div id={panelId} hidden={!expanded}>
+        {expanded && <AutomationTokenPanel key={props.car.id} {...props} />}
+      </div>
+    </section>
+  );
+}
+
+function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
+  const carApi = useMemo(() => createCarApi(car.id), [car.id]);
+  const [scope, setScope] = useState<AutomationTokenScope>("fuel");
+  const [list, setList] = useState<TokenListState<AutomationToken>>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [issued, setIssued] = useState<CreateAutomationTokenResponse | null>(null);
+  const [action, setAction] = useState<TokenAction | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+  const issuedRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const config = integrations[scope];
+  const fuel = scope === "fuel";
+  const endpoint = new URL(`/api/v1/hooks/${scope}`, window.location.origin).href;
+  const items = list && "items" in list ? list.items : null;
+
+  useEffect(() => {
+    if (!isOnline) return;
+    const controller = new AbortController();
+    setList(null);
+    void carApi.getAutomationTokens(controller.signal).then(
+      (response) => { if (!controller.signal.aborted) setList(response); },
+      (err) => { if (!controller.signal.aborted) setList({ error: getErrorMessage(err) }); },
+    );
+    return () => controller.abort();
+  }, [carApi, attempt, isOnline]);
+
+  useEffect(() => {
+    if (issued) issuedRef.current?.scrollIntoView({ block: "nearest" });
+  }, [issued]);
+
+  function select(next: AutomationTokenScope) {
+    if (scope === next || action) return;
+    setIssued(null);
+    setNotice("");
+    setError("");
+    setScope(next);
+  }
+
+  async function issue(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (readOnly || !isOnline || !items || action) return;
+    const name = nameRef.current?.value.trim();
+    if (!name) {
+      setError("Введите название подключения.");
+      nameRef.current?.focus();
+      return;
+    }
+    setError("");
+    setNotice("");
+    setAction({ kind: "issue" });
+    try {
+      const created = await carApi.createAutomationToken({ name, scope });
+      setIssued(created);
+      setList({ items: [created.item, ...items] });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setAction(null);
+    }
+  }
+
+  async function revoke(item: AutomationToken) {
+    if (!isOnline || !items || action?.kind !== "confirm" || action.id !== item.id) return;
+    setError("");
+    setNotice("");
+    setAction({ kind: "revoke", id: item.id });
+    try {
+      await carApi.deleteAutomationToken(item.id);
+      if (issued?.item.id === item.id) setIssued(null);
+      setList({ items: items.filter(({ id }) => id !== item.id) });
+      setAction(null);
+      setNotice(`Подключение «${item.name}» отключено`);
+      headingRef.current?.focus();
+    } catch (err) {
+      setError(getErrorMessage(err));
+      setAction({ kind: "confirm", id: item.id });
+    }
+  }
+
+  return (
+    <div className="mcp-panel automation-panel">
+      <div className="mini-seg automation-choice" role="group" aria-label="Способ записи">
+        {integrationScopes.map((option) => (
+          <button key={option} type="button" aria-pressed={scope === option} disabled={!!action}
+            onClick={() => select(option)}>{integrations[option].name}</button>
+        ))}
+      </div>
+      <p><strong dir="auto">{car.name}</strong> · {config.access} · 90 дней</p>
+      {!isOnline && <p role="status">Нет интернета. Управлять подключениями можно только в сети.</p>}
+      {readOnly ? <p>Автоматическая запись приостановлена, пока доступ не восстановлен.</p> : fuel ? (
+        <p>Создайте ключ и скопируйте настройку. При добавлении команды вставьте её один раз. На АЗС останется ввести литры, сумму и пробег.</p>
+      ) : scope === "watch" ? (
+        <p>Создайте ключ и скопируйте настройку. Вставьте её один раз при добавлении команды на iPhone.</p>
+      ) : (
+        <>
+          <p>Создайте ключ, скачайте готовый файл настройки для Home Assistant и укажите свой датчик пробега в километрах.</p>
+          <details>
+            <summary>Настройка Home Assistant вручную</summary>
+            <p>Замените <code>sensor.car_odometer</code> в файле настройки на свой датчик пробега и сохраните адрес с ключом в <code>secrets.yaml</code>.</p>
+            <CopyField label="Адрес для передачи пробега" value={endpoint} onFeedback={setNotice} />
+          </details>
+        </>
+      )}
+      {issued ? (
+        <div className="mcp-issued" ref={issuedRef}>
+          <p>Скопируйте настройку сейчас. После закрытия или переключения ключ скроется.</p>
+          {fuel ? (
+            <>
+              <CopyField label="Настройка для команды iOS" value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
+              <details>
+                <summary>Для своего приложения</summary>
+                <CopyField label="Адрес для передачи заправок" value={endpoint} onFeedback={setNotice} />
+                <CopyField label="Ключ доступа" value={issued.token} onFeedback={setNotice} />
+              </details>
+            </>
+          ) : scope === "watch" ? (
+            <CopyField label="Настройка для Apple Watch" value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
+          ) : (
+            <>
+              <CopyField label="Ключ пробега" value={issued.token} onFeedback={setNotice} />
+              <p>Запишите адрес в <code>checkin_odometer_url</code>, а ключ с префиксом <code>Bearer </code> в <code>checkin_odometer_auth</code>.</p>
+            </>
+          )}
+        </div>
+      ) : !readOnly && (
+        <form className="mcp-form" onSubmit={(event) => void issue(event)}>
+          <label>Название подключения
+            <input key={scope} ref={nameRef} type="text" defaultValue={config.name} maxLength={80}
+              autoComplete="off" disabled={action?.kind === "issue"} />
+          </label>
+          <button type="submit" className="odo-save-btn" disabled={!isOnline || !items || !!action}>
+            {action?.kind === "issue" ? "Создаём…" : config.issue}
+          </button>
+        </form>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {error && <div role="alert" className="sheet-error-box">{error}</div>}
+      <a className="automation-download" href={config.file} download={config.filename}
+        onClick={(event) => {
+          const telegram = getTelegramWebApp();
+          if (isTelegramMiniApp() && telegram?.openLink) {
+            telegram.openLink(event.currentTarget.href);
+            event.preventDefault();
+          }
+        }}>
+        {config.download}
+        <span aria-hidden="true">v1</span>
+      </a>
+      {fuel && <p>Откройте файл в «Командах». Обновления устанавливаются вручную.</p>}
+      {scope === "watch" && <p>Откройте файл в «Командах» на iPhone. В сведениях включите «Показывать на Apple Watch» и выберите команду в расширении циферблата.</p>}
+      <h3 ref={headingRef} tabIndex={-1}>Активные подключения</h3>
+      {(list || isOnline) && <ActiveTokensList
+        connections
+        list={list}
+        action={action}
+        isOnline={isOnline}
+        onRetry={() => setAttempt((n) => n + 1)}
+        onConfirmStart={(id) => { setError(""); setAction({ kind: "confirm", id }); }}
+        onConfirmCancel={() => { setAction(null); setError(""); }}
+        onRevoke={(item) => void revoke(item)}
+        getConfirmText={(item) => `Отключить «${item.name}»? Запись с этим ключом перестанет работать.`}
+        renderBadge={(item) => <p>{integrations[item.scope].access}</p>}
+      />}
+    </div>
+  );
+}

@@ -1,0 +1,922 @@
+{
+  "family": "toyota",
+  "label": "Toyota / Lexus",
+  "brands": [
+    "Toyota",
+    "Тойота",
+    "Lexus",
+    "Лексус"
+  ],
+  "hints": [
+    "Camry",
+    "XV50",
+    "XV55",
+    "XV70",
+    "RAV4",
+    "XA40",
+    "XA50",
+    "Highlander",
+    "XU50",
+    "XU70",
+    "Prado",
+    "Land Cruiser",
+    "LC200",
+    "LC300",
+    "RX300",
+    "RX350",
+    "NX",
+    "ES",
+    "GX460",
+    "LX570",
+    "2AR-FE",
+    "A25A-FKS",
+    "2GR-FE",
+    "2GR-FKS",
+    "1UR-FE",
+    "3UR-FE",
+    "1GD-FTV"
+  ],
+  "generations": [
+    {
+      "code": "camry-xv50",
+      "brand": "Toyota",
+      "model": "Camry",
+      "aliases": ["XV50", "Camry 50", "50"],
+      "since": 2011,
+      "until": 2014,
+      "platform": "XV50"
+    },
+    {
+      "code": "camry-xv55",
+      "brand": "Toyota",
+      "model": "Camry",
+      "aliases": ["XV55", "Camry 55", "55"],
+      "since": 2014,
+      "until": 2018,
+      "platform": "XV50"
+    },
+    {
+      "code": "camry-xv70",
+      "brand": "Toyota",
+      "model": "Camry",
+      "aliases": ["XV70", "Camry 70", "70"],
+      "since": 2018,
+      "until": 2025,
+      "platform": "GA-K"
+    },
+    {
+      "code": "rav4-xa40",
+      "brand": "Toyota",
+      "model": "RAV4",
+      "aliases": ["XA40", "RAV4 40", "40"],
+      "since": 2012,
+      "until": 2018,
+      "platform": "XA40"
+    },
+    {
+      "code": "rav4-xa50",
+      "brand": "Toyota",
+      "model": "RAV4",
+      "aliases": ["XA50", "RAV4 50", "50"],
+      "since": 2018,
+      "until": 2025,
+      "platform": "GA-K"
+    },
+    {
+      "code": "highlander-xu50",
+      "brand": "Toyota",
+      "model": "Highlander",
+      "aliases": ["XU50", "Highlander 50"],
+      "since": 2013,
+      "until": 2020,
+      "platform": "XU50"
+    },
+    {
+      "code": "highlander-xu70",
+      "brand": "Toyota",
+      "model": "Highlander",
+      "aliases": ["XU70", "Highlander 70"],
+      "since": 2019,
+      "until": 2025,
+      "platform": "GA-K"
+    },
+    {
+      "code": "land-cruiser-prado-150",
+      "brand": "Toyota",
+      "model": "Land Cruiser Prado",
+      "aliases": ["Prado 150", "Прадо 150", "LC Prado 150", "150"],
+      "since": 2009,
+      "until": 2023,
+      "platform": "J150"
+    },
+    {
+      "code": "land-cruiser-200",
+      "brand": "Toyota",
+      "model": "Land Cruiser",
+      "aliases": ["LC200", "Land Cruiser 200", "200"],
+      "since": 2007,
+      "until": 2021,
+      "platform": "J200"
+    },
+    {
+      "code": "land-cruiser-300",
+      "brand": "Toyota",
+      "model": "Land Cruiser",
+      "aliases": ["LC300", "Land Cruiser 300", "300"],
+      "since": 2021,
+      "until": 2025,
+      "platform": "GA-F"
+    },
+    {
+      "code": "lexus-es-xv60",
+      "brand": "Lexus",
+      "model": "ES",
+      "aliases": ["ES250", "ES350", "ES 250", "ES 350"],
+      "since": 2012,
+      "until": 2018,
+      "platform": "XV60"
+    },
+    {
+      "code": "lexus-es-xz10",
+      "brand": "Lexus",
+      "model": "ES",
+      "aliases": ["ES200", "ES250", "ES300h", "ES350"],
+      "since": 2018,
+      "until": 2025,
+      "platform": "XZ10"
+    },
+    {
+      "code": "lexus-rx-al20",
+      "brand": "Lexus",
+      "model": "RX",
+      "aliases": ["RX300", "RX350", "RX450h", "RX 350"],
+      "since": 2015,
+      "until": 2022,
+      "platform": "AL20"
+    },
+    {
+      "code": "lexus-nx-az10",
+      "brand": "Lexus",
+      "model": "NX",
+      "aliases": ["NX200", "NX200t", "NX300", "NX300h"],
+      "since": 2014,
+      "until": 2021,
+      "platform": "AZ10"
+    },
+    {
+      "code": "lexus-nx-az20",
+      "brand": "Lexus",
+      "model": "NX",
+      "aliases": ["NX250", "NX350", "NX350h", "NX450h+"],
+      "since": 2021,
+      "until": 2025,
+      "platform": "GA-K"
+    },
+    {
+      "code": "lexus-gx460-j150",
+      "brand": "Lexus",
+      "model": "GX",
+      "aliases": ["GX460", "GX 460", "GX"],
+      "since": 2009,
+      "until": 2023,
+      "platform": "J150"
+    },
+    {
+      "code": "lexus-lx570-j200",
+      "brand": "Lexus",
+      "model": "LX",
+      "aliases": ["LX570", "LX 570", "LX"],
+      "since": 2007,
+      "until": 2021,
+      "platform": "J200"
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "2ar-fe",
+      "kind": "engine",
+      "label": "2.5 2AR-FE",
+      "aliases": ["2AR-FE", "2AR"],
+      "traits": ["general"]
+    },
+    {
+      "id": "a25a-fks",
+      "kind": "engine",
+      "label": "2.5 A25A-FKS Dynamic Force",
+      "aliases": ["A25A-FKS", "A25A"],
+      "traits": ["direct_injection"]
+    },
+    {
+      "id": "2gr-fe",
+      "kind": "engine",
+      "label": "3.5 2GR-FE V6",
+      "aliases": ["2GR-FE", "2GR"],
+      "traits": ["general"]
+    },
+    {
+      "id": "2gr-fks",
+      "kind": "engine",
+      "label": "3.5 2GR-FKS V6",
+      "aliases": ["2GR-FKS"],
+      "traits": ["direct_injection"]
+    },
+    {
+      "id": "1ur-fe",
+      "kind": "engine",
+      "label": "4.6 1UR-FE V8",
+      "aliases": ["1UR-FE", "1UR"],
+      "traits": ["general"]
+    },
+    {
+      "id": "3ur-fe",
+      "kind": "engine",
+      "label": "5.7 3UR-FE V8",
+      "aliases": ["3UR-FE", "3UR"],
+      "traits": ["general"]
+    },
+    {
+      "id": "1gd-ftv",
+      "kind": "engine",
+      "label": "2.8 D-4D 1GD-FTV",
+      "aliases": ["1GD-FTV", "1GD"],
+      "traits": ["diesel", "turbo"]
+    },
+    {
+      "id": "toyota-hybrid",
+      "kind": "hybrid",
+      "label": "Гибрид Toyota/Lexus: e-CVT и ВВБ",
+      "aliases": ["Hybrid", "e-CVT", "Гибрид"],
+      "traits": ["hybrid", "cvt"]
+    },
+    {
+      "id": "u660e",
+      "kind": "gearbox",
+      "label": "6AT U660E",
+      "aliases": ["U660E", "U660F"],
+      "traits": ["at"]
+    },
+    {
+      "id": "u760e",
+      "kind": "gearbox",
+      "label": "6AT U760E",
+      "aliases": ["U760E", "U760F"],
+      "traits": ["at"]
+    },
+    {
+      "id": "ua80e",
+      "kind": "gearbox",
+      "label": "8AT UA80E",
+      "aliases": ["UA80E"],
+      "traits": ["at"]
+    },
+    {
+      "id": "ub80e",
+      "kind": "gearbox",
+      "label": "8AT UB80E",
+      "aliases": ["UB80E"],
+      "traits": ["at"]
+    },
+    {
+      "id": "toyota-awd",
+      "kind": "drive",
+      "label": "Toyota AWD: муфта, раздатка и редукторы",
+      "aliases": ["AWD", "4WD", "Полный привод"],
+      "traits": ["awd"]
+    }
+  ],
+  "configs": [
+    {
+      "id": "camry-xv50-2ar-fe",
+      "brand": "Toyota",
+      "model": "Camry",
+      "generation": "camry-xv50",
+      "engine": "2ar-fe",
+      "gearbox": "u760e",
+      "traits": ["general", "at"],
+      "since": 2011,
+      "until": 2014
+    },
+    {
+      "id": "camry-xv50-2gr-fe",
+      "brand": "Toyota",
+      "model": "Camry",
+      "generation": "camry-xv50",
+      "engine": "2gr-fe",
+      "gearbox": "u660e",
+      "traits": ["general", "at"],
+      "since": 2011,
+      "until": 2014
+    },
+    {
+      "id": "camry-xv55-2ar-fe",
+      "brand": "Toyota",
+      "model": "Camry",
+      "generation": "camry-xv55",
+      "engine": "2ar-fe",
+      "gearbox": "u760e",
+      "traits": ["general", "at"],
+      "since": 2014,
+      "until": 2018
+    },
+    {
+      "id": "camry-xv55-2gr-fe",
+      "brand": "Toyota",
+      "model": "Camry",
+      "generation": "camry-xv55",
+      "engine": "2gr-fe",
+      "gearbox": "u660e",
+      "traits": ["general", "at"],
+      "since": 2014,
+      "until": 2018
+    },
+    {
+      "id": "camry-xv70-a25a-fks",
+      "brand": "Toyota",
+      "model": "Camry",
+      "generation": "camry-xv70",
+      "aliases": ["Camry 70 2.5"],
+      "engine": "a25a-fks",
+      "gearbox": "ub80e",
+      "traits": ["direct_injection", "at"],
+      "since": 2018,
+      "until": 2025
+    },
+    {
+      "id": "camry-xv70-2gr-fks",
+      "brand": "Toyota",
+      "model": "Camry",
+      "generation": "camry-xv70",
+      "aliases": ["Camry 70 3.5"],
+      "engine": "2gr-fks",
+      "gearbox": "ua80e",
+      "traits": ["direct_injection", "at"],
+      "since": 2018,
+      "until": 2025
+    },
+    {
+      "id": "rav4-xa40-2ar-fe-fwd",
+      "brand": "Toyota",
+      "model": "RAV4",
+      "generation": "rav4-xa40",
+      "engine": "2ar-fe",
+      "gearbox": "u760e",
+      "traits": ["general", "at"],
+      "since": 2012,
+      "until": 2018
+    },
+    {
+      "id": "rav4-xa40-2ar-fe-awd",
+      "brand": "Toyota",
+      "model": "RAV4",
+      "generation": "rav4-xa40",
+      "engine": "2ar-fe",
+      "gearbox": "u760e",
+      "drive": "toyota-awd",
+      "traits": ["general", "at", "awd"],
+      "since": 2012,
+      "until": 2018
+    },
+    {
+      "id": "rav4-xa50-a25a-fks-awd",
+      "brand": "Toyota",
+      "model": "RAV4",
+      "generation": "rav4-xa50",
+      "engine": "a25a-fks",
+      "gearbox": "ub80e",
+      "drive": "toyota-awd",
+      "traits": ["direct_injection", "at", "awd"],
+      "since": 2018,
+      "until": 2025
+    },
+    {
+      "id": "rav4-xa50-hybrid-awd",
+      "brand": "Toyota",
+      "model": "RAV4",
+      "generation": "rav4-xa50",
+      "aliases": ["RAV4 Hybrid"],
+      "gearbox": "toyota-hybrid",
+      "drive": "toyota-awd",
+      "traits": ["hybrid", "cvt", "awd"],
+      "since": 2019,
+      "until": 2025
+    },
+    {
+      "id": "highlander-xu50-2gr-fe-awd",
+      "brand": "Toyota",
+      "model": "Highlander",
+      "generation": "highlander-xu50",
+      "engine": "2gr-fe",
+      "gearbox": "u660e",
+      "drive": "toyota-awd",
+      "traits": ["general", "at", "awd"],
+      "since": 2014,
+      "until": 2020
+    },
+    {
+      "id": "highlander-xu70-2gr-fks-awd",
+      "brand": "Toyota",
+      "model": "Highlander",
+      "generation": "highlander-xu70",
+      "engine": "2gr-fks",
+      "gearbox": "ua80e",
+      "drive": "toyota-awd",
+      "traits": ["direct_injection", "at", "awd"],
+      "since": 2019,
+      "until": 2025
+    },
+    {
+      "id": "highlander-xu70-hybrid-awd",
+      "brand": "Toyota",
+      "model": "Highlander",
+      "generation": "highlander-xu70",
+      "gearbox": "toyota-hybrid",
+      "drive": "toyota-awd",
+      "traits": ["hybrid", "cvt", "awd"],
+      "since": 2019,
+      "until": 2025
+    },
+    {
+      "id": "prado-150-1gd-ftv-awd",
+      "brand": "Toyota",
+      "model": "Land Cruiser Prado",
+      "generation": "land-cruiser-prado-150",
+      "engine": "1gd-ftv",
+      "drive": "toyota-awd",
+      "traits": ["diesel", "turbo", "awd"],
+      "since": 2015,
+      "until": 2023
+    },
+    {
+      "id": "land-cruiser-200-1ur-fe-awd",
+      "brand": "Toyota",
+      "model": "Land Cruiser",
+      "generation": "land-cruiser-200",
+      "engine": "1ur-fe",
+      "drive": "toyota-awd",
+      "traits": ["general", "awd"],
+      "since": 2007,
+      "until": 2015
+    },
+    {
+      "id": "land-cruiser-200-3ur-fe-awd",
+      "brand": "Toyota",
+      "model": "Land Cruiser",
+      "generation": "land-cruiser-200",
+      "engine": "3ur-fe",
+      "drive": "toyota-awd",
+      "traits": ["general", "awd"],
+      "since": 2007,
+      "until": 2021
+    },
+    {
+      "id": "land-cruiser-300-awd",
+      "brand": "Toyota",
+      "model": "Land Cruiser",
+      "generation": "land-cruiser-300",
+      "drive": "toyota-awd",
+      "traits": ["awd"],
+      "since": 2021,
+      "until": 2025
+    },
+    {
+      "id": "lexus-es-xv60-es250",
+      "brand": "Lexus",
+      "model": "ES",
+      "generation": "lexus-es-xv60",
+      "engine": "2ar-fe",
+      "gearbox": "u760e",
+      "traits": ["general", "at"],
+      "since": 2012,
+      "until": 2018
+    },
+    {
+      "id": "lexus-es-xv60-es350",
+      "brand": "Lexus",
+      "model": "ES",
+      "generation": "lexus-es-xv60",
+      "engine": "2gr-fe",
+      "gearbox": "u660e",
+      "traits": ["general", "at"],
+      "since": 2012,
+      "until": 2018
+    },
+    {
+      "id": "lexus-es-xz10-es250",
+      "brand": "Lexus",
+      "model": "ES",
+      "generation": "lexus-es-xz10",
+      "engine": "a25a-fks",
+      "gearbox": "ub80e",
+      "traits": ["direct_injection", "at"],
+      "since": 2018,
+      "until": 2025
+    },
+    {
+      "id": "lexus-es-xz10-es350",
+      "brand": "Lexus",
+      "model": "ES",
+      "generation": "lexus-es-xz10",
+      "engine": "2gr-fks",
+      "gearbox": "ua80e",
+      "traits": ["direct_injection", "at"],
+      "since": 2018,
+      "until": 2025
+    },
+    {
+      "id": "lexus-es-xz10-es300h",
+      "brand": "Lexus",
+      "model": "ES",
+      "generation": "lexus-es-xz10",
+      "gearbox": "toyota-hybrid",
+      "traits": ["hybrid", "cvt"],
+      "since": 2018,
+      "until": 2025
+    },
+    {
+      "id": "lexus-rx-al20-rx350-awd",
+      "brand": "Lexus",
+      "model": "RX",
+      "generation": "lexus-rx-al20",
+      "aliases": ["RX350", "RX 350"],
+      "engine": "2gr-fks",
+      "gearbox": "ua80e",
+      "drive": "toyota-awd",
+      "traits": ["direct_injection", "at", "awd"],
+      "since": 2015,
+      "until": 2022
+    },
+    {
+      "id": "lexus-rx-al20-rx450h-awd",
+      "brand": "Lexus",
+      "model": "RX",
+      "generation": "lexus-rx-al20",
+      "aliases": ["RX450h", "RX 450h"],
+      "gearbox": "toyota-hybrid",
+      "drive": "toyota-awd",
+      "traits": ["hybrid", "cvt", "awd"],
+      "since": 2015,
+      "until": 2022
+    },
+    {
+      "id": "lexus-nx-az10-nx300h-awd",
+      "brand": "Lexus",
+      "model": "NX",
+      "generation": "lexus-nx-az10",
+      "gearbox": "toyota-hybrid",
+      "drive": "toyota-awd",
+      "traits": ["hybrid", "cvt", "awd"],
+      "since": 2014,
+      "until": 2021
+    },
+    {
+      "id": "lexus-nx-az20-nx350h-awd",
+      "brand": "Lexus",
+      "model": "NX",
+      "generation": "lexus-nx-az20",
+      "gearbox": "toyota-hybrid",
+      "drive": "toyota-awd",
+      "traits": ["hybrid", "cvt", "awd"],
+      "since": 2021,
+      "until": 2025
+    },
+    {
+      "id": "lexus-gx460-1ur-fe-awd",
+      "brand": "Lexus",
+      "model": "GX",
+      "generation": "lexus-gx460-j150",
+      "engine": "1ur-fe",
+      "drive": "toyota-awd",
+      "traits": ["general", "awd"],
+      "since": 2009,
+      "until": 2023
+    },
+    {
+      "id": "lexus-lx570-3ur-fe-awd",
+      "brand": "Lexus",
+      "model": "LX",
+      "generation": "lexus-lx570-j200",
+      "engine": "3ur-fe",
+      "drive": "toyota-awd",
+      "traits": ["general", "awd"],
+      "since": 2007,
+      "until": 2021
+    }
+  ],
+  "cards": [
+    {
+      "id": "2ar-fe-vvti-cam-gear",
+      "kind": "weak_point",
+      "title": "2AR-FE: дребезг муфты VVT-i на холодном пуске",
+      "system": "Двигатель",
+      "check": "Попросите прослушать запуск на холодную, проверить муфту и привод VVT-i, а также историю замены масла и состояние сетки.",
+      "topic": "vvti-gear",
+      "rules": [
+        {
+          "aggregates": ["2ar-fe"],
+          "fromKm": 80000,
+          "untilKm": 220000
+        }
+      ]
+    },
+    {
+      "id": "2ar-fe-water-pump",
+      "kind": "maintenance",
+      "title": "2AR-FE: помпа и следы антифриза к 90–150 тыс. км",
+      "system": "Охлаждение",
+      "check": "Попросите осмотреть помпу на люфт и подтёки, проверить натяжение ремня, уровень и состояние антифриза, а также патрубки.",
+      "topic": "cooling-pump",
+      "rules": [
+        {
+          "aggregates": ["2ar-fe"],
+          "fromKm": 80000,
+          "untilKm": 200000,
+          "intervalKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "2ar-fe-spark-plugs",
+      "kind": "maintenance",
+      "title": "2AR-FE: свечи и катушки к 100 тыс. км",
+      "system": "Зажигание",
+      "check": "Попросите проверить свечи, зазоры и катушки, считать пропуски и коррекции; уточните, менялись ли свечи по регламенту.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "aggregates": ["2ar-fe"],
+          "fromKm": 80000,
+          "untilKm": 140000,
+          "intervalKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "a25a-fks-electric-water-pump",
+      "kind": "weak_point",
+      "title": "A25A-FKS: электрическая помпа и контур охлаждения",
+      "system": "Охлаждение",
+      "check": "Попросите проверить работу электронной помпы по диагностике, отсутствие подтёков и ошибок, а также уровень и состояние антифриза.",
+      "topic": "cooling-pump",
+      "rules": [
+        {
+          "aggregates": ["a25a-fks"],
+          "fromKm": 80000,
+          "untilKm": 200000
+        }
+      ]
+    },
+    {
+      "id": "a25a-fks-egr-cooler",
+      "kind": "weak_point",
+      "title": "A25A-FKS: охладитель EGR — подтёки и нагар",
+      "system": "Выпуск",
+      "check": "Попросите осмотреть охладитель EGR на следы антифриза, проверить ошибки и нагар во впуске, а также уровень охлаждающей жидкости.",
+      "topic": "egr-cooler",
+      "rules": [
+        {
+          "aggregates": ["a25a-fks"],
+          "fromKm": 70000,
+          "untilKm": 180000
+        }
+      ]
+    },
+    {
+      "id": "a25a-fks-intake-valves",
+      "kind": "weak_point",
+      "title": "A25A-FKS: нагар на впускных клапанах",
+      "system": "Впуск",
+      "check": "Попросите оценить работу на холостом ходу, коррекции топлива и при необходимости — эндоскопию впускных клапанов и дросселя.",
+      "topic": "intake-valves",
+      "rules": [
+        {
+          "aggregates": ["a25a-fks"],
+          "fromKm": 80000,
+          "untilKm": 200000
+        }
+      ]
+    },
+    {
+      "id": "2gr-fe-vvti-oil-line",
+      "kind": "weak_point",
+      "title": "2GR-FE: маслопровод VVT-i и шум при запуске",
+      "system": "Двигатель",
+      "check": "Попросите прослушать холодный запуск, проверить давление масла, состояние маслопровода и муфт VVT-i, а также частоту замены масла.",
+      "topic": "vvti-gear",
+      "rules": [
+        {
+          "aggregates": ["2gr-fe"],
+          "fromKm": 90000,
+          "untilKm": 240000
+        }
+      ]
+    },
+    {
+      "id": "2gr-fe-rear-bank-plugs",
+      "kind": "maintenance",
+      "title": "2GR-FE: свечи и катушки заднего ряда",
+      "system": "Зажигание",
+      "check": "Уточните, менялись ли свечи и катушки заднего ряда, попросите считать пропуски и проверить состояние колодцев и разъёмов.",
+      "topic": "spark-plugs",
+      "rules": [
+        {
+          "aggregates": ["2gr-fe"],
+          "fromKm": 80000,
+          "untilKm": 150000,
+          "intervalKm": 100000
+        }
+      ]
+    },
+    {
+      "id": "1ur-3ur-secondary-air",
+      "kind": "weak_point",
+      "title": "1UR/3UR-FE: клапаны вторичного воздуха",
+      "system": "Выпуск",
+      "check": "Попросите проверить ошибки системы вторичного воздуха, состояние клапанов, трубок и воздушного фильтра, а также шумы при холодном запуске.",
+      "topic": "secondary-air",
+      "rules": [
+        {
+          "aggregates": ["1ur-fe", "3ur-fe"],
+          "fromKm": 90000,
+          "untilKm": 260000
+        }
+      ]
+    },
+    {
+      "id": "1ur-3ur-radiator",
+      "kind": "weak_point",
+      "title": "1UR/3UR-FE: радиатор и шланги — трещины и засоры",
+      "system": "Охлаждение",
+      "check": "Попросите осмотреть радиатор, расширительный бак, шланги и хомуты, проверить состояние антифриза и следы подтёков после прогрева.",
+      "topic": "cooling-radiator",
+      "rules": [
+        {
+          "aggregates": ["1ur-fe", "3ur-fe"],
+          "fromKm": 90000,
+          "untilKm": 240000
+        }
+      ]
+    },
+    {
+      "id": "1gd-ftv-dpf-fifth-injector",
+      "kind": "weak_point",
+      "title": "1GD-FTV: DPF, пятая форсунка и прожиг",
+      "system": "Выпуск",
+      "check": "Попросите показать расчётную сажу и золу, историю прожигов, состояние пятой форсунки и причины прерывания регенерации.",
+      "topic": "dpf-egr",
+      "rules": [
+        {
+          "aggregates": ["1gd-ftv"],
+          "fromKm": 70000,
+          "untilKm": 240000
+        }
+      ]
+    },
+    {
+      "id": "1gd-ftv-egr-intake-soot",
+      "kind": "weak_point",
+      "title": "1GD-FTV: сажа EGR и впускной коллектор",
+      "system": "Впуск",
+      "check": "Попросите оценить заслонки и отложения во впуске, работу клапана EGR, а также герметичность патрубков после снятия коллектора.",
+      "topic": "dpf-egr",
+      "rules": [
+        {
+          "aggregates": ["1gd-ftv"],
+          "fromKm": 70000,
+          "untilKm": 220000
+        }
+      ]
+    },
+    {
+      "id": "hybrid-battery-fan-filter",
+      "kind": "maintenance",
+      "title": "Гибрид Toyota: фильтр вентилятора ВВБ",
+      "system": "Гибридная система",
+      "check": "Попросите снять и очистить или заменить фильтр вентилятора батареи, проверить работу вентилятора и отсутствие ошибок по температуре ВВБ.",
+      "topic": "hybrid-cooling",
+      "rules": [
+        {
+          "aggregates": ["toyota-hybrid"],
+          "fromKm": 40000,
+          "untilKm": 200000,
+          "intervalKm": 40000
+        }
+      ]
+    },
+    {
+      "id": "hybrid-inverter-coolant",
+      "kind": "maintenance",
+      "title": "Гибрид Toyota: антифриз инвертора к 80–120 тыс.",
+      "system": "Гибридная система",
+      "check": "Уточните замену антифриза контура инвертора, попросите проверить уровень, состояние жидкости, отсутствие ошибок и подтёков у насоса.",
+      "topic": "inverter-coolant",
+      "rules": [
+        {
+          "aggregates": ["toyota-hybrid"],
+          "fromKm": 80000,
+          "untilKm": 200000,
+          "intervalKm": 80000
+        }
+      ]
+    },
+    {
+      "id": "hybrid-hv-battery-balance",
+      "kind": "weak_point",
+      "title": "Гибрид Toyota: баланс ячеек и состояние ВВБ",
+      "system": "Гибридная система",
+      "check": "Попросите проверить блоки батареи по диагностике, разброс напряжений, температуру и работу системы охлаждения на прогретом автомобиле.",
+      "topic": "hybrid-battery",
+      "rules": [
+        {
+          "aggregates": ["toyota-hybrid"],
+          "fromKm": 100000,
+          "untilKm": 250000
+        }
+      ]
+    },
+    {
+      "id": "u660e-u760e-atf",
+      "kind": "maintenance",
+      "title": "U660E/U760E: частичная замена ATF к 50–60 тыс.",
+      "system": "Трансмиссия",
+      "check": "Уточните, менялась ли жидкость частично с фильтром, попросите проверить цвет ATF, поддон и отсутствие рывков при переключениях.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["u660e", "u760e"],
+          "fromKm": 50000,
+          "untilKm": 200000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "ua80e-ub80e-atf",
+      "kind": "maintenance",
+      "title": "UA80E/UB80E: ATF и фильтр к 50–60 тыс.",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить уровень и цвет ATF, состояние фильтра и поддона, а также отсутствие вибраций и задержек при разгоне после прогрева.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["ua80e", "ub80e"],
+          "fromKm": 50000,
+          "untilKm": 200000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "toyota-awd-transfer-diff-oil",
+      "kind": "maintenance",
+      "title": "Toyota AWD: масло раздатки и заднего редуктора",
+      "system": "Полный привод",
+      "check": "Уточните, менялось ли масло в раздаточной коробке и заднем редукторе, попросите проверить уровень, сальники и состояние масла на стружку.",
+      "topic": "awd-diff-oil",
+      "rules": [
+        {
+          "aggregates": ["toyota-awd"],
+          "fromKm": 50000,
+          "untilKm": 200000,
+          "intervalKm": 50000
+        }
+      ]
+    },
+    {
+      "id": "toyota-awd-coupling-check",
+      "kind": "weak_point",
+      "title": "Toyota AWD: муфта заднего привода — шумы и ошибки",
+      "system": "Полный привод",
+      "check": "Попросите проверить работу электромуфты по диагностике, разъёмы и влажность в области жгута, а также отсутствие ошибок после движения по снегу.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "aggregates": ["toyota-awd"],
+          "fromKm": 60000,
+          "untilKm": 200000
+        }
+      ]
+    },
+    {
+      "id": "prado-lc-driveshaft-grease",
+      "kind": "maintenance",
+      "title": "Prado/Land Cruiser: смазка карданов к 20–30 тыс.",
+      "system": "Полный привод",
+      "check": "Попросите прошприцевать крестовины и шлицевые соединения карданов, проверить пыльники, люфты и наличие смазки в пресс-маслёнках.",
+      "topic": "driveshaft-grease",
+      "rules": [
+        {
+          "generations": [
+            "land-cruiser-prado-150",
+            "land-cruiser-200",
+            "land-cruiser-300",
+            "lexus-gx460-j150",
+            "lexus-lx570-j200"
+          ],
+          "fromKm": 30000,
+          "untilKm": 240000,
+          "intervalKm": 30000
+        }
+      ]
+    }
+  ]
+}

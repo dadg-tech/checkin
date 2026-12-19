@@ -1,0 +1,89 @@
+.zone-record-title {
+  margin: 0;
+  padding: 12px 14px 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.zone-picker {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.zone-picker legend {
+  color: var(--label-2);
+  padding: 0 4px 8px;
+  font-size: var(--text-label);
+  font-weight: 650;
+}
+
+.zone-picker-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.zone-picker-options label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  min-height: 46px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  background: var(--sheet-surface);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  cursor: pointer;
+}
+
+.zone-picker-options input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+.zone-picker-options label:has(:checked) {
+  color: var(--tint);
+  border-color: var(--tint);
+  background: var(--tint-soft);
+}
+
+.zone-picker-options label:has(:focus-visible) {
+  outline: 2px solid var(--tint);
+  outline-offset: 1px;
+}
+
+.zone-optional summary {
+  padding: 13px 14px;
+  min-height: 46px;
+  color: var(--tint);
+  font-size: var(--text-label);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.zone-optional summary span {
+  color: var(--label-2);
+  font-weight: 500;
+}
+
+.zone-optional summary:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: -3px;
+  border-radius: var(--control-radius);
+}
+
+.zone-optional .zone-picker {
+  padding: 0 8px 8px;
+}
+
+.zone-optional .zone-picker-options label:not(:has(:checked)) {
+  background: var(--fill-2);
+}

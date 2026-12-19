@@ -1,0 +1,91 @@
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
+import type { z } from "zod";
+import type { MaintenanceItem } from "@shared/types";
+import { formatMaintenanceRemaining, postponeSchema } from "../lib/maintenance.ts";
+import { formatOdometerKm } from "../lib/money.ts";
+import { usePostponeMaintenanceItemMutation } from "../lib/queries.ts";
+import { MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
+
+type PostponeForm = z.input<typeof postponeSchema>;
+type PostponeValues = z.output<typeof postponeSchema>;
+
+export function PostponeSheet({
+  item,
+  onClose,
+  onSaved,
+}: {
+  item: MaintenanceItem;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}) {
+  const postpone = usePostponeMaintenanceItemMutation();
+  const [error, setError] = useState<unknown>(null);
+  const { control, register, setValue, clearErrors, handleSubmit, formState: { errors, isSubmitting } } =
+    useForm<PostponeForm, unknown, PostponeValues>({
+      resolver: zodResolver(postponeSchema),
+      defaultValues: { dueDate: "", dueOdometerKm: "", postponeDays: null, postponeKm: null },
+    });
+  const [days, km] = useWatch({ control, name: ["postponeDays", "postponeKm"] });
+  const showMileagePresets = item.kind === "service" || item.dueOdometerKm !== null || item.intervalKm !== null;
+
+  const save = handleSubmit(async (body) => {
+    if (postpone.isPending) {
+      return;
+    }
+    setError(null);
+    try {
+      await postpone.mutateAsync({ id: item.id, body });
+      onSaved("Срок перенесён");
+    } catch (err) {
+      setError(err);
+    }
+  });
+
+  return (
+    <MaintenanceFormSheet title="Отложить дело" busy={isSubmitting} error={error} onClose={onClose} onSubmit={save}>
+      <div className="form-group maintenance-sheet-summary">
+        <strong>{item.title}</strong>
+        <span className="maintenance-meta">{formatMaintenanceRemaining(item)}</span>
+      </div>
+      <fieldset className="form-group maintenance-fields" disabled={isSubmitting}>
+        <legend>Быстрый перенос</legend>
+        <div className="maintenance-actions maintenance-presets">
+          {[7, 30].map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="cat-pill"
+              aria-pressed={days === value}
+              onClick={() => {
+                setValue("postponeDays", days === value ? null : value);
+                setValue("dueDate", "");
+                clearErrors("dueDate");
+              }}
+            >
+              +{value} дн.
+            </button>
+          ))}
+          {showMileagePresets ? [500, 1000].map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="cat-pill"
+              aria-pressed={km === value}
+              onClick={() => {
+                setValue("postponeKm", km === value ? null : value);
+                setValue("dueOdometerKm", "");
+                clearErrors("dueOdometerKm");
+              }}
+            >
+              +{formatOdometerKm(value)}
+            </button>
+          )) : null}
+        </div>
+        <MaintenanceInput type="date" label="Новая дата" registration={register("dueDate")} error={errors.dueDate?.message} onInput={() => setValue("postponeDays", null)} />
+        <MaintenanceInput inputMode="numeric" label="Новый пробег, км" registration={register("dueOdometerKm")} error={errors.dueOdometerKm?.message} onInput={() => setValue("postponeKm", null)} />
+      </fieldset>
+    </MaintenanceFormSheet>
+  );
+}

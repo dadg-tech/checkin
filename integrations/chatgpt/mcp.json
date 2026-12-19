@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "drivein": {
+      "type": "streamable-http",
+      "url": "https://garage.example/api/v1/mcp"
+    }
+  }
+}

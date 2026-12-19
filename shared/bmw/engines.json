@@ -1,0 +1,370 @@
+[
+  {
+    "code": "B37",
+    "fuel": "Дизель",
+    "layout": "Рядная тройка",
+    "volume": "1,5 л",
+    "description": "Компактный турбодизель. Изменяемая геометрия турбины помогает регулировать наддув на разных оборотах.",
+    "url": "https://en.wikipedia.org/wiki/BMW_B37"
+  },
+  {
+    "code": "B38",
+    "fuel": "Бензин",
+    "layout": "Рядная тройка",
+    "volume": "1,5 л",
+    "description": "Трёхцилиндровый турбомотор. В гибридном i8 его установили за сиденьями, а электромотор приводит передние колёса.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST1405%20B38%20Top%20Engine.pdf#page=132"
+  },
+  {
+    "code": "B46",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "2,0 л",
+    "description": "Версия семейства B48 для строгих норм выбросов SULEV. При подборе деталей системы выпуска важно различать B46 и B48.",
+    "url": "https://bmwtechinfo.bmwgroup.com/sib_attachments/B000323%20Attachment%205%202024%20BMW%20Group%20models%20reference%20guide%207_23.pdf#page=1"
+  },
+  {
+    "code": "B47",
+    "fuel": "Дизель",
+    "layout": "Рядная четвёрка",
+    "volume": "2,0 л",
+    "description": "Преемник N47 с впрыском Common Rail. Буква C после B47 указывает на поперечную установку, D — на продольную.",
+    "url": "https://en.wikipedia.org/wiki/BMW_B47"
+  },
+  {
+    "code": "B48",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "1,6 или 2,0 л",
+    "description": "Модульный турбомотор с непосредственным впрыском. Помимо двухлитрового B48B20 у седана 520i G30 встречается B48B16 объёмом 1,6 л.",
+    "url": "https://www.elring.com/CELUM/10008/10019/45686.pdf#page=399"
+  },
+  {
+    "code": "B57",
+    "fuel": "Дизель",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "Турбодизель семейства B. Число турбокомпрессоров зависит от версии двигателя и у наиболее мощных вариантов достигает четырёх.",
+    "url": "https://en.wikipedia.org/wiki/BMW_B57"
+  },
+  {
+    "code": "B58",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "Турбомотор с одной двухпоточной турбиной. Охладитель наддувочного воздуха встроен во впускной тракт.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST1501%20G12%20Complete%20Vehicle.pdf#page=83"
+  },
+  {
+    "code": "M47",
+    "fuel": "Дизель",
+    "layout": "Рядная четвёрка",
+    "volume": "2,0 л",
+    "description": "У поздних версий M47TU и M47TU2 есть общая топливная рампа Common Rail. Ранний M47D20 оснащён распределительным насосом.",
+    "url": "https://en.wikipedia.org/wiki/BMW_M47"
+  },
+  {
+    "code": "M54",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "2,2 / 2,5 / 3,0 л",
+    "description": "Атмосферный мотор с электронной дроссельной заслонкой. Система Double VANOS регулирует фазы впуска и выпуска.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST046%20E60%20Complete%20Vehicle.pdf#page=39"
+  },
+  {
+    "code": "M56",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "2,5 л",
+    "description": "Атмосферный мотор для отдельных штатов США. Им оснащали купе 325Ci поколения E46 с сертификацией SULEV.",
+    "url": "https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-1001-1.bmw-325ci-coupe-e46.html"
+  },
+  {
+    "code": "M57",
+    "fuel": "Дизель",
+    "layout": "Рядная шестёрка",
+    "volume": "2,5 или 3,0 л",
+    "description": "Турбодизель с впрыском Common Rail. У разных версий встречается один турбокомпрессор или двухступенчатый наддув.",
+    "url": "https://en.wikipedia.org/wiki/BMW_M57"
+  },
+  {
+    "code": "M67",
+    "fuel": "Дизель",
+    "layout": "V8",
+    "volume": "3,9–4,4 л",
+    "description": "Дизельный V8 для 7-й серии. У 745d в кузове E65 рабочий объём двигателя M67D44 составляет 4,4 л.",
+    "url": "https://en.wikipedia.org/wiki/BMW_M67"
+  },
+  {
+    "code": "N13",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "1,6 л",
+    "description": "Турбомотор семейства Prince с непосредственным впрыском. Его устанавливали, в частности, на 116i и 118i поколения F20.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N13"
+  },
+  {
+    "code": "N20",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "1,6 или 2,0 л",
+    "description": "Турбомотор с непосредственным впрыском. В одной турбине TwinScroll два канала разделяют потоки выхлопных газов.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N20"
+  },
+  {
+    "code": "N26",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "2,0 л",
+    "description": "Вариант N20 для рынка США с сертификацией SULEV. У N26 и N20 с одинаковым объёмом разные требования к выбросам.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST501%20Engine%20Technology.pdf#page=53"
+  },
+  {
+    "code": "N43",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "1,6 или 2,0 л",
+    "description": "Атмосферный двигатель с непосредственным впрыском. На разных рынках у машин с одним индексом могут встречаться N43 и N46.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N43"
+  },
+  {
+    "code": "N45",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "1,6 или 2,0 л",
+    "description": "Атмосферный мотор с регулировкой фаз Double VANOS без системы Valvetronic. В редкой версии 320si рабочий объём достигает двух литров.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N45"
+  },
+  {
+    "code": "N46",
+    "fuel": "Бензин",
+    "layout": "Рядная четвёрка",
+    "volume": "1,8 или 2,0 л",
+    "description": "Атмосферный двигатель с распределённым впрыском. Система Valvetronic меняет высоту подъёма впускных клапанов.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N46"
+  },
+  {
+    "code": "N47",
+    "fuel": "Дизель",
+    "layout": "Рядная четвёрка",
+    "volume": "1,6 или 2,0 л",
+    "description": "Турбодизель с впрыском Common Rail. Обозначение N47D16 соответствует версии 1,6 л, N47D20 — двухлитровой.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N47"
+  },
+  {
+    "code": "N51",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "Американский вариант N52 для норм SULEV. Отличается системой подачи вторичного воздуха и дополнительным катализатором.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST501%20Engine%20Technology.pdf#page=60"
+  },
+  {
+    "code": "N52",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "2,5 или 3,0 л",
+    "description": "Атмосферный мотор с электрической помпой и системой Valvetronic. В конструкции блока сочетаются алюминий и магний.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST1002%20F10%20Complete%20Vehicle.pdf#page=50"
+  },
+  {
+    "code": "N53",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "2,5 или 3,0 л",
+    "description": "Атмосферный преемник N52 на ряде рынков. У него прямой впрыск и регулировка фаз Double VANOS без системы Valvetronic.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N53"
+  },
+  {
+    "code": "N54",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "Мотор с непосредственным впрыском и двумя турбокомпрессорами. Каждый из них работает с тремя цилиндрами.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST501%20Engine%20Technology.pdf#page=61"
+  },
+  {
+    "code": "N55",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "Преемник N54 с одной двухпоточной турбиной TwinScroll и системой регулировки подъёма клапанов Valvetronic.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST501%20Engine%20Technology.pdf#page=65"
+  },
+  {
+    "code": "N57",
+    "fuel": "Дизель",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "Дизель с алюминиевым блоком и впрыском Common Rail. В зависимости от версии встречаются один, два или три турбокомпрессора.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N57"
+  },
+  {
+    "code": "N62",
+    "fuel": "Бензин",
+    "layout": "V8",
+    "volume": "3,6–4,8 л",
+    "description": "Атмосферный V8 с системой Valvetronic. Например, на седане 545i в кузове E60 стоял двигатель N62B44 объёмом 4,4 л.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST046%20E60%20Complete%20Vehicle.pdf#page=33"
+  },
+  {
+    "code": "N63",
+    "fuel": "Бензин",
+    "layout": "V8",
+    "volume": "4,0 или 4,4 л",
+    "description": "У этого V8 две турбины и выпускные коллекторы размещены между рядами цилиндров. Впуск расположен снаружи.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST1116%20N63%20Engine.pdf#page=30"
+  },
+  {
+    "code": "N73",
+    "fuel": "Бензин",
+    "layout": "V12",
+    "volume": "6,0 л",
+    "description": "Атмосферный V12 седана 760Li. В нём BMW совместила непосредственный впрыск бензина с системой Valvetronic.",
+    "url": "https://bmwtechinfo.bmwgroup.com/tech_training_manual/ST501%20Engine%20Technology.pdf#page=165"
+  },
+  {
+    "code": "N74",
+    "fuel": "Бензин",
+    "layout": "V12",
+    "volume": "6,0 или 6,6 л",
+    "description": "V12 с двумя турбокомпрессорами. На 760Li поколения F02 ставили шестилитровую версию, на M760Li поколения G12 — 6,6 л.",
+    "url": "https://en.wikipedia.org/wiki/BMW_N74"
+  },
+  {
+    "code": "S54",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "3,2 л",
+    "description": "Высокооборотный атмосферный двигатель M3 поколения E46 с отдельной дроссельной заслонкой для каждого цилиндра.",
+    "url": "https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m3-e46-portraet.html"
+  },
+  {
+    "code": "S55",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "В поколении M3 F80 и M4 F82 BMW M вернула рядную шестёрку и добавила два турбокомпрессора.",
+    "url": "https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m3-f80-and-bmw-m4-f82.html"
+  },
+  {
+    "code": "S58",
+    "fuel": "Бензин",
+    "layout": "Рядная шестёрка",
+    "volume": "3,0 л",
+    "description": "Двигатель BMW M с двумя отдельными турбокомпрессорами. Его применяют в M2, M3, M4, X3 M и X4 M.",
+    "url": "https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m-engines.html"
+  },
+  {
+    "code": "S63",
+    "fuel": "Бензин",
+    "layout": "V8",
+    "volume": "4,4 л",
+    "description": "Высокооборотный V8 BMW M с двумя турбинами. На купе M6 поколения F13 базовая версия развивала 560 л. с.",
+    "url": "https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m6-coupe-f13.html"
+  },
+  {
+    "code": "S65",
+    "fuel": "Бензин",
+    "layout": "V8",
+    "volume": "4,0 или 4,4 л",
+    "description": "Атмосферный двигатель M3 поколения E9x. Для специальных версий M3 GTS и M3 CRT объём увеличили до 4,4 л.",
+    "url": "https://www.bmw-m.com/en/topics/magazine-article-pool/bmw-m3-crt-e90.html"
+  },
+  {
+    "code": "S68",
+    "fuel": "Бензин",
+    "layout": "V8",
+    "volume": "4,4 л",
+    "description": "Турбированный V8 BMW M. На X7 M60i он работает в составе мягкой гибридной установки.",
+    "url": "https://bmwtechinfo.bmwgroup.com/sib_attachments/B00%2003%2023h.pdf#page=2"
+  },
+  {
+    "code": "S85",
+    "fuel": "Бензин",
+    "layout": "V10",
+    "volume": "5,0 л",
+    "description": "Атмосферный V10 для M5 и M6. На M5 поколения E60 он развивал 507 л. с.",
+    "url": "https://www.bmw-m.com/en/topics/magazine-article-pool/the-bmw-m5-of-2005.html"
+  },
+  {
+    "code": "IB1",
+    "fuel": "Электро",
+    "layout": "Электромотор",
+    "volume": "—",
+    "description": "Обозначение электропривода в каталоге ранних BMW. На i3 I01 с опцией REx бензиновый двигатель вырабатывает электроэнергию.",
+    "url": "https://www.press.bmwgroup.com/usa/article/detail/T0143611EN_US/the-bmw-i3"
+  },
+  {
+    "code": "HA0001N0",
+    "fuel": "Электро",
+    "layout": "Электромотор",
+    "volume": "—",
+    "description": "Код заднего электропривода в каталоге. Встречается на iX3 G08 и i4 eDrive40 G26. Мощность зависит от версии.",
+    "url": "https://www.press.bmwgroup.com/usa/article/detail/T0334247EN_US"
+  },
+  {
+    "code": "XE2A01N0",
+    "fuel": "Электро",
+    "layout": "Два электромотора",
+    "volume": "—",
+    "description": "Обозначение двухмоторной установки iX xDrive40 и xDrive50. На каждую ось приходится по электромотору.",
+    "url": "https://www.press.bmwgroup.com/middle-east/article/detail/T0334353EN/the-first-ever-bmw-ix?language=en"
+  },
+  {
+    "code": "XE2A02N0",
+    "fuel": "Электро",
+    "layout": "Два электромотора",
+    "volume": "—",
+    "description": "Двухмоторная установка i4 M50. Совместная работа моторов передней и задней оси обеспечивает полный привод.",
+    "url": "https://www.press.bmwgroup.com/usa/article/detail/T0334247EN_US"
+  },
+  {
+    "code": "XB1",
+    "fuel": "Гибрид",
+    "layout": "V8 + электромотор",
+    "volume": "4,4 л",
+    "description": "Код гибридной установки из каталога XM с V8. Электромотор встроен в восьмиступенчатую коробку M Steptronic.",
+    "url": "https://www.press.bmwgroup.com/global/article/attachment/T0403971EN/572782#page=1"
+  },
+  {
+    "code": "XB1141M0",
+    "fuel": "Гибрид",
+    "layout": "Рядная четвёрка + электромотор",
+    "volume": "2,0 л",
+    "description": "Код гибридной установки 330e поколения F30. Двухлитровый турбомотор и электродвигатель вместе развивают 252 л. с.",
+    "url": "https://www.press.bmwgroup.com/global/article/attachment/T0231262EN/332485#page=22"
+  },
+  {
+    "code": "XB2H",
+    "fuel": "Гибрид",
+    "layout": "Рядная тройка + электромотор",
+    "volume": "1,5 л",
+    "description": "Код гибридной установки в каталоге. У 225xe поколения F45 бензиновый мотор приводит передние колёса, электромотор — задние.",
+    "url": "https://www.press.bmwgroup.com/global/article/attachment/T0252475EN/388556#page=9"
+  },
+  {
+    "code": "eDrive",
+    "fuel": "Электро",
+    "layout": "Электропривод",
+    "volume": "—",
+    "description": "Общее обозначение электрического привода BMW. Чтобы выяснить число моторов и их характеристики, нужны поколение и модификация машины.",
+    "url": "https://www.press.bmwgroup.com/canada/article/attachment/T0334237EN/483925#page=8"
+  },
+  {
+    "code": "eDrive 5",
+    "fuel": "Электро",
+    "layout": "Электропривод",
+    "volume": "—",
+    "description": "В пятом поколении eDrive электромотор, силовая электроника и редуктор объединены в одном корпусе.",
+    "url": "https://www.press.bmwgroup.com/canada/article/attachment/T0334237EN/483925#page=8"
+  },
+  {
+    "code": "eDrive 6",
+    "fuel": "Электро",
+    "layout": "Электропривод",
+    "volume": "—",
+    "description": "Шестое поколение eDrive для Neue Klasse использует архитектуру на 800 В. Для версий с полным приводом предусмотрен дополнительный асинхронный мотор.",
+    "url": "https://www.press.bmwgroup.com/global/article/attachment/T0450587EN/633818#page=4"
+  }
+]

@@ -1,0 +1,30 @@
+{
+  "readings": [
+    { "recordedDate": "2028-01-01", "odometerKm": 9600 },
+    { "recordedDate": "2028-01-01", "odometerKm": 9700 },
+    { "recordedDate": "2028-01-31", "odometerKm": 10000 }
+  ],
+  "items": [
+    { "id": 1, "title": "Масло", "dueDate": "2028-04-30", "dueOdometerKm": 10055, "intervalMonths": 2, "intervalKm": 450, "expectedAmountKopecks": 19500 },
+    { "id": 2, "title": "ОСАГО", "dueDate": "2028-01-29", "lastAmountKopecks": 70001 },
+    { "id": 3, "title": "Осмотр", "dueDate": "2028-04-29" },
+    { "id": 4, "title": "Свечи", "dueDate": "2028-04-30", "expectedAmountKopecks": 38000 }
+  ],
+  "expected": {
+    "asOf": "2028-01-31",
+    "until": "2028-04-29",
+    "entries": [
+      { "itemId": 2, "title": "ОСАГО", "date": "2028-01-31", "amountKopecks": 70001, "reason": "overdue", "source": "history" },
+      { "itemId": 1, "title": "Масло", "date": "2028-02-06", "amountKopecks": 19500, "reason": "mileage", "source": "plan" },
+      { "itemId": 1, "title": "Масло", "date": "2028-03-22", "amountKopecks": 19500, "reason": "mileage", "source": "plan" },
+      { "itemId": 3, "title": "Осмотр", "date": "2028-04-29", "amountKopecks": null, "reason": "date", "source": "unknown" }
+    ],
+    "totalKopecks": 109001,
+    "monthlyReserveKopecks": 36334,
+    "unknownCount": 1,
+    "missingTarget": [],
+    "unscheduled": [],
+    "calendarOnly": [],
+    "incomplete": true
+  }
+}

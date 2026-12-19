@@ -1,0 +1,71 @@
+[
+  {
+    "id": "us-vw-tiguan-airbag",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "25V-854",
+    "market": "US",
+    "source": "NHTSA",
+    "url": "https://static.nhtsa.gov/odi/rcl/2025/RCLRPT-25V854-4144.pdf",
+    "vinCheckUrl": "https://www.nhtsa.gov/recalls",
+    "title": "Подушка переднего пассажира",
+    "scope": "Часть Volkswagen Tiguan 2025 модельного года; выпуск с 24.03.2025 по 12.05.2025.",
+    "check": "Уточнить у Volkswagen по VIN применимость отзыва передней пассажирской подушки.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "Tiguan",
+      "Тигуан"
+    ],
+    "since": 2025,
+    "until": 2025
+  },
+  {
+    "id": "us-vw-water-pump",
+    "kind": "tsb",
+    "freeAtDealer": false,
+    "campaignCode": "WWP-22-06",
+    "market": "US",
+    "source": "Volkswagen",
+    "url": "https://static.nhtsa.gov/odi/tsbs/2022/MC-10214800-0001.pdf",
+    "title": "Расширенная гарантия на помпу и термостат",
+    "scope": "Отдельные Volkswagen 2014–2021 модельных годов в США. Покрытие ограничено сроком, пробегом и списком VIN.",
+    "check": "Уточнить у Volkswagen по VIN условия расширенной гарантии на помпу и термостат.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "Tiguan",
+      "Тигуан",
+      "Golf",
+      "Гольф",
+      "Passat",
+      "Пассат"
+    ],
+    "since": 2014,
+    "until": 2021
+  },
+  {
+    "id": "us-audi-takata-69r7",
+    "campaignCode": "69R7",
+    "market": "US",
+    "source": "NHTSA",
+    "url": "https://static.nhtsa.gov/odi/rcl/2019/RMISC-19V014-6934.pdf",
+    "vinCheckUrl": "https://www.nhtsa.gov/recalls",
+    "title": "Газогенератор подушки пассажира Takata",
+    "scope": "Часть Audi A4, A6, S4, S6 и RS4 2005–2011 модельных годов. Точные годы и кузова зависят от модели.",
+    "check": "Проверить по VIN, требуется ли замена газогенератора передней подушки пассажира.",
+    "models": [
+      "A4",
+      "A6",
+      "S4",
+      "S6",
+      "RS4"
+    ],
+    "since": 2005,
+    "until": 2011,
+    "kind": "recall",
+    "freeAtDealer": true,
+    "chassis": [],
+    "engines": []
+  }
+]

@@ -1,0 +1,130 @@
+.repair-sell-card {
+  --repair-accent: var(--tint);
+  --repair-soft: var(--tint-soft);
+  align-content: start;
+}
+
+.repair-sell-card[data-verdict="keep"] {
+  --repair-accent: var(--green);
+  --repair-soft: var(--green-soft);
+}
+
+.repair-sell-card[data-verdict="borderline"] {
+  --repair-accent: var(--orange);
+  --repair-soft: color-mix(in srgb, var(--orange) 15%, transparent);
+}
+
+.repair-sell-card[data-verdict="consider_sell"] {
+  --repair-accent: var(--red);
+  --repair-soft: var(--red-soft);
+}
+
+.repair-sell-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.repair-sell-metrics > div {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--glass-bg, var(--card-bg));
+  box-shadow: var(--glass-specular, var(--card-specular));
+}
+
+.repair-sell-metrics dt {
+  color: var(--ink-secondary);
+  font-size: var(--text-meta);
+}
+
+.repair-sell-metrics dd {
+  margin: var(--space-1) 0 0;
+  color: var(--label);
+  font-size: clamp(var(--text-row), 4.5cqi, var(--text-title));
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.repair-sell-verdict {
+  margin: 0;
+  min-width: 0;
+}
+
+.repair-sell-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--repair-accent) 28%, var(--card-border));
+  border-radius: var(--radius-pill);
+  background: var(--repair-soft);
+  color: color-mix(in srgb, var(--repair-accent) 72%, var(--label));
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.repair-sell-share-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.repair-sell-share-row strong {
+  color: var(--label);
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+}
+
+.repair-sell-bar {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.repair-sell-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--repair-accent);
+}
+
+.repair-sell-detail {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.repair-sell-qualification {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--orange) 28%, var(--card-border));
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--orange) 8%, transparent);
+  color: var(--label-2);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.repair-sell-status {
+  margin-top: 0;
+}
+
+@container expenses-dashboard (width < 22rem) {
+  .repair-sell-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

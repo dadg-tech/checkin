@@ -1,0 +1,1046 @@
+{
+  "family": "mercedes",
+  "label": "Mercedes-Benz",
+  "brands": [
+    "Mercedes",
+    "Mercedes-Benz",
+    "Мерседес",
+    "MB"
+  ],
+  "hints": [
+    "W204",
+    "W205",
+    "W206",
+    "W212",
+    "W213",
+    "X253",
+    "W166",
+    "V167",
+    "C257",
+    "C218",
+    "W222",
+    "M274",
+    "M264",
+    "M276",
+    "OM654",
+    "OM642",
+    "7G-Tronic",
+    "9G-Tronic",
+    "4MATIC",
+    "AIRMATIC",
+    "Airmatic",
+    "GLC",
+    "GLE",
+    "C-Class",
+    "E-Class",
+    "CLS",
+    "S-Class"
+  ],
+  "generations": [
+    {
+      "code": "W204",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "aliases": ["W204", "C204", "S204", "C-Class W204"],
+      "since": 2007,
+      "until": 2014,
+      "platform": "W204"
+    },
+    {
+      "code": "W205",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "aliases": ["W205", "C205", "S205", "C-Class W205"],
+      "since": 2014,
+      "until": 2021,
+      "platform": "W205"
+    },
+    {
+      "code": "W206",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "aliases": ["W206", "S206", "C-Class W206"],
+      "since": 2021,
+      "until": 2024,
+      "platform": "W206"
+    },
+    {
+      "code": "W212",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "aliases": ["W212", "S212", "C207", "E-Class W212"],
+      "since": 2009,
+      "until": 2016,
+      "platform": "W212"
+    },
+    {
+      "code": "W213",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "aliases": ["W213", "S213", "C238", "E-Class W213"],
+      "since": 2016,
+      "until": 2023,
+      "platform": "W213"
+    },
+    {
+      "code": "X253",
+      "brand": "Mercedes-Benz",
+      "model": "GLC",
+      "aliases": ["X253", "C253", "GLC X253", "GLC-Class"],
+      "since": 2015,
+      "until": 2022,
+      "platform": "X253"
+    },
+    {
+      "code": "W166",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "aliases": ["W166", "ML", "ML-Class", "GLE W166", "ML W166"],
+      "since": 2011,
+      "until": 2019,
+      "platform": "W166"
+    },
+    {
+      "code": "V167",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "aliases": ["V167", "GLE V167", "GLE II", "GLE 2"],
+      "since": 2019,
+      "until": 2024,
+      "platform": "V167"
+    },
+    {
+      "code": "C257",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "aliases": ["C257", "CLS C257", "CLS III"],
+      "since": 2018,
+      "until": 2023,
+      "platform": "C257"
+    },
+    {
+      "code": "C218",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "aliases": ["C218", "CLS C218", "CLS II"],
+      "since": 2011,
+      "until": 2018,
+      "platform": "C218"
+    },
+    {
+      "code": "W222",
+      "brand": "Mercedes-Benz",
+      "model": "S-Class",
+      "aliases": ["W222", "V222", "S-Class W222", "S-Klasse W222"],
+      "since": 2014,
+      "until": 2020,
+      "platform": "W222"
+    }
+  ],
+  "aggregates": [
+    {
+      "id": "m274",
+      "kind": "engine",
+      "label": "M274 1.6/2.0 Turbo",
+      "aliases": ["M274", "1.6T", "2.0T", "M274 DE16", "M274 DE20"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "m264",
+      "kind": "engine",
+      "label": "M264 2.0 Turbo",
+      "aliases": ["M264", "2.0T M264", "M264 DE20"],
+      "traits": ["turbo", "direct_injection"]
+    },
+    {
+      "id": "m276",
+      "kind": "engine",
+      "label": "M276 3.0/3.5 V6",
+      "aliases": ["M276", "3.0 V6", "3.5 V6", "M276 DE30", "M276 DE35"],
+      "traits": ["direct_injection"]
+    },
+    {
+      "id": "om654",
+      "kind": "engine",
+      "label": "OM654 2.0D",
+      "aliases": ["OM654", "2.0 CDI", "2.0d OM654", "OM654 DE20"],
+      "traits": ["diesel", "turbo"]
+    },
+    {
+      "id": "om642",
+      "kind": "engine",
+      "label": "OM642 3.0D V6",
+      "aliases": ["OM642", "3.0 CDI", "3.0 V6 CDI", "OM642 DE30"],
+      "traits": ["diesel", "turbo"]
+    },
+    {
+      "id": "7g-tronic",
+      "kind": "gearbox",
+      "label": "7G-Tronic (722.9)",
+      "aliases": ["7G-Tronic", "722.9", "7Gtronic", "7G"],
+      "traits": ["at"]
+    },
+    {
+      "id": "9g-tronic",
+      "kind": "gearbox",
+      "label": "9G-Tronic (725.0)",
+      "aliases": ["9G-Tronic", "725.0", "9Gtronic", "9G"],
+      "traits": ["at"]
+    },
+    {
+      "id": "4matic",
+      "kind": "drive",
+      "label": "4MATIC",
+      "aliases": ["4MATIC", "4 Matic", "полный привод 4MATIC"],
+      "traits": ["awd"]
+    },
+    {
+      "id": "airmatic",
+      "kind": "suspension",
+      "label": "AIRMATIC (пневмоподвеска)",
+      "aliases": ["AIRMATIC", "Airmatic", "пневмоподвеска", "пневматическая подвеска"],
+      "traits": ["air_suspension"]
+    }
+  ],
+  "configs": [
+    {
+      "id": "mb-w204-c200-m274-7g",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W204",
+      "engine": "m274",
+      "gearbox": "7g-tronic",
+      "since": 2011,
+      "until": 2014
+    },
+    {
+      "id": "mb-w204-c250-m274-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W204",
+      "engine": "m274",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2011,
+      "until": 2014
+    },
+    {
+      "id": "mb-w204-c350-cdi-om642-7g",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W204",
+      "engine": "om642",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2011,
+      "until": 2014
+    },
+    {
+      "id": "mb-w205-c200-m274-7g",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W205",
+      "engine": "m274",
+      "gearbox": "7g-tronic",
+      "since": 2014,
+      "until": 2018
+    },
+    {
+      "id": "mb-w205-c300-m274-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W205",
+      "engine": "m274",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2015,
+      "until": 2018
+    },
+    {
+      "id": "mb-w205-c200-m264-9g",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W205",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "since": 2018,
+      "until": 2021
+    },
+    {
+      "id": "mb-w205-c300-m264-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W205",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2018,
+      "until": 2021
+    },
+    {
+      "id": "mb-w205-c220d-om654-7g",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W205",
+      "engine": "om654",
+      "gearbox": "7g-tronic",
+      "since": 2016,
+      "until": 2018
+    },
+    {
+      "id": "mb-w205-c250d-om654-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W205",
+      "engine": "om654",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2018,
+      "until": 2021
+    },
+    {
+      "id": "mb-w205-c43-m276-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W205",
+      "engine": "m276",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2016,
+      "until": 2018
+    },
+    {
+      "id": "mb-w206-c200-m264-9g",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W206",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "since": 2021,
+      "until": 2024
+    },
+    {
+      "id": "mb-w206-c300-m264-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W206",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2021,
+      "until": 2024
+    },
+    {
+      "id": "mb-w206-c220d-om654-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "C-Class",
+      "generation": "W206",
+      "engine": "om654",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2021,
+      "until": 2024
+    },
+    {
+      "id": "mb-w212-e200-m274-7g",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W212",
+      "engine": "m274",
+      "gearbox": "7g-tronic",
+      "since": 2013,
+      "until": 2016
+    },
+    {
+      "id": "mb-w212-e250-m274-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W212",
+      "engine": "m274",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2013,
+      "until": 2016
+    },
+    {
+      "id": "mb-w212-e350-m276-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W212",
+      "engine": "m276",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2011,
+      "until": 2016
+    },
+    {
+      "id": "mb-w212-e350-cdi-om642-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W212",
+      "engine": "om642",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2011,
+      "until": 2016
+    },
+    {
+      "id": "mb-w213-e200-m274-9g",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W213",
+      "engine": "m274",
+      "gearbox": "9g-tronic",
+      "since": 2016,
+      "until": 2018
+    },
+    {
+      "id": "mb-w213-e200-m264-9g",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W213",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "since": 2018,
+      "until": 2023
+    },
+    {
+      "id": "mb-w213-e300-m264-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W213",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2018,
+      "until": 2023
+    },
+    {
+      "id": "mb-w213-e220d-om654-9g",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W213",
+      "engine": "om654",
+      "gearbox": "9g-tronic",
+      "since": 2016,
+      "until": 2023
+    },
+    {
+      "id": "mb-w213-e300d-om654-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W213",
+      "engine": "om654",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2018,
+      "until": 2023
+    },
+    {
+      "id": "mb-w213-e350d-om642-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W213",
+      "engine": "om642",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2016,
+      "until": 2018
+    },
+    {
+      "id": "mb-w213-e43-m276-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "E-Class",
+      "generation": "W213",
+      "engine": "m276",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2016,
+      "until": 2018
+    },
+    {
+      "id": "mb-x253-glc200-m274-7g",
+      "brand": "Mercedes-Benz",
+      "model": "GLC",
+      "generation": "X253",
+      "engine": "m274",
+      "gearbox": "7g-tronic",
+      "since": 2015,
+      "until": 2016
+    },
+    {
+      "id": "mb-x253-glc250-m274-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLC",
+      "generation": "X253",
+      "engine": "m274",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2016,
+      "until": 2019
+    },
+    {
+      "id": "mb-x253-glc300-m264-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "GLC",
+      "generation": "X253",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2019,
+      "until": 2022
+    },
+    {
+      "id": "mb-x253-glc220d-om654-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLC",
+      "generation": "X253",
+      "engine": "om654",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2016,
+      "until": 2022
+    },
+    {
+      "id": "mb-x253-glc350d-om642-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLC",
+      "generation": "X253",
+      "engine": "om642",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2016,
+      "until": 2019
+    },
+    {
+      "id": "mb-x253-glc43-m276-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLC",
+      "generation": "X253",
+      "engine": "m276",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2016,
+      "until": 2019
+    },
+    {
+      "id": "mb-w166-ml350-m276-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "W166",
+      "engine": "m276",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2011,
+      "until": 2015
+    },
+    {
+      "id": "mb-w166-gle400-m276-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "W166",
+      "engine": "m276",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2015,
+      "until": 2019
+    },
+    {
+      "id": "mb-w166-ml350d-om642-7g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "W166",
+      "engine": "om642",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "since": 2011,
+      "until": 2015
+    },
+    {
+      "id": "mb-w166-gle350d-om642-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "W166",
+      "engine": "om642",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2016,
+      "until": 2019
+    },
+    {
+      "id": "mb-v167-gle350-m264-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "V167",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "mb-v167-gle300d-om654-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "V167",
+      "engine": "om654",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "mb-v167-gle350d-om642-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "V167",
+      "engine": "om642",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "mb-v167-gle450-m276-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "GLE",
+      "generation": "V167",
+      "engine": "m276",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2019,
+      "until": 2024
+    },
+    {
+      "id": "mb-c257-cls300-m264-9g",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "generation": "C257",
+      "engine": "m264",
+      "gearbox": "9g-tronic",
+      "since": 2018,
+      "until": 2023
+    },
+    {
+      "id": "mb-c257-cls450-m276-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "generation": "C257",
+      "engine": "m276",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2018,
+      "until": 2023
+    },
+    {
+      "id": "mb-c257-cls220d-om654-9g",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "generation": "C257",
+      "engine": "om654",
+      "gearbox": "9g-tronic",
+      "since": 2018,
+      "until": 2023
+    },
+    {
+      "id": "mb-c257-cls350d-om642-9g-4matic",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "generation": "C257",
+      "engine": "om642",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "since": 2018,
+      "until": 2023
+    },
+    {
+      "id": "mb-c218-cls350-m276-7g",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "generation": "C218",
+      "engine": "m276",
+      "gearbox": "7g-tronic",
+      "since": 2011,
+      "until": 2014
+    },
+    {
+      "id": "mb-c218-cls400-m276-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "generation": "C218",
+      "engine": "m276",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2014,
+      "until": 2018
+    },
+    {
+      "id": "mb-c218-cls350cdi-om642-7g",
+      "brand": "Mercedes-Benz",
+      "model": "CLS",
+      "generation": "C218",
+      "engine": "om642",
+      "gearbox": "7g-tronic",
+      "since": 2011,
+      "until": 2014
+    },
+    {
+      "id": "mb-w222-s400-m276-7g",
+      "brand": "Mercedes-Benz",
+      "model": "S-Class",
+      "generation": "W222",
+      "engine": "m276",
+      "gearbox": "7g-tronic",
+      "since": 2014,
+      "until": 2017
+    },
+    {
+      "id": "mb-w222-s450-m276-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "S-Class",
+      "generation": "W222",
+      "engine": "m276",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2017,
+      "until": 2020
+    },
+    {
+      "id": "mb-w222-s350d-om642-7g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "S-Class",
+      "generation": "W222",
+      "engine": "om642",
+      "gearbox": "7g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2014,
+      "until": 2017
+    },
+    {
+      "id": "mb-w222-s350d-om642-9g-4matic-airmatic",
+      "brand": "Mercedes-Benz",
+      "model": "S-Class",
+      "generation": "W222",
+      "engine": "om642",
+      "gearbox": "9g-tronic",
+      "drive": "4matic",
+      "suspension": "airmatic",
+      "since": 2017,
+      "until": 2020
+    }
+  ],
+  "cards": [
+    {
+      "id": "mb-m274-cam-adjusters",
+      "kind": "weak_point",
+      "title": "Муфты и импульсный диск фаз M274",
+      "system": "Двигатель",
+      "check": "Попросите проверить фазы газораспределения, состояние муфт и импульсного диска, а также шум при холодном пуске.",
+      "topic": "cam-phaser",
+      "rules": [
+        {
+          "aggregates": ["m274"],
+          "fromKm": 60000,
+          "untilKm": 140000
+        }
+      ]
+    },
+    {
+      "id": "mb-m274-thermostat",
+      "kind": "weak_point",
+      "title": "Термостат и помпа M274",
+      "system": "Охлаждение",
+      "check": "Попросите проверить корпус термостата и помпу на подтёки антифриза, работу термостатирования и циркуляцию.",
+      "topic": "cooling-pump",
+      "rules": [
+        {
+          "aggregates": ["m274"],
+          "fromKm": 60000,
+          "untilKm": 130000
+        }
+      ]
+    },
+    {
+      "id": "mb-m274-crankcase-vent",
+      "kind": "weak_point",
+      "title": "Вентиляция картера и маслоотделитель M274",
+      "system": "Двигатель",
+      "check": "Попросите проверить давление в картере, герметичность системы вентиляции и следы масла на впуске.",
+      "topic": "pcv",
+      "rules": [
+        {
+          "aggregates": ["m274"],
+          "fromKm": 70000,
+          "untilKm": 140000
+        }
+      ]
+    },
+    {
+      "id": "mb-m264-cylinder-head",
+      "kind": "weak_point",
+      "title": "Клапанная крышка и ГБЦ M264",
+      "system": "Двигатель",
+      "check": "Попросите осмотреть клапанную крышку и стык ГБЦ на следы масла и антифриза, проверить компрессию и герметичность охлаждения.",
+      "topic": "cylinder-head",
+      "rules": [
+        {
+          "aggregates": ["m264"],
+          "fromKm": 60000,
+          "untilKm": 130000
+        }
+      ]
+    },
+    {
+      "id": "mb-m264-48v-starter-generator",
+      "kind": "weak_point",
+      "title": "48V стартер-генератор M264",
+      "system": "Электрооборудование",
+      "check": "Попросите проверить напряжение и ошибки 48V-системы, состояние стартер-генератора и охлаждение блока.",
+      "topic": "mild-hybrid",
+      "rules": [
+        {
+          "aggregates": ["m264"],
+          "fromKm": 60000,
+          "untilKm": 130000
+        }
+      ]
+    },
+    {
+      "id": "mb-m276-chain-tensioners",
+      "kind": "weak_point",
+      "title": "Натяжители цепи и клапаны M276",
+      "system": "Двигатель",
+      "check": "Попросите проверить натяжители и обратные клапаны масляных каналов, выслушать запуск и оценить фазы газораспределения.",
+      "topic": "timing-chain",
+      "rules": [
+        {
+          "aggregates": ["m276"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-om654-rocker-arms",
+      "kind": "weak_point",
+      "title": "Коромысла и ось клапанов OM654",
+      "system": "Двигатель",
+      "check": "Попросите проверить посторонний стук в верхней части двигателя, состояние коромысел и давление масла по диагностике.",
+      "topic": "valvetrain",
+      "rules": [
+        {
+          "aggregates": ["om654"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-om654-intake-egr",
+      "kind": "weak_point",
+      "title": "Нагар впуска и EGR OM654",
+      "system": "Впуск",
+      "check": "Попросите оценить отложения во впускном коллекторе и клапане EGR, проверить тягу и работу заслонок.",
+      "topic": "intake-carbon",
+      "rules": [
+        {
+          "aggregates": ["om654"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-om642-oil-cooler",
+      "kind": "weak_point",
+      "title": "Уплотнения масляного радиатора OM642",
+      "system": "Двигатель",
+      "check": "Попросите осмотреть стык масляного радиатора и развала блока на подтёки масла, проверить герметичность после прогрева.",
+      "topic": "oil-leak",
+      "rules": [
+        {
+          "aggregates": ["om642"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-om642-swirl-flaps",
+      "kind": "weak_point",
+      "title": "Вихревые заслонки впуска OM642",
+      "system": "Впуск",
+      "check": "Попросите проверить люфт и целостность заслонок, герметичность привода и отложения во впускном коллекторе.",
+      "topic": "intake-flaps",
+      "rules": [
+        {
+          "aggregates": ["om642"],
+          "fromKm": 90000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-dpf-scr",
+      "kind": "weak_point",
+      "title": "DPF, EGR и SCR дизелей OM642/OM654",
+      "system": "Выпуск",
+      "check": "Попросите проверить загрузку DPF по саже и золе, работу дозирующего модуля AdBlue и историю регенераций.",
+      "topic": "dpf-egr",
+      "rules": [
+        {
+          "aggregates": ["om642", "om654"],
+          "fromKm": 100000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-om654-timing-chain",
+      "kind": "weak_point",
+      "title": "Цепь ГРМ и натяжитель OM654",
+      "system": "Двигатель",
+      "check": "Попросите проверить натяжитель и состояние цепи ГРМ, оценить шум на холодном пуске и параметры фаз по диагностике.",
+      "topic": "timing-chain",
+      "rules": [
+        {
+          "aggregates": ["om654"],
+          "fromKm": 90000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-7g9g-at-fluid",
+      "kind": "maintenance",
+      "title": "Масло, фильтр и поддон 7G/9G-Tronic",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить масло и фильтр АКПП, снять поддон и проверить магниты, уточнить процедуру проверки уровня.",
+      "topic": "at-fluid",
+      "rules": [
+        {
+          "aggregates": ["7g-tronic", "9g-tronic"],
+          "fromKm": 60000,
+          "untilKm": 120000,
+          "intervalKm": 60000,
+          "intervalMonths": 48
+        }
+      ]
+    },
+    {
+      "id": "mb-7g-tronic-conductor",
+      "kind": "weak_point",
+      "title": "Плата и разъём 7G-Tronic 722.9",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить адаптации АКПП, ошибки по гидроблоку и следы масла в разъёме, оценить рывки при переключениях.",
+      "topic": "at-electrics",
+      "rules": [
+        {
+          "aggregates": ["7g-tronic"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-9g-tronic-adaptation",
+      "kind": "weak_point",
+      "title": "Рывки и адаптации 9G-Tronic",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить адаптации и температуру масла АКПП, оценить рывки при переключениях на холодную и горячую.",
+      "topic": "at-adaptation",
+      "rules": [
+        {
+          "aggregates": ["9g-tronic"],
+          "fromKm": 70000,
+          "untilKm": 150000
+        }
+      ]
+    },
+    {
+      "id": "mb-4matic-diff-oil",
+      "kind": "maintenance",
+      "title": "Масло раздатки и переднего редуктора 4MATIC",
+      "system": "Трансмиссия",
+      "check": "Попросите заменить масло в раздаточной коробке и переднем редукторе, проверить уровень и отсутствие подтёков.",
+      "topic": "awd-coupling",
+      "rules": [
+        {
+          "aggregates": ["4matic"],
+          "fromKm": 60000,
+          "untilKm": 120000,
+          "intervalKm": 60000,
+          "intervalMonths": 48
+        }
+      ]
+    },
+    {
+      "id": "mb-4matic-driveline",
+      "kind": "weak_point",
+      "title": "Вибрация и люфты кардана 4MATIC",
+      "system": "Трансмиссия",
+      "check": "Попросите проверить карданный вал, крестовины, опоры раздатки и люфты приводов на подъёмнике.",
+      "topic": "awd-driveline",
+      "rules": [
+        {
+          "aggregates": ["4matic"],
+          "fromKm": 100000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-airmatic-struts",
+      "kind": "weak_point",
+      "title": "Пневмостойки и баллоны AIRMATIC",
+      "system": "Подвеска",
+      "check": "Попросите проверить стойки и баллоны на утечки, высоту кузова по осям и время удержания давления после стоянки.",
+      "topic": "air-suspension",
+      "rules": [
+        {
+          "aggregates": ["airmatic"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    },
+    {
+      "id": "mb-airmatic-compressor",
+      "kind": "weak_point",
+      "title": "Компрессор и осушитель AIRMATIC",
+      "system": "Подвеска",
+      "check": "Попросите проверить работу компрессора, состояние осушителя и реле, а также ошибки по времени накачки.",
+      "topic": "air-suspension",
+      "rules": [
+        {
+          "aggregates": ["airmatic"],
+          "fromKm": 70000,
+          "untilKm": 140000
+        }
+      ]
+    },
+    {
+      "id": "mb-om642-turbo",
+      "kind": "weak_point",
+      "title": "Турбина и актуатор OM642",
+      "system": "Двигатель",
+      "check": "Попросите проверить люфт вала турбины, работу актуатора и герметичность патрубков наддува, оценить ошибки по наддуву.",
+      "topic": "turbo-boost",
+      "rules": [
+        {
+          "aggregates": ["om642"],
+          "fromKm": 80000,
+          "untilKm": 160000
+        }
+      ]
+    }
+  ]
+}

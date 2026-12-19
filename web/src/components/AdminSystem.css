@@ -1,0 +1,81 @@
+@media (max-width: 420px) {
+  .admin-nav a { padding-inline: 2px; font-size: clamp(11px, 3.25vw, 13px); }
+}
+
+.admin-system, .sys-grid, .sys-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+
+.admin-system { font-size: var(--text-label); }
+.admin-system :is(h2, h3) {
+  margin: 0;
+  font-size: var(--text-body);
+  letter-spacing: var(--tracking-title);
+}
+
+.sys-card {
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-group);
+  padding: clamp(12px, 3vw, 20px);
+  background: var(--canvas-bg);
+}
+.sys-line, .sys-axis, .sys-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.sys-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--label-2);
+}
+.sys-status::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; }
+.sys-status[data-ok="true"] { color: var(--green); }
+.admin-system :is([role="alert"], .sys-warning, [data-ok="false"]) { color: var(--red); }
+.sys-card p, .sys-axis, .sys-overview dt { color: var(--label-2); font-size: var(--text-meta); line-height: 1.45; }
+.sys-line + p { margin-top: -7px; }
+.sys-overview dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sys-overview dd { font-size: 1.45rem; font-weight: 700; letter-spacing: -.03em; }
+.sys-card progress { width: 100%; height: 7px; display: block; margin-top: 6px; accent-color: var(--tint); border: 0; border-radius: 5px; overflow: hidden; background: var(--fill); }
+.sys-card progress::-webkit-progress-bar { background: var(--fill); }
+.sys-card progress::-webkit-progress-value { background: var(--tint); }
+.sys-card details { border-top: 1px solid var(--sep); }
+.sys-card summary { cursor: pointer; padding: 12px 0; line-height: 1.4; }
+.sys-card details:last-child:not([open]) { margin-bottom: -10px; }
+.sys-card details + details { margin-top: -12px; }
+.sys-card details[open] :is(p, .sys-line) { margin-bottom: 8px; }
+.sys-traffic { min-width: 0; container-type: inline-size; border-top: 1px solid var(--sep); padding-top: 14px; }
+.sys-chart { display: flex; align-items: end; gap: 3px; height: 106px; border-bottom: 1px solid var(--sep); }
+.sys-chart > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 11px;
+}
+.sys-chart span { white-space: nowrap; }
+@container (max-width: 430px) {
+  .sys-chart span { display: none; }
+}
+.sys-chart i { width: 100%; max-width: 40px; background: var(--tint); border-radius: 4px 4px 0 0; overflow: hidden; }
+.sys-chart b { display: block; background: var(--red); min-height: 3px; }
+.sys-axis { padding-block: 6px; font-size: var(--text-caption); }
+.sys-links { justify-content: start; gap: 0 18px; }
+.sys-links a { padding-block: 12px; color: var(--tint); font-weight: 600; }
+@media (min-width: 700px) {
+  .sys-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .sys-overview dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

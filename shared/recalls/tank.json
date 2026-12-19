@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ru-tank-500-fuel",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "Сообщение Росстандарта № 9680",
+    "market": "RU",
+    "source": "Росстандарт",
+    "url": "https://www.rst.gov.ru/portal/gost/home/presscenter/REVOCABLE_PROGRAMS?navigationalstate=JBPNS_rO0ABXczAAZhY3Rpb24AAAABAA5zaW5nbGVOZXdzVmlldwACaWQAAAABAAQ5NjgwAAdfX0VPRl9f&portal%3AcomponentId=3e08321a-c5f1-4023-977c-0be5271c7e47",
+    "vinCheckUrl": "https://easy.gost.ru/",
+    "title": "Выпускная трубка топливного бака",
+    "scope": "Только часть TANK 500 Blacktrail, выпущенных с декабря 2023 по ноябрь 2024 года.",
+    "check": "Уточнить по VIN необходимость проверки и замены выпускной трубки бака.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "500"
+    ],
+    "since": 2023,
+    "until": 2024
+  }
+]

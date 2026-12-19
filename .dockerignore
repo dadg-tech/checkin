@@ -1,0 +1,25 @@
+# Allow only the build inputs. Keep databases, uploads and local config off the builder.
+**
+!server/go.mod
+!server/go.sum
+!server/cmd/**
+!server/internal/**
+!shared/types.ts
+!shared/bmw/*.json
+!shared/radar/**
+!shared/recalls/**
+!shared/weather-cities.ts
+!scripts/radar-compiler.mjs
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/parts/index.html
+!web/tsconfig.json
+!web/vite.config.ts
+!web/public/**
+!web/src/**
+**/.env*
+**/*.sqlite*
+**/*.db*
+**/*.pem
+**/*.key

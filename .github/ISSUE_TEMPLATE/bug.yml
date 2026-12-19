@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a reproducible problem with Check-in.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, follow [SECURITY.md](https://github.com/dadg-tech/checkin/blob/main/SECURITY.md).
+        Use sample data. Remove tokens, VINs, plates, Telegram IDs, receipts and location details from text and screenshots.
+  - type: input
+    id: environment
+    attributes:
+      label: Version and environment
+      description: Include the tag or commit, deployment method, device, browser or Telegram client.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start with a clean garage if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true

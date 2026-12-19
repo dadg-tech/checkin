@@ -1,0 +1,78 @@
+.pickup-checklist {
+  padding: var(--space-3);
+  margin-block: var(--space-2);
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  background: var(--card-bg);
+  overflow-wrap: anywhere;
+}
+
+.pickup-checklist > summary {
+  padding-block: var(--space-2);
+  cursor: pointer;
+  color: var(--tint);
+  font-weight: var(--weight-semibold);
+}
+
+.pickup-checklist-group,
+.pickup-warranty-fields {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.pickup-checklist-group fieldset,
+fieldset.pickup-checklist-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.pickup-checklist-group legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  font-weight: var(--weight-semibold);
+}
+
+.pickup-checklist .pickup-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  min-height: var(--tap-size);
+  cursor: pointer;
+  color: var(--label);
+}
+
+.pickup-checklist .pickup-check input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--tint);
+}
+
+.pickup-check small {
+  display: block;
+  color: var(--label-2);
+}
+
+.pickup-photo { position: relative; cursor: pointer; }
+.pickup-photo input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.pickup-photo span,
+.pickup-checklist button {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap-size);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+}
+
+.pickup-photo:focus-within { outline: 2px solid var(--tint); }
+.pickup-checklist button:disabled { opacity: .55; }
+.pickup-warranty-fields label { display: grid; gap: var(--space-1); }

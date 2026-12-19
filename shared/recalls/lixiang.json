@@ -1,0 +1,23 @@
+[
+  {
+    "id": "cn-li-mega-coolant",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "S2025M0174V",
+    "market": "CN",
+    "source": "SAMR",
+    "url": "https://www.samr.gov.cn/zw/zh/art/2025/art_60ee70be50b2453f8caa579feebb40eb.html",
+    "vinCheckUrl": "https://www.samrdprc.org.cn/qczh/index.html",
+    "title": "Охлаждающая жидкость тяговой батареи",
+    "scope": "Li Auto MEGA 2024 модельного года, выпуск с 18.02.2024 по 27.12.2024.",
+    "check": "Уточнить по VIN отзыв по охлаждающей жидкости, батарее и контроллеру переднего электромотора.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "MEGA",
+      "Мега"
+    ],
+    "since": 2024,
+    "until": 2024
+  }
+]

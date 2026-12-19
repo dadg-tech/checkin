@@ -1,0 +1,113 @@
+.quick-template-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.quick-template-chips {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px;
+}
+
+.quick-template-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.quick-template-chip {
+  --icon-accent: var(--cat-color, var(--tint));
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  min-height: var(--tap-size);
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular), var(--glass-ring);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -.012em;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-state) var(--ease-out);
+}
+
+.quick-template-chip-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--cat-color, var(--tint));
+}
+
+.quick-template-chip-name {
+  min-width: 0;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quick-template-chip-amount {
+  color: var(--label-2);
+  font-weight: var(--weight-medium);
+}
+
+.quick-template-chip[data-pending="true"],
+.quick-template-chip:disabled {
+  cursor: default;
+}
+
+.quick-template-chip[data-pending="true"] {
+  opacity: .55;
+}
+
+.quick-template-manage {
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 50%;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular), var(--glass-ring);
+  color: var(--label-2);
+  cursor: pointer;
+  transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-state) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quick-template-chip:hover,
+  .quick-template-manage:hover {
+    background: var(--glass-lens);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quick-template-chip:active:not(:disabled),
+  .quick-template-manage:active {
+    transform: scale(.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-template-chip,
+  .quick-template-manage {
+    transition: none;
+  }
+}

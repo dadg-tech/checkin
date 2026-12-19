@@ -1,0 +1,169 @@
+package store
+
+import (
+	"math/big"
+	"testing"
+	"time"
+
+	"checkin/server/internal/domain"
+)
+
+func TestMonthlyNormRegularMedianUsesTwelveMonthsAndRejectsOutliers(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := openMigratedStore(t)
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	// Outside the 12 completed months before December 2026.
+	recordPayment(t, car, "2025-11-15", domain.Fuel, 9_000_000)
+	// Twelve completed months start at 2025-12. Mix recurring categories and
+	// put a large episodic service bill in the same month.
+	recordPayment(t, car, "2025-12-03", domain.Fuel, 600_000)
+	recordPayment(t, car, "2025-12-04", domain.Wash, 300_000)
+	recordPayment(t, car, "2025-12-05", domain.Parking, 100_000)
+	recordPayment(t, car, "2025-12-06", domain.Service, 9_000_000)
+	recordPayment(t, car, "2026-01-05", domain.Fuel, 1_000_000)
+	recordPayment(t, car, "2026-02-05", domain.Fuel, 1_500_000)
+	recordPayment(t, car, "2026-03-05", domain.Fuel, 50_000_000)
+	// An episodic-only month must not become a zero recurring history month.
+	recordPayment(t, car, "2026-04-05", domain.Service, 7_000_000)
+	recordPayment(t, car, "2026-12-03", domain.Fuel, 500_000)
+	summary, err := car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	norm := summary.MonthlyNorm
+	if norm == nil || norm.HistoryMonths != 4 || norm.RegularKopecks.String() != "1000000" ||
+		norm.ReserveKopecks.Sign() != 0 || norm.OneOffKopecks.Sign() != 0 ||
+		norm.TotalKopecks.String() != "1000000" || norm.Reason != nil {
+		t.Fatalf("norm = %+v", norm)
+	}
+}
+
+func TestMonthlyNormAnnualInsuranceContributesTwelfth(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := openMigratedStore(t)
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	for _, month := range []string{"2026-09", "2026-10", "2026-11"} {
+		recordPayment(t, car, month+"-01", domain.Fuel, 1_000_000)
+	}
+	// Older than the trailing 12 calendar months including December.
+	recordPayment(t, car, "2025-12-01", domain.Insurance, 12_000_000)
+	recordPayment(t, car, "2026-01-15", domain.Insurance, 1_200_000)
+	recordPayment(t, car, "2026-12-05", domain.Insurance, 600_000)
+	summary, err := car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	norm := summary.MonthlyNorm
+	if norm == nil || norm.HistoryMonths != 3 || norm.RegularKopecks.String() != "1150000" ||
+		norm.ReserveKopecks.Sign() != 0 || norm.OneOffKopecks.String() != "600000" ||
+		norm.TotalKopecks.String() != "1150000" || norm.Reason != nil {
+		t.Fatalf("norm = %+v", norm)
+	}
+}
+
+func TestMonthlyNormComparesRecurringActualAndIgnoresOneOffReason(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := openMigratedStore(t)
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	for _, month := range []string{"2026-08", "2026-09", "2026-10", "2026-11"} {
+		recordPayment(t, car, month+"-01", domain.Fuel, 1_000_000)
+	}
+	insertPlanItem(t, car, "ТО", new("2027-01-15"), nil, new(domain.Kopecks(300_000)))
+	recordPayment(t, car, "2026-12-02", domain.Fuel, 500_000)
+	recordPayment(t, car, "2026-12-03", domain.Service, 5_000_000)
+	summary, err := car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	norm := summary.MonthlyNorm
+	if norm == nil || norm.RegularKopecks.String() != "1000000" || norm.ReserveKopecks.String() != "100000" ||
+		norm.OneOffKopecks.String() != "5000000" || norm.TotalKopecks.String() != "1100000" || norm.Reason != nil {
+		t.Fatalf("norm while below regular pace = %+v", norm)
+	}
+	recordPayment(t, car, "2026-12-04", domain.Wash, 700_000)
+	summary, err = car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	norm = summary.MonthlyNorm
+	if norm == nil || norm.RegularKopecks.String() != "1000000" || norm.OneOffKopecks.String() != "5000000" ||
+		norm.Reason == nil || norm.Reason.Category != domain.Wash || norm.Reason.TotalKopecks.String() != "700000" {
+		t.Fatalf("norm after recurring overrun = %+v", norm)
+	}
+}
+
+func TestMonthlyNormLinkedMaintenanceIsOneOffAndReserveIsForecast(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := openMigratedStore(t)
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	for _, month := range []string{"2026-09", "2026-10", "2026-11"} {
+		recordPayment(t, car, month+"-01", domain.Fuel, 1_000_000)
+	}
+	insertPlanItem(t, car, "ТО", new("2027-01-15"), nil, new(domain.Kopecks(300_000)))
+	service := domain.Kopecks(250_000)
+	serviceID := insertPlanItem(t, car, "Масло", new("2026-12-10"), nil, &service)
+	if _, _, err := car.CompleteMaintenance(ctx, serviceID, domain.CompleteMaintenanceInput{
+		WorkInput: domain.WorkInput{DoneDate: "2026-12-10", Amount: &service},
+	}, "", "2026-12-10", nil); err != nil {
+		t.Fatal(err)
+	}
+	documentAmount := domain.Kopecks(120_000)
+	due := "2026-12-10"
+	document, err := car.CreateMaintenance(ctx, domain.MaintenanceItem{
+		Kind: domain.MaintenanceDocument, Title: "ОСАГО", DueDate: &due,
+		ExpectedAmountKopecks: &documentAmount,
+	}, "2026-12-10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := car.CompleteMaintenance(ctx, document.ID, domain.CompleteMaintenanceInput{
+		WorkInput: domain.WorkInput{DoneDate: "2026-12-10", Amount: &documentAmount},
+	}, "", "2026-12-10", nil); err != nil {
+		t.Fatal(err)
+	}
+	summary, err := car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	norm := summary.MonthlyNorm
+	if norm == nil || norm.RegularKopecks.String() != "1000000" || norm.ReserveKopecks.String() != "100000" ||
+		norm.OneOffKopecks.String() != "370000" || norm.TotalKopecks.String() != "1100000" ||
+		norm.HistoryMonths != 3 || norm.Reason != nil {
+		t.Fatalf("norm = %+v", norm)
+	}
+	if summary.Forecast == nil || summary.Forecast.MonthlyReserveKopecks.Cmp(big.NewInt(100_000)) != 0 {
+		t.Fatalf("forecast = %+v", summary.Forecast)
+	}
+}
+
+func TestMonthlyNormRequiresThreeRecurringHistoryMonths(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := openMigratedStore(t)
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	recordPayment(t, car, "2026-10-01", domain.Fuel, 1_000_000)
+	recordPayment(t, car, "2026-11-01", domain.Fuel, 1_000_000)
+	for _, month := range []string{"2026-05", "2026-06", "2026-07", "2026-08"} {
+		recordPayment(t, car, month+"-01", domain.Service, 5_000_000)
+	}
+	recordPayment(t, car, "2026-09-01", domain.Insurance, 5_000_000)
+	summary, err := car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.MonthlyNorm != nil {
+		t.Fatalf("episodic-only months created history: %+v", summary.MonthlyNorm)
+	}
+	recordPayment(t, car, "2026-08-15", domain.Parking, 1_000_000)
+	summary, err = car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.MonthlyNorm == nil || summary.MonthlyNorm.HistoryMonths != 3 {
+		t.Fatalf("norm = %+v", summary.MonthlyNorm)
+	}
+}

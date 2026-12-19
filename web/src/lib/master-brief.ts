@@ -1,0 +1,85 @@
+import type { PartCandidate } from "@shared/types";
+import { formatDateRu } from "./date.ts";
+import { formatOdometerKm } from "./money.ts";
+import { partPositionLabel } from "./parts.ts";
+import type { RecurrenceMatch } from "./recurrence.ts";
+
+export interface MasterBriefInput {
+  carName: string;
+  carSpec?: string;
+  vin?: string;
+  plate?: string;
+  odometerKm?: number | null;
+  symptoms: { note: string; date: string; odometerKm: number | null }[];
+  recurrences: { symptomNote: string; matches: RecurrenceMatch[] }[];
+  parts: Pick<PartCandidate, "name" | "manufacturer" | "sku" | "zone" | "side" | "axle">[];
+  stoUrl?: string;
+}
+
+const plateLookalikes = ["AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР", "CС", "TТ", "YУ", "XХ"];
+const identifierSeparator = String.raw`[^\p{L}\p{N}]*`;
+const privateText = [
+  /(?:\d{1,3}(?:\p{Zs}\d{3})+|\d+)(?:[.,]\d{1,2})?[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.|rub)/giu,
+  /(?<![\p{L}\p{N}])[A-HJ-NPR-Z0-9]{17}(?![\p{L}\p{N}])/giu,
+  /(?<![\p{L}\p{N}])[ABEKMHOPCTYXАВЕКМНОРСТУХ][\s-]*\d{3}[\s-]*[ABEKMHOPCTYXАВЕКМНОРСТУХ]{2}[\s-]*\d{2,3}(?![\p{L}\p{N}])/giu,
+  /(?<![\p{L}\p{N}])\+?\(?\d(?:[\s().-]*\d){9,14}(?![\p{L}\p{N}])/gu,
+];
+
+function identifierPattern(value: string | undefined, lookalikes: boolean): RegExp | undefined {
+  const chars = (value?.match(/[\p{L}\p{N}]/gu) ?? []).map(char => {
+    const pair = lookalikes && plateLookalikes.find(pair => pair.includes(char.toUpperCase()));
+    return pair ? `[${pair}]` : char;
+  });
+  return chars.length ? new RegExp(chars.join(identifierSeparator), "giu") : undefined;
+}
+
+export function buildMasterBrief(input: MasterBriefInput): string {
+  const identifiers = [identifierPattern(input.vin, false), identifierPattern(input.plate, true)];
+  const redactions = [...identifiers, ...privateText];
+  const line = (value: string | undefined) => {
+    let safe = value ?? "";
+    for (const pattern of redactions) {
+      if (pattern) safe = safe.replace(pattern, "…");
+    }
+    return safe.trim().replace(/\s+/gu, " ");
+  };
+  const vin = input.vin?.trim();
+  const maskedVIN = vin && /^[a-z0-9]{17}$/iu.test(vin)
+    ? vin.slice(0, 3) + "••••••••••" + vin.slice(-4)
+    : undefined;
+  const sections = [[
+    [line(input.carName), line(input.carSpec)].filter(Boolean).join(" · "),
+    maskedVIN && `VIN: ${maskedVIN}`,
+    input.odometerKm != null && `Пробег: ${formatOdometerKm(input.odometerKm)}`,
+  ].filter(Boolean).join("\n")];
+
+  const symptoms = input.symptoms.filter(({ note }) => note.trim()).slice(0, 8);
+  if (symptoms.length) {
+    sections.push(["Жалобы / симптомы:", ...symptoms.map(({ note, date, odometerKm }) =>
+      `• ${line(note)} · ${formatDateRu(date, 0)}${odometerKm == null ? "" : ` · ${formatOdometerKm(odometerKm)}`}`,
+    )].join("\n"));
+  }
+
+  const matches = new Map<number, RecurrenceMatch>();
+  for (const recurrence of input.recurrences) {
+    for (const match of recurrence.matches) {
+      if (!matches.has(match.logId)) matches.set(match.logId, match);
+    }
+  }
+  if (matches.size) {
+    sections.push(["Повторы по этим узлам:", ...Array.from(matches.values(), ({ title, doneDate, activeWarranty }) => {
+      const warranty = activeWarranty && [
+        `гарантия до ${formatDateRu(activeWarranty.endDate, 0)}`,
+        activeWarranty.endKm == null ? "" : `до ${formatOdometerKm(activeWarranty.endKm)}`,
+      ].filter(Boolean).join(" / ");
+      return "• " + [line(title), formatDateRu(doneDate, 0), warranty].filter(Boolean).join(" · ");
+    })].join("\n"));
+  }
+  if (input.parts.length) {
+    sections.push(["Свои детали с собой:", ...input.parts.map((part) =>
+      "• " + [line(partPositionLabel(part)), line(part.manufacturer), line(part.sku)].filter(Boolean).join(" · "),
+    )].join("\n"));
+  }
+  if (input.stoUrl) sections.push(`Ссылка с деталями и медиа: ${input.stoUrl}`);
+  return sections.filter(Boolean).join("\n\n");
+}

@@ -1,0 +1,117 @@
+import { ownershipTitles } from "./titles.ts";
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
+import type { AgreedEstimate, CarResponse, ServiceLog, WorkOrderLine } from "@shared/types";
+import { getErrorMessage } from "../../lib/api.ts";
+import { todayIso } from "../../lib/date.ts";
+import { GarageAccessProvider, useGarageAccess } from "../../lib/garage-access.tsx";
+import { useCarPassportQuery, useMaintenanceQuery, useOdometerQuery } from "../../lib/queries.ts";
+import { DraggableSheet } from "../DraggableSheet.tsx";
+import type { OwnershipAction } from "./OwnershipEntry.tsx";
+import type { VisitPayment } from "./ServicePayment.tsx";
+import type { WorkOrderPrefill } from "../../lib/work-order-prefill.ts";
+import "./OwnershipSheet.css";
+
+const Assistant = lazy(() => import("./Assistant.tsx").then(m => ({ default: m.Assistant })));
+const Forecast = lazy(() => import("./Forecast.tsx").then(m => ({ default: m.Forecast })));
+const Parts = lazy(() => import("./Parts.tsx").then(m => ({ default: m.Parts })));
+const MyWorkshops = lazy(() => import("./MyWorkshops.tsx"));
+const RetrofitProjects = lazy(() => import("./RetrofitProjects.tsx"));
+const Estimate = lazy(() => import("./Estimate.tsx").then(m => ({ default: m.Estimate })));
+const ServicePayment = lazy(() => import("./ServicePayment.tsx").then(m => ({ default: m.ServicePayment })));
+const WorkOrderCommitSheet = lazy(() => import("./WorkOrderCommitSheet.tsx"));
+const Club = lazy(() => import("./Club.tsx").then(m => ({ default: m.Club })));
+
+function SpendingPlan({ initial }: { initial: OwnershipAction["forecast"] }) {
+  const calendar = useMaintenanceQuery();
+  const readings = useOdometerQuery(true);
+  if (!calendar.data && !calendar.isError) return <p role="status">Загружаем план ТО…</p>;
+  return <>
+    {[calendar, readings].map((query, i) => query.isError && <p role="alert" key={i} className="own-error">
+      {i ? "Пробег" : "План ТО"} · {getErrorMessage(query.error)}{" "}
+      <button type="button" onClick={() => void query.refetch()}>Повторить</button>
+    </p>)}
+    {calendar.data && <Forecast initial={initial} items={calendar.data.items} readings={readings.data?.items ?? []} today={initial?.asOf ?? todayIso()} />}
+  </>;
+}
+
+type Props = {
+  car: CarResponse; action: OwnershipAction; onReceipt: () => void; onClose: () => void;
+  onOpenServiceLog: (log: ServiceLog) => void;
+};
+
+export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpenServiceLog }: Props) {
+  const [section, select] = useState(action.section);
+  const [draft, setDraft] = useState<string | undefined>(section === "estimate" ? "" : undefined);
+  const [busy, setBusy] = useState(false);
+  const [payment, setPayment] = useState<VisitPayment | undefined>(action.expense && { expense: action.expense });
+  const [estimate, setEstimate] = useState<AgreedEstimate>();
+  const [prefill, setPrefill] = useState<WorkOrderPrefill>();
+  const [installation, setInstallation] = useState<WorkOrderLine>();
+  const [review, setReview] = useState<string>();
+  const access = useGarageAccess();
+  const passport = useCarPassportQuery(section === "club" && !access.editor);
+  const content = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const sheet = content.current?.closest(".sheet-body");
+    if (sheet) sheet.scrollTop = 0;
+    content.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+  }, [section, payment]);
+
+  return (
+    <DraggableSheet open title={ownershipTitles[section]} onClose={onClose} dismissDisabled={busy}
+      leftAction={section !== action.section && !payment && (
+        <button type="button" className="sheet-nav-btn left" disabled={busy} onClick={() => select(action.section)}>Назад</button>
+      )}
+      rightAction={<button type="button" className="sheet-nav-btn right" disabled={busy} onClick={onClose}>Закрыть</button>}>
+      <GarageAccessProvider value={car.archivedAt ? { ...access, manageCar: false, readOnly: true } : access}>
+        <div className="ownership" ref={content}>
+          <Suspense fallback={<p role="status">Загружаем…</p>}>
+            {section === "forecast" && <SpendingPlan initial={action.forecast} />}
+            {section === "workshops" && <MyWorkshops onBusy={setBusy} />}
+            {section === "retrofits" && <RetrofitProjects carName={car.name} onBusy={setBusy} />}
+            {section === "parts" && <Parts zone={action.zone} car={car} onOpenServiceLog={onOpenServiceLog} onVisit={work => {
+              setInstallation(work);
+              select("visit");
+            }} />}
+            {section === "receipt" && <ServicePayment onBusy={setBusy} onReceipt={onReceipt} onClose={onClose}
+              onEstimate={() => { setDraft(previous => previous ?? ""); select("estimate"); }}
+              onVisit={paid => { setPayment(paid); setEstimate(undefined); setPrefill(undefined); select("visit"); }} />}
+            {section === "lastOrder" && <ServicePayment importOrder={car} onBusy={setBusy} onClose={onClose}
+              onVisit={paid => { setPayment(paid); setPrefill(undefined); select("visit"); }} />}
+            {section === "visit" && (payment
+              ? <WorkOrderCommitSheet payment={payment} estimate={estimate} installation={installation} onBusy={setBusy} onClose={onClose} />
+              : <ServicePayment estimate={estimate} prefill={prefill} onBusy={setBusy} onVisit={setPayment} onClose={onClose} />)}
+            {section === "club" && <Club car={car} vin={passport.data?.vin} />}
+            {(section === "assistant" || action.section === "assistant" || review) && (
+              <div hidden={section !== "assistant"}>
+                <Assistant estimate={review} onEstimate={text => {
+                  setDraft(previous => text ?? previous ?? "");
+                  select("estimate");
+                }} />
+              </div>
+            )}
+            {draft !== undefined && (
+              <div hidden={section !== "estimate"}>
+                <Estimate key={draft} today={todayIso()} initialText={draft} onEdit={() => setReview(undefined)}
+                  onVisit={(saved, expense, next) => {
+                    setPrefill(next);
+                    if (expense) setPayment({
+                      expense,
+                      text: next?.text,
+                      odometerKm: next?.odometerKm ?? undefined,
+                      sourceFile: next?.file,
+                      fromEstimate: !!next?.text,
+                    });
+                    setEstimate(saved);
+                    select(current => current === "estimate" ? "visit" : current);
+                  }}
+                  onAsk={summary => { setReview(summary); select("assistant"); }} />
+              </div>
+            )}
+          </Suspense>
+        </div>
+      </GarageAccessProvider>
+    </DraggableSheet>
+  );
+}

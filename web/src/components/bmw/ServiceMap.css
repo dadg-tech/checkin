@@ -1,0 +1,675 @@
+.service-map {
+  --map-ice: var(--tint);
+  --map-emerald: var(--green);
+  --map-amber: var(--cat-service);
+  font-family: inherit;
+  font-optical-sizing: auto;
+  container-type: inline-size;
+  min-width: 0;
+}
+
+:root[data-theme="dark"] .service-map {
+  --map-ice: #38bdf8;
+  --map-emerald: #34d399;
+  --map-amber: #f59e0b;
+}
+
+.map-layout,
+.map-controls,
+.map-detail,
+.map-entries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  align-content: start;
+}
+
+.map-layout {
+  gap: var(--space-4);
+  max-width: 530px;
+  margin-inline: auto;
+  align-items: start;
+}
+
+.map-heading,
+.map-unsorted,
+.map-list button,
+.map-links,
+.map-links a,
+.map-links button,
+.map-add,
+.map-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-heading,
+.map-list button {
+  justify-content: space-between;
+}
+
+.map-heading > div,
+.map-entry,
+.map-note {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.map-heading h2,
+.map-heading h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.22;
+}
+
+.map-heading span,
+.map-note,
+.map-record small,
+.map-entry p,
+.map-list small,
+.map-links span {
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  line-height: 1.45;
+  font-weight: 500;
+  margin: 0;
+}
+
+.map-heading span,
+.map-list small {
+  display: block;
+  margin-top: 3px;
+}
+
+.map-links a,
+.map-links button,
+.map-record,
+.map-add,
+.map-shortcut,
+.map-list button,
+.map-unsorted {
+  font: inherit;
+  font-size: var(--text-meta);
+  line-height: 1.35;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--tint);
+  padding: 0;
+  min-height: var(--tap-size);
+}
+
+.map-add,
+.map-shortcut {
+  background: var(--tint-soft);
+  padding-inline: var(--space-3);
+  border-radius: 24px;
+  flex: none;
+}
+
+.map-add {
+  background: var(--action);
+  color: white;
+}
+
+.map-viewer {
+  background: var(--glass-bg), var(--card-bg);
+  border-radius: 26px;
+  box-shadow: var(--glass-specular), var(--glass-ring);
+  padding: 10px 1px 2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.map-viewer .map-views {
+  background: var(--fill-2);
+  border-radius: var(--radius-group);
+  margin-inline: 9px;
+  padding: 3px;
+}
+
+.map-views button {
+  flex: 1 0 auto;
+  min-height: var(--tap-size);
+  padding-inline: 6px;
+  font-size: .875rem;
+  letter-spacing: -.012em;
+  color: var(--label-2);
+  border-radius: 15px;
+}
+
+.map-views button[aria-pressed="true"] {
+  background: var(--glass-lens);
+  color: var(--label);
+  box-shadow: var(--glass-specular), 0 0 0 1px color-mix(in srgb, var(--map-ice) 40%, transparent);
+}
+
+.map-viewer :is(.bmw-xray, .map-list, .map-loading) {
+  margin: 10px 9px;
+}
+
+.map-unsorted {
+  margin-inline: 16px;
+  border-top: 1px solid var(--sep);
+  color: var(--label);
+  font-size: .9375rem;
+  font-weight: 500;
+  min-height: 48px;
+  gap: 10px;
+}
+
+.map-unsorted > svg:first-child { color: var(--tint); }
+.map-unsorted > svg:last-child { color: var(--label-3); }
+
+.map-unsorted span {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+  font-size: .875rem;
+}
+
+.map-unsorted[aria-pressed="true"] { color: var(--tint); }
+
+.map-shortcut[aria-pressed="true"] {
+  color: white;
+  background: var(--action);
+}
+
+.map-note { padding-inline: 2px; }
+
+.map-empty,
+.map-loading {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 112px;
+  padding: 18px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  color: var(--label-2);
+  font-size: var(--text-label);
+  text-align: center;
+}
+
+.map-loading {
+  min-height: 340px;
+  margin: 0;
+  background: var(--fill-2);
+}
+
+.map-record {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding-block: 14px 10px;
+  color: var(--label);
+}
+
+.map-record span {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.map-record strong {
+  font-size: var(--text-row);
+  letter-spacing: -.02em;
+}
+
+.map-record > strong {
+  max-width: 42%;
+  text-align: right;
+}
+
+.map-record svg {
+  flex: none;
+  color: var(--label-3);
+}
+
+.map-entry {
+  border-radius: 16px;
+  padding: 0 14px;
+  background: var(--glass-bg), var(--card-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-ring);
+}
+
+.map-entry p { margin-bottom: var(--space-2); }
+
+.map-entry :is(audio, video) {
+  width: 100%;
+  max-height: 200px;
+  border-radius: 12px;
+}
+
+.map-links {
+  border-top: 1px solid var(--sep);
+  flex-wrap: wrap;
+  gap: 0 14px;
+  justify-content: start;
+}
+
+.map-links > span {
+  padding-block: 10px;
+}
+
+.map-links .map-edit {
+  color: var(--label-2);
+  margin-left: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.map-links a { text-decoration: none; }
+.map-controls, .map-detail > .map-heading { scroll-margin-top: var(--space-3); }
+
+@container (width < 660px) {
+  .map-detail > .map-heading { scroll-margin-bottom: clamp(12px, 100dvh - 630px, 104px); }
+}
+
+.map-edit svg { flex: none; }
+.map-record .map-problem,
+.map-record [data-due="overdue"],
+.map-list [data-status="urgent"] { color: var(--red); }
+
+.map-record [data-due="due_soon"],
+.map-list [data-status="soon"] { color: var(--map-amber); }
+.map-entry .map-warranty[data-expired="false"] { color: var(--map-emerald); }
+
+.map-search {
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--label);
+  border-radius: 12px;
+  padding: 10px 12px;
+  width: 100%;
+  min-height: var(--tap-size);
+}
+
+.map-zone-summary {
+  --zone-rim: var(--map-ice);
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: 16px;
+  background: var(--glass-bg), var(--card-bg);
+  border: 1px solid color-mix(in srgb, var(--zone-rim) 32%, var(--glass-border));
+  box-shadow: var(--glass-specular), var(--glass-ring);
+}
+
+.map-zone-summary[data-status="ok"] { --zone-rim: var(--map-emerald); }
+.map-zone-summary[data-status="soon"] { --zone-rim: var(--map-amber); }
+.map-zone-summary[data-status="urgent"] { --zone-rim: var(--red); }
+.map-zone-summary[data-status="no_data"] { --zone-rim: var(--glass-border); }
+
+.map-zone-grid {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.map-zone-grid > div { min-width: 0; }
+
+.map-zone-grid dt {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--label-2);
+  line-height: 1.3;
+}
+
+.map-zone-grid dd {
+  min-width: 0;
+  margin: 2px 0 0;
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-meta);
+  font-weight: 550;
+  color: var(--label);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.map-zone-grid dd span {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--label-2);
+}
+
+.map-no-data {
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--sep);
+  font-size: var(--text-caption);
+  line-height: 1.35;
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.map-triage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 4px 12px;
+  border: none;
+  border-radius: 14px;
+  background: var(--fill-2);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-triage svg:first-child { flex: none; color: var(--tint); }
+.map-triage svg:last-child { flex: none; margin-left: auto; color: var(--label-3); }
+
+.map-links .map-quick-assign {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--tint-soft);
+  color: var(--tint);
+  min-height: var(--tap-size);
+}
+
+.map-links .map-quick-assign:hover { color: var(--tint-hover); }
+
+.map-list button {
+  width: 100%;
+  padding: 9px 14px;
+  position: relative;
+  font-size: var(--text-label);
+  color: var(--label);
+  border-bottom: 1px solid var(--sep);
+}
+
+.map-list button[aria-pressed="true"] {
+  color: var(--map-ice);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--map-ice) 15%, transparent), transparent), var(--glass-bg);
+  box-shadow: var(--glass-specular);
+}
+
+.map-list svg { flex: none; margin-right: 6px; }
+.map-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.map-list strong {
+  text-align: right;
+  max-width: 48%;
+  overflow-wrap: anywhere;
+}
+
+.map-list i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 2px;
+  transform-origin: left;
+  background: color-mix(in srgb, var(--map-ice) 35%, transparent);
+}
+
+.map-list [aria-pressed="true"] i {
+  background: var(--map-ice);
+}
+
+/* The garage already owns the view switch and vehicle header. */
+[data-garage-view] .map-viewer {
+  background: none;
+  padding: 0;
+  box-shadow: none;
+  gap: var(--space-2);
+}
+
+[data-garage-view] .bmw-diagram {
+  background: radial-gradient(ellipse closest-side, var(--bmw-core) 8%, transparent);
+}
+
+[data-garage-view] .bmw-diagram-stage::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -2;
+  inset: 0;
+  background-image: linear-gradient(var(--sep) 1px, transparent 1px),
+    linear-gradient(90deg, var(--sep) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: center;
+  mask-image: radial-gradient(ellipse closest-side, black 50%, transparent);
+}
+
+[data-garage-view] .map-viewer :is(.bmw-xray, .map-list, .map-loading) {
+  margin: 0;
+}
+
+[data-garage-view] .map-layout { gap: var(--space-3); }
+[data-garage-view] .map-heading { scroll-margin-block: 10px; }
+[data-garage-view] .map-heading h3 { font-size: 1.375rem; }
+[data-garage-view] .map-heading span { font-size: .9375rem; font-variant-numeric: tabular-nums; }
+
+.map-list-switch,
+[data-garage-view] .map-detail {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: var(--space-4);
+}
+
+.map-list-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding-block: 10px;
+  font: inherit;
+  font-size: .9375rem;
+  font-weight: 550;
+  color: var(--label);
+  cursor: pointer;
+}
+
+.map-list-switch svg:first-child { color: var(--tint); }
+.map-list-switch svg:last-child { color: var(--label-2); margin-left: auto; }
+[data-garage-view="list"] .map-list-switch svg:last-child { transform: rotate(180deg); }
+
+.map-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-tools :is(.map-unsorted, .map-shortcut) {
+  flex: 1 0 auto;
+  justify-content: center;
+  border: none;
+  background: var(--fill-2);
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 13px;
+  color: var(--label);
+  font-size: var(--text-meta);
+  font-weight: 550;
+  min-height: var(--tap-size);
+  gap: 6px;
+}
+
+.map-tools .map-unsorted span { margin-left: 2px; }
+.map-tools .map-unsorted svg:last-child { display: none; }
+.map-tools .map-shortcut svg { color: var(--tint); }
+.map-tools button[aria-pressed="true"] { background: var(--tint-soft); color: var(--tint); }
+[data-garage-view] :is(.map-entry, .map-empty) {
+  border-radius: 0;
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--sep);
+  padding-inline: 0;
+}
+
+[data-garage-view] .map-empty { min-height: auto; padding-block: 14px 4px; }
+[data-garage-view] .map-entries { gap: var(--space-1); }
+
+@container (max-width: 529px) {
+  [data-garage-view] .map-detail > .map-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  [data-garage-view] .map-heading :is(.map-add, .map-shortcut) {
+    justify-content: center;
+    font-size: .9375rem;
+    border-radius: var(--control-radius);
+    min-height: 46px;
+  }
+}
+
+.map-stage-viewport {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-radius: var(--card-radius);
+  --stage-direction: 1;
+  --camera-lift: calc(var(--garage-xray-controls-h, 0px) / 2);
+}
+
+.map-stage-viewport[data-dir="-1"] { --stage-direction: -1; }
+
+.map-layer { min-width: 0; }
+
+.map-layer[data-layer-state="parked"] {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  [data-garage-view] .map-layout {
+    grid-template-columns: var(--overview-columns, minmax(0, 1.12fr) minmax(0, 1fr));
+    gap: var(--overview-gap, var(--space-5));
+    max-width: none;
+  }
+
+  [data-garage-view] .map-detail {
+    max-height: var(--garage-body-h);
+    overflow-y: auto;
+  }
+
+  [data-garage-view] .map-controls { position: static; }
+  [data-garage-view] .map-stage-viewport { min-height: var(--garage-stage-h); }
+  [data-garage-view] .map-list-switch { min-height: var(--garage-switch-h); order: -1; }
+
+  [data-garage-view] .bmw-diagram-stage {
+    --size: min(100cqi, 354px);
+    min-height: var(--garage-stage-h);
+  }
+
+  [data-garage-view] .bmw-xray-view canvas {
+    height: calc(var(--garage-stage-h) - var(--garage-xray-controls-h));
+  }
+
+  /* Leave room for the unavailable notice above the eight callouts. */
+  [data-garage-view] .map-layer-xray > .bmw-diagram .bmw-diagram-stage {
+    min-height: min(100cqi, 350px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-list-switch, .map-add, .map-tools button { transition: transform var(--duration-state) var(--ease-out); }
+  :is(.map-list-switch, .map-add, .map-tools button):active { transform: scale(.975); }
+
+  .map-stage-viewport[data-from] [data-layer-state="active"] :is(.bmw-car, .bmw-xray-view) {
+    animation: garage-body-in 145ms var(--ease-out) both;
+  }
+
+  .map-stage-viewport:is([data-from="overview"], [data-from="diagram"]) .map-layer-xray .bmw-xray-view {
+    --body-entry-y: var(--camera-lift);
+  }
+
+  .map-stage-viewport[data-from="xray"] .map-layer-diagram .bmw-car {
+    --body-entry-y: calc(-1 * var(--camera-lift));
+  }
+
+  .map-stage-viewport:is([data-from="overview"], [data-from="xray"]) .map-layer-diagram .bmw-car {
+    animation: garage-overhead-in 240ms var(--ease-out) both;
+  }
+
+  .map-stage-viewport[data-from] [data-layer-state="active"]
+    :is(.bmw-callout, .bmw-overhead, .bmw-xray-slider, .bmw-xray-zones button, .bmw-xray-more, .map-list button) {
+    --stagger: var(--callout-row, var(--chip-index, var(--row-index, 0)));
+    animation: garage-item-in 105ms calc(145ms + min(var(--stagger), 7) * 10ms) var(--ease-out) backwards;
+  }
+}
+
+@keyframes garage-body-in {
+  from { opacity: 0; transform: translate3d(calc(12px * var(--stage-direction)), var(--body-entry-y, 0px), 0); }
+}
+
+@keyframes garage-overhead-in {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(10px * var(--stage-direction)), var(--body-entry-y, 0px), 0)
+      rotate(-100deg) scaleY(.72);
+  }
+}
+
+@keyframes garage-item-in {
+  from { opacity: 0; transform: translate3d(calc(10px * var(--stage-direction)), 0, 0); }
+}
+
+@container (max-width: 340px) {
+  .map-heading h2,
+  .map-heading h3 { font-size: 1.0625rem; }
+  .map-heading span,
+  .map-links button,
+  .map-add { font-size: var(--text-caption); }
+  .map-add { padding-inline: 9px; }
+  .map-views button { font-size: var(--text-meta); }
+}
+
+@container (min-width: 660px) {
+  .service-map:not([data-garage-view]):not([data-subsystem-mode="list"]) .map-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-6);
+    max-width: none;
+  }
+  .service-map:not([data-garage-view]):not([data-subsystem-mode="list"]) .map-controls {
+    position: sticky;
+    top: 8px;
+  }
+}
+
+@media (min-width: 900px) {
+  .service-map[data-subsystem-mode="list"]:not([data-garage-view]) .map-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-6);
+    max-width: none;
+  }
+  .service-map[data-subsystem-mode="list"]:not([data-garage-view]) .map-controls {
+    position: sticky;
+    top: 8px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .map-record:hover strong,
+  .map-links button:hover,
+  .map-unsorted:hover { color: var(--tint-hover); }
+  .map-add:hover { background: var(--action-hover); }
+}

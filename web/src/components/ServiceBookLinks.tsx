@@ -1,0 +1,231 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getErrorMessage } from "../lib/api.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import type { FriendInviteMoment } from "../lib/friend-invite-prompt.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import type { RedactionGuarantee } from "../lib/resale-passport.ts";
+import { shareLink } from "../lib/share-link.ts";
+import { FriendInvitePrompt } from "./FriendInvitePrompt.tsx";
+import { Icon, UploadIcon } from "./Icons.tsx";
+import { StoLinkSection } from "./StoLinkSection.tsx";
+import { CopyField } from "./TokenControls.tsx";
+
+type LinkAction = "share" | "unshare" | "transfer" | "cancelTransfer";
+
+export function ServiceBookLinks({
+  inMiniApp,
+  isOffline,
+  redactionGuarantees,
+  maskedVin,
+}: {
+  inMiniApp: boolean;
+  isOffline: boolean;
+  redactionGuarantees: readonly RedactionGuarantee[];
+  maskedVin: string | null;
+}) {
+  const { api, key } = useCarScope();
+  const { manageCar } = useGarageAccess();
+  const client = useQueryClient();
+  const linksKey = key(["serviceBookLinks"]);
+  const links = useQuery({
+    queryKey: linksKey,
+    queryFn: ({ signal }) => api.getBookLinks(signal),
+    gcTime: 0,
+    retry: false,
+    networkMode: "always",
+  });
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferPath, setTransferPath] = useState("");
+  const [dossierFeedback, setDossierFeedback] = useState("");
+  const [transferFeedback, setTransferFeedback] = useState("");
+  const [hideAmounts, setHideAmounts] = useState(true);
+  const [dossier, setDossier] = useState<{ path: string; hideAmounts: boolean }>();
+  const [inviteMoment, setInviteMoment] = useState<FriendInviteMoment | null>(null);
+  const action = useMutation({
+    gcTime: 0,
+    networkMode: "always",
+    mutationFn: async (kind: LinkAction) => {
+      switch (kind) {
+        case "share": return (await api.shareDossier({ hideAmounts })).path;
+        case "unshare": await api.revokeDossier(); return "";
+        case "transfer": return (await api.createHistoryTransfer()).path;
+        case "cancelTransfer": await api.revokeHistoryTransfer(); return "";
+      }
+    },
+    onError: () => void links.refetch(),
+  });
+  const disabled = isOffline || action.isPending || links.isFetching;
+  const shareActive = links.data?.shareActive;
+  const canReuseDossier = shareActive && dossier?.hideAmounts === hideAmounts;
+  const transferActive = links.data?.transferActive;
+
+  function share(path: string) {
+    void shareLink(window.location.origin + path, inMiniApp, "Сервисная книжка Чек-ин", "Ссылка на досье скопирована.")
+      .then(setDossierFeedback);
+  }
+
+  function changeLink(kind: LinkAction) {
+    setDossierFeedback("");
+    setTransferFeedback("");
+    if (kind === "share" && canReuseDossier && dossier) {
+      action.reset();
+      share(dossier.path);
+      return;
+    }
+    action.mutate(kind, {
+      onSuccess: (path) => {
+        if (kind === "share" || kind === "unshare") {
+          setDossier(path ? { path, hideAmounts } : undefined);
+          client.setQueryData(linksKey, { ...links.data, shareActive: Boolean(path) });
+          if (path) {
+            share(path);
+            if (kind === "share") setInviteMoment("dossier_share");
+          } else {
+            setInviteMoment(null);
+            setDossierFeedback("Ссылка на досье отозвана.");
+          }
+        } else {
+          client.setQueryData(linksKey, { ...links.data, transferActive: Boolean(path) });
+          setTransferPath(path);
+          if (!path) setTransferFeedback("Передача отменена. История остаётся у вас.");
+        }
+      },
+    });
+  }
+
+  const privacyBlock = (
+    <div className="service-book-privacy">
+      <div className="service-book-privacy-head">
+        <h3 className="service-book-privacy-title">Серверная защита приватности</h3>
+        <span className="service-book-privacy-tag">/v/#token</span>
+      </div>
+      <p className="service-book-screen-note">
+        Сервер скрывает личные данные до отправки страницы досье в браузер.
+      </p>
+      <ul className="service-book-privacy-list">
+        {redactionGuarantees.map((item) => (
+          <li key={item.id} data-guarantee={item.id}>
+            <strong>{item.title}</strong>
+            <span>{item.description}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="service-book-privacy-vin">
+        VIN на публичной странице:{" "}
+        {maskedVin ? <span className="tnum">{maskedVin}</span> : "не указан или неполный"}
+      </p>
+    </div>
+  );
+
+  if (!links.data) {
+    return (
+      <>
+        {privacyBlock}
+        {links.isError ? (
+          <div role="alert" className="service-book-toolbar-row">
+            <p className="service-book-screen-note">Не удалось проверить ссылки. {getErrorMessage(links.error)}</p>
+            <button type="button" className="service-book-btn" disabled={disabled} onClick={() => void links.refetch()}>
+              Проверить снова
+            </button>
+          </div>
+        ) : <p role="status" className="service-book-screen-note">Проверяем ссылки…</p>}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {privacyBlock}
+      {(manageCar || shareActive) && (
+        <>
+          <div className="service-book-publish">
+            {manageCar && (
+              <>
+                <label className="service-book-toolbar-row">
+                  <input type="checkbox" checked={hideAmounts} disabled={disabled}
+                    onChange={event => setHideAmounts(event.currentTarget.checked)} />
+                  Скрыть суммы
+                </label>
+                <button type="button" className="service-book-btn primary" disabled={disabled}
+                  onClick={() => changeLink("share")}>
+                  <UploadIcon size={20} />
+                  {shareActive && !canReuseDossier ? "Заменить ссылку на досье" : "Поделиться ссылкой на досье"}
+                </button>
+              </>
+            )}
+            <p className="service-book-screen-note">
+              Ссылка действует 30 дней. Названия машины, работ и деталей видны всем по ссылке. Суммы работ видны, если снять флажок перед выпуском ссылки. Комментарии, файлы, госномер и часть VIN скрыты.
+            </p>
+          </div>
+          {shareActive && (
+            <div className="service-book-link">
+              {dossier ? (
+                <>
+                  <CopyField label="Ссылка на досье" value={window.location.origin + dossier.path} onFeedback={setDossierFeedback} />
+                  <p className="service-book-screen-note">
+                    В действующей ссылке суммы {dossier.hideAmounts ? "скрыты" : "видны"}.
+                  </p>
+                </>
+              ) : (
+                <p className="service-book-screen-note">Ссылка действует. Если выпустить новую, прежняя перестанет работать.</p>
+              )}
+              <div className="service-book-toolbar-row">
+                {dossier && <a className="service-book-btn" href={dossier.path} target="_blank" rel="noopener noreferrer">Открыть досье</a>}
+                <button type="button" className="inline-danger-btn" disabled={disabled} onClick={() => changeLink("unshare")}>
+                  Отозвать ссылку
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {dossierFeedback && <p className="service-book-screen-note" role="status">{dossierFeedback}</p>}
+      <FriendInvitePrompt moment={inviteMoment} inMiniApp={inMiniApp} />
+
+      <StoLinkSection inMiniApp={inMiniApp} isOffline={isOffline} />
+
+      {(manageCar || transferActive) && (
+        <div className="service-book-transfer">
+          <button type="button" className="service-book-disclosure" aria-expanded={transferOpen}
+            onClick={() => setTransferOpen(!transferOpen)}>
+            {transferActive ? "Передача ожидает подтверждения" : "Передать историю покупателю"}
+            <Icon name="next" size={16} />
+          </button>
+          {transferOpen && (
+            <div className="service-book-link">
+              <p className="service-book-screen-note">
+                Отправьте ссылку только покупателю. Первый, кто примет её в течение 7 дней,
+                получит историю работ, детали, пробег, план ТО и комплекты шин без цен и личных заметок.
+                После этого ваша машина перейдёт в архив и освободит место в гараже.
+              </p>
+              {transferActive ? (
+                <>
+                  {transferPath ? (
+                    <CopyField label="Одноразовая ссылка для покупателя"
+                      value={window.location.origin + transferPath} onFeedback={setTransferFeedback} />
+                  ) : (
+                    <p className="service-book-screen-note">
+                      Ссылка показывается только при создании. Если вы её потеряли, отмените передачу и создайте новую.
+                    </p>
+                  )}
+                  <button type="button" className="inline-danger-btn" disabled={disabled}
+                    onClick={() => changeLink("cancelTransfer")}>
+                    Отменить передачу
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="service-book-btn" disabled={disabled}
+                  onClick={() => changeLink("transfer")}>
+                  Создать одноразовую ссылку
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {action.isError && <p className="service-book-screen-note" role="alert">{getErrorMessage(action.error)}</p>}
+      {transferFeedback && <p className="service-book-screen-note" role="status">{transferFeedback}</p>}
+    </>
+  );
+}

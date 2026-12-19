@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { MaintenanceItem, OdometerReading } from "@shared/types";
+import fixture from "../../../shared/forecast.fixture.json" with { type: "json" };
+import { buildForecast } from "./forecast.ts";
+
+function plan(fields: Partial<MaintenanceItem>): MaintenanceItem {
+  return {
+    id: 1, title: "Замена масла", kind: "service", notes: "",
+    intervalMonths: null, intervalKm: null, lastDoneDate: null, lastDoneOdometerKm: null,
+    dueDate: null, dueOdometerKm: null, remindDaysBefore: 14, remindKmBefore: 1000, status: "ok",
+    daysRemaining: null, kmRemaining: null, estimatedDueDate: null, createdAt: "", updatedAt: "",
+    ...fields,
+  };
+}
+
+function reading(recordedDate: string, odometerKm: number): OdometerReading {
+  return { id: 1, recordedDate, odometerKm, source: "manual", createdAt: "", expenseId: null, serviceLogId: null };
+}
+
+test("agrees with the monthly summary and Telegram reserve across a leap month", () => {
+  const { asOf, ...expected } = fixture.expected;
+  const readings = fixture.readings.map(r => reading(r.recordedDate, r.odometerKm));
+  assert.deepEqual(buildForecast(fixture.items.map(plan), readings, asOf, 3), expected);
+});
+
+test("predicts from planned or last paid prices and leaves unknown prices visible", () => {
+  const forecast = buildForecast([
+    plan({ dueDate: "2027-01-03", expectedAmountKopecks: 0, lastAmountKopecks: 5000 }),
+    plan({ id: 2, kind: "document", dueDate: "2026-12-29", expectedAmountKopecks: null, lastAmountKopecks: 11501 }),
+    plan({ id: 3, dueDate: "2027-02-28" }),
+    plan({ id: 4, dueDate: "2027-03-01", expectedAmountKopecks: 600 }),
+  ], [], "2026-12-01", 3);
+  assert.equal(forecast.until, "2027-02-28");
+  assert.deepEqual(forecast.entries.map(e => [e.itemId, e.source, e.amountKopecks]), [
+    [2, "history", 11501], [1, "plan", 0], [3, "unknown", null],
+  ]);
+  assert.equal(forecast.totalKopecks, 11501);
+  assert.equal(forecast.monthlyReserveKopecks, 3834);
+  assert.equal(forecast.unknownCount, 1);
+  assert.equal(forecast.incomplete, true);
+});
+
+test("counts an overdue job once and resets the interval from today, clamping month ends", () => {
+  const forecast = buildForecast([
+    plan({ dueDate: "2022-01-01", intervalMonths: 1, expectedAmountKopecks: 100, status: "overdue" }),
+  ], [], "2028-01-31", 3);
+  assert.deepEqual(forecast.entries.map(e => [e.date, e.reason]), [
+    ["2028-01-31", "overdue"], ["2028-02-29", "date"], ["2028-03-29", "date"], ["2028-04-29", "date"],
+  ]);
+  assert.equal(forecast.totalKopecks, 400);
+  assert.equal(forecast.incomplete, false);
+});
+
+test("uses the earlier deadline, then restarts both intervals from that date", () => {
+  const forecast = buildForecast([
+    plan({ dueDate: "2027-05-01", dueOdometerKm: 2180, intervalMonths: 2, intervalKm: 3000, expectedAmountKopecks: 12007 }),
+  ], [
+    reading("2027-01-01", 2000), reading("2026-12-01", 977), reading("2026-12-01", 1070),
+    reading("2026-09-01", 50),
+  ], "2027-01-01", 6);
+  assert.deepEqual(forecast.entries.map(e => [e.date, e.reason]), [
+    ["2027-01-07", "mileage"], ["2027-03-07", "date"], ["2027-05-07", "date"],
+  ]);
+  assert.equal(forecast.totalKopecks, 36021);
+  assert.equal(forecast.monthlyReserveKopecks, 6004);
+});
+
+test("uses server projection for the first visit and 90-day growth with ceiling for repeats", () => {
+  const forecast = buildForecast([
+    plan({ estimatedDueDate: "2027-01-05", kmRemaining: 150, intervalKm: 1000 }),
+  ], [reading("2027-01-01", 2000), reading("2026-12-01", 1070)], "2027-01-01", 3);
+  assert.deepEqual(forecast.entries.map(e => e.date), ["2027-01-05", "2027-02-08", "2027-03-14"]);
+});
+
+test("without a usable rate, keep calendar deadlines and flag missing mileage estimates", () => {
+  for (const readings of [
+    [],
+    [reading("2026-08-01", 500), reading("2027-01-01", 800)],
+    [reading("2027-01-01", 500), reading("2027-01-01", 800)],
+    [reading("2026-12-01", 500), reading("2027-01-01", 500)],
+    [reading("2026-12-01", 500), reading("2027-01-01", 800), reading("2027-01-02", 850)],
+  ]) {
+    const forecast = buildForecast([
+      plan({ kmRemaining: 100 }),
+      plan({ id: 2, title: "Ремень", kmRemaining: 200, dueDate: "2027-01-15", expectedAmountKopecks: 1000 }),
+    ], readings, "2027-01-01", 12);
+    assert.deepEqual(forecast.unscheduled, ["Замена масла"]);
+    assert.deepEqual(forecast.calendarOnly, ["Ремень"]);
+    assert.equal(forecast.incomplete, true);
+    assert.equal(forecast.totalKopecks, 1000);
+  }
+});
+
+test("reached mileage targets need no rate and distant mileage dates cannot overflow", () => {
+  const forecast = buildForecast([
+    plan({ kmRemaining: -10, dueDate: "2028-01-01" }),
+    plan({ id: 2, kmRemaining: 0 }),
+    plan({ id: 3, kmRemaining: 9_999_900 }),
+  ], [reading("2026-10-04", 5), reading("2027-01-01", 6)], "2027-01-01", 12);
+  assert.deepEqual(forecast.entries.map(e => [e.date, e.reason]), [
+    ["2027-01-01", "overdue"], ["2027-01-01", "mileage"],
+  ]);
+  assert.deepEqual(forecast.unscheduled, []);
+});
+
+test("flag edited recurring plans without a first deadline separately from completed one-offs", () => {
+  const completed = plan({ id: 3, title: "Разовый осмотр", lastDoneDate: "2026-12-01" });
+  const forecast = buildForecast([
+    plan({ intervalMonths: 1, expectedAmountKopecks: 7000 }),
+    plan({ id: 2, title: "Свечи", intervalKm: 5000, lastDoneOdometerKm: 1000 }),
+    completed,
+  ], [reading("2026-12-01", 1000), reading("2027-01-01", 2000)], "2027-01-01", 3);
+  assert.deepEqual(forecast.entries, []);
+  assert.deepEqual(forecast.missingTarget, ["Замена масла", "Свечи"]);
+  assert.deepEqual(forecast.unscheduled, []);
+  assert.equal(forecast.totalKopecks, 0);
+  assert.equal(forecast.incomplete, true);
+  assert.equal(buildForecast([completed], [], "2027-01-01", 3).incomplete, false);
+});

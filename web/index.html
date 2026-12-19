@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0B0E13" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B0E13" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Чек-ин" />
+    <title>Чек-ин — личный гараж</title>
+    <meta name="description" content="Записывайте расходы и пробег машины в Telegram. Чек-ин посчитает траты и напомнит о ТО." />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:site_name" content="Чек-ин" />
+    <meta property="og:title" content="Чек-ин — личный гараж" />
+    <meta property="og:description" content="Записывайте расходы и пробег машины в Telegram. Чек-ин посчитает траты и напомнит о ТО." />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Чек-ин — личный гараж" />
+    <meta name="twitter:description" content="Записывайте расходы и пробег машины в Telegram. Чек-ин посчитает траты и напомнит о ТО." />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
+    <style>
+      html:has(.seo-shell),
+      html:has(.seo-shell) body { margin: 0; background: #050609; color: #f8f9fa; }
+      .seo-shell { box-sizing: border-box; min-height: 100vh; padding: 28px 22px 40px; font: 17px/1.45 system-ui, sans-serif; }
+      .seo-shell h1 { margin: 0; max-width: 12ch; font-size: clamp(36px, 8vw, 64px); font-weight: 650; letter-spacing: -.04em; line-height: 1.05; }
+      .seo-shell p { margin: 14px 0 0; max-width: 36em; color: #c1cbd9; }
+    </style>
+    <script id="telegram-web-app-sdk" src="https://telegram.org/js/telegram-web-app.js" async></script>
+  </head>
+  <body>
+    <div id="root">
+      <main class="seo-shell">
+        <h1>Личный гараж</h1>
+        <noscript><p>Для входа включите JavaScript.</p></noscript>
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

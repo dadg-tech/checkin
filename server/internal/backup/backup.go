@@ -1,0 +1,518 @@
+package backup
+
+import (
+	"archive/tar"
+	"bufio"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"checkin/server/internal/accountdeletion"
+	"checkin/server/internal/domain"
+	"checkin/server/internal/store"
+	"checkin/server/internal/uploads"
+)
+
+const (
+	manifestFileName  = "manifest.json"
+	dbFileName        = "checkin.sqlite"
+	maxRestoreTotal   = 512 << 20 // 512 MB
+	maxRestorePerFile = 128 << 20 // 128 MB
+)
+
+type Manifest struct {
+	Version   int      `json:"version"`
+	CreatedAt string   `json:"createdAt"`
+	DBFile    string   `json:"dbFile"`
+	Files     []string `json:"files"`
+	FileCount int      `json:"fileCount"`
+}
+
+type RestoreReport struct {
+	AccountsRemoved     int
+	DBRestored          bool
+	FilesRestored       int
+	AttachmentsVerified int
+}
+
+func writeArchive(ctx context.Context, snapshot *store.Store, snapshotPath, dataDir string, w io.Writer) error {
+	uploadsRoot := filepath.Join(dataDir, "uploads")
+	uploadFiles, err := collectUploadFiles(uploadsRoot)
+	if err != nil {
+		return fmt.Errorf("collect upload files: %w", err)
+	}
+
+	if _, err := verifyReferences(ctx, snapshot, uploadFiles); err != nil {
+		return fmt.Errorf("verify database snapshot: %w", err)
+	}
+
+	manifest := Manifest{
+		Version:   1,
+		CreatedAt: domain.Timestamp(),
+		DBFile:    dbFileName,
+		Files:     uploadFiles,
+		FileCount: len(uploadFiles),
+	}
+	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	budget := archiveBudget{}
+	if err := budget.add(manifestFileName, int64(len(manifestBytes))); err != nil {
+		return err
+	}
+	gz := gzip.NewWriter(w)
+	tw := tar.NewWriter(gz)
+
+	if err := writeBytesToTar(tw, manifestFileName, manifestBytes); err != nil {
+		_ = tw.Close()
+		_ = gz.Close()
+		return err
+	}
+	if err := writeFileToTar(tw, &budget, dbFileName, snapshotPath); err != nil {
+		_ = tw.Close()
+		_ = gz.Close()
+		return err
+	}
+
+	for _, rel := range uploadFiles {
+		diskPath := filepath.Join(uploadsRoot, filepath.FromSlash(strings.TrimPrefix(rel, "uploads/")))
+		if err := writeFileToTar(tw, &budget, rel, diskPath); err != nil {
+			_ = tw.Close()
+			_ = gz.Close()
+			return err
+		}
+	}
+
+	if err := tw.Close(); err != nil {
+		_ = gz.Close()
+		return err
+	}
+	return gz.Close()
+}
+
+type RestoreOptions struct {
+	Force                 bool
+	Registry              *accountdeletion.Registry
+	LegacyOwnerTelegramID int64
+}
+
+// RestoreArchive validates and restores a .tar.gz backup into targetDataDir.
+func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string, options RestoreOptions) (RestoreReport, error) {
+	var report RestoreReport
+	registry := options.Registry
+	if registry == nil {
+		return report, errors.New("restore requires the current deletion registry")
+	}
+	registryPath := filepath.Join(targetDataDir, accountdeletion.RegistryName)
+	previous, err := accountdeletion.Load(registryPath)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return report, err
+	}
+	if !registry.Includes(previous) {
+		return report, errors.New("restore registry does not include the current registry")
+	}
+
+	if err := os.MkdirAll(targetDataDir, 0700); err != nil {
+		return report, err
+	}
+
+	targetDB := filepath.Join(targetDataDir, dbFileName)
+	if _, err := os.Stat(targetDB); err == nil {
+		if !options.Force {
+			return report, fmt.Errorf("target database %s already exists (use --force to overwrite)", targetDB)
+		}
+		if err := verifyCurrentRegistry(ctx, targetDB, registry); err != nil {
+			return report, err
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return report, err
+	}
+
+	archiveReader := bufio.NewReader(archive)
+	gz, err := gzip.NewReader(archiveReader)
+	if err != nil {
+		return report, fmt.Errorf("open gzip backup: %w", err)
+	}
+	defer gz.Close()
+	gz.Multistream(false)
+
+	stageDir, err := os.MkdirTemp(targetDataDir, ".checkin-restore-*")
+	if err != nil {
+		return report, err
+	}
+	defer os.RemoveAll(stageDir)
+
+	tr := tar.NewReader(gz)
+	budget := archiveBudget{}
+	hasDB := false
+
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return report, fmt.Errorf("read backup archive: %w", err)
+		}
+		if hdr.Typeflag == tar.TypeDir {
+			continue
+		}
+		if hdr.Typeflag != tar.TypeReg {
+			return report, fmt.Errorf("unsupported tar entry type %d for %q", hdr.Typeflag, hdr.Name)
+		}
+
+		cleanName, ok := validateTarEntryName(hdr.Name)
+		if !ok {
+			return report, fmt.Errorf("unsafe archive entry path %q", hdr.Name)
+		}
+		if err := budget.add(cleanName, hdr.Size); err != nil {
+			return report, err
+		}
+
+		destPath := filepath.Join(stageDir, filepath.FromSlash(cleanName))
+		if err := os.MkdirAll(filepath.Dir(destPath), 0700); err != nil {
+			return report, err
+		}
+		out, err := os.OpenFile(destPath, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+		if err != nil {
+			return report, err
+		}
+		_, copyErr := io.Copy(out, tr)
+		closeErr := out.Close()
+		if err := errors.Join(copyErr, closeErr); err != nil {
+			return report, err
+		}
+
+		if cleanName == dbFileName {
+			hasDB = true
+		}
+	}
+
+	// Check the gzip footer and the final age chunk before publishing any data.
+	var extra [1]byte
+	if _, err := io.ReadFull(gz, extra[:]); err != io.EOF {
+		return report, fmt.Errorf("unexpected data or invalid gzip footer (%v)", err)
+	}
+	if _, err := archiveReader.ReadByte(); err != io.EOF {
+		return report, fmt.Errorf("unexpected data or invalid backup trailer (%v)", err)
+	}
+
+	if !hasDB {
+		return report, errors.New("backup archive is missing checkin.sqlite")
+	}
+
+	// Verify restored database integrity and that every referenced attachment/photo file exists in staged uploads.
+	stagedDBPath := filepath.Join(stageDir, dbFileName)
+	stagedStore, err := store.Open(ctx, stagedDBPath)
+	if err != nil {
+		return report, fmt.Errorf("open restored database: %w", err)
+	}
+	var integrity string
+	if err := stagedStore.DB.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity); err != nil {
+		stagedStore.DB.Close()
+		return report, fmt.Errorf("verify restored database: %w", err)
+	}
+	if integrity != "ok" {
+		stagedStore.DB.Close()
+		return report, fmt.Errorf("restored database integrity check failed: %s", integrity)
+	}
+
+	if err := discardCredentials(ctx, stagedStore); err != nil {
+		stagedStore.DB.Close()
+		return report, fmt.Errorf("discard restored sessions and tokens: %w", err)
+	}
+	defer stagedStore.DB.Close()
+	appliedTable, err := tableExists(ctx, stagedStore, "account_deletion_applied")
+	if err != nil {
+		return report, err
+	}
+	stagedUploads := filepath.Join(stageDir, "uploads")
+	if appliedTable || len(registry.Entries) != 0 {
+		if err := stagedStore.Migrate(ctx); err != nil {
+			return report, fmt.Errorf("migrate database for deletion replay: %w", err)
+		}
+		if options.LegacyOwnerTelegramID > 0 {
+			if err := stagedStore.ClaimBootstrapOwner(ctx, options.LegacyOwnerTelegramID); err != nil {
+				return report, fmt.Errorf("claim legacy garage in restore: %w", err)
+			}
+		}
+		result, err := stagedStore.ApplyAccountDeletions(ctx, registry, stagedUploads)
+		if err != nil {
+			return report, fmt.Errorf("apply deletion registry to restore: %w", err)
+		}
+		if result.FilesPending > 0 {
+			return report, errors.New("file deletion incomplete in restored archive")
+		}
+		report.AccountsRemoved = result.AccountsRemoved
+	}
+	uploadFiles, err := collectUploadFiles(stagedUploads)
+	if err != nil {
+		return report, err
+	}
+	attachmentsVerified, err := verifyReferences(ctx, stagedStore, uploadFiles)
+	if err != nil {
+		return report, fmt.Errorf("verify restored database: %w", err)
+	}
+	compactPath := filepath.Join(stageDir, "restored.sqlite")
+	compactErr := stagedStore.Backup(ctx, compactPath)
+	if err := errors.Join(compactErr, stagedStore.DB.Close()); err != nil {
+		return report, err
+	}
+
+	if err := registry.Save(registryPath); err != nil {
+		return report, fmt.Errorf("install deletion registry: %w", err)
+	}
+	// Remove any WAL/SHM sidecar files before replacing the target DB.
+	_ = os.Remove(stagedDBPath + "-wal")
+	_ = os.Remove(stagedDBPath + "-shm")
+	if options.Force {
+		_ = os.Remove(targetDB + "-wal")
+		_ = os.Remove(targetDB + "-shm")
+		_ = os.RemoveAll(filepath.Join(targetDataDir, "uploads"))
+	}
+
+	if err := os.Rename(compactPath, targetDB); err != nil {
+		return report, err
+	}
+	if len(uploadFiles) > 0 {
+		targetUploads := filepath.Join(targetDataDir, "uploads")
+		if err := os.Rename(stagedUploads, targetUploads); err != nil {
+			return report, err
+		}
+	}
+
+	report.DBRestored = true
+	report.FilesRestored = len(uploadFiles)
+	report.AttachmentsVerified = attachmentsVerified
+	return report, nil
+}
+
+func verifyCurrentRegistry(ctx context.Context, path string, registry *accountdeletion.Registry) error {
+	db, err := store.OpenBackupSource(ctx, path)
+	if err != nil {
+		return err
+	}
+	defer db.DB.Close()
+	exists, err := tableExists(ctx, db, "account_deletion_applied")
+	if err != nil || !exists {
+		return err
+	}
+	return db.RequireDeletionRegistry(ctx, registry)
+}
+
+func verifyReferences(ctx context.Context, db *store.Store, uploadFiles []string) (int, error) {
+	rows, err := db.DB.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return 0, err
+	}
+	if rows.Next() {
+		rows.Close()
+		return 0, errors.New("database has a broken foreign key reference")
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+
+	photos, err := db.AllCarPhotoPaths(ctx)
+	if err != nil {
+		return 0, err
+	}
+	attachments, err := db.AllAttachmentFilePaths(ctx)
+	if err != nil {
+		return 0, err
+	}
+	pendingPhotos, err := optionalFilePaths(ctx, db, "telegram_chat_state", "SELECT pending_file_path FROM telegram_chat_state WHERE pending_file_path IS NOT NULL")
+	if err != nil {
+		return 0, err
+	}
+	recordings, err := optionalFilePaths(ctx, db, "symptoms", "SELECT file_path FROM symptoms WHERE file_path IS NOT NULL")
+	if err != nil {
+		return 0, err
+	}
+	parkingPhotos, err := optionalFilePaths(ctx, db, "parking_sessions", "SELECT photo_path FROM parking_sessions WHERE photo_path <> ''")
+	if err != nil {
+		return 0, err
+	}
+	files := make(map[string]struct{}, len(uploadFiles))
+	for _, name := range uploadFiles {
+		files[name] = struct{}{}
+	}
+	for _, group := range []struct {
+		kind  string
+		paths []string
+	}{
+		{"car photo", photos},
+		{"attachment", attachments},
+		{"pending Telegram photo", pendingPhotos},
+		{"symptom recording", recordings},
+		{"parking photo", parkingPhotos},
+	} {
+		for _, rel := range group.paths {
+			if !fs.ValidPath(rel) || rel == "." || strings.Contains(rel, "\\") {
+				return 0, fmt.Errorf("invalid %s path %q", group.kind, rel)
+			}
+			if _, ok := files["uploads/"+rel]; !ok {
+				return 0, fmt.Errorf("%s %q missing from backup", group.kind, rel)
+			}
+		}
+	}
+	return len(attachments), nil
+}
+
+func tableExists(ctx context.Context, db *store.Store, name string) (bool, error) {
+	var exists bool
+	err := db.DB.QueryRowContext(ctx, `
+		SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?)`, name).Scan(&exists)
+	return exists, err
+}
+
+func optionalFilePaths(ctx context.Context, db *store.Store, table, query string) ([]string, error) {
+	exists, err := tableExists(ctx, db, table)
+	if err != nil || !exists {
+		return nil, err
+	}
+	rows, err := db.DB.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var paths []string
+	for rows.Next() {
+		var rel string
+		if err := rows.Scan(&rel); err != nil {
+			return nil, err
+		}
+		paths = append(paths, rel)
+	}
+	return paths, rows.Err()
+}
+
+func collectUploadFiles(uploadsRoot string) ([]string, error) {
+	info, err := os.Stat(uploadsRoot)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.IsDir() {
+		return nil, nil
+	}
+
+	var files []string
+	err = filepath.WalkDir(uploadsRoot, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() {
+			if strings.HasPrefix(d.Name(), ".") && p != uploadsRoot {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		// Skip temporary staging files and symlinks.
+		if !d.Type().IsRegular() || (strings.HasPrefix(d.Name(), ".") && p != filepath.Join(uploadsRoot, uploads.EncryptionMarker)) {
+			return nil
+		}
+		rel, err := filepath.Rel(uploadsRoot, p)
+		if err != nil {
+			return err
+		}
+		name := "uploads/" + filepath.ToSlash(rel)
+		if _, ok := validateTarEntryName(name); !ok {
+			return fmt.Errorf("invalid upload path %q", name)
+		}
+		files = append(files, name)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	return files, nil
+}
+
+func writeBytesToTar(tw *tar.Writer, name string, data []byte) error {
+	hdr := &tar.Header{
+		Name: name,
+		Mode: 0600,
+		Size: int64(len(data)),
+	}
+	if err := tw.WriteHeader(hdr); err != nil {
+		return err
+	}
+	_, err := tw.Write(data)
+	return err
+}
+
+func writeFileToTar(tw *tar.Writer, budget *archiveBudget, tarName, diskPath string) error {
+	f, err := os.Open(diskPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("backup entry %q is not a regular file", tarName)
+	}
+	if err := budget.add(tarName, info.Size()); err != nil {
+		return err
+	}
+	hdr := &tar.Header{
+		Name:    tarName,
+		Mode:    0600,
+		Size:    info.Size(),
+		ModTime: info.ModTime(),
+	}
+	if err := tw.WriteHeader(hdr); err != nil {
+		return err
+	}
+	_, err = io.Copy(tw, f)
+	return err
+}
+
+type archiveBudget struct {
+	total int64
+}
+
+func (b *archiveBudget) add(name string, size int64) error {
+	if size < 0 || size > maxRestorePerFile {
+		return fmt.Errorf("archive entry %q exceeds the %d byte limit", name, maxRestorePerFile)
+	}
+	b.total += size
+	if b.total > maxRestoreTotal {
+		return fmt.Errorf("archive exceeds the %d byte limit", maxRestoreTotal)
+	}
+	return nil
+}
+
+func validateTarEntryName(name string) (string, bool) {
+	if name == "" || strings.Contains(name, "\\") {
+		return "", false
+	}
+	clean := path.Clean(name)
+	if strings.HasPrefix(clean, "/") || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+		return "", false
+	}
+	if clean == manifestFileName || clean == dbFileName {
+		return clean, true
+	}
+	if strings.HasPrefix(clean, "uploads/") && clean != "uploads/" {
+		return clean, true
+	}
+	return "", false
+}

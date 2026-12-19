@@ -1,0 +1,430 @@
+.profile-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-label);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px var(--card-border);
+}
+
+.profile-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-content {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-1);
+  font-size: var(--text-meta);
+  color: var(--label-2);
+}
+
+.profile-identity .profile-avatar {
+  width: clamp(52px, 15vw, 64px);
+  font-size: min(var(--text-title), 24px);
+  letter-spacing: var(--tracking-title);
+}
+
+.profile-identity h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-title);
+  color: var(--label);
+  text-wrap: balance;
+}
+
+.profile-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+}
+
+.profile-account strong {
+  color: var(--tint);
+  font-weight: var(--weight-semibold);
+}
+
+.profile-content :where(h2.form-group-label, h3, p) {
+  margin: 0;
+}
+
+.profile-content .form-group-label,
+.profile-content .garage-panel-heading h2 {
+  padding: 0 var(--space-1) var(--space-2);
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  color: var(--label);
+}
+
+.profile-content .garage-panel-heading {
+  padding: 0 var(--space-1);
+}
+
+.profile-content .garage-panel-heading h2 {
+  padding: 0;
+}
+
+.profile-content .sheet-section-note,
+.profile-content .garage-panel-heading span,
+.family-count {
+  font-size: var(--text-meta);
+  font-weight: 450;
+  line-height: 1.45;
+  color: var(--label-2);
+  text-wrap: pretty;
+}
+
+.profile-content .disclosure-btn {
+  min-height: 50px;
+  gap: var(--space-2);
+  font-size: var(--text-row);
+  text-align: start;
+  color: var(--label);
+  font-weight: 500;
+}
+
+.profile-actions .disclosure-btn {
+  justify-content: flex-start;
+  gap: var(--space-3);
+  text-decoration: none;
+}
+
+.profile-actions svg,
+.profile-content .garage-car-name svg {
+  flex: none;
+  color: var(--tint);
+}
+
+.profile-actions svg:last-child {
+  margin-inline-start: auto;
+  color: var(--label-3);
+}
+
+.profile-content :is(.disclosure-btn, .profile-switch, .garage-car-row button):focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--control-radius);
+}
+
+.profile-notifications .sheet-section-note {
+  margin-top: var(--space-2);
+}
+
+.profile-weather-city select {
+  max-width: 55%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+}
+
+.profile-notifications .profile-switch {
+  width: 100%;
+  min-height: 50px;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-row);
+  text-align: start;
+  cursor: pointer;
+  padding-block: var(--space-2);
+}
+
+.profile-switch[aria-disabled="true"] {
+  cursor: default;
+  opacity: .7;
+}
+
+.profile-switch[aria-disabled="false"]:active {
+  background: var(--press);
+}
+
+.profile-switch > span {
+  flex: none;
+  width: 50px;
+  height: 30px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--label-3);
+}
+
+.profile-switch > span::before {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #0003;
+}
+
+.profile-switch[aria-checked="true"] > span {
+  background: var(--action);
+}
+
+.profile-switch[aria-checked="true"] > span::before {
+  transform: translateX(20px);
+}
+
+.profile-content .garage-car-row {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding: var(--space-1) var(--space-3);
+}
+
+.profile-content .garage-car-name {
+  flex: 1 1 7rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-row);
+}
+
+.profile-content .garage-car-name[aria-current] {
+  min-height: var(--tap-size);
+  font-weight: var(--weight-semibold);
+}
+
+.profile-content .garage-car-action {
+  margin-inline-start: auto;
+  max-width: 100%;
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.profile-content .garage-create-form :is(.vin-heading, .vin-selected, .vin-open) {
+  flex-wrap: wrap;
+}
+
+.profile-content .garage-create-form .sheet-nav-btn {
+  white-space: normal;
+}
+
+.profile-integrations > .form-group:has(+ .form-group) {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.profile-integrations > .form-group + .form-group {
+  border-top: 1px solid var(--sep);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.profile-access .invite-card {
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+}
+
+.profile-access .family-count {
+  margin-inline-start: auto;
+  flex: none;
+}
+
+.family-card:not([hidden]),
+.family-list,
+.family-redeem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.family-card:not([hidden]) {
+  border-top: 1px solid var(--sep);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  font-size: var(--text-label);
+}
+
+.family-card .sheet-section-note {
+  padding: 0;
+}
+
+.family-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.family-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.family-list button[hidden] {
+  display: none;
+}
+
+.family-list li + li {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--sep);
+}
+
+.family-list .family-invite-item {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.family-invite-url {
+  font-size: var(--text-meta);
+  color: var(--label-2);
+}
+
+.family-invite-actions,
+.family-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.family-confirm {
+  flex-basis: 100%;
+  justify-content: flex-end;
+}
+
+.family-invite-actions .family-action-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  padding: 6px 10px;
+  border-radius: var(--radius-small);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-label);
+  font-weight: 550;
+  white-space: normal;
+  text-decoration: none;
+}
+
+.invite-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.invite-link-actions .pwa-install-row {
+  flex: 1 1 11rem;
+  width: auto;
+  justify-content: center;
+  border-radius: var(--radius-small);
+  background: var(--tint-soft);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.family-list button,
+.family-list a,
+.profile-access .sheet-primary-btn {
+  min-height: var(--tap-size);
+}
+
+.family-list a {
+  color: var(--tint);
+  display: flex;
+  align-items: center;
+}
+
+.family-redeem {
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--sep);
+}
+
+.family-redeem input,
+.family-card select {
+  min-height: var(--tap-size);
+  min-width: 0;
+  width: 100%;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--sep);
+  border-radius: var(--radius-small);
+  background: var(--fill-2);
+}
+
+.calendar-feed-link {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+}
+
+.profile-access .sheet-primary-btn:disabled {
+  background: var(--fill);
+  color: var(--label-2);
+  opacity: 1;
+}
+
+@container (max-width: 17rem) {
+  .profile-identity {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .profile-account {
+    justify-content: center;
+  }
+
+  .profile-content .garage-car-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .profile-content .garage-car-name {
+    flex-basis: auto;
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .profile-switch > span::before {
+    transition: transform var(--duration-state) var(--ease-out);
+  }
+
+  .profile-content .mcp-toggle .chevron {
+    transition: transform var(--duration-tab) var(--ease-out);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .profile-switch[aria-disabled="false"]:hover {
+    background: var(--press);
+  }
+}
+
+@media (forced-colors: active) {
+  .profile-switch > span {
+    outline: 1px solid ButtonText;
+  }
+
+  .profile-switch > span::before {
+    background: ButtonText;
+  }
+}

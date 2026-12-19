@@ -1,0 +1,193 @@
+.ownership {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-row);
+  line-height: 1.45;
+}
+
+.ownership [hidden] { display: none; }
+.ownership :where(h3, p) { margin: 0; }
+.ownership h3 { font-size: var(--text-title); letter-spacing: var(--tracking-title); }
+.ownership a { color: var(--tint); text-underline-offset: .15em; }
+.ownership summary { cursor: pointer; color: var(--tint); padding-block: 12px; }
+.own-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.own-card {
+  background: var(--sheet-surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  padding: var(--space-4);
+  box-shadow: var(--card-specular), var(--card-shadow);
+  font-variant-numeric: tabular-nums;
+}
+
+.own-consent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.own-privacy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.own-fact-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ownership button.own-fact-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--card-border);
+  background: var(--fill-2);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-spring);
+}
+
+.ownership button.own-fact-chip span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 24ch;
+}
+
+.own-fact-remove {
+  color: var(--label-2);
+  font-weight: var(--weight-bold);
+  flex: none;
+}
+
+.own-ai-reply {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--control-radius);
+  background: var(--tint-soft);
+  border: 1px solid color-mix(in srgb, var(--tint) 22%, transparent);
+}
+
+.own-ai-reply strong {
+  color: var(--tint);
+  font-size: var(--text-label);
+}
+
+.own-row, .own-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.own-row { justify-content: space-between; }
+.own-stack > *, .own-actions > *, .own-row > * { min-width: 0; }
+.own-actions a { display: inline-flex; align-items: center; min-height: var(--tap-size); }
+.own-note { color: var(--label-2); font-size: var(--text-meta); }
+.club-range { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-top: 1px solid var(--sep); }
+.club-delta { color: var(--tint); font-size: var(--text-label); }
+.club-owners { display: inline-block; }
+.own-error { color: var(--red); font-size: var(--text-label); }
+.own-value { font-size: var(--text-heading); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); padding-block: 4px; }
+.ownership :where(button:not([class]), .own-primary, .own-danger) {
+  border-radius: var(--radius-pill);
+  min-height: var(--tap-size);
+  max-width: 100%;
+  padding: 10px var(--space-4);
+  color: var(--tint);
+  background: var(--fill);
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+  transition: transform var(--duration-press) var(--ease-spring), background-color var(--duration-state) var(--ease-out), filter var(--duration-state) var(--ease-out);
+}
+
+.ownership .own-danger { background: var(--red-soft); color: var(--red); }
+.ownership .own-primary {
+  background: var(--glass-tint-bg);
+  color: #fff;
+  padding-inline: var(--space-5);
+  box-shadow: var(--glass-tint-specular), var(--glass-tint-shadow);
+}
+.ownership button:disabled { opacity: .48; cursor: default; box-shadow: none; }
+.ownership button:enabled:active { transform: scale(.975); }
+.ownership :where(label:not([class])) {
+  color: var(--label-2);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  display: block;
+}
+
+.ownership :where(input:not([type="checkbox"], [type="file"], [type="radio"]), select, textarea):not([class]) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: var(--tap-size);
+  padding: 11px var(--space-3);
+  color: var(--label);
+  background: var(--sheet-surface);
+  box-shadow: inset 0 0 0 1px var(--sep);
+  border-radius: var(--control-radius);
+  border: 0;
+  line-height: 1.4;
+}
+
+.ownership label > :where(input:not([type="checkbox"], [type="radio"]), textarea, select) { margin-top: var(--space-1); }
+.ownership textarea { resize: vertical; }
+.ownership label:has(> input[type="checkbox"]) { display: flex; gap: var(--space-3); align-items: center; min-height: var(--tap-size); color: var(--label); }
+.ownership input[type="checkbox"] { width: 21px; height: 21px; margin: 0; flex: none; accent-color: var(--action); }
+.own-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--seg-track);
+  border: 0.5px solid var(--card-border);
+}
+
+.ownership .own-switch button {
+  color: var(--label-2);
+  background: transparent;
+  border-radius: var(--radius-pill);
+  padding-inline: 8px;
+  flex: 1 1 4rem;
+}
+.ownership .own-switch button[aria-pressed="true"] {
+  color: var(--label);
+  box-shadow: var(--card-specular), 0 1px 4px rgba(10, 20, 42, 0.12);
+  background: var(--seg-active);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ownership button:not([class]):enabled:hover,
+  .ownership button.own-fact-chip:enabled:hover {
+    background: var(--press);
+  }
+  .ownership .own-primary:enabled:hover {
+    filter: brightness(1.06);
+  }
+}
+
+.order-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.order-links button { display: grid; justify-items: center; align-content: center; gap: var(--space-2); }
+.ownership fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.ownership input[type="date"] { appearance: none; text-align: left; }

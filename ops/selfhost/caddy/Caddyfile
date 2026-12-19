@@ -1,0 +1,16 @@
+{
+	admin off
+}
+
+https://{$CHECKIN_DOMAIN} {
+	header Strict-Transport-Security "max-age=31536000"
+
+	@internal path /api/v1/health/deep /api/v1/metrics
+	respond @internal 404
+
+	@static not path /api/* /cal/*
+	encode @static zstd gzip
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

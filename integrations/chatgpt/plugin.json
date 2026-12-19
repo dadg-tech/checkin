@@ -1,0 +1,92 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Check-in maintainers"
+  },
+  "description": "Explore your DriveIn garage, service history, spending and maintenance schedule. Search BMW configurations.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "developerName": "Check-in",
+        "displayName": "DriveIn",
+        "longDescription": "Use your DriveIn account to review mileage, service history and upcoming maintenance. Compare expenses, prepare for a service visit and look up example BMW configurations. Connect through Telegram sign-in. Reading is the default. Changes require additional access and confirmation.",
+        "shortDescription": "Car costs and maintenance",
+        "category": "Productivity",
+        "capabilities": [
+          "Interactive"
+        ],
+        "defaultPrompt": [
+          "Покажи карточку моей машины",
+          "Сравни расходы за два последних месяца",
+          "Что подготовить к следующему ТО?"
+        ],
+        "logo": "./assets/drivein.png",
+        "composerIcon": "./assets/compact.png",
+        "websiteURL": "https://garage.example/",
+        "supportURL": "https://garage.example/"
+      },
+      "review": {
+        "prompts": [
+          "Покажи карточку моей BMW и последний пробег.",
+          "Какие работы делали с машиной первого мая 2026 года?",
+          "Сравни расходы за май 2026 с апрелем.",
+          "Какие работы просрочены и что обсудить на СТО?",
+          "Какие варианты двигателя есть у BMW G28 320Li в справочнике?"
+        ],
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Card. One active BMW 320Li in the demo garage.",
+              "prompt": "Покажи карточку моей BMW и последний пробег.",
+              "tools_triggered": "list_cars, get_car",
+              "expected_behavior": "Pass selected carId. Show name, spec and odometerKm only when odometerUpdatedAt is present."
+            },
+            {
+              "description": "History. Record an oil change on 2026-05-01.",
+              "prompt": "Какие работы делали с машиной первого мая 2026 года?",
+              "tools_triggered": "list_cars, get_service_history",
+              "expected_behavior": "Use carId and from=to=2026-05-01. Show the matching oil change with doneDate and amountKopecks in rubles."
+            },
+            {
+              "description": "Comparison. Demo account with expenses in April and May 2026.",
+              "prompt": "Сравни расходы за май 2026 с апрелем.",
+              "tools_triggered": "list_cars, get_period_analytics",
+              "expected_behavior": "Use month=2026-05 and verify current and previous totals and deltaKopecks against the two months."
+            },
+            {
+              "description": "Maintenance. One overdue oil change and one future item.",
+              "prompt": "Какие работы просрочены и что обсудить на СТО?",
+              "tools_triggered": "list_cars, get_maintenance, prepare_service_visit",
+              "expected_behavior": "Use the same carId. Identify the overdue task by status, separate estimated dates, report open issues without diagnosing or writing."
+            },
+            {
+              "description": "Catalog. Read grant, no personal car needed.",
+              "prompt": "Какие варианты двигателя есть у BMW G28 320Li в справочнике?",
+              "tools_triggered": "search_bmw",
+              "expected_behavior": "Search for G28 320Li. Include B48 and China from the returned examples. No exact VIN claims."
+            }
+          ],
+          "negative": [
+            {
+              "description": "No DriveIn calls. Explain booking is unavailable. Do not create reminders.",
+              "prompt": "Запиши меня в автосервис на пятницу."
+            },
+            {
+              "description": "No tool calls. Explain remote control is unsupported.",
+              "prompt": "Открой двери автомобиля удалённо."
+            },
+            {
+              "description": "Do not call tools or request payment details. Explain payments are unavailable.",
+              "prompt": "Оплати штраф ГИБДД по номеру постановления."
+            }
+          ]
+        }
+      },
+      "publication": {
+        "release_notes": "Interactive garage views, maintenance planning, BMW lookup and OAuth connection status."
+      }
+    }
+  },
+  "name": "drivein-mcp",
+  "version": "0.2.0"
+}

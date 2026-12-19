@@ -1,0 +1,196 @@
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"errors"
+	"time"
+
+	"checkin/server/internal/domain"
+)
+
+// ReminderJob is a snapshot. A concurrent write invalidates its revision.
+type ReminderJob struct {
+	Scope    domain.CarScope
+	revision int64
+	token    string
+}
+
+func (s *Store) DueReminderJobs(ctx context.Context, now time.Time) ([]ReminderJob, error) {
+	// Convert coalesced wake-ups to deadlines before taking the snapshot.
+	// Later writes set the deadline back to zero and advance the revision.
+	// A crash between statements leaves the promoted jobs due.
+	_, err := s.DB.ExecContext(ctx, `
+		UPDATE reminder_schedule SET next_run_at = ? WHERE next_run_at = 0`, now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	// Start at the time index. Preserve the rotation between one owner's cars
+	// when they compete for the same missed-fuel notification allowance.
+	rows, err := s.DB.QueryContext(ctx, `
+		SELECT c.user_id, c.id, q.revision
+		FROM reminder_schedule q INDEXED BY reminder_schedule_due
+		CROSS JOIN cars c ON c.id = q.car_id
+		CROSS JOIN users u ON u.id = c.user_id
+		WHERE q.next_run_at > 0 AND q.next_run_at <= ? AND c.archived_at IS NULL AND u.telegram_id IS NOT NULL
+		ORDER BY c.user_id, (SELECT MAX(id) FROM missed_fuel_reminders WHERE car_id = c.id), c.id`, now.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var jobs []ReminderJob
+	for rows.Next() {
+		var job ReminderJob
+		if err := rows.Scan(&job.Scope.UserID, &job.Scope.CarID, &job.revision); err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, job)
+	}
+	return jobs, rows.Err()
+}
+
+// Use SQLite's clock for leases, independent of the local scheduling clock.
+const ReminderJobLease = time.Minute
+
+var errReminderLeaseLost = errors.New("reminder job lease lost")
+
+func (s *Store) ClaimReminderJob(ctx context.Context, job ReminderJob, now time.Time) (ReminderJob, bool, error) {
+	job.token = rand.Text()
+	res, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_token = ?, lease_until = unixepoch() + ?
+		WHERE car_id = ? AND revision = ? AND next_run_at > 0 AND next_run_at <= ?
+			AND lease_until <= unixepoch() AND EXISTS (
+				SELECT 1 FROM cars c JOIN users u ON u.id = c.user_id
+				WHERE c.id = reminder_schedule.car_id AND c.user_id = ? AND c.archived_at IS NULL AND u.telegram_id IS NOT NULL
+			)`, job.token, int64(ReminderJobLease/time.Second), job.Scope.CarID, job.revision, now.Unix(), job.Scope.UserID)
+	if err != nil {
+		return ReminderJob{}, false, err
+	}
+	n, err := res.RowsAffected()
+	return job, n == 1, err
+}
+
+// Writes can invalidate the plan while delivery is in progress. Keep exclusive
+// ownership until delivery ends, even if the revision has already changed.
+func (s *Store) RenewReminderJob(ctx context.Context, job ReminderJob) error {
+	return checkReminderLease(s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_until = unixepoch() + ?
+		WHERE car_id = ? AND lease_token = ? AND lease_until > unixepoch()`, int64(ReminderJobLease/time.Second), job.Scope.CarID, job.token))
+}
+
+func (s *Store) ReleaseReminderJob(ctx context.Context, job ReminderJob) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_token = NULL, lease_until = 0
+		WHERE car_id = ? AND lease_token = ?`, job.Scope.CarID, job.token)
+	return err
+}
+
+// Drop the lease but preserve any wake-up that arrived during Telegram I/O.
+func (s *Store) FinishReminderJob(ctx context.Context, job ReminderJob, next time.Time) error {
+	var at any
+	if !next.IsZero() {
+		at = next.Unix()
+	}
+	return checkReminderLease(s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET
+		next_run_at = CASE WHEN revision = ? THEN ? ELSE next_run_at END,
+		revision = revision + 1, lease_token = NULL, lease_until = 0
+		WHERE car_id = ? AND lease_token = ? AND lease_until > unixepoch()`, job.revision, at, job.Scope.CarID, job.token))
+}
+
+func checkReminderLease(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err == nil && n != 1 {
+		return errReminderLeaseLost
+	}
+	return err
+}
+
+// The scheduler only needs the next possible change. Delivery still evaluates
+// the complete domain rules, snoozes, user preferences and deduplication keys.
+func (s *Store) NextReminderRun(ctx context.Context, job ReminderJob, now, reportAt time.Time) (time.Time, error) {
+	var day sql.NullString
+	var pendingWarranty, monthly, weekly bool
+	digestAt := WeeklyDigestTime(now)
+	var fuelAfter, reportRetry sql.NullInt64
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT (SELECT MIN(day) FROM (
+			SELECT MIN(remind_on) AS day FROM scheduled_reminders WHERE car_id = ?1 AND sent_at IS NULL
+				AND (weather_follow_up=0 OR u.notify_weather=1)
+			UNION ALL SELECT MIN(next_due_date) FROM expense_templates
+    WHERE car_id = ?1 AND `+unremindedRecurringTemplate+`
+   UNION ALL SELECT MIN(remind_on) FROM reminder_snoozes WHERE car_id = ?1 AND remind_on > ?2
+			UNION ALL SELECT MIN(date(due_date, '-' || remind_days_before || ' days')) FROM maintenance_items
+				WHERE car_id = ?1 AND date(due_date, '-' || remind_days_before || ' days') > ?2
+			UNION ALL SELECT MIN(date(due_date, '+1 day')) FROM maintenance_items WHERE car_id = ?1 AND due_date >= ?2
+			UNION ALL SELECT date(odometer_updated_at, '+30 days') FROM cars
+				WHERE id = ?1 AND date(odometer_updated_at, '+30 days') > ?2 AND EXISTS (
+					SELECT 1 FROM maintenance_items WHERE car_id = ?1 AND due_odometer_km IS NOT NULL)
+			UNION ALL SELECT MIN(date(end_date, '-30 days')) FROM insurance_policies
+				WHERE car_id = ?1 AND date(end_date, '-30 days') > ?2
+			UNION ALL SELECT MIN(date(end_date, '-14 days')) FROM insurance_policies
+				WHERE car_id = ?1 AND date(end_date, '-14 days') > ?2
+			UNION ALL SELECT MIN(date(end_date, '-3 days')) FROM insurance_policies
+				WHERE car_id = ?1 AND date(end_date, '-3 days') > ?2
+		)),
+		EXISTS (SELECT 1 FROM warranties WHERE car_id = ?1 AND notified_at IS NULL),
+		u.notify_monthly_report AND (EXISTS (SELECT 1 FROM expenses WHERE car_id = ?1)
+			OR EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = ?1)
+			OR EXISTS (SELECT 1 FROM maintenance_items WHERE car_id = ?1)),
+		CASE WHEN u.notify_missed_fuel AND EXISTS (
+			SELECT 1 FROM expenses WHERE car_id = ?1 AND category = 'fuel' AND refund_of_expense_id IS NULL LIMIT 1 OFFSET 1
+		) THEN MAX(
+			COALESCE((SELECT MAX(claimed_at) FROM missed_fuel_reminders WHERE user_id = u.id) + 259200, 0),
+			COALESCE((SELECT MAX(dismissed_until) FROM missed_fuel_reminders WHERE car_id = ?1), 0)
+		) END,
+		(SELECT claimed_at + 60 FROM monthly_report_deliveries WHERE car_id = ?1 AND report_month = ?3 AND telegram_message_id IS NULL),
+		u.notify_weekly_digest AND `+weeklyDigestHasData+`
+		FROM cars c JOIN users u ON u.id = c.user_id WHERE c.id = ?1 AND c.user_id = ?4`,
+		job.Scope.CarID, now.Format(time.DateOnly), reportAt.AddDate(0, -1, 0).Format("2006-01"), job.Scope.UserID).
+		Scan(&day, &pendingWarranty, &monthly, &fuelAfter, &reportRetry, &weekly)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var next time.Time
+	consider := func(at time.Time) {
+		if next.IsZero() || at.Before(next) {
+			next = at
+		}
+	}
+	if day.Valid {
+		at, err := time.ParseInLocation(time.DateOnly, day.String, now.Location())
+		if err != nil {
+			return time.Time{}, err
+		}
+		consider(at)
+	}
+	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
+	if pendingWarranty {
+		consider(tomorrow)
+	}
+	if fuelAfter.Valid {
+		if fuelAfter.Int64 > now.Unix() {
+			consider(time.Unix(fuelAfter.Int64, 0))
+		} else {
+			consider(tomorrow)
+		}
+	}
+	if monthly {
+		if now.Before(reportAt) {
+			consider(reportAt)
+		} else {
+			consider(reportAt.AddDate(0, 1, 0))
+		}
+		if reportRetry.Valid {
+			consider(time.Unix(reportRetry.Int64, 0))
+		}
+	}
+	if weekly {
+		if now.Before(digestAt) {
+			consider(digestAt)
+		} else {
+			consider(digestAt.AddDate(0, 0, 7))
+		}
+	}
+	return next, nil
+}

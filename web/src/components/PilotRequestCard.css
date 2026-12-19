@@ -1,0 +1,251 @@
+.pilot-card,
+.pilot-card-offer,
+.pilot-card-stack,
+.pilot-card-shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.pilot-card {
+  color: var(--label);
+  border-radius: var(--card-radius);
+  background: var(--sheet-surface);
+  padding: 15px;
+  overflow-wrap: anywhere;
+  font-size: var(--text-label);
+}
+
+.pilot-card h3,
+.pilot-card p {
+  margin: 0;
+}
+
+.pilot-card h3 {
+  font-size: 1.0625rem;
+  margin: 4px 0;
+}
+
+.pilot-card p,
+.pilot-card header .pilot-card-line,
+.pilot-card-input {
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.pilot-card-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 3px 8px;
+}
+
+.pilot-card header b,
+.pilot-card time,
+.pilot-card summary,
+.pilot-card button {
+  color: var(--tint);
+}
+
+.pilot-card time {
+  font-weight: 600;
+}
+
+.pilot-card-offer {
+  border-block-start: 1px solid var(--sep);
+  padding-top: 12px;
+}
+
+.pilot-card-hot {
+  display: block;
+  margin-top: 5px;
+  color: var(--green);
+  font-size: var(--text-meta);
+}
+
+.pilot-card-shop {
+  padding: 8px 0;
+  border-block-start: 1px solid var(--sep);
+}
+
+.pilot-card summary,
+.pilot-card button,
+.pilot-card-photos label,
+.pilot-card-input input {
+  min-height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--control-radius);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  background: var(--fill-2);
+}
+
+.pilot-card summary {
+  align-content: center;
+}
+
+.pilot-card summary:focus-visible,
+.pilot-card-photos label:focus-within {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.pilot-card-option summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+
+.pilot-card-option summary::-webkit-details-marker {
+  display: none;
+}
+
+.pilot-card-option summary b {
+  margin-inline-start: auto;
+}
+
+.pilot-card-option summary small {
+  order: 1;
+  flex-basis: 100%;
+  color: var(--green);
+  font-size: var(--text-meta);
+}
+
+.pilot-card-terms {
+  background: var(--tint-soft);
+  padding: 10px 12px;
+  border-radius: var(--control-radius);
+}
+
+.pilot-card-terms p {
+  margin-top: 5px;
+}
+
+.pilot-card-option summary::after {
+  content: "";
+  height: 6px;
+  width: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.pilot-card-option[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.pilot-card-option[open] summary {
+  background: var(--tint-soft);
+}
+
+.pilot-card details > * + * {
+  margin-top: 10px;
+}
+
+.pilot-card .pilot-card-primary {
+  width: 100%;
+  color: #fff;
+  background: var(--action);
+}
+
+.pilot-card button:disabled,
+.pilot-card-photos label:has(:disabled) {
+  opacity: .55;
+  cursor: default;
+}
+
+.pilot-card .pilot-card-danger,
+.pilot-card .pilot-card-warning,
+.pilot-card [role="alert"] {
+  color: var(--red);
+}
+
+.pilot-card-input {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 38%;
+  gap: 8px;
+}
+
+.pilot-card-input input {
+  min-width: 0;
+  color: var(--label);
+  text-align: right;
+  font-size: var(--text-body);
+  cursor: text;
+}
+
+.pilot-card-payment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  border-top: 1px solid var(--sep);
+  padding-top: 8px;
+}
+
+.pilot-card-payment button {
+  background: none;
+  font-size: var(--text-meta);
+}
+
+.pilot-card-payment select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  font: inherit;
+  color: var(--label);
+  background: var(--fill-2);
+  border: 0;
+  border-radius: var(--control-radius);
+  text-overflow: ellipsis;
+}
+
+.pilot-card-payment .pilot-card-input {
+  grid-template-columns: 1fr 50%;
+}
+
+.pilot-card-consent {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+}
+
+.pilot-card-consent input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--tint);
+}
+
+.pilot-card-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pilot-card-photos label {
+  color: var(--tint);
+  text-align: center;
+  font-size: var(--text-meta);
+}
+
+.pilot-photo-preview {
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--fill);
+  cursor: pointer;
+}
+
+.pilot-card-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--control-radius);
+  object-fit: cover;
+}

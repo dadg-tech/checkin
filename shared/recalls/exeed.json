@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ru-exeed-rx-infotainment",
+    "kind": "tsb",
+    "freeAtDealer": false,
+    "campaignCode": "TB2025225",
+    "market": "RU",
+    "source": "EXEED Russia Club",
+    "url": "https://exeed-russia-club.ru/faq/",
+    "title": "Обновление мультимедиа EXEED RX",
+    "scope": "RX с 8-ступенчатой АКП и телематикой IOV. Клуб приводит номер бюллетеня от 20.03.2025 и указывает на список VIN.",
+    "check": "Уточнить у дилера применимость TB2025225 и версию ПО мультимедиа.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "RX",
+      "РХ"
+    ],
+    "since": 2023,
+    "until": 2025
+  }
+]

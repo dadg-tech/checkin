@@ -1,0 +1,199 @@
+.month-pill .month-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 8.5rem;
+  min-height: var(--tap-size);
+  padding: 0;
+  border: none;
+  border-radius: calc(var(--control-radius) - 2px);
+  color: var(--label);
+  background: transparent;
+  font-family: inherit;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.month-name svg {
+  flex: none;
+  color: var(--tint);
+}
+
+.month-calendar {
+  width: 22rem;
+  container-type: inline-size;
+  max-width: calc(100% - var(--safe-left) - var(--safe-right) - 24px);
+  max-height: calc(var(--app-height, 100dvh) - var(--safe-top) - var(--safe-bottom) - 24px);
+  top: calc(var(--vv-offset-top, 0px) + var(--safe-top));
+  right: var(--safe-right);
+  bottom: calc(100vh - var(--vv-offset-top, 0px) - var(--app-height, 100vh) + var(--safe-bottom));
+  bottom: calc(100dvh - var(--vv-offset-top, 0px) - var(--app-height, 100dvh) + var(--safe-bottom));
+  left: var(--safe-left);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  color: var(--label);
+  box-shadow: var(--shadow-floating);
+}
+
+.month-calendar::backdrop {
+  background: rgb(0 0 0 / 38%);
+}
+
+.month-calendar-body {
+  padding: var(--space-3);
+}
+
+.month-calendar button {
+  min-height: var(--tap-size);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--tint);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.month-calendar-year,
+.month-calendar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.month-calendar-year button {
+  width: var(--tap-size);
+  display: grid;
+  place-items: center;
+}
+
+.month-calendar-year strong {
+  font-size: var(--text-title);
+}
+
+.month-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.month-calendar-grid button {
+  position: relative;
+  font-size: var(--text-meta);
+  padding: var(--space-2) 0;
+  color: var(--label);
+  background: var(--fill-2);
+}
+
+.month-calendar-grid button[aria-current="date"] {
+  box-shadow: inset 0 0 0 1px var(--tint);
+  color: var(--tint);
+}
+
+.month-calendar-grid button[aria-pressed="true"] {
+  box-shadow: none;
+  background: var(--action);
+  color: white;
+  font-weight: 800;
+}
+
+.month-short {
+  display: none;
+}
+
+@container (width < 18rem) {
+  .month-full { display: none; }
+  .month-short { display: inline; }
+}
+
+.month-calendar button:disabled {
+  opacity: .42;
+  cursor: default;
+}
+
+.month-calendar-grid [data-has-expenses]::after,
+.month-calendar-key::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.month-calendar-grid [data-has-expenses]::after {
+  position: absolute;
+  bottom: 5px;
+  left: calc(50% - 2.5px);
+}
+
+.month-calendar-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.month-calendar-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--sep);
+  background: var(--card-bg);
+}
+
+.month-calendar-footer button {
+  padding: 0 var(--space-3);
+  font-size: var(--text-row);
+  overflow-wrap: anywhere;
+}
+
+.month-calendar-footer button:last-child {
+  background: var(--tint-soft);
+}
+
+@container (width < 12rem) {
+  .month-calendar-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.month-calendar button:not(:disabled):active,
+.month-name:active {
+  opacity: .72;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .month-calendar button:not(:disabled):hover,
+  .month-name:hover {
+    box-shadow: inset 0 0 0 2px var(--tint);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .month-calendar[open] {
+    transition: transform var(--duration-enter) var(--ease-out), opacity var(--duration-state) var(--ease-out);
+  }
+
+  @starting-style {
+    .month-calendar[open] {
+      transform: scale(.97);
+      opacity: 0;
+    }
+  }
+}

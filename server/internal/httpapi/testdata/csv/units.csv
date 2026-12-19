@@ -1,0 +1,5 @@
+date,category,amount_rub,currency,odometer_km,DistUnit,liters,FuelUnit
+2026-02-01,fuel,123,USD,9600,km,3,l
+2026-02-02,fuel,123,RUB,9600,mi,3,l
+2026-02-03,fuel,123,RUB,9600,km,3,us gallons
+2026-02-04,fuel,123,RUB,9600,km,3,l

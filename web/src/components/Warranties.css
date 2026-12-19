@@ -1,0 +1,55 @@
+.warranty-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.warranty-panel label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+}
+
+.warranty-panel input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-size);
+  border-radius: var(--radius-small);
+  padding: var(--space-2) var(--space-3);
+  scroll-margin-block: var(--space-4);
+  font: inherit;
+  font-weight: 400;
+  font-size: max(16px, var(--text-body));
+  color: var(--label);
+  background: var(--fill);
+  border: 0;
+}
+
+.warranty-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.warranty-choices {
+  max-height: 40dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.warranty-inline .section-head,
+.warranty-inline .section-action {
+  min-height: var(--tap-size);
+}
+
+.warranty-file-count {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  flex-shrink: 0;
+}

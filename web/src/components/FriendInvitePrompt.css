@@ -1,0 +1,41 @@
+.friend-invite-prompt {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--sheet-surface);
+  color: var(--label);
+  font-size: var(--text-label);
+  line-height: 1.4;
+}
+
+.friend-invite-prompt p { margin: 0; }
+.friend-invite-title { font-weight: var(--weight-semibold); }
+.friend-invite-note { color: var(--label-2); font-size: var(--text-meta); }
+.friend-invite-link { color: var(--label-2); font-size: var(--text-meta); overflow-wrap: anywhere; }
+.friend-invite-error { color: var(--red); font-size: var(--text-meta); }
+
+.friend-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.friend-invite-prompt button {
+  appearance: none;
+  min-height: var(--tap-size);
+  padding: 10px var(--space-4);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-spring), opacity var(--duration-state) var(--ease-out);
+}
+
+.friend-invite-prompt button:active { transform: scale(0.98); }
+.friend-invite-prompt button:disabled { opacity: 0.5; cursor: not-allowed; }
+.friend-invite-primary { background: var(--action); color: #FFFFFF; }
+.friend-invite-secondary { background: var(--fill); color: var(--tint); }

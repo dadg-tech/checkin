@@ -1,0 +1,254 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig, type Plugin } from "vite";
+import react from "@vitejs/plugin-react";
+import { VitePWA } from "vite-plugin-pwa";
+import { compileRadarPacks } from "../scripts/radar-compiler.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+const PWA_RADAR_ROUTE = "/assets/radar/";
+const apiTarget = process.env.VITE_API_TARGET || "http://localhost:8080";
+
+type RadarCompilation = ReturnType<typeof compileRadarPacks>;
+
+function radarPacksPlugin(): Plugin {
+  let compiled: RadarCompilation | undefined;
+  let isBuild = false;
+
+  function compile() {
+    compiled ??= compileRadarPacks(repoRoot);
+    return compiled;
+  }
+
+  return {
+    name: "radar-packs",
+    configResolved(config) {
+      isBuild = config.command === "build";
+    },
+    resolveId(id) {
+      if (id === "virtual:radar-manifest") return `\0virtual:radar-manifest`;
+    },
+    load(id) {
+      if (id !== `\0virtual:radar-manifest`) return;
+      const { manifest } = compile();
+      return `export const radarManifest = ${JSON.stringify(manifest)};\n`;
+    },
+    buildStart() {
+      if (!isBuild) return;
+      const { packs } = compile();
+      for (const entry of packs.values()) {
+        this.emitFile({ type: "asset", fileName: entry.fileName, source: entry.json });
+      }
+    },
+    configureServer(server) {
+      const sharedDir = path.join(repoRoot, "shared");
+      const radarDir = path.join(sharedDir, "radar");
+      const bmwDir = path.join(sharedDir, "bmw");
+      server.watcher.add(radarDir);
+      server.watcher.add(bmwDir);
+      const reload = (file: string) => {
+        if (!file.startsWith(radarDir) && !file.startsWith(bmwDir)) return;
+        if (!file.endsWith(".json")) return;
+        compiled = undefined;
+        const mod = server.moduleGraph.getModuleById(`\0virtual:radar-manifest`);
+        if (mod) server.moduleGraph.invalidateModule(mod);
+        server.ws.send({ type: "full-reload" });
+      };
+      server.watcher.on("all", (_event, file) => reload(file));
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== "GET" && req.method !== "HEAD") return next();
+        const pathname = (req.url ?? "/").split("?")[0] ?? "/";
+        if (!pathname.startsWith(PWA_RADAR_ROUTE)) return next();
+        try {
+          const { packs } = compile();
+          for (const entry of packs.values()) {
+            const hashed = `${PWA_RADAR_ROUTE}${entry.pack.family}.${entry.hash}.json`;
+            const plain = `${PWA_RADAR_ROUTE}${entry.pack.family}.json`;
+            if (pathname !== hashed && pathname !== plain) continue;
+            res.statusCode = 200;
+            res.setHeader("Content-Type", "application/json; charset=utf-8");
+            res.setHeader(
+              "Cache-Control",
+              pathname === hashed ? "public, max-age=31536000, immutable" : "no-cache",
+            );
+            res.end(req.method === "HEAD" ? undefined : entry.json);
+            return;
+          }
+        } catch (error) {
+          return next(error);
+        }
+        return next();
+      });
+    },
+  };
+}
+
+// The entry opens the session gate and either the garage or the sign-in screen.
+// Follow their static dependencies, without walking into optional screens.
+const shell = new Set<string>();
+const collectShell: Plugin = {
+  name: "checkin-offline-shell",
+  enforce: "post",
+  // The renderer and the gate are always needed. Start their downloads from
+  // HTML without making the session request wait for them to execute.
+  transformIndexHtml(_, { bundle, path: htmlPath }) {
+    if (htmlPath !== "/index.html" || !bundle) return;
+    const preload = new Set<string>();
+    function visit(file: string) {
+      const chunk = bundle?.[file];
+      if (chunk?.type !== "chunk" || chunk.isEntry || preload.has(file)) return;
+      preload.add(file);
+      chunk.imports.forEach(visit);
+    }
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type === "chunk" && (chunk.facadeModuleId?.endsWith("/src/SessionGate.tsx") ||
+        chunk.facadeModuleId?.endsWith("/react-dom/client.js"))) visit(chunk.fileName);
+    }
+    return [...preload].map(file => ({
+      tag: "link", injectTo: "body" as const, attrs: { rel: "modulepreload", crossorigin: true, href: "/" + file },
+    }));
+  },
+  generateBundle(_, bundle) {
+    shell.clear();
+    function include(file: string) {
+      const chunk = bundle[file];
+      if (chunk?.type !== "chunk" || shell.has(file)) return;
+      shell.add(file);
+      chunk.viteMetadata?.importedCss.forEach(css => shell.add(css));
+      chunk.imports.forEach(include);
+    }
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== "chunk" || !chunk.isEntry || chunk.name === "parts") continue;
+      include(chunk.fileName);
+      chunk.dynamicImports.forEach(include);
+    }
+    // The minimal offline garage opens these sheets without a network request.
+    // Optional heavy screens (Admin, BankImport, PDF/OCR, ServiceMap) stay out.
+    const offlineModules = [
+      "/src/SessionGate.tsx",
+      "/src/App.tsx",
+      "/src/components/ExpenseSheet.tsx",
+      "/src/components/CarSheet.tsx",
+      "/src/components/CarCheatSheet.tsx",
+      "/src/components/SymptomsSheet.tsx",
+      "/src/components/MaintenanceTab.tsx",
+      "/src/components/MileageRadar.tsx",
+      "/src/components/JournalTab.tsx",
+    ];
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== "chunk") continue;
+      if (offlineModules.some(suffix => chunk.facadeModuleId?.endsWith(suffix))) include(chunk.fileName);
+    }
+  },
+};
+
+export default defineConfig({
+  plugins: [
+    react(),
+    collectShell,
+    radarPacksPlugin(),
+    VitePWA({
+      registerType: "autoUpdate",
+      injectRegister: "script-defer",
+      includeAssets: ["favicon.svg", "icons/apple-touch-icon-180.png"],
+      manifest: {
+        name: "Чек-ин — личный гараж",
+        short_name: "Чек-ин",
+        description:
+          "Личный гараж: расходы, заправки, пробег и история обслуживания",
+        lang: "ru",
+        id: "/",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        orientation: "portrait",
+        background_color: "#0B0E13",
+        theme_color: "#0B0E13",
+        icons: [
+          {
+            src: "/icons/icon-192.png",
+            sizes: "192x192",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/icons/icon-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any",
+          },
+          {
+            src: "/icons/icon-maskable-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,woff2}"],
+        globIgnores: ["**/tesseract-core-*.js"],
+        manifestTransforms: [async entries => ({
+          manifest: entries.filter(({ url }) =>
+            url !== "parts/index.html" && !url.startsWith("assets/radar/") &&
+            (!url.startsWith("assets/") || url.endsWith(".woff2") || shell.has(url))),
+          warnings: [],
+        })],
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/(?:admin|api|cal|parts|sto|v)(?:\/|\?|$)/, /^\/checkin-(?:(?:fuel|watch)\.shortcut|odometer\.yaml|grok-bot\.zip)(?:\?|$)/],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
+            handler: "NetworkOnly",
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith("/cal/"),
+            handler: "NetworkOnly",
+          },
+          {
+            urlPattern: ({ url }) => url.origin === "https://telegram.org",
+            handler: "NetworkOnly",
+          },
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith("/assets/radar/"),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "radar-packs-v1",
+              expiration: { maxEntries: 12, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
+    }),
+  ],
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        parts: path.resolve(__dirname, "parts/index.html"),
+      },
+    },
+  },
+  resolve: {
+    alias: {
+      "@shared": path.resolve(__dirname, "../shared"),
+    },
+  },
+  server: {
+    host: true,
+    port: 5173,
+    proxy: {
+      "/v/": { target: apiTarget },
+      "/cal/": { target: apiTarget },
+      "/api": {
+        target: apiTarget,
+        changeOrigin: true,
+      },
+    },
+  },
+});

@@ -1,0 +1,23 @@
+// Keep codes and names in sync with server/internal/weather/cities.go.
+export const weatherCities = [
+  ["vladivostok", "Владивосток"],
+  ["volgograd", "Волгоград"],
+  ["voronezh", "Воронеж"],
+  ["yekaterinburg", "Екатеринбург"],
+  ["irkutsk", "Иркутск"],
+  ["kazan", "Казань"],
+  ["kaliningrad", "Калининград"],
+  ["krasnodar", "Краснодар"],
+  ["krasnoyarsk", "Красноярск"],
+  ["moscow", "Москва"],
+  ["nizhny-novgorod", "Нижний Новгород"],
+  ["novosibirsk", "Новосибирск"],
+  ["omsk", "Омск"],
+  ["perm", "Пермь"],
+  ["rostov-on-don", "Ростов-на-Дону"],
+  ["samara", "Самара"],
+  ["saint-petersburg", "Санкт-Петербург"],
+  ["tyumen", "Тюмень"],
+  ["ufa", "Уфа"],
+  ["chelyabinsk", "Челябинск"],
+] as const;

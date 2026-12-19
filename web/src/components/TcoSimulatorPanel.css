@@ -1,0 +1,278 @@
+.cost-surface-simulator {
+  align-content: start;
+}
+
+.tco-simulator-details {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.tco-simulator-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-small);
+}
+
+.tco-simulator-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tco-simulator-summary:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 4px;
+}
+
+.tco-simulator-summary-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tco-simulator-summary-text .expenses-meta {
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tco-simulator-chevron {
+  flex: none;
+  color: var(--label-3);
+  font-size: 1.5rem;
+  line-height: 1;
+  transform: rotate(0deg);
+  transition: transform var(--duration-state) var(--ease-out);
+}
+
+.tco-simulator-details[open] .tco-simulator-chevron {
+  transform: rotate(90deg);
+}
+
+.tco-simulator-body {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--sep);
+}
+
+.tco-simulator-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.tco-simulator-control {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.tco-simulator-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+}
+
+.tco-simulator-label output {
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.tco-simulator-control input[type="range"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-size);
+  margin: 0;
+  background: transparent;
+  accent-color: var(--tint);
+  cursor: pointer;
+}
+
+.tco-simulator-control input[type="range"]:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}
+
+.tco-simulator-segment {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg, var(--card-bg));
+  box-shadow: var(--glass-specular, var(--card-specular));
+}
+
+.tco-simulator-segment button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--label-2);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: transform var(--duration-press) var(--ease-spring);
+}
+
+.tco-simulator-segment button[aria-pressed="true"] {
+  background: var(--glass-lens, var(--seg-active));
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--glass-specular, var(--card-specular)), var(--glass-ring, 0 0 0 1px var(--card-border));
+}
+
+.tco-simulator-segment button:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.tco-simulator-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.tco-simulator-metrics > div {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--glass-bg, var(--card-bg));
+  box-shadow: var(--glass-specular, var(--card-specular));
+}
+
+.tco-simulator-metrics dt {
+  color: var(--ink-secondary);
+  font-size: var(--text-meta);
+}
+
+.tco-simulator-metrics dd {
+  margin: var(--space-1) 0 0;
+  color: var(--label);
+  font-size: clamp(var(--text-row), 4cqi, var(--text-title));
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tco-simulator-delta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--glass-bg, var(--card-bg));
+  box-shadow: var(--glass-specular, var(--card-specular));
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+
+.tco-simulator-delta strong {
+  color: var(--label);
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.tco-simulator-delta[data-direction="1"] strong {
+  color: color-mix(in srgb, var(--orange) 72%, var(--label));
+}
+
+.tco-simulator-delta[data-direction="-1"] strong {
+  color: color-mix(in srgb, var(--green) 74%, var(--label));
+}
+
+.tco-simulator-delta-detail,
+.tco-simulator-breakdown {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.tco-simulator-more summary {
+  min-height: var(--tap-size);
+  align-content: center;
+  color: var(--tint);
+  cursor: pointer;
+}
+
+.tco-simulator-more summary:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+.tco-simulator-more p {
+  margin: var(--space-2) 0 0;
+  line-height: 1.45;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tco-simulator-segment button:not([aria-pressed="true"]):hover {
+    background: var(--fill-2);
+  }
+}
+
+.tco-simulator-segment button:active {
+  transform: scale(0.98);
+}
+
+@container expenses-dashboard (min-width: 45rem) {
+  .cost-surface-simulator {
+    grid-column: 1 / -1;
+  }
+
+  .tco-simulator-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(12rem, .8fr);
+    align-items: end;
+  }
+}
+
+@container expenses-dashboard (width < 22rem) {
+  .tco-simulator-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tco-simulator-chevron,
+  .tco-simulator-segment button {
+    transition: none;
+  }
+
+  .tco-simulator-segment button:active {
+    transform: none;
+  }
+}

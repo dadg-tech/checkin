@@ -1,0 +1,25 @@
+[
+  {
+    "id": "cn-chery-rear-axle",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "S2026M0146V",
+    "market": "CN",
+    "source": "SAMR",
+    "url": "https://www.samrdprc.org.cn/fzlm/zhgg/qczhgg/art/2026/art_49effff701f341aaa809df546ba44bca.html",
+    "vinCheckUrl": "https://www.samrdprc.org.cn/qczh/index.html",
+    "title": "Сварное соединение задней оси",
+    "scope": "Часть Chery Tiggo 5x и Omoda китайского рынка, выпущенных с 06.06.2022 по 31.12.2023.",
+    "check": "Уточнить по VIN, нужна ли проверка даты выпуска задней оси и замена оси из дефектной партии.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "Tiggo 5x",
+      "Тигго 5x",
+      "Omoda 5",
+      "Омода 5"
+    ],
+    "since": 2022,
+    "until": 2023
+  }
+]

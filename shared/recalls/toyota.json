@@ -1,0 +1,84 @@
+[
+  {
+    "id": "us-toyota-lexus-v35a",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "24V-381",
+    "market": "US",
+    "source": "NHTSA",
+    "url": "https://static.nhtsa.gov/odi/rcl/2024/RCAK-24V381-9859.pdf",
+    "vinCheckUrl": "https://www.nhtsa.gov/recalls",
+    "title": "Риск остановки двигателя V35A",
+    "scope": "Часть Toyota Tundra и Lexus LX 600 с двигателем V35A 2022–2023 модельных годов.",
+    "check": "Уточнить по VIN применимость отзыва двигателя и согласовать работы с дилером.",
+    "chassis": [],
+    "engines": [],
+    "since": 2022,
+    "until": 2023,
+    "modelRanges": [
+      {
+        "models": [
+          "Tundra",
+          "Тундра"
+        ],
+        "productionSince": "2021-11-02",
+        "productionUntil": "2023-02-13"
+      },
+      {
+        "models": [
+          "LX 600",
+          "ЛХ 600"
+        ],
+        "productionSince": "2021-07-30",
+        "productionUntil": "2022-11-25"
+      }
+    ]
+  },
+  {
+    "id": "us-toyota-corolla-takata",
+    "kind": "recall",
+    "freeAtDealer": true,
+    "campaignCode": "DSF",
+    "market": "US",
+    "source": "Toyota",
+    "url": "https://static.nhtsa.gov/odi/tsbs/2024/MC-10251078-9999.pdf",
+    "vinCheckUrl": "https://www.toyota.com/recall",
+    "title": "Газогенератор Takata",
+    "scope": "Часть Toyota Corolla и Matrix 2003–2008 модельных годов рынка США.",
+    "check": "Проверить VIN и действующие указания Toyota. Для части машин с открытым отзывом действует предписание не ездить до ремонта.",
+    "chassis": [],
+    "engines": [],
+    "models": [
+      "Corolla",
+      "Королла",
+      "Matrix",
+      "Матрикс"
+    ],
+    "since": 2003,
+    "until": 2008
+  },
+  {
+    "id": "ru-toyota-lc300-transmission",
+    "campaignCode": "Кампания Toyota от 31.05.2024",
+    "market": "RU",
+    "source": "Toyota",
+    "url": "https://www.toyota.ru/toyota-world/news/recall-campaign-31-05-2024",
+    "vinCheckUrl": "https://www.toyota.ru/owners/information/warranty-and-service-campaign/service-campaign",
+    "title": "Обновление ПО автоматической трансмиссии",
+    "scope": "Часть официально ввезённых Toyota Land Cruiser 300, выпущенных с 26.04.2021 по 08.02.2022.",
+    "check": "Проверить доступность обновления ЭБУ трансмиссии по VIN у Toyota.",
+    "models": [
+      "Land Cruiser 300",
+      "LandCruiser 300",
+      "Ленд Крузер 300",
+      "LC 300",
+      "ЛК 300"
+    ],
+    "since": 2021,
+    "until": 2022,
+    "kind": "recall",
+    "freeAtDealer": true,
+    "chassis": [],
+    "engines": []
+  }
+]

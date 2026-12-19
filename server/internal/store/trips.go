@@ -1,0 +1,324 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"math/big"
+	"strings"
+	"time"
+
+	"checkin/server/internal/domain"
+)
+
+var ErrTripConflict = errors.New("trip state changed")
+
+type StartTripInput struct {
+	Name             string          `json:"name"`
+	OdometerKm       int64           `json:"odometerKm"`
+	BudgetKopecks    *domain.Kopecks `json:"budgetKopecks"`
+	UTCOffsetMinutes *int            `json:"utcOffsetMinutes"`
+}
+
+type Trip struct {
+	ID               int64                    `json:"id"`
+	Name             string                   `json:"name"`
+	BudgetKopecks    *domain.Kopecks          `json:"budgetKopecks"`
+	StartDate        string                   `json:"startDate"`
+	EndDate          *string                  `json:"endDate"`
+	StartOdometerKm  int64                    `json:"startOdometerKm"`
+	EndOdometerKm    *int64                   `json:"endOdometerKm"`
+	DistanceKm       int64                    `json:"distanceKm"`
+	CostPerKmKopecks *big.Int                 `json:"costPerKmKopecks"`
+	TotalKopecks     *big.Int                 `json:"totalKopecks"`
+	EntryCount       int64                    `json:"entryCount"`
+	FuelCount        int64                    `json:"fuelCount"`
+	TotalLiters      float64                  `json:"totalLiters"`
+	ByCategory       []domain.CategorySummary `json:"byCategory"`
+	CreatedBy        *domain.RecordAuthor     `json:"createdBy,omitempty"`
+}
+
+// Crossing an expense ID boundary distinguishes two trips on the same day.
+// The AUTOINCREMENT sequence survives deletions and is read in the very same
+// transaction as the start/finish, covering all writers including the bot.
+const expenseSequence = `(SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'expenses')`
+
+const tripSelect = `
+	SELECT t.id, t.name, t.budget_kopecks, t.started_at, t.finished_at,
+		t.start_odometer_km, t.end_odometer_km, COALESCE(t.end_odometer_km, c.odometer_km),
+		t.start_expense_seq, COALESCE(t.end_expense_seq, ` + expenseSequence + `)` + authorByID + `t.created_by_user_id)
+	FROM trips t JOIN cars c ON c.id = t.car_id WHERE t.car_id = ?`
+
+func tripTime(km int64, offsetMinutes *int) (time.Time, error) {
+	now := time.Now()
+	if offsetMinutes != nil {
+		if *offsetMinutes < -720 || *offsetMinutes > 840 {
+			return time.Time{}, &domain.ValidationError{Field: "utcOffsetMinutes", Message: "Укажите смещение от UTC в минутах от −720 до 840."}
+		}
+		now = now.In(time.FixedZone("", *offsetMinutes*60))
+	}
+	return now, domain.ValidateReading(km, now.Format(time.DateOnly))
+}
+
+// The app dates expenses on the device, the bot on the server. Include
+// both calendar days at each boundary without extending the ID window.
+func (trip *Trip) expenseDates(startedAt string, finishedAt *string, now time.Time) (summaryDates, error) {
+	start, err := time.Parse(time.RFC3339, startedAt)
+	if err != nil {
+		return summaryDates{}, err
+	}
+	trip.StartDate = start.Format(time.DateOnly)
+	_, offset := start.Zone()
+	departure := time.FixedZone("", offset)
+	end := now.In(departure)
+	if finishedAt != nil {
+		end, err = time.Parse(time.RFC3339, *finishedAt)
+		if err != nil {
+			return summaryDates{}, err
+		}
+		// Crossing the date line can put the destination one day behind.
+		day := max(trip.StartDate, end.Format(time.DateOnly))
+		trip.EndDate = &day
+	}
+	// Keep days already visible en route when the destination is west
+	// of departure, including purchases dated at the destination.
+	return summaryDates{
+		first: min(trip.StartDate, start.Local().Format(time.DateOnly), end.Format(time.DateOnly)),
+		last:  max(trip.StartDate, end.Format(time.DateOnly), end.Local().Format(time.DateOnly), end.In(departure).Format(time.DateOnly)),
+	}, nil
+}
+
+func (s *CarStore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row scanner, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
+	var trip Trip
+	var author sql.NullString
+	var startedAt string
+	var finishedAt *string
+	var km, after, through int64
+	if err := row.Scan(&trip.ID, &trip.Name, &trip.BudgetKopecks, &startedAt, &finishedAt,
+		&trip.StartOdometerKm, &trip.EndOdometerKm, &km, &after, &through, &author); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Trip{}, nil, ErrNotFound
+		}
+		return Trip{}, nil, err
+	}
+	trip.CreatedBy = decodeAuthor(author)
+	trip.DistanceKm = max(0, km-trip.StartOdometerKm)
+	dates, err := trip.expenseDates(startedAt, finishedAt, now)
+	if err != nil {
+		return Trip{}, nil, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT `+columns+`
+		FROM expenses e WHERE e.car_id = ? AND (
+			(e.refund_of_expense_id IS NULL AND e.id > ? AND e.id <= ? AND e.entry_date BETWEEN ? AND ?)
+			OR (e.refund_of_expense_id IS NOT NULL AND EXISTS (
+				SELECT 1 FROM expenses p
+				WHERE p.car_id = e.car_id AND p.id = e.refund_of_expense_id
+				AND p.id > ? AND p.id <= ? AND p.entry_date BETWEEN ? AND ?
+			))
+		)
+		ORDER BY `+order, s.scope.CarID, after, through, dates.first, dates.last, after, through, dates.first, dates.last)
+	return trip, rows, err
+}
+
+func (s *CarStore) TripExpenses(ctx context.Context, id int64) ([]domain.Expense, error) {
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	row := tx.QueryRowContext(ctx, tripSelect+" AND t.id = ?", s.scope.CarID, id)
+	_, rows, err := s.tripExpenseRows(ctx, tx, row, time.Now(), expenseSelectColumns, "e.entry_date DESC, e.id DESC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanExpenseList(rows)
+}
+
+func (s *CarStore) readTrip(ctx context.Context, tx *sql.Tx, row scanner, now time.Time) (Trip, error) {
+	// Recompute after journal edits. ID order favors the (car_id, id) index
+	// so trips on the same day read disjoint ranges of expenses.
+	trip, rows, err := s.tripExpenseRows(ctx, tx, row, now, "category, amount_kopecks, liters_ml, 0 AS future, refund_of_expense_id IS NOT NULL", "e.id")
+	if err != nil {
+		return Trip{}, err
+	}
+	defer rows.Close()
+	summary, err := summarizeExpenses(rows, 0)
+	if err != nil {
+		return Trip{}, err
+	}
+	trip.TotalKopecks, trip.EntryCount = summary.TotalKopecks, summary.EntryCount
+	trip.FuelCount, trip.TotalLiters = summary.FuelCount, summary.TotalLiters
+	trip.ByCategory = summary.ByCategory
+	trip.CostPerKmKopecks = domain.CostPerUnit(trip.TotalKopecks, trip.DistanceKm)
+	return trip, nil
+}
+
+func (s *CarStore) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	query := tripSelect
+	if activeOnly {
+		query += " AND t.finished_at IS NULL"
+	}
+	rows, err := tx.QueryContext(ctx, query+" ORDER BY t.id DESC", s.scope.CarID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	now := time.Now()
+	items := make([]Trip, 0)
+	for rows.Next() {
+		trip, err := s.readTrip(ctx, tx, rows, now)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, trip)
+	}
+	return items, rows.Err()
+}
+
+func (s *CarStore) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
+	row := tx.QueryRowContext(ctx, tripSelect+" AND t.id = ?", s.scope.CarID, id)
+	trip, err := s.readTrip(ctx, tx, row, now)
+	if err != nil {
+		return Trip{}, err
+	}
+	return trip, tx.Commit()
+}
+
+func (s *CarStore) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64, now time.Time) error {
+	var current int64
+	var lastDate string
+	if err := tx.QueryRowContext(ctx, "SELECT odometer_km, COALESCE(odometer_updated_at, '') FROM cars WHERE id = ?", s.scope.CarID).Scan(&current, &lastDate); err != nil {
+		return err
+	}
+	if km < current {
+		return odometerDecrease()
+	}
+	if km == current {
+		return nil
+	}
+	// Westbound travel can move the device date behind the latest reading.
+	_, _, err := insertManualReading(ctx, tx, s.scope.CarID, km, max(lastDate, now.Format(time.DateOnly)), "")
+	return err
+}
+
+func (s *CarStore) StartTrip(ctx context.Context, input StartTripInput, key string) (Trip, bool, error) {
+	if strings.TrimSpace(key) == "" {
+		return Trip{}, false, &domain.ValidationError{Field: "Idempotency-Key", Message: "Укажите ключ записи."}
+	}
+	if err := domain.ValidateIdempotencyKey(key); err != nil {
+		return Trip{}, false, err
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if input.Name == "" || strings.ContainsRune(input.Name, 0) {
+		return Trip{}, false, &domain.ValidationError{Field: "name", Message: "Укажите название поездки."}
+	}
+	if err := domain.ValidateLength("name", input.Name, 80); err != nil {
+		return Trip{}, false, err
+	}
+	if b := input.BudgetKopecks; b != nil && (*b < 1 || *b > 10_000_000_000) {
+		return Trip{}, false, &domain.ValidationError{Field: "budgetKopecks", Message: "Укажите бюджет от 1 копейки до 100 000 000 ₽."}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Trip{}, false, err
+	}
+	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return Trip{}, false, err
+	}
+	now, err := tripTime(input.OdometerKm, input.UTCOffsetMinutes)
+	if err != nil {
+		return Trip{}, false, err
+	}
+
+	var id int64
+	var matches bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT id, name = ? AND start_odometer_km = ? AND budget_kopecks IS ? AND created_by_user_id IS ?
+		FROM trips WHERE car_id = ? AND request_key = ?`,
+		input.Name, input.OdometerKm, input.BudgetKopecks, actorArg(ctx), s.scope.CarID, key).Scan(&id, &matches)
+	if err == nil {
+		if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
+			return Trip{}, false, err
+		}
+		if !matches {
+			return Trip{}, false, ErrIdempotencyConflict
+		}
+		trip, err := s.commitTrip(ctx, tx, id, now)
+		return trip, false, err
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Trip{}, false, err
+	}
+
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO trips (car_id, name, budget_kopecks, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
+		VALUES (?, ?, ?, ?, ?, `+expenseSequence+`, ?, ?)
+		ON CONFLICT (car_id) WHERE finished_at IS NULL DO NOTHING RETURNING id`,
+		s.scope.CarID, input.Name, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), key).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Trip{}, false, ErrTripConflict
+	}
+	if err != nil {
+		return Trip{}, false, err
+	}
+	if err = s.recordTripOdometer(ctx, tx, input.OdometerKm, now); err != nil {
+		return Trip{}, false, err
+	}
+	trip, err := s.commitTrip(ctx, tx, id, now)
+	return trip, err == nil, err
+}
+
+func (s *CarStore) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *int) (Trip, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Trip{}, err
+	}
+	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return Trip{}, err
+	}
+	if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
+		return Trip{}, err
+	}
+	var start int64
+	var end *int64
+	err = tx.QueryRowContext(ctx, `
+		SELECT start_odometer_km, end_odometer_km FROM trips
+		WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&start, &end)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Trip{}, ErrNotFound
+	}
+	if err != nil {
+		return Trip{}, err
+	}
+	now, err := tripTime(km, offsetMinutes)
+	if err != nil {
+		return Trip{}, err
+	}
+	if end != nil {
+		if km != *end {
+			return Trip{}, ErrTripConflict
+		}
+		return s.commitTrip(ctx, tx, id, now)
+	}
+	if km < start {
+		return Trip{}, odometerDecrease()
+	}
+	if err = s.recordTripOdometer(ctx, tx, km, now); err != nil {
+		return Trip{}, err
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE trips SET finished_at = ?, end_odometer_km = ?, end_expense_seq = `+expenseSequence+`
+		WHERE car_id = ? AND id = ?`, now.Format(time.RFC3339Nano), km, s.scope.CarID, id)
+	if err != nil {
+		return Trip{}, err
+	}
+	return s.commitTrip(ctx, tx, id, now)
+}

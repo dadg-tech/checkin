@@ -1,0 +1,16 @@
+.ownership .forecast-bar {
+  display: block;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  width: 100%;
+  height: 5px;
+  margin-top: var(--space-2);
+  background: var(--fill);
+  accent-color: var(--instrument);
+}
+
+.ownership .forecast-bar::-webkit-progress-bar { background: transparent; }
+.ownership .forecast-bar::-webkit-progress-value { background: var(--instrument); border-radius: inherit; }
+.ownership .forecast-bar::-moz-progress-bar { background: var(--instrument); border-radius: inherit; }

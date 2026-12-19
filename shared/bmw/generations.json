@@ -1,0 +1,842 @@
+[
+  {
+    "code": "E46",
+    "series": "3",
+    "body": "Седан, универсал, купе, кабриолет и Compact",
+    "from": 1997,
+    "to": 2006,
+    "url": "https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-5-1.bmw-3-series-e46.html"
+  },
+  {
+    "code": "E53",
+    "series": "X5",
+    "body": "Кроссовер",
+    "from": 1999,
+    "to": 2006,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "E60",
+    "series": "5",
+    "body": "Седан",
+    "from": 2003,
+    "to": 2010,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E61",
+    "series": "5",
+    "body": "Универсал Touring",
+    "from": 2004,
+    "to": 2010,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E63",
+    "series": "6",
+    "body": "Купе",
+    "from": 2003,
+    "to": 2010,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E64",
+    "series": "6",
+    "body": "Кабриолет",
+    "from": 2004,
+    "to": 2010,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E65",
+    "series": "7",
+    "body": "Седан",
+    "from": 2001,
+    "to": 2008,
+    "url": "https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-1359-1.bmw-7-series-sedan-e65.html"
+  },
+  {
+    "code": "E66",
+    "series": "7",
+    "body": "Седан · длинная база",
+    "from": 2001,
+    "to": 2008,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E67",
+    "series": "7",
+    "body": "Седан · Protection",
+    "from": 2004,
+    "to": 2008,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E70",
+    "series": "X5",
+    "body": "Кроссовер",
+    "from": 2006,
+    "to": 2013,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "E71",
+    "series": "X6",
+    "body": "Купе-кроссовер",
+    "from": 2008,
+    "to": 2014,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E72",
+    "series": "X6",
+    "body": "Купе-кроссовер · ActiveHybrid",
+    "from": 2009,
+    "to": 2011,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E81",
+    "series": "1",
+    "body": "Хетчбэк · 3 двери",
+    "from": 2007,
+    "to": 2012,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E82",
+    "series": "1",
+    "body": "Купе",
+    "from": 2007,
+    "to": 2013,
+    "url": "https://static.nhtsa.gov/odi/rcl/2016/RCRIT-16V071-5552.pdf#page=2"
+  },
+  {
+    "code": "E83",
+    "series": "X3",
+    "body": "Кроссовер",
+    "from": 2003,
+    "to": 2010,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "E84",
+    "series": "X1",
+    "body": "Кроссовер",
+    "from": 2009,
+    "to": 2015,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "E85",
+    "series": "Z4",
+    "body": "Родстер",
+    "from": 2002,
+    "to": 2008,
+    "url": "https://www.bmwgroup-classic.com/en/models/bmw-classics/product-description-page.ad-1307-1.bmw-z4-e85-e86.html"
+  },
+  {
+    "code": "E86",
+    "series": "Z4",
+    "body": "Купе",
+    "from": 2006,
+    "to": 2008,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "E87",
+    "series": "1",
+    "body": "Хетчбэк · 5 дверей",
+    "from": 2004,
+    "to": 2011,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "E88",
+    "series": "1",
+    "body": "Кабриолет",
+    "from": 2007,
+    "to": 2013,
+    "url": "https://static.nhtsa.gov/odi/rcl/2016/RCRIT-16V071-5552.pdf#page=2"
+  },
+  {
+    "code": "E89",
+    "series": "Z4",
+    "body": "Родстер",
+    "from": 2009,
+    "to": 2016,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "E90",
+    "series": "3",
+    "body": "Седан",
+    "from": 2005,
+    "to": 2011,
+    "url": "https://static.nhtsa.gov/odi/rcl/2016/RCRIT-16V071-5552.pdf#page=2"
+  },
+  {
+    "code": "E91",
+    "series": "3",
+    "body": "Универсал Touring",
+    "from": 2005,
+    "to": 2012,
+    "url": "https://static.nhtsa.gov/odi/rcl/2016/RCRIT-16V071-5552.pdf#page=2"
+  },
+  {
+    "code": "E92",
+    "series": "3",
+    "body": "Купе",
+    "from": 2006,
+    "to": 2013,
+    "url": "https://static.nhtsa.gov/odi/rcl/2016/RCRIT-16V071-5552.pdf#page=2"
+  },
+  {
+    "code": "E93",
+    "series": "3",
+    "body": "Кабриолет",
+    "from": 2006,
+    "to": 2013,
+    "url": "https://static.nhtsa.gov/odi/rcl/2016/RCRIT-16V071-5552.pdf#page=2"
+  },
+  {
+    "code": "F01",
+    "series": "7",
+    "body": "Седан",
+    "from": 2008,
+    "to": 2015,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F02",
+    "series": "7",
+    "body": "Седан · длинная база",
+    "from": 2008,
+    "to": 2015,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F03",
+    "series": "7",
+    "body": "Седан · Protection",
+    "from": 2009,
+    "to": 2015,
+    "url": "https://www.autopower.se/modellguiden/karosskoder.asp"
+  },
+  {
+    "code": "F06",
+    "series": "6",
+    "body": "Gran Coupé",
+    "from": 2012,
+    "to": 2018,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F07",
+    "series": "5",
+    "body": "Лифтбэк Gran Turismo",
+    "from": 2009,
+    "to": 2017,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F10",
+    "series": "5",
+    "body": "Седан",
+    "from": 2010,
+    "to": 2016,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F11",
+    "series": "5",
+    "body": "Универсал Touring",
+    "from": 2010,
+    "to": 2017,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F12",
+    "series": "6",
+    "body": "Кабриолет",
+    "from": 2011,
+    "to": 2018,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F13",
+    "series": "6",
+    "body": "Купе",
+    "from": 2011,
+    "to": 2017,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F15",
+    "series": "X5",
+    "body": "Кроссовер",
+    "from": 2013,
+    "to": 2018,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "F16",
+    "series": "X6",
+    "body": "Купе-кроссовер",
+    "from": 2014,
+    "to": 2019,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F18",
+    "series": "5",
+    "body": "Седан · длинная база",
+    "from": 2010,
+    "to": 2017,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F20",
+    "series": "1",
+    "body": "Хетчбэк · 5 дверей",
+    "from": 2011,
+    "to": 2019,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F21",
+    "series": "1",
+    "body": "Хетчбэк · 3 двери",
+    "from": 2012,
+    "to": 2019,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F22",
+    "series": "2",
+    "body": "Купе",
+    "from": 2013,
+    "to": 2021,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "F23",
+    "series": "2",
+    "body": "Кабриолет",
+    "from": 2014,
+    "to": 2021,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F25",
+    "series": "X3",
+    "body": "Кроссовер",
+    "from": 2010,
+    "to": 2017,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "F26",
+    "series": "X4",
+    "body": "Купе-кроссовер",
+    "from": 2014,
+    "to": 2018,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F30",
+    "series": "3",
+    "body": "Седан",
+    "from": 2011,
+    "to": 2018,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F31",
+    "series": "3",
+    "body": "Универсал Touring",
+    "from": 2012,
+    "to": 2019,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F32",
+    "series": "4",
+    "body": "Купе",
+    "from": 2013,
+    "to": 2020,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F33",
+    "series": "4",
+    "body": "Кабриолет",
+    "from": 2014,
+    "to": 2020,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F34",
+    "series": "3",
+    "body": "Лифтбэк Gran Turismo",
+    "from": 2013,
+    "to": 2020,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F35",
+    "series": "3",
+    "body": "Седан · длинная база",
+    "from": 2012,
+    "to": 2019,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F36",
+    "series": "4",
+    "body": "Gran Coupé",
+    "from": 2014,
+    "to": 2021,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F39",
+    "series": "X2",
+    "body": "Купе-кроссовер",
+    "from": 2018,
+    "to": 2023,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F44",
+    "series": "2",
+    "body": "Gran Coupé",
+    "from": 2020,
+    "to": 2024,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "F45",
+    "series": "2",
+    "body": "Компактвэн Active Tourer",
+    "from": 2014,
+    "to": 2021,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "F46",
+    "series": "2",
+    "body": "Компактвэн Gran Tourer",
+    "from": 2015,
+    "to": 2022,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "F48",
+    "series": "X1",
+    "body": "Кроссовер",
+    "from": 2015,
+    "to": 2022,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F49",
+    "series": "X1",
+    "body": "Кроссовер · длинная база",
+    "from": 2016,
+    "to": 2022,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F52",
+    "series": "1",
+    "body": "Седан",
+    "from": 2017,
+    "to": 2023,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F70",
+    "series": "1",
+    "body": "Хетчбэк · 5 дверей",
+    "from": 2024,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0442625EN/the-all-new-bmw-1-series?language=en"
+  },
+  {
+    "code": "F74",
+    "series": "2",
+    "body": "Gran Coupé",
+    "from": 2025,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0445514EN/the-new-bmw-2-series-gran-coup%C3%A9?language=en"
+  },
+  {
+    "code": "F78",
+    "series": "2",
+    "body": "Gran Coupé · длинная база",
+    "from": 2025,
+    "to": null,
+    "url": "https://www.bmw.com.cn/content/dam/bmw/marketCN/bmw_com_cn/specsheet/F78.pdf.asset.1745920149852.pdf#page=8"
+  },
+  {
+    "code": "F80",
+    "series": "M3",
+    "body": "Седан",
+    "from": 2014,
+    "to": 2018,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F85",
+    "series": "X5",
+    "body": "Кроссовер · X5 M",
+    "from": 2014,
+    "to": 2018,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F86",
+    "series": "X6",
+    "body": "Купе-кроссовер · X6 M",
+    "from": 2014,
+    "to": 2019,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F87",
+    "series": "M2",
+    "body": "Купе",
+    "from": 2015,
+    "to": 2021,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "F90",
+    "series": "M5",
+    "body": "Седан",
+    "from": 2017,
+    "to": 2023,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F91",
+    "series": "M8",
+    "body": "Кабриолет",
+    "from": 2019,
+    "to": 2025,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F92",
+    "series": "M8",
+    "body": "Купе",
+    "from": 2019,
+    "to": 2025,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F93",
+    "series": "M8",
+    "body": "Gran Coupé",
+    "from": 2019,
+    "to": 2025,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "F97",
+    "series": "X3",
+    "body": "Кроссовер · X3 M",
+    "from": 2019,
+    "to": 2024,
+    "url": "https://bmwmods.com/pages/find-your-chassis"
+  },
+  {
+    "code": "F98",
+    "series": "X4",
+    "body": "Купе-кроссовер · X4 M",
+    "from": 2019,
+    "to": 2025,
+    "url": "https://bmwmods.com/pages/find-your-chassis"
+  },
+  {
+    "code": "G01",
+    "series": "X3",
+    "body": "Кроссовер",
+    "from": 2017,
+    "to": 2024,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "G02",
+    "series": "X4",
+    "body": "Купе-кроссовер",
+    "from": 2018,
+    "to": 2025,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G05",
+    "series": "X5",
+    "body": "Кроссовер",
+    "from": 2018,
+    "to": 2026,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "G07",
+    "series": "X7",
+    "body": "Кроссовер",
+    "from": 2018,
+    "to": null,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G08",
+    "series": "X3",
+    "body": "Кроссовер · Китай, в том числе iX3",
+    "from": 2018,
+    "to": 2025,
+    "url": "https://dreambmw.com/chassis/G08"
+  },
+  {
+    "code": "G14",
+    "series": "8",
+    "body": "Кабриолет",
+    "from": 2019,
+    "to": 2026,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "G15",
+    "series": "8",
+    "body": "Купе",
+    "from": 2018,
+    "to": 2026,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G16",
+    "series": "8",
+    "body": "Gran Coupé",
+    "from": 2019,
+    "to": 2026,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G18",
+    "series": "X5",
+    "body": "Кроссовер · длинная база",
+    "from": 2022,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0370813EN/big-on-presence-big-on-comfort-and-exclusively-for-the-chinese-market%3A-the-new-bmw-x5-xdrive30li-and-the-new-bmw-x5-xdrive40li?language=en"
+  },
+  {
+    "code": "G20",
+    "series": "3",
+    "body": "Седан",
+    "from": 2018,
+    "to": null,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G26",
+    "series": "4",
+    "body": "Gran Coupé · в том числе i4",
+    "from": 2021,
+    "to": null,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "G28",
+    "series": "3",
+    "body": "Седан · длинная база, в том числе i3",
+    "from": 2019,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/photo/detail/P90627177/finish-of-a-seventh-generation-bmw-3-series-g28-at-bba-plant-tiexi-china-2019?forceSitePreference=DESKTOP"
+  },
+  {
+    "code": "G29",
+    "series": "Z4",
+    "body": "Родстер",
+    "from": 2018,
+    "to": 2026,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G30",
+    "series": "5",
+    "body": "Седан",
+    "from": 2016,
+    "to": 2023,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "G31",
+    "series": "5",
+    "body": "Универсал Touring",
+    "from": 2017,
+    "to": 2024,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "G32",
+    "series": "6",
+    "body": "Лифтбэк Gran Turismo",
+    "from": 2017,
+    "to": 2023,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G38",
+    "series": "5",
+    "body": "Седан · длинная база",
+    "from": 2017,
+    "to": 2023,
+    "url": "https://www.bmwblog.com/bmw-chassis-codes/"
+  },
+  {
+    "code": "G42",
+    "series": "2",
+    "body": "Купе",
+    "from": 2021,
+    "to": null,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G45",
+    "series": "X3",
+    "body": "Кроссовер",
+    "from": 2024,
+    "to": null,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "G48",
+    "series": "X3",
+    "body": "Кроссовер · длинная база",
+    "from": 2024,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0444243EN/advanced-luxurious-and-for-the-first-time-available-with-an-extended-wheelbase%3A-the-new-bmw-x3-%E2%80%93-exclusively-from-china-for-china"
+  },
+  {
+    "code": "G50",
+    "series": "3",
+    "body": "Седан",
+    "from": 2026,
+    "to": null,
+    "url": "https://www.bmwgroup.com/en/news/general/2026/3series.html"
+  },
+  {
+    "code": "G65",
+    "series": "X5",
+    "body": "Кроссовер · в том числе iX5",
+    "from": 2026,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/middle-east/article/detail/T0458927EN/the-new-bmw-x5?language=en"
+  },
+  {
+    "code": "G68",
+    "series": "5",
+    "body": "Седан · длинная база, в том числе i5",
+    "from": 2024,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0439257EN/market-launch-of-new-bmw-5-series-sedan-and-new-bmw-i5-sedan-from-china-for-china"
+  },
+  {
+    "code": "G87",
+    "series": "M2",
+    "body": "Купе",
+    "from": 2022,
+    "to": null,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "G99",
+    "series": "M5",
+    "body": "Универсал Touring",
+    "from": 2024,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/photo/detail/P90564530/The-all-new-BMW-M5-Touring-08-2024"
+  },
+  {
+    "code": "I01",
+    "series": "i3",
+    "body": "Хетчбэк",
+    "from": 2013,
+    "to": 2022,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "I12",
+    "series": "i8",
+    "body": "Купе",
+    "from": 2014,
+    "to": 2020,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "I15",
+    "series": "i8",
+    "body": "Родстер",
+    "from": 2018,
+    "to": 2020,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "I20",
+    "series": "iX",
+    "body": "Электрический кроссовер",
+    "from": 2021,
+    "to": null,
+    "url": "https://reverendmotorsport.com/blogs/news/vehicle-guide"
+  },
+  {
+    "code": "NA0",
+    "series": "i3",
+    "body": "Электрический седан",
+    "from": 2026,
+    "to": null,
+    "url": "https://www.bmwgroup.com/en/news/general/2026/series-production-of-the-bmw-i3.html"
+  },
+  {
+    "code": "NA5",
+    "series": "iX3",
+    "body": "Электрический кроссовер",
+    "from": 2025,
+    "to": null,
+    "url": "https://www.press.bmwgroup.com/global/article/detail/T0454295EN/the-new-bmw-ix3-additional-media-assets?language=en"
+  },
+  {
+    "code": "NA6",
+    "series": "iX3",
+    "body": "Электрический кроссовер · длинная база",
+    "from": 2026,
+    "to": null,
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA6.pdf"
+  },
+  {
+    "code": "NA8",
+    "series": "i3",
+    "body": "Электрический седан · длинная база",
+    "from": 2026,
+    "to": null,
+    "url": "https://www.bmw.com.cn/content/dam/bmw-web/dsx/specsheet/NA8.pdf"
+  },
+  {
+    "code": "U06",
+    "series": "2",
+    "body": "Компактвэн Active Tourer",
+    "from": 2021,
+    "to": null,
+    "url": "https://www.autoscout24.de/auto/bmw/bmw-baureihen/"
+  },
+  {
+    "code": "U12",
+    "series": "X1",
+    "body": "Кроссовер · длинная база",
+    "from": 2023,
+    "to": null,
+    "url": "https://www.bmw.com.cn/content/dam/bmw/marketCN/common/all-models/specsheet-pdf/spec/2024/20240202/U12_ICE_0923.pdf.asset.1707189274745.pdf#page=8"
+  }
+]

@@ -1,0 +1,148 @@
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import type { StudioLight } from "@shared/types";
+import {
+  clampStudioPoint,
+  STARTER_STUDIO_LIGHTS,
+  STUDIO_STAGE_HEIGHT,
+  STUDIO_STAGE_WIDTH,
+  studioPointFromClient,
+} from "../lib/studio-lights.ts";
+import { StudioFloor, StudioLights } from "./CarHeroCard.tsx";
+
+interface StudioLightsEditorProps {
+  src: string;
+  alt: string;
+  lights: StudioLight[];
+  onChange: (lights: StudioLight[]) => void;
+}
+
+export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsEditorProps) {
+  const [lit, setLit] = useState(true);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ pointerId: number; index: number; offsetX: number; offsetY: number } | null>(null);
+
+  function moveLight(index: number, point: Pick<StudioLight, "x" | "y">) {
+    onChange(lights.map((light, i) => (i === index ? { ...light, ...point } : light)));
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLButtonElement>, index: number) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const light = lights[index];
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!light || !rect) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const pointerPoint = studioPointFromClient(event.clientX, event.clientY, rect);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      index,
+      offsetX: light.x - pointerPoint.x,
+      offsetY: light.y - pointerPoint.y,
+    };
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!drag || drag.pointerId !== event.pointerId || !rect) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const pointerPoint = studioPointFromClient(event.clientX, event.clientY, rect);
+    moveLight(drag.index, clampStudioPoint(pointerPoint.x + drag.offsetX, pointerPoint.y + drag.offsetY));
+  }
+
+  function handlePointerEnd(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    event.stopPropagation();
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = event.shiftKey ? 16 : 4;
+    const deltas: Record<string, { dx: number; dy: number }> = {
+      ArrowLeft: { dx: -step, dy: 0 },
+      ArrowRight: { dx: step, dy: 0 },
+      ArrowUp: { dx: 0, dy: -step },
+      ArrowDown: { dx: 0, dy: step },
+    };
+    const delta = deltas[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const light = lights[index];
+    if (!light) return;
+    moveLight(index, clampStudioPoint(light.x + delta.dx, light.y + delta.dy));
+  }
+
+  function toggleStarterLights() {
+    if (lights.length > 0) {
+      onChange([]);
+      return;
+    }
+    onChange(STARTER_STUDIO_LIGHTS.map((light) => ({ ...light })));
+    setLit(true);
+  }
+
+  return (
+    <div className="studio-lights-editor">
+      <div className="hero-studio studio-lights-preview" data-lit={lit}>
+        <div ref={stageRef} className="hero-stage studio-lights-stage">
+          <span className="studio-frame">
+            <StudioFloor />
+            <img
+              className="car-hero-img"
+              width={STUDIO_STAGE_WIDTH}
+              height={STUDIO_STAGE_HEIGHT}
+              draggable={false}
+              alt={alt}
+              src={src}
+              style={{ objectFit: "contain" }}
+            />
+            {lit && lights.length > 0 && <StudioLights lights={lights} />}
+          </span>
+          {lights.length > 0 && (
+            <div className="studio-lights-handles">
+              {lights.map((light, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  className="studio-light-handle"
+                  style={{
+                    left: `${(light.x / STUDIO_STAGE_WIDTH) * 100}%`,
+                    top: `${(light.y / STUDIO_STAGE_HEIGHT) * 100}%`,
+                  }}
+                  aria-label={`Фара ${index + 1}`}
+                  onPointerDown={(event) => handlePointerDown(event, index)}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerEnd}
+                  onPointerCancel={handlePointerEnd}
+                  onKeyDown={(event) => handleKeyDown(event, index)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="studio-lights-toolbar">
+        {lights.length > 0 && <span className="studio-lights-hint">Перетащите точки на фары</span>}
+        <div className="studio-lights-actions">
+          <button
+            type="button"
+            className="studio-lights-toggle"
+            aria-pressed={lit}
+            disabled={lights.length === 0}
+            onClick={() => setLit((value) => !value)}
+          >
+            {lit ? "Свет вкл" : "Свет выкл"}
+          </button>
+          <button type="button" className="studio-lights-preset" onClick={toggleStarterLights}>
+            {lights.length > 0 ? "Убрать фары" : "Добавить фары"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

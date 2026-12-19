@@ -1,0 +1,2743 @@
+export type ExpenseCategory =
+  | "fuel"
+  | "service"
+  | "wash"
+  | "parking"
+  | "insurance"
+  | "tires"
+  | "other";
+
+export type EntrySource = "manual" | "qr" | "photo" | "voice" | "sber" | "tbank" | "alfa" | "vtb" | "ozon" | "yandex_pay" | "raiffeisen" | "notice" | "bank";
+
+export type TankStatus = "full" | "partial" | "unknown";
+export type DatePrecision = "day" | "month";
+export type ExpenseLineItemKind = "part" | "work" | "material" | "other";
+
+export interface ExpenseLineItem {
+  kind: ExpenseLineItemKind;
+  name: string;
+  quantity: number;
+  unit?: string;
+  unitPriceKopecks?: number;
+  amountKopecks: number;
+}
+
+export type ExpenseLink = { type: string } & (
+  | { targetType: "part" | "tire_set"; targetKey: string; targetId?: never }
+  | { targetType: "expense" | "service_log" | "work_order" | "attachment" | "line_item" | "document" | "supply" | "inspection" | "symptom" | "external"; targetId: number; targetKey?: never }
+);
+
+export type CarPhotoStyle = "cover" | "studio";
+export type CoverSource = "catalog" | "custom" | "default";
+
+export interface ApiErrorBody {
+  access?: SubscriptionAccess;
+  error: {
+    code: string;
+    message: string;
+    field?: string;
+    tributeUrl?: string;
+  };
+}
+
+export interface NotificationSettings {
+  dueSoon: boolean;
+  overdue: boolean;
+  monthlyReport: boolean;
+  weeklyDigest?: boolean;
+  aiInsights?: boolean;
+  missedFuel: boolean;
+  weatherAlerts?: boolean;
+}
+
+export type AccessStatus = "club_member" | "invited_guest" | "read_only";
+export type AccessTier = "club" | "guest" | "read_only";
+export type AccessSource = "owner" | "whitelist" | "channel" | "invite" | "none";
+
+export interface SubscriptionAccess {
+  role: AccessStatus | "owner" | "whitelist" | "no_access";
+  read_only: boolean;
+  max_cars: number | null;
+  invites_left: number | null;
+  subscribe_url: string;
+}
+
+export interface SessionAccess extends Partial<SubscriptionAccess> {
+  status: AccessStatus;
+  tier: AccessTier;
+  source: AccessSource;
+  chatMember?: boolean;
+  checkedAt: string | null;
+  tributeUrl?: string;
+}
+
+export type ServiceHighlight = "solved" | "unresolved" | "on_time" | "late" | "as_quoted" | "over_budget";
+
+export interface ServiceReviewInput {
+  stars: number;
+  highlight: ServiceHighlight | "";
+}
+
+export interface ClubService {
+  id: string;
+  name: string;
+  address: string;
+  location: { latitude: number; longitude: number };
+  reviews: number;
+  starsTotal: number;
+  highlights: Partial<Record<ServiceHighlight, number>>;
+  mine: ServiceReviewInput | null;
+}
+
+export interface ClubServicesResponse {
+  items: ClubService[];
+}
+
+export interface ClubPollOption {
+  id: string;
+  title: string;
+  votes: number;
+}
+
+export interface ClubPollResponse {
+  options: ClubPollOption[];
+  selectedId: string | null;
+}
+
+export interface ClubVoteRequest {
+  optionId: string;
+}
+
+export interface User {
+  id: number;
+  telegramId: number;
+  displayName: string;
+  avatarUrl?: string;
+  interfaceTourVersion?: string;
+  carLimit: number;
+  activeCarCount: number;
+  cityCode?: string;
+  suggestedCityCode?: string;
+  notifications: NotificationSettings;
+}
+
+export type AccessRole = "owner" | "editor";
+
+export interface RecordAuthor {
+  id: number;
+  displayName: string;
+}
+
+export type RecallCheckStatus = "not_affected" | "completed" | "planned";
+
+export interface CarRecallCheck {
+  campaignId: string;
+  status: RecallCheckStatus;
+  checkedAt: string;
+  createdBy: RecordAuthor | null;
+}
+
+export interface RecallCheckListResponse {
+  items: CarRecallCheck[];
+}
+
+export interface SaveRecallCheckRequest {
+  status: RecallCheckStatus;
+}
+
+export interface CarOption {
+  onboardingPending: boolean;
+  id: number;
+  name: string;
+  archivedAt: string | null;
+  accessRole: AccessRole;
+  ownerDisplayName?: string;
+  writesAllowed: boolean;
+}
+
+export interface CreateCarRequest {
+  name: string;
+  vin?: string;
+  spec?: string;
+  plate?: string;
+  coverCatalogId?: string;
+}
+
+export interface BmwCoverBody {
+  id: string;
+  series: string;
+  name: string;
+  code: string;
+  card: string;
+  share: string;
+}
+
+export interface BmwCoverManifest {
+  version: string;
+  bodies: BmwCoverBody[];
+}
+
+export type OnboardingRequest =
+  | { skip: true }
+  | (CreateCarRequest & {
+      odometerKm?: number;
+      lastService?: { date: string; odometerKm?: number };
+      calendar?: { intervalMonths: number; intervalKm?: number; firstDueDate?: string };
+    });
+
+export type OnboardingStepKey =
+  | "welcome"
+  | "car_profile"
+  | "aha_prompt"
+  | "first_action"
+  | "interface_tour";
+
+export type OnboardingEventOutcome =
+  | "viewed"
+  | "completed"
+  | "skipped"
+  | "abandoned"
+  | "sts_scanned"
+  | "action_selected"
+  | "dismissed";
+
+export type OnboardingEventDetail =
+  | ""
+  | "receipt"
+  | "last_order"
+  | "bank"
+  | "manual"
+  | "sts"
+  | "tour_v1"
+  | "owner"
+  | "editor"
+  | "guest";
+
+export interface OnboardingEventRequest {
+  step: OnboardingStepKey;
+  outcome: OnboardingEventOutcome;
+  detail?: OnboardingEventDetail;
+}
+
+export interface InterfaceTourRequest {
+  version: string;
+}
+
+export interface CarsResponse {
+  cars: CarOption[];
+}
+
+export interface CreateCarResponse {
+  car: CarOption;
+}
+
+/** Values of the auth query parameter on the browser login return URL. */
+export type BrowserLoginResult = "closed_beta" | "access_required" | "access_unavailable" | "invalid_login";
+export type AdminLoginSection = "users" | "invites" | "analytics" | "ops";
+
+export interface AppInfoResponse {
+  version: string;
+  supportBotUrl?: string;
+  communityUrl?: string;
+  mcpSitesUrl?: string;
+}
+
+export interface ShopLinksConfig {
+  kolesaDaromCpaTemplate?: string;
+  partsAppUrl?: string;
+}
+
+export interface ModuleFeatures {
+  bmw: boolean;
+  club: boolean;
+  pilot: boolean;
+}
+
+export interface SessionResponse {
+  features?: ModuleFeatures;
+  authenticated: boolean;
+  transferPending?: boolean;
+  isAdmin: boolean;
+  user: User | null;
+  cars?: CarOption[];
+  authModes: {
+    telegramOidc: boolean;
+    telegramMiniApp: boolean;
+    devBypass: boolean;
+    invitations?: boolean;
+  };
+  access?: SessionAccess;
+  tributeUrl?: string;
+  botUsername?: string;
+  shopLinks?: ShopLinksConfig;
+  aiInsightsAvailable?: boolean;
+}
+
+export interface FriendInvite {
+  id: number;
+  createdAt: string;
+  redeemedAt: string | null;
+  revokedAt: string | null;
+}
+
+export type InviteStatus = (
+  | { remaining: number; quota: number }
+  | { remaining: null; quota: null }
+) & { invites?: FriendInvite[] };
+
+export type IssuedInvite = InviteStatus & { id: number; url: string; shareUrl: string };
+
+export interface FamilyMember {
+  userId: number;
+  carId: number;
+  displayName: string;
+  role: "editor";
+  createdAt: string;
+}
+
+export interface FamilyInvite {
+  id: number;
+  carId: number;
+  url?: string;
+  shareUrl?: string;
+  createdAt: string;
+  redeemedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface FamilyAccess {
+  limit: number;
+  used: number;
+  remaining: number;
+  members: FamilyMember[];
+  invites: FamilyInvite[];
+}
+
+export interface IssuedFamilyInvite extends FamilyInvite {
+  url: string;
+  shareUrl: string;
+  remaining: number;
+  limit: number;
+}
+
+export type RetentionDraftEvent =
+  | "expense_started"
+  | "expense_draft_shown"
+  | "expense_dismissed"
+  | "expense_cancelled"
+  | "expense_save_failed"
+  | "estimate_reviewed";
+
+export type RetentionEventRequest =
+  | { event: RetentionDraftEvent; draftId: string }
+  | { event: "maintenance_viewed" }
+  | { event: "monthly_summary_viewed"; month: string }
+  | { event: "notification_opened"; notification: string };
+
+export type ProductAnalyticsSource = "all" | "web" | "miniapp" | "telegram" | "mcp" | "automation" | "unknown";
+export type ProductAnalyticsSegment = "all" | "new" | "returning";
+export interface ProductAnalyticsFilters {
+  from: string;
+  to: string;
+  source: ProductAnalyticsSource;
+  segment: ProductAnalyticsSegment;
+}
+export interface ProductAnalyticsMetrics {
+  activeUsers: number;
+  newUsers: number;
+  contributingUsers: number;
+  actions: number;
+  activationRate: number | null;
+}
+export interface ProductAnalyticsOnboardingStep {
+  step: OnboardingStepKey;
+  label: string;
+  users: number;
+  completedUsers: number;
+  skippedUsers: number;
+  abandonedUsers: number;
+  conversionRate: number | null;
+  dropoffRate: number | null;
+}
+
+export interface ProductAnalyticsAhaPath {
+  key: string;
+  label: string;
+  users: number;
+}
+
+export interface ProductAnalyticsTourStats {
+  viewedUsers: number;
+  completedUsers: number;
+  dismissedUsers: number;
+}
+
+export interface ProductAnalyticsChannelActivation {
+  key: "telegram_first" | "web_first" | "other_first";
+  label: string;
+  users: number;
+  activatedUsers: number;
+  activationRate: number | null;
+}
+
+export interface ProductAnalyticsEstimateReviews {
+  reviews: number;
+  reviewers: number;
+  repeatReviewers: number;
+  repeatRate: number | null;
+}
+
+export interface AIModelMetricRow {
+  feature: string;
+  model: string;
+  calls: number;
+  okCalls: number;
+  errorCalls: number;
+  fallbackCalls: number;
+  avgLatencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  confirmedCount: number;
+}
+
+export interface ProductAnalyticsResponse extends ProductAnalyticsFilters {
+  previousFrom: string;
+  previousTo: string;
+  timezone: "UTC";
+  coverageStartedAt: string;
+  current: ProductAnalyticsMetrics;
+  previous: ProductAnalyticsMetrics;
+  daily: { date: string; activeUsers: number; newUsers: number; actions: number }[];
+  funnel: { key: string; label: string; users: number; conversionRate: number | null }[];
+  onboardingFunnel: ProductAnalyticsOnboardingStep[];
+  ahaPaths: ProductAnalyticsAhaPath[];
+  interfaceTour: ProductAnalyticsTourStats;
+  retention: { day: number; eligibleUsers: number; returnedUsers: number; rate: number | null }[];
+  cohorts: { date: string; users: number; d1: number | null; d7: number | null; d30: number | null }[];
+  usefulRetention: { day: number; eligibleUsers: number; returnedUsers: number; rate: number | null }[];
+  channelActivation: ProductAnalyticsChannelActivation[];
+  estimateReviews: ProductAnalyticsEstimateReviews;
+  aiModels?: AIModelMetricRow[];
+}
+
+export interface AdminSummary {
+  users: number;
+  clubMembers: number;
+  invitedGuests: number;
+  readOnlyUsers: number;
+  activeInvites: number;
+  redeemedInvites: number;
+  revokedInvites: number;
+}
+
+export type AdminIdentity = Pick<User, "telegramId" | "displayName">;
+
+export interface AdminUser extends AdminIdentity {
+  id: number;
+  whitelisted: boolean;
+  whitelistNote: string;
+  whitelistLocked: boolean;
+  accessStatus: AccessStatus;
+  accessSource: AccessSource;
+  activeCarCount: number;
+  createdAt: string;
+}
+
+export interface AdminInvite {
+  expired?: boolean;
+  id: number;
+  creator: AdminIdentity;
+  redeemedBy: AdminIdentity | null;
+  createdAt: string;
+  redeemedAt: string | null;
+  revokedAt: string | null;
+}
+
+export interface AdminUsersResponse {
+  users: AdminUser[];
+  hasMore: boolean;
+}
+
+export interface AdminInvitesResponse {
+  invites: AdminInvite[];
+  hasMore: boolean;
+}
+
+export interface SetWhitelistRequest {
+  whitelisted: boolean;
+  note?: string;
+}
+
+export interface TelegramMiniAppLoginRequest {
+  initData: string;
+  transfer?: boolean;
+}
+
+export interface FuelStats {
+  avgLitersPer100Km: number | null;
+  lastPricePerLiterKopecks: number | null;
+  baseline90dLitersPer100Km?: number | null;
+  tankVolumeLiters?: number | null;
+  estimatedRangeKm?: number | null;
+  consumptionAnomalyPercent?: number | null;
+}
+
+export interface StudioLight {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+}
+
+export interface StudioCoverStatusResponse {
+  available: boolean;
+  provider?: string;
+  imageModel?: string;
+}
+
+export interface StudioCoverPreviewResponse {
+  previewId: string;
+  previewDataUrl: string;
+  studioLights: StudioLight[];
+}
+
+export interface CarResponse extends Omit<CarOption, "onboardingPending"> {
+  pilotEnabled?: boolean;
+  spec: string;
+  plate: string;
+  odometerKm: number;
+  odometerUpdatedAt: string | null;
+  photoUrl: string | null;
+  photoPreviewUrl?: string | null;
+  studioCover?: boolean;
+  studioLights?: StudioLight[];
+  photoFocalY: number;
+  photoStyle: CarPhotoStyle;
+  bodyCode: string;
+  coverCatalogId: string;
+  coverSource: CoverSource;
+  coverUrl: string;
+  coverShareUrl: string;
+  fuelStats: FuelStats;
+}
+
+export interface UpdateCarRequest {
+  name?: string;
+  spec?: string;
+  plate?: string;
+  photoFocalY?: number;
+  photoStyle?: CarPhotoStyle;
+  /** Empty string clears a manual body choice and runs automatic matching again. */
+  coverCatalogId?: string | null;
+  /** Replaces studio headlight glow positions; `[]` clears them. Omit to leave unchanged. */
+  studioLights?: StudioLight[];
+}
+
+export interface CarPassportItem {
+  key: string;
+  value: string;
+}
+
+export type InsurancePolicyKind = "osago" | "kasko" | "other";
+
+export interface InsurancePolicyInput {
+  company: string;
+  policyNumber: string;
+  kind: InsurancePolicyKind;
+  startDate: string;
+  endDate: string;
+  premiumKopecks: number | null;
+  notes: string;
+}
+
+export interface InsurancePolicy extends InsurancePolicyInput {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InsurancePolicyListResponse {
+  items: InsurancePolicy[];
+}
+
+export interface CarOwnershipDetails {
+  purchaseDate: string;
+  purchasePriceKopecks: number | null;
+  initialOdometerKm: number | null;
+  receivedDate: string;
+}
+
+export interface CarPassport {
+  vin: string;
+  plate: string;
+  engine: string;
+  engineNumber: string;
+  trim: string;
+  color: string;
+  productionDate: string;
+  country: string;
+  ownership: CarOwnershipDetails;
+  insurancePolicies: InsurancePolicy[];
+  items: CarPassportItem[];
+}
+
+export interface SaveCarPassportRequest {
+  vin: string;
+  items: CarPassportItem[];
+  profile?: { name: string; spec: string };
+  plate?: string;
+  engine?: string;
+  engineNumber?: string;
+  trim?: string;
+  color?: string;
+  productionDate?: string;
+  country?: string;
+  ownership?: CarOwnershipDetails;
+}
+
+export type CarCheatSheetBatteryType = "" | "agm" | "efb" | "standard";
+
+export interface CarCheatSheetFluids {
+  engineOil: string;
+  transmission: string;
+  coolant: string;
+  brakeFluid: string;
+  fuelTankLiters?: string;
+}
+
+export interface CarCheatSheetWheels {
+  pressureFront: string;
+  pressureRear: string;
+  pressureLoaded: string;
+  lugTorqueNm: string;
+  fasteners: string;
+}
+
+export interface CarCheatSheetWipers {
+  driver: string;
+  passenger: string;
+  rear: string;
+  mount: string;
+}
+
+export interface CarCheatSheetBattery {
+  capacityAh: string;
+  cca: string;
+  type: CarCheatSheetBatteryType;
+  polarity: string;
+  dimensions: string;
+}
+
+export interface CarCheatSheetBulbs {
+  lowBeam: string;
+  highBeam: string;
+  fog: string;
+  turnSignal: string;
+}
+
+export interface CarCheatSheet {
+  fluids: CarCheatSheetFluids;
+  wheels: CarCheatSheetWheels;
+  wipers: CarCheatSheetWipers;
+  battery: CarCheatSheetBattery;
+  bulbs: CarCheatSheetBulbs;
+  updatedAt?: string;
+}
+
+export interface MarketModel {
+  id: string;
+  make: string;
+  name: string;
+}
+
+export interface MarketSelection {
+  modelId: string;
+  year: number;
+}
+
+export interface MarketPoint {
+  month: string;
+  priceKopecks: number;
+  listingCount: number;
+}
+
+export interface MarketWatch {
+  model: MarketModel;
+  year: number;
+  months: MarketPoint[];
+  updatedAt: string;
+  sourceUrl: string;
+  stale: boolean;
+}
+
+export interface MarketResponse {
+  watch: MarketWatch | null;
+}
+
+export interface OdometerReading {
+  id: number;
+  odometerKm: number;
+  recordedDate: string;
+  source: "manual" | "expense" | "service";
+  expenseId: number | null;
+  serviceLogId: number | null;
+  createdBy?: RecordAuthor;
+  createdAt: string;
+}
+
+export interface OdometerListResponse {
+  items: OdometerReading[];
+}
+
+export interface CreateOdometerRequest {
+  odometerKm: number;
+  recordedDate?: string;
+}
+
+export interface CreateOdometerResponse {
+  reading: OdometerReading;
+  car: CarResponse;
+}
+
+export type TireSeason = "summer" | "winter";
+
+export interface TireSetDetails {
+  model: string;
+  size: string;
+  purchaseDate: string | null;
+  purchaseExpenseId?: number | null;
+  lifespanKm?: number | null;
+  storageLocation: string;
+}
+
+export interface TireSet extends TireSetDetails {
+  season: TireSeason;
+}
+
+export interface TireChangeoverInput {
+  season: TireSeason;
+  date: string;
+  odometerKm: number;
+}
+
+export interface TireChangeover extends TireChangeoverInput {
+  id: number;
+}
+
+export interface TiresResponse {
+  sets: TireSet[];
+  changeovers: TireChangeover[];
+}
+
+export interface Expense {
+  id: number;
+  date: string;
+  datePrecision?: DatePrecision;
+  category: ExpenseCategory;
+  subcategory?: string;
+  amountKopecks: number;
+  liters: number | null;
+  odometerKm: number | null;
+  isFullTank: boolean;
+  tankStatus?: TankStatus;
+  missedPrevious: boolean;
+  comment: string;
+  source: EntrySource;
+  externalTransactionId?: string | null;
+  lineItems?: ExpenseLineItem[] | null;
+  refundOfExpenseId?: number | null;
+  refundReason?: string;
+  isRefund?: boolean;
+  links?: ExpenseLink[];
+  attachmentCount: number;
+  createdBy?: RecordAuthor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ParkingCityCode = "" | "msk" | "spb" | "kzn";
+
+export interface ParkingSession {
+  id: number;
+  carId: number;
+  spotNote: string;
+  zoneCode: string;
+  cityCode: ParkingCityCode;
+  latitude: number | null;
+  longitude: number | null;
+  hasPhoto: boolean;
+  photoUrl?: string;
+  startedAt: string;
+  expiresAt: string | null;
+  warnMinutes: number;
+  warnSentAt: string | null;
+  hourlyRateKopecks: number | null;
+  expenseId: number | null;
+  createdBy: RecordAuthor | null;
+  endedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ParkingStateResponse {
+  active: ParkingSession | null;
+}
+
+export interface StartParkingRequest {
+  spotNote?: string;
+  zoneCode?: string;
+  cityCode?: ParkingCityCode;
+  latitude?: number | null;
+  longitude?: number | null;
+  durationMinutes?: number | null;
+  warnMinutes?: number;
+  hourlyRateKopecks?: number | null;
+}
+
+export interface UpdateParkingRequest extends Omit<StartParkingRequest, "warnMinutes"> {
+  extendMinutes?: number | null;
+  clearTimer?: boolean;
+}
+
+export interface RecordParkingExpenseRequest {
+  amountKopecks: number;
+  date?: string;
+  comment?: string;
+  finish?: boolean;
+}
+
+export interface ParkingExpenseResponse {
+  session: ParkingSession;
+  expense: Expense;
+}
+
+export interface ExpenseListResponse {
+  items: Expense[];
+}
+
+export interface CreateExpenseRequest {
+  category: ExpenseCategory;
+  amountKopecks: number;
+  expectedServicePayments?: number;
+  date?: string;
+  datePrecision?: DatePrecision;
+  subcategory?: string;
+  liters?: number | null;
+  odometerKm?: number | null;
+  isFullTank?: boolean;
+  tankStatus?: TankStatus;
+  missedPrevious?: boolean;
+  comment?: string;
+  source?: EntrySource;
+  externalTransactionId?: string | null;
+  lineItems?: ExpenseLineItem[] | null;
+  refundOfExpenseId?: number | null;
+  refundReason?: string | null;
+  links?: ExpenseLink[] | null;
+  templateId?: number | null;
+}
+
+export interface UpdateExpenseRequest {
+  category?: ExpenseCategory;
+  subcategory?: string;
+  amountKopecks?: number;
+  date?: string;
+  datePrecision?: DatePrecision;
+  liters?: number | null;
+  odometerKm?: number | null;
+  isFullTank?: boolean;
+  tankStatus?: TankStatus;
+  missedPrevious?: boolean;
+  comment?: string;
+  source?: EntrySource;
+  externalTransactionId?: string | null;
+  lineItems?: ExpenseLineItem[] | null;
+  refundOfExpenseId?: number | null;
+  refundReason?: string | null;
+  links?: ExpenseLink[] | null;
+  fuelCompletion?: { month: string; updatedAt: string; reconciled: boolean };
+}
+
+export interface CategorySummary {
+  category: ExpenseCategory;
+  totalKopecks: number;
+  count: number;
+  sharePercent: number;
+}
+
+export interface StartTripRequest {
+  name: string;
+  odometerKm: number;
+  budgetKopecks?: number;
+  utcOffsetMinutes?: number;
+}
+
+export interface FinishTripRequest {
+  odometerKm: number;
+  utcOffsetMinutes?: number;
+}
+
+export interface TripPayment {
+  expenseId: number;
+  payer: number;
+  shares: number[];
+}
+
+export interface TripSplitInput {
+  revision: string;
+  participants: string[];
+  payments: TripPayment[];
+}
+
+export interface TripSplitReport extends TripSplitInput {
+  expenses: Pick<Expense, "id" | "date" | "category" | "amountKopecks" | "comment">[];
+}
+
+export interface Trip {
+  id: number;
+  name: string;
+  startDate: string;
+  endDate: string | null;
+  startOdometerKm: number;
+  endOdometerKm: number | null;
+  distanceKm: number;
+  budgetKopecks: number | null;
+  totalKopecks: number;
+  costPerKmKopecks: number | null;
+  entryCount: number;
+  fuelCount: number;
+  totalLiters: number;
+  byCategory: CategorySummary[];
+  createdBy?: RecordAuthor;
+}
+
+export type ExpenseSummaryPeriod = "month" | "year" | "all";
+
+export interface ForecastEntry {
+  itemId: number;
+  title: string;
+  date: string;
+  amountKopecks: number | null;
+  source: "plan" | "history" | "unknown";
+  reason: "overdue" | "date" | "mileage";
+}
+
+export interface ForecastResult {
+  until: string;
+  entries: ForecastEntry[];
+  totalKopecks: number;
+  monthlyReserveKopecks: number;
+  unknownCount: number;
+  missingTarget: string[];
+  unscheduled: string[];
+  calendarOnly: string[];
+  incomplete: boolean;
+}
+
+export interface OwnershipCost {
+  from: string;
+  through: string;
+  days: number;
+  distanceKm: number | null;
+  fuelWashKopecks: number;
+  parkingKopecks: number;
+  otherKopecks: number;
+  serviceKopecks: number;
+  insuranceKopecks: number;
+  tiresKopecks: number;
+  tireSets: number;
+  tireMileageMissing: boolean;
+}
+
+export interface MonthlySummaryResponse {
+  month: string;
+  reconciledAt?: string;
+  totalKopecks: number;
+  entryCount: number;
+  fuelCount: number;
+  serviceVisitCount: number;
+  totalLiters: number;
+  distanceKm: number | null;
+  costPerKmKopecks: number | null;
+  costPerDayKopecks: number | null;
+  trackingStartedOn: string | null;
+  byCategory: CategorySummary[];
+  availableMonths: string[];
+  /** Latest five expenses for period=month, omitted for year and all. */
+  recentExpenses?: Expense[];
+  monthlyNorm?: {
+    regularKopecks: number;
+    reserveKopecks: number;
+    oneOffKopecks: number;
+    totalKopecks: number;
+    historyMonths: number;
+    reason?: Pick<CategorySummary, "category" | "totalKopecks">;
+  };
+  forecast?: ForecastResult & { asOf: string };
+  ownershipCost?: OwnershipCost;
+}
+
+// Maintenance, documents, issues, repair history, and reminders
+
+export type MaintenanceKind = "service" | "document";
+
+export type MaintenanceStatus = "overdue" | "due_soon" | "ok";
+
+export interface MaintenanceItem {
+  id: number;
+  kind: MaintenanceKind;
+  title: string;
+  notes: string;
+  intervalMonths: number | null;
+  intervalKm: number | null;
+  lastDoneDate: string | null;
+  lastDoneOdometerKm: number | null;
+  dueDate: string | null;
+  dueOdometerKm: number | null;
+  expectedAmountKopecks?: number | null;
+  lastAmountKopecks?: number | null;
+  remindDaysBefore: number;
+  remindKmBefore: number;
+  status: MaintenanceStatus;
+  daysRemaining: number | null;
+  kmRemaining: number | null;
+  estimatedDueDate: string | null;
+  createdBy?: RecordAuthor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SubsystemStatus = "no_data" | "ok" | "soon" | "urgent";
+
+export interface SubsystemSummaryItem {
+  zone: ServiceZone;
+  status: SubsystemStatus;
+  recordCount: number;
+  urgentCount: number;
+  soonCount: number;
+}
+
+export interface VehicleSubsystemSummary {
+  items: SubsystemSummaryItem[];
+  unassignedCount: number;
+}
+
+export interface MaintenanceOverviewResponse {
+  odometerKm: number;
+  odometerUpdatedAt: string | null;
+  urgentCount: number;
+  overdueCount: number;
+  items: MaintenanceItem[];
+  subsystems?: VehicleSubsystemSummary;
+}
+
+export interface CreateMaintenanceItemRequest {
+  kind: MaintenanceKind;
+  zones?: ServiceZone[];
+  title: string;
+  notes?: string;
+  intervalMonths?: number | null;
+  intervalKm?: number | null;
+  lastDoneDate?: string | null;
+  lastDoneOdometerKm?: number | null;
+  dueDate?: string | null;
+  dueOdometerKm?: number | null;
+  expectedAmountKopecks?: number | null;
+  remindDaysBefore?: number;
+  remindKmBefore?: number;
+}
+
+export interface UpdateMaintenanceItemRequest {
+  kind?: MaintenanceKind;
+  title?: string;
+  notes?: string;
+  intervalMonths?: number | null;
+  intervalKm?: number | null;
+  lastDoneDate?: string | null;
+  lastDoneOdometerKm?: number | null;
+  dueDate?: string | null;
+  dueOdometerKm?: number | null;
+  expectedAmountKopecks?: number | null;
+  remindDaysBefore?: number;
+  remindKmBefore?: number;
+}
+
+export type SupplyLocation = "garage" | "trunk";
+export type SupplyUnit = "pcs" | "ml";
+
+export interface Supply {
+  id: number;
+  name: string;
+  location: SupplyLocation;
+  unit: SupplyUnit;
+  quantity: number;
+  purchaseDate: string;
+  expenseId: number | null;
+}
+
+export interface SuppliesResponse {
+  items: Supply[];
+}
+
+export interface CreateSupplyRequest extends Pick<Supply, "name" | "location" | "unit" | "quantity"> {
+  purchaseDate?: string;
+  amountKopecks?: number | null;
+}
+
+export interface SupplyUse {
+  supplyId: number;
+  quantity: number;
+}
+
+export type UsedSupply = SupplyUse & Pick<Supply, "name" | "location" | "unit">;
+
+export interface WorkInput {
+  /** Link an existing service payment. Omit amountKopecks and expenseCategory. */
+  expenseId?: number;
+  doneDate?: string;
+  odometerKm?: number | null;
+  amountKopecks?: number | null;
+  expenseCategory?: ExpenseCategory;
+  comment?: string;
+  supplies?: SupplyUse[];
+}
+
+export interface CompleteMaintenanceRequest extends WorkInput {
+  nextDueDate?: string | null;
+  nextDueOdometerKm?: number | null;
+}
+
+export interface PostponeMaintenanceRequest {
+  dueDate?: string | null;
+  postponeDays?: number;
+  dueOdometerKm?: number | null;
+  postponeKm?: number;
+}
+
+export type ServiceLogKind = "service" | "repair" | "document";
+
+export interface ServiceLog {
+  supplies?: UsedSupply[];
+  id: number;
+  kind: ServiceLogKind;
+  title: string;
+  doneDate: string;
+  odometerKm: number | null;
+  amountKopecks: number | null;
+  comment: string;
+  maintenanceItemId: number | null;
+  issueId: number | null;
+  expenseId: number | null;
+  attachmentCount: number;
+  createdBy?: RecordAuthor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceLogListResponse {
+  items: ServiceLog[];
+}
+
+export type ServiceZone = "engine" | "transmission" | "front" | "rear" | "brakes" | "wheels" | "body" | "electrical";
+export type ZoneTarget = "log" | "expense" | "maintenance" | "issue" | "symptom";
+
+export interface ZoneAssignment {
+  target: ZoneTarget;
+  id: number;
+  zones: ServiceZone[];
+}
+
+export interface ServiceMapLog extends ServiceLog {
+  sharedAttachmentId?: number;
+  receipt?: { expenseId: number; amountKopecks: number; shared: boolean };
+}
+
+export interface ServiceMapResponse {
+  unavailablePaymentIds?: number[];
+  assignments: ZoneAssignment[];
+  logs: ServiceMapLog[];
+  expenses: Expense[];
+}
+
+export interface ServiceBookLinks {
+  shareActive: boolean;
+  transferActive: boolean;
+}
+
+export interface DossierShareRequest {
+  hideAmounts?: boolean;
+}
+
+export interface ServiceBookLink {
+  path: string;
+}
+
+export interface StoLinkState {
+  active: boolean;
+  expiresAt?: string;
+}
+
+export interface CreateStoLinkRequest {
+  symptomIds: number[];
+  repairIds: number[];
+  retrofitIds: number[];
+  partIds: string[];
+  expiresInDays: number;
+}
+
+export interface StoLink {
+  path: string;
+  expiresAt: string;
+}
+
+export interface CalendarFeedFilters {
+  includeMaintenance: boolean;
+  includeInsurance: boolean;
+  includeWarranties: boolean;
+  includeTires: boolean;
+  includeTax: boolean;
+}
+
+export interface CalendarFeedState {
+  active: boolean;
+  carId: number | null;
+  filters: CalendarFeedFilters;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface CalendarFeedRequest {
+  carId?: number | null;
+  filters?: Partial<CalendarFeedFilters>;
+}
+
+export interface CalendarFeedResponse extends CalendarFeedState {
+  path: string;
+}
+
+/** Sent when fetching the public dossier HTML. */
+export interface DossierProxyHeaders {
+  "X-Dossier-Token": string;
+}
+
+export interface HistoryTransferRequest {
+  token: string;
+}
+
+export interface HistoryTransferPreview {
+  name: string;
+}
+
+export interface ServiceBookResponse {
+  car: Pick<
+    CarResponse,
+    | "name"
+    | "spec"
+    | "plate"
+    | "odometerKm"
+    | "odometerUpdatedAt"
+    | "bodyCode"
+    | "coverCatalogId"
+    | "coverSource"
+    | "coverUrl"
+    | "coverShareUrl"
+  > & { vin: string };
+  works: (
+    Pick<ServiceLog, "id" | "title" | "doneDate" | "odometerKm" | "amountKopecks" | "comment" | "supplies"> & {
+      kind: Exclude<ServiceLogKind, "document">;
+      expenseId?: number;
+      operation?: PriceBreakdown["operation"];
+      archived: boolean;
+      evidence: "qr" | "receipt" | "attachment" | "none";
+      parts: Pick<InstalledPart, "name" | "sku" | "manufacturer">[];
+      attachments: Pick<Attachment, "id" | "originalName">[];
+    }
+  )[];
+  readings: (Pick<OdometerReading, "id" | "odometerKm" | "recordedDate" | "source"> & { archived: boolean })[];
+}
+
+export interface CreateServiceLogRequest extends WorkInput {
+  kind?: ServiceLogKind;
+  title: string;
+  maintenanceItemId?: number | null;
+  zones?: ServiceZone[];
+}
+
+export interface CreateServiceLogResponse {
+  log: ServiceLog;
+  expense: Expense | null;
+  car: CarResponse;
+}
+
+export interface CompleteMaintenanceResponse {
+  item: MaintenanceItem;
+  log: ServiceLog;
+  expense: Expense | null;
+  car: CarResponse;
+}
+
+export type IssueSeverity = "low" | "medium" | "high";
+
+export type IssueStatus = "open" | "resolved";
+
+export interface CarIssue {
+  id: number;
+  title: string;
+  description: string;
+  severity: IssueSeverity;
+  status: IssueStatus;
+  reportedDate: string;
+  reportedOdometerKm: number | null;
+  maintenanceItemId: number | null;
+  resolvedAt: string | null;
+  resolvedLogId: number | null;
+  createdBy?: RecordAuthor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IssueListResponse {
+  items: CarIssue[];
+}
+
+export interface InspectionTemplateInput {
+  name: string;
+  items: string[];
+}
+
+export interface InspectionTemplate extends InspectionTemplateInput {
+  id: number;
+}
+
+export interface CreateInspectionRequest extends InspectionTemplateInput {
+  templateId: number;
+  failedIndexes: number[];
+}
+
+export interface Inspection extends InspectionTemplateInput {
+  id: number;
+  date: string;
+  odometerKm: number | null;
+  failedIndexes: number[];
+  createdIssueIds: number[];
+}
+
+export interface CarHistoryResponse {
+  year: string;
+  availableYears: string[];
+  expenses: Expense[];
+  serviceLogs: ServiceLog[];
+  readings: OdometerReading[];
+  issues: CarIssue[];
+  inspections: Inspection[];
+  changeovers: TireChangeover[];
+}
+
+export interface Symptom {
+  id: number;
+  date: string;
+  odometerKm: number | null;
+  note: string;
+  contentType?: string;
+  fileUrl?: string;
+}
+
+export interface CreateSymptomRequest {
+  note: string;
+  zones?: ServiceZone[];
+  date?: string;
+  odometerKm?: number | null;
+  file?: File;
+}
+
+export interface CreateIssueRequest {
+  title: string;
+  zones?: ServiceZone[];
+  description?: string;
+  severity?: IssueSeverity;
+  reportedDate?: string;
+  reportedOdometerKm?: number | null;
+  maintenanceItemId?: number | null;
+}
+
+export interface UpdateIssueRequest {
+  title?: string;
+  description?: string;
+  severity?: IssueSeverity;
+  reportedDate?: string;
+  reportedOdometerKm?: number | null;
+  maintenanceItemId?: number | null;
+}
+
+export interface ResolveIssueRequest extends WorkInput {
+  /** Defaults to the issue’s linked item. Editors must own both records. */
+  maintenanceItemId?: number | null;
+  intervalMonths?: number | null;
+  intervalKm?: number | null;
+}
+
+export interface ResolveIssueResponse {
+  issue: CarIssue;
+  log: ServiceLog;
+  expense: Expense | null;
+  maintenanceItem: MaintenanceItem | null;
+  car: CarResponse;
+}
+
+export type ReminderStage = "due_soon" | "overdue";
+
+export interface ReminderDelivery {
+  id: number;
+  maintenanceItemId: number;
+  maintenanceTitle: string;
+  stage: ReminderStage;
+  dedupKey: string;
+  dueDate: string | null;
+  dueOdometerKm: number | null;
+  sentAt: string;
+}
+
+export interface RemindersStatusResponse {
+  botConfigured: boolean;
+  publicUrlConfigured: boolean;
+  recentDeliveries: ReminderDelivery[];
+}
+
+export interface ReminderCheckResponse {
+  checked: number;
+  sent: number;
+  skipped: number;
+}
+
+export interface ReceiptItem {
+  name: string;
+  amountKopecks: number;
+  category?: ExpenseCategory;
+  personal?: boolean;
+  litersMl?: number;
+}
+
+/** Send with a car-scoped Idempotency-Key reserved for this batch across expense creation routes. */
+export interface CreateReceiptExpensesRequest {
+  items: Omit<CreateExpenseRequest, "templateId">[];
+}
+
+export interface ReceiptDraft {
+  amountKopecks: number | null;
+  date: string | null;
+  source?: "qr";
+  items?: ReceiptItem[];
+  needsReview?: boolean;
+  ocrText?: string;
+}
+
+export interface ReceiptAIRequest {
+  consent: true;
+  text: string;
+}
+
+export interface ReceiptAIResult extends ReceiptDraft {
+  parser: "ai";
+  aiMetricId: number;
+  category: ExpenseCategory;
+  litersMl?: number;
+  odometerKm?: number;
+  comment?: string;
+  warnings: string[];
+}
+
+export interface QRReceiptDraft extends ReceiptDraft {
+  amountKopecks: number;
+  date: string;
+  source: "qr";
+}
+
+// Attachments, search, comparison analytics, and CSV import/export
+
+export interface Attachment {
+  id: number;
+  expenseId: number | null;
+  serviceLogId: number | null;
+  originalName: string;
+  contentType: string;
+  sizeBytes: number;
+  /** Image preview or PDF download. Append ?download=1 to download the original. */
+  fileUrl: string;
+  createdAt: string;
+}
+
+export interface UploadAttachmentRequest {
+  file: File;
+  target: { expenseId: number } | { serviceLogId: number };
+  /** Upload-only Idempotency-Key header. Reuse for the same target, file name and bytes. */
+  idempotencyKey?: string;
+}
+
+export interface AttachmentListResponse {
+  items: Attachment[];
+}
+
+export type SearchScope = "all" | "expenses" | "service_logs";
+
+export interface SearchResponse {
+  query: string;
+  expenses: Expense[];
+  serviceLogs: ServiceLog[];
+  totalExpenseKopecks: number;
+}
+
+export interface PeriodTotals {
+  from: string;
+  to: string;
+  totalKopecks: number;
+  entryCount: number;
+  fuelCount: number;
+  totalLiters: number;
+}
+
+export interface CategoryComparison {
+  category: ExpenseCategory;
+  currentKopecks: number;
+  previousKopecks: number;
+  deltaKopecks: number;
+  deltaPercent: number | null;
+  currentCount: number;
+  previousCount: number;
+}
+
+export interface MonthlyExpensePoint {
+  month: string;
+  totalKopecks: number;
+  entryCount: number;
+}
+
+export interface MonthlyAnalyticsResponse {
+  months: MonthlyExpensePoint[];
+}
+
+export interface FuelCompletion extends Expense {
+  category: "fuel";
+  missing: "liters" | "odometer" | "both";
+  reconciled: boolean;
+  afterKm?: number;
+  beforeKm?: number;
+}
+
+export interface FuelHistoryResponse {
+  prices: { expenseId: number; date: string; pricePerLiterKopecks: number }[];
+  consumption: { expenseId: number; date: string; startDate?: string; litersPer100Km: number | null }[];
+  completion?: FuelCompletion;
+  guidance?: "nextFull" | "missed" | "odometer" | "multiple";
+}
+
+export interface CompareAnalyticsResponse {
+  current: PeriodTotals;
+  previous: PeriodTotals;
+  deltaKopecks: number;
+  deltaPercent: number | null;
+  categoryFilter: ExpenseCategory | null;
+  byCategory: CategoryComparison[];
+}
+
+export interface CsvImportRowError {
+  field?: string;
+  row: number;
+  message: string;
+}
+
+export interface CsvImportResponse {
+  imported: number;
+  skipped: number;
+}
+
+export interface CsvValues {
+  date: string;
+  category: ExpenseCategory;
+  amountKopecks: number;
+  litersMl?: number;
+  odometerKm?: number;
+  comment: string;
+  isFullTank: boolean;
+  missedPrevious: boolean;
+  datePrecision?: DatePrecision;
+  tankStatus?: TankStatus;
+  subcategory?: string;
+  externalTransactionId?: string;
+  refundOfExpenseId?: number;
+  refundReason?: string;
+}
+
+export interface CsvPreviewRow {
+  row: number;
+  status: "ready" | "invalid" | "duplicate" | "possible";
+  values?: CsvValues;
+  error?: CsvImportRowError;
+  matchRow?: number;
+  match?: CsvValues;
+  reconciled?: boolean;
+}
+
+export interface CsvPreviewResponse {
+  carId: number;
+  token: string;
+  columns: { header: string; label: string }[];
+  headerErrors: string[];
+  needsUnits: boolean;
+  total: number;
+  from: string;
+  to: string;
+  ready: number;
+  totalKopecks: number;
+  duplicates: number;
+  possible: number;
+  invalid: number;
+  reconciledMonths: string[];
+  rows: CsvPreviewRow[];
+}
+
+export interface CsvConfirmation {
+  token: string;
+  decisions: Record<number, "include" | "skip">;
+  unitsConfirmed: boolean;
+  removeReconciliation: boolean;
+}
+
+export interface CsvImportReport extends CsvImportResponse {
+  invalid: number;
+  totalKopecks: number;
+  lastMonth: string;
+  replayed: boolean;
+}
+
+// Recurring expense templates
+
+export type TemplateRecurrenceKind = "" | "monthly" | "quarterly" | "yearly";
+
+export interface ExpenseTemplateScheduleInput {
+  recurrenceKind?: TemplateRecurrenceKind;
+  recurrenceDay?: number | null;
+  recurrenceMonth?: number | null;
+}
+
+export interface ExpenseTemplate extends ExpenseTemplateScheduleInput {
+  nextDueDate?: string | null;
+  lastConfirmedDate?: string | null;
+  lastRemindedDate?: string | null;
+  canManage?: boolean;
+  id: number;
+  name: string;
+  category: ExpenseCategory;
+  amountKopecks: number | null;
+  liters: number | null;
+  comment: string;
+  useCount: number;
+  lastUsedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExpenseTemplateListResponse {
+  items: ExpenseTemplate[];
+}
+
+export interface CreateExpenseTemplateRequest extends ExpenseTemplateScheduleInput {
+  name: string;
+  category: ExpenseCategory;
+  amountKopecks?: number | null;
+  liters?: number | null;
+  comment?: string;
+}
+
+export interface UpdateExpenseTemplateRequest extends ExpenseTemplateScheduleInput {
+  name?: string;
+  category?: ExpenseCategory;
+  amountKopecks?: number | null;
+  liters?: number | null;
+  comment?: string;
+}
+
+export interface RecurringTemplateActionRequest {
+  dueDate?: string;
+}
+
+export interface SkipRecurringTemplateRequest {
+  dueDate: string;
+}
+
+export interface ConfirmRecurringTemplateResponse {
+  expenseId: number;
+}
+
+// MCP access tokens
+
+export type McpScope = "write" | "read" | "passport" | "manage" | "edit_expenses" | "edit_car" | "manage_cars" | "import_expenses" | "attachments" | "edit_records" | "manage_records" | "edit_passport";
+
+export interface McpToken {
+  oauthClientId?: string;
+  id: number;
+  name: string;
+  scopes: McpScope[];
+  lastUsedAt?: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface McpTokenListResponse {
+  items: McpToken[];
+}
+
+export interface CreateMcpTokenRequest {
+  name: string;
+  scopes?: McpScope[];
+}
+
+export interface CreateMcpTokenResponse {
+  token: string;
+  item: McpToken;
+}
+
+export type AutomationTokenScope = "fuel" | "odometer" | "watch";
+
+export type AutomationFuelTank = "full" | "partial";
+
+export interface AutomationToken {
+  id: number;
+  name: string;
+  scope: AutomationTokenScope;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface AutomationTokenListResponse {
+  items: AutomationToken[];
+}
+
+export interface CreateAutomationTokenRequest {
+  name: string;
+  scope: AutomationTokenScope;
+}
+
+export interface CreateAutomationTokenResponse {
+  item: AutomationToken;
+  token: string;
+}
+
+export interface AutomationFuelHookRequest {
+  amountRub: string;
+  liters: string;
+  odometerKm: string;
+  tank: AutomationFuelTank;
+  /** Defaults to the server date on creation and reuses the saved date on retry. */
+  date?: string;
+}
+
+export interface AutomationOdometerHookRequest {
+  odometerKm: string;
+  /** Defaults to the server date on creation and reuses the saved date on retry. */
+  date?: string;
+}
+
+export interface AutomationHookResponse {
+  id: number;
+  created: boolean;
+  message: string;
+}
+
+export type InboundEmailDraftStatus = "pending" | "saved" | "dismissed";
+
+export interface InboundEmailDraft {
+  id: number;
+  carId: number;
+  date: string;
+  amountKopecks: number;
+  category: ExpenseCategory;
+  merchant: string;
+  liters: number | null;
+  comment: string;
+  sourceLabel: string;
+  status: InboundEmailDraftStatus;
+  expenseId?: number | null;
+  createdAt: string;
+}
+
+export interface InboundEmailStatusResponse {
+  available: boolean;
+  address: string;
+  lastReceivedAt: string | null;
+  pendingDrafts: InboundEmailDraft[];
+}
+
+export interface InboundEmailAddressResponse {
+  address: string;
+  createdAt: string;
+}
+
+export interface InboundEmailWebhookPayload {
+  to: string;
+  from?: string;
+  subject?: string;
+  text?: string;
+  html?: string;
+  messageId?: string;
+}
+
+export interface InboundEmailIngestResponse {
+  created: boolean;
+  draft?: InboundEmailDraft;
+  ignored?: string;
+}
+
+export type WatchEntryKind = "expense" | "fuel" | "odometer" | "symptom";
+
+export type WatchEntryFieldKey = "category" | "amountRub" | "liters" | "odometerKm" | "tank" | "text";
+
+export interface WatchParseRequest {
+  text: string;
+}
+
+export interface WatchDraftResponse {
+  carName: string;
+  kind: WatchEntryKind;
+  date: string;
+  idempotencyKey: string;
+  fields: {
+    key: WatchEntryFieldKey;
+    label: string;
+    prompt: string;
+    value: string;
+    choices?: string[];
+  }[];
+}
+
+export interface WatchPrepareRequest {
+  kind: WatchEntryKind;
+  date: string;
+  fields: Partial<Record<WatchEntryFieldKey, string>>;
+}
+
+export interface WatchPendingResponse {
+  pending?: {
+    idempotencyKey: string;
+    summary: string;
+    saved: boolean;
+  } | null;
+}
+
+export type WarrantyTarget = { expenseId: number } | { serviceLogId: number };
+
+export type WarrantyInput = WarrantyTarget & {
+  title: string;
+  startDate: string;
+  months: number;
+  startKm: number | null;
+  distanceKm: number | null;
+};
+
+export type Warranty = WarrantyInput & {
+  attachmentCount: number;
+  id: string;
+  endDate: string;
+  endKm: number | null;
+  estimatedDate: string | null;
+  expired: boolean;
+  dueSoon: boolean;
+};
+
+export interface WarrantyListResponse {
+  items: Warranty[];
+}
+
+export type BankSource = "tbank" | "alfa" | "sber" | "vtb" | "ozon" | "yandex_pay" | "raiffeisen" | "notice";
+
+export interface BankItem {
+  fingerprint: string;
+  bank: BankSource;
+  date: string;
+  time?: string;
+  amountKopecks: number;
+  merchant: string;
+  category: ExpenseCategory;
+  remember?: boolean;
+  linkExpenseId?: number;
+}
+
+export interface BankEntry {
+  receipt?: boolean;
+  expenseId: number;
+  date: string;
+  amountKopecks: number;
+  comment: string;
+  category: ExpenseCategory;
+  fingerprint?: string;
+  time?: string;
+  merchant?: string;
+  bank?: BankSource;
+}
+
+export interface BankBatch {
+  id: number;
+  createdAt: string;
+  imported: number;
+  linked: number;
+  reconciledMonth?: string;
+}
+
+export interface BankReconciliation {
+  month: string;
+  revision: number;
+  existingFingerprint?: string;
+}
+
+export interface BankHistory {
+  entries: BankEntry[];
+  monthRevisions?: Record<string, number>;
+  last: BankBatch | null;
+  rules: Record<string, ExpenseCategory>;
+}
+
+export interface BankResult {
+  batch: BankBatch;
+  skipped: number;
+}
+
+export interface PilotPartner {
+  id: string;
+  name: string;
+  kind: "service" | "shop" | "care";
+  address: string;
+  location?: { latitude: number; longitude: number };
+}
+
+export interface PilotNeed {
+  name: string;
+  unit: SupplyUnit;
+  quantity: number;
+  supplyId?: number;
+  fromStock?: number;
+}
+
+export interface PilotDraft {
+  kind: "maintenance" | "issue" | "wash" | "detailing";
+  sourceId?: number;
+  expectedTitle?: string;
+  expectedVehicle?: string;
+  scope?: string;
+  class: string;
+  note: string;
+  needs: PilotNeed[];
+  partners: string[];
+  passId?: number;
+}
+
+export interface PilotPart {
+  index: number;
+  sku: string;
+  original: boolean;
+  compatible: boolean;
+  priceKopecks: number;
+}
+
+export interface PilotOffer {
+  id: number;
+  partner: PilotPartner;
+  slot: string;
+  laborKopecks?: number;
+  turnkeyKopecks?: number;
+  turnkeyLaborKopecks?: number;
+  deliveryKopecks?: number;
+  unavailable?: "busy" | "expired";
+  parts?: PilotPart[];
+  discount?: number;
+  visits?: number;
+  details?: string;
+}
+
+export interface PilotPurchase extends PilotPart {
+  offerId: number;
+}
+
+export interface PilotOption {
+  offerId: number;
+  mode: "turnkey" | "basket" | "original" | "pass";
+  totalKopecks: number;
+  purchases?: PilotPurchase[];
+}
+
+export interface PilotReport {
+  date: string;
+  amountKopecks: number;
+  details: string;
+  warrantyMonths: number;
+}
+
+export interface PilotRevision {
+  id: number;
+  amountKopecks: number;
+  details: string;
+}
+
+export interface PilotPayment {
+  expenseId?: number;
+  amountKopecks: number;
+  expectedMatches?: number;
+}
+
+export interface PilotRequest extends PilotDraft {
+  id: number;
+  title: string;
+  vehicle: string;
+  state: "open" | "booked" | "reported" | "confirmed" | "cancelled";
+  offers: PilotOffer[];
+  options: PilotOption[];
+  declined?: string[];
+  stockUnavailable?: boolean;
+  booking?: PilotOption;
+  revision?: PilotRevision;
+  agreement?: PilotRevision;
+  report?: PilotReport;
+  payments?: PilotPayment[];
+  logId?: number;
+}
+
+export interface PilotConfirm {
+  odometerKm?: number;
+  supplies: SupplyUse[];
+  report: PilotReport;
+  payments?: PilotPayment[];
+  acceptChanges?: boolean;
+}
+
+export interface PilotBoard {
+  partners: PilotPartner[];
+  requests: PilotRequest[];
+  washDay?: string;
+}
+
+export interface RetrofitItem {
+  kind: "part" | "work";
+  title: string;
+  sku: string;
+  plannedKopecks: number | null;
+  done: boolean;
+}
+
+export interface RetrofitProjectInput {
+  title: string;
+  status: "planned" | "in_progress" | "completed";
+  budgetKopecks: number | null;
+  notes: string;
+  items: RetrofitItem[];
+  expenseIds: number[];
+}
+
+export interface RetrofitProject extends Omit<RetrofitProjectInput, "expenseIds"> {
+  id: number;
+  version: number;
+  createdBy?: RecordAuthor;
+  expenses: Expense[];
+}
+
+export interface PartPosition {
+  zone: ServiceZone;
+  name: string;
+  side?: "left" | "right";
+  axle?: "front" | "rear";
+}
+
+export interface WorkshopInput {
+  name: string;
+  masterName?: string;
+  phone?: string;
+  address?: string;
+  notes?: string;
+  rating?: number | null;
+}
+
+export interface WorkshopSummary extends Required<WorkshopInput> {
+  id: number;
+  visitCount: number;
+  totalSpentKopecks: number;
+  avgCheckKopecks: number | null;
+  lastVisitDate: string | null;
+  recurrenceCount: number;
+  createdBy?: RecordAuthor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkshopsResponse {
+  items: WorkshopSummary[];
+}
+
+export type PartTier = "" | "oem" | "brand" | "analog";
+
+export interface PartCandidateInput extends PartPosition {
+  manufacturer?: string;
+  sku: string;
+  purchaseUrl?: string;
+  amountKopecks?: number | null;
+  tier?: PartTier;
+}
+
+export interface PartCandidate extends PartCandidateInput {
+  purchaseUrl: string;
+  id: string;
+  savedAt: string;
+}
+
+export interface PartInput extends Omit<PartCandidateInput, "tier"> {
+  purchaseUrl: string;
+  serviceLogId: number;
+  amountKopecks: number | null;
+}
+
+export interface InstalledPart extends PartInput {
+  id: string;
+  expenseId: number | null;
+  doneDate: string;
+  odometerKm: number | null;
+}
+
+export interface AssistantStatus {
+  available: boolean;
+  provider?: string;
+  visionAvailable?: boolean;
+  estimateAuditAvailable?: boolean;
+  receiptAIAvailable?: boolean;
+  symptomDraftAvailable?: boolean;
+  ownerDraftsAvailable?: boolean;
+}
+
+export interface Wave2AIConsent {
+  consent: true;
+}
+
+export interface SymptomDraftRequest extends Wave2AIConsent {
+  text: string;
+}
+
+export interface SymptomDraftResult {
+  note: string;
+  zones: ServiceZone[];
+  clarifyingQuestions: string[];
+}
+
+export interface WorkshopBriefResult {
+  summary: string;
+  checklist: string[];
+  questionsForMaster: string[];
+}
+
+export interface BankCategorizeRequest extends Wave2AIConsent {
+  items: { index: number; merchant: string; amountKopecks: number }[];
+}
+
+export interface BankCategorizeResult {
+  items: { index: number; isAuto: boolean; category: ExpenseCategory; confidence: number }[];
+}
+
+export interface SaleListingResult {
+  title: string;
+  body: string;
+  highlights: string[];
+}
+
+export type RepairSellVerdict = "keep" | "borderline" | "consider_sell";
+
+export interface RepairVsSellAIRequest extends Wave2AIConsent {
+  marketValueKopecks: number;
+  annualCostKopecks: number;
+  plannedRepairKopecks: number;
+  forecast12mKopecks: number;
+  repairRatioPercent: number;
+  recommendationHint: RepairSellVerdict;
+}
+
+export interface RepairVsSellResult {
+  verdict: RepairSellVerdict;
+  summary: string;
+  prosRepair: string[];
+  prosSell: string[];
+  watchouts: string[];
+}
+
+export interface PartsCompareAIRequest extends Wave2AIConsent, PartPosition {}
+
+export interface PartsCompareResult {
+  summary: string;
+  bestValueLabel: string;
+  tradeoffs: { label: string; pros: string; cons: string }[];
+  checkBeforeOrder: string[];
+}
+
+export interface EstimateAuditRequest {
+  consent: true;
+  estimateText: string;
+}
+
+export interface EstimateAuditFlag {
+  item: string;
+  reason: string;
+  severity: "high" | "medium" | "low";
+}
+
+export interface EstimateAuditResult {
+  summary: string;
+  duplicates: EstimateAuditFlag[];
+  priceAndScopeFlags: EstimateAuditFlag[];
+  questionsForMaster: string[];
+}
+
+export interface AssistantTurn {
+  question: string;
+  answer: string;
+}
+
+export interface AssistantActionDraft {
+  kind: "reminder" | "symptom" | "part_plan";
+  label: string;
+  title: string;
+  note?: string;
+  zone?: ServiceZone;
+}
+
+export interface AssistantRequest {
+  consent: true;
+  question: string;
+  facts: string;
+  history?: AssistantTurn[];
+}
+
+export interface AssistantResponse {
+  answer: string;
+  actions?: AssistantActionDraft[];
+}
+
+export interface VoiceStatusResponse {
+  audioAvailable: boolean;
+  aiParserAvailable: boolean;
+  aiProvider?: string;
+  externalHost?: string;
+  consentKey?: string;
+}
+
+export interface VoiceParseTextRequest {
+  text: string;
+  useAi?: boolean;
+}
+
+export interface VoiceParsedExpenseDraft {
+  category: ExpenseCategory;
+  amountKopecks: number;
+  litersMl?: number;
+  odometerKm?: number;
+  fullTank?: boolean;
+  date: string;
+  comment: string;
+  warnings?: string[];
+}
+
+export interface VoiceParseResponse {
+  transcript: string;
+  parser: "local" | "ai";
+  items: VoiceParsedExpenseDraft[];
+  warnings: string[];
+}
+
+export interface BmwClubConsent {
+  consent: true;
+  variant: string;
+  city: string;
+}
+
+export interface BmwClubMileageConsent {
+  consent: true;
+  variant: string;
+}
+
+/** owners is a lower bound, rounded down to a multiple of five. */
+export interface BmwClubMean {
+  owners: number;
+  value: number;
+}
+
+export interface PriceBreakdown {
+  /** Confirmed catalogue key from operations.json.
+   * Each disc operation covers one axle pair without pads. Engine oil, ATF,
+   * manual gearbox oil and differential oil are separate keys. */
+  operation: string;
+  laborKopecks: number;
+  materialsKopecks: number;
+  /** Explicit owner opt-in for this price only. Defaults to false. */
+  share: boolean;
+}
+
+/** P25, P50 and P75 in kopecks, rounded to the nearest 100 roubles. */
+export interface ClubRange {
+  lowKopecks: number;
+  medianKopecks: number;
+  highKopecks: number;
+}
+
+export interface ClubPrice {
+  operation: PriceBreakdown["operation"];
+  /** Empty for the variant-wide sample, otherwise the eligible enrolled city. */
+  city: string;
+  /** At least ten distinct owners, rounded down to a multiple of five. */
+  owners: number;
+  withMaterials: boolean;
+  labor: ClubRange;
+  materials: ClubRange;
+  /** Distribution of line totals, computed independently of both components. */
+  total: ClubRange;
+}
+
+export interface BmwClubReport {
+  variant: string;
+  city: string;
+  cities: string[];
+  from: string;
+  to: string;
+  monthlyKopecks?: BmwClubMean;
+  serviceKopecks?: BmwClubMean;
+  cityServiceKopecks?: BmwClubMean;
+  prices?: ClubPrice[];
+  fuelTenths?: BmwClubMean;
+  repairs?: { zone: ServiceZone; owners: number }[];
+  issues?: { zone: ServiceZone; owners: number }[];
+  shareIssueMileage?: boolean;
+  issueForecast?: {
+    startsInKm?: number;
+    fromKm: number;
+    toKm: number;
+    zones?: { zone: ServiceZone; owners: number }[];
+  }[];
+  parts?: {
+    category: string;
+    installationKm?: BmwClubMean;
+    brands?: { name: string; owners: number }[];
+  }[];
+}
+
+export type RecognizeOrderFileRequest =
+  | { expenseId: number; attachmentId: number; useAi?: boolean }
+  | { text: string; useAi: true };
+
+export interface EstimateAIItem {
+  kind: "work" | "part";
+  name: string;
+  sku: string;
+  quantity?: number;
+  amountKopecks: number;
+  operationCode: string;
+  zone: ServiceZone | "";
+}
+
+export interface OdometerVisionResult {
+  /** Displayed reading in the unit identified on the dashboard. */
+  odometerKm: number;
+  unit: "km" | "mi";
+  confidence: "high" | "medium" | "low";
+  warning?: string;
+}
+
+export interface EstimateDraft {
+  text: string;
+  parser?: "local" | "ai";
+  aiItems?: EstimateAIItem[];
+  aiTotalKopecks?: number;
+  aiOdometerKm?: number;
+  aiDate?: string;
+  aiWarnings?: string[];
+  aiMetricId?: number;
+}
+
+export interface SaveEstimateRequest {
+  text: string;
+  aiMetricId?: number;
+  maintenanceItemId?: number;
+  issueId?: number;
+}
+
+export interface AgreedEstimate {
+  text: string;
+  id: number;
+  maintenanceItemId: number | null;
+  issueId: number | null;
+  expenseId: number | null;
+  createdBy?: RecordAuthor;
+  createdAt: string;
+}
+
+export interface WorkOrderLine {
+  serviceLogId?: number;
+  title: string;
+  priceBreakdown?: PriceBreakdown;
+  amountKopecks?: number | null;
+  zones?: ServiceZone[];
+  maintenanceItemId?: number;
+  issueId?: number;
+  parts?: Omit<PartInput, "serviceLogId">[];
+  supplies?: SupplyUse[];
+}
+
+export interface CommitWorkOrderRequest {
+  aiMetricId?: number;
+  expenseId: number;
+  paidDate: string;
+  paidKopecks: number;
+  estimateId?: number;
+  text?: string;
+  odometerKm?: number | null;
+  works: WorkOrderLine[];
+  warranty?: { title: string; months: number; distanceKm?: number | null };
+}
+
+export interface WorkOrderResult {
+  expenseId: number;
+  logIds: number[];
+  priceBreakdowns?: Record<string, PriceBreakdown>;
+}
+
+export interface WorkOrderRecord extends WorkOrderResult {
+  estimateId: number | null;
+  text: string;
+  createdAt: string;
+}
+
+export type ClientErrorSource = "web" | "miniapp";
+export type ClientErrorKind = "error" | "unhandledrejection" | "render" | "api_5xx";
+
+export interface ClientErrorRequest {
+  source: ClientErrorSource;
+  kind: ClientErrorKind;
+}
+
+export type ErrorIssueStatus = "open" | "resolved" | "ignored";
+
+export interface ErrorIssue {
+  id: number;
+  fingerprint: string;
+  source: string;
+  level: string;
+  title: string;
+  sampleMessage: string;
+  sampleStack?: string;
+  sampleRoute?: string;
+  sampleMeta?: string;
+  status: ErrorIssueStatus;
+  occurrences: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  lastAlertedAt?: string | null;
+}
+
+export interface ErrorIssueListResponse {
+  items: ErrorIssue[];
+}
+
+export interface UpdateErrorIssueRequest {
+  status: ErrorIssueStatus;
+}
+
+export interface OperatorMetrics {
+  reminderQueue?: {
+    due: number;
+    oldestLagSeconds: number;
+    pending: number;
+    sending: number;
+    stuck: number;
+    uncertain: number;
+  };
+  sqliteWalBytes?: number;
+  ocrBusy: number;
+  ocrCapacity: number;
+}
+
+export interface ReadinessResponse {
+  status: "ok" | "unavailable";
+}
+
+export interface HostSnapshot {
+  checkedAt: number;
+  backupAt?: number;
+  backupOK: boolean;
+  supportOK: boolean;
+  monitorOK?: boolean;
+  activeAlerts: number;
+  pendingAlerts: number;
+  diskPercent: number;
+  memoryPercent?: number;
+  loadPerCore?: number;
+  history: { at: number; requests: number; errors: number }[];
+}
+
+export interface AdminOpsResponse extends DeepHealthResponse {
+  host?: HostSnapshot;
+}
+
+export interface DeepHealthResponse {
+  goldenSignals?: {
+    uptimeSeconds: number;
+    totalRequests: number;
+    errors5xxTotal: number;
+    panicsTotal: number;
+    window5mRequests: number;
+    window5mErrors5xx: number;
+    latencyP50Ms: number;
+    latencyP95Ms: number;
+    latencyP99Ms: number;
+    inFlightRequests: number;
+    heapAllocBytes: number;
+  };
+  operator: OperatorMetrics;
+  status: "ok" | "degraded";
+  checkedAt: string;
+  sqlite: { status: string; latencyMs: number; journalMode?: string; error?: string };
+  reminders: {
+    enabled: boolean;
+    running: boolean;
+    inQuietHours: boolean;
+    intervalSeconds?: number;
+    lastBeatAt?: string;
+    lastCheckAt?: string;
+    lastSuccessAt?: string;
+    lastError?: string;
+    consecutiveErrors: number;
+    stale: boolean;
+  };
+  telegramPoller: {
+    enabled: boolean;
+    running: boolean;
+    lastPollAt?: string;
+    lastUpdateAt?: string;
+    updatesTotal: number;
+    lastError?: string;
+    consecutiveErrors: number;
+    stale: boolean;
+  };
+  workers: {
+    name: string;
+    enabled: boolean;
+    running: boolean;
+    status: string;
+    lastBeatAt?: string;
+    beatAgeSeconds?: number;
+    maxStaleSeconds: number;
+    lastError?: string;
+    consecutiveErrors: number;
+    restarts: number;
+  }[];
+  openErrorIssues: number;
+  goroutines: number;
+}
+
+export type GarageRoleFilter = "all" | AccessRole;
+export type GarageCohortMode = "all" | "equal_days" | "equal_km" | "month";
+
+export interface GarageCoverageEnvelope {
+  totalAccessibleCars: number;
+  activeCars: number;
+  archivedCars: number;
+  excludedArchivedCars: number;
+  cashIncludedCars: number;
+  accrualIncludedCars: number;
+  sinkingFundIncludedCars: number;
+  sinkingFundCompleteCars: number;
+  marketIncludedCars: number;
+  missingOdometerCars: number;
+}
+
+export interface GaragePortfolioAccrual {
+  fuelWashKopecks: number;
+  otherKopecks: number;
+  serviceKopecks: number;
+  insuranceKopecks: number;
+  tiresKopecks: number;
+  marketKopecks: number | null;
+  totalKopecks: number;
+  totalWithMarketKopecks: number;
+}
+
+export interface GaragePortfolioSinkingFund {
+  asOf: string;
+  until: string;
+  maintenance3mKopecks: number;
+  insurance3mKopecks: number;
+  total3mKopecks: number;
+  monthlyReserveKopecks: number;
+  unknownCount: number;
+  incompleteCarIds: number[];
+}
+
+export interface GaragePortfolioCarRollup {
+  carId: number;
+  carName: string;
+  accessRole: AccessRole;
+  cashKopecks: number;
+  accrualKopecks: number | null;
+  marketKopecks: number | null;
+  sinkingFund3mKopecks: number;
+  sinkingFundMonthlyKopecks: number;
+}
+
+export interface GaragePortfolioRollup {
+  month: string;
+  cashTotalKopecks: number;
+  accrual: GaragePortfolioAccrual;
+  sinkingFund: GaragePortfolioSinkingFund;
+  coverage: GarageCoverageEnvelope;
+  cars: GaragePortfolioCarRollup[];
+}
+
+export type GarageCalendarSource = "maintenance" | "tire_season" | "tire_wear" | "insurance";
+export type GarageCalendarTrigger = "overdue" | "date" | "mileage";
+
+export interface GarageCalendarEvent {
+  id: string;
+  carId: number;
+  carName: string;
+  accessRole: AccessRole;
+  source: GarageCalendarSource;
+  trigger: GarageCalendarTrigger;
+  date: string;
+  title: string;
+  detail?: string;
+  amountKopecks: number | null;
+  amountSource?: "plan" | "history" | "policy" | "unknown";
+  kmRemaining?: number | null;
+  daysRemaining?: number | null;
+  wearPercent?: number | null;
+}
+
+export type GarageIncompleteKind =
+  | "unscheduled"
+  | "missing_target"
+  | "calendar_only"
+  | "stale_odometer"
+  | "tire_mileage_missing";
+
+export interface GarageCalendarIncompleteItem {
+  carId: number;
+  carName: string;
+  accessRole: AccessRole;
+  kind: GarageIncompleteKind;
+  title: string;
+  detail: string;
+}
+
+export interface GarageUnifiedCalendar {
+  asOf: string;
+  until: string;
+  events: GarageCalendarEvent[];
+  incomplete: GarageCalendarIncompleteItem[];
+}
+
+export interface GarageSparklinePoint {
+  month: string;
+  cashKopecks: number;
+}
+
+export interface GarageCarTcoBenchmark {
+  carId: number;
+  carName: string;
+  spec: string;
+  accessRole: AccessRole;
+  archivedAt: string | null;
+  rightCensored: boolean;
+  from: string | null;
+  through: string | null;
+  days: number;
+  distanceKm: number | null;
+  fullDays: number;
+  fullDistanceKm: number | null;
+  cohortIncomplete: boolean;
+  ownershipYears: number[];
+  yearSpanLabel: string;
+  priceBasis: "nominal";
+  fixedInsuranceKopecks: number;
+  fixedMarketKopecks: number | null;
+  fixedTotalKopecks: number;
+  fixedTotalWithMarketKopecks: number;
+  fixedPerMonthKopecks: number | null;
+  fixedPerMonthWithMarketKopecks: number | null;
+  variableFuelWashKopecks: number;
+  variableServiceKopecks: number;
+  variableTiresKopecks: number;
+  variableOtherKopecks: number;
+  variableTotalKopecks: number;
+  variablePerKmKopecks: number | null;
+  totalKopecks: number;
+  totalWithMarketKopecks: number;
+  totalPerMonthKopecks: number | null;
+  totalPerMonthWithMarketKopecks: number | null;
+  totalPerKmKopecks: number | null;
+  totalPerKmWithMarketKopecks: number | null;
+  marketAvailable: boolean;
+  tireMileageMissing: boolean;
+  sparkline: GarageSparklinePoint[];
+}
+
+export interface GarageTcoRatioOfSums {
+  includedCars: number;
+  carsWithDistance: number;
+  carsWithMarket: number;
+  totalDays: number;
+  totalDistanceKm: number;
+  fixedTotalKopecks: number;
+  fixedTotalWithMarketKopecks: number;
+  fixedPerMonthKopecks: number | null;
+  fixedPerMonthWithMarketKopecks: number | null;
+  variableTotalKopecks: number;
+  variablePerKmKopecks: number | null;
+  totalKopecks: number;
+  totalWithMarketKopecks: number;
+  totalPerMonthKopecks: number | null;
+  totalPerMonthWithMarketKopecks: number | null;
+  totalPerKmKopecks: number | null;
+  totalPerKmWithMarketKopecks: number | null;
+}
+
+export interface GarageTcoComparison {
+  cohortMode: GarageCohortMode;
+  cohortTargetDays: number | null;
+  cohortTargetKm: number | null;
+  nominalWarning: boolean;
+  minYear: number | null;
+  maxYear: number | null;
+  sparklineSharedMaxKopecks: number;
+  cars: GarageCarTcoBenchmark[];
+  totals: GarageTcoRatioOfSums;
+}
+
+export interface GarageOverviewResponse {
+  asOf: string;
+  month: string;
+  roleFilter: GarageRoleFilter;
+  portfolio: GaragePortfolioRollup;
+  calendar: GarageUnifiedCalendar;
+  comparison: GarageTcoComparison;
+}
+
+export type TelemetrySource = "obd2" | "wican" | "starline" | "pandora" | "shortcut" | "manual";
+
+export interface TelemetryEvent {
+  source: TelemetrySource;
+  observedAt: string;
+  odometerKm?: number;
+  batteryV?: number;
+  fuelPct?: number;
+  dtcCodes?: string[];
+  externalId?: string;
+}
+
+export interface TelemetryIngestRequest extends TelemetryEvent {
+  carId: number;
+}
+
+export interface StoredTelemetryEvent extends TelemetryEvent {
+  id: number;
+  carId: number;
+  createdAt: string;
+  createdBy?: RecordAuthor;
+}

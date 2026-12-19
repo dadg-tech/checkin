@@ -1,0 +1,49 @@
+package httpapi
+
+import (
+	"net/http"
+	"strconv"
+
+	"checkin/server/internal/domain"
+	"checkin/server/internal/store"
+)
+
+func (a *API) insurancePolicies(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).repo.InsurancePolicies(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, itemList[domain.InsurancePolicy]{Items: items})
+}
+
+func (a *API) createInsurancePolicy(w http.ResponseWriter, r *http.Request) {
+	var input domain.InsurancePolicyInput
+	if !decodeJSON(w, r, &input, "premiumKopecks") {
+		return
+	}
+	policy, err := carRequest(r).repo.CreateInsurancePolicy(r.Context(), input)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusCreated, policy)
+}
+
+func (a *API) updateInsurancePolicy(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		handleError(w, r, store.ErrNotFound)
+		return
+	}
+	var input domain.InsurancePolicyInput
+	if !decodeJSON(w, r, &input, "premiumKopecks") {
+		return
+	}
+	policy, err := carRequest(r).repo.UpdateInsurancePolicy(r.Context(), id, input)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, policy)
+}

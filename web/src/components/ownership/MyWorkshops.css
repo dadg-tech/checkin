@@ -1,0 +1,42 @@
+.my-workshops { overflow-wrap: anywhere; }
+
+.my-workshops .own-card { gap: var(--space-3); }
+
+.workshop-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding: var(--space-3);
+  margin: 0;
+  border-radius: var(--control-radius);
+  background: var(--fill);
+}
+
+.workshop-stats dt {
+  color: var(--label-2);
+  font-size: var(--text-meta);
+}
+
+.workshop-stats dd {
+  margin: var(--space-1) 0 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.workshop-rating,
+.workshop-recurrence {
+  justify-self: start;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--control-radius);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-weight: var(--weight-semibold);
+}
+
+.workshop-recurrence-warning {
+  border: 1px solid currentColor;
+  background: var(--fill);
+  color: var(--cat-service);
+}
+
+.workshop-notes { white-space: pre-wrap; }

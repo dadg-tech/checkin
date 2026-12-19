@@ -1,0 +1,51 @@
+.trip-split, .trip-split fieldset, .trip-split-group {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trip-split h3, .trip-split p, .trip-split fieldset { margin: 0; }
+.trip-split fieldset { padding: 0; border: 0; }
+.trip-split-group { padding: var(--space-3); }
+.trip-split .form-cell input { text-align: left; min-width: 0; flex: 1; }
+.trip-split .form-cell button { flex: none; }
+.trip-split .section-block { display: grid; gap: var(--space-2); grid-template-columns: minmax(0, 1fr); }
+
+.trip-split select, .trip-split textarea {
+  max-width: 100%;
+  min-height: 44px;
+  padding: var(--space-2);
+  background: var(--fill);
+  border: 0;
+  border-radius: 10px;
+  color: var(--label);
+  font-size: 16px;
+}
+
+.trip-split-shares {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.trip-split-shares > span { width: 100%; }
+
+.trip-split-shares label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: var(--text-row);
+}
+
+.trip-split-shares input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--tint);
+}

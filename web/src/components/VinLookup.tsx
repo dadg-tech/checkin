@@ -1,0 +1,147 @@
+import { useId, useRef, useState, type ReactNode } from "react";
+import { useBmwCatalogQuery } from "../lib/queries.ts";
+import type { CreateCarRequest, SaveCarPassportRequest } from "@shared/types";
+import { useModuleFeatures } from "../lib/module-features.ts";
+import { bmwTypeCode, normalizeVin } from "../lib/vin.ts";
+import { SearchIcon } from "./Icons.tsx";
+import { StsScan } from "./StsScan.tsx";
+import "./VinLookup.css";
+
+type Profile = NonNullable<SaveCarPassportRequest["profile"]>;
+
+export function VinSuggestion({ vin, children, fallback }: {
+  vin: string;
+  children?: (profile: Profile) => ReactNode;
+  fallback?: ReactNode;
+}) {
+  const { bmw } = useModuleFeatures();
+  const code = bmw ? bmwTypeCode(vin) : null;
+  // Cache only the shared, static module. The VIN never enters the query key or URL.
+  const catalog = useBmwCatalogQuery(Boolean(code));
+  if (!bmw) return fallback ?? null;
+  const match = catalog.data?.lookupBMW(vin);
+  if (!match) {
+    if (!children || !normalizeVin(vin)) return null;
+    const hint = !code ? "Поиск доступен только для BMW." :
+      catalog.isError ? "Не удалось загрузить справочник BMW." :
+      catalog.isPending ? "Ищем модель…" : `Кода ${code} пока нет в справочнике BMW.`;
+    return (
+      <>
+        <span className="vin-note" role="status">{hint}</span>
+        {(!code || !catalog.isPending) && fallback}
+      </>
+    );
+  }
+
+  const { name, chassis, engine } = match;
+  const spec = engine ? `${chassis} · ${engine}` : chassis;
+  return (
+    <div className="vin-match">
+      <div role="status">
+        <strong>{name}</strong>
+        <span>Кузов {chassis}{engine && ` · двигатель ${engine}`}</span>
+      </div>
+      {children?.({ name, spec })}
+    </div>
+  );
+}
+
+export function NewCarFields({ value, onChange, disabled, setup = false, nameError }: {
+  value: CreateCarRequest;
+  onChange: (car: CreateCarRequest) => void;
+  disabled: boolean;
+  setup?: boolean;
+  nameError?: string;
+}) {
+  const { bmw } = useModuleFeatures();
+  const [search, setSearch] = useState<string | null>(null);
+  const inputId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const vin = search && normalizeVin(search);
+
+  function closeSearch() {
+    setSearch(null);
+    nameRef.current?.focus();
+  }
+
+  return (
+    <>
+      <div className="vin-lookup">
+        {value.vin ? (
+          <div className="vin-selected">
+            <span>VIN для паспорта<strong>{value.vin}</strong></span>
+            <button type="button" className="sheet-nav-btn" disabled={disabled}
+              onClick={() => onChange({ ...value, vin: undefined })}>Убрать VIN</button>
+          </div>
+        ) : search === null ? (
+          <button type="button" className="sheet-nav-btn vin-open" disabled={disabled}
+            onClick={() => setSearch("")}>
+            <SearchIcon size={17} /> {bmw ? "Найти BMW по VIN" : "Добавить VIN"}
+          </button>
+        ) : (
+          <>
+            <div className="vin-heading">
+              <label htmlFor={inputId}>VIN</label>
+              <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={closeSearch}>Отмена</button>
+            </div>
+            <input id={inputId} className="garage-name-input" value={search} placeholder="17 символов"
+              autoFocus autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+              disabled={disabled} aria-describedby={`${inputId}-hint`}
+              onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
+              onChange={(event) => setSearch(event.target.value)} />
+            <span className="vin-note" id={`${inputId}-hint`}>
+              {vin ? (bmw ? "Поиск на устройстве. Проверьте результат." : "Проверьте VIN.") :
+                "Нужно 17 символов. Только цифры и латинские буквы без I, O и Q."}
+            </span>
+            {vin && (
+              <VinSuggestion vin={vin} fallback={
+                <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={() => {
+                  onChange({ ...value, vin });
+                  closeSearch();
+                }}>Добавить только VIN</button>
+              }>{(profile) => (
+                <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={() => {
+                  onChange({ ...profile, vin, plate: value.plate });
+                  closeSearch();
+                }}>Подставить данные</button>
+              )}</VinSuggestion>
+            )}
+          </>
+        )}
+      </div>
+      <div className="vin-model">
+        <label htmlFor={`${inputId}-name`} className={setup ? undefined : "sr-only"}>{setup ? "Марка и модель" : "Название новой машины"}</label>
+        <input className="garage-name-input" ref={nameRef}
+          id={`${inputId}-name`} aria-invalid={nameError ? true : undefined}
+          aria-describedby={nameError ? `${inputId}-error` : undefined}
+          placeholder={setup ? "Например, Kia Rio" : "Название новой машины"} value={value.name} maxLength={80}
+          disabled={disabled} required onChange={(event) => onChange({ ...value, name: event.target.value })} />
+        {nameError && <span id={`${inputId}-error`} className="setup-error" role="alert">{nameError}</span>}
+      </div>
+      {value.spec !== undefined && (
+        <label className="vin-spec">Версия
+          <input className="garage-name-input" value={value.spec} maxLength={80} disabled={disabled}
+            onChange={(event) => onChange({ ...value, spec: event.target.value })} />
+        </label>
+      )}
+      {value.plate !== undefined && (
+        <label className="vin-spec">Госномер
+          <input className="garage-name-input" value={value.plate} maxLength={24} disabled={disabled}
+            onChange={(event) => onChange({ ...value, plate: event.target.value })} />
+        </label>
+      )}
+      <StsScan value={value} disabled={disabled} onApply={({ name, vin, plate }) => {
+        const sameCar = name === value.name && vin === (value.vin ?? "");
+        onChange({
+          ...value,
+          name,
+          vin: vin || undefined,
+          plate: plate || undefined,
+          spec: sameCar ? value.spec : undefined,
+          coverCatalogId: sameCar ? value.coverCatalogId : undefined,
+        });
+        setSearch(null);
+      }} />
+    </>
+  );
+}

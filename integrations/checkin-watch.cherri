@@ -1,0 +1,174 @@
+#include 'actions/text'
+#include 'actions/web'
+
+#define name Записать в Чек-ин
+#define color blue
+#define glyph car
+#define version 18
+#define from watch
+
+#question connection "Вставьте настройку Apple Watch из профиля Чек-ина." ""
+const setup = text(connection)
+const settings = trimWhitespace(setup)
+const valid = matchText('^https://[A-Za-z0-9.-]+(:[0-9]+)?/api/v1/hooks/watch cka_[a-f0-9]{64}$', settings)
+if !valid {
+    alert("Скопируйте настройку Apple Watch из раздела «Команды и вебхуки».")
+    stop()
+}
+const connectionParts = splitText(settings, " ")
+const endpoint = getFirstItem(connectionParts)
+const token = getLastItem(connectionParts)
+
+const statusResponse = downloadURL("{endpoint}/pending", {"Authorization": "Bearer {token}"})
+const status = getDictionary(statusResponse)
+const statusError = getValue(status, "error.message")
+if statusError {
+    alert("{statusError}")
+    stop()
+}
+const pending = getValue(status, "pending")
+@key = ""
+@send = true
+if pending {
+    const pendingRecord = getDictionary(pending)
+    @key = getValue(pendingRecord, "idempotencyKey")
+    const previous = getValue(pendingRecord, "summary")
+    const previousSaved = getValue(pendingRecord, "saved")
+    const previouslySaved = number(previousSaved)
+    if previouslySaved == 1 {
+        alert("{previous}", "Записано")
+        @send = false
+    } else {
+        menu "Отправка не подтверждена\n{previous}" {
+            item "Повторить отправку":
+            item "Отменить запись":
+                @send = false
+            item "Позже":
+                stop()
+        }
+    }
+} else {
+    const spoken = listen(nil, "ru-RU")
+    const phrase = trimWhitespace("{spoken}")
+    if !phrase {
+        alert("Фраза не распознана. Попробуйте ещё раз.")
+        stop()
+    }
+    const parseResponse = jsonRequest("{endpoint}/parse", "POST", {"text": "{phrase}"}, {"Authorization": "Bearer {token}"})
+    const draft = getDictionary(parseResponse)
+    const parseError = getValue(draft, "error.message")
+    if parseError {
+        alert("{parseError}")
+        stop()
+    }
+    @key = getValue(draft, "idempotencyKey")
+    const carName = getValue(draft, "carName")
+    const kind = getValue(draft, "kind")
+    @date = getValue(draft, "date")
+    const fields = getValue(draft, "fields")
+    @values = {"category": "", "amountRub": "", "liters": "", "odometerKm": "", "tank": "", "text": ""}
+    @selectedField = ""
+
+    for field in fields {
+        const initialField = getDictionary(@field)
+        const fieldKey = getValue(initialField, "key")
+        const fieldValue = getValue(initialField, "value")
+        @values = setValue(@values, "{fieldKey}", "{fieldValue}")
+    }
+    @prepared = false
+    repeat review for 20 {
+        if @prepared == false {
+            if @selectedField == "Дата" {
+                @date = prompt("Дата, ГГГГ-ММ-ДД", nil, "{@date}")
+            }
+            @summary = "{carName}\nДата: {@date}"
+            @labels = ["Дата"]
+            for reviewField in fields {
+                const fieldInfo = getDictionary(@reviewField)
+                const fieldLabel = getValue(fieldInfo, "label")
+                const label = text("{fieldLabel}")
+                const keyName = getValue(fieldInfo, "key")
+                const current = getValue(@values, "{keyName}")
+                @value = trimWhitespace("{current}")
+                @askField = false
+                if !@value {
+                    @askField = true
+                }
+                if @selectedField == label {
+                    @askField = true
+                }
+                if @askField == true {
+                    const question = getValue(fieldInfo, "prompt")
+                    const choices = getValue(fieldInfo, "choices")
+                    if choices {
+                        @value = chooseFromList(choices, "{question}")
+                    } else {
+                        @value = prompt("{question}", nil, "{@value}")
+                    }
+                    @value = trimWhitespace("{@value}")
+                    if !@value {
+                        alert("Поле «{label}» осталось пустым.")
+                        stop()
+                    }
+                    @values = setValue(@values, "{keyName}", "{@value}")
+                }
+                @summary = "{@summary}\n{label}: {@value}"
+                @labels += "{label}"
+            }
+            menu "{@summary}\n\nБез «Записано» результат неизвестен. Запустите команду снова." {
+                item "Сохранить":
+                    const prepareResponse = jsonRequest("{endpoint}/prepare", "POST", {
+                        "kind": "{kind}",
+                        "date": "{@date}",
+                        "fields": {
+                            "category": "{@values['category']}",
+                            "amountRub": "{@values['amountRub']}",
+                            "liters": "{@values['liters']}",
+                            "odometerKm": "{@values['odometerKm']}",
+                            "tank": "{@values['tank']}",
+                            "text": "{@values['text']}"
+                        }
+                    }, {"Authorization": "Bearer {token}", "Idempotency-Key": "{@key}"})
+                    const preparedRecord = getDictionary(prepareResponse)
+                    const prepareError = getValue(preparedRecord, "error.message")
+                    if prepareError {
+                        alert("{prepareError}")
+                        @selectedField = ""
+                    } else {
+                        const stagedKey = getValue(preparedRecord, "pending.idempotencyKey")
+                        const staged = text("{stagedKey}")
+                        if staged != @key {
+                            alert("Сервер не подтвердил отправку. Запустите команду снова.")
+                            stop()
+                        }
+                        @prepared = true
+                    }
+                item "Исправить":
+                    @selectedField = chooseFromList(@labels, "Что исправить?")
+                item "Отменить":
+                    stop()
+            }
+        }
+    }
+    if @prepared == false {
+        stop()
+    }
+}
+
+if @send == true {
+    const sendResponse = jsonRequest("{endpoint}/confirm", "POST", {}, {"Authorization": "Bearer {token}", "Idempotency-Key": "{@key}"})
+    const result = getDictionary(sendResponse)
+    const savedID = getValue(result, "id")
+    if !savedID {
+        const sendError = getValue(result, "error.message")
+        if sendError {
+            alert("{sendError}")
+        } else {
+            alert("Результат неизвестен. Запустите команду снова, чтобы проверить отправку.")
+        }
+        stop()
+    }
+    alert("Записано")
+}
+jsonRequest("{endpoint}/close", "POST", {}, {"Authorization": "Bearer {token}", "Idempotency-Key": "{@key}"})
+stop()

@@ -1,0 +1,27 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: ops/selfhost/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ADDR: ":8080"
+      DATA_DIR: /state/garage
+      WEB_DIST_DIR: /srv/web
+      DEV_ALLOW_BYPASS: "0"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - garage:/state
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  garage:

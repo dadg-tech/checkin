@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "checkin": {
+      "url": "${CHECKIN_MCP_URL}"
+    }
+  }
+}

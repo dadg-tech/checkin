@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Сервисная книжка Чек-ин</title>
+</head>
+<body>
+  <p role="status">Открываем досье…</p>
+  <noscript>Чтобы открыть досье, включите JavaScript.</noscript>
+  <script nonce="{{.}}">
+    async function openBook() {
+      const nonce = document.currentScript.nonce;
+      const token = location.hash.slice(1);
+      history.replaceState(null, "", "/v/");
+      if (!/^(?:priced_)?[A-Za-z0-9_-]{43}$/.test(token)) return false;
+      const response = await fetch("/api/v1/dossier", {
+        headers: { "X-Dossier-Token": token },
+        credentials: "omit", cache: "no-store", redirect: "error"
+      });
+      if (response.status === 404) return false;
+      if (!response.ok) throw new Error();
+      const book = new DOMParser().parseFromString(await response.text(), "text/html");
+      book.querySelector("style").nonce = nonce;
+      document.documentElement.replaceWith(book.documentElement);
+      document.getElementById("print").addEventListener("click", () => window.print());
+      const readings = document.querySelector(".readings");
+      if (readings) {
+        let expanded;
+        window.addEventListener("beforeprint", () => {
+          expanded = readings.open;
+          readings.open = true;
+        });
+        window.addEventListener("afterprint", () => { readings.open = expanded; });
+      }
+      return true;
+    }
+    openBook().then(opened => {
+      if (!opened) document.querySelector("p").textContent = "Досье недоступно. Запросите новую ссылку у владельца.";
+    }).catch(() => {
+      document.querySelector("p").textContent = "Не удалось загрузить досье. Проверьте подключение и откройте ссылку ещё раз.";
+    });
+  </script>
+</body>
+</html>

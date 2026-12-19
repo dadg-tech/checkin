@@ -1,0 +1,99 @@
+.transport-tax-card {
+  align-content: start;
+}
+
+.transport-tax-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.transport-tax-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+}
+
+.transport-tax-field input,
+.transport-tax-field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 8px 12px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--glass-lens, var(--card-bg));
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-row);
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--glass-specular, var(--card-specular));
+}
+
+.transport-tax-field input::placeholder {
+  color: var(--label-3);
+}
+
+.transport-tax-field input:focus-visible,
+.transport-tax-field select:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.transport-tax-hint,
+.transport-tax-status,
+.transport-tax-detail {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.transport-tax-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.transport-tax-metrics > div {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-small);
+  background: var(--glass-bg, var(--card-bg));
+  box-shadow: var(--glass-specular, var(--card-specular));
+}
+
+.transport-tax-metrics dt {
+  color: var(--ink-secondary);
+  font-size: var(--text-meta);
+}
+
+.transport-tax-metrics dd {
+  margin: var(--space-1) 0 0;
+  color: var(--label);
+  font-size: clamp(var(--text-row), 4.5cqi, var(--text-title));
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+@container expenses-dashboard (min-width: 22rem) {
+  .transport-tax-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+@container expenses-dashboard (width < 22rem) {
+  .transport-tax-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,617 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"checkin/server/internal/domain"
+)
+
+type ProductAnalyticsFilters struct {
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Source  string `json:"source"`
+	Segment string `json:"segment"`
+}
+
+type ProductAnalyticsMetrics struct {
+	ActiveUsers       int      `json:"activeUsers"`
+	NewUsers          int      `json:"newUsers"`
+	ContributingUsers int      `json:"contributingUsers"`
+	Actions           int      `json:"actions"`
+	ActivationRate    *float64 `json:"activationRate"`
+}
+
+type ProductAnalyticsDay struct {
+	Date        string `json:"date"`
+	ActiveUsers int    `json:"activeUsers"`
+	NewUsers    int    `json:"newUsers"`
+	Actions     int    `json:"actions"`
+}
+
+type ProductAnalyticsFunnelStep struct {
+	Key            string   `json:"key"`
+	Label          string   `json:"label"`
+	Users          int      `json:"users"`
+	ConversionRate *float64 `json:"conversionRate"`
+}
+
+type ProductAnalyticsOnboardingStep struct {
+	Step           string   `json:"step"`
+	Label          string   `json:"label"`
+	Users          int      `json:"users"`
+	CompletedUsers int      `json:"completedUsers"`
+	SkippedUsers   int      `json:"skippedUsers"`
+	AbandonedUsers int      `json:"abandonedUsers"`
+	ConversionRate *float64 `json:"conversionRate"`
+	DropoffRate    *float64 `json:"dropoffRate"`
+}
+
+type ProductAnalyticsAhaPath struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Users int    `json:"users"`
+}
+
+type ProductAnalyticsTourStats struct {
+	ViewedUsers    int `json:"viewedUsers"`
+	CompletedUsers int `json:"completedUsers"`
+	DismissedUsers int `json:"dismissedUsers"`
+}
+
+type ProductAnalyticsRetention struct {
+	Day           int      `json:"day"`
+	EligibleUsers int      `json:"eligibleUsers"`
+	ReturnedUsers int      `json:"returnedUsers"`
+	Rate          *float64 `json:"rate"`
+}
+
+type ProductAnalyticsCohort struct {
+	Date  string   `json:"date"`
+	Users int      `json:"users"`
+	D1    *float64 `json:"d1"`
+	D7    *float64 `json:"d7"`
+	D30   *float64 `json:"d30"`
+}
+
+type ProductAnalyticsChannelActivation struct {
+	Key            string   `json:"key"`
+	Label          string   `json:"label"`
+	Users          int      `json:"users"`
+	ActivatedUsers int      `json:"activatedUsers"`
+	ActivationRate *float64 `json:"activationRate"`
+}
+
+type ProductAnalyticsEstimateReviews struct {
+	Reviews         int      `json:"reviews"`
+	Reviewers       int      `json:"reviewers"`
+	RepeatReviewers int      `json:"repeatReviewers"`
+	RepeatRate      *float64 `json:"repeatRate"`
+}
+
+type ProductAnalyticsResponse struct {
+	ProductAnalyticsFilters
+	PreviousFrom      string                              `json:"previousFrom"`
+	PreviousTo        string                              `json:"previousTo"`
+	Timezone          string                              `json:"timezone"`
+	CoverageStartedAt string                              `json:"coverageStartedAt"`
+	Current           ProductAnalyticsMetrics             `json:"current"`
+	Previous          ProductAnalyticsMetrics             `json:"previous"`
+	Daily             []ProductAnalyticsDay               `json:"daily"`
+	Funnel            []ProductAnalyticsFunnelStep        `json:"funnel"`
+	OnboardingFunnel  []ProductAnalyticsOnboardingStep    `json:"onboardingFunnel"`
+	AhaPaths          []ProductAnalyticsAhaPath           `json:"ahaPaths"`
+	InterfaceTour     ProductAnalyticsTourStats           `json:"interfaceTour"`
+	Retention         []ProductAnalyticsRetention         `json:"retention"`
+	Cohorts           []ProductAnalyticsCohort            `json:"cohorts"`
+	UsefulRetention   []ProductAnalyticsRetention         `json:"usefulRetention"`
+	ChannelActivation []ProductAnalyticsChannelActivation `json:"channelActivation"`
+	AIModels          []domain.AIModelMetricRow           `json:"aiModels,omitempty"`
+	EstimateReviews   ProductAnalyticsEstimateReviews     `json:"estimateReviews"`
+}
+
+// Every query uses the same population definition. Source describes a channel
+// used by the account by the end of the period, never marketing attribution.
+// Segment membership is recalculated independently for the comparison period.
+const productAnalyticsAudience = `WITH audience AS (
+	SELECT u.id, u.created_at, substr(u.created_at, 1, 10) AS registered_day
+	FROM users u
+	WHERE u.telegram_id IS NOT NULL AND u.created_at < ?2
+	  AND julianday(u.created_at) <= julianday(?5)
+	  AND (?4 = 'all' OR (?4 = 'new' AND substr(u.created_at, 1, 10) >= ?1)
+	       OR (?4 = 'returning' AND substr(u.created_at, 1, 10) < ?1))
+	  AND (?3 = 'all' OR EXISTS (
+	      SELECT 1 FROM product_analytics_events seen
+	      WHERE seen.user_id = u.id AND seen.source = ?3 AND seen.occurred_at < ?2
+	        AND julianday(seen.occurred_at) <= julianday(?5)
+	  ))
+), period_events AS (
+	SELECT e.user_id, e.kind, substr(e.occurred_at, 1, 10) AS event_day
+	FROM product_analytics_events e JOIN audience u ON u.id = e.user_id
+	WHERE e.occurred_at >= ?1 AND e.occurred_at < ?2
+	  AND julianday(e.occurred_at) <= julianday(?5)
+	  AND (?3 = 'all' OR e.source = ?3)
+) `
+
+func analyticsPercent(numerator, denominator int) *float64 {
+	if denominator == 0 {
+		return nil
+	}
+	value := float64(numerator) * 100 / float64(denominator)
+	return &value
+}
+
+// ProductAnalytics reads one consistent snapshot; report requests neither create
+// activity nor change collection coverage. All calendar boundaries are UTC.
+func (s *Store) ProductAnalytics(ctx context.Context, filters ProductAnalyticsFilters, now time.Time) (ProductAnalyticsResponse, error) {
+	result := ProductAnalyticsResponse{
+		ProductAnalyticsFilters: filters, Timezone: "UTC",
+		Daily: []ProductAnalyticsDay{}, Funnel: []ProductAnalyticsFunnelStep{},
+		OnboardingFunnel: []ProductAnalyticsOnboardingStep{}, AhaPaths: []ProductAnalyticsAhaPath{},
+		Retention: []ProductAnalyticsRetention{}, Cohorts: []ProductAnalyticsCohort{},
+		UsefulRetention:   []ProductAnalyticsRetention{{Day: 7}, {Day: 30}},
+		ChannelActivation: defaultChannelActivation(),
+	}
+	from, err := time.Parse(time.DateOnly, filters.From)
+	if err != nil {
+		return result, fmt.Errorf("analytics from: %w", err)
+	}
+	to, err := time.Parse(time.DateOnly, filters.To)
+	if err != nil {
+		return result, fmt.Errorf("analytics to: %w", err)
+	}
+	days := int(to.Sub(from)/(24*time.Hour)) + 1
+	if days < 1 || days > 90 {
+		return result, fmt.Errorf("analytics period must contain 1 to 90 days")
+	}
+	previousFrom := from.AddDate(0, 0, -days)
+	previousTo := from.AddDate(0, 0, -1)
+	result.PreviousFrom, result.PreviousTo = previousFrom.Format(time.DateOnly), previousTo.Format(time.DateOnly)
+	cutoff := now.UTC().Format(time.RFC3339Nano)
+	toExclusive := to.AddDate(0, 0, 1).Format(time.DateOnly)
+	currentArgs := []any{filters.From, toExclusive, filters.Source, filters.Segment, cutoff}
+	previousArgs := []any{result.PreviousFrom, filters.From, filters.Source, filters.Segment, cutoff}
+	// Keep all sections on one committed snapshot, including retention.
+	reader := s.analyticsReader
+	if reader == nil {
+		reader = s.DB // Stores opened without server reader pools.
+	}
+	tx, err := reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return result, err
+	}
+	defer tx.Rollback()
+	if err = tx.QueryRowContext(ctx, `SELECT started_at FROM product_analytics_meta WHERE id = 1`).Scan(&result.CoverageStartedAt); err != nil {
+		return result, err
+	}
+	var population, repeating int
+	result.Current, population, repeating, err = analyticsMetrics(ctx, tx, currentArgs)
+	if err != nil {
+		return result, err
+	}
+	result.Previous, _, _, err = analyticsMetrics(ctx, tx, previousArgs)
+	if err != nil {
+		return result, err
+	}
+	result.Funnel = []ProductAnalyticsFunnelStep{
+		{Key: "registered", Label: "Аккаунты выбранной группы", Users: population, ConversionRate: analyticsPercent(population, population)},
+		{Key: "first_action", Label: "Полезное действие", Users: result.Current.ContributingUsers, ConversionRate: analyticsPercent(result.Current.ContributingUsers, population)},
+		{Key: "repeat_action", Label: "Повтор в другой день", Users: repeating, ConversionRate: analyticsPercent(repeating, result.Current.ContributingUsers)},
+	}
+	if result.OnboardingFunnel, result.AhaPaths, result.InterfaceTour, err = analyticsOnboarding(ctx, tx, currentArgs, population); err != nil {
+		return result, err
+	}
+	if result.Daily, err = analyticsDaily(ctx, tx, currentArgs, from, days); err != nil {
+		return result, err
+	}
+	today := now.UTC().Format(time.DateOnly)
+	result.Retention, result.Cohorts, err = analyticsRetention(ctx, tx, currentArgs, result.CoverageStartedAt, today)
+	if err != nil {
+		return result, err
+	}
+	if result.UsefulRetention, err = analyticsUsefulRetention(ctx, tx, currentArgs, today); err != nil {
+		return result, err
+	}
+	if result.ChannelActivation, err = analyticsChannelActivation(ctx, tx, currentArgs); err != nil {
+		return result, err
+	}
+	if result.EstimateReviews, err = analyticsEstimateReviews(ctx, tx, currentArgs); err != nil {
+		return result, err
+	}
+	if result.AIModels, err = aiModelMetrics(ctx, tx, filters.From, toExclusive); err != nil {
+		return result, err
+	}
+	return result, tx.Commit()
+}
+
+func defaultChannelActivation() []ProductAnalyticsChannelActivation {
+	return []ProductAnalyticsChannelActivation{
+		{Key: "telegram_first", Label: "Первый вход из Telegram"},
+		{Key: "web_first", Label: "Первый вход с сайта"},
+		{Key: "other_first", Label: "Другой первый канал"},
+	}
+}
+
+// analyticsUsefulRetention is rolling, not exact-day. The anchor is the first
+// useful action inside the selected period. A return is another useful action
+// on a later UTC day within N days. Session opens do not count. The window
+// counts only after its last day has ended.
+func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, today string) ([]ProductAnalyticsRetention, error) {
+	retention := []ProductAnalyticsRetention{{Day: 7}, {Day: 30}}
+	args := append(append([]any{}, baseArgs...), today)
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	useful_days AS (
+	    SELECT e.user_id, substr(e.occurred_at, 1, 10) AS event_day
+	    FROM product_analytics_events e
+	    JOIN audience u ON u.id = e.user_id
+	    WHERE e.kind = 'useful'
+	      AND julianday(e.occurred_at) <= julianday(?5)
+	      AND (?3 = 'all' OR e.source = ?3)
+	    GROUP BY e.user_id, event_day
+	), anchors AS (
+	    SELECT user_id, MIN(event_day) AS anchor_day
+	    FROM useful_days
+	    WHERE event_day >= ?1 AND event_day < ?2
+	    GROUP BY user_id
+	), horizons(day) AS (VALUES (7), (30))
+	SELECT h.day,
+	       COUNT(*) FILTER (WHERE date(a.anchor_day, '+' || h.day || ' days') < ?6),
+	       COUNT(*) FILTER (WHERE date(a.anchor_day, '+' || h.day || ' days') < ?6 AND EXISTS (
+	           SELECT 1 FROM useful_days d
+	           WHERE d.user_id = a.user_id
+	             AND d.event_day > a.anchor_day
+	             AND d.event_day <= date(a.anchor_day, '+' || h.day || ' days')
+	       ))
+	FROM anchors a CROSS JOIN horizons h
+	GROUP BY h.day ORDER BY h.day`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var day, eligible, returned int
+		if err := rows.Scan(&day, &eligible, &returned); err != nil {
+			return nil, err
+		}
+		index := 0
+		if day == 30 {
+			index = 1
+		}
+		retention[index].EligibleUsers = eligible
+		retention[index].ReturnedUsers = returned
+		retention[index].Rate = analyticsPercent(returned, eligible)
+	}
+	return retention, rows.Err()
+}
+
+// analyticsChannelActivation groups the audience by the first observed event.
+// A Telegram bot or Mini App first event is Telegram-first. Activation is a
+// useful action in the selected period on the filtered channel.
+func analyticsChannelActivation(ctx context.Context, tx *sql.Tx, args []any) ([]ProductAnalyticsChannelActivation, error) {
+	result := defaultChannelActivation()
+	index := map[string]int{"telegram": 0, "web": 1, "other": 2}
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	first_hits AS (
+	    SELECT e.user_id, e.source
+	    FROM product_analytics_events e
+	    JOIN audience u ON u.id = e.user_id
+	    WHERE julianday(e.occurred_at) <= julianday(?5)
+	      AND e.occurred_at = (
+	          SELECT MIN(earliest.occurred_at) FROM product_analytics_events earliest
+	          WHERE earliest.user_id = e.user_id
+	            AND julianday(earliest.occurred_at) <= julianday(?5)
+	      )
+	), first_channel AS (
+	    SELECT user_id,
+	           CASE
+	               WHEN MAX(source IN ('telegram', 'miniapp')) = 1 THEN 'telegram'
+	               WHEN MAX(source = 'web') = 1 THEN 'web'
+	               ELSE 'other'
+	           END AS channel
+	    FROM first_hits
+	    GROUP BY user_id
+	)
+	SELECT channel, COUNT(*),
+	       COUNT(*) FILTER (WHERE user_id IN (SELECT user_id FROM period_events WHERE kind = 'useful'))
+	FROM first_channel
+	GROUP BY channel`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var channel string
+		var users, activated int
+		if err := rows.Scan(&channel, &users, &activated); err != nil {
+			return nil, err
+		}
+		if idx, ok := index[channel]; ok {
+			result[idx].Users = users
+			result[idx].ActivatedUsers = activated
+			result[idx].ActivationRate = analyticsPercent(activated, users)
+		}
+	}
+	return result, rows.Err()
+}
+
+func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, args []any) (ProductAnalyticsEstimateReviews, error) {
+	var result ProductAnalyticsEstimateReviews
+	err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	SELECT COUNT(*),
+	       COUNT(DISTINCT r.user_id),
+	       COUNT(DISTINCT CASE WHEN r.user_id IN (
+	           SELECT user_id FROM (
+	               SELECT r2.user_id
+	               FROM retention_events r2
+	               JOIN audience u ON u.id = r2.user_id
+	               WHERE r2.event = 'estimate_reviewed'
+	                 AND r2.occurred_at >= ?1 AND r2.occurred_at < ?2
+	                 AND julianday(r2.occurred_at) <= julianday(?5)
+	                 AND (?3 = 'all' OR r2.surface = ?3)
+	               GROUP BY r2.user_id
+	               HAVING COUNT(*) > 1
+	           )
+	       ) THEN r.user_id END)
+	FROM retention_events r
+	JOIN audience u ON u.id = r.user_id
+	WHERE r.event = 'estimate_reviewed'
+	  AND r.occurred_at >= ?1 AND r.occurred_at < ?2
+	  AND julianday(r.occurred_at) <= julianday(?5)
+	  AND (?3 = 'all' OR r.surface = ?3)`, args...).Scan(&result.Reviews, &result.Reviewers, &result.RepeatReviewers)
+	if err != nil {
+		return result, err
+	}
+	result.RepeatRate = analyticsPercent(result.RepeatReviewers, result.Reviewers)
+	return result, nil
+}
+
+func analyticsMetrics(ctx context.Context, tx *sql.Tx, args []any) (ProductAnalyticsMetrics, int, int, error) {
+	var metrics ProductAnalyticsMetrics
+	var population, repeating int
+	err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	SELECT (SELECT COUNT(*) FROM audience),
+	       (SELECT COUNT(*) FROM audience WHERE registered_day >= ?1),
+	       (SELECT COUNT(DISTINCT user_id) FROM period_events),
+	       (SELECT COUNT(DISTINCT user_id) FROM period_events WHERE kind = 'useful'),
+	       (SELECT COUNT(*) FROM period_events WHERE kind = 'useful'),
+	       (SELECT COUNT(*) FROM (
+	           SELECT user_id FROM period_events WHERE kind = 'useful'
+	           GROUP BY user_id HAVING COUNT(DISTINCT event_day) > 1
+	       ))`, args...).Scan(&population, &metrics.NewUsers, &metrics.ActiveUsers, &metrics.ContributingUsers, &metrics.Actions, &repeating)
+	metrics.ActivationRate = analyticsPercent(metrics.ContributingUsers, population)
+	return metrics, population, repeating, err
+}
+
+func analyticsDaily(ctx context.Context, tx *sql.Tx, args []any, from time.Time, days int) ([]ProductAnalyticsDay, error) {
+	result := make([]ProductAnalyticsDay, days)
+	byDate := make(map[string]int, days)
+	for i := range result {
+		result[i].Date = from.AddDate(0, 0, i).Format(time.DateOnly)
+		byDate[result[i].Date] = i
+	}
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`
+	SELECT day, SUM(active), SUM(registrations), SUM(actions) FROM (
+	    SELECT event_day AS day, COUNT(DISTINCT user_id) AS active, 0 AS registrations,
+	           COUNT(*) FILTER (WHERE kind = 'useful') AS actions
+	    FROM period_events GROUP BY event_day
+	    UNION ALL
+	    SELECT registered_day AS day, 0, COUNT(*), 0
+	    FROM audience WHERE registered_day >= ?1 GROUP BY registered_day
+	) GROUP BY day`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var point ProductAnalyticsDay
+		if err := rows.Scan(&point.Date, &point.ActiveUsers, &point.NewUsers, &point.Actions); err != nil {
+			return nil, err
+		}
+		if index, ok := byDate[point.Date]; ok {
+			result[index] = point
+		}
+	}
+	return result, rows.Err()
+}
+
+func analyticsRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, coverage, today string) ([]ProductAnalyticsRetention, []ProductAnalyticsCohort, error) {
+	retention := []ProductAnalyticsRetention{{Day: 1}, {Day: 7}, {Day: 30}}
+	cohorts := []ProductAnalyticsCohort{}
+	args := append(append([]any{}, baseArgs...), coverage, today)
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	cohort_users AS (
+	    SELECT * FROM audience WHERE registered_day >= ?1
+	      AND julianday(created_at) >= julianday(?6)
+	), horizons(day) AS (VALUES (1), (7), (30))
+	SELECT u.registered_day, h.day, COUNT(*) AS users,
+	       COUNT(*) FILTER (WHERE date(u.registered_day, '+' || h.day || ' days') < ?7) AS eligible,
+	       COUNT(*) FILTER (WHERE date(u.registered_day, '+' || h.day || ' days') < ?7 AND EXISTS (
+	           SELECT 1 FROM product_analytics_events e
+	           WHERE e.user_id = u.id AND (?3 = 'all' OR e.source = ?3)
+	             AND e.occurred_at >= date(u.registered_day, '+' || h.day || ' days')
+	             AND e.occurred_at < date(u.registered_day, '+' || (h.day + 1) || ' days')
+	             AND julianday(e.occurred_at) <= julianday(?5)
+	       )) AS returned
+	FROM cohort_users u CROSS JOIN horizons h
+	GROUP BY u.registered_day, h.day ORDER BY u.registered_day, h.day`, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var date string
+		var day, users, eligible, returned int
+		if err := rows.Scan(&date, &day, &users, &eligible, &returned); err != nil {
+			return nil, nil, err
+		}
+		if len(cohorts) == 0 || cohorts[len(cohorts)-1].Date != date {
+			cohorts = append(cohorts, ProductAnalyticsCohort{Date: date, Users: users})
+		}
+		cohort := &cohorts[len(cohorts)-1]
+		var index int
+		switch day {
+		case 1:
+			cohort.D1 = analyticsPercent(returned, eligible)
+		case 7:
+			index = 1
+			cohort.D7 = analyticsPercent(returned, eligible)
+		case 30:
+			index = 2
+			cohort.D30 = analyticsPercent(returned, eligible)
+		}
+		retention[index].EligibleUsers += eligible
+		retention[index].ReturnedUsers += returned
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	for i := range retention {
+		retention[i].Rate = analyticsPercent(retention[i].ReturnedUsers, retention[i].EligibleUsers)
+	}
+	return retention, cohorts, nil
+}
+
+func analyticsOnboarding(ctx context.Context, tx *sql.Tx, args []any, population int) ([]ProductAnalyticsOnboardingStep, []ProductAnalyticsAhaPath, ProductAnalyticsTourStats, error) {
+	funnel := []ProductAnalyticsOnboardingStep{
+		{Step: domain.OnboardingStepWelcome, Label: "Приветствие"},
+		{Step: domain.OnboardingStepCarProfile, Label: "Профиль авто"},
+		{Step: domain.OnboardingStepAhaPrompt, Label: "Выбор первого шага"},
+		{Step: domain.OnboardingStepFirstAction, Label: "Первое действие"},
+	}
+	stepIndex := map[string]int{
+		domain.OnboardingStepWelcome:     0,
+		domain.OnboardingStepCarProfile:  1,
+		domain.OnboardingStepAhaPrompt:   2,
+		domain.OnboardingStepFirstAction: 3,
+	}
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	period_onboarding AS (
+	    SELECT o.user_id, o.step, o.outcome, o.occurred_at
+	    FROM onboarding_events o JOIN audience u ON u.id = o.user_id
+	    WHERE o.occurred_at >= ?1 AND o.occurred_at < ?2
+	      AND julianday(o.occurred_at) <= julianday(?5)
+	      AND (?3 = 'all' OR o.source = ?3)
+	), aha_cohort AS (
+	    SELECT user_id, MIN(julianday(occurred_at)) AS reached_at
+	    FROM period_onboarding WHERE step = 'aha_prompt'
+	    GROUP BY user_id
+	), step_events AS (
+	    SELECT user_id, step, outcome
+	    FROM period_onboarding
+	    WHERE step IN ('welcome', 'car_profile', 'aha_prompt')
+	    UNION ALL
+	    SELECT c.user_id, 'first_action' AS step, 'completed' AS outcome
+	    FROM aha_cohort c
+	    WHERE EXISTS (
+	        SELECT 1 FROM product_analytics_events e
+	        WHERE e.user_id = c.user_id AND e.kind = 'useful'
+	          AND julianday(e.occurred_at) >= c.reached_at AND e.occurred_at < ?2
+	          AND julianday(e.occurred_at) <= julianday(?5)
+	          AND (?3 = 'all' OR e.source = ?3)
+	          AND NOT EXISTS (
+	              SELECT 1 FROM product_analytics_events earlier
+	              WHERE earlier.user_id = e.user_id AND earlier.kind = 'useful'
+	                AND julianday(earlier.occurred_at) < julianday(e.occurred_at)
+	          )
+	    )
+	), user_steps AS (
+	    SELECT step, user_id,
+	           MAX(CASE
+	               WHEN outcome = 'completed' THEN 1
+	               WHEN step = 'aha_prompt' AND outcome = 'action_selected' THEN 1
+	               ELSE 0
+	           END) AS is_completed,
+	           MAX(CASE WHEN outcome = 'skipped' THEN 1 ELSE 0 END) AS is_skipped,
+	           MAX(CASE WHEN outcome = 'abandoned' THEN 1 ELSE 0 END) AS is_abandoned
+	    FROM step_events
+	    GROUP BY step, user_id
+	)
+	SELECT step,
+	       COUNT(*),
+	       COUNT(*) FILTER (WHERE is_completed = 1),
+	       COUNT(*) FILTER (WHERE is_completed = 0 AND is_skipped = 1),
+	       COUNT(*) FILTER (WHERE is_completed = 0 AND is_skipped = 0 AND is_abandoned = 1)
+	FROM user_steps
+	GROUP BY step`, args...)
+	if err != nil {
+		return nil, nil, ProductAnalyticsTourStats{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var step string
+		var users, completed, skipped, abandoned int
+		if err := rows.Scan(&step, &users, &completed, &skipped, &abandoned); err != nil {
+			return nil, nil, ProductAnalyticsTourStats{}, err
+		}
+		if idx, ok := stepIndex[step]; ok {
+			funnel[idx].Users = users
+			funnel[idx].CompletedUsers = completed
+			funnel[idx].SkippedUsers = skipped
+			funnel[idx].AbandonedUsers = abandoned
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, ProductAnalyticsTourStats{}, err
+	}
+	prevUsers := population
+	for i := range funnel {
+		funnel[i].ConversionRate = analyticsPercent(funnel[i].Users, prevUsers)
+		funnel[i].DropoffRate = analyticsPercent(funnel[i].SkippedUsers+funnel[i].AbandonedUsers, funnel[i].Users)
+		prevUsers = funnel[i].Users
+	}
+
+	ahaPaths := []ProductAnalyticsAhaPath{
+		{Key: domain.OnboardingDetailReceipt, Label: "Фото чека"},
+		{Key: domain.OnboardingDetailLastOrder, Label: "Заказ-наряд"},
+		{Key: domain.OnboardingDetailBank, Label: "Выписка из банка"},
+		{Key: domain.OnboardingDetailManual, Label: "Вручную"},
+	}
+	ahaIndex := map[string]int{
+		domain.OnboardingDetailReceipt:   0,
+		domain.OnboardingDetailLastOrder: 1,
+		domain.OnboardingDetailBank:      2,
+		domain.OnboardingDetailManual:    3,
+	}
+	ahaRows, err := tx.QueryContext(ctx, productAnalyticsAudience+`
+	SELECT o.detail, COUNT(DISTINCT o.user_id)
+	FROM onboarding_events o JOIN audience u ON u.id = o.user_id
+	WHERE o.occurred_at >= ?1 AND o.occurred_at < ?2
+	  AND julianday(o.occurred_at) <= julianday(?5)
+	  AND (?3 = 'all' OR o.source = ?3)
+	  AND o.step = 'aha_prompt' AND o.outcome = 'action_selected'
+	  AND o.detail IN ('receipt', 'last_order', 'bank', 'manual')
+	GROUP BY o.detail`, args...)
+	if err != nil {
+		return nil, nil, ProductAnalyticsTourStats{}, err
+	}
+	defer ahaRows.Close()
+	for ahaRows.Next() {
+		var key string
+		var users int
+		if err := ahaRows.Scan(&key, &users); err != nil {
+			return nil, nil, ProductAnalyticsTourStats{}, err
+		}
+		if idx, ok := ahaIndex[key]; ok {
+			ahaPaths[idx].Users = users
+		}
+	}
+	if err := ahaRows.Err(); err != nil {
+		return nil, nil, ProductAnalyticsTourStats{}, err
+	}
+
+	var tour ProductAnalyticsTourStats
+	if err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	SELECT COUNT(DISTINCT CASE WHEN o.outcome = 'viewed' THEN o.user_id END),
+	       COUNT(DISTINCT CASE WHEN o.outcome = 'completed' THEN o.user_id END),
+	       COUNT(DISTINCT CASE WHEN o.outcome = 'dismissed' THEN o.user_id END)
+	FROM onboarding_events o JOIN audience u ON u.id = o.user_id
+	WHERE o.occurred_at >= ?1 AND o.occurred_at < ?2
+	  AND julianday(o.occurred_at) <= julianday(?5)
+	  AND (?3 = 'all' OR o.source = ?3)
+	  AND o.step = 'interface_tour'`, args...).Scan(&tour.ViewedUsers, &tour.CompletedUsers, &tour.DismissedUsers); err != nil {
+		return nil, nil, ProductAnalyticsTourStats{}, err
+	}
+	return funnel, ahaPaths, tour, nil
+}

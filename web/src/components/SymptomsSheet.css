@@ -1,0 +1,63 @@
+.symptom-car,
+.symptom-entry {
+  overflow-wrap: anywhere;
+}
+
+.symptom-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px 14px 14px;
+  font-size: var(--text-row);
+}
+
+.symptom-entry strong,
+.symptom-entry .section-action {
+  font-size: var(--text-meta);
+  color: var(--label-2);
+}
+
+.symptom-entry p {
+  margin: 0;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.symptom-entry :is(video, audio, img) {
+  width: 100%;
+  min-width: 0;
+  max-height: 34dvh;
+  border-radius: 12px;
+  margin-top: var(--space-1);
+}
+
+.symptom-download {
+  text-decoration: none;
+}
+
+.symptom-picker {
+  position: relative;
+}
+
+.symptom-picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.symptom-picker:focus-within {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.symptom-file {
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+
+.symptom-file button {
+  flex-shrink: 0;
+  min-height: var(--tap-size);
+}
