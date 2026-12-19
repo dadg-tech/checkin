@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useId, useLayoutEffect, useRef, type ComponentProps, type FormEventHandler, type ReactNode } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -22,7 +23,7 @@ export function MaintenanceFormSheet({
   busy,
   error,
   errorMessage,
-  saveLabel = "Сохранить",
+  saveLabel = t("Сохранить", "Save"),
   saveDisabled = false,
   hideSave = false,
   onClose,
@@ -47,12 +48,12 @@ export function MaintenanceFormSheet({
       onClose={onClose}
       leftAction={
         <button className="sheet-nav-btn left" type="button" onClick={onClose} disabled={busy}>
-          Отмена
+          {t("Отмена", "Cancel")}
         </button>
       }
       rightAction={hideSave ? undefined : (
         <button className="sheet-nav-btn right" type="submit" form={formId} disabled={busy || saveDisabled || readOnly}>
-          {busy ? "Сохраняем…" : saveLabel}
+          {busy ? t("Сохраняем…", "Saving…") : saveLabel}
         </button>
       )}
     >

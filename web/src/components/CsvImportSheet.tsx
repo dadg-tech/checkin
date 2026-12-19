@@ -46,7 +46,7 @@ function Instructions() {
       <p>По желанию добавьте литры, пробег в километрах, комментарий и отметки о заправке.</p>
       <details>
         <summary>Для продвинутых: все колонки и формат таблицы</summary>
-        <p>В Excel сохраните таблицу в формате «CSV UTF-8». В Google Таблицах скачайте её в формате CSV.</p>
+        <p>Для Excel используйте один лист без формул (.xlsx) или «CSV UTF-8». В Google Таблицах скачайте её в формате CSV.</p>
         <p>Оставьте расходы одной машины. Первая строка — заголовки, каждая следующая — один расход.</p>
         <p>Даты подойдут в виде 08.03.2026 или 2026-03-08. Категории: «Топливо», «Мойка», «Сервис», «Парковка», «Страховка» и «Другое».</p>
         <p>Суммы указывайте в рублях, копейки через точку или запятую. Разделитель колонок (запятая или точка с запятой) определим автоматически.</p>
@@ -55,7 +55,7 @@ function Instructions() {
       </details>
       <ExampleLink />
     </div>
-    <p className="csv-note">Подойдёт файл .csv до 5 МБ и до 10 000 записей.</p>
+    <p className="csv-note">Подойдёт файл .csv или .xlsx до 5 МБ и до 10 000 записей.</p>
     <p className="csv-note">Сначала покажем предпросмотр и дубли. Записи появятся в журнале только после вашего подтверждения.</p>
   </>;
 }
@@ -127,6 +127,16 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
     }
     setLoading(true);
     try {
+      if (/\.xlsx$/i.test(file.name)) {
+        const { expenseCsv } = await import("../lib/expense-xlsx.ts");
+        try {
+          file = expenseCsv(new Uint8Array(await file.arrayBuffer()));
+        } catch (err) {
+          if (!signal.aborted) setError(err instanceof Error ? err.message : "Не удалось прочитать таблицу Excel.");
+          return;
+        }
+        if (signal.aborted) return;
+      }
       const result = await api.previewExpensesCsv(file, signal);
       if (!signal.aborted) setReview({ file, preview: result });
     } catch (err) {
@@ -180,7 +190,7 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
             </button>
           </> : <button className="sheet-primary-btn" onClick={pick}>{review ? "Загрузить другой файл" : "Выбрать файл"}</button>}
       </div>}>
-      <input hidden ref={picker} type="file" aria-label="Таблица с расходами" accept=".csv,text/csv" disabled={busy || retry || loading}
+      <input hidden ref={picker} type="file" aria-label="Таблица с расходами" accept=".csv,text/csv,.xlsx" disabled={busy || retry || loading}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";

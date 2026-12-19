@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CarResponse, CreateCarRequest, OnboardingRequest } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -112,21 +113,21 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
     if (busy) return;
     const trimmedName = draft.name.trim();
     if (!trimmedName) {
-      setError({ field: "name", message: "Укажите марку и модель или название машины." });
+      setError({ field: "name", message: t("Укажите марку и модель или название машины.", "Enter a make and model or a car name.") });
       return;
     }
     if (current.trim() && !km) {
-      setError({ field: "current", message: "Укажите целый пробег от 1 до 9 999 999 км." });
+      setError({ field: "current", message: t("Укажите целый пробег от 1 до 9 999 999 км.", "Enter a whole number from 1 to 9,999,999 km.") });
       return;
     }
     if (km && km < car.odometerKm) {
-      setError({ field: "current", message: "Пробег меньше последнего замера. Проверьте показания." });
+      setError({ field: "current", message: t("Пробег меньше последнего замера. Проверьте показания.", "Mileage is below the last reading. Check the odometer.") });
       return;
     }
     const trimmedVin = draft.vin?.trim() ?? "";
     const normalizedVin = trimmedVin ? normalizeVin(trimmedVin) : null;
     if (trimmedVin && !normalizedVin) {
-      setError({ field: "vin", message: "Проверьте 17 символов VIN или оставьте поле пустым." });
+      setError({ field: "vin", message: t("Проверьте 17 символов VIN или оставьте поле пустым.", "Check the 17-character VIN or leave it blank.") });
       return;
     }
 
@@ -187,20 +188,20 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
     ? buildWebDeepLink(window.location.origin, car.id, "tour")
     : null;
 
-  const title = step === "setup" ? "Настройка машины" : step === "aha" ? "Первый шаг" : "Обновлённый Чек-ин";
+  const title = step === "setup" ? t("Настройка машины", "Car setup") : step === "aha" ? t("Первый шаг", "First step") : t("Обновлённый Чек-ин", "Check-in updates");
 
   const bottomAction =
     step === "setup" ? (
       <button type="submit" form="onboarding" className="sheet-primary-btn" disabled={busy}>
-        {busy ? "Сохраняем…" : "Сохранить и продолжить"}
+        {busy ? t("Сохраняем…", "Saving…") : t("Сохранить и продолжить", "Save and continue")}
       </button>
     ) : step === "aha" ? (
       <button type="button" className="sheet-primary-btn" onClick={handleSkipAha}>
-        Перейти в гараж
+        {t("Перейти в гараж", "Go to garage")}
       </button>
     ) : (
       <button type="button" className="sheet-primary-btn" onClick={handleCompleteTour}>
-        Понятно
+        {t("Понятно", "Got it")}
       </button>
     );
 
@@ -214,7 +215,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
       title={title}
       rightAction={
         <button type="button" className="sheet-nav-btn" disabled={busy} onClick={handleDismiss}>
-          Закрыть
+          {t("Закрыть", "Close")}
         </button>
       }
       bottomAction={bottomAction}
@@ -234,14 +235,14 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
             if (save.isError) save.reset();
           }}
         >
-          <h3 ref={heading} tabIndex={-1}>Какая у вас машина?</h3>
-          <p>Укажите название и пробег — план ТО, VIN и шины можно добавить позже прямо в разделах.</p>
+          <h3 ref={heading} tabIndex={-1}>{t("Какая у вас машина?", "What car do you drive?")}</h3>
+          <p>{t("Укажите название и пробег — план ТО, VIN и шины можно добавить позже прямо в разделах.", "Enter the name and mileage. Add service details, VIN and tires later.")}</p>
 
           <fieldset disabled={busy}>
             <div className="setup-sts-card">
               <div className="setup-sts-head">
                 <Icon name="camera" size={18} />
-                <strong>Быстрое заполнение по СТС</strong>
+                <strong>{t("Быстрое заполнение по СТС", "Fill from registration certificate")}</strong>
               </div>
               <StsScan
                 value={draft}
@@ -260,13 +261,13 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
             </div>
 
             <div className="setup-field">
-              <label htmlFor="setup-name">Марка и модель</label>
+              <label htmlFor="setup-name">{t("Марка и модель", "Make and model")}</label>
               <input
                 id="setup-name"
                 type="text"
                 required
                 maxLength={80}
-                placeholder="Например, Kia Rio"
+                placeholder={t("Например, Kia Rio", "e.g. Kia Rio")}
                 value={draft.name}
                 aria-invalid={error?.field === "name" ? true : undefined}
                 aria-describedby={error?.field === "name" ? "setup-error" : undefined}
@@ -283,12 +284,12 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
             </div>
 
             <div className="setup-field">
-              <label htmlFor="setup-current">Текущий пробег, км</label>
+              <label htmlFor="setup-current">{t("Текущий пробег, км", "Current mileage, km")}</label>
               <input
                 id="setup-current"
                 type="text"
                 inputMode="numeric"
-                placeholder="Можно указать позже"
+                placeholder={t("Можно указать позже", "Can be added later")}
                 value={current}
                 aria-invalid={error?.field === "current" ? true : undefined}
                 aria-describedby={error?.field === "current" ? "setup-error" : undefined}
@@ -303,7 +304,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
 
             {draft.plate !== undefined && (
               <div className="setup-field">
-                <label htmlFor="setup-plate">Госномер</label>
+                <label htmlFor="setup-plate">{t("Госномер", "License plate")}</label>
                 <input
                   id="setup-plate"
                   type="text"
@@ -344,7 +345,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
             )}
 
             <button type="button" className="sheet-nav-btn" onClick={handleSkipSetup}>
-              Пропустить настройку
+              {t("Пропустить настройку", "Skip setup")}
             </button>
           </fieldset>
 
@@ -356,8 +357,8 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
         </form>
       ) : step === "aha" ? (
         <div className="setup-body">
-          <h3 ref={heading} tabIndex={-1}>Машина настроена</h3>
-          <p>Добавьте первую запись — это займёт меньше минуты.</p>
+          <h3 ref={heading} tabIndex={-1}>{t("Машина настроена", "Car ready")}</h3>
+          <p>{t("Добавьте первую запись — это займёт меньше минуты.", "Add your first record in under a minute.")}</p>
 
           <div className="form-group">
             <button
@@ -368,8 +369,8 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
             >
               <Icon name="receipt" />
               <span>
-                <strong>Фото чека</strong>
-                <small>Сфотографируйте чек АЗС, мойки или сервиса — сумма и дата заполнятся сами.</small>
+                <strong>{t("Фото чека", "Receipt photo")}</strong>
+                <small>{t("Сфотографируйте чек АЗС, мойки или сервиса — сумма и дата заполнятся сами.", "Photograph a fuel, car wash or service receipt to fill in the date and amount.")}</small>
               </span>
               <Icon name="next" size={16} />
             </button>
@@ -382,8 +383,8 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
               >
                 <Icon name="checklist" />
                 <span>
-                  <strong>Заказ-наряд (фото или PDF)</strong>
-                  <small>Загрузите последний визит на СТО — перенесём расходы и историю работ.</small>
+                  <strong>{t("Заказ-наряд (фото или PDF)", "Work order (photo or PDF)")}</strong>
+                  <small>{t("Загрузите последний визит на СТО — перенесём расходы и историю работ.", "Upload your latest workshop visit to import costs and service history.")}</small>
                 </span>
                 <Icon name="next" size={16} />
               </button>
@@ -397,8 +398,8 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
               >
                 <Icon name="layers" />
                 <span>
-                  <strong>Выписка из банка</strong>
-                  <small>Импортируйте траты на машину за месяц из банковской выписки.</small>
+                  <strong>{t("Выписка из банка", "Bank statement")}</strong>
+                  <small>{t("Импортируйте траты на машину за месяц из банковской выписки.", "Import a month of car expenses from a bank statement.")}</small>
                 </span>
                 <Icon name="next" size={16} />
               </button>
@@ -414,7 +415,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
             >
               <Icon name="edit" />
               <span>
-                <strong>Ввести расход вручную</strong>
+                <strong>{t("Ввести расход вручную", "Enter expense manually")}</strong>
               </span>
               <Icon name="next" size={16} />
             </button>
@@ -423,15 +424,15 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
           {ahaBotUrl && (
             <TelegramLink href={ahaBotUrl} className="setup-external-link">
               <TelegramIcon />
-              <span>Или отправьте фото чека в Telegram-бот</span>
+              <span>{t("Или отправьте фото чека в Telegram-бот", "Or send a receipt photo to the Telegram bot")}</span>
               <Icon name="next" size={15} />
             </TelegramLink>
           )}
         </div>
       ) : (
         <div className="setup-body">
-          <h3 ref={heading} tabIndex={-1}>Что нового в интерфейсе</h3>
-          <p>Сделали первый ввод быстрее, а настройки ТО, VIN и шин — прямо на месте в разделах.</p>
+          <h3 ref={heading} tabIndex={-1}>{t("Что нового в интерфейсе", "What’s new")}</h3>
+          <p>{t("Сделали первый ввод быстрее, а настройки ТО, VIN и шин — прямо на месте в разделах.", "Get started faster. Set up service, VIN and tires in their own sections.")}</p>
 
           <div className="setup-tour-list">
             {INTERFACE_TOUR_HIGHLIGHTS.map((item) => {
@@ -460,7 +461,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
                       className="setup-tour-try"
                       onClick={() => handleTourAction(mapped)}
                     >
-                      Попробовать
+                      {t("Попробовать", "Try it")}
                       <Icon name="next" size={14} />
                     </button>
                   )}
@@ -474,7 +475,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
               {tourBotUrl && (
                 <TelegramLink href={tourBotUrl} className="setup-external-link">
                   <TelegramIcon />
-                  <span>Открыть Telegram-бот</span>
+                  <span>{t("Открыть Telegram-бот", "Open Telegram bot")}</span>
                   <Icon name="next" size={15} />
                 </TelegramLink>
               )}
@@ -486,7 +487,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
                   className="setup-external-link"
                 >
                   <Icon name="forward" size={18} />
-                  <span>Открыть в браузере</span>
+                  <span>{t("Открыть в браузере", "Open in browser")}</span>
                   <Icon name="next" size={15} />
                 </a>
               )}

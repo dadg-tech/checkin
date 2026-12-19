@@ -1,16 +1,17 @@
+import { t } from "./i18n.ts";
 import type { MaintenanceItem, ServiceLogKind, Warranty } from "@shared/types";
 import { daysBetweenIsoDates, formatDateRu, isValidIsoDate, shiftMonth } from "./date.ts";
 import { formatOdometerKm } from "./money.ts";
 
 export const LOG_LABELS: Record<ServiceLogKind, string> = {
-  service: "ТО",
-  repair: "Ремонт",
-  document: "Документы",
+  service: t("ТО", "Service"),
+  repair: t("Ремонт", "Repair"),
+  document: t("Документы", "Documents"),
 };
 
 export function warrantyEnd({ endDate, endKm }: Warranty) {
   const date = formatDateRu(endDate, 0);
-  return endKm === null ? date : `${date} или ${formatOdometerKm(endKm)}`;
+  return endKm === null ? date : `${date} ${t("или", "or")} ${formatOdometerKm(endKm)}`;
 }
 
 interface MaintenanceProgress {
@@ -85,22 +86,22 @@ export function formatMaintenanceRemaining({
   if (daysRemaining !== null) {
     labels.push(
       daysRemaining < 0
-        ? `Просрочено на ${-daysRemaining} дн.`
+        ? `${t("Просрочено на", "Overdue by")} ${-daysRemaining} ${t("дн.", "d")}`
         : daysRemaining === 0
-          ? "Сегодня"
-          : `Через ${daysRemaining} дн.`,
+          ? t("Сегодня", "Today")
+          : `${t("Через", "In")} ${daysRemaining} ${t("дн.", "d")}`,
     );
   }
   if (kmRemaining !== null) {
     labels.push(
       kmRemaining < 0
-        ? `Превышено на ${formatOdometerKm(-kmRemaining)}`
+        ? `${t("Превышено на", "Overdue by")} ${formatOdometerKm(-kmRemaining)}`
         : kmRemaining === 0
-          ? "Пробег достигнут"
-          : `Осталось ${formatOdometerKm(kmRemaining)}`,
+          ? t("Пробег достигнут", "Mileage reached")
+          : `${t("Осталось", "Due in")} ${formatOdometerKm(kmRemaining)}`,
     );
   }
-  return labels.join(" · ") || "Без срока";
+  return labels.join(" · ") || t("Без срока", "No due date");
 }
 
 export function parseMaintenanceDeepLink(

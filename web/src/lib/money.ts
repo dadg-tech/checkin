@@ -1,3 +1,5 @@
+import { t } from "./i18n.ts";
+
 const MAX_AMOUNT_KOPECKS = 100_000_000_00;
 const MAX_ODOMETER_KM = 9_999_999;
 const MAX_LITERS = 9_999.999;
@@ -39,7 +41,7 @@ export function formatKopecks(kopecks: number, options?: { alwaysShowKopecks?: b
   if (kop === 0 && !options?.alwaysShowKopecks) {
     return `${sign}${rublesGrouped}\u00A0₽`;
   }
-  return `${sign}${rublesGrouped},${String(kop).padStart(2, "0")}\u00A0₽`;
+  return `${sign}${rublesGrouped}${t(",", ".")}${String(kop).padStart(2, "0")}\u00A0₽`;
 }
 
 // Allow wrapping between thousands groups while keeping the ruble sign attached.
@@ -134,17 +136,17 @@ export function parseOdometerKm(input: string): number | null {
 export function formatOdometerKm(km: number): string {
   const safe = Math.max(0, Math.trunc(km));
   const grouped = String(safe).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
-  return `${grouped}\u00A0км`;
+  return `${grouped}\u00A0${t("км", "km")}`;
 }
 
 export function formatLiters(liters: number): string {
   const rounded = Math.round(liters * 100) / 100;
   const str = Number.isInteger(rounded)
     ? String(rounded)
-    : rounded.toFixed(2).replace(/0+$/, "").replace(".", ",");
-  return `${str}\u00A0л`;
+    : rounded.toFixed(2).replace(/0+$/, "").replace(".", t(",", "."));
+  return `${str}\u00A0${t("л", "L")}`;
 }
 
 export function formatConsumption(avgLitersPer100Km: number): string {
-  return `${avgLitersPer100Km.toFixed(1).replace(".", ",")}\u00A0л/100\u00A0км`;
+  return `${avgLitersPer100Km.toFixed(1).replace(".", t(",", "."))}\u00A0${t("л/100", "L/100")}\u00A0${t("км", "km")}`;
 }

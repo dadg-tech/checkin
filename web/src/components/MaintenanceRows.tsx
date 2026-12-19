@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import type { CarIssue, MaintenanceItem, MaintenanceStatus } from "@shared/types";
 import { daysSinceIsoDate, formatDateRu } from "../lib/date.ts";
 import { computeMaintenanceProgress, formatMaintenanceRemaining } from "../lib/maintenance-format.ts";
@@ -9,15 +10,15 @@ import { RecordByline } from "./RecordByline.tsx";
 import { OilDualProgressBars } from "./OilEngineHoursCard.tsx";
 
 const STATUS_LABELS: Record<MaintenanceStatus, string> = {
-  overdue: "Просрочено",
-  due_soon: "Скоро",
-  ok: "По плану",
+  overdue: t("Просрочено", "Overdue"),
+  due_soon: t("Скоро", "Soon"),
+  ok: t("По плану", "Scheduled"),
 };
 
 export const SEVERITY_LABELS: Record<CarIssue["severity"], string> = {
-  low: "Низкая",
-  medium: "Средняя",
-  high: "Высокая",
+  low: t("Низкая", "Low"),
+  medium: t("Средняя", "Medium"),
+  high: t("Высокая", "High"),
 };
 
 export function MaintenanceStatusPill({ status, count }: { status: MaintenanceStatus; count?: number }) {
@@ -34,7 +35,7 @@ export function MaintenanceForecastDate({ date }: { date: MaintenanceItem["estim
   }
   return (
     <span className="maintenance-meta">
-      По пробегу: примерно <time dateTime={date}>{formatDateRu(date, new Date().getFullYear())}</time>
+      {t("По пробегу: примерно", "Estimated by mileage")} <time dateTime={date}>{formatDateRu(date, new Date().getFullYear())}</time>
     </span>
   );
 }
@@ -73,10 +74,10 @@ export function MaintenanceItemRow({
           <RecordByline author={item.createdBy} />
           <MaintenanceForecastDate date={item.estimatedDueDate} />
           {item.lastAmountKopecks != null ? (
-            <span className="maintenance-meta">В прошлый раз {formatKopecks(item.lastAmountKopecks)}</span>
+            <span className="maintenance-meta">{t("В прошлый раз", "Last time")} {formatKopecks(item.lastAmountKopecks)}</span>
           ) : null}
           {item.expectedAmountKopecks != null ? (
-            <span className="maintenance-meta">Ожидается {formatKopecks(item.expectedAmountKopecks)}</span>
+            <span className="maintenance-meta">{t("Ожидается", "Expected")} {formatKopecks(item.expectedAmountKopecks)}</span>
           ) : null}
           {oilProgress && oilHoursConfig ? (
             <OilDualProgressBars item={item} odometerKm={carOdometerKm} config={oilHoursConfig} />
@@ -97,12 +98,12 @@ export function MaintenanceItemRow({
         <div className="maintenance-actions maintenance-row-actions">
           {onComplete ? (
             <button type="button" className="maintenance-action primary" aria-label={`Выполнено: ${item.title}`} onClick={() => onComplete(item)}>
-              Выполнено
+              {t("Выполнено", "Completed")}
             </button>
           ) : null}
           {onPostpone ? (
             <button type="button" className="maintenance-action" aria-label={`Отложить: ${item.title}`} onClick={() => onPostpone(item)}>
-              Отложить
+              {t("Отложить", "Postpone")}
             </button>
           ) : null}
         </div>
@@ -123,7 +124,7 @@ export function MaintenanceOdometer({
 
   return (
     <div className="maintenance-row-text">
-      <span className="maintenance-row-title tnum">{odometerKm ? formatOdometerKm(odometerKm) : "Пробег не указан"}</span>
+      <span className="maintenance-row-title tnum">{odometerKm ? formatOdometerKm(odometerKm) : t("Пробег не указан", "Mileage unknown")}</span>
       {odometerUpdatedAt ? (
         <span className={`maintenance-meta${isStale ? " is-stale" : ""}`}>
           {isStale

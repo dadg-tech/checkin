@@ -1,15 +1,20 @@
-# Куда развиваем Чек-ин
+# Check-in roadmap
 
-Продакшен работает на одном VPS с автодеплоем из `main` и ежедневными зашифрованными бэкапами; `dev` публикует предпросмотр фронтенда на Sites. Базовый сценарий — записать расход через Telegram или гараж, проверить сумму, импортировать историю из CSV или банковской выписки и видеть итог за месяц.
+[Try the sample garage](https://dadg-tech.github.io/checkin/) · [Discuss a feature](https://github.com/dadg-tech/checkin/discussions) · [First contributions](https://github.com/dadg-tech/checkin/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
-## Ближайшие проверки и шаги
+## Available in 0.2
 
-- **Заказ-наряды и сметы:** проверить, сколько владельцев доводят импорт заказ-наряда до подтверждения работ и возвращаются проверять следующую смету.
-- **BMW Club:** накопить сопоставимые подтверждённые цены по десяти операциям (порог — 10 разных владельцев одной модификации в группе) и данные по узлам на ближайших пробегах перед расширением справочника.
-- **Каталог запчастей:** подбор из карты ТО и личный план покупки уже работают; следующий шаг — подключить разрешённый источник каталога с проверяемой совместимостью ([формат и правила](shared/parts-catalog.md)).
-- **Поддержка и пилот в Казани:** завершить проверку живого бота поддержки с двух аккаунтов; запись на СТО готова за флагом конфигурации и ждёт договорённостей с сервисами.
+- Run a single-user garage with a personal key or use Telegram accounts for sharing.
+- Switch the main screens to English. Secondary screens and some server messages still use Russian.
+- Preview CSV and Excel imports, check duplicates and export expenses. Record a manual conversion into rubles.
+- Track fuel use and ownership costs, estimate service dates from mileage and subscribe to calendar reminders.
+- Queue supported entries offline. Reconnect to synchronize and browse the full history.
 
-## Идеи на потом
+## Next candidates
 
-- Отдельное разрешение `bank_notice` для автоматического импорта уведомлений о покупках с очисткой реквизитов, баланса и кодов на телефоне.
-- Один показатель с машины (пробег, напряжение аккумулятора или коды ошибок) после проверки конкретной модели — с указанием источника и времени.
+1. Complete English coverage, starting with calendar reminders and import errors.
+2. Compare spending across currencies with a separate base currency per garage. Existing data must retain its original meaning.
+3. Extend offline history with device-specific retention controls and test shared-device sign-out.
+4. Explore optional browser notifications for installations without Telegram.
+
+These are proposals. Share examples using fictional vehicle data and omit registration numbers, access keys and private links.

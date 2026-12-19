@@ -41,6 +41,7 @@ var (
 
 type Config struct {
 	OwnerTelegramID int64
+	LocalLoginKey   string
 	DevBypass       bool
 	CookieSecure    bool
 	Issuer          string
@@ -55,6 +56,7 @@ type Config struct {
 }
 
 type Modes struct {
+	LocalKey        bool `json:"localKey,omitempty"`
 	TelegramOIDC    bool `json:"telegramOidc"`
 	TelegramMiniApp bool `json:"telegramMiniApp"`
 	DevBypass       bool `json:"devBypass"`
@@ -146,6 +148,7 @@ func (s *Service) DevEnabled() bool {
 
 func (s *Service) modes() Modes {
 	return Modes{
+		LocalKey:        s.LocalEnabled(),
 		TelegramOIDC:    s.config.ClientID != "" && s.config.ClientSecret != "" && s.config.RedirectURL != "",
 		TelegramMiniApp: s.config.BotToken != "",
 		DevBypass:       s.config.DevBypass,
@@ -203,6 +206,31 @@ func (s *Service) botUsername() string {
 	return s.config.Invitations.Username()
 }
 
+// LocalAccountID is outside Telegram's 52-bit ID range but exact in JavaScript.
+// The existing store requires a positive external ID for every account.
+const LocalAccountID int64 = 1<<53 - 1
+
+func (s *Service) LocalEnabled() bool { return s.config.LocalLoginKey != "" }
+
+func (s *Service) localFingerprint() string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(s.config.LocalLoginKey)))
+}
+
+func (s *Service) LocalLogin(ctx context.Context, key string) error {
+	if !s.LocalEnabled() || subtle.ConstantTimeCompare([]byte(s.config.LocalLoginKey), []byte(key)) != 1 {
+		return ErrInvalidLogin
+	}
+	user, err := s.garage.EnsureUserWithDefaultCar(ctx, LocalAccountID, "")
+	if err != nil {
+		return err
+	}
+	if err := s.setUser(ctx, user.ID, ""); err != nil {
+		return err
+	}
+	s.Sessions.Put(ctx, "auth.local", s.localFingerprint())
+	return nil
+}
+
 func (s *Service) DevLogin(ctx context.Context, telegramID int64, name string) error {
 	if !s.DevEnabled() {
 		return ErrUnavailable
@@ -231,6 +259,9 @@ func telegramAvatarURL(raw string) string {
 }
 
 func (s *Service) login(ctx context.Context, telegramID int64, name, avatarURL string, transfer bool) error {
+	if telegramID == LocalAccountID {
+		return ErrInvalidLogin
+	}
 	var user domain.User
 	var err error
 	switch {

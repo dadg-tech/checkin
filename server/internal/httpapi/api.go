@@ -216,6 +216,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/auth/telegram/login", route{"GET", a.telegramLogin})
 	register(mux, prefix+"/auth/telegram/callback", route{"GET", a.telegramCallback})
 	register(mux, prefix+"/auth/telegram/miniapp", route{"POST", a.telegramMiniApp})
+	register(mux, prefix+"/auth/local-login", route{"POST", a.localLogin})
 	register(mux, prefix+"/auth/dev-login", route{"POST", a.devLogin})
 	register(mux, prefix+"/auth/logout", route{"POST", a.logout})
 	register(mux, prefix+"/auth/logout-all", route{"POST", a.logoutAll})
@@ -426,6 +427,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	}))
 
 	webPolicy := frontendPolicy(config.AssetsBaseURL)
+	if authService.LocalEnabled() {
+		// Keep third-party scripts off the local credential screen.
+		webPolicy = strings.Replace(webPolicy, " https://telegram.org;", ";", 1)
+	}
 	return a.withObservability(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		publicSto := strings.HasPrefix(r.URL.Path, "/sto/") || r.URL.Path == prefix+"/sto-share" || strings.HasPrefix(r.URL.Path, prefix+"/sto-share/media/")
@@ -565,6 +570,29 @@ func (a *API) session(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, response)
 }
 
+func (a *API) localLogin(w http.ResponseWriter, r *http.Request) {
+	if !a.auth.LocalEnabled() {
+		sendError(w, http.StatusNotFound, "not_found", "Маршрут не найден.", "")
+		return
+	}
+	var input struct {
+		Key string `json:"key"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1024)
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.auth.LocalLogin(r.Context(), input.Key); err != nil {
+		if errors.Is(err, auth.ErrInvalidLogin) {
+			sendError(w, http.StatusUnauthorized, "invalid_login", "Неверный ключ входа.", "")
+		} else {
+			internalError(w, r, err)
+		}
+		return
+	}
+	a.session(w, r)
+}
+
 func (a *API) devLogin(w http.ResponseWriter, r *http.Request) {
 	if !a.auth.DevEnabled() {
 		sendError(w, http.StatusNotFound, "not_found", "Маршрут не найден.", "")
@@ -619,6 +647,10 @@ func (a *API) allowRequest(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	if needsFreshLogin(r) && !a.auth.Fresh(r.Context()) {
+		if a.auth.LocalEnabled() {
+			sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново с помощью ключа.", "")
+			return false
+		}
 		sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново через Telegram. В мини-приложении закройте окно и откройте его из меню бота.", "")
 		return false
 	}

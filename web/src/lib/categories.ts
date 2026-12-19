@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { ExpenseCategory } from "@shared/types";
 
 interface CategoryMeta {
@@ -9,47 +10,47 @@ interface CategoryMeta {
 
 const OTHER_CATEGORY: CategoryMeta = {
   id: "other",
-  label: "Прочее",
-  commentPlaceholder: "Омывайка, щётки, трасса",
-  templateNamePlaceholder: "Незамерзайка",
+  label: t("Прочее", "Other"),
+  commentPlaceholder: t("Омывайка, щётки, трасса", "Washer fluid, wipers, tolls"),
+  templateNamePlaceholder: t("Незамерзайка", "Winter fluid"),
 };
 
 export const CATEGORIES: readonly CategoryMeta[] = [
   {
     id: "fuel",
-    label: "Топливо",
-    commentPlaceholder: "АЗС, марка топлива",
-    templateNamePlaceholder: "АЗС Лукойл 95",
+    label: t("Топливо", "Fuel"),
+    commentPlaceholder: t("АЗС, марка топлива", "Station, fuel grade"),
+    templateNamePlaceholder: t("АЗС Лукойл 95", "Regular gasoline"),
   },
   {
     id: "service",
-    label: "ТО и ремонт",
-    commentPlaceholder: "СТО, работы, запчасти",
-    templateNamePlaceholder: "Замена масла",
+    label: t("ТО и ремонт", "Service and repairs"),
+    commentPlaceholder: t("СТО, работы, запчасти", "Workshop, labor, parts"),
+    templateNamePlaceholder: t("Замена масла", "Oil change"),
   },
   {
     id: "wash",
-    label: "Мойка",
-    commentPlaceholder: "Кузов, салон, коврики",
-    templateNamePlaceholder: "Комплексная мойка",
+    label: t("Мойка", "Car wash"),
+    commentPlaceholder: t("Кузов, салон, коврики", "Body, interior, mats"),
+    templateNamePlaceholder: t("Комплексная мойка", "Full wash"),
   },
   {
     id: "parking",
-    label: "Парковка",
-    commentPlaceholder: "Адрес, паркинг, тариф",
-    templateNamePlaceholder: "Парковка у дома",
+    label: t("Парковка", "Parking"),
+    commentPlaceholder: t("Адрес, паркинг, тариф", "Address, garage, rate"),
+    templateNamePlaceholder: t("Парковка у дома", "Home parking"),
   },
   {
     id: "insurance",
-    label: "Документы",
-    commentPlaceholder: "ОСАГО, налог, пошлина",
-    templateNamePlaceholder: "Полис ОСАГО",
+    label: t("Документы", "Documents"),
+    commentPlaceholder: t("ОСАГО, налог, пошлина", "Insurance, tax, fees"),
+    templateNamePlaceholder: t("Полис ОСАГО", "Insurance policy"),
   },
   {
     id: "tires",
-    label: "Шины",
-    commentPlaceholder: "Комплект, шиномонтаж, хранение",
-    templateNamePlaceholder: "Комплект зимних шин",
+    label: t("Шины", "Tires"),
+    commentPlaceholder: t("Комплект, шиномонтаж, хранение", "Set, fitting, storage"),
+    templateNamePlaceholder: t("Комплект зимних шин", "Winter tires"),
   },
   OTHER_CATEGORY,
 ] as const;

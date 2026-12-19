@@ -264,6 +264,7 @@ export interface SessionResponse {
     telegramOidc: boolean;
     telegramMiniApp: boolean;
     devBypass: boolean;
+    localKey?: boolean;
     invitations?: boolean;
   };
   access?: SessionAccess;

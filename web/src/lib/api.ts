@@ -558,6 +558,15 @@ export const api = {
     });
   },
 
+  localLogin(key: string): Promise<SessionResponse> {
+    return request<SessionResponse>("/api/v1/auth/local-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ key }),
+      skipAuthRedirect: true,
+    });
+  },
+
   devLogin(): Promise<SessionResponse> {
     return request<SessionResponse>("/api/v1/auth/dev-login", {
       method: "POST",

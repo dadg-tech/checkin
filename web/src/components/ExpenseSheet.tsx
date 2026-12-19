@@ -1,3 +1,5 @@
+import { ExchangeAmount } from "./ExchangeAmount.tsx";
+import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelCompletion, FuelStats, RetentionDraftEvent } from "@shared/types";
@@ -267,7 +269,7 @@ export function ExpenseSheet({
       idempotencyKey: entry.idempotencyKey,
       resume: {
         draft: restoreFields(entry), stored: entry, file: null, status: { kind: "idle" },
-        retryError: entry.status === "retry" ? "Нет подтверждения от сервера. Повторите отправку — дубль не создастся." : undefined,
+        retryError: entry.status === "retry" ? t("Нет подтверждения от сервера. Повторите отправку — дубль не создастся.", "No server confirmation. Retry without creating a duplicate.") : undefined,
       },
     });
   }
@@ -444,7 +446,7 @@ export function ExpenseSheet({
     return (
       <span id={`${fieldIds[field]}-error`} className="expense-field-error" role="alert">
         {field === "amount" && !priceDriven
-          ? "Сумма от 0,01 до 100 000 000 ₽. После запятой до двух знаков."
+          ? t("Сумма от 0,01 до 100 000 000 ₽. После запятой до двух знаков.", "Enter ₽0.01 to ₽100,000,000 with up to two decimal places.")
           : issue.error}
       </span>
     );
@@ -517,7 +519,7 @@ export function ExpenseSheet({
           trackDraft("expense_save_failed");
           telegramHaptic("error");
           setCanRetry(false);
-          setErrorText("Обработка чека, QR и разделение покупок требуют подключения к интернету. Файл остался в форме — отправьте, когда появится связь.");
+          setErrorText(t("Обработка чека, QR и разделение покупок требуют подключения к интернету. Файл остался в форме — отправьте, когда появится связь.", "Receipt processing, QR codes and splits need internet access. Your file is still here. Send it once you reconnect."));
           return;
         }
         session?.sending({ ...draft, source });
@@ -584,11 +586,11 @@ export function ExpenseSheet({
         connectionErr
           ? sheetState.mode === "add"
             ? offlineNow
-              ? "Нет сети. Как только появится подключение, повторите отправку — дубль не создастся."
-              : "Нет связи с сервером. Повторите отправку — дубль не создастся."
+              ? t("Нет сети. Как только появится подключение, повторите отправку — дубль не создастся.", "Offline. Retry when connected. This will not create a duplicate.")
+              : t("Нет связи с сервером. Повторите отправку — дубль не создастся.", "Server unavailable. Retry without creating a duplicate.")
             : offlineNow
-              ? "Нет сети. Как только появится подключение, повторите сохранение."
-              : "Нет связи с сервером. Проверьте подключение и повторите."
+              ? t("Нет сети. Как только появится подключение, повторите сохранение.", "Offline. Save again when connected.")
+              : t("Нет связи с сервером. Проверьте подключение и повторите.", "Server unavailable. Check the connection and retry.")
           : getErrorMessage(err),
       );
     } finally {
@@ -635,7 +637,7 @@ export function ExpenseSheet({
       });
       setTemplateKey(null);
       setTemplateName("");
-      onNotify?.(`Шаблон «${created.name}» сохранён`);
+      onNotify?.(`${t("Шаблон", "Template")} «${created.name}» ${t("сохранён", "saved")}`);
     } catch (err) {
       setTemplateError(getErrorMessage(err));
     }
@@ -653,7 +655,7 @@ export function ExpenseSheet({
           setBankMatches([...new Map(matches.map((e) => [e.expenseId, e])).values()]);
         } catch {
           if (signal.aborted) return;
-          onNotify?.("Не удалось сверить чек с расходами. Проверьте, нет ли дубля.");
+          onNotify?.(t("Не удалось сверить чек с расходами. Проверьте, нет ли дубля.", "Could not match receipt to expenses. Check for duplicates."));
         }
       }
       setDraft((current) => {
@@ -713,7 +715,7 @@ export function ExpenseSheet({
     }
   }
 
-  const title = lockedRecord ? "Просмотр расхода" : isEdit ? "Редактировать запись" : "Новый расход";
+  const title = lockedRecord ? t("Просмотр расхода", "View expense") : isEdit ? t("Редактировать запись", "Edit record") : t("Новый расход", "New expense");
   const selectedCategory = getCategoryMeta(draft.category);
   const today = todayIso();
   const yesterday = yesterdayIso();
@@ -764,15 +766,15 @@ export function ExpenseSheet({
 
   const odometer = showDetails && (
     <div className="form-cell">
-      <label htmlFor={fieldIds.odometer}>Пробег, км</label>
+      <label htmlFor={fieldIds.odometer}>{t("Пробег, км", "Mileage, km")}</label>
       <input
         {...fieldProps("odometer", "comment")}
         type="text"
         inputMode="numeric"
         enterKeyHint="next"
         autoComplete="off"
-        placeholder={completion ? (completion.missing === "liters" ? "необязательно" : "Введите пробег")
-          : carOdometerKm > 0 ? String(carOdometerKm) : "необязательно"}
+        placeholder={completion ? (completion.missing === "liters" ? t("необязательно", "optional") : t("Введите пробег", "Enter mileage"))
+          : carOdometerKm > 0 ? String(carOdometerKm) : t("необязательно", "optional")}
         value={draft.odometerInput}
         onChange={(e) => {
           setDraft((prev) => ({ ...prev, odometerInput: e.target.value }));
@@ -788,7 +790,7 @@ export function ExpenseSheet({
     <div className="form-group template-save-panel">
       <div className="template-save-head">
         <label htmlFor="expense-template-name" className="template-save-label">
-          Сохранить как шаблон
+          {t("Сохранить как шаблон", "Save as template")}
         </label>
         <button
           type="button"
@@ -799,7 +801,7 @@ export function ExpenseSheet({
             setTemplateError(null);
           }}
         >
-          Отмена
+          {t("Отмена", "Cancel")}
         </button>
       </div>
       <div className="odo-inline-row">
@@ -808,7 +810,7 @@ export function ExpenseSheet({
           id="expense-template-name"
           type="text"
           maxLength={60}
-          placeholder={`Название, напр. ${selectedCategory.templateNamePlaceholder}`}
+          placeholder={`${t("Название, напр.", "Name, e.g.")} ${selectedCategory.templateNamePlaceholder}`}
           value={templateName}
           onChange={(e) => {
             setTemplateName(e.target.value);
@@ -827,7 +829,7 @@ export function ExpenseSheet({
           disabled={createTemplateMutation.isPending || templateName.trim() === ""}
           onClick={() => void handleSaveAsTemplate()}
         >
-          {createTemplateMutation.isPending ? "…" : "Сохранить шаблон"}
+          {createTemplateMutation.isPending ? "…" : t("Сохранить шаблон", "Save template")}
         </button>
       </div>
       {templateError ? (
@@ -851,7 +853,7 @@ export function ExpenseSheet({
           templateNameRef.current?.focus();
         }}
       >
-        <Icon name="bookmark" size={16} /> Сохранить как шаблон
+        <Icon name="bookmark" size={16} /> {t("Сохранить как шаблон", "Save as template")}
       </button>
     </div>
   ));
@@ -872,7 +874,7 @@ export function ExpenseSheet({
           onClick={() => closeDraft()}
           disabled={isBusy}
         >
-          {lockedRecord ? "Закрыть" : "Отмена"}
+          {lockedRecord ? t("Закрыть", "Close") : t("Отмена", "Cancel")}
         </button>
       }
       bottomAction={!lockedRecord && (
@@ -880,7 +882,7 @@ export function ExpenseSheet({
           {carLabel && <div className="expense-car-label" id={carLabelId}>{carLabel}</div>}
           {completion?.reconciled && (
             <div className="expense-car-label" id={warningId}>
-              Сохранение снимет отметку о сверке за {formatMonthRu(completion.date.slice(0, 7)).toLowerCase()}.
+              {t("Сохранение снимет отметку о сверке за", "Saving removes the reconciliation mark for")} {formatMonthRu(completion.date.slice(0, 7)).toLowerCase()}.
             </div>
           )}
           <button
@@ -888,13 +890,13 @@ export function ExpenseSheet({
             form={formId}
             className="sheet-primary-btn expense-save"
             disabled={!canSubmit}
-            aria-label="Сохранить"
+            aria-label={t("Сохранить", "Save")}
             aria-describedby={saveDescription}
             aria-busy={saving}
           >
-            {saving ? "Сохраняем…" : (
+            {saving ? t("Сохраняем…", "Saving…") : (
               <>
-                Сохранить
+                {t("Сохранить", "Save")}
                 {!completion && parsedAmount !== null && <span id={totalId} className="tnum">{formatKopecks(parsedAmount)}</span>}
               </>
             )}
@@ -908,7 +910,7 @@ export function ExpenseSheet({
             <span>{errorText}</span>
             {canRetry && (
               <button type="button" className="sheet-retry-btn" disabled={isBusy} onClick={() => void submitDraft()}>
-                Повторить
+                {t("Повторить", "Retry")}
               </button>
             )}
           </div>
@@ -921,7 +923,7 @@ export function ExpenseSheet({
           {isAdd && (
             <div className="expense-capture" data-expanded={captureExpanded || undefined}>
               <ReceiptFilePicker
-                label="Чек или смета"
+                label={t("Чек или смета", "Receipt or estimate")}
                 receipt={receipt}
                 disabled={isBusy}
                 reviewCategory
@@ -936,25 +938,25 @@ export function ExpenseSheet({
 
           {activeTemplate ? (
             <div className="template-preview-banner" role="status">
-              Шаблон «{activeTemplate.name}»
+              {t("Шаблон «", "Template «")}{activeTemplate.name}»
             </div>
           ) : null}
 
           {completion ? (
             <div className="form-group">
               <div className="form-cell fuel-payment">
-                <span>Заправка <time dateTime={completion.date}>{formatFullDateRu(completion.date)}</time></span>
+                <span>{t("Заправка", "Fill up")} <time dateTime={completion.date}>{formatFullDateRu(completion.date)}</time></span>
                 <strong className="tnum">{formatKopecks(completion.amountKopecks)}</strong>
               </div>
             </div>
           ) : (
             <div className="amount-field">
               <label className="amount-hero" htmlFor={fieldIds.amount}>
-                <span>Сумма</span>
+                <span>{t("Сумма", "Amount")}</span>
                 <span className="amount-hero-value">
                   {isAdd && <span className="amount-hero-sizing" aria-hidden="true">{amountInput || "0"}</span>}
                   {amountRecognized && (
-                    <span className="recognized-check" role="img" aria-label="Сумма из чека">
+                    <span className="recognized-check" role="img" aria-label={t("Сумма из чека", "Receipt total")}>
                       <Icon name="check" size={16} />
                     </span>
                   )}
@@ -962,7 +964,7 @@ export function ExpenseSheet({
                     ref={amountInputRef}
                     {...fieldProps("amount")}
                     required
-                    aria-label={`Сумма в рублях (${selectedCategory.label})`}
+                    aria-label={`${t("Сумма в рублях", "Amount in rubles")} (${selectedCategory.label})`}
                     className="amount-hero-input"
                     data-size={amountInput.length >= 10 ? "long" : amountInput.length >= 8 ? "medium" : undefined}
                     type="text"
@@ -991,25 +993,25 @@ export function ExpenseSheet({
                 if (removeExpenseDraft(entry)) {
                   carApi.recordRetentionEvent({ event: "expense_cancelled", draftId: entry.idempotencyKey });
                 } else {
-                  setErrorText("Не удалось удалить черновик с устройства.");
+                  setErrorText(t("Не удалось удалить черновик с устройства.", "Could not remove draft from this device."));
                 }
               }} />
           )}
           {sheetState?.mode === "add" && local.failed && (
-            <div className="sheet-section-note" role="status">Не удалось сохранить черновик на устройстве.</div>
+            <div className="sheet-section-note" role="status">{t("Не удалось сохранить черновик на устройстве.", "Could not save draft on this device.")}</div>
           )}
 
           {showDetails && draft.category === "fuel" && (
             <div className="form-group expense-details expense-readings">
               <div className="form-cell">
-                <label htmlFor={fieldIds.liters}>Литры</label>
+                <label htmlFor={fieldIds.liters}>{t("Литры", "Liters")}</label>
                 <input
                   {...fieldProps("liters", completion ? "odometer" : "fuelPrice")}
                   type="text"
                   inputMode="decimal"
                   enterKeyHint="next"
                   autoComplete="off"
-                  placeholder={completion && completion.missing !== "odometer" ? "Введите объём" : "необязательно"}
+                  placeholder={completion && completion.missing !== "odometer" ? t("Введите объём", "Enter volume") : t("необязательно", "optional")}
                   value={draft.litersInput}
                   onChange={(e) => {
                     setDraft((prev) => ({ ...prev, litersInput: e.target.value }));
@@ -1021,7 +1023,7 @@ export function ExpenseSheet({
               </div>
               {completion && odometer}
               <div className="form-cell">
-                <label htmlFor={fieldIds.fuelPrice}>Цена, ₽/л</label>
+                <label htmlFor={fieldIds.fuelPrice}>{t("Цена, ₽/л", "Price, ₽/L")}</label>
                 <input
                   {...fieldProps("fuelPrice", completion ? undefined : "odometer")}
                   tabIndex={completion ? -1 : undefined}
@@ -1030,7 +1032,7 @@ export function ExpenseSheet({
                   inputMode="decimal"
                   enterKeyHint="next"
                   autoComplete="off"
-                  placeholder={completion ? "—" : "необязательно"}
+                  placeholder={completion ? "—" : t("необязательно", "optional")}
                   value={priceInput}
                   onChange={(e) => {
                     const fuelPriceInput = e.target.value;
@@ -1049,29 +1051,29 @@ export function ExpenseSheet({
             <div className="expense-fuel-insight" role="status">
               {fuelInsight.estimatedRangeKm !== null ? (
                 <p className="expense-fuel-insight__range">
-                  Запас хода ≈ {formatOdometerKm(fuelInsight.estimatedRangeKm)}
+                  {t("Запас хода ≈", "Range ≈")} {formatOdometerKm(fuelInsight.estimatedRangeKm)}
                 </p>
               ) : fuelInsight.filledRangeKm !== null && parsedDraftLiters !== null ? (
                 <p className="expense-fuel-insight__range">
-                  На этих {String(parsedDraftLiters).replace(".", ",")} л ≈ {formatOdometerKm(fuelInsight.filledRangeKm)}
+                  {t("На этих", "With")} {String(parsedDraftLiters).replace(".", ",")} {t("л ≈", "L ≈")} {formatOdometerKm(fuelInsight.filledRangeKm)}
                 </p>
               ) : null}
               {fuelInsight.anomalyPercent !== null && (
                 <p className="expense-fuel-insight__anomaly">
-                  Расход вырос на +{fuelInsight.anomalyPercent}% от нормы за 90 дн.
+                  {t("Расход вырос на +", "Consumption up +")}{fuelInsight.anomalyPercent}{t("% от нормы за 90 дн.", "% vs 90-day average")}
                 </p>
               )}
             </div>
           )}
 
           {completion?.afterKm !== undefined && (
-            <div className="maintenance-note">Предыдущий полный бак · {formatOdometerKm(completion.afterKm)}</div>
+            <div className="maintenance-note">{t("Предыдущий полный бак ·", "Previous full tank ·")} {formatOdometerKm(completion.afterKm)}</div>
           )}
           {completion?.beforeKm !== undefined && (
-            <div className="maintenance-note">Следующий полный бак · {formatOdometerKm(completion.beforeKm)}</div>
+            <div className="maintenance-note">{t("Следующий полный бак ·", "Next full tank ·")} {formatOdometerKm(completion.beforeKm)}</div>
           )}
           {!completion && (
-            <div className="cat-pills" role="group" aria-label="Категория расхода">
+            <div className="cat-pills" role="group" aria-label={t("Категория расхода", "Expense category")}>
               {CATEGORIES.map((category) => (
                 <button
                   key={category.id}
@@ -1108,9 +1110,9 @@ export function ExpenseSheet({
                 setPaused(null);
               }}>
                 <Icon name="history" size={18} />
-                <span>Вернуть черновик · {getCategoryMeta(paused.category).label}</span>
+                <span>{t("Вернуть черновик ·", "Restore draft ·")} {getCategoryMeta(paused.category).label}</span>
               </button>
-              <button type="button" aria-label="Удалить черновик" onClick={() => setPaused(null)}>
+              <button type="button" aria-label={t("Удалить черновик", "Delete draft")} onClick={() => setPaused(null)}>
                 <Icon name="close" size={18} />
               </button>
             </div>
@@ -1119,10 +1121,10 @@ export function ExpenseSheet({
           <div className="form-group expense-details">
             {!completion && (
               <div className="form-cell date-cell">
-                <label htmlFor={fieldIds.date}>Дата</label>
+                <label htmlFor={fieldIds.date}>{t("Дата", "Date")}</label>
                 <div className="date-cell-controls">
-                  <div className="date-quick-chips" role="group" aria-label="Быстрый выбор даты">
-                    {([[today, "Сегодня"], [yesterday, "Вчера"]] as const).map(([date, label]) => (
+                  <div className="date-quick-chips" role="group" aria-label={t("Быстрый выбор даты", "Quick date selection")}>
+                    {([[today, t("Сегодня", "Today")], [yesterday, t("Вчера", "Yesterday")]] as const).map(([date, label]) => (
                       <button
                         key={label}
                         type="button"
@@ -1145,7 +1147,7 @@ export function ExpenseSheet({
                     required
                     type="date"
                     value={draft.date}
-                    aria-label="Дата расхода"
+                    aria-label={t("Дата расхода", "Expense date")}
                     onChange={(e) => {
                       setDraft((prev) => ({ ...prev, date: e.target.value }));
                       setErrorText(null);
@@ -1162,7 +1164,7 @@ export function ExpenseSheet({
                 {draft.category === "fuel" ? (
                   <>
                     <label className="form-cell fuel-flag">
-                      <span>Полный бак</span>
+                      <span>{t("Полный бак", "Full tank")}</span>
                       <input
                         type="checkbox"
                         disabled={lockedRecord}
@@ -1171,7 +1173,7 @@ export function ExpenseSheet({
                       />
                     </label>
                     <label className="form-cell fuel-flag">
-                      <span>Предыдущая заправка пропущена</span>
+                      <span>{t("Предыдущая заправка пропущена", "Missed previous fill-up")}</span>
                       <input
                         type="checkbox"
                         disabled={lockedRecord}
@@ -1182,8 +1184,15 @@ export function ExpenseSheet({
                   </>
                 ) : odometer}
 
+                {isAdd && !completion && (
+                  <ExchangeAmount key={sheetState.idempotencyKey} comment={draft.comment} apply={(amountInput, comment) => {
+                    setDraft(prev => ({ ...prev, amountInput, comment, fuelPriceInput: null }));
+                    setErrorText(null);
+                    setCanRetry(false);
+                  }} />
+                )}
                 <div className="form-cell">
-                  <label htmlFor={fieldIds.comment}>Заметка</label>
+                  <label htmlFor={fieldIds.comment}>{t("Заметка", "Note")}</label>
                   <input
                     {...fieldProps("comment")}
                     type="text"
@@ -1209,7 +1218,7 @@ export function ExpenseSheet({
                   document.getElementById(draft.category === "fuel" ? fieldIds.liters : fieldIds.odometer)?.focus();
                 }}
               >
-                <span><Icon name="gauge" size={18} />{draft.category === "fuel" ? "Литры, пробег и заметка" : "Пробег и заметка"}</span>
+                <span><Icon name="gauge" size={18} />{draft.category === "fuel" ? t("Литры, пробег и заметка", "Liters, mileage and note") : t("Пробег и заметка", "Mileage and note")}</span>
                 <span className="chevron">
                   <ChevronRightIcon />
                 </span>
@@ -1226,25 +1235,25 @@ export function ExpenseSheet({
                 idempotencyKey: generateIdempotencyKey(),
               }));
             }}>
-              <Icon name="repeat" size={18} /> Повторить расход
+              <Icon name="repeat" size={18} /> {t("Повторить расход", "Repeat expense")}
             </button>
           )}
 
           {sheetState?.mode === "edit" && sheetState.expense.category === "service" && (
             matchesExpense(draft, sheetState.expense)
               ? <button type="button" className="disclosure-btn" onClick={() => onVisit(sheetState.expense)}>
-                <span><Icon name="checklist" size={18} />Заказ-наряд и работы</span>
+                <span><Icon name="checklist" size={18} />{t("Заказ-наряд и работы", "Work order and service")}</span>
                 <span className="chevron"><ChevronRightIcon /></span>
               </button>
-              : <p className="maintenance-note">Сохраните изменения, чтобы перейти к заказ-наряду.</p>
+              : <p className="maintenance-note">{t("Сохраните изменения, чтобы перейти к заказ-наряду.", "Save changes to open the work order.")}</p>
           )}
 
           {sheetState?.mode === "edit" && ((sheetState.expense.lineItems?.length ?? 0) > 0 || sheetState.expense.isRefund) ? (
             <div className="form-group expense-details">
               {sheetState.expense.isRefund && (
                 <div className="form-cell">
-                  <span>Возврат{sheetState.expense.refundOfExpenseId ? ` к расходу №${sheetState.expense.refundOfExpenseId}` : ""}</span>
-                  <strong>{sheetState.expense.refundReason || "Причина не указана"}</strong>
+                  <span>{t("Возврат", "Refund")}{sheetState.expense.refundOfExpenseId ? ` к расходу №${sheetState.expense.refundOfExpenseId}` : ""}</span>
+                  <strong>{sheetState.expense.refundReason || t("Причина не указана", "No reason provided")}</strong>
                 </div>
               )}
               {(sheetState.expense.lineItems ?? []).map((item, index) => (
@@ -1259,8 +1268,8 @@ export function ExpenseSheet({
           {sheetState?.mode === "edit" && !completion ? (
             <AttachmentSection
               target={{ expenseId: sheetState.expense.id }}
-              label="Чеки и заказ-наряды"
-              comparison={{ title: sheetState.expense.comment || "Расход", date: sheetState.expense.date }}
+              label={t("Чеки и заказ-наряды", "Receipts and work orders")}
+              comparison={{ title: sheetState.expense.comment || t("Расход", "Expense"), date: sheetState.expense.date }}
               onNotify={onNotify}
             />
           ) : null}
@@ -1291,7 +1300,7 @@ export function ExpenseSheet({
                 disabled={isBusy}
                 onClick={confirmAnomalyAndSave}
               >
-                Всё верно, сохранить
+                {t("Всё верно, сохранить", "Confirm and save")}
               </button>
               <button
                 type="button"
@@ -1299,7 +1308,7 @@ export function ExpenseSheet({
                 disabled={isBusy}
                 onClick={dismissAnomaly}
               >
-                Исправить
+                {t("Исправить", "Correct")}
               </button>
             </div>
           </div>
@@ -1307,18 +1316,18 @@ export function ExpenseSheet({
 
         {isEdit && !lockedRecord && !completion && (confirmDelete ? (
           <div className="form-group maintenance-confirm">
-            <p>Удалить запись? Её гарантии и файлы нельзя будет восстановить.
-              {sheetState?.mode === "edit" && sheetState.expense.category === "service" && " Сверка заказ-наряда тоже удалится."}</p>
+            <p>{t("Удалить запись? Её гарантии и файлы нельзя будет восстановить.", "Delete record? Warranties and files cannot be restored.")}
+              {sheetState?.mode === "edit" && sheetState.expense.category === "service" && t("Сверка заказ-наряда тоже удалится.", "This also deletes the work order match.")}</p>
             <div className="maintenance-actions">
-              <button type="button" className="maintenance-action" disabled={isBusy} onClick={() => setConfirmDelete(false)}>Отмена</button>
+              <button type="button" className="maintenance-action" disabled={isBusy} onClick={() => setConfirmDelete(false)}>{t("Отмена", "Cancel")}</button>
               <button type="button" className="maintenance-action danger" disabled={isBusy} onClick={() => void handleDelete()}>
-                {deleteMutation.isPending ? "Удаляем…" : "Да, удалить"}
+                {deleteMutation.isPending ? t("Удаляем…", "Deleting…") : t("Да, удалить", "Yes, delete")}
               </button>
             </div>
           </div>
         ) : (
           <button type="button" className="destructive-cell" disabled={isBusy} onClick={() => setConfirmDelete(true)}>
-            Удалить запись
+            {t("Удалить запись", "Delete record")}
           </button>
         ))}
 
