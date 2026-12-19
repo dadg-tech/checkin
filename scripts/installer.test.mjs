@@ -53,7 +53,8 @@ test("unsupported platforms and unusable authentication fail before launch", t =
   const { run, envFile, started } = fixture(t);
   writeFileSync(envFile, "");
   const local = { LOCAL_LOGIN_KEY: randomBytes(32).toString("hex") };
-  for (const config of [{}, { LOCAL_LOGIN_KEY: "short" }, { ...local, COOKIE_SECURE: "0" },
+  for (const config of [{ ...local, COOKIE_SECURE: "TrUe" },
+    { OWNER_TELEGRAM_ID: "1", TELEGRAM_BOT_TOKEN: "stub", COOKIE_SECURE: "TrUe" }, {}, { LOCAL_LOGIN_KEY: "short" }, { ...local, COOKIE_SECURE: "0" },
     { ...local, OWNER_TELEGRAM_ID: "1" }, { TELEGRAM_BOT_TOKEN: "stub" }]) {
     const result = run(config);
     assert.notEqual(result.status, 0);

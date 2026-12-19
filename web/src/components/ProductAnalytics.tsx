@@ -201,8 +201,8 @@ function AnalyticsReport({ data, fetching }: { data: ProductAnalyticsResponse; f
       <h3>Воронка использования</h3>
       {data.activationWithinFiveMinutes && data.segment !== "returning" && (
         <p className="analytics-note">
-          Полезное действие за первые 5 минут после регистрации: <strong>{percent(data.activationWithinFiveMinutes.rate)}</strong>
-          {" · "}{number.format(data.activationWithinFiveMinutes.activatedUsers)} из {number.format(data.activationWithinFiveMinutes.eligibleUsers)} новых участников с полными пятью минутами наблюдения.
+          Полезное действие за первые 5 минут после создания аккаунта: <strong>{percent(data.activationWithinFiveMinutes.rate)}</strong>
+          {" · "}{number.format(data.activationWithinFiveMinutes.activatedUsers)} из {number.format(data.activationWithinFiveMinutes.eligibleUsers)} новых участников с полными пятью минутами наблюдения. Для заранее созданных аккаунтов отсчёт начинается до первого входа.
         </p>
       )}
       <p className="analytics-note">Участники выбранной группы → полезное действие → действие в другой день. Действия считаются внутри периода.</p>

@@ -159,10 +159,16 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
   UserProfileProps & { onOpenClub?: () => void }) {
   const update = useUpdateNotificationsMutation(user.id);
   const logout = useLogoutMutation(onLoggedOut);
-  const { counts } = useOfflineQueue();
+  const { hasUnsent } = useOfflineQueue();
+  const [checking, setChecking] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState<"here" | "all" | null>(null);
-  function requestLogout(scope: "here" | "all") {
-    if (counts.pending || counts.failed) setConfirmLogout(scope);
+  async function requestLogout(scope: "here" | "all") {
+    if (checking || logout.isPending) return;
+    setChecking(true);
+    // Another tab may have queued writes without a BroadcastChannel notification.
+    const needsConfirmation = await hasUnsent().catch(() => true);
+    setChecking(false);
+    if (needsConfirmation) setConfirmLogout(scope);
     else logout.mutate(scope === "all" ? "all" : undefined);
   }
   const readOnly = accountReadOnly(access);
@@ -350,7 +356,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
           <button
             type="button"
             className="destructive-cell"
-            disabled={logout.isPending}
+            disabled={checking || logout.isPending}
             onClick={() => requestLogout("here")}
           >
             {logout.isPending ? t("Выходим…", "Signing out…") : t("Выйти", "Sign out")}
@@ -358,7 +364,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
           <button
             type="button"
             className="destructive-cell"
-            disabled={logout.isPending}
+            disabled={checking || logout.isPending}
             onClick={() => requestLogout("all")}
           >
             {t("Выйти на всех устройствах", "Sign out everywhere")}

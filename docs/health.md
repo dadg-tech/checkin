@@ -9,7 +9,7 @@ Run these checks on the Docker host, from the directory where you installed Chec
 ./scripts/health.sh
 ```
 
-The first command validates the configuration and shows the expected volume before startup. The second checks the running image, restart count, HTTP endpoint, database file, directory permissions, available storage and deletion registry. A successful HTTP response alone cannot prove your data is recoverable.
+The first command validates the configuration and shows the expected volume before startup. The second checks the running image, restart count, HTTP endpoint, SQLite readiness, database file, directory permissions, available storage and deletion registry. A successful HTTP response alone cannot prove your data is recoverable.
 
 ## Test an encrypted backup
 

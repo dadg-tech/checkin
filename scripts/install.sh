@@ -65,9 +65,13 @@ if ! docker compose -f docker-compose.yml config --format json 2>/dev/null | jq 
   ([$e.TELEGRAM_OIDC_CLIENT_ID, $e.TELEGRAM_OIDC_CLIENT_SECRET, $e.TELEGRAM_OIDC_REDIRECT_URL]
     | map(select(. != null and . != "")) | length) as $oidc |
   .volumes.garage.name as $volume |
-  (if ($e.LOCAL_LOGIN_KEY // "") != "" then
+  ($e.COOKIE_SECURE // "") as $cookie |
+  (["", "1", "t", "T", "true", "True", "TRUE"] | index($cookie)) as $secure |
+  (if ($secure == null and (["0", "f", "F", "false", "False", "FALSE"] | index($cookie)) == null) then
+    error("Invalid COOKIE_SECURE boolean.")
+  elif ($e.LOCAL_LOGIN_KEY // "") != "" then
     if (($e.LOCAL_LOGIN_KEY | test("^[0-9a-fA-F]{64}$")) and
-        (["", "1", "true", "t"] | index(($e.COOKIE_SECURE // "" | ascii_downcase))) and
+        $secure != null and
         $oidc == 0 and ($e.TELEGRAM_BOT_TOKEN // "") == "" and
         ($e.OWNER_TELEGRAM_ID // "") == "" and ($e.WHITELIST_TELEGRAM_IDS // "") == "")
     then "personal key"

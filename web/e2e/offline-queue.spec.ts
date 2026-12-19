@@ -212,6 +212,11 @@ test("потерянный ответ не дублирует запись: оч
 
 test("ошибка сервера показывает статус «Не отправлено» с повтором и удалением без записи", async ({ page, context }) => {
   const { path } = await openGarage(page, 742620000);
+  const other = await context.newPage();
+  await other.addInitScript(() => { Reflect.deleteProperty(window, "BroadcastChannel"); });
+  await other.route("https://telegram.org/**", route => route.abort());
+  await other.goto("/");
+  const otherProfile = await openProfile(other);
   await goOffline(page, context);
   const quick = page.getByRole("group", { name: "Быстрые действия" });
   await quick.getByRole("button", { name: "Мойка" }).click();
@@ -222,6 +227,12 @@ test("ошибка сервера показывает статус «Не от�
   await expect(page.locator(".offline-banner")).toContainText("Ждёт отправки · 1");
 
   const endpoint = `${path}/expenses`;
+  for (const label of ["Выйти", "Выйти на всех устройствах"]) {
+    await otherProfile.getByRole("button", { name: label, exact: true }).click();
+    await expect(otherProfile.getByRole("alert")).toContainText("неотправленные записи");
+    await otherProfile.getByRole("button", { name: "Отменить выход" }).click();
+  }
+  await other.close();
   let rejected = 0;
   await page.route(endpoint, async route => {
     const request = route.request();
@@ -294,4 +305,16 @@ test.describe("офлайн-симптомы с service worker", () => {
   await expect(page.locator(".offline-banner")).toContainText("Заправку, расход, пробег и симптом можно сохранить на устройстве");
   await expect(page.locator(".offline-banner")).not.toContainText("Ждёт отправки");
   });
+});
+
+test("sign-out requires confirmation when the queue cannot be read", async ({ page }) => {
+  await openGarage(page, 742625000);
+  const profile = await openProfile(page);
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.getAll = () => { throw new DOMException("Storage unavailable", "InvalidStateError"); };
+  });
+  await profile.getByRole("button", { name: "Выйти", exact: true }).click();
+  await expect(profile.getByRole("alert")).toContainText("неотправленные записи");
+  await profile.getByRole("button", { name: "Отменить выход" }).click();
+  await expect(profile.getByRole("button", { name: "Выйти", exact: true })).toBeVisible();
 });

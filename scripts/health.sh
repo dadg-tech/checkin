@@ -15,6 +15,8 @@ docker inspect --format 'App: {{.Config.Image}} ({{.State.Status}}), restarts: {
 docker exec "$container" sh -ec '
   curl -fsS --max-time 5 http://127.0.0.1:8080/api/v1/health >/dev/null
   echo "HTTP: reachable"
+  curl -fsS --max-time 5 http://127.0.0.1:8080/api/v1/ready >/dev/null
+  echo "SQLite: ready"
   test -s "$DATA_DIR/checkin.sqlite"
   test -w "$DATA_DIR"
   echo "Database: present, data directory writable"

@@ -10,6 +10,6 @@ The baseline was v0.2.0. All checks used synthetic garages. Production usage and
 | Self-hosting | A healthy container could have no usable sign-in. Earlier recovery CI covered one release and no receipt files. | Check configuration before startup. Verify upgrades and encrypted recovery from 0.1 and 0.2 with an attached receipt. |
 | Internationalization | Calendar controls, reauthentication and several date labels stayed in Russian after switching languages. | Exercise English calendar settings, access errors, link creation and revocation. Preserve Russian defaults. |
 
-Admin analytics use the operator's existing SQLite events. The five-minute clock starts at registration and excludes installation. Personal-key users are non-admin. Empty groups and immature cohorts cannot establish a trend. Compare equivalent registration periods only after the return windows close.
+Admin analytics use the operator's existing SQLite events. The five-minute clock starts at account creation. Startup can provision the Telegram owner and allowlisted accounts before their first visit. This metric does not measure time from first sign-in. Personal-key users are non-admin. Empty groups and immature cohorts cannot establish a trend. Compare equivalent registration periods only after the return windows close.
 
 Remaining work includes regional measurement units, base currencies, localized calendar event content and more complete offline history. See the [roadmap](../ROADMAP.md).
