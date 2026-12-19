@@ -9,7 +9,9 @@ import { formatWrappableKopecks } from "../lib/money.ts";
 import { useImportExpensesCsvMutation } from "../lib/queries.ts";
 import { recordCount } from "../lib/service-map.ts";
 import { getTelegramWebApp, isTelegramMiniApp, syncTelegramBackButton } from "../lib/telegram.ts";
-import { CsvPreview } from "./CsvPreview.tsx";
+import { VehicleMigration, sources } from "./VehicleMigration.tsx";
+import type { MigrationOptions } from "../lib/vehicle-migration.ts";
+import { CsvOriginalError, CsvPreview } from "./CsvPreview.tsx";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 import { DownloadIcon, Icon } from "./Icons.tsx";
 import "./CsvImportSheet.css";
@@ -88,6 +90,7 @@ function Summary({ preview, report, amount, count }: { preview?: CsvPreviewRespo
 
 export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJournal }: Props) {
   const { api, currency } = useCarScope();
+  const [source, setSource] = useState<MigrationOptions["source"] | "">("");
   const picker = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
   const submitting = useRef(false);
@@ -98,7 +101,7 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
   const [units, setUnits] = useState(false);
   const [removeMark, setRemoveMark] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<string | ApiError>("");
   const [retry, setRetry] = useState(false);
   const [stale, setStale] = useState(false);
   const preview = review?.preview;
@@ -112,6 +115,8 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
   useEffect(() => syncTelegramBackButton(true, close), [close, tgReadyTick]);
   useEffect(() => () => controller.current?.abort(), []);
 
+  const errorMessage = typeof error === "string" ? error : getErrorMessage(error);
+
   async function check(file: File) {
     controller.current?.abort();
     const { signal } = controller.current = new AbortController();
@@ -123,6 +128,10 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
     setDecisions({});
     setUnits(false);
     setRemoveMark(false);
+    if (!/\.(csv|xlsx)$/i.test(file.name)) {
+      setError(t("CsvImportSheet.chooseACSVOrXLSXFileServerArchives"));
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
       setLoading(false);
       setError(t("CsvImportSheet.fileExceeds5MBSplitItIntoSmaller"));
@@ -143,7 +152,7 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
       const result = await api.previewExpensesCsv(file, signal);
       if (!signal.aborted) setReview({ file, preview: result });
     } catch (err) {
-      if (!signal.aborted) setError(getErrorMessage(err));
+      if (!signal.aborted) setError(err instanceof ApiError ? err : getErrorMessage(err));
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -169,20 +178,33 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
       const uncertain = isConnectionError(err) || (err instanceof ApiError && err.status >= 500);
       setRetry(uncertain);
       setStale(err instanceof ApiError && err.code === "csv_changed");
-      setError(uncertain ? t("CsvImportSheet.noServerResponseConfirmAgainWithoutCreatingDuplicate") : getErrorMessage(err));
+      if (uncertain) {
+        setError(t("CsvImportSheet.noServerResponseConfirmAgainWithoutCreatingDuplicate"));
+      } else {
+        setError(err instanceof ApiError ? err : getErrorMessage(err));
+      }
     } finally {
       submitting.current = false;
     }
   }
 
-  const pick = () => picker.current?.click();
+  const pick = () => {
+    if (!source) return picker.current?.click();
+    setReview(null);
+    setReport(null);
+    setError("");
+  };
   const canImport = !!selected && (selected.count > 0 || selected.pending > 0);
   const title = report ? t("CsvImportSheet.done") : review ? t("CsvImportSheet.reviewSpreadsheet") : t("CsvImportSheet.importSpreadsheet");
   return (
     <DraggableSheet key={title} open formLayout focusOnOpen dismissDisabled={busy} onClose={close} title={title}
       leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={close}>{report ? t("CsvImportSheet.close") : t("CsvImportSheet.cancel")}</button>}
       bottomAction={<div className="csv-footer">
-        {error && <div role="alert" className="sheet-error-box">{error}</div>}
+        {errorMessage && <div role="alert" className="sheet-error-box">
+          {errorMessage}
+          {language === "en" && error instanceof ApiError && error.status < 500 && error.message !== errorMessage &&
+            <CsvOriginalError><p>{error.message}</p></CsvOriginalError>}
+        </div>}
         {loading ? <span role="status">{t("CsvImportSheet.checkingTheFileAgainstYourRecords")}</span>
           : report ? <button className="sheet-primary-btn" onClick={() => onOpenJournal(report.lastMonth)}>{t("CsvImportSheet.openTransactions")}</button>
           : stale && review ? <button className="sheet-primary-btn" onClick={() => void check(review.file)}>{t("CsvImportSheet.checkAgain")}</button>
@@ -191,14 +213,14 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
             <button className="sheet-primary-btn" disabled={busy || !!hint || !selected.count} onClick={() => void commit()}>
               {busy ? t("CsvImportSheet.saving") : retry ? t("CsvImportSheet.confirmAgain") : selected.count ? t("Добавить " + recordCount(selected.count), `Add ${selected.count} ${selected.count === 1 ? "record" : "records"}`) : t("CsvImportSheet.selectRecords")}
             </button>
-          </> : <button className="sheet-primary-btn" onClick={pick}>{review ? t("CsvImportSheet.uploadAnotherFile") : t("CsvImportSheet.chooseFile")}</button>}
+          </> : source && !review ? null : <button className="sheet-primary-btn" onClick={pick}>{review ? t("CsvImportSheet.uploadAnotherFile") : t("CsvImportSheet.chooseFile")}</button>}
       </div>}>
-      <input hidden ref={picker} type="file" aria-label={t("CsvImportSheet.expenseSpreadsheet")} accept=".csv,text/csv,.xlsx" disabled={busy || retry || loading}
+      {!source && <input hidden ref={picker} type="file" aria-label={t("CsvImportSheet.expenseSpreadsheet")} accept=".csv,text/csv,.xlsx" disabled={busy || retry || loading}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (file) void check(file);
-        }} />
+        }} />}
       <fieldset className="csv-form" disabled={busy || retry || loading}>
         <div className="csv-between">
           <strong className="csv-car"><Icon name="car" />{carName}</strong>
@@ -226,7 +248,19 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
           }} />
           {!canImport && !preview.invalid && <p className="csv-note">{t("CsvImportSheet.noNewExpensesInThisFile")}</p>}
           {(preview.invalid > 0 || preview.headerErrors.length > 0) && <ExampleLink />}
-        </> : <Instructions />}
+        </> : <>
+          <label className="migration-source">{t("CsvImportSheet.importSource")}
+            <select value={source} onChange={e => {
+              const value = e.target.value;
+              setSource((Object.keys(sources) as MigrationOptions["source"][]).find(id => id === value) ?? "");
+              setError("");
+            }}>
+              <option value="">{t("CsvImportSheet.checkInOrCSVExcelSpreadsheet")}</option>
+              {Object.entries(sources).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          {source ? <VehicleMigration key={source} source={source} currency={currency} preview={file => void check(file)} /> : <Instructions />}
+        </>}
       </fieldset>
     </DraggableSheet>
   );

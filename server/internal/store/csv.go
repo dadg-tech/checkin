@@ -41,7 +41,7 @@ func (s *CarStore) ImportExpenses(ctx context.Context, items []domain.Expense, s
 		for i, e := range items {
 			records[i] = domain.CSVRecord{Row: i + 1, Expense: e}
 		}
-		index, err := csvIndex(ctx, tx, s.scope.CarID, records)
+		index, err := csvIndex(ctx, tx, s.scope.CarID, records, 0)
 		if err != nil {
 			return result, err
 		}
@@ -78,7 +78,8 @@ type csvPayment struct {
 
 type csvMatch struct {
 	values domain.CSVValues
-	row    int // 0 for an existing journal entry
+	row    int          // 0 for an existing journal entry
+	exact  *csvExactKey // set only for an owner-authored journal match
 }
 
 type csvExactKey struct {
@@ -113,8 +114,9 @@ func csvKey(e domain.Expense, v domain.CSVValues) csvExactKey {
 }
 
 type csvMatchIndex struct {
-	exact    map[csvExactKey]int
-	possible map[csvPayment]csvMatch
+	exact       map[csvExactKey]int
+	possible    map[csvPayment]csvMatch
+	ownerCounts map[csvExactKey]int
 }
 
 func csvValues(e domain.Expense) domain.CSVValues {
@@ -151,8 +153,11 @@ func csvValues(e domain.Expense) domain.CSVValues {
 
 // Index the same fields for the journal and the file. Keep only the keys
 // needed by this upload, even for cars with a long history.
-func csvIndex(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []domain.CSVRecord) (csvMatchIndex, error) {
+func csvIndex(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []domain.CSVRecord, ownerID domain.UserID) (csvMatchIndex, error) {
 	index := csvMatchIndex{exact: make(map[csvExactKey]int), possible: make(map[csvPayment]csvMatch)}
+	if ownerID != 0 {
+		index.ownerCounts = make(map[csvExactKey]int)
+	}
 	var from, to string
 	for _, r := range records {
 		if r.Error != nil {
@@ -168,8 +173,13 @@ func csvIndex(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []dom
 	if from == "" {
 		return index, nil
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT `+expenseColumns+`
-		FROM expenses WHERE car_id = ? AND entry_date BETWEEN ? AND ? ORDER BY entry_date, id`, carID, from, to)
+	query := `SELECT ` + expenseColumns + ` FROM expenses WHERE car_id = ? AND entry_date BETWEEN ? AND ?`
+	args := []any{carID, from, to}
+	if ownerID != 0 {
+		query += ` AND created_by_user_id = ?`
+		args = append(args, ownerID)
+	}
+	rows, err := tx.QueryContext(ctx, query+` ORDER BY entry_date, id`, args...)
 	if err != nil {
 		return index, err
 	}
@@ -182,8 +192,15 @@ func csvIndex(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []dom
 		v := csvValues(e)
 		key := csvPayment{v.Date, v.Amount}
 		if _, ok := index.possible[key]; ok {
-			index.exact[csvKey(e, v)] = 0
-			index.possible[key] = csvMatch{values: v}
+			exact := csvKey(e, v)
+			if index.ownerCounts != nil {
+				exact.source = e.Source
+				index.ownerCounts[exact]++
+				index.possible[key] = csvMatch{values: v, exact: &exact}
+			} else {
+				index.exact[exact] = 0
+				index.possible[key] = csvMatch{values: v}
+			}
 		}
 	}
 	return index, rows.Err()
@@ -198,19 +215,53 @@ func (index csvMatchIndex) classify(r domain.CSVRecord) domain.CSVPreviewRow {
 	v := csvValues(r.Expense)
 	row.Values = &v
 	exact := csvKey(r.Expense, v)
+	key := csvPayment{v.Date, v.Amount}
+	if index.ownerCounts != nil {
+		// Each destination record covers at most one source occurrence. File
+		// rows never become matches for later rows in the same transfer.
+		exact.source = r.Expense.Source
+		if index.ownerCounts[exact] > 0 {
+			index.ownerCounts[exact]--
+			row.Status = "duplicate"
+		} else if m := index.possible[key]; m.exact != nil {
+			match := m.values
+			match.ExternalTransactionID, match.RefundOfExpenseID, match.RefundReason = "", 0, ""
+			row.Status, row.Match = "possible", &match
+			row.JournalDifferences = journalDifferences(exact, *m.exact)
+		} else {
+			row.Status = "ready"
+		}
+		return row
+	}
 	if first, found := index.exact[exact]; found {
 		row.Status, row.MatchRow = "duplicate", first
 		return row
 	}
 	index.exact[exact] = r.Row
-	key := csvPayment{v.Date, v.Amount}
 	if m := index.possible[key]; m.values.Date != "" {
 		row.Status, row.Match, row.MatchRow = "possible", &m.values, m.row
 	} else {
 		row.Status = "ready"
-		index.possible[key] = csvMatch{v, r.Row}
+		index.possible[key] = csvMatch{values: v, row: r.Row}
 	}
 	return row
+}
+
+func journalDifferences(file, saved csvExactKey) []domain.JournalDifference {
+	var differences []domain.JournalDifference
+	if file.exchange != saved.exchange {
+		differences = append(differences, domain.JournalExchangeDifference)
+	}
+	if file.items != saved.items {
+		differences = append(differences, domain.JournalLineItemsDifference)
+	}
+	if file.source != saved.source || file.links != saved.links ||
+		file.values.ExternalTransactionID != saved.values.ExternalTransactionID ||
+		file.values.RefundOfExpenseID != saved.values.RefundOfExpenseID ||
+		file.values.RefundReason != saved.values.RefundReason {
+		differences = append(differences, domain.JournalMetadataDifference)
+	}
+	return differences
 }
 
 type csvMonth struct {
@@ -267,7 +318,13 @@ func (s *CarStore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFil
 	if err != nil {
 		return p, err
 	}
-	index, err := csvIndex(ctx, tx, p.CarID, file.Rows)
+	var ownerID domain.UserID
+	tokenVersion := "csv-v1"
+	if file.JournalTransfer {
+		ownerID = s.scope.UserID
+		tokenVersion = "csv-journal-transfer-v1"
+	}
+	index, err := csvIndex(ctx, tx, p.CarID, file.Rows, ownerID)
 	if err != nil {
 		return p, err
 	}
@@ -303,7 +360,7 @@ func (s *CarStore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFil
 	}
 	slices.Sort(p.Reconciled)
 	hash := sha256.New()
-	if err := json.NewEncoder(hash).Encode([]any{"csv-v1", file.Digest, s.scope.ActorID, p.CarID, months, p.Rows}); err != nil {
+	if err := json.NewEncoder(hash).Encode([]any{tokenVersion, file.Digest, s.scope.ActorID, p.CarID, months, p.Rows}); err != nil {
 		return p, err
 	}
 	p.Token = hex.EncodeToString(hash.Sum(nil))
@@ -311,6 +368,11 @@ func (s *CarStore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFil
 }
 
 func (s *CarStore) PreviewCSV(ctx context.Context, file domain.CSVFile) (domain.CSVPreview, error) {
+	if file.JournalTransfer {
+		if err := s.requireOwner(ctx); err != nil {
+			return domain.CSVPreview{}, err
+		}
+	}
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.CSVPreview{}, err
@@ -336,10 +398,19 @@ func (s *CarStore) PreviewCSV(ctx context.Context, file domain.CSVFile) (domain.
 
 func (s *CarStore) ConfirmCSV(ctx context.Context, file domain.CSVFile, choice domain.CSVConfirmation) (domain.CSVReport, error) {
 	var report domain.CSVReport
+	if file.JournalTransfer {
+		if err := s.requireOwner(ctx); err != nil {
+			return report, err
+		}
+	}
 	if len(choice.Token) != sha256.Size*2 {
 		return report, &domain.ValidationError{Field: "token", Message: "Сначала проверьте CSV-файл."}
 	}
-	data, err := json.Marshal([]any{file.Digest, s.scope.ActorID, choice})
+	request := []any{file.Digest, s.scope.ActorID, choice}
+	if file.JournalTransfer {
+		request = append(request, "journal-transfer")
+	}
+	data, err := json.Marshal(request)
 	if err != nil {
 		return report, err
 	}

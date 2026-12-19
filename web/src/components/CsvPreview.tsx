@@ -1,5 +1,5 @@
-import { t } from "../lib/i18n.ts";
-import { useState } from "react";
+import { language, t } from "../lib/i18n.ts";
+import { useState, type ReactNode } from "react";
 import type { CsvConfirmation, CsvPreviewResponse, CsvPreviewRow, CsvValues } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
 import { csvColumnLabel, csvHeaderError, csvRowError } from "../lib/csv-messages.ts";
@@ -34,6 +34,13 @@ function Values({ values }: { values: CsvValues }) {
   );
 }
 
+export function CsvOriginalError({ children }: { children: ReactNode }) {
+  return <details>
+    <summary>{t("CsvPreview.originalServerError")}</summary>
+    {children}
+  </details>;
+}
+
 function ReviewRow({ row, decisions, onDecide }: Pick<Props, "decisions" | "onDecide"> & { row: CsvPreviewRow }) {
   const { values, status, match, matchRow } = row;
   const error = row.error && csvRowError(row.error);
@@ -46,6 +53,9 @@ function ReviewRow({ row, decisions, onDecide }: Pick<Props, "decisions" | "onDe
       </small>
       {values && <Values values={values} />}
       {error && <p className="csv-error">{error.field && <><strong>{error.field}.</strong>{" "}</>}{error.message}</p>}
+      {language === "en" && row.error && error &&
+        (row.error.message !== error.message || row.error.field !== error.field) &&
+        <CsvOriginalError><p>{row.error.field && `${row.error.field}. `}{row.error.message}</p></CsvOriginalError>}
       {status === "duplicate" && <strong className="csv-skip">{t("CsvPreview.skippingDuplicate")} {origin}</strong>}
       {status === "possible" && match && <>
         <div className="csv-match">
@@ -83,7 +93,13 @@ export function CsvPreview({ preview, decisions, onDecide }: Props) {
   return (
     <>
       {blocked && <div role="alert" className="csv-problems">
-        {preview.headerErrors.map((message, i) => <p key={i}>{csvHeaderError(message, currency)}</p>)}
+        {preview.headerErrors.map((message, i) => {
+          const display = csvHeaderError(message, currency);
+          return <div key={i}>
+            <p>{display}</p>
+            {language === "en" && display !== message && <CsvOriginalError><p>{message}</p></CsvOriginalError>}
+          </div>;
+        })}
         <p>{t("CsvPreview.matchTheSampleHeadersAndUploadAgain")}</p>
       </div>}
       <details className="csv-group csv-columns" open={blocked || preview.needsUnits || known < preview.columns.length}>

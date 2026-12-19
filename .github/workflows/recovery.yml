@@ -21,6 +21,7 @@ jobs:
           - e41964b667d9e73e8b088d6299fd2c4259d3d8d7 # v0.2.0
           - 7c7de76da2405b31121c4adc53e17b2ac072a24d # v0.3.0
           - 8256d1ac4a8d2f3d541c94792fa9c3c8fd0a6973 # v0.4.0
+          - d476a190134983f6b22697b28ef348221251fde5 # v0.5.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

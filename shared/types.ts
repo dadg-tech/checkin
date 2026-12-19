@@ -1597,6 +1597,7 @@ export interface CsvPreviewRow {
   error?: CsvImportRowError;
   matchRow?: number;
   match?: CsvValues;
+  journalDifferences?: ("exchange" | "lineItems" | "metadata")[];
   reconciled?: boolean;
 }
 
@@ -1617,6 +1618,8 @@ export interface CsvPreviewResponse {
   reconciledMonths: string[];
   rows: CsvPreviewRow[];
 }
+
+export type CsvImportMode = "csv" | "journal-transfer";
 
 export interface CsvConfirmation {
   token: string;

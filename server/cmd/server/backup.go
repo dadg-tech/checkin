@@ -14,6 +14,7 @@ import (
 	"checkin/server/internal/accountdeletion"
 	"checkin/server/internal/backup"
 	"checkin/server/internal/store"
+	"checkin/server/internal/uploads"
 
 	"filippo.io/age"
 )
@@ -40,15 +41,33 @@ func createBackup(ctx context.Context, output, dataDir string, getenv func(strin
 
 func restoreBackup(ctx context.Context, args []string, dataDir string, getenv func(string) string) error {
 	flags := flag.NewFlagSet("restore", flag.ContinueOnError)
+	fresh := flags.Bool("new-instance", false, "atomically restore encrypted data to a new DATA_DIR")
 	force := flags.Bool("force", false, "replace the database of a stopped instance")
-	registryPath := flags.String("deletion-registry", "", "path to the current deletion registry for a new recovery volume")
+	registryPath := flags.String("deletion-registry", "", "path to the source instance's current deletion registry")
 	legacyOwner := flags.Int64("legacy-owner", 0, "verified original Telegram owner of an unclaimed legacy garage")
 	legacy := flags.Bool("legacy-plaintext", false, "import an old unencrypted tar.gz backup")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 1 || flags.Arg(0) == "" || *legacyOwner < 0 {
-		return errors.New("usage: checkin restore [--force] [--legacy-plaintext] [--deletion-registry path] [--legacy-owner id] <archive-path|->")
+		return errors.New("usage: checkin restore [--new-instance | --force] [--legacy-plaintext] [--deletion-registry path] [--legacy-owner id] <archive-path|->")
+	}
+	var ring *uploads.KeyRing
+	if *fresh {
+		if *force || *legacy || *registryPath == "" || getenv("DATA_DIR") == "" {
+			return errors.New("--new-instance requires explicit DATA_DIR, an encrypted archive and --deletion-registry, without --force")
+		}
+		var err error
+		ring, err = uploads.LoadKeyRing(getenv("UPLOAD_ENCRYPTION_KEYS"), getenv("UPLOAD_ENCRYPTION_KEYS_FILE"))
+		if err != nil {
+			return err
+		}
+	} else {
+		lock, err := lockDataDir(dataDir, false)
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
 	}
 	var input io.Reader = os.Stdin
 	if flags.Arg(0) != "-" {
@@ -78,9 +97,13 @@ func restoreBackup(ctx context.Context, args []string, dataDir string, getenv fu
 			return fmt.Errorf("decrypt backup: %w", err)
 		}
 	}
-	registry, err := loadLocalRegistry(dataDir)
-	if err != nil {
-		return err
+	var registry *accountdeletion.Registry
+	var err error
+	if !*fresh {
+		registry, err = loadLocalRegistry(dataDir)
+		if err != nil {
+			return err
+		}
 	}
 	if *registryPath != "" {
 		registry, err = accountdeletion.Load(*registryPath)
@@ -89,7 +112,7 @@ func restoreBackup(ctx context.Context, args []string, dataDir string, getenv fu
 		}
 	}
 	report, err := backup.RestoreArchive(ctx, input, dataDir, backup.RestoreOptions{
-		Force: *force, Registry: registry, LegacyOwnerTelegramID: *legacyOwner,
+		NewInstance: *fresh, UploadKeys: ring, Force: *force, Registry: registry, LegacyOwnerTelegramID: *legacyOwner,
 	})
 	if err != nil {
 		return fmt.Errorf("restore backup: %w", err)

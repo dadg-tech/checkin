@@ -131,6 +131,8 @@ const collectShell: Plugin = {
       "/src/components/ExpenseSheet.tsx",
       "/src/components/CarSheet.tsx",
       "/src/components/CarCheatSheet.tsx",
+      // The tire section can enter the viewport immediately on a wide offline garage.
+      "/src/components/TireSets.tsx",
       "/src/components/SymptomsSheet.tsx",
       "/src/components/MaintenanceTab.tsx",
       "/src/components/MileageRadar.tsx",
@@ -138,7 +140,8 @@ const collectShell: Plugin = {
     ];
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk") continue;
-      if (offlineModules.some(suffix => chunk.facadeModuleId?.endsWith(suffix))) include(chunk.fileName);
+      // A lazy component shared with a second entry can lose its facade.
+      if (chunk.moduleIds.some(id => offlineModules.some(suffix => id.endsWith(suffix)))) include(chunk.fileName);
     }
   },
 };

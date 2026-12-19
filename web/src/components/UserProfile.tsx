@@ -224,7 +224,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
                   onChange={(event) => update.mutate({ cityCode: event.currentTarget.value })}
                 >
                   <option value="">{t("UserProfile.none")}</option>
-                  {weatherCities.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+                  {weatherCities.map(([code]) => <option key={code} value={code}>{t(`weatherCity.${code}`)}</option>)}
                 </select>
               </label>
             )}

@@ -30,7 +30,7 @@ const archives = new Map([
   ["web/e2e/fixtures/bank-alfa.xlsx", "2093087b6a6fa5d90b02af7c6180f6783d5cd17a6e6834a3b571834bc25de609"],
   ["web/public/assets/sts-ocr-8741641/eng.traineddata.gz", "f1c22599ed6fd3eb821d87fdb43e09f98b61179a4abe38c43cfca2cdcb9f5ec2"],
   ["web/public/assets/sts-ocr-8741641/rus.traineddata.gz", "5693b2a0efe21b66d3d8e74c53fcfb1f836e0a0169373633facc617479164df5"],
-  ["web/public/checkin-grok-bot.zip", "b20c7faee4c22885a47c6066cd058b0b3ca55d4b38c8407d62bd3b2d18b892c9"],
+  ["web/public/checkin-grok-bot.zip", "1532e8f98a2528e8d2e5aff851cc39fd3b6e2aa4a40bd2b6f2841fe1836d1a31"],
 ]);
 
 function isArchive(path, data) {

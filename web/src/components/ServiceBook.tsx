@@ -1,4 +1,5 @@
 import { displayCarName } from "../lib/car-name.ts";
+import { PassportPrintActions } from "./PassportPrint.tsx";
 import { t } from "../lib/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -222,15 +223,8 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
             </section>
           ) : null}
 
-          {report && (
-            <div className="service-book-toolbar">
-              <div className="service-book-toolbar-row">
-                <button type="button" className="service-book-btn" onClick={() => window.print()}>{t("ServiceBook.saveAsPDF")}</button>
-                <p className="service-book-screen-note">
-                  {t("ServiceBook.chooseSaveAsPDFInThePrintDialog")}{inMiniApp && t("ServiceBook.ifTheDialogWonTOpenAccessCheck")}
-                </p>
-              </div>
-            </div>
+          {report && !hasError && (
+            <PassportPrintActions report={report} passport={editor || passportQuery.isError ? undefined : passportQuery.data} />
           )}
         </header>
 

@@ -1,0 +1,33 @@
+.recovery-guide {
+  margin-top: var(--space-3);
+  padding-inline: var(--space-3);
+  font-size: var(--text-label);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+.recovery-guide summary {
+  padding-block: var(--space-3);
+  color: var(--tint);
+  cursor: pointer;
+}
+.recovery-guide label,
+.recovery-guide code {
+  display: block;
+  margin-top: var(--space-2);
+}
+.recovery-guide select {
+  width: 100%;
+  min-height: var(--tap-size);
+  background: var(--sheet-surface);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--card-border);
+  border-radius: var(--space-2);
+}
+.recovery-guide ol { padding-inline-start: var(--space-4); }
+.recovery-guide li + li { margin-top: var(--space-2); }
+.recovery-guide code {
+  background: var(--sheet-surface);
+  padding: var(--space-2);
+  user-select: text;
+}

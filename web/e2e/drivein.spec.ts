@@ -285,7 +285,6 @@ test("режим просмотра сохраняет все машины и э
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 987654323 } })).toBeOK();
   await expect(await page.request.post("/api/v1/cars", { data: { name: "Второй автомобиль" } })).toBeOK();
   const session: SessionResponse = await (await page.request.get("/api/v1/auth/session")).json();
-  await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.print = "yes"; }; });
   let expired = true;
   const cars = () => session.cars!.map(car => ({ ...car, writesAllowed: !expired }));
   // Recheck already returned current permissions. A failed background request must not freeze the garage.
@@ -333,8 +332,13 @@ test("режим просмотра сохраняет все машины и э
   await expect(page.getByRole("button", { name: "Добавить · Регламент ТО" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "+ Проблема" })).toBeDisabled();
   await page.getByRole("button", { name: "Сервисная книжка", exact: true }).click();
-  await page.getByRole("button", { name: "Сохранить в PDF" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-print", "yes");
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Паспорт для покупателя" }).click();
+  const preview = await popup;
+  await preview.evaluate(() => { window.print = () => { document.documentElement.dataset.print = "yes"; }; });
+  await preview.getByRole("button", { name: "Сохранить в PDF" }).click();
+  await expect(preview.locator("html")).toHaveAttribute("data-print", "yes");
+  await preview.close();
   await page.getByRole("button", { name: "Назад к ТО" }).click();
   await page.getByRole("button", { name: "Проверить доступ" }).click();
   await expect(page.getByRole("link", { name: "Продлить подписку" })).toHaveCount(0);

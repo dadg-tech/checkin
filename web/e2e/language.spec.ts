@@ -25,6 +25,8 @@ test("language persists through login, expense entry and switching back from pro
   await expect(expense.getByText("Fuel", { exact: true })).toBeVisible();
   await page.reload();
   await page.getByRole("button", { name: "Profile", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Archive «My car»" })).toBeVisible();
+  await expect(page.locator('option[value="moscow"]')).toHaveText("Moscow");
   await page.getByRole("button", { name: "Русский" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByRole("button", { name: "Добавить расход", exact: true }).first()).toBeVisible();

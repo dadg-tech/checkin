@@ -6,11 +6,12 @@ type CSVColumn struct {
 }
 
 type CSVFile struct {
-	Digest       [32]byte
-	Columns      []CSVColumn
-	HeaderErrors []string
-	NeedsUnits   bool
-	Rows         []CSVRecord
+	Digest          [32]byte
+	Columns         []CSVColumn
+	HeaderErrors    []string
+	NeedsUnits      bool
+	JournalTransfer bool
+	Rows            []CSVRecord
 }
 
 type CSVRecord struct {
@@ -38,14 +39,23 @@ type CSVValues struct {
 	RefundReason          string        `json:"refundReason,omitempty"`
 }
 
+type JournalDifference string
+
+const (
+	JournalExchangeDifference  JournalDifference = "exchange"
+	JournalLineItemsDifference JournalDifference = "lineItems"
+	JournalMetadataDifference  JournalDifference = "metadata"
+)
+
 type CSVPreviewRow struct {
-	Row        int                `json:"row"`
-	Status     string             `json:"status"`
-	Values     *CSVValues         `json:"values,omitempty"`
-	Error      *CSVImportRowError `json:"error,omitempty"`
-	MatchRow   int                `json:"matchRow,omitempty"` // absent for journal matches
-	Match      *CSVValues         `json:"match,omitempty"`
-	Reconciled bool               `json:"reconciled,omitempty"`
+	Row                int                 `json:"row"`
+	Status             string              `json:"status"`
+	Values             *CSVValues          `json:"values,omitempty"`
+	Error              *CSVImportRowError  `json:"error,omitempty"`
+	MatchRow           int                 `json:"matchRow,omitempty"` // absent for journal matches
+	Match              *CSVValues          `json:"match,omitempty"`
+	JournalDifferences []JournalDifference `json:"journalDifferences,omitempty"`
+	Reconciled         bool                `json:"reconciled,omitempty"`
 }
 
 type CSVPreview struct {

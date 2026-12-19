@@ -1,4 +1,6 @@
 import { language, t } from "./i18n.ts";
+import { csvHeaderError, csvImportRowSummary, englishCsvRowMessage } from "./csv-messages.ts";
+import { englishValidationMessage, hasCyrillic } from "./validation-messages.ts";
 import { generateIdempotencyKey } from "./draft.ts";
 import type {
   ParkingExpenseResponse,
@@ -95,6 +97,7 @@ import type {
   CreateSymptomRequest,
   FinishTripRequest,
   CsvConfirmation,
+  CsvImportMode,
   CsvImportReport,
   CsvPreviewResponse,
   CsvImportRowError,
@@ -275,7 +278,13 @@ function fallbackHttpError(status: number): string {
 }
 
 function localizedApiDetail(error: ApiError): string | undefined {
-  if (language === "ru" || !/\p{Script=Cyrillic}/u.test(error.message)) return error.message;
+  // Keep the server payload on ApiError for inspection.
+  if (language === "ru") return error.message;
+  if (error.rowErrors?.length) return csvImportRowSummary(error.rowErrors);
+  if (error.code === "invalid_csv") {
+    return englishCsvRowMessage(error.message) ?? csvHeaderError(error.message, undefined);
+  }
+  if (!hasCyrillic(error.message)) return error.message;
   switch (error.code) {
     case "init_data_expired":
       return t("api.yourTelegramSignInHasExpiredReopenThe");
@@ -302,8 +311,8 @@ function localizedApiDetail(error: ApiError): string | undefined {
   }
 
   // The same validation code can describe different field constraints.
-  if (error.status === 400 || error.status === 422 || error.field || error.rowErrors?.length) {
-    return error.message;
+  if (error.status === 400 || error.status === 422 || error.field) {
+    return englishValidationMessage(error.message);
   }
   return undefined;
 }
@@ -323,6 +332,9 @@ export function getErrorMessage(error: unknown): string {
         return localizedApiDetail(error) || t("api.yourTelegramSignInHasExpiredReopenThe2");
       }
       return fallbackHttpError(401);
+    }
+    if (error.code === "reauth_required") {
+      return language === "ru" && error.message ? error.message : t("api.freshLoginRequired");
     }
     if (error.code === "access_unavailable") return t("api.couldNotVerifyYourTelegramSubscriptionTryAgain");
     if (error.code === "invites_unavailable") return t("api.invitationsAreTemporarilyUnavailableTryAgainLater");
@@ -1401,17 +1413,19 @@ export function createCarApi(carId: number) {
       return `${path}/expenses/csv/export${suffix}`;
     },
 
-    previewExpensesCsv(file: File, signal: AbortSignal): Promise<CsvPreviewResponse> {
+    previewExpensesCsv(file: File, signal: AbortSignal, mode: CsvImportMode = "csv"): Promise<CsvPreviewResponse> {
       const body = new FormData();
       body.append("file", file);
-      return request<CsvPreviewResponse>(`${path}/expenses/csv/preview`, { method: "POST", body, signal });
+      const query = mode === "journal-transfer" ? "?mode=journal-transfer" : "";
+      return request<CsvPreviewResponse>(`${path}/expenses/csv/preview${query}`, { method: "POST", body, signal });
     },
 
-    confirmExpensesCsv(file: File, confirmation: CsvConfirmation): Promise<CsvImportReport> {
+    confirmExpensesCsv(file: File, confirmation: CsvConfirmation, mode: CsvImportMode = "csv"): Promise<CsvImportReport> {
       const body = new FormData();
       body.append("file", file);
       body.append("confirmation", JSON.stringify(confirmation));
-      return request<CsvImportReport>(`${path}/expenses/csv/confirm`, { method: "POST", body });
+      const query = mode === "journal-transfer" ? "?mode=journal-transfer" : "";
+      return request<CsvImportReport>(`${path}/expenses/csv/confirm${query}`, { method: "POST", body });
     },
 
     getTemplates(signal: AbortSignal): Promise<ExpenseTemplateListResponse> {

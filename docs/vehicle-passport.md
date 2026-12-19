@@ -1,0 +1,19 @@
+# Print a vehicle passport
+
+Open **Service → Service book** in a browser. The passport uses the selected vehicle's recorded history and your device's language, date, currency display and distance settings. It does not certify the car's condition or establish legal ownership.
+
+## Give a buyer a copy
+
+1. Choose **Buyer vehicle passport**. A separate preview opens without creating a public link.
+2. Check the heading **Buyer copy**. Review the mileage and service history. A reader who already knows these figures might still recognize the vehicle.
+3. Select **Save as PDF** in the preview. Choose PDF as the printer or destination and turn off browser headers and footers. Review the saved file before sharing it.
+
+The buyer copy includes the report date, latest mileage, annual minimum and maximum mileage, reading counts and work history. Each work entry contains only its month, service or repair category, mileage and whether a QR scan, receipt or attachment was recorded. A scan can be recorded without retaining a file. The app leaves out vehicle and account identifiers, photos, filenames, receipts, prices, names, custom fields and free text. Even the vehicle name and work titles can contain personal information.
+
+Print from the preview. Printing the original service book directly can include private information. Public dossier links, workshop links and history transfers are separate features with different disclosure rules. Existing links remain active until revoked or expired.
+
+## Keep a private copy
+
+As the vehicle owner, check **Include vehicle details** in the service book and select **Open private copy**. The private copy can include the VIN, license plate, vehicle details, purchase date and price, initial mileage, exact work dates, work titles and costs. It excludes attachments, private comments, insurance policies and custom passport fields. The checkbox resets each time a preview opens. The buyer button always creates a buyer copy.
+
+If the preview does not open, allow pop-ups for Check-in or use a standalone browser. Close private previews when finished. A downloaded PDF cannot be revoked, so store it securely.

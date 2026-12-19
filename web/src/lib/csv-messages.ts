@@ -1,8 +1,9 @@
 import type { CsvImportRowError } from "@shared/types";
 import { language, type Language } from "./i18n.ts";
+import { englishValidationMessage, hasCyrillic } from "./validation-messages.ts";
 
 // The preview API sends display strings. Match its exact labels and messages
-// so CSV headers, cell values, and unfamiliar server messages stay verbatim.
+// so CSV headers and cell values stay verbatim.
 const labels = new Map<string, string>([
   ["Дата расхода", "Expense date"],
   ["Категория", "Category"],
@@ -62,34 +63,6 @@ const rowMessages = new Map<string, string>([
   ["Сократите комментарий до 500 символов.", "Shorten the comment to 500 characters or fewer."],
   ["Оставьте поле пустым или укажите: вручную, чек, фото, голос или банк.", "Leave the source blank or use manual, qr, photo, voice, or bank."],
   ["Не удалось прочитать строку. Проверьте значения по образцу таблицы.", "Could not read this row. Check its values against the sample spreadsheet."],
-  // Validation errors forwarded by parseRow from domain.PrepareExpense.
-  ["Выберите поддерживаемую валюту.", "Use a supported currency."],
-  ["Проверьте валюту, сумму и курс.", "Check the currency, amount, and exchange rate."],
-  ["Сумма не соответствует указанному курсу.", "The amount does not match the exchange rate."],
-  ["Укажите дату в формате ГГГГ-ММ-ДД.", "Enter a date in YYYY-MM-DD format."],
-  ["Укажите дату в формате ГГГГ-ММ или ГГГГ-ММ-ДД.", "Enter a date in YYYY-MM or YYYY-MM-DD format."],
-  ["Укажите месяц в формате ГГГГ-ММ.", "Enter a month in YYYY-MM format."],
-  ["Укажите точность даты: day или month.", "Use day or month for the date precision."],
-  ["Укажите состояние бака: full, partial или unknown.", "Use full, partial, or unknown for the tank status."],
-  ["Состояние бака не совпадает с признаком полного бака.", "The tank status does not match the full-tank flag."],
-  ["Состояние бака относится только к заправке.", "Tank status applies only to fuel expenses."],
-  ["Укажите идентификатор банковской операции без переводов строк.", "Enter a bank transaction ID without line breaks."],
-  ["Укажите тип позиции: part, work, material или other.", "Use part, work, material, or other for the line-item type."],
-  ["Укажите название каждой позиции расхода.", "Enter a name for each line item."],
-  ["Укажите количество позиции.", "Enter a quantity for the line item."],
-  ["Количество должно быть положительным числом.", "The quantity must be greater than zero."],
-  ["Цена позиции не может быть отрицательной.", "The line-item price cannot be negative."],
-  ["Укажите положительную сумму каждой позиции.", "Enter a positive amount for each line item."],
-  ["Укажите не более 100 позиций расхода.", "Use no more than 100 line items per expense."],
-  ["Укажите исходный расход для возврата.", "Specify the original expense for the refund."],
-  ["Укажите причину возврата.", "Enter a refund reason."],
-  ["Укажите тип связанной записи.", "Specify the linked record type."],
-  ["Укажите допустимый тип связанной записи.", "Use a supported linked record type."],
-  ["Тип связи не должен превышать 40 символов.", "Limit the link type to 40 characters."],
-  ["Укажите ключ детали или сезон комплекта шин.", "Enter the part key or tire set season."],
-  ["Укажите положительный идентификатор связанной записи.", "Enter a positive ID for the linked record."],
-  ["Укажите не более 100 связей расхода.", "Use no more than 100 links per expense."],
-  ["Удалите повторяющуюся связь.", "Remove the duplicate link."],
 ]);
 
 export function csvColumnLabel(label: string, lang: Language = language): string {
@@ -98,17 +71,30 @@ export function csvColumnLabel(label: string, lang: Language = language): string
   return amount ? `Amount, ${amount[1]}` : labels.get(label) ?? label;
 }
 
+export function englishCsvRowMessage(message: string): string | undefined {
+  return rowMessages.get(message) ?? englishValidationMessage(message);
+}
+
 export function csvRowError(error: CsvImportRowError, lang: Language = language): CsvImportRowError {
   if (lang === "ru") return error;
-  const length = /^Максимальная длина — (\d+) символов\.$/u.exec(error.message);
   return {
     ...error,
     field: error.field && csvColumnLabel(error.field, lang),
-    message: length ? `Use no more than ${length[1]} characters.` : rowMessages.get(error.message) ?? error.message,
+    message: englishCsvRowMessage(error.message) ??
+      (hasCyrillic(error.message) ? "Check this row against the sample spreadsheet." : error.message),
   };
 }
 
-export function csvHeaderError(message: string, ledger: string, lang: Language = language): string {
+export function csvImportRowSummary(errors: CsvImportRowError[]): string | undefined {
+  const first = errors[0];
+  if (!first) return undefined;
+  const detail = csvRowError(first, "en").message;
+  return errors.length === 1
+    ? `Error in row ${first.row}: ${detail}`
+    : `${errors.length} errors found. First error (row ${first.row}): ${detail}`;
+}
+
+export function csvHeaderError(message: string, ledger: string | undefined, lang: Language = language): string {
   if (lang === "ru") return message;
   switch (message) {
     case "Оставьте расходы одной машины и уберите колонку с её названием.":
@@ -118,7 +104,7 @@ export function csvHeaderError(message: string, ledger: string, lang: Language =
     case "Добавьте или переименуйте колонку «Категория».":
       return "Add or rename a column to category.";
     case "Добавьте или переименуйте колонку «amount_<ISO>».":
-      return `Add or rename a column to amount_${ledger.toLowerCase()}.`;
+      return `Add or rename a column to amount_${ledger?.toLowerCase() ?? "<ISO>"}.`;
     case "Include all three exchange columns.":
       return "Include all three exchange columns (exchange_currency, exchange_amount_minor, and exchange_rate_micros).";
   }
@@ -130,9 +116,11 @@ export function csvHeaderError(message: string, ledger: string, lang: Language =
   }
   const unknownUnit = /^Колонка «([\s\S]*)» содержит неизвестную валюту или единицу\. Подготовьте данные в валюте машины, километрах и литрах по образцу\.$/u.exec(message);
   if (unknownUnit) {
-    return `Column “${unknownUnit[1]}” contains an unknown currency or unit. Follow the sample and use ${ledger}, kilometers, and liters.`;
+    return `Column “${unknownUnit[1]}” contains an unknown currency or unit. Follow the sample and use ${ledger ?? "the car’s currency"}, kilometers, and liters.`;
   }
   const ledgerMismatch = /^Валюта файла не совпадает с валютой автомобиля\. Требуется (amount_[a-z]{3})\.$/u.exec(message);
   if (ledgerMismatch) return `The file currency does not match the car's ledger currency. Use the ${ledgerMismatch[1]} column.`;
-  return message;
+  return message.startsWith("Unsupported currency: ") || !hasCyrillic(message)
+    ? message
+    : "Check the column headers against the sample spreadsheet.";
 }

@@ -12,7 +12,7 @@ test("translates parser labels and carries the file currency through", () => {
   assert.equal(csvColumnLabel("", "en"), "");
 });
 
-test("translates row diagnostics and preserves Russian and unfamiliar errors", () => {
+test("translates row diagnostics and keeps the original diagnostic available", () => {
   const category = {
     row: 6,
     field: "Категория",
@@ -31,7 +31,12 @@ test("translates row diagnostics and preserves Russian and unfamiliar errors", (
   });
   assert.equal(csvRowError({ row: 8, field: "Возврат", message: "Максимальная длина — 500 символов." }, "en").message, "Use no more than 500 characters.");
   const unknown = { row: 9, field: "__proto__", message: "Пользовательский текст" };
-  assert.deepEqual(csvRowError(unknown, "en"), unknown);
+  assert.deepEqual(csvRowError(unknown, "en"), {
+    ...unknown,
+    message: "Check this row against the sample spreadsheet.",
+  });
+  assert.equal(unknown.message, "Пользовательский текст");
+  assert.equal(csvRowError(unknown, "ru"), unknown);
 });
 
 test("translates header diagnostics using the car ledger and preserves raw header text", () => {
@@ -50,6 +55,7 @@ test("translates header diagnostics using the car ledger and preserves raw heade
   const unknownUnit = `Колонка «${header}» содержит неизвестную валюту или единицу. Подготовьте данные в валюте машины, километрах и литрах по образцу.`;
   assert.equal(csvHeaderError(unknownUnit, "GBP", "en"), `Column “${header}” contains an unknown currency or unit. Follow the sample and use GBP, kilometers, and liters.`);
   assert.equal(csvHeaderError(unknownUnit, "GBP", "ru"), unknownUnit);
+  assert.equal(csvHeaderError("Неизвестная ошибка заголовка.", "GBP", "en"), "Check the column headers against the sample spreadsheet.");
   assert.equal(csvHeaderError("Unsupported currency: amount_Другое", "EUR", "en"), "Unsupported currency: amount_Другое");
   assert.equal(csvHeaderError("Валюта файла не совпадает с валютой автомобиля. Требуется amount_gbp.", "EUR", "en"), "The file currency does not match the car's ledger currency. Use the amount_gbp column.");
 });

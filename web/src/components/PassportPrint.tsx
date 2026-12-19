@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import type { CarPassport, ServiceBookResponse } from "@shared/types";
+import { formatDateRu, formatMonthRu, todayIso } from "../lib/date.ts";
+import { language, t } from "../lib/i18n.ts";
+import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
+import { ownerPrint, resalePrint, type PassportPrint } from "../lib/passport-print.ts";
+import styles from "./PassportPrint.css?inline";
+
+function reading(km: number | null) {
+  return km === null ? "—" : formatOdometerKm(km);
+}
+
+function PrintPage({ data, onPrint }: { data: PassportPrint; onPrint: () => void }) {
+  const privateRows = data.mode === "owner" ? [
+    [t("PassportPrint.vehicle"), data.name],
+    [t("PassportPrint.variant"), data.spec],
+    ["VIN", data.vin],
+    [t("PassportPrint.licensePlate"), data.plate],
+    [t("PassportPrint.engine"), data.engine],
+    [t("PassportPrint.trim"), data.trim],
+    [t("PassportPrint.color"), data.color],
+    [t("PassportPrint.purchaseDate"), data.purchaseDate && formatDateRu(data.purchaseDate, 0)],
+    [t("PassportPrint.purchasePrice"), data.purchasePrice !== null && formatKopecks(data.purchasePrice)],
+    [t("PassportPrint.initialMileage"), data.initialKm && reading(data.initialKm)],
+  ] : [];
+  return <>
+    <nav>
+      <button type="button" onClick={onPrint}>{t("PassportPrint.saveAsPDF")}</button>
+      <p>{t("PassportPrint.reviewThisDocumentChoosePDFInThePrint")}</p>
+    </nav>
+    <main>
+      <header>
+        <address>Check-in · {formatDateRu(todayIso(), 0)}</address>
+        <h1>{t("PassportPrint.vehiclePassport")}</h1>
+        {data.mode === "owner"
+          ? <strong>{t("PassportPrint.privateCopyKeepThisDocumentConfidential")}</strong>
+          : <strong>{t("PassportPrint.buyerCopyNoIdentifiersOrPrices")}</strong>}
+        <p>{t("PassportPrint.basedOnGarageRecordsThisIsNotAn")}</p>
+      </header>
+      <dl>
+        <div><dt>{t("PassportPrint.latestMileage")}</dt><dd>{reading(data.odometerKm)}</dd></div>
+        <div><dt>{t("PassportPrint.workRecords")}</dt><dd>{data.works.length}</dd></div>
+        {privateRows.map(([label, value]) => value ? <div key={String(label)}><dt>{label}</dt><dd>{value}</dd></div> : null)}
+      </dl>
+      <h2>{t("PassportPrint.mileageHistory")}</h2>
+      {data.annual.length ? <table>
+        <thead><tr>
+          <th>{t("PassportPrint.year")}</th><th>{t("PassportPrint.minimum")}</th>
+          <th>{t("PassportPrint.maximum")}</th><th>{t("PassportPrint.readings")}</th>
+        </tr></thead>
+        <tbody>{data.annual.map(row => <tr key={row.year}>
+          <td>{row.year}</td><td>{reading(row.min)}</td><td>{reading(row.max)}</td><td>{row.count}</td>
+        </tr>)}</tbody>
+      </table> : <p>{t("PassportPrint.noReadingsRecorded")}</p>}
+      <h2>{t("PassportPrint.serviceAndRepairs")}</h2>
+      {data.works.length ? <table>
+        <thead><tr>
+          <th>{data.mode === "owner" ? t("PassportPrint.date") : t("PassportPrint.month")}</th>
+          <th>{t("PassportPrint.work")}</th><th>{t("PassportPrint.mileage")}</th>
+          <th>{t("PassportPrint.evidenceOnFile")}</th>
+          {data.mode === "owner" && <th>{t("PassportPrint.cost")}</th>}
+        </tr></thead>
+        <tbody>{data.works.map((work, index) => <tr key={index}>
+          <td>{!work.date ? "—" : data.mode === "owner" ? formatDateRu(work.date, 0) : formatMonthRu(work.date)}</td>
+          <td>{"title" in work ? work.title : work.kind === "service" ? t("PassportPrint.service") : t("PassportPrint.repair")}</td>
+          <td>{reading(work.odometerKm)}</td>
+          <td>{work.documented ? t("PassportPrint.yes") : t("PassportPrint.no")}</td>
+          {"amountKopecks" in work && <td>{work.amountKopecks === null ? "—" : formatKopecks(work.amountKopecks)}</td>}
+        </tr>)}</tbody>
+      </table> : <p>{t("PassportPrint.noWorkRecorded")}</p>}
+    </main>
+  </>;
+}
+
+function openPreview(data: PassportPrint) {
+  const preview = window.open("about:blank", "_blank");
+  if (!preview) return false;
+  preview.opener = null;
+  const doc = preview.document;
+  doc.documentElement.lang = language;
+  doc.title = data.mode === "owner" ? t("PassportPrint.privateVehiclePassport") : t("PassportPrint.buyerVehiclePassport");
+  const viewport = doc.createElement("meta");
+  viewport.name = "viewport";
+  viewport.content = "width=device-width, initial-scale=1";
+  const css = doc.createElement("style");
+  css.textContent = styles;
+  doc.head.append(viewport, css);
+  const container = doc.createElement("div");
+  doc.body.append(container);
+  createRoot(container).render(<PrintPage data={data} onPrint={() => preview.print()} />);
+  return true;
+}
+
+export function PassportPrintActions({ report, passport }: { report: ServiceBookResponse; passport?: CarPassport }) {
+  const [privateCopy, setPrivateCopy] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  function show(data: PassportPrint) {
+    setPrivateCopy(false);
+    setBlocked(!openPreview(data));
+  }
+  return <div className="service-book-toolbar">
+    <div className="service-book-toolbar-row">
+      <button type="button" className="service-book-btn primary" onClick={() => show(resalePrint(report))}>
+        {t("PassportPrint.buyerVehiclePassport")}
+      </button>
+      <p className="service-book-screen-note">
+        {t("PassportPrint.pdfWithMileageAndMonthlyWorkTypesNo")}
+      </p>
+    </div>
+    {passport && <div className="service-book-toolbar-row">
+      <label className="service-book-screen-note">
+        <input type="checkbox" checked={privateCopy} onChange={event => setPrivateCopy(event.target.checked)} />{" "}
+        {t("PassportPrint.includeVehicleDetailsVINPlatePurchaseDetailsWork")}
+      </label>
+      {privateCopy && <button type="button" className="service-book-btn" onClick={() => show(ownerPrint(report, passport))}>
+        {t("PassportPrint.openPrivateCopy")}
+      </button>}
+    </div>}
+    {blocked && <p role="alert">{t("PassportPrint.openCheckInInABrowserAndAllow")}</p>}
+  </div>;
+}

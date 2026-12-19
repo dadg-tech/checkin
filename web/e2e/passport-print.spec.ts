@@ -1,0 +1,78 @@
+import type { ServiceBookResponse } from "../../shared/types.ts";
+import { expect, getActiveCar, test } from "./garage.ts";
+
+for (const lang of ["ru", "en"] as const) {
+  test(`vehicle passport isolates resale and private print documents (${lang})`, async ({ page, browserName }, testInfo) => {
+    const en = lang === "en";
+    await page.route("https://telegram.org/**", route => route.abort());
+    await page.addInitScript(value => localStorage.setItem("checkin.language", value), lang);
+    await expect(await page.request.post("/api/v1/auth/dev-login", {
+      data: { telegramId: (en ? 784560000 : 784561000) + page.viewportSize()!.width },
+    })).toBeOK();
+    const { path } = await getActiveCar(page.request);
+    await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
+    await expect(await page.request.patch(path, {
+      data: { name: "PrivateOwner", plate: "A100BC", spec: "PrivateSpec" },
+    })).toBeOK();
+    await expect(await page.request.put(path + "/passport", {
+      data: { vin: "WVGZZZ5NZKW123456", items: [{ key: "Phone", value: "PrivatePhone" }] },
+    })).toBeOK();
+    await expect(await page.request.post(path + "/service-logs", {
+      data: {
+        kind: "repair", title: "PrivateWork", doneDate: "2025-06-15",
+        amountKopecks: 987654, comment: "PrivateNote", odometerKm: 56789,
+      },
+    })).toBeOK();
+    // Exercise print pagination with multiple years of synthetic service records.
+    if (en) await page.route("**" + path + "/service-book", async route => {
+      const response = await route.fetch();
+      const book: ServiceBookResponse = await response.json();
+      const work = book.works[0]!;
+      book.works = Array.from({ length: 72 }, (_, i) => ({
+        ...work,
+        id: 90000 + i,
+        doneDate: new Date(Date.UTC(2025, 5 - i, 15)).toISOString().slice(0, 10),
+        odometerKm: 56789 - 500 * i,
+      }));
+      await route.fulfill({ response, json: book });
+    });
+    await page.goto("/");
+    await page.getByRole("tab", { name: en ? "Service" : "ТО", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Service book" : "Сервисная книжка", exact: true }).click();
+    const buyer = page.getByRole("button", { name: en ? "Buyer vehicle passport" : "Паспорт для покупателя" });
+    const optIn = page.getByRole("checkbox", { name: en ? /Include vehicle details/ : /Включить в личную копию/ });
+    const owner = page.getByRole("button", { name: en ? "Open private copy" : "Открыть личную копию" });
+    await expect(optIn).not.toBeChecked();
+    await expect(owner).toHaveCount(0);
+    for (const mode of ["buyer", "owner", "buyer-again"] as const) {
+      if (mode !== "buyer") await optIn.check();
+      const popup = page.waitForEvent("popup");
+      await (mode === "owner" ? owner : buyer).click();
+      const preview = await popup;
+      await expect(preview.getByRole("heading", { name: en ? "Vehicle passport" : "Паспорт автомобиля" })).toBeVisible();
+      expect(await preview.evaluate(() => window.opener === null)).toBe(true);
+      await expect(preview.locator("img, a, iframe, video, canvas, script")).toHaveCount(0);
+      const printable = preview.getByRole("main");
+      await expect(printable).toContainText(/56\s?[,\s]?789/);
+      await expect(printable).not.toContainText(/PrivatePhone|PrivateNote/);
+      await expect(printable.locator("table").last().locator("tbody tr")).toHaveCount(en ? 72 : 1);
+      if (mode === "owner") {
+        await expect(printable).toContainText("PrivateOwner");
+        await expect(printable).toContainText("WVGZZZ5NZKW123456");
+        await expect(printable).toContainText("PrivateWork");
+      } else {
+        await expect(printable).toContainText(en ? "Buyer copy" : "Для покупателя");
+        await expect(printable).toContainText(en ? "Repair" : "Ремонт");
+        expect(await preview.content()).not.toMatch(/Private|WVGZZZ|123456|A100BC|9[,\s]?876|₽/);
+      }
+      if (browserName === "chromium" && mode !== "buyer-again") {
+        const pdfPath = testInfo.outputPath(`${mode}-${lang}.pdf`);
+        const pdf = await preview.pdf({ path: pdfPath, format: "A4", displayHeaderFooter: false, tagged: true });
+        expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+        await testInfo.attach(`${mode}-${lang}.pdf`, { path: pdfPath, contentType: "application/pdf" });
+      }
+      await preview.close();
+      await expect(optIn).not.toBeChecked();
+    }
+  });
+}
