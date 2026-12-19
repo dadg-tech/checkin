@@ -102,8 +102,15 @@ test("a missing fill-to-full flag stays unknown instead of creating a fictitious
 });
 
 test("a declared currency cannot be silently relabeled as the destination ledger", () => {
-  for (const column of ["Currency Code", "CURRENCY-CODE", "Currency_Code", "CCY", "ISO Currency"]) {
+  for (const column of ["Currency Code", "CURRENCY-CODE", "Currency_Code", "CCY", "ISO Currency", "код валюты", "Валюта", "Код_валюты"]) {
     const input = gas + "," + column + "\n01/01/2025,1000,10,25,0,true,false,,,USD";
     assert.equal(migrateVehicleCsv(input, { ...settings, currency: "EUR" }).csv, null, column);
   }
+});
+
+test("LubeLogger service rejects a Russian currency-code header before conversion", () => {
+  const result = migrateVehicleCsv("Date,Description,Cost,код валюты\n12/31/2025,Oil change,25,USD",
+    { ...settings, source: "lubelogger-service", currency: "EUR" });
+  assert.equal(result.csv, null);
+  assert.ok(result.diagnostics.some(item => item.code === "explicit-source-currency"));
 });

@@ -4,6 +4,7 @@ import { translate } from "./i18n.ts";
 
 test("API validation messages follow the browser language and retain the original response", () => {
   const cases = [
+    [403, "reauth_required", "Войдите заново с помощью ключа.", translate("en", "api.freshLoginRequired")],
     [400, "validation_error", "Укажите дату в формате ГГГГ-ММ-ДД.", "Enter a date in YYYY-MM-DD format."],
     [422, "validation_error", "Максимальная длина — 500 символов.", "Use no more than 500 characters."],
     [422, "validation_error", "Укажите целое число от 0 до 120.", "Enter a whole number from 0 to 120."],

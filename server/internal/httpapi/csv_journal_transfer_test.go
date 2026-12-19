@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"checkin/server/internal/domain"
@@ -97,5 +99,46 @@ func TestCSVJournalTransferMatchesOwnerRecordsOnce(t *testing.T) {
 	}
 	if p = journalPreview(t, api, owner, body); p.Duplicates != 4 || p.Possible != 0 || p.Ready != 0 {
 		t.Fatalf("fully imported journal: %+v", p)
+	}
+}
+
+func TestCSVJournalTransferPreviewDistinguishesOwnerMatch(t *testing.T) {
+	t.Parallel()
+	f := openGarage(t, t.TempDir(), devConfig(), "")
+	api := f.handler
+	owner, editor := devLogin(t, api), loginAs(t, api, ownerID+1)
+	grantCarEditor(t, f, 1, ownerID, ownerID+1)
+	const path = "/api/v1/cars/1/expenses"
+	requireStatus(t, request(api, "POST", path, `{
+		"date":"2026-03-01","category":"fuel","amountKopecks":1250,"comment":"Fuel stop",
+		"liters":10.124,"odometerKm":5002,"source":"sber","externalTransactionId":"bank-private-id",
+		"exchange":{"currency":"EUR","amountMinor":1000,"rateMicros":1250000},
+		"lineItems":[{"kind":"part","name":"Private receipt item","quantity":1,"amountKopecks":1250}]
+	}`, owner), http.StatusCreated)
+	requireStatus(t, request(api, "POST", path, `{
+		"date":"2026-03-01","category":"fuel","amountKopecks":1250,"comment":"Private family note",
+		"liters":20,"odometerKm":5003
+	}`, editor), http.StatusCreated)
+
+	const body = "date,category,amount_rub,comment,liters,odometer_km\n2026-03-01,fuel,12.50,Fuel stop,10.123,5001"
+	rec := request(api, "POST", csvPath+"preview"+journalTransferMode, body, owner, "Content-Type", "text/csv")
+	p := response[domain.CSVPreview](t, rec, http.StatusOK)
+	if p.Possible != 1 || len(p.Rows) != 1 {
+		t.Fatalf("possible preview: %+v", p)
+	}
+	row := p.Rows[0]
+	if row.Values == nil || row.Match == nil || row.Match.Comment != row.Values.Comment ||
+		row.Values.LitersML != 10123 || row.Values.OdometerKm != 5001 ||
+		row.Match.LitersML != 10124 || row.Match.OdometerKm != 5002 {
+		t.Fatalf("review values: file=%+v saved=%+v", row.Values, row.Match)
+	}
+	want := []domain.JournalDifference{domain.JournalExchangeDifference, domain.JournalLineItemsDifference, domain.JournalMetadataDifference}
+	if !slices.Equal(row.JournalDifferences, want) {
+		t.Fatalf("difference indicators: got %v, want %v", row.JournalDifferences, want)
+	}
+	for _, private := range []string{"bank-private-id", "Private receipt item", "Private family note", "rateMicros"} {
+		if strings.Contains(rec.Body.String(), private) {
+			t.Fatalf("possible preview exposes %q", private)
+		}
 	}
 }

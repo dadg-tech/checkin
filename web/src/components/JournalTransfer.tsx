@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { CsvConfirmation, CsvPreviewResponse } from "@shared/types";
+import type { CsvConfirmation, CsvPreviewResponse, CsvValues } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { csvSelection } from "../lib/csv-review.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { t } from "../lib/i18n.ts";
+import { locale, t } from "../lib/i18n.ts";
 import { checkPreview, openJournal, packJournal, TransferError, type JournalPayload } from "../lib/journal-transfer.ts";
 import { formatKopecks } from "../lib/money.ts";
 import { useImportExpensesCsvMutation } from "../lib/queries.ts";
@@ -31,6 +31,44 @@ function Scope({ payload }: { payload: JournalPayload }) {
     <p>{t("JournalTransfer.refundsAndAffectedPurchasesExcluded")} · {omitted.refundRows}</p>
     <p>{t("JournalTransfer.attachmentsLinksAndBankIDsOmitted")} · {omitted.attachments} / {omitted.links} / {omitted.externalIds}</p>
   </div>;
+}
+
+const measurement = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
+const tankLabels = {
+  full: "CsvPreview.fullTank",
+  partial: "CsvPreview.partialTank",
+  unknown: "JournalTransfer.unknownTank",
+} as const;
+const differenceLabels = {
+  exchange: "JournalTransfer.exchangeDiffers",
+  lineItems: "JournalTransfer.lineItemsDiffer",
+  metadata: "JournalTransfer.metadataDiffers",
+} as const;
+
+function matchDetails(values: CsvValues, other: CsvValues) {
+  const details = [getCategoryMeta(values.category).label];
+  if (values.comment) details.push(values.comment);
+  if ((values.subcategory ?? "") !== (other.subcategory ?? "")) {
+    details.push(t("JournalTransfer.subcategoryValue", { value: values.subcategory || "—" }));
+  }
+  if (values.odometerKm !== other.odometerKm) {
+    details.push(values.odometerKm == null ? t("JournalTransfer.noOdometer")
+      : `${measurement.format(values.odometerKm)} ${t("money.km")}`);
+  }
+  if (values.litersMl !== other.litersMl) {
+    details.push(values.litersMl == null ? t("JournalTransfer.noVolume")
+      : `${measurement.format(values.litersMl / 1000)} ${t("money.l")}`);
+  }
+  if ((values.datePrecision ?? "day") !== (other.datePrecision ?? "day")) {
+    details.push(t(values.datePrecision === "month" ? "JournalTransfer.monthOnly" : "JournalTransfer.exactDate"));
+  }
+  if (values.tankStatus !== other.tankStatus && values.category === "fuel") {
+    details.push(t(tankLabels[values.tankStatus ?? (values.isFullTank ? "full" : "partial")]));
+  }
+  if (values.missedPrevious !== other.missedPrevious && values.category === "fuel") {
+    details.push(t(values.missedPrevious ? "CsvPreview.missedFillUp" : "JournalTransfer.noMissedFillUp"));
+  }
+  return details.join(" · ");
 }
 
 type Review = {
@@ -119,13 +157,12 @@ function TransferPanel() {
       <p>{t("JournalTransfer.duplicatesSkipped")} · {review.preview.duplicates}</p>
       {review.preview.possible > 0 && <details>
         <summary>{t("JournalTransfer.reviewPossibleMatches")} · {review.preview.possible}</summary>
-        {review.preview.rows.map(({ status, row, values, match }) => status === "possible" && values && match &&
+        {review.preview.rows.map(({ status, row, values, match, journalDifferences }) => status === "possible" && values && match &&
           <div className="journal-transfer-scope" key={row}>
             <strong>{t("CsvPreview.row2")} {row} · {values.date} · {formatKopecks(values.amountKopecks, { currency })}</strong>
-            <p>{getCategoryMeta(values.category).label}{values.comment && ` · ${values.comment}`}</p>
-            <p>{t("CsvPreview.sameDateAndAmount")} {t("CsvPreview.inJournal")} · {getCategoryMeta(match.category).label}
-              {match.comment && ` · ${match.comment}`}
-            </p>
+            <p>{t("JournalTransfer.fromFile")} · {matchDetails(values, match)}</p>
+            <p>{t("CsvPreview.sameDateAndAmount")} {t("CsvPreview.inJournal")} · {matchDetails(match, values)}</p>
+            {!!journalDifferences?.length && <p>{journalDifferences.map(field => t(differenceLabels[field])).join(" · ")}</p>}
             <label>
               <input type="checkbox" checked={review.decisions[row] === "include"} onChange={event => {
                 const decision = event.target.checked ? "include" : "skip";

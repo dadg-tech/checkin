@@ -145,7 +145,7 @@ export function migrateVehicleCsv(text: string, options: MigrationOptions): Migr
         if (!header.every(Boolean) || new Set(header).size !== header.length || required.some(k => !header.includes(k))) {
           error("invalid-header"); break;
         }
-        if (header.some(h => /currency|^ccy(?:code)?$|^валют/u.test(h.normalize("NFKC").toLowerCase().replace(/[\s_.-]+/gu, "")))) {
+        if (header.some(h => /currency|^ccy(?:code)?$|валют/u.test(h.normalize("NFKC").toLowerCase().replace(/[\s_.-]+/gu, "")))) {
           error("explicit-source-currency"); break;
         }
         if (header.includes("startingsoc") || header.includes("endingsoc")) { error("electric-vehicle"); break; }

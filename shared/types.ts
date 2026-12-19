@@ -1597,6 +1597,7 @@ export interface CsvPreviewRow {
   error?: CsvImportRowError;
   matchRow?: number;
   match?: CsvValues;
+  journalDifferences?: ("exchange" | "lineItems" | "metadata")[];
   reconciled?: boolean;
 }
 

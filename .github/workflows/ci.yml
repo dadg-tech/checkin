@@ -61,3 +61,4 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec annual-report.spec health-index.spec service-predictions.spec ownership-comparison.spec journal-transfer.spec migration.spec passport-print.spec offline-queue.spec --project chromium-320 --workers=2
+          npx playwright test cheat-sheet.spec mcp.spec --project desktop-1280 --workers=2

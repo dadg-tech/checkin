@@ -333,6 +333,9 @@ export function getErrorMessage(error: unknown): string {
       }
       return fallbackHttpError(401);
     }
+    if (error.code === "reauth_required") {
+      return language === "ru" && error.message ? error.message : t("api.freshLoginRequired");
+    }
     if (error.code === "access_unavailable") return t("api.couldNotVerifyYourTelegramSubscriptionTryAgain");
     if (error.code === "invites_unavailable") return t("api.invitationsAreTemporarilyUnavailableTryAgainLater");
     if (error.code === "invite_quota") return t("api.youVeReachedTheInvitationLimit");

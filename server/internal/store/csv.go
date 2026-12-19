@@ -78,7 +78,8 @@ type csvPayment struct {
 
 type csvMatch struct {
 	values domain.CSVValues
-	row    int // 0 for an existing journal entry
+	row    int          // 0 for an existing journal entry
+	exact  *csvExactKey // set only for an owner-authored journal match
 }
 
 type csvExactKey struct {
@@ -195,10 +196,11 @@ func csvIndex(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []dom
 			if index.ownerCounts != nil {
 				exact.source = e.Source
 				index.ownerCounts[exact]++
+				index.possible[key] = csvMatch{values: v, exact: &exact}
 			} else {
 				index.exact[exact] = 0
+				index.possible[key] = csvMatch{values: v}
 			}
-			index.possible[key] = csvMatch{values: v}
 		}
 	}
 	return index, rows.Err()
@@ -221,8 +223,11 @@ func (index csvMatchIndex) classify(r domain.CSVRecord) domain.CSVPreviewRow {
 		if index.ownerCounts[exact] > 0 {
 			index.ownerCounts[exact]--
 			row.Status = "duplicate"
-		} else if m := index.possible[key]; m.values.Date != "" {
-			row.Status, row.Match = "possible", &m.values
+		} else if m := index.possible[key]; m.exact != nil {
+			match := m.values
+			match.ExternalTransactionID, match.RefundOfExpenseID, match.RefundReason = "", 0, ""
+			row.Status, row.Match = "possible", &match
+			row.JournalDifferences = journalDifferences(exact, *m.exact)
 		} else {
 			row.Status = "ready"
 		}
@@ -237,9 +242,26 @@ func (index csvMatchIndex) classify(r domain.CSVRecord) domain.CSVPreviewRow {
 		row.Status, row.Match, row.MatchRow = "possible", &m.values, m.row
 	} else {
 		row.Status = "ready"
-		index.possible[key] = csvMatch{v, r.Row}
+		index.possible[key] = csvMatch{values: v, row: r.Row}
 	}
 	return row
+}
+
+func journalDifferences(file, saved csvExactKey) []domain.JournalDifference {
+	var differences []domain.JournalDifference
+	if file.exchange != saved.exchange {
+		differences = append(differences, domain.JournalExchangeDifference)
+	}
+	if file.items != saved.items {
+		differences = append(differences, domain.JournalLineItemsDifference)
+	}
+	if file.source != saved.source || file.links != saved.links ||
+		file.values.ExternalTransactionID != saved.values.ExternalTransactionID ||
+		file.values.RefundOfExpenseID != saved.values.RefundOfExpenseID ||
+		file.values.RefundReason != saved.values.RefundReason {
+		differences = append(differences, domain.JournalMetadataDifference)
+	}
+	return differences
 }
 
 type csvMonth struct {

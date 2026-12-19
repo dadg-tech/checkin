@@ -24,7 +24,7 @@ test("owner journal moves between independent servers with preflight and safe re
       exchange: { currency: "USD", amountMinor: 1000, rateMicros: 950000 } },
     { date: "2024-08-01", datePrecision: "month", category: "service", amountKopecks: 4600, comment: "Service",
       lineItems: [{ kind: "work", name: "Labor", quantity: 1, amountKopecks: 4600 }] },
-    { date: "2022-01-05", category: "parking", amountKopecks: 1250, comment: "Parking" },
+    { date: "2022-01-05", category: "fuel", amountKopecks: 1250, comment: "Fuel stop", liters: 10.123, odometerKm: 5001 },
     { date: "2024-06-07", category: "parking", amountKopecks: 1250, comment: "North" },
     { date: "2024-06-07", category: "parking", amountKopecks: 1250, comment: "South", externalTransactionId: "parking-a" },
     { date: "2024-06-07", category: "parking", amountKopecks: 1250, comment: "South", externalTransactionId: "parking-b" },
@@ -44,7 +44,7 @@ test("owner journal moves between independent servers with preflight and safe re
     try {
       const car = await prepare(destination, 804101000 + page.viewportSize()!.width);
       await expect(await destination.request.post(car + "/expenses", {
-        data: { ...entries[2], ledgerCurrency: "EUR", comment: "Existing entry" },
+        data: { ...entries[2], ledgerCurrency: "EUR", liters: 10.124, odometerKm: 5002 },
       })).toBeOK();
       const records = async () => (await (await destination.request.get(car + "/expenses/export/all")).json()).items;
       await openTransfer(destination, isMobile);
@@ -59,7 +59,7 @@ test("owner journal moves between independent servers with preflight and safe re
       await expect(destination.getByText("Entries added · 5")).toBeVisible();
       const saved = await records();
       expect(saved.map((row: { comment: string }) => row.comment)).toEqual([
-        "Service", "North", "South", "South", entries[0].comment, "Existing entry",
+        "Service", "North", "South", "South", entries[0].comment, entries[2].comment,
       ]);
       expect(saved[0]).toMatchObject(entries[1]);
       expect(saved[4]).toMatchObject(entries[0]);
@@ -69,7 +69,8 @@ test("owner journal moves between independent servers with preflight and safe re
       await expect(destination.getByText(/Duplicates skipped · 5/)).toBeVisible();
       await expect(confirm).toHaveCount(0);
       await matches.click();
-      await expect(destination.getByText(/in journal.*Existing entry/)).toBeVisible();
+      await expect(destination.getByText(/In file.*Fuel stop.*5,001\s+km.*10\.123\s+L/)).toBeVisible();
+      await expect(destination.getByText(/in journal.*Fuel stop.*5,002\s+km.*10\.124\s+L/)).toBeVisible();
       await destination.getByRole("checkbox", { name: /Add · Row/ }).check();
       await expect(destination.getByText(/To add · 1/)).toBeVisible();
       await confirm.click();
