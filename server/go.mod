@@ -7,7 +7,7 @@ require (
 	github.com/alexedwards/scs/sqlite3store v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/go-telegram/bot v1.31.1
+	github.com/go-telegram/bot v1.32.0
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/telegram-mini-apps/init-data-golang v1.5.0
