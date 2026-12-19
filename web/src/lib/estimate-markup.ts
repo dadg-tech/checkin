@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 export interface EstimateMarkupFlag {
   code: "duplicate_guard_removal" | "unitemized_consumables" | "single_paired_part" | "bundled_labor_and_parts";
   severity: "warn" | "info";
@@ -13,28 +14,28 @@ interface MarkupRow {
   quantity?: number;
 }
 
-const guard = / защит[ауы] /u;
-const engineGuard = / (?:картера|двигателя|поддона) /u;
+const guard = / (?:защит[ауы]|splash shields?|undertrays?|skid plates?|guards?) /u;
+const engineGuard = / (?:картера|двигателя|поддона|engine|sump|oil pan|splash shields?|undertrays?|skid plates?) /u;
 const guardLocations = [
-  / кпп /u, / акпп /u, / раздат(?:к\p{L}*|очн\p{L}*(?: коробк\p{L}*)?) /u, / топливн\p{L}* бак\p{L}* /u,
+  / (?:кпп|gearbox) /u, / (?:акпп|transmission) /u, / transfer case | раздат(?:к\p{L}*|очн\p{L}*(?: коробк\p{L}*)?) /u, / fuel tank | топливн\p{L}* бак\p{L}* /u,
 ];
-const removal = / (?:снятие|установка|демонтаж|монтаж) /u;
-const guardExcluded = / без (?:снятия|установки|демонтажа|монтажа) /u;
-const consumables = /^ (?:расходные материалы|расходники|вспомогательные материалы)(?: (?:сто|сервиса|общие))? $/u;
+const removal = / (?:снятие|установка|демонтаж|монтаж|removal|remove|installation|install|refit) /u;
+const guardExcluded = / (?:без (?:снятия|установки|демонтажа|монтажа)|without (?:removal|installation|refitting)) /u;
+const consumables = /^ (?:расходные материалы|расходники|вспомогательные материалы|(?:shop )?consumables|shop supplies)(?: (?:сто|сервиса|общие))? $/u;
 const parts = [
-  / амортизатор(?:а|ы|ов)? /u, / стойк[аи] стабилизатора /u,
-  / (?:тормозн(?:ой|ого|ые|ых) диск(?:а|и|ов)?|диск(?:а|и|ов)? тормозн(?:ой|ого|ые|ых)) /u,
-  / подшипник(?:а|и|ов)? ступиц[ыи] /u, / ступиц[аыу] /u,
-  / пружин[ауы] /u, / рычаг(?:а|и|ов)? /u, / шаров(?:ая|ой|ую|ые|ых)(?: опор[ауы]?)? /u,
+  / (?:амортизатор(?:а|ы|ов)?|shock absorbers?|struts?) /u, / (?:стойк[аи] стабилизатора|(?:stabilizer|sway bar|drop) links?) /u,
+  / (?:тормозн(?:ой|ого|ые|ых) диск(?:а|и|ов)?|диск(?:а|и|ов)? тормозн(?:ой|ого|ые|ых)|brake (?:discs?|rotors?)) /u,
+  / (?:подшипник(?:а|и|ов)? ступиц[ыи]|wheel bearings?) /u, / (?:ступиц[аыу]|wheel hubs?) /u,
+  / (?:пружин[ауы]|(?:coil )?springs?) /u, / (?:рычаг(?:а|и|ов)?|control arms?) /u, / (?:шаров(?:ая|ой|ую|ые|ых)(?: опор[ауы]?)?|ball joints?) /u,
 ];
-const plural = / (?:амортизатор(?:ы|ов)|стойки|диски|дисков|подшипник(?:и|ов)|рычаг(?:и|ов)|шаровые|шаровых) /u;
+const plural = / (?:амортизатор(?:ы|ов)|стойки|диски|дисков|подшипник(?:и|ов)|рычаг(?:и|ов)|шаровые|шаровых|shock absorbers|struts|links|brake discs|brake rotors|wheel bearings|wheel hubs|springs|control arms|ball joints) /u;
 const ambiguousPlural = / (?:ступицы|пружины) /u;
-const excludedPart = / (?:диагностика|проверка|регулировка|ремонт|пыльник\p{L}*|опор[ауы] (?:\p{L}+ ){0,3}амортизатор\p{L}*|опорн\p{L}* подшипник\p{L}*|крепеж|болт\p{L}*|втулк\p{L}*|сайлентблок\p{L}*) /u;
-const group = / (?:пар[ауы]|комплект\p{L}*|набор\p{L}*|об[ае]|обеих) /u;
-const units = / (\d+(?:[.,]\d+)?) (?:шт|штук\p{L}*|ед) /u;
-const labor = / (?:замена|установка|ремонт|обслуживание|снятие|работ[аы]) /u;
-const bundle = / (?:с (?:материалами|запчастями|деталями)|(?:и|\+) (?:материалы|запчасти|детали)|под ключ) /u;
-const excludedBundle = / (?:\d+(?:[.,]\d+)? (?:руб )?\+ (?:материалы|запчасти|детали)|без (?:материалов|запчастей|деталей)|(?:материалы|запчасти|детали) отдельно) /u;
+const excludedPart = / (?:диагностика|проверка|регулировка|ремонт|пыльник\p{L}*|опор[ауы] (?:\p{L}+ ){0,3}амортизатор\p{L}*|опорн\p{L}* подшипник\p{L}*|крепеж|болт\p{L}*|втулк\p{L}*|сайлентблок\p{L}*|diagnostics?|inspection|adjustment|repair|dust boots?|mounts?|bolts?|bushings?) /u;
+const group = / (?:пар[ауы]|комплект\p{L}*|набор\p{L}*|об[ае]|обеих|pairs?|sets?|kits?|both) /u;
+const units = / (\d+(?:[.,]\d+)?) (?:шт|штук\p{L}*|ед|pcs?|units?) /u;
+const labor = / (?:замена|установка|ремонт|обслуживание|снятие|работ[аы]|replacement|replace|installation|install|repair|service|removal|remove|labou?r) /u;
+const bundle = / (?:с (?:материалами|запчастями|деталями)|(?:и|\+) (?:материалы|запчасти|детали)|под ключ|(?:with|and|\+) (?:parts|materials)|all inclusive) /u;
+const excludedBundle = / (?:\d+(?:[.,]\d+)? (?:руб )?\+ (?:материалы|запчасти|детали)|без (?:материалов|запчастей|деталей)|(?:материалы|запчасти|детали) отдельно|\d+(?:[.,]\d+)? (?:rub )?\+ (?:parts|materials)|without (?:parts|materials)|(?:parts|materials) (?:separate(?:ly)?|extra)) /u;
 
 function location(label: string, first: RegExp, second: RegExp) {
   const a = first.test(label);
@@ -43,9 +44,9 @@ function location(label: string, first: RegExp, second: RegExp) {
 }
 
 function describe(row: MarkupRow) {
-  const label = " " + (row.name.toLowerCase().replaceAll("ё", "е").replace(/(\d)(шт)/gu, "$1 $2").match(/\d+[.,]\d+|[\p{L}\d]+|\+/gu) ?? []).join(" ") + " ";
-  const side = location(label, / (?:лев\p{L}*|слева) /u, / (?:прав\p{L}*|справа) /u);
-  const axle = location(label, / (?:передн\p{L}*|спереди) /u, / (?:задн\p{L}*|сзади) /u);
+  const label = " " + (row.name.toLowerCase().replaceAll("ё", "е").replace(/(\d)(шт|pcs?\b)/gu, "$1 $2").match(/\d+[.,]\d+|[\p{L}\d]+|\+/gu) ?? []).join(" ") + " ";
+  const side = location(label, / (?:лев\p{L}*|слева|left) /u, / (?:прав\p{L}*|справа|right) /u);
+  const axle = location(label, / (?:передн\p{L}*|спереди|front) /u, / (?:задн\p{L}*|сзади|rear) /u);
   const count = units.exec(label)?.[1];
   const quantity = count == null ? undefined : /^\d+(?:[.,]\d{1,3})?$/u.test(count) ? Number(count.replace(",", ".")) : 0;
   return { ...row, label, side, axle, part: parts.findIndex(pattern => pattern.test(label)),
@@ -83,26 +84,26 @@ const rules: Rule[] = [
       return location != null && rows.slice(0, index).some(other =>
         location === guardLocation(other) && (!row.axle || !other.axle || row.axle === other.axle));
     },
-    message: "Снятие или установка защиты уже встречается в смете.",
-    question: "Зачем снятие и установка защиты вынесены в несколько строк?",
+    message: t("estimate-markup.shieldRemovalOrInstallationAlreadyAppearsInThe"),
+    question: t("estimate-markup.whyIsShieldRemovalAndInstallationListedOn"),
   },
   {
     code: "unitemized_consumables", severity: "warn",
     matches: (row, _rows, _index, total) => consumables.test(row.label)
       && (row.amountKopecks >= 150_000 || total > 0 && row.amountKopecks * 20 >= total),
-    message: "Расходные материалы указаны общей суммой.",
-    question: "Какие расходники включены, в каком количестве и по какой цене?",
+    message: t("estimate-markup.consumablesAreListedAsASingleCharge"),
+    question: t("estimate-markup.whichConsumablesAreIncludedInWhatQuantitiesAnd"),
   },
   {
     code: "single_paired_part", severity: "info", matches: singlePart,
-    message: "Указана одна деталь. Стоит уточнить состояние второй стороны.",
-    question: "Почему указана одна деталь? Проверили ли вторую сторону на этой оси?",
+    message: t("estimate-markup.onePartIsListedAskAboutTheCondition"),
+    question: t("estimate-markup.whyIsOnlyOnePartListedWasThe"),
   },
   {
     code: "bundled_labor_and_parts", severity: "info",
     matches: row => labor.test(row.label) && bundle.test(row.label) && !excludedBundle.test(row.label),
-    message: "Работа и материалы указаны одной суммой.",
-    question: "Сколько стоят работа и детали отдельно по этой позиции?",
+    message: t("estimate-markup.laborAndMaterialsAreListedAsASingle"),
+    question: t("estimate-markup.whatAreTheSeparateLaborAndPartsCosts"),
   },
 ];
 
@@ -110,6 +111,6 @@ export function estimateMarkupFlags(input: readonly MarkupRow[], totalKopecks: n
   const rows = input.filter(row => row.amountKopecks > 0).map(describe);
   return rows.flatMap((row, index) => rules.filter(rule => rule.matches(row, rows, index, totalKopecks))
     .map(({ code, severity, message, question }) => ({
-      code, severity, line: row.line, message, question: `Строка ${row.line}. ${question}`,
+      code, severity, line: row.line, message, question: t("estimate-markup.lineLineQuestion", { line: row.line, question: question }),
     })));
 }

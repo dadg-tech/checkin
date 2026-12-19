@@ -1,3 +1,4 @@
+import { t } from "../../lib/i18n.ts";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { ServiceZone } from "@shared/types";
 import { zoneIds, zoneNames, type ZoneViewProps } from "../../lib/service-map.ts";
@@ -10,7 +11,7 @@ export { prewarmStage } from "./stage.ts";
 
 type Drag = { id: number; x: number; y: number; moved: boolean };
 
-const statusText = { none: "", soon: ", скоро ТО", urgent: ", требует внимания" };
+const statusText = { none: "", soon: t("BmwXray.serviceDueSoon"), urgent: t("BmwXray.needsAttention") };
 const defaultXray = 76;
 
 export type BmwXrayProps = ZoneViewProps & {
@@ -196,8 +197,8 @@ export function BmwXray({
   return (
     <div className="bmw-xray">
       <div className="bmw-xray-view">
-        <div className="bmw-xray-caption">Схема BMW G30 · 360°</div>
-        <button type="button" className="bmw-xray-reset" aria-label="Сбросить поворот"
+        <div className="bmw-xray-caption">{t("BmwXray.bmwG30Diagram360")}</div>
+        <button type="button" className="bmw-xray-reset" aria-label={t("BmwXray.resetRotation")}
           onClick={() => stageEntry.current?.stage.reset()}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor"
             strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none">
@@ -207,10 +208,10 @@ export function BmwXray({
         <div ref={host} className="bmw-xray-canvas-host" />
       </div>
       <label className="bmw-xray-slider">
-        Кузов
+        {t("BmwXray.chassis")}
         <input
           type="range"
-          aria-label="Прозрачность кузова"
+          aria-label={t("BmwXray.bodyOpacity")}
           min={0}
           max={100}
           value={amount}
@@ -220,10 +221,10 @@ export function BmwXray({
             setAmount(e.currentTarget.valueAsNumber);
           }}
         />
-        Рентген
+        {t("BmwXray.xRay")}
       </label>
       <div className="bmw-xray-controls">
-        <div ref={rail} className="bmw-xray-zones" role="group" aria-label="Узлы автомобиля">
+        <div ref={rail} className="bmw-xray-zones" role="group" aria-label={t("BmwXray.vehicleSystems")}>
           {zoneIds.map((zone, index) => {
             const { count, status } = stats[zone];
             return (
@@ -233,7 +234,7 @@ export function BmwXray({
                 aria-pressed={selected === zone}
                 data-status={status}
                 style={{ "--chip-index": index } as CSSProperties}
-                aria-label={`${zoneNames[zone]}, записей ${count}${statusText[status]}`}
+                aria-label={t("BmwXray.zoneRecordsCountStatus", { zone: zoneNames[zone], count: count, status: statusText[status] })}
                 onClick={() => selectZone(zone)}
               >
                 {zoneNames[zone]}
@@ -241,7 +242,7 @@ export function BmwXray({
             );
           })}
         </div>
-        <button type="button" className="bmw-xray-more" aria-label="Прокрутить узлы" onClick={scrollZones}>
+        <button type="button" className="bmw-xray-more" aria-label={t("BmwXray.scrollThroughSystems")} onClick={scrollZones}>
           <ChevronRightIcon size={15} />
         </button>
       </div>

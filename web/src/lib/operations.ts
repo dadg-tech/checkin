@@ -1,6 +1,12 @@
+import { language } from "./i18n.ts";
+import english from "./locales/operations.en.json" with { type: "json" };
 import catalog from "../../../server/internal/domain/operations.json" with { type: "json" };
 
-export const operations: readonly { code: string; title: string; shortTitle?: string; scope?: string }[] = catalog;
+type Operation = { code: string; title: string; shortTitle?: string; scope?: string };
+const translations: Record<string, Omit<Operation, "code">> = english;
+export const operations: readonly Operation[] = language === "en"
+  ? catalog.map(item => ({ ...item, ...translations[item.code] }))
+  : catalog;
 
 // Only a full match suggests an operation. Never merge a part with its
 // installation, both axles, or an oil change with a gearbox service.
@@ -135,7 +141,8 @@ function rewrite(set: Set<string>) {
 }
 
 for (const item of catalog) {
-  for (const label of [item.title, ...item.aliases]) {
+  const translated = translations[item.code];
+  for (const label of [item.title, ...item.aliases, ...(translated ? [translated.title] : [])]) {
     const id = key(label);
     const prev = aliases.get(id);
     if (!id || (prev && prev !== item.code)) throw new Error(`ambiguous service operation: ${label}`);
@@ -160,10 +167,10 @@ function lookup(value: string) {
 // selects a materials group, even if the club has just one group available.
 export function matchOperation(title: string) {
   const label = key(title);
-  const suffix = / (с материалами|работа и материалы|без материалов|только работа)$/u.exec(label);
+  const suffix = / (с материалами|работа и материалы|без материалов|только работа|with materials|labor and materials|without materials|labor only)$/u.exec(label);
   const code = lookup(suffix ? label.slice(0, suffix.index) : label);
   if (!code) return;
-  const withMaterials = suffix ? suffix[1] === "с материалами" || suffix[1] === "работа и материалы" : undefined;
+  const withMaterials = suffix ? suffix[1] === "с материалами" || suffix[1] === "работа и материалы" || suffix[1] === "with materials" || suffix[1] === "labor and materials" : undefined;
   return { code, withMaterials };
 }
 
@@ -172,7 +179,7 @@ export function suggestOperation(title: string) {
 }
 
 export function includesBrakePads(title: string) {
-  return /колодк|колодок/u.test(key(title).replace(/без (?:замены )?(?:тормозных )?колодок/gu, ""));
+  return /колодк|колодок|\bpads?\b/u.test(key(title).replace(/without (?:brake )?pads?/gu, "").replace(/без (?:замены )?(?:тормозных )?колодок/gu, ""));
 }
 
 export function discOperation(code?: string) {

@@ -1,4 +1,4 @@
-import { formatKopecks } from "./money.ts";
+import { formatKopecks, ledgerLabel } from "./money.ts";
 
 export type ComparePreset = "month_prev" | "month_yoy" | "quarter_prev" | "year_yoy" | "custom";
 
@@ -89,7 +89,7 @@ export function computePresetRanges(preset: Exclude<ComparePreset, "custom">, mo
 
 export function formatSignedKopecks(deltaKopecks: number): string {
   if (deltaKopecks === 0) {
-    return "0 ₽";
+    return ledgerLabel("0 ₽");
   }
   const abs = Math.abs(deltaKopecks);
   return `${deltaKopecks > 0 ? "+" : "−"}${formatKopecks(abs)}`;

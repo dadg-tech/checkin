@@ -1,3 +1,4 @@
+import { distanceFactor, regional } from "../lib/regional.ts";
 import { t } from "../lib/i18n.ts";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
 import { useEffect, useState } from "react";
@@ -35,9 +36,9 @@ import { RecurringDueBanner } from "./RecurringDueBanner.tsx";
 import "./ExpensesTab.css";
 
 const SUMMARY_PERIODS = {
-  month: { label: t("Месяц", "Month"), heading: t("Итог за месяц", "Monthly total") },
-  year: { label: t("Год", "Year"), heading: t("Итог за год", "Yearly total") },
-  all: { label: t("Всё время", "All time"), heading: t("Итог за всё время", "All-time total") },
+  month: { label: t("ExpensesTab.month"), heading: t("ExpensesTab.monthlyTotal") },
+  year: { label: t("ExpensesTab.year"), heading: t("ExpensesTab.yearlyTotal") },
+  all: { label: t("ExpensesTab.allTime"), heading: t("ExpensesTab.allTimeTotal") },
 } satisfies Record<ExpenseSummaryPeriod, { label: string; heading: string }>;
 const SUMMARY_PERIOD_OPTIONS = ["month", "year", "all"] as const;
 
@@ -71,8 +72,8 @@ function ExpenseDonut({
   let offset = 0;
 
   return (
-    <div className="expenses-donut" role="img" aria-label={inSummary ? t("Структура расходов за период", "Expense breakdown") : t("Круговая диаграмма расходов по категориям", "Spending by category pie chart")}
-      aria-description={`Больше всего на категорию «${getCategoryMeta(largest.category).label}» — ${largest.sharePercent}%`}>
+    <div className="expenses-donut" role="img" aria-label={inSummary ? t("ExpensesTab.expenseBreakdown") : t("ExpensesTab.spendingByCategoryPieChart")}
+      aria-description={t("ExpensesTab.largestCategoryLabelAtSharePercent", { label: getCategoryMeta(largest.category).label, sharePercent: largest.sharePercent })}>
       <svg className="expenses-category-ring" viewBox="0 0 128 128" aria-hidden="true">
         <g fill="none" strokeWidth="16" transform="rotate(-90 64 64)">
           {byCategory.map((item) => {
@@ -194,7 +195,7 @@ export function ExpensesTab({
     ? buildWrapped(carName, period, periodSummary)
     : null;
   const [mode, setMode] = useTabFilter("costMode", "cash");
-  const { api: carApi, carId } = useCarScope();
+  const { api: carApi, carId, currency } = useCarScope();
   const session = useSessionQuery();
   const passport = useCarPassportQuery(mode === "ownership" && !isOffline);
   const expenseHistory = useExpenseHistoryQuery(!isOffline);
@@ -251,7 +252,7 @@ export function ExpensesTab({
   return (
     <div className="expenses-dashboard">
       <header className="expenses-header">
-        <h2 className="expenses-header-title">{t("Аналитика расходов", "Expense analytics")}</h2>
+        <h2 className="expenses-header-title">{t("ExpensesTab.expenseAnalytics")}</h2>
         <MonthPicker
           month={month}
           maxMonth={maxMonth}
@@ -260,28 +261,28 @@ export function ExpensesTab({
         />
         <div className="expenses-header-actions">
           {onOpenBank && (
-            <button type="button" className="expenses-import" aria-label={t("Загрузить выписку из банка", "Upload a bank statement")} onClick={onOpenBank}>
-              <Icon name="receipt" size={17} /><span>{t("Выписка", "Statement")}<span className="bank-label"> {t("из банка", "from bank")}</span></span>
+            <button type="button" className="expenses-import" aria-label={t("ExpensesTab.uploadABankStatement")} onClick={onOpenBank}>
+              <Icon name="receipt" size={17} /><span>{t("ExpensesTab.statement")}<span className="bank-label"> {t("ExpensesTab.fromBank")}</span></span>
             </button>
           )}
-          <div className="expenses-export" role="group" aria-label={t("Скачать все расходы", "Download all expenses")}>
+          <div className="expenses-export" role="group" aria-label={t("ExpensesTab.downloadAllExpenses")}>
             <button
               type="button"
               className="expenses-import"
-              aria-label={t("Скачать все расходы в Excel", "Download all expenses as Excel")}
+              aria-label={t("ExpensesTab.downloadAllExpensesAsExcel")}
               disabled={exporting !== null}
               onClick={() => void handleExport("xlsx")}
             >
-              <DownloadIcon size={15} /><span>{exporting === "xlsx" ? "Excel…" : "Excel"}</span>
+              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "xlsx" ? "Excel…" : "Excel"}</span>
             </button>
             <button
               type="button"
               className="expenses-import"
-              aria-label={t("Скачать все расходы в CSV", "Download all expenses as CSV")}
+              aria-label={t("ExpensesTab.downloadAllExpensesAsCSV")}
               disabled={exporting !== null}
               onClick={() => void handleExport("csv")}
             >
-              <DownloadIcon size={15} /><span>{exporting === "csv" ? "CSV…" : "CSV"}</span>
+              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "csv" ? "CSV…" : "CSV"}</span>
             </button>
           </div>
         </div>
@@ -304,13 +305,13 @@ export function ExpensesTab({
 
       <section className="expenses-overview" aria-labelledby="expenses-month-heading">
         <div className="expenses-options">
-          <div className="expenses-mode" role="group" aria-label={t("Расчёт расходов", "Expense calculation")}>
-            <button type="button" aria-pressed={mode === "cash"} onClick={() => setMode("cash")}>{t("По оплате", "Payments")}</button>
+          <div className="expenses-mode" role="group" aria-label={t("ExpensesTab.expenseCalculation")}>
+            <button type="button" aria-pressed={mode === "cash"} onClick={() => setMode("cash")}>{t("ExpensesTab.payments")}</button>
             <button type="button" aria-pressed={mode === "ownership"} onClick={() => setMode("ownership")}>
-              {t("Стоимость владения", "Ownership cost")}
+              {t("ExpensesTab.ownershipCost")}
             </button>
           </div>
-          <div className="expenses-segment expenses-period" role="group" aria-label={t("Период сводки", "Summary period")}>
+          <div className="expenses-segment expenses-period" role="group" aria-label={t("ExpensesTab.summaryPeriod")}>
             {SUMMARY_PERIOD_OPTIONS.map((option) => (
               <button key={option} type="button" aria-pressed={period === option} onClick={() => setPeriod(option)}>
                 {SUMMARY_PERIODS[option].label}
@@ -327,7 +328,7 @@ export function ExpensesTab({
         {periodSummary && mode === "ownership" ? (
           <OwnershipCostView
             cost={periodSummary.ownershipCost}
-            watch={market.data?.watch}
+            watch={currency === "RUB" ? market.data?.watch : undefined}
             serverForecast={summary?.forecast}
             onOpenMaintenanceItem={onOpenMaintenanceItem}
             carId={car?.id ?? (carId > 0 ? carId : undefined)}
@@ -353,13 +354,13 @@ export function ExpensesTab({
                 </p>
                 {delta && comparison && (
                   <p className="expenses-month-delta tnum" data-direction={Math.sign(comparison.deltaKopecks)}>
-                    {delta} {t("к предыдущему месяцу", "vs last month")}
+                    {delta} {t("ExpensesTab.vsLastMonth")}
                   </p>
                 )}
                 {normShare !== null && norm && (
                   <div className="expenses-summary-norm tnum">
                     <div className="expenses-ledger-line expenses-meta">
-                      <span>{normShare}{t("% от нормы", "% of typical")}</span>
+                      <span>{normShare}{t("ExpensesTab.ofTypical")}</span>
                       <span>{formatWrappableKopecks(norm.totalKopecks)}</span>
                     </div>
                     <div className="expenses-track" aria-hidden="true">
@@ -373,16 +374,16 @@ export function ExpensesTab({
               <dl className="expenses-kpis tnum">
                 {averageConsumption !== null && (
                   <div>
-                    <dt>{readings && readings.length > 1 ? t("Средний по замерам", "Average recorded") : t("Расход по замеру", "Recorded consumption")}</dt>
+                    <dt>{readings && readings.length > 1 ? t("ExpensesTab.averageRecorded") : t("ExpensesTab.recordedConsumption")}</dt>
                     <dd>{formatConsumption(averageConsumption)}</dd>
                   </div>
                 )}
                 {costPerKm !== null && (
                   <div>
-                    <dt>{t("Стоимость км", "Cost per km")}</dt>
-                    <dd>{formatWrappableKopecks(costPerKm, { alwaysShowKopecks: true })}{t("/км", "/km")}</dd>
+                    <dt>{regional.distance === "mi" ? t("ExpensesTab.costPerMile") : t("ExpensesTab.costPerKm")}</dt>
+                    <dd>{formatWrappableKopecks(Math.round(costPerKm * distanceFactor), { alwaysShowKopecks: true })}{regional.distance === "mi" ? t("ExpensesTab.mi") : t("ExpensesTab.km")}</dd>
                     {periodSummary.distanceKm !== null && (
-                      <dd className="expenses-meta">{t("Пробег", "Mileage")} {formatOdometerKm(periodSummary.distanceKm)}</dd>
+                      <dd className="expenses-meta">{t("ExpensesTab.mileage")} {formatOdometerKm(periodSummary.distanceKm)}</dd>
                     )}
                   </div>
                 )}
@@ -390,7 +391,7 @@ export function ExpensesTab({
             )}
             {isMonthly && periodSummary.month === month && periodSummary.reconciledAt && !periodError && (
               <p className="expenses-meta expenses-tracking-note">
-                {t("Сверено по выписке от", "Reconciled with statement dated")} <time dateTime={periodSummary.reconciledAt}>
+                {t("ExpensesTab.reconciledWithStatementDated")} <time dateTime={periodSummary.reconciledAt}>
                   {formatDateRu(todayIso(new Date(periodSummary.reconciledAt)), 0)}
                 </time>
               </p>
@@ -401,7 +402,7 @@ export function ExpensesTab({
                 if (effectiveRole === "owner") {
                   return (
                     <div className="onboarding-inline-empty">
-                      <p>{t("Пока нет расходов за этот период. Добавьте первую запись, чтобы увидеть структуру трат.", "No expenses this period. Add a record to see the breakdown.")}</p>
+                      <p>{t("ExpensesTab.noExpensesThisPeriodAddARecordTo")}</p>
                       <EmptyExpenseActions
                         onOpenReceipt={onOpenReceipt}
                         onOpenLastOrder={onOpenLastOrder}
@@ -414,45 +415,45 @@ export function ExpensesTab({
                 if (effectiveRole === "editor") {
                   return (
                     <div className="onboarding-inline-empty">
-                      <p>{t("Пока нет расходов за этот период. Вы можете добавить свои записи по этой машине.", "No expenses this period. Add your own records for this car.")}</p>
+                      <p>{t("ExpensesTab.noExpensesThisPeriodAddYourOwnRecords")}</p>
                       <EmptyExpenseActions onOpenReceipt={onOpenReceipt} onAddExpense={onAddExpense} />
                     </div>
                   );
                 }
                 return (
                   <div className="onboarding-inline-empty">
-                    <p>{t("Пока нет расходов за этот период. В режиме просмотра аналитика появится, когда владелец добавит записи.", "No expenses this period. Analytics appear when the owner adds records.")}</p>
+                    <p>{t("ExpensesTab.noExpensesThisPeriodAnalyticsAppearWhenThe")}</p>
                   </div>
                 );
               })()
             )}
             {norm && (
               <p className="expenses-meta expenses-tracking-note">
-                {t("Норма месяца ~", "Typical month ~")}{formatWrappableKopecks(norm.totalKopecks)} {t("= регулярные", "= recurring")} {formatWrappableKopecks(norm.regularKopecks)}
-                {" "}{t("за", "over")} {norm.historyMonths} {t("мес. + резерв на ТО", "mo. + service reserve")} {formatWrappableKopecks(norm.reserveKopecks)}
-                {" "}{t("· разовые", "· one-off")} {formatWrappableKopecks(norm.oneOffKopecks)}
+                {t("ExpensesTab.typicalMonth")}{formatWrappableKopecks(norm.totalKopecks)} {t("ExpensesTab.recurring")} {formatWrappableKopecks(norm.regularKopecks)}
+                {" "}{t("ExpensesTab.over")} {norm.historyMonths} {t("ExpensesTab.moServiceReserve")} {formatWrappableKopecks(norm.reserveKopecks)}
+                {" "}{t("ExpensesTab.oneOff")} {formatWrappableKopecks(norm.oneOffKopecks)}
               </p>
             )}
             <dl className="expenses-metrics tnum">
               <div>
-                <dt>{t("Операций", "Transactions")}</dt>
+                <dt>{t("ExpensesTab.transactions")}</dt>
                 <dd>{periodSummary.entryCount}</dd>
               </div>
               {costPerKm === null && (
                 <div>
-                  <dt>{t("Стоимость км", "Cost per km")}</dt>
+                  <dt>{regional.distance === "mi" ? t("ExpensesTab.costPerMile") : t("ExpensesTab.costPerKm")}</dt>
                   <dd>—</dd>
                 </div>
               )}
               {costPerKm === null && periodSummary.distanceKm !== null && (
                 <div>
-                  <dt>{t("Пробег", "Mileage")}</dt>
+                  <dt>{t("ExpensesTab.mileage")}</dt>
                   <dd>{formatOdometerKm(periodSummary.distanceKm)}</dd>
                 </div>
               )}
               {periodSummary.totalLiters > 0 ? (
                 <div>
-                  <dt>{t("Заправлено", "Fuel added")}</dt>
+                  <dt>{t("ExpensesTab.fuelAdded")}</dt>
                   <dd>{formatLiters(periodSummary.totalLiters)}</dd>
                 </div>
               ) : null}
@@ -462,11 +463,11 @@ export function ExpensesTab({
                 type="button"
                 className="wrapped-open"
                 aria-haspopup="dialog"
-                aria-label={period === "year" ? `Итоги года · ${wrapped.period} · Карточка итогов` : undefined}
+                aria-label={period === "year" ? t("ExpensesTab.yearInReviewPeriodSummaryCard", { period: wrapped.period }) : undefined}
                 onClick={() => onOpenWrapped(wrapped)}
               >
                 <Icon name="layers" size={18} />
-                {period === "year" ? t("Итоги года", "Year in review") : t("Карточка итогов", "Summary card")}
+                {period === "year" ? t("ExpensesTab.yearInReview") : t("ExpensesTab.summaryCard")}
                 <span>{wrapped.period}</span>
                 <ChevronRightIcon />
               </button>
@@ -474,19 +475,19 @@ export function ExpensesTab({
           </>
         ) : periodError || isOffline ? (
           <div role="status" className="expenses-status">
-            <p>{isOffline ? t("Сводка недоступна без сети", "Summary unavailable offline") : t("Не удалось загрузить сводку", "Could not load summary")}</p>
+            <p>{isOffline ? t("ExpensesTab.summaryUnavailableOffline") : t("ExpensesTab.couldNotLoadSummary")}</p>
             {periodError && !isOffline ? <p>{getErrorMessage(periodError)}</p> : null}
             <button
               type="button"
               className="expenses-control"
               onClick={isMonthly ? onRetry : () => void periodQuery.refetch()}
             >
-              {t("Повторить", "Retry")}
+              {t("ExpensesTab.retry")}
             </button>
           </div>
         ) : (
           <p role="status" className="expenses-status">
-            {isPeriodLoading ? t("Загружаем сводку…", "Loading summary…") : t("Сводка недоступна", "Summary unavailable")}
+            {isPeriodLoading ? t("ExpensesTab.loadingSummary") : t("ExpensesTab.summaryUnavailable")}
           </p>
         )}
       </section>
@@ -494,33 +495,33 @@ export function ExpensesTab({
       {plan && mode === "cash" && (
         <section className="expenses-panel savings" aria-labelledby="savings-heading">
           <div>
-            <h3 id="savings-heading" className="section-title"><Icon name="calendar" />{t("Копилка авто", "Car savings")}</h3>
+            <h3 id="savings-heading" className="section-title"><Icon name="calendar" />{t("ExpensesTab.carSavings")}</h3>
             <p className="savings-amount">
               {plan.monthlyReserveKopecks > 0 ? (
-                <>{t("Отложите в этом месяце", "Set aside this month")} <strong className="tnum">{formatWrappableKopecks(plan.monthlyReserveKopecks)}</strong></>
-              ) : plan.incomplete ? t("Для расчёта нужны сроки и цены работ", "Add due dates and prices for an estimate") : t("На ближайшие 3 месяца трат по плану нет", "No planned expenses for the next 3 months")}
+                <>{t("ExpensesTab.setAsideThisMonth")} <strong className="tnum">{formatWrappableKopecks(plan.monthlyReserveKopecks)}</strong></>
+              ) : plan.incomplete ? t("ExpensesTab.addDueDatesAndPricesForAnEstimate") : t("ExpensesTab.noPlannedExpensesForTheNext3Months")}
             </p>
             {next && (
               <p className="expenses-meta">
-                {t("Ближайшее дело —", "Next task is")} {next.title}, {formatDateRu(next.date)}
-                {next.reason === "mileage" && t("по пробегу", "by mileage")}{next.reason === "overdue" && t("· просрочено", "· overdue")}{next.amountKopecks == null && t("· без цены", "· unpriced")}.
-                {" "}{t("Резерв рассчитан на 3 месяца.", "Reserve covers 3 months.")}
+                {t("ExpensesTab.nextTaskIs")} {next.title}, {formatDateRu(next.date)}
+                {next.reason === "mileage" && ` ${t("ExpensesTab.byMileage").trim()}`}{next.reason === "overdue" && ` ${t("ExpensesTab.overdue").trim()}`}{next.amountKopecks == null && ` ${t("ExpensesTab.unpriced").trim()}`}.
+                {" "}{t("ExpensesTab.reserveCovers3Months")}
               </p>
             )}
-            {plan.incomplete && <p className="expenses-meta">{t("Оценка неполная. Проверьте цены, сроки и пробег.", "Incomplete estimate. Check prices, dates and mileage.")}</p>}
+            {plan.incomplete && <p className="expenses-meta">{t("ExpensesTab.incompleteEstimateCheckPricesDatesAndMileage")}</p>}
           </div>
           <button type="button" className="expenses-control" aria-haspopup="dialog" onClick={() => onOpenForecast(plan)}>
-            {t("Прогноз расходов", "Expense forecast")} <ChevronRightIcon />
+            {t("ExpensesTab.expenseForecast")} <ChevronRightIcon />
           </button>
         </section>
       )}
 
-      {mode === "ownership" && <h3 className="section-title">{t("Платежи за месяц ·", "Monthly payments ·")} {formatMonthRu(month)}</h3>}
+      {mode === "ownership" && <h3 className="section-title">{t("ExpensesTab.monthlyPayments")} {formatMonthRu(month)}</h3>}
       <div className="expenses-band">
         <ExpenseTrend month={month} isOffline={isOffline} onOpenMonth={onChangeMonth} />
         <section className="expenses-panel expenses-categories" aria-labelledby="categories-heading">
           <div className="expenses-panel-head">
-            <h3 id="categories-heading" className="section-title"><Icon name="layers" />{t("Категории", "Categories")}</h3>
+            <h3 id="categories-heading" className="section-title"><Icon name="layers" />{t("ExpensesTab.categories")}</h3>
             {!isMonthly ? <span className="expenses-meta">{formatMonthRu(month)}</span> : null}
           </div>
           {summary && summary.byCategory.length > 0 && summary.totalKopecks > 0 ? (
@@ -531,8 +532,8 @@ export function ExpensesTab({
             />
           ) : (
             <p role="status" className="expenses-status">
-              {summary ? t("За месяц нет расходов по категориям", "No category expenses this month") :
-                isLoading && !isOffline ? t("Загружаем категории…", "Loading categories…") : t("Разбивка по категориям недоступна", "Category breakdown unavailable")}
+              {summary ? t("ExpensesTab.noCategoryExpensesThisMonth") :
+                isLoading && !isOffline ? t("ExpensesTab.loadingCategories") : t("ExpensesTab.categoryBreakdownUnavailable")}
             </p>
           )}
         </section>
@@ -545,7 +546,7 @@ export function ExpensesTab({
         <div className="expenses-side">
           <section className="expenses-panel" aria-labelledby="expenses-largest-heading">
             <div className="expenses-panel-head">
-              <h3 id="expenses-largest-heading" className="section-title"><Icon name="receipt" />{t("Крупнейшие расходы", "Largest expenses")}</h3>
+              <h3 id="expenses-largest-heading" className="section-title"><Icon name="receipt" />{t("ExpensesTab.largestExpenses")}</h3>
               {!isMonthly ? <span className="expenses-meta">{formatMonthRu(month)}</span> : null}
             </div>
             {topExpenses?.length ? (
@@ -562,7 +563,7 @@ export function ExpensesTab({
                         </span>
                         <span className="expenses-meta">
                           <time dateTime={expense.date}>{formatExpenseDateRu(expense.date, expense.datePrecision)}</time>
-                          {expense.isRefund ? t("· Возврат", "· Refund") : ""}
+                          {expense.isRefund ? t("ExpensesTab.refund") : ""}
                           {expense.comment ? ` · ${expense.comment}` : ""}
                         </span>
                       </span>
@@ -573,18 +574,18 @@ export function ExpensesTab({
                 ))}
               </ol>
             ) : topExpenses ? (
-              <p role="status" className="expenses-status">{t("Нет расходов за выбранный месяц", "No expenses in the selected month")}</p>
+              <p role="status" className="expenses-status">{t("ExpensesTab.noExpensesInTheSelectedMonth")}</p>
             ) : expensesError || isOffline ? (
               <div role="status" className="expenses-status">
-                <p>{isOffline ? t("Записи недоступны без сети", "Records unavailable offline") : t("Не удалось загрузить записи", "Could not load records")}</p>
-                <button type="button" className="expenses-control" onClick={onRetry}>{t("Повторить", "Retry")}</button>
+                <p>{isOffline ? t("ExpensesTab.recordsUnavailableOffline") : t("ExpensesTab.couldNotLoadRecords")}</p>
+                <button type="button" className="expenses-control" onClick={onRetry}>{t("ExpensesTab.retry")}</button>
               </div>
             ) : (
-              <p role="status" className="expenses-status">{t("Загружаем записи…", "Loading records…")}</p>
+              <p role="status" className="expenses-status">{t("ExpensesTab.loadingRecords")}</p>
             )}
           </section>
 
-          {car && <MarketPrices car={car} isOffline={isOffline} query={market} />}
+          {car && currency === "RUB" && <MarketPrices car={car} isOffline={isOffline} query={market} />}
         </div>
       </div>
     </div>

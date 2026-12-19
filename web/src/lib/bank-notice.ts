@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { isValidIsoDate, todayIso } from "./date.ts";
 import { parseRublesToKopecks } from "./money.ts";
 import type { BankStatement } from "./bank-types.ts";
@@ -35,7 +36,7 @@ const rubles = /(?<![\p{L}\d.,])(?<amount>\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?|\d+
 
 // Return only the local preview fields. Never return the pasted text.
 export function parseBankNotice(raw: string, fallbackDate = todayIso()): BankStatement {
-  const invalid = () => new Error("Не удалось распознать одну покупку. Вставьте уведомление с продавцом и суммой в рублях.");
+  const invalid = () => new Error(t("bank-notice.couldNotIdentifyOnePurchasePasteANotification"));
   const text = raw.replace(/\p{Cf}/gu, "").replace(/\s+/gu, " ").trim();
   if (!text || text.length > 1024 || unsafe.test(text)) throw invalid();
   const operations = [...text.matchAll(purchase)];

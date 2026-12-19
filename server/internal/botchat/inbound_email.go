@@ -92,6 +92,9 @@ func (s *chatSession) handleInboundDraftCallback(ctx context.Context, cb *models
 	}
 	switch action {
 	case "ied_save":
+		if !s.allowRubleCallback(ctx, cb.ID) {
+			return
+		}
 		expense, created, err := s.car.ConfirmInboundDraftByToken(ctx, raw)
 		switch {
 		case errors.Is(err, store.ErrNotFound):

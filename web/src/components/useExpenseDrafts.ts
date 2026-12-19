@@ -11,7 +11,7 @@ import { getTelegramWebApp } from "../lib/telegram.ts";
 type AddForm = NonNullable<PausedExpense>;
 
 function startSession(
-  { userId, carId }: DraftScope,
+  { userId, carId, currency }: DraftScope,
   form: AddForm,
   initial: ExpenseDraft,
   warn: (failed: boolean) => void,
@@ -36,7 +36,7 @@ function startSession(
 
   function snapshot(draft: ExpenseDraft, status: StoredExpenseDraft["status"]): StoredExpenseDraft {
     return {
-      version: 1, userId, carId, idempotencyKey: form.idempotencyKey,
+      version: 1, userId, carId, ...(currency && currency !== "RUB" && { currency }), idempotencyKey: form.idempotencyKey,
       initialCategory: defaults.category,
       updatedAt: updatedAt ?? Date.now(), templateId, status, fields: draftFields(draft),
     };

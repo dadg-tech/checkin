@@ -1,33 +1,34 @@
+import { t } from "./i18n.ts";
 import type { Expense, ExpenseLineItem } from "@shared/types";
 
 export const FUEL_STATION_BRANDS = [
-  { id: "lukoil", label: "Лукойл" },
-  { id: "gazpromneft", label: "Газпромнефть" },
-  { id: "rosneft", label: "Роснефть" },
-  { id: "tatneft", label: "Татнефть" },
-  { id: "bashneft", label: "Башнефть" },
-  { id: "shell", label: "Шелл" },
-  { id: "trassa", label: "Трасса" },
-  { id: "neftmagistral", label: "Нефтьмагистраль" },
-  { id: "eka", label: "ЕКА" },
+  { id: "lukoil", label: t("fuel-stations.lukoil") },
+  { id: "gazpromneft", label: t("fuel-stations.gazpromNeft") },
+  { id: "rosneft", label: t("fuel-stations.rosneft") },
+  { id: "tatneft", label: t("fuel-stations.tatneft") },
+  { id: "bashneft", label: t("fuel-stations.bashneft") },
+  { id: "shell", label: t("fuel-stations.shell") },
+  { id: "trassa", label: t("fuel-stations.trassa") },
+  { id: "neftmagistral", label: t("fuel-stations.neftmagistral") },
+  { id: "eka", label: t("fuel-stations.eka") },
   { id: "bp", label: "BP" },
-  { id: "yandex", label: "Яндекс Заправки" },
-  { id: "gazprom", label: "Газпром" },
-  { id: "opti", label: "Опти" },
-  { id: "irbis", label: "Ирбис" },
-  { id: "taif", label: "ТАИФ" },
+  { id: "yandex", label: t("fuel-stations.yandexFuel") },
+  { id: "gazprom", label: t("fuel-stations.gazprom") },
+  { id: "opti", label: t("fuel-stations.opti") },
+  { id: "irbis", label: t("fuel-stations.irbis") },
+  { id: "taif", label: t("fuel-stations.taif") },
 ] as const;
 
 export type FuelStationBrandId = (typeof FUEL_STATION_BRANDS)[number]["id"];
 
 export const FUEL_GRADES = [
-  { id: "ai92", label: "АИ-92" },
-  { id: "ai95", label: "АИ-95" },
-  { id: "ai95plus", label: "АИ-95+" },
-  { id: "ai98", label: "АИ-98" },
-  { id: "ai100", label: "АИ-100" },
-  { id: "dt", label: "ДТ" },
-  { id: "gas", label: "Газ (LPG)" },
+  { id: "ai92", label: t("fuel-stations.ai92") },
+  { id: "ai95", label: t("fuel-stations.ai95") },
+  { id: "ai95plus", label: t("fuel-stations.ai952") },
+  { id: "ai98", label: t("fuel-stations.ai98") },
+  { id: "ai100", label: t("fuel-stations.ai100") },
+  { id: "dt", label: t("fuel-stations.diesel") },
+  { id: "gas", label: t("fuel-stations.gasLPG") },
 ] as const;
 
 export type FuelGradeId = (typeof FUEL_GRADES)[number]["id"];

@@ -70,7 +70,7 @@ function TrendPlot({
   }, [point?.month, maximum]);
 
   if (maximum === 0) {
-    return <p className="expenses-status" role="status">{t("За этот период расходов нет. Выберите другой месяц для сравнения.", "No expenses this period. Choose a different month.")}</p>;
+    return <p className="expenses-status" role="status">{t("ExpenseTrend.noExpensesThisPeriodChooseADifferentMonth")}</p>;
   }
 
   return (
@@ -79,11 +79,11 @@ function TrendPlot({
         <div className="expenses-trend-reading">
           <span>{formatMonthRu(point.month)}</span>
           <strong className="tnum">{formatWrappableKopecks(point.totalKopecks)}</strong>
-          <span className="expenses-meta tnum">{t("Операций:", "Transactions:")} {point.entryCount}</span>
+          <span className="expenses-meta tnum">{t("ExpenseTrend.transactions")} {point.entryCount}</span>
           {pointPair && summary ? (
             <span className="expenses-yoy-month-delta tnum">
-              {t("прошлый год:", "last year:")} {formatKopecks(pointPair.previousKopecks)} ·{" "}
-              {pointPair.inProgress ? t("неполный месяц", "partial month") : pointPercent ?? "—"}
+              {t("ExpenseTrend.lastYear")} {formatKopecks(pointPair.previousKopecks)} ·{" "}
+              {pointPair.inProgress ? t("ExpenseTrend.partialMonth") : pointPercent ?? "—"}
             </span>
           ) : null}
           {point.month !== month ? (
@@ -92,13 +92,13 @@ function TrendPlot({
               className="expenses-control expenses-trend-open"
               onClick={() => onOpenMonth(point.month)}
             >
-              {t("Открыть месяц", "Open month")}
+              {t("ExpenseTrend.openMonth")}
             </button>
           ) : null}
         </div>
       ) : null}
       <p className="expenses-meta expenses-trend-scale">
-        {t("Шкала", "Scale")}{hasNegative ? t("по модулю", "absolute") : ""}: 0 · {formatKopecks(maximum / 2)} · {formatKopecks(maximum)}
+        {t("ExpenseTrend.scale")}{hasNegative ? t("ExpenseTrend.absolute") : ""}: 0 · {formatKopecks(maximum / 2)} · {formatKopecks(maximum)}
       </p>
       <ol ref={plot} className="expenses-list expenses-trend-plot" data-months={months.length}>
         {months.map((item, index) => {
@@ -109,7 +109,7 @@ function TrendPlot({
             <li key={item.month}>
               <button
                 type="button"
-                aria-label={`${fullMonth}: ${formatKopecks(item.totalKopecks)}${pair ? `, год назад ${formatKopecks(pair.previousKopecks)}` : ""}${pair?.inProgress ? t(", неполный месяц", ", partial month") : ""}`}
+                aria-label={`${fullMonth}: ${formatKopecks(item.totalKopecks)}${pair ? `, год назад ${formatKopecks(pair.previousKopecks)}` : ""}${pair?.inProgress ? t("ExpenseTrend.partialMonth2") : ""}`}
                 aria-pressed={item.month === point?.month}
                 aria-current={current ? "date" : undefined}
                 onClick={() => setInspectedMonth(item.month)}
@@ -144,21 +144,21 @@ function TrendPlot({
         <div
           className="expenses-yoy-summary tnum"
           aria-label={summary.inProgressMonth
-            ? t("Итог год к году за завершённые месяцы", "Year-over-year total for complete months")
-            : t("Итог год к году за выбранный период", "Year-over-year total for selected period")}
+            ? t("ExpenseTrend.yearOverYearTotalForCompleteMonths")
+            : t("ExpenseTrend.yearOverYearTotalForSelectedPeriod")}
         >
           {summary.inProgressMonth ? (
             <span className="expenses-yoy-summary-scope expenses-meta">
-              {t("Завершённые месяцы ·", "Complete months ·")} {formatMonthRu(summary.inProgressMonth)} {t("— неполный месяц", "— partial month")}
+              {t("ExpenseTrend.completeMonths")} {formatMonthRu(summary.inProgressMonth)} {t("ExpenseTrend.partialMonth3")}
             </span>
           ) : null}
           <span className="expenses-yoy-summary-item">
             <span className="expenses-yoy-dot expenses-yoy-dot-current" aria-hidden="true" />
-            {t("Сейчас", "Now")} <strong>{formatWrappableKopecks(summary.currentTotalKopecks)}</strong>
+            {t("ExpenseTrend.now")} <strong>{formatWrappableKopecks(summary.currentTotalKopecks)}</strong>
           </span>
           <span className="expenses-yoy-summary-item">
             <span className="expenses-yoy-dot expenses-yoy-dot-previous" aria-hidden="true" />
-            {t("Год назад", "Year ago")} <strong>{formatWrappableKopecks(summary.previousTotalKopecks)}</strong>
+            {t("ExpenseTrend.yearAgo")} <strong>{formatWrappableKopecks(summary.previousTotalKopecks)}</strong>
           </span>
           <span className="expenses-yoy-summary-delta" data-trend={totalTrend}>
             <strong>{formatSignedKopecks(summary.totalDeltaKopecks)}</strong>
@@ -167,7 +167,7 @@ function TrendPlot({
         </div>
       ) : null}
       <label className="expenses-field expenses-trend-picker">
-        {t("Месяц на графике", "Chart month")}
+        {t("ExpenseTrend.chartMonth")}
         <select value={point?.month} onChange={(event) => setInspectedMonth(event.target.value)}>
           {months.map((item) => <option key={item.month} value={item.month}>{formatMonthRu(item.month)}</option>)}
         </select>
@@ -195,11 +195,11 @@ export function ExpenseTrend({
   return (
     <section className="expenses-panel expenses-trend" aria-labelledby="expenses-trend-heading">
       <div className="expenses-panel-head">
-        <h3 id="expenses-trend-heading" className="section-title"><ChartIcon size={20} />{t("Динамика расходов", "Spending trends")}</h3>
-        <div className="expenses-segment" role="group" aria-label={t("Период динамики", "Trend period")}>
+        <h3 id="expenses-trend-heading" className="section-title"><ChartIcon size={20} />{t("ExpenseTrend.spendingTrends")}</h3>
+        <div className="expenses-segment" role="group" aria-label={t("ExpenseTrend.trendPeriod")}>
           {WINDOWS.map((size) => (
             <button key={size} type="button" aria-pressed={length === size} onClick={() => setLength(size)}>
-              {size} {t("месяцев", "months")}
+              {size} {t("ExpenseTrend.months")}
             </button>
           ))}
         </div>
@@ -211,24 +211,24 @@ export function ExpenseTrend({
           aria-pressed={showYoY}
           onClick={() => setShowYoY((current) => !current)}
         >
-          {t("Год к году", "Year over year")}
+          {t("ExpenseTrend.yearOverYear")}
         </button>
         {showYoY && !previousQuery.data ? (
           previousQuery.isError || isOffline ? (
             <span className="expenses-yoy-hint expenses-meta" role="status">
-              {isOffline ? t("Прошлый год недоступен без сети", "Previous year unavailable offline") : t("Не удалось загрузить прошлый год", "Could not load previous year")}
+              {isOffline ? t("ExpenseTrend.previousYearUnavailableOffline") : t("ExpenseTrend.couldNotLoadPreviousYear")}
               {previousQuery.isError && !isOffline ? (
                 <button
                   type="button"
                   className="expenses-control expenses-yoy-retry"
                   onClick={() => void previousQuery.refetch()}
                 >
-                  {t("Повторить", "Retry")}
+                  {t("ExpenseTrend.retry")}
                 </button>
               ) : null}
             </span>
           ) : (
-            <span className="expenses-yoy-hint expenses-meta" role="status">{t("Загружаем прошлый год…", "Loading previous year…")}</span>
+            <span className="expenses-yoy-hint expenses-meta" role="status">{t("ExpenseTrend.loadingPreviousYear")}</span>
           )
         ) : null}
       </div>
@@ -242,12 +242,12 @@ export function ExpenseTrend({
         />
       ) : query.isError || isOffline ? (
         <div className="expenses-status" role="status">
-          <p>{isOffline ? t("История расходов недоступна без сети", "Expense history unavailable offline") : t("Не удалось загрузить историю расходов", "Could not load expense history")}</p>
+          <p>{isOffline ? t("ExpenseTrend.expenseHistoryUnavailableOffline") : t("ExpenseTrend.couldNotLoadExpenseHistory")}</p>
           {query.isError && !isOffline ? <p>{getErrorMessage(query.error)}</p> : null}
-          <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("Повторить", "Retry")}</button>
+          <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("ExpenseTrend.retry")}</button>
         </div>
       ) : (
-        <p className="expenses-status" role="status">{t("Загружаем историю расходов…", "Loading expense history…")}</p>
+        <p className="expenses-status" role="status">{t("ExpenseTrend.loadingExpenseHistory")}</p>
       )}
     </section>
   );

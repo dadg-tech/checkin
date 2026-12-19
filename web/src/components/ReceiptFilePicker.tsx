@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReceiptAIResult, ReceiptDraft } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -12,7 +13,7 @@ const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"
 
 type RecognitionSource = "photo" | "qr";
 type ApplyReceipt = (fields: RecognizedReceiptFields, signal: AbortSignal) => void | Promise<void>;
-const statementMessage = "Это банковская выписка. Загрузите её в разделе «Расходы» → «Выписка из банка».";
+const statementMessage = t("ReceiptFilePicker.thisIsABankStatementUploadItUnder");
 
 export interface RecognizedReceiptFields extends Omit<ReceiptDraft, "source"> {
   source: RecognitionSource;
@@ -97,8 +98,8 @@ export function useReceiptFile(enableAI = false) {
           return;
         }
         const fallback = mode === "qr"
-          ? "Загрузите фото чека или введите сумму и дату вручную."
-          : "Введите сумму и дату вручную.";
+          ? t("ReceiptFilePicker.uploadAReceiptPhotoOrEnterTheAmount")
+          : t("ReceiptFilePicker.enterTheAmountAndDateManually");
         setStatus({ kind: "failed", message: `${getErrorMessage(error)} ${fallback}` });
       }
     } finally {
@@ -137,7 +138,7 @@ export function useReceiptFile(enableAI = false) {
         return;
       }
     } catch {
-      if (!controller.signal.aborted) setStatus({ kind: "failed", message: "Не удалось проверить файл. Выберите его ещё раз." });
+      if (!controller.signal.aborted) setStatus({ kind: "failed", message: t("ReceiptFilePicker.couldNotCheckTheFileChooseItAgain") });
       return;
     }
     return upload();
@@ -157,7 +158,7 @@ export function useReceiptFile(enableAI = false) {
       cancel();
       setStatus({
         kind: "failed",
-        message: "Сканер QR недоступен. Загрузите фото чека или введите сумму и дату вручную.",
+        message: t("ReceiptFilePicker.qrScannerUnavailableUploadAReceiptPhotoOr"),
       });
     }
   }
@@ -207,7 +208,7 @@ export async function orderFileError(file: File) {
   try {
     return await inspectDocument(file) === "statement" ? statementMessage : "";
   } catch {
-    return "Не удалось проверить файл. Выберите его ещё раз.";
+    return t("ReceiptFilePicker.couldNotCheckTheFileChooseItAgain");
   }
 }
 
@@ -216,12 +217,12 @@ function attachmentError(file: File) {
     return statementMessage;
   }
   if (file.type && !allowedTypes.includes(file.type)) {
-    return "Такой формат файла не подходит. Выберите фото или документ PDF.";
+    return t("ReceiptFilePicker.unsupportedFormatChooseAPhotoOrPDF");
   }
   if (file.size > MAX_ATTACHMENT_BYTES) {
-    return "Файл больше 10 МБ. Выберите файл меньшего размера.";
+    return t("ReceiptFilePicker.fileExceeds10MBChooseASmallerFile");
   }
-  return file.size === 0 ? "Файл пустой. Выберите другой файл или сфотографируйте чек заново." : "";
+  return file.size === 0 ? t("ReceiptFilePicker.emptyFileChooseAnotherFileOrTakeA") : "";
 }
 
 function receiptStatusText(status: ReceiptStatus, reviewCategory: boolean) {
@@ -229,29 +230,29 @@ function receiptStatusText(status: ReceiptStatus, reviewCategory: boolean) {
     case "idle":
       return "";
     case "unverified":
-      return "Не удалось прочитать PDF на устройстве. Для распознавания файл отправится на сервер. Убедитесь, что это чек.";
+      return t("ReceiptFilePicker.couldNotReadThePDFOnThisDevice");
     case "reading":
-      return status.mode === "qr" ? "Проверяем QR чека…" : "Распознаём чек…";
+      return status.mode === "qr" ? t("ReceiptFilePicker.checkingReceiptQRCode") : t("ReceiptFilePicker.readingReceipt");
     case "failed":
       return status.message;
     case "review": {
       const { amountKopecks, date } = status.fields;
       if (needsReceiptSplit(status.fields)) {
         return reviewCategory
-          ? "Выберите покупки для машины или укажите их сумму вручную."
-          : "В чеке есть отдельные покупки. Укажите только стоимость работы.";
+          ? t("ReceiptFilePicker.selectVehiclePurchasesOrEnterTheirTotalManually")
+          : t("ReceiptFilePicker.theReceiptListsPurchasesSeparatelyEnterOnlyThe");
       }
-      const category = reviewCategory ? " и категорию" : "";
+      const category = reviewCategory ? t("ReceiptFilePicker.andCategory") : "";
       if (amountKopecks !== null && date !== null) {
-        return reviewCategory ? "Проверьте сумму, дату и категорию." : "Проверьте сумму и дату.";
+        return reviewCategory ? t("ReceiptFilePicker.checkTheAmountDateAndCategory") : t("ReceiptFilePicker.checkTheAmountAndDate");
       }
       if (amountKopecks !== null) {
-        return `Сумма распознана. Уточните дату${category}.`;
+        return t("ReceiptFilePicker.amountRecognizedCheckTheDateCategory", { category: category });
       }
       if (date !== null) {
-        return `Дата распознана. Укажите сумму${category}.`;
+        return t("ReceiptFilePicker.dateRecognizedEnterTheAmountCategory", { category: category });
       }
-      return "Сумму и дату не удалось распознать. Введите их вручную.";
+      return t("ReceiptFilePicker.couldNotRecognizeTheAmountOrDateEnter");
     }
   }
 }
@@ -290,12 +291,12 @@ export function ReceiptFilePicker({
             disabled={disabled || receipt.status.kind === "reading"}
             onClick={onScanQr}
           >
-            <Icon name="qr" size={18} /> Сканировать QR чека
+            <Icon name="qr" size={18} /> {t("ReceiptFilePicker.scanReceiptQRCode")}
           </button>
         ) : null}
         <label className="upload-label-btn btn-control">
           <PaperclipIcon size={15} />
-          <span>{receipt.file ? "Заменить файл" : label}</span>
+          <span>{receipt.file ? t("ReceiptFilePicker.replaceFile") : label}</span>
           <input
             type="file"
             aria-describedby={statusId}
@@ -313,7 +314,7 @@ export function ReceiptFilePicker({
         </label>
         {receipt.file ? (
           <button type="button" className="inline-danger-btn" disabled={disabled} onClick={receipt.clear}>
-            Убрать файл
+            {t("ReceiptFilePicker.removeFile")}
           </button>
         ) : null}
       </div>
@@ -325,9 +326,9 @@ export function ReceiptFilePicker({
       {receipt.status.kind === "unverified" && (
         <div className="car-photo-actions">
           <button type="button" className="upload-label-btn btn-control" disabled={disabled} onClick={receipt.status.confirm}>
-            Отправить чек
+            {t("ReceiptFilePicker.sendReceipt")}
           </button>
-          <button type="button" className="inline-danger-btn" onClick={receipt.clear}>Отмена</button>
+          <button type="button" className="inline-danger-btn" onClick={receipt.clear}>{t("ReceiptFilePicker.cancel")}</button>
         </div>
       )}
       {onRefine && receipt.aiAvailable && ocrText && (
@@ -338,7 +339,7 @@ export function ReceiptFilePicker({
       ))}
       {onSplit && receipt.status.kind !== "reading" && (receipt.file || receipt.status.kind === "review") ? (
         <button type="button" className="disclosure-btn" disabled={disabled} onClick={onSplit}>
-          Разделить чек
+          {t("ReceiptFilePicker.splitReceipt")}
         </button>
       ) : null}
     </div>
@@ -354,18 +355,18 @@ function ReceiptAIConsent({ text, provider, disabled, onSend }: {
   const [open, setOpen] = useState(false);
   const [excerpt, setExcerpt] = useState(text);
   if (!open) return (
-    <button type="button" className="disclosure-btn" disabled={disabled} onClick={() => setOpen(true)}>Уточнить через ИИ</button>
+    <button type="button" className="disclosure-btn" disabled={disabled} onClick={() => setOpen(true)}>{t("ReceiptFilePicker.refineWithAI")}</button>
   );
   return <div className="form-group">
     <label>
-      Проверьте текст перед отправкой в ИИ{provider ? ` (${provider})` : ""}. Удалите имена, адреса и платёжные данные.
+      {t("ReceiptFilePicker.checkTheTextBeforeSendingItToAI")}{provider ? ` (${provider})` : ""}{t("ReceiptFilePicker.removeNamesAddressesAndPaymentDetails")}
       <textarea value={excerpt} onChange={(event) => setExcerpt(event.currentTarget.value)} rows={5} />
     </label>
     <div className="car-photo-actions">
       <button type="button" className="upload-label-btn btn-control"
         disabled={disabled || !excerpt.trim() || Array.from(excerpt.trim()).length > 6000}
-        onClick={() => onSend(excerpt)}>Отправить текст в ИИ</button>
-      <button type="button" className="inline-danger-btn" onClick={() => setOpen(false)}>Отмена</button>
+        onClick={() => onSend(excerpt)}>{t("ReceiptFilePicker.sendTextToAI")}</button>
+      <button type="button" className="inline-danger-btn" onClick={() => setOpen(false)}>{t("ReceiptFilePicker.cancel")}</button>
     </div>
   </div>;
 }

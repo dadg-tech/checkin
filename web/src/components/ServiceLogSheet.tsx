@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useId, useLayoutEffect, useState } from "react";
 import type { ServiceLog } from "@shared/types";
 import { LOG_LABELS } from "../lib/maintenance-format.ts";
@@ -22,7 +23,7 @@ function ServiceNote({ text }: { text: string }) {
   return (
     <div className="form-cell form-cell-stacked service-log-note-block">
       <div className="service-log-note-header">
-        <label>Заметка</label>
+        <label>{t("ServiceLogSheet.note")}</label>
         {collapsible ? (
           <button
             type="button"
@@ -31,7 +32,7 @@ function ServiceNote({ text }: { text: string }) {
             aria-controls={bodyId}
             onClick={() => setExpanded((value) => !value)}
           >
-            {expanded ? "Скрыть" : "Показать"}
+            {expanded ? t("ServiceLogSheet.hide") : t("ServiceLogSheet.show")}
             <span className="service-log-note-toggle-icon" aria-hidden="true">
               <ChevronRightIcon size={12} />
             </span>
@@ -92,14 +93,14 @@ export function ServiceLogSheet({
   return (
     <DraggableSheet
       open={log !== null}
-      title={displayLog ? LOG_LABELS[displayLog.kind] : "Работа"}
+      title={displayLog ? LOG_LABELS[displayLog.kind] : t("ServiceLogSheet.work")}
       onClose={onClose}
       focusOnOpen
       dismissDisabled={remove.isPending}
       leftAction={<span />}
       rightAction={
         <button type="button" className="sheet-nav-btn right" onClick={onClose} disabled={remove.isPending}>
-          Готово
+          {t("ServiceLogSheet.done")}
         </button>
       }
     >
@@ -107,22 +108,22 @@ export function ServiceLogSheet({
         <>
           <div className="form-group service-log-details">
             <div className="form-cell form-cell-stacked">
-              <label>Работа</label>
+              <label>{t("ServiceLogSheet.work")}</label>
               <p className="form-cell-val service-log-title">{displayLog.title}</p>
             </div>
             <div className="form-cell">
-              <label>Дата</label>
+              <label>{t("ServiceLogSheet.date")}</label>
               <span className="form-cell-val">{formatDateRu(displayLog.doneDate, referenceYear)}</span>
             </div>
             {displayLog.odometerKm !== null ? (
               <div className="form-cell">
-                <label>Пробег</label>
+                <label>{t("ServiceLogSheet.odometer")}</label>
                 <span className="form-cell-val tnum">{formatOdometerKm(displayLog.odometerKm)}</span>
               </div>
             ) : null}
             {displayLog.amountKopecks !== null ? (
               <div className="form-cell">
-                <label>Стоимость</label>
+                <label>{t("ServiceLogSheet.cost")}</label>
                 <span className="form-cell-val service-log-cost tnum" style={{ color: "var(--label)", fontWeight: 600 }}>
                   {formatKopecks(displayLog.amountKopecks)}
                 </span>
@@ -136,13 +137,13 @@ export function ServiceLogSheet({
 
           <AttachmentSection
             target={{ serviceLogId: displayLog.id }}
-            label="Заказ-наряды и чеки"
+            label={t("ServiceLogSheet.workOrdersAndReceipts")}
             comparison={{ title: displayLog.title, date: displayLog.doneDate }}
             onNotify={onNotify}
           />
 
           {(displayLog.kind === "service" || displayLog.kind === "repair") && <PickupChecklistSheet
-            key={displayLog.id} target={{ serviceLogId: displayLog.id }} label="Приёмка после СТО"
+            key={displayLog.id} target={{ serviceLogId: displayLog.id }} label={t("ServiceLogSheet.postServiceInspection")}
             workItems={[{ id: `log-${displayLog.id}`, title: displayLog.title }]}
             title={displayLog.title} date={displayLog.doneDate} odometerKm={displayLog.odometerKm} canChange={canChange && !isArchived} archived={isArchived} />}
           <Warranties key={displayLog.id} source={{ target: { serviceLogId: displayLog.id }, title: displayLog.title, date: displayLog.doneDate, km: displayLog.odometerKm }} onNotify={onNotify} />
@@ -164,7 +165,7 @@ export function ServiceLogSheet({
                     disabled={!log || remove.isPending}
                     onClick={cancelDelete}
                   >
-                    Отмена
+                    {t("ServiceLogSheet.cancel")}
                   </button>
                   <button
                     type="button"
@@ -172,7 +173,7 @@ export function ServiceLogSheet({
                     disabled={!log || remove.isPending}
                     onClick={() => { if (log) remove.mutate(log.id, { onSuccess: deleted }); }}
                   >
-                    {remove.isPending ? "Удаляем…" : "Удалить"}
+                    {remove.isPending ? t("ServiceLogSheet.deleting") : t("ServiceLogSheet.delete")}
                   </button>
                 </div>
               </div>
@@ -184,7 +185,7 @@ export function ServiceLogSheet({
               disabled={!log || remove.isPending}
               onClick={() => setConfirmDelete(true)}
             >
-              Удалить из истории
+              {t("ServiceLogSheet.deleteFromHistory")}
             </button>
           ) : null}
         </>

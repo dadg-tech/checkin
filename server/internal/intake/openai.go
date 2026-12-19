@@ -69,7 +69,6 @@ func (o *OpenAI) transcribe(ctx context.Context, data []byte, contentType string
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	_ = writer.WriteField("model", o.transcribeModel)
-	_ = writer.WriteField("language", "ru")
 	part, err := writer.CreatePart(textPartHeaders("file", "voice"+extension, mediaType))
 	if err != nil {
 		return "", err

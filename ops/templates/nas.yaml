@@ -1,0 +1,16 @@
+name: checkin-nas
+services:
+  app:
+    extends:
+      file: app.yaml
+      service: app
+    environment:
+      ADDR: ":8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - type: bind
+        source: ${CHECKIN_STATE:?Set CHECKIN_STATE to a private local directory owned by UID 10001}
+        target: /state
+        bind:
+          create_host_path: false

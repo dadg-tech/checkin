@@ -107,7 +107,7 @@ func (a *adapter) registerReadTools(server *mcp.Server) {
 	addCarRead(server, a, readTool("get_expenses", "Find expenses",
 		"Find expenses, newest first. Narrow the date range if hasMore. Amounts are integer kopeck strings and fuel volume is in milliliters."), readExpenses)
 	addCarRead(server, a, readTool("get_maintenance", "Get maintenance schedule",
-		"Read service and document deadlines, most urgent first. Estimated dates are forecasts. Costs are integer kopeck strings."), readMaintenance)
+		"Read service and document deadlines, most urgent first. Estimated dates are forecasts. Cost strings use hundredths of currency. For example, 12550 with currency EUR means EUR 125.50."), readMaintenance)
 	addCarRead(server, a, readTool("get_service_history", "Find completed work",
 		"Search service, repair and document records, newest first. Narrow the date range if hasMore. Costs are integer kopeck strings."), readServiceHistory)
 	addCarRead(server, a, readTool("get_fuel_stats", "Get fuel statistics",
@@ -127,6 +127,7 @@ func (a *adapter) registerPassportTool(server *mcp.Server) {
 type listedCar struct {
 	ID                domain.CarID `json:"id"`
 	Name              string       `json:"name"`
+	Currency          string       `json:"currency"`
 	ArchivedAt        *string      `json:"archivedAt"`
 	OnboardingPending bool         `json:"onboardingPending,omitempty"`
 	AccessRole        string       `json:"accessRole,omitempty"`
@@ -155,6 +156,7 @@ func (a *adapter) listCars(ctx context.Context, includeOwner bool) (carList, err
 		item := listedCar{
 			ID:                c.ID,
 			Name:              c.Name,
+			Currency:          c.Currency,
 			ArchivedAt:        c.ArchivedAt,
 			OnboardingPending: c.OnboardingPending && c.ArchivedAt == nil,
 			AccessRole:        string(c.AccessRole),
@@ -174,11 +176,15 @@ type carDetails struct {
 	OdometerKm        int64   `json:"odometerKm"`
 	OdometerUpdatedAt *string `json:"odometerUpdatedAt"`
 	ArchivedAt        *string `json:"archivedAt"`
+	Currency          string  `json:"currency"`
 }
 
 func readCar(ctx context.Context, car *store.CarStore, _ readCarInput) (carDetails, error) {
 	c, err := car.Car(ctx)
-	return carDetails{c.ID, c.Name, c.Spec, c.OdometerKm, c.OdometerUpdatedAt, c.ArchivedAt}, err
+	if err != nil {
+		return carDetails{}, err
+	}
+	return carDetails{c.ID, c.Name, c.Spec, c.OdometerKm, c.OdometerUpdatedAt, c.ArchivedAt, c.Currency}, nil
 }
 
 // JSON numbers can lose integer precision in MCP clients, even for individual expenses.
@@ -368,6 +374,7 @@ type maintenanceEntry struct {
 }
 
 type maintenanceList struct {
+	Currency string `json:"currency"`
 	readPage[maintenanceEntry]
 	OdometerKm        int64   `json:"odometerKm"`
 	OdometerUpdatedAt *string `json:"odometerUpdatedAt"`
@@ -383,6 +390,7 @@ func readMaintenance(ctx context.Context, car *store.CarStore, in readListInput)
 	if err != nil {
 		return out, err
 	}
+	out.Currency = c.Currency
 	out.OdometerKm, out.OdometerUpdatedAt = c.OdometerKm, c.OdometerUpdatedAt
 	out.HasMore = len(items) > limit
 	out.Items = make([]maintenanceEntry, 0, min(limit, len(items)))

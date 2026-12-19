@@ -1,9 +1,10 @@
+import { language, t } from "../../lib/i18n.ts";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { CarResponse, InspectionTemplateInput } from "@shared/types";
 import { useCarPassportQuery } from "../../lib/queries.ts";
 import {
-  applies, byChassis, engines, generations, issues, matches, suggestBMW,
-  transmissions, variantId, variants, variantText, type Issue, type Variant,
+  applies, guideReference, matches, suggestBMW,
+  variantDetails, variantId, variants, variantText, type Issue, type Variant,
 } from "../../lib/bmw-guide.ts";
 import { DraggableSheet } from "../DraggableSheet.tsx";
 import { ChevronRightIcon, Icon, SearchIcon } from "../Icons.tsx";
@@ -16,11 +17,13 @@ type Props = {
   onClose: () => void;
   onInspect?: (draft: InspectionTemplateInput) => void;
 };
-const pages = { models: "Модели", units: "Агрегаты", issues: "Слабые места" };
+const pages = { models: t("BMWGuide.models"), units: t("BMWGuide.powertrain"), issues: t("BMWGuide.commonIssues") };
 type Page = keyof typeof pages;
 const examples = ["G28", "G20", "F30", "G30", "G05", "E90"];
-const indexed = variants.map(row => ({ row, text: variantText(row) }));
 const join = (...values: (string | undefined)[]) => values.filter(Boolean).join(" · ");
+
+const { byChassis, engines, transmissions, issues } = guideReference(language);
+const indexed = variants.map(row => ({ row, text: variantText(row, language) }));
 
 function Link({ href, children }: { href: string; children?: ReactNode }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children ?? new URL(href).hostname.replace(/^www\./, "")}</a>;
@@ -43,23 +46,24 @@ function Entry({ label, title, children, icon }: {
 
 function ModelCard({ row }: { row: Variant }) {
   const gen = byChassis.get(row.chassis)!;
+  const { drive, market, gearbox, specification } = variantDetails(row, language);
   return (
     <div className="bmw-spec">
       <div className="bmw-metrics">
-        <span>Кузов<b>{row.chassis}</b></span>
-        <span>Мотор<b>{row.engine}</b></span>
-        <span>Привод<b>{row.drive || "—"}</b></span>
+        <span>{t("BMWGuide.chassis")}<b>{row.chassis}</b></span>
+        <span>{t("BMWGuide.engine")}<b>{row.engine}</b></span>
+        <span>{t("BMWGuide.drivetrain")}<b>{drive || "—"}</b></span>
       </div>
       <details>
-        <summary>Характеристики и источники <ChevronRightIcon /></summary>
+        <summary>{t("BMWGuide.specificationsAndSources")}<ChevronRightIcon /></summary>
         <div className="bmw-copy">
-          <p>{gen.body}. Годы поколения — {gen.from}{gen.to ? "–" + gen.to : " и далее"}.</p>
-          <p>{join(row.market, row.gearbox ? "Варианты КПП — " + row.gearbox : "Коробка не уточнена")}</p>
-          {row.specification && <p>{row.specification}</p>}
-          <small>Пример комплектации. Сверьте рынок, месяц выпуска и версию по документам машины.</small>
+          <p>{gen.body}{t("BMWGuide.generationYears")}{gen.from}{gen.to ? "–" + gen.to : t("BMWGuide.onward")}.</p>
+          <p>{join(market, gearbox ? t("BMWGuide.gearboxOptions") + gearbox : t("BMWGuide.gearboxUnspecified"))}</p>
+          {specification && <p>{specification}</p>}
+          <small>{t("BMWGuide.exampleConfigurationCheckTheMarketProductionMonthAnd")}</small>
           <div className="bmw-sources">
-            <Link href={gen.url}>Кузов</Link><Link href={row.url}>Модификация</Link>
-            {row.gearboxUrl && <Link href={row.gearboxUrl}>Спецификация</Link>}
+            <Link href={gen.url}>{t("BMWGuide.chassis")}</Link><Link href={row.url}>{t("BMWGuide.variant")}</Link>
+            {row.gearboxUrl && <Link href={row.gearboxUrl}>{t("BMWGuide.specification")}</Link>}
           </div>
         </div>
       </details>
@@ -69,19 +73,19 @@ function ModelCard({ row }: { row: Variant }) {
 
 function Problem({ item, selected, toggle }: { item: Issue; selected: boolean; toggle?: () => void }) {
   return (
-    <Entry title={item.title} label={join(item.system, item.official ? item.source.split(" · ")[0] : "Практика")}>
+    <Entry title={item.title} label={join(item.system, item.official ? item.source.split(" · ")[0] : t("BMWGuide.practicalChecks"))}>
       <small>{join(item.chassis.join(", "), item.engines.join(", "))}</small>
       <p>{item.scope}</p>
-      <h4>Как проявляется</h4>
+      <h4>{t("BMWGuide.symptoms")}</h4>
       <p>{item.symptoms}</p>
-      <h4>Возможная причина</h4>
+      <h4>{t("BMWGuide.possibleCause")}</h4>
       <p>{item.description}</p>
-      <h4>Что уточнить в сервисе</h4>
+      <h4>{t("BMWGuide.whatToAskTheMechanic")}</h4>
       <p>{item.check}</p>
       <Link href={item.url}>{item.source}</Link>
       {toggle && <button type="button" className="bmw-pick" aria-pressed={selected} onClick={toggle}>
         <Icon name={selected ? "check" : "checklist"} size={18} />
-        {selected ? "В чек-листе · убрать" : "Добавить в чек-лист"}
+        {selected ? t("BMWGuide.onChecklistRemove") : t("BMWGuide.addToChecklist")}
       </button>}
     </Entry>
   );
@@ -104,6 +108,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
   const year = selectedYear ?? (row === hint.selected ? hint.year : undefined);
   const top = useRef<HTMLDivElement>(null);
   const generation = row && byChassis.get(row.chassis);
+  const details = row && variantDetails(row, language);
 
   function switchPage(next: Page, text = "") {
     setActive(next);
@@ -140,34 +145,34 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
   const selectedIssues = picked.filter(item => !row || applies(item, row, year));
   const inspect = onInspect && selectedIssues.length > 0 && (
     <button className="sheet-primary-btn" type="button" onClick={() => onInspect({
-      name: "Осмотр BMW" + (row ? " · " + row.chassis + " " + row.model : ""),
+      name: t("BMWGuide.bmwInspection") + (row ? " · " + row.chassis + " " + row.model : ""),
       items: selectedIssues.map(item => item.title),
-    })}>Создать чек-лист · {selectedIssues.length}</button>
+    })}>{t("BMWGuide.createChecklist")}{selectedIssues.length}</button>
   );
 
   return (
-    <DraggableSheet open formLayout focusOnOpen title="Справочник" onClose={onClose}
-      leftAction={<button className="sheet-nav-btn" type="button" onClick={onClose}>Закрыть</button>}
-      rightAction={row ? <button className="sheet-nav-btn" type="button" onClick={() => select(null)}>Все BMW</button>
-        : hint.selected && <button className="sheet-nav-btn" type="button" onClick={() => select(hint.selected!)}>Моя BMW</button>}
+    <DraggableSheet open formLayout focusOnOpen title={t("BMWGuide.guide")} onClose={onClose}
+      leftAction={<button className="sheet-nav-btn" type="button" onClick={onClose}>{t("BMWGuide.close")}</button>}
+      rightAction={row ? <button className="sheet-nav-btn" type="button" onClick={() => select(null)}>{t("BMWGuide.allBMWs")}</button>
+        : hint.selected && <button className="sheet-nav-btn" type="button" onClick={() => select(hint.selected!)}>{t("BMWGuide.myBMW")}</button>}
       bottomAction={inspect}>
       <div ref={top} className="bmw-guide">
         <header>
           <div>
-            <small>{row ? join(row.chassis, row.market) : "2006 — 2026"}</small>
-            <h3>{row ? "BMW " + row.model : "Все BMW"}</h3>
+            <small>{row ? join(row.chassis, details?.market) : "2006 — 2026"}</small>
+            <h3>{row ? "BMW " + row.model : t("BMWGuide.allBMWs")}</h3>
           </div>
           {row && generation ? (
-            <select aria-label="Год выпуска" value={year || 0} onChange={e => {
+            <select aria-label={t("BMWGuide.modelYear")} value={year || 0} onChange={e => {
               setSelectedYear(Number(e.target.value));
             }}>
-              <option value="0">Год</option>
+              <option value="0">{t("BMWGuide.year")}</option>
               {Array.from({ length: (generation.to ?? 2026) - Math.max(generation.from, 2006) + 1 },
                 (_, i) => <option key={i}>{(generation.to ?? 2026) - i}</option>)}
             </select>
-          ) : <span className="bmw-total">{generations.length} кузовов</span>}
+          ) : <span className="bmw-total">{byChassis.size}{t("BMWGuide.chassisCodes")}</span>}
         </header>
-        <div className="bmw-tabs" role="group" aria-label="Раздел справочника">
+        <div className="bmw-tabs" role="group" aria-label={t("BMWGuide.guideSection")}>
           {(Object.keys(pages) as Page[]).map(id => (
             <button type="button" key={id} aria-pressed={page === id}
               onClick={() => switchPage(id, id === "models" && row ? row.chassis : "")}>{pages[id]}</button>
@@ -175,10 +180,10 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
         </div>
         <div className="bmw-search">
           <SearchIcon size={19} />
-          <input type="search" aria-label="Поиск в справочнике" autoComplete="off" spellCheck={false}
-            value={query} placeholder={page === "models" ? "Кузов, модель или мотор" : page === "issues" ? "Симптом или узел" : "Агрегат или индекс"}
+          <input type="search" aria-label={t("BMWGuide.searchTheGuide")} autoComplete="off" spellCheck={false}
+            value={query} placeholder={page === "models" ? t("BMWGuide.chassisModelOrEngine") : page === "issues" ? t("BMWGuide.symptomOrSystem") : t("BMWGuide.componentOrCode")}
             onChange={e => { setSearch(e.target.value); setLimit(24); }} />
-          {query && <button aria-label="Очистить поиск" type="button" onClick={() => setSearch("")}><Icon name="close" size={16} /></button>}
+          {query && <button aria-label={t("BMWGuide.clearSearch")} type="button" onClick={() => setSearch("")}><Icon name="close" size={16} /></button>}
         </div>
         {page === "models" && !query && <div className="bmw-chips">
           {examples.map(code => <button key={code} type="button" onClick={() => setSearch(code)}>{code}</button>)}
@@ -187,15 +192,15 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
         {page === "units" && <div className="bmw-chips">
           {(["engine", "transmission"] as const).map(key => (
             <button key={key} type="button" aria-pressed={unit === key} onClick={() => setUnit(unit === key ? undefined : key)}>
-              {key === "engine" ? "Двигатели" : "Трансмиссия"}
+              {key === "engine" ? t("BMWGuide.engines") : t("BMWGuide.transmission")}
             </button>
           ))}
         </div>}
         {page === "issues" && <small className="bmw-note">
-          {row ? "Подборка по кузову и мотору. " : "Показаны все модели. "}
-          Сверьте сроки, рынок и VIN в источнике. Совпадение симптомов не подтверждает поломку.
+          {row ? t("BMWGuide.filteredByChassisAndEngine") : t("BMWGuide.showingAllModels")}
+          {t("BMWGuide.verifyProductionDatesMarketAndVINAgainstThe")}
         </small>}
-        <div className="bmw-result" role="status">{page === "models" ? "Модификации" : "Материалы"} · {count}</div>
+        <div className="bmw-result" role="status">{page === "models" ? t("BMWGuide.variants") : t("BMWGuide.articles")} · {count}</div>
         <div className="bmw-list" key={page}>
           {modelList.slice(0, limit).map(({ row: v }) => {
             const gen = byChassis.get(v.chassis)!;
@@ -206,26 +211,26 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
               <ChevronRightIcon size={14} />
             </button>;
           })}
-          {motors.map(e => <Entry key={e.code} icon="engine" title={join(e.code, row?.volume ?? (!row && e.volume !== "—" ? e.volume : undefined))}
+          {motors.map(e => <Entry key={e.code} icon="engine" title={join(e.code, details?.volume ?? (!row && e.volume !== "—" ? e.volume : undefined))}
             label={join(e.fuel, e.layout)}>
-            {row && e.volume !== "—" && <small>Объём в семействе {e.code} — {e.volume}</small>}
+            {row && e.volume !== "—" && <small>{t("BMWGuide.displacementsInTheFamily")}{e.code} — {e.volume}</small>}
             <p>{e.description}</p>
             <Link href={e.url} />
-            <button type="button" className="bmw-pick" onClick={() => switchPage("models", e.code)}>Модели с {e.code}</button>
+            <button type="button" className="bmw-pick" onClick={() => switchPage("models", e.code)}>{t("BMWGuide.modelsWith")}{e.code}</button>
           </Entry>)}
-          {parts.map(t => <Entry key={t.id} icon="transmission" title={t.title} label={row ? "Трансмиссия" : t.chassis.join(" · ")}>
-            <p>{t.scope}</p><p>{t.description}</p><small>{t.check}</small><Link href={t.url} />
+          {parts.map(part => <Entry key={part.id} icon="transmission" title={part.title} label={row ? t("BMWGuide.transmission") : part.chassis.join(" · ")}>
+            <p>{part.scope}</p><p>{part.description}</p><small>{part.check}</small><Link href={part.url} />
           </Entry>)}
           {problems.map(i => <Problem key={i.id} item={i} selected={picked.includes(i)}
             toggle={onInspect ? () => setPicked(list => list.includes(i) ? list.filter(p => p !== i) : [...list, i]) : undefined} />)}
         </div>
         {!count && <div className="bmw-empty">
-          <strong>{query ? "Совпадений нет" : "Для этой версии пока нет материалов"}</strong>
+          <strong>{query ? t("BMWGuide.noMatches") : t("BMWGuide.noArticlesForThisVersionYet")}</strong>
           <button type="button" onClick={resetResults}>
-            {query || unit ? "Сбросить фильтры" : "Показать все BMW"}
+            {query || unit ? t("BMWGuide.resetFilters") : t("BMWGuide.showAllBMWs")}
           </button>
         </div>}
-        {modelList.length > limit && <button className="bmw-more" type="button" onClick={() => setLimit(limit + 40)}>Показать ещё</button>}
+        {modelList.length > limit && <button className="bmw-more" type="button" onClick={() => setLimit(limit + 40)}>{t("BMWGuide.showMore")}</button>}
       </div>
     </DraggableSheet>
   );

@@ -135,12 +135,12 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right"): ReactNod
   let glyph: "close" | "previous" | "check" | null = null;
   let primary = false;
   if (side === "left") {
-    if (label === t("Закрыть", "Close") || label === t("Отмена", "Cancel")) {
+    if (label === t("DraggableSheet.close") || label === t("DraggableSheet.cancel")) {
       glyph = "close";
-    } else if (label === t("Назад", "Back")) {
+    } else if (label === t("DraggableSheet.back")) {
       glyph = "previous";
     }
-  } else if (side === "right" && (label === t("Сохранить", "Save") || label === t("Готово", "Done"))) {
+  } else if (side === "right" && (label === t("DraggableSheet.save") || label === t("DraggableSheet.done"))) {
     glyph = "check";
     primary = true;
   }

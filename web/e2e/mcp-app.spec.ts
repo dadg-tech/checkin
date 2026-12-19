@@ -303,7 +303,7 @@ test("MCP Apps: предпросмотр импорта, подтвержден�
 
   await app.getByRole("button", { name: "Статус импорта" }).click();
   await expect(app.getByRole("heading", { name: "Импорт выполнен" })).toBeVisible();
-  expect(calls[2]).toEqual({
+  await expect.poll(() => calls[2]).toEqual({
     name: "get_import_status",
     arguments: expect.objectContaining({ carId: 42, importId: 7 }),
   });

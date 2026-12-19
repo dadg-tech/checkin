@@ -502,7 +502,7 @@
     const km = (v) => (v == null ? "" : fmt(v) + " км");
     const date = (v) => (v ? String(v).slice(0, 10).split("-").reverse().join(".") : "");
     const join = (...v) => v.filter(Boolean).join(" · ");
-    function money(v) {
+    function money(v, currency = "RUB") {
       if (v == null) return "";
       const s = String(v);
       if (!/^-?\d+$/.test(s)) return "";
@@ -511,7 +511,7 @@
         (s.startsWith("-") ? "−" : "") +
         BigInt(digits.slice(0, -2)).toLocaleString("ru-RU") +
         (digits.endsWith("00") ? "" : "," + digits.slice(-2)) +
-        " ₽"
+        (currency === "RUB" ? " ₽" : " " + currency)
       );
     }
     function bytes(n) {
@@ -1277,7 +1277,7 @@
             join(
               x.kmRemaining != null && "Остаток " + km(x.kmRemaining),
               x.estimatedDueDate && "Прогноз " + date(x.estimatedDueDate),
-              money(x.expectedAmountKopecks),
+              money(x.expectedAmountKopecks, d.currency),
               x.notes,
             ),
           );
@@ -2367,14 +2367,14 @@
       }
       return box;
     }
-    function maintenanceItemRow(x, parent) {
+    function maintenanceItemRow(x, parent, currency) {
       return row(
         x.title,
         join(statusLabel[x.status], date(x.dueDate), km(x.dueOdometerKm)),
         join(
           x.kmRemaining != null && "Остаток " + km(x.kmRemaining),
           x.estimatedDueDate && "Прогноз " + date(x.estimatedDueDate),
-          money(x.expectedAmountKopecks),
+          money(x.expectedAmountKopecks, currency),
           x.notes,
         ),
         parent,
@@ -2713,7 +2713,7 @@
           if (key === "План ТО") {
             const items = d.maintenance?.items || [];
             if (!items.length) el("p", "В плане нет работ.", content, "muted");
-            for (const item of items) maintenanceItemRow(item, content);
+            for (const item of items) maintenanceItemRow(item, content, d.car?.currency);
             if (d.maintenance?.hasMore) el("p", "Показана часть плана. Уточните запрос.", content, "muted");
           } else {
             const issues = d.openIssues?.items || [];

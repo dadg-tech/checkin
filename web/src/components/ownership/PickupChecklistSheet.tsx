@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.ts';
 import { useState, type ChangeEvent } from "react";
 import type { WarrantyTarget } from "@shared/types";
 import { getErrorMessage } from "../../lib/api.ts";
@@ -47,14 +48,14 @@ interface Props {
 
 function PickupWarrantyFields({ months, distance, onMonths, onDistance, distanceAllowed }: WarrantyFields) {
   return <div className="pickup-warranty-fields">
-    <label>Гарантия
+    <label>{t("PickupChecklistSheet.warranty")}
       <select value={months} onChange={event => onMonths(event.target.value)}>
-        <option value="">Без гарантии</option>
-        {[1, 3, 6, 12, 24, ...(months === "36" ? [36] : [])].map(value => <option key={value} value={value}>{value} мес.</option>)}
+        <option value="">{t("PickupChecklistSheet.noWarranty")}</option>
+        {[1, 3, 6, 12, 24, ...(months === "36" ? [36] : [])].map(value => <option key={value} value={value}>{value} {t("PickupChecklistSheet.mo")}</option>)}
       </select>
     </label>
-    {months && distanceAllowed && <label>Лимит гарантии, км
-      <input inputMode="numeric" value={distance} onChange={event => onDistance(event.target.value)} placeholder="Необязательно" />
+    {months && distanceAllowed && <label>{t("PickupChecklistSheet.warrantyLimitKm")}
+      <input inputMode="numeric" value={distance} onChange={event => onDistance(event.target.value)} placeholder={t("PickupChecklistSheet.optional")} />
     </label>}
   </div>;
 }
@@ -70,10 +71,10 @@ function SavedPickupWarranty({ target, title, date, odometerKm }: Pick<Props, "t
     : "serviceLogId" in item && item.serviceLogId === target.serviceLogId);
   const distanceKm = parseOdometerKm(distance);
   const validDistance = !distance.trim() || (distanceKm !== null && distanceKm <= 1_000_000 && odometerKm !== null);
-  if (existing || save.isSuccess) return <p role="status">Гарантия сохранена{existing ? ` · ${existing.months} мес.` : ""}</p>;
+  if (existing || save.isSuccess) return <p role="status">{t("PickupChecklistSheet.warrantySaved")}{existing ? t("PickupChecklistSheet.monthsMo", { months: existing.months }) : ""}</p>;
   if (!query.data) return query.isError
-    ? <p role="alert">{getErrorMessage(query.error)} <button type="button" onClick={() => void query.refetch()}>Повторить</button></p>
-    : <p role="status">Проверяем гарантию…</p>;
+    ? <p role="alert">{getErrorMessage(query.error)} <button type="button" onClick={() => void query.refetch()}>{t("PickupChecklistSheet.retry")}</button></p>
+    : <p role="status">{t("PickupChecklistSheet.checkingWarranty")}</p>;
 
   return <fieldset disabled={save.isPending} className="pickup-checklist-group">
     <PickupWarrantyFields months={months} distance={distance} onMonths={setMonths} onDistance={setDistance}
@@ -82,8 +83,8 @@ function SavedPickupWarranty({ target, title, date, odometerKm }: Pick<Props, "t
       onClick={() => save.mutate({ id, body: {
         ...target, title: title.trim().slice(0, 120), startDate: date, months: Number(months),
         startKm: distanceKm ? odometerKm : null, distanceKm,
-      } })}>{save.isPending ? "Сохраняем…" : "Сохранить гарантию"}</button>
-    {!validDistance && <small>Укажите лимит до 1 000 000 км.</small>}
+      } })}>{save.isPending ? t("PickupChecklistSheet.saving") : t("PickupChecklistSheet.saveWarranty")}</button>
+    {!validDistance && <small>{t("PickupChecklistSheet.enterALimitUpTo1000000")}</small>}
     {save.isError && <p role="alert">{getErrorMessage(save.error)}</p>}
   </fieldset>;
 }
@@ -113,9 +114,9 @@ export function PickupChecklistSheet(props: Props) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || !canUploadPhoto || photoPending) return;
-    if (file.size > 10 * 1024 * 1024) { setPhotoError("Максимальный размер фото — 10 МБ."); return; }
+    if (file.size > 10 * 1024 * 1024) { setPhotoError(t("PickupChecklistSheet.theMaximumPhotoSizeIs10MB")); return; }
     if (file.type && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setPhotoError("Выберите фото JPEG, PNG или WebP.");
+      setPhotoError(t("PickupChecklistSheet.chooseAJPEGPNGOrWebPPhoto"));
       return;
     }
     setPhotoError("");
@@ -135,7 +136,7 @@ export function PickupChecklistSheet(props: Props) {
     setIssuePending(true);
     try {
       await issue.mutateAsync({
-        title: `Замечания при приёмке · ${title}`.slice(0, 120),
+        title: t("PickupChecklistSheet.pickupCommentsTitle", { title: title }).slice(0, 120),
         description: Array.from(summary.noteText).slice(0, 1000).join(""),
       });
       setSavedNote(summary.noteText);
@@ -149,19 +150,21 @@ export function PickupChecklistSheet(props: Props) {
   return <details open={open} className="pickup-checklist" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{label}</summary>
     <div className="pickup-checklist-group">
-      <p className="pickup-checklist-progress" role="status">Проверено · {summary.completedCount} из {summary.totalCount}</p>
+      <p className="pickup-checklist-progress" role="status">{t(
+        "PickupChecklistSheet.checkedCompletedCountOfTotalCount", { completedCount: summary.completedCount, totalCount: summary.totalCount },
+      )}</p>
       {workItems.length > 0 && <fieldset className="pickup-checklist-group">
-        <legend>Работы по наряду</legend>
+        <legend>{t("PickupChecklistSheet.workOrderJobs")}</legend>
         <button type="button" onClick={() => setChecked(previous => ({
           ...previous, ...Object.fromEntries(workItems.map(item => [item.id, !allWorks])),
-        }))}>{allWorks ? "Снять отметки с работ" : "Отметить все работы"}</button>
+        }))}>{allWorks ? t("PickupChecklistSheet.uncheckAllJobs") : t("PickupChecklistSheet.checkAllJobs")}</button>
         {workItems.map(item => <label className="pickup-check" key={item.id}>
           <input type="checkbox" checked={!!checked[item.id]} onChange={() => toggle(item.id)} />
           <span>{item.title}</span>
         </label>)}
       </fieldset>}
       <fieldset className="pickup-checklist-group">
-        <legend>После СТО</legend>
+        <legend>{t("PickupChecklistSheet.afterTheWorkshopVisit")}</legend>
         {pickupSafetyChecks.map(item => <label className="pickup-check" key={item.id}>
           <input type="checkbox" checked={!!checked[item.id]} onChange={() => toggle(item.id)} />
           <span>{item.label}<small>{item.hint}</small></span>
@@ -170,18 +173,18 @@ export function PickupChecklistSheet(props: Props) {
       {canUploadPhoto && <>
         <label className="pickup-photo">
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => void uploadPhoto(event)} disabled={photoPending} />
-          <span>{photoPending ? "Загружаем…" : "Фото старых деталей"}</span>
+          <span>{photoPending ? t("PickupChecklistSheet.loading") : t("PickupChecklistSheet.photoOfOldParts")}</span>
         </label>
-        {photoCount > 0 && <p role="status">Фото загружено · {photoCount}</p>}
+        {photoCount > 0 && <p role="status">{t("PickupChecklistSheet.photoUploaded")} {photoCount}</p>}
         {photoError && <p role="alert">{photoError}</p>}
       </>}
       {!archived && manageCar && canChange && (warranty ? <PickupWarrantyFields {...warranty} /> : open && <SavedPickupWarranty
         target={target} title={title} date={date} odometerKm={odometerKm} />)}
       {!archived && !readOnly && !summary.allDone && <button type="button" disabled={issuePending || savedNote === summary.noteText}
         onClick={() => void saveIssue()}>
-        {issuePending ? "Записываем…" : "Записать замечание в проблемы"}
+        {issuePending ? t("PickupChecklistSheet.saving2") : t("PickupChecklistSheet.saveCommentAsAnIssue")}
       </button>}
-      {savedNote && <p role="status">Замечание записано в проблемы</p>}
+      {savedNote && <p role="status">{t("PickupChecklistSheet.commentSavedAsAnIssue")}</p>}
       {issueError && <p role="alert">{issueError}</p>}
     </div>
   </details>;

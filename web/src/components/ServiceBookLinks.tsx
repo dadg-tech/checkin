@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getErrorMessage } from "../lib/api.ts";
@@ -61,7 +62,7 @@ export function ServiceBookLinks({
   const transferActive = links.data?.transferActive;
 
   function share(path: string) {
-    void shareLink(window.location.origin + path, inMiniApp, "Сервисная книжка Чек-ин", "Ссылка на досье скопирована.")
+    void shareLink(window.location.origin + path, inMiniApp, t("ServiceBookLinks.checkInServiceBook"), t("ServiceBookLinks.dossierLinkCopied"))
       .then(setDossierFeedback);
   }
 
@@ -83,12 +84,12 @@ export function ServiceBookLinks({
             if (kind === "share") setInviteMoment("dossier_share");
           } else {
             setInviteMoment(null);
-            setDossierFeedback("Ссылка на досье отозвана.");
+            setDossierFeedback(t("ServiceBookLinks.dossierLinkRevoked"));
           }
         } else {
           client.setQueryData(linksKey, { ...links.data, transferActive: Boolean(path) });
           setTransferPath(path);
-          if (!path) setTransferFeedback("Передача отменена. История остаётся у вас.");
+          if (!path) setTransferFeedback(t("ServiceBookLinks.transferCanceledTheHistoryStaysWithYou"));
         }
       },
     });
@@ -97,11 +98,11 @@ export function ServiceBookLinks({
   const privacyBlock = (
     <div className="service-book-privacy">
       <div className="service-book-privacy-head">
-        <h3 className="service-book-privacy-title">Серверная защита приватности</h3>
+        <h3 className="service-book-privacy-title">{t("ServiceBookLinks.serverSidePrivacy")}</h3>
         <span className="service-book-privacy-tag">/v/#token</span>
       </div>
       <p className="service-book-screen-note">
-        Сервер скрывает личные данные до отправки страницы досье в браузер.
+        {t("ServiceBookLinks.theServerRemovesPrivateDataBeforeSendingThe")}
       </p>
       <ul className="service-book-privacy-list">
         {redactionGuarantees.map((item) => (
@@ -112,8 +113,8 @@ export function ServiceBookLinks({
         ))}
       </ul>
       <p className="service-book-privacy-vin">
-        VIN на публичной странице:{" "}
-        {maskedVin ? <span className="tnum">{maskedVin}</span> : "не указан или неполный"}
+        {t("ServiceBookLinks.vinOnThePublicPage")}{" "}
+        {maskedVin ? <span className="tnum">{maskedVin}</span> : t("ServiceBookLinks.missingOrIncomplete")}
       </p>
     </div>
   );
@@ -124,12 +125,12 @@ export function ServiceBookLinks({
         {privacyBlock}
         {links.isError ? (
           <div role="alert" className="service-book-toolbar-row">
-            <p className="service-book-screen-note">Не удалось проверить ссылки. {getErrorMessage(links.error)}</p>
+            <p className="service-book-screen-note">{t("ServiceBookLinks.couldNotCheckLinks")}{getErrorMessage(links.error)}</p>
             <button type="button" className="service-book-btn" disabled={disabled} onClick={() => void links.refetch()}>
-              Проверить снова
+              {t("ServiceBookLinks.checkAgain")}
             </button>
           </div>
-        ) : <p role="status" className="service-book-screen-note">Проверяем ссылки…</p>}
+        ) : <p role="status" className="service-book-screen-note">{t("ServiceBookLinks.checkingLinks")}</p>}
       </>
     );
   }
@@ -145,35 +146,35 @@ export function ServiceBookLinks({
                 <label className="service-book-toolbar-row">
                   <input type="checkbox" checked={hideAmounts} disabled={disabled}
                     onChange={event => setHideAmounts(event.currentTarget.checked)} />
-                  Скрыть суммы
+                  {t("ServiceBookLinks.hidePrices")}
                 </label>
                 <button type="button" className="service-book-btn primary" disabled={disabled}
                   onClick={() => changeLink("share")}>
                   <UploadIcon size={20} />
-                  {shareActive && !canReuseDossier ? "Заменить ссылку на досье" : "Поделиться ссылкой на досье"}
+                  {shareActive && !canReuseDossier ? t("ServiceBookLinks.replaceDossierLink") : t("ServiceBookLinks.shareDossierLink")}
                 </button>
               </>
             )}
             <p className="service-book-screen-note">
-              Ссылка действует 30 дней. Названия машины, работ и деталей видны всем по ссылке. Суммы работ видны, если снять флажок перед выпуском ссылки. Комментарии, файлы, госномер и часть VIN скрыты.
+              {t("ServiceBookLinks.theLinkIsValidFor30DaysAnyone")}
             </p>
           </div>
           {shareActive && (
             <div className="service-book-link">
               {dossier ? (
                 <>
-                  <CopyField label="Ссылка на досье" value={window.location.origin + dossier.path} onFeedback={setDossierFeedback} />
+                  <CopyField label={t("ServiceBookLinks.dossierLink")} value={window.location.origin + dossier.path} onFeedback={setDossierFeedback} />
                   <p className="service-book-screen-note">
-                    В действующей ссылке суммы {dossier.hideAmounts ? "скрыты" : "видны"}.
+                    {t("ServiceBookLinks.pricesOnTheActiveLinkAre")}{dossier.hideAmounts ? t("ServiceBookLinks.hidden") : t("ServiceBookLinks.visible")}.
                   </p>
                 </>
               ) : (
-                <p className="service-book-screen-note">Ссылка действует. Если выпустить новую, прежняя перестанет работать.</p>
+                <p className="service-book-screen-note">{t("ServiceBookLinks.theLinkIsActiveCreatingANewLink")}</p>
               )}
               <div className="service-book-toolbar-row">
-                {dossier && <a className="service-book-btn" href={dossier.path} target="_blank" rel="noopener noreferrer">Открыть досье</a>}
+                {dossier && <a className="service-book-btn" href={dossier.path} target="_blank" rel="noopener noreferrer">{t("ServiceBookLinks.openDossier")}</a>}
                 <button type="button" className="inline-danger-btn" disabled={disabled} onClick={() => changeLink("unshare")}>
-                  Отозвать ссылку
+                  {t("ServiceBookLinks.revokeLink")}
                 </button>
               </div>
             </div>
@@ -189,35 +190,33 @@ export function ServiceBookLinks({
         <div className="service-book-transfer">
           <button type="button" className="service-book-disclosure" aria-expanded={transferOpen}
             onClick={() => setTransferOpen(!transferOpen)}>
-            {transferActive ? "Передача ожидает подтверждения" : "Передать историю покупателю"}
+            {transferActive ? t("ServiceBookLinks.transferAwaitingConfirmation") : t("ServiceBookLinks.transferHistoryToTheBuyer")}
             <Icon name="next" size={16} />
           </button>
           {transferOpen && (
             <div className="service-book-link">
               <p className="service-book-screen-note">
-                Отправьте ссылку только покупателю. Первый, кто примет её в течение 7 дней,
-                получит историю работ, детали, пробег, план ТО и комплекты шин без цен и личных заметок.
-                После этого ваша машина перейдёт в архив и освободит место в гараже.
+                {t("ServiceBookLinks.sendTheLinkOnlyToTheBuyerThe")}
               </p>
               {transferActive ? (
                 <>
                   {transferPath ? (
-                    <CopyField label="Одноразовая ссылка для покупателя"
+                    <CopyField label={t("ServiceBookLinks.singleUseBuyerLink")}
                       value={window.location.origin + transferPath} onFeedback={setTransferFeedback} />
                   ) : (
                     <p className="service-book-screen-note">
-                      Ссылка показывается только при создании. Если вы её потеряли, отмените передачу и создайте новую.
+                      {t("ServiceBookLinks.theLinkAppearsOnlyWhenYouCreateIt")}
                     </p>
                   )}
                   <button type="button" className="inline-danger-btn" disabled={disabled}
                     onClick={() => changeLink("cancelTransfer")}>
-                    Отменить передачу
+                    {t("ServiceBookLinks.cancelTransfer")}
                   </button>
                 </>
               ) : (
                 <button type="button" className="service-book-btn" disabled={disabled}
                   onClick={() => changeLink("transfer")}>
-                  Создать одноразовую ссылку
+                  {t("ServiceBookLinks.createSingleUseLink")}
                 </button>
               )}
             </div>

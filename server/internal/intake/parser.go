@@ -15,9 +15,9 @@ import (
 var (
 	dateISO_RE        = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}\b`)
 	dateRU_RE         = regexp.MustCompile(`\b\d{2}\.\d{2}\.\d{4}\b`)
-	liters_RE         = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(\d+(?:[.,]\d{1,3})?)\s*(?:литр(?:а|ов)?|л)(?:$|[^\p{L}])`)
-	odometerLabel_RE  = regexp.MustCompile(`(?i)(?:пробег|одометр)\s*[:\-]?\s*(\d{1,3}(?:[\s\x{00A0}\x{202F}]\d{3})+|\d+)(?:\s*км)?`)
-	odometerKM_RE     = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(\d{1,3}(?:[\s\x{00A0}\x{202F}]\d{3})+|\d{1,7})\s*км(?:$|[^\p{L}])`)
+	liters_RE         = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(\d+(?:[.,]\d{1,3})?)\s*(?:литр(?:а|ов)?|л|liters?|litres?|l)(?:$|[^\p{L}])`)
+	odometerLabel_RE  = regexp.MustCompile(`(?i)(?:пробег|одометр|\bodometer\b|\bmileage\b)\s*[:\-]?\s*(\d{1,3}(?:[\s\x{00A0}\x{202F}]\d{3})+|\d+)(?:\s*(?:км|km))?`)
+	odometerKM_RE     = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(\d{1,3}(?:[\s\x{00A0}\x{202F}]\d{3})+|\d{1,7})\s*(?:км|km|kilometers?|kilometres?)(?:$|[^\p{L}])`)
 	explicitRub_RE    = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])` + domain.RublesPattern + `\s*(?:₽|руб(?:лей|ля|\.)?|р\.?)(?:$|[^\p{L}])`)
 	prepositionRub_RE = regexp.MustCompile(`(?i)(?:^|\s)(?:на|за)\s+` + domain.RublesPattern + `(?:$|[^\p{L}])`)
 	bareNumber_RE     = regexp.MustCompile(`(?:^|[^\p{L}\p{N}])` + domain.RublesPattern + `(?:$|[^\p{L}])`)
@@ -136,6 +136,18 @@ func ParseLocal(text string, source domain.EntrySource, now time.Time) domain.In
 	return data
 }
 
+var englishCategories = []struct {
+	pattern  *regexp.Regexp
+	category domain.Category
+}{
+	{regexp.MustCompile(`\b(?:fuel|gas|gasoline|diesel|petrol|refuel(?:ed|led)?|fill[- ]?up)\b`), domain.Fuel},
+	{regexp.MustCompile(`\b(?:wash|carwash|detailing)\b`), domain.Wash},
+	{regexp.MustCompile(`\b(?:parking|tolls?)\b`), domain.Parking},
+	{regexp.MustCompile(`\binsurance\b`), domain.Insurance},
+	{regexp.MustCompile(`\b(?:tires?|tyres?)\b`), domain.TireExpense},
+	{regexp.MustCompile(`\b(?:service|repairs?|oil change|maintenance|brakes?|filters?)\b`), domain.Service},
+}
+
 func detectCategory(lower string, hasLiters bool) domain.Category {
 	switch {
 	case containsAny(lower, "бензин", "заправ", "топлив", "азс", "дизель", "аи-", "аи 9", "залил", "залила") || hasLiters:
@@ -149,6 +161,11 @@ func detectCategory(lower string, hasLiters bool) domain.Category {
 	case containsAny(lower, "сервис", "ремонт", "замен", "масло", "фильтр", "колодк", "свеч", "шиномонтаж", "диагност", "запчаст", "техобслуж"):
 		return domain.Service
 	default:
+		for _, rule := range englishCategories {
+			if rule.pattern.MatchString(lower) {
+				return rule.category
+			}
+		}
 		return ""
 	}
 }
@@ -233,9 +250,11 @@ func relativeDate(text string, now time.Time) string {
 	yesterday := ""
 	for _, field := range strings.Fields(strings.ToLower(strings.ReplaceAll(text, "ё", "е"))) {
 		switch strings.Trim(field, ".,;:") {
+		case "сегодня", "today":
+			return today
 		case "позавчера":
 			return domain.AddCalendarDays(today, -2)
-		case "вчера":
+		case "вчера", "yesterday":
 			yesterday = domain.AddCalendarDays(today, -1)
 		}
 	}

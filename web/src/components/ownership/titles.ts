@@ -1,12 +1,13 @@
+import { t } from '../../lib/i18n.ts';
 export const ownershipTitles = {
-  receipt: "Чек / Наряд",
-  lastOrder: "Последний заказ-наряд",
-  visit: "Визит на СТО",
-  assistant: "Помощник",
-  forecast: "Прогноз расходов",
-  parts: "Детали и артикулы",
-  workshops: "Мои СТО и мастера",
-  retrofits: "Проекты дооснащения",
-  estimate: "Проверка сметы",
+  receipt: t("titles.receiptJob"),
+  lastOrder: t("titles.lastWorkOrder"),
+  visit: t("titles.workshopVisit"),
+  assistant: t("titles.assistant"),
+  forecast: t("titles.expenseForecast"),
+  parts: t("titles.partsAndPartNumbers"),
+  workshops: t("titles.myWorkshopsAndMechanics"),
+  retrofits: t("titles.retrofitProjects"),
+  estimate: t("titles.estimateReview"),
   club: "BMW Club",
 };

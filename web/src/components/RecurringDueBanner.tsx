@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useRef, useState } from "react";
 import type { ExpenseTemplate } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -34,8 +35,8 @@ export function RecurringDueBanner({ enabled = true }: { enabled?: boolean }) {
   if (!canAct || !due?.length) return null;
 
   return (
-    <section className="recurring-due" aria-label="Регулярные платежи к оплате">
-      <h2 className="recurring-due-title">Регулярные платежи</h2>
+    <section className="recurring-due" aria-label={t("RecurringDueBanner.recurringPaymentsDue")}>
+      <h2 className="recurring-due-title">{t("RecurringDueBanner.recurringPayments")}</h2>
       {due.map(({ template, date }) => (
         <RecurringDuePayment key={`${carId}:${template.id}:${date}`} template={template} dueDate={date} />
       ))}
@@ -76,8 +77,8 @@ function RecurringDuePayment({ template, dueDate }: { template: ExpenseTemplate;
         <time dateTime={dueDate}>{formatFullDateRu(dueDate)}</time>
       </div>
       <div className="recurring-due-actions">
-        <button type="button" className="maintenance-action primary" disabled={busy || handled} onClick={() => void act("confirm")}>Записать</button>
-        <button type="button" className="maintenance-action" disabled={busy || handled} onClick={() => void act("skip")}>Пропустить</button>
+        <button type="button" className="maintenance-action primary" disabled={busy || handled} onClick={() => void act("confirm")}>{t("RecurringDueBanner.recordPayment")}</button>
+        <button type="button" className="maintenance-action" disabled={busy || handled} onClick={() => void act("skip")}>{t("RecurringDueBanner.skip")}</button>
       </div>
       {error && <p className="template-field-error" role="alert">{error}</p>}
     </div>

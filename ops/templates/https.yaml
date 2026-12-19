@@ -1,0 +1,35 @@
+name: checkin-https
+services:
+  app:
+    extends:
+      file: app.yaml
+      service: app
+    network_mode: service:caddy
+    depends_on:
+      caddy:
+        condition: service_started
+        restart: true
+    environment:
+      ADDR: "127.0.0.1:8080"
+      APP_PUBLIC_URL: https://${CHECKIN_DOMAIN:?Set CHECKIN_DOMAIN to a public hostname}
+    volumes:
+      - garage:/state
+
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      CHECKIN_DOMAIN: ${CHECKIN_DOMAIN:?Set CHECKIN_DOMAIN to a public hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ../selfhost/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+
+volumes:
+  garage:
+  certificates:
+  caddy_config:

@@ -78,6 +78,7 @@ type NotificationSettingsPatch struct {
 }
 
 type CarOption struct {
+	Currency          string     `json:"currency,omitempty"`
 	OnboardingPending bool       `json:"onboardingPending"`
 	ID                CarID      `json:"id"`
 	Name              string     `json:"name"`
@@ -116,6 +117,7 @@ func (in CarProfileInput) validateWithPlate(plate *string) error {
 }
 
 type CarSetup struct {
+	Currency string `json:"currency,omitempty"`
 	CarProfileInput
 	VIN            *string `json:"vin,omitempty"`
 	CoverCatalogID *string `json:"coverCatalogId,omitempty"`
@@ -138,5 +140,8 @@ func (in *CarSetup) Normalize() error {
 }
 
 func (in CarSetup) Validate() error {
+	if !SupportedCurrency(LedgerCurrency(in.Currency)) {
+		return &ValidationError{"currency", "Выберите поддерживаемую валюту."}
+	}
 	return in.CarProfileInput.validateWithPlate(in.Plate)
 }

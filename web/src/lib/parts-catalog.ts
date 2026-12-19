@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { z } from "zod";
 import type { PartPosition } from "@shared/types";
 import { formatDateRu, isValidIsoDate, todayIso } from "./date.ts";
@@ -66,29 +67,29 @@ export interface CatalogResult extends Omit<CatalogEntry, "fitment"> {
 function evaluate({ fitment: rule, ...part }: CatalogEntry, selected: PartPosition, car: VehicleFacts): CatalogResult {
   const restrictions: string[] = [], matched: string[] = [], conflicts: string[] = [];
   const missing = [...rule.checks];
-  if (car.document?.trim()) matched.push("Документ по машине · " + car.document.trim());
-  else missing.push("Документ с параметрами машины");
+  if (car.document?.trim()) matched.push(t("parts-catalog.vehicleDocument") + car.document.trim());
+  else missing.push(t("parts-catalog.vehicleSpecificationDocument"));
   function check(label: string, expected: string, matches: boolean | undefined) {
     restrictions.push(label + " · " + expected);
     if (matches === undefined) missing.push(label);
     else if (matches) matched.push(label);
     else conflicts.push(label);
   }
-  check("Узел", zoneNames[rule.zone], selected.zone === rule.zone);
+  check(t("parts-catalog.system"), zoneNames[rule.zone], selected.zone === rule.zone);
   if ((selected.zone === "front" && selected.axle === "rear") || (selected.zone === "rear" && selected.axle === "front")) {
-    conflicts.push("Ось не совпадает с выбранной подвеской");
+    conflicts.push(t("parts-catalog.axleDoesNotMatchTheSelectedSuspension"));
   }
-  check("Позиция", rule.name, partPositionKey(selected) === partPositionKey({ ...selected, name: rule.name }));
-  if (rule.side !== "any") check("Сторона", rule.side === "left" ? "левая" : "правая", selected.side && selected.side === rule.side);
-  if (rule.axle !== "any") check("Ось", rule.axle === "front" ? "передняя" : "задняя", selected.axle && selected.axle === rule.axle);
-  check("Модификация", rule.model, car.model ? car.model === rule.model : undefined);
-  check("Комплектация", rule.trim, car.trim ? car.trim === rule.trim : undefined);
+  check(t("parts-catalog.position"), rule.name, partPositionKey(selected) === partPositionKey({ ...selected, name: rule.name }));
+  if (rule.side !== "any") check(t("parts-catalog.side"), rule.side === "left" ? t("parts-catalog.left") : t("parts-catalog.right"), selected.side && selected.side === rule.side);
+  if (rule.axle !== "any") check(t("parts-catalog.axle"), rule.axle === "front" ? t("parts-catalog.front") : t("parts-catalog.rear"), selected.axle && selected.axle === rule.axle);
+  check(t("parts-catalog.modelVariant"), rule.model, car.model ? car.model === rule.model : undefined);
+  check(t("parts-catalog.trim"), rule.trim, car.trim ? car.trim === rule.trim : undefined);
   const date = car.productionDate;
-  check("Дата выпуска", formatDateRu(rule.from, 0) + " — " + formatDateRu(rule.until, 0),
+  check(t("parts-catalog.productionDate"), formatDateRu(rule.from, 0) + " — " + formatDateRu(rule.until, 0),
     date && isValidIsoDate(date) && date <= todayIso() ? date >= rule.from && date <= rule.until : undefined);
   for (const [code, required] of Object.entries(rule.options)) {
     const installed = car.options?.[code];
-    check("Опция " + code, required ? "требуется" : "исключена",
+    check(t("parts-catalog.option") + code, required ? t("parts-catalog.required") : t("parts-catalog.excluded"),
       typeof installed === "boolean" ? installed === required : undefined);
   }
   return {
@@ -122,8 +123,8 @@ function reconcileEvidence(entries: CatalogEntry[], position: PartPosition, vehi
     }
     if (contradictions.size || group.some(row => row.status === "conflict" || row.kind !== group[0]?.kind)) {
       for (const row of group) {
-        if (contradictions.size) row.conflicts.push("Противоречивые требования к опциям " + [...contradictions].join(", "));
-        else if (row.status !== "conflict") row.conflicts.push("Противоречивые данные каталога по этому артикулу");
+        if (contradictions.size) row.conflicts.push(t("parts-catalog.conflictingRequirementsForOptions") + [...contradictions].join(", "));
+        else if (row.status !== "conflict") row.conflicts.push(t("parts-catalog.conflictingCatalogDataForThisPartNumber"));
         row.status = "conflict";
       }
     } else {
@@ -144,9 +145,9 @@ export async function searchPartsCatalog(
 ): Promise<CatalogResult[]> {
   // Parse an allowlist instead of forwarding structural subtypes such as InstalledPart.
   const input = search.safeParse(query);
-  if (!input.success) throw new Error("Проверьте параметры поиска.");
+  if (!input.success) throw new Error(t("parts-catalog.checkYourSearchCriteria"));
   const { position, sku, manufacturer } = input.data;
-  if ([position.name, sku, manufacturer].some(containsVin)) throw new Error("Удалите VIN из запроса к каталогу.");
+  if ([position.name, sku, manufacturer].some(containsVin)) throw new Error(t("parts-catalog.removeTheVINFromTheCatalogSearch"));
   try {
     signal.throwIfAborted();
     const response = await catalog.search({ position: { ...position }, sku, manufacturer }, signal);
@@ -155,7 +156,7 @@ export async function searchPartsCatalog(
     return reconcileEvidence(entries.filter(entry => matchesPart(entry, sku, manufacturer)), position, vehicle);
   } catch {
     // Adapter exceptions can include a URL, credentials or response body.
-    if (signal.aborted) throw new DOMException("Поиск отменён", "AbortError");
-    throw new Error("Каталог временно недоступен.");
+    if (signal.aborted) throw new DOMException(t("parts-catalog.searchCanceled"), "AbortError");
+    throw new Error(t("parts-catalog.theCatalogIsTemporarilyUnavailable"));
   }
 }

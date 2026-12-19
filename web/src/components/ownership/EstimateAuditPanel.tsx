@@ -1,15 +1,16 @@
+import { t } from '../../lib/i18n.ts';
 import { useEffect, useRef, useState } from "react";
 import type { EstimateAuditFlag, EstimateAuditResult } from "@shared/types";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { copyText } from "../../lib/host-bridge.ts";
 
-const severityLabels = { high: "Высокая", medium: "Средняя", low: "Низкая" };
+const severityLabels = { high: t("EstimateAuditPanel.high"), medium: t("EstimateAuditPanel.medium"), low: t("EstimateAuditPanel.low") };
 
 function AuditFlags({ title, flags }: { title: string; flags: EstimateAuditFlag[] }) {
   return <section className="own-card own-stack">
     <h3>{title}</h3>
-    {flags.length === 0 ? <p className="own-note">По имеющимся данным замечаний нет.</p> :
+    {flags.length === 0 ? <p className="own-note">{t("EstimateAuditPanel.noIssuesWereFoundInTheAvailableData")}</p> :
       <ul>{flags.map(({ item, reason, severity }, index) => (
         <li key={index}><strong>{item}</strong> · {severityLabels[severity]} · {reason}</li>
       ))}</ul>}
@@ -47,30 +48,30 @@ export function EstimateAuditPanel({ text, provider }: { text: string; provider?
   }
 
   if (Array.from(text).length > 8000) {
-    return <p className="own-note">Для аудита через ИИ сократите смету до 8 000 символов.</p>;
+    return <p className="own-note">{t("EstimateAuditPanel.shortenTheEstimateTo8000CharactersFor")}</p>;
   }
 
   return <div className="own-stack">
-    {!reviewing && !result && <button type="button" onClick={() => setReviewing(true)}>Аудит сметы через ИИ</button>}
+    {!reviewing && !result && <button type="button" onClick={() => setReviewing(true)}>{t("EstimateAuditPanel.reviewEstimateWithAI")}</button>}
     {reviewing && <div className="own-card own-stack">
-      <p>ИИ{provider ? ` (${provider})` : ""} получит текст сметы и сведения об автомобиле, недавних работах, гарантиях и ценах клуба. Удалите из сметы имена, адреса и контакты перед отправкой.</p>
+      <p>{t("EstimateAuditPanel.ai")}{provider ? ` (${provider})` : ""} {t("EstimateAuditPanel.willReceiveTheEstimateTextAndInformationAbout")}</p>
       <div className="own-actions">
-        <button type="button" disabled={busy} onClick={() => void send()}>{busy ? "Проверяем…" : "Отправить смету в ИИ"}</button>
-        <button type="button" disabled={busy} onClick={() => { setReviewing(false); setError(""); }}>Отмена</button>
+        <button type="button" disabled={busy} onClick={() => void send()}>{busy ? t("EstimateAuditPanel.reviewing") : t("EstimateAuditPanel.sendEstimateToAI")}</button>
+        <button type="button" disabled={busy} onClick={() => { setReviewing(false); setError(""); }}>{t("EstimateAuditPanel.cancel")}</button>
       </div>
       {error && <p className="own-error" role="alert">{error}</p>}
     </div>}
     {result && <>
       <p className="own-card" role="status">{result.summary}</p>
-      <AuditFlags title="Дубли и гарантии" flags={result.duplicates} />
-      <AuditFlags title="Цены и допработы" flags={result.priceAndScopeFlags} />
+      <AuditFlags title={t("EstimateAuditPanel.duplicatesAndWarranties")} flags={result.duplicates} />
+      <AuditFlags title={t("EstimateAuditPanel.pricesAndExtraWork")} flags={result.priceAndScopeFlags} />
       <section className="own-card own-stack">
-        <h3>Вопросы мастеру</h3>
+        <h3>{t("EstimateAuditPanel.questionsForYourMechanic")}</h3>
         <ul>{result.questionsForMaster.map((question, index) => <li key={index}>{question}</li>)}</ul>
         <button type="button" onClick={async () => {
           const copied = await copyText(result.questionsForMaster.join("\n"));
-          setNotice(copied ? "Вопросы скопированы" : "Выделите вопросы и скопируйте вручную.");
-        }}>Скопировать вопросы</button>
+          setNotice(copied ? t("EstimateAuditPanel.questionsCopied") : t("EstimateAuditPanel.selectTheQuestionsAndCopyThemManually"));
+        }}>{t("EstimateAuditPanel.copyQuestions")}</button>
         {notice && <p role="status">{notice}</p>}
       </section>
     </>}

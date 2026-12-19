@@ -153,3 +153,95 @@ func TestGarageOverviewPortfolioCalendarAndCohortBenchmark(t *testing.T) {
 		t.Fatalf("expected 0 cars for editor filter, got %+v", editorOnly.Portfolio.Coverage)
 	}
 }
+
+func TestGarageOverviewMixedCurrencies(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	now := time.Date(2026, 4, 10, 12, 0, 0, 0, time.UTC)
+	owner, err := db.EnsureUserWithDefaultCar(ctx, 1001, "Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetOwnerTelegramID(1001)
+	cars, err := db.Cars(ctx, owner.ID)
+	if err != nil || len(cars) != 1 {
+		t.Fatalf("expected default car, got %+v, err: %v", cars, err)
+	}
+	rub := cars[0]
+	eur, err := db.CreateCarWithDetails(ctx, owner.ID, domain.CarSetup{CarProfileInput: domain.CarProfileInput{Name: "EUR car"}, Currency: "EUR"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, opt := range []domain.CarOption{rub, eur} {
+		car := db.ForCar(domain.CarScope{UserID: owner.ID, ActorID: owner.ID, CarID: opt.ID, Role: string(domain.RoleOwner)})
+		currency := domain.LedgerCurrency(opt.Currency)
+		amount := domain.Kopecks((i + 1) * 100_000)
+		if _, _, err := car.CreateExpenseWithTemplate(ctx, domain.Expense{
+			Date: "2026-04-01", Category: domain.Fuel, Amount: amount, Source: domain.Manual, LedgerCurrency: currency,
+		}, "", nil); err != nil {
+			t.Fatal(err)
+		}
+		insertPlanItem(t, car, "Oil change", new("2026-04-20"), nil, &amount)
+	}
+
+	load := func() domain.GarageOverview {
+		t.Helper()
+		overview, err := db.GarageOverview(ctx, owner.ID, GarageOverviewQuery{Now: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return overview
+	}
+	checkMixedComparison := func(overview domain.GarageOverview) {
+		t.Helper()
+		if overview.Comparison.Totals != nil || overview.Comparison.SparklineSharedMaxKopecks != nil {
+			t.Fatal("mixed currencies must not produce a comparison total or shared scale")
+		}
+		if len(overview.Comparison.Cars) != 2 {
+			t.Fatalf("expected both car benchmarks, got %d", len(overview.Comparison.Cars))
+		}
+	}
+
+	mixed := load()
+	checkMixedComparison(mixed)
+	if mixed.Portfolio.CashTotalKopecks != nil || mixed.Portfolio.Accrual != nil || mixed.Portfolio.SinkingFund != nil {
+		t.Fatal("mixed active currencies must not produce monthly totals")
+	}
+	if mixed.CurrenciesByCarID[rub.ID] != "RUB" || mixed.CurrenciesByCarID[eur.ID] != "EUR" {
+		t.Fatalf("unexpected currency mapping: %v", mixed.CurrenciesByCarID)
+	}
+	if len(mixed.Portfolio.Cars) != 2 || len(mixed.Calendar.Events) != 2 {
+		t.Fatalf("expected two car rollups and two calendar events, got %d and %d", len(mixed.Portfolio.Cars), len(mixed.Calendar.Events))
+	}
+	for _, car := range mixed.Portfolio.Cars {
+		want := int64(100_000)
+		if car.CarID == eur.ID {
+			want = 200_000
+		}
+		if car.CashKopecks.Int64() != want || car.SinkingFund3mKopecks.Int64() != want {
+			t.Errorf("car %d cash and reserve = %v, %v; want %d each", car.CarID, car.CashKopecks, car.SinkingFund3mKopecks, want)
+		}
+	}
+
+	for _, event := range mixed.Calendar.Events {
+		want := int64(100_000)
+		if event.CarID == eur.ID {
+			want = 200_000
+		}
+		if event.AmountKopecks == nil || int64(*event.AmountKopecks) != want {
+			t.Errorf("car %d calendar amount = %v; want %d", event.CarID, event.AmountKopecks, want)
+		}
+	}
+
+	if err := db.ArchiveCar(ctx, owner.ID, rub.ID); err != nil {
+		t.Fatal(err)
+	}
+	euroOnly := load()
+	checkMixedComparison(euroOnly)
+	if euroOnly.Portfolio.CashTotalKopecks == nil || euroOnly.Portfolio.CashTotalKopecks.Int64() != 200_000 ||
+		euroOnly.Portfolio.Accrual == nil || euroOnly.Portfolio.SinkingFund == nil {
+		t.Fatalf("expected single-currency totals for the active EUR car, got %+v", euroOnly.Portfolio)
+	}
+}

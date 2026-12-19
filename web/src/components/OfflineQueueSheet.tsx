@@ -1,9 +1,10 @@
+import { t } from "../lib/i18n.ts";
 import type { OfflineOperation } from "../lib/offline-queue-model.ts";
 import { operationAmountKopecks, operationKindLabel } from "../lib/offline-queue-model.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
-import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
+import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 
 function operationDetails(operation: OfflineOperation): string {
@@ -14,8 +15,8 @@ function operationDetails(operation: OfflineOperation): string {
     const comment = payload.body.comment?.trim();
     return [
       category,
-      amount !== null ? formatKopecks(amount) : null,
-      payload.kind === "fuel" && payload.body.liters ? `${payload.body.liters} л` : null,
+      amount !== null ? formatKopecks(amount, { currency: payload.body.ledgerCurrency ?? "RUB" }) : null,
+      payload.kind === "fuel" && payload.body.liters ? formatLiters(payload.body.liters) : null,
       comment || null,
     ].filter(Boolean).join(" · ");
   }
@@ -27,14 +28,14 @@ function operationDetails(operation: OfflineOperation): string {
 }
 
 function operationStatus(operation: OfflineOperation, active: boolean) {
-  if (active) return { status: "syncing", label: "Отправляется…" };
+  if (active) return { status: "syncing", label: t("OfflineQueueSheet.sending") };
   switch (operation.state.status) {
     case "pending":
-      return { status: "pending", label: "Ждёт отправки" };
+      return { status: "pending", label: t("OfflineQueueSheet.pending") };
     case "failed":
-      return { status: "failed", label: "Не отправлено" };
+      return { status: "failed", label: t("OfflineQueueSheet.notSent") };
     case "synced":
-      return { status: "synced", label: "Сохранено на сервере" };
+      return { status: "synced", label: t("OfflineQueueSheet.savedToServer") };
   }
 }
 
@@ -46,22 +47,22 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
   return (
     <DraggableSheet
       open={open}
-      title="Очередь отправки"
+      title={t("OfflineQueueSheet.syncQueue")}
       formLayout
       focusOnOpen
       onClose={onClose}
-      leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose}>Закрыть</button>}
+      leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose}>{t("OfflineQueueSheet.close")}</button>}
       rightAction={isOnline && counts.pending > 0 ? (
         <button type="button" className="sheet-nav-btn right" disabled={syncing} onClick={() => void syncNow(true)}>
-          Отправить все
+          {t("OfflineQueueSheet.sendAll")}
         </button>
       ) : undefined}
     >
       <div className="offline-queue-sheet">
         <p className="sheet-section-note" role="status">
           {operations.length === 0
-            ? "Очередь пуста. Записи, сохранённые без интернета, появятся здесь."
-            : `На устройстве: ${counts.pending + counts.failed} · на сервере: ${counts.synced}${isOnline ? "" : " · нет сети"}`}
+            ? t("OfflineQueueSheet.theQueueIsEmptyEntriesSavedOfflineWill")
+            : t(`На устройстве: ${counts.pending + counts.failed} · на сервере: ${counts.synced}${isOnline ? "" : " · нет сети"}`, `On device: ${counts.pending + counts.failed} · on server: ${counts.synced}${isOnline ? "" : " · offline"}`)}
         </p>
         {ordered.length > 0 ? (
           <ul className="offline-queue-list">
@@ -71,7 +72,7 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
               const reason = operation.state.status === "failed"
                 ? operation.state.message
                 : operation.state.status === "pending" && operation.state.lastError
-                  ? `Последняя попытка: ${operation.state.lastError}`
+                  ? t("OfflineQueueSheet.lastAttemptLastError", { lastError: operation.state.lastError })
                   : undefined;
               return (
                 <li key={operation.seq} className="offline-queue-row" data-status={state.status}>
@@ -93,7 +94,7 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
                           disabled={!isOnline || active}
                           onClick={() => void retryOperation(operation.seq)}
                         >
-                          Повторить
+                          {t("OfflineQueueSheet.retry")}
                         </button>
                       ) : (
                         <button
@@ -102,7 +103,7 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
                           disabled={!isOnline || active}
                           onClick={() => void syncNow(true)}
                         >
-                          Отправить сейчас
+                          {t("OfflineQueueSheet.sendNow")}
                         </button>
                       )}
                       <button
@@ -111,7 +112,7 @@ export function OfflineQueueSheet({ open, onClose }: { open: boolean; onClose: (
                         disabled={active}
                         onClick={() => void removeOperation(operation.seq)}
                       >
-                        Удалить
+                        {t("OfflineQueueSheet.delete")}
                       </button>
                     </div>
                   ) : null}

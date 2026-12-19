@@ -39,11 +39,11 @@ export function CopyField({
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      onFeedback(t("Скопировано", "Copied"));
+      onFeedback(t("TokenControls.copied"));
     } catch {
       inputRef.current?.focus();
       inputRef.current?.select();
-      onFeedback(t("Скопируйте выделенный текст вручную.", "Copy the selected text manually."));
+      onFeedback(t("TokenControls.copyTheSelectedTextManually"));
     }
   }
 
@@ -53,8 +53,8 @@ export function CopyField({
         {label}
         {multiline || value.includes("\n") ? <textarea {...field} rows={4} /> : <input {...field} />}
       </label>
-      <button type="button" className="odo-save-btn" aria-label={copyLabel ?? `${t("Копировать", "Copy")}: ${label}`} onClick={() => void copy()}>
-        {copyLabel ?? t("Копировать", "Copy")}
+      <button type="button" className="odo-save-btn" aria-label={copyLabel ?? `${t("TokenControls.copy")}: ${label}`} onClick={() => void copy()}>
+        {copyLabel ?? t("TokenControls.copy")}
       </button>
     </div>
   );
@@ -98,16 +98,16 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
 
   return (
     <>
-      {!list ? <p role="status">{connections ? t("Проверяем подключения…", "Checking connections…") : t("Загружаем подключения…", "Loading connections…")}</p> : null}
+      {!list ? <p role="status">{connections ? t("TokenControls.checkingConnections") : t("TokenControls.loadingConnections")}</p> : null}
       {list && "error" in list ? (
         <div className="sheet-error-box" role="alert">
           <span>{list.error}</span>
           <button type="button" className="sheet-retry-btn" disabled={!isOnline} onClick={onRetry}>
-            {t("Повторить", "Retry")}
+            {t("TokenControls.retry")}
           </button>
         </div>
       ) : null}
-      {items?.length === 0 ? <p>{connections ? t("Активных подключений пока нет.", "No active connections.") : t("Активных ключей пока нет.", "No active keys.")}</p> : null}
+      {items?.length === 0 ? <p>{connections ? t("TokenControls.noActiveConnections") : t("TokenControls.noActiveKeys")}</p> : null}
       {items && items.length > 0 ? (
         <ul className="mcp-tokens">
           {items.map((item) => (
@@ -117,20 +117,20 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
                   <strong>{item.name}</strong>
                   {renderBadge ? renderBadge(item) : null}
                   <p>
-                    {t("Действует до", "Expires")} <time dateTime={item.expiresAt}>{formatTokenDate(item.expiresAt)}</time>
+                    {t("TokenControls.expires")} <time dateTime={item.expiresAt}>{formatTokenDate(item.expiresAt)}</time>
                   </p>
                 </div>
                 <button
                   type="button"
                   className="inline-danger-btn"
                   disabled={pending || !isOnline}
-                  aria-label={connections ? t(`Отключить «${item.name}»`, `Disconnect ${item.name}`) : t(`Отозвать токен «${item.name}»`, `Revoke token ${item.name}`)}
+                  aria-label={connections ? t("TokenControls.disconnectName", { name: item.name }) : t("TokenControls.revokeTokenName", { name: item.name })}
                   onClick={(event) => {
                     revokeOpener.current = event.currentTarget;
                     onConfirmStart(item.id);
                   }}
                 >
-                  {connections ? t("Отключить", "Disconnect") : t("Отозвать", "Revoke")}
+                  {connections ? t("TokenControls.disconnect") : t("TokenControls.revoke")}
                 </button>
               </div>
               {action && "id" in action && action.id === item.id ? (
@@ -146,7 +146,7 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
                       revokeOpener.current?.focus();
                     }}
                   >
-                    {t("Отмена", "Cancel")}
+                    {t("TokenControls.cancel")}
                   </button>
                   <button
                     type="button"
@@ -154,7 +154,7 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
                     disabled={pending || !isOnline}
                     onClick={() => onRevoke(item)}
                   >
-                    {connections ? (pending ? t("Отключаем…", "Disconnecting…") : t("Подтвердить отключение", "Confirm disconnection")) : (pending ? t("Отзываем…", "Revoking…") : t("Подтвердить отзыв", "Confirm revocation"))}
+                    {connections ? (pending ? t("TokenControls.disconnecting") : t("TokenControls.confirmDisconnection")) : (pending ? t("TokenControls.revoking") : t("TokenControls.confirmRevocation"))}
                   </button>
                 </div>
               ) : null}

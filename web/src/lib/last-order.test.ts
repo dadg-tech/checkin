@@ -53,3 +53,14 @@ test("считает сумму из понятных строк с учётом
   assert.equal(readLastOrder("Работа 1 000\nМатериалы неразборчиво", today).amountKopecks, null);
   assert.equal(readLastOrder("", today).amountKopecks, null);
 });
+
+test("a foreign ledger keeps date and mileage but requires its own payment amount", () => {
+  for (const price of ["Оплачено 5000 ₽", "Оплачено 5000 руб.", "Итого 5000", "Замена масла 5000"]) {
+    const text = "Дата 10.02.2025\nПробег 50000 км\n" + price;
+    assert.equal(readLastOrder(text, today, "RUB").amountKopecks, 500000);
+    const draft = readLastOrder(text, today, "EUR");
+    assert.equal(draft.amountKopecks, null);
+    assert.equal(draft.date, "2025-02-10");
+    assert.equal(draft.odometerKm, 50000);
+  }
+});

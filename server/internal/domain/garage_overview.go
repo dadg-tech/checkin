@@ -88,12 +88,12 @@ type GaragePortfolioCarRollup struct {
 }
 
 type GaragePortfolioRollup struct {
-	Month            string                     `json:"month"`
-	CashTotalKopecks *big.Int                   `json:"cashTotalKopecks"`
-	Accrual          GaragePortfolioAccrual     `json:"accrual"`
-	SinkingFund      GaragePortfolioSinkingFund `json:"sinkingFund"`
-	Coverage         GarageCoverageEnvelope     `json:"coverage"`
-	Cars             []GaragePortfolioCarRollup `json:"cars"`
+	Month            string                      `json:"month"`
+	CashTotalKopecks *big.Int                    `json:"cashTotalKopecks"`
+	Accrual          *GaragePortfolioAccrual     `json:"accrual"`
+	SinkingFund      *GaragePortfolioSinkingFund `json:"sinkingFund"`
+	Coverage         GarageCoverageEnvelope      `json:"coverage"`
+	Cars             []GaragePortfolioCarRollup  `json:"cars"`
 }
 
 type GarageCalendarSource string
@@ -230,16 +230,17 @@ type GarageTcoComparison struct {
 	MaxYear                   *int                    `json:"maxYear"`
 	SparklineSharedMaxKopecks *big.Int                `json:"sparklineSharedMaxKopecks"`
 	Cars                      []GarageCarTcoBenchmark `json:"cars"`
-	Totals                    GarageTcoRatioOfSums    `json:"totals"`
+	Totals                    *GarageTcoRatioOfSums   `json:"totals"`
 }
 
 type GarageOverview struct {
-	AsOf       string                `json:"asOf"`
-	Month      string                `json:"month"`
-	RoleFilter GarageRoleFilter      `json:"roleFilter"`
-	Portfolio  GaragePortfolioRollup `json:"portfolio"`
-	Calendar   GarageUnifiedCalendar `json:"calendar"`
-	Comparison GarageTcoComparison   `json:"comparison"`
+	CurrenciesByCarID map[CarID]string      `json:"currenciesByCarId"`
+	AsOf              string                `json:"asOf"`
+	Month             string                `json:"month"`
+	RoleFilter        GarageRoleFilter      `json:"roleFilter"`
+	Portfolio         GaragePortfolioRollup `json:"portfolio"`
+	Calendar          GarageUnifiedCalendar `json:"calendar"`
+	Comparison        GarageTcoComparison   `json:"comparison"`
 }
 
 // MonthlyRateKopecks normalizes an amount over a tracked day span into a 30-day monthly run-rate.

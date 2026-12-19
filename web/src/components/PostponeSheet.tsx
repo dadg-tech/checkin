@@ -6,7 +6,7 @@ import type { MaintenanceItem } from "@shared/types";
 import { formatMaintenanceRemaining, postponeSchema } from "../lib/maintenance.ts";
 import { formatOdometerKm } from "../lib/money.ts";
 import { usePostponeMaintenanceItemMutation } from "../lib/queries.ts";
-import { MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
+import { MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 
 type PostponeForm = z.input<typeof postponeSchema>;
 type PostponeValues = z.output<typeof postponeSchema>;
@@ -84,7 +84,7 @@ export function PostponeSheet({
           )) : null}
         </div>
         <MaintenanceInput type="date" label="Новая дата" registration={register("dueDate")} error={errors.dueDate?.message} onInput={() => setValue("postponeDays", null)} />
-        <MaintenanceInput inputMode="numeric" label="Новый пробег, км" registration={register("dueOdometerKm")} error={errors.dueOdometerKm?.message} onInput={() => setValue("postponeKm", null)} />
+        <DistanceInput inputMode="numeric" label="Новый пробег, км" control={control} name="dueOdometerKm" error={errors.dueOdometerKm?.message} onInput={() => setValue("postponeKm", null)} />
       </fieldset>
     </MaintenanceFormSheet>
   );

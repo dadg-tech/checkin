@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Vote on feature ideas
+    url: https://github.com/dadg-tech/checkin/discussions/categories/ideas
+    about: Upvote an existing idea or describe your workflow using fictional data.
+  - name: Report a security concern privately
+    url: https://github.com/dadg-tech/checkin/security/policy
+    about: Follow the private reporting instructions before sharing technical details.

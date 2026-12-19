@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { EstimateReview, EstimateRow } from "./estimate.ts";
 import { daysBetweenIsoDates, formatDateRu } from "./date.ts";
 import { formatOdometerKm, formatWrappableKopecks } from "./money.ts";
@@ -32,17 +33,17 @@ function km(value: number) {
 const repeatWindowDays = 183;
 
 function ago(days: number) {
-  if (days < 1) return "сегодня";
-  if (days === 1) return "вчера";
-  if (days < 14) return `${days} дн. назад`;
+  if (days < 1) return t("advisor-message.today");
+  if (days === 1) return t("advisor-message.yesterday");
+  if (days < 14) return t("advisor-message.daysDaysAgo", { days: days });
   if (days < 45) {
     const weeks = Math.max(1, Math.round(days / 7));
-    return weeks === 1 ? "неделю назад" : `${weeks} нед. назад`;
+    return weeks === 1 ? t("advisor-message.aWeekAgo") : t("advisor-message.weeksWeeksAgo", { weeks: weeks });
   }
   const months = Math.max(1, Math.round(days / 30.4375));
-  if (months < 12) return `${months} мес. назад`;
+  if (months < 12) return t(`${months} мес. назад`, `${months === 1 ? "a month" : months + " months"} ago`);
   const years = Math.max(1, Math.round(months / 12));
-  return years === 1 ? "год назад" : `${years} г. назад`;
+  return years === 1 ? t("advisor-message.aYearAgo") : t("advisor-message.yearsYearsAgo", { years: years });
 }
 
 function historyLines(rows: readonly EstimateRow[], today: string) {
@@ -55,8 +56,8 @@ function historyLines(rows: readonly EstimateRow[], today: string) {
     if (days == null || days < 0) continue;
     seen.add(work.id);
     const distance = work.odometerKm == null ? "" : `, ${km(work.odometerKm)}`;
-    const again = days <= repeatWindowDays ? " — повторно не нужно" : "";
-    lines.push(`${work.title} — меняли ${ago(days)}${distance}${again}`);
+    const again = days <= repeatWindowDays ? t("advisor-message.noRepeatWorkNeeded") : "";
+    lines.push(t("advisor-message.titleReplacedAgoDistanceAgain", { title: work.title, ago: ago(days), distance: distance, again: again }));
   }
   return lines;
 }
@@ -68,8 +69,8 @@ function warrantyLines(rows: readonly EstimateRow[], today: string) {
     const warranty = row.warranty;
     if (!warranty || warranty.expired || warranty.endDate < today || seen.has(warranty.id)) continue;
     seen.add(warranty.id);
-    const distance = warranty.endKm == null ? "" : ` или до ${km(warranty.endKm)}`;
-    lines.push(`«${warranty.title}» до ${formatDateRu(warranty.endDate, 0)}${distance}`);
+    const distance = warranty.endKm == null ? "" : t("advisor-message.orUpToKm", { km: km(warranty.endKm) });
+    lines.push(t("advisor-message.titleUntilFormatDateRuDistance", { title: warranty.title, formatDateRu: formatDateRu(warranty.endDate, 0), distance: distance }));
   }
   return lines;
 }
@@ -77,14 +78,14 @@ function warrantyLines(rows: readonly EstimateRow[], today: string) {
 function questions(review: EstimateReview) {
   const lines: string[] = [];
   if (review.quotedKopecks != null && review.rows.length > 0 && review.totalKopecks !== review.quotedKopecks) {
-    lines.push("Что объясняет разницу между суммой позиций и итогом?");
+    lines.push(t("advisor-message.whatExplainsTheDifferenceBetweenTheLineItems"));
   }
   for (const row of review.rows) {
     if (lines.length >= 4) break;
-    if (row.duplicateOf) lines.push(`Чем отличаются «${row.name}» и строка ${row.duplicateOf}?`);
+    if (row.duplicateOf) lines.push(t("advisor-message.howDoesNameDifferFromLineDuplicateOf", { name: row.name, duplicateOf: row.duplicateOf }));
     if (lines.length >= 4) break;
     if (row.calculatedKopecks != null && row.calculatedKopecks !== row.amountKopecks) {
-      lines.push(`Как получилась сумма «${row.name}» с учётом скидки?`);
+      lines.push(t("advisor-message.howWasTheAmountForNameCalculatedAfter", { name: row.name }));
     }
   }
   return lines.slice(0, 4);
@@ -107,22 +108,22 @@ export function formatAdvisorMessage(input: {
   const name = publicCarText(input.car.name);
   const spec = publicCarText(input.car.spec ?? "");
   const car = [name, spec && spec !== name ? spec : ""].filter(Boolean).join(", ");
-  const reading = input.car.odometerKm && input.car.odometerKm > 0 ? `Пробег ${km(input.car.odometerKm)}` : "";
+  const reading = input.car.odometerKm && input.car.odometerKm > 0 ? t("advisor-message.mileageKm", { km: km(input.car.odometerKm) }) : "";
   const header = [car, reading].filter(Boolean).join("\n");
 
   const listed = works.map(row => `${row.name} — ${rubles(row.amountKopecks)}`);
   const agreed = input.review.quotedKopecks ?? (works.length ? input.review.totalKopecks : null);
   const worksBlock = listed.length
-    ? ["Хотим сделать:", ...listed.map(line => `• ${line}`), agreed != null && agreed > 0 ? `Итого ${rubles(agreed)}` : ""]
+    ? [t("advisor-message.requestedWork"), ...listed.map(line => `• ${line}`), agreed != null && agreed > 0 ? t("advisor-message.totalRubles", { rubles: rubles(agreed) }) : ""]
       .filter(Boolean).join("\n")
     : "";
 
   return [
     header,
-    "Добрый день!",
+    t("advisor-message.hello"),
     worksBlock,
-    block("По журналу этой машины:", historyLines(works, input.today)),
-    block("Ещё действует гарантия:", warrantyLines(works, input.today)),
-    block("Просьба уточнить:", flags),
+    block(t("advisor-message.fromThisCarSServiceHistory"), historyLines(works, input.today)),
+    block(t("advisor-message.stillUnderWarranty"), warrantyLines(works, input.today)),
+    block(t("advisor-message.couldYouClarifyTheFollowing"), flags),
   ].filter(Boolean).join("\n\n");
 }

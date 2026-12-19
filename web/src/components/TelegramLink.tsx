@@ -45,7 +45,7 @@ export function TelegramLink({ href, className, children }: TelegramLinkProps) {
   );
 }
 
-export function SupportLink({ source, children = t("Написать в поддержку", "Contact support") }: { source: "profile" | "login"; children?: string }) {
+export function SupportLink({ source, children = t("TelegramLink.contactSupport") }: { source: "profile" | "login"; children?: string }) {
   const supportBotUrl = useAppInfo()?.supportBotUrl;
   if (!supportBotUrl) return null;
   const href = new URL(supportBotUrl);

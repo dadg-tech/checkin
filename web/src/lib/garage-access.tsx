@@ -1,3 +1,4 @@
+import { displayCarName } from "./car-name.ts";
 import { createContext, useContext, type ReactNode } from "react";
 import type { CarOption, RecordAuthor, SessionAccess } from "@shared/types";
 
@@ -61,7 +62,7 @@ export function carAccessState(car: CarOption | undefined, accountReadOnly: bool
 
 export function carChoiceLabel(car: CarOption) {
   if (car.accessRole === "editor" && car.ownerDisplayName) {
-    return `${car.name} · ${car.ownerDisplayName}`;
+    return `${displayCarName(car.name)} · ${car.ownerDisplayName}`;
   }
-  return car.name;
+  return displayCarName(car.name);
 }

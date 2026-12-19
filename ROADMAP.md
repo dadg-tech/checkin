@@ -1,22 +1,17 @@
 # Check-in roadmap
 
-[Try the sample garage](https://dadg-tech.github.io/checkin/) · [Discuss a feature](https://github.com/dadg-tech/checkin/discussions) · [First contributions](https://github.com/dadg-tech/checkin/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+[Try the demo](https://dadg-tech.github.io/checkin/) · [Releases](https://github.com/dadg-tech/checkin/releases) · [First contributions](CONTRIBUTING.md)
 
-## Available in 0.3
+## Vote on a feature
 
-[Release audit](docs/audit-0.3.md) · [Operator checks](docs/health.md)
+Search [Ideas](https://github.com/dadg-tech/checkin/discussions/categories/ideas) and upvote the closest match. If you open a discussion, describe one task, your current workaround and how you would know the change helped. Use fictional names, vehicles and costs. Keep credentials, registration numbers, documents and private links out of public posts.
 
-- Run a single-user garage with a personal key or use Telegram accounts for sharing.
-- Switch the main screens to English. Secondary screens and some server messages still use Russian.
-- Preview CSV and Excel imports, check duplicates and export expenses. Record a manual conversion into rubles.
-- Track fuel use and ownership costs, estimate service dates from mileage and subscribe to calendar reminders.
-- Queue supported entries offline. Reconnect to synchronize and browse the full history.
+Votes help prioritize work alongside data safety, accessibility and maintenance costs. For a reproducible defect, [file a bug](https://github.com/dadg-tech/checkin/issues/new/choose). Report security concerns [privately](SECURITY.md).
 
-## Next candidates
+## Milestones
 
-1. Complete English coverage, starting with calendar event text and report formatting.
-2. Compare spending across currencies with a separate base currency per garage. Existing data must retain its original meaning.
-3. Extend offline history with device-specific retention controls and test shared-device sign-out.
-4. Explore optional browser notifications for installations without Telegram.
+- [v0.4.0 · Internationalization](https://github.com/dadg-tech/checkin/milestone/1) covers English workflows, contributor dictionaries, regional units and per-car currencies. Existing RUB amounts must survive upgrades unchanged. Exported purchases must retain their original amount and rate.
+- [v0.5.0 · Vehicle intelligence](https://github.com/dadg-tech/checkin/milestone/2) covers total ownership costs, service predictions, explainable health scores, annual reports, replacement decisions and fuel anomalies. Drivers must be able to inspect assumptions and recognize insufficient data.
+- [v0.6.0 · Data independence](https://github.com/dadg-tech/checkin/milestone/3) covers portable garages, LubeLogger and Fuelio migration, printable vehicle passports, recovery guidance and private resale exports. Confirm counts and attachments in a separate instance before removing originals.
 
-These are proposals. Share examples using fictional vehicle data and omit registration numbers, access keys and private links.
+See [validation results](docs/product-validation.md) for the evidence behind these priorities. The [release list](https://github.com/dadg-tech/checkin/releases) identifies published versions.

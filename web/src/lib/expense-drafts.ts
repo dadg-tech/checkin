@@ -1,3 +1,4 @@
+import { isCurrency } from "./exchange.ts";
 import { z } from "zod";
 import { CATEGORIES } from "./categories.ts";
 import { isValidIsoDate } from "./date.ts";
@@ -12,6 +13,7 @@ const changed = "checkin:expense-drafts-changed";
 export interface DraftScope {
   userId: number;
   carId: number;
+  currency?: string;
 }
 
 // Keep unfinished decimals and grouping spaces, never arbitrary pasted text.
@@ -26,6 +28,7 @@ const schema = z.strictObject({
   version: z.literal(1),
   userId: id,
   carId: id,
+  currency: z.string().refine((value): boolean => isCurrency(value)).optional(),
   idempotencyKey: z.uuidv4(),
   initialCategory: category,
   updatedAt: z.int().nonnegative(),
@@ -35,8 +38,12 @@ const schema = z.strictObject({
     category,
     date: z.string().refine(value => value === "" || isValidIsoDate(value)),
     amountInput: numberInput,
+    exchange: z.strictObject({
+      currency: z.string().refine((value): boolean => isCurrency(value)), amountMinor: z.int().positive().max(1e10), rateMicros: z.int().positive().lt(1e14),
+    }).optional(),
     litersInput: numberInput,
     fuelPriceInput: numberInput.nullable(),
+    gallons: z.strictObject({ unit: z.enum(["us", "uk"]), quantity: z.number().nonnegative().max(10000).optional() }).optional(),
     odometerInput: numberInput.refine(value => /^\d{0,7}$/.test(value.replace(/\s/g, ""))),
     isFullTank: z.boolean(),
     missedPrevious: z.boolean(),
@@ -58,8 +65,10 @@ export function draftFields(draft: ExpenseDraft): StoredExpenseDraft["fields"] {
     category: draft.category,
     date: draft.date,
     amountInput: draft.amountInput,
+    ...(draft.exchange && { exchange: draft.exchange }),
     litersInput: fuel ? draft.litersInput : "",
     fuelPriceInput: fuel ? draft.fuelPriceInput : null,
+    ...(fuel && draft.gallons && { gallons: draft.gallons }),
     isFullTank: fuel ? draft.isFullTank : true,
     missedPrevious: fuel && draft.missedPrevious,
     odometerInput: draft.odometerInput,
@@ -126,9 +135,9 @@ function parse(value: string | StoredExpenseDraft, key: string, now: number): St
     const age = now - entry.updatedAt;
     if (storageKey(entry) !== key || age < 0 || age >= DRAFT_TTL) return null;
     const fields = entry.fields;
-    if (fields.category !== "fuel" && (fields.fuelType || fields.litersInput || fields.fuelPriceInput !== null ||
+    if (fields.category !== "fuel" && (fields.fuelType || fields.gallons || fields.litersInput || fields.fuelPriceInput !== null ||
       !fields.isFullTank || fields.missedPrevious)) return null;
-    if (entry.status === "retry" && !validateExpenseDraft(restoreFields(entry)).ok) return null;
+    if (entry.status === "retry" && !validateExpenseDraft(restoreFields(entry), entry.currency ?? "RUB").ok) return null;
     return entry;
   } catch {
     return null;
@@ -154,7 +163,9 @@ function scan(start: string): StoredExpenseDraft[] {
 
 export function loadExpenseDrafts(scope: DraftScope): StoredExpenseDraft[] {
   if (!draftConsent(scope.userId)) return [];
-  return scan(`${expenseDraftKeyPrefix}${scope.userId}:${scope.carId}:`).sort((a, b) => b.updatedAt - a.updatedAt);
+  return scan(`${expenseDraftKeyPrefix}${scope.userId}:${scope.carId}:`)
+    .filter(entry => (entry.currency ?? "RUB") === (scope.currency ?? "RUB"))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 export function removeExpenseDraft(entry: StoredExpenseDraft) {

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useMemo, useState } from "react";
 import { formatFullDateRu } from "../lib/date.ts";
 import { formatWrappableKopecks as money } from "../lib/money.ts";
@@ -104,44 +105,44 @@ export function TransportTaxCard({
 
   const hint = parsedHp != null
     ? isOverride
-      ? `Из характеристик: ${parsedHp} л.с. · ручное значение сохранено для авто.`
-      : `Из характеристик авто: ${parsedHp} л.с.`
+      ? t("TransportTaxCard.vehicleSpecsParsedHpHpAManualValueIs", { parsedHp: parsedHp })
+      : t("TransportTaxCard.vehicleSpecsParsedHpHp", { parsedHp: parsedHp })
     : validHp != null && carId != null
-      ? "Ручное значение сохранено для этого авто."
+      ? t("TransportTaxCard.aManualValueIsSavedForThisCar")
       : "";
 
   let statusText = "";
   if (validHp == null) {
     statusText = hpInput === ""
-      ? "Укажите мощность двигателя, чтобы рассчитать налог."
-      : `Укажите мощность от ${TRANSPORT_TAX_MIN_HP} до ${TRANSPORT_TAX_MAX_HP} л.с.`;
+      ? t("TransportTaxCard.enterEnginePowerToCalculateTax")
+      : t("TransportTaxCard.enterPowerFromTRANSPORTTAXMINHPTo", { TRANSPORT_TAX_MIN_HP: TRANSPORT_TAX_MIN_HP, TRANSPORT_TAX_MAX_HP: TRANSPORT_TAX_MAX_HP });
   }
 
   return (
     <section className="cost-surface transport-tax-card" aria-labelledby={headingId}>
       <header className="cost-surface-head">
         <div className="cost-surface-title-group">
-          <p className="cost-surface-kicker">Налог · региональная ставка</p>
-          <h4 id={headingId} className="cost-surface-title">Транспортный налог</h4>
+          <p className="cost-surface-kicker">{t("TransportTaxCard.taxRegionalRate")}</p>
+          <h4 id={headingId} className="cost-surface-title">{t("TransportTaxCard.vehicleTax")}</h4>
         </div>
-        <span className="cost-surface-tag">Расчёт</span>
+        <span className="cost-surface-tag">{t("TransportTaxCard.estimate")}</span>
       </header>
       <div className="transport-tax-controls">
         <label className="transport-tax-field">
-          <span>Мощность, л.с.</span>
+          <span>{t("TransportTaxCard.powerHp")}</span>
           <input
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
             autoComplete="off"
             value={hpInput}
-            placeholder="например, 184"
+            placeholder={t("TransportTaxCard.eG184")}
             aria-describedby={hint ? hintId : undefined}
             onChange={event => handleHpChange(event.target.value)}
           />
         </label>
         <label className="transport-tax-field">
-          <span>Регион</span>
+          <span>{t("TransportTaxCard.region")}</span>
           <select
             value={regionCode}
             onChange={event => setRegionCode(event.target.value)}
@@ -157,16 +158,16 @@ export function TransportTaxCard({
         <>
           <dl className="transport-tax-metrics tnum" aria-live="polite">
             <div>
-              <dt>За год</dt>
+              <dt>{t("TransportTaxCard.perYear")}</dt>
               <dd>{money(tax.annualTaxKopecks)}</dd>
             </div>
             <div>
-              <dt>В месяц</dt>
+              <dt>{t("TransportTaxCard.perMonth")}</dt>
               <dd>{money(tax.monthlyTaxKopecks)}</dd>
             </div>
           </dl>
           <p className="expenses-meta transport-tax-detail">
-            {tax.regionLabel} · налог за {tax.taxYear} год · ставка {formatRatePerHp(tax.ratePerHpRub)} ₽/л.с. · срок уплаты до{" "}
+            {tax.regionLabel} {t("TransportTaxCard.taxFor")} {tax.taxYear} {t("TransportTaxCard.rate")} {formatRatePerHp(tax.ratePerHpRub)} {t("TransportTaxCard.hpPaymentDue")}{" "}
             {formatFullDateRu(tax.nextDeadlineDate)}
           </p>
         </>

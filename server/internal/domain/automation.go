@@ -17,6 +17,20 @@ func (s AutomationScope) Valid() bool {
 	return s == AutomationFuel || s == AutomationOdometer || s == AutomationWatch
 }
 
+func ParseAutomationAmount(rubles, minor, code string) (Kopecks, error) {
+	if minor == "" && code == "" {
+		return ParseAutomationRubles(rubles)
+	}
+	if !SupportedCurrency(code) {
+		return 0, &ValidationError{"ledgerCurrency", "Укажите валюту автомобиля."}
+	}
+	n, ok := positiveUnits(minor, 0)
+	if rubles != "" || !ok || n > 10_000_000_000 {
+		return 0, &ValidationError{"amountMinor", "Укажите сумму целым числом в минимальных единицах валюты без amountRub."}
+	}
+	return Kopecks(n), nil
+}
+
 func ParseAutomationRubles(raw string) (Kopecks, error) {
 	n, ok := positiveUnits(raw, 2)
 	if !ok {

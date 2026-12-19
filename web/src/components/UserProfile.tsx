@@ -1,3 +1,4 @@
+import { RegionalSettings } from "./RegionalSettings.tsx";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
@@ -37,13 +38,13 @@ const CalendarFeedSection = lazy(() =>
 );
 
 const switches = [
-  ["dueSoon", t("Ближайшие сроки", "Upcoming deadlines")],
-  ["overdue", t("Просроченные дела", "Overdue tasks")],
-  ["missedFuel", t("Пропущенные заправки", "Missed fill-ups")],
-  ["monthlyReport", t("Ежемесячный отчёт", "Monthly report")],
-  ["weeklyDigest", t("Воскресный «Пульс гаража»", "Sunday garage digest")],
-  ["aiInsights", t("Выводы ИИ в отчётах", "AI insights in reports")],
-  ["weatherAlerts", t("Погодные напоминания (+5°C / −15°C)", "Weather reminders (+5°C / −15°C)")],
+  ["dueSoon", t("UserProfile.upcomingDeadlines")],
+  ["overdue", t("UserProfile.overdueTasks")],
+  ["missedFuel", t("UserProfile.missedFillUps")],
+  ["monthlyReport", t("UserProfile.monthlyReport")],
+  ["weeklyDigest", t("UserProfile.sundayGarageDigest")],
+  ["aiInsights", t("UserProfile.aiInsightsInReports")],
+  ["weatherAlerts", t("UserProfile.weatherReminders5C15C")],
 ] as const;
 
 export function ProfileAvatar({ user }: { user: User }) {
@@ -91,9 +92,9 @@ export function UserProfile(props: UserProfileProps) {
   const { club } = useModuleFeatures();
   const [showClub, setClubOpen] = useState(false);
   const clubOpen = club && showClub;
-  const back = <button type="button" className="sheet-nav-btn left" onClick={() => setClubOpen(false)}>{t("Назад", "Back")}</button>;
+  const back = <button type="button" className="sheet-nav-btn left" onClick={() => setClubOpen(false)}>{t("UserProfile.back")}</button>;
   const content = clubOpen ? (
-    <Suspense fallback={<div role="status">{t("Загружаем клуб…", "Loading club…")}</div>}>
+    <Suspense fallback={<div role="status">{t("UserProfile.loadingClub")}</div>}>
       <DriveInClub access={props.access} userId={props.user.id} isOnline={props.isOnline} />
     </Suspense>
   ) : (
@@ -104,12 +105,12 @@ export function UserProfile(props: UserProfileProps) {
     <DraggableSheet
       key={clubOpen ? "club" : "profile"}
       open
-      title={clubOpen ? t("Клуб Чек-ин", "Check-in Club") : t("Профиль", "Profile")}
+      title={clubOpen ? t("UserProfile.checkInClub") : t("UserProfile.profile")}
       formLayout
       focusOnOpen
       onClose={onClose}
       leftAction={clubOpen && back}
-      bottomAction={<button type="button" className="sheet-primary-btn" onClick={onClose}>{t("Готово", "Done")}</button>}
+      bottomAction={<button type="button" className="sheet-primary-btn" onClick={onClose}>{t("UserProfile.done")}</button>}
     >
       {content}
     </DraggableSheet>
@@ -117,17 +118,17 @@ export function UserProfile(props: UserProfileProps) {
 }
 
 function accessLabel(access: SessionAccess | undefined) {
-  if (access?.source === "owner") return t("Владелец", "Owner");
-  if (access?.source === "whitelist") return t("Постоянный доступ", "Permanent access");
+  if (access?.source === "owner") return t("UserProfile.owner");
+  if (access?.source === "whitelist") return t("UserProfile.permanentAccess");
   switch (access?.status) {
     case "club_member":
-      return t("По подписке", "Subscription");
+      return t("UserProfile.subscription");
     case "invited_guest":
-      return t("По приглашению", "Invitation");
+      return t("UserProfile.invitation");
     case "read_only":
-      return t("Только просмотр", "Read only");
+      return t("UserProfile.readOnly");
     default:
-      return t("Аккаунт", "Account");
+      return t("UserProfile.account");
   }
 }
 
@@ -136,20 +137,20 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
   const [failed, setFailed] = useState(false);
   return (
     <section className="profile-notifications" aria-labelledby="expense-drafts-heading">
-      <h2 className="form-group-label" id="expense-drafts-heading">{t("Черновики расходов", "Expense drafts")}</h2>
+      <h2 className="form-group-label" id="expense-drafts-heading">{t("UserProfile.expenseDrafts")}</h2>
       <div className="form-group">
         <button type="button" className="form-cell profile-switch" role="switch"
           aria-checked={enabled === true} aria-disabled={enabled === null} aria-describedby="expense-drafts-note"
           onClick={() => {
             if (enabled !== null) setFailed(!setDraftConsent(userId, !enabled));
           }}>
-          {t("Сохранять незавершённые расходы на этом устройстве в течение 30 минут?", "Save unfinished expenses on this device for 30 minutes?")}
+          {t("UserProfile.saveUnfinishedExpensesOnThisDeviceFor30")}
           <span aria-hidden="true" />
         </button>
       </div>
       <p className="sheet-section-note" id="expense-drafts-note" role="status">
-        {enabled === null || failed ? t("Хранилище устройства недоступно. Не удалось изменить настройку.", "Device storage unavailable. Setting unchanged.")
-          : t("Без файлов и текста заметок. Марку топлива запомним, если в заметке только она, например АИ-95. При отключении удалим черновики всех машин.", "Files and notes are excluded. A fuel grade such as AI-95 is saved if it is the entire note. Turning this off removes drafts for all cars.")}
+        {enabled === null || failed ? t("UserProfile.deviceStorageUnavailableSettingUnchanged")
+          : t("UserProfile.filesAndNotesAreExcludedAFuelGrade")}
       </p>
     </section>
   );
@@ -186,10 +187,10 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
       <div className="profile-identity">
         <ProfileAvatar user={user} />
         <div>
-          <h2 dir="auto">{user.displayName.trim() || t("Аккаунт Telegram", "Telegram account")}</h2>
+          <h2 dir="auto">{user.displayName.trim() || t("UserProfile.telegramAccount")}</h2>
           <div className="profile-account">
-            <strong><span className="sr-only">{t("Доступ", "Access")} </span>{accessLabel(access)}</strong>
-            {onOpenAdmin && <span>{t("Администратор", "Administrator")}</span>}
+            <strong><span className="sr-only">{t("UserProfile.access")} </span>{accessLabel(access)}</strong>
+            {onOpenAdmin && <span>{t("UserProfile.administrator")}</span>}
             <span className="tnum">Telegram ID {user.telegramId}</span>
           </div>
         </div>
@@ -197,32 +198,32 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
 
       <div className="form-group profile-actions">
         {onOpenClub && communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
-          <Icon name="journal" /> {t("Канал Чек-ин", "Check-in channel")} <ChevronRightIcon />
+          <Icon name="journal" /> {t("UserProfile.checkInChannel")} <ChevronRightIcon />
         </TelegramLink>}
         {onOpenClub && <button type="button" className="disclosure-btn" onClick={onOpenClub}>
-          <Icon name="people" /> {t("Клуб Чек-ин", "Check-in Club")} <ChevronRightIcon />
+          <Icon name="people" /> {t("UserProfile.checkInClub")} <ChevronRightIcon />
         </button>}
         <SupportLink source="profile" />
         {onOpenAdmin && (
           <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>
-            <SlidersIcon size={20} /> {t("Управление бетой", "Beta management")} <ChevronRightIcon />
+            <SlidersIcon size={20} /> {t("UserProfile.betaManagement")} <ChevronRightIcon />
           </button>
         )}
       </div>
 
       <section className="profile-notifications" aria-labelledby="notifications-heading">
-        <h2 className="form-group-label" id="notifications-heading">{t("Уведомления в Telegram", "Telegram notifications")}</h2>
+        <h2 className="form-group-label" id="notifications-heading">{t("UserProfile.telegramNotifications")}</h2>
         {notifications ? (
           <div className="form-group" aria-busy={update.isPending}>
             {typeof notifications.weatherAlerts === "boolean" && (
               <label className="form-cell profile-weather-city">
-                {t("Город для прогноза", "Forecast city")}
+                {t("UserProfile.forecastCity")}
                 <select
                   value={cityCode}
                   disabled={locked}
                   onChange={(event) => update.mutate({ cityCode: event.currentTarget.value })}
                 >
-                  <option value="">{t("Не выбран", "None")}</option>
+                  <option value="">{t("UserProfile.none")}</option>
                   {weatherCities.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
                 </select>
               </label>
@@ -234,7 +235,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
                 disabled={locked}
                 onClick={() => update.mutate({ cityCode: provisionalCityCode })}
               >
-                {t("Сохранить город из BMW Club", "Use city from BMW Club")}
+                {t("UserProfile.useCityFromBMWClub")}
               </button>
             )}
             {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
@@ -263,27 +264,27 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
             ))}
           </div>
         ) : null}
-        {aiInsightsAvailable && <p className="sheet-section-note">{t("При включении ИИ получает сводные расходы, данные о ближайшем ТО и статистику расхода топлива для отчётов.", "When enabled, AI receives spending totals, upcoming service data and fuel consumption statistics for reports.")}</p>}
+        {aiInsightsAvailable && <p className="sheet-section-note">{t("UserProfile.whenEnabledAIReceivesSpendingTotalsUpcomingService")}</p>}
         <p className="sheet-section-note" role="status" id="notification-status">
-          {!notifications ? t("Настройки пока недоступны.", "Settings unavailable.")
-            : readOnly ? t("В режиме просмотра эти настройки недоступны.", "These settings are unavailable in read-only mode.")
-            : !isOnline ? t("Для изменения настроек нужен интернет.", "Connect to change settings.")
-            : update.isPending ? t("Сохраняем…", "Saving…")
-            : update.isSuccess ? t("Настройки сохранены.", "Settings saved.")
-            : t("Для всех активных машин в гараже.", "Applies to all active cars.")}
+          {!notifications ? t("UserProfile.settingsUnavailable")
+            : readOnly ? t("UserProfile.theseSettingsAreUnavailableInReadOnlyMode")
+            : !isOnline ? t("UserProfile.connectToChangeSettings")
+            : update.isPending ? t("UserProfile.saving")
+            : update.isSuccess ? t("UserProfile.settingsSaved")
+            : t("UserProfile.appliesToAllActiveCars")}
         </p>
         {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
       </section>
 
-      <Suspense fallback={<div className="sheet-section-note" role="status">{t("Загружаем календарь…", "Loading calendar…")}</div>}>
+      <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
         <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} />
       </Suspense>
 
       <ExpenseDraftPreference userId={user.id} />
       {children}
       <section className="profile-access">
-        <h2 className="form-group-label">{t("Доступ к гаражу", "Garage access")}</h2>
-        <Suspense fallback={<div className="sheet-section-note" role="status">{t("Загружаем доступ…", "Loading access…")}</div>}>
+        <h2 className="form-group-label">{t("UserProfile.garageAccess")}</h2>
+        <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingAccess")}</div>}>
           <FamilyAccessSection
             userId={user.id}
             cars={cars}
@@ -295,7 +296,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
           {canInviteFriends && <InviteSection userId={user.id} isOnline={isOnline} />}
         </Suspense>
       </section>
-      <section className="profile-integrations" aria-label={t("Для продвинутых", "Advanced")}>
+      <section className="profile-integrations" aria-label={t("UserProfile.advanced")}>
         <div className="form-group">
           <button
             type="button"
@@ -304,14 +305,14 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
             aria-controls={advancedPanelId}
             onClick={() => setAdvancedOpen(!advancedOpen)}
           >
-            {t("Для продвинутых", "Advanced")}
+            {t("UserProfile.advanced")}
             <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
           </button>
         </div>
-        <p className="sheet-section-note">{t("Помощники в чате, команды iPhone, Apple Watch и умный дом.", "Chat assistants, iPhone shortcuts, Apple Watch and smart home.")}</p>
+        <p className="sheet-section-note">{t("UserProfile.chatAssistantsIPhoneShortcutsAppleWatchAndSmart")}</p>
         <div id={advancedPanelId} hidden={!advancedOpen} className="profile-integrations">
           {advancedOpen && (
-            <Suspense fallback={<div className="sheet-section-note" role="status">{t("Загружаем настройки подключений…", "Loading connection settings…")}</div>}>
+            <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingConnectionSettings")}</div>}>
               {activeCar && (
                 <AutomationAccessSection
                   key={`${user.id}:${activeCar.id}`}
@@ -335,20 +336,20 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
       </section>
       <div className="form-group profile-actions">
         <LanguageSwitch className="disclosure-btn" />
+        <RegionalSettings />
       </div>
       {confirmLogout ? (
         <div className="form-group profile-actions">
           <p role="alert" className="sheet-section-note">
-            {t("При выходе с устройства удалятся неотправленные записи. Отмените выход и проверьте очередь.",
-              "Signing out will delete unsent entries on this device. Cancel and review the queue to keep them.")}
+            {t("UserProfile.signingOutWillDeleteUnsentEntriesOnThis")}
           </p>
           <button type="button" className="disclosure-btn" disabled={logout.isPending} onClick={() => setConfirmLogout(null)}>
-            {t("Отменить выход", "Cancel sign-out")}
+            {t("UserProfile.cancelSignOut")}
           </button>
           <button type="button" className="destructive-cell" disabled={logout.isPending}
             onClick={() => logout.mutate(confirmLogout === "all" ? "all" : undefined)}>
-            {confirmLogout === "all" ? t("Удалить очередь и выйти везде", "Discard queue and sign out everywhere")
-              : t("Удалить очередь и выйти", "Discard queue and sign out")}
+            {confirmLogout === "all" ? t("UserProfile.discardQueueAndSignOutEverywhere")
+              : t("UserProfile.discardQueueAndSignOut")}
           </button>
         </div>
       ) : (
@@ -359,7 +360,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
             disabled={checking || logout.isPending}
             onClick={() => requestLogout("here")}
           >
-            {logout.isPending ? t("Выходим…", "Signing out…") : t("Выйти", "Sign out")}
+            {logout.isPending ? t("UserProfile.signingOut") : t("UserProfile.signOut")}
           </button>
           <button
             type="button"
@@ -367,7 +368,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
             disabled={checking || logout.isPending}
             onClick={() => requestLogout("all")}
           >
-            {t("Выйти на всех устройствах", "Sign out everywhere")}
+            {t("UserProfile.signOutEverywhere")}
           </button>
         </>
       )}

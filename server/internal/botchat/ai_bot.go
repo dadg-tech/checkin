@@ -88,6 +88,9 @@ func (s *chatSession) takeEstimateAudit(token string) string {
 }
 
 func (s *chatSession) auditEstimate(ctx context.Context, cb *models.CallbackQuery, token string) {
+	if !s.allowRubleCallback(ctx, cb.ID) {
+		return
+	}
 	switch {
 	case !s.canUseClubAI():
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, clubAIRequired)

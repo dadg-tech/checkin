@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.ts';
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { BmwClubConsent, BmwClubMean, BmwClubMileageConsent, BmwClubReport, CarResponse } from "@shared/types";
@@ -35,43 +36,43 @@ function JoinClub({ car, vin, cities, pending, submit }: ClubProps & {
       if (variant && consent && !pending) submit({ consent: true, variant, city });
     }}>
       <div className="own-card own-stack">
-        <strong>Сравните затраты на такую же BMW</strong>
-        <p>Покажем средние расходы, расход топлива, стоимость сервиса и частые ремонты у владельцев BMW с тем же шасси и двигателем.</p>
-        <p className="own-note">Для каждого показателя нужны данные хотя бы десяти владельцев.</p>
+        <strong>{t("Club.compareCostsForTheSameBMW")}</strong>
+        <p>{t("Club.seeAverageExpensesFuelEconomyServiceCostsAnd")}</p>
+        <p className="own-note">{t("Club.eachMetricRequiresDataFromAtLeastTen")}</p>
       </div>
-      <label>Кузов
+      <label>{t("Club.body")}
         <select value={body} required disabled={pending} onChange={event => {
           setBody(event.target.value);
           setVariant("");
           setConsent(false);
         }}>
-          <option value="">Выберите кузов BMW</option>
+          <option value="">{t("Club.chooseABMWChassis")}</option>
           {chassis.map(code => <option key={code}>{code}</option>)}
         </select>
       </label>
-      <label>Модификация и двигатель
+      <label>{t("Club.variantAndEngine")}
         <select value={variant} required disabled={!body || pending} onChange={event => {
           setVariant(event.target.value);
           setConsent(false);
         }}>
-          <option value="">Выберите модификацию</option>
+          <option value="">{t("Club.chooseAVariant")}</option>
           {variants.filter(v => v.chassis === body).map(v => (
             <option key={variantId(v)} value={variantId(v)}>{v.model} · {v.engine}</option>
           ))}
         </select>
       </label>
-      <label>Город для сравнения цен на сервис
+      <label>{t("Club.cityForServicePriceComparisons")}
         <select value={city} disabled={pending} onChange={event => {
           setCity(event.target.value);
           setConsent(false);
         }}>
-          <option value="">Не указывать</option>
+          <option value="">{t("Club.leaveUnspecified")}</option>
           {cities.map(name => <option key={name}>{name}</option>)}
         </select>
       </label>
       <p className="own-note">
-        С вашего согласия учитываем расходы, заправки, узлы ремонта и проблем, пробеги при установке и марки деталей из названий и артикулов за 12 полных месяцев. Данные обновляются вместе с журналом. Другие владельцы видят только сводные показатели. VIN, номер, заметки и чеки остаются в гараже.
-        {" "}Для сравнения цен отдельных операций нужно ваше дополнительное подтверждение в заказ-наряде.
+        {t("Club.withYourConsentWeUse12FullMonths")}
+        {" "}{t("Club.comparingPricesForIndividualJobsRequiresSeparateConfirmation")}
       </p>
       <label>
         <input type="checkbox" required disabled={pending} checked={consent} onChange={event => {
@@ -79,12 +80,12 @@ function JoinClub({ car, vin, cities, pending, submit }: ClubProps & {
           setVariant(variant);
           setConsent(event.target.checked);
         }} />
-        {" "}Разрешаю учитывать данные этой машины в статистике BMW Club
+        {" "}{t("Club.iAllowThisCarSDataToBe")}
       </label>
       <button type="submit" className="own-primary" disabled={pending || !consent || !variant}>
-        {pending ? "Подключаем…" : "Участвовать в сравнении"}
+        {pending ? t("Club.joining") : t("Club.joinTheComparison")}
       </button>
-      <p className="own-note">Согласие можно отозвать здесь в любой момент. После отзыва машину исключим из следующих расчётов.</p>
+      <p className="own-note">{t("Club.youCanWithdrawConsentHereAtAnyTime")}</p>
     </form>
   );
 }
@@ -97,7 +98,7 @@ function Average({ label, sample, format = formatWrappableKopecks }: {
   if (!sample) return null;
   return (
     <div className="own-row">
-      <div>{label}<div className="own-note">{sample.owners}+ владельцев</div></div>
+      <div>{label}<div className="own-note">{t("Club.ownersOwners", { owners: sample.owners })}</div></div>
       <strong>{format(sample.value)}</strong>
     </div>
   );
@@ -105,10 +106,10 @@ function Average({ label, sample, format = formatWrappableKopecks }: {
 
 function OperationPrices({ prices }: Pick<BmwClubReport, "prices">) {
   return <section className="own-card own-stack">
-    <strong>Цены по операциям</strong>
+    <strong>{t("Club.pricesByJob")}</strong>
     {prices?.length ? <>
       <p className="own-note">
-        Обычная вилка — средняя половина оплат за 12 полных месяцев. Берём последнюю цену операции, которой поделился каждый владелец. Состав и марки материалов могут отличаться.
+        {t("Club.theTypicalRangeCoversTheMiddleHalfOf")}
       </p>
       {prices.map(price => {
         const operation = operations.find(item => item.code === price.operation);
@@ -117,25 +118,25 @@ function OperationPrices({ prices }: Pick<BmwClubReport, "prices">) {
           <summary>
             {operation.title}
             <br /><strong>{formatKopecks(price.total.medianKopecks)}</strong>
-            <span className="own-note"> · {price.withMaterials ? "с материалами" : "только работа"}
-              <br />{price.city || "по всем городам"} · <span className="club-owners">{price.owners}+ владельцев</span></span>
+            <span className="own-note"> · {price.withMaterials ? t("Club.withMaterials") : t("Club.labourOnly")}
+              <br />{price.city || t("Club.acrossAllCities")} · <span className="club-owners">{t("Club.ownersOwners", { owners: price.owners })}</span></span>
           </summary>
           <div className="own-stack">
             {operation.scope && <p className="own-note">{operation.scope}</p>}
-            {price.withMaterials && <ClubPriceRange label="Всего" range={price.total} />}
-            <ClubPriceRange label="Работа" range={price.labor} />
+            {price.withMaterials && <ClubPriceRange label={t("Club.total")} range={price.total} />}
+            <ClubPriceRange label={t("Club.labour")} range={price.labor} />
             {price.withMaterials && <>
-              <ClubPriceRange label="Материалы" range={price.materials} />
-              <p className="own-note">Средние цены по работе, материалам и итогу считаем отдельно, поэтому их сумма может немного отличаться.</p>
+              <ClubPriceRange label={t("Club.materials")} range={price.materials} />
+              <p className="own-note">{t("Club.weAverageLabourMaterialsAndTotalsSeparatelySo")}</p>
             </>}
           </div>
         </details>;
       })}
     </> : <p>
-      Для ориентира нужны цены одной операции минимум от 10 владельцев такой же BMW за 12 полных месяцев. Работы с материалами и без них сравниваем отдельно.
+      {t("Club.aBenchmarkUsesAtLeast10PricesFor")}
     </p>}
     <p className="own-note">
-      Чтобы добавить цену, при подтверждении визита нажмите «Разделить работу и материалы». Выберите операцию, укажите цену работы и отметьте согласие для BMW Club.
+      {t("Club.toContributeAPriceSelectSplitLabourAnd")}
     </p>
   </section>;
 }
@@ -148,31 +149,31 @@ function ClubStats({ report, ...forecast }: ForecastProps) {
     <div className="own-stack">
       <div role="status">
         <strong>{variant ? `BMW ${variant.model} · ${variant.chassis} · ${variant.engine}` : report.variant}</strong>
-        <p className="own-note">{report.city && report.city + " · "}Участие включено</p>
+        <p className="own-note">{report.city && report.city + " · "}{t("Club.participationEnabled")}</p>
         <p className="own-note">{formatMonthRu(report.from.slice(0, 7))} — {formatMonthRu(report.to.slice(0, 7))}</p>
       </div>
       {!hasStats && !report.prices?.length && (
         <div className="own-card own-stack">
-          <strong>Ждём данные владельцев</strong>
-          <p>Для общей статистики по одному показателю нужны данные хотя бы десяти владельцев BMW с тем же шасси и двигателем.</p>
+          <strong>{t("Club.waitingForOwnerData")}</strong>
+          <p>{t("Club.eachAggregateMetricRequiresDataFromAtLeast")}</p>
         </div>
       )}
       <OperationPrices prices={report.prices} />
       {hasCosts && (
         <section className="own-card own-stack">
-          <strong>Средние показатели</strong>
-          <Average label="Месяц с расходами" sample={report.monthlyKopecks} />
-          <Average label="День обслуживания" sample={report.serviceKopecks} />
-          <Average label={`Сервис за день · ${report.city}`} sample={report.cityServiceKopecks} />
-          <Average label="Топливо" sample={report.fuelTenths} format={n => formatConsumption(n / 10)} />
+          <strong>{t("Club.averages")}</strong>
+          <Average label={t("Club.monthWithExpenses")} sample={report.monthlyKopecks} />
+          <Average label={t("Club.serviceDay")} sample={report.serviceKopecks} />
+          <Average label={t("Club.servicePerDayCity", { city: report.city })} sample={report.cityServiceKopecks} />
+          <Average label={t("Club.fuel")} sample={report.fuelTenths} format={n => formatConsumption(n / 10)} />
         </section>
       )}
       {(["repairs", "issues"] as const).map(kind => report[kind]?.length ? (
         <section key={kind} className="own-card own-stack">
-          <strong>{kind === "repairs" ? "Ремонты по узлам" : "Замеченные проблемы"}</strong>
+          <strong>{kind === "repairs" ? t("Club.repairsBySystem") : t("Club.reportedIssues")}</strong>
           {report[kind].map(row => (
             <div className="own-row" key={row.zone}>
-              <span>{zoneNames[row.zone]}</span><span>{row.owners}+ владельцев</span>
+              <span>{zoneNames[row.zone]}</span><span>{t("Club.ownersOwners", { owners: row.owners })}</span>
             </div>
           ))}
         </section>
@@ -181,20 +182,19 @@ function ClubStats({ report, ...forecast }: ForecastProps) {
       {report.parts?.map(part => (
         <section className="own-card own-stack" key={part.category}>
           <strong>{part.category}</strong>
-          <Average label="Пробег при установке" sample={part.installationKm} format={formatOdometerKm} />
+          <Average label={t("Club.installationMileage")} sample={part.installationKm} format={formatOdometerKm} />
           {part.brands?.map(b => (
-            <div key={b.name} className="own-row"><span>{b.name}</span><span>{b.owners}+ владельцев</span></div>
+            <div key={b.name} className="own-row"><span>{b.name}</span><span>{t("Club.ownersOwners", { owners: b.owners })}</span></div>
           ))}
-          <p className="own-note">Бренды распознаны по названиям и артикулам деталей. Совместимость с вашей машиной нужно проверить отдельно.</p>
+          <p className="own-note">{t("Club.weIdentifyBrandsFromPartNamesAndPart")}</p>
         </section>
       ))}
       {hasStats && (
         <p className="own-note">
-          В каждой группе учитываем одну машину владельца. Средние показатели считаем сначала для каждой машины, затем для группы. Расход топлива считаем между полными баками. Для среднего за день объединяем сервис за одну дату. Пробег берём на момент последней установки с известным показанием одометра.
-          Публикуем округлённые показатели по десяти и более владельцам. Точность зависит от полноты журналов.
+          {t("Club.weIncludeOneCarPerOwnerInEach")}
         </p>
       )}
-      <p className="own-note">Чтобы сменить город или модификацию, отзовите согласие и выберите новые данные. Отзыв исключит машину из следующих расчётов.</p>
+      <p className="own-note">{t("Club.toChangeTheCityOrVariantWithdrawConsent")}</p>
     </div>
   );
 }
@@ -220,18 +220,18 @@ function ClubPanel({ car, vin }: ClubProps) {
   });
   const revoke = (
     <button type="button" className="own-danger" disabled={update.isPending} onClick={() => update.mutate(null)}>
-      {update.isPending ? "Сохраняем…" : "Отозвать согласие"}
+      {update.isPending ? t("Club.saving") : t("Club.withdrawConsent")}
     </button>
   );
   return (
     <div className="own-stack">
       {update.isError && <p className="own-error" role="alert">{getErrorMessage(update.error)}</p>}
       {update.isSuccess && update.variables === null && !report.data?.variant &&
-        <p role="status">Согласие отозвано. Ваша машина исключена из статистики.</p>}
-      {report.isPending ? <p role="status">Загружаем BMW Club…</p> : report.isError ? (
+        <p role="status">{t("Club.consentWithdrawnYourCarHasBeenExcludedFrom")}</p>}
+      {report.isPending ? <p role="status">{t("Club.loadingBMWClub")}</p> : report.isError ? (
         <>
           <p className="own-error" role="alert">{getErrorMessage(report.error)}</p>
-          <button type="button" onClick={() => void report.refetch()}>Повторить</button>
+          <button type="button" onClick={() => void report.refetch()}>{t("Club.retry")}</button>
           {revoke}
         </>
       ) : report.data.variant ? (
@@ -241,7 +241,7 @@ function ClubPanel({ car, vin }: ClubProps) {
           {revoke}
         </>
       ) : readOnly || car.archivedAt ? (
-        <p>Машина не участвует в статистике. Для подключения нужен доступ на запись и активная машина.</p>
+        <p>{t("Club.thisCarIsOutsideTheSharedStatisticsJoining")}</p>
       ) : (
         <JoinClub car={car} vin={vin} cities={report.data.cities} pending={update.isPending} submit={update.mutate} />
       )}
@@ -251,6 +251,6 @@ function ClubPanel({ car, vin }: ClubProps) {
 
 export function Club({ car, vin }: ClubProps) {
   const { editor } = useGarageAccess();
-  if (editor) return <p>Участием в BMW Club управляет владелец гаража.</p>;
+  if (editor) return <p>{t("Club.theGarageOwnerManagesBMWClubParticipation")}</p>;
   return <ClubPanel key={car.id} car={car} vin={vin} />;
 }

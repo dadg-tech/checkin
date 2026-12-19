@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { CarResponse, InspectionTemplateInput, TireSeason, TiresResponse } from "@shared/types";
 import { formatOdometerKm } from "./money.ts";
 import { tireSetUsage } from "./tires.ts";
@@ -11,44 +12,44 @@ export function currentSeason(now = new Date()): Season {
 
 export const seasonalPresets: Record<Season, InspectionTemplateInput> = {
   Весна: {
-    name: "Подготовка к весне",
+    name: t("seasonal-preparation.springPreparation"),
     items: [
-      "Летние шины и состояние протектора",
-      "Следы реагентов и коррозии на порогах и арках",
-      "Повреждения подвески после зимы",
-      "Состояние щёток и форсунок омывателя",
-      "Салонный фильтр и вентиляция",
+      t("seasonal-preparation.summerTiresAndTreadCondition"),
+      t("seasonal-preparation.roadSaltAndCorrosionOnSillsAndWheel"),
+      t("seasonal-preparation.winterSuspensionDamage"),
+      t("seasonal-preparation.wiperBladesAndWasherNozzles"),
+      t("seasonal-preparation.cabinFilterAndVentilation"),
     ],
   },
   Лето: {
-    name: "Подготовка к лету",
+    name: t("seasonal-preparation.summerPreparation"),
     items: [
-      "Давление в летних шинах и износ протектора",
-      "Уровень охлаждающей жидкости на холодном двигателе",
-      "Чистота радиаторов",
-      "Работа кондиционера",
-      "Состояние тормозов перед дальними поездками",
+      t("seasonal-preparation.summerTirePressureAndTreadWear"),
+      t("seasonal-preparation.coolantLevelWhenTheEngineIsCold"),
+      t("seasonal-preparation.radiatorCleanliness"),
+      t("seasonal-preparation.airConditioning"),
+      t("seasonal-preparation.brakeConditionBeforeLongTrips"),
     ],
   },
   Осень: {
-    name: "Подготовка к осени",
+    name: t("seasonal-preparation.autumnPreparation"),
     items: [
-      "Готовность зимнего комплекта шин",
-      "Состояние щёток стеклоочистителя",
-      "Ближний свет и задние фонари",
-      "Обдув и обогрев стёкол",
-      "Чистота водостоков под лобовым стеклом",
+      t("seasonal-preparation.winterTireReadiness"),
+      t("seasonal-preparation.wiperBlades"),
+      t("seasonal-preparation.lowBeamsAndTailLights"),
+      t("seasonal-preparation.defoggingAndWindowHeating"),
+      t("seasonal-preparation.drainsBelowTheWindshield"),
     ],
   },
   Зима: {
-    name: "Подготовка к зиме",
+    name: t("seasonal-preparation.winterPreparation"),
     items: [
-      "Зимние шины, давление и протектор",
-      "Заряд и состояние аккумулятора",
-      "Морозостойкость охлаждающей жидкости",
-      "Зимняя жидкость в бачке омывателя",
-      "Работа отопителя и обогрева заднего стекла",
-      "Щётка и скребок в багажнике",
+      t("seasonal-preparation.winterTiresPressureAndTread"),
+      t("seasonal-preparation.batteryChargeAndCondition"),
+      t("seasonal-preparation.coolantFreezeProtection"),
+      t("seasonal-preparation.winterWasherFluid"),
+      t("seasonal-preparation.heaterAndRearWindowDefroster"),
+      t("seasonal-preparation.brushAndIceScraperInTheTrunk"),
     ],
   },
 };
@@ -59,16 +60,16 @@ export function tirePreparation(
   car: Pick<CarResponse, "odometerKm" | "odometerUpdatedAt">,
 ): string {
   const target: TireSeason = season === "Весна" || season === "Лето" ? "summer" : "winter";
-  const label = target === "summer" ? "Летние шины" : "Зимние шины";
+  const label = target === "summer" ? t("seasonal-preparation.summerTires") : t("seasonal-preparation.winterTires");
   const set = tires.sets.find((s) => s.season === target);
-  if (!set) return "Сверьте комплект в гараже, в разделе «Сезонные шины».";
+  if (!set) return t("seasonal-preparation.checkYourTireSetUnderSeasonalTiresIn");
   const { active, mileageKm } = tireSetUsage(set, tires.changeovers, car);
   const title = set.model ? label + " · " + set.model : label;
-  const notes = [active ? "по журналу на машине" : "проверьте перед сменой по погоде"];
-  if (!active && set.storageLocation) notes.push("хранение — " + set.storageLocation);
+  const notes = [active ? t("seasonal-preparation.currentlyFittedAccordingToTheLog") : t("seasonal-preparation.checkBeforeSwitchingAsTheWeatherChanges")];
+  if (!active && set.storageLocation) notes.push(t("seasonal-preparation.storedAt") + set.storageLocation);
   if (mileageKm !== null) {
-    notes.push("пробег " + formatOdometerKm(mileageKm));
-    if (set.lifespanKm && mileageKm >= set.lifespanKm) notes.push("достигнут указанный ресурс");
+    notes.push(t("seasonal-preparation.mileage") + formatOdometerKm(mileageKm));
+    if (set.lifespanKm && mileageKm >= set.lifespanKm) notes.push(t("seasonal-preparation.expectedLifespanReached"));
   }
   return title + " — " + notes.join(", ") + ".";
 }

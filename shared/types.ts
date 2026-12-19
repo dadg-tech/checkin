@@ -146,6 +146,7 @@ export interface SaveRecallCheckRequest {
 }
 
 export interface CarOption {
+  currency?: string;
   onboardingPending: boolean;
   id: number;
   name: string;
@@ -156,6 +157,7 @@ export interface CarOption {
 }
 
 export interface CreateCarRequest {
+  currency?: string;
   name: string;
   vin?: string;
   spec?: string;
@@ -731,7 +733,15 @@ export interface TiresResponse {
   changeovers: TireChangeover[];
 }
 
+export interface ExpenseExchange {
+  currency: string;
+  amountMinor: number;
+  rateMicros: number;
+}
+
 export interface Expense {
+  ledgerCurrency?: string;
+  exchange?: ExpenseExchange;
   id: number;
   date: string;
   datePrecision?: DatePrecision;
@@ -818,6 +828,8 @@ export interface ExpenseListResponse {
 }
 
 export interface CreateExpenseRequest {
+  ledgerCurrency?: string;
+  exchange?: ExpenseExchange;
   category: ExpenseCategory;
   amountKopecks: number;
   expectedServicePayments?: number;
@@ -840,6 +852,8 @@ export interface CreateExpenseRequest {
 }
 
 export interface UpdateExpenseRequest {
+  ledgerCurrency?: string;
+  exchange?: ExpenseExchange | null;
   category?: ExpenseCategory;
   subcategory?: string;
   amountKopecks?: number;
@@ -1724,14 +1738,16 @@ export interface CreateAutomationTokenResponse {
   token: string;
 }
 
-export interface AutomationFuelHookRequest {
-  amountRub: string;
+export type AutomationFuelHookRequest = (
+  | { amountRub: string; ledgerCurrency?: never; amountMinor?: never }
+  | { amountRub?: never; ledgerCurrency: string; amountMinor: string }
+) & {
   liters: string;
   odometerKm: string;
   tank: AutomationFuelTank;
   /** Defaults to the server date on creation and reuses the saved date on retry. */
   date?: string;
-}
+};
 
 export interface AutomationOdometerHookRequest {
   odometerKm: string;
@@ -2585,9 +2601,9 @@ export interface GaragePortfolioCarRollup {
 
 export interface GaragePortfolioRollup {
   month: string;
-  cashTotalKopecks: number;
-  accrual: GaragePortfolioAccrual;
-  sinkingFund: GaragePortfolioSinkingFund;
+  cashTotalKopecks: number | null;
+  accrual: GaragePortfolioAccrual | null;
+  sinkingFund: GaragePortfolioSinkingFund | null;
   coverage: GarageCoverageEnvelope;
   cars: GaragePortfolioCarRollup[];
 }
@@ -2707,12 +2723,13 @@ export interface GarageTcoComparison {
   nominalWarning: boolean;
   minYear: number | null;
   maxYear: number | null;
-  sparklineSharedMaxKopecks: number;
+  sparklineSharedMaxKopecks: number | null;
   cars: GarageCarTcoBenchmark[];
-  totals: GarageTcoRatioOfSums;
+  totals: GarageTcoRatioOfSums | null;
 }
 
 export interface GarageOverviewResponse {
+  currenciesByCarId?: Record<number, string>;
   asOf: string;
   month: string;
   roleFilter: GarageRoleFilter;

@@ -100,6 +100,11 @@ func registerAction[In interface{ request() actionRequest }, ID, Receipt any](
 		if err != nil {
 			return nil, empty, err
 		}
+		if writesRubleAmount(in) {
+			if err := requireRubleLedger(ctx, car); err != nil {
+				return nil, empty, mapWriteError(name, err)
+			}
+		}
 		id, created, err := apply(ctx, car, in, key)
 		switch {
 		case errors.Is(err, store.ErrNotFound):

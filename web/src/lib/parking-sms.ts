@@ -1,10 +1,11 @@
+import { t } from "./i18n.ts";
 import type { ParkingCityCode } from "@shared/types";
 
 export const parkingCities = {
-  msk: { label: "Москва 7757", phone: "7757", prefix: "", suffix: "" },
-  spb: { label: "СПб 3065", phone: "3065", prefix: "", suffix: "*B" },
-  kzn: { label: "Казань 3116", phone: "3116", prefix: "Р16*", suffix: "" },
-  "": { label: "Свой", phone: "", prefix: "", suffix: "" },
+  msk: { label: t("parking-sms.moscow7757"), phone: "7757", prefix: "", suffix: "" },
+  spb: { label: t("parking-sms.stPetersburg3065"), phone: "3065", prefix: "", suffix: "*B" },
+  kzn: { label: t("parking-sms.kazan3116"), phone: "3116", prefix: "Р16*", suffix: "" },
+  "": { label: t("parking-sms.custom"), phone: "", prefix: "", suffix: "" },
 } satisfies Record<ParkingCityCode, { label: string; phone: string; prefix: string; suffix: string }>;
 
 export type ParkingSmsAction = "start" | "extend" | "stop";
@@ -45,11 +46,11 @@ type ShareOptions = {
 
 export function buildMessengerShareText({ phone, body, carName, spot, timer, mapUrl }: ShareOptions) {
   return [
-    carName && `Парковка · ${carName}`,
+    carName && t("parking-sms.parkingCarName", { carName: carName }),
     spot,
     timer,
     mapUrl,
-    phone && body && `SMS на ${phone}: ${body}`,
+    phone && body && t("parking-sms.smsToPhoneBody", { phone: phone, body: body }),
   ].filter(Boolean).join("\n");
 }
 

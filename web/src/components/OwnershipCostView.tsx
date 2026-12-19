@@ -1,3 +1,6 @@
+import { t } from "../lib/i18n.ts";
+import { distanceFactor } from "../lib/regional.ts";
+import { distanceLabel } from "../lib/money.ts";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type {
   ForecastEntry,
@@ -17,6 +20,7 @@ import { useTabFilter } from "../lib/tab-memory.ts";
 import { calculateTransportTax, parseHorsepower, type TransportTaxResult } from "../lib/transport-tax.ts";
 import { RepairVsSellCard } from "./RepairVsSellCard.tsx";
 import { TcoSimulatorPanel } from "./TcoSimulatorPanel.tsx";
+import { currentCurrency } from "../lib/money.ts";
 import { TransportTaxCard } from "./TransportTaxCard.tsx";
 import "./OwnershipCostView.css";
 
@@ -62,50 +66,50 @@ function RealizedSurface({
     <section className="cost-surface cost-surface-realized" aria-labelledby="cost-realized-heading">
       <header className="cost-surface-head">
         <div className="cost-surface-title-group">
-          <p className="cost-surface-kicker">TCO · реализованные расходы</p>
-          <h4 id="cost-realized-heading" className="cost-surface-title">Фактический TCO</h4>
+          <p className="cost-surface-kicker">{t("OwnershipCostView.tcoActualCosts")}</p>
+          <h4 id="cost-realized-heading" className="cost-surface-title">{t("OwnershipCostView.actualCostOfOwnership")}</h4>
         </div>
-        <span className="cost-surface-tag">Факт</span>
+        <span className="cost-surface-tag">{t("OwnershipCostView.actual")}</span>
       </header>
       <div className="cost-realized-layout">
         <div className="cost-realized-summary">
           <p className="expenses-metric-total" aria-live="polite" data-long={total.length > 13 || undefined}>{total}</p>
           <p className="expenses-meta expenses-tracking-note">
-            {formatDateRu(realized.from, year)} — {formatDateRu(realized.through, 0)} · {realized.days} дн.
+            {formatDateRu(realized.from, year)} — {formatDateRu(realized.through, 0)} · {realized.days} {t("OwnershipCostView.days")}
             {realized.distanceKm != null && <> · {formatOdometerKm(realized.distanceKm)}</>}
           </p>
           <dl className="expenses-metrics">
             <div>
-              <dt>За километр</dt>
-              <dd>{realized.perKmKopecks == null ? "—" : money(realized.perKmKopecks, { alwaysShowKopecks: true }) + "/км"}</dd>
+              <dt>{distanceFactor === 1 ? t("OwnershipCostView.perKilometer") : t("OwnershipCostView.perMile")}</dt>
+              <dd>{realized.perKmKopecks == null ? "—" : money(Math.round(realized.perKmKopecks * distanceFactor), { alwaysShowKopecks: true }) + distanceLabel(t("OwnershipCostView.km"))}</dd>
             </div>
             <div>
-              <dt>За день</dt>
-              <dd>{money(realized.perDayKopecks, { alwaysShowKopecks: true })}/день</dd>
+              <dt>{t("OwnershipCostView.perDay")}</dt>
+              <dd>{money(realized.perDayKopecks, { alwaysShowKopecks: true })}{t("OwnershipCostView.day")}</dd>
             </div>
           </dl>
           {!realized.distanceKm && (
-            <p className="expenses-meta expenses-tracking-note">Для цены километра нужны два замера с ростом пробега.</p>
+            <p className="expenses-meta expenses-tracking-note">{t("OwnershipCostView.costPerDistanceNeedsTwoIncreasingOdometerReadings")}</p>
           )}
         </div>
         <div className="cost-layers">
-          <div className="expenses-ledger-line"><span>Топливо и мойки</span><strong>{money(realized.fuelWashKopecks)}</strong></div>
+          <div className="expenses-ledger-line"><span>{t("OwnershipCostView.fuelAndWashes")}</span><strong>{money(realized.fuelWashKopecks)}</strong></div>
           {realized.parkingKopecks !== 0 && (
-            <div className="expenses-ledger-line"><span>Парковки и дороги</span><strong>{money(realized.parkingKopecks)}</strong></div>
+            <div className="expenses-ledger-line"><span>{t("OwnershipCostView.parkingAndTolls")}</span><strong>{money(realized.parkingKopecks)}</strong></div>
           )}
           {realized.otherKopecks > 0 && (
-            <div className="expenses-ledger-line"><span>Прочие платежи</span><strong>{money(realized.otherKopecks)}</strong></div>
+            <div className="expenses-ledger-line"><span>{t("OwnershipCostView.otherPayments")}</span><strong>{money(realized.otherKopecks)}</strong></div>
           )}
           <div>
-            <div className="expenses-ledger-line"><span>ТО, шины, страховка</span><strong>{money(realized.maintenanceKopecks)}</strong></div>
+            <div className="expenses-ledger-line"><span>{t("OwnershipCostView.serviceTiresAndInsurance")}</span><strong>{money(realized.maintenanceKopecks)}</strong></div>
             <div className="expenses-meta">
-              ТО {money(realized.serviceKopecks)} · Шины {tires} · Документы и страховка {money(realized.insuranceKopecks)}
+              {t("OwnershipCostView.service")} {money(realized.serviceKopecks)} {t("OwnershipCostView.tires")} {tires} {t("OwnershipCostView.documentsAndInsurance")} {money(realized.insuranceKopecks)}
             </div>
             {realized.tireMileageMissing && (
-              <p className="expenses-meta">Для части шин не хватает замеров. Укажите переобувку и пробег в «Гараже».</p>
+              <p className="expenses-meta">{t("OwnershipCostView.someTiresLackReadingsRecordTireChangesAnd")}</p>
             )}
           </div>
-          <div>
+          {currentCurrency() === "RUB" && <div>
             <label className="expenses-ledger-line cost-market">
               <input
                 type="checkbox"
@@ -113,26 +117,26 @@ function RealizedSurface({
                 disabled={!depreciation.available}
                 onChange={event => onIncludeMarketChange(event.target.checked)}
               />
-              <span>Изменение цены авто</span>
+              <span>{t("OwnershipCostView.changeInVehicleValue")}</span>
               <strong>{depreciation.included ? money(depreciation.changeKopecks) : "—"}</strong>
             </label>
             <div className="expenses-meta">
               {depreciation.available
                 ? (
                   hasMarketRange
-                    ? <>По среднему изменению за день в объявлениях ({formatMonthRu(depreciation.fromMonth!).toLowerCase()} — {formatMonthRu(depreciation.toMonth!).toLowerCase()}). Рост цены уменьшает расходы.</>
-                    : "По среднему изменению за день в объявлениях. Рост цены уменьшает расходы."
+                    ? <>{t("OwnershipCostView.basedOnTheAverageDailyChangeInListing")}{formatMonthRu(depreciation.fromMonth!)} — {formatMonthRu(depreciation.toMonth!)}{t("OwnershipCostView.anIncreaseReducesCosts")}</>
+                    : t("OwnershipCostView.basedOnTheAverageDailyChangeInListing2")
                 )
                 : watch
-                  ? "Для оценки не хватает актуальных цен за выбранный период."
-                  : "Мониторинг можно настроить ниже в разделе «Цены в объявлениях»."}
+                  ? t("OwnershipCostView.thereAreTooFewRecentPricesForThis")
+                  : t("OwnershipCostView.setUpMonitoringUnderListingPricesBelow")}
             </div>
-          </div>
+          </div>}
           <details className="expenses-meta">
-            <summary>Как считаем стоимость</summary>
-            <p>Страховку и документы распределяем по дням на год или на срок из плана. Для ТО берём срок или пробег из плана, в зависимости от того, что наступит раньше. Если интервала нет, берём год.</p>
-            <p>Шины учитываем по пробегу комплекта и его ресурсу. В «Гараже» привяжите покупку к комплекту, чтобы вместо всей суммы учесть износ.</p>
-            <p>Парковки, платные дороги, ремонты и остальные разовые платежи учитываем в день оплаты. Копилка и резерв на плановое ТО в итог не входят.</p>
+            <summary>{t("OwnershipCostView.howWeCalculateCosts")}</summary>
+            <p>{t("OwnershipCostView.weSpreadInsuranceAndDocumentCostsOverA")}</p>
+            <p>{t("OwnershipCostView.weCalculateTireWearFromTheDistanceDriven")}</p>
+            <p>{t("OwnershipCostView.parkingTollsRepairsAndOtherOneTimeExpenses")}</p>
           </details>
         </div>
       </div>
@@ -154,13 +158,13 @@ function ReserveEntry({
       <span className="cost-reserve-entry-main">
         <span className="cost-reserve-entry-title">{entry.title}</span>
         <span className="expenses-meta">
-          {entry.reason === "overdue" ? "Просрочено" : formatDateRu(entry.date)}
-          {entry.reason === "mileage" && " · по пробегу"}
-          {entry.source === "history" && " · цена прошлой работы"}
+          {entry.reason === "overdue" ? t("OwnershipCostView.overdue") : formatDateRu(entry.date)}
+          {entry.reason === "mileage" && t("OwnershipCostView.byDistance")}
+          {entry.source === "history" && t("OwnershipCostView.previousServiceCost")}
         </span>
       </span>
       <span className="cost-reserve-entry-amount">
-        {entry.amountKopecks != null ? money(entry.amountKopecks) : "Без цены"}
+        {entry.amountKopecks != null ? money(entry.amountKopecks) : t("OwnershipCostView.noPrice")}
       </span>
     </>
   );
@@ -169,7 +173,7 @@ function ReserveEntry({
       <button
         type="button"
         className="cost-reserve-entry cost-reserve-entry-button"
-        aria-label={`Открыть дело «${entry.title}»`}
+        aria-label={`${t("OwnershipCostView.openItem")} “${entry.title}”`}
         onClick={() => onOpenMaintenanceItem(item)}
       >
         {content}
@@ -208,14 +212,14 @@ function ReserveSurface({
     <section className="cost-surface cost-surface-reserve" aria-labelledby="cost-reserve-heading" id="cost-reserve">
       <header className="cost-surface-head">
         <div className="cost-surface-title-group">
-          <p className="cost-surface-kicker">LCCA · 3 / 6 / 12 мес.</p>
-          <h4 id="cost-reserve-heading" className="cost-surface-title">Резерв на плановое ТО</h4>
+          <p className="cost-surface-kicker">{t("OwnershipCostView.lcca3612Months")}</p>
+          <h4 id="cost-reserve-heading" className="cost-surface-title">{t("OwnershipCostView.plannedServiceReserve")}</h4>
         </div>
-        <span className="cost-surface-tag">Прогноз</span>
+        <span className="cost-surface-tag">{t("OwnershipCostView.forecast")}</span>
       </header>
-      <p className="cost-reserve-badge">Прогнозный резерв · не входит в факт TCO</p>
+      <p className="cost-reserve-badge">{t("OwnershipCostView.forecastReserveExcludedFromActualTCO")}</p>
       <div className="cost-reserve-controls">
-        <div role="group" aria-label="Период резерва ТО" className="cost-reserve-switch">
+        <div role="group" aria-label={t("OwnershipCostView.serviceReservePeriod")} className="cost-reserve-switch">
           {RESERVE_MONTHS.map(option => (
             <button
               key={option}
@@ -223,7 +227,7 @@ function ReserveSurface({
               aria-pressed={months === option}
               onClick={() => onMonthsChange(option)}
             >
-              {option} мес
+              {option} {t("OwnershipCostView.mo")}
             </button>
           ))}
         </div>
@@ -232,16 +236,16 @@ function ReserveSurface({
         <>
           <dl className="cost-reserve-metrics">
             <div>
-              <dt>В месяц</dt>
-              <dd>{money(reserve.monthlyReserveKopecks)}/мес</dd>
+              <dt>{t("OwnershipCostView.perMonth")}</dt>
+              <dd>{money(reserve.monthlyReserveKopecks)}{t("OwnershipCostView.mo2")}</dd>
             </div>
             <div>
-              <dt>За {reserve.months} мес.</dt>
+              <dt>{t("OwnershipCostView.over")} {reserve.months} {t("OwnershipCostView.mo3")}</dt>
               <dd>{money(reserve.totalKopecks)}</dd>
             </div>
           </dl>
           <p className="expenses-meta">
-            ТО и документы · {formatDateRu(today, year)} — {formatDateRu(reserve.until, year)}
+            {t("OwnershipCostView.serviceAndDocuments")} {formatDateRu(today, year)} — {formatDateRu(reserve.until, year)}
           </p>
           {reserve.groups.length > 0 ? (
             <ol className="cost-reserve-groups">
@@ -249,7 +253,7 @@ function ReserveSurface({
                 <li key={group.month} className="cost-reserve-month">
                   <div className="cost-reserve-month-head">
                     <strong>{formatMonthRu(group.month)}</strong>
-                    <strong>{group.pricedCount > 0 ? money(group.totalKopecks) : "Без цены"}</strong>
+                    <strong>{group.pricedCount > 0 ? money(group.totalKopecks) : t("OwnershipCostView.noPrice")}</strong>
                   </div>
                   {maxGroupTotal > 0 && group.pricedCount > 0 && (
                     <div className="cost-reserve-bar" aria-hidden="true">
@@ -271,27 +275,27 @@ function ReserveSurface({
               ))}
             </ol>
           ) : (
-            <p className="expenses-meta">На этот период запланированных трат по плану ТО нет.</p>
+            <p className="expenses-meta">{t("OwnershipCostView.noScheduledExpensesForThisPeriod")}</p>
           )}
           {hasGaps && (
             <div className="cost-reserve-gaps">
               {reserve.unknownCount > 0 && (
-                <p className="cost-reserve-gap">В сумму не вошли позиции без цены ({reserve.unknownCount}).</p>
+                <p className="cost-reserve-gap">{t("OwnershipCostView.itemsWithoutPricesExcluded")}{reserve.unknownCount}).</p>
               )}
               {reserve.missingTarget.length > 0 && (
                 <p className="cost-reserve-gap">
-                  Чтобы учесть «{reserve.missingTarget.join("», «")}», укажите дату или пробег следующего выполнения в разделе «ТО».
+                  {t("OwnershipCostView.toInclude")}{reserve.missingTarget.join(t("OwnershipCostView.label"))}{t("OwnershipCostView.setTheNextDueDateOrOdometerReading")}
                 </p>
               )}
               {reserve.unscheduled.length > 0 && (
-                <p className="cost-reserve-gap">Не удалось рассчитать срок по пробегу для «{reserve.unscheduled.join("», «")}».</p>
+                <p className="cost-reserve-gap">{t("OwnershipCostView.couldNotEstimateADueDateFromMileage")}{reserve.unscheduled.join(t("OwnershipCostView.label"))}{t("OwnershipCostView.label2")}</p>
               )}
               {reserve.calendarOnly.length > 0 && (
-                <p className="cost-reserve-gap">Учитываем только дату для «{reserve.calendarOnly.join("», «")}».</p>
+                <p className="cost-reserve-gap">{t("OwnershipCostView.usingTheDateOnlyFor")}{reserve.calendarOnly.join(t("OwnershipCostView.label"))}{t("OwnershipCostView.label2")}</p>
               )}
               {hasMileageGap && (
                 <p className="cost-reserve-gap">
-                  Для прогноза нужны растущие показания одометра за два разных дня в последние 90 дней.
+                  {t("OwnershipCostView.theForecastNeedsTwoIncreasingOdometerReadingsOn")}
                 </p>
               )}
             </div>
@@ -299,12 +303,12 @@ function ReserveSurface({
         </>
       ) : (
         <p role="status" className="expenses-status cost-reserve-status">
-          {loading ? "Загружаем план ТО…" : failed ? "Не удалось загрузить план ТО для резерва." : "Нет данных для расчёта резерва."}
+          {loading ? t("OwnershipCostView.loadingServiceSchedule") : failed ? t("OwnershipCostView.couldNotLoadTheServiceScheduleForThis") : t("OwnershipCostView.noDataToCalculateTheReserve")}
         </p>
       )}
       <details className="expenses-meta cost-reserve-more">
-        <summary>Как считаем резерв</summary>
-        <p>Считаем по ближайшему сроку из двух — дате или пробегу. Повторы отсчитываем от предполагаемого выполнения, просроченные дела учитываем сегодня. Берём цену из плана или последней работы. Топливо и внеплановый ремонт в резерв не входят.</p>
+        <summary>{t("OwnershipCostView.howWeCalculateTheReserve")}</summary>
+        <p>{t("OwnershipCostView.weUseTheEarlierOfTheDueDate")}</p>
       </details>
     </section>
   );
@@ -325,7 +329,8 @@ function UnifiedCostScreen({
   isOffline = false,
 }: UnifiedCostScreenProps) {
   const { manageCar } = useGarageAccess();
-  const advisoryEnabled = manageCar && !isOffline;
+  const rubLedger = currentCurrency() === "RUB";
+  const advisoryEnabled = rubLedger && manageCar && !isOffline;
   const aiStatus = useAssistantStatusQuery(advisoryEnabled);
   const maintenance = useMaintenanceQuery();
   const odometer = useOdometerQuery(true);
@@ -335,15 +340,15 @@ function UnifiedCostScreen({
   const readings = odometer.data?.items;
   const model = useMemo(() => buildCostReadModel({
     cost,
-    watch,
-    includeMarket,
+    watch: rubLedger ? watch : undefined,
+    includeMarket: rubLedger && includeMarket,
     currentMonth: today.slice(0, 7),
     serverForecast,
     items,
     readings,
     today,
     months,
-  }), [cost, watch, includeMarket, serverForecast, items, readings, today, months]);
+  }), [cost, rubLedger, watch, includeMarket, serverForecast, items, readings, today, months]);
   const twelveMonthReserve = useMemo(() => {
     if (items === undefined || readings === undefined) return undefined;
     return buildForecast(items, readings, today, 12);
@@ -364,7 +369,7 @@ function UnifiedCostScreen({
   const handleTaxChange = useCallback((nextTax: TransportTaxResult | null) => {
     setCardTax({ key: taxInputKeyRef.current, tax: nextTax });
   }, []);
-  const tax = cardTax?.key === taxInputKey ? cardTax.tax : fallbackTax;
+  const tax = currentCurrency() !== "RUB" ? null : cardTax?.key === taxInputKey ? cardTax.tax : fallbackTax;
   const realized = model.realized;
   if (!realized) return null;
   const reserveLoading = !model.reserve.hasData && (maintenance.isLoading || odometer.isLoading);
@@ -391,14 +396,14 @@ function UnifiedCostScreen({
         loading={reserveLoading}
         failed={reserveFailed}
       />
-      <TransportTaxCard
+      {currentCurrency() === "RUB" && <TransportTaxCard
         carId={carId}
         carSpec={carSpec}
         engineSpec={engineSpec}
         cityCode={cityCode}
         onTaxChange={handleTaxChange}
-      />
-      <RepairVsSellCard
+      />}
+      {rubLedger && <RepairVsSellCard
         cost={cost}
         watch={watch}
         upcomingReserveKopecks={twelveMonthReserve?.totalKopecks}
@@ -407,7 +412,7 @@ function UnifiedCostScreen({
         forecastIncomplete={twelveMonthReserve?.incomplete ?? false}
         marketStale={Boolean(watch?.stale)}
         advisoryAvailable={advisoryEnabled && aiStatus.data?.ownerDraftsAvailable === true}
-      />
+      />}
       <TcoSimulatorPanel
         cost={cost}
         fuelStats={fuelStats}
@@ -420,7 +425,7 @@ function UnifiedCostScreen({
 export function OwnershipCostView(props: OwnershipCostViewProps) {
   const [includeMarket, setIncludeMarket] = useTabFilter("includeMarket", false);
   if (!props.cost) {
-    return <p role="status" className="expenses-status">За этот период пока нет данных для расчёта стоимости владения.</p>;
+    return <p role="status" className="expenses-status">{t("OwnershipCostView.noDataToCalculateOwnershipCostsForThis")}</p>;
   }
   return (
     <UnifiedCostScreen

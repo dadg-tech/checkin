@@ -22,7 +22,7 @@ func (a *adapter) registerOwnership(server *mcp.Server) {
 	addCarRead(server, a, readTool("get_maintenance_forecast", "Forecast maintenance",
 		"Read upcoming maintenance deadlines and the live three-month cost forecast with monthly reserve. Estimated mileage dates are forecasts; unknown costs are counted separately. Limit applies to plan items."), readMaintenanceForecast)
 	addCarRead(server, a, readTool("get_vehicle_health", "Vehicle health summary",
-		"Read current odometer, overdue/due-soon maintenance counts, open issues and warranty counts with bounded lists. Does not diagnose faults or read VIN/passport. Limit applies per list."), readVehicleHealth)
+		"Read current odometer, overdue/due-soon maintenance counts, open issues and warranty counts with bounded lists. Maintenance cost strings use hundredths of car.currency. Does not diagnose faults or read VIN/passport. Limit applies per list."), readVehicleHealth)
 	addCarRead(server, a, readTool("get_car_timeline", "Car timeline",
 		"Read one unified chronology of expenses, service logs, odometer readings, issues, inspections and tire changeovers for a calendar year, newest first. Defaults to the latest year with history; use offset to continue. Limit is 1–100, default 50."), readCarTimeline)
 	addCarRead(server, a, readTool("get_ownership_report", "Ownership sale report",

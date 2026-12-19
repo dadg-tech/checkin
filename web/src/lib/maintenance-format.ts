@@ -4,14 +4,14 @@ import { daysBetweenIsoDates, formatDateRu, isValidIsoDate, shiftMonth } from ".
 import { formatOdometerKm } from "./money.ts";
 
 export const LOG_LABELS: Record<ServiceLogKind, string> = {
-  service: t("ТО", "Service"),
-  repair: t("Ремонт", "Repair"),
-  document: t("Документы", "Documents"),
+  service: t("maintenance-format.service"),
+  repair: t("maintenance-format.repair"),
+  document: t("maintenance-format.documents"),
 };
 
 export function warrantyEnd({ endDate, endKm }: Warranty) {
   const date = formatDateRu(endDate, 0);
-  return endKm === null ? date : `${date} ${t("или", "or")} ${formatOdometerKm(endKm)}`;
+  return endKm === null ? date : `${date} ${t("maintenance-format.or")} ${formatOdometerKm(endKm)}`;
 }
 
 interface MaintenanceProgress {
@@ -86,22 +86,22 @@ export function formatMaintenanceRemaining({
   if (daysRemaining !== null) {
     labels.push(
       daysRemaining < 0
-        ? `${t("Просрочено на", "Overdue by")} ${-daysRemaining} ${t("дн.", "d")}`
+        ? `${t("maintenance-format.overdueBy")} ${-daysRemaining} ${t("maintenance-format.d")}`
         : daysRemaining === 0
-          ? t("Сегодня", "Today")
-          : `${t("Через", "In")} ${daysRemaining} ${t("дн.", "d")}`,
+          ? t("maintenance-format.today")
+          : `${t("maintenance-format.in")} ${daysRemaining} ${t("maintenance-format.d")}`,
     );
   }
   if (kmRemaining !== null) {
     labels.push(
       kmRemaining < 0
-        ? `${t("Превышено на", "Overdue by")} ${formatOdometerKm(-kmRemaining)}`
+        ? `${t("maintenance-format.overdueBy2")} ${formatOdometerKm(-kmRemaining)}`
         : kmRemaining === 0
-          ? t("Пробег достигнут", "Mileage reached")
-          : `${t("Осталось", "Due in")} ${formatOdometerKm(kmRemaining)}`,
+          ? t("maintenance-format.mileageReached")
+          : `${t("maintenance-format.dueIn")} ${formatOdometerKm(kmRemaining)}`,
     );
   }
-  return labels.join(" · ") || t("Без срока", "No due date");
+  return labels.join(" · ") || t("maintenance-format.noDueDate");
 }
 
 export function parseMaintenanceDeepLink(

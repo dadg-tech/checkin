@@ -90,6 +90,9 @@ func decodeExpenseExtras(e *domain.Expense, tankStatus, datePrecision, subcatego
 }
 
 func (s *CarStore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain.Expense) error {
+	if err := s.checkCurrency(ctx, tx, e.LedgerCurrency); err != nil {
+		return err
+	}
 	carID := s.scope.CarID
 	if e.ExternalTransactionID != nil && *e.ExternalTransactionID != "" {
 		var existing int64

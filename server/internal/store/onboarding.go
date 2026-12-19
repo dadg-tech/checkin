@@ -72,6 +72,11 @@ func (s *CarStore) FinishOnboarding(ctx context.Context, input domain.Onboarding
 		return err
 	}
 	occurredAt := time.Now().UTC().Format(time.RFC3339)
+	if domain.LedgerCurrency(input.Currency) != "RUB" {
+		if err = chooseLedgerCurrency(ctx, tx, id, input.Currency); err != nil {
+			return err
+		}
+	}
 	if input.Skip {
 		if err = recordOnboardingEventTx(ctx, tx, s.scope.UserID, domain.OnboardingStepCarProfile, domain.OnboardingOutcomeSkipped, "", occurredAt); err != nil {
 			return err

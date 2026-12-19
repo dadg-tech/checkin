@@ -3,17 +3,18 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 
 	"checkin/server/internal/domain"
 )
 
-const expenseColumns = `id, entry_date, category, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
+const expenseColumns = `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
 	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
 	COALESCE((SELECT json_group_array(json_object('type', l.link_type, 'targetType', l.target_type, 'targetId', l.target_id, 'targetKey', l.target_key))
 		FROM expense_links l WHERE l.car_id = expenses.car_id AND l.expense_id = expenses.id), '[]'),
 	created_at, updated_at` + authorColumn
-const expenseSignatureColumns = `e.id, e.entry_date, e.category, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
+const expenseSignatureColumns = `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
 	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
 	COALESCE((SELECT json_group_array(json_object('type', l.link_type, 'targetType', l.target_type, 'targetId', l.target_id, 'targetKey', l.target_key))
 		FROM expense_links l WHERE l.car_id = e.car_id AND l.expense_id = e.id), '[]')`
@@ -38,11 +39,11 @@ func scanExpenseWithCount(row scanner, extra ...any) (domain.Expense, error) {
 
 func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (domain.Expense, error) {
 	var e domain.Expense
-	var author, refundReason, external sql.NullString
+	var author, refundReason, external, exchange sql.NullString
 	var tankStatus, datePrecision, subcategory, lineItems, links string
 	var refundOf sql.NullInt64
 	columns := make([]any, 0, 22+len(extra))
-	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
+	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.LedgerCurrency, &exchange, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
 		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &links)
 	if withCount {
 		columns = append(columns, &e.AttachmentCount)
@@ -56,6 +57,11 @@ func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (do
 	}
 	if err != nil {
 		return e, err
+	}
+	if exchange.Valid {
+		if err := json.Unmarshal([]byte(exchange.String), &e.Exchange); err != nil {
+			return e, err
+		}
 	}
 	e.CreatedBy = decodeAuthor(author)
 	if err := decodeExpenseExtras(&e, tankStatus, datePrecision, subcategory, lineItems, refundOf, refundReason.String, external, links); err != nil {
@@ -307,12 +313,12 @@ func (s *CarStore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, co
 	e.UpdatedAt = domain.Timestamp()
 	_, err = tx.ExecContext(ctx, `
 		UPDATE expenses
-		SET entry_date = ?, category = ?, subcategory = ?, amount_kopecks = ?, liters_ml = ?, odometer_km = ?,
+		SET entry_date = ?, category = ?, subcategory = ?, exchange_json = ?, amount_kopecks = ?, liters_ml = ?, odometer_km = ?,
 		    is_full_tank = ?, tank_status = ?, missed_previous = ?, date_precision = ?, line_items = ?,
 		    refund_of_expense_id = ?, refund_reason = ?, external_transaction_id = NULLIF(?, ''), comment = ?, source = ?,
 		    updated_at = ?
 		WHERE car_id = ? AND id = ?`,
-		e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
+		e.Date, e.Category, e.Subcategory, encodeExchange(e.Exchange), e.Amount, e.LitersML, e.OdometerKm,
 		e.IsFullTank, e.TankStatus, e.MissedPrevious, e.DatePrecision, lineItems,
 		refundOf, e.RefundReason, external, e.Comment, e.Source,
 		e.UpdatedAt, s.scope.CarID, id)

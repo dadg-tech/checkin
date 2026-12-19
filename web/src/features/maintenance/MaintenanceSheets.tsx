@@ -1,3 +1,4 @@
+import { t } from "../../lib/i18n.ts";
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { lazy } from "react";
 import type { CarResponse } from "@shared/types";
@@ -67,12 +68,12 @@ export function MaintenanceSheets({
     : !pilot.data?.requests.length;
   return (
     <>
-      <LazySheet open={maintenanceSheet?.kind === "assign" || maintenanceSheet?.kind === "repair"} title={maintenanceSheet?.kind === "assign" ? "Узлы записи" : "Записать ремонт"} onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "assign" || maintenanceSheet?.kind === "repair"} title={maintenanceSheet?.kind === "assign" ? t("MaintenanceSheets.vehicleSystems") : t("MaintenanceSheets.recordRepair")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "assign" || maintenanceSheet?.kind === "repair" ? (
           <ZoneSheets sheet={maintenanceSheet} onClose={handleCloseSheets} onSaved={handleMaintenanceSaved} />
         ) : null}
       </LazySheet>
-      <LazySheet open={maintenanceSheet?.kind === "addItem" || maintenanceSheet?.kind === "editItem"} title={maintenanceSheet?.kind === "editItem" ? "Дело" : "Новое дело"} onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "addItem" || maintenanceSheet?.kind === "editItem"} title={maintenanceSheet?.kind === "editItem" ? t("MaintenanceSheets.task") : t("MaintenanceSheets.newTask")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "addItem" || maintenanceSheet?.kind === "editItem" ? (
           <MaintenanceItemSheet
             bmw={bmw}
@@ -88,7 +89,7 @@ export function MaintenanceSheets({
           />
         ) : null}
       </LazySheet>
-      <LazySheet open={Boolean(maintenanceSheet?.kind === "pilot" && car && pilotEnabled && pilot.data)} title={pilotDraft ? "Заявка" : "Мои заявки"} onClose={handleCloseSheets}>
+      <LazySheet open={Boolean(maintenanceSheet?.kind === "pilot" && car && pilotEnabled && pilot.data)} title={pilotDraft ? t("MaintenanceSheets.request") : t("MaintenanceSheets.myRequests")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "pilot" && car && pilotEnabled && pilot.data ? (
           <PilotSheet
             board={pilot.data}
@@ -110,24 +111,24 @@ export function MaintenanceSheets({
             onReceipt={() => receiptPicker.current?.click()} />
         ) : null}
       </LazySheet>
-      <LazySheet open={Boolean(guideOpen && car)} title="Справочник" loadingLabel="Загружаем справочник BMW…" onClose={handleCloseSheets}>
+      <LazySheet open={Boolean(guideOpen && car)} title={t("MaintenanceSheets.referenceGuide")} loadingLabel={t("MaintenanceSheets.loadingBMWGuide")} onClose={handleCloseSheets}>
         {guideOpen && car ? (
           <BMWGuide key={car.id} car={car} section={maintenanceSheet.section} onClose={handleCloseSheets}
             onInspect={isArchived || !isOnline ? undefined : (draft) => setMaintenanceSheet({ kind: "inspections", draft })} />
         ) : null}
       </LazySheet>
-      <LazySheet open={Boolean(maintenanceSheet?.kind === "trips" && car)} title="Поездки" loadingLabel="Загружаем поездки…" onClose={handleCloseSheets}>
+      <LazySheet open={Boolean(maintenanceSheet?.kind === "trips" && car)} title={t("MaintenanceSheets.trips")} loadingLabel={t("MaintenanceSheets.loadingTrips")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "trips" && car ? (
           <TripsSheet car={car} archived={isArchived} offline={!isOnline} onClose={handleCloseSheets}
             onAddExpense={() => handleOpenAddExpense()} onEditExpense={handleOpenEditExpense} />
         ) : null}
       </LazySheet>
-      <LazySheet open={maintenanceSheet?.kind === "inspections"} title={maintenanceSheet?.kind === "inspections" && maintenanceSheet.draft ? "Новый шаблон" : "Осмотры"} onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "inspections"} title={maintenanceSheet?.kind === "inspections" && maintenanceSheet.draft ? t("MaintenanceSheets.newTemplate") : t("MaintenanceSheets.inspections")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "inspections" ? (
           <InspectionsSheet draft={maintenanceSheet.draft} onClose={handleCloseSheets} onSaved={handleMaintenanceSaved} />
         ) : null}
       </LazySheet>
-      <LazySheet open={maintenanceSheet?.kind === "symptoms"} title="Симптомы" onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "symptoms"} title={t("MaintenanceSheets.symptoms")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "symptoms" ? (
           <SymptomsSheet
             bmw={bmw}
@@ -139,7 +140,7 @@ export function MaintenanceSheets({
           />
         ) : null}
       </LazySheet>
-      <LazySheet open={maintenanceSheet?.kind === "addSupply"} title="Новый расходник" onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "addSupply"} title={t("MaintenanceSheets.newSupply")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "addSupply" ? (
           <SupplySheet
             key={maintenanceSheet.idempotencyKey}
@@ -149,7 +150,7 @@ export function MaintenanceSheets({
           />
         ) : null}
       </LazySheet>
-      <LazySheet open={maintenanceSheet?.kind === "issue"} title={maintenanceSheet?.kind === "issue" && maintenanceSheet.issue ? "Проблема" : "Новая проблема"} onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "issue"} title={maintenanceSheet?.kind === "issue" && maintenanceSheet.issue ? t("MaintenanceSheets.issue") : t("MaintenanceSheets.newIssue")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "issue" ? (
           <IssueSheet
             bmw={bmw}
@@ -163,7 +164,7 @@ export function MaintenanceSheets({
           />
         ) : null}
       </LazySheet>
-      <LazySheet open={maintenanceSheet?.kind === "work"} title={maintenanceSheet?.kind === "work" && maintenanceSheet.target.kind === "issue" ? "Закрыть проблему" : "Отметить работу"} onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "work"} title={maintenanceSheet?.kind === "work" && maintenanceSheet.target.kind === "issue" ? t("MaintenanceSheets.closeIssue") : t("MaintenanceSheets.recordWork")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "work" ? (
           <CompleteWorkSheet
             key={maintenanceSheet.idempotencyKey}
@@ -176,7 +177,7 @@ export function MaintenanceSheets({
           />
         ) : null}
       </LazySheet>
-      <LazySheet open={maintenanceSheet?.kind === "postpone"} title="Отложить дело" onClose={handleCloseSheets}>
+      <LazySheet open={maintenanceSheet?.kind === "postpone"} title={t("MaintenanceSheets.postponeTask")} onClose={handleCloseSheets}>
         {maintenanceSheet?.kind === "postpone" ? (
           <PostponeSheet
             key={maintenanceSheet.item.id}

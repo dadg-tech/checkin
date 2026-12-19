@@ -1,9 +1,10 @@
+import { t } from "./i18n.ts";
 import { unzipSync } from "fflate";
 import { parseBankTable } from "./bank-table.ts";
 import type { BankStatement } from "./bank-types.ts";
 
-const badFile = "Не удалось открыть файл Excel. Проверьте формат таблицы.";
-const oversized = "Слишком большая таблица Excel. Выберите период покороче.";
+const badFile = t("bank-xlsx.couldNotOpenExcelFileCheckTheSpreadsheet");
+const oversized = t("bank-xlsx.spreadsheetTooLargeSelectAShorterPeriod");
 
 function workbook(data: Uint8Array) {
   if (data.byteLength > 10 * 1024 * 1024) throw new Error(oversized);
@@ -46,7 +47,7 @@ function column(address: string): number {
 
 function* sheetRows(sheet: Document, shared: string[]): Generator<string[]> {
   if (sheet.getElementsByTagNameNS("*", "f").length) {
-    throw new Error("В файле есть формулы. Скачайте исходную историю операций без изменений.");
+    throw new Error(t("bank-xlsx.fileContainsFormulasDownloadTheOriginalTransactionHistory"));
   }
   const rows = sheet.getElementsByTagNameNS("*", "row");
   if (rows.length > 20_100) throw new Error(oversized);
@@ -80,7 +81,7 @@ export function* spreadsheetTables(data: Uint8Array): Generator<string[][]> {
   if (files["xl/workbook.xml"]) {
     const props = xml(files["xl/workbook.xml"]).getElementsByTagNameNS("*", "workbookPr")[0];
     if (/^(?:true|1)$/.test(props?.getAttribute("date1904") ?? "")) {
-      throw new Error("В этой таблице нестандартный формат дат. Используйте систему дат 1900 года.");
+      throw new Error(t("bank-xlsx.unsupportedSpreadsheetDateFormatUseThe1900Date"));
     }
   }
   const strings = files["xl/sharedStrings.xml"];
@@ -99,9 +100,9 @@ export async function parseBankXlsx(data: Uint8Array): Promise<BankStatement> {
   for (const table of spreadsheetTables(data)) {
     if (!table.some((row) => row.some((cell) =>
       /дата\s+(?:и\s+время\s+)?(?:операции|совершения операции|транзакции)/i.test(cell)))) continue;
-    if (statement) throw new Error("В книге несколько выписок. Загрузите историю одного счёта.");
+    if (statement) throw new Error(t("bank-xlsx.multipleStatementsInThisWorkbookUploadHistoryFor"));
     statement = parseBankTable(table, true);
   }
-  if (!statement) throw new Error("В Excel нет истории операций. Проверьте файл и выбранный период.");
+  if (!statement) throw new Error(t("bank-xlsx.noTransactionHistoryFoundCheckTheSpreadsheetAnd"));
   return statement;
 }

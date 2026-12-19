@@ -4,6 +4,8 @@ import type { Expense, ExpenseCategory, ExpenseTemplate, FuelCompletion } from "
 import type { PausedExpense } from "../../components/ExpenseSheet.tsx";
 import { useExpenseFeedback, type ReceiptUpload } from "../../components/ExpenseFeedback.ts";
 import { getErrorMessage } from "../../lib/api.ts";
+import { useCarScope } from "../../lib/car-scope.ts";
+import { t } from "../../lib/i18n.ts";
 import { todayIso } from "../../lib/date.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
@@ -15,6 +17,7 @@ import { voiceRecordsWord } from "../../lib/voice.ts";
 
 export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<typeof useExpenseJournal>) {
   const { readOnly } = useGarageAccess();
+  const { carId, currency } = useCarScope();
   const { expenseSheet, setExpenseSheet, sheetOpenerRef, rememberSheetOpener, handleCloseSheets } = sheets;
   const { month, setMonth, openTemplates, linkedExpenseId, setLinkedExpenseId, linkedExpenseQuery } = journal;
   const receiptPicker = useRef<HTMLInputElement>(null);
@@ -87,7 +90,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
       }
       const date = todayIso();
       const comment = template.comment || template.name;
-      const signature = JSON.stringify([template.id, date, amountKopecks, template.category, template.liters ?? null, comment]);
+      const signature = JSON.stringify([carId, currency, template.id, date, amountKopecks, template.category, template.liters ?? null, comment]);
       const idempotencyKey =
         quickSaveAttempt.current?.signature === signature
           ? quickSaveAttempt.current.key
@@ -98,6 +101,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
       try {
         const saved = await createExpenseMutation.mutateAsync({
           body: {
+            ledgerCurrency: currency,
             category: template.category,
             amountKopecks,
             date,
@@ -114,14 +118,14 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
         showToast({
           success: true,
           message: `${template.name} · ${formatKopecks(saved.amountKopecks)}`,
-          actionLabel: "Отменить",
+          actionLabel: t("useExpenseForms.undo"),
           onAction: () => {
             showToast(null);
             void deleteExpenseMutation
               .mutateAsync(saved.id)
               .then(() => {
                 if (quickToastSeq.current === toastSeq) {
-                  showToast({ message: "Запись отменена" });
+                  showToast({ message: t("useExpenseForms.entryUndone") });
                 }
               })
               .catch((err) => {
@@ -139,7 +143,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
       }
     },
     [
-      createExpenseMutation, deleteExpenseMutation, handleSelectTemplate,
+      carId, currency, createExpenseMutation, deleteExpenseMutation, handleSelectTemplate,
       pendingQuickTemplateId, readOnly, setMonth, showToast,
     ],
   );
@@ -173,7 +177,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
     const first = items[0];
     if (!first) return;
     setMonth(first.date.slice(0, 7));
-    confirm(first, true, `Записано ${items.length} ${voiceRecordsWord(items.length)} · ${formatKopecks(totalKopecks)}`);
+    confirm(first, true, `${t("useExpenseForms.saved")} ${items.length} ${voiceRecordsWord(items.length)} · ${formatKopecks(totalKopecks)}`);
   }
 
   const handleExpenseDeleted = useCallback(
@@ -182,13 +186,15 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
       setExpenseSheet(null);
       showToast(
         {
-          message: "Запись удалена",
-          actionLabel: "Отменить",
+          message: t("useExpenseForms.entryDeleted"),
+          actionLabel: t("useExpenseForms.undo"),
           onAction: () => {
             showToast(null);
             void createExpenseMutation
               .mutateAsync({
                 body: {
+                  ledgerCurrency: deleted.ledgerCurrency ?? currency,
+                  exchange: deleted.exchange,
                   category: deleted.category,
                   amountKopecks: deleted.amountKopecks,
                   date: deleted.date,
@@ -210,7 +216,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
                 idempotencyKey: generateIdempotencyKey(),
               })
               .then(() => {
-                showToast({ message: "Запись восстановлена" });
+                showToast({ message: t("useExpenseForms.entryRestored") });
               })
               .catch((err) => {
                 showToast({ message: getErrorMessage(err) }, 3600);
@@ -220,7 +226,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
         6000,
       );
     },
-    [createExpenseMutation, forgetExpense, showToast, setExpenseSheet],
+    [currency, createExpenseMutation, forgetExpense, showToast, setExpenseSheet],
   );
 
   return {

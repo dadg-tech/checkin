@@ -1,4 +1,5 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { garageAnswer, type AssistantReads } from "./assistant.ts";
 
@@ -165,4 +166,90 @@ test("гарантии, артикул и аудит вставленной см
   assert.match(normalize(estimate.text), /Разница 1 000 ₽/);
   assert.doesNotMatch(estimate.text, /секрет|Личное/);
   assert.equal((await garageAnswer("Обсудить смету", api, today, signal, estimate.text)).text, estimate.text);
+});
+
+test("English searches and generated workshop copy preserve original record text", () => {
+  execFileSync(process.execPath, ["--input-type=module", "--eval", `
+    import assert from "node:assert/strict";
+    Object.defineProperty(globalThis, "localStorage", { value: {
+      getItem: key => key === "checkin.language" ? "en" : null,
+    } });
+    const { garageAnswer } = await import("./assistant.ts");
+    const { checkEstimate, formatEstimateReview } = await import("./estimate.ts");
+    const { formatAdvisorMessage } = await import("./advisor-message.ts");
+    const { buildPickupSummary, pickupSafetyChecks } = await import("./pickup-checklist.ts");
+    const { buildCheatSheetSections, emptyCarCheatSheet } = await import("./cheat-sheet.ts");
+    const { buildCheatSheetCardModel } = await import("./cheat-sheet-card.ts");
+    const { buildHistory } = await import("./car-history.ts");
+    const { buildMasterBrief } = await import("./master-brief.ts");
+    const { REDACTION_GUARANTEES } = await import("./resale-passport.ts");
+
+    const today = "2026-12-12";
+    const note = "Замена масла";
+    const work = { title: note, doneDate: "2026-12-02", odometerKm: 83004, amountKopecks: 230050 };
+    const api = {
+      getServiceBook: async () => ({ works: [work, { ...work, title: "Свечи" }] }),
+      getSummary: async (month, period) => {
+        assert.equal(month, "2026-11");
+        assert.equal(period, "month");
+        return { entryCount: 0, byCategory: [] };
+      },
+      getWarranties: async () => ({ items: [
+        { title: "АКБ", expired: false, endDate: "2027-01-01", endKm: null },
+        { title: "Рейка", expired: true, endDate: "2026-11-01", endKm: null },
+      ] }),
+      getParts: async () => ({ items: [{ name: "АКБ", sku: "AB-123", doneDate: today }] }),
+      getMaintenance: async () => ({ odometerKm: 85000, items: [
+        { title: note, dueOdometerKm: 90000 },
+        { title: "Свечи", dueOdometerKm: 110000 },
+      ] }),
+    };
+    const ask = question => garageAnswer(question, api, today, new AbortController().signal, undefined, false);
+    const history = await ask("When did I last change the oil?");
+    assert.equal(history.source, "Service history");
+    assert.ok(history.text.startsWith(note));
+    assert.ok(!history.text.includes("Свечи"));
+    assert.equal((await ask("How much did I spend last month?")).source, "Expenses · November 2026");
+    const plan = await ask("What is due by 100,000 km?");
+    assert.match(plan.source, /^Next items due by /);
+    assert.ok(plan.text.includes(note));
+    assert.ok(!plan.text.includes("Свечи"));
+
+    assert.match((await ask("Any active battery warranties?")).text, /^АКБ — active/);
+    assert.match((await ask("SKU:AB-123")).text, /^АКБ · AB-123/);
+    const estimate = await ask("Check this estimate\\nЗамена масла 2300 RUB\\nTotal 2300 RUB");
+    assert.equal(estimate.estimateText, "Замена масла 2300 RUB\\nTotal 2300 RUB");
+    assert.match(estimate.text, /The totals match/);
+
+    const review = checkEstimate([
+      "Work order 2700", "Передний левый brake rotor 2 pcs x 1,250.50 RUB",
+      "Shop supplies 1,500 RUB", "Discount -100 RUB", "Grand total 3,901 RUB",
+    ].join("\\n"), [], [], today);
+    assert.deepEqual(review.rows.map(row => [row.name, row.amountKopecks]), [
+      ["Передний левый brake rotor", 250100], ["Shop supplies", 150000], ["Discount", -10000],
+    ]);
+    assert.equal(review.quotedKopecks, 390100);
+    assert.match(formatEstimateReview(review), /The totals match/);
+    assert.match(formatEstimateReview(review), /Which consumables are included/);
+    assert.match(formatAdvisorMessage({ car: { name: "Волга" }, review, today }), /Волга[\\s\\S]*Requested work:[\\s\\S]*Передний левый brake rotor/);
+
+    const summary = buildPickupSummary([{ label: pickupSafetyChecks[0].label, checked: false }, { label: note, checked: false }]);
+    assert.equal(summary.noteText, "Items to check at workshop pickup\\n• Fluid levels checked\\n• " + note);
+    const sheet = emptyCarCheatSheet();
+    sheet.fluids.engineOil = "Масло 5W-30";
+    assert.equal(buildCheatSheetSections(sheet)[0].title, "At the fuel station");
+    const card = buildCheatSheetCardModel({ carName: "Волга", sheet, context: {
+      plate: "", engine: "", vin: "", activeTireSeason: "", activeTireSize: "",
+    } });
+    assert.deepEqual(card.groups[0].entries, [{ label: "Engine oil", value: "Масло 5W-30" }]);
+    const entries = buildHistory({ expenses: [], serviceLogs: [], readings: [], changeovers: [], inspections: [], issues: [
+      { id: 1, reportedDate: today, title: note, status: "resolved" },
+    ] });
+    assert.equal(entries[0].title, note);
+    assert.equal(entries[0].label, "Resolved issue");
+    assert.match(buildMasterBrief({ carName: "Волга", symptoms: [{ note, date: today, odometerKm: null }],
+      recurrences: [], parts: [{ name: "Стойка", side: "left", axle: "front" }],
+    }), /Concerns \\/ symptoms:[\\s\\S]*Замена масла[\\s\\S]*Стойка · front axle · left/);
+    assert.equal(REDACTION_GUARANTEES[0].title, "Prices");
+  `], { cwd: new URL(".", import.meta.url) });
 });

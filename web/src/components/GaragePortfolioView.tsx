@@ -1,14 +1,16 @@
+import { distanceFactor } from "../lib/regional.ts";
+import { distanceLabel } from "../lib/money.ts";
 import "./GaragePortfolioView.css";
 import { useMemo, useState } from "react";
 import type {
   CarOption,
-  GarageCalendarSource,
   GarageCohortMode,
   GarageRoleFilter,
   GarageSparklinePoint,
 } from "@shared/types";
 import { currentMonthIso, formatDateRu, formatMonthRu, shiftMonth } from "../lib/date.ts";
-import { formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
+import { formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
 import { useGarageOverviewQuery } from "../lib/queries.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import {
@@ -18,6 +20,7 @@ import {
   computeSharedSparklineMax,
   computeSubsetRatioOfSums,
   incompleteKindLabel,
+  sharedPortfolioCurrency,
 } from "../lib/garage-overview.ts";
 
 interface GaragePortfolioViewProps {
@@ -27,22 +30,30 @@ interface GaragePortfolioViewProps {
   onSelectCar: (carId: number) => void;
 }
 
-function SharedScaleSparkline({
+function currencyFormatter(currency: string) {
+  return (value: number, options?: { alwaysShowKopecks?: boolean }) =>
+    formatWrappableKopecks(value, { ...options, currency });
+}
+
+function PortfolioSparkline({
   points,
   sharedMax,
   label,
+  currency,
 }: {
   points: GarageSparklinePoint[];
   sharedMax: number;
   label: string;
+  currency: string;
 }) {
+  const money = currencyFormatter(currency);
   const width = 128;
   const height = 34;
   const padY = 3;
   const innerH = height - padY * 2;
   if (!points.length || sharedMax <= 0) {
     return (
-      <div className="gp-spark-empty" aria-label={`${label}: нет данных`}>
+      <div className="gp-spark-empty" aria-label={`${label}: ${t("GaragePortfolioView.noData")}`}>
         —
       </div>
     );
@@ -57,7 +68,7 @@ function SharedScaleSparkline({
       width={width}
       height={height}
       role="img"
-      aria-label={`${label}, шкала до ${money(sharedMax)}`}
+      aria-label={`${label}, ${t("GaragePortfolioView.scaleUpTo")} ${money(sharedMax)}`}
     >
       <line x1={0} y1={height - 1} x2={width} y2={height - 1} className="gp-spark-axis" />
       {points.map((pt, idx) => {
@@ -105,8 +116,20 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
     return data.comparison.cars.filter((car) => !excludedCarIds.has(car.carId));
   }, [data, excludedCarIds]);
 
-  const subsetTotals = useMemo(() => computeSubsetRatioOfSums(comparedCars), [comparedCars]);
-  const sharedSparkMax = useMemo(() => computeSharedSparklineMax(comparedCars), [comparedCars]);
+  const carCurrencies = useMemo(() => new Map(cars.map((car) => [car.id, car.currency ?? "RUB"])), [cars]);
+  const currencyForCar = (carId: number) =>
+    data?.currenciesByCarId?.[carId] ?? carCurrencies.get(carId) ?? "RUB";
+  const portfolioCurrency = sharedPortfolioCurrency(data?.portfolio.cars ?? [], currencyForCar);
+  const comparisonCurrency = sharedPortfolioCurrency(comparedCars, currencyForCar);
+  const subsetTotals = comparisonCurrency === null ? null : computeSubsetRatioOfSums(comparedCars);
+  const sharedSparkMax = comparisonCurrency === null ? null : computeSharedSparklineMax(comparedCars);
+  const accrual = data?.portfolio.accrual;
+  const sinkingFund = data?.portfolio.sinkingFund;
+  const cashTotal = data?.portfolio.cashTotalKopecks;
+  const portfolioMoney = currencyFormatter(portfolioCurrency ?? "RUB");
+  const comparisonMoney = currencyFormatter(comparisonCurrency ?? "RUB");
+  const perMonth = t("GaragePortfolioView.mo");
+  const perKm = distanceLabel(t("GaragePortfolioView.km"));
   const nominalSpan = useMemo(() => computeNominalSpan(comparedCars), [comparedCars]);
 
   const filteredEvents = useMemo(() => {
@@ -125,7 +148,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
         next.delete(carId);
       } else {
         // Keep at least one car selected.
-        if (data && data.comparison.cars.length - next.size <= 1) return prev;
+        if (data && data.comparison.cars.filter((car) => !prev.has(car.carId)).length <= 1) return prev;
         next.add(carId);
       }
       return next;
@@ -138,18 +161,18 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
   }
 
   return (
-    <main className="gp-page" aria-label="Весь гараж">
+    <main className="gp-page" aria-label={t("GaragePortfolioView.entireGarage")}>
       <header className="gp-header">
         <div className="gp-header-top">
           <button type="button" className="gp-back-btn" onClick={onBack}>
-            ← К машине
+            {t("GaragePortfolioView.backToCar")}
           </button>
-          <div className="gp-month-nav" aria-label="Выбор месяца">
+          <div className="gp-month-nav" aria-label={t("GaragePortfolioView.selectMonth")}>
             <button
               type="button"
               className="gp-month-btn"
               onClick={() => handleStepMonth(-1)}
-              aria-label="Предыдущий месяц"
+              aria-label={t("GaragePortfolioView.previousMonth")}
             >
               ‹
             </button>
@@ -159,7 +182,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
               className="gp-month-btn"
               onClick={() => handleStepMonth(1)}
               disabled={month >= maxMonth}
-              aria-label="Следующий месяц"
+              aria-label={t("GaragePortfolioView.nextMonth")}
             >
               ›
             </button>
@@ -168,18 +191,18 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
 
         <div className="gp-title-row">
           <div>
-            <h1 className="gp-title">Весь гараж</h1>
+            <h1 className="gp-title">{t("GaragePortfolioView.entireGarage")}</h1>
             <p className="gp-subtitle">
-              Портфельный свод, единый календарь обслуживания и TCO-бенчмаркинг
+              {t("GaragePortfolioView.portfolioSummaryMaintenanceCalendarAndOwnershipCostComparison")}
             </p>
           </div>
 
-          <div className="mini-seg gp-role-seg" role="group" aria-label="Фильтр доступа машин">
+          <div className="mini-seg gp-role-seg" role="group" aria-label={t("GaragePortfolioView.filterCarsByAccess")}>
             {(
               [
-                { id: "all", label: "Все" },
-                { id: "owner", label: "Мои" },
-                { id: "editor", label: "Семейные" },
+                { id: "all", label: t("GaragePortfolioView.all") },
+                { id: "owner", label: t("GaragePortfolioView.mine") },
+                { id: "editor", label: t("GaragePortfolioView.familyCars") },
               ] as const
             ).map((opt) => (
               <button
@@ -198,13 +221,13 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
 
       {query.isLoading ? (
         <div className="gp-status-card" role="status" aria-busy="true">
-          Собираем портфельный свод по всем машинам…
+          {t("GaragePortfolioView.loadingTheGarageOverview")}
         </div>
       ) : query.isError ? (
         <div className="gp-status-card gp-error" role="alert">
-          <p>Не удалось загрузить свод гаража: {getErrorMessage(query.error)}</p>
+          <p>{t("GaragePortfolioView.couldNotLoadTheGarageOverview")} {getErrorMessage(query.error)}</p>
           <button type="button" className="empty-cta" onClick={() => void query.refetch()}>
-            Повторить
+            {t("GaragePortfolioView.retry")}
           </button>
         </div>
       ) : data ? (
@@ -214,147 +237,155 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             <div className="gp-card-head">
               <div>
                 <h2 id="gp-portfolio-heading" className="gp-card-title">
-                  Портфельный свод месяца
+                  {t("GaragePortfolioView.monthlyPortfolioSummary")}
                 </h2>
-                <p className="gp-card-sub">{formatMonthRu(data.portfolio.month)} · только активные авто</p>
+                <p className="gp-card-sub">{formatMonthRu(data.portfolio.month)} · {t("GaragePortfolioView.activeCarsOnly")}</p>
               </div>
-              <div className="mini-seg" role="group" aria-label="Метод учёта">
+              <div className="mini-seg" role="group" aria-label={t("GaragePortfolioView.accountingBasis")}>
                 <button
                   type="button"
                   aria-pressed={basis === "cash"}
                   onClick={() => setBasis("cash")}
                 >
-                  Cash Basis
+                  {t("GaragePortfolioView.cashBasis")}
                 </button>
                 <button
                   type="button"
                   aria-pressed={basis === "accrual"}
                   onClick={() => setBasis("accrual")}
                 >
-                  Accrual Basis
+                  {t("GaragePortfolioView.accrualBasis")}
                 </button>
               </div>
             </div>
 
-            <div className="gp-kpi-grid tnum">
-              <div className="gp-kpi-box">
-                <div className="gp-kpi-label">
-                  {basis === "cash" ? "Фактический отток за месяц" : "Начисленный run-rate (OwnershipCost)"}
-                </div>
-                <div className="gp-kpi-value">
-                  {basis === "cash"
-                    ? money(data.portfolio.cashTotalKopecks)
-                    : money(
-                        includeMarket && data.portfolio.accrual.marketKopecks !== null
-                          ? data.portfolio.accrual.totalWithMarketKopecks
-                          : data.portfolio.accrual.totalKopecks,
+            {portfolioCurrency !== null && cashTotal != null && accrual && sinkingFund ? (
+              <div className="gp-kpi-grid tnum">
+                <div className="gp-kpi-box">
+                  <div className="gp-kpi-label">
+                    {basis === "cash" ? t("GaragePortfolioView.cashOutflowForTheMonth") : t("GaragePortfolioView.accruedOwnershipCost")}
+                  </div>
+                  <div className="gp-kpi-value">
+                    {basis === "cash"
+                      ? portfolioMoney(cashTotal)
+                      : portfolioMoney(
+                          includeMarket && accrual.marketKopecks !== null
+                            ? accrual.totalWithMarketKopecks
+                            : accrual.totalKopecks,
+                        )}
+                  </div>
+                  {basis === "accrual" ? (
+                    <div className="gp-kpi-breakdown">
+                      <span>{t("GaragePortfolioView.fuelAndWashes")} {portfolioMoney(accrual.fuelWashKopecks)}</span>
+                      <span>{t("GaragePortfolioView.service")} {portfolioMoney(accrual.serviceKopecks)}</span>
+                      <span>{t("GaragePortfolioView.insurance")} {portfolioMoney(accrual.insuranceKopecks)}</span>
+                      <span>{t("GaragePortfolioView.tires")} {portfolioMoney(accrual.tiresKopecks)}</span>
+                      {accrual.otherKopecks !== 0 && (
+                        <span>{t("GaragePortfolioView.other")} {portfolioMoney(accrual.otherKopecks)}</span>
                       )}
-                </div>
-                {basis === "accrual" ? (
-                  <div className="gp-kpi-breakdown">
-                    <span>Топливо/мойки: {money(data.portfolio.accrual.fuelWashKopecks)}</span>
-                    <span>ТО: {money(data.portfolio.accrual.serviceKopecks)}</span>
-                    <span>Страховка: {money(data.portfolio.accrual.insuranceKopecks)}</span>
-                    <span>Шины: {money(data.portfolio.accrual.tiresKopecks)}</span>
-                    {data.portfolio.accrual.otherKopecks !== 0 && (
-                      <span>Прочее: {money(data.portfolio.accrual.otherKopecks)}</span>
-                    )}
-                    {data.portfolio.accrual.marketKopecks !== null && (
-                      <label className="gp-inline-check">
-                        <input
-                          type="checkbox"
-                          checked={includeMarket}
-                          onChange={(e) => setIncludeMarket(e.target.checked)}
-                        />
-                        <span>Амортизация: {money(data.portfolio.accrual.marketKopecks)}</span>
-                      </label>
-                    )}
-                  </div>
-                ) : (
-                  <div className="gp-kpi-breakdown">
-                    <span>Кассовые платежи и возвраты за {formatMonthRu(data.portfolio.month).toLowerCase()}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="gp-kpi-box gp-kpi-sinking">
-                <div className="gp-kpi-label">Sinking Fund · резерв на 3 месяца</div>
-                <div className="gp-kpi-value">
-                  {money(data.portfolio.sinkingFund.monthlyReserveKopecks)}
-                  <span className="gp-kpi-unit">/мес</span>
-                </div>
-                <div className="gp-kpi-breakdown">
-                  <span>Всего за 3 мес.: {money(data.portfolio.sinkingFund.total3mKopecks)}</span>
-                  <span>ТО: {money(data.portfolio.sinkingFund.maintenance3mKopecks)}</span>
-                  <span>Полисы: {money(data.portfolio.sinkingFund.insurance3mKopecks)}</span>
-                  {data.portfolio.sinkingFund.unknownCount > 0 && (
-                    <span className="gp-warn-text">
-                      Без оценки суммы: {data.portfolio.sinkingFund.unknownCount} поз.
-                    </span>
+                      {accrual.marketKopecks !== null && (
+                        <label className="gp-inline-check">
+                          <input
+                            type="checkbox"
+                            checked={includeMarket}
+                            onChange={(e) => setIncludeMarket(e.target.checked)}
+                          />
+                          <span>{t("GaragePortfolioView.depreciation")} {portfolioMoney(accrual.marketKopecks)}</span>
+                        </label>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="gp-kpi-breakdown">
+                      <span>{t("GaragePortfolioView.paymentsAndRefundsFor")} {formatMonthRu(data.portfolio.month)}</span>
+                    </div>
                   )}
                 </div>
-              </div>
-            </div>
 
-            {/* Coverage Envelope */}
-            <div className="gp-coverage" aria-label="Coverage Envelope">
-              <span className="gp-coverage-title">Coverage Envelope:</span>
+                <div className="gp-kpi-box gp-kpi-sinking">
+                  <div className="gp-kpi-label">{t("GaragePortfolioView.threeMonthReserve")}</div>
+                  <div className="gp-kpi-value">
+                    {portfolioMoney(sinkingFund.monthlyReserveKopecks)}
+                    <span className="gp-kpi-unit">{perMonth}</span>
+                  </div>
+                  <div className="gp-kpi-breakdown">
+                    <span>{t("GaragePortfolioView.threeMonthTotal")} {portfolioMoney(sinkingFund.total3mKopecks)}</span>
+                    <span>{t("GaragePortfolioView.service")} {portfolioMoney(sinkingFund.maintenance3mKopecks)}</span>
+                    <span>{t("GaragePortfolioView.policies")} {portfolioMoney(sinkingFund.insurance3mKopecks)}</span>
+                    {sinkingFund.unknownCount > 0 && (
+                      <span className="gp-warn-text">
+                        {t("GaragePortfolioView.amountUnknown")} {sinkingFund.unknownCount}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="gp-empty-note">
+                {t("GaragePortfolioView.amountsAreShownPerCarInItsLedger")}
+              </p>
+            )}
+
+            <div className="gp-coverage" aria-label={t("GaragePortfolioView.coverage")}>
+              <span className="gp-coverage-title">{t("GaragePortfolioView.coverage2")}</span>
               <span className="gp-pill tnum">
-                Активных в своде: {data.portfolio.coverage.activeCars} из {data.portfolio.coverage.totalAccessibleCars}
+                {t("GaragePortfolioView.activeCarsIncluded")} {data.portfolio.coverage.activeCars} {t("GaragePortfolioView.of")} {data.portfolio.coverage.totalAccessibleCars}
               </span>
               <span className="gp-pill tnum">
-                Accrual: {data.portfolio.coverage.accrualIncludedCars}/{data.portfolio.coverage.activeCars}
+                {t("GaragePortfolioView.accrual")} {data.portfolio.coverage.accrualIncludedCars}/{data.portfolio.coverage.activeCars}
               </span>
               <span className="gp-pill tnum">
-                Полный резерв: {data.portfolio.coverage.sinkingFundCompleteCars}/{data.portfolio.coverage.sinkingFundIncludedCars}
+                {t("GaragePortfolioView.completeReserves")} {data.portfolio.coverage.sinkingFundCompleteCars}/{data.portfolio.coverage.sinkingFundIncludedCars}
               </span>
               {data.portfolio.coverage.marketIncludedCars > 0 && (
                 <span className="gp-pill tnum">
-                  Рынок: {data.portfolio.coverage.marketIncludedCars}/{data.portfolio.coverage.activeCars}
+                  {t("GaragePortfolioView.market")} {data.portfolio.coverage.marketIncludedCars}/{data.portfolio.coverage.activeCars}
                 </span>
               )}
               {data.portfolio.coverage.excludedArchivedCars > 0 && (
                 <span className="gp-pill gp-pill-muted tnum">
-                  Архивных исключено: {data.portfolio.coverage.excludedArchivedCars}
+                  {t("GaragePortfolioView.archivedCarsExcluded")} {data.portfolio.coverage.excludedArchivedCars}
                 </span>
               )}
               {data.portfolio.coverage.missingOdometerCars > 0 && (
                 <span className="gp-pill gp-pill-warn tnum">
-                  Устаревший одометр: {data.portfolio.coverage.missingOdometerCars}
+                  {t("GaragePortfolioView.outdatedOdometer")} {data.portfolio.coverage.missingOdometerCars}
                 </span>
               )}
             </div>
 
             {data.portfolio.cars.length > 0 && (
-              <ul className="gp-car-rollup-list tnum" aria-label="Разбивка по активным машинам">
-                {data.portfolio.cars.map((car) => (
-                  <li key={car.carId} className="gp-car-rollup-row">
-                    <button
-                      type="button"
-                      className="gp-car-link"
-                      onClick={() => onSelectCar(car.carId)}
-                    >
-                      <strong>{car.carName}</strong>
-                      {car.accessRole === "editor" && <span className="gp-role-tag">Семейная</span>}
-                    </button>
-                    <div className="gp-car-rollup-nums">
-                      <span>
-                        {basis === "cash"
-                          ? money(car.cashKopecks)
-                          : car.accrualKopecks !== null
-                            ? money(
-                                includeMarket && car.marketKopecks !== null
-                                  ? car.accrualKopecks + car.marketKopecks
-                                  : car.accrualKopecks,
-                              )
-                            : "—"}
-                      </span>
-                      <span className="gp-muted">
-                        Резерв: {money(car.sinkingFundMonthlyKopecks)}/мес
-                      </span>
-                    </div>
-                  </li>
-                ))}
+              <ul className="gp-car-rollup-list tnum" aria-label={t("GaragePortfolioView.breakdownByActiveCar")}>
+                {data.portfolio.cars.map((car) => {
+                  const money = currencyFormatter(currencyForCar(car.carId));
+                  return (
+                    <li key={car.carId} className="gp-car-rollup-row">
+                      <button
+                        type="button"
+                        className="gp-car-link"
+                        onClick={() => onSelectCar(car.carId)}
+                      >
+                        <strong>{car.carName}</strong>
+                        {car.accessRole === "editor" && <span className="gp-role-tag">{t("GaragePortfolioView.familyCar")}</span>}
+                      </button>
+                      <div className="gp-car-rollup-nums">
+                        <span>
+                          {basis === "cash"
+                            ? money(car.cashKopecks)
+                            : car.accrualKopecks !== null
+                              ? money(
+                                  includeMarket && car.marketKopecks !== null
+                                    ? car.accrualKopecks + car.marketKopecks
+                                    : car.accrualKopecks,
+                                )
+                              : "—"}
+                        </span>
+                        <span className="gp-muted">
+                          {t("GaragePortfolioView.reserve")} {money(car.sinkingFundMonthlyKopecks)}{perMonth}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -364,19 +395,19 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             <div className="gp-card-head">
               <div>
                 <h2 id="gp-calendar-heading" className="gp-card-title">
-                  Единый календарь обслуживания
+                  {t("GaragePortfolioView.maintenanceCalendar")}
                 </h2>
                 <p className="gp-card-sub">
-                  Горизонт {formatDateRu(data.calendar.asOf, 0)} — {formatDateRu(data.calendar.until, 0)} · ТО, шины и полисы активных авто
+                  {t("GaragePortfolioView.from")} {formatDateRu(data.calendar.asOf, 0)} — {formatDateRu(data.calendar.until, 0)} · {t("GaragePortfolioView.serviceTiresAndPoliciesForActiveCars")}
                 </p>
               </div>
-              <div className="mini-seg" role="group" aria-label="Фильтр событий календаря">
+              <div className="mini-seg" role="group" aria-label={t("GaragePortfolioView.filterCalendarEvents")}>
                 {(
                   [
-                    { id: "all", label: "Все" },
-                    { id: "maintenance", label: "ТО" },
-                    { id: "tires", label: "Шины" },
-                    { id: "insurance", label: "Полисы" },
+                    { id: "all", label: t("GaragePortfolioView.all") },
+                    { id: "maintenance", label: t("GaragePortfolioView.service2") },
+                    { id: "tires", label: t("GaragePortfolioView.tires2") },
+                    { id: "insurance", label: t("GaragePortfolioView.policies2") },
                   ] as const
                 ).map((opt) => (
                   <button
@@ -392,7 +423,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             </div>
 
             {filteredEvents.length === 0 ? (
-              <p className="gp-empty-note">В ближайшие 3 месяца запланированных событий нет.</p>
+              <p className="gp-empty-note">{t("GaragePortfolioView.noEventsScheduledForTheNextThreeMonths")}</p>
             ) : (
               <ul className="gp-calendar-list tnum">
                 {filteredEvents.map((ev) => (
@@ -407,14 +438,14 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                           {ev.carName}
                         </button>
                         <span className="gp-badge" data-source={ev.source}>
-                          {calendarSourceLabel(ev.source as GarageCalendarSource)}
+                          {calendarSourceLabel(ev.source)}
                         </span>
                         <span className="gp-badge" data-trigger={ev.trigger}>
                           {ev.trigger === "overdue"
-                            ? "Просрочено"
+                            ? t("GaragePortfolioView.overdue")
                             : ev.trigger === "mileage"
-                              ? "По пробегу"
-                              : "По дате"}
+                              ? t("GaragePortfolioView.byMileage")
+                              : t("GaragePortfolioView.byDate")}
                         </span>
                       </div>
                       <div className="gp-cal-title">{ev.title}</div>
@@ -423,7 +454,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                     <div className="gp-cal-side">
                       <div className="gp-cal-date">{formatDateRu(ev.date, 0)}</div>
                       {ev.amountKopecks !== null ? (
-                        <div className="gp-cal-amount">{money(ev.amountKopecks)}</div>
+                        <div className="gp-cal-amount">{currencyFormatter(currencyForCar(ev.carId))(ev.amountKopecks)}</div>
                       ) : (
                         <div className="gp-cal-amount gp-muted">—</div>
                       )}
@@ -434,9 +465,9 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             )}
 
             {data.calendar.incomplete.length > 0 && (
-              <div className="gp-incomplete-box" aria-label="Позиции с неполными данными">
+              <div className="gp-incomplete-box" aria-label={t("GaragePortfolioView.itemsWithIncompleteData")}>
                 <h3 className="gp-incomplete-title">
-                  Неполные данные и устаревший одометр ({data.calendar.incomplete.length})
+                  {t("GaragePortfolioView.incompleteDataAndOutdatedOdometers")} ({data.calendar.incomplete.length})
                 </h3>
                 <ul className="gp-incomplete-list">
                   {data.calendar.incomplete.map((item, idx) => (
@@ -467,18 +498,18 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             <div className="gp-card-head">
               <div>
                 <h2 id="gp-tco-heading" className="gp-card-title">
-                  Сравнение машин · Lifecycle TCO
+                  {t("GaragePortfolioView.carComparisonLifecycleTCO")}
                 </h2>
                 <p className="gp-card-sub">
-                  Fixed (₽/мес) + Variable (₽/км), активные и архивные авто
+                  {distanceLabel(t("GaragePortfolioView.fixedCostsPerMonthAndVariableCostsPer"))}
                   {cohortMode === "equal_days" && data.comparison.cohortTargetDays
-                    ? ` · выровнено по первым ${data.comparison.cohortTargetDays} дн.`
+                    ? ` · ${t("GaragePortfolioView.first")} ${data.comparison.cohortTargetDays} ${t("GaragePortfolioView.days")}`
                     : cohortMode === "equal_km" && data.comparison.cohortTargetKm
-                      ? ` · выровнено по первым ${formatOdometerKm(data.comparison.cohortTargetKm)}`
+                      ? ` · ${t("GaragePortfolioView.first")} ${formatOdometerKm(data.comparison.cohortTargetKm)}`
                       : ""}
                 </p>
               </div>
-              <div className="mini-seg" role="group" aria-label="Выравнивание когорт">
+              <div className="mini-seg" role="group" aria-label={t("GaragePortfolioView.cohortAlignment")}>
                 {(["all", "equal_days", "equal_km", "month"] as const).map((mode) => (
                   <button
                     key={mode}
@@ -493,7 +524,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
             </div>
 
             <div className="gp-tco-controls">
-              <div className="gp-car-chips" role="group" aria-label="Машины в сравнении">
+              <div className="gp-car-chips" role="group" aria-label={t("GaragePortfolioView.carsInComparison")}>
                 {data.comparison.cars.map((car) => {
                   const selected = !excludedCarIds.has(car.carId);
                   return (
@@ -505,7 +536,7 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                       onClick={() => toggleCarInComparison(car.carId)}
                     >
                       <span>{car.carName}</span>
-                      {car.archivedAt && <span className="gp-chip-tag">Архив</span>}
+                      {car.archivedAt && <span className="gp-chip-tag">{t("GaragePortfolioView.archived")}</span>}
                     </button>
                   );
                 })}
@@ -517,36 +548,45 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                   checked={includeMarket}
                   onChange={(e) => setIncludeMarket(e.target.checked)}
                 />
-                <span>Включать амортизацию (marketCost) в Fixed</span>
+                <span>{t("GaragePortfolioView.includeDepreciationInFixedCosts")}</span>
               </label>
             </div>
 
             {nominalSpan.nominalWarning && nominalSpan.minYear && nominalSpan.maxYear && (
               <div className="gp-nominal-banner" role="note">
-                <strong>Nominal vs. Real ({nominalSpan.minYear}–{nominalSpan.maxYear}):</strong> суммы показаны в
-                номинальных рублях лет владения без поправки на инфляцию. Для честного сопоставления разных поколений
-                учитывайте изменение уровня цен.
+                <strong>{t("GaragePortfolioView.nominalPrices")} ({nominalSpan.minYear}–{nominalSpan.maxYear})</strong>
+                {" "}{t("GaragePortfolioView.amountsAreShownWithoutAnInflationAdjustment")}
               </div>
+            )}
+
+            {comparisonCurrency === null && (
+              <p className="gp-empty-note">
+                {t("GaragePortfolioView.selectCarsWithTheSameCurrencyToSee")}
+              </p>
             )}
 
             <div className="gp-table-wrap">
               <table className="gp-tco-table tnum">
                 <thead>
                   <tr>
-                    <th>Автомобиль</th>
-                    <th>Fixed (₽/мес)</th>
-                    <th>Variable (₽/км)</th>
-                    <th>Итого TCO</th>
+                    <th>{t("GaragePortfolioView.car")}</th>
+                    <th>{t("GaragePortfolioView.fixedMo")}</th>
+                    <th>{distanceLabel(t("GaragePortfolioView.variableKm"))}</th>
+                    <th>{t("GaragePortfolioView.totalTCO")}</th>
                     <th>
-                      Динамика
+                      {t("GaragePortfolioView.spendingTrend")}
                       <span className="gp-th-sub">
-                        единая шкала до {sharedSparkMax > 0 ? money(sharedSparkMax) : "—"}
+                        {sharedSparkMax === null
+                          ? t("GaragePortfolioView.scalePerCar")
+                          : `${t("GaragePortfolioView.sharedScaleUpTo")} ${sharedSparkMax > 0 ? comparisonMoney(sharedSparkMax) : "—"}`}
                       </span>
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   {comparedCars.map((car) => {
+                    const currency = currencyForCar(car.carId);
+                    const money = currencyFormatter(currency);
                     const fixedMo = includeMarket
                       ? car.fixedPerMonthWithMarketKopecks
                       : car.fixedPerMonthKopecks;
@@ -571,61 +611,62 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                               {car.rightCensored ? (
                                 <span
                                   className="gp-badge gp-badge-censored"
-                                  title="Владение продолжается: будущие крупные ремонты и цена продажи ещё не реализованы (Right-Censoring)"
+                                  title={t("GaragePortfolioView.ownershipIsOngoingFutureMajorRepairsAndResale")}
                                 >
-                                  Активна · неполный цикл
+                                  {t("GaragePortfolioView.activeOwnershipOngoing")}
                                 </span>
                               ) : (
-                                <span className="gp-badge gp-badge-archived">Архив · завершён</span>
+                                <span className="gp-badge gp-badge-archived">{t("GaragePortfolioView.archivedOwnershipEnded")}</span>
                               )}
                               <span className="gp-badge gp-badge-nominal">
-                                {car.yearSpanLabel} · Ном. ₽
+                                {car.yearSpanLabel} · {t("GaragePortfolioView.nominal")} {currency}
                               </span>
                               {car.cohortIncomplete && (
-                                <span className="gp-badge gp-badge-warn">Когорта неполная</span>
+                                <span className="gp-badge gp-badge-warn">{t("GaragePortfolioView.incompleteCohort")}</span>
                               )}
                             </div>
                             <div className="gp-tco-meta">
-                              {car.days > 0 ? `${car.days} дн.` : "Нет данных"}
+                              {car.days > 0 ? `${car.days} ${t("GaragePortfolioView.days")}` : t("GaragePortfolioView.noData2")}
                               {car.distanceKm != null && ` · ${formatOdometerKm(car.distanceKm)}`}
                             </div>
                           </div>
                         </td>
                         <td>
                           <div className="gp-cell-primary">
-                            {fixedMo != null ? `${money(fixedMo)}/мес` : "—"}
+                            {fixedMo != null ? `${money(fixedMo)}${perMonth}` : "—"}
                           </div>
                           <div className="gp-cell-sub">
-                            Страх.: {money(car.fixedInsuranceKopecks)}
+                            {t("GaragePortfolioView.insurance2")} {money(car.fixedInsuranceKopecks)}
                             {car.marketAvailable && car.fixedMarketKopecks != null
-                              ? ` · Рынок: ${money(car.fixedMarketKopecks)}`
+                              ? ` · ${t("GaragePortfolioView.market2")}: ${money(car.fixedMarketKopecks)}`
                               : ""}
                           </div>
                         </td>
                         <td>
                           <div className="gp-cell-primary">
                             {car.variablePerKmKopecks != null
-                              ? `${money(car.variablePerKmKopecks, { alwaysShowKopecks: true })}/км`
+                              ? `${money(Math.round(car.variablePerKmKopecks * distanceFactor), { alwaysShowKopecks: true })}${perKm}`
                               : "—"}
                           </div>
                           <div className="gp-cell-sub">
-                            Всего: {money(car.variableTotalKopecks)}
+                            {t("GaragePortfolioView.total")} {money(car.variableTotalKopecks)}
                           </div>
                         </td>
                         <td>
                           <div className="gp-cell-primary">
-                            {totalMo != null ? `${money(totalMo)}/мес` : "—"}
+                            {totalMo != null ? `${money(totalMo)}${perMonth}` : "—"}
                           </div>
                           <div className="gp-cell-sub">
                             {totalKm != null
-                              ? `${money(totalKm, { alwaysShowKopecks: true })}/км`
-                              : "нет пробега"}
+                              ? `${money(Math.round(totalKm * distanceFactor), { alwaysShowKopecks: true })}${perKm}`
+                              : t("GaragePortfolioView.noMileage")}
                           </div>
                         </td>
                         <td>
-                          <SharedScaleSparkline
+                          <PortfolioSparkline
                             points={car.sparkline}
-                            sharedMax={sharedSparkMax}
+                            sharedMax={sharedSparkMax ?? computeSharedSparklineMax([car])}
+                            currency={currency}
                             label={car.carName}
                           />
                         </td>
@@ -633,72 +674,74 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                     );
                   })}
                 </tbody>
-                <tfoot>
-                  <tr className="gp-tco-total-row">
-                    <td>
-                      <strong>Портфельный итог</strong>
-                      <div className="gp-tco-meta">
-                        Ratio-of-Sums ({subsetTotals.includedCars} авто · {subsetTotals.totalDays} дн.
-                        {subsetTotals.totalDistanceKm > 0
-                          ? ` · ${formatOdometerKm(subsetTotals.totalDistanceKm)}`
-                          : ""}
-                        )
-                      </div>
-                    </td>
-                    <td>
-                      <div className="gp-cell-primary">
-                        {(includeMarket
-                          ? subsetTotals.fixedPerMonthWithMarketKopecks
-                          : subsetTotals.fixedPerMonthKopecks) != null
-                          ? `${money(
-                              (includeMarket
-                                ? subsetTotals.fixedPerMonthWithMarketKopecks
-                                : subsetTotals.fixedPerMonthKopecks)!,
-                            )}/мес`
-                          : "—"}
-                      </div>
-                      <div className="gp-cell-sub">Σ Fixed / Σ дней</div>
-                    </td>
-                    <td>
-                      <div className="gp-cell-primary">
-                        {subsetTotals.variablePerKmKopecks != null
-                          ? `${money(subsetTotals.variablePerKmKopecks, { alwaysShowKopecks: true })}/км`
-                          : "—"}
-                      </div>
-                      <div className="gp-cell-sub">
-                        Σ Variable / Σ км ({subsetTotals.carsWithDistance} авто)
-                      </div>
-                    </td>
-                    <td>
-                      <div className="gp-cell-primary">
-                        {(includeMarket
-                          ? subsetTotals.totalPerMonthWithMarketKopecks
-                          : subsetTotals.totalPerMonthKopecks) != null
-                          ? `${money(
-                              (includeMarket
-                                ? subsetTotals.totalPerMonthWithMarketKopecks
-                                : subsetTotals.totalPerMonthKopecks)!,
-                            )}/мес`
-                          : "—"}
-                      </div>
-                      <div className="gp-cell-sub">
-                        {(includeMarket
-                          ? subsetTotals.totalPerKmWithMarketKopecks
-                          : subsetTotals.totalPerKmKopecks) != null
-                          ? `${money(
-                              (includeMarket
-                                ? subsetTotals.totalPerKmWithMarketKopecks
-                                : subsetTotals.totalPerKmKopecks)!,
-                              { alwaysShowKopecks: true },
-                            )}/км`
-                          : "—"}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="gp-cell-sub">Неаддитивное отношение сумм</span>
-                    </td>
-                  </tr>
-                </tfoot>
+                {subsetTotals && (
+                  <tfoot>
+                    <tr className="gp-tco-total-row">
+                      <td>
+                        <strong>{t("GaragePortfolioView.portfolioTotal")}</strong>
+                        <div className="gp-tco-meta">
+                          {t("GaragePortfolioView.ratioOfSums")} ({subsetTotals.includedCars} {t("GaragePortfolioView.cars")} · {subsetTotals.totalDays} {t("GaragePortfolioView.days")}
+                          {subsetTotals.totalDistanceKm > 0
+                            ? ` · ${formatOdometerKm(subsetTotals.totalDistanceKm)}`
+                            : ""}
+                          )
+                        </div>
+                      </td>
+                      <td>
+                        <div className="gp-cell-primary">
+                          {(includeMarket
+                            ? subsetTotals.fixedPerMonthWithMarketKopecks
+                            : subsetTotals.fixedPerMonthKopecks) != null
+                            ? `${comparisonMoney(
+                                (includeMarket
+                                  ? subsetTotals.fixedPerMonthWithMarketKopecks
+                                  : subsetTotals.fixedPerMonthKopecks)!,
+                              )}${perMonth}`
+                            : "—"}
+                        </div>
+                        <div className="gp-cell-sub">{t("GaragePortfolioView.fixedCostsDays")}</div>
+                      </td>
+                      <td>
+                        <div className="gp-cell-primary">
+                          {subsetTotals.variablePerKmKopecks != null
+                            ? `${comparisonMoney(Math.round(subsetTotals.variablePerKmKopecks * distanceFactor), { alwaysShowKopecks: true })}${perKm}`
+                            : "—"}
+                        </div>
+                        <div className="gp-cell-sub">
+                          {distanceLabel(t("GaragePortfolioView.variableCostsKm"))} ({subsetTotals.carsWithDistance} {t("GaragePortfolioView.cars")})
+                        </div>
+                      </td>
+                      <td>
+                        <div className="gp-cell-primary">
+                          {(includeMarket
+                            ? subsetTotals.totalPerMonthWithMarketKopecks
+                            : subsetTotals.totalPerMonthKopecks) != null
+                            ? `${comparisonMoney(
+                                (includeMarket
+                                  ? subsetTotals.totalPerMonthWithMarketKopecks
+                                  : subsetTotals.totalPerMonthKopecks)!,
+                              )}${perMonth}`
+                            : "—"}
+                        </div>
+                        <div className="gp-cell-sub">
+                          {(includeMarket
+                            ? subsetTotals.totalPerKmWithMarketKopecks
+                            : subsetTotals.totalPerKmKopecks) != null
+                            ? `${comparisonMoney(
+                                Math.round((includeMarket
+                                  ? subsetTotals.totalPerKmWithMarketKopecks
+                                  : subsetTotals.totalPerKmKopecks)! * distanceFactor),
+                                { alwaysShowKopecks: true },
+                              )}${perKm}`
+                            : "—"}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="gp-cell-sub">{t("GaragePortfolioView.ratioOfSums2")}</span>
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </section>

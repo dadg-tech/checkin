@@ -22,7 +22,7 @@ func SameExpenseFields(a, b Expense) bool {
 	_ = NormalizeExpense(&a)
 	_ = NormalizeExpense(&b)
 	return a.Date == b.Date && a.DatePrecision == b.DatePrecision && a.Category == b.Category &&
-		a.Subcategory == b.Subcategory && a.Amount == b.Amount &&
+		LedgerCurrency(a.LedgerCurrency) == LedgerCurrency(b.LedgerCurrency) && sameOptionalValue(a.Exchange, b.Exchange) && a.Subcategory == b.Subcategory && a.Amount == b.Amount &&
 		sameOptionalValue(a.LitersML, b.LitersML) && sameOptionalValue(a.OdometerKm, b.OdometerKm) &&
 		a.IsFullTank == b.IsFullTank && a.TankStatus == b.TankStatus && a.MissedPrevious == b.MissedPrevious &&
 		a.Comment == b.Comment && a.Source == b.Source &&

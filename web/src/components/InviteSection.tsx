@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n.ts';
 import type { IssuedInvite } from "@shared/types";
 import { useId } from "react";
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -64,21 +65,21 @@ export function InviteSection({ userId, isOnline, onCreated }: {
   const exhausted = quotaError && !quota?.remaining;
   return (
     <section className="form-group invite-card" aria-labelledby={onCreated ? undefined : id}>
-      {!onCreated && <h3 id={id} className="form-group-label">Пригласить друга</h3>}
+      {!onCreated && <h3 id={id} className="form-group-label">{t("InviteSection.inviteAFriend")}</h3>}
       {!onCreated && quota?.quota === 2 && (
-        <p className="sheet-section-note">По одноразовой ссылке друг получит свой гараж на одну машину. За всё время можно создать две ссылки.</p>
+        <p className="sheet-section-note">{t("InviteSection.aSingleUseLinkGivesYourFriendTheir")}</p>
       )}
       {quota && (
         <p className="sheet-section-note" role="status">
-          {quota.remaining === null ? "Приглашения без ограничений" : `Осталось приглашений: ${quota.remaining} из ${quota.quota}`}
+          {quota.remaining === null ? t("InviteSection.unlimitedInvitations") : t("InviteSection.invitationsRemainingRemainingOfQuota", { remaining: quota.remaining, quota: quota.quota })}
         </p>
       )}
-      {status.isLoading && <p className="sheet-section-note" role="status">Загружаем приглашения…</p>}
+      {status.isLoading && <p className="sheet-section-note" role="status">{t("InviteSection.loadingInvitations")}</p>}
       {status.isError && isOnline ? (
         <div className="sheet-error-box" role="alert">
           <span>{getErrorMessage(status.error)}</span>
           <button type="button" className="sheet-retry-btn" disabled={!isOnline || status.isFetching}
-            onClick={() => void status.refetch()}>Повторить загрузку</button>
+            onClick={() => void status.refetch()}>{t("InviteSection.retryLoading")}</button>
         </div>
       ) : null}
       {create.isError && (!quotaError || exhausted) ? <p className="sheet-error-box" role="alert">{getErrorMessage(create.error)}</p> : null}
@@ -86,16 +87,16 @@ export function InviteSection({ userId, isOnline, onCreated }: {
         disabled={!isOnline || create.isPending || exhausted || (!retryKey && (!quota || quota.remaining === 0))}
         onClick={() => create.mutate(retryKey ?? generateIdempotencyKey())}
       >
-        {create.isPending ? "Создаём…" : retryKey ? "Повторить создание" : "Создать приглашение"}
+        {create.isPending ? t("InviteSection.creating") : retryKey ? t("InviteSection.retryCreating") : t("InviteSection.createInvitation")}
       </button>
       {invite ? (
         <div className="invite-link" role="status">
-          {invite.id && <strong>Приглашение №{invite.id}</strong>}
-          <p className="sheet-section-note">Ссылка действует 7 дней.</p>
+          {invite.id && <strong>{t("InviteSection.invitation")}{invite.id}</strong>}
+          <p className="sheet-section-note">{t("InviteSection.theLinkIsValidFor7Days")}</p>
           <p className="sheet-section-note">{invite.url}</p>
           <div className="invite-link-actions">
-            <CopyInviteButton key={invite.id} url={invite.url} label="Скопировать ссылку" className="pwa-install-row invite-copy-btn" />
-            <TelegramLink href={invite.shareUrl} className="pwa-install-row">Поделиться в Telegram</TelegramLink>
+            <CopyInviteButton key={invite.id} url={invite.url} label={t("InviteSection.copyLink")} className="pwa-install-row invite-copy-btn" />
+            <TelegramLink href={invite.shareUrl} className="pwa-install-row">{t("InviteSection.shareOnTelegram")}</TelegramLink>
           </div>
         </div>
       ) : null}

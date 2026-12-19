@@ -9,10 +9,10 @@ export interface EmptyExpenseActionsProps {
 export function EmptyExpenseActions({ onOpenReceipt, onOpenLastOrder, onOpenBank, onAddExpense }: EmptyExpenseActionsProps) {
   return (
     <div className="empty-actions">
-      {onOpenReceipt && <button type="button" className="empty-cta" onClick={onOpenReceipt}>{t("Фото чека", "Receipt photo")}</button>}
-      {onOpenLastOrder && <button type="button" className="empty-cta secondary" onClick={onOpenLastOrder}>{t("Заказ-наряд", "Work order")}</button>}
-      {onOpenBank && <button type="button" className="empty-cta secondary" onClick={onOpenBank}>{t("Выписка", "Statement")}</button>}
-      {onAddExpense && <button type="button" className="empty-cta secondary" onClick={onAddExpense}>{t("Вручную", "Manual")}</button>}
+      {onOpenReceipt && <button type="button" className="empty-cta" onClick={onOpenReceipt}>{t("EmptyExpenseActions.receiptPhoto")}</button>}
+      {onOpenLastOrder && <button type="button" className="empty-cta secondary" onClick={onOpenLastOrder}>{t("EmptyExpenseActions.workOrder")}</button>}
+      {onOpenBank && <button type="button" className="empty-cta secondary" onClick={onOpenBank}>{t("EmptyExpenseActions.statement")}</button>}
+      {onAddExpense && <button type="button" className="empty-cta secondary" onClick={onAddExpense}>{t("EmptyExpenseActions.manual")}</button>}
     </div>
   );
 }

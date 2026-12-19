@@ -26,6 +26,9 @@ func (s *chatSession) awaitingEstimate() bool {
 }
 
 func (s *chatSession) promptEstimate(ctx context.Context) {
+	if !s.allowRubleInput(ctx) {
+		return
+	}
 	if s.state.Mode != domain.ChatModeIdle && !s.awaitingEstimate() {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{
 			HTML: true,
@@ -116,6 +119,9 @@ func (s *chatSession) consumeEstimate(ctx context.Context, id int) bool {
 }
 
 func (s *chatSession) reviewEstimate(ctx context.Context, text string) {
+	if !s.allowRubleInput(ctx) {
+		return
+	}
 	now := s.clock()
 	text = strings.TrimSpace(text)
 	result := OutgoingMessage{HTML: true, Buttons: [][]InlineButton{{{Text: "Исправить смету", CallbackData: "estimate:check"}}}}

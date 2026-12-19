@@ -122,6 +122,10 @@ type importExpenseSnapshot struct {
 }
 
 func encodeImportExpense(e domain.Expense) ([]byte, error) {
+	// Existing snapshots predate explicit currency and represent rubles.
+	if e.LedgerCurrency == "RUB" {
+		e.LedgerCurrency = ""
+	}
 	e.ID, e.AttachmentCount, e.CreatedBy, e.CreatedAt, e.UpdatedAt = 0, 0, nil, "", ""
 	if len(e.LineItems) == 0 {
 		e.LineItems = nil

@@ -127,3 +127,14 @@ test("XLSX export stores rubles, liters and odometer as numeric cells", () => {
   assert.match(sheet, /<c r="E2"><v>42.5<\/v><\/c>/);
   assert.match(sheet, /<c r="F2"><v>123456<\/v><\/c>/);
 });
+
+test("report spreadsheets preserve foreign payment details and reject mixed ledgers", () => {
+  const usd = expense({ ledgerCurrency: "USD", amountKopecks: 125, exchange: { currency: "EUR", amountMinor: 100, rateMicros: 1250000 } });
+  const csv = buildExpensesCsv([usd]);
+  assert.match(csv, /USD/);
+  assert.match(csv, /EUR,1\.00,1\.250000/);
+  const xml = new TextDecoder().decode(unzipSync(buildExpensesXlsx([usd]))["xl/worksheets/sheet1.xml"]);
+  assert.match(xml, /A1:J2/);
+  assert.match(xml, /1\.250000/);
+  assert.throws(() => buildExpensesCsv([usd, expense()]));
+});

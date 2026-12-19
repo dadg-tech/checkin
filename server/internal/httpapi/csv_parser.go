@@ -105,6 +105,8 @@ func parseCSVFile(raw []byte, carID domain.CarID) (domain.CSVFile, error) {
 }
 
 type csvColumns struct {
+	ledger                                                                                     string
+	fxCode, fxMinor, fxRate                                                                    int
 	date, category, amount, liters, odometer, comment, source, isFullTank, missedPrevious      int
 	car, currency, distanceUnit, volumeUnit                                                    int
 	commentEncoding, detailsEncoding                                                           int
@@ -121,25 +123,40 @@ var unitHeader = regexp.MustCompile(
 		`|^(amount|sum|сумма|пробег|mileage|odometer|odo|volume|liters|объ[её]м|литры)[^\pL]`)
 
 func mapCSVHeaders(header []string, file *domain.CSVFile, strict bool) csvColumns {
-	c := csvColumns{date: -1, category: -1, amount: -1, liters: -1, odometer: -1, comment: -1, source: -1,
+	c := csvColumns{ledger: "RUB", fxCode: -1, fxMinor: -1, fxRate: -1, date: -1, category: -1, amount: -1, liters: -1, odometer: -1, comment: -1, source: -1,
 		isFullTank: -1, missedPrevious: -1, car: -1, currency: -1, distanceUnit: -1, volumeUnit: -1,
 		commentEncoding: -1, detailsEncoding: -1, datePrecision: -1, tankStatus: -1, subcategory: -1, external: -1,
 		lineItems: -1, refundID: -1, refundReason: -1, links: -1, count: len(header)}
 	for i, raw := range header {
 		column := domain.CSVColumn{Header: strings.TrimSpace(raw)}
 		key := strings.ToLower(column.Header)
+		if strings.HasPrefix(key, "amount_") && key != "amount_kopecks" {
+			code := strings.ToUpper(strings.TrimPrefix(key, "amount_"))
+			if !domain.SupportedCurrency(code) {
+				file.HeaderErrors = append(file.HeaderErrors, "Unsupported currency: "+column.Header)
+			} else {
+				c.ledger = code
+				key = "amount_rub"
+			}
+		}
 		var dest *int
 		switch key {
 		case "date", "entry_date", "дата":
 			dest, column.Label = &c.date, "Дата расхода"
 		case "category", "категория":
 			dest, column.Label = &c.category, "Категория"
+		case "exchange_currency":
+			dest, column.Label = &c.fxCode, "Exchange currency"
+		case "exchange_amount_minor":
+			dest, column.Label = &c.fxMinor, "Original minor units"
+		case "exchange_rate_micros":
+			dest, column.Label = &c.fxRate, "Exchange rate (millionths)"
 		case "amount_rub", "amount", "sum", "сумма", "сумма_руб", "руб":
-			dest, column.Label = &c.amount, "Сумма, ₽"
+			dest, column.Label = &c.amount, "Сумма, "+c.ledger
 			c.amountInKopecks = false
 			file.NeedsUnits = file.NeedsUnits || key == "amount" || key == "sum" || key == "сумма"
 		case "amount_kopecks", "копейки":
-			if strict || c.amount == -1 {
+			if strict || c.amount == -1 || c.ledger != "RUB" {
 				dest, column.Label = &c.amount, "Сумма, коп."
 				c.amountInKopecks = true
 			}
@@ -193,21 +210,24 @@ func mapCSVHeaders(header []string, file *domain.CSVFile, strict bool) csvColumn
 			}
 		default:
 			if strict && unitHeader.MatchString(key) {
-				file.HeaderErrors = append(file.HeaderErrors, fmt.Sprintf("Колонка «%s» содержит неизвестную валюту или единицу. Подготовьте данные в рублях, километрах и литрах по образцу.", column.Header))
+				file.HeaderErrors = append(file.HeaderErrors, fmt.Sprintf("Колонка «%s» содержит неизвестную валюту или единицу. Подготовьте данные в валюте машины, километрах и литрах по образцу.", column.Header))
 			}
 		}
 		if dest != nil {
-			if strict && *dest != -1 {
+			if *dest != -1 && (strict || dest == &c.amount || dest == &c.fxCode || dest == &c.fxMinor || dest == &c.fxRate || dest == &c.currency) {
 				file.HeaderErrors = append(file.HeaderErrors, "Оставьте одну колонку для поля «"+column.Label+"».")
 			}
 			*dest = i
 		}
 		file.Columns = append(file.Columns, column)
 	}
+	if (c.fxCode >= 0 || c.fxMinor >= 0 || c.fxRate >= 0) && (c.fxCode < 0 || c.fxMinor < 0 || c.fxRate < 0) {
+		file.HeaderErrors = append(file.HeaderErrors, "Include all three exchange columns.")
+	}
 	for _, req := range []struct {
 		idx  int
 		name string
-	}{{c.date, "«Дата»"}, {c.category, "«Категория»"}, {c.amount, "«Сумма_руб»"}} {
+	}{{c.date, "«Дата»"}, {c.category, "«Категория»"}, {c.amount, "«amount_<ISO>»"}} {
 		if req.idx == -1 {
 			file.HeaderErrors = append(file.HeaderErrors, "Добавьте или переименуйте колонку "+req.name+".")
 		}
@@ -230,13 +250,6 @@ func (c csvColumns) parseRow(row []string, line int, carID domain.CarID) domain.
 		if c.car >= 0 && value(c.car) != strconv.FormatInt(int64(carID), 10) {
 			return fail("Автомобиль", "Номер машины не совпадает. Оставьте только записи выбранного автомобиля.")
 		}
-		if c.currency >= 0 {
-			switch strings.ToLower(value(c.currency)) {
-			case "rub", "руб", "руб.", "₽":
-			default:
-				return fail("Валюта", "Валюта не указана или не поддерживается. Укажите RUB только для расходов в рублях.")
-			}
-		}
 		if c.distanceUnit >= 0 && (value(c.odometer) != "" || value(c.distanceUnit) != "") {
 			switch strings.ToLower(value(c.distanceUnit)) {
 			case "km", "км":
@@ -251,6 +264,19 @@ func (c csvColumns) parseRow(row []string, line int, carID domain.CarID) domain.
 				return fail("Объём", "Неизвестная единица. Укажите объём в литрах и единицу «л».")
 			}
 		}
+	}
+	if c.currency >= 0 {
+		code := strings.ToUpper(value(c.currency))
+		switch code {
+		case "РУБ", "РУБ.", "₽":
+			code = "RUB"
+		}
+		if code != c.ledger {
+			return fail("Валюта", "Валюта не соответствует колонке суммы.")
+		}
+	}
+	if c.ledger != "RUB" && strings.Contains(value(c.amount), "₽") {
+		return fail("Валюта", "Валюта не соответствует колонке суммы.")
 	}
 	date, err := parseCSVDate(value(c.date))
 	if err != nil {
@@ -268,11 +294,11 @@ func (c csvColumns) parseRow(row []string, line int, carID domain.CarID) domain.
 		if c.amountInKopecks {
 			return fail("Сумма", "Укажите положительное целое число копеек без знака валюты.")
 		}
-		return fail("Сумма", "Укажите положительную сумму в рублях, например 1250.50. Допустимо до двух знаков после запятой.")
+		return fail("Сумма", "Укажите положительную сумму в валюте машины, например 1250.50. Допустимо до двух знаков после запятой.")
 	}
 	// The web expense editor's ceiling also keeps a full file's total exact in JS.
 	if strict && amount > 10_000_000_000 {
-		return fail("Сумма", "Проверьте размер расхода. Допустимо до 100 000 000 ₽.")
+		return fail("Сумма", "Проверьте размер расхода. Допустимо до 100 000 000.")
 	}
 	comment := cell(row, c.comment)
 	if c.commentEncoding == -1 {
@@ -283,6 +309,17 @@ func (c csvColumns) parseRow(row []string, line int, carID domain.CarID) domain.
 		}
 	}
 	e := domain.NewExpense(date)
+	if c.ledger != "RUB" {
+		e.LedgerCurrency = c.ledger
+	}
+	if value(c.fxCode) != "" || value(c.fxMinor) != "" || value(c.fxRate) != "" {
+		minor, merr := strconv.ParseInt(value(c.fxMinor), 10, 64)
+		rate, rerr := strconv.ParseInt(value(c.fxRate), 10, 64)
+		if merr != nil || rerr != nil {
+			return fail("Валюта", "Проверьте исходную сумму и курс.")
+		}
+		e.Exchange = &domain.ExpenseExchange{Currency: strings.ToUpper(value(c.fxCode)), AmountMinor: minor, RateMicros: rate}
+	}
 	e.Category, e.Amount, e.Comment = cat, amount, comment
 	if c.datePrecision >= 0 {
 		if raw := strings.ToLower(value(c.datePrecision)); raw != "" {
@@ -399,6 +436,8 @@ func (c csvColumns) parseRow(row []string, line int, carID domain.CarID) domain.
 		var validation *domain.ValidationError
 		if errors.As(err, &validation) {
 			switch validation.Field {
+			case "ledgerCurrency", "exchange":
+				return fail("Валюта", validation.Message)
 			case "comment":
 				return fail("Описание", "Сократите комментарий до 500 символов.")
 			case "lineItems":

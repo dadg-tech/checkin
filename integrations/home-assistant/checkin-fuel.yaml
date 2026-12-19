@@ -1,0 +1,89 @@
+# One fuel-scoped token per vehicle. Keep the endpoint and token in secrets.yaml.
+rest_command:
+  checkin_fuel:
+    url: !secret checkin_fuel_url
+    method: post
+    verify_ssl: true
+    timeout: 15
+    headers:
+      Authorization: !secret checkin_fuel_auth
+      Idempotency-Key: "ha-fuel-{{ receipt_id | string | sha256 }}"
+    content_type: application/json
+    payload: >-
+      {{ {
+        "ledgerCurrency": currency | string,
+        "amountMinor": amount_minor | string,
+        "liters": liters | string,
+        "odometerKm": odometer_km | string,
+        "tank": tank | string,
+        "date": day | string
+      } | to_json }}
+
+script:
+  checkin_log_fill_up:
+    alias: Check-in • Log a fill-up
+    description: Save one confirmed purchase. Reuse the receipt ID on retry.
+    mode: queued
+    fields:
+      receipt_id:
+        name: Unique receipt ID
+        required: true
+        selector:
+          text:
+      currency:
+        name: Car currency (e.g. EUR)
+        required: true
+        selector:
+          text:
+      amount_minor:
+        name: Amount in minor units (3799 for 37.99)
+        required: true
+        selector:
+          text:
+      liters:
+        name: Liters (up to three decimal places)
+        required: true
+        selector:
+          text:
+      odometer_km:
+        name: Total odometer in whole kilometers
+        required: true
+        selector:
+          text:
+      tank:
+        name: Fill type
+        required: true
+        selector:
+          select:
+            options: [full, partial]
+      day:
+        name: Date of purchase
+        required: true
+        selector:
+          date:
+    sequence:
+      - if: >-
+          {{ receipt_id is not defined or receipt_id is none
+             or (receipt_id | string | trim) in ['', 'unknown', 'unavailable'] }}
+        then:
+          - stop: A stable receipt ID is required.
+            error: true
+      - action: rest_command.checkin_fuel
+        data:
+          receipt_id: "{{ receipt_id | string | trim }}"
+          currency: "{{ currency }}"
+          amount_minor: "{{ amount_minor }}"
+          liters: "{{ liters }}"
+          odometer_km: "{{ odometer_km }}"
+          tank: "{{ tank }}"
+          day: "{{ day }}"
+        response_variable: result
+      - if: "{{ result.status not in [200, 201] }}"
+        then:
+          - stop: "Check-in rejected the fill-up. Check the HTTP response in the trace before retrying."
+            error: true
+      - variables:
+          outcome:
+            status: "{{ result.status }}"
+      - stop: Fill-up recorded.
+        response_variable: outcome

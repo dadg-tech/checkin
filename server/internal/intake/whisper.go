@@ -117,7 +117,7 @@ func (w *WhisperCLI) Transcribe(ctx context.Context, data []byte, contentType st
 	}
 	commandCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(commandCtx, w.binary, "-np", "-nt", "-l", "ru", "-m", w.model, input)
+	cmd := exec.CommandContext(commandCtx, w.binary, "-np", "-nt", "-l", "auto", "-m", w.model, input)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &limitedWriter{w: &stdout, remaining: 128 << 10}
 	cmd.Stderr = &limitedWriter{w: &stderr, remaining: 8 << 10}

@@ -1,10 +1,11 @@
+import { language, t } from "./i18n.ts";
 import type { CarCheatSheet } from "@shared/types";
 import type { CheatSheetContext } from "./cheat-sheet-cache.ts";
 import {
   batteryTypeLabels,
   cheatSheetTireSeasonLabels,
 } from "./cheat-sheet.ts";
-import { todayIso } from "./date.ts";
+import { formatDateRu, todayIso } from "./date.ts";
 
 export type CheatSheetCardGroupId = "fluids" | "wheels" | "wipers" | "battery" | "bulbs";
 
@@ -60,51 +61,51 @@ export function buildCheatSheetCardModel({
   const hasTorqueUnit = /[nн][\s·⋅*×.-]*[mм](?!\p{L})/iu.test(torque);
   const groups: CheatSheetCardGroup[] = [
     {
-      id: "fluids", title: "Масло и жидкости", accent: "#f59e0b",
+      id: "fluids", title: t("cheat-sheet-card.oilAndFluids"), accent: "#f59e0b",
       entries: entries([
-        ["Масло ДВС", fluids.engineOil],
-        ["КПП", fluids.transmission],
-        ["Антифриз", fluids.coolant],
-        ["Тормозная жидкость", fluids.brakeFluid],
+        [t("cheat-sheet-card.engineOil"), fluids.engineOil],
+        [t("cheat-sheet-card.transmission"), fluids.transmission],
+        [t("cheat-sheet-card.coolant"), fluids.coolant],
+        [t("cheat-sheet-card.brakeFluid"), fluids.brakeFluid],
       ]),
     },
     {
-      id: "wheels", title: "Шины и давление", accent: "#38bdf8",
+      id: "wheels", title: t("cheat-sheet-card.tiresAndPressure"), accent: "#38bdf8",
       entries: entries([
-        ["Размер шин", tireSize && season ? `${tireSize} (${season})` : tireSize],
-        ["Давление, перед", wheels.pressureFront],
-        ["Давление, зад", wheels.pressureRear],
-        ["Давление с нагрузкой", wheels.pressureLoaded],
-        ["Момент затяжки", torque && !hasTorqueUnit ? `${torque} Н·м` : torque],
-        ["Болты / гайки", wheels.fasteners],
+        [t("cheat-sheet-card.tireSize"), tireSize && season ? `${tireSize} (${season})` : tireSize],
+        [t("cheat-sheet-card.frontPressure"), wheels.pressureFront],
+        [t("cheat-sheet-card.rearPressure"), wheels.pressureRear],
+        [t("cheat-sheet-card.pressureWhenLoaded"), wheels.pressureLoaded],
+        [t("cheat-sheet-card.wheelTorque"), torque && !hasTorqueUnit ? t("cheat-sheet-card.torqueNM", { torque: torque }) : torque],
+        [t("cheat-sheet-card.wheelBoltsNuts"), wheels.fasteners],
       ]),
     },
     {
-      id: "wipers", title: "Дворники", accent: "#34d399",
+      id: "wipers", title: t("cheat-sheet-card.wipers"), accent: "#34d399",
       entries: entries([
-        ["Водитель", wipers.driver],
-        ["Пассажир", wipers.passenger],
-        ["Задний", wipers.rear],
-        ["Крепление", wipers.mount],
+        [t("cheat-sheet-card.driverSide"), wipers.driver],
+        [t("cheat-sheet-card.passengerSide"), wipers.passenger],
+        [t("cheat-sheet-card.rear"), wipers.rear],
+        [t("cheat-sheet-card.fitting"), wipers.mount],
       ]),
     },
     {
-      id: "battery", title: "Аккумулятор", accent: "#a78bfa",
+      id: "battery", title: t("cheat-sheet-card.battery"), accent: "#a78bfa",
       entries: entries([
-        ["Ёмкость, А·ч", battery.capacityAh],
-        ["Пусковой ток (CCA), А", battery.cca],
-        ["Тип", batteryTypeLabels[battery.type] ?? ""],
-        ["Полярность", battery.polarity],
-        ["Габариты", battery.dimensions],
+        [t("cheat-sheet-card.capacityAh"), battery.capacityAh],
+        [t("cheat-sheet-card.coldCrankingAmpsCCAA"), battery.cca],
+        [t("cheat-sheet-card.type"), batteryTypeLabels[battery.type] ?? ""],
+        [t("cheat-sheet-card.polarity"), battery.polarity],
+        [t("cheat-sheet-card.dimensions"), battery.dimensions],
       ]),
     },
     {
-      id: "bulbs", title: "Лампы", accent: "#fb7185",
+      id: "bulbs", title: t("cheat-sheet-card.bulbs"), accent: "#fb7185",
       entries: entries([
-        ["Ближний", bulbs.lowBeam],
-        ["Дальний", bulbs.highBeam],
-        ["ПТФ", bulbs.fog],
-        ["Габариты / поворотники", bulbs.turnSignal],
+        [t("cheat-sheet-card.lowBeam"), bulbs.lowBeam],
+        [t("cheat-sheet-card.highBeam"), bulbs.highBeam],
+        [t("cheat-sheet-card.fogLights"), bulbs.fog],
+        [t("cheat-sheet-card.positionLightsTurnSignals"), bulbs.turnSignal],
       ]),
     },
   ];
@@ -112,15 +113,16 @@ export function buildCheatSheetCardModel({
     .replace(/\p{Script=Latin}/gu, (letter) => letter.normalize("NFD").replace(/\p{M}/gu, ""))
     .replace(/[^a-zа-яё0-9]+/g, "-").replace(/^-+/, "").slice(0, 64).replace(/-+$/, "");
 
+  const generated = todayIso(now);
   return {
-    title: carName.trim() || "Автомобиль",
+    title: carName.trim() || t("cheat-sheet-card.vehicle"),
     meta: entries([
-      ["Госномер", context.plate],
-      ["Двигатель", context.engine],
+      [t("cheat-sheet-card.licensePlate"), context.plate],
+      [t("cheat-sheet-card.engine"), context.engine],
       ["VIN", context.vin],
     ]),
     groups: groups.filter(({ entries }) => entries.length > 0),
-    generatedDate: todayIso(now).split("-").reverse().join("."),
+    generatedDate: language === "en" ? formatDateRu(generated, 0) : generated.split("-").reverse().join("."),
     filename: slug ? `checkin-cheatsheet-${slug}.png` : "checkin-cheatsheet.png",
   };
 }
@@ -220,7 +222,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, model: CheatSheetCardModel): 
   roundedRect(ctx, MARGIN, 260, 24, 24, 12);
   ctx.fillStyle = "#38bdf8";
   roundedRect(ctx, MARGIN + 7, 267, 10, 10, 5);
-  const caption = "ЧЕК-ИН · ОФЛАЙН-ШПАРГАЛКА";
+  const caption = t("cheat-sheet-card.checkINOFFLINEREFERENCE");
   font(ctx, 21, 800);
   ctx.fillText(caption, MARGIN + 38, 272);
   ctx.strokeStyle = HAIRLINE;
@@ -360,7 +362,7 @@ export async function renderCheatSheetCardCanvas(model: CheatSheetCardModel): Pr
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Не удалось создать холст карточки");
+  if (!ctx) throw new Error(t("cheat-sheet-card.couldNotCreateTheCardCanvas"));
 
   if (typeof document !== "undefined" && document.fonts) {
     if (typeof document.fonts.load === "function") {
@@ -377,7 +379,7 @@ export async function renderCheatSheetCardCanvas(model: CheatSheetCardModel): Pr
   line(ctx, MARGIN, 1848, WIDTH - MARGIN, 1848);
   ctx.fillStyle = MUTED;
   font(ctx, 20, 650);
-  ctx.fillText("Чек-ин · офлайн на устройстве", MARGIN, 1881);
+  ctx.fillText(t("cheat-sheet-card.checkInAvailableOffline"), MARGIN, 1881);
   ctx.textAlign = "right";
   ctx.fillText(model.generatedDate, WIDTH - MARGIN, 1881);
   return canvas;
@@ -388,7 +390,7 @@ export async function renderCheatSheetCardPng(model: CheatSheetCardModel): Promi
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((png) => {
       if (png) resolve(png);
-      else reject(new Error("Не удалось создать PNG"));
+      else reject(new Error(t("cheat-sheet-card.couldNotCreateThePNG")));
     }, "image/png");
   });
   return new File([blob], model.filename, { type: "image/png" });

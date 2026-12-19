@@ -436,6 +436,17 @@ type calendarTireChangeover struct {
 // CalendarFeedByToken resolves a public subscription token and projects only
 // privacy-safe calendar events for the account's active cars.
 func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now time.Time) (calendar.Feed, error) {
+	return s.CalendarFeedByTokenLanguage(ctx, rawToken, now, "ru")
+}
+
+func (s *Store) CalendarFeedByTokenLanguage(ctx context.Context, rawToken string, now time.Time, language string) (calendar.Feed, error) {
+	labelFor := func(ru, en string) string {
+		if language == "en" {
+			return en
+		}
+		return ru
+	}
+
 	digest := sha256.Sum256([]byte(rawToken))
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -495,8 +506,8 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 	for _, car := range cars {
 		redact := redactCarIdentifiers(car.VIN, car.Plate)
 		carName := strings.TrimSpace(redact(car.Name))
-		if carName == "" {
-			carName = "Автомобиль"
+		if carName == "" || (language == "en" && carName == defaultCarName) {
+			carName = labelFor("Автомобиль", "Car")
 		}
 		if filters.IncludeMaintenance {
 			items, err := queryItems(ctx, tx, scanCalendarMaintenance, `
@@ -515,7 +526,7 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 				events = append(events, calendar.Event{
 					UID:          fmt.Sprintf("maint-%d@checkin", item.ID),
 					Date:         due,
-					Summary:      fmt.Sprintf("ТО: %s · %s", redact(item.Title), carName),
+					Summary:      fmt.Sprintf(labelFor("ТО: %s · %s", "Service: %s · %s"), redact(item.Title), carName),
 					LastModified: calendarEventLastModified(item.UpdatedAt, item.CreatedAt, feedTime),
 					RemindDays:   calendarEventRemindDays(item.RemindDays),
 				})
@@ -541,7 +552,7 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 				events = append(events, calendar.Event{
 					UID:          fmt.Sprintf("rem-%d@checkin", reminder.ID),
 					Date:         due,
-					Summary:      fmt.Sprintf("Напоминание: %s · %s", redact(reminder.Title), carName),
+					Summary:      fmt.Sprintf(labelFor("Напоминание: %s · %s", "Reminder: %s · %s"), redact(reminder.Title), carName),
 					LastModified: calendarEventLastModified("", reminder.CreatedAt, feedTime),
 					RemindDays:   calendarEventRemindDays(),
 				})
@@ -565,7 +576,7 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 				events = append(events, calendar.Event{
 					UID:          fmt.Sprintf("maint-%d@checkin", item.ID),
 					Date:         due,
-					Summary:      fmt.Sprintf("Документ: %s · %s", redact(item.Title), carName),
+					Summary:      fmt.Sprintf(labelFor("Документ: %s · %s", "Document: %s · %s"), redact(item.Title), carName),
 					LastModified: calendarEventLastModified(item.UpdatedAt, item.CreatedAt, feedTime),
 					RemindDays:   calendarEventRemindDays(item.RemindDays),
 				})
@@ -588,17 +599,17 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 				if err != nil {
 					continue
 				}
-				label := "Страховка"
+				label := labelFor("Страховка", "Insurance")
 				switch policy.Kind {
 				case "osago":
-					label = "ОСАГО"
+					label = labelFor("ОСАГО", "OSAGO")
 				case "kasko":
-					label = "КАСКО"
+					label = labelFor("КАСКО", "CASCO")
 				}
 				events = append(events, calendar.Event{
 					UID:          fmt.Sprintf("ins-%d@checkin", policy.ID),
 					Date:         due,
-					Summary:      fmt.Sprintf("%s: Окончание полиса · %s", label, carName),
+					Summary:      fmt.Sprintf(labelFor("%s: Окончание полиса · %s", "%s: policy expires · %s"), label, carName),
 					LastModified: calendarEventLastModified(policy.UpdatedAt, policy.CreatedAt, feedTime),
 					RemindDays:   calendarEventRemindDays(),
 				})
@@ -630,7 +641,7 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 				events = append(events, calendar.Event{
 					UID:          fmt.Sprintf("war-%d-%s@checkin", car.ID, warranty.ID),
 					Date:         due,
-					Summary:      fmt.Sprintf("Гарантия: %s · %s", redact(warranty.Title), carName),
+					Summary:      fmt.Sprintf(labelFor("Гарантия: %s · %s", "Warranty: %s · %s"), redact(warranty.Title), carName),
 					LastModified: calendarEventLastModified(warranty.UpdatedAt, "", feedTime),
 					RemindDays:   calendarEventRemindDays(),
 				})
@@ -646,8 +657,8 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 				events = append(events, calendar.Event{
 					UID:          fmt.Sprintf("tax-%d-%d@checkin", car.ID, year),
 					Date:         date,
-					Summary:      fmt.Sprintf("Транспортный налог за %d год · %s", year-1, carName),
-					Description:  "Срок уплаты транспортного налога — 1 декабря (если выпадает на выходной, переносится на ближайший рабочий день).",
+					Summary:      fmt.Sprintf(labelFor("Транспортный налог за %d год · %s", "Vehicle tax for %d · %s"), year-1, carName),
+					Description:  labelFor("Срок уплаты транспортного налога — 1 декабря (если выпадает на выходной, переносится на ближайший рабочий день).", "Vehicle tax is due on December 1 or the following business day if that falls on a weekend."),
 					LastModified: feedTime,
 					RemindDays:   calendarEventRemindDays(),
 				})
@@ -695,8 +706,8 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 				day     int
 				summary string
 			}{
-				{"summer", time.April, 15, "Переобувка на летнюю резину"},
-				{"winter", time.October, 15, "Переобувка на зимнюю резину"},
+				{"summer", time.April, 15, labelFor("Переобувка на летнюю резину", "Switch to summer tires")},
+				{"winter", time.October, 15, labelFor("Переобувка на зимнюю резину", "Switch to winter tires")},
 			}
 			for year := now.Year(); year <= now.Year()+1; year++ {
 				for _, season := range seasons {
@@ -722,7 +733,7 @@ func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now ti
 	if err := tx.Commit(); err != nil {
 		return calendar.Feed{}, err
 	}
-	return calendar.Feed{Name: defaultCalendarFeedName, Events: events}, nil
+	return calendar.Feed{Name: labelFor(defaultCalendarFeedName, "Check-in garage"), Events: events}, nil
 }
 
 func scanCalendarMaintenance(row scanner) (calendarMaintenanceRow, error) {

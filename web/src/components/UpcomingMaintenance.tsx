@@ -53,16 +53,16 @@ export function UpcomingMaintenance({
   return (
     <section className="section-block" aria-labelledby="overview-upcoming-heading">
       <div className="section-head">
-        <h2 id="overview-upcoming-heading" className="section-title">{t("Ближайшие дела", "Upcoming tasks")}</h2>
-        <button type="button" className="section-action" onClick={onOpenMaintenance}>{t("Все дела", "All tasks")}</button>
+        <h2 id="overview-upcoming-heading" className="section-title">{t("UpcomingMaintenance.upcomingTasks")}</h2>
+        <button type="button" className="section-action" onClick={onOpenMaintenance}>{t("UpcomingMaintenance.allTasks")}</button>
       </div>
       <div className="ios-group">
         {urgent.map((item) => <MaintenanceItemRow key={item.id} item={item} onOpen={onOpenItem} onComplete={onComplete} />)}
         <div className="maintenance-actions maintenance-overview-actions">
-          <button type="button" className="maintenance-action" onClick={onOpenOdometer}><Icon name="gauge" size={17} /> {t("Пробег", "Mileage")}</button>
+          <button type="button" className="maintenance-action" onClick={onOpenOdometer}><Icon name="gauge" size={17} /> {t("UpcomingMaintenance.mileage")}</button>
           {openIssuesCount > 0 ? (
             <button type="button" className="maintenance-action maintenance-count-action" onClick={onOpenMaintenance}>
-              {t("Открытые проблемы", "Open issues")} <span className="maintenance-badge">{openIssuesCount}</span>
+              {t("UpcomingMaintenance.openIssues")} <span className="maintenance-badge">{openIssuesCount}</span>
             </button>
           ) : null}
         </div>

@@ -10,15 +10,15 @@ import { RecordByline } from "./RecordByline.tsx";
 import { OilDualProgressBars } from "./OilEngineHoursCard.tsx";
 
 const STATUS_LABELS: Record<MaintenanceStatus, string> = {
-  overdue: t("Просрочено", "Overdue"),
-  due_soon: t("Скоро", "Soon"),
-  ok: t("По плану", "Scheduled"),
+  overdue: t("MaintenanceRows.overdue"),
+  due_soon: t("MaintenanceRows.soon"),
+  ok: t("MaintenanceRows.scheduled"),
 };
 
 export const SEVERITY_LABELS: Record<CarIssue["severity"], string> = {
-  low: t("Низкая", "Low"),
-  medium: t("Средняя", "Medium"),
-  high: t("Высокая", "High"),
+  low: t("MaintenanceRows.low"),
+  medium: t("MaintenanceRows.medium"),
+  high: t("MaintenanceRows.high"),
 };
 
 export function MaintenanceStatusPill({ status, count }: { status: MaintenanceStatus; count?: number }) {
@@ -35,7 +35,7 @@ export function MaintenanceForecastDate({ date }: { date: MaintenanceItem["estim
   }
   return (
     <span className="maintenance-meta">
-      {t("По пробегу: примерно", "Estimated by mileage")} <time dateTime={date}>{formatDateRu(date, new Date().getFullYear())}</time>
+      {t("MaintenanceRows.estimatedByMileage")} <time dateTime={date}>{formatDateRu(date, new Date().getFullYear())}</time>
     </span>
   );
 }
@@ -74,10 +74,10 @@ export function MaintenanceItemRow({
           <RecordByline author={item.createdBy} />
           <MaintenanceForecastDate date={item.estimatedDueDate} />
           {item.lastAmountKopecks != null ? (
-            <span className="maintenance-meta">{t("В прошлый раз", "Last time")} {formatKopecks(item.lastAmountKopecks)}</span>
+            <span className="maintenance-meta">{t("MaintenanceRows.lastTime")} {formatKopecks(item.lastAmountKopecks)}</span>
           ) : null}
           {item.expectedAmountKopecks != null ? (
-            <span className="maintenance-meta">{t("Ожидается", "Expected")} {formatKopecks(item.expectedAmountKopecks)}</span>
+            <span className="maintenance-meta">{t("MaintenanceRows.expected")} {formatKopecks(item.expectedAmountKopecks)}</span>
           ) : null}
           {oilProgress && oilHoursConfig ? (
             <OilDualProgressBars item={item} odometerKm={carOdometerKm} config={oilHoursConfig} />
@@ -97,13 +97,13 @@ export function MaintenanceItemRow({
       {canChange && (onComplete || onPostpone) ? (
         <div className="maintenance-actions maintenance-row-actions">
           {onComplete ? (
-            <button type="button" className="maintenance-action primary" aria-label={`Выполнено: ${item.title}`} onClick={() => onComplete(item)}>
-              {t("Выполнено", "Completed")}
+            <button type="button" className="maintenance-action primary" aria-label={t("MaintenanceRows.completeTitle", { title: item.title })} onClick={() => onComplete(item)}>
+              {t("MaintenanceRows.completed")}
             </button>
           ) : null}
           {onPostpone ? (
-            <button type="button" className="maintenance-action" aria-label={`Отложить: ${item.title}`} onClick={() => onPostpone(item)}>
-              {t("Отложить", "Postpone")}
+            <button type="button" className="maintenance-action" aria-label={t("MaintenanceRows.postponeTitle", { title: item.title })} onClick={() => onPostpone(item)}>
+              {t("MaintenanceRows.postpone")}
             </button>
           ) : null}
         </div>
@@ -124,12 +124,12 @@ export function MaintenanceOdometer({
 
   return (
     <div className="maintenance-row-text">
-      <span className="maintenance-row-title tnum">{odometerKm ? formatOdometerKm(odometerKm) : t("Пробег не указан", "Mileage unknown")}</span>
+      <span className="maintenance-row-title tnum">{odometerKm ? formatOdometerKm(odometerKm) : t("MaintenanceRows.mileageUnknown")}</span>
       {odometerUpdatedAt ? (
         <span className={`maintenance-meta${isStale ? " is-stale" : ""}`}>
           {isStale
-            ? `Замер ${formatDateRu(odometerUpdatedAt)} · ${staleDays} дн. назад`
-            : `Замер ${formatDateRu(odometerUpdatedAt)}`}
+            ? t("MaintenanceRows.readingOnFormatDateRuStaleDaysDaysAgo", { formatDateRu: formatDateRu(odometerUpdatedAt), staleDays: staleDays })
+            : t("MaintenanceRows.readingOnFormatDateRu", { formatDateRu: formatDateRu(odometerUpdatedAt) })}
         </span>
       ) : null}
     </div>

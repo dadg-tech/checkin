@@ -1,3 +1,8 @@
+import { ledgerLabel } from "../../lib/money.ts";
+import { ReadingInput } from "../ReadingInput.tsx";
+import { regional } from "../../lib/regional.ts";
+import { distanceLabel } from "../../lib/money.ts";
+import { t } from '../../lib/i18n.ts';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgreedEstimate, CarResponse, CreateExpenseRequest, Expense } from "@shared/types";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
@@ -43,7 +48,7 @@ interface Props {
 }
 
 export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onReceipt, onClose, onVisit, onBusy }: Props) {
-  const { api } = useCarScope();
+  const { api, currency } = useCarScope();
   const { canChangeRecord, readOnly } = useGarageAccess();
   const map = useServiceMapQuery();
   const create = useCreateExpenseMutation();
@@ -58,8 +63,10 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
   const raw = edited ?? text;
   const today = todayIso();
   const importing = !!importOrder;
-  const draft = useMemo(() => importing ? readLastOrder(raw, today) : undefined, [importing, raw, today]);
-  const amount = manual ?? (draft?.amountKopecks ? kopecksToInputString(draft.amountKopecks) : recognized);
+  const rubleLedger = currency === "RUB";
+  const draft = useMemo(() => importing ? readLastOrder(raw, today, currency) : undefined, [importing, raw, today, currency]);
+  const suggestedAmount = draft?.amountKopecks ? kopecksToInputString(draft.amountKopecks) : recognized;
+  const amount = manual ?? (rubleLedger ? suggestedAmount : "");
   const date = manualDate ?? draft?.date ?? "";
   const km = manualKm ?? String(draft?.odometerKm ?? "");
   const odometerKm = parseOdometerKm(km) ?? undefined;
@@ -84,7 +91,7 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
   const blocked = importing && !retry && (!date || date > today || invalidKm || reading ||
     (checkDuplicates && (month.isError || month.isPending || month.isFetching || (!!matchedIds && matchedIds !== different))));
   const payments = availablePayments(map.data).filter(e => canChangeRecord(e.createdBy));
-  const agreed = estimate && parseOrder(estimate.text);
+  const agreed = rubleLedger && estimate ? parseOrder(estimate.text) : null;
   const total = agreed?.quotedKopecks ?? (agreed && !agreed.warning ? agreed.totalKopecks : null);
   const checking = reading && !file;
   const locked = create.isPending || !!retry || checking;
@@ -139,27 +146,27 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
       if (controller.signal.aborted) return;
       if (invalid) { setNotice(invalid); return; }
       setFile(next);
-      if (!importOrder && manual?.trim()) return;
+      if (!importOrder && (!rubleLedger || manual?.trim())) return;
       const draft = await api.recognizeEstimate(next, controller.signal);
       if (controller.signal.aborted) return;
       setText(draft.text);
       if (importOrder) {
-        setNotice("Сверьте строки, дату, пробег и сумму с оригиналом.");
+        setNotice(rubleLedger ? t("ServicePayment.checkTheLinesDateMileageAndAmountAgainst") : t("ServicePayment.checkTheDateMileageAndJobsAgainstThe"));
         return;
       }
       const parsed = parseOrder(draft.text);
       const total = parsed.quotedKopecks ?? (!parsed.warning && !parsed.skipped.length ? parsed.totalKopecks : null);
       if (total && total > 0) {
         setRecognized(kopecksToInputString(total));
-        setNotice("Проверьте сумму по оригиналу перед сохранением.");
-      } else setNotice("Не удалось определить итог. Введите сумму вручную.");
+        setNotice(t("ServicePayment.checkTheAmountAgainstTheOriginalBeforeSaving"));
+      } else setNotice(t("ServicePayment.couldNotDetermineTheTotalEnterTheAmount"));
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.code === "bank_statement") {
         setFile(null);
         setNotice(getErrorMessage(error));
-      } else setNotice(importOrder ? "Не удалось прочитать наряд. Введите данные вручную или повторите распознавание."
-        : "Введите сумму вручную. Файл сохранится с платежом.");
+      } else setNotice(importOrder ? t("ServicePayment.couldNotReadTheWorkOrderEnterThe")
+        : t("ServicePayment.enterTheAmountManuallyTheFileWillBe"));
     } finally {
       if (!controller.signal.aborted) setReading(false);
     }
@@ -169,8 +176,8 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
     event.preventDefault();
     if (submitting.current || checking || blocked || !amountKopecks || readOnly) return;
     const submission: Submission = retry ?? {
-      body: { category: "service", amountKopecks, date, odometerKm, source: file ? "photo" : "manual",
-        comment: !importing && prefill ? workOrderVisitComment(prefill.title) : "Визит на СТО",
+      body: { ledgerCurrency: currency, category: "service", amountKopecks, date, odometerKm, source: file ? "photo" : "manual",
+        comment: !importing && prefill ? workOrderVisitComment(prefill.title) : t("ServicePayment.workshopVisit"),
         expectedServicePayments: importing ? matches.length : undefined },
       file, idempotencyKey: key,
     };
@@ -200,12 +207,12 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
 
   if (saved) return <div className="own-stack">
     <div className="own-card own-stack" role="status">
-      <h3>Оплата сохранена</h3>
+      <h3>{t("ServicePayment.paymentSaved")}</h3>
       <strong className="own-value">{money(saved.expense.amountKopecks)}</strong>
-      <p>{file && "Файл прикреплён. "}Вернуться к наряду можно из журнала расходов.</p>
+      <p>{file && t("ServicePayment.fileAttached")}{t("ServicePayment.youCanReopenTheWorkOrderFromThe")}</p>
     </div>
-    <button type="button" className="own-primary" onClick={() => onVisit(saved)}>Сверить и провести визит</button>
-    <button type="button" onClick={onClose}>Разберу позже</button>
+    <button type="button" className="own-primary" onClick={() => onVisit(saved)}>{t("ServicePayment.reviewAndRecordVisit")}</button>
+    <button type="button" onClick={onClose}>{t("ServicePayment.reviewLater")}</button>
   </div>;
 
   function openPayment(expense: Expense) {
@@ -213,37 +220,40 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
   }
 
   const amountField = <>
-    <label>Сумма платежа, ₽
+    <label>{ledgerLabel(t("ServicePayment.paymentAmount"))}
       <input inputMode="decimal" required placeholder="0" autoComplete="off" disabled={locked}
         value={amount} onChange={e => setManual(e.target.value)} />
     </label>
-    {amount.trim() && !amountKopecks && <p className="own-error">Введите сумму больше нуля с точностью до копеек.</p>}
+    {!rubleLedger && <p className="own-note">
+      {t("ServicePayment.enterThePaymentManuallyInTheVehicleCurrency")} ({currency})
+    </p>}
+    {amount.trim() && !amountKopecks && <p className="own-error">{t("ServicePayment.enterAnAmountGreaterThanZeroWithUp")}</p>}
   </>;
   const existing = <>
-    {map.isError && <p role="alert" className="own-error">Платежи недоступны. <button type="button" onClick={() => void map.refetch()}>Повторить</button></p>}
-    {!!payments.length && <label>Уже оплатили?
+    {map.isError && <p role="alert" className="own-error">{t("ServicePayment.paymentsUnavailable")} <button type="button" onClick={() => void map.refetch()}>{t("ServicePayment.retry")}</button></p>}
+    {!!payments.length && <label>{t("ServicePayment.alreadyPaid")}
       <select value="" disabled={locked} onChange={event => {
         const expense = payments.find(e => e.id === Number(event.target.value));
         if (expense) openPayment(expense);
       }}>
-        <option value="">Выбрать платёж из журнала</option>
+        <option value="">{t("ServicePayment.chooseAPaymentFromTheLogbook")}</option>
         {payments.map(e => <option key={e.id} value={e.id}>{paymentLabel(e)}</option>)}
       </select>
     </label>}
   </>;
   return <div className="own-stack">
     {onEstimate && onReceipt && <div className="order-links">
-      <button type="button" disabled={locked} onClick={onReceipt}><Icon name="receipt" size={20} />Кассовый чек</button>
-      <button type="button" disabled={locked} onClick={onEstimate}><Icon name="checklist" size={20} />Проверить смету СТО</button>
+      <button type="button" disabled={locked} onClick={onReceipt}><Icon name="receipt" size={20} />{t("ServicePayment.receipt")}</button>
+      <button type="button" disabled={locked} onClick={onEstimate}><Icon name="checklist" size={20} />{t("ServicePayment.reviewWorkshopEstimate")}</button>
     </div>}
-    {total != null && <div className="own-row"><span>Согласовано</span><strong>{money(total)}</strong></div>}
-    {prefill?.text && !importOrder && <p className="own-note">Проверенные строки перейдут в заказ-наряд. Повторно распознавать документ не нужно. Сумму платежа введите по фактической оплате.</p>}
+    {total != null && <div className="own-row"><span>{t("ServicePayment.approved")}</span><strong>{money(total)}</strong></div>}
+    {prefill?.text && !importOrder && <p className="own-note">{t("ServicePayment.reviewedLinesWillCarryOverToTheWork")}</p>}
     {!onEstimate && !importOrder && existing}
     <form className="own-card own-stack" onSubmit={submit}>
       {importOrder
-        ? <p>Загрузите оплаченный наряд до 10 МБ или введите данные вручную. Сначала проверьте платёж, затем подтвердите работы.</p>
-        : <><h3>Оплата на СТО</h3>{amountField}</>}
-      <input hidden ref={picker} type="file" accept={orderFiles} aria-label="Файл заказ-наряда" disabled={locked}
+        ? <p>{t("ServicePayment.uploadAPaidWorkOrderUpTo10")}</p>
+        : <><h3>{t("ServicePayment.workshopPayment")}</h3>{amountField}</>}
+      <input hidden ref={picker} type="file" accept={orderFiles} aria-label={t("ServicePayment.workOrderFile")} disabled={locked}
         onChange={event => {
           const next = event.target.files?.[0];
           event.target.value = "";
@@ -251,58 +261,58 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
         }} />
       {file ? <div className="own-row">
         <span>{file.name}</span><button type="button" disabled={locked} onClick={() => void pick(null)}>
-          {importing ? "Убрать файл и очистить поля" : "Убрать файл"}
+          {importing ? t("ServicePayment.removeFileAndClearFields") : t("ServicePayment.removeFile")}
         </button>
-      </div> : <button type="button" disabled={locked} onClick={() => picker.current?.click()}>Фото или PDF наряда</button>}
-      {(reading || notice) && <p className="own-note" role="status">{checking ? "Проверяем файл…" :
-        reading ? importOrder ? "Распознаём наряд…" : "Ищем итог. Можно ввести сумму и сохранить сразу." : notice}</p>}
+      </div> : <button type="button" disabled={locked} onClick={() => picker.current?.click()}>{t("ServicePayment.workOrderPhotoOrPDF")}</button>}
+      {(reading || notice) && <p className="own-note" role="status">{checking ? t("ServicePayment.checkingFile") :
+        reading ? importOrder ? t("ServicePayment.readingWorkOrder") : t("ServicePayment.lookingForTheTotalYouCanEnterThe") : notice}</p>}
       {draft && <>
-        {file && !reading && !text && <button type="button" disabled={locked} onClick={() => void pick(file)}>Повторить распознавание</button>}
+        {file && !reading && !text && <button type="button" disabled={locked} onClick={() => void pick(file)}>{t("ServicePayment.retryTextExtraction")}</button>}
         {text && (edited !== undefined || manual != null || manualDate != null || manualKm != null) &&
-          <button type="button" disabled={locked} onClick={resetImportEdits}>Восстановить данные из файла</button>}
-        <label>Текст заказ-наряда
+          <button type="button" disabled={locked} onClick={resetImportEdits}>{t("ServicePayment.restoreDetailsFromFile")}</button>}
+        <label>{t("ServicePayment.workOrderText")}
           <textarea rows={5} value={raw} maxLength={estimateTextLimit} disabled={locked} readOnly={reading} spellCheck={false}
-            placeholder="Дата, пробег, работы с ценами и итог на отдельных строках"
+            placeholder={t("ServicePayment.enterTheDateMileageJobsWithPricesAnd")}
             onChange={event => setEdited(event.target.value)} />
         </label>
         {amountField}
       </>}
-      <label>Дата оплаты
+      <label>{t("ServicePayment.paymentDate")}
         <input required type="date" max={today} value={date} disabled={locked} onChange={e => setDate(e.target.value)} />
       </label>
-      {!importOrder && prefill?.odometerKm != null && <label>Пробег, км
-        <input inputMode="numeric" value={km} disabled={locked} onChange={e => setKm(e.target.value)} />
+      {!importOrder && prefill?.odometerKm != null && <label>{distanceLabel(t("ServicePayment.mileageKm"))}
+        <ReadingInput unit={regional.distance} inputMode="numeric" value={km} disabled={locked} onReading={reading => setKm(reading)} />
       </label>}
-      {!importOrder && invalidKm && !retry && <p role="alert" className="own-error">Проверьте пробег или оставьте поле пустым.</p>}
+      {!importOrder && invalidKm && !retry && <p role="alert" className="own-error">{t("ServicePayment.checkTheMileageOrLeaveTheFieldBlank")}</p>}
       {draft && <>
-        <label>Пробег на ТО, км
-          <input inputMode="numeric" placeholder="Необязательно" disabled={locked} value={km} onChange={e => setKm(e.target.value)} />
+        <label>{distanceLabel(t("ServicePayment.serviceMileageKm"))}
+          <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("ServicePayment.optional")} disabled={locked} value={km} onReading={reading => setKm(reading)} />
         </label>
         {invalidKm && !retry && <p role="alert" className="own-error">
-          {conflicting && importOrder && measured && <>В журнале на {formatDateRu(measured, 0)} указано {formatOdometerKm(importOrder.odometerKm)}. </>}
-          Проверьте пробег или оставьте поле пустым.
+          {conflicting && importOrder && measured && <>{t("ServicePayment.theLogbookFor")} {formatDateRu(measured, 0)} {t("ServicePayment.shows")} {formatOdometerKm(importOrder.odometerKm)}. </>}
+          {t("ServicePayment.checkTheMileageOrLeaveTheFieldBlank")}
         </p>}
         <OrderComparison orderText={draft.text} paidKopecks={amountKopecks} />
-        {checkDuplicates && month.isFetching && <p role="status" className="own-note">Проверяем, есть ли платёж в журнале…</p>}
-        {checkDuplicates && month.isError && <p role="alert">Не удалось проверить журнал.
-          <button type="button" onClick={() => void month.refetch()}>Повторить</button>
+        {checkDuplicates && month.isFetching && <p role="status" className="own-note">{t("ServicePayment.checkingTheLogbookForThisPayment")}</p>}
+        {checkDuplicates && month.isError && <p role="alert">{t("ServicePayment.couldNotCheckTheLogbook")}
+          <button type="button" onClick={() => void month.refetch()}>{t("ServicePayment.retry")}</button>
         </p>}
         {!!matches.length && <div className="own-stack">
-          <p role="status">Такой платёж уже есть в журнале. Проверьте дату и сумму.</p>
+          <p role="status">{t("ServicePayment.thisPaymentIsAlreadyInTheLogbookCheck")}</p>
           {matches.map(expense => canChangeRecord(expense.createdBy) && (
             <button type="button" key={expense.id} disabled={locked || reading || invalidKm}
-              onClick={() => openPayment(expense)}>Открыть платёж №{expense.id} · {expense.comment || "Сервис"}</button>
+              onClick={() => openPayment(expense)}>{t("ServicePayment.openPayment")}{expense.id} · {expense.comment || t("ServicePayment.service")}</button>
           ))}
-          {file && <p className="own-note">К существующему платежу можно прикрепить файл на следующем шаге.</p>}
+          {file && <p className="own-note">{t("ServicePayment.youCanAttachAFileToTheExisting")}</p>}
           <label><input type="checkbox" checked={different === matchedIds} disabled={locked}
-            onChange={event => setDifferent(event.target.checked ? matchedIds : "")} />Это другой платёж</label>
+            onChange={event => setDifferent(event.target.checked ? matchedIds : "")} />{t("ServicePayment.thisIsADifferentPayment")}</label>
         </div>}
       </>}
-      {create.isError && <p role="alert" className="own-error">{getErrorMessage(create.error)} {retry && "Повторите отправку с теми же данными."}</p>}
+      {create.isError && <p role="alert" className="own-error">{getErrorMessage(create.error)} {retry && t("ServicePayment.trySubmittingAgainWithTheSameInformation")}</p>}
       <button type="submit" className="own-primary" disabled={readOnly || checking || blocked || create.isPending || !amountKopecks}>
-        {create.isPending ? "Сохраняем…" : retry ? "Повторить" : importOrder ? "Сохранить платёж и проверить работы" : "Сохранить"}
+        {create.isPending ? t("ServicePayment.saving") : retry ? t("ServicePayment.retry") : importOrder ? t("ServicePayment.savePaymentAndReviewJobs") : t("ServicePayment.save")}
       </button>
-      <p className="own-note">Один расход за весь визит. Работы и гарантию можно добавить позже.</p>
+      <p className="own-note">{t("ServicePayment.oneExpenseCoversTheWholeVisitYouCan")}</p>
     </form>
     {onEstimate && existing}
   </div>;

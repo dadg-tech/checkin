@@ -1,3 +1,4 @@
+import { locale, t } from '../lib/i18n.ts';
 import "../styles/garage.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useInfiniteQuery, useIsFetching, useMutation, useQuery, useQueryClient, type UseInfiniteQueryResult } from "@tanstack/react-query";
@@ -10,6 +11,13 @@ import { forgetIssuedInvite, inviteKey, InviteSection } from "./InviteSection.ts
 import { ProductAnalytics } from "./ProductAnalytics.tsx";
 import "./AdminPanel.css";
 import { AdminSystem } from "./AdminSystem.tsx";
+
+const adminLabels = {
+  users: t("AdminPanel.members"),
+  invites: t("AdminPanel.invitations"),
+  analytics: t("AdminPanel.analytics"),
+  ops: t("AdminPanel.system"),
+};
 
 type PanelProps = {
   userId: number;
@@ -40,7 +48,7 @@ function RowError({ message, onDismiss }: { message?: string; onDismiss: () => v
   return (
     <div className="sheet-error-box admin-row-error" role="alert">
       <span>{message}</span>
-      <button type="button" className="admin-dismiss-btn" aria-label="Скрыть ошибку"
+      <button type="button" className="admin-dismiss-btn" aria-label={t("AdminPanel.dismissError")}
         onClick={(event) => {
           event.currentTarget.closest("li")?.focus({ preventScroll: true });
           onDismiss();
@@ -65,7 +73,7 @@ export default function AdminPanel({ userId, isOnline, invitationsEnabled, secti
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = `${section.label} · Управление бетой · Чек-ин`;
+    document.title = t("AdminPanel.valueBetaManagementCheckIn", { value: adminLabels[section.id] });
     heading.current?.focus({ preventScroll: true });
     return () => { document.title = previousTitle; };
   }, [section]);
@@ -80,15 +88,15 @@ export default function AdminPanel({ userId, isOnline, invitationsEnabled, secti
     : <Summary view={view} data={summary.data} busy={isOnline && !summary.data} />;
 
   return (
-    <section className="admin-page" aria-label="Управление бетой">
+    <section className="admin-page" aria-label={t("AdminPanel.betaManagement")}>
       <div className="admin-brand">
         <BrandMark />
-        <div>Чек-ин<span>Управление бетой</span></div>
+        <div>{t("AdminPanel.checkIn")}<span>{t("AdminPanel.betaManagement")}</span></div>
       </div>
       <button type="button" className="admin-exit" onClick={onExit}>
-        <Icon name="previous" size={18} /> В гараж
+        <Icon name="previous" size={18} /> {t("AdminPanel.backToGarage")}
       </button>
-      <nav className="admin-nav" aria-label="Разделы управления">
+      <nav className="admin-nav" aria-label={t("AdminPanel.adminSections")}>
         {adminSections.map((item) => (
           <a key={item.id} href={item.path} aria-current={section === item ? "page" : undefined}
             onClick={(event) => {
@@ -97,20 +105,20 @@ export default function AdminPanel({ userId, isOnline, invitationsEnabled, secti
               onNavigate(item);
             }}>
             <Icon name={item.icon} size={19} />
-            {item.label}
+            {adminLabels[item.id]}
           </a>
         ))}
       </nav>
       <h1 className="admin-title" ref={heading} tabIndex={-1}>
-        <span className="admin-mobile-title">Управление бетой</span>
-        <span className="admin-section-title">{section.label}</span>
+        <span className="admin-mobile-title">{t("AdminPanel.betaManagement")}</span>
+        <span className="admin-section-title">{adminLabels[section.id]}</span>
       </h1>
-      <button type="button" className="admin-refresh" aria-label="Обновить" aria-busy={refreshing}
+      <button type="button" className="admin-refresh" aria-label={t("AdminPanel.refresh")} aria-busy={refreshing}
         aria-disabled={!isOnline || refreshing} onClick={() => { if (isOnline && !refreshing) refresh(); }}>
-        <Icon name="repeat" size={17} /> {refreshing ? "Обновляем…" : "Обновить"}
+        <Icon name="repeat" size={17} /> {refreshing ? t("AdminPanel.refreshing") : t("AdminPanel.refresh")}
       </button>
       <main className="admin-panel">
-        {!isOnline && <p className="admin-offline" role="status">Для управления бетой нужен интернет.</p>}
+        {!isOnline && <p className="admin-offline" role="status">{t("AdminPanel.connectToTheInternetToManageTheBeta")}</p>}
         <div className="admin-view" hidden={view !== "users"}>
           {view === "users" && stats}
           <Members userId={userId} enabled={isOnline && view === "users"} />
@@ -132,10 +140,10 @@ export default function AdminPanel({ userId, isOnline, invitationsEnabled, secti
 
 function Summary({ view, data, busy }: { view: AdminSection["id"]; data?: AdminSummary; busy: boolean }) {
   const stats = view === "users"
-    ? { "Всего": data?.users, "Клуб": data?.clubMembers, "Гости": data?.invitedGuests, "Просмотр": data?.readOnlyUsers }
-    : { "Активны": data?.activeInvites, "Приняты": data?.redeemedInvites, "Отозваны": data?.revokedInvites };
+    ? { [t("AdminPanel.total")]: data?.users, [t("AdminPanel.club")]: data?.clubMembers, [t("AdminPanel.guests")]: data?.invitedGuests, [t("AdminPanel.readOnly")]: data?.readOnlyUsers }
+    : { [t("AdminPanel.active")]: data?.activeInvites, [t("AdminPanel.accepted")]: data?.redeemedInvites, [t("AdminPanel.revoked")]: data?.revokedInvites };
   return (
-    <dl className="admin-stats tnum" aria-label="Сводка" aria-busy={busy || undefined}>
+    <dl className="admin-stats tnum" aria-label={t("AdminPanel.summary")} aria-busy={busy || undefined}>
       {Object.entries(stats).map(([label, value]) => (
         <div key={label}><dt>{label}</dt><dd>{value ?? "—"}</dd></div>
       ))}
@@ -179,15 +187,15 @@ function Members({ userId, enabled }: ViewProps) {
           value={search}
           readOnly={!enabled}
           autoComplete="off"
-          aria-label="Имя или Telegram ID"
-          placeholder="Имя или Telegram ID"
+          aria-label={t("AdminPanel.nameOrTelegramID")}
+          placeholder={t("AdminPanel.nameOrTelegramID")}
           onChange={(event) => setSearch(Array.from(event.target.value).slice(0, 100).join(""))}
         />
         {search && (
           <button
             type="button"
             className="admin-search-clear"
-            aria-label="Очистить поиск"
+            aria-label={t("AdminPanel.clearSearch")}
             disabled={!enabled}
             onClick={() => {
               setSearch("");
@@ -199,17 +207,17 @@ function Members({ userId, enabled }: ViewProps) {
           </button>
         )}
       </div>
-      <Results query={result} isOnline={enabled} busy={busy} empty={!users.length} message="Участники не найдены">
+      <Results query={result} isOnline={enabled} busy={busy} empty={!users.length} message={t("AdminPanel.noMembersFound")}>
         {users.map((user) => (
           <li key={user.id} tabIndex={-1}>
             <div className="admin-heading">
-              <strong dir="auto">{user.displayName || "Аккаунт Telegram"}{user.id === userId && " (вы)"}</strong>
+              <strong dir="auto">{user.displayName || t("AdminPanel.telegramAccount")}{user.id === userId && t("AdminPanel.you")}</strong>
               <span className="admin-badge" data-active={user.accessStatus === "club_member"}>{accessLabel(user.accessStatus)}</span>
             </div>
-            <span className="admin-detail tnum">ID {user.telegramId} · {accessSourceLabel(user)} · с {date(user.createdAt)}</span>
+            <span className="admin-detail tnum">ID {user.telegramId} · {accessSourceLabel(user)} {t("AdminPanel.since")} {date(user.createdAt)}</span>
             {user.whitelistNote.trim() && <p className="admin-note" dir="auto">{user.whitelistNote.trim()}</p>}
             <div className="admin-actions">
-              <span className="admin-car-count">Активных машин — {user.activeCarCount}</span>
+              <span className="admin-car-count">{t("AdminPanel.activeCars")} {user.activeCarCount}</span>
               <WhitelistControl
                 userId={userId}
                 user={user}
@@ -229,26 +237,26 @@ function Members({ userId, enabled }: ViewProps) {
 function accessLabel(status: AdminUser["accessStatus"]) {
   switch (status) {
     case "club_member":
-      return "Клуб";
+      return t("AdminPanel.club");
     case "invited_guest":
-      return "Гость";
+      return t("AdminPanel.guest");
     default:
-      return "Просмотр";
+      return t("AdminPanel.readOnly");
   }
 }
 
 function accessSourceLabel(user: AdminUser) {
   switch (user.accessSource) {
     case "owner":
-      return "Владелец";
+      return t("AdminPanel.owner");
     case "whitelist":
-      return user.whitelistLocked ? "Постоянный доступ (сервер)" : "Постоянный доступ";
+      return user.whitelistLocked ? t("AdminPanel.permanentAccessServer") : t("AdminPanel.permanentAccess");
     case "channel":
-      return "Канал Telegram";
+      return t("AdminPanel.telegramChannel");
     case "invite":
-      return "Приглашение или передача истории";
+      return t("AdminPanel.invitationOrHistoryTransfer");
     case "none":
-      return "Без права записи";
+      return t("AdminPanel.readOnlyAccess");
   }
 }
 
@@ -261,31 +269,31 @@ function WhitelistControl({ userId, user, isOnline, onError, onClearError }: {
 }) {
   const [note, setNote] = useState(user.whitelistNote);
   const noteId = useId();
-  if (user.accessSource === "owner") return <span className="admin-detail">Права владельца заданы на сервере</span>;
-  if (user.whitelistLocked) return <span className="admin-detail">Постоянный доступ закреплён на сервере</span>;
+  if (user.accessSource === "owner") return <span className="admin-detail">{t("AdminPanel.ownerPermissionsAreSetOnTheServer")}</span>;
+  if (user.whitelistLocked) return <span className="admin-detail">{t("AdminPanel.permanentAccessIsEnforcedByTheServer")}</span>;
   const enable = !user.whitelisted;
   return (
     <ConfirmAction
       key={String(user.whitelisted)}
       userId={userId}
       disabled={!isOnline}
-      label={enable ? "Выдать доступ" : "Убрать доступ"}
-      question={enable ? "Дать постоянный доступ без подписки? Участник сможет добавить до пяти машин без права приглашать друзей." : "Убрать постоянный доступ? Участие в канале и приглашения сохранятся."}
+      label={enable ? t("AdminPanel.grantAccess") : t("AdminPanel.removeAccess")}
+      question={enable ? t("AdminPanel.grantPermanentAccessWithoutASubscriptionTheMember") : t("AdminPanel.removePermanentAccessChannelMembershipAndInvitationsWill")}
       onOpen={() => setNote(user.whitelistNote)}
       onConfirm={() => api.setUserWhitelist(user.id, enable ? { whitelisted: true, note: note.trim() } : { whitelisted: false })}
       onError={onError}
       onClearError={onClearError}
       extraContent={enable ? (pending) => (
         <div className="admin-note-field">
-          <label htmlFor={noteId}>Заметка (необязательно)</label>
-          <span className="tnum" id={noteId + "-count"}>{Array.from(note).length} из 200</span>
+          <label htmlFor={noteId}>{t("AdminPanel.noteOptional")}</label>
+          <span className="tnum" id={noteId + "-count"}>{Array.from(note).length} {t("AdminPanel.of200")}</span>
           <input
             id={noteId}
             type="text"
             aria-describedby={noteId + "-count"}
             readOnly={pending || !isOnline}
             value={note}
-            placeholder="Например, причина выдачи доступа"
+            placeholder={t("AdminPanel.forExampleWhyAccessWasGranted")}
             onChange={(event) => setNote(Array.from(event.target.value).slice(0, 200).join(""))}
           />
         </div>
@@ -311,8 +319,8 @@ function Invitations({ userId, enabled, invitationsEnabled }: ViewProps & { invi
       {invitationsEnabled ? (
         <InviteSection userId={userId} isOnline={enabled} onCreated={() =>
           void client.invalidateQueries({ queryKey: queryKeys.admin(userId) })} />
-      ) : <p className="sheet-section-note">Выдача ссылок через бота сейчас недоступна.</p>}
-      <Results query={result} isOnline={enabled} busy={result.isFetching} empty={!invites.length} message="Приглашений пока нет">
+      ) : <p className="sheet-section-note">{t("AdminPanel.theBotCannotIssueInvitationLinksRightNow")}</p>}
+      <Results query={result} isOnline={enabled} busy={result.isFetching} empty={!invites.length} message={t("AdminPanel.noInvitationsYet")}>
         {invites.map((invite) => (
           <InviteRow
             key={invite.id}
@@ -335,11 +343,11 @@ function uniqueRows<T extends { id: number }>(rows: T[]) {
 }
 
 function date(value: string) {
-  return new Date(value).toLocaleDateString("ru-RU");
+  return new Date(value).toLocaleDateString(locale);
 }
 
 function dateTime(value: string) {
-  return new Date(value).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" });
+  return new Date(value).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" });
 }
 
 function identity(user: AdminIdentity) {
@@ -368,26 +376,26 @@ function InviteRow({ invite, userId, isOnline, error, onError, onClearError }: {
   return (
     <li className="admin-invite" tabIndex={-1}>
       <div className="admin-heading">
-        <strong>Приглашение №{invite.id}</strong>
+        <strong>{t("AdminPanel.invitation")}{invite.id}</strong>
         <span className="admin-badge" data-active={active}>
-          {invite.revokedAt ? "Отозвано" : invite.redeemedAt ? "Принято" : invite.expired ? "Срок истёк" : "Активно"}
+          {invite.revokedAt ? t("AdminPanel.revoked2") : invite.redeemedAt ? t("AdminPanel.accepted2") : invite.expired ? t("AdminPanel.expired") : t("AdminPanel.active2")}
         </span>
       </div>
-      <span className="admin-detail">Автор — {identity(invite.creator)}</span>
-      {invite.redeemedBy && <span className="admin-detail">Участник — {identity(invite.redeemedBy)}</span>}
+      <span className="admin-detail">{t("AdminPanel.createdBy")} {identity(invite.creator)}</span>
+      {invite.redeemedBy && <span className="admin-detail">{t("AdminPanel.member")} {identity(invite.redeemedBy)}</span>}
       <div className="admin-actions">
         <div className="admin-dates">
-          <span>Создано <time dateTime={invite.createdAt}>{dateTime(invite.createdAt)}</time></span>
-          {invite.redeemedAt && <span> · Принято <time dateTime={invite.redeemedAt}>{dateTime(invite.redeemedAt)}</time></span>}
-          {invite.revokedAt && <span> · Отозвано <time dateTime={invite.revokedAt}>{dateTime(invite.revokedAt)}</time></span>}
+          <span>{t("AdminPanel.created")} <time dateTime={invite.createdAt}>{dateTime(invite.createdAt)}</time></span>
+          {invite.redeemedAt && <span> {t("AdminPanel.accepted3")} <time dateTime={invite.redeemedAt}>{dateTime(invite.redeemedAt)}</time></span>}
+          {invite.revokedAt && <span> {t("AdminPanel.revoked3")} <time dateTime={invite.revokedAt}>{dateTime(invite.revokedAt)}</time></span>}
         </div>
         {active && (
           <ConfirmAction
             userId={userId}
             disabled={!isOnline}
             danger
-            label="Отозвать"
-            question={`Отозвать приглашение №${invite.id}? Ссылка перестанет работать. Отзыв не возвращает приглашение в лимит участника.`}
+            label={t("AdminPanel.revoke")}
+            question={t("AdminPanel.revokeInvitationIdTheLinkWillStopWorking", { id: invite.id })}
             onConfirm={revoke}
             onError={onError}
             onClearError={onClearError}
@@ -445,12 +453,12 @@ function ConfirmAction({
                 change.reset();
                 setConfirm(false);
                 requestAnimationFrame(() => opener.current?.focus());
-              }}>Отмена</button>
+              }}>{t("AdminPanel.cancel")}</button>
             <button type="button" className="admin-action" data-danger={danger} disabled={disabled || change.isPending}
               onClick={(event) => {
                 event.currentTarget.closest("li")?.focus({ preventScroll: true });
                 change.mutate();
-              }}>{change.isPending ? "Сохраняем…" : "Подтвердить"}</button>
+              }}>{change.isPending ? t("AdminPanel.saving") : t("AdminPanel.confirm")}</button>
           </div>
         </div>
       )}
@@ -462,7 +470,7 @@ function LoadError({ error, retry, disabled }: { error: Error; retry: () => void
   return (
     <div className="sheet-error-box" role="alert">
       <span>{getErrorMessage(error)}</span>
-      <button type="button" className="sheet-retry-btn" disabled={disabled} onClick={() => retry()}>Повторить</button>
+      <button type="button" className="sheet-retry-btn" disabled={disabled} onClick={() => retry()}>{t("AdminPanel.retry")}</button>
     </div>
   );
 }
@@ -490,7 +498,7 @@ function Results({ query, isOnline, busy, children, empty, message }: {
   }, [query.isFetchingNextPage, query.dataUpdatedAt, query.errorUpdatedAt]);
   if (query.isPending) {
     if (!isOnline) return null;
-    return <p className="admin-empty" role="status">Загружаем…</p>;
+    return <p className="admin-empty" role="status">{t("AdminPanel.loading")}</p>;
   }
   if (query.error && empty) {
     return isOnline ? <LoadError error={query.error} retry={query.refetch} disabled={query.isFetching} /> : null;
@@ -503,7 +511,7 @@ function Results({ query, isOnline, busy, children, empty, message }: {
         <LoadError error={query.error} retry={query.isFetchNextPageError ? loadMore : query.refetch} disabled={busy} />
       ) : query.hasNextPage && (
         <button type="button" className="admin-action" disabled={!isOnline || busy} onClick={loadMore}>
-          {query.isFetchingNextPage ? "Загружаем…" : "Показать ещё"}
+          {query.isFetchingNextPage ? t("AdminPanel.loading") : t("AdminPanel.showMore")}
         </button>
       )}
     </>

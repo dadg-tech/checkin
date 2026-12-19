@@ -1,3 +1,7 @@
+import { ReadingInput } from "./ReadingInput.tsx";
+import { regional, distanceFactor } from "../lib/regional.ts";
+import { locale } from "../lib/i18n.ts";
+import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import type { MaintenanceItem, MaintenanceStatus } from "@shared/types";
 import {
@@ -11,14 +15,14 @@ import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import "./OilEngineHoursCard.css";
 
 const SPEED_PRESET_LABELS: Record<number, string> = {
-  20: "Пробки",
-  28: "Город",
-  38: "Смеш.",
-  55: "Трасса",
+  20: t("OilEngineHoursCard.traffic"),
+  28: t("OilEngineHoursCard.city"),
+  38: t("OilEngineHoursCard.mixed"),
+  55: t("OilEngineHoursCard.highway"),
 };
 
 function formatKmNumber(km: number): string {
-  return String(Math.max(0, Math.round(km))).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(Math.max(0, km) / distanceFactor);
 }
 
 function parseDraft(raw: string, fallback: number): number {
@@ -81,9 +85,9 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
       >
         <span className="row-glyph"><Icon name="gauge" size={22} /></span>
         <span className="maintenance-row-text">
-          <span className="maintenance-row-title">Моточасы масла</span>
+          <span className="maintenance-row-title">{t("OilEngineHoursCard.oilServiceHours")}</span>
           <span className="maintenance-meta tnum">
-            БК {config.avgSpeedKmh} км/ч · лимит {config.targetHours} м/ч
+            {t("OilEngineHoursCard.tripComputer")} {formatKmNumber(config.avgSpeedKmh)} {regional.distance === "mi" ? t("OilEngineHoursCard.mphLimit") : t("OilEngineHoursCard.kmHLimit")} {config.targetHours} {t("OilEngineHoursCard.h")}
           </span>
         </span>
         <span className="oil-hours-chevron" aria-hidden="true"><ChevronRightIcon /></span>
@@ -91,8 +95,8 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
       {expanded ? (
         <div className="oil-hours-editor" id={editorId}>
           <div className="oil-hours-field">
-            <span className="oil-hours-field-label">Средняя скорость по БК</span>
-            <div className="oil-hours-presets" role="group" aria-label="Пресеты средней скорости">
+            <span className="oil-hours-field-label">{t("OilEngineHoursCard.averageSpeedFromTripComputer")}</span>
+            <div className="oil-hours-presets" role="group" aria-label={t("OilEngineHoursCard.averageSpeedPresets")}>
               {SPEED_PRESETS.map((value) => (
                 <button
                   key={value}
@@ -101,32 +105,28 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
                   aria-pressed={config.avgSpeedKmh === value}
                   onClick={() => applyPreset({ avgSpeedKmh: value })}
                 >
-                  {SPEED_PRESET_LABELS[value] ?? "Скорость"} · {value}
+                  {SPEED_PRESET_LABELS[value] ?? t("OilEngineHoursCard.speed")} · {formatKmNumber(value)}
                 </button>
               ))}
             </div>
             <label className="oil-hours-input-row">
-              <span>Средняя скорость</span>
+              <span>{t("OilEngineHoursCard.averageSpeed")}</span>
               <span className="oil-hours-input-wrap">
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={10}
-                  max={140}
-                  step={1}
+                <ReadingInput unit={regional.distance}
+                  type="text"
                   value={speedDraft}
-                  onChange={(event) => setSpeedDraft(event.target.value)}
+                  onReading={setSpeedDraft}
                   onBlur={commitDrafts}
                   onKeyDown={commitOnEnter}
-                  aria-label="Средняя скорость по БК, км/ч"
+                  aria-label={regional.distance === "mi" ? t("OilEngineHoursCard.averageSpeedFromTripComputerMph") : t("OilEngineHoursCard.averageSpeedFromTripComputerKmH")}
                 />
-                <span className="oil-hours-unit">км/ч</span>
+                <span className="oil-hours-unit">{regional.distance === "mi" ? t("OilEngineHoursCard.mph") : t("OilEngineHoursCard.kmH")}</span>
               </span>
             </label>
           </div>
           <div className="oil-hours-field">
-            <span className="oil-hours-field-label">Лимит до замены</span>
-            <div className="oil-hours-presets" role="group" aria-label="Пресеты лимита моточасов">
+            <span className="oil-hours-field-label">{t("OilEngineHoursCard.oilChangeInterval")}</span>
+            <div className="oil-hours-presets" role="group" aria-label={t("OilEngineHoursCard.engineHoursPresets")}>
               {TARGET_PRESETS.map((value) => (
                 <button
                   key={value}
@@ -135,12 +135,12 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
                   aria-pressed={config.targetHours === value}
                   onClick={() => applyPreset({ targetHours: value })}
                 >
-                  {value} м/ч
+                  {value} {t("OilEngineHoursCard.h")}
                 </button>
               ))}
             </div>
             <label className="oil-hours-input-row">
-              <span>Лимит моточасов</span>
+              <span>{t("OilEngineHoursCard.engineHoursLimit")}</span>
               <span className="oil-hours-input-wrap">
                 <input
                   type="number"
@@ -152,14 +152,14 @@ export function OilEngineHoursCard({ config, onChange }: OilEngineHoursCardProps
                   onChange={(event) => setHoursDraft(event.target.value)}
                   onBlur={commitDrafts}
                   onKeyDown={commitOnEnter}
-                  aria-label="Лимит моточасов до замены, м/ч"
+                  aria-label={t("OilEngineHoursCard.engineHoursUntilOilChangeH")}
                 />
-                <span className="oil-hours-unit">м/ч</span>
+                <span className="oil-hours-unit">{t("OilEngineHoursCard.h")}</span>
               </span>
             </label>
           </div>
           <p className="maintenance-meta">
-            Расчёт по средней скорости из бортового компьютера: 1 м/ч ≈ 1 час работы двигателя. Настройка хранится локально.
+            {t("OilEngineHoursCard.estimatedFromAverageSpeedOnTheTripComputer")}
           </p>
         </div>
       ) : null}
@@ -191,9 +191,9 @@ export function OilDualProgressBars({
     <span className="oil-dual-progress">
       <span className="oil-dual-row">
         <span className="oil-dual-head">
-          <span className="oil-dual-label">Пробег</span>
+          <span className="oil-dual-label">{t("OilEngineHoursCard.mileage")}</span>
           <span className="oil-dual-value tnum">
-            {formatKmNumber(progress.kmDriven)} / {formatKmNumber(item.intervalKm)} км
+            {formatKmNumber(progress.kmDriven)} / {formatKmNumber(item.intervalKm)} {regional.distance === "mi" ? t("OilEngineHoursCard.mi") : t("OilEngineHoursCard.km")}
           </span>
         </span>
         <span className="maintenance-progress" data-level={kmLevel} aria-hidden="true">
@@ -202,9 +202,9 @@ export function OilDualProgressBars({
       </span>
       <span className="oil-dual-row">
         <span className="oil-dual-head">
-          <span className="oil-dual-label">Моточасы</span>
+          <span className="oil-dual-label">{t("OilEngineHoursCard.engineHours")}</span>
           <span className="oil-dual-value tnum">
-            ~{progress.engineHours} / {progress.targetHours} м/ч · при {progress.avgSpeedKmh} км/ч
+            ~{progress.engineHours} / {progress.targetHours} {t("OilEngineHoursCard.hAt")} {formatKmNumber(progress.avgSpeedKmh)} {regional.distance === "mi" ? t("OilEngineHoursCard.mph") : t("OilEngineHoursCard.kmH")}
           </span>
         </span>
         <span className="maintenance-progress" data-level={progress.status} aria-hidden="true">

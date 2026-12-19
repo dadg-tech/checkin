@@ -1,7 +1,7 @@
+import { t } from "./i18n.ts";
 import type { PartCandidate } from "@shared/types";
 import { formatDateRu } from "./date.ts";
 import { formatOdometerKm } from "./money.ts";
-import { partPositionLabel } from "./parts.ts";
 import type { RecurrenceMatch } from "./recurrence.ts";
 
 export interface MasterBriefInput {
@@ -50,12 +50,12 @@ export function buildMasterBrief(input: MasterBriefInput): string {
   const sections = [[
     [line(input.carName), line(input.carSpec)].filter(Boolean).join(" · "),
     maskedVIN && `VIN: ${maskedVIN}`,
-    input.odometerKm != null && `Пробег: ${formatOdometerKm(input.odometerKm)}`,
+    input.odometerKm != null && t("master-brief.mileageFormatOdometerKm", { formatOdometerKm: formatOdometerKm(input.odometerKm) }),
   ].filter(Boolean).join("\n")];
 
   const symptoms = input.symptoms.filter(({ note }) => note.trim()).slice(0, 8);
   if (symptoms.length) {
-    sections.push(["Жалобы / симптомы:", ...symptoms.map(({ note, date, odometerKm }) =>
+    sections.push([t("master-brief.concernsSymptoms"), ...symptoms.map(({ note, date, odometerKm }) =>
       `• ${line(note)} · ${formatDateRu(date, 0)}${odometerKm == null ? "" : ` · ${formatOdometerKm(odometerKm)}`}`,
     )].join("\n"));
   }
@@ -67,19 +67,22 @@ export function buildMasterBrief(input: MasterBriefInput): string {
     }
   }
   if (matches.size) {
-    sections.push(["Повторы по этим узлам:", ...Array.from(matches.values(), ({ title, doneDate, activeWarranty }) => {
+    sections.push([t("master-brief.previousWorkOnTheseComponents"), ...Array.from(matches.values(), ({ title, doneDate, activeWarranty }) => {
       const warranty = activeWarranty && [
-        `гарантия до ${formatDateRu(activeWarranty.endDate, 0)}`,
-        activeWarranty.endKm == null ? "" : `до ${formatOdometerKm(activeWarranty.endKm)}`,
+        t("master-brief.warrantyUntilFormatDateRu", { formatDateRu: formatDateRu(activeWarranty.endDate, 0) }),
+        activeWarranty.endKm == null ? "" : t("master-brief.upToFormatOdometerKm", { formatOdometerKm: formatOdometerKm(activeWarranty.endKm) }),
       ].filter(Boolean).join(" / ");
       return "• " + [line(title), formatDateRu(doneDate, 0), warranty].filter(Boolean).join(" · ");
     })].join("\n"));
   }
   if (input.parts.length) {
-    sections.push(["Свои детали с собой:", ...input.parts.map((part) =>
-      "• " + [line(partPositionLabel(part)), line(part.manufacturer), line(part.sku)].filter(Boolean).join(" · "),
+    sections.push([t("master-brief.partsWeReBringing"), ...input.parts.map((part) =>
+      "• " + [line(part.name),
+        part.axle && (part.axle === "front" ? t("master-brief.frontAxle") : t("master-brief.rearAxle")),
+        part.side && (part.side === "left" ? t("master-brief.left") : t("master-brief.right")),
+        line(part.manufacturer), line(part.sku)].filter(Boolean).join(" · "),
     )].join("\n"));
   }
-  if (input.stoUrl) sections.push(`Ссылка с деталями и медиа: ${input.stoUrl}`);
+  if (input.stoUrl) sections.push(t("master-brief.detailsAndMediaStoUrl", { stoUrl: input.stoUrl }));
   return sections.filter(Boolean).join("\n\n");
 }

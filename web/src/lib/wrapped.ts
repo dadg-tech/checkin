@@ -1,6 +1,7 @@
+import { language, locale, t } from "./i18n.ts";
 import type { ExpenseSummaryPeriod, MonthlySummaryResponse } from "@shared/types";
 import { formatMonthRu } from "./date.ts";
-import { formatKopecks, formatOdometerKm } from "./money.ts";
+import { formatKopecks, formatLiters, formatOdometerKm } from "./money.ts";
 
 interface Metric {
   value: string;
@@ -18,19 +19,18 @@ export interface WrappedCard {
 }
 
 const EQUATOR_KM = 40_075;
-const plural = new Intl.PluralRules("ru");
-const liters = new Intl.NumberFormat("ru-RU", { useGrouping: "always", maximumFractionDigits: 3 });
+const plural = new Intl.PluralRules(language);
 
 function distanceComparison(km: number): string {
   const fraction = km / EQUATOR_KM;
-  if (fraction >= 0.45 && fraction < 0.5) return "Почти половина экватора";
-  if (fraction >= 0.95 && fraction < 1) return "Почти целый экватор";
+  if (fraction >= 0.45 && fraction < 0.5) return t("wrapped.almostHalfwayAroundTheWorld");
+  if (fraction >= 0.95 && fraction < 1) return t("wrapped.almostOnceAroundTheWorld");
   if (fraction >= 1) {
-    const laps = fraction.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
-    return `Вокруг Земли × ${laps}`;
+    const laps = fraction.toLocaleString(locale, { maximumFractionDigits: 1 });
+    return `${t("wrapped.aroundTheWorld")} × ${laps}`;
   }
-  const percent = fraction.toLocaleString("ru-RU", { style: "percent", maximumFractionDigits: 1 });
-  return fraction < 0.001 ? "Меньше 0,1 % длины экватора" : `${percent} длины экватора`;
+  const percent = fraction.toLocaleString(locale, { style: "percent", maximumFractionDigits: 1 });
+  return fraction < 0.001 ? t("wrapped.lessThan01OfTheEquator") : `${percent} ${t("wrapped.ofTheEquator")}`;
 }
 
 function counted(count: number, one: string, few: string, many: string): string {
@@ -49,35 +49,35 @@ export function buildWrapped(
   const year = month.slice(0, 4);
   const yearly = period === "year";
   const washes = summary.byCategory.find((item) => item.category === "wash")?.count ?? 0;
-  const cost = { label: "Расходы", value: formatKopecks(totalKopecks) };
-  const distance = distanceKm ? { label: "Пробег", value: formatOdometerKm(distanceKm) } : null;
+  const cost = { label: t("wrapped.expenses"), value: formatKopecks(totalKopecks) };
+  const distance = distanceKm ? { label: t("wrapped.distance"), value: formatOdometerKm(distanceKm) } : null;
   const comparison = distanceKm ? distanceComparison(distanceKm) : null;
   const fuel = totalLiters > 0
-    ? { label: "Топливо", value: `${liters.format(totalLiters)} л` }
-    : { label: "Заправки", value: String(fuelCount) };
+    ? { label: t("wrapped.fuel"), value: formatLiters(totalLiters) }
+    : { label: t("wrapped.fillUps"), value: String(fuelCount) };
   const metrics: WrappedCard["metrics"] = [
     fuel,
-    { label: "Мойки", value: String(washes) },
-    { label: "Визиты в сервис", value: String(serviceVisitCount) },
-    distance ? cost : { label: "Операции", value: String(entryCount) },
+    { label: t("wrapped.washes"), value: String(washes) },
+    { label: t("wrapped.serviceVisits"), value: String(serviceVisitCount) },
+    distance ? cost : { label: t("wrapped.entries"), value: String(entryCount) },
   ];
 
-  const title = /^(?:мо[йяёе]|наш[ае]?|тво[йяёе])\s/iu.test(carName) ? carName : `Твоя ${carName}`;
+  const title = language === "en" || /^(?:мо[йяёе]|наш[ае]?|тво[йяёе])\s/iu.test(carName) ? carName : `Твоя ${carName}`;
   const text = [
-    yearly ? `${title} в ${year} году` : `${title} · ${formatMonthRu(month)}`,
+    yearly ? `${title} ${t("wrapped.in")} ${year}${language === "ru" ? " году" : ""}` : `${title} · ${formatMonthRu(month)}`,
     "",
-    ...(distance ? [`🛣 Пройдено ${distance.value}`] : []),
-    `⛽ ${totalLiters > 0 ? `${fuel.value} топлива` : counted(fuelCount, "заправка", "заправки", "заправок")}`,
-    `🧽 ${counted(washes, "мойка", "мойки", "моек")}`,
-    `🔧 ${counted(serviceVisitCount, "визит", "визита", "визитов")} в сервис`,
-    `💸 ${cost.value} расходов`,
-    ...(!distance ? [`🧾 ${counted(entryCount, "операция", "операции", "операций")}`] : []),
+    ...(distance ? [`🛣 ${t("wrapped.distanceTraveled")} ${distance.value}`] : []),
+    `⛽ ${totalLiters > 0 ? `${fuel.value} ${t("wrapped.ofFuel")}` : counted(fuelCount, t("wrapped.fillUp"), t("wrapped.fillUps2"), t("wrapped.fillUps3"))}`,
+    `🧽 ${counted(washes, t("wrapped.wash"), t("wrapped.washes2"), t("wrapped.washes3"))}`,
+    `🔧 ${counted(serviceVisitCount, t("wrapped.serviceVisit"), t("wrapped.serviceVisits2"), t("wrapped.serviceVisits3"))}`,
+    `💸 ${cost.value} ${t("wrapped.spent")}`,
+    ...(!distance ? [`🧾 ${counted(entryCount, t("wrapped.entry"), t("wrapped.entries2"), t("wrapped.entries3"))}`] : []),
     ...(comparison ? [`🌍 ${comparison}`] : []),
   ].join("\n");
 
   return {
     title,
-    period: yearly ? `${year} год` : formatMonthRu(month),
+    period: yearly ? (language === "ru" ? `${year} год` : year) : formatMonthRu(month),
     hero: distance ?? cost,
     comparison,
     metrics,

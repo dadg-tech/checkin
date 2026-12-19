@@ -85,14 +85,33 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 	monthDates := monthSummaryDates(monthStart)
 	monthBaseline := monthSummaryDates(monthStart.AddDate(0, -1, 0))
 
+	metas := make([]garageCarMeta, 0, len(filtered))
+	currenciesByCarID := make(map[domain.CarID]string, len(filtered))
+	activeCurrencies := make(map[string]struct{})
+	comparisonCurrencies := make(map[string]struct{})
+	for _, opt := range filtered {
+		meta, err := loadGarageCarMeta(ctx, tx, opt, today)
+		if err != nil {
+			return domain.GarageOverview{}, err
+		}
+		metas = append(metas, meta)
+		currency := meta.option.Currency
+		currenciesByCarID[opt.ID] = currency
+		comparisonCurrencies[currency] = struct{}{}
+		if opt.ArchivedAt == nil {
+			activeCurrencies[currency] = struct{}{}
+		}
+	}
+
 	overview := domain.GarageOverview{
-		AsOf:       today,
-		Month:      q.Month,
-		RoleFilter: q.RoleFilter,
+		CurrenciesByCarID: currenciesByCarID,
+		AsOf:              today,
+		Month:             q.Month,
+		RoleFilter:        q.RoleFilter,
 		Portfolio: domain.GaragePortfolioRollup{
 			Month:            q.Month,
 			CashTotalKopecks: new(big.Int),
-			Accrual: domain.GaragePortfolioAccrual{
+			Accrual: &domain.GaragePortfolioAccrual{
 				FuelWashKopecks:        new(big.Int),
 				OtherKopecks:           new(big.Int),
 				ServiceKopecks:         new(big.Int),
@@ -101,7 +120,7 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 				TotalKopecks:           new(big.Int),
 				TotalWithMarketKopecks: new(big.Int),
 			},
-			SinkingFund: domain.GaragePortfolioSinkingFund{
+			SinkingFund: &domain.GaragePortfolioSinkingFund{
 				AsOf:                  today,
 				Until:                 horizonUntil,
 				Maintenance3mKopecks:  new(big.Int),
@@ -119,21 +138,20 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 			Incomplete: make([]domain.GarageCalendarIncompleteItem, 0),
 		},
 		Comparison: domain.GarageTcoComparison{
-			CohortMode:                q.CohortMode,
-			SparklineSharedMaxKopecks: new(big.Int),
-			Cars:                      make([]domain.GarageCarTcoBenchmark, 0, len(filtered)),
+			CohortMode: q.CohortMode,
+			Cars:       make([]domain.GarageCarTcoBenchmark, 0, len(filtered)),
 		},
 	}
 
-	metas := make([]garageCarMeta, 0, len(filtered))
-	var marketAccrualSum *big.Int
-
-	for _, opt := range filtered {
-		meta, err := loadGarageCarMeta(ctx, tx, opt, today)
-		if err != nil {
-			return domain.GarageOverview{}, err
-		}
-		metas = append(metas, meta)
+	if len(activeCurrencies) > 1 {
+		overview.Portfolio.CashTotalKopecks = nil
+		overview.Portfolio.Accrual = nil
+		overview.Portfolio.SinkingFund = nil
+	}
+	accrual := overview.Portfolio.Accrual
+	sinkingFund := overview.Portfolio.SinkingFund
+	for _, meta := range metas {
+		opt := meta.option
 
 		overview.Portfolio.Coverage.TotalAccessibleCars++
 		if opt.ArchivedAt != nil {
@@ -150,7 +168,9 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 		if err != nil {
 			return domain.GarageOverview{}, err
 		}
-		overview.Portfolio.CashTotalKopecks.Add(overview.Portfolio.CashTotalKopecks, cashSummary.TotalKopecks)
+		if overview.Portfolio.CashTotalKopecks != nil {
+			overview.Portfolio.CashTotalKopecks.Add(overview.Portfolio.CashTotalKopecks, cashSummary.TotalKopecks)
+		}
 		overview.Portfolio.Coverage.CashIncludedCars++
 
 		var carAccrualTotal *big.Int
@@ -167,14 +187,16 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 			}
 			if oc != nil {
 				overview.Portfolio.Coverage.AccrualIncludedCars++
-				overview.Portfolio.Accrual.FuelWashKopecks.Add(overview.Portfolio.Accrual.FuelWashKopecks, oc.FuelWashKopecks)
-				overview.Portfolio.Accrual.OtherKopecks.Add(overview.Portfolio.Accrual.OtherKopecks, oc.OtherKopecks)
-				if oc.ParkingKopecks != nil {
-					overview.Portfolio.Accrual.OtherKopecks.Add(overview.Portfolio.Accrual.OtherKopecks, oc.ParkingKopecks)
+				if accrual != nil {
+					accrual.FuelWashKopecks.Add(accrual.FuelWashKopecks, oc.FuelWashKopecks)
+					accrual.OtherKopecks.Add(accrual.OtherKopecks, oc.OtherKopecks)
+					if oc.ParkingKopecks != nil {
+						accrual.OtherKopecks.Add(accrual.OtherKopecks, oc.ParkingKopecks)
+					}
+					accrual.ServiceKopecks.Add(accrual.ServiceKopecks, oc.ServiceKopecks)
+					accrual.InsuranceKopecks.Add(accrual.InsuranceKopecks, oc.InsuranceKopecks)
+					accrual.TiresKopecks.Add(accrual.TiresKopecks, oc.TiresKopecks)
 				}
-				overview.Portfolio.Accrual.ServiceKopecks.Add(overview.Portfolio.Accrual.ServiceKopecks, oc.ServiceKopecks)
-				overview.Portfolio.Accrual.InsuranceKopecks.Add(overview.Portfolio.Accrual.InsuranceKopecks, oc.InsuranceKopecks)
-				overview.Portfolio.Accrual.TiresKopecks.Add(overview.Portfolio.Accrual.TiresKopecks, oc.TiresKopecks)
 
 				carAccrualTotal = new(big.Int).Add(oc.FuelWashKopecks, oc.OtherKopecks)
 				if oc.ParkingKopecks != nil {
@@ -183,14 +205,18 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 				carAccrualTotal.Add(carAccrualTotal, oc.ServiceKopecks)
 				carAccrualTotal.Add(carAccrualTotal, oc.InsuranceKopecks)
 				carAccrualTotal.Add(carAccrualTotal, oc.TiresKopecks)
-				overview.Portfolio.Accrual.TotalKopecks.Add(overview.Portfolio.Accrual.TotalKopecks, carAccrualTotal)
+				if accrual != nil {
+					accrual.TotalKopecks.Add(accrual.TotalKopecks, carAccrualTotal)
+				}
 
 				if mc := marketChangeForWatch(oc, meta.marketWatch, q.Now, currentMonth, false); mc != nil && mc.AmountKopecks != nil {
 					carMarketDelta = new(big.Int).Set(mc.AmountKopecks)
-					if marketAccrualSum == nil {
-						marketAccrualSum = new(big.Int)
+					if accrual != nil {
+						if accrual.MarketKopecks == nil {
+							accrual.MarketKopecks = new(big.Int)
+						}
+						accrual.MarketKopecks.Add(accrual.MarketKopecks, carMarketDelta)
 					}
-					marketAccrualSum.Add(marketAccrualSum, carMarketDelta)
 					overview.Portfolio.Coverage.MarketIncludedCars++
 				}
 			}
@@ -291,12 +317,16 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 		carSinkingMonthly := new(big.Int).Add(carSinking3m, big.NewInt(2))
 		carSinkingMonthly.Quo(carSinkingMonthly, big.NewInt(3))
 
-		overview.Portfolio.SinkingFund.Maintenance3mKopecks.Add(overview.Portfolio.SinkingFund.Maintenance3mKopecks, forecast.TotalKopecks)
-		overview.Portfolio.SinkingFund.Insurance3mKopecks.Add(overview.Portfolio.SinkingFund.Insurance3mKopecks, ins3m)
-		overview.Portfolio.SinkingFund.Total3mKopecks.Add(overview.Portfolio.SinkingFund.Total3mKopecks, carSinking3m)
-		overview.Portfolio.SinkingFund.UnknownCount += forecast.UnknownCount + insUnknown
+		if sinkingFund != nil {
+			sinkingFund.Maintenance3mKopecks.Add(sinkingFund.Maintenance3mKopecks, forecast.TotalKopecks)
+			sinkingFund.Insurance3mKopecks.Add(sinkingFund.Insurance3mKopecks, ins3m)
+			sinkingFund.Total3mKopecks.Add(sinkingFund.Total3mKopecks, carSinking3m)
+			sinkingFund.UnknownCount += forecast.UnknownCount + insUnknown
+		}
 		if forecast.Incomplete || insUnknown > 0 || staleOdo {
-			overview.Portfolio.SinkingFund.IncompleteCarIDs = append(overview.Portfolio.SinkingFund.IncompleteCarIDs, opt.ID)
+			if sinkingFund != nil {
+				sinkingFund.IncompleteCarIDs = append(sinkingFund.IncompleteCarIDs, opt.ID)
+			}
 		} else {
 			overview.Portfolio.Coverage.SinkingFundCompleteCars++
 		}
@@ -313,13 +343,16 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 		})
 	}
 
-	overview.Portfolio.Accrual.MarketKopecks = marketAccrualSum
-	overview.Portfolio.Accrual.TotalWithMarketKopecks.Set(overview.Portfolio.Accrual.TotalKopecks)
-	if marketAccrualSum != nil {
-		overview.Portfolio.Accrual.TotalWithMarketKopecks.Add(overview.Portfolio.Accrual.TotalWithMarketKopecks, marketAccrualSum)
+	if accrual != nil {
+		accrual.TotalWithMarketKopecks.Set(accrual.TotalKopecks)
+		if accrual.MarketKopecks != nil {
+			accrual.TotalWithMarketKopecks.Add(accrual.TotalWithMarketKopecks, accrual.MarketKopecks)
+		}
 	}
-	reserve := new(big.Int).Add(overview.Portfolio.SinkingFund.Total3mKopecks, big.NewInt(2))
-	overview.Portfolio.SinkingFund.MonthlyReserveKopecks = reserve.Quo(reserve, big.NewInt(3))
+	if sinkingFund != nil {
+		reserve := new(big.Int).Add(sinkingFund.Total3mKopecks, big.NewInt(2))
+		sinkingFund.MonthlyReserveKopecks = reserve.Quo(reserve, big.NewInt(3))
+	}
 
 	domain.SortGarageCalendarEvents(overview.Calendar.Events)
 
@@ -352,9 +385,12 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 		overview.Comparison.Cars = append(overview.Comparison.Cars, bench)
 	}
 
-	overview.Comparison.Totals = domain.ComputeTcoRatioOfSums(overview.Comparison.Cars)
+	if len(comparisonCurrencies) <= 1 {
+		totals := domain.ComputeTcoRatioOfSums(overview.Comparison.Cars)
+		overview.Comparison.Totals = &totals
+		overview.Comparison.SparklineSharedMaxKopecks = domain.SparklineSharedMax(overview.Comparison.Cars)
+	}
 	overview.Comparison.MinYear, overview.Comparison.MaxYear, overview.Comparison.NominalWarning = domain.ComparisonYearBounds(overview.Comparison.Cars)
-	overview.Comparison.SparklineSharedMaxKopecks = domain.SparklineSharedMax(overview.Comparison.Cars)
 
 	return overview, nil
 }
@@ -362,8 +398,8 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 func loadGarageCarMeta(ctx context.Context, tx *sql.Tx, opt domain.CarOption, today string) (garageCarMeta, error) {
 	meta := garageCarMeta{option: opt}
 	err := tx.QueryRowContext(ctx, `
-		SELECT spec, odometer_km, odometer_updated_at FROM cars WHERE id = ?`, opt.ID).
-		Scan(&meta.spec, &meta.odometerKm, &meta.odometerUpdated)
+		SELECT spec, odometer_km, odometer_updated_at, currency FROM cars WHERE id = ?`, opt.ID).
+		Scan(&meta.spec, &meta.odometerKm, &meta.odometerUpdated, &meta.option.Currency)
 	if err != nil {
 		return meta, err
 	}
@@ -404,7 +440,11 @@ func loadGarageCarMeta(ctx context.Context, tx *sql.Tx, opt domain.CarOption, to
 			}
 		}
 	}
-	meta.marketWatch, err = queryMarketWatchTx(ctx, tx, opt.ID)
+	meta.option.Currency = domain.LedgerCurrency(meta.option.Currency)
+	// Market history is priced in RUB.
+	if meta.option.Currency == "RUB" {
+		meta.marketWatch, err = queryMarketWatchTx(ctx, tx, opt.ID)
+	}
 	if err != nil {
 		return meta, err
 	}

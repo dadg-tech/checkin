@@ -14,15 +14,18 @@ func recurringTemplateMessage(car domain.Car, template domain.ExpenseTemplate, i
 	msg := deliveryMessage{
 		HTML: true,
 		Text: fmt.Sprintf("<b>Регулярный платёж · %s</b>\n%s · %s · %s", html.EscapeString(car.Name),
-			html.EscapeString(template.Name), domain.FormatRublesRU(*template.Amount), domain.FormatDateRU(due)),
+			html.EscapeString(template.Name), formatAmount(*template.Amount, car.Currency), domain.FormatDateRU(due)),
 	}
 	if interactive {
 		prefix := "c" + strconv.FormatInt(car.ID, 36) + ":pay:"
 		suffix := ":" + strconv.FormatInt(template.ID, 36) + ":" + due + ":" + template.RecurringRevision()
-		msg.Buttons = [][]models.InlineKeyboardButton{{
-			{Text: "Записать", CallbackData: prefix + "save" + suffix},
-			{Text: "Пропустить", CallbackData: prefix + "skip" + suffix},
-		}}
+		buttons := []models.InlineKeyboardButton{{Text: "Пропустить", CallbackData: prefix + "skip" + suffix}}
+		if domain.LedgerCurrency(car.Currency) == "RUB" {
+			buttons = append([]models.InlineKeyboardButton{{Text: "Записать", CallbackData: prefix + "save" + suffix}}, buttons...)
+		} else {
+			msg.Text += "\nЗапишите платёж в приложении."
+		}
+		msg.Buttons = [][]models.InlineKeyboardButton{buttons}
 	}
 	return msg
 }

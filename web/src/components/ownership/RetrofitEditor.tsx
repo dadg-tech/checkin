@@ -1,3 +1,5 @@
+import { ledgerLabel } from "../../lib/money.ts";
+import { t } from '../../lib/i18n.ts';
 import { useId, useRef, useState } from "react";
 import type { Expense, RetrofitItem, RetrofitProject, RetrofitProjectInput } from "@shared/types";
 import { ApiError, getErrorMessage, isConnectionError } from "../../lib/api.ts";
@@ -17,7 +19,7 @@ export function ExpenseInfo({ expense }: { expense: Expense }) {
     <span>{expense.comment || category}
       <small>{formatDateRu(expense.date, 0)}{expense.comment && " · " + category}</small>
     </span>
-    <strong>{Number.isSafeInteger(expense.amountKopecks) ? money(expense.amountKopecks) : "Сумма слишком велика"}</strong>
+    <strong>{Number.isSafeInteger(expense.amountKopecks) ? money(expense.amountKopecks) : t("RetrofitEditor.amountIsTooLarge")}</strong>
   </>;
 }
 
@@ -42,22 +44,22 @@ function ExpensePicker({ selected, taken, onChange }: {
       <ExpenseInfo expense={e} />
     </label>;
   }
-  return <section className="own-stack" aria-label="Расходы из журнала">
+  return <section className="own-stack" aria-label={t("RetrofitEditor.logbookExpenses")}>
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? "Свернуть журнал" : "Выбрать расходы из журнала"}
+      {open ? t("RetrofitEditor.collapseLogbook") : t("RetrofitEditor.chooseExpensesFromLogbook")}
     </button>
     {open && <>
       <MonthPicker month={month} onChange={setMonth} maxMonth={currentMonthIso()} />
-      <p className="own-note">Выберите уже записанные платежи. Каждый расход можно включить в один проект.</p>
+      <p className="own-note">{t("RetrofitEditor.choosePaymentsAlreadyInTheLogbookEachExpense")}</p>
       {query.isError ? <p role="alert" className="own-error">{getErrorMessage(query.error)}{" "}
-        <button type="button" onClick={() => void query.refetch()}>Повторить</button>
-      </p> : query.isPending ? <p role="status">Загружаем расходы…</p> : !options.length
-        ? <p className="own-note">В этом месяце нет доступных расходов. Выберите другой месяц или добавьте расход в гараже.</p>
+        <button type="button" onClick={() => void query.refetch()}>{t("RetrofitEditor.retry")}</button>
+      </p> : query.isPending ? <p role="status">{t("RetrofitEditor.loadingExpenses")}</p> : !options.length
+        ? <p className="own-note">{t("RetrofitEditor.noExpensesAreAvailableThisMonthChooseAnother")}</p>
         : <div className="retrofit-options">{options.map(row)}</div>}
-      {selected.length >= 100 && <p role="status">Выбрано 100 расходов. Чтобы добавить другой, снимите одну отметку.</p>}
+      {selected.length >= 100 && <p role="status">{t("RetrofitEditor.100ExpensesSelectedUncheckOneToAddAnother")}</p>}
     </>}
     {!!otherSelected.length && <div>
-      {open && <strong>Также выбрано</strong>}
+      {open && <strong>{t("RetrofitEditor.alsoSelected")}</strong>}
       {otherSelected.map(row)}
     </div>}
   </section>;
@@ -70,10 +72,10 @@ function MoneyField({ label, value, onChange }: {
 }) {
   const error = useId();
   const invalid = !!value.trim() && parseRublesToKopecks(value) === null;
-  const message = "Укажите от 0,01 до 100 000 000 ₽ с точностью до копеек.";
+  const message = ledgerLabel(t("RetrofitEditor.enter001To100000000With"));
   return <div>
     <label>{label}
-      <input inputMode="decimal" value={value} placeholder="Без суммы" autoComplete="off"
+      <input inputMode="decimal" value={value} placeholder={t("RetrofitEditor.noAmount")} autoComplete="off"
         aria-invalid={invalid} aria-describedby={invalid ? error : undefined} onChange={e => {
           const text = e.target.value;
           e.target.setCustomValidity(text.trim() && parseRublesToKopecks(text) === null ? message : "");
@@ -127,64 +129,64 @@ export function RetrofitEditor({ initial, projects, busy, error, onSave, onCance
     onSave({ title: title.trim(), status, notes: notes.trim(), budgetKopecks, items, expenseIds: expenses.map(e => e.id) }, requestKey);
   }}>
     <fieldset className="own-stack" disabled={busy || retry || stale}>
-      <label>Название проекта
+      <label>{t("RetrofitEditor.projectName")}
         <input required pattern=".*\S.*" maxLength={120} value={title} onChange={e => setTitle(e.target.value)}
-          placeholder="Камера заднего вида" />
+          placeholder={t("RetrofitEditor.rearViewCamera")} />
       </label>
       <div className="retrofit-pair">
-        <label>Статус
+        <label>{t("RetrofitEditor.status")}
           <select value={status} onChange={e => setStatus(e.target.value as RetrofitProject["status"])}>
             {Object.entries(retrofitStatuses).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-        <MoneyField label="Бюджет, ₽" value={budget} onChange={setBudget} />
+        <MoneyField label={ledgerLabel(t("RetrofitEditor.budget"))} value={budget} onChange={setBudget} />
       </div>
-      <label>Заметки
-        <textarea rows={2} maxLength={2000} placeholder="Совместимость, поставщик, сроки" value={notes} onChange={e => setNotes(e.target.value)} />
+      <label>{t("RetrofitEditor.notes")}
+        <textarea rows={2} maxLength={2000} placeholder={t("RetrofitEditor.compatibilitySupplierTiming")} value={notes} onChange={e => setNotes(e.target.value)} />
       </label>
-      <h3>Детали и работы</h3>
+      <h3>{t("RetrofitEditor.partsAndJobs")}</h3>
       {lines.map((line, index) => {
         const part = line.kind === "part";
         const update = (patch: Partial<Line>) => setLines(lines.map(item => item === line ? { ...item, ...patch } : item));
-        return <fieldset key={line.key} className="retrofit-item own-stack" aria-label={part ? "Деталь" : "Работа"}>
+        return <fieldset key={line.key} className="retrofit-item own-stack" aria-label={part ? t("RetrofitEditor.part") : t("RetrofitEditor.labour")}>
           <div className="retrofit-name">
-            <label>{part ? "Деталь" : "Работа"}
+            <label>{part ? t("RetrofitEditor.part") : t("RetrofitEditor.labour")}
               <input required pattern=".*\S.*" maxLength={120} autoFocus={line.key >= (initial?.items.length ?? 0)}
-                placeholder={part ? "Камера" : "Монтаж"} value={line.title} onChange={e => update({ title: e.target.value })} />
+                placeholder={part ? t("RetrofitEditor.camera") : t("RetrofitEditor.installation")} value={line.title} onChange={e => update({ title: e.target.value })} />
             </label>
-            <button type="button" aria-label={"Убрать " + (line.title || "позицию " + (index + 1))}
+            <button type="button" aria-label={t("RetrofitEditor.remove") + (line.title || t("RetrofitEditor.item") + (index + 1))}
               onClick={() => setLines(lines.filter(item => item !== line))}><Icon name="close" /></button>
           </div>
           <div className="retrofit-pair">
-            {part && <label>Артикул
-              <input maxLength={80} value={line.sku} placeholder="Без артикула" onChange={e => update({ sku: e.target.value })} />
+            {part && <label>{t("RetrofitEditor.partNumber")}
+              <input maxLength={80} value={line.sku} placeholder={t("RetrofitEditor.noPartNumber")} onChange={e => update({ sku: e.target.value })} />
             </label>}
-            <MoneyField label="По плану, ₽" value={line.price} onChange={price => update({ price })} />
+            <MoneyField label={ledgerLabel(t("RetrofitEditor.plannedCost"))} value={line.price} onChange={price => update({ price })} />
           </div>
-          <label><input type="checkbox" checked={line.done} onChange={e => update({ done: e.target.checked })} />Готово</label>
+          <label><input type="checkbox" checked={line.done} onChange={e => update({ done: e.target.checked })} />{t("RetrofitEditor.done")}</label>
         </fieldset>;
       })}
       {lines.length < 50 ? <div className="retrofit-add">
-        <button type="button" onClick={() => addLine("part")}>Добавить деталь</button>
-        <button type="button" onClick={() => addLine("work")}>Добавить работу</button>
-      </div> : <p role="status">В проекте уже 50 позиций.</p>}
+        <button type="button" onClick={() => addLine("part")}>{t("RetrofitEditor.addPart")}</button>
+        <button type="button" onClick={() => addLine("work")}>{t("RetrofitEditor.addJob")}</button>
+      </div> : <p role="status">{t("RetrofitEditor.theProjectAlreadyHas50Items")}</p>}
       <ExpensePicker taken={taken} selected={expenses} onChange={setExpenses} />
     </fieldset>
     {(!!lines.length || !!expenses.length) && <div className="own-card tnum" aria-live="polite">
-      {!!lines.length && <div className="own-row">По плану <strong>{totals.unpriced === items.length ? "Цена не указана" : money(totals.planned)}</strong></div>}
-      {totals.unpriced > 0 && <p className="own-note">Без цены — {totals.unpriced}</p>}
-      <div className="own-row">Потрачено <strong>{totals.spent === null ? "Сумма слишком велика" : money(totals.spent)}</strong></div>
-      {totals.remaining !== null && totals.remaining < 0 && <p className="own-error">Перерасход {money(-totals.remaining)}</p>}
+      {!!lines.length && <div className="own-row">{t("RetrofitEditor.scheduled")} <strong>{totals.unpriced === items.length ? t("RetrofitEditor.priceUnspecified") : money(totals.planned)}</strong></div>}
+      {totals.unpriced > 0 && <p className="own-note">{t("RetrofitEditor.withoutAPrice")} {totals.unpriced}</p>}
+      <div className="own-row">{t("RetrofitEditor.spent")} <strong>{totals.spent === null ? t("RetrofitEditor.amountIsTooLarge") : money(totals.spent)}</strong></div>
+      {totals.remaining !== null && totals.remaining < 0 && <p className="own-error">{t("RetrofitEditor.overBudget")} {money(-totals.remaining)}</p>}
     </div>}
     {!!error && <p role="alert" className="own-error">
-      {missing && !stale ? "Проверьте выбранные расходы. Снимите отметку с удалённой записи и сохраните проект ещё раз." : getErrorMessage(error)}
-      {retry && " Повторите сохранение с теми же данными."}
+      {missing && !stale ? t("RetrofitEditor.reviewTheSelectedExpensesUncheckTheDeletedEntry") : getErrorMessage(error)}
+      {retry && t("RetrofitEditor.trySavingAgainWithTheSameInformation")}
     </p>}
     <div className="own-actions retrofit-save">
       {!stale && <button className="own-primary" type="submit" disabled={busy}>
-        {busy ? "Сохраняем…" : retry ? "Повторить сохранение" : "Сохранить проект"}
+        {busy ? t("RetrofitEditor.saving") : retry ? t("RetrofitEditor.retrySaving") : t("RetrofitEditor.saveProject")}
       </button>}
-      <button type="button" disabled={busy} onClick={onCancel}>{stale ? "К проектам" : "Отмена"}</button>
+      <button type="button" disabled={busy} onClick={onCancel}>{stale ? t("RetrofitEditor.backToProjects") : t("RetrofitEditor.cancel")}</button>
     </div>
   </form>;
 }

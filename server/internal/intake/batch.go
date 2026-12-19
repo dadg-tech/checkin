@@ -1,6 +1,9 @@
 package intake
 
 import (
+	"math"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -22,7 +25,7 @@ type BatchParseResult struct {
 	Warnings   []string
 }
 
-// ParseBatchText turns one spoken or typed Russian phrase into editable
+// ParseBatchText turns one spoken or typed Russian or English phrase into editable
 // expense drafts. It never writes to the journal.
 func ParseBatchText(raw string, now time.Time) BatchParseResult {
 	transcript := strings.TrimSpace(raw)
@@ -52,6 +55,7 @@ func ParseBatchText(raw string, now time.Time) BatchParseResult {
 		if segment == "" {
 			continue
 		}
+		segment, ambiguousGallons := normalizeVoiceUnits(segment)
 		data, hasDate := parseBatchSegment(segment, now)
 		date := today
 		if hasDate {
@@ -76,6 +80,9 @@ func ParseBatchText(raw string, now time.Time) BatchParseResult {
 			category = domain.Other
 		}
 		var warnings []string
+		if ambiguousGallons {
+			warnings = append(warnings, "Укажите объём вручную или уточните вид галлона: США или британский.")
+		}
 		if data.Amount == 0 {
 			warnings = append(warnings, "Сумма не распознана — укажите вручную")
 		}
@@ -96,6 +103,39 @@ func ParseBatchText(raw string, now time.Time) BatchParseResult {
 		result.Warnings = append(result.Warnings, "Часть фразы не распознана и пропущена.")
 	}
 	return result
+}
+
+var (
+	voiceMiles   = regexp.MustCompile(`(?i)\b(\d{1,3}(?:,\d{3}){1,2}|\d{1,7}(?:[.,]\d{1,2})?)\s*(?:mi|miles?)\b`)
+	voiceGallons = regexp.MustCompile(`(?i)\b(\d{1,5}(?:[.,]\d{1,3})?)\s*(us|uk|imperial)?\s*(?:gallons?|gal)\b`)
+)
+
+// Keep the original transcript. Convert only explicit units in the parsing copy,
+// so a volume or mileage cannot be mistaken for an expense amount.
+func normalizeVoiceUnits(text string) (string, bool) {
+	text = voiceMiles.ReplaceAllStringFunc(text, func(value string) string {
+		raw := voiceMiles.FindStringSubmatch(value)[1]
+		if len(raw) >= 5 && raw[len(raw)-4] == ',' {
+			raw = strings.ReplaceAll(raw, ",", "")
+		}
+		miles, _ := strconv.ParseFloat(strings.ReplaceAll(raw, ",", "."), 64)
+		return strconv.FormatInt(int64(math.Round(miles*1.609344)), 10) + " km"
+	})
+	ambiguous := false
+	text = voiceGallons.ReplaceAllStringFunc(text, func(value string) string {
+		fields := voiceGallons.FindStringSubmatch(value)
+		if fields[2] == "" {
+			ambiguous = true
+			return " "
+		}
+		gallons, _ := strconv.ParseFloat(strings.ReplaceAll(fields[1], ",", "."), 64)
+		factor := 4.54609
+		if strings.EqualFold(fields[2], "US") {
+			factor = 3.785411784
+		}
+		return strconv.FormatFloat(gallons*factor, 'f', 3, 64) + " liters"
+	})
+	return text, ambiguous
 }
 
 func parseBatchSegment(segment string, now time.Time) (domain.IntakeData, bool) {
@@ -201,7 +241,7 @@ func findBatchDelimiters(text string) []batchDelimiter {
 			word, end, _ := batchWordAt(text, i)
 			i = end
 			switch word {
-			case "и", "еще", "плюс", "потом", "также":
+			case "и", "еще", "плюс", "потом", "также", "and", "plus", "then", "also":
 				delimiters = append(delimiters, batchDelimiter{start: start, end: end})
 			case "а":
 				look := end

@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { todayIso } from "./date.ts";
 
 export const TRANSPORT_TAX_MIN_HP = 30;
@@ -73,28 +74,28 @@ const MOSCOW_SCHEDULES: Readonly<Record<number, TransportTaxSchedule>> = {
 // Passenger-car rates in rubles per horsepower. Regional rates are rounded to
 // the common published brackets used by calculators.
 export const transportTaxRegions: readonly TransportTaxRegion[] = [
-  { code: "vladivostok", label: "Владивосток", schedules: standardSchedules([12, 18, 30, 45, 90]) },
-  { code: "volgograd", label: "Волгоград", schedules: standardSchedules([9, 15, 24, 36, 72]) },
-  { code: "voronezh", label: "Воронеж", schedules: standardSchedules([12, 20, 30, 50, 100]) },
-  { code: "yekaterinburg", label: "Екатеринбург", schedules: standardSchedules([2.5, 9.4, 32.7, 49.6, 99.2]) },
-  { code: "irkutsk", label: "Иркутск", schedules: standardSchedules([8, 14, 23, 35, 70]) },
-  { code: "kazan", label: "Казань", schedules: standardSchedules([15, 25, 50, 75, 150]) },
-  { code: "kaliningrad", label: "Калининград", schedules: standardSchedules([2.5, 15, 35, 50, 100]) },
-  { code: "krasnodar", label: "Краснодар", schedules: standardSchedules([12, 25, 50, 75, 150]) },
-  { code: "krasnoyarsk", label: "Красноярск", schedules: standardSchedules([6, 10, 16, 24, 48]) },
-  { code: "moscow", label: "Москва", schedules: MOSCOW_SCHEDULES },
-  { code: "nizhny-novgorod", label: "Нижний Новгород", schedules: standardSchedules([11.4, 22.5, 36.3, 45, 90]) },
-  { code: "novosibirsk", label: "Новосибирск", schedules: standardSchedules([6, 10, 20, 30, 60]) },
-  { code: "omsk", label: "Омск", schedules: standardSchedules([6, 10, 20, 30, 60]) },
-  { code: "perm", label: "Пермь", schedules: standardSchedules([5, 10, 25, 35, 70]) },
-  { code: "rostov-on-don", label: "Ростов-на-Дону", schedules: standardSchedules([12, 15, 45, 75, 150]) },
-  { code: "samara", label: "Самара", schedules: standardSchedules([18, 24, 43, 64, 127]) },
-  { code: "saint-petersburg", label: "Санкт-Петербург", schedules: standardSchedules([24, 35, 50, 75, 150]) },
-  { code: "tyumen", label: "Тюмень", schedules: standardSchedules([6, 10, 20, 30, 60]) },
-  { code: "ufa", label: "Уфа", schedules: standardSchedules([10, 20, 35, 50, 100]) },
-  { code: "chelyabinsk", label: "Челябинск", schedules: standardSchedules([7.7, 14.7, 28.6, 42.9, 85.8]) },
+  { code: "vladivostok", label: t("transport-tax.vladivostok"), schedules: standardSchedules([12, 18, 30, 45, 90]) },
+  { code: "volgograd", label: t("transport-tax.volgograd"), schedules: standardSchedules([9, 15, 24, 36, 72]) },
+  { code: "voronezh", label: t("transport-tax.voronezh"), schedules: standardSchedules([12, 20, 30, 50, 100]) },
+  { code: "yekaterinburg", label: t("transport-tax.yekaterinburg"), schedules: standardSchedules([2.5, 9.4, 32.7, 49.6, 99.2]) },
+  { code: "irkutsk", label: t("transport-tax.irkutsk"), schedules: standardSchedules([8, 14, 23, 35, 70]) },
+  { code: "kazan", label: t("transport-tax.kazan"), schedules: standardSchedules([15, 25, 50, 75, 150]) },
+  { code: "kaliningrad", label: t("transport-tax.kaliningrad"), schedules: standardSchedules([2.5, 15, 35, 50, 100]) },
+  { code: "krasnodar", label: t("transport-tax.krasnodar"), schedules: standardSchedules([12, 25, 50, 75, 150]) },
+  { code: "krasnoyarsk", label: t("transport-tax.krasnoyarsk"), schedules: standardSchedules([6, 10, 16, 24, 48]) },
+  { code: "moscow", label: t("transport-tax.moscow"), schedules: MOSCOW_SCHEDULES },
+  { code: "nizhny-novgorod", label: t("transport-tax.nizhnyNovgorod"), schedules: standardSchedules([11.4, 22.5, 36.3, 45, 90]) },
+  { code: "novosibirsk", label: t("transport-tax.novosibirsk"), schedules: standardSchedules([6, 10, 20, 30, 60]) },
+  { code: "omsk", label: t("transport-tax.omsk"), schedules: standardSchedules([6, 10, 20, 30, 60]) },
+  { code: "perm", label: t("transport-tax.perm"), schedules: standardSchedules([5, 10, 25, 35, 70]) },
+  { code: "rostov-on-don", label: t("transport-tax.rostovOnDon"), schedules: standardSchedules([12, 15, 45, 75, 150]) },
+  { code: "samara", label: t("transport-tax.samara"), schedules: standardSchedules([18, 24, 43, 64, 127]) },
+  { code: "saint-petersburg", label: t("transport-tax.stPetersburg"), schedules: standardSchedules([24, 35, 50, 75, 150]) },
+  { code: "tyumen", label: t("transport-tax.tyumen"), schedules: standardSchedules([6, 10, 20, 30, 60]) },
+  { code: "ufa", label: t("transport-tax.ufa"), schedules: standardSchedules([10, 20, 35, 50, 100]) },
+  { code: "chelyabinsk", label: t("transport-tax.chelyabinsk"), schedules: standardSchedules([7.7, 14.7, 28.6, 42.9, 85.8]) },
   // Federal Tax Code base rates used when no built-in city code is selected.
-  { code: RF_TRANSPORT_TAX_CODE, label: "Россия", schedules: standardSchedules([2.5, 3.5, 5, 7.5, 15]) },
+  { code: RF_TRANSPORT_TAX_CODE, label: t("transport-tax.russia"), schedules: standardSchedules([2.5, 3.5, 5, 7.5, 15]) },
 ] as const;
 
 const regionAliases: Record<string, string> = {

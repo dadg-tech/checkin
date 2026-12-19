@@ -66,3 +66,12 @@ test("visit comment falls back to the service label and stays within the expense
   assert.equal(workOrderVisitComment(" СТО Север "), "СТО Север");
   assert.equal(workOrderVisitComment("А".repeat(600)).length, 500);
 });
+
+test("a foreign-currency payment cannot inherit a workshop estimate total or line prices", () => {
+  const text = "Дата 10.02.2025\nЗамена масла 1800\nФильтр 1400\nИтого 3200 ₽";
+  const prefill = prefillWorkOrderFromEstimate(text, today, { currency: "EUR" });
+  assert.equal(prefill.totalKopecks, null);
+  assert.deepEqual(prefill.items, []);
+  assert.equal(prefill.date, "2025-02-10");
+  assert.match(prefill.text, /Замена масла/);
+});

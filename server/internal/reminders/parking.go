@@ -80,11 +80,15 @@ func (s *Service) sendParkingWarning(ctx context.Context, w store.DueParkingWarn
 	if err != nil {
 		return release(err)
 	}
+	currency, err := s.store.ForCar(scope).Currency(ctx)
+	if err != nil {
+		return release(err)
+	}
 	w.Session = active
 	if ctx.Err() != nil {
 		return release(ctx.Err())
 	}
-	_, err = s.dispatch(ctx, w.TelegramID, s.parkingWarning(w, now))
+	_, err = s.dispatch(ctx, w.TelegramID, s.parkingWarning(w, now, currency))
 	if err == nil {
 		confirmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
@@ -97,7 +101,7 @@ func (s *Service) sendParkingWarning(ctx context.Context, w store.DueParkingWarn
 	return false, err
 }
 
-func (s *Service) parkingWarning(w store.DueParkingWarning, now time.Time) deliveryMessage {
+func (s *Service) parkingWarning(w store.DueParkingWarning, now time.Time, currency string) deliveryMessage {
 	p := w.Session
 	expiry, _ := time.Parse(time.RFC3339, *p.ExpiresAt)
 	title := "Парковка скоро закончится"
@@ -112,7 +116,7 @@ func (s *Service) parkingWarning(w store.DueParkingWarning, now time.Time) deliv
 		text += "\nЗона " + html.EscapeString(p.ZoneCode)
 	}
 	text += "\nДо " + expiry.In(time.FixedZone("MSK", 3*3600)).Format("15:04") + " МСК"
-	if p.HourlyRateKopecks != nil {
+	if p.HourlyRateKopecks != nil && currency == "RUB" {
 		start, _ := time.Parse(time.RFC3339, p.StartedAt)
 		cost := domain.EstimateParkingCostKopecks(start, expiry, *p.HourlyRateKopecks)
 		text += fmt.Sprintf("\nПримерная стоимость — %d ₽", cost/100)
@@ -121,7 +125,7 @@ func (s *Service) parkingWarning(w store.DueParkingWarning, now time.Time) deliv
 	msg := deliveryMessage{Text: text, HTML: true, LinkURL: domain.ParkingAppURL(s.publicURL, p.CarID), LinkLabel: "Открыть парковку"}
 	msg.Buttons = [][]models.InlineKeyboardButton{
 		{{Text: "+30 мин", CallbackData: "pk_ext:" + key + ":30"}, {Text: "+1 час", CallbackData: "pk_ext:" + key + ":60"}},
-		{{Text: "Записать в расходы", CallbackData: "pk_exp:" + key}, {Text: "Уехал", CallbackData: "pk_end:" + key}},
+		{{Text: "Уехал", CallbackData: "pk_end:" + key}},
 	}
 	if _, extend := domain.FormatParkingSMS(p.CityCode, "", "", 1, "extend"); extend != "" {
 		_, stop := domain.FormatParkingSMS(p.CityCode, "", "", 0, "stop")
@@ -129,6 +133,9 @@ func (s *Service) parkingWarning(w store.DueParkingWarning, now time.Time) deliv
 			{Text: "SMS продлить (" + extend + ")", CopyText: &models.CopyTextButton{Text: extend}},
 			{Text: "SMS стоп (" + stop + ")", CopyText: &models.CopyTextButton{Text: stop}},
 		})
+	}
+	if currency == "RUB" {
+		msg.Buttons[1] = append([]models.InlineKeyboardButton{{Text: "Записать в расходы", CallbackData: "pk_exp:" + key}}, msg.Buttons[1]...)
 	}
 	return msg
 }

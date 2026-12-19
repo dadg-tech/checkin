@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { Suspense, use, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 import { SheetPresence } from "./SheetHost.ts";
@@ -26,7 +27,7 @@ export function LazySheet(props: LazySheetProps) {
 // Keep the last open content mounted until its dialog finishes exiting.
 // A fallback and its resolved sheet share the same opening.
 function LazySheetSession({
-  open, keepMounted = false, title, loadingLabel = "Загружаем…", onClose, children,
+  open, keepMounted = false, title, loadingLabel = t("LazySheet.loading"), onClose, children,
 }: LazySheetProps) {
   const [lastOpen, setLastOpen] = useState<{ title: string; children: ReactNode } | null>(null);
   const loadingShown = useRef(false);
@@ -52,7 +53,7 @@ function LazySheetSession({
           title={open ? title : lastOpen?.title ?? title}
           onClose={onClose}
           leftAction={(
-            <button type="button" className="sheet-nav-btn left" onClick={onClose}>Закрыть</button>
+            <button type="button" className="sheet-nav-btn left" onClick={onClose}>{t("LazySheet.close")}</button>
           )}
         >
           <p role="status">{loadingLabel}</p>

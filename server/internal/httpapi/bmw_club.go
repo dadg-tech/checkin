@@ -35,6 +35,9 @@ func (a *API) clubReport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) joinClub(w http.ResponseWriter, r *http.Request) {
+	if !requireRUBSource(w, r) {
+		return
+	}
 	var input store.BMWClubConsent
 	if !decodeJSON(w, r, &input) {
 		return

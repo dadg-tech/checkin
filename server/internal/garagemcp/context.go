@@ -3,6 +3,7 @@ package garagemcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -13,7 +14,7 @@ import (
 
 const serverInstructions = `Для справки по BMW используй search_bmw без чтения личных данных. Для личных запросов вызови list_cars, если он доступен. При неоднозначности уточни машину. Передавай её carId явно.
 Если у своей машины в list_cars указано onboardingPending=true, для первичной настройки используй initialize_garage с её carId и никогда не создавай лишнюю машину через add_car.
-Даты указывай в формате YYYY-MM-DD, пробег в км, litersMl в миллилитрах. В ответах суммы указаны строками в копейках.
+Даты указывай в формате YYYY-MM-DD, пробег в км, litersMl в миллилитрах. Проверь currency выбранной машины. Поля сумм в копейках предназначены для RUB, кроме явно помеченных единиц. Если инструмент сообщает об ограничении валюты, направь пользователя в приложение.
 Для суммы расхода передай либо amountRubles строкой ("125.50"), либо amountKopecks целым числом (12550). Для неполной заправки укажи isFullTank=false.
 Для выписки сначала вызови preview_import_expenses. Покажи итоги, дубли и ошибки. Только после подтверждения вызови commit_import_expenses. При потере ответа проверь get_import_status. Не отправляй файлы и не откатывай импорт без согласия.
 Для записи сезонной переобувки используй add_tire_changeover. Уточни сезон установленного комплекта, дату и пробег на момент переобувки.
@@ -74,6 +75,10 @@ func (a *adapter) addCarResource(server *mcp.Server, path, title, description st
 
 		car, err := a.carStore(ctx, new(domain.CarID(id)), name)
 		if err != nil {
+			var invalid *domain.ValidationError
+			if errors.As(err, &invalid) && invalid.Field == "currency" {
+				return nil, err
+			}
 			return nil, mcp.ResourceNotFoundError(uri)
 		}
 		var data any

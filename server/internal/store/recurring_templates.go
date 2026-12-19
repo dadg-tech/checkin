@@ -47,10 +47,10 @@ func (s *CarStore) ConfirmRecurringTemplate(ctx context.Context, id int64, key, 
 	if t.Amount == nil {
 		return 0, false, &domain.ValidationError{Field: "amountKopecks", Message: "Укажите сумму регулярного платежа."}
 	}
-	expense, _, err := s.createExpenseWithTemplate(ctx, tx, domain.Expense{
+	expense, err := s.createCarExpense(ctx, tx, domain.Expense{
 		Date: *t.NextDueDate, Category: t.Category, Amount: *t.Amount, LitersML: t.LitersML,
 		Comment: t.Comment, Source: domain.Manual,
-	}, "", &id)
+	}, &id)
 	if err != nil {
 		return 0, false, err
 	}

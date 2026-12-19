@@ -249,8 +249,9 @@ export function useVoiceStatusQuery(enabled: boolean) {
 }
 
 export function useMarketQuery() {
-  const { api: carApi, key } = useCarScope();
+  const { api: carApi, key, currency } = useCarScope();
   return useQuery({
+    enabled: currency === "RUB",
     queryKey: key(queryKeys.market),
     queryFn: ({ signal }) => carApi.getMarket(signal),
     staleTime: 60_000,
@@ -757,7 +758,7 @@ export function useOnboardingMutation(carId: number) {
       if (!isActiveUser(qc, userId)) return;
       qc.setQueryData<CarsResponse>(carsKey(userId), (data) =>
         data && { cars: data.cars.map((car) => car.id === carId
-          ? { ...car, onboardingPending: false, name: "skip" in body ? car.name : body.name }
+          ? { ...car, onboardingPending: false, ...("skip" in body ? {} : { name: body.name, currency: body.currency ?? car.currency }) }
           : car) },
       );
       void qc.invalidateQueries({ queryKey: carsKey(userId) });

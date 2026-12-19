@@ -165,6 +165,11 @@ func (a *adapter) getRecordHistory(ctx context.Context, _ *mcp.CallToolRequest, 
 	if err != nil {
 		return nil, store.RecordHistory{}, err
 	}
+	if in.ReadingID == nil {
+		if err := requireRubleLedger(ctx, car); err != nil {
+			return nil, store.RecordHistory{}, mapWriteError("get_record_history", err)
+		}
+	}
 	history, err := car.MCPRecordHistory(ctx, recordType, id)
 	if err != nil {
 		if errors.Is(err, store.ErrRecordForbidden) {

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { beforeAfterPhotoAspect, computeBeforeAfterLayout, renderBeforeAfterCard } from "../lib/before-after-card.ts";
 import "./BeforeAfterSlider.css";
@@ -89,7 +90,7 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     } catch {
-      setError("Не удалось создать карточку. Проверьте, что оба фото загрузились.");
+      setError(t("BeforeAfterSlider.couldNotCreateTheCardCheckThatBoth"));
     } finally {
       setExporting(false);
     }
@@ -101,14 +102,14 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
     try {
       await navigator.share({ files: [file] });
     } catch (err) {
-      if (!(err instanceof DOMException && err.name === "AbortError")) setError("Не удалось поделиться файлом. Скачайте PNG.");
+      if (!(err instanceof DOMException && err.name === "AbortError")) setError(t("BeforeAfterSlider.couldNotShareTheFileDownloadThePNG"));
     }
   }
 
-  return <section className="before-after" aria-label="До и после">
+  return <section className="before-after" aria-label={t("BeforeAfterSlider.beforeAndAfter")}>
     <fieldset disabled={exporting} className="before-after-controls">
       {pickLocal && <div className="before-after-pickers">
-        {[{ label: "Фото до", local: localBefore }, { label: "Фото после", local: localAfter }].map(({ label, local }, index) => (
+        {[{ label: t("BeforeAfterSlider.beforePhoto"), local: localBefore }, { label: t("BeforeAfterSlider.afterPhoto"), local: localAfter }].map(({ label, local }, index) => (
           <label key={label}>{label}
             <input type="file" accept="image/*" onChange={event => {
               const file = event.target.files?.[0];
@@ -122,23 +123,23 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
       </div>}
       {before && after ? <>
         {choices.length > 2 && <div className="before-after-pickers">
-          {[before, after].map((current, index) => <label key={index}>{index === 0 ? "До" : "После"}
+          {[before, after].map((current, index) => <label key={index}>{index === 0 ? t("BeforeAfterSlider.before") : t("BeforeAfterSlider.after")}
             <select value={choices.indexOf(current)} onChange={event => select(index, Number(event.target.value))}>
               {choices.map((option, number) => <option key={option.id} value={number}>{option.label}</option>)}
             </select>
           </label>)}
         </div>}
         <div className="before-after-photos" style={{ aspectRatio: beforeAfterPhotoAspect }}>
-          <img ref={afterImg} src={after.url} alt={`После · ${after.label}`} />
-          <img ref={beforeImg} src={before.url} alt={`До · ${before.label}`}
+          <img ref={afterImg} src={after.url} alt={t("BeforeAfterSlider.afterLabel", { label: after.label })} />
+          <img ref={beforeImg} src={before.url} alt={t("BeforeAfterSlider.beforeLabel", { label: before.label })}
             style={{ clipPath: `inset(0 ${100 - beforeClipWidth}% 0 0)` }} />
-          {split >= 24 && <span className="before-after-pill">До</span>}
-          {split <= 70 && <span className="before-after-pill before-after-pill-end">После</span>}
+          {split >= 24 && <span className="before-after-pill">{t("BeforeAfterSlider.before")}</span>}
+          {split <= 70 && <span className="before-after-pill before-after-pill-end">{t("BeforeAfterSlider.after")}</span>}
           <div className="before-after-handle" aria-hidden="true" style={{ left: `${handleX}%`, transform: "translateX(-50%)" }}>
             <span>‹ ›</span>
           </div>
           <input className="before-after-range" type="range" min={0} max={100} value={split}
-            aria-label="Сравнение до и после" aria-valuetext={`До: ${split}%, после: ${100 - split}%`}
+            aria-label={t("BeforeAfterSlider.beforeAndAfterComparison")} aria-valuetext={t("BeforeAfterSlider.beforeSplitAfterValue", { split: split, value: 100 - split })}
             onChange={event => setSplit(Number(event.target.value))}
             onPointerDown={event => {
               if (event.button !== 0 || activePointer.current !== null) return;
@@ -152,14 +153,14 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
             onLostPointerCapture={() => { activePointer.current = null; }} />
         </div>
         <div className="before-after-actions">
-          <button type="button" onClick={() => { setPair([after.id, before.id]); setError(""); }}>Поменять местами</button>
-          <button type="button" onClick={() => void prepareExport()}>{exporting ? "Готовим PNG…" : "Экспорт карточки PNG"}</button>
+          <button type="button" onClick={() => { setPair([after.id, before.id]); setError(""); }}>{t("BeforeAfterSlider.swapPhotos")}</button>
+          <button type="button" onClick={() => void prepareExport()}>{exporting ? t("BeforeAfterSlider.preparingPNG") : t("BeforeAfterSlider.exportCardAsPNG")}</button>
         </div>
-      </> : <p role="status">Для сравнения нужны два фото.</p>}
+      </> : <p role="status">{t("BeforeAfterSlider.addTwoPhotosToCompareThem")}</p>}
     </fieldset>
     {file && exportUrl && <div className="before-after-actions">
-      <a href={exportUrl} download={file.name}>Скачать PNG</a>
-      {navigator.canShare?.({ files: [file] }) && <button type="button" onClick={() => void share()}>Поделиться PNG</button>}
+      <a href={exportUrl} download={file.name}>{t("BeforeAfterSlider.downloadPNG")}</a>
+      {navigator.canShare?.({ files: [file] }) && <button type="button" onClick={() => void share()}>{t("BeforeAfterSlider.sharePNG")}</button>}
     </div>}
     {error && <p role="alert">{error}</p>}
   </section>;

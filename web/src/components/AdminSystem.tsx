@@ -1,28 +1,30 @@
+import { locale, t } from '../lib/i18n.ts';
 import { useQuery } from "@tanstack/react-query";
 import type { AdminOpsResponse, HostSnapshot } from "@shared/types";
 import { api } from "../lib/api.ts";
 import { queryKeys } from "../lib/queries.ts";
 import "./AdminSystem.css";
 
-const format = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const time = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
-const num = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
-const date = (v?: string | number) => v ? format.format(typeof v === "number" ? v * 1000 : new Date(v)) : "Нет данных";
+const format = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
+const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+const date = (v?: string | number) => v ? format.format(typeof v === "number" ? v * 1000 : new Date(v)) : t("AdminSystem.noData");
 const pct = (n?: number) => n == null ? "—" : num.format(n) + "%";
-const mb = (n?: number) => n == null ? "—" : num.format(n / 1048576) + " МиБ";
-const ms = (n: number) => num.format(n) + " мс";
+const mb = (n?: number) => n == null ? "—" : num.format(n / 1048576) + t("AdminSystem.mib");
+const ms = (n: number) => num.format(n) + t("AdminSystem.ms");
 
-function Status({ ok, good = "В норме", bad = "Проверить" }: { ok?: boolean; good?: string; bad?: string }) {
-  return <span className="sys-status" data-ok={ok}>{ok == null ? "Нет данных" : ok ? good : bad}</span>;
+function Status({ ok, good = t("AdminSystem.healthy"), bad = t("AdminSystem.needsAttention") }: { ok?: boolean; good?: string; bad?: string }) {
+  return <span className="sys-status" data-ok={ok}>{ok == null ? t("AdminSystem.noData") : ok ? good : bad}</span>;
 }
 
 function Traffic({ history }: { history: HostSnapshot["history"] }) {
-  if (!history.length) return <p>История запросов пока не собрана.</p>;
+  if (!history.length) return <p>{t("AdminSystem.requestHistoryIsNotAvailableYet")}</p>;
   const max = Math.max(...history.map(p => p.requests));
   return <div className="sys-traffic">
-    <div className="sys-line"><h3>Запросы за 5 минут</h3><span>Пик · {num.format(max)}</span></div>
+    <div className="sys-line"><h3>{t("AdminSystem.requestsOver5Minutes")}</h3><span>{t("AdminSystem.peak")} {num.format(max)}</span></div>
     <div className="sys-chart" role="img" aria-label={history.map(p =>
-      time.format(p.at * 1000) + " — " + p.requests + " запросов, ошибок " + p.errors).join(". ")}>
+      t(`${time.format(p.at * 1000)} — ${p.requests} запросов, ошибок ${p.errors}`,
+        `${time.format(p.at * 1000)} — ${num.format(p.requests)} ${p.requests === 1 ? "request" : "requests"}, errors: ${num.format(p.errors)}`)).join(". ")}>
       {history.map(p => <div key={p.at} title={time.format(p.at * 1000) + " · 5xx: " + p.errors}>
         {p.requests < 10000 && <span>{num.format(p.requests)}</span>}
         <i style={{ height: (p.requests / (max || 1) * 65) + "%" }}>
@@ -30,33 +32,34 @@ function Traffic({ history }: { history: HostSnapshot["history"] }) {
         </i>
       </div>)}
     </div>
-    <div className="sys-axis"><span>{time.format(history[0]!.at * 1000)}</span><span>Красный — 5xx</span>
+    <div className="sys-axis"><span>{time.format(history[0]!.at * 1000)}</span><span>{t("AdminSystem.redIndicates5xxErrors")}</span>
       <span>{time.format(history[history.length - 1]!.at * 1000)}</span></div>
-    <details><summary>Замеры по времени</summary>
-      {history.map(p => <div className="sys-line" key={p.at}>{time.format(p.at * 1000)}<span>{p.requests} запросов · 5xx {p.errors}</span></div>)}
+    <details><summary>{t("AdminSystem.measurementsOverTime")}</summary>
+      {history.map(p => <div className="sys-line" key={p.at}>{time.format(p.at * 1000)}<span>{t(`${p.requests} запросов · 5xx ${p.errors}`,
+        `${num.format(p.requests)} ${p.requests === 1 ? "request" : "requests"} · 5xx ${num.format(p.errors)}`)}</span></div>)}
     </details>
   </div>;
 }
 
 function Host({ host, checkedAt }: AdminOpsResponse) {
-  if (!host) return <section className="sys-card"><h3>Сервер и копии</h3>
-    <p>Нет данных VPS. Проверьте таймер мониторинга и подключение файла состояния.</p></section>;
+  if (!host) return <section className="sys-card"><h3>{t("AdminSystem.serverAndBackups")}</h3>
+    <p>{t("AdminSystem.vpsDataIsUnavailableCheckTheMonitoringTimer")}</p></section>;
   const age = Date.parse(checkedAt) / 1000 - host.checkedAt;
   const stale = age > 900 || age < -60;
   return <section className="sys-card">
-    <div className="sys-line"><h3>Сервер и копии</h3><Status ok={!stale} good="Свежий замер" bad="Данные устарели" /></div>
-    <p>Замер VPS · {date(host.checkedAt)}</p>
-    {stale ? <p>Проверьте таймер на сервере. Текущее состояние неизвестно.</p> : <>
-      {([["Диск занят", host.diskPercent], ["Память занята", host.memoryPercent]] as const).map(([label, value]) =>
+    <div className="sys-line"><h3>{t("AdminSystem.serverAndBackups")}</h3><Status ok={!stale} good={t("AdminSystem.upToDate")} bad={t("AdminSystem.outOfDate")} /></div>
+    <p>{t("AdminSystem.vpsMeasurement")} {date(host.checkedAt)}</p>
+    {stale ? <p>{t("AdminSystem.checkTheTimerOnTheServerCurrentStatus")}</p> : <>
+      {([[t("AdminSystem.diskUsed"), host.diskPercent], [t("AdminSystem.memoryUsed"), host.memoryPercent]] as const).map(([label, value]) =>
         <div key={label}><div className="sys-line">{label}<strong>{pct(value)}</strong></div>
           {value != null && <progress aria-label={label} max={100} value={value} />}</div>)}
-      <div className="sys-line">Нагрузка на ядро · 5 мин<strong>{host.loadPerCore == null ? "—" : num.format(host.loadPerCore)}</strong></div>
-      <div className="sys-line">Копия в S3<Status ok={host.backupOK} good="Подтверждена" bad="Нет подтверждения" /></div>
-      <p>Гараж и поддержка · {date(host.backupAt)}</p>
-      <div className="sys-line">Бот поддержки<Status ok={host.supportOK} /></div>
-      <div className="sys-line">Таймер Яндекс Клауд<Status ok={host.monitorOK} good="На связи" /></div>
-      <div className="sys-line">Активные тревоги<strong>{host.activeAlerts}</strong></div>
-      <div className="sys-line">В очереди оповещений<strong>{host.pendingAlerts}</strong></div>
+      <div className="sys-line">{t("AdminSystem.loadPerCore5Min")}<strong>{host.loadPerCore == null ? "—" : num.format(host.loadPerCore)}</strong></div>
+      <div className="sys-line">{t("AdminSystem.s3Backup")}<Status ok={host.backupOK} good={t("AdminSystem.verified")} bad={t("AdminSystem.unverified")} /></div>
+      <p>{t("AdminSystem.garageAndSupport")} {date(host.backupAt)}</p>
+      <div className="sys-line">{t("AdminSystem.supportBot")}<Status ok={host.supportOK} /></div>
+      <div className="sys-line">{t("AdminSystem.yandexCloudTimer")}<Status ok={host.monitorOK} good={t("AdminSystem.online")} /></div>
+      <div className="sys-line">{t("AdminSystem.activeAlerts")}<strong>{host.activeAlerts}</strong></div>
+      <div className="sys-line">{t("AdminSystem.queuedNotifications")}<strong>{host.pendingAlerts}</strong></div>
     </>}
     <Traffic history={host.history} />
   </section>;
@@ -65,23 +68,23 @@ function Host({ host, checkedAt }: AdminOpsResponse) {
 function Services({ sqlite, reminders: rem, telegramPoller: bot, operator: op, workers }: AdminOpsResponse) {
   const q = op.reminderQueue;
   return <section className="sys-card">
-    <h3>Сервисы</h3>
-    <div className="sys-line">База SQLite<Status ok={sqlite.status === "ok"} good={ms(sqlite.latencyMs)} /></div>
-    <p>Журнал WAL · {mb(op.sqliteWalBytes)}</p>
-    <div className="sys-line">Основной бот<Status ok={bot.enabled && bot.running && !bot.stale && !bot.consecutiveErrors} bad={bot.enabled ? "Проверить" : "Выключен"} /></div>
-    <p>Последний опрос · {date(bot.lastPollAt)}</p>
-    <div className="sys-line">Напоминания<Status ok={rem.enabled && rem.running && !rem.stale && !rem.consecutiveErrors}
-      good={rem.inQuietHours ? "Тихие часы" : "В норме"} bad={rem.enabled ? "Проверить" : "Выключены"} /></div>
-    <p>Последняя проверка · {date(rem.lastSuccessAt)}</p>
+    <h3>{t("AdminSystem.services")}</h3>
+    <div className="sys-line">{t("AdminSystem.sqliteDatabase")}<Status ok={sqlite.status === "ok"} good={ms(sqlite.latencyMs)} /></div>
+    <p>{t("AdminSystem.wal")} {mb(op.sqliteWalBytes)}</p>
+    <div className="sys-line">{t("AdminSystem.mainBot")}<Status ok={bot.enabled && bot.running && !bot.stale && !bot.consecutiveErrors} bad={bot.enabled ? t("AdminSystem.needsAttention") : t("AdminSystem.disabled")} /></div>
+    <p>{t("AdminSystem.lastPoll")} {date(bot.lastPollAt)}</p>
+    <div className="sys-line">{t("AdminSystem.reminders")}<Status ok={rem.enabled && rem.running && !rem.stale && !rem.consecutiveErrors}
+      good={rem.inQuietHours ? t("AdminSystem.quietHours") : t("AdminSystem.healthy")} bad={rem.enabled ? t("AdminSystem.needsAttention") : t("AdminSystem.disabled2")} /></div>
+    <p>{t("AdminSystem.lastCheck")} {date(rem.lastSuccessAt)}</p>
     {q ? <>
-      <div className="sys-line">Задания к выполнению<strong>{q.due}</strong></div>
-      <div className="sys-line">Ожидают / отправляются<strong>{q.pending} / {q.sending}</strong></div>
-      <div className="sys-line">Зависли / исход неизвестен<strong>{q.stuck} / {q.uncertain}</strong></div>
-      {q.stuck + q.uncertain > 0 && <p className="sys-warning">Перед повторной отправкой сверьте доставку.</p>}
-    </> : <p>Нет данных очереди напоминаний.</p>}
-    <div className="sys-line">Распознавание чеков<strong>{op.ocrCapacity ? `${op.ocrBusy} из ${op.ocrCapacity} занято` : "Выключено"}</strong></div>
-    {!!workers?.length && <details><summary>Фоновые процессы</summary>{workers.map(w =>
-      <div className="sys-line" key={w.name}><span>{w.name} · перезапусков {w.restarts}</span><Status ok={w.status === "ok"} bad={w.enabled ? "Проверить" : "Выключен"} /></div>)}</details>}
+      <div className="sys-line">{t("AdminSystem.dueJobs")}<strong>{q.due}</strong></div>
+      <div className="sys-line">{t("AdminSystem.pendingSending")}<strong>{q.pending} / {q.sending}</strong></div>
+      <div className="sys-line">{t("AdminSystem.stuckOutcomeUnknown")}<strong>{q.stuck} / {q.uncertain}</strong></div>
+      {q.stuck + q.uncertain > 0 && <p className="sys-warning">{t("AdminSystem.verifyDeliveryBeforeRetrying")}</p>}
+    </> : <p>{t("AdminSystem.reminderQueueDataIsUnavailable")}</p>}
+    <div className="sys-line">{t("AdminSystem.receiptRecognition")}<strong>{op.ocrCapacity ? t("AdminSystem.ocrbusyOfOcrCapacityInUse", { ocrBusy: op.ocrBusy, ocrCapacity: op.ocrCapacity }) : t("AdminSystem.disabled3")}</strong></div>
+    {!!workers?.length && <details><summary>{t("AdminSystem.backgroundWorkers")}</summary>{workers.map(w =>
+      <div className="sys-line" key={w.name}><span>{w.name} {t("AdminSystem.restarts")} {w.restarts}</span><Status ok={w.status === "ok"} bad={w.enabled ? t("AdminSystem.needsAttention") : t("AdminSystem.disabled")} /></div>)}</details>}
   </section>;
 }
 
@@ -89,18 +92,18 @@ function Overview({ report }: { report: AdminOpsResponse }) {
   const g = report.goldenSignals;
   return <>
     <section className="sys-card sys-overview">
-      <div className="sys-line"><h2>Состояние системы</h2><Status ok={report.status === "ok"} good="Приложение работает" bad="Есть сбои" /></div>
-      <p>{new Date(report.checkedAt).toLocaleTimeString("ru-RU")} · обновление каждые 30 с</p>
+      <div className="sys-line"><h2>{t("AdminSystem.systemStatus")}</h2><Status ok={report.status === "ok"} good={t("AdminSystem.appIsOperational")} bad={t("AdminSystem.issuesDetected")} /></div>
+      <p>{new Date(report.checkedAt).toLocaleTimeString(locale)} {t("AdminSystem.refreshesEvery30S")}</p>
       {g && <dl>
-        <div><dt>Запросы · 5 мин</dt><dd>{num.format(g.window5mRequests)}</dd></div>
-        <div><dt>Ошибки 5xx · 5 мин</dt><dd>{g.window5mErrors5xx}</dd></div>
-        <div><dt>Ответ · p95</dt><dd>{ms(g.latencyP95Ms)}</dd></div>
-        <div><dt>Открытые ошибки</dt><dd>{report.openErrorIssues}</dd></div>
+        <div><dt>{t("AdminSystem.requests5Min")}</dt><dd>{num.format(g.window5mRequests)}</dd></div>
+        <div><dt>{t("AdminSystem.5xxErrors5Min")}</dt><dd>{g.window5mErrors5xx}</dd></div>
+        <div><dt>{t("AdminSystem.responseTimeP95")}</dt><dd>{ms(g.latencyP95Ms)}</dd></div>
+        <div><dt>{t("AdminSystem.openIssues")}</dt><dd>{report.openErrorIssues}</dd></div>
       </dl>}
-      {g && <details><summary>С момента запуска · {Math.floor(g.uptimeSeconds / 3600)} ч {Math.floor(g.uptimeSeconds / 60) % 60} мин</summary>
-        <div className="sys-line">Запросы / 5xx / паники<strong>{num.format(g.totalRequests)} / {g.errors5xxTotal} / {g.panicsTotal}</strong></div>
-        <div className="sys-line">Ответ p50 / p95 / p99<strong>{ms(g.latencyP50Ms)} / {ms(g.latencyP95Ms)} / {ms(g.latencyP99Ms)}</strong></div>
-        <div className="sys-line">Память Go · куча<strong>{mb(g.heapAllocBytes)}</strong></div>
+      {g && <details><summary>{t("AdminSystem.sinceStartup")} {Math.floor(g.uptimeSeconds / 3600)} {t("AdminSystem.h")} {Math.floor(g.uptimeSeconds / 60) % 60} {t("AdminSystem.min")}</summary>
+        <div className="sys-line">{t("AdminSystem.requests5xxPanics")}<strong>{num.format(g.totalRequests)} / {g.errors5xxTotal} / {g.panicsTotal}</strong></div>
+        <div className="sys-line">{t("AdminSystem.responseTimeP50P95P99")}<strong>{ms(g.latencyP50Ms)} / {ms(g.latencyP95Ms)} / {ms(g.latencyP99Ms)}</strong></div>
+        <div className="sys-line">{t("AdminSystem.goHeapMemory")}<strong>{mb(g.heapAllocBytes)}</strong></div>
       </details>}
     </section>
     <div className="sys-grid"><Host {...report} /><Services {...report} /></div>
@@ -113,24 +116,24 @@ export function AdminSystem({ userId, enabled }: { userId: number; enabled: bool
   const errors = useQuery({ ...options, queryKey: [...queryKeys.admin(userId), "errors"], queryFn: ({ signal }) => api.adminErrors(signal) });
   const issues = errors.data?.items;
   return <div className="admin-system tnum">
-    {enabled && (report.isError ? <p role="alert">Не удалось получить состояние системы. Нажмите «Обновить».</p>
-      : report.data ? <Overview report={report.data} /> : <p role="status">Проверяем сервисы…</p>)}
+    {enabled && (report.isError ? <p role="alert">{t("AdminSystem.couldNotLoadSystemStatusSelectRefresh")}</p>
+      : report.data ? <Overview report={report.data} /> : <p role="status">{t("AdminSystem.checkingServices")}</p>)}
     {enabled && <section className="sys-card">
-      <h3>Открытые ошибки</h3>
-      {errors.isError ? <p role="alert">Не удалось загрузить ошибки. Нажмите «Обновить».</p>
-        : !issues ? <p>Загружаем ошибки…</p> : !issues.length ? <p>Открытых ошибок нет.</p> : <>
-          <p>Показано групп — {issues.length} · сначала недавние</p>
+      <h3>{t("AdminSystem.openIssues")}</h3>
+      {errors.isError ? <p role="alert">{t("AdminSystem.couldNotLoadIssuesSelectRefresh")}</p>
+        : !issues ? <p>{t("AdminSystem.loadingIssues")}</p> : !issues.length ? <p>{t("AdminSystem.noOpenIssues")}</p> : <>
+          <p>{t("AdminSystem.groupsShown")} {issues.length} {t("AdminSystem.newestFirst")}</p>
           {issues.map(issue => <details key={issue.id}>
             <summary>#{issue.id} · {issue.title} · ×{issue.occurrences}</summary>
             <p>{issue.source} · {issue.level}</p>
-            <p>Впервые {date(issue.firstSeenAt)} · последний раз {date(issue.lastSeenAt)}</p>
+            <p>{t("AdminSystem.firstSeen")} {date(issue.firstSeenAt)} {t("AdminSystem.lastSeen")} {date(issue.lastSeenAt)}</p>
           </details>)}
         </>}
     </section>}
-    <section className="sys-card"><h3>Расходы и управление</h3>
-      <p>Суммы и счета доступны в кабинетах поставщиков.</p>
+    <section className="sys-card"><h3>{t("AdminSystem.costsAndManagement")}</h3>
+      <p>{t("AdminSystem.viewChargesAndInvoicesInTheProvidersDashboards")}</p>
       <div className="sys-links">
-        <a href="https://center.yandex.cloud/billing/accounts" target="_blank" rel="noreferrer">Яндекс Клауд ↗</a>
+        <a href="https://center.yandex.cloud/billing/accounts" target="_blank" rel="noreferrer">{t("AdminSystem.yandexCloud")}</a>
         <a href="https://my.aeza.net/" target="_blank" rel="noreferrer">VPS · Aeza ↗</a>
         <a href="https://github.com/settings/billing" target="_blank" rel="noreferrer">GitHub Billing ↗</a>
       </div>

@@ -197,16 +197,18 @@ func (a *API) hookFuel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		AmountRub  string  `json:"amountRub"`
-		Liters     string  `json:"liters"`
-		OdometerKm string  `json:"odometerKm"`
-		Tank       string  `json:"tank"`
-		Date       *string `json:"date"`
+		LedgerCurrency string  `json:"ledgerCurrency"`
+		AmountMinor    string  `json:"amountMinor"`
+		AmountRub      string  `json:"amountRub"`
+		Liters         string  `json:"liters"`
+		OdometerKm     string  `json:"odometerKm"`
+		Tank           string  `json:"tank"`
+		Date           *string `json:"date"`
 	}
 	if !decodeJSONReader(w, http.MaxBytesReader(w, r.Body, maxHookJSONBodyBytes), &input) {
 		return
 	}
-	amount, err := domain.ParseAutomationRubles(input.AmountRub)
+	amount, err := domain.ParseAutomationAmount(input.AmountRub, input.AmountMinor, input.LedgerCurrency)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -231,13 +233,14 @@ func (a *API) hookFuel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	expense := domain.Expense{
-		Date:       date,
-		Category:   domain.Fuel,
-		Amount:     amount,
-		LitersML:   &litersML,
-		OdometerKm: &odometerKm,
-		IsFullTank: input.Tank == "full",
-		Source:     domain.Manual,
+		LedgerCurrency: input.LedgerCurrency,
+		Date:           date,
+		Category:       domain.Fuel,
+		Amount:         amount,
+		LitersML:       &litersML,
+		OdometerKm:     &odometerKm,
+		IsFullTank:     input.Tank == "full",
+		Source:         domain.Manual,
 	}
 	saved, created, err := carRequest(r).repo.CreateAutomationFuel(r.Context(), expense, key)
 	if err != nil {

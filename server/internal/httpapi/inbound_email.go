@@ -87,8 +87,13 @@ func (a *API) inboundEmailStatus(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
+	currency, err := scope.repo.Currency(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
 	response := inboundEmailStatusResponse{
-		Available:     a.inboundEmailAvailable(),
+		Available:     a.inboundEmailAvailable() && currency == "RUB",
 		PendingDrafts: []inboundEmailDraftResponse{},
 	}
 	if response.Available {
@@ -114,6 +119,9 @@ func (a *API) inboundEmailStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) issueInboundEmailAddress(w http.ResponseWriter, r *http.Request) {
+	if !requireRUBSource(w, r) {
+		return
+	}
 	if !a.inboundEmailAvailable() {
 		sendError(w, http.StatusServiceUnavailable, "inbound_email_disabled", "Приём чеков по почте не настроен.", "")
 		return

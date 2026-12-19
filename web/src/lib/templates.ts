@@ -1,3 +1,5 @@
+import { regional } from "./regional.ts";
+import { t } from "./i18n.ts";
 import type {
   CreateExpenseTemplateRequest,
   ExpenseCategory,
@@ -69,21 +71,21 @@ export function draftFromTemplateRecord(template: ExpenseTemplate): TemplateDraf
 export function validateTemplateDraft(draft: TemplateDraft): TemplateValidationResult {
   const name = draft.name.trim();
   if (name.length === 0) {
-    return { ok: false, error: "Укажите название шаблона", field: "name" };
+    return { ok: false, error: t("templates.enterATemplateName"), field: "name" };
   }
   if (name.length > 60) {
-    return { ok: false, error: "Название шаблона не должно превышать 60 символов", field: "name" };
+    return { ok: false, error: t("templates.useUpTo60CharactersForTheTemplate"), field: "name" };
   }
 
   if (!VALID_CATEGORIES.has(draft.category)) {
-    return { ok: false, error: "Выберите категорию расхода", field: "category" };
+    return { ok: false, error: t("templates.chooseAnExpenseCategory"), field: "category" };
   }
 
   let amountKopecks: number | null = null;
   if (draft.amountInput.trim() !== "") {
     amountKopecks = parseRublesToKopecks(draft.amountInput);
     if (amountKopecks === null) {
-      return { ok: false, error: "Укажите сумму больше нуля", field: "amount" };
+      return { ok: false, error: t("templates.enterAnAmountAboveZero"), field: "amount" };
     }
   }
 
@@ -91,13 +93,13 @@ export function validateTemplateDraft(draft: TemplateDraft): TemplateValidationR
   if (draft.litersInput.trim() !== "") {
     liters = parseLiters(draft.litersInput);
     if (liters === null) {
-      return { ok: false, error: "Проверьте количество литров", field: "liters" };
+      return { ok: false, error: regional.volume === "l" ? t("templates.checkTheNumberOfLiters") : t("templates.checkTheNumberOfGallons"), field: "liters" };
     }
   }
 
   const comment = draft.comment.trim();
   if (comment.length > 500) {
-    return { ok: false, error: "Заметка не должна превышать 500 символов", field: "comment" };
+    return { ok: false, error: t("templates.useUpTo500CharactersForTheNote"), field: "comment" };
   }
 
   const payload: CreateExpenseTemplateRequest = {
@@ -110,18 +112,18 @@ export function validateTemplateDraft(draft: TemplateDraft): TemplateValidationR
 
   if (draft.recurrenceKind) {
     if (amountKopecks === null) {
-      return { ok: false, error: "Укажите сумму регулярного платежа", field: "amount" };
+      return { ok: false, error: t("templates.enterTheRecurringPaymentAmount"), field: "amount" };
     }
     if (liters !== null && draft.category !== "fuel") {
-      return { ok: false, error: "Объём топлива относится только к заправке", field: "liters" };
+      return { ok: false, error: t("templates.onlyFillUpsCanIncludeFuelVolume"), field: "liters" };
     }
     const day = scheduleNumber(draft.recurrenceDay, 31);
     if (day === null) {
-      return { ok: false, error: "Укажите день от 1 до 31", field: "recurrence-day" };
+      return { ok: false, error: t("templates.enterADayFrom1To31"), field: "recurrence-day" };
     }
     const month = scheduleNumber(draft.recurrenceMonth, 12);
     if (draft.recurrenceKind === "yearly" && month === null) {
-      return { ok: false, error: "Укажите месяц от 1 до 12", field: "recurrence-month" };
+      return { ok: false, error: t("templates.enterAMonthFrom1To12"), field: "recurrence-month" };
     }
     payload.recurrenceKind = draft.recurrenceKind;
     payload.recurrenceDay = day;

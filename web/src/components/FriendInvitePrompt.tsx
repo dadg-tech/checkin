@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n.ts';
 import { useRef, useState } from "react";
 import type { IssuedInvite } from "@shared/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -42,7 +43,7 @@ export function FriendInvitePrompt({ moment, inMiniApp }: FriendInvitePromptProp
       const { remaining, quota } = invite;
       client.setQueryData(inviteKey(userId), { remaining, quota });
       setIssued(invite);
-      void shareLink(invite.url, inMiniApp ?? isTelegramMiniApp(), "Чек-ин", "Ссылка-приглашение скопирована.")
+      void shareLink(invite.url, inMiniApp ?? isTelegramMiniApp(), t("FriendInvitePrompt.checkIn"), t("FriendInvitePrompt.invitationLinkCopied"))
         .then(setFeedback);
     },
     onError: (error) => {
@@ -73,26 +74,26 @@ export function FriendInvitePrompt({ moment, inMiniApp }: FriendInvitePromptProp
   }
 
   return (
-    <section className="friend-invite-prompt" aria-label="Приглашение друга">
+    <section className="friend-invite-prompt" aria-label={t("FriendInvitePrompt.friendInvitation")}>
       {issued ? (
         <>
-          <p className="friend-invite-title" role="status">{feedback || "Ссылка-приглашение готова."}</p>
+          <p className="friend-invite-title" role="status">{feedback || t("FriendInvitePrompt.invitationLinkReady")}</p>
           <p className="friend-invite-link">{issued.url}</p>
           <div className="friend-invite-actions">
-            <button type="button" className="friend-invite-secondary" onClick={() => setFinished(true)}>Скрыть</button>
+            <button type="button" className="friend-invite-secondary" onClick={() => setFinished(true)}>{t("FriendInvitePrompt.hide")}</button>
           </div>
         </>
       ) : (
         <>
-          <p className="friend-invite-title">Понравилось? Пригласите друга в Чек-ин</p>
-          <p className="friend-invite-note">Одноразовая ссылка откроет другу свой гараж на одну машину.</p>
+          <p className="friend-invite-title">{t("FriendInvitePrompt.enjoyingCheckInInviteAFriend")}</p>
+          <p className="friend-invite-note">{t("FriendInvitePrompt.aSingleUseLinkGivesYourFriendTheir")}</p>
           {create.isError && <p className="friend-invite-error" role="alert">{getErrorMessage(create.error)}</p>}
           <div className="friend-invite-actions">
             <button type="button" className="friend-invite-primary" disabled={create.isPending} onClick={invite}>
-              {create.isPending ? "Создаём…" : "Пригласить друга"}
+              {create.isPending ? t("FriendInvitePrompt.creating") : t("FriendInvitePrompt.inviteAFriend")}
             </button>
             <button type="button" className="friend-invite-secondary" disabled={create.isPending} onClick={dismiss}>
-              Не сейчас
+              {t("FriendInvitePrompt.notNow")}
             </button>
           </div>
         </>

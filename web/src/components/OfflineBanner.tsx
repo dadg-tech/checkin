@@ -19,12 +19,12 @@ export function OfflineBanner({ visible, isOffline, onRetry }: OfflineBannerProp
         <span className="offline-dot" aria-hidden="true" />
         <span>
           {isOffline
-            ? t("Нет интернета. Записи появятся, как только вернётся сеть.", "Offline. Records will appear when you reconnect.")
-            : t("Нет связи с сервером. Проверьте интернет и нажмите «Обновить».", "Server unavailable. Check your connection and tap Refresh.")}
+            ? t("OfflineBanner.offlineRecordsWillAppearWhenYouReconnect")
+            : t("OfflineBanner.serverUnavailableCheckYourConnectionAndTapRefresh")}
         </span>
       </div>
       <button type="button" className="offline-retry-btn" onClick={onRetry}>
-        {t("Обновить", "Update")}
+        {t("OfflineBanner.refresh")}
       </button>
     </div>
   );
@@ -68,23 +68,23 @@ export function OfflineQueueBanner({
   let message: string;
   if (syncing || activeSeqs.size > 0) {
     status = "syncing";
-    message = t("Отправляется…", "Sending…");
+    message = t("OfflineBanner.sending");
   } else if (failed > 0) {
     status = "failed";
     const reason = failedOperation?.state.status === "failed" ? failedOperation.state.message : undefined;
-    message = `Не отправлено · ${failed}${reason ? ` · ${reason}` : ""}`;
+    message = `${t("OfflineBanner.notSent")} · ${failed}${reason ? ` · ${reason}` : ""}`;
   } else if (pending > 0) {
     status = "pending";
     message = isOnline
-      ? `Ждёт отправки · ${pending}`
-      : `Ждёт отправки · ${pending}. Отправим, когда появится связь.`;
+      ? t("OfflineBanner.pendingPending", { pending: pending })
+      : t("OfflineBanner.pendingPendingSyncResumesWhenYouReconnect", { pending: pending });
   } else if (syncedRecently) {
     status = "synced";
-    message = t("Сохранено на сервере", "Saved to server");
+    message = t("OfflineBanner.savedToServer");
   } else if (!isOnline) {
-    message = t("Нет интернета. Заправку, расход, пробег и симптом можно сохранить на устройстве — отправим, когда появится связь.", "Offline. Save fill-ups, expenses, mileage and symptoms on this device.");
+    message = t("OfflineBanner.offlineSaveFillUpsExpensesMileageAndSymptoms");
   } else {
-    message = t("Нет связи с сервером. Записи можно сохранить на устройстве — отправим, когда сервер ответит.", "Server unavailable. Save records on this device for automatic sync when connected.");
+    message = t("OfflineBanner.serverUnavailableSaveRecordsOnThisDeviceFor");
   }
 
   return (
@@ -95,11 +95,11 @@ export function OfflineQueueBanner({
       </div>
       {hasWork ? (
         <button type="button" className="offline-retry-btn" onClick={onOpenQueue}>
-          {t("Очередь", "Queue")}
+          {t("OfflineBanner.queue")}
         </button>
       ) : (
         <button type="button" className="offline-retry-btn" onClick={onRetry}>
-          {t("Обновить", "Update")}
+          {t("OfflineBanner.refresh")}
         </button>
       )}
     </div>

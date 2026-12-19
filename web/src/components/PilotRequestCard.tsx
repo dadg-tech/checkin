@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useCallback, useState } from "react";
 import type { Attachment, PilotConfirm, PilotNeed, PilotOffer, PilotOption, PilotPartner, PilotRequest, PilotRevision } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -20,12 +21,18 @@ interface CardProps {
 }
 
 const status = {
-  open: "Сбор предложений",
-  booked: "Запись оформлена",
-  reported: "Проверьте заказ-наряд",
-  confirmed: "Визит подтверждён",
-  cancelled: "Заявка отменена",
+  open: t("PilotRequestCard.collectingQuotes"),
+  booked: t("PilotRequestCard.bookingConfirmed"),
+  reported: t("PilotRequestCard.reviewTheWorkOrder"),
+  confirmed: t("PilotRequestCard.visitConfirmed"),
+  cancelled: t("PilotRequestCard.requestCanceled"),
 };
+
+export function pilotJobTitle(kind: PilotRequest["kind"], title: string) {
+  if (kind === "wash" && title === "Мойка") return t("PilotRequestCard.wash");
+  if (kind === "detailing" && title === "Детейлинг") return t("PilotRequestCard.detailing");
+  return title;
+}
 
 function date(value: string) {
   return formatDateRu(value.slice(0, 10), Number(todayIso().slice(0, 4)));
@@ -36,7 +43,7 @@ function slot(value: string) {
 }
 
 function price(amount?: number) {
-  return amount == null ? "Не указана" : formatKopecks(amount);
+  return amount == null ? t("PilotRequestCard.notSpecified") : formatKopecks(amount);
 }
 
 function units(need: PilotNeed, quantity: number) {
@@ -44,12 +51,12 @@ function units(need: PilotNeed, quantity: number) {
 }
 
 function optionTitle(option: PilotOption, offer: PilotOffer) {
-  if (option.mode === "pass") return "По абонементу";
-  if (offer.visits === 4) return "4 мойки на месяц";
-  if (offer.partner.kind === "care") return "Один визит";
-  if (option.mode === "turnkey") return "Под ключ";
-  if (option.mode === "original") return "Только оригиналы";
-  return option.purchases?.length ? "Работа и корзина" : "Со своими деталями";
+  if (option.mode === "pass") return t("PilotRequestCard.coveredByPass");
+  if (offer.visits === 4) return t("PilotRequestCard.4WashesInOneMonth");
+  if (offer.partner.kind === "care") return t("PilotRequestCard.oneVisit");
+  if (option.mode === "turnkey") return t("PilotRequestCard.allInclusive");
+  if (option.mode === "original") return t("PilotRequestCard.originalPartsOnly");
+  return option.purchases?.length ? t("PilotRequestCard.laborAndPartsBasket") : t("PilotRequestCard.bringYourOwnParts");
 }
 
 function Partner({ offer }: { offer: PilotOffer }) {
@@ -58,7 +65,7 @@ function Partner({ offer }: { offer: PilotOffer }) {
       <div className="pilot-card-line"><strong>{offer.partner.name}</strong><time>{slot(offer.slot)}</time></div>
       <p>{offer.partner.address}</p>
       {offer.details && <p>{offer.details}</p>}
-      {offer.discount ? <b className="pilot-card-hot">Горящее окно · скидка {offer.discount}% уже учтена</b> : null}
+      {offer.discount ? <b className="pilot-card-hot">{t("PilotRequestCard.lastMinuteSlotDiscountDiscountIncluded", { discount: offer.discount })}</b> : null}
     </div>
   );
 }
@@ -66,27 +73,27 @@ function Partner({ offer }: { offer: PilotOffer }) {
 function Breakdown({ request, option, offer }: { request: PilotRequest; option: PilotOption; offer: PilotOffer }) {
   if (option.mode === "turnkey") {
     if (offer.partner.kind === "care") {
-      return <p>{offer.visits === 4 ? "Первый визит входит в абонемент." : "Всё необходимое предоставляет партнёр."}</p>;
+      return <p>{offer.visits === 4 ? t("PilotRequestCard.theFirstVisitIsIncludedInThePass") : t("PilotRequestCard.thePartnerProvidesAllNecessarySupplies")}</p>;
     }
     const labor = offer.turnkeyLaborKopecks;
     return (
       <div className="pilot-card-stack">
-        <div className="pilot-card-line"><span>Работа</span><b>{labor == null ? "В составе цены" : formatKopecks(labor)}</b></div>
-        <div className="pilot-card-line"><span>Материалы СТО</span><b>{labor == null ? "В составе цены" : formatKopecks(option.totalKopecks - labor)}</b></div>
-        <p>СТО проверит совместимость и предоставит все материалы. Доставка из магазина и ваши запасы не нужны.</p>
+        <div className="pilot-card-line"><span>{t("PilotRequestCard.labor")}</span><b>{labor == null ? t("PilotRequestCard.includedInThePrice") : formatKopecks(labor)}</b></div>
+        <div className="pilot-card-line"><span>{t("PilotRequestCard.shopMaterials")}</span><b>{labor == null ? t("PilotRequestCard.includedInThePrice") : formatKopecks(option.totalKopecks - labor)}</b></div>
+        <p>{t("PilotRequestCard.theRepairShopWillCheckCompatibilityAndProvide")}</p>
         {request.needs.map((need, index) => (
           <div className="pilot-card-line" key={index}><span>{need.name}</span><b>{formatSupplyQuantity(need)}</b></div>
         ))}
       </div>
     );
   }
-  if (option.mode === "pass") return <p>Визит спишется с абонемента №{request.passId}.</p>;
+  if (option.mode === "pass") return <p>{t("PilotRequestCard.thisVisitWillUseOneCreditFromPass")}{request.passId}.</p>;
   return (
     <div className="pilot-card-stack">
-      <div className="pilot-card-line"><span>Работа</span><b>{price(offer.laborKopecks)}</b></div>
-      <p>Материалы СТО не включены.</p>
+      <div className="pilot-card-line"><span>{t("PilotRequestCard.labor")}</span><b>{price(offer.laborKopecks)}</b></div>
+      <p>{t("PilotRequestCard.repairShopMaterialsAreExcluded")}</p>
       {request.needs.map((need, index) => need.fromStock ? (
-        <p key={index}>С собой · {need.name}, {units(need, need.fromStock)}</p>
+        <p key={index}>{t("PilotRequestCard.bring")}{need.name}, {units(need, need.fromStock)}</p>
       ) : null)}
       {request.offers.map((shop) => {
         const parts = option.purchases?.filter((part) => part.offerId === shop.id);
@@ -102,23 +109,23 @@ function Breakdown({ request, option, offer }: { request: PilotRequest; option: 
                     <span>{need.name}, {units(need, need.quantity - (need.fromStock ?? 0))}</span>
                     <b>{formatKopecks(part.priceKopecks)}</b>
                   </div>
-                  <p>{part.original ? "Оригинал" : "Аналог"} · {part.sku}</p>
+                  <p>{part.original ? t("PilotRequestCard.original") : t("PilotRequestCard.aftermarket")} · {part.sku}</p>
                 </div>
               );
             })}
             <div className="pilot-card-line">
-              <span>Доставка к {slot(shop.slot)}</span><b>{price(shop.deliveryKopecks)}</b>
+              <span>{t("PilotRequestCard.deliveryBy")}{slot(shop.slot)}</span><b>{price(shop.deliveryKopecks)}</b>
             </div>
           </div>
         );
       })}
       {option.purchases?.length ? (
         <div>
-          <p>Магазины проверили совместимость. Доставка учтена один раз для каждого магазина.</p>
-          <p>Адрес доставки для магазина · {offer.partner.name}, {offer.partner.address}</p>
+          <p>{t("PilotRequestCard.theStoresCheckedCompatibilityDeliveryIsChargedOnce")}</p>
+          <p>{t("PilotRequestCard.deliveryAddressForTheStore")}{offer.partner.name}, {offer.partner.address}</p>
         </div>
-      ) : <p>Докупать детали и заказывать доставку не нужно.</p>}
-      {request.needs.some(need => need.fromStock) && <p>Применимость своих деталей уточните у СТО.</p>}
+      ) : <p>{t("PilotRequestCard.youDonTNeedToBuyMoreParts")}</p>}
+      {request.needs.some(need => need.fromStock) && <p>{t("PilotRequestCard.checkWithTheRepairShopThatYourParts")}</p>}
     </div>
   );
 }
@@ -135,9 +142,9 @@ function Offers({ request, disabled, book }: Pick<CardProps, "request" | "disabl
     .sort((a, b) => lowestTotal(a) - lowestTotal(b) || a.slot.localeCompare(b.slot));
   return (
     <>
-      {!services.length && <p>Свободных окон пока нет. Обновите заявку позже или отмените её, чтобы выбрать других партнёров.</p>}
-      {request.stockUnavailable && <p role="alert">Запаса из заявки уже не хватает. Выберите ТО под ключ или оформите новую заявку с актуальными остатками.</p>}
-      {services.length > 0 && <p>Время по Казани. Запись в пилоте появится после выбора варианта. Внешнее расписание СТО не синхронизируется.</p>}
+      {!services.length && <p>{t("PilotRequestCard.noSlotsAreAvailableYetRefreshLaterOr")}</p>}
+      {request.stockUnavailable && <p role="alert">{t("PilotRequestCard.yourRemainingStockNoLongerCoversThisRequest")}</p>}
+      {services.length > 0 && <p>{t("PilotRequestCard.timesAreLocalToKazanThePilotRecords")}</p>}
       {services.map((offer) => {
         const options = complete.filter((option) => option.offerId === offer.id);
         const waitingForParts = !request.stockUnavailable && !!offer.laborKopecks && !options.some(o => o.mode === "basket" || o.mode === "original");
@@ -145,23 +152,23 @@ function Offers({ request, disabled, book }: Pick<CardProps, "request" | "disabl
           <section key={offer.id} className="pilot-card-offer">
             <Partner offer={offer} />
             {offer.unavailable ? (
-              <p>{offer.unavailable === "busy" ? "Окно уже занято." : "Срок предложения истёк."} Выберите другое время.</p>
+              <p>{offer.unavailable === "busy" ? t("PilotRequestCard.thisSlotIsTaken") : t("PilotRequestCard.thisQuoteHasExpired")}{t("PilotRequestCard.chooseADifferentTime")}</p>
             ) : waitingForParts ? (
-              <p>Работа · {price(offer.laborKopecks)}. Итого пока неизвестно. Для корзины нужны цены и доставка всех деталей к визиту.</p>
-            ) : !options.length && <p>Запись недоступна. Проверьте сроки и полноту предложения.</p>}
+              <p>{t("PilotRequestCard.labor2")}{price(offer.laborKopecks)}{t("PilotRequestCard.theTotalIsPendingUntilEveryPartHas")}</p>
+            ) : !options.length && <p>{t("PilotRequestCard.bookingUnavailableCheckTheTimingAndQuoteDetails")}</p>}
             {options.map((option) => (
               <details key={JSON.stringify(option)} className="pilot-card-option">
                 <summary tabIndex={0}>
                   <span>{optionTitle(option, offer)}</span>
                   <b>{formatKopecks(option.totalKopecks)}</b>
                   {complete.length > 1 && option.totalKopecks === minimum && offer.partner.kind === "service" &&
-                    <small>Минимум среди полных вариантов</small>}
+                    <small>{t("PilotRequestCard.lowestPriceAmongCompleteOffers")}</small>}
                 </summary>
                 <Breakdown request={request} option={option} offer={offer} />
-                <div className="pilot-card-line"><strong>Итого</strong><strong>{formatKopecks(option.totalKopecks)}</strong></div>
-                <p>Оплата напрямую у партнёров.</p>
+                <div className="pilot-card-line"><strong>{t("PilotRequestCard.total")}</strong><strong>{formatKopecks(option.totalKopecks)}</strong></div>
+                <p>{t("PilotRequestCard.payPartnersDirectly")}</p>
                 <button type="button" disabled={disabled} className="pilot-card-primary" onClick={() => book(option)}>
-                  Записаться · {slot(offer.slot)}
+                  {t("PilotRequestCard.book")}{slot(offer.slot)}
                 </button>
               </details>
             ))}
@@ -170,19 +177,19 @@ function Offers({ request, disabled, book }: Pick<CardProps, "request" | "disabl
       })}
       {shops.length > 0 && (
         <details>
-          <summary tabIndex={0}>Предложения магазинов · {shops.length}</summary>
+          <summary tabIndex={0}>{t("PilotRequestCard.storeQuotes")}{shops.length}</summary>
           {shops.map((shop) => (
             <div className="pilot-card-shop" key={shop.id}>
               <strong>{shop.partner.name}</strong>
-              <p>Доставка к {slot(shop.slot)} по Казани · {price(shop.deliveryKopecks)}</p>
-              {shop.unavailable && <p>Срок предложения истёк.</p>}
+              <p>{t("PilotRequestCard.deliveryBy")}{slot(shop.slot)}{t("PilotRequestCard.inKazan")}{price(shop.deliveryKopecks)}</p>
+              {shop.unavailable && <p>{t("PilotRequestCard.thisQuoteHasExpired")}</p>}
               {shop.parts?.map((part, index) => (
                 <div key={index}>
                   <div className="pilot-card-line">
                     <span>{request.needs[part.index]?.name}</span><b>{price(part.priceKopecks)}</b>
                   </div>
-                  <p>{part.original ? "Оригинал" : "Аналог"} · {part.sku}</p>
-                  <p>{part.compatible ? "Магазин проверил совместимость" : "Совместимость не подтверждена"}</p>
+                  <p>{part.original ? t("PilotRequestCard.original") : t("PilotRequestCard.aftermarket")} · {part.sku}</p>
+                  <p>{part.compatible ? t("PilotRequestCard.storeVerifiedCompatibility") : t("PilotRequestCard.compatibilityUnverified")}</p>
                 </div>
               ))}
             </div>
@@ -202,26 +209,26 @@ function Passport({ logId, disabled, onNotify }: Pick<CardProps, "disabled" | "o
   const upload = useUploadAttachmentMutation();
   async function addPhoto(phase: string, file: File) {
     if (file.size > 10 * 1024 * 1024) {
-      onNotify("Максимальный размер фото 10 МБ");
+      onNotify(t("PilotRequestCard.maximumPhotoSizeIs10MB"));
       return;
     }
     try {
       await upload.mutateAsync({ target, file: new File([file], `${phase} · ${file.name}`, { type: file.type }) });
-      onNotify("Фото сохранено в истории обслуживания");
+      onNotify(t("PilotRequestCard.photoSavedInServiceHistory"));
     } catch (error) {
       onNotify(getErrorMessage(error));
     }
   }
   return (
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary tabIndex={0}>Паспорт детейлинга · фото до и после</summary>
+      <summary tabIndex={0}>{t("PilotRequestCard.detailingRecordBeforeAndAfterPhotos")}</summary>
       {query.isError && <p role="alert">{getErrorMessage(query.error)}</p>}
-      {query.isLoading && <p>Загружаем фотографии…</p>}
+      {query.isLoading && <p>{t("PilotRequestCard.loadingPhotos")}</p>}
       <div className="pilot-card-photos">
         {["До", "После"].map((phase) => (
           <div key={phase} className="pilot-card-stack">
             <label>
-              {phase} · добавить
+              {phase === "До" ? t("PilotRequestCard.before") : t("PilotRequestCard.after")}{t("PilotRequestCard.add")}
               <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" disabled={disabled || upload.isPending}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
@@ -249,7 +256,8 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
   const { booking, report, revision, agreement, state } = request;
   const offer = request.offers.find((item) => item.id === booking?.offerId);
   const cost = booking && visitCost(request, booking);
-  const agreedDetails = agreement?.details || offer?.details || request.scope || request.title;
+  const title = pilotJobTitle(request.kind, request.title);
+  const agreedDetails = agreement?.details || offer?.details || request.scope || title;
   const agreedService = agreement?.amountKopecks ?? cost?.service;
   const proposal = report ?? revision;
   const difference = proposal && agreedService != null ? proposal.amountKopecks - agreedService : 0;
@@ -269,23 +277,23 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
     }
   }
   return (
-    <article className="pilot-card tnum" aria-label={`Заявка №${request.id} · ${request.title}`} aria-busy={busy}>
+    <article className="pilot-card tnum" aria-label={t("PilotRequestCard.requestIdTitle", { id: request.id, title: title })} aria-busy={busy}>
       <header>
         <div className="pilot-card-line"><b>{status[state]}</b><span>№{request.id}</span></div>
-        <h3>{request.title}</h3>
+        <h3>{title}</h3>
         <p>{[request.vehicle, request.class].filter(Boolean).join(" · ")}</p>
         {request.scope && <p>{request.scope}</p>}
         {request.note && <p>{request.note}</p>}
       </header>
-      {!!request.declined?.length && <p>Отказ от заявки · {request.declined.map(id => partners.find(p => p.id === id)?.name ?? id).join(", ")}</p>}
+      {!!request.declined?.length && <p>{t("PilotRequestCard.declinedBy")}{request.declined.map(id => partners.find(p => p.id === id)?.name ?? id).join(", ")}</p>}
       {state === "open" && request.needs.length > 0 && (
         <details>
-          <summary tabIndex={0}>Список расходников · {request.needs.length}</summary>
+          <summary tabIndex={0}>{t("PilotRequestCard.suppliesList")}{request.needs.length}</summary>
           {request.needs.map((need, index) => (
             <div key={index}>
               <div className="pilot-card-line"><span>{need.name}</span><b>{formatSupplyQuantity(need)}</b></div>
-              {need.fromStock ? <p>Из гаража · {units(need, need.fromStock)}</p> : null}
-              {need.quantity > (need.fromStock ?? 0) && <p>Нужно купить · {units(need, need.quantity - (need.fromStock ?? 0))}</p>}
+              {need.fromStock ? <p>{t("PilotRequestCard.fromGarageStock")}{units(need, need.fromStock)}</p> : null}
+              {need.quantity > (need.fromStock ?? 0) && <p>{t("PilotRequestCard.toBuy")}{units(need, need.quantity - (need.fromStock ?? 0))}</p>}
             </div>
           ))}
         </details>
@@ -294,51 +302,51 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
       {offer && booking && state !== "cancelled" && (
         <section className="pilot-card-offer">
           <Partner offer={offer} />
-          <p>Время по Казани · {optionTitle(booking, offer)}</p>
-          <div className="pilot-card-line"><span>При записи</span><b>{formatKopecks(booking.totalKopecks)}</b></div>
+          <p>{t("PilotRequestCard.kazanLocalTime")}{optionTitle(booking, offer)}</p>
+          <div className="pilot-card-line"><span>{t("PilotRequestCard.atBooking")}</span><b>{formatKopecks(booking.totalKopecks)}</b></div>
           <Breakdown request={request} offer={offer} option={booking} />
           {agreement && cost && !proposal && (
             <div className="pilot-card-terms">
-              <div className="pilot-card-line"><strong>Согласовано</strong><strong>{formatKopecks(agreement.amountKopecks + cost.external)}</strong></div>
+              <div className="pilot-card-line"><strong>{t("PilotRequestCard.agreed")}</strong><strong>{formatKopecks(agreement.amountKopecks + cost.external)}</strong></div>
               <p>{agreement.details}</p>
             </div>
           )}
         </section>
       )}
-      {state === "booked" && !revision && <p>После визита партнёр пришлёт заказ-наряд. Расходы попадут в гараж после вашего подтверждения.</p>}
-      {proposal && !cost && state !== "cancelled" && <p role="alert">Нет полной разбивки цены. Обновите заявку перед подтверждением.</p>}
+      {state === "booked" && !revision && <p>{t("PilotRequestCard.thePartnerWillSendAWorkOrderAfter")}</p>}
+      {proposal && !cost && state !== "cancelled" && <p role="alert">{t("PilotRequestCard.anItemizedPriceIsMissingRefreshTheRequest")}</p>}
       {proposal && cost && agreedService != null && state !== "cancelled" && (
         <section className="pilot-card-stack">
           <div className="pilot-card-terms">
-            <div className="pilot-card-line"><strong>Согласовано</strong><strong>{formatKopecks(agreedService + cost.external)}</strong></div>
+            <div className="pilot-card-line"><strong>{t("PilotRequestCard.agreed")}</strong><strong>{formatKopecks(agreedService + cost.external)}</strong></div>
             <p>{agreedDetails}</p>
           </div>
-          <strong>{report ? `Заказ-наряд · ${date(report.date)}` : "Новые условия"}</strong>
+          <strong>{report ? t("PilotRequestCard.workOrderDate", { date: date(report.date) }) : t("PilotRequestCard.revisedTerms")}</strong>
           <div>{proposal.details}</div>
-          {report && <p>{report.warrantyMonths > 0 ? `Гарантия · ${report.warrantyMonths} мес.` : "Гарантия не указана"}</p>}
-          <div className="pilot-card-line"><span>{report ? "По наряду партнёра" : "Услуги партнёра"}</span><b>{formatKopecks(proposal.amountKopecks)}</b></div>
-          {cost.external > 0 && <div className="pilot-card-line"><span>Детали с доставкой</span><b>{formatKopecks(cost.external)}</b></div>}
-          <div className="pilot-card-line"><strong>{report ? "Итого за визит" : "Новый итог"}</strong><strong>{formatKopecks(proposal.amountKopecks + cost.external)}</strong></div>
+          {report && <p>{report.warrantyMonths > 0 ? t("PilotRequestCard.warrantyWarrantyMonthsMo", { warrantyMonths: report.warrantyMonths }) : t("PilotRequestCard.noWarrantySpecified")}</p>}
+          <div className="pilot-card-line"><span>{report ? t("PilotRequestCard.fromThePartnerSWorkOrder") : t("PilotRequestCard.partnerServices")}</span><b>{formatKopecks(proposal.amountKopecks)}</b></div>
+          {cost.external > 0 && <div className="pilot-card-line"><span>{t("PilotRequestCard.partsAndDelivery")}</span><b>{formatKopecks(cost.external)}</b></div>}
+          <div className="pilot-card-line"><strong>{report ? t("PilotRequestCard.visitTotal") : t("PilotRequestCard.revisedTotal")}</strong><strong>{formatKopecks(proposal.amountKopecks + cost.external)}</strong></div>
           {changed && <div className="pilot-card-terms">
-            <div className="pilot-card-line"><span>Разница</span><b>{difference > 0 ? "+" : ""}{formatKopecks(difference)}</b></div>
-            {proposal.details !== agreedDetails && <p>Описание работ изменилось.</p>}
+            <div className="pilot-card-line"><span>{t("PilotRequestCard.difference")}</span><b>{difference > 0 ? "+" : ""}{formatKopecks(difference)}</b></div>
+            {proposal.details !== agreedDetails && <p>{t("PilotRequestCard.theWorkDescriptionChanged")}</p>}
           </div>}
           {revision && state === "booked" && (
             <>
-              <p>Согласуйте новые условия до начала работ или отмените запись.</p>
-              <button type="button" className="pilot-card-primary" disabled={locked} onClick={() => void act("agree", { revision })}>Согласовать изменения</button>
+              <p>{t("PilotRequestCard.acceptTheRevisedTermsBeforeWorkBeginsOr")}</p>
+              <button type="button" className="pilot-card-primary" disabled={locked} onClick={() => void act("agree", { revision })}>{t("PilotRequestCard.acceptChanges")}</button>
             </>
           )}
           {report && state === "reported" && (
             <>
               <PilotConfirmation key={JSON.stringify([report, agreement])} request={request} disabled={locked} cost={cost}
                 changed={changed} odometerKm={odometerKm} report={report} submit={(input) => void act("confirm", input)} />
-              <button type="button" disabled={locked} onClick={() => void act("reject", { report, supplies: [] })}>Вернуть на исправление</button>
+              <button type="button" disabled={locked} onClick={() => void act("reject", { report, supplies: [] })}>{t("PilotRequestCard.sendBackForCorrection")}</button>
             </>
           )}
           {state === "confirmed" && request.payments?.map(payment => (
             <div key={payment.expenseId} className="pilot-card-line">
-              <span>Платёж №{payment.expenseId}</span><b>{formatKopecks(payment.amountKopecks)}</b>
+              <span>{t("PilotRequestCard.payment")}{payment.expenseId}</span><b>{formatKopecks(payment.amountKopecks)}</b>
             </div>
           ))}
         </section>
@@ -349,12 +357,12 @@ export function PilotRequestCard({ request, partners, disabled, odometerKm, onAc
       {(state === "open" || state === "booked") && (
         cancelling ? (
           <div className="pilot-card-line">
-            <button type="button" disabled={locked} onClick={() => setCancelling(false)}>Оставить</button>
-            <button type="button" disabled={locked} className="pilot-card-danger" onClick={() => void act("cancel")}>Да, отменить</button>
+            <button type="button" disabled={locked} onClick={() => setCancelling(false)}>{t("PilotRequestCard.keep")}</button>
+            <button type="button" disabled={locked} className="pilot-card-danger" onClick={() => void act("cancel")}>{t("PilotRequestCard.yesCancel")}</button>
           </div>
         ) : (
           <button type="button" disabled={locked} onClick={() => setCancelling(true)}>
-            {state === "open" ? "Отменить заявку" : "Отменить запись"}
+            {state === "open" ? t("PilotRequestCard.cancelRequest") : t("PilotRequestCard.cancelBooking")}
           </button>
         )
       )}

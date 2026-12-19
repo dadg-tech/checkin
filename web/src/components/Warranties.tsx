@@ -1,3 +1,7 @@
+import { ReadingInput } from "./ReadingInput.tsx";
+import { regional } from "../lib/regional.ts";
+import { distanceLabel } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
 import { useDeferredValue, useState } from "react";
 import type { Warranty, WarrantyTarget } from "@shared/types";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -38,18 +42,18 @@ function WarrantyPicker({ onPick }: { onPick: (source: Source) => void }) {
   const choices = [
     ...(results.data?.serviceLogs ?? []).map((log) => ({
       target: { serviceLogId: log.id }, title: log.title, date: log.doneDate, km: log.odometerKm,
-      kind: "Работа", amount: log.amountKopecks, count: log.attachmentCount,
+      kind: t("Warranties.service"), amount: log.amountKopecks, count: log.attachmentCount,
     })),
     ...(results.data?.expenses ?? []).map((expense) => ({
       target: { expenseId: expense.id }, title: expense.comment || getCategoryMeta(expense.category).label,
-      date: expense.date, km: expense.odometerKm, kind: "Расход", amount: expense.amountKopecks, count: expense.attachmentCount,
+      date: expense.date, km: expense.odometerKm, kind: t("Warranties.expense"), amount: expense.amountKopecks, count: expense.attachmentCount,
     })),
   ].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <div className="warranty-panel">
-      <label>Выберите расход или работу
-        <input type="search" placeholder="Найти по названию или заметке" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <label>{t("Warranties.chooseAnExpenseOrService")}
+        <input type="search" placeholder={t("Warranties.searchByNameOrNote")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       <div className="warranty-choices">
         {choices.map((entry) => (
@@ -66,7 +70,7 @@ function WarrantyPicker({ onPick }: { onPick: (source: Source) => void }) {
         ))}
       </div>
       {!choices.length && <p className="maintenance-meta" role="status">
-        {results.isError ? getErrorMessage(results.error) : results.isPending ? "Ищем…" : "Записей нет. Сначала добавьте расход или выполненную работу."}
+        {results.isError ? getErrorMessage(results.error) : results.isPending ? t("Warranties.searching") : t("Warranties.noRecordsAddAnExpenseOrCompletedService")}
       </p>}
     </div>
   );
@@ -89,57 +93,57 @@ function WarrantyEditor({ source, item, onClose }: {
   const busy = save.isPending || remove.isPending;
   const end = Number(months) >= 1 && Number(months) <= 120 ? nextMaintenanceDate(date, Number(months)) : null;
   const valid = title.trim() && end && date <= todayIso() &&
-    (!distance || (km !== "" && Number(distance) > 0 && Number(distance) <= 1000000));
+    (!distance || (/^\d{1,7}$/.test(km) && Number(distance) > 0 && Number(distance) <= 1000000));
 
   function submit() {
     if (!valid || busy) return;
     save.mutate({ id, body: {
       ...source.target, title: title.trim(), startDate: date, months: Number(months),
       distanceKm: distance ? Number(distance) : null, startKm: distance ? Number(km) : null,
-    } }, { onSuccess: () => onClose("Гарантия сохранена") });
+    } }, { onSuccess: () => onClose(t("Warranties.warrantySaved")) });
   }
 
   return (
-    <div className="warranty-panel" role="group" aria-label="Условия гарантии" onKeyDown={(e) => {
+    <div className="warranty-panel" role="group" aria-label={t("Warranties.warrantyTerms")} onKeyDown={(e) => {
       if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
         e.preventDefault();
         submit();
       }
     }}>
-      <label>Запчасть или работа
-        <input maxLength={120} placeholder="Например, АКБ" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <label>{t("Warranties.partOrService")}
+        <input maxLength={120} placeholder={t("Warranties.eGBattery")} value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <div className="warranty-fields">
-        <label>Начало гарантии
+        <label>{t("Warranties.warrantyStart")}
           <input type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
-        <label>Срок, мес.
+        <label>{t("Warranties.durationMonths")}
           <input inputMode="numeric" maxLength={3} placeholder="1–120" value={months} onChange={(e) => setMonths(e.target.value.replace(/\D/g, ""))} />
         </label>
       </div>
       <div className="warranty-fields">
-        <label>Лимит, км
-          <input inputMode="numeric" maxLength={7} placeholder="Без лимита" value={distance} onChange={(e) => setDistance(e.target.value.replace(/\D/g, ""))} />
+        <label>{distanceLabel(t("Warranties.limitKm"))}
+          <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("Warranties.noLimit")} value={distance} onReading={setDistance} />
         </label>
-        {distance && <label>Пробег в начале, км
-          <input inputMode="numeric" maxLength={7} placeholder="Обязательно" value={km} onChange={(e) => setKm(e.target.value.replace(/\D/g, ""))} />
+        {distance && <label>{distanceLabel(t("Warranties.startingMileageKm"))}
+          <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("Warranties.required")} value={km} onReading={setKm} />
         </label>}
       </div>
       <p className="maintenance-meta" aria-live="polite">
-        {valid && end ? <>До {formatDateRu(end, 0)}{distance && " или " + formatOdometerKm(Number(km) + Number(distance))}. </> : null}
-        {Number(distance) > 1000000 ? "Лимит до 1 000 000 км." : "Чеки этой записи будут доступны по гарантии."}
+        {valid && end ? <>{t("Warranties.until")} {formatDateRu(end, 0)}{distance && t("Warranties.or") + formatOdometerKm(Number(km) + Number(distance))}. </> : null}
+        {Number(distance) > 1000000 ? t("Warranties.maximum1000000Km") : t("Warranties.receiptsForThisRecordWillBeAvailableWith")}
       </p>
       {(save.isError || remove.isError) && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error ?? remove.error)}</div>}
-      {confirm && <p className="maintenance-meta">Удалить гарантию? Чеки останутся в записи.</p>}
+      {confirm && <p className="maintenance-meta">{t("Warranties.deleteWarrantyReceiptsWillStayWithTheRecord")}</p>}
       <div className="maintenance-actions">
         {confirm ? (
           <button className="maintenance-action danger" type="button" disabled={busy}
-            onClick={() => remove.mutate(id, { onSuccess: () => onClose("Гарантия удалена") })}>Да, удалить</button>
+            onClick={() => remove.mutate(id, { onSuccess: () => onClose(t("Warranties.warrantyDeleted")) })}>{t("Warranties.yesDelete")}</button>
         ) : (
-          <button className="maintenance-action primary" type="button" disabled={busy || !valid} onClick={submit}>Сохранить гарантию</button>
+          <button className="maintenance-action primary" type="button" disabled={busy || !valid} onClick={submit}>{t("Warranties.saveWarranty")}</button>
         )}
-        <button className="maintenance-action" type="button" disabled={busy} onClick={() => confirm ? setConfirm(false) : onClose()}>Отмена</button>
-        {item && !confirm && <button className="maintenance-action danger" type="button" disabled={busy} onClick={() => setConfirm(true)}>Удалить гарантию</button>}
+        <button className="maintenance-action" type="button" disabled={busy} onClick={() => confirm ? setConfirm(false) : onClose()}>{t("Warranties.cancel")}</button>
+        {item && !confirm && <button className="maintenance-action danger" type="button" disabled={busy} onClick={() => setConfirm(true)}>{t("Warranties.deleteWarranty")}</button>}
       </div>
     </div>
   );
@@ -171,12 +175,12 @@ export function Warranties({ source, onNotify, reminders }: {
   if (source && !manageCar && query.data && !entries.length) return null;
 
   return (
-    <section className={source ? "warranty-inline" : "section-block"} aria-label="Гарантии">
+    <section className={source ? "warranty-inline" : "section-block"} aria-label={t("Warranties.warranties")}>
       <div className="section-head">
-        <h2 className="section-title"><DocumentIcon size={20} />Гарантии</h2>
-        {manageCar && <button type="button" className="section-action" aria-label={adding ? "Закрыть добавление" : "Добавить гарантию"}
+        <h2 className="section-title"><DocumentIcon size={20} />{t("Warranties.warranties")}</h2>
+        {manageCar && <button type="button" className="section-action" aria-label={adding ? t("Warranties.cancelNewWarranty") : t("Warranties.addWarranty")}
           onClick={() => { setExpanded(null); setAdding(adding ? null : source ?? "pick"); }}>
-          {adding ? "Закрыть" : "+ Добавить"}
+          {adding ? t("Warranties.close") : t("Warranties.add")}
         </button>}
       </div>
       <div className={source ? "form-group" : "ios-group"}>
@@ -188,16 +192,16 @@ export function Warranties({ source, onNotify, reminders }: {
         ) : null}
         {query.isError && <div role="alert" className="maintenance-query-state">
           {getErrorMessage(query.error)}
-          <button type="button" className="section-action" onClick={() => void query.refetch()}>Повторить</button>
+          <button type="button" className="section-action" onClick={() => void query.refetch()}>{t("Warranties.retry")}</button>
         </div>}
         {!source && !adding && query.data && (
           <div className="warranty-panel">
-            {entries.length > 0 && <input type="search" aria-label="Поиск по гарантиям" placeholder="Найти запчасть или работу" value={filter} onChange={(e) => setFilter(e.target.value)} />}
+            {entries.length > 0 && <input type="search" aria-label={t("Warranties.searchWarranties")} placeholder={t("Warranties.findAPartOrService")} value={filter} onChange={(e) => setFilter(e.target.value)} />}
             {(!entries.length || reminders) && <p className="maintenance-meta">
-              {!entries.length && (manageCar ? "Добавьте гарантию к расходу или выполненной работе. " : "Гарантий пока нет. ")}
-              {reminders && "Бот напомнит за 14 дней и спросит, всё ли в порядке. Чтобы найти чек, напишите ему «гарантия АКБ»."}
+              {!entries.length && (manageCar ? t("Warranties.addAWarrantyToAnExpenseOrA") : t("Warranties.noWarrantiesYet"))}
+              {reminders && t("Warranties.theBotWillCheckIn14DaysBefore")}
             </p>}
-            {filter && !visible.length && <p className="maintenance-meta">Гарантии не найдены.</p>}
+            {filter && !visible.length && <p className="maintenance-meta">{t("Warranties.noWarrantiesFound")}</p>}
           </div>
         )}
         {visible.map((w) => (
@@ -206,12 +210,12 @@ export function Warranties({ source, onNotify, reminders }: {
               onClick={() => { setAdding(null); setExpanded(expanded === w.id ? null : w.id); }}>
               <span className="maintenance-row-text">
                 <span className="maintenance-row-title">{w.title}</span>
-                <span className="maintenance-meta">До {warrantyEnd(w)}</span>
-                {w.estimatedDate && <span className="maintenance-meta">По пробегу ≈ {formatDateRu(w.estimatedDate, 0)}</span>}
+                <span className="maintenance-meta">{t("Warranties.until")} {warrantyEnd(w)}</span>
+                {w.estimatedDate && <span className="maintenance-meta">{t("Warranties.byMileage")} {formatDateRu(w.estimatedDate, 0)}</span>}
               </span>
-              {(w.expired || w.dueSoon) && <span className="maintenance-badge" data-level={w.expired ? "overdue" : "due_soon"}>{w.expired ? "Истекла" : "Скоро"}</span>}
+              {(w.expired || w.dueSoon) && <span className="maintenance-badge" data-level={w.expired ? "overdue" : "due_soon"}>{w.expired ? t("Warranties.expired") : t("Warranties.soon")}</span>}
               {!source && <span className="warranty-file-count maintenance-meta">
-                {w.attachmentCount ? <><PaperclipIcon size={15} /> {w.attachmentCount}</> : "Нет чека"}
+                {w.attachmentCount ? <><PaperclipIcon size={15} /> {w.attachmentCount}</> : t("Warranties.noReceipt")}
               </span>}
             </button>
             {expanded === w.id && (
@@ -219,7 +223,7 @@ export function Warranties({ source, onNotify, reminders }: {
                 {!source && <AttachmentSection target={sourceFor(w).target} onNotify={onNotify} />}
                 {manageCar ? <WarrantyEditor source={sourceFor(w)} item={w} onClose={close} /> : (
                   <p className="warranty-panel maintenance-meta">
-                    С {formatDateRu(w.startDate, 0)} · {w.months} мес.
+                    {t("Warranties.from")} {formatDateRu(w.startDate, 0)} · {w.months} {t("Warranties.mo")}
                   </p>
                 )}
               </>

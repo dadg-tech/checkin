@@ -1,3 +1,4 @@
+import { t } from "../../lib/i18n.ts";
 import { useId, type CSSProperties } from "react";
 import type { ServiceZone } from "@shared/types";
 import partsImage from "../../assets/bmw-g30-parts.webp";
@@ -45,7 +46,7 @@ function Highlight({ zone }: { zone: ServiceZone }) {
 export function BmwDiagram({ selected, onSelect, stats }: ZoneViewProps) {
   const id = useId();
   return (
-    <div className="bmw-diagram" role="group" aria-label="Карта узлов BMW">
+    <div className="bmw-diagram" role="group" aria-label={t("BmwDiagram.bmwSystemsMap")}>
       <div className="bmw-diagram-stage">
         <img className="bmw-car" src={carImage} alt="" draggable={false} />
         <svg className="bmw-overhead" viewBox="0 0 360 360" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

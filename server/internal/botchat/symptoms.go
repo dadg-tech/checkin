@@ -193,7 +193,7 @@ func (s *chatSession) symptomRecurrence(ctx context.Context, entry domain.Sympto
 	for _, match := range matches {
 		line := escapeHTML(match.Title) + " · " + dateLabel(match.DoneDate)
 		if match.AmountKopecks != nil {
-			line += " · " + domain.FormatRublesRU(*match.AmountKopecks)
+			line += " · " + s.formatAmount(*match.AmountKopecks)
 		}
 		if warranty := match.ActiveWarranty; warranty != nil {
 			line += "\nГарантия для проверки — " + escapeHTML(warranty.Title) + " · до " + dateLabel(warranty.EndDate)

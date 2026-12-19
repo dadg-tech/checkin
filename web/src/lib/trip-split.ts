@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { TripPayment, TripSplitReport } from "@shared/types";
 import { formatWrappableKopecks as money } from "./money.ts";
 
@@ -47,10 +48,10 @@ export function settleTrip({ participants, payments, expenses }: TripSplitReport
 export function settlementText(trip: string, result: NonNullable<ReturnType<typeof settleTrip>>) {
   return [
     trip,
-    `Общие расходы · ${money(result.total)}`,
-    ...result.people.map((p) => `${p.name} · оплачено ${money(p.paid)}, доля ${money(p.share)}`),
+    t("trip-split.sharedExpensesMoney", { money: money(result.total) }),
+    ...result.people.map((p) => t("trip-split.namePaidMoneyShareMoney2", { name: p.name, money: money(p.paid), money2: money(p.share) })),
     "",
     ...result.transfers.map((t) => `${t.from} → ${t.to} · ${money(t.amount)}`),
-    ...(!result.transfers.length ? ["Все в расчёте"] : []),
+    ...(!result.transfers.length ? [t("trip-split.everyoneIsSettled")] : []),
   ].join("\n");
 }

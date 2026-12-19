@@ -24,3 +24,11 @@ test("incomplete or invalid trip inputs never keep a previous result", () => {
   assert.equal(tripBudget({ ...trip, people: "0" })?.field, "people");
   assert.ok(tripBudget({ ...trip, distance: "9999999", consumption: "9999", price: "100000000" })?.error);
 });
+
+test("grouped miles use the selected region throughout a trip budget", () => {
+  const units = { distance: "mi", economy: "mpg-us", volume: "us" } as const;
+  const inputs = { distance: "1,234", price: "3.99", consumption: "30", extras: "", people: "1" };
+  assert.equal(tripBudget(inputs, units, "en-US")?.totalKopecks, 16412);
+  assert.equal(tripBudget({ ...inputs, distance: "1.234", price: "3,99" }, units, "de-DE")?.totalKopecks, 16412);
+  assert.equal(tripBudget({ ...inputs, distance: "1,23" }, units, "en-US")?.field, "distance");
+});

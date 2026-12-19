@@ -42,6 +42,9 @@ func (s *chatSession) handleFuelReminder(ctx context.Context, cb *models.Callbac
 		answer("Кнопка недоступна.")
 		return
 	}
+	if (action == "save" || action == "other") && !s.allowRubleCallback(ctx, cb.ID) {
+		return
+	}
 	chatID, prompt := s.state.ChatID, cb.Message.Message.ID
 	ctx = s.store.RecordRetentionNotificationOpened(ctx, s.user.ID, s.active.ID, "", int64(prompt), s.clock())
 	switch action {
@@ -111,6 +114,9 @@ func (s *chatSession) handleFuelAmount(ctx context.Context, msg *models.Message,
 	routed, ok := s.fuelReminderCar(s.activeCar(draft.CarID))
 	if !ok {
 		cancel("Машина недоступна. Ничего не записал.")
+		return
+	}
+	if !routed.allowRubleInput(ctx) {
 		return
 	}
 	match := fuelAmount.FindStringSubmatch(strings.TrimSpace(msg.Text))

@@ -1,10 +1,24 @@
+import { t } from "./i18n.ts";
 import type { Expense } from "@shared/types";
 import { strToU8, zipSync } from "fflate";
 import { getCategoryMeta } from "./categories.ts";
 
 export type ExpenseExportFormat = "csv" | "xlsx";
 
-const HEADERS = ["Дата", "Категория", "Описание", "Сумма, ₽", "Литры", "Пробег, км", "Возврат"] as const;
+function headers(expenses: readonly Expense[]) {
+  const code = expenses[0]?.ledgerCurrency || "RUB";
+  if (expenses.some((item) => (item.ledgerCurrency || "RUB") !== code)) {
+    throw new Error(t("expenses-export.selectOneLedgerCurrencyToExport"));
+  }
+  const amount = code === "RUB" ? t("expenses-export.amountRUB") : `${t("expenses-export.amount")}, ${code}`;
+  const base = [t("expenses-export.date"), t("expenses-export.category"), t("expenses-export.description"), amount,
+    t("expenses-export.liters"), t("expenses-export.odometerKm"), t("expenses-export.refund")];
+  if (expenses.some((item) => item.exchange)) {
+    base.push(t("expenses-export.originalCurrency"), t("expenses-export.originalAmount"), t("expenses-export.rate"));
+  }
+  return base;
+}
+
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const FORMULA_PREFIX = /^[=+\-@\t\r\n＝＋－＠]/;
 
@@ -25,22 +39,27 @@ export function neutralizeSpreadsheetFormula(value: string): string {
 function refundStatus(expense: Expense): string {
   if (!expense.isRefund) return "";
   const reason = expense.refundReason?.trim();
-  return reason ? `Возврат: ${reason}` : "Возврат";
+  const label = t("expenses-export.refund");
+  return reason ? `${label}: ${reason}` : label;
 }
 
 function exportRows(expenses: readonly Expense[]): ExportCell[][] {
+  const withExchange = expenses.some((item) => item.exchange);
   return expenses.map((expense) => {
     const date = expense.datePrecision === "month" ? expense.date.slice(0, 7) : expense.date;
     const description = [expense.subcategory?.trim(), expense.comment.trim()].filter(Boolean).join(" · ");
-    const rubles = expense.amountKopecks / 100;
+    const x = expense.exchange;
+    const amount = expense.amountKopecks / 100;
     return [
       text(date),
       text(getCategoryMeta(expense.category).label),
       text(description),
-      { kind: "number", value: rubles, text: rubles.toFixed(2) },
+      { kind: "number", value: amount, text: amount.toFixed(2) },
       expense.liters === null ? { kind: "empty" } : { kind: "number", value: expense.liters, text: String(expense.liters) },
       expense.odometerKm === null ? { kind: "empty" } : { kind: "number", value: expense.odometerKm, text: String(expense.odometerKm) },
       text(refundStatus(expense)),
+      ...(withExchange ? [text(x?.currency ?? ""), text(x ? (x.amountMinor / 100).toFixed(2) : ""),
+        text(x ? (x.rateMicros / 1_000_000).toFixed(6) : "")] : []),
     ];
   });
 }
@@ -53,7 +72,7 @@ function csvField(cell: ExportCell): string {
 }
 
 export function buildExpensesCsv(expenses: readonly Expense[]): string {
-  const header = HEADERS.map((value) => csvField({ kind: "text", text: value }));
+  const header = headers(expenses).map((value) => csvField({ kind: "text", text: value }));
   const lines = [header.join(","), ...exportRows(expenses).map((row) => row.map(csvField).join(","))];
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
@@ -93,13 +112,13 @@ function sheetXml(rows: ExportCell[][]): string {
       .join("");
     return `<row r="${rowRef}">${content}</row>`;
   }).join("");
-  const lastColumn = columnName(HEADERS.length - 1);
+  const lastColumn = columnName(rows[0]!.length - 1);
   return `${XML_HEADER}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
     + `<dimension ref="A1:${lastColumn}${rows.length}"/><sheetData>${body}</sheetData></worksheet>`;
 }
 
 export function buildExpensesXlsx(expenses: readonly Expense[]): Uint8Array {
-  const header = HEADERS.map((value) => ({ kind: "text", text: value }) as ExportCell);
+  const header = headers(expenses).map((value) => ({ kind: "text", text: value }) as ExportCell);
   const sheet = sheetXml([header, ...exportRows(expenses)]);
   return zipSync({
     "[Content_Types].xml": strToU8(`${XML_HEADER}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
@@ -114,7 +133,7 @@ export function buildExpensesXlsx(expenses: readonly Expense[]): Uint8Array {
       + "</Relationships>"),
     "xl/workbook.xml": strToU8(`${XML_HEADER}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" `
       + 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      + '<sheets><sheet name="Расходы" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      + '<sheets><sheet name="' + xmlEscape(t("expenses-export.expenses")) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'),
     "xl/_rels/workbook.xml.rels": strToU8(`${XML_HEADER}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
       + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
       + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'

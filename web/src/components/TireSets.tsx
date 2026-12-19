@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import type { CarResponse, TireChangeover, TireSeason, TireSet } from "@shared/types";
@@ -12,11 +13,11 @@ import { PartsAppLink, ShopLink } from "./ShopLinks.tsx";
 import { tireSetUsage } from "../lib/tires.ts";
 import { DateField } from "./DateField.tsx";
 import { ChevronRightIcon, Icon } from "./Icons.tsx";
-import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
+import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { SelectField } from "./SelectField.tsx";
 import "./TireSets.css";
 
-const seasonLabels: Record<TireSeason, string> = { summer: "Летние", winter: "Зимние" };
+const seasonLabels: Record<TireSeason, string> = { summer: t("TireSets.summer"), winter: t("TireSets.winter") };
 const seasonOptions: readonly { value: TireSeason; label: string }[] = [
   { value: "summer", label: seasonLabels.summer },
   { value: "winter", label: seasonLabels.winter },
@@ -42,17 +43,17 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
   return (
     <section className="section-block tire-sets" aria-labelledby="tires-heading">
       <div className="section-head">
-        <h2 className="section-title" id="tires-heading">Сезонные шины</h2>
+        <h2 className="section-title" id="tires-heading">{t("TireSets.seasonalTires")}</h2>
         <button type="button" className="section-action" disabled={!data || disabled}
           onClick={() => setEditor({ kind: "changeover" })}>
-          Записать смену
+          {t("TireSets.recordChange")}
         </button>
       </div>
       {needsInitialTireChoice && !disabled && (
         <div className="ios-group tire-quick-prompt">
           <div className="tire-quick-copy">
-            <strong>Какие шины сейчас на машине?</strong>
-            <span>Отметьте текущий комплект — начнём считать пробег и ресурс шин.</span>
+            <strong>{t("TireSets.whichTiresAreOnYourCar")}</strong>
+            <span>{t("TireSets.chooseTheCurrentSetToStartTrackingTire")}</span>
           </div>
           <div className="tire-quick-actions">
             <button
@@ -61,7 +62,7 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
               onClick={() => setEditor({ kind: "changeover", initialSeason: "summer" })}
             >
               <Icon name="sun" size={18} />
-              Сейчас летние
+              {t("TireSets.summerTiresFitted")}
             </button>
             <button
               type="button"
@@ -69,12 +70,12 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
               onClick={() => setEditor({ kind: "changeover", initialSeason: "winter" })}
             >
               <Icon name="snow" size={18} />
-              Сейчас зимние
+              {t("TireSets.winterTiresFitted")}
             </button>
           </div>
         </div>
       )}
-      <div className="ios-group" role="group" aria-label="Комплекты шин">
+      <div className="ios-group" role="group" aria-label={t("TireSets.tireSets")}>
         {data?.sets.map((set) => {
           const { active, mileageKm } = tireSetUsage(set, data.changeovers, car);
           const description = [set.model, set.size].filter(Boolean).join(" · ");
@@ -91,31 +92,31 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
                 <span className="tire-set-description">
                   <strong>{seasonLabels[set.season]}</strong>
                   {description && <span>{description}</span>}
-                  {set.purchaseDate && <span>Покупка: {formatDateRu(set.purchaseDate, 0)}</span>}
-                  {set.lifespanKm && <span>Ресурс {formatOdometerKm(set.lifespanKm)}</span>}
-                  {set.storageLocation && <span>Хранение: {set.storageLocation}</span>}
-                  {!description && !set.purchaseDate && !set.storageLocation && <span>Данные не указаны</span>}
+                  {set.purchaseDate && <span>{t("TireSets.purchased")} {formatDateRu(set.purchaseDate, 0)}</span>}
+                  {set.lifespanKm && <span>{t("TireSets.lifespan")} {formatOdometerKm(set.lifespanKm)}</span>}
+                  {set.storageLocation && <span>{t("TireSets.storedAt")} {set.storageLocation}</span>}
+                  {!description && !set.purchaseDate && !set.storageLocation && <span>{t("TireSets.noDetailsProvided")}</span>}
                 </span>
                 <span className="tire-set-usage">
-                  {active && <span className="tire-set-active">На машине</span>}
+                  {active && <span className="tire-set-active">{t("TireSets.onCar")}</span>}
                   {mileageKm === null
-                    ? <span>Пробег неизвестен</span>
+                    ? <span>{t("TireSets.mileageUnknown")}</span>
                     : <strong className="tnum">{formatOdometerKm(mileageKm)}</strong>}
                 </span>
                 <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
               </button>
               {shop ? <div className="parts-tire-shopping">
                 {wear !== null && <div className="parts-tire-wear">
-                  <span>Ресурс использован · {Math.round(wear * 100)}%</span>
-                  <progress aria-label="Использованный ресурс шин" value={Math.min(1, wear)} max={1} />
-                  {needsReplacement && <strong className="parts-badge">Скоро замена</strong>}
+                  <span>{t("TireSets.lifeUsed")} {Math.round(wear * 100)}%</span>
+                  <progress aria-label={t("TireSets.tireLifeUsed")} value={Math.min(1, wear)} max={1} />
+                  {needsReplacement && <strong className="parts-badge">{t("TireSets.replaceSoon")}</strong>}
                 </div>}
                 {sizes.map((size, index) => <ShopLink key={index}
                   href={buildKolesaDaromTireUrl(size, set.season, shop.cpaTemplate)}>
-                  {size.axle ? `${size.axle === "front" ? "Перед" : "Зад"} ${size.label}` : `Подобрать ${size.label} в Колёса Даром`} ↗
+                  {size.axle ? t(`${size.axle === "front" ? "Перед" : "Зад"} ${size.label}`, `${size.axle === "front" ? "Front" : "Rear"} ${size.label}`) : t("TireSets.findLabelAtKolesaDarom", { label: size.label })} ↗
                 </ShopLink>)}
               </div> : (sizes.length > 0 || needsReplacement) && (
-                <div className="tire-shop-bridge"><PartsAppLink carId={car.id} tab="tires">Подобрать в Колёса Даром →</PartsAppLink></div>
+                <div className="tire-shop-bridge"><PartsAppLink carId={car.id} tab="tires">{t("TireSets.findAtKolesaDarom")}</PartsAppLink></div>
               )}
             </div>
           );
@@ -123,19 +124,19 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
         {query.isError && (
           <div className="empty-state">
             <div className="empty-state-sub">{getErrorMessage(query.error)}</div>
-            <button type="button" className="empty-cta" onClick={() => void query.refetch()}>Повторить</button>
+            <button type="button" className="empty-cta" onClick={() => void query.refetch()}>{t("TireSets.retry")}</button>
           </div>
         )}
         {!data && !query.isError && (
           <div className="empty-state">
-            <div className="empty-state-sub">{isOffline ? "Шины недоступны без сети" : "Загружаем комплекты…"}</div>
+            <div className="empty-state-sub">{isOffline ? t("TireSets.tiresUnavailableOffline") : t("TireSets.loadingTireSets")}</div>
           </div>
         )}
       </div>
       {data && (latest ? (
         <details className="ios-group tire-history">
-          <summary>История переобувок</summary>
-          <ol aria-label="Переобувки">
+          <summary>{t("TireSets.tireChangeHistory")}</summary>
+          <ol aria-label={t("TireSets.tireChanges")}>
             {data.changeovers.map((change) => (
               <li key={change.id}>
                 <button type="button" className="ios-row tire-history-row" disabled={disabled}
@@ -150,7 +151,7 @@ export function TireSets({ car, isOffline, shop }: { car: CarResponse; isOffline
             ))}
           </ol>
         </details>
-      ) : <p className="tire-empty-note">Пробег считается с первой записанной установки.</p>)}
+      ) : <p className="tire-empty-note">{t("TireSets.mileageStartsFromTheFirstRecordedInstallation")}</p>)}
       {editor?.kind === "set" && <TireSetEditor set={editor.set} onClose={() => setEditor(null)}
         otherPurchase={data?.sets.find(set => set.season !== editor.set.season)?.purchaseExpenseId} />}
       {editor?.kind === "changeover" && (
@@ -189,12 +190,12 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
   const purchases = expenses.data?.items.filter(item => item.date === date && item.id !== otherPurchase &&
     (!item.createdBy || item.createdBy.id === userId) &&
     (item.category === "service" || item.category === "other" || item.category === "tires")) ?? [];
-  const emptyOption = !validDate ? "Укажите дату покупки"
-    : purchases.length || purchaseExpenseId ? "Не учитывать износ"
-    : expenses.isLoading ? "Загружаем расходы…" : "Нет подходящих расходов";
+  const emptyOption = !validDate ? t("TireSets.enterThePurchaseDate")
+    : purchases.length || purchaseExpenseId ? t("TireSets.ignoreWear")
+    : expenses.isLoading ? t("TireSets.loadingExpenses") : t("TireSets.noMatchingExpenses");
 
   return (
-    <MaintenanceFormSheet title={`${seasonLabels[set.season]} шины`} busy={isSubmitting}
+    <MaintenanceFormSheet title={t("TireSets.valueTires", { value: seasonLabels[set.season] })} busy={isSubmitting}
       error={save.error} onClose={onClose} onSubmit={handleSubmit(async (values) => {
         await save.mutateAsync({
           season: set.season,
@@ -205,23 +206,23 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
         }).then(onClose, () => undefined);
       })}>
       <fieldset className="form-group maintenance-fields" disabled={isSubmitting}>
-        <MaintenanceInput label="Модель" maxLength={120} registration={register("model")} />
-        <MaintenanceInput label="Размер" maxLength={80} registration={register("size")} />
-        <MaintenanceInput label="Дата покупки" type="date" error={errors.purchaseDate?.message}
+        <MaintenanceInput label={t("TireSets.model")} maxLength={120} registration={register("model")} />
+        <MaintenanceInput label={t("TireSets.size")} maxLength={80} registration={register("size")} />
+        <MaintenanceInput label={t("TireSets.purchaseDate")} type="date" error={errors.purchaseDate?.message}
           registration={register("purchaseDate", {
-            validate: (date) => !date || isValidIsoDate(date) || "Укажите дату покупки.",
+            validate: (date) => !date || isValidIsoDate(date) || t("TireSets.enterThePurchaseDate2"),
             onChange: () => selectPurchase(null),
           })} />
-        <MaintenanceInput label="Место хранения" maxLength={160} registration={register("storageLocation")} />
+        <MaintenanceInput label={t("TireSets.storageLocation")} maxLength={160} registration={register("storageLocation")} />
       </fieldset>
       <fieldset className="form-group maintenance-fields" disabled={isSubmitting}>
-        <MaintenanceField label="Расход на шины">
+        <MaintenanceField label={t("TireSets.tireExpense")}>
           {(attrs) => (
             <select {...attrs} value={purchaseExpenseId ?? ""} disabled={!purchases.length && !purchaseExpenseId}
               onChange={event => selectPurchase(Number(event.target.value) || null)}>
               <option value="">{emptyOption}</option>
               {purchaseExpenseId && !purchases.some(item => item.id === purchaseExpenseId) &&
-                <option value={purchaseExpenseId}>Выбранный расход</option>}
+                <option value={purchaseExpenseId}>{t("TireSets.selectedExpense")}</option>}
               {purchases.map(item => (
                 <option key={item.id} value={item.id}>
                   {formatKopecks(item.amountKopecks)} · {item.comment || getCategoryMeta(item.category).label}
@@ -231,19 +232,19 @@ function TireSetEditor({ set, otherPurchase, onClose }: {
           )}
         </MaintenanceField>
         {purchaseExpenseId && (
-          <MaintenanceInput label="Ресурс комплекта, км" inputMode="numeric" error={errors.lifespanKm?.message}
-            registration={register("lifespanKm", {
-              validate: km => parseOdometerKm(km) !== null || "Укажите ресурс от 1 до 9 999 999 км.",
-            })} />
+          <DistanceInput label={t("TireSets.setLifespanKm")} inputMode="numeric" error={errors.lifespanKm?.message}
+            control={control} name="lifespanKm" rules={{
+              validate: km => parseOdometerKm(km) !== null || t("TireSets.enterTheLifespanFrom1To9999"),
+            }} />
         )}
         {expenses.isError && validDate && (
-          <p className="maintenance-note" role="status">Не удалось загрузить расходы.{" "}
-            <button type="button" className="section-action" onClick={() => void expenses.refetch()}>Повторить</button>
+          <p className="maintenance-note" role="status">{t("TireSets.couldNotLoadExpenses")}{" "}
+            <button type="button" className="section-action" onClick={() => void expenses.refetch()}>{t("TireSets.retry")}</button>
           </p>
         )}
         <p className="maintenance-note">
-          {purchaseExpenseId ? "В стоимости владения распределим цену шин по пробегу комплекта."
-            : "Чтобы учесть износ, выберите отдельный расход из «ТО и ремонт» или «Прочее» за день покупки."}
+          {purchaseExpenseId ? t("TireSets.ownershipCostsSpreadTheTirePriceAcrossThe")
+            : t("TireSets.toTrackWearSelectASeparateServiceOr")}
         </p>
       </fieldset>
     </MaintenanceFormSheet>
@@ -259,7 +260,7 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
 }) {
   const save = useSaveTiresMutation();
   const initialKm = change?.odometerKm ?? Math.max(carKm, latest?.odometerKm ?? 0);
-  const { control, register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
+  const { control, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     defaultValues: {
       season: change?.season ?? initialSeason ?? (latest?.season === "summer" ? "winter" : "summer"),
       date: change?.date ?? todayIso(),
@@ -270,7 +271,7 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
   const fieldError = field === "odometerKm" || field === "date" || field === "season";
 
   return (
-    <MaintenanceFormSheet title={change ? "Исправить переобувку" : "Записать переобувку"}
+    <MaintenanceFormSheet title={change ? t("TireSets.editTireChange") : t("TireSets.recordTireChange")}
       busy={isSubmitting} error={fieldError ? null : save.error} onClose={onClose}
       onSubmit={handleSubmit(async ({ odometerKm, ...values }) => {
         try {
@@ -284,7 +285,7 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
         }
       })}>
       <fieldset className="form-group maintenance-fields" disabled={isSubmitting}>
-        <MaintenanceField label="Установленный комплект" error={errors.season?.message}>
+        <MaintenanceField label={t("TireSets.installedSet")} error={errors.season?.message}>
           {(attributes, labelId) => (
             <Controller
               control={control}
@@ -303,13 +304,13 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
             />
           )}
         </MaintenanceField>
-        <MaintenanceField label="Дата переобувки" error={errors.date?.message}>
+        <MaintenanceField label={t("TireSets.changeDate")} error={errors.date?.message}>
           {(attributes, labelId) => (
             <Controller
               control={control}
               name="date"
               rules={{
-                validate: (date) => (isValidIsoDate(date) && date <= todayIso()) || "Укажите дату не позже сегодняшней.",
+                validate: (date) => (isValidIsoDate(date) && date <= todayIso()) || t("TireSets.chooseTodayOrAnEarlierDate"),
               }}
               render={({ field }) => (
                 <DateField
@@ -325,10 +326,10 @@ function TireChangeoverEditor({ change, initialSeason, latest, carKm, onClose }:
             />
           )}
         </MaintenanceField>
-        <MaintenanceInput label="Одометр, км" inputMode="numeric" error={errors.odometerKm?.message}
-          registration={register("odometerKm", {
-            validate: (km) => (/^\d{1,7}$/.test(km.trim()) && Number(km) > 0) || "Укажите целый пробег от 1 до 9999999 км.",
-          })} />
+        <DistanceInput label={t("TireSets.odometerKm")} inputMode="numeric" error={errors.odometerKm?.message}
+          control={control} name="odometerKm" rules={{
+            validate: (km) => (/^\d{1,7}$/.test(km.trim()) && Number(km) > 0) || t("TireSets.enterAWholeNumberFrom1To9"),
+          }} />
       </fieldset>
     </MaintenanceFormSheet>
   );

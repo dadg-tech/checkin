@@ -21,6 +21,9 @@ func (s *CarStore) CreateReceiptExpenses(ctx context.Context, key string, digest
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return nil, false, err
 	}
+	if err := s.checkCurrency(ctx, tx, "RUB"); err != nil {
+		return nil, false, err
+	}
 
 	carID := s.scope.CarID
 	var matches bool

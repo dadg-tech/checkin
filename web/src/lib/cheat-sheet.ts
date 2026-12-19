@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type {
   CarCheatSheet,
   CarCheatSheetBatteryType,
@@ -12,37 +13,37 @@ export const CHEAT_SHEET_MAX_FIELD_LENGTH = 120;
 
 export const cheatSheetFieldLabels = {
   fluids: {
-    engineOil: "Масло ДВС",
-    transmission: "КПП / трансмиссия",
-    coolant: "Антифриз",
-    brakeFluid: "Тормозная жидкость",
-    fuelTankLiters: "Объём бака, л",
+    engineOil: t("cheat-sheet.engineOil"),
+    transmission: t("cheat-sheet.transmission"),
+    coolant: t("cheat-sheet.coolant"),
+    brakeFluid: t("cheat-sheet.brakeFluid"),
+    fuelTankLiters: t("cheat-sheet.fuelTankCapacityL"),
   },
   wheels: {
-    pressureFront: "Давление, перед",
-    pressureRear: "Давление, зад",
-    pressureLoaded: "Давление с нагрузкой",
-    lugTorqueNm: "Момент затяжки, Н·м",
-    fasteners: "Болты / гайки",
+    pressureFront: t("cheat-sheet.frontTirePressure"),
+    pressureRear: t("cheat-sheet.rearTirePressure"),
+    pressureLoaded: t("cheat-sheet.tirePressureWhenLoaded"),
+    lugTorqueNm: t("cheat-sheet.wheelTorqueNM"),
+    fasteners: t("cheat-sheet.wheelBoltsNuts"),
   },
   wipers: {
-    driver: "Дворник, водитель",
-    passenger: "Дворник, пассажир",
-    rear: "Дворник, задний",
-    mount: "Крепление дворников",
+    driver: t("cheat-sheet.driverSideWiper"),
+    passenger: t("cheat-sheet.passengerSideWiper"),
+    rear: t("cheat-sheet.rearWiper"),
+    mount: t("cheat-sheet.wiperFitting"),
   },
   battery: {
-    capacityAh: "Ёмкость АКБ, А·ч",
-    cca: "Пусковой ток (CCA), А",
-    type: "Тип АКБ",
-    polarity: "Полярность АКБ",
-    dimensions: "Габариты АКБ",
+    capacityAh: t("cheat-sheet.batteryCapacityAh"),
+    cca: t("cheat-sheet.coldCrankingAmpsCCAA"),
+    type: t("cheat-sheet.batteryType"),
+    polarity: t("cheat-sheet.batteryPolarity"),
+    dimensions: t("cheat-sheet.batteryDimensions"),
   },
   bulbs: {
-    lowBeam: "Лампа ближнего света",
-    highBeam: "Лампа дальнего света",
-    fog: "ПТФ",
-    turnSignal: "Габариты и поворотники",
+    lowBeam: t("cheat-sheet.lowBeamBulb"),
+    highBeam: t("cheat-sheet.highBeamBulb"),
+    fog: t("cheat-sheet.fogLights"),
+    turnSignal: t("cheat-sheet.positionLightsAndTurnSignals"),
   },
 } as const;
 
@@ -50,19 +51,19 @@ export const batteryTypeLabels: Record<CarCheatSheetBatteryType, string> = {
   "": "",
   agm: "AGM",
   efb: "EFB",
-  standard: "Обычный",
+  standard: t("cheat-sheet.standard"),
 };
 
 export const batteryTypeOptions: ReadonlyArray<{ value: CarCheatSheetBatteryType; label: string }> = [
-  { value: "", label: "Не выбран" },
+  { value: "", label: t("cheat-sheet.notSelected") },
   { value: "agm", label: "AGM" },
   { value: "efb", label: "EFB" },
-  { value: "standard", label: "Обычный" },
+  { value: "standard", label: t("cheat-sheet.standard") },
 ];
 
 export const cheatSheetTireSeasonLabels: Record<TireSeason, string> = {
-  summer: "летние",
-  winter: "зимние",
+  summer: t("cheat-sheet.summer"),
+  winter: t("cheat-sheet.winter"),
 };
 
 export interface CheatSheetRow {
@@ -130,9 +131,9 @@ export function pressureSummary(wheels: CarCheatSheet["wheels"]): string {
   const front = wheels.pressureFront.trim();
   const rear = wheels.pressureRear.trim();
   const loaded = wheels.pressureLoaded.trim();
-  if (front) parts.push(`Перед ${front}`);
-  if (rear) parts.push(`Зад ${rear}`);
-  if (loaded) parts.push(`С нагрузкой ${loaded}`);
+  if (front) parts.push(t("cheat-sheet.frontFront", { front: front }));
+  if (rear) parts.push(t("cheat-sheet.rearRear", { rear: rear }));
+  if (loaded) parts.push(t("cheat-sheet.loadedLoaded", { loaded: loaded }));
   return parts.join(" · ");
 }
 
@@ -161,18 +162,18 @@ export function buildCheatSheetSections(
     row("fluids.coolant", labels.fluids.coolant, sheet.fluids.coolant),
     row("fluids.brakeFluid", labels.fluids.brakeFluid, sheet.fluids.brakeFluid),
     row("fluids.fuelTankLiters", labels.fluids.fuelTankLiters, sheet.fluids.fuelTankLiters ?? ""),
-    row("wheels.pressureSummary", "Давление шин", pressureSummary(sheet.wheels)),
+    row("wheels.pressureSummary", t("cheat-sheet.tirePressure"), pressureSummary(sheet.wheels)),
   ]);
   if (stationRows.length > 0) {
     sections.push({
       key: "station",
-      title: "На АЗС",
+      title: t("cheat-sheet.atTheFuelStation"),
       blocks: [{ key: "station", rows: stationRows }],
     });
   }
 
   const tireRows = compactRows([
-    row("tireSize", "Текущий типоразмер шин", context.activeTireSize),
+    row("tireSize", t("cheat-sheet.currentTireSize"), context.activeTireSize),
     row("wheels.pressureFront", labels.wheels.pressureFront, sheet.wheels.pressureFront),
     row("wheels.pressureRear", labels.wheels.pressureRear, sheet.wheels.pressureRear),
     row("wheels.pressureLoaded", labels.wheels.pressureLoaded, sheet.wheels.pressureLoaded),
@@ -182,7 +183,7 @@ export function buildCheatSheetSections(
   if (tireRows.length > 0) {
     sections.push({
       key: "tire",
-      title: "На шиномонтаже",
+      title: t("cheat-sheet.atTheTireShop"),
       blocks: [{ key: "tire", rows: tireRows }],
     });
   }
@@ -195,7 +196,7 @@ export function buildCheatSheetSections(
     row("wipers.mount", labels.wipers.mount, sheet.wipers.mount),
   ]);
   if (wiperRows.length > 0) {
-    storeBlocks.push({ key: "wipers", title: "Дворники", rows: wiperRows });
+    storeBlocks.push({ key: "wipers", title: t("cheat-sheet.wipers"), rows: wiperRows });
   }
   const batteryRows = compactRows([
     row("battery.capacityAh", labels.battery.capacityAh, sheet.battery.capacityAh),
@@ -205,7 +206,7 @@ export function buildCheatSheetSections(
     row("battery.dimensions", labels.battery.dimensions, sheet.battery.dimensions),
   ]);
   if (batteryRows.length > 0) {
-    storeBlocks.push({ key: "battery", title: "АКБ", rows: batteryRows });
+    storeBlocks.push({ key: "battery", title: t("cheat-sheet.battery"), rows: batteryRows });
   }
   const bulbRows = compactRows([
     row("bulbs.lowBeam", labels.bulbs.lowBeam, sheet.bulbs.lowBeam),
@@ -214,10 +215,10 @@ export function buildCheatSheetSections(
     row("bulbs.turnSignal", labels.bulbs.turnSignal, sheet.bulbs.turnSignal),
   ]);
   if (bulbRows.length > 0) {
-    storeBlocks.push({ key: "bulbs", title: "Лампы", rows: bulbRows });
+    storeBlocks.push({ key: "bulbs", title: t("cheat-sheet.bulbs"), rows: bulbRows });
   }
   if (storeBlocks.length > 0) {
-    sections.push({ key: "store", title: "В магазине", blocks: storeBlocks });
+    sections.push({ key: "store", title: t("cheat-sheet.atThePartsStore"), blocks: storeBlocks });
   }
 
   return sections;

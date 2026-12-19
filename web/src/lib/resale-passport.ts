@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { CarPassport, ServiceBookResponse } from "@shared/types";
 import { normalizeVin } from "./vin.ts";
 
@@ -19,32 +20,32 @@ export interface RedactionGuarantee {
 export const REDACTION_GUARANTEES: readonly RedactionGuarantee[] = [
   {
     id: "prices",
-    title: "Цены",
-    description: "Скрыты по умолчанию, управляются токеном",
+    title: t("resale-passport.prices"),
+    description: t("resale-passport.hiddenByDefaultAndControlledByTheShare"),
     always: false,
   },
   {
     id: "privateNotes",
-    title: "Личные заметки и комментарии",
-    description: "Всегда скрыты на сервере",
+    title: t("resale-passport.privateNotesAndComments"),
+    description: t("resale-passport.alwaysHiddenByTheServer"),
     always: true,
   },
   {
     id: "sourceFiles",
-    title: "Исходные файлы и чеки",
-    description: "Показываются только счётчик и тип подтверждения",
+    title: t("resale-passport.originalFilesAndReceipts"),
+    description: t("resale-passport.onlyTheCountAndEvidenceTypeAreShown"),
     always: true,
   },
   {
     id: "plate",
-    title: "Госномер",
-    description: "Всегда скрыт на сервере",
+    title: t("resale-passport.licensePlate"),
+    description: t("resale-passport.alwaysHiddenByTheServer2"),
     always: true,
   },
   {
     id: "fullVin",
-    title: "Полный VIN",
-    description: "Маскируется на сервере",
+    title: t("resale-passport.fullVIN"),
+    description: t("resale-passport.maskedByTheServer"),
     always: true,
   },
 ];
@@ -74,10 +75,10 @@ const MAX_SCORE = 100;
 const VIN_MASK = "••••••••••";
 
 function readinessLabel(score: number): string {
-  if (score >= 85) return "Готов к продаже";
-  if (score >= 60) return "Почти готов";
-  if (score > 0) return "Дополняется";
-  return "Пустой паспорт";
+  if (score >= 85) return t("resale-passport.readyToSell");
+  if (score >= 60) return t("resale-passport.almostReady");
+  if (score > 0) return t("resale-passport.inProgress");
+  return t("resale-passport.emptyPassport");
 }
 
 function hasOwnershipDetails(passport?: CarPassport | null): boolean {

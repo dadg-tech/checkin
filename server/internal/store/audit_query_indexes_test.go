@@ -64,10 +64,17 @@ func TestAuditQueryIndexes(t *testing.T) {
 	if _, err := provider.UpTo(ctx, 88); err != nil {
 		t.Fatal(err)
 	}
+	// Run contemporary ledger queries against the historical schema under test.
+	if _, err := provider.ApplyVersion(ctx, 110, true); err != nil {
+		t.Fatal(err)
+	}
 	t.Run("migration_88", func(t *testing.T) {
 		assertAuditQueryPlans(t, db)
 	})
 
+	if _, err := provider.ApplyVersion(ctx, 110, false); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := provider.DownTo(ctx, 87); err != nil {
 		t.Fatal(err)
 	}

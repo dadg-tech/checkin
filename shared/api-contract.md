@@ -5,7 +5,7 @@ Single source of truth between `server/` (Go `net/http`) and `web/` (TypeScript)
 ## Conventions
 
 - Base path: `/api/v1`. JSON uses `application/json; charset=utf-8`.
-- Money: integer kopecks internally (`*Kopecks`); external hooks send decimal strings (`amountRub`, `liters`). Never floats.
+- Money uses integer minor units of the car currency (`*Kopecks`). External hooks send strings (`amountMinor`, `amountRub`, `liters`). Never floats.
 - Dates: `YYYY-MM-DD`, months: `YYYY-MM`.
 - Errors: `ApiErrorBody` (`{ error: { code, message, field? } }`).
 - Auth: HTTPS cookie `__Host-checkin_session` (`Secure`), local HTTP cookie `checkin_session` (`HttpOnly`, `SameSite=Lax`, `Path=/`). All routes except health, readiness, public legal information, subscription redirect, client error reporting, auth, OAuth discovery, exchange and revocation, MCP, MCP cover uploads, hooks, public dossiers, public workshop links, public calendar feeds and transfer preview require a session. MCP, cover uploads and hooks use Bearer tokens only.
@@ -176,7 +176,7 @@ OAuth limits tools, resources, overview and cover requests to the selected owned
 - `POST /api/v1/cars/{carId}/automation-tokens`: `CreateAutomationTokenRequest` (`name` `1..80`, `scope`: `fuel|odometer|watch`). Returns `201` `CreateAutomationTokenResponse` (`cka_` secret once, 90-day TTL; `404` on archived car).
 - `DELETE /api/v1/cars/{carId}/automation-tokens/{id}`: idempotent `204`.
 - `POST /api/v1/hooks/fuel` and `POST /api/v1/hooks/odometer`: `POST` only (`405`), Bearer token matching scope on active car (`401`/`403`), rejects `Origin` or non-TLS non-loopback (`403`), body max 4 KiB of JSON strings, requires `Idempotency-Key` (`409 idempotency_conflict` on mismatch). Monotonic odometer guard (`1..9999999`, `400` if below current). Returns `201`/`200` `AutomationHookResponse`.
-  - `/hooks/fuel`: `AutomationFuelHookRequest` (`amountRub`, `liters`, `odometerKm`, `tank`: `full|partial`, optional non-future `date`).
+  - `/hooks/fuel`: `AutomationFuelHookRequest` (`liters`, `odometerKm`, `tank`: `full|partial`, optional non-future `date`). Send either `ledgerCurrency` matching the car and `amountMinor` as a positive integer string up to `"10000000000"`, or the legacy decimal string `amountRub` on RUB cars only.
   - `/hooks/odometer`: `AutomationOdometerHookRequest` (`odometerKm`, optional non-future `date`).
 
 ### Inbound email receipts
@@ -212,6 +212,7 @@ Only fields for the selected kind may contain values. A token can have one unack
 ## Garage, cars, covers, passport, market, and history
 
 - `GET /api/v1/garage/overview`: account-scoped read model (`200` `GarageOverviewResponse`). Query: optional `month` (`YYYY-MM`, default current month), `role` (`all|owner|editor`, default `all`), `cohort` (`all|equal_days|equal_km|month`, default `all`). Aggregates active-car monthly portfolio roll-up (cash basis, accrual basis from `OwnershipCost`, 3-month active-only sinking fund, explicit coverage envelope), unified dual-trigger calendar (maintenance `BuildForecast`, seasonal/lifespan `TireSet`, expiring `InsurancePolicy`, plus separated incomplete/stale-odometer items), and active+archived lifecycle TCO benchmarking (fixed/month including `marketCost` depreciation, variable/km, non-additive ratio-of-sums totals, cohort alignment, right-censoring flags, nominal-price year spans, and shared-scale small-multiples sparklines).
+  - `currenciesByCarId` gives the ledger currency for each returned car. If multiple currencies occur among active cars, `portfolio.cashTotalKopecks`, `portfolio.accrual`, and `portfolio.sinkingFund` are `null`. If multiple currencies occur among comparison cars (including archived cars), `comparison.totals` and `comparison.sparklineSharedMaxKopecks` are `null`. Per-car rows and calendar amounts retain each car’s ledger currency.
 - `GET /api/v1/cars`: `200` `CarsResponse` (own active, family active, archived; each by ID).
 - `POST /api/v1/cars`: `CreateCarRequest` (`name` `1..80`, optional `vin`, `spec` `0..80`, `plate` max 24, `coverCatalogId`). Returns `201` `CreateCarResponse` (`Location`) or `403 car_limit_reached`.
 - `PUT /api/v1/cars/{carId}/onboarding`: `OnboardingRequest` (`{"skip":true}` or `name` + optional `odometerKm`, `vin`, `spec`, `plate` max 24, `lastService`, `calendar`). Returns `204` (idempotent) or `409 onboarding_closed`.
@@ -274,6 +275,10 @@ Only fields for the selected kind may contain values. A token can have one unack
 
 ## Expenses, supplies, templates, and summary
 
+Each car has one accounting `currency`. Set it on creation or during first onboarding before recording financial data. Existing cars and omitted codes use RUB. Supported two-decimal codes are RUB, USD, EUR, GBP, CNY, KZT, BYN, GEL, AMD, TRY, AED, CAD, AUD, CHF, PLN, UAH, INR, BRL and MXN. All car amounts with the legacy `Kopecks` suffix represent minor units of that car’s currency. Changing language or units never converts money.
+
+Expense POST and PATCH accept `ledgerCurrency` (required for non-RUB cars) and optional `exchange`. For example, a EUR 1.00 charge booked at USD 1.25 per EUR uses `{"ledgerCurrency":"USD","amountKopecks":125,"exchange":{"currency":"EUR","amountMinor":100,"rateMicros":1250000}}`. The original currency must differ from the ledger currency. The original amount is an integer from 1 through 10,000,000,000. The historical rate is an integer from 1 through 99,999,999,999,999 in millionths of a ledger unit per original unit. The server verifies that the original minor amount multiplied by the rate divided by 1,000,000 rounds half up to the submitted ledger amount. A mismatch returns `400`. Omit `exchange` on PATCH to keep the original details, or send `null` to clear them. Summaries use only the booked amount. Bank imports, receipt scanning and batch creation, inbound email receipts and BMW Club price cohorts currently require a RUB ledger.
+
 - `GET /api/v1/cars/{carId}/expenses?month=YYYY-MM`: `200` `ExpenseListResponse` (full month or latest 100, `date DESC, id DESC`).
 - `GET /api/v1/cars/{carId}/expenses/{id}`: `200` `Expense` (with `attachmentCount`).
 - `POST /api/v1/cars/{carId}/expenses`: `CreateExpenseRequest` (JSON or multipart `payload` + `file` <=10 MiB requiring `Idempotency-Key`). Same key and normalized payload (including file digest) returns `200` with the original `Expense`; mismatched reuse returns `400 validation_error` (`Idempotency-Key`). Optional `expectedServicePayments` checks existing same-date/amount service payments (`409 service_payments_changed`). Optional `templateId` increments usage atomically. Returns `201`/`200` `Expense`.
@@ -294,6 +299,8 @@ Only fields for the selected kind may contain values. A token can have one unack
   - Includes `serviceVisitCount` (distinct dates of service/repair logs or unlinked service expenses), `distanceKm`, `costPerKmKopecks`, `costPerDayKopecks`, and `ownershipCost` (`OwnershipCost`: cash for fuel/wash, parking/tolls and one-offs, with `parkingKopecks` separate from `otherKopecks`; accrued over interval/mileage for service/insurance/documents, installed mileage wear for linked tires; market depreciation computed client-side).
 
 ## Personal calendar feed
+
+Append `?lang=en` to the issued ICS URL for English event labels. Original record titles stay unchanged. The default is Russian.
 
 Each account can issue one personal calendar subscription for Apple Calendar and Google Calendar. Writes require write access; revocation remains available when read-only. `POST` requires a fresh login (Telegram or local key). The public subscription URL `/cal/{token}.ics` needs no session and returns `text/calendar; charset=utf-8` with `ETag` / `304`, `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow, noarchive`; requests are rate-limited to 60/min per IP (`429` with `Retry-After: 60`). Events include only dates, titles, car names and generic labels (no VIN, license plates, amounts, policy numbers or notes). Rotating or revoking invalidates the previous URL; archiving the selected car revokes its feed automatically.
 
@@ -391,7 +398,8 @@ Owner-only, active writable car. UTF-8 (optional BOM), `,` or `;`, 1–10,000 ro
 |---|---|
 | Date (req) | `date`, `entry_date`, `дата` (`YYYY-MM-DD` / `DD.MM.YYYY`) |
 | Category (req) | `category`, `категория` (category key or Russian label) |
-| Cost (req) | `amount_rub`, `сумма_руб`, `руб`, `amount`, `sum`, `сумма` (RUB, <=2 dec) or `amount_kopecks`, `копейки` (max 100M RUB) |
+| Cost (req) | `amount_<iso>` in the car ledger (e.g. `amount_usd`, two decimal places). Legacy RUB aliases include `amount_rub`, `сумма_руб`, `руб`, `amount`, `sum`, `сумма` (RUB, <=2 dec) or `amount_kopecks`, `копейки` (max 100M RUB) |
+| Original payment | Supply `exchange_currency`, `exchange_amount_minor` and `exchange_rate_micros` together. Leave all three cells blank for ledger purchases. The converted total must equal the amount column after rounding half up. |
 | Fuel volume | `liters`, `литры`, `л`, `volume` (`0.001..9999.999`, fuel only) |
 | Odometer | `odometer_km`, `пробег_км`, `odometer`, `mileage`, `пробег` (`1..9999999`) |
 | Comment / source | `comment`, `notes`, `note`, `комментарий`, `заметка` (<=500); `source`, `источник` (`manual|qr|photo|voice`) |

@@ -30,17 +30,24 @@ func (s *Service) sendMonthlyReport(ctx context.Context, scope domain.CarScope) 
 		return nil
 	}
 	car := s.store.ForCar(scope)
+	currency, err := car.Currency(ctx)
+	if err != nil {
+		return err
+	}
 	report, err := car.ClaimMonthlyReport(ctx, now)
 	if err != nil || report == nil {
 		return err
 	}
 
 	ref := rand.Text()
-	link := s.bankLink(scope.CarID, report.Month, ref)
-	insight := s.digestInsight(ctx, scope, "monthly", report.Month.Format("2006-01"), func() ai.DigestInsightInput {
-		return monthlyInsightInput(report)
-	})
-	msg := deliveryMessage{Text: appendDigestInsight(monthlyReportText(report), insight), HTML: true, Silent: true}
+	var link, insight string
+	if currency == "RUB" {
+		link = s.bankLink(scope.CarID, report.Month, ref)
+		insight = s.digestInsight(ctx, scope, "monthly", report.Month.Format("2006-01"), func() ai.DigestInsightInput {
+			return monthlyInsightInput(report)
+		})
+	}
+	msg := deliveryMessage{Text: appendDigestInsight(monthlyReportText(report, currency), insight), HTML: true, Silent: true}
 	if _, ok := s.sender.(richSender); ok {
 		if link != "" {
 			msg.Buttons = append(msg.Buttons, []models.InlineKeyboardButton{linkButton("Сверить месяц", link)})
@@ -86,7 +93,7 @@ func (s *Service) bankLink(carID domain.CarID, month time.Time, notification str
 	return link.String()
 }
 
-func monthlyReportText(r *store.MonthlyReport) string {
+func monthlyReportText(r *store.MonthlyReport, currency string) string {
 	month := func(offset int) string {
 		return strings.ToLower(domain.FormatMonthRU(r.Month.AddDate(0, offset, 0)))
 	}
@@ -97,17 +104,17 @@ func monthlyReportText(r *store.MonthlyReport) string {
 	if r.Current.EntryCount == 0 {
 		summary = append(summary, "Расходов не записано")
 	} else {
-		summary = append(summary, fmt.Sprintf("Расходы · %s · операций %d", domain.FormatRublesTotalRU(r.Current.TotalKopecks), r.Current.EntryCount))
+		summary = append(summary, fmt.Sprintf("Расходы · %s · операций %d", formatTotal(r.Current.TotalKopecks, currency), r.Current.EntryCount))
 	}
 	if r.Previous.EntryCount == 0 {
 		summary = append(summary, fmt.Sprintf("За %s нет расходов для сравнения", month(-1)))
 	} else {
-		summary = append(summary, fmt.Sprintf("За %s · %s", month(-1), domain.FormatRublesTotalRU(r.Previous.TotalKopecks)))
+		summary = append(summary, fmt.Sprintf("За %s · %s", month(-1), formatTotal(r.Previous.TotalKopecks, currency)))
 		delta := new(big.Int).Sub(r.Current.TotalKopecks, r.Previous.TotalKopecks)
 		if delta.Sign() == 0 {
 			summary = append(summary, "Расходы не изменились")
 		} else {
-			change := domain.FormatRublesTotalRU(delta)
+			change := formatTotal(delta, currency)
 			if delta.Sign() > 0 {
 				change = "+" + change
 			}
@@ -119,14 +126,14 @@ func monthlyReportText(r *store.MonthlyReport) string {
 		}
 	}
 	if r.DistanceKm == nil {
-		summary = append(summary, "Для расчёта ₽/км не хватает замеров пробега")
+		summary = append(summary, "Для расчёта "+currencySymbol(currency)+"/км не хватает замеров пробега")
 	} else {
 		cost := domain.CostPerUnit(r.Current.TotalKopecks, *r.DistanceKm)
-		summary = append(summary, fmt.Sprintf("Пробег · %d км · %s/км", *r.DistanceKm, domain.FormatRublesTotalRU(cost)))
+		summary = append(summary, fmt.Sprintf("Пробег · %d км · %s/км", *r.DistanceKm, formatTotal(cost, currency)))
 	}
 	text.WriteString(strings.Join(summary, "\n"))
 	text.WriteString("</blockquote>")
-	writeMonthlyPlan(&text, r.Plan)
+	writeMonthlyPlan(&text, r.Plan, currency)
 
 	text.WriteString("\n\n<b>Копилка авто · ")
 	text.WriteString(html.EscapeString(month(1)))
@@ -134,7 +141,7 @@ func monthlyReportText(r *store.MonthlyReport) string {
 	var planLines []string
 	plan := r.Forecast
 	if plan.MonthlyReserveKopecks.Sign() > 0 {
-		planLines = append(planLines, fmt.Sprintf("Отложите в этом месяце %s на ТО и документы", domain.FormatRublesTotalRU(plan.MonthlyReserveKopecks)))
+		planLines = append(planLines, fmt.Sprintf("Отложите в этом месяце %s на ТО и документы", formatTotal(plan.MonthlyReserveKopecks, currency)))
 		planLines = append(planLines, fmt.Sprintf("Среднее за 3 месяца по плану до %s", domain.FormatDateRU(plan.Until)))
 	} else if !plan.Incomplete {
 		planLines = append(planLines, "На ближайшие 3 месяца трат по плану нет")
@@ -154,7 +161,7 @@ func monthlyReportText(r *store.MonthlyReport) string {
 	for _, item := range upcoming {
 		price := "цена неизвестна"
 		if item.AmountKopecks != nil {
-			price = domain.FormatRublesRU(*item.AmountKopecks)
+			price = formatAmount(*item.AmountKopecks, currency)
 		}
 		date := item.Date[8:] + "." + item.Date[5:7]
 		switch item.Reason {
@@ -173,7 +180,7 @@ func monthlyReportText(r *store.MonthlyReport) string {
 	return text.String()
 }
 
-func writeMonthlyPlan(text *strings.Builder, plan domain.MonthlyPlan) {
+func writeMonthlyPlan(text *strings.Builder, plan domain.MonthlyPlan, currency string) {
 	if len(plan.Items) == 0 {
 		return
 	}
@@ -182,7 +189,7 @@ func writeMonthlyPlan(text *strings.Builder, plan domain.MonthlyPlan) {
 	for _, item := range plan.Items {
 		line := "• " + planWhen(item, plan.AsOf) + " · " + html.EscapeString(item.Title)
 		if item.Amount != nil && *item.Amount > 0 {
-			line += " · " + domain.FormatRublesRU(*item.Amount)
+			line += " · " + formatAmount(*item.Amount, currency)
 		}
 		lines = append(lines, line)
 	}
@@ -191,7 +198,7 @@ func writeMonthlyPlan(text *strings.Builder, plan domain.MonthlyPlan) {
 		if plan.UnknownCount > 0 {
 			label = "Итого по известным ценам"
 		}
-		lines = append(lines, label+" · "+domain.FormatRublesTotalRU(plan.KnownKopecks))
+		lines = append(lines, label+" · "+formatTotal(plan.KnownKopecks, currency))
 	}
 	text.WriteString(strings.Join(lines, "\n"))
 	text.WriteString("</blockquote>")

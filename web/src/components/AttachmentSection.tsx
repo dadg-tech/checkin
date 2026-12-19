@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Attachment } from "@shared/types";
@@ -125,12 +126,12 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
       <div className="att-lightbox-bar" onClick={(event) => event.stopPropagation()}>
         <span className="att-lightbox-title">{attachment.originalName}</span>
         <a ref={downloadLink} href={attachment.fileUrl + "?download=1"} className="att-lightbox-action" download>
-          Скачать оригинал
+          {t("AttachmentSection.downloadOriginal")}
         </a>
-        <button type="button" ref={closeButton} className="att-lightbox-action" onClick={dismiss}>Закрыть</button>
+        <button type="button" ref={closeButton} className="att-lightbox-action" onClick={dismiss}>{t("AttachmentSection.close")}</button>
       </div>
       {failed ? (
-        <p className="att-lightbox-status" role="status">Предпросмотр недоступен.</p>
+        <p className="att-lightbox-status" role="status">{t("AttachmentSection.previewUnavailable")}</p>
       ) : (
         <img src={attachment.fileUrl} alt={attachment.originalName} className="att-lightbox-img"
           onClick={(event) => event.stopPropagation()} onError={() => setFailed(true)} />
@@ -142,7 +143,7 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
 
 export function AttachmentSection({
   target,
-  label = "Чеки и документы",
+  label = t("AttachmentSection.receiptsAndDocuments"),
   comparison,
   onNotify,
 }: AttachmentSectionProps) {
@@ -165,17 +166,17 @@ export function AttachmentSection({
       return;
     }
     if (file.type && !ALLOWED_TYPES.has(file.type)) {
-      setErrorText("Поддерживаются только фото (JPEG, PNG, WebP) и PDF.");
+      setErrorText(t("AttachmentSection.onlyPhotosJPEGPNGWebPAndPDFsAre"));
       return;
     }
     if (file.size > MAX_ATTACHMENT_BYTES) {
-      setErrorText("Максимальный размер файла — 10 МБ.");
+      setErrorText(t("AttachmentSection.maximumFileSizeIs10MB"));
       return;
     }
     setErrorText(null);
     try {
       await upload.mutateAsync({ file, target });
-      onNotify?.("Файл прикреплён");
+      onNotify?.(t("AttachmentSection.fileAttached"));
     } catch (err) {
       setErrorText(getErrorMessage(err));
     }
@@ -189,7 +190,7 @@ export function AttachmentSection({
       if (preview?.id === id) {
         setPreview(null);
       }
-      onNotify?.("Файл удалён");
+      onNotify?.(t("AttachmentSection.fileDeleted"));
     } catch (err) {
       setErrorText(getErrorMessage(err));
     }
@@ -216,7 +217,7 @@ export function AttachmentSection({
                       type="button"
                       className="att-thumb-btn"
                       onClick={() => setPreview(att)}
-                      aria-label={`Открыть ${att.originalName}`}
+                      aria-label={t("AttachmentSection.openOriginalName", { originalName: att.originalName })}
                     >
                       <img src={att.fileUrl} alt={att.originalName} className="att-thumb-img" loading="lazy" />
                     </button>
@@ -225,7 +226,7 @@ export function AttachmentSection({
                       href={att.fileUrl}
                       download
                       className="att-thumb-btn att-doc-tile"
-                      aria-label={`Скачать ${att.originalName}`}
+                      aria-label={t("AttachmentSection.downloadOriginalName", { originalName: att.originalName })}
                     >
                       <DocumentIcon size={20} />
                       <span>PDF</span>
@@ -259,7 +260,7 @@ export function AttachmentSection({
                         disabled={remove.isPending}
                         onClick={() => setConfirmDeleteId(null)}
                       >
-                        Отмена
+                        {t("AttachmentSection.cancel")}
                       </button>
                       <button
                         type="button"
@@ -267,7 +268,7 @@ export function AttachmentSection({
                         disabled={remove.isPending}
                         onClick={() => void handleDelete(att.id)}
                       >
-                        Удалить
+                        {t("AttachmentSection.delete")}
                       </button>
                     </div>
                   ) : (
@@ -277,7 +278,7 @@ export function AttachmentSection({
                       disabled={remove.isPending}
                       onClick={() => setConfirmDeleteId(att.id)}
                     >
-                      Удалить
+                      {t("AttachmentSection.delete")}
                     </button>
                   )}
                 </div>
@@ -285,18 +286,18 @@ export function AttachmentSection({
             })}
           </div>
         ) : query.isLoading ? (
-          <div className="att-empty" role="status">Загружаем вложения…</div>
+          <div className="att-empty" role="status">{t("AttachmentSection.loadingAttachments")}</div>
         ) : query.isError ? (
           <div className="sheet-error-box" role="alert">
-            Не удалось загрузить вложения.
+            {t("AttachmentSection.couldNotLoadAttachments")}
             <button type="button" className="sheet-retry-btn" disabled={query.isFetching}
-              onClick={() => void query.refetch()}>Повторить</button>
+              onClick={() => void query.refetch()}>{t("AttachmentSection.retry")}</button>
           </div>
         ) : null}
 
         {imageItems.length >= 2 && <>
           <button type="button" className="before-after-toggle" aria-expanded={compare} onClick={() => setCompare(value => !value)}>
-            Сравнить До / После
+            {t("AttachmentSection.compareBeforeAndAfter")}
           </button>
           {compare && <BeforeAfterSlider key={"expenseId" in target ? `expense-${target.expenseId}` : `work-${target.serviceLogId}`} images={imageItems.map(item => ({
             id: item.id, label: item.originalName, url: item.fileUrl,
@@ -307,7 +308,7 @@ export function AttachmentSection({
           <div className="car-photo-actions">
             <label className="upload-label-btn btn-control">
               <PaperclipIcon size={15} />
-              <span>{upload.isPending ? "Загружаем…" : "Прикрепить чек или PDF"}</span>
+              <span>{upload.isPending ? t("AttachmentSection.uploading") : t("AttachmentSection.attachAReceiptOrPDF")}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -318,7 +319,7 @@ export function AttachmentSection({
             </label>
           </div>
           <p className="att-empty">
-            Подходит для чеков, смет и заказ-нарядов. Не загружайте сканы СТС, ПТС, ВУ и паспорта.
+            {t("AttachmentSection.useThisForReceiptsEstimatesAndWorkOrders")}
           </p>
         </>}
       </div>

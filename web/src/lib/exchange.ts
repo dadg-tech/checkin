@@ -1,12 +1,37 @@
-import { parseRublesToKopecks } from "./money.ts";
+import { locale } from "./i18n.ts";
+import type { ExpenseExchange } from "@shared/types";
+import { formatKopecks, parseRublesToKopecks } from "./money.ts";
 
-// Both currencies use two decimal places. Round once, to the nearest kopeck.
-export function exchangeToKopecks(amount: string, rate: string): number | null {
-  const cents = parseRublesToKopecks(amount);
+export const currencies = ["RUB", "USD", "EUR", "GBP", "CNY", "KZT", "BYN", "GEL", "AMD", "TRY", "AED", "CAD", "AUD", "CHF", "PLN", "UAH", "INR", "BRL", "MXN"] as const;
+
+export function isCurrency(code: unknown): code is typeof currencies[number] {
+  return typeof code === "string" && currencies.some(c => c === code);
+}
+
+export function readExchange(currency: string, amount: string, rate: string): ExpenseExchange | null {
+  const amountMinor = parseRublesToKopecks(amount);
   const normalized = rate.trim().replace(",", ".");
-  if (!cents || !/^\d{1,8}(\.\d{1,6})?$/.test(normalized)) return null;
+  if (!isCurrency(currency) || !amountMinor || !/^\d{1,8}(\.\d{1,6})?$/.test(normalized)) return null;
   const [whole, fraction = ""] = normalized.split(".");
-  const micros = BigInt(whole + fraction.padEnd(6, "0"));
-  const result = (BigInt(cents) * micros + 500000n) / 1000000n;
+  const rateMicros = Number(whole + fraction.padEnd(6, "0"));
+  return rateMicros ? { currency, amountMinor, rateMicros } : null;
+}
+
+export function convertedMinor(exchange: ExpenseExchange): number | null {
+  const { amountMinor, rateMicros } = exchange;
+  if (!isCurrency(exchange.currency) || !Number.isSafeInteger(amountMinor) || amountMinor <= 0 || amountMinor > 1e10 ||
+      !Number.isSafeInteger(rateMicros) || rateMicros <= 0 || rateMicros >= 1e14) return null;
+  const result = (BigInt(amountMinor) * BigInt(rateMicros) + 500000n) / 1000000n;
   return result > 0n && result <= 10000000000n ? Number(result) : null;
+}
+
+const rateFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
+
+export function exchangeLabel(exchange: ExpenseExchange, ledgerCurrency: string): string {
+  return `${formatKopecks(exchange.amountMinor, { currency: exchange.currency })} × ${rateFormat.format(exchange.rateMicros / 1e6)} ${ledgerCurrency}/${exchange.currency}`;
+}
+
+export function exchangeToKopecks(amount: string, rate: string): number | null {
+  const exchange = readExchange("USD", amount, rate);
+  return exchange && convertedMinor(exchange);
 }

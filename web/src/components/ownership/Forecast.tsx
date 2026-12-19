@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.ts';
 import { useMemo, useState } from "react";
 import type { ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
 import { formatDateRu, formatMonthRu } from "../../lib/date.ts";
@@ -37,37 +38,40 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
   const year = Number(today.slice(0, 4));
   return (
     <div className="own-stack">
-      <div role="group" aria-label="Срок прогноза" className="own-switch">
+      <div role="group" aria-label={t("Forecast.forecastPeriod")} className="own-switch">
         {([3, 6, 12] as const).map(n => (
-          <button type="button" key={n} aria-pressed={months === n} onClick={() => setMonths(n)}>{n} мес.</button>
+          <button type="button" key={n} aria-pressed={months === n} onClick={() => setMonths(n)}>{n} {t("Forecast.mo")}</button>
         ))}
       </div>
       <div className="own-card own-stack" role="status" aria-atomic="true">
         <div>
-          <div className="own-note">ТО и документы · {formatDateRu(today)} — {formatDateRu(plan.until, year)}</div>
+          <div className="own-note">{t("Forecast.maintenanceAndDocuments")} {formatDateRu(today)} — {formatDateRu(plan.until, year)}</div>
           {plan.entries.length > plan.unknownCount ? (
             <>
               <div className="own-value">{money(plan.totalKopecks)}</div>
-              <div>Средний резерв в месяц — {money(plan.monthlyReserveKopecks)}</div>
+              <div>{t("Forecast.averageMonthlyReserve")} {money(plan.monthlyReserveKopecks)}</div>
             </>
           ) : plan.entries.length ? (
-            <strong>Добавьте стоимость работ в разделе «ТО»</strong>
+            <strong>{t("Forecast.addJobCostsUnderMaintenance")}</strong>
           ) : (
-            <strong>{items.length === 0 ? "Добавьте дела и документы в разделе «ТО»" :
-              plan.incomplete ? "Недостаточно данных для прогноза" : "На этот период нет запланированных расходов"}</strong>
+            <strong>{items.length === 0 ? t("Forecast.addTasksAndDocumentsUnderMaintenance") :
+              plan.incomplete ? t("Forecast.insufficientDataForAForecast") : t("Forecast.noExpensesArePlannedForThisPeriod")}</strong>
           )}
         </div>
-        {plan.unknownCount > 0 && <p className="own-note">В сумму не вошли позиции без цены ({plan.unknownCount}).</p>}
+        {plan.unknownCount > 0 && <p className="own-note">{t("Forecast.theTotalExcludesItemsWithoutAPrice")}{plan.unknownCount}).</p>}
         {plan.missingTarget.length > 0 && (
           <p className="own-note">
-            Чтобы учесть «{plan.missingTarget.join("», «")}», укажите дату или пробег следующего выполнения в разделе «ТО».
+            {t(
+              `Чтобы учесть «${plan.missingTarget.join("», «")}», укажите дату или пробег следующего выполнения в разделе «ТО».`,
+              `To include “${plan.missingTarget.join("”, “")}”, set the next due date or mileage under Maintenance.`,
+            )}
           </p>
         )}
         {hasMileageGap && (
           <div className="own-note">
-            {plan.unscheduled.length > 0 && <p>Не удалось рассчитать срок по пробегу для «{plan.unscheduled.join("», «")}».</p>}
-            {plan.calendarOnly.length > 0 && <p>Учитываем только дату для «{plan.calendarOnly.join("», «")}».</p>}
-            Для прогноза нужны растущие показания одометра за два разных дня в последние 90 дней.
+            {plan.unscheduled.length > 0 && <p>{t(`Не удалось рассчитать срок по пробегу для «${plan.unscheduled.join("», «")}».`, `Could not calculate the mileage deadline for “${plan.unscheduled.join("”, “")}”.`)}</p>}
+            {plan.calendarOnly.length > 0 && <p>{t(`Учитываем только дату для «${plan.calendarOnly.join("», «")}».`, `Using the date only for “${plan.calendarOnly.join("”, “")}”.`)}</p>}
+            {t("Forecast.aForecastRequiresIncreasingOdometerReadingsOnTwo")}
           </div>
         )}
       </div>
@@ -76,7 +80,7 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
           <div>
             <div className="own-row">
               <strong>{formatMonthRu(month)}</strong>
-              <strong>{group.priced ? money(group.total) : "Без цены"}</strong>
+              <strong>{group.priced ? money(group.total) : t("Forecast.noPrice")}</strong>
             </div>
             {max > 0 && group.priced > 0 && (
               <progress className="forecast-bar" aria-hidden="true" max={max} value={group.total} />
@@ -87,20 +91,18 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
               <div>
                 {entry.title}
                 <div className="own-note">
-                  {entry.reason === "overdue" ? "Просрочено" : formatDateRu(entry.date)}
-                  {entry.reason === "mileage" && " · по пробегу"}
-                  {entry.source === "history" && " · цена прошлой работы"}
+                  {entry.reason === "overdue" ? t("Forecast.overdue") : formatDateRu(entry.date)}
+                  {entry.reason === "mileage" && t("Forecast.basedOnMileage")}
+                  {entry.source === "history" && t("Forecast.priceFromTheLastJob")}
                 </div>
               </div>
-              <span>{entry.amountKopecks != null ? money(entry.amountKopecks) : "Без цены"}</span>
+              <span>{entry.amountKopecks != null ? money(entry.amountKopecks) : t("Forecast.noPrice")}</span>
             </div>
           ))}
         </section>
       ))}
       <p className="own-note">
-        Считаем по ближайшему сроку из двух — дате или пробегу. Повторы отсчитываем от предполагаемого
-        выполнения, просроченные дела учитываем сегодня. Берём цену из плана или последней работы.
-        Топливо и внеплановый ремонт в прогноз не входят.
+        {t("Forecast.weUseWhicheverIsDueFirstTheDate")}
       </p>
     </div>
   );

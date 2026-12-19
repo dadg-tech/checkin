@@ -1,5 +1,6 @@
+import { t } from "./i18n.ts";
 import type { Expense, ExpenseCategory, FuelStats } from "@shared/types";
-import { formatKopecks } from "./money.ts";
+import { formatKopecks, formatLiters } from "./money.ts";
 
 export type ExpenseAnomalyKind = "amount_spike" | "liters_over_tank" | "possible_duplicate";
 
@@ -75,8 +76,8 @@ export function detectExpenseAnomalies({
       if (categoryMedian > 0 && amountKopecks > categoryMedian * 2) {
         warnings.push({
           kind: "amount_spike",
-          title: "Сумма больше обычного — случайно лишний ноль?",
-          detail: `Вы указали ${formatKopecks(amountKopecks)}, медиана по категории — ${formatKopecks(Math.round(categoryMedian))}`,
+          title: t("expense-anomaly-guard.amountHigherThanUsualDidYouAddAn"),
+          detail: `${t("expense-anomaly-guard.youEntered")} ${formatKopecks(amountKopecks)}, ${t("expense-anomaly-guard.categoryMedian")} — ${formatKopecks(Math.round(categoryMedian))}`,
         });
       }
     }
@@ -90,8 +91,8 @@ export function detectExpenseAnomalies({
   ) {
     warnings.push({
       kind: "liters_over_tank",
-      title: "Литров больше объёма бака — случайно лишний ноль?",
-      detail: `Указано ${liters} л при объёме бака ${tankVolumeLiters} л`,
+      title: t("expense-anomaly-guard.volumeExceedsTankCapacityDidYouAddAn"),
+      detail: `${t("expense-anomaly-guard.youEntered2")} ${formatLiters(liters)} ${t("expense-anomaly-guard.forATankCapacityOf")} ${formatLiters(tankVolumeLiters)}`,
     });
   }
 
@@ -104,8 +105,8 @@ export function detectExpenseAnomalies({
     if (duplicate) {
       warnings.push({
         kind: "possible_duplicate",
-        title: "Похоже на дубль",
-        detail: `За ${date} уже записан такой же расход на ${formatKopecks(amountKopecks)}`,
+        title: t("expense-anomaly-guard.possibleDuplicate"),
+        detail: `${t("expense-anomaly-guard.on")} ${date} ${t("expense-anomaly-guard.thereIsAlreadyAMatchingExpenseOf")} ${formatKopecks(amountKopecks)}`,
       });
     }
   }

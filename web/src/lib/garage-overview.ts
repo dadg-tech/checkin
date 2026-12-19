@@ -6,6 +6,18 @@ import type {
   GarageTcoRatioOfSums,
 } from "@shared/types";
 
+import { t } from "./i18n.ts";
+
+export function sharedPortfolioCurrency(
+  cars: readonly { carId: number }[],
+  currencyForCar: (carId: number) => string,
+): string | null {
+  const first = cars[0];
+  if (!first) return "RUB";
+  const currency = currencyForCar(first.carId);
+  return cars.every((car) => currencyForCar(car.carId) === currency) ? currency : null;
+}
+
 function roundedRatio(numerator: bigint, denominator: bigint): number | null {
   if (denominator <= 0n) return null;
   const negative = numerator < 0n;
@@ -108,40 +120,40 @@ export function computeNominalSpan(cars: readonly GarageCarTcoBenchmark[]): {
 export function calendarSourceLabel(source: GarageCalendarSource): string {
   switch (source) {
     case "maintenance":
-      return "ТО";
+      return t("garage-overview.service");
     case "tire_season":
-      return "Сезон шин";
+      return t("garage-overview.tireSeason");
     case "tire_wear":
-      return "Ресурс шин";
+      return t("garage-overview.tireLifespan");
     case "insurance":
-      return "Полис";
+      return t("garage-overview.insurancePolicy");
   }
 }
 
 export function incompleteKindLabel(kind: GarageIncompleteKind): string {
   switch (kind) {
     case "unscheduled":
-      return "Без темпа пробега";
+      return t("garage-overview.noDrivingPace");
     case "missing_target":
-      return "Нет цели ТО";
+      return t("garage-overview.missingServiceTarget");
     case "calendar_only":
-      return "Только по дате";
+      return t("garage-overview.dateOnly");
     case "stale_odometer":
-      return "Устаревший одометр";
+      return t("garage-overview.outdatedOdometer");
     case "tire_mileage_missing":
-      return "Нет пробега шин";
+      return t("garage-overview.missingTireMileage");
   }
 }
 
 export function cohortModeLabel(mode: GarageCohortMode): string {
   switch (mode) {
     case "all":
-      return "Весь период";
+      return t("garage-overview.entirePeriod");
     case "equal_days":
-      return "Равный срок";
+      return t("garage-overview.equalTime");
     case "equal_km":
-      return "Равный пробег";
+      return t("garage-overview.equalDistance");
     case "month":
-      return "Выбранный месяц";
+      return t("garage-overview.selectedMonth");
   }
 }

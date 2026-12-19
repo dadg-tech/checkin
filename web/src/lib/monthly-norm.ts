@@ -17,7 +17,7 @@ export function monthlyComparison(summary: Month) {
     return `Выше обычного · ${label} ${formatKopecks(totalKopecks)}`;
   }
   const month = formatMonthRu(summary.month).split(" ")[0];
-  return `${month} ${formatKopecks(spent).replace(/\s₽$/, "")} из ~${formatKopecks(norm.totalKopecks)}`;
+  return `${month} ${formatKopecks(spent).replace(/\s(?:₽|[A-Z]{3})$/, "")} из ~${formatKopecks(norm.totalKopecks)}`;
 }
 
 export function monthlyPace(summary: Month | undefined, now = new Date()) {

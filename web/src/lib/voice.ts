@@ -1,3 +1,4 @@
+import { language, t } from "./i18n.ts";
 import type {
   CreateReceiptExpensesRequest,
   ExpenseCategory,
@@ -317,39 +318,39 @@ export function buildVoiceBatchRequest(rows: VoiceDraftRow[]):
   | { ok: true; body: CreateReceiptExpensesRequest; totalKopecks: number }
   | { ok: false; error: string } {
   if (rows.length === 0) {
-    return { ok: false, error: "Добавьте хотя бы одну запись." };
+    return { ok: false, error: t("voice.addAtLeastOneEntry") };
   }
   if (rows.length > 50) {
-    return { ok: false, error: "За один раз можно сохранить не более 50 записей." };
+    return { ok: false, error: t("voice.saveUpTo50EntriesAtOnce") };
   }
   const items: CreateReceiptExpensesRequest["items"] = [];
   let totalKopecks = 0;
   for (const [index, row] of rows.entries()) {
-    const prefix = `Строка ${index + 1}. `;
+    const prefix = t("voice.rowValue", { value: index + 1 });
     const amountKopecks = parseRublesToKopecks(row.amountInput);
     if (amountKopecks === null) {
-      return { ok: false, error: `${prefix}Укажите сумму больше нуля` };
+      return { ok: false, error: t("voice.prefixEnterAnAmountGreaterThanZero", { prefix: prefix }) };
     }
     if (!isValidIsoDate(row.date)) {
-      return { ok: false, error: `${prefix}Проверьте дату записи` };
+      return { ok: false, error: t("voice.prefixCheckTheDate", { prefix: prefix }) };
     }
     let liters: number | null = null;
     if (row.category === "fuel" && row.litersInput.trim() !== "") {
       liters = parseLiters(row.litersInput);
       if (liters === null) {
-        return { ok: false, error: `${prefix}Проверьте количество литров` };
+        return { ok: false, error: t("voice.prefixCheckFuelVolume", { prefix: prefix }) };
       }
     }
     let odometerKm: number | null = null;
     if (ODOMETER_CATEGORIES.has(row.category) && row.odometerInput.trim() !== "") {
       odometerKm = parseOdometerKm(row.odometerInput);
       if (odometerKm === null) {
-        return { ok: false, error: `${prefix}Проверьте пробег в километрах` };
+        return { ok: false, error: t("voice.prefixCheckTheOdometerReading", { prefix: prefix }) };
       }
     }
     const comment = row.comment.trim();
     if (comment.length > 500) {
-      return { ok: false, error: `${prefix}Комментарий не должен превышать 500 символов` };
+      return { ok: false, error: t("voice.prefixCommentMustBe500CharactersOrLess", { prefix: prefix }) };
     }
     items.push({
       category: row.category,
@@ -367,6 +368,7 @@ export function buildVoiceBatchRequest(rows: VoiceDraftRow[]):
 }
 
 export function voiceRecordsWord(count: number): string {
+  if (language === "en") return count === 1 ? t("voice.entry") : t("voice.entries");
   const mod100 = Math.abs(count) % 100;
   const mod10 = mod100 % 10;
   if (mod100 >= 11 && mod100 <= 14) return "записей";

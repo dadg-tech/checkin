@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n.ts';
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { CreateMcpTokenResponse, McpScope, McpToken } from "@shared/types";
 import { useAppInfo } from "../lib/app-info.ts";
@@ -7,18 +8,18 @@ import { ChevronRightIcon } from "./Icons.tsx";
 import { ActiveTokensList, CopyField, formatTokenDate, type TokenAction, type TokenListState } from "./TokenControls.tsx";
 
 const scopeOptions: { scope: McpScope; label: string; detail: string }[] = [
-  { scope: "write", label: "Добавление записей", detail: "Видеть список машин и записывать расходы, работы, пробег, проблемы и сезонные переобувки." },
-  { scope: "read", label: "История и расходы", detail: "Смотреть машины, траты, работы, ТО, проблемы, дневник симптомов, место хранения шин, напоминания, гарантии и аналитику." },
-  { scope: "edit_expenses", label: "Изменение и удаление расходов", detail: "Исправлять и удалять расходы. В семейном гараже редактор может менять только свои записи." },
-  { scope: "edit_car", label: "Карточка и обложка автомобиля", detail: "Менять название, версию, госномер, VIN, поля паспорта и обложку своих машин." },
-  { scope: "import_expenses", label: "Импорт расходов", detail: "Проверять выписки, добавлять расходы списком и откатывать свои импорты." },
-  { scope: "attachments", label: "Файлы и чеки", detail: "Загружать, просматривать, прикреплять, удалять и восстанавливать вложения." },
-  { scope: "edit_records", label: "Журнал и пробег", detail: "Исправлять работы и пробег, удалять работы, смотреть историю изменений и восстанавливать записи." },
-  { scope: "manage_records", label: "Обслуживание машины", detail: "Менять шины, напоминания, ТО, неисправности, запчасти, гарантии, осмотры и симптомы." },
-  { scope: "manage_cars", label: "Машины в гараже", detail: "Настраивать новый гараж, добавлять машины, переносить их в архив и возвращать из архива. Удалять машины нельзя." },
-  { scope: "passport", label: "Паспорт и VIN", detail: "Читать VIN, все поля паспорта и полисы." },
-  { scope: "edit_passport", label: "Изменение паспорта", detail: "Менять паспорт, сведения о покупке и страховках. Нужно также выбрать «Паспорт и VIN»." },
-  { scope: "manage", label: "Управление делами", detail: "Переносить и завершать ТО, закрывать проблемы, создавать напоминания. Сумма и пробег по работе попадут в журнал." },
+  { scope: "write", label: t("McpAccessSection.addRecords"), detail: t("McpAccessSection.viewTheCarListAndLogExpensesMaintenance") },
+  { scope: "read", label: t("McpAccessSection.historyAndExpenses"), detail: t("McpAccessSection.viewCarsSpendingMaintenanceIssuesTheSymptomDiary") },
+  { scope: "edit_expenses", label: t("McpAccessSection.editAndDeleteExpenses"), detail: t("McpAccessSection.editAndDeleteExpensesFamilyGarageEditorsCan") },
+  { scope: "edit_car", label: t("McpAccessSection.carProfileAndCover"), detail: t("McpAccessSection.changeTheNameTrimRegistrationPlateVINVehicle") },
+  { scope: "import_expenses", label: t("McpAccessSection.importExpenses"), detail: t("McpAccessSection.reviewStatementsAddExpensesInBulkAndUndo") },
+  { scope: "attachments", label: t("McpAccessSection.filesAndReceipts"), detail: t("McpAccessSection.uploadViewAttachDeleteAndRestoreFiles") },
+  { scope: "edit_records", label: t("McpAccessSection.logbookAndOdometer"), detail: t("McpAccessSection.editMaintenanceAndOdometerEntriesDeleteMaintenanceEntries") },
+  { scope: "manage_records", label: t("McpAccessSection.vehicleMaintenance"), detail: t("McpAccessSection.manageTyresRemindersServicingIssuesPartsWarrantiesInspections") },
+  { scope: "manage_cars", label: t("McpAccessSection.carsInGarage"), detail: t("McpAccessSection.setUpANewGarageAddCarsArchive") },
+  { scope: "passport", label: t("McpAccessSection.vehicleDetailsAndVIN"), detail: t("McpAccessSection.viewVINsAllVehicleDetailsAndInsurancePolicies") },
+  { scope: "edit_passport", label: t("McpAccessSection.editVehicleDetails"), detail: t("McpAccessSection.editVehicleDetailsPurchaseInformationAndInsuranceAlso") },
+  { scope: "manage", label: t("McpAccessSection.manageTasks"), detail: t("McpAccessSection.rescheduleAndCompleteMaintenanceCloseIssuesAndCreate") },
 ];
 
 function scopeNames(scopes: McpScope[] = ["write"]) {
@@ -28,14 +29,18 @@ function scopeNames(scopes: McpScope[] = ["write"]) {
 const clients = ["ChatGPT", "Grok Bot", "ГигаЧат"] as const;
 type Client = typeof clients[number];
 
+function clientLabel(client: Client) {
+  return client === "ГигаЧат" ? t("McpAccessSection.gigachat") : client;
+}
+
 function ClientSetup({ url: serverLink, client, onChange }: { url: string; client: Client; onChange: (name: Client) => void }) {
   const [notice, setNotice] = useState("");
   const garageLink = useAppInfo()?.mcpSitesUrl;
   const chatGPT = client === "ChatGPT";
   const giga = client === "ГигаЧат";
-  const prompt = "Помоги подключить мой гараж Check-in. Если доступ уже есть, покажи мои машины. Ничего не меняй без моего подтверждения. " +
-    (chatGPT && garageLink ? `Если нужно войти, дай ссылку ${garageLink} и объясни, как выбрать Check-in в ChatGPT.`
-      : `Если нужна настройка, помоги подключить ${serverLink} в ${chatGPT ? "ChatGPT" : giga ? "GigaAgent" : "Grok Bot"}. Не проси присылать ключи или пароли в чат.`);
+  const prompt = t("McpAccessSection.helpMeConnectMyCheckInGarageIf") +
+    (chatGPT && garageLink ? t("McpAccessSection.ifSignInIsRequiredShareThisLink", { garageLink: garageLink })
+      : t("McpAccessSection.ifSetupIsRequiredHelpMeConnectServerLink", { serverLink: serverLink, value: chatGPT ? "ChatGPT" : giga ? "GigaAgent" : "Grok Bot" }));
   const href = giga ? "https://giga.chat/" :
     (chatGPT ? "https://chatgpt.com/" : "https://grok.com/") + "?q=" + encodeURIComponent(prompt);
 
@@ -49,45 +54,45 @@ function ClientSetup({ url: serverLink, client, onChange }: { url: string; clien
 
   return (
     <div className="mcp-setup">
-      <div className="mini-seg" role="group" aria-label="Выберите помощника">
+      <div className="mini-seg" role="group" aria-label={t("McpAccessSection.chooseAnAssistant")}>
         {clients.map((name) => (
           <button type="button" key={name} aria-pressed={client === name} onClick={() => {
             onChange(name);
             setNotice("");
-          }}>{name}</button>
+          }}>{clientLabel(name)}</button>
         ))}
       </div>
       <p>{chatGPT
-        ? "Спросите, сколько ушло на бензин, добавьте заправку или сделайте обложку по фото машины."
-        : "Попросите помощника подключить гараж и показать ваши машины."}</p>
+        ? t("McpAccessSection.askHowMuchYouSpentOnFuelLog")
+        : t("McpAccessSection.askTheAssistantToConnectYourGarageAnd")}</p>
       <a className="automation-download assistant-launch" href={href} target="_blank" rel="noopener noreferrer" onClick={event => {
         if (giga) {
           const copy = navigator.clipboard?.writeText(prompt);
-          if (copy) void copy.then(() => setNotice("Текст скопирован. Вставьте его в чат."), () => setNotice("Откройте готовое сообщение ниже и скопируйте его."));
-          else setNotice("Откройте готовое сообщение ниже и скопируйте его.");
+          if (copy) void copy.then(() => setNotice(t("McpAccessSection.messageCopiedPasteItIntoTheChat")), () => setNotice(t("McpAccessSection.openThePreparedMessageBelowAndCopyIt")));
+          else setNotice(t("McpAccessSection.openThePreparedMessageBelowAndCopyIt"));
         }
         openLink(event);
-      }}>{giga ? "Скопировать и открыть ГигаЧат" : `Открыть в ${client}`}</a>
-      <p>{giga ? "Вставьте готовое сообщение в чат." : "В чат передадим просьбу подключить гараж и показать ваши машины."} Доступ вы подтверждаете сами.</p>
+      }}>{giga ? t("McpAccessSection.copyAndOpenGigaChat") : t("McpAccessSection.openInClient", { client: client })}</a>
+      <p>{giga ? t("McpAccessSection.pasteThePreparedMessageIntoTheChat") : t("McpAccessSection.theChatOpensWithARequestToConnect")} {t("McpAccessSection.youApproveAccessYourself")}</p>
       <details key={client}>
-        <summary>Если чат открылся без сообщения</summary>
-        <CopyField label="Сообщение для помощника" value={prompt} multiline onFeedback={setNotice} />
+        <summary>{t("McpAccessSection.ifTheChatOpenedWithoutAMessage")}</summary>
+        <CopyField label={t("McpAccessSection.messageForTheAssistant")} value={prompt} multiline onFeedback={setNotice} />
       </details>
       {chatGPT && garageLink ? (
         <>
-          <a className="assistant-link" href={garageLink} onClick={openLink} target="_blank" rel="noopener noreferrer">Подключить гараж через Telegram</a>
-          <p>Если гараж уже подключён, нажмите «Разрешить изменения», чтобы добавлять записи. Можно оставить только просмотр.</p>
+          <a className="assistant-link" href={garageLink} onClick={openLink} target="_blank" rel="noopener noreferrer">{t("McpAccessSection.connectYourGarageThroughTelegram")}</a>
+          <p>{t("McpAccessSection.ifYourGarageIsAlreadyConnectedSelectAllow")}</p>
         </>
       ) : null}
       <details key={client + "-manual"}>
-        <summary>Настроить вручную</summary>
-        <p>{chatGPT ? "Если Check-in нет в списке, в веб-версии ChatGPT добавьте приложение с адресом ниже. Выберите OAuth и автоматическую регистрацию."
-          : giga ? "В GigaAgent откройте «Коннекторы» → «Свой коннектор». Вставьте адрес ниже, выберите Bearer и добавьте ключ в поле авторизации."
-          : "В настройках Grok Bot укажите адрес ниже в поле CHECKIN_MCP_URL и войдите через Telegram."}</p>
-        <CopyField label="Адрес гаража" value={serverLink} onFeedback={setNotice} />
+        <summary>{t("McpAccessSection.setUpManually")}</summary>
+        <p>{chatGPT ? t("McpAccessSection.ifCheckInIsMissingFromTheList")
+          : giga ? t("McpAccessSection.inGigaAgentOpenConnectorsCustomConnectorPasteThe")
+          : t("McpAccessSection.inGrokBotSettingsEnterTheAddressBelow")}</p>
+        <CopyField label={t("McpAccessSection.garageAddress")} value={serverLink} onFeedback={setNotice} />
         {client === "Grok Bot" && (
           <a className="automation-download" href="/checkin-grok-bot.zip" download onClick={openLink}>
-            Скачать плагин Grok Bot (.zip)
+            {t("McpAccessSection.downloadGrokBotPluginZip")}
           </a>
         )}
       </details>
@@ -102,9 +107,9 @@ function TokenDetails({ item }: { item: McpToken }) {
     <>
       <p>{scopeNames(item.scopes)}</p>
       <p>{item.lastUsedAt
-        ? <>Последнее использование <time dateTime={item.lastUsedAt}>{formatTokenDate(item.lastUsedAt)}</time></>
-        : "Нет данных об использовании"}</p>
-      {remaining > 0 && remaining <= 7 * 86_400_000 && <p className="mcp-expiring">Срок истекает в течение недели. Подключите помощника заново.</p>}
+        ? <>{t("McpAccessSection.lastUsed")} <time dateTime={item.lastUsedAt}>{formatTokenDate(item.lastUsedAt)}</time></>
+        : t("McpAccessSection.noUsageData")}</p>
+      {remaining > 0 && remaining <= 7 * 86_400_000 && <p className="mcp-expiring">{t("McpAccessSection.accessExpiresWithinAWeekReconnectTheAssistant")}</p>}
     </>
   );
 }
@@ -113,7 +118,7 @@ export function McpAccessSection({ readOnly }: { readOnly: boolean }) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
   return (
-    <section className="form-group" aria-label="Помощники">
+    <section className="form-group" aria-label={t("McpAccessSection.assistants")}>
       <button
         type="button"
         className="disclosure-btn mcp-toggle"
@@ -121,7 +126,7 @@ export function McpAccessSection({ readOnly }: { readOnly: boolean }) {
         aria-controls={panelId}
         onClick={() => setExpanded(!expanded)}
       >
-        Помощники в чате
+        {t("McpAccessSection.chatAssistants")}
         <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
@@ -156,7 +161,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
     void api.getMcpTokens(controller.signal).then(
       (response) => {
         if (!controller.signal.aborted) setList({ items: response.items.map(item =>
-          item.oauthClientId === "checkin-chatgpt-sites" ? { ...item, name: "Check-in в ChatGPT" } : item,
+          item.oauthClientId === "checkin-chatgpt-sites" ? { ...item, name: t("McpAccessSection.checkInInChatGPT") } : item,
         ) });
       },
       (err) => {
@@ -175,7 +180,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
     if (readOnly || oauth || !items || action || !scopes.length) return;
     const name = nameRef.current!.value.trim();
     if (!name) {
-      setError("Введите название подключения.");
+      setError(t("McpAccessSection.enterAConnectionName"));
       nameRef.current?.focus();
       return;
     }
@@ -205,7 +210,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
       if (issued?.item.id === item.id) setIssued(null);
       setList({ items: items.filter(({ id }) => id !== item.id) });
       setAction(null);
-      setNotice(`Доступ для «${item.name}» отключён`);
+      setNotice(t("McpAccessSection.accessForNameDisabled", { name: item.name }));
       (nameRef.current ?? headingRef.current)?.focus();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -225,20 +230,20 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
       {client === "ChatGPT" && items && (
         <div className="mcp-setup">
           <p role="status">{chatGPT
-            ? chatGPT.lastUsedAt ? `Последний запрос · ${formatTokenDate(chatGPT.lastUsedAt)}` : "Доступ выдан. Запросов пока нет."
-            : "Подключений ChatGPT пока нет."}</p>
+            ? chatGPT.lastUsedAt ? t("McpAccessSection.lastRequestFormatTokenDate", { formatTokenDate: formatTokenDate(chatGPT.lastUsedAt) }) : t("McpAccessSection.accessGrantedNoRequestsYet")
+            : t("McpAccessSection.noChatGPTConnectionsYet")}</p>
           <button type="button" className="sheet-nav-btn" disabled={!!action} onClick={() => {
             setList(null);
             setAttempt(n => n + 1);
-          }}>Обновить статус</button>
+          }}>{t("McpAccessSection.refreshStatus")}</button>
         </div>
       )}
-      {readOnly ? <p>В режиме просмотра можно пользоваться действующими подключениями и отключать их.</p> : !oauth && <form onSubmit={(event) => void issue(event)} className="mcp-form">
-        <label htmlFor={nameId}>Название подключения</label>
-        <input ref={nameRef} id={nameId} name="name" type="text" required autoComplete="off" placeholder={client} disabled={action?.kind === "issue"} />
+      {readOnly ? <p>{t("McpAccessSection.inReadOnlyModeYouCanUseOr")}</p> : !oauth && <form onSubmit={(event) => void issue(event)} className="mcp-form">
+        <label htmlFor={nameId}>{t("McpAccessSection.connectionName")}</label>
+        <input ref={nameRef} id={nameId} name="name" type="text" required autoComplete="off" placeholder={clientLabel(client)} disabled={action?.kind === "issue"} />
         <fieldset className="mcp-scopes" disabled={pending}>
-          <legend>Что разрешить</legend>
-          <p>Выбранные права действуют 90 дней для всех машин в вашем гараже.</p>
+          <legend>{t("McpAccessSection.permissions")}</legend>
+          <p>{t("McpAccessSection.theSelectedPermissionsApplyToAllCarsIn")}</p>
           {scopeOptions.map(({ scope, label, detail }) => (
             <label key={scope}>
               <input type="checkbox" checked={scopes.includes(scope)} onChange={(event) => {
@@ -255,10 +260,10 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
               <span><strong>{label}</strong><small>{detail}</small></span>
             </label>
           ))}
-          {!scopes.length ? <p role="status">Выберите хотя бы одно право.</p> : null}
+          {!scopes.length ? <p role="status">{t("McpAccessSection.selectAtLeastOnePermission")}</p> : null}
         </fieldset>
         <button type="submit" className="odo-save-btn" disabled={!items || action !== null || !scopes.length}>
-          {action?.kind === "issue" ? "Создаём…" : "Создать ключ"}
+          {action?.kind === "issue" ? t("McpAccessSection.creating") : t("McpAccessSection.createKey")}
         </button>
       </form>}
 
@@ -266,14 +271,14 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
         <div ref={issuedRef} className="mcp-issued">
           <strong>{issued.item.name}</strong>
           <p>{scopeNames(issued.item.scopes)}</p>
-          <p role="status">Скопируйте ключ сейчас. Он понадобится в настройках ГигаЧата. Не отправляйте его в чат.</p>
-          <CopyField label="Ключ для ГигаЧата" value={issued.token} onFeedback={setNotice} />
+          <p role="status">{t("McpAccessSection.copyTheKeyNowUseItInGigaChat")}</p>
+          <CopyField label={t("McpAccessSection.gigachatKey")} value={issued.token} onFeedback={setNotice} />
         </div>
       ) : null}
       {notice ? <p role="status">{notice}</p> : null}
       {error ? <div role="alert" className="sheet-error-box">{error}</div> : null}
 
-      <h3 ref={headingRef} tabIndex={-1}>Ваши подключения</h3>
+      <h3 ref={headingRef} tabIndex={-1}>{t("McpAccessSection.yourConnections")}</h3>
       <ActiveTokensList
         connections
         list={list}
@@ -291,7 +296,7 @@ function McpTokenPanel({ readOnly }: { readOnly: boolean }) {
           setError("");
         }}
         onRevoke={(item) => void revoke(item)}
-        getConfirmText={(item) => `Отключить «${item.name}»? Помощник потеряет доступ к гаражу.`}
+        getConfirmText={(item) => t("McpAccessSection.disableNameTheAssistantWillLoseAccessTo", { name: item.name })}
         renderBadge={(item) => <TokenDetails item={item} />}
       />
     </div>

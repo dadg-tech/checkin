@@ -5,13 +5,13 @@ import { t } from "./i18n.ts";
 
 const spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 const mime = `${spreadsheet}.sheet`;
-const tooLarge = t("Слишком большая таблица для Excel. Используйте CSV.", "This workbook is too large. Use CSV.");
+const tooLarge = t("expense-xlsx.thisWorkbookIsTooLargeUseCSV");
 const maxBytes = 5 * 1024 * 1024;
 
 export function expenseCsv(data: Uint8Array): File {
   const tables = spreadsheetTables(data);
   const first = tables.next();
-  if (first.done || !first.value[0] || !tables.next().done) throw new Error(t("Выберите книгу с одним листом расходов.", "Choose a workbook with one expense sheet."));
+  if (first.done || !first.value[0] || !tables.next().done) throw new Error(t("expense-xlsx.chooseAWorkbookWithOneExpenseSheet"));
   const rows = first.value;
   if (rows.length > 10001) throw new Error(tooLarge);
   const header = first.value[0];
@@ -55,7 +55,7 @@ export function expenseWorkbook(csv: string) {
         sheet += `<c r="${address}"><v>${value}</v></c>`;
       } else {
         if (/[^\x09\x0A\x0D\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u.test(value)) {
-          throw new Error(t("Текст содержит недопустимые для Excel символы. Используйте CSV.", "The text contains characters Excel cannot display. Use CSV."));
+          throw new Error(t("expense-xlsx.theTextContainsCharactersExcelCannotDisplayUse"));
         }
         const text = value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
         sheet += `<c r="${address}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`;
@@ -84,11 +84,11 @@ export async function downloadExpenses(url: string) {
   if (response.status === 403) {
     const body = await response.json().catch(() => null);
     if (body?.error?.code === "reauth_required") {
-      throw new Error(t("Войдите заново с ключом или через Telegram и повторите экспорт.", "Sign in again with your key or Telegram, then export again."));
+      throw new Error(t("expense-xlsx.signInAgainWithYourKeyOrTelegram"));
     }
   }
   if (!response.ok || !response.headers.get("content-type")?.startsWith("text/csv")) {
-    throw new Error(t("Не удалось скачать расходы. Попробуйте ещё раз.", "Could not download expenses. Try again."));
+    throw new Error(t("expense-xlsx.couldNotDownloadExpensesTryAgain"));
   }
   const data = expenseWorkbook(await response.text());
   const anchor = document.createElement("a");

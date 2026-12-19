@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exchangeToKopecks } from "./exchange.ts";
+import { createEmptyDraft, validateExpenseDraft } from "./draft.ts";
+import { convertedMinor, exchangeToKopecks, readExchange } from "./exchange.ts";
 
 test("manual exchange rounds once and accepts decimal commas", () => {
   assert.equal(exchangeToKopecks("1,25", "93.5"), 11688);
@@ -9,4 +10,28 @@ test("manual exchange rounds once and accepts decimal commas", () => {
   for (const rate of ["0", "-1", "1e3", "", "0.0000001", "10000000"]) {
     assert.equal(exchangeToKopecks("11", rate), null);
   }
+});
+
+test("foreign currency is preserved on create and edit, with the car's own ledger", () => {
+  const exchange = readExchange("RUB", "10,25", "0.011250");
+  assert.ok(exchange);
+  const draft = { ...createEmptyDraft("wash", "2026-12-11"), amountInput: "0.12", exchange };
+  const result = validateExpenseDraft(draft, "USD");
+  assert.ok(result.ok);
+  for (const body of [result.payload, result.updatePayload]) {
+    assert.equal(body.ledgerCurrency, "USD");
+    assert.equal(body.amountKopecks, 12);
+    assert.deepEqual(body.exchange, { currency: "RUB", amountMinor: 1025, rateMicros: 11250 });
+  }
+  assert.equal(validateExpenseDraft(draft, "RUB").ok, false);
+  assert.equal(validateExpenseDraft({ ...draft, amountInput: "0.11" }, "USD").ok, false);
+});
+
+test("conversions enforce input and result limits even with very large intermediate products", () => {
+  const exchange = { currency: "USD", amountMinor: 10_000_000_000, rateMicros: 1_000_000 };
+  assert.equal(convertedMinor(exchange), 10_000_000_000);
+  assert.equal(convertedMinor({ ...exchange, amountMinor: 10_000_000_001, rateMicros: 1 }), null);
+  assert.equal(convertedMinor({ ...exchange, rateMicros: 1_000_001 }), null);
+  assert.equal(convertedMinor({ ...exchange, rateMicros: 1.5 }), null);
+  assert.equal(convertedMinor({ ...exchange, currency: "X" }), null);
 });

@@ -79,13 +79,13 @@ func queryCar(ctx context.Context, db carQuerier, carID domain.CarID) (domain.Ca
 		    WHERE car_id = ? AND category = 'fuel' AND liters_ml IS NOT NULL AND refund_of_expense_id IS NULL
 		    ORDER BY entry_date DESC, id DESC LIMIT 1
 		)
-		SELECT id, name, spec, plate, vin, odometer_km, odometer_updated_at, photo_path,
+		SELECT id, name, currency, spec, plate, vin, odometer_km, odometer_updated_at, photo_path,
 		       photo_updated_at, photo_focal_y, photo_style, studio_lights_json, archived_at,
 		       body_code, cover_catalog_id, cover_source, cover_pinned,
 		       (SELECT amount_kopecks FROM priced), (SELECT liters_ml FROM priced),
                (SELECT data_json FROM car_cheat_sheets WHERE car_id = cars.id)
 		FROM cars WHERE id = ?`, carID, carID).Scan(
-		&car.ID, &car.Name, &car.Spec, &car.Plate, &car.VIN, &car.OdometerKm, &car.OdometerUpdatedAt,
+		&car.ID, &car.Name, &car.Currency, &car.Spec, &car.Plate, &car.VIN, &car.OdometerKm, &car.OdometerUpdatedAt,
 		&car.PhotoPath, &car.PhotoUpdatedAt, &car.PhotoFocalY, &car.PhotoStyle, &lightsJSON, &car.ArchivedAt,
 		&car.BodyCode, &car.CoverCatalogID, &car.CoverSource, &pinned, &amount, &priceML, &cheatSheetJSON)
 	car.CoverPinned = pinned == 1

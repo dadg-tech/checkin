@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useMemo, useRef, useState } from "react";
 import type { CarIssue, CarResponse, Expense, ServiceLog } from "@shared/types";
@@ -39,7 +40,7 @@ function Months({ year, selected, counts, onSelect }: {
 }) {
   const peak = Math.max(...counts, 1);
   return (
-    <div className="history-months" role="group" aria-label="События по месяцам">
+    <div className="history-months" role="group" aria-label={t("CarHistory.eventsByMonth")}>
       {counts.map((count, i) => {
         const month = `${year}-${String(i + 1).padStart(2, "0")}`;
         const name = formatMonthRu(month);
@@ -116,7 +117,7 @@ function TimelineEntry({ item, actions }: { item: HistoryEntry; actions: EntryAc
         <ul className="history-inspection">
           {item.inspection.items.map((text, i) => {
             const failed = item.inspection.failedIndexes.includes(i);
-            return <li key={i}><span>{text}</span><b data-failed={failed}>{failed ? "Не ОК" : "ОК"}</b></li>;
+            return <li key={i}><span>{text}</span><b data-failed={failed}>{failed ? t("CarHistory.failed") : t("CarHistory.ok")}</b></li>;
           })}
         </ul>
       )}
@@ -133,7 +134,7 @@ function TimelineEntry({ item, actions }: { item: HistoryEntry; actions: EntryAc
             </button>
           ))}
           <button type="button" aria-haspopup="dialog" onClick={() => actions.onEditExpense(expense)}>
-            Открыть расход <Icon name="next" size={16} />
+            {t("CarHistory.openExpense")}<Icon name="next" size={16} />
           </button>
         </div>
       )}
@@ -170,11 +171,11 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
   return (
     <section className="car-history" aria-labelledby="history-heading">
       <header className="history-heading">
-        <button type="button" className="section-action" aria-label="К операциям" onClick={onBack}>
-          <Icon name="previous" size={18} /><span>К операциям</span>
+        <button type="button" className="section-action" aria-label={t("CarHistory.backToTransactions")} onClick={onBack}>
+          <Icon name="previous" size={18} /><span>{t("CarHistory.backToTransactions")}</span>
         </button>
-        <h2 id="history-heading" className="desktop-page-title">История автомобиля</h2>
-        <select aria-label="Год истории" value={year} onChange={event => update({ year: event.target.value, month: "" })}>
+        <h2 id="history-heading" className="desktop-page-title">{t("CarHistory.vehicleHistory")}</h2>
+        <select aria-label={t("CarHistory.historyYear")} value={year} onChange={event => update({ year: event.target.value, month: "" })}>
           {!data?.availableYears.includes(year) && <option value={year}>{year || "…"}</option>}
           {data?.availableYears.map(value => <option key={value} value={value}>{value}</option>)}
         </select>
@@ -182,19 +183,19 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
 
       {unavailable ? (
         <div className="ios-group empty-state" role="alert">
-          <strong>{query.isPaused ? "История недоступна без сети" : "Не удалось загрузить историю"}</strong>
+          <strong>{query.isPaused ? t("CarHistory.historyUnavailableOffline") : t("CarHistory.couldNotLoadHistory")}</strong>
           {query.error && <span className="empty-state-sub">{getErrorMessage(query.error)}</span>}
-          <button type="button" className="empty-cta" onClick={() => void query.refetch()}>Повторить</button>
-          {filter.year && <button type="button" className="section-action" onClick={() => setFilter(initial)}>К последним записям</button>}
+          <button type="button" className="empty-cta" onClick={() => void query.refetch()}>{t("CarHistory.retry")}</button>
+          {filter.year && <button type="button" className="section-action" onClick={() => setFilter(initial)}>{t("CarHistory.backToLatestRecords")}</button>}
         </div>
       ) : !data ? (
-        <div className="empty-state" role="status">Загружаем историю…</div>
+        <div className="empty-state" role="status">{t("CarHistory.loadingHistory")}</div>
       ) : !entries.length ? (
         <div className="ios-group empty-state">
           <Icon name="history" size={32} />
-          <strong role="status">{data.availableYears.length ? "За этот год записей нет" : "История пока пуста"}</strong>
-          <span className="empty-state-sub">Здесь появятся расходы, работы, осмотры и показания одометра.</span>
-          {onAddExpense && <button type="button" className="empty-cta" onClick={onAddExpense}>Добавить расход</button>}
+          <strong role="status">{data.availableYears.length ? t("CarHistory.noRecordsForThisYear") : t("CarHistory.noHistoryYet")}</strong>
+          <span className="empty-state-sub">{t("CarHistory.expensesWorkInspectionsAndOdometerReadingsWillAppear")}</span>
+          {onAddExpense && <button type="button" className="empty-cta" onClick={onAddExpense}>{t("CarHistory.addExpense")}</button>}
         </div>
       ) : (
         <div className="history-layout">
@@ -202,7 +203,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
             <div className="history-vehicle">
               <div>
                 <h3>{carName}</h3>
-                <span>{month ? formatMonthRu(month) : `Весь ${year} год`}</span>
+                <span>{month ? formatMonthRu(month) : t("CarHistory.allOfYear", { year: year })}</span>
               </div>
               {studio ? (
                 <img src={studioCar} alt="" width="1220" height="555" />
@@ -218,27 +219,27 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
             <div className="history-chart-caption">
               {month ? (
                 <button type="button" className="section-action" onClick={() => update({ month: "" })}>
-                  Показать весь год
+                  {t("CarHistory.showFullYear")}
                 </button>
-              ) : "Количество записей по месяцам"}
+              ) : t("CarHistory.recordsPerMonth")}
             </div>
           </div>
 
           <div className="history-timeline">
             <div className="search-bar-wrap">
               <SearchIcon size={18} />
-              <input ref={search} className="search-bar-input" type="search" aria-label="Поиск по истории"
-                placeholder={`Поиск за ${year} год`} value={filter.search}
+              <input ref={search} className="search-bar-input" type="search" aria-label={t("CarHistory.searchHistory")}
+                placeholder={t("CarHistory.searchYear", { year: year })} value={filter.search}
                 onChange={event => update({ search: event.target.value })} />
               {filter.search && (
-                <button type="button" className="search-clear-btn" aria-label="Очистить поиск"
+                <button type="button" className="search-clear-btn" aria-label={t("CarHistory.clearSearch")}
                   onClick={() => { update({ search: "" }); search.current?.focus(); }}>
                   <Icon name="close" size={16} />
                 </button>
               )}
             </div>
             <div className="history-options">
-              <select aria-label="Тип события" value={filter.kind}
+              <select aria-label={t("CarHistory.eventType")} value={filter.kind}
                 onChange={event => update({ kind: event.target.value as HistoryFilter["kind"] })}>
                 {Object.entries(historyKinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
@@ -247,14 +248,14 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
                   strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4.5 2v12l-3-3m3 3 3-3M11.5 14V2l-3 3m3-3 3 3" />
                 </svg>
-                {filter.oldestFirst ? "Сначала старые" : "Сначала новые"}
+                {filter.oldestFirst ? t("CarHistory.oldestFirst") : t("CarHistory.newestFirst")}
               </button>
             </div>
             {!items.length && (
               <div className="ios-group empty-state">
-                <strong role="status">Ничего не найдено</strong>
+                <strong role="status">{t("CarHistory.noResults")}</strong>
                 <button type="button" className="empty-cta" onClick={() => setFilter({ ...initial, year: filter.year })}>
-                  Сбросить фильтры
+                  {t("CarHistory.resetFilters")}
                 </button>
               </div>
             )}
@@ -266,7 +267,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
             ))}
             {items.length > filter.limit && (
               <button className="empty-cta" type="button" onClick={() => update({ limit: filter.limit + pageSize })}>
-                Показать ещё
+                {t("CarHistory.showMore")}
               </button>
             )}
           </div>

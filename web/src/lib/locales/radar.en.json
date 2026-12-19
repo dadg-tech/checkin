@@ -1,0 +1,653 @@
+{
+  "labels": {
+    "Двигатель": "Engine",
+    "Зажигание": "Ignition",
+    "Охлаждение": "Cooling",
+    "Топливная система": "Fuel system",
+    "Трансмиссия": "Transmission",
+    "Полный привод": "All-wheel drive",
+    "Подвеска": "Suspension",
+    "Впуск": "Intake",
+    "Электрооборудование": "Electrical",
+    "Выпуск": "Exhaust",
+    "Гибридная система": "Hybrid system",
+    "Тормозная система": "Brakes",
+    "Общий регламент по типу узлов": "General service guide",
+    "ZF 8HP / 9HAT + раздатка": "ZF 8HP / 9HAT + transfer case",
+    "Land Rover пневмоподвеска": "Land Rover air suspension",
+    "AIRMATIC (пневмоподвеска)": "AIRMATIC (air suspension)",
+    "Вариатор Jatco JF011E (RE0F10A)": "Jatco JF011E CVT (RE0F10A)",
+    "Вариатор Jatco JF016E (RE0F10D)": "Jatco JF016E CVT (RE0F10D)",
+    "Вариатор Jatco JF017E (RE0F10E)": "Jatco JF017E CVT (RE0F10E)",
+    "Nissan AWD: муфта, раздатка и редукторы": "Nissan AWD coupling, transfer case and differentials",
+    "Гибрид Toyota/Lexus: e-CVT и ВВБ": "Toyota/Lexus hybrid e-CVT and traction battery",
+    "Toyota AWD: муфта, раздатка и редукторы": "Toyota AWD coupling, transfer case and differentials",
+    "DSG7 DQ200 (сухой)": "DSG7 DQ200 (dry)",
+    "DSG6 DQ250 (мокрый)": "DSG6 DQ250 (wet)",
+    "DSG7 DQ381 (мокрый)": "DSG7 DQ381 (wet)",
+    "DSG7 DQ500 (мокрый)": "DSG7 DQ500 (wet)",
+    "S-tronic DL501 (7-ступ.)": "S-tronic DL501 (7-speed)"
+  },
+  "cards": {
+    "geely-20t-timing-belt": {
+      "title": "Geely 2.0T timing belt",
+      "check": "Confirm the belt service history and inspect the tensioner and rollers."
+    },
+    "geely-20t-spark-plugs": {
+      "title": "Geely 2.0T spark plugs",
+      "check": "Check the plug condition and misfire history."
+    },
+    "geely-20t-cooling": {
+      "title": "Geely 2.0T cooling system",
+      "check": "Inspect the pump, hoses and coolant for leaks or contamination."
+    },
+    "geely-20t-engine-electronics": {
+      "title": "Geely 2.0T ignition and injection",
+      "check": "Check the ignition coils and injectors for misfires."
+    },
+    "aisin-8at-fluid": {
+      "title": "Aisin TG-81SC transmission fluid",
+      "check": "Check the fluid level, condition and service history."
+    },
+    "geely-7dct-fluid": {
+      "title": "Geely 7DCT fluid and adaptation",
+      "check": "Review fluid service and clutch adaptation values."
+    },
+    "cma-haldex-coupling": {
+      "title": "Geely Haldex coupling",
+      "check": "Check the coupling oil, filter and pump."
+    },
+    "cma-haldex-bevel": {
+      "title": "Geely CMA rear differential",
+      "check": "Check gear oil and inspect seals for leaks."
+    },
+    "coolray-7dct-fluid": {
+      "title": "Coolray 1.5T 7DCT fluid",
+      "check": "Review transmission fluid history and clutch adaptations."
+    },
+    "coolray-engine-mounts": {
+      "title": "Coolray 1.5T engine mounts",
+      "check": "Check the mounts if vibration increases at idle or under load."
+    },
+    "li-reducer-front": {
+      "title": "LiXiang front reduction gear",
+      "check": "Check the front unit’s oil condition and seals."
+    },
+    "li-reducer-rear": {
+      "title": "LiXiang rear reduction gear",
+      "check": "Check the rear unit’s oil condition and seals."
+    },
+    "li-air-suspension": {
+      "title": "LiXiang air suspension",
+      "check": "Check ride height calibration, air leaks and compressor run time."
+    },
+    "li-rev-engine-oil-plugs": {
+      "title": "LiXiang L2E15M engine service",
+      "check": "Review engine oil and spark plug history for the range extender."
+    },
+    "li-rev-cooling": {
+      "title": "LiXiang cooling circuits",
+      "check": "Check both battery and engine cooling circuits for leaks and coolant condition."
+    },
+    "tank-transfer-case": {
+      "title": "Tank 300/500 transfer case",
+      "check": "Check transfer case oil condition and service history."
+    },
+    "tank-diff-oil": {
+      "title": "Tank 300/500 axle oils",
+      "check": "Inspect both axle housings for leaks and check oil levels."
+    },
+    "tank-zf-at-fluid": {
+      "title": "Tank ZF 8HP/9HAT fluid",
+      "check": "Confirm the transmission type and review its fluid service history."
+    },
+    "tank-20t-spark-plugs": {
+      "title": "Tank 300 E20CB ignition",
+      "check": "Inspect the plugs and coils and review misfire counts."
+    },
+    "exeed-20t-7dct-fluid": {
+      "title": "Exeed 2.0T 7DCT fluid",
+      "check": "Check transmission fluid condition and service records."
+    },
+    "exeed-16t-7dct-fluid": {
+      "title": "Exeed 1.6T 7DCT fluid",
+      "check": "Check transmission fluid condition and service records."
+    },
+    "exeed-bw-awd-oil": {
+      "title": "Exeed BorgWarner AWD coupling",
+      "check": "Check the coupling fluid and inspect for leaks."
+    },
+    "exeed-gdi-spark-plugs": {
+      "title": "Exeed 1.6T/2.0T ignition",
+      "check": "Check spark plug wear and misfire history."
+    },
+    "volvo-drive-e-timing-belt": {
+      "title": "Volvo Drive-E timing belt",
+      "check": "Confirm the belt service interval and inspect the tensioner."
+    },
+    "volvo-drive-e-egr-cooler": {
+      "title": "Volvo Drive-E EGR cooler",
+      "check": "Check the cooler and connections for coolant leaks."
+    },
+    "volvo-drive-e-pcv": {
+      "title": "Volvo Drive-E crankcase ventilation",
+      "check": "Check the oil separator and crankcase pressure if oil use increases."
+    },
+    "volvo-aisin-8at-fluid": {
+      "title": "Volvo Aisin TG-81SC fluid",
+      "check": "Check automatic transmission fluid condition and service history."
+    },
+    "volvo-haldex-oil": {
+      "title": "Volvo Haldex coupling",
+      "check": "Inspect coupling oil, filter and pump screen."
+    },
+    "mazda-skyactiv-intake-valves": {
+      "title": "Mazda SkyActiv-G intake valves",
+      "check": "Check for carbon deposits if the engine idles roughly or misfires."
+    },
+    "mazda-belt-tensioner": {
+      "title": "Mazda SkyActiv-G accessory belt",
+      "check": "Check belt wear and tensioner movement or leakage."
+    },
+    "mazda-6at-fluid": {
+      "title": "Mazda FW6A-EL fluid",
+      "check": "Review automatic transmission fluid condition and service history."
+    },
+    "mazda-25t-turbo": {
+      "title": "Mazda 2.5T turbocharger",
+      "check": "Inspect the turbo oil and coolant circuits for leaks."
+    },
+    "lr-ingenium-timing-chain": {
+      "title": "Land Rover Ingenium timing chain",
+      "check": "Check for cold-start noise and signs of chain stretch."
+    },
+    "lr-ingenium-dpf-oil": {
+      "title": "Ingenium 2.0D oil dilution",
+      "check": "Review oil level changes and DPF regeneration on short trips."
+    },
+    "lr-zf8hp-fluid": {
+      "title": "Land Rover ZF 8HP fluid",
+      "check": "Check transmission fluid, filter and service history."
+    },
+    "lr-air-suspension": {
+      "title": "Land Rover air suspension",
+      "check": "Check air springs, compressor run time and height sensors."
+    },
+    "lr-ingenium-coolant": {
+      "title": "Ingenium coolant hoses",
+      "check": "Inspect hose connections for seepage and dried coolant."
+    },
+    "subaru-fb-oil-seepage": {
+      "title": "Subaru FB20/FB25 oil leaks",
+      "check": "Inspect camshaft carriers and seals for oil seepage."
+    },
+    "subaru-cvt-fluid": {
+      "title": "Subaru Lineartronic CVT fluid",
+      "check": "Confirm the CVT fluid specification and service history."
+    },
+    "subaru-cvt-behavior": {
+      "title": "Subaru CVT shift quality",
+      "check": "Review fluid condition, overheating events and any shudder."
+    },
+    "honda-15t-oil-dilution": {
+      "title": "Honda 1.5T oil dilution",
+      "check": "Check for rising oil level or a fuel smell after repeated short trips."
+    },
+    "honda-15t-spark-intake": {
+      "title": "Honda 1.5T plugs and intake valves",
+      "check": "Inspect the spark plugs and check intake valves for deposits."
+    },
+    "honda-k24-valve-clearance": {
+      "title": "Honda K24 valve clearances",
+      "check": "Confirm valve clearance inspection history and check against specifications."
+    },
+    "genesis-atf-transfer": {
+      "title": "Genesis GV70/GV80 driveline fluids",
+      "check": "Review automatic transmission and transfer case oil service."
+    },
+    "mb-m274-cam-adjusters": {
+      "title": "M274 camshaft adjusters",
+      "check": "Check camshaft timing, adjusters and trigger wheel alignment."
+    },
+    "mb-m274-thermostat": {
+      "title": "M274 thermostat and water pump",
+      "check": "Check warm-up time and inspect the pump and thermostat for leaks."
+    },
+    "mb-m274-crankcase-vent": {
+      "title": "M274 crankcase ventilation",
+      "check": "Check crankcase pressure and the oil separator."
+    },
+    "mb-m264-cylinder-head": {
+      "title": "M264 valve cover and cylinder head",
+      "check": "Check for leaks, misfires and compression differences."
+    },
+    "mb-m264-48v-starter-generator": {
+      "title": "M264 48 V starter-generator",
+      "check": "Review stored charging and starter-generator faults."
+    },
+    "mb-m276-chain-tensioners": {
+      "title": "M276 chain tensioners",
+      "check": "Check cold-start noise and the tensioners and check valves."
+    },
+    "mb-om654-rocker-arms": {
+      "title": "OM654 rocker arms",
+      "check": "Inspect rocker arms and valve gear for noise and wear."
+    },
+    "mb-om654-intake-egr": {
+      "title": "OM654 EGR and intake deposits",
+      "check": "Check EGR operation and intake restriction from soot."
+    },
+    "mb-om642-oil-cooler": {
+      "title": "OM642 oil cooler seals",
+      "check": "Inspect the oil cooler seals for seepage."
+    },
+    "mb-om642-swirl-flaps": {
+      "title": "OM642 intake swirl flaps",
+      "check": "Check flap movement, actuator operation and linkage wear."
+    },
+    "mb-dpf-scr": {
+      "title": "OM642/OM654 exhaust aftertreatment",
+      "check": "Review DPF load and regeneration, EGR and SCR faults."
+    },
+    "mb-om654-timing-chain": {
+      "title": "OM654 timing chain",
+      "check": "Check for chain noise, stretch and tensioner wear."
+    },
+    "mb-7g9g-at-fluid": {
+      "title": "7G/9G-Tronic transmission service",
+      "check": "Check fluid, filter and pan service history."
+    },
+    "mb-7g-tronic-conductor": {
+      "title": "7G-Tronic 722.9 conductor plate",
+      "check": "Check transmission faults and inspect the electrical connector for oil."
+    },
+    "mb-9g-tronic-adaptation": {
+      "title": "9G-Tronic shift quality",
+      "check": "Review shift adaptations and reproduce any jerking during a road test."
+    },
+    "mb-4matic-diff-oil": {
+      "title": "4MATIC transfer case and differential",
+      "check": "Check oil condition in the transfer case and front differential."
+    },
+    "mb-4matic-driveline": {
+      "title": "4MATIC driveshaft",
+      "check": "Check for driveline vibration and free play at joints and supports."
+    },
+    "mb-airmatic-struts": {
+      "title": "AIRMATIC struts and air springs",
+      "check": "Check for air leaks or uneven ride height after parking."
+    },
+    "mb-airmatic-compressor": {
+      "title": "AIRMATIC compressor and dryer",
+      "check": "Check pressure build-up, compressor run time and dryer condition."
+    },
+    "mb-om642-turbo": {
+      "title": "OM642 turbocharger",
+      "check": "Check actuator travel and compare requested and actual boost."
+    },
+    "jatco-jf011e-fluid-filter": {
+      "title": "JF011E CVT service",
+      "check": "Check fluid and filter service and inspect the pan magnets."
+    },
+    "jatco-jf016e-fluid-filter": {
+      "title": "JF016E CVT service",
+      "check": "Check fluid and filter service and inspect the pan magnets."
+    },
+    "jatco-jf017e-fluid-filter": {
+      "title": "JF017E CVT service",
+      "check": "Check fluid and filter service and inspect the pan magnets."
+    },
+    "jatco-cvt-radiator-clean": {
+      "title": "Jatco CVT cooling circuit",
+      "check": "Check the cooler for blockage and review fluid temperatures."
+    },
+    "jatco-cvt-hydraulic-check": {
+      "title": "Jatco CVT pressure and adaptation",
+      "check": "Check hydraulic pressure and adaptation data if the CVT shudders."
+    },
+    "mr20dd-intake-valves": {
+      "title": "MR20DD intake valves",
+      "check": "Check for carbon deposits if idle quality deteriorates."
+    },
+    "mr20dd-spark-plug-torque": {
+      "title": "MR20DD spark plugs",
+      "check": "Check plug condition and confirm the correct tightening torque."
+    },
+    "qr25de-catalyst": {
+      "title": "QR25DE catalytic converter",
+      "check": "Review catalyst faults and check exhaust backpressure."
+    },
+    "qr25de-oil-consumption": {
+      "title": "QR25DE oil consumption",
+      "check": "Track oil use and check crankcase ventilation."
+    },
+    "qr25de-timing-chain": {
+      "title": "QR25DE timing chain",
+      "check": "Check the chain, guides and tensioner for wear and noise."
+    },
+    "vq35-vq37-oil-gallery-gaskets": {
+      "title": "VQ35/VQ37 oil gallery gaskets",
+      "check": "Check oil pressure and investigate possible internal leakage."
+    },
+    "vq35-vq37-cooling-system": {
+      "title": "VQ35/VQ37 cooling system",
+      "check": "Inspect the radiator, pump and coolant condition."
+    },
+    "vr30ddtt-belt-alignment": {
+      "title": "VR30DDTT accessory belt",
+      "check": "Check belt wear and pulley alignment."
+    },
+    "vr30ddtt-intercooler-seals": {
+      "title": "VR30DDTT intercooler and turbo seals",
+      "check": "Inspect the intercooler and turbo seals for leaks."
+    },
+    "vr30ddtt-turbo-oil-lines": {
+      "title": "VR30DDTT turbo oil lines",
+      "check": "Inspect turbocharger oil supply lines and fittings."
+    },
+    "vk56vd-timing-chains": {
+      "title": "VK56VD timing chains",
+      "check": "Check for start-up noise and hydraulic tensioner wear."
+    },
+    "vk56vd-catalysts": {
+      "title": "VK56VD catalytic converters",
+      "check": "Review catalyst efficiency data and fault codes."
+    },
+    "jr710e-atf": {
+      "title": "JR710E 7-speed automatic fluid",
+      "check": "Review fluid condition and transmission service records."
+    },
+    "nissan-awd-transfer-diff-oil": {
+      "title": "Nissan AWD gear oils",
+      "check": "Check the transfer case and rear differential oil."
+    },
+    "nissan-awd-coupling-check": {
+      "title": "Nissan AWD rear coupling",
+      "check": "Check for noise and stored coupling faults."
+    },
+    "2ar-fe-vvti-cam-gear": {
+      "title": "2AR-FE VVT-i cold-start rattle",
+      "check": "Listen for a brief rattle at cold start and check the VVT-i gear."
+    },
+    "2ar-fe-water-pump": {
+      "title": "2AR-FE water pump",
+      "check": "Inspect the water pump for traces of coolant and bearing noise."
+    },
+    "2ar-fe-spark-plugs": {
+      "title": "2AR-FE ignition",
+      "check": "Check plug wear and coil performance."
+    },
+    "a25a-fks-electric-water-pump": {
+      "title": "A25A-FKS electric water pump",
+      "check": "Check pump operation and cooling circuit faults."
+    },
+    "a25a-fks-egr-cooler": {
+      "title": "A25A-FKS EGR cooler",
+      "check": "Check the cooler for coolant leaks and deposits."
+    },
+    "a25a-fks-intake-valves": {
+      "title": "A25A-FKS intake valves",
+      "check": "Inspect for carbon deposits if there are misfires or rough idle."
+    },
+    "2gr-fe-vvti-oil-line": {
+      "title": "2GR-FE VVT-i oil line",
+      "check": "Check the oil line for leaks and listen for start-up noise."
+    },
+    "2gr-fe-rear-bank-plugs": {
+      "title": "2GR-FE rear cylinder bank",
+      "check": "Review spark plug history and check rear ignition coils."
+    },
+    "1ur-3ur-secondary-air": {
+      "title": "1UR/3UR-FE secondary air injection",
+      "check": "Check the air injection valves and stored fault codes."
+    },
+    "1ur-3ur-radiator": {
+      "title": "1UR/3UR-FE radiator and hoses",
+      "check": "Inspect for cracks, leaks and cooling restrictions."
+    },
+    "1gd-ftv-dpf-fifth-injector": {
+      "title": "1GD-FTV DPF regeneration",
+      "check": "Review regeneration history, soot load and fifth injector performance."
+    },
+    "1gd-ftv-egr-intake-soot": {
+      "title": "1GD-FTV EGR and intake soot",
+      "check": "Check EGR operation and intake manifold deposits."
+    },
+    "hybrid-battery-fan-filter": {
+      "title": "Toyota hybrid battery cooling",
+      "check": "Check the battery cooling fan filter and air inlets."
+    },
+    "hybrid-inverter-coolant": {
+      "title": "Toyota hybrid inverter cooling",
+      "check": "Review inverter coolant condition and circulation."
+    },
+    "hybrid-hv-battery-balance": {
+      "title": "Toyota hybrid battery balance",
+      "check": "Review battery block voltage differences and diagnostic data."
+    },
+    "u660e-u760e-atf": {
+      "title": "U660E/U760E automatic transmission",
+      "check": "Check fluid condition and review drain-and-fill history."
+    },
+    "ua80e-ub80e-atf": {
+      "title": "UA80E/UB80E transmission service",
+      "check": "Review fluid and filter service history."
+    },
+    "toyota-awd-transfer-diff-oil": {
+      "title": "Toyota AWD gear oils",
+      "check": "Check oil in the transfer case and rear differential."
+    },
+    "toyota-awd-coupling-check": {
+      "title": "Toyota AWD rear coupling",
+      "check": "Check for noise and stored coupling faults."
+    },
+    "prado-lc-driveshaft-grease": {
+      "title": "Prado/Land Cruiser driveshafts",
+      "check": "Check lubrication history and inspect the joints for play."
+    },
+    "universal-at-fluid": {
+      "title": "Automatic transmission fluid",
+      "check": "Review the service schedule and check fluid level and condition."
+    },
+    "universal-cvt-fluid": {
+      "title": "CVT fluid",
+      "check": "Review fluid service history and inspect the cooling circuit."
+    },
+    "universal-dct-fluid": {
+      "title": "Dual-clutch transmission fluid",
+      "check": "Identify the gearbox type and verify its fluid service schedule."
+    },
+    "universal-awd-coupling": {
+      "title": "AWD coupling and gear oils",
+      "check": "Review coupling and differential oil service and inspect for leaks."
+    },
+    "universal-turbo-boost": {
+      "title": "Turbo boost and leaks",
+      "check": "Check boost pressure and inspect charge pipes for leaks."
+    },
+    "universal-dpf-egr": {
+      "title": "Diesel DPF and EGR",
+      "check": "Review soot load, regeneration history and EGR operation after short trips."
+    },
+    "universal-hybrid-cooling": {
+      "title": "Hybrid cooling system",
+      "check": "Check coolant condition and battery cooling airflow."
+    },
+    "universal-air-suspension": {
+      "title": "Air suspension",
+      "check": "Inspect the compressor, air springs and height sensors."
+    },
+    "universal-intake-carbon": {
+      "title": "Direct injection intake valves",
+      "check": "Inspect for carbon deposits if idle becomes uneven."
+    },
+    "universal-brake-fluid": {
+      "title": "Brake fluid age",
+      "check": "Check fluid age, moisture content and the manufacturer’s service interval."
+    },
+    "universal-coolant-radiators": {
+      "title": "Coolant and radiators",
+      "check": "Check coolant condition, leaks and blocked radiator fins."
+    },
+    "universal-spark-plugs": {
+      "title": "Spark plugs",
+      "check": "Check plug wear and verify the specified service interval."
+    },
+    "vag-ea888-cooling-pump": {
+      "title": "EA888 Gen3 thermostat and pump",
+      "check": "Inspect the thermostat and pump housing for coolant leaks."
+    },
+    "vag-ea888-timing-chain": {
+      "title": "EA888 Gen3 timing chain",
+      "check": "Check timing data and cold-start noise for signs of chain stretch."
+    },
+    "vag-tsi-intake-carbon": {
+      "title": "TSI intake valve deposits",
+      "check": "Check for carbon deposits if the engine misfires or idles roughly."
+    },
+    "vag-ea888-pcv": {
+      "title": "EA888 crankcase ventilation",
+      "check": "Check oil separator operation and crankcase pressure."
+    },
+    "vag-ea888-turbo": {
+      "title": "EA888 turbocharger",
+      "check": "Check actuator travel and turbocharger play."
+    },
+    "vag-ea211-timing-belt": {
+      "title": "EA211 1.4 TSI timing belt",
+      "check": "Check timing belt wear and tensioner condition."
+    },
+    "vag-ea211-turbo-actuator": {
+      "title": "1.4 TSI wastegate actuator",
+      "check": "Check the actuator rod for play or sticking."
+    },
+    "vag-ea211-cooling-pump": {
+      "title": "EA211 1.4 TSI cooling system",
+      "check": "Inspect the water pump and thermostat housing for leaks."
+    },
+    "vag-wet-dsg-fluid": {
+      "title": "DQ250/DQ381/DQ500 wet DSG",
+      "check": "Verify gearbox fluid and filter service history."
+    },
+    "vag-dq200-mechatronics": {
+      "title": "DQ200 mechatronics and clutch",
+      "check": "Review mechatronic faults and clutch adaptation values."
+    },
+    "vag-haldex5-service": {
+      "title": "Haldex 5 coupling",
+      "check": "Check oil service and pump screen contamination."
+    },
+    "vag-dl501-fluid": {
+      "title": "S-tronic DL501 fluid and filter",
+      "check": "Review fluid and filter service history."
+    },
+    "vag-ea897-timing-chain": {
+      "title": "EA897 3.0 TDI timing chain",
+      "check": "Check for cold-start chain noise and tensioner wear."
+    },
+    "vag-ea897-egr-cooler": {
+      "title": "EA897 3.0 TDI EGR cooler",
+      "check": "Inspect the heat exchanger for leaks and check EGR operation."
+    },
+    "vag-ea288-dpf-egr": {
+      "title": "EA288 2.0 TDI EGR and DPF",
+      "check": "Review soot load, regeneration history and EGR operation."
+    },
+    "vag-ea288-timing-belt": {
+      "title": "EA288 2.0 TDI timing belt",
+      "check": "Verify the timing belt service history and inspect for wear."
+    },
+    "vag-ea839-cooling-pump": {
+      "title": "EA839 3.0 TFSI thermostat and pump",
+      "check": "Check coolant temperature control and inspect for leaks."
+    },
+    "vag-ea888-injectors": {
+      "title": "EA888 fuel injection",
+      "check": "Review injector operation and high-pressure fuel pump data."
+    },
+    "vag-diesel-fuel-filter": {
+      "title": "TDI diesel fuel filter",
+      "check": "Check the filter service record and fuel contamination."
+    },
+    "vag-ea897-turbo": {
+      "title": "EA897 3.0 TDI turbocharger",
+      "check": "Check actuator operation and boost pressure."
+    },
+    "vag-mqb-front-suspension": {
+      "title": "MQB front suspension",
+      "check": "Inspect front control arm bushings and ball joints for play."
+    },
+    "vag-turbo-charge-pipes": {
+      "title": "Boost pipes and intercooler",
+      "check": "Check for leaks at pipe joints and the intercooler."
+    },
+    "vag-wet-dsg-adaptation": {
+      "title": "Wet DSG shift quality",
+      "check": "Review clutch adaptations and any jerking on takeoff or gear changes."
+    },
+    "b-oil-filter-seals": {
+      "title": "Oil filter housing leak",
+      "check": "Inspect housing seals and adjacent coolant and oil connections."
+    },
+    "b48-pcv": {
+      "title": "B48 crankcase ventilation",
+      "check": "Check for whistling and abnormal crankcase pressure."
+    },
+    "b48-cover": {
+      "title": "B48 valve cover leak",
+      "check": "Inspect the valve cover and gasket for oil seepage."
+    },
+    "n47-chain-rattle": {
+      "title": "N47 timing chain noise",
+      "check": "Check for metallic rattling on cold start."
+    },
+    "diesel-intake-soot": {
+      "title": "Diesel intake deposits",
+      "check": "Inspect the intake manifold for soot accumulation."
+    },
+    "diesel-dpf-loading": {
+      "title": "Diesel particulate filter load",
+      "check": "Review regeneration history and soot load after short trips."
+    },
+    "m57-intake-flaps": {
+      "title": "M57 intake swirl flaps",
+      "check": "Check the swirl flap fasteners and linkage."
+    },
+    "n43-n53-injector": {
+      "title": "N43/N53 misfires and injector leaks",
+      "check": "Review misfire counts and check for leaking injectors."
+    },
+    "n55-charge-pipe": {
+      "title": "N55 boost pipe",
+      "check": "Inspect the plastic charge pipe for cracks and leaks."
+    },
+    "n55-oil-gasket": {
+      "title": "N55 oil filter housing and belt",
+      "check": "Check for oil leaking from the housing onto the drive belt."
+    },
+    "s65-rod-bearings": {
+      "title": "S65 connecting rod bearings",
+      "check": "Discuss bearing wear and service history with a BMW specialist."
+    },
+    "n20-oil-pump-drive": {
+      "title": "N20 oil pump drive",
+      "check": "Listen for whining from the oil pump chain drive."
+    },
+    "n54-hpfp": {
+      "title": "N54 long cranking",
+      "check": "Review fuel pressure during start-up and high-pressure pump operation."
+    },
+    "n54-wastegate": {
+      "title": "N54 turbocharger rattle",
+      "check": "Check wastegate play and metallic rattling near the turbos."
+    },
+    "n63-valve-seals": {
+      "title": "N63 oil consumption",
+      "check": "Review oil use and signs of valve stem seal wear."
+    },
+    "n52-lifter-noise": {
+      "title": "N51/N52 hydraulic lifter ticking",
+      "check": "Check when ticking occurs and whether it persists after warm-up."
+    }
+  }
+}

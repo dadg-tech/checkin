@@ -80,9 +80,9 @@ func maintenanceDetails(item domain.MaintenanceItem, car domain.Car, today strin
 		}
 	}
 	if item.ExpectedAmountKopecks != nil {
-		lines = append(lines, "По плану "+domain.FormatRublesRU(*item.ExpectedAmountKopecks))
+		lines = append(lines, "По плану "+formatAmount(*item.ExpectedAmountKopecks, car.Currency))
 	} else if item.LastAmountKopecks != nil {
-		lines = append(lines, "В прошлый раз "+domain.FormatRublesRU(*item.LastAmountKopecks))
+		lines = append(lines, "В прошлый раз "+formatAmount(*item.LastAmountKopecks, car.Currency))
 	}
 	return lines
 }

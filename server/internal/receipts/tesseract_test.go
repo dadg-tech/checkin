@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"checkin/server/internal/documenttool"
@@ -260,52 +261,32 @@ printf 'Дата: 2026-05-01\nИТОГО: 1000.00\n'
 
 func TestTesseractRecognizeBusyWhenSlotWaitExpires(t *testing.T) {
 	t.Parallel()
-	startedFile := filepath.Join(t.TempDir(), "started")
-	releaseFile := filepath.Join(t.TempDir(), "release")
-	r := newFakeTesseract(t, `
-cat >/dev/null
-touch "`+startedFile+`"
-while [ ! -f "`+releaseFile+`" ]; do
-  sleep 0.02
-done
-printf 'Дата: 2026-05-01\nИТОГО: 1000.00\n'
-`)
-	r.gate = documenttool.NewQueue(1, 1, 30*time.Millisecond)
 	img := makeTestPNG(t, 32, 32)
-	done := make(chan error, 1)
-	go func() {
-		_, recErr := r.Recognize(context.Background(), img)
-		done <- recErr
-	}()
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		if _, err := os.Stat(startedFile); err == nil {
-			break
+	synctest.Test(t, func(t *testing.T) {
+		const wait = 30 * time.Millisecond
+		r := &Tesseract{gate: documenttool.NewQueue(1, 1, wait)}
+		// Hold the real queue permit directly. The bounded-concurrency test
+		// covers subprocess startup and handoff to the next OCR job.
+		release, err := r.gate.Acquire(t.Context(), ErrBusy)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for first OCR call to start")
+		defer release()
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		r.gate.OnWaiting = cancel
+		if _, err := r.Recognize(ctx, img); !errors.Is(err, context.Canceled) {
+			t.Fatalf("canceled wait error = %v, want context.Canceled", err)
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	r.gate.OnWaiting = func() { cancel() }
-	if _, err := r.Recognize(ctx, img); !errors.Is(err, context.Canceled) {
-		t.Fatalf("canceled wait error = %v, want context.Canceled", err)
-	}
-	r.gate.OnWaiting = nil
-	started := time.Now()
-	if _, err := r.Recognize(context.Background(), img); !errors.Is(err, ErrBusy) {
-		t.Fatalf("expired wait error = %v, want ErrBusy", err)
-	}
-	if time.Since(started) > time.Second {
-		t.Fatalf("slot wait lasted %s", time.Since(started))
-	}
-	if err := os.WriteFile(releaseFile, []byte("go"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := <-done; err != nil {
-		t.Fatalf("first Recognize() failed: %v", err)
-	}
+		r.gate.OnWaiting = nil
+		started := time.Now()
+		if _, err := r.Recognize(t.Context(), img); !errors.Is(err, ErrBusy) {
+			t.Fatalf("expired wait error = %v, want ErrBusy", err)
+		}
+		if elapsed := time.Since(started); elapsed != wait {
+			t.Fatalf("slot wait lasted %s, want %s", elapsed, wait)
+		}
+	})
 }
 
 func TestTesseractRecognizeRespectsDeadlineAndMapsDecodeError(t *testing.T) {

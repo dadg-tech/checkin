@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { Component, type ReactNode } from "react";
 import { reportClientError } from "../lib/error-tracker.ts";
 
@@ -31,9 +32,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <main className="auth-screen">
               <div className="auth-card" role="alert">
                 <div className="auth-brand">
-                  <h1 className="auth-title">Чек-ин</h1>
+                  <h1 className="auth-title">{t("ErrorBoundary.checkIn")}</h1>
                   <p className="auth-subtitle">
-                    Экран не смог обновиться из-за сбоя. Отчёт уже отправлен — нажмите «Обновить», ваши сохранённые записи на месте.
+                    {t("ErrorBoundary.thisScreenCouldNotLoadRefreshToTry")}
                   </p>
                 </div>
                 <button
@@ -41,7 +42,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
                   className="auth-primary-btn"
                   onClick={() => window.location.reload()}
                 >
-                  Обновить
+                  {t("ErrorBoundary.refresh")}
                 </button>
               </div>
             </main>

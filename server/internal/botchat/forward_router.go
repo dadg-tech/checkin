@@ -84,7 +84,7 @@ func classifyForwardedMessage(msg *models.Message, clockNow time.Time) (ForwardI
 	obd := forwardOBD.FindStringSubmatch(raw)
 	symptom := forwardSymptom.MatchString(raw)
 	estimate := domain.ParseEstimate(raw)
-	explicitEstimate := estimateMention.MatchString(raw+" "+filename)
+	explicitEstimate := estimateMention.MatchString(raw + " " + filename)
 	if explicitEstimate {
 		if len(estimate.Rows) > 0 {
 			return ForwardIntentEstimate, fmt.Sprintf("Позиций: %d · %s", len(estimate.Rows), domain.FormatRublesRU(estimate.Total)), true
@@ -169,6 +169,9 @@ func (s *chatSession) handleForwardedMessage(ctx context.Context, msg *models.Me
 	if !s.requireCar(ctx, msg.ID) {
 		return true
 	}
+	if (intent == ForwardIntentExpense || intent == ForwardIntentEstimate) && !s.allowRubleInput(ctx) {
+		return true
+	}
 	draft := forwardRouteDraft{
 		ForwardRouter: true, Intent: intent, Text: strings.TrimSpace(msg.Text), Caption: strings.TrimSpace(msg.Caption),
 		ForwardDate: date.Format(time.RFC3339), MessageID: msg.ID, Summary: summary,
@@ -212,7 +215,7 @@ func (d forwardRouteDraft) payloadText() string {
 func (s *chatSession) forwardIntentAllowed(draft forwardRouteDraft, intent ForwardIntent) bool {
 	switch intent {
 	case ForwardIntentEstimate, ForwardIntentExpense:
-		return true
+		return domain.LedgerCurrency(s.active.Currency) == "RUB"
 	case ForwardIntentPartsCart:
 		return !draft.HasPhoto && draft.DocFileID == "" && s.active.AccessRole == domain.RoleOwner
 	case ForwardIntentSymptom:

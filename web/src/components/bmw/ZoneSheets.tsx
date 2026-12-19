@@ -1,3 +1,5 @@
+import { ledgerLabel } from "../../lib/money.ts";
+import { t } from "../../lib/i18n.ts";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { CreateServiceLogRequest, ServiceZone } from "@shared/types";
@@ -31,7 +33,7 @@ export function OptionalZones({ isBmw = true, ...props }: PickerProps & { isBmw?
   return (
     <details className="form-group zone-optional">
       <summary tabIndex={0}>
-        {isBmw ? "Узлы BMW" : "Узлы автомобиля"}
+        {isBmw ? t("ZoneSheets.bmwSystems") : t("ZoneSheets.vehicleSystems")}
         {props.zones.length > 0 && <span> · {props.zones.map((id) => zoneNames[id]).join(", ")}</span>}
       </summary>
       <ZonePicker {...props} />
@@ -42,7 +44,7 @@ export function OptionalZones({ isBmw = true, ...props }: PickerProps & { isBmw?
 function ZonePicker({ zones, onChange, disabled, showCostHint }: PickerProps & { showCostHint?: boolean }) {
   return (
     <fieldset className="zone-picker" disabled={disabled}>
-      <legend>Узлы автомобиля</legend>
+      <legend>{t("ZoneSheets.vehicleSystems")}</legend>
       <div className="zone-picker-options">
         {zoneIds.map((id) => (
           <label key={id}>
@@ -53,7 +55,7 @@ function ZonePicker({ zones, onChange, disabled, showCostHint }: PickerProps & {
         ))}
       </div>
       {showCostHint && zones.length > 1 && (
-        <p className="maintenance-note">Если указана общая стоимость, в расходах она учитывается один раз.</p>
+        <p className="maintenance-note">{t("ZoneSheets.ifYouEnterATotalCostItIs")}</p>
       )}
     </fieldset>
   );
@@ -66,18 +68,18 @@ function AssignZones({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<
   const unchanged = zones.length === assignment.zones.length && zones.every((zone) => assignment.zones.includes(zone));
 
   return (
-    <MaintenanceFormSheet title="Узлы записи" busy={save.isPending} error={save.error} onClose={onClose}
+    <MaintenanceFormSheet title={t("ZoneSheets.systemsForThisRecord")} busy={save.isPending} error={save.error} onClose={onClose}
       saveDisabled={unchanged && !save.isError}
       onSubmit={(event) => {
         event.preventDefault();
         if (save.isPending) return;
         save.mutate({ ...assignment, zones }, {
-          onSuccess: () => onSaved(zones.length ? "Узлы сохранены" : "Запись перенесена в «Без узла»"),
+          onSuccess: () => onSaved(zones.length ? t("ZoneSheets.systemsSaved") : t("ZoneSheets.recordMovedToUnassigned")),
         });
       }}>
       <div className="form-group">
         <p className="zone-record-title">{title}</p>
-        <p className="maintenance-note">Можно выбрать несколько узлов или снять все отметки.</p>
+        <p className="maintenance-note">{t("ZoneSheets.youCanSelectSeveralSystemsOrClearAll")}</p>
       </div>
       <ZonePicker zones={zones} onChange={setZones} disabled={save.isPending}
         showCostHint={assignment.target === "log" || assignment.target === "expense"} />
@@ -102,7 +104,7 @@ function NewRepair({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<Zo
 
   function submit(body: CreateServiceLogRequest) {
     if (busy || !zones.length) return;
-    create.mutate({ body, idempotencyKey: sheet.idempotencyKey }, { onSuccess: () => onSaved("Ремонт записан") });
+    create.mutate({ body, idempotencyKey: sheet.idempotencyKey }, { onSuccess: () => onSaved(t("ZoneSheets.repairLogged")) });
   }
 
   const save = handleSubmit(({ title, cost, doneDate, km, comment }) => submit({
@@ -112,13 +114,13 @@ function NewRepair({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<Zo
   }));
 
   return (
-    <MaintenanceFormSheet title="Записать ремонт" busy={busy} error={create.error} onClose={onClose}
-      saveLabel={retry ? "Повторить" : "Сохранить"} saveDisabled={!zones.length}
+    <MaintenanceFormSheet title={t("ZoneSheets.logARepair")} busy={busy} error={create.error} onClose={onClose}
+      saveLabel={retry ? t("ZoneSheets.retry") : t("ZoneSheets.save")} saveDisabled={!zones.length}
       onSubmit={retry ? (event) => { event.preventDefault(); submit(retry); } : save}>
-      {retry && <p className="maintenance-note">Повторите отправку, чтобы проверить, сохранился ли ремонт.</p>}
+      {retry && <p className="maintenance-note">{t("ZoneSheets.retrySubmittingToCheckWhetherTheRepairWas")}</p>}
       <fieldset className="form-group maintenance-fields" disabled={busy || !!retry}>
-        <MaintenanceInput label="Название работы" placeholder="Например, замена колодок" maxLength={120}
-          registration={register("title", { validate: (value) => !!value.trim() || "Введите название работы" })}
+        <MaintenanceInput label={t("ZoneSheets.workTitle")} placeholder={t("ZoneSheets.forExampleReplaceBrakePads")} maxLength={120}
+          registration={register("title", { validate: (value) => !!value.trim() || t("ZoneSheets.enterTheWorkTitle") })}
           error={errors.title?.message} />
         <WorkPaymentField expenseId={expenseId} currentKm={sheet.odometerKm} onSelect={(id, date, km) => {
           setExpenseId(id);
@@ -127,25 +129,25 @@ function NewRepair({ sheet, onClose, onSaved }: SheetProps & { sheet: Extract<Zo
           if (!dirtyFields.doneDate) setValue("doneDate", date);
           if (!dirtyFields.km) setValue("km", km);
         }} />
-        {!expenseId && <MaintenanceInput label="Стоимость, ₽" inputMode="decimal" placeholder="Необязательно"
+        {!expenseId && <MaintenanceInput label={ledgerLabel(t("ZoneSheets.cost"))} inputMode="decimal" placeholder={t("ZoneSheets.optional")}
           registration={register("cost", {
-            validate: (value) => !value.trim() || parseRublesToKopecks(value) !== null || "Укажите сумму больше нуля с точностью до копеек",
+            validate: (value) => !value.trim() || parseRublesToKopecks(value) !== null || t("ZoneSheets.enterAnAmountGreaterThanZeroWithUp"),
           })} error={errors.cost?.message} />}
       </fieldset>
       <ZonePicker zones={zones} onChange={setZones} disabled={busy || !!retry} showCostHint />
-      {!zones.length && <p className="maintenance-field-error" role="alert">Выберите хотя бы один узел.</p>}
+      {!zones.length && <p className="maintenance-field-error" role="alert">{t("ZoneSheets.selectAtLeastOneSystem")}</p>}
       <fieldset className="form-group maintenance-fields" disabled={busy || !!retry}>
-        <MaintenanceInput label="Дата ремонта" type="date" registration={register("doneDate", {
-          validate: (date) => !isValidIsoDate(date) ? "Укажите дату ремонта" : date <= todayIso() || "Дата ремонта не может быть в будущем",
+        <MaintenanceInput label={t("ZoneSheets.repairDate")} type="date" registration={register("doneDate", {
+          validate: (date) => !isValidIsoDate(date) ? t("ZoneSheets.enterTheRepairDate") : date <= todayIso() || t("ZoneSheets.theRepairDateCannotBeInTheFuture"),
           onChange: (event) => {
             if (!dirtyFields.km && event.target.value !== todayIso()) setValue("km", "");
           },
         })} error={errors.doneDate?.message} />
-        <MaintenanceInput label="Пробег, км" inputMode="numeric" placeholder="Необязательно"
+        <MaintenanceInput label={t("ZoneSheets.odometerKm")} inputMode="numeric" placeholder={t("ZoneSheets.optional")}
           registration={register("km", {
-            validate: (value) => !value.trim() || parseOdometerKm(value) !== null || "Введите целое число от 1 до 9 999 999",
+            validate: (value) => !value.trim() || parseOdometerKm(value) !== null || t("ZoneSheets.enterAWholeNumberFrom1To9"),
           })} error={errors.km?.message} />
-        <MaintenanceField label="Заметка">
+        <MaintenanceField label={t("ZoneSheets.note")}>
           {(attrs) => <textarea {...attrs} {...register("comment")} maxLength={500} rows={2} />}
         </MaintenanceField>
       </fieldset>

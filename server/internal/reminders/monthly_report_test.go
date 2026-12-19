@@ -325,7 +325,7 @@ func TestMonthlyPlanHTMLEscapesNames(t *testing.T) {
 				{Date: "2027-04-12", Title: "ОСАГО · Альфа <клуб>", Amount: &amount},
 			},
 		},
-	})
+	}, "RUB")
 	for _, want := range []string{"до 20.04 · Переобувка на летние", "12.04 · ОСАГО · Альфа &lt;клуб&gt; · 12 400 ₽", "Итого по известным ценам · 12 400 ₽"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in\n%s", want, text)
@@ -338,7 +338,7 @@ func TestMonthlyPlanHTMLEscapesNames(t *testing.T) {
 		Previous: domain.PeriodTotals{TotalKopecks: big.NewInt(0)},
 		Forecast: domain.Forecast{Until: "2027-05-31", MonthlyReserveKopecks: big.NewInt(0)},
 		Plan:     domain.MonthlyPlan{KnownKopecks: big.NewInt(0)},
-	})
+	}, "RUB")
 	if strings.Contains(empty, "План на следующий месяц") {
 		t.Fatalf("empty plan still rendered:\n%s", empty)
 	}

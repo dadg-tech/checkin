@@ -46,6 +46,8 @@ const (
 )
 
 type Expense struct {
+	LedgerCurrency        string            `json:"ledgerCurrency,omitempty"`
+	Exchange              *ExpenseExchange  `json:"exchange,omitempty"`
 	ID                    int64             `json:"id"`
 	Date                  string            `json:"date"`
 	DatePrecision         DatePrecision     `json:"datePrecision"`
@@ -90,6 +92,7 @@ type StudioLight struct {
 }
 
 type Car struct {
+	Currency          string        `json:"currency,omitempty"`
 	ID                int64         `json:"id"`
 	Name              string        `json:"name"`
 	Spec              string        `json:"spec"`

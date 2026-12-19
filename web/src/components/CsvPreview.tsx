@@ -1,9 +1,11 @@
-import { locale, t } from "../lib/i18n.ts";
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import type { CsvConfirmation, CsvPreviewResponse, CsvPreviewRow, CsvValues } from "@shared/types";
+import { useCarScope } from "../lib/car-scope.ts";
+import { csvColumnLabel, csvHeaderError, csvRowError } from "../lib/csv-messages.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
-import { formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
+import { formatLiters, formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
 import { CategoryIcon, Icon } from "./Icons.tsx";
 
 interface Props {
@@ -15,10 +17,10 @@ interface Props {
 function Values({ values }: { values: CsvValues }) {
   const v = values;
   const measures = [
-    v.litersMl && (v.litersMl / 1000).toLocaleString(locale) + t(" л", " L"),
+    v.litersMl && formatLiters(v.litersMl / 1000),
     v.odometerKm && formatOdometerKm(v.odometerKm),
-    v.category === "fuel" && (v.isFullTank ? t("Полный бак", "Full tank") : t("Неполный бак", "Partial tank")),
-    v.missedPrevious && t("Пропуск заправки", "Missed fill-up"),
+    v.category === "fuel" && (v.isFullTank ? t("CsvPreview.fullTank") : t("CsvPreview.partialTank")),
+    v.missedPrevious && t("CsvPreview.missedFillUp"),
   ].filter(Boolean);
   return (
     <div className="csv-values" data-category={v.category}>
@@ -33,27 +35,28 @@ function Values({ values }: { values: CsvValues }) {
 }
 
 function ReviewRow({ row, decisions, onDecide }: Pick<Props, "decisions" | "onDecide"> & { row: CsvPreviewRow }) {
-  const { values, status, match, matchRow, error } = row;
-  const origin = matchRow ? t("строка ", "row ") + matchRow : t("в журнале", "in journal");
+  const { values, status, match, matchRow } = row;
+  const error = row.error && csvRowError(row.error);
+  const origin = matchRow ? t("CsvPreview.row") + matchRow : t("CsvPreview.inJournal");
   return (
     <li className="csv-row">
       <small className="csv-between">
-        <span>{t("Строка", "Row")} {row.row}</span>
+        <span>{t("CsvPreview.row2")} {row.row}</span>
         {values && <time dateTime={values.date}>{formatDateRu(values.date, 0)}</time>}
       </small>
       {values && <Values values={values} />}
-      {error && <p className="csv-error"><strong>{error.field}.</strong> {error.message}</p>}
-      {status === "duplicate" && <strong className="csv-skip">{t("Пропустим дубль ·", "Skipping duplicate ·")} {origin}</strong>}
+      {error && <p className="csv-error">{error.field && <><strong>{error.field}.</strong>{" "}</>}{error.message}</p>}
+      {status === "duplicate" && <strong className="csv-skip">{t("CsvPreview.skippingDuplicate")} {origin}</strong>}
       {status === "possible" && match && <>
         <div className="csv-match">
-          <small>{t("Совпали дата и сумма ·", "Same date and amount ·")} {origin}</small>
+          <small>{t("CsvPreview.sameDateAndAmount")} {origin}</small>
           <Values values={match} />
         </div>
-        <div className="csv-options" role="group" aria-label={`${t("Строка", "Row")} ${row.row}, ${t("возможный дубль", "possible duplicate")}`}>
+        <div className="csv-options" role="group" aria-label={`${t("CsvPreview.row2")} ${row.row}, ${t("CsvPreview.possibleDuplicate")}`}>
           {(["skip", "include"] as const).map((option) => (
             <button type="button" key={option} aria-pressed={decisions[row.row] === option}
               onClick={() => onDecide({ ...decisions, [row.row]: option })}>
-              {option === "skip" ? t("Пропустить", "Skip") : t("Добавить", "Add")}
+              {option === "skip" ? t("CsvPreview.skip") : t("CsvPreview.add")}
             </button>
           ))}
         </div>
@@ -63,6 +66,7 @@ function ReviewRow({ row, decisions, onDecide }: Pick<Props, "decisions" | "onDe
 }
 
 export function CsvPreview({ preview, decisions, onDecide }: Props) {
+  const { currency } = useCarScope();
   const [filter, setFilter] = useState<"all" | "invalid" | "possible" | "duplicate">("all");
   const [limit, setLimit] = useState(8);
   const known = preview.columns.filter((col) => col.label).length;
@@ -70,48 +74,48 @@ export function CsvPreview({ preview, decisions, onDecide }: Props) {
   const possible = preview.rows.filter((row) => row.status === "possible");
   const rows = filter === "all" ? preview.rows : preview.rows.filter((row) => row.status === filter);
   const filters = [
-    ["all", t("Начало файла", "File start"), preview.total],
-    ["possible", t("Совпадения", "Matches"), preview.possible],
-    ["invalid", t("Ошибки", "Errors"), preview.invalid],
-    ["duplicate", t("Дубли", "Duplicates"), preview.duplicates],
+    ["all", t("CsvPreview.fileStart"), preview.total],
+    ["possible", t("CsvPreview.matches"), preview.possible],
+    ["invalid", t("CsvPreview.errors"), preview.invalid],
+    ["duplicate", t("CsvPreview.duplicates"), preview.duplicates],
   ] as const;
 
   return (
     <>
       {blocked && <div role="alert" className="csv-problems">
-        {preview.headerErrors.map((message, i) => <p key={i}>{message}</p>)}
-        <p>{t("Исправьте заголовки по образцу и загрузите файл снова.", "Match the sample headers and upload again.")}</p>
+        {preview.headerErrors.map((message, i) => <p key={i}>{csvHeaderError(message, currency)}</p>)}
+        <p>{t("CsvPreview.matchTheSampleHeadersAndUploadAgain")}</p>
       </div>}
       <details className="csv-group csv-columns" open={blocked || preview.needsUnits || known < preview.columns.length}>
-        <summary>{t("Распознано колонок ·", "Recognized columns ·")} {known} {t("из", "of")} {preview.columns.length}</summary>
+        <summary>{t("CsvPreview.recognizedColumns")} {known} {t("CsvPreview.of")} {preview.columns.length}</summary>
         {preview.columns.map(({ header, label }, i) => (
           <div className="csv-mapping" key={i}>
-            <span>{header || `${t("Колонка", "Column")} ${i + 1}`}</span>
+            <span>{header || `${t("CsvPreview.column")} ${i + 1}`}</span>
             <Icon name="forward" size={16} />
-            <strong className={!label ? "csv-error" : ""}>{label || t("Не распознана", "Unrecognized")}</strong>
+            <strong className={!label ? "csv-error" : ""}>{label ? csvColumnLabel(label) : t("CsvPreview.unrecognized")}</strong>
           </div>
         ))}
-        {known < preview.columns.length && !blocked && <p>{t("Данные из нераспознанных колонок не попадут в журнал.", "Unrecognized columns will not be imported.")}</p>}
+        {known < preview.columns.length && !blocked && <p>{t("CsvPreview.unrecognizedColumnsWillNotBeImported")}</p>}
       </details>
 
       {!blocked && <>
-        {preview.invalid > 0 && <p className="csv-note">{t("Строки с ошибками пропустим. Их можно исправить в таблице и загрузить файл снова.", "Rows with errors will be skipped. Correct them in your spreadsheet and upload it again.")}</p>}
-        {preview.duplicates > 0 && <p className="csv-note">{t("Точные дубли пропустим. Старые расходы не изменятся.", "Exact duplicates will be skipped. Existing expenses will stay unchanged.")}</p>}
-        {preview.possible > 0 && <p className="csv-note">{t("Совпали дата и сумма. Выберите, какие расходы добавить.", "Same date and amount. Choose which expenses to add.")}</p>}
-        <section className="csv-group csv-rows" aria-label={t("Строки файла", "File rows")}>
+        {preview.invalid > 0 && <p className="csv-note">{t("CsvPreview.rowsWithErrorsWillBeSkippedCorrectThem")}</p>}
+        {preview.duplicates > 0 && <p className="csv-note">{t("CsvPreview.exactDuplicatesWillBeSkippedExistingExpensesWill")}</p>}
+        {preview.possible > 0 && <p className="csv-note">{t("CsvPreview.sameDateAndAmountChooseWhichExpensesTo")}</p>}
+        <section className="csv-group csv-rows" aria-label={t("CsvPreview.fileRows")}>
           {filters.some(([id,,count]) => id !== "all" && count > 0) ?
-            <div className="csv-filters" role="group" aria-label={t("Показать строки", "Show rows")}>
+            <div className="csv-filters" role="group" aria-label={t("CsvPreview.showRows")}>
               {filters.map(([id, name, count]) => count > 0 && (
                 <button type="button" key={id} aria-pressed={filter === id} onClick={() => {
                   setFilter(id);
                   setLimit(8);
                 }}>{name}{id !== "all" && " · " + count}</button>
               ))}
-            </div> : <h3>{preview.total > 8 ? t("Первые 8 строк", "First 8 rows") : t("Строки файла", "File rows")}</h3>}
+            </div> : <h3>{preview.total > 8 ? t("CsvPreview.first8Rows") : t("CsvPreview.fileRows")}</h3>}
           {possible.length > 1 && filter === "possible" && (
             <button className="sheet-nav-btn" type="button"
               onClick={() => onDecide(Object.fromEntries(possible.map((row) => [row.row, "skip" as const])))}>
-              {t("Пропустить все совпадения", "Skip all matches")}
+              {t("CsvPreview.skipAllMatches")}
             </button>
           )}
           <ul>
@@ -120,7 +124,7 @@ export function CsvPreview({ preview, decisions, onDecide }: Props) {
             ))}
           </ul>
           {limit < rows.length && <button className="sheet-nav-btn" type="button" onClick={() => setLimit(limit + 30)}>
-            {filter === "all" ? t("Ещё строки для проверки", "Review more rows") : t("Показать ещё", "Show more")} · {rows.length - limit}
+            {filter === "all" ? t("CsvPreview.reviewMoreRows") : t("CsvPreview.showMore")} · {rows.length - limit}
           </button>}
         </section>
       </>}

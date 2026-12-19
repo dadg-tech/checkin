@@ -35,7 +35,7 @@ func TestExternalVoiceConsentBindsOneRecordingToProvider(t *testing.T) {
 			return
 		}
 		form := r.MultipartForm
-		if len(form.Value) != 2 || r.FormValue("model") != "whisper-1" || r.FormValue("language") != "ru" || len(form.File) != 1 {
+		if len(form.Value) != 1 || r.FormValue("model") != "whisper-1" || len(form.File) != 1 {
 			t.Errorf("unexpected multipart fields: %+v", form.Value)
 		}
 		f, header, err := r.FormFile("file")

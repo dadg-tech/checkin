@@ -127,7 +127,20 @@ func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string
 	if err != nil {
 		return nil, mapWriteError(tool, err)
 	}
-	return a.store.ForCar(scope), nil
+	car := a.store.ForCar(scope)
+	switch tool {
+	case "add_expense", "preview_import_expenses", "commit_import_expenses", "get_import_status", "rollback_import",
+		"compare_ownership", "summary", "service-book", "passport":
+		err = requireRubleLedger(ctx, car)
+	default:
+		if readsRubleAmounts(tool) {
+			err = requireRubleLedger(ctx, car)
+		}
+	}
+	if err != nil {
+		return nil, mapWriteError(tool, err)
+	}
+	return car, nil
 }
 
 var errAccessReadOnly = errors.New("READ_ONLY")
@@ -201,6 +214,11 @@ func (a *adapter) addServiceLog(ctx context.Context, _ *mcp.CallToolRequest, in 
 	car, err := a.carStore(ctx, in.CarID, tool)
 	if err != nil {
 		return nil, writeReceipt{}, err
+	}
+	if amount != nil {
+		if err := requireRubleLedger(ctx, car); err != nil {
+			return nil, writeReceipt{}, mapWriteError(tool, err)
+		}
 	}
 	res, created, err := car.CreateServiceLog(ctx, input, key)
 	if err != nil {

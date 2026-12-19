@@ -6,7 +6,8 @@ test("семейный редактор видит паспортные совп
     data: { telegramId: 8755000 + page.viewportSize()!.width },
   })).toBeOK();
   const { path, car } = await getActiveCar(page.request);
-  const profile = { ...car, name: "BMW 330i", spec: "2018", accessRole: "editor", writesAllowed: true };
+  // The public VIN catalog does not decode 8A71. The car supplies the chassis and its passport supplies the engine.
+  const profile = { ...car, name: "BMW 330i", spec: "2018", bodyCode: "F30", accessRole: "editor", writesAllowed: true };
   await page.route("**/api/v1/{auth/session,cars}", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), cars: [profile] } });

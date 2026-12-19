@@ -1,3 +1,4 @@
+import { CurrencyField } from "./CurrencyField.tsx";
 import { t } from "../lib/i18n.ts";
 import { useState, type FormEvent } from "react";
 import type { CarOption, CreateCarRequest, User } from "@shared/types";
@@ -7,7 +8,7 @@ import { carChoiceLabel } from "../lib/garage-access.tsx";
 import { NewCarFields } from "./VinLookup.tsx";
 import { Icon } from "./Icons.tsx";
 
-const carLimitMessage = t("Достигнут лимит активных машин. Перенесите одну в архив.", "Active car limit reached. Archive a car first.");
+const carLimitMessage = t("GaragePanel.activeCarLimitReachedArchiveACarFirst");
 
 interface GaragePanelProps {
   user: User;
@@ -63,7 +64,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
     const archived = car.archivedAt !== null;
     const family = car.accessRole === "editor";
     const label = carChoiceLabel(car);
-    const action = archived ? t("Восстановить", "Restore") : t("Архивировать", "Archive");
+    const action = archived ? t("GaragePanel.restore") : t("GaragePanel.archive");
     return (
       <li key={car.id} className="garage-car-row" data-access={car.accessRole ?? "owner"}>
         {car.id === selectedCarId ? (
@@ -75,7 +76,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
           <button
             type="button"
             className="garage-car-name"
-            aria-label={`Открыть «${label}»`}
+            aria-label={t("GaragePanel.openLabel", { label: label })}
             disabled={busy}
             onClick={() => onSelectCar(car.id)}
           >
@@ -83,7 +84,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
           </button>
         )}
         {family ? (
-          <span className="garage-car-role">{t("Семейная", "Family")}</span>
+          <span className="garage-car-role">{t("GaragePanel.family")}</span>
         ) : (
           <button
             type="button"
@@ -93,7 +94,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
             onClick={() => void handleArchive(car)}
           >
             {setArchived.isPending && setArchived.variables.carId === car.id
-              ? archived ? t("Возвращаем…", "Restoring…") : t("В архив…", "Archiving…")
+              ? archived ? t("GaragePanel.restoring") : t("GaragePanel.archiving")
               : action}
           </button>
         )}
@@ -102,39 +103,40 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
   }
 
   return (
-    <section className="garage-panel" aria-label={t("Машины в гараже", "Cars in garage")}>
+    <section className="garage-panel" aria-label={t("GaragePanel.carsInGarage")}>
       <div className="form-group-label garage-panel-heading">
-        <h2>{t("Машины в гараже", "Cars in garage")}</h2>
-        <span className="tnum">{readOnly ? t("Только просмотр", "Read only") : unlimited ? t("Без ограничений", "Unlimited") : `${ownActive.length} из ${user.carLimit} активных`}</span>
+        <h2>{t("GaragePanel.carsInGarage")}</h2>
+        <span className="tnum">{readOnly ? t("GaragePanel.readOnly") : unlimited ? t("GaragePanel.unlimited") : t("GaragePanel.lengthOfCarLimitActive", { length: ownActive.length, carLimit: user.carLimit })}</span>
       </div>
       {cars.length >= 2 && onOpenPortfolio ? (
         <button type="button" className="garage-portfolio-btn" onClick={onOpenPortfolio}>
-          {t("Весь гараж · свод, календарь и TCO", "All cars · summary, calendar and TCO")}
+          {t("GaragePanel.allCarsSummaryCalendarAndTCO")}
         </button>
       ) : null}
       {activeCars.length ? (
-        <ul className="form-group garage-car-list" aria-label={t("Активные машины", "Active cars")}>
+        <ul className="form-group garage-car-list" aria-label={t("GaragePanel.activeCars")}>
           {activeCars.map(renderCar)}
         </ul>
       ) : (
-        <p className="sheet-section-note">{t("В гараже нет активных машин.", "No active cars.")}</p>
+        <p className="sheet-section-note">{t("GaragePanel.noActiveCars")}</p>
       )}
       {readOnly ? (
-        <p className="sheet-section-note">{t("Все ваши машины доступны для просмотра. После восстановления доступа можно будет добавить или архивировать машину.", "All cars are visible. Restore access to add or archive cars.")}</p>
+        <p className="sheet-section-note">{t("GaragePanel.allCarsAreVisibleRestoreAccessToAdd")}</p>
       ) : atLimit ? (
         <p className="sheet-section-note">{carLimitMessage}</p>
       ) : (
         <form className="garage-create-form" onSubmit={(event) => void handleCreate(event)}>
           <NewCarFields value={draft} onChange={setDraft} disabled={busy} />
+          <CurrencyField value={draft.currency} disabled={busy} onChange={currency => setDraft(prev => ({ ...prev, currency }))} />
           <button type="submit" className="empty-cta" disabled={busy || !draft.name.trim()}>
-            {createCar.isPending ? t("Добавляем…", "Adding…") : t("Добавить машину", "Add car")}
+            {createCar.isPending ? t("GaragePanel.adding") : t("GaragePanel.addCar")}
           </button>
         </form>
       )}
       {archivedCars.length ? (
         <div>
-          <h3 className="form-group-label">{t("Архив", "Archive")}</h3>
-          <ul className="form-group garage-car-list" aria-label={t("Архивные машины", "Archived cars")}>
+          <h3 className="form-group-label">{t("GaragePanel.archive2")}</h3>
+          <ul className="form-group garage-car-list" aria-label={t("GaragePanel.archivedCars")}>
             {archivedCars.map(renderCar)}
           </ul>
         </div>

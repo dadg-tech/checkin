@@ -1,6 +1,7 @@
+import { t } from "./i18n.ts";
 import type { BmwClubReport, InstalledPart, ServiceLog, Warranty } from "@shared/types";
 import { daysBetweenIsoDates, formatDateRu } from "./date.ts";
-import { formatOdometerKm, formatWrappableKopecks as money, parseRublesToKopecks } from "./money.ts";
+import { currentCurrency, formatOdometerKm, formatWrappableKopecks as money, parseRublesToKopecks } from "./money.ts";
 import { matchOperation, suggestOperation } from "./operations.ts";
 import { estimateMarkupFlags, type EstimateMarkupFlag } from "./estimate-markup.ts";
 import { skuKey } from "./parts.ts";
@@ -43,10 +44,10 @@ export interface EstimateReview {
 
 export const estimateTextLimit = 20_000;
 const maxRows = 100;
-const total = /^(?:(?:итого?|всего|сумма|общая стоимость|сумма заказа)(?: к оплате| с ндс| со скидкой| с учетом скидки)?|к оплате)$/iu;
-const metadata = /^(?:итог\p{L}*|сумма|к оплате|всего|подытог|ндс|в т\.?\s*ч\.?|(?:предварительная )?смета|заказ(?:чик)?|пробег|дата|тел(?:ефон)?|адрес|инн|клиент|номер|vin|вин|счет|страница|оплачено|гос\.? ?номер|огрн|бик|год выпуска)(?:$|[^\p{L}])/iu;
-const price = /(?:^|[\s:=—–|])([+−-]?(?:\d{1,3}(?:\p{Zs}\d{3})+|\d+)(?:[,.]\d{1,2})?)\s*(?:₽|руб(?:лей|ля)?\.?|р\.?|rub)?$/iu;
-const multiplier = /(?:^|\s)([+−-]?\d+(?:[,.]\d+)?)\s*(шт\.?|л\.?|ч\.?|н\/?ч)?\s*[xх×*]\s*$/iu;
+const total = /^(?:(?:итого?|всего|сумма|общая стоимость|сумма заказа)(?: к оплате| с ндс| со скидкой| с учетом скидки)?|к оплате|(?:grand |estimate |order )?total(?: due| with (?:vat|discount)| incl\.? vat)?|amount due|balance due)$/iu;
+const metadata = /^(?:итог\p{L}*|сумма|к оплате|всего|подытог|ндс|в т\.?\s*ч\.?|(?:предварительная )?смета|заказ(?:чик)?|пробег|дата|тел(?:ефон)?|адрес|инн|клиент|номер|vin|вин|счет|страница|оплачено|гос\.? ?номер|огрн|бик|год выпуска|subtotal|vat|tax|(?:preliminary )?(?:estimate|quote)|work order|invoice|odometer|mileage|date|phone|address|customer|page|paid|licen[cs]e plate)(?:$|[^\p{L}])/iu;
+const price = /(?:^|[\s:=—–|])([+−-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|(?:\d{1,3}(?:\p{Zs}\d{3})+|\d+)(?:[,.]\d{1,2})?))\s*(?:₽|руб(?:лей|ля)?\.?|р\.?|rub)?$/iu;
+const multiplier = /(?:^|\s)([+−-]?\d+(?:[,.]\d+)?)\s*(шт\.?|л\.?|ч\.?|н\/?ч|pcs?\.?|units?|l\.?|h\.?|hrs?\.?)?\s*[xх×*]\s*$/iu;
 
 // Quantities can be fractional. Round the line once, in integer kopecks.
 function extendedPrice(quantity: string, unit: number): number | null {
@@ -65,40 +66,54 @@ function multipliedName(prefix: string, units: RegExpExecArray) {
   return factor !== "1" && suggestOperation(name) ? name + " " + factor : name;
 }
 
+function quantityUnit(value = "") {
+  const unit = value.toLowerCase().replace(/\.$/u, "");
+  if (/^(?:л|l)$/.test(unit)) return t("estimate.l");
+  if (/^(?:ч|h|hrs?)$/.test(unit)) return t("estimate.h");
+  if (/^н\/?ч$/.test(unit)) return t("estimate.laborH");
+  return t("estimate.pcs");
+}
+
 function multiplierQuantity(prefix: string, units: RegExpExecArray): EstimateQuantity {
   return {
     name: prefix.slice(0, units.index).trim(),
     value: Number(units[1]!.replace(",", ".")),
-    unit: units[2]?.toLowerCase().replace(/\.$/u, "").replace(/^нч$/u, "н/ч") ?? "шт",
+    unit: quantityUnit(units[2]),
   };
 }
 
 export function estimateTenderQuantity(row: EstimateRow): EstimateQuantity | undefined {
   if (row[estimateQuantity]) return row[estimateQuantity];
-  const count = /\s+(\d{1,4}(?:[.,]\d{1,3})?)\s*(?:шт\.?|штук[аи]?|ед\.?)$/iu.exec(row.name);
+  const count = /\s+(\d{1,4}(?:[.,]\d{1,3})?)\s*(?:шт\.?|штук[аи]?|ед\.?|pcs?\.?|units?)$/iu.exec(row.name);
   if (!count) return;
   const value = Number(count[1]!.replace(",", "."));
-  if (value > 0) return { name: row.name.slice(0, count.index), value, unit: "шт" };
+  if (value > 0) return { name: row.name.slice(0, count.index), value, unit: quantityUnit() };
+}
+
+function parseEstimatePrice(value: string) {
+  return parseRublesToKopecks(/^[+−-]?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/u.test(value)
+    ? value.replaceAll(",", "") : value);
 }
 
 function parseRow(raw: string, line: number): EstimateRow | null {
   const value = raw.replace(/^(?:\d{1,3}[.)]|[•*])\s*/u, "").trim()
-    .replace(/^(скидка)(?=$|[\s:−-])[\s:−-]*/iu, "$1 ")
-    .replace(/(\d\s*(?:шт\.?|л\.?|ч\.?|н\/?ч)?\s*[xх×*])(?=\d)/iu, "$1 ");
+    .replace(/^(скидка|discount)(?=$|[\s:−-])[\s:−-]*/iu, "$1 ")
+    .replace(/(\d\s*(?:шт\.?|л\.?|ч\.?|н\/?ч|pcs?\.?|units?|l\.?|h\.?|hrs?\.?)?\s*[xх×*])(?=\d)/iu, "$1 ");
   const match = price.exec(value);
   if (!match) return null;
   let name = value.slice(0, match.index).trim().replace(/[:—–=|]+$/u, "").trim();
   if (/\s-$/u.test(name)) name = name.slice(0, -1).trim();
-  const amount = parseRublesToKopecks(match[1]!);
+  const amount = parseEstimatePrice(match[1]!);
   if (amount === null) {
     return /^0+(?:[.,]0{1,2})?$/u.test(match[1]!) && total.test(normalizeLabel(name))
       ? { line, name, amountKopecks: 0 } : null;
   }
   if (!/\p{L}/u.test(name)) return null;
   if (/^скидка(?:$|[\s:])/iu.test(name)) return { line, name: "Скидка", amountKopecks: -amount };
+  if (/^discount(?:$|[\s:])/iu.test(name)) return { line, name, amountKopecks: -amount };
 
   // A filter code such as HU 816 X ends in a letter, not a quantity of 816.
-  const articleSuffix = /(?:фильтр|арт\.|артикул|sku)/iu.test(name) && /\b[a-z]{1,3}\s+\d{3,5}\s*x$/iu.test(name);
+  const articleSuffix = /(?:фильтр|арт\.|артикул|sku|\bfilter\b)/iu.test(name) && /\b[a-z]{1,3}\s+\d{3,5}\s*x$/iu.test(name);
   const units = articleSuffix ? null : multiplier.exec(name);
   if (units) {
     // A single ASCII space can be the only trace of a PDF column break.
@@ -125,7 +140,7 @@ function parseRow(raw: string, line: number): EstimateRow | null {
   if (unit) {
     const prefix = name.slice(0, unit.index);
     const qty = multiplier.exec(prefix);
-    const priceEach = parseRublesToKopecks(unit[1]!);
+    const priceEach = parseEstimatePrice(unit[1]!);
     if (qty && !priceEach) return null;
     if (qty && priceEach) {
       const expected = extendedPrice(qty[1]!, priceEach);
@@ -145,7 +160,7 @@ export function estimateRowKey(title: string, subjectOnly = false) {
   const operation = !subjectOnly && suggestOperation(title);
   if (operation) return "op:" + operation;
   const words = title.toLowerCase().replaceAll("ё", "е").match(/[\p{L}\d]+/gu) ?? [];
-  const normalized = words.filter(word => !subjectOnly || !/^(?:замена|ремонт|установка|диагностика|работа|по)$/u.test(word))
+  const normalized = words.filter(word => !subjectOnly || !/^(?:замена|ремонт|установка|диагностика|работа|по|replace(?:ment)?|repair|installation|diagnostics?|labor|labour|of)$/u.test(word))
     .map(word => word.replace(/^масл[ао]$/u, "масло").replace(/^фильтр[аы]?$/u, "фильтр")
       .replace(/^колод(?:ок|ки)$/u, "колодки").replace(/^свеч(?:и|ей)$/u, "свечи")
       .replace(/^(передн|задн)(?:ие|их)$/u, "$1").replace(/^(тормозн|моторн|маслян|воздушн|салонн)(?:ый|ое|ого|ых|ые)$/u, "$1"));
@@ -159,10 +174,14 @@ function normalizeLabel(name: string) {
 
 export function checkEstimate(
   text: string, logs: readonly Work[], warranties: readonly Warranty[], today: string,
-  parts: readonly Part[] = [],
+  parts: readonly Part[] = [], ledger = currentCurrency(),
 ): EstimateReview {
   const result: EstimateReview = { rows: [], totalKopecks: 0, quotedKopecks: null, skipped: [] };
-  if (text.length > estimateTextLimit) return { ...result, warning: "Вставьте до 20 000 символов за раз." };
+  if (text.length > estimateTextLimit) return { ...result, warning: t("estimate.pasteUpTo20000CharactersAtA") };
+  // The document parser recognizes ruble amounts. Never apply an unrelated ledger label.
+  if (ledger !== "RUB" && /₽|(?:^|[^a-zа-яё])(?:руб(?:ль|ля|лей)?|rub|rou?bles?)(?![a-zа-яё])/iu.test(text)) {
+    return { ...result, warning: t("estimate.thisEstimateUsesRUBEnterConvertedPricesIn") };
+  }
   const lastWork = new Map<string, Work>();
   for (const work of logs) {
     if (work.kind === "document" || work.doneDate > today) continue;
@@ -212,12 +231,12 @@ export function checkEstimate(
       result.quotedKopecks = ++totalCount === 1 ? row.amountKopecks : null;
       continue;
     }
-    if (metadata.test(label) || /^(?:работы|запчасти|материалы)$/u.test(label)) {
+    if (metadata.test(label) || /^(?:работы|запчасти|материалы|labor|labour|parts|materials)$/u.test(label)) {
       result.skipped.push(line);
       continue;
     }
     if (result.rows.length === maxRows) {
-      return { rows: [], totalKopecks: 0, quotedKopecks: null, skipped: [], warning: "Разделите смету на части до 100 позиций." };
+      return { rows: [], totalKopecks: 0, quotedKopecks: null, skipped: [], warning: t("estimate.splitTheEstimateIntoGroupsOfUpTo") };
     }
     const name = estimateRowKey(row.name);
     row.withMaterials = matchOperation(row.name)?.withMaterials;
@@ -249,8 +268,8 @@ export function checkEstimate(
     result.rows.push(row);
     result.totalKopecks += row.amountKopecks;
   }
-  if (!result.rows.length) result.warning = "Укажите название и цену в рублях в каждой строке.";
-  else if (totalCount > 1) result.warning = "Несколько итогов. Оставьте одну строку «Итого» для сверки.";
+  if (!result.rows.length) result.warning = t("estimate.enterANameAndPriceInRublesOn");
+  else if (totalCount > 1) result.warning = t("estimate.multipleTotalsFoundKeepOneTotalLineFor");
   const flagsByLine = new Map<number, EstimateMarkupFlag[]>();
   for (const flag of estimateMarkupFlags(result.rows.map(row => ({ ...row, quantity: row[estimateQuantity]?.value })),
     result.quotedKopecks ?? result.totalKopecks)) {
@@ -267,31 +286,31 @@ export function checkEstimate(
 
 export function estimateFindings(row: EstimateRow): string[] {
   const notes = row.markupFlags?.map(flag => flag.message) ?? [];
-  if (row.duplicateOf) notes.push(`Проверьте повтор со строкой ${row.duplicateOf}.`);
-  if (row.inferredColumns) notes.push("Приняли последнее число за сумму строки. Сверьте с оригиналом и разделите цену и сумму знаком «=».");
+  if (row.duplicateOf) notes.push(t("estimate.checkForADuplicateOfLineDuplicateOf", { duplicateOf: row.duplicateOf }));
+  if (row.inferredColumns) notes.push(t("estimate.theLastNumberWasReadAsTheLine"));
   if (row.calculatedKopecks != null && row.calculatedKopecks !== row.amountKopecks) {
-    notes.push(`Количество × цена даёт ${money(row.calculatedKopecks)}. Уточните скидку или сумму.`);
+    notes.push(t("estimate.quantityUnitPriceComesToMoneyConfirmThe", { money: money(row.calculatedKopecks) }));
   }
   const warranty = row.warranty;
   if (warranty) {
-    const distance = warranty.endKm == null ? "" : ` или до ${formatOdometerKm(warranty.endKm)}`;
-    notes.push(`Проверьте условия гарантии «${warranty.title}» до ${formatDateRu(warranty.endDate, 0)}${distance}.`);
+    const distance = warranty.endKm == null ? "" : t("estimate.orUpToFormatOdometerKm", { formatOdometerKm: formatOdometerKm(warranty.endKm) });
+    notes.push(t("estimate.checkTheTermsOfTitleValidUntilFormatDateRu", { title: warranty.title, formatDateRu: formatDateRu(warranty.endDate, 0), distance: distance }));
   }
   const work = row.previous;
   if (work) {
     const distance = work.odometerKm == null ? "" : `, ${formatOdometerKm(work.odometerKm)}`;
-    const cost = work.amountKopecks == null ? "" : ` за ${money(work.amountKopecks)}`;
-    notes.push(`В журнале «${work.title}» от ${formatDateRu(work.doneDate, 0)}${distance}${cost}.`);
-    if (row.recent) notes.push("Работу записали за последние 90 дней. Уточните причину повтора.");
+    const cost = work.amountKopecks == null ? "" : t("estimate.forMoney", { money: money(work.amountKopecks) });
+    notes.push(t("estimate.serviceRecordTitleOnFormatDateRuDistanceCost", { title: work.title, formatDateRu: formatDateRu(work.doneDate, 0), distance: distance, cost: cost }));
+    if (row.recent) notes.push(t("estimate.thisWorkWasRecordedInThePast90"));
     if (work.amountKopecks != null && row.amountKopecks > work.amountKopecks) {
-      notes.push(`Дороже на ${money(row.amountKopecks - work.amountKopecks)}. Сравните состав работ.`);
+      notes.push(t("estimate.costsMoneyMoreCompareWhatTheWorkIncludes", { money: money(row.amountKopecks - work.amountKopecks) }));
     }
   }
   const part = row.part;
   if (part) {
-    const cost = part.amountKopecks == null ? "" : ` за ${money(part.amountKopecks)}`;
+    const cost = part.amountKopecks == null ? "" : t("estimate.forMoney", { money: money(part.amountKopecks) });
     const article = [part.manufacturer, part.sku].filter(Boolean).join(" ");
-    notes.push(`Такой артикул уже ставили. ${part.name} · ${article} · ${formatDateRu(part.doneDate, 0)}${cost}.`);
+    notes.push(t("estimate.thisPartNumberWasInstalledBeforeNameArticle", { name: part.name, article: article, formatDateRu: formatDateRu(part.doneDate, 0), cost: cost }));
   }
   return notes;
 }
@@ -330,24 +349,24 @@ export function mechanicQuestions(review: EstimateReview, report?: BmwClubReport
   if (!review.rows.length) return [];
   const questions: string[] = [];
   if (review.quotedKopecks != null && review.totalKopecks !== review.quotedKopecks) {
-    questions.push("Что объясняет разницу между суммой позиций и итогом?");
+    questions.push(t("estimate.whatExplainsTheDifferenceBetweenTheLineItems"));
   }
   for (const row of review.rows) {
-    if (row.duplicateOf) questions.push(`Чем различаются позиции ${row.duplicateOf} и ${row.line}?`);
+    if (row.duplicateOf) questions.push(t("estimate.howDoLinesDuplicateOfAndLineDiffer", { duplicateOf: row.duplicateOf, line: row.line }));
     if (row.calculatedKopecks != null && row.calculatedKopecks !== row.amountKopecks) {
-      questions.push(`Как рассчитана сумма в строке ${row.line} с учётом скидок?`);
+      questions.push(t("estimate.howWasTheTotalOnLineLineCalculated", { line: row.line }));
     }
     if (row.recent && row.previous) {
-      questions.push(`Строка ${row.line}. Работу делали ${formatDateRu(row.previous.doneDate, 0)}. Почему её предлагают повторить?`);
+      questions.push(t("estimate.lineLineTheWorkWasDoneOnFormatDateRu", { line: row.line, formatDateRu: formatDateRu(row.previous.doneDate, 0) }));
     }
-    if (row.warranty) questions.push(`Можно ли выполнить работу по строке ${row.line} по гарантии?`);
+    if (row.warranty) questions.push(t("estimate.canTheWorkOnLineLineBeCovered", { line: row.line }));
     if (report && aboveClubRange(report, row)) {
-      questions.push(`Строка ${row.line}. Какие дополнительные работы или материалы входят в эту цену?`);
+      questions.push(t("estimate.lineLineWhatAdditionalLaborOrMaterialsDoes", { line: row.line }));
     }
   }
   const markupQuestions = review.rows.flatMap(row => row.markupFlags?.map(flag => flag.question) ?? []);
-  questions.push("Сколько отдельно стоят работа и материалы, какие артикулы и количество включены?",
-    "Какие работы нужны сейчас и чем это подтверждается?");
+  questions.push(t("estimate.whatAreTheSeparateLaborAndMaterialCosts"),
+    t("estimate.whatWorkIsNeededNowAndWhatFindings"));
   return [...markupQuestions, ...questions].slice(0, 4);
 }
 
@@ -355,16 +374,17 @@ export function mechanicQuestions(review: EstimateReview, report?: BmwClubReport
 export function formatEstimateReview(review: EstimateReview): string {
   const lines: string[] = [];
   if (review.warning) lines.push(review.warning);
-  if (review.skipped.length) lines.push(`Пропущено строк — ${review.skipped.length}. Проверьте текст.`);
+  if (review.skipped.length) lines.push(t("estimate.linesSkippedLengthCheckTheText", { length: review.skipped.length }));
   if (!review.rows.length) return lines.join("\n");
-  lines.push(`По распознанным позициям — ${money(review.totalKopecks)}.`);
+  lines.push(t("estimate.recognizedLineItemsTotalMoney", { money: money(review.totalKopecks) }));
   if (review.quotedKopecks != null) {
     const diff = review.quotedKopecks - review.totalKopecks;
-    lines.push(`В смете — ${money(review.quotedKopecks)}. ${diff ? "Разница " + money(diff) + "." : "Суммы совпадают."}`);
+    const comparison = diff ? t("estimate.differenceMoney", { money: money(diff) }) : t("estimate.theTotalsMatch");
+    lines.push(t("estimate.quotedTotalMoney", { money: money(review.quotedKopecks) }) + " " + comparison);
   }
   for (const row of review.rows) {
     const findings = estimateFindings(row);
-    if (findings.length) lines.push(`Строка ${row.line} (${money(row.amountKopecks)}). ${findings.join(" ")}`);
+    if (findings.length) lines.push(t("estimate.lineLineMoney", { line: row.line, money: money(row.amountKopecks) }) + " " + findings.join(" "));
   }
-  return [...lines, "Вопросы мастеру", ...mechanicQuestions(review)].join("\n");
+  return [...lines, t("estimate.questionsForTheMechanic"), ...mechanicQuestions(review)].join("\n");
 }

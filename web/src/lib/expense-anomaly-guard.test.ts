@@ -79,7 +79,7 @@ test("detectExpenseAnomalies flags fuel liters over tank volume", () => {
   assert.deepEqual(warnings, [{
     kind: "liters_over_tank",
     title: "Литров больше объёма бака — случайно лишний ноль?",
-    detail: "Указано 60.5 л при объёме бака 50 л",
+    detail: "Указано 60,5\u00A0л при объёме бака 50\u00A0л",
   }]);
 
   assert.equal(detectExpenseAnomalies({

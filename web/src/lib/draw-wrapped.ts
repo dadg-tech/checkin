@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { WrappedCard } from "./wrapped.ts";
 
 export const DURATION = 6000;
@@ -83,7 +84,7 @@ function cardLines(card: WrappedCard, title: string, line: LineFactory): Line[] 
         line(metric.label, x, y + 48, 28, 460, mute, delay, 600),
       ];
     }),
-    line("Чек-ин", 1024, 1296, 28, 320, mute, 0, 650, true),
+    line(t("draw-wrapped.checkIn"), 1024, 1296, 28, 320, mute, 0, 650, true),
   ];
 }
 
@@ -102,7 +103,7 @@ function storyLines(card: WrappedCard, title: string, line: LineFactory): Line[]
         line(metric.label, x, y + 52, 30, 460, mute, delay, 600),
       ];
     }),
-    line("Чек-ин", 1024, 1840, 32, 320, mute, 0, 650, true),
+    line(t("draw-wrapped.checkIn"), 1024, 1840, 32, 320, mute, 0, 650, true),
   ];
 }
 

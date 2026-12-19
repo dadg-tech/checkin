@@ -93,7 +93,6 @@ func (l *LocalHTTPTranscriber) Transcribe(ctx context.Context, data []byte, cont
 
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
-	_ = writer.WriteField("language", "ru")
 	part, err := writer.CreatePart(textPartHeaders("file", "voice"+extension, mediaType))
 	if err != nil {
 		return "", err

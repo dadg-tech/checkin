@@ -327,6 +327,9 @@ func (s *chatSession) startCarReceipt(ctx context.Context, rawID string) {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: target.readOnlyNotice()})
 		return
 	}
+	if !target.allowRubleInput(ctx) {
+		return
+	}
 	if s.active.ID != car.ID {
 		if err := s.changeCar(ctx, car.ID); err != nil {
 			slog.Error("select telegram car for receipt", "error", err)
@@ -343,6 +346,9 @@ func (s *chatSession) handleStart(ctx context.Context, args string) {
 	if !s.readOnly {
 		switch strings.ToLower(strings.TrimSpace(args)) {
 		case "receipt":
+			if !s.allowRubleInput(ctx) {
+				return
+			}
 			msg := OutgoingMessage{
 				HTML: true,
 				Text: "📄 <b>Чек или фото покупки</b>\n" +
@@ -354,6 +360,9 @@ func (s *chatSession) handleStart(ctx context.Context, args string) {
 			s.reply(ctx, s.state.ChatID, msg)
 			return
 		case "order":
+			if !s.allowRubleInput(ctx) {
+				return
+			}
 			msg := OutgoingMessage{
 				HTML: true,
 				Text: "🛠 <b>Заказ-наряд из сервиса</b>\n" +
@@ -365,6 +374,9 @@ func (s *chatSession) handleStart(ctx context.Context, args string) {
 			s.reply(ctx, s.state.ChatID, msg)
 			return
 		case "bank":
+			if !s.allowRubleInput(ctx) {
+				return
+			}
 			msg := OutgoingMessage{
 				HTML: true,
 				Text: "📊 <b>Покупки из банка</b>\n" +
@@ -438,6 +450,9 @@ func (s *chatSession) handleEntryText(ctx context.Context, text string, messageI
 }
 
 func (s *chatSession) handleEntryTextAt(ctx context.Context, text string, messageID int, now time.Time, forwarded bool) {
+	if !s.allowRubleInput(ctx) {
+		return
+	}
 	if _, pending := s.forwardDraft(); pending {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Подтвердите пересылку кнопкой или закройте её через /cancel."})
 		return
@@ -664,6 +679,9 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 }
 
 func (s *chatSession) saveIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) bool {
+	if intakeHasMoney(data) && !s.allowRubleInput(ctx) {
+		return false
+	}
 	usesPending := attachment != nil && s.state.PendingFilePath != nil && attachment.FilePath == *s.state.PendingFilePath
 	if data.IsItemizedReceipt() && !usesPending && (s.state.Mode == domain.ChatModeConfirmTemplate || s.state.PendingFilePath != nil && attachment == nil) {
 		s.reply(ctx, chatID, OutgoingMessage{Text: "Покупки из чека нужно записать отдельно. Закройте черновик через /cancel и пришлите чек ещё раз."})
@@ -914,6 +932,9 @@ func (s *chatSession) handleFiles(ctx context.Context, chatID int64, msgs []*mod
 		return
 	}
 	if pdfDocument(primary.document) && (s.handleBankText(ctx, caption, messageID) || s.answerRequest(ctx, caption, messageID)) {
+		return
+	}
+	if !s.allowRubleInput(ctx) {
 		return
 	}
 	data, contentType, err := photopreview.StripMetadata(ctx, primary.data, contentType)
@@ -1275,6 +1296,9 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 }
 
 func (s *chatSession) beginExpense(ctx context.Context, messageID int) {
+	if !s.allowRubleInput(ctx) {
+		return
+	}
 	state := s.state
 	var draft ParsedExpense
 	_ = json.Unmarshal([]byte(state.DraftJSON), &draft)
@@ -1303,6 +1327,9 @@ func (s *chatSession) handleEntryCallback(ctx context.Context, cb *models.Callba
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "")
 		s.cancelPending(ctx, chatID, 0, draft.PromptMessageID)
 	case strings.HasPrefix(action, "cat:"):
+		if !s.allowRubleCallback(ctx, cb.ID) {
+			return
+		}
 		category := domain.Category(strings.TrimPrefix(action, "cat:"))
 		if !category.Valid() {
 			_ = s.messenger.AnswerCallback(ctx, cb.ID, "Неизвестная категория")
@@ -1341,6 +1368,9 @@ func (s *chatSession) processDraft(ctx context.Context, state domain.TelegramCha
 }
 
 func (s *chatSession) showEntryDraft(ctx context.Context, state domain.TelegramChatState, draft ParsedExpense, messageID int) bool {
+	if !s.allowRubleInput(ctx) {
+		return false
+	}
 	if state.Mode == domain.ChatModeIdle {
 		state.Mode = domain.ChatModeClarifyExpense
 	}
@@ -1369,7 +1399,7 @@ func (s *chatSession) showEntryDraft(ctx context.Context, state domain.TelegramC
 			}
 			msg.Text += "\n" + quoteBlock("Уточните сумму в рублях. Можно с копейками, например <code>950,50</code>.")
 		case draft.Amount > 0:
-			msg.Text = "📄 <b>" + domain.FormatRublesRU(draft.Amount) + "</b>\n" +
+			msg.Text = "📄 <b>" + s.formatAmount(draft.Amount) + "</b>\n" +
 				quoteBlock("Выберите категорию, и я запишу расход.")
 			msg.Buttons = categoryButtons(prefix + "cat:")
 		default:
@@ -1387,6 +1417,9 @@ func (s *chatSession) showEntryDraft(ctx context.Context, state domain.TelegramC
 }
 
 func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatState, draft ParsedExpense, messageID int) bool {
+	if !s.allowRubleInput(ctx) {
+		return false
+	}
 	date := draft.Date
 	if date == "" {
 		date = s.clock().Format(time.DateOnly)
@@ -1489,7 +1522,7 @@ func (s *chatSession) attachPendingFile(ctx context.Context, state domain.Telegr
 	}
 	if target == "exp" {
 		msg.Text = "✅ <b>Чек прикреплён к расходу</b>\n" +
-			quoteBlock(domain.CategoryLabelRU(exp.Category)+" · <b>"+domain.FormatRublesRU(exp.Amount)+"</b>")
+			quoteBlock(domain.CategoryLabelRU(exp.Category)+" · <b>"+s.formatAmount(exp.Amount)+"</b>")
 		s.addExpenseLink(&msg, exp.ID)
 	} else {
 		msg.Text = "✅ <b>Файл прикреплён к работе</b>\n" +
@@ -1553,7 +1586,7 @@ func (s *chatSession) undoLast(ctx context.Context, chatID int64) {
 			return
 		}
 		msg.Text = "📄 <b>Отменить расход?</b>\n" +
-			quoteBlock(domain.CategoryLabelRU(exp.Category)+" · <b>"+domain.FormatRublesRU(exp.Amount)+"</b> · "+expenseDateLabel(exp))
+			quoteBlock(domain.CategoryLabelRU(exp.Category)+" · <b>"+s.formatAmount(exp.Amount)+"</b> · "+expenseDateLabel(exp))
 		button = InlineButton{Text: "Удалить расход", Style: "danger", CallbackData: fmt.Sprintf("undo:exp:%d", exp.ID)}
 	default:
 		s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "<i>Нет последней записи для отмены.</i>"})
@@ -1669,6 +1702,9 @@ func categoryButtons(prefix string) [][]InlineButton {
 }
 
 func (s *chatSession) sendTemplatePicker(ctx context.Context, chatID int64) {
+	if !s.allowRubleInput(ctx) {
+		return
+	}
 	templates, err := s.car.Templates(ctx)
 	if err != nil {
 		slog.Error("load templates for telegram", "error", err)
@@ -1695,7 +1731,7 @@ func (s *chatSession) sendTemplatePicker(ctx context.Context, chatID int64) {
 	for _, t := range templates {
 		label := fmt.Sprintf("%s · %s", domain.CategoryLabelRU(t.Category), truncateRunes(t.Name, 32))
 		if t.Amount != nil {
-			label = fmt.Sprintf("%s · %s", label, domain.FormatRublesRU(*t.Amount))
+			label = fmt.Sprintf("%s · %s", label, s.formatAmount(*t.Amount))
 		}
 		buttons = append(buttons, []InlineButton{{
 			Text:         label,
@@ -1711,6 +1747,9 @@ func (s *chatSession) sendTemplatePicker(ctx context.Context, chatID int64) {
 }
 
 func (s *chatSession) pickTemplate(ctx context.Context, chatID, templateID int64) {
+	if !s.allowRubleInput(ctx) {
+		return
+	}
 	if s.state.Mode == domain.ChatModeConfirmTemplate {
 		var draft ParsedExpense
 		if json.Unmarshal([]byte(s.state.DraftJSON), &draft) == nil && (draft.BankNotice || len(draft.ReceiptItems) > 0) {
@@ -1754,6 +1793,9 @@ func (s *chatSession) pickTemplate(ctx context.Context, chatID, templateID int64
 }
 
 func (s *chatSession) handlePreviewCallback(ctx context.Context, chatID int64, cb *models.CallbackQuery) {
+	if !s.allowRubleCallback(ctx, cb.ID) {
+		return
+	}
 	previewID, action, valid := strings.Cut(strings.TrimPrefix(cb.Data, "tpl:"), ":")
 	state := s.state
 	var draft ParsedExpense
@@ -1845,6 +1887,9 @@ func (s *chatSession) publishExpensePreview(ctx context.Context, state domain.Te
 }
 
 func (s *chatSession) publishExpensePreviewWithReceiptAI(ctx context.Context, state domain.TelegramChatState, draft ParsedExpense, notice string, messageID int, receiptOCR string, useVision bool) bool {
+	if !s.allowRubleInput(ctx) {
+		return false
+	}
 	if draft.BankNotice && draft.Category != domain.Fuel {
 		draft.FullTank = false
 		draft.LitersML = nil
@@ -1880,6 +1925,9 @@ func (s *chatSession) publishExpensePreviewWithReceiptAI(ctx context.Context, st
 }
 
 func (s *chatSession) savePreview(ctx context.Context, state *domain.TelegramChatState, draft *ParsedExpense, messageID int) bool {
+	if !s.allowRubleInput(ctx) {
+		return false
+	}
 	draft.AnalyticsID = expenseFlow(*draft, messageID)
 	raw, _ := json.Marshal(draft)
 	state.DraftJSON = string(raw)

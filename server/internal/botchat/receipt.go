@@ -67,6 +67,9 @@ func (s *chatSession) receiptItemsReconcile(local receipts.Draft, draft ParsedEx
 }
 
 func (s *chatSession) refineReceipt(ctx context.Context, cb *models.CallbackQuery, token string) {
+	if !s.allowRubleCallback(ctx, cb.ID) {
+		return
+	}
 	if !s.canUseClubAI() {
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Уточнение через ИИ недоступно.")
 		return

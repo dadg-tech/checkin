@@ -1,3 +1,4 @@
+import { locale, t } from "../lib/i18n.ts";
 import { useId, useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { MarketWatch, OwnershipCost, RepairVsSellAIRequest } from "@shared/types";
@@ -20,7 +21,7 @@ export interface RepairVsSellCardProps {
 }
 
 function formatShare(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(1).replace(".", ",");
+  return value.toLocaleString(locale, { maximumFractionDigits: 1 });
 }
 
 export function RepairVsSellCard({
@@ -51,19 +52,19 @@ export function RepairVsSellCard({
   } : null;
   const staleMarket = marketStale || Boolean(result?.priceStale);
   const qualification = [
-    forecastIncomplete ? "Прогноз ТО на 12 месяцев неполный: часть работ без цены или срока — оценка может быть занижена." : null,
-    staleMarket ? "Цена авто по объявлениям устарела — обновите мониторинг для точной оценки." : null,
+    forecastIncomplete ? t("RepairVsSellCard.the12MonthServiceForecastMayBeToo") : null,
+    staleMarket ? t("RepairVsSellCard.theListingPriceIsOutOfDateRefresh") : null,
   ].filter((note): note is string => note != null).join(" ");
 
   let statusText = "";
   if (upcomingReserveKopecks == null) {
     statusText = reserveLoading
-      ? "Загружаем прогноз ТО на 12 месяцев…"
+      ? t("RepairVsSellCard.loadingThe12MonthServiceForecast")
       : reserveFailed
-        ? "Не удалось загрузить план ТО для оценки."
-        : "Нет данных плана ТО на 12 месяцев.";
+        ? t("RepairVsSellCard.couldNotLoadTheServiceScheduleForThis")
+        : t("RepairVsSellCard.noServiceScheduleDataForTheNext12");
   } else if (!result) {
-    statusText = "Нужна актуальная цена авто в объявлениях, чтобы рассчитать индекс.";
+    statusText = t("RepairVsSellCard.aCurrentListingPriceIsRequiredToCalculate");
   }
 
   return (
@@ -74,20 +75,20 @@ export function RepairVsSellCard({
     >
       <header className="cost-surface-head">
         <div className="cost-surface-title-group">
-          <p className="cost-surface-kicker">Ремонт или продажа · 12 мес.</p>
-          <h4 id={headingId} className="cost-surface-title">Ремонтировать vs Продать</h4>
+          <p className="cost-surface-kicker">{t("RepairVsSellCard.repairOrSell12Months")}</p>
+          <h4 id={headingId} className="cost-surface-title">{t("RepairVsSellCard.repairOrSell")}</h4>
         </div>
-        <span className="cost-surface-tag">Индекс</span>
+        <span className="cost-surface-tag">{t("RepairVsSellCard.index")}</span>
       </header>
       {result ? (
         <>
           <dl className="repair-sell-metrics tnum">
             <div>
-              <dt>Цена авто</dt>
+              <dt>{t("RepairVsSellCard.vehicleValue")}</dt>
               <dd>{money(result.marketPriceKopecks)}</dd>
             </div>
             <div>
-              <dt>Обслуживание за 12 мес.</dt>
+              <dt>{t("RepairVsSellCard.12MonthUpkeep")}</dt>
               <dd>{money(result.projectedBurdenKopecks)}</dd>
             </div>
           </dl>
@@ -95,22 +96,22 @@ export function RepairVsSellCard({
             <span className="repair-sell-badge">{result.verdictLabel}</span>
           </p>
           <div className="repair-sell-share-row tnum">
-            <span>Доля от цены авто</span>
+            <span>{t("RepairVsSellCard.shareOfVehicleValue")}</span>
             <strong>{formatShare(result.sharePercent)}%</strong>
           </div>
           <div
             className="repair-sell-bar"
             role="img"
-            aria-label={`Нагрузка на обслуживание ${formatShare(result.sharePercent)}% от цены авто`}
+            aria-label={`${t("RepairVsSellCard.upkeepCosts")} ${formatShare(result.sharePercent)}% ${t("RepairVsSellCard.ofTheVehicleValue")}`}
           >
             <span style={{ inlineSize: `${Math.max(2, result.barPercent)}%` }} />
           </div>
           <p className="expenses-meta repair-sell-detail">
-            ТО и ремонт за год по факту {money(result.annualServiceKopecks)} + резерв ТО на 12 мес.{" "}
+            {t("RepairVsSellCard.actualAnnualServiceAndRepairCosts")} {money(result.annualServiceKopecks)} {t("RepairVsSellCard.12MonthServiceReserve")}{" "}
             {money(result.upcomingReserveKopecks)}.
           </p>
           <p className="expenses-meta repair-sell-detail">
-            Цена по объявлениям · {formatMonthRu(result.priceMonth)}
+            {t("RepairVsSellCard.listingPrice")} {formatMonthRu(result.priceMonth)}
           </p>
           {qualification ? (
             <p className="expenses-meta repair-sell-qualification" role="note">
@@ -136,17 +137,17 @@ function RepairAdvisory({ input }: { input: RepairVsSellAIRequest }) {
   const result = advisory.data;
   return (
     <div className="form-group">
-      <p className="expenses-meta">Для разбора отправим ИИ данные автомобиля без VIN и госномера, оценку стоимости и прогноз расходов.</p>
+      <p className="expenses-meta">{t("RepairVsSellCard.forThisAnalysisWeSendAITheVehicle")}</p>
       <button type="button" className="expenses-control" disabled={advisory.isPending} onClick={() => advisory.mutate()}>
-        {advisory.isPending ? "Готовим разбор…" : "Разобрать с ИИ"}
+        {advisory.isPending ? t("RepairVsSellCard.preparingAnalysis") : t("RepairVsSellCard.analyzeWithAI")}
       </button>
       {advisory.isError && <p role="alert">{getErrorMessage(advisory.error)}</p>}
-      {result && <section className="own-ai-reply" aria-label="Разбор с ИИ" aria-live="polite">
+      {result && <section className="own-ai-reply" aria-label={t("RepairVsSellCard.aiAnalysis")} aria-live="polite">
         <strong>{REPAIR_SELL_VERDICT_LABELS[result.verdict]}</strong>
         <p>{result.summary}</p>
-        <AdvisoryPoints title="В пользу ремонта" points={result.prosRepair} />
-        <AdvisoryPoints title="В пользу продажи" points={result.prosSell} />
-        <AdvisoryPoints title="Что проверить" points={result.watchouts} />
+        <AdvisoryPoints title={t("RepairVsSellCard.reasonsToRepair")} points={result.prosRepair} />
+        <AdvisoryPoints title={t("RepairVsSellCard.reasonsToSell")} points={result.prosSell} />
+        <AdvisoryPoints title={t("RepairVsSellCard.whatToCheck")} points={result.watchouts} />
       </section>}
     </div>
   );

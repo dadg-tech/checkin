@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type {
   CarIssue, CarResponse, Expense, MaintenanceItem, ServiceMapLog, ServiceMapResponse, ServiceZone, SubsystemStatus, Symptom,
   Warranty, ZoneAssignment,
@@ -5,25 +6,25 @@ import type {
 import { bmwTypeCode } from "./vin.ts";
 
 export const zoneNames: Record<ServiceZone, string> = {
-  engine: "Мотор",
-  transmission: "Коробка",
-  front: "Передняя подвеска",
-  rear: "Задняя подвеска",
-  brakes: "Тормоза",
-  wheels: "Колёса",
-  body: "Кузов",
-  electrical: "Электрика",
+  engine: t("service-map.engine"),
+  transmission: t("service-map.transmission"),
+  front: t("service-map.frontSuspension"),
+  rear: t("service-map.rearSuspension"),
+  brakes: t("service-map.brakes"),
+  wheels: t("service-map.wheels"),
+  body: t("service-map.body"),
+  electrical: t("service-map.electrical"),
 };
 
 export const zoneIds = Object.keys(zoneNames) as ServiceZone[];
-export const zoneStatus = { soon: "Скоро ТО", urgent: "Требует внимания" };
+export const zoneStatus = { soon: t("service-map.serviceDueSoon"), urgent: t("service-map.needsAttention") };
 
 const plural = new Intl.PluralRules("ru");
 
 export function recordCount(count: number) {
-  if (!count) return "Нет записей";
+  if (!count) return t("service-map.noRecords");
   const form = plural.select(count);
-  return `${count} ${form === "one" ? "запись" : form === "few" ? "записи" : "записей"}`;
+  return t(`${count} ${form === "one" ? "запись" : form === "few" ? "записи" : "записей"}`, `${count} ${count === 1 ? "entry" : "entries"}`);
 }
 
 export type ZoneViewProps = {
@@ -92,7 +93,7 @@ export function buildServiceMap(
   }
   for (const expense of map.expenses) {
     work.push({
-      target: "expense", id: expense.id, title: expense.comment || "ТО и ремонт", expense,
+      target: "expense", id: expense.id, title: expense.comment || t("service-map.maintenanceAndRepairs"), expense,
       zones: assignments.get("expense" + expense.id) ?? [], date: expense.date,
       odometerKm: expense.odometerKm, amountKopecks: expense.amountKopecks,
       warranties: coverage.get("expense" + expense.id) ?? [],
@@ -113,7 +114,7 @@ export function buildServiceMap(
   }
   for (const symptom of symptoms) {
     followUps.push({
-      target: "symptom", id: symptom.id, title: symptom.note || "Запись звука", symptom,
+      target: "symptom", id: symptom.id, title: symptom.note || t("service-map.audioRecording"), symptom,
       zones: assignments.get("symptom" + symptom.id) ?? [],
     });
   }

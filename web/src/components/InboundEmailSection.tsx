@@ -1,3 +1,4 @@
+import { language, locale, t } from '../lib/i18n.ts';
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
@@ -13,6 +14,19 @@ import { formatKopecks, formatLiters } from "../lib/money.ts";
 import { queryKeys } from "../lib/queries.ts";
 import { ChevronRightIcon } from "./Icons.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
+
+const receiptDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+const receiptSources: Record<string, string> = {
+  "Яндекс Заправки": t("InboundEmailSection.yandexFuel"),
+  "Платформа ОФД": t("InboundEmailSection.platformaOFD"),
+  "Такском": t("InboundEmailSection.taxcom"),
+  "Первый ОФД": t("InboundEmailSection.firstOFD"),
+  "Контур.ОФД": t("InboundEmailSection.konturOFD"),
+  "Яндекс ОФД": t("InboundEmailSection.yandexOFD"),
+  "Автодор": t("InboundEmailSection.avtodor"),
+  "ОФД": t("InboundEmailSection.fiscalDataOperator"),
+  "Чек по почте": t("InboundEmailSection.emailReceipt"),
+};
 
 interface Props {
   car: CarOption;
@@ -75,8 +89,8 @@ export function InboundEmailSection(props: Props) {
         : current);
       setConfirm(null);
       setNotice(rotate
-        ? "Адрес обновлён. Письма на старый адрес больше не принимаются."
-        : "Адрес включён. Скопируйте его и настройте пересылку писем.");
+        ? t("InboundEmailSection.addressUpdatedMessagesSentToTheOldAddress")
+        : t("InboundEmailSection.addressEnabledCopyItAndSetUpEmail"));
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -94,7 +108,7 @@ export function InboundEmailSection(props: Props) {
         ? { ...current, address: "", lastReceivedAt: null }
         : current);
       setConfirm(null);
-      setNotice("Адрес отключён. Письма на него больше не принимаются.");
+      setNotice(t("InboundEmailSection.addressDisabledMessagesSentToItWillNo"));
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -111,7 +125,7 @@ export function InboundEmailSection(props: Props) {
       setStatus((current) => current
         ? { ...current, pendingDrafts: current.pendingDrafts.filter(({ id }) => id !== draft.id) }
         : current);
-      setNotice(`Расход на ${formatKopecks(draft.amountKopecks)} сохранён в журнале.`);
+      setNotice(t("InboundEmailSection.expenseOfFormatKopecksSavedToTheLogbook", { formatKopecks: formatKopecks(draft.amountKopecks) }));
       for (const suffix of [
         queryKeys.expenses(),
         ["summary"],
@@ -137,7 +151,7 @@ export function InboundEmailSection(props: Props) {
       setStatus((current) => current
         ? { ...current, pendingDrafts: current.pendingDrafts.filter(({ id }) => id !== draft.id) }
         : current);
-      setNotice("Черновик скрыт. Расход не записан.");
+      setNotice(t("InboundEmailSection.draftHiddenTheExpenseWasDiscarded"));
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -149,56 +163,56 @@ export function InboundEmailSection(props: Props) {
   const drafts = status.pendingDrafts;
 
   return (
-    <section ref={sectionRef} className="form-group" aria-label="Электронные чеки ОФД по почте">
+    <section ref={sectionRef} className="form-group" aria-label={t("InboundEmailSection.electronicReceiptsByEmail")}>
       <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
         aria-controls={panelId} onClick={() => {
           const next = !expanded;
           setExpanded(next);
           if (next) setRefreshTick((tick) => tick + 1);
         }}>
-        Электронные чеки ОФД по почте
+        {t("InboundEmailSection.electronicReceiptsByEmail")}
         <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
         {expanded && (
           <div className="mcp-panel automation-panel">
-            <p><strong dir="auto">{car.name}</strong> · чеки из почты</p>
-            {!isOnline && <p role="status">Нет интернета. Управлять адресом можно только в сети.</p>}
+            <p><strong dir="auto">{car.name}</strong> {t("InboundEmailSection.receiptsFromEmail")}</p>
+            {!isOnline && <p role="status">{t("InboundEmailSection.youReOfflineConnectToTheInternetTo")}</p>}
             {status.address ? (
               <>
-                <CopyField label="Адрес для пересылки чеков" value={status.address} onFeedback={setNotice} />
-                <p>Пересылайте сюда письма от ОФД, Яндекс Заправок и автомагазинов. Каждый чек станет черновиком — сохраните его в один клик.</p>
+                <CopyField label={t("InboundEmailSection.receiptForwardingAddress")} value={status.address} onFeedback={setNotice} />
+                <p>{t("InboundEmailSection.forwardReceiptsFromFiscalDataOperatorsYandexFuel")}</p>
                 <details>
-                  <summary>Инструкция для Яндекс.Почты, Gmail и Cloudflare</summary>
-                  <p><strong>Яндекс Почта:</strong> Настройки → Правила обработки писем → Создать правило. Укажите отправителя или тему (например, «ОФД»), выберите действие «Переслать копию на адрес» и вставьте адрес выше. Пересылка фильтром работает сразу, подтверждение не требуется.</p>
-                  <p><strong>Gmail:</strong> Настройки → Пересылка и POP/IMAP → Добавить адрес пересылки, укажите адрес выше. Gmail пришлёт на адрес чеков письмо с кодом подтверждения: Чек-ин не сохранит его как чек, а пришлёт код в Telegram — введите его в Gmail. Затем в «Фильтры и заблокированные адреса» создайте фильтр с действием «Пересылать».</p>
-                  <p><strong>Cloudflare Email Routing:</strong> надёжный вариант для Gmail без подтверждений — направьте домен на Email Routing и задеплойте готовый Worker <code>ops/selfhost/cloudflare-inbound-worker.js</code>.</p>
+                  <summary>{t("InboundEmailSection.instructionsForYandexMailGmailAndCloudflare")}</summary>
+                  <p><strong>{t("InboundEmailSection.yandexMail")}</strong> {t("InboundEmailSection.settingsMessageFiltersCreateFilterEnterTheSender")}</p>
+                  <p><strong>Gmail:</strong> {t("InboundEmailSection.goToSettingsForwardingAndPOPIMAPAdd")}</p>
+                  <p><strong>Cloudflare Email Routing:</strong> {t("InboundEmailSection.toForwardGmailWithoutVerificationRouteYourDomain")} <code>ops/selfhost/cloudflare-inbound-worker.js</code>.</p>
                 </details>
                 {status.lastReceivedAt && (
-                  <p>Последнее письмо: <time dateTime={status.lastReceivedAt}>{formatTokenDate(status.lastReceivedAt)}</time></p>
+                  <p>{t("InboundEmailSection.lastEmail")} <time dateTime={status.lastReceivedAt}>{formatTokenDate(status.lastReceivedAt)}</time></p>
                 )}
                 {confirm === "rotate" ? (
                   <div className="mcp-confirm">
-                    <p>Выпустить новый адрес? Старый адрес сразу перестанет работать.</p>
+                    <p>{t("InboundEmailSection.generateANewAddressTheOldAddressWill")}</p>
                     <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
                       setConfirm(null);
                       clearFeedback();
-                    }}>Отмена</button>
+                    }}>{t("InboundEmailSection.cancel")}</button>
                     <button type="button" className="odo-save-btn" disabled={pending || !isOnline}
                       onClick={() => void createAddress(true)}>
-                      {busy === "rotate" ? "Обновляем…" : "Подтвердить обновление"}
+                      {busy === "rotate" ? t("InboundEmailSection.refreshing") : t("InboundEmailSection.confirmUpdate")}
                     </button>
                   </div>
                 ) : confirm === "delete" ? (
                   <div className="mcp-confirm">
-                    <p>Отключить адрес? Письма на него перестанут приниматься.</p>
+                    <p>{t("InboundEmailSection.disableTheAddressMessagesSentToItWill")}</p>
                     <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
                       setConfirm(null);
                       clearFeedback();
-                    }}>Отмена</button>
+                    }}>{t("InboundEmailSection.cancel")}</button>
                     <button type="button" className="inline-danger-btn" disabled={pending || !isOnline}
                       onClick={() => void deleteAddress()}>
-                      {busy === "delete" ? "Отключаем…" : "Подтвердить отключение"}
+                      {busy === "delete" ? t("InboundEmailSection.disabling") : t("InboundEmailSection.confirmDisable")}
                     </button>
                   </div>
                 ) : (
@@ -206,35 +220,35 @@ export function InboundEmailSection(props: Props) {
                     {!props.readOnly && (
                       <button type="button" className="sheet-nav-btn" disabled={pending || !isOnline}
                         onClick={() => { clearFeedback(); setConfirm("rotate"); }}>
-                        Обновить адрес
+                        {t("InboundEmailSection.updateAddress")}
                       </button>
                     )}
                     <button type="button" className="inline-danger-btn" disabled={pending || !isOnline}
                       onClick={() => { clearFeedback(); setConfirm("delete"); }}>
-                      Отключить
+                      {t("InboundEmailSection.disable")}
                     </button>
                   </div>
                 )}
-                {props.readOnly && <p>В режиме просмотра можно скопировать адрес или отключить его.</p>}
+                {props.readOnly && <p>{t("InboundEmailSection.inReadOnlyModeYouCanCopyOr")}</p>}
               </>
             ) : (
               <>
-                <p>Включите адрес для этой машины и пересылайте на него письма от ОФД, Яндекс Заправок и автомагазинов.</p>
+                <p>{t("InboundEmailSection.enableAnAddressForThisCarAndForward")}</p>
                 {props.readOnly ? (
-                  <p>Включить или обновить адрес можно после восстановления доступа.</p>
+                  <p>{t("InboundEmailSection.youCanEnableOrUpdateTheAddressOnce")}</p>
                 ) : (
                   <button type="button" className="odo-save-btn" disabled={pending || !isOnline}
                     onClick={() => void createAddress(false)}>
-                    {busy === "create" ? "Включаем…" : "Включить адрес"}
+                    {busy === "create" ? t("InboundEmailSection.enabling") : t("InboundEmailSection.enableAddress")}
                   </button>
                 )}
               </>
             )}
             {notice && <p role="status">{notice}</p>}
             {error && <div role="alert" className="sheet-error-box">{error}</div>}
-            <h3>Ожидают подтверждения</h3>
+            <h3>{t("InboundEmailSection.pendingApproval")}</h3>
             {drafts.length === 0 ? (
-              <p>Ожидающих черновиков нет.</p>
+              <p>{t("InboundEmailSection.noPendingDrafts")}</p>
             ) : (
               <ul className="mcp-tokens">
                 {drafts.map((draft) => (
@@ -243,22 +257,22 @@ export function InboundEmailSection(props: Props) {
                       <div className="mcp-token-meta">
                         <strong>{getCategoryMeta(draft.category).label} · <span className="tnum">{formatKopecks(draft.amountKopecks)}</span></strong>
                         <p>
-                          {formatDateRu(draft.date)}
+                          {language === "en" ? receiptDate.format(new Date(draft.date)) : formatDateRu(draft.date)}
                           {draft.merchant ? ` · ${draft.merchant}` : ""}
                           {draft.liters !== null ? ` · ${formatLiters(draft.liters)}` : ""}
                         </p>
-                        {draft.sourceLabel && <p>{draft.sourceLabel}</p>}
+                        {draft.sourceLabel && <p>{receiptSources[draft.sourceLabel] ?? draft.sourceLabel}</p>}
                       </div>
                       <div className="inbound-draft-actions">
                         <button type="button" className="odo-save-btn"
                           disabled={pending || !isOnline || props.readOnly}
                           onClick={() => void confirmDraft(draft)}>
-                          {busy === `save-${draft.id}` ? "Сохраняем…" : "Сохранить"}
+                          {busy === `save-${draft.id}` ? t("InboundEmailSection.saving") : t("InboundEmailSection.save")}
                         </button>
                         <button type="button" className="inline-danger-btn"
                           disabled={pending || !isOnline || props.readOnly}
                           onClick={() => void dismissDraft(draft)}>
-                          {busy === `hide-${draft.id}` ? "Скрываем…" : "Скрыть"}
+                          {busy === `hide-${draft.id}` ? t("InboundEmailSection.hiding") : t("InboundEmailSection.hide")}
                         </button>
                       </div>
                     </div>
@@ -267,7 +281,7 @@ export function InboundEmailSection(props: Props) {
               </ul>
             )}
             {props.readOnly && drafts.length > 0 && (
-              <p>Сохранять и скрывать черновики можно после восстановления доступа.</p>
+              <p>{t("InboundEmailSection.youCanSaveOrHideDraftsOnceAccess")}</p>
             )}
           </div>
         )}

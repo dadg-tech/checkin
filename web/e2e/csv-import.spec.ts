@@ -53,7 +53,7 @@ test("образец CSV, отмена, повторная отправка и �
   await dialog.getByText(/Распознано колонок/).click();
   await expect(dialog.getByText("Пробег, км")).toBeVisible();
   await dialog.getByText(/Распознано колонок/).click();
-  await expect(dialog.getByText(/40,25 л.*84\s720.*км/)).toBeVisible();
+  await expect(dialog.getByText(/40,25\sл.*84\s720.*км/)).toBeVisible();
   expect(await summary()).toMatchObject({ entryCount: 0 });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

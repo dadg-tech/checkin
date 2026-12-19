@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { BankEntry, BankHistory, BankSource, ExpenseCategory } from "@shared/types";
 import { matchMerchant } from "./bank-merchant.ts";
 import { cleanMerchant } from "./bank-notice.ts";
@@ -44,7 +45,7 @@ async function classify(
 ): Promise<BankCandidate> {
   const raw = cleanMerchant(input.merchant);
   const known = matchMerchant(raw);
-  const merchant = known?.name ?? (raw.slice(0, 120).trim() || "Без названия");
+  const merchant = known?.name ?? (raw.slice(0, 120).trim() || t("bank-match.untitled"));
   const rule = rules.get(label(merchant)) ?? rules.get(label(raw));
   const mcc = mccCategory.get(input.mcc ?? "");
   const suggested = hint(input.categoryHint ?? "") ?? hint(raw);
@@ -61,20 +62,20 @@ async function classify(
   counts.set(key, occurrence + 1);
   const candidate = { row, category, merchant, fingerprint: await fingerprint(key + "#" + occurrence) };
   if (direction === "refund") return { ...candidate, state: "refund" };
-  if (!raw) return { ...candidate, state: "review", reason: "Уточните название продавца" };
-  if (occurrence) return { ...candidate, state: "review", reason: "Проверьте повторяющуюся строку в выписке" };
+  if (!raw) return { ...candidate, state: "review", reason: t("bank-match.confirmMerchantName") };
+  if (occurrence) return { ...candidate, state: "review", reason: t("bank-match.checkDuplicateStatementRow") };
   if (!rule && category && (
     (known && known.category !== category) || (suggested && suggested !== category) ||
     (input.mcc && !mcc && input.mcc !== "0000" && !(category === "insurance" && input.mcc === "6300"))
   )) {
-    return { ...candidate, state: "review", reason: "Проверьте категорию продавца" };
+    return { ...candidate, state: "review", reason: t("bank-match.checkMerchantCategory") };
   }
   if (!rule && category === "insurance" && suggested !== "insurance") {
-    return { ...candidate, state: "review", reason: "Уточните, это страховка автомобиля?" };
+    return { ...candidate, state: "review", reason: t("bank-match.isThisVehicleInsurance") };
   }
   if (category) return { ...candidate, state: "new" };
   if (bank === "notice" || /автоуслуги|автомобиль|авто и мото/i.test(input.categoryHint ?? "")) {
-    return { ...candidate, state: "review", reason: "Выберите категорию" };
+    return { ...candidate, state: "review", reason: t("bank-match.selectACategory") };
   }
   return { ...candidate, state: "other" };
 }
@@ -106,9 +107,9 @@ function flagRefunds(rows: BankCandidate[]) {
     if (debit.state === "new" || debit.state === "review" || debit.autoLink) {
       debit.state = "review";
       debit.autoLink = false;
-      debit.reason = partial ? "Возможен частичный возврат. Проверьте итог" : "Возможен возврат покупки";
+      debit.reason = partial ? t("bank-match.possiblePartialRefundCheckTheTotal") : t("bank-match.possibleRefund");
     }
-    candidate.reason = `Возможный возврат за ${debit.row.date}`;
+    candidate.reason = t("bank-match.possibleRefundForDate", { date: debit.row.date });
   }
 }
 
@@ -135,7 +136,7 @@ export async function matchBankStatement(statement: BankStatement, history: Bank
   for (const candidate of rows) {
     if (seen.has(candidate.fingerprint)) {
       candidate.state = "duplicate";
-      candidate.reason = "Операция уже учтена";
+      candidate.reason = t("bank-match.transactionAlreadyRecorded");
       continue;
     }
     seen.add(candidate.fingerprint);
@@ -175,10 +176,10 @@ export async function matchBankStatement(statement: BankStatement, history: Bank
       candidate.state = "matched";
       candidate.existing = entry;
       candidate.category ??= entry.category;
-      candidate.reason = "В гараже есть расход на эту сумму";
+      candidate.reason = t("bank-match.anExpenseForThisAmountAlreadyExists");
     } else if (possible) {
       candidate.state = "review";
-      candidate.reason = matches.length > 1 ? "Несколько похожих записей" : "В этот день есть похожий расход";
+      candidate.reason = matches.length > 1 ? t("bank-match.severalSimilarEntries") : t("bank-match.aSimilarExpenseExistsOnThisDate");
     }
   }
   if (statement.bank !== "notice") {
@@ -206,15 +207,15 @@ export async function matchBankStatement(statement: BankStatement, history: Bank
           (linked.has(entry.expenseId) && candidate.existing?.expenseId !== entry.expenseId)) {
         candidate.state = "review";
         candidate.existing = undefined;
-        candidate.reason = "Несколько операций или расходов подходят для сверки";
+        candidate.reason = t("bank-match.severalTransactionsOrExpensesCouldMatch");
         continue;
       }
       candidate.state = "matched";
       candidate.existing = entry;
       candidate.autoLink = true;
       candidate.reason = candidate.row.date === entry.date
-        ? "В журнале есть чек на эту сумму"
-        : "В журнале есть чек на эту сумму с близкой датой";
+        ? t("bank-match.yourLogHasAReceiptForThisAmount")
+        : t("bank-match.yourLogHasAReceiptForThisAmount2");
     }
   }
   flagRefunds(rows);

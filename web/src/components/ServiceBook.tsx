@@ -1,3 +1,5 @@
+import { displayCarName } from "../lib/car-name.ts";
+import { t } from "../lib/i18n.ts";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { ServiceBookResponse } from "@shared/types";
@@ -31,24 +33,24 @@ interface ServiceBookProps {
 }
 
 const READING_SOURCE_LABELS: Record<ServiceBookResponse["readings"][number]["source"], string> = {
-  manual: "Вручную",
-  expense: "Из расхода",
-  service: "Из работы",
+  manual: t("ServiceBook.manual"),
+  expense: t("ServiceBook.fromAnExpense"),
+  service: t("ServiceBook.fromAWorkRecord"),
 };
 
 const EVIDENCE = {
-  qr: { icon: "qr", label: "Указан QR чека" },
-  receipt: { icon: "receipt", label: "Из чека или заказ-наряда" },
-  attachment: { icon: "document", label: "Файл прикреплён" },
-  none: { icon: "history", label: "Без подтверждения" },
+  qr: { icon: "qr", label: t("ServiceBook.receiptQRCodeProvided") },
+  receipt: { icon: "receipt", label: t("ServiceBook.fromAReceiptOrWorkOrder") },
+  attachment: { icon: "document", label: t("ServiceBook.fileAttached") },
+  none: { icon: "history", label: t("ServiceBook.unverified") },
 } as const;
 
 function readingCountLabel(count: number): string {
   const mod10 = count % 10;
   const mod100 = count % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${count} замер`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} замера`;
-  return `${count} замеров`;
+  if (mod10 === 1 && mod100 !== 11) return t(`${count} замер`, `${count} reading${count === 1 ? "" : "s"}`);
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return t("ServiceBook.countReadings", { count: count });
+  return t("ServiceBook.countReadings2", { count: count });
 }
 
 function WorkEvidence({ work }: { work: ServiceBookResponse["works"][number] }) {
@@ -84,7 +86,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
   const readModel = buildResalePassportReadModel({ report, passport: passportQuery.data });
   const readiness = readModel.readiness;
 
-  const carName = report?.car.name.trim() ?? "";
+  const carName = displayCarName(report?.car.name.trim() ?? "");
   const carSpec = report?.car.spec.trim() ?? "";
   const carPlate = report?.car.plate.trim() ?? "";
   const lastService = report?.works.find((work) => work.kind === "service");
@@ -99,20 +101,20 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
       key: "vin",
       icon: "document" as const,
       label: "VIN",
-      value: readiness.hasVin ? "указан" : "не указан",
+      value: readiness.hasVin ? t("ServiceBook.provided") : t("ServiceBook.missing"),
       ready: readiness.hasVin,
     },
     {
       key: "works",
       icon: "receipt" as const,
-      label: "Подтверждённые работы",
-      value: `${readiness.verifiedWorks} из ${readiness.totalWorks}`,
+      label: t("ServiceBook.verifiedWork"),
+      value: t("ServiceBook.verifiedworksOfTotalWorks", { verifiedWorks: readiness.verifiedWorks, totalWorks: readiness.totalWorks }),
       ready: readiness.verifiedWorks > 0,
     },
     {
       key: "mileage",
       icon: "gauge" as const,
-      label: "История пробега",
+      label: t("ServiceBook.odometerHistory"),
       value: readingCountLabel(readiness.odometerReadings),
       ready: readiness.odometerReadings > 0,
     },
@@ -124,41 +126,41 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
         <header className="service-book-masthead">
           <div className="service-book-toolbar-row">
             <h1 ref={headingRef} tabIndex={-1} className="service-book-title">
-              Сервисная книжка
+              {t("ServiceBook.serviceBook")}
             </h1>
             <button type="button" className="service-book-btn service-book-back" onClick={onBack}>
-              <Icon name="previous" size={16} />Назад к ТО
+              <Icon name="previous" size={16} />{t("ServiceBook.backToMaintenance")}
             </button>
           </div>
-          <p className="service-book-subtitle">Цифровой паспорт автомобиля</p>
+          <p className="service-book-subtitle">{t("ServiceBook.digitalVehiclePassport")}</p>
           {report && !readOnly && aiStatus.data?.ownerDraftsAvailable && (
             <div className="form-group">
-              <p className="maintenance-meta">Для черновика отправим ИИ данные автомобиля, период владения и работы, подтверждённые чеками.</p>
+              <p className="maintenance-meta">{t("ServiceBook.toGenerateADraftAIReceivesVehicleDetails")}</p>
               <button type="button" className="service-book-btn" disabled={listing.isPending} onClick={() => listing.mutate()}>
-                {listing.isPending ? "Готовим черновик…" : "Черновик объявления (ИИ)"}
+                {listing.isPending ? t("ServiceBook.preparingDraft") : t("ServiceBook.listingDraftAI")}
               </button>
               {listing.error && <p role="alert">{getErrorMessage(listing.error)}</p>}
-              {listing.data && <CopyableAIDraft label="Черновик для Авто.ру и Авито" text={[
+              {listing.data && <CopyableAIDraft label={t("ServiceBook.draftForAutoRuAndAvito")} text={[
                 listing.data.title, listing.data.body, listing.data.highlights.map((item) => "• " + item).join("\n"),
               ].filter(Boolean).join("\n\n")} />}
             </div>
           )}
 
           {report ? (
-            <section className="service-book-hero" aria-label="Обложка сервисной книжки">
+            <section className="service-book-hero" aria-label={t("ServiceBook.serviceBookCover")}>
               <CarCover
                 src={report.car.coverUrl || ""}
                 alt=""
                 eager
               />
               <div className="service-book-hero-copy">
-                <p className="service-book-hero-name">{carName || "Автомобиль"}</p>
+                <p className="service-book-hero-name">{carName || t("ServiceBook.vehicle")}</p>
                 {carSpec && <p className="service-book-hero-meta">{carSpec}</p>}
-                <p className="service-book-hero-meta">{report.car.vin ? `VIN ${report.car.vin}` : "VIN не указан"}</p>
+                <p className="service-book-hero-meta">{report.car.vin ? `VIN ${report.car.vin}` : t("ServiceBook.vinUnavailable")}</p>
                 <p className="service-book-hero-status">
                   {lastService
-                    ? `Последнее ТО · ${formatDateRu(lastService.doneDate, 0)}`
-                    : "Нет записей ТО"}
+                    ? t("ServiceBook.lastMaintenanceFormatDateRu", { formatDateRu: formatDateRu(lastService.doneDate, 0) })
+                    : t("ServiceBook.noMaintenanceRecords")}
                 </p>
               </div>
             </section>
@@ -168,15 +170,15 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
             <dl className="service-book-meta-grid">
               {carPlate ? (
                 <div className="service-book-meta-item">
-                  <dt>Госномер</dt>
+                  <dt>{t("ServiceBook.licensePlate")}</dt>
                   <dd>{carPlate}</dd>
                 </div>
               ) : null}
 
               <div className="service-book-meta-item">
-                <dt>Последний пробег</dt>
+                <dt>{t("ServiceBook.latestOdometerReading")}</dt>
                 <dd className="tnum">
-                  {report.car.odometerKm > 0 ? formatOdometerKm(report.car.odometerKm) : "Не указан"}
+                  {report.car.odometerKm > 0 ? formatOdometerKm(report.car.odometerKm) : t("ServiceBook.unavailable")}
                   {updatedDate && report.car.odometerKm > 0 && (
                     <time className="service-book-reading-date" dateTime={updatedDate}>{formatDateRu(updatedDate, 0)}</time>
                   )}
@@ -184,7 +186,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
               </div>
 
               <div className="service-book-meta-item">
-                <dt>Дата отчёта</dt>
+                <dt>{t("ServiceBook.reportDate")}</dt>
                 <dd className="tnum">
                   <time dateTime={reportDate}>{formatDateRu(reportDate, 0)}</time>
                 </dd>
@@ -193,13 +195,13 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
           ) : null}
 
           {report ? (
-            <section className="service-book-readiness" aria-label="Готовность цифрового паспорта">
+            <section className="service-book-readiness" aria-label={t("ServiceBook.digitalPassportReadiness")}>
               <div className="service-book-readiness-head">
                 <div className="service-book-readiness-copy">
-                  <p className="service-book-readiness-eyebrow">Готовность цифрового паспорта</p>
+                  <p className="service-book-readiness-eyebrow">{t("ServiceBook.digitalPassportReadiness")}</p>
                   <p className="service-book-readiness-label">{readiness.label}</p>
                 </div>
-                <p className="service-book-readiness-score tnum" aria-label={`Оценка готовности ${readiness.score} из 100`}>
+                <p className="service-book-readiness-score tnum" aria-label={t("ServiceBook.readinessScoreScoreOutOf100", { score: readiness.score })}>
                   {readiness.score}<span>/100</span>
                 </p>
               </div>
@@ -223,9 +225,9 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
           {report && (
             <div className="service-book-toolbar">
               <div className="service-book-toolbar-row">
-                <button type="button" className="service-book-btn" onClick={() => window.print()}>Сохранить в PDF</button>
+                <button type="button" className="service-book-btn" onClick={() => window.print()}>{t("ServiceBook.saveAsPDF")}</button>
                 <p className="service-book-screen-note">
-                  В окне печати выберите сохранение в PDF.{inMiniApp && " Если окно не открывается, войдите в Чек-ин через браузер."}
+                  {t("ServiceBook.chooseSaveAsPDFInThePrintDialog")}{inMiniApp && t("ServiceBook.ifTheDialogWonTOpenAccessCheck")}
                 </p>
               </div>
             </div>
@@ -234,18 +236,18 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
 
         {isLoading ? (
           <div className="service-book-state" role="status">
-            <p className="service-book-state-title">Загружаем сервисную книжку…</p>
+            <p className="service-book-state-title">{t("ServiceBook.loadingServiceBook")}</p>
           </div>
         ) : hasError ? (
           <div className="service-book-state" role="alert">
             <p className="service-book-state-title">
               {isOffline
-                ? "Сервисная книжка недоступна без сети"
-                : "Не удалось загрузить сервисную книжку"}
+                ? t("ServiceBook.serviceBookUnavailableOffline")
+                : t("ServiceBook.couldNotLoadTheServiceBook")}
             </p>
             <p className="service-book-state-text">
               {isOffline
-                ? "Подключите интернет и попробуйте снова."
+                ? t("ServiceBook.connectToTheInternetAndTryAgain")
                 : getErrorMessage(serviceBookQuery.error)}
             </p>
             <button
@@ -253,7 +255,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
               className="service-book-btn"
               onClick={() => void serviceBookQuery.refetch()}
             >
-              Повторить
+              {t("ServiceBook.retry")}
             </button>
           </div>
         ) : report ? (
@@ -262,7 +264,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
               <section className="service-book-section service-book-share-section" aria-labelledby="service-book-share-heading">
                 <div className="service-book-section-head">
                   <h2 id="service-book-share-heading" className="service-book-section-title">
-                    Публичное досье и передача покупателю
+                    {t("ServiceBook.publicVehicleDossierAndBuyerTransfer")}
                   </h2>
                 </div>
                 <ServiceBookLinks
@@ -279,7 +281,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
             <section className="service-book-section service-book-passport-section" aria-labelledby="service-book-passport-heading">
               <div className="service-book-section-head">
                 <h2 id="service-book-passport-heading" className="service-book-section-title">
-                  Паспорт автомобиля
+                  {t("ServiceBook.vehiclePassport")}
                 </h2>
               </div>
               <CarPassportSection
@@ -293,14 +295,14 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
             <section className="service-book-section service-book-history-section" aria-labelledby="service-book-history-heading">
               <div className="service-book-section-head">
                 <h2 id="service-book-history-heading" className="service-book-section-title">
-                  Хронология работ и пробега
+                  {t("ServiceBook.workAndOdometerTimeline")}
                 </h2>
               </div>
 
               <div className="service-book-history-block">
                 <div className="service-book-subhead">
                   <h3 id="service-book-works-heading" className="service-book-subheading">
-                    ТО и ремонты
+                    {t("ServiceBook.maintenanceAndRepairs")}
                   </h3>
                   {report.works.length > 0 && (
                     <label className="service-book-toggle">
@@ -309,7 +311,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
                         checked={hidePrices}
                         onChange={(event) => setHidePrices(event.target.checked)}
                       />
-                      Скрыть цены
+                      {t("ServiceBook.hidePrices")}
                     </label>
                   )}
                 </div>
@@ -358,24 +360,24 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
                         )}
                         <div className="service-book-proof">
                           <WorkEvidence work={work} />
-                          {work.archived && <span>Из архива владельца</span>}
+                          {work.archived && <span>{t("ServiceBook.fromTheOwnerSArchive")}</span>}
                         </div>
                       </li>
                     ))}
                   </ol>
                 ) : (
-                  <p className="service-book-empty">Выполненных работ по ТО и ремонту пока нет.</p>
+                  <p className="service-book-empty">{t("ServiceBook.noCompletedMaintenanceOrRepairsYet")}</p>
                 )}
               </div>
 
               <div className="service-book-history-block">
                 <div className="service-book-subhead">
                   <h3 id="service-book-readings-heading" className="service-book-subheading">
-                    История пробега
+                    {t("ServiceBook.odometerHistory")}
                   </h3>
                   {report.readings.length > 0 ? (
                     <span className="service-book-section-count tnum">
-                      Записей: {report.readings.length}
+                      {t("ServiceBook.records")}{report.readings.length}
                     </span>
                   ) : null}
                 </div>
@@ -384,9 +386,9 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
                   <table className="service-book-readings-table" aria-labelledby="service-book-readings-heading">
                     <thead>
                       <tr>
-                        <th scope="col">Дата</th>
-                        <th scope="col">Пробег</th>
-                        <th scope="col">Источник</th>
+                        <th scope="col">{t("ServiceBook.date")}</th>
+                        <th scope="col">{t("ServiceBook.odometer")}</th>
+                        <th scope="col">{t("ServiceBook.source")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -400,14 +402,14 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
                           <td className="tnum">{formatOdometerKm(reading.odometerKm)}</td>
                           <td>
                             {READING_SOURCE_LABELS[reading.source]}
-                            {reading.archived && <span className="service-book-archive">Из архива владельца</span>}
+                            {reading.archived && <span className="service-book-archive">{t("ServiceBook.fromTheOwnerSArchive")}</span>}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 ) : (
-                  <p className="service-book-empty">Записей пробега пока нет.</p>
+                  <p className="service-book-empty">{t("ServiceBook.noOdometerReadingsYet")}</p>
                 )}
               </div>
             </section>

@@ -1,3 +1,5 @@
+import { displayCarName } from "../lib/car-name.ts";
+import { language, t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CarResponse, MarketPoint, MarketWatch } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -10,7 +12,7 @@ import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { MaintenanceField, MaintenanceFormSheet } from "./MaintenanceFormSheet.tsx";
 import "./MarketPrices.css";
 
-const plural = new Intl.PluralRules("ru");
+const plural = new Intl.PluralRules(language);
 
 export function MarketPrices({ car, isOffline, query }: {
   car: CarResponse;
@@ -30,26 +32,26 @@ export function MarketPrices({ car, isOffline, query }: {
   return (
     <section className="section-block market" aria-labelledby="market-heading">
       <div className="section-head">
-        <h2 className="section-title" id="market-heading">Цены в объявлениях</h2>
+        <h2 className="section-title" id="market-heading">{t("MarketPrices.listingPrices")}</h2>
         {query.data && manageCar && !car.archivedAt && (
           <button ref={editButton} type="button" className="section-action" disabled={isOffline} onClick={() => setEditing(true)}>
-            {watch ? "Изменить" : "Настроить"}
+            {watch ? t("MarketPrices.edit") : t("MarketPrices.setUp")}
           </button>
         )}
       </div>
       {watch && <MarketSummary watch={watch} />}
       {isOffline ? (
-        <p role="status">Для обновления цен нужен интернет.</p>
+        <p role="status">{t("MarketPrices.connectToRefreshPrices")}</p>
       ) : failed ? (
         <div role="status">
-          <p>{watch ? `Не удалось обновить цены. Данные от ${formatDateRu(watch.updatedAt.slice(0, 10), 0)}.`
+          <p>{watch ? `${t("MarketPrices.couldNotRefreshPricesLastUpdated")} ${formatDateRu(watch.updatedAt.slice(0, 10), 0)}.`
             : getErrorMessage(query.error)}</p>
           <button type="button" className="section-action" disabled={query.isFetching} onClick={() => void query.refetch()}>
-            {query.isFetching ? "Обновляем…" : "Повторить"}
+            {query.isFetching ? t("MarketPrices.updating") : t("MarketPrices.retry")}
           </button>
         </div>
       ) : !watch && (
-        <p role="status">{query.data ? "Узнайте, как меняется средняя цена машин той же модели и года выпуска." : "Загружаем цены…"}</p>
+        <p role="status">{query.data ? t("MarketPrices.trackTheAveragePriceOfCarsOfThe") : t("MarketPrices.loadingPrices")}</p>
       )}
       {editing && <MarketEditor car={car} watch={watch} onClose={closeEditor} />}
     </section>
@@ -60,9 +62,9 @@ function MarketSummary({ watch }: { watch: MarketWatch }) {
   const { model, year, months } = watch;
   const first = months[0];
   const last = months.at(-1);
-  if (!first || !last) return <p>Пока нет данных за полные месяцы.</p>;
+  if (!first || !last) return <p>{t("MarketPrices.noCompleteMonthsOfDataYet")}</p>;
   const form = plural.select(last.listingCount);
-  const countLabel = form === "one" ? "объявление" : form === "few" ? "объявления" : "объявлений";
+  const countLabel = form === "one" ? t("MarketPrices.listing") : form === "few" ? t("MarketPrices.listings") : t("MarketPrices.listings2");
 
   return (
     <div className="ios-group market-summary tnum">
@@ -71,17 +73,17 @@ function MarketSummary({ watch }: { watch: MarketWatch }) {
       <div className="market-price">{formatKopecks(last.priceKopecks)}</div>
       {months.length > 1 ? (
         <>
-          <div className="market-change">{marketChange(first.priceKopecks, last.priceKopecks)} за период</div>
+          <div className="market-change">{marketChange(first.priceKopecks, last.priceKopecks)} {t("MarketPrices.overThisPeriod")}</div>
           <MarketChart months={months} />
         </>
-      ) : <p>Для сравнения нужен ещё один месяц.</p>}
-      <p>Средняя цена по России без учёта пробега и комплектации.{" "}
-        <a href={watch.sourceUrl} target="_blank" rel="noopener noreferrer">ЦенаМашин.ру</a>
+      ) : <p>{t("MarketPrices.oneMoreMonthIsNeededForComparison")}</p>}
+      <p>{t("MarketPrices.averagePriceInRussiaExcludingMileageAndTrim")}{" "}
+        <a href={watch.sourceUrl} target="_blank" rel="noopener noreferrer">{t("MarketPrices.cenamashinRu")}</a>
       </p>
       <details>
-        <summary>По месяцам</summary>
-        <table aria-label="Средние цены по месяцам">
-          <thead><tr><th>Месяц</th><th>Цена</th><th>Объявления</th></tr></thead>
+        <summary>{t("MarketPrices.byMonth")}</summary>
+        <table aria-label={t("MarketPrices.averageMonthlyPrices")}>
+          <thead><tr><th>{t("MarketPrices.month")}</th><th>{t("MarketPrices.price")}</th><th>{t("MarketPrices.listings3")}</th></tr></thead>
           <tbody>
             {months.toReversed().map((point) => (
               <tr key={point.month}>
@@ -105,7 +107,7 @@ function MarketChart({ months }: { months: MarketPoint[] }) {
   return (
     <div className="market-chart">
       <div className="market-plot">
-        <svg viewBox="0 0 300 84" role="img" aria-label={`Средняя цена по месяцам. Начало периода ${start}, конец периода ${end}.`}>
+        <svg viewBox="0 0 300 84" role="img" aria-label={`${t("MarketPrices.averageMonthlyPrices2")}. ${start} – ${end}.`}>
           <path d="M4 6H296 M4 42H296 M4 78H296" stroke="var(--sep)" strokeDasharray="3 4" />
           <path d={plot.map(({ x, y, connected }) => `${connected ? "L" : "M"}${x} ${y}`).join(" ")}
             fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
@@ -121,7 +123,7 @@ function MarketChart({ months }: { months: MarketPoint[] }) {
         )}
         <div className="market-dates"><span>{start}</span><span>{end}</span></div>
       </div>
-      {gaps && <p>В пропущенные месяцы данных нет.</p>}
+      {gaps && <p>{t("MarketPrices.missingMonthsHaveNoData")}</p>}
     </div>
   );
 }
@@ -156,34 +158,34 @@ function MarketEditor({ car, watch, onClose }: {
   }
 
   return (
-    <MaintenanceFormSheet title="Сравнение цен" busy={save.isPending} error={save.error}
+    <MaintenanceFormSheet title={t("MarketPrices.comparePrices")} busy={save.isPending} error={save.error}
       saveDisabled={!valid} onClose={onClose} onSubmit={(event) => {
         event.preventDefault();
         if (valid && !save.isPending) save.mutate({ modelId, year: Number(year) }, { onSuccess: onClose });
       }}>
       <p className="sheet-section-note">
-        Выберите модель и год для «{car.name}». Покажем цены за последние 12 полных месяцев. Год выпуска пропустим, чтобы исключить цены новых машин.
+        {t("MarketPrices.chooseAModelAndYearFor")}{displayCarName(car.name)}{t("MarketPrices.weShowTheLast12FullMonthsExcluding")}
       </p>
       {catalog.data ? (
         <fieldset className="form-group maintenance-fields" disabled={save.isPending}>
-          <MaintenanceField label="Марка">
+          <MaintenanceField label={t("MarketPrices.make")}>
             {(attrs) => (
               <select {...attrs} value={make} onChange={(event) => edit({ ...values, make: event.target.value, modelId: "" })}>
-                <option value="">Выберите марку</option>
+                <option value="">{t("MarketPrices.chooseAMake")}</option>
                 {[...new Set(models.map((model) => model.make))].map((item) => <option key={item}>{item}</option>)}
               </select>
             )}
           </MaintenanceField>
-          <MaintenanceField label="Модель">
+          <MaintenanceField label={t("MarketPrices.model")}>
             {(attrs) => (
               <select {...attrs} value={modelId} disabled={!make} onChange={(event) => edit({ ...values, modelId: event.target.value })}>
-                <option value="">Выберите модель</option>
+                <option value="">{t("MarketPrices.chooseAModel")}</option>
                 {options.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}
               </select>
             )}
           </MaintenanceField>
-          <MaintenanceField label="Год выпуска"
-            error={year.length === 4 && !validYear ? `Укажите год с 1900 по ${maxYear}.` : undefined}>
+          <MaintenanceField label={t("MarketPrices.modelYear")}
+            error={year.length === 4 && !validYear ? `${t("MarketPrices.enterAYearBetween1900And")} ${maxYear}.` : undefined}>
             {(attrs) => (
               <input {...attrs} inputMode="numeric" maxLength={4} placeholder="2018" value={year}
                 onChange={(event) => edit({ ...values, year: event.target.value.replace(/\D/g, "") })} />
@@ -194,14 +196,14 @@ function MarketEditor({ car, watch, onClose }: {
         <div role="alert">
           <p className="sheet-section-note">{getErrorMessage(catalog.error)}</p>
           <button type="button" className="section-action" disabled={catalog.isFetching} onClick={() => void catalog.refetch()}>
-            Повторить
+            {t("MarketPrices.retry")}
           </button>
         </div>
-      ) : <p className="sheet-section-note" role="status">Загружаем каталог…</p>}
-      <p className="sheet-section-note">ЦенаМашин.ру получит только марку, модель и год выпуска.</p>
+      ) : <p className="sheet-section-note" role="status">{t("MarketPrices.loadingCatalog")}</p>}
+      <p className="sheet-section-note">{t("MarketPrices.cenamashinRuReceivesOnlyTheMakeModelAnd")}</p>
       {watch && (
         <button type="button" className="destructive-cell" disabled={save.isPending}
-          onClick={() => save.mutate(null, { onSuccess: onClose })}>Отключить мониторинг</button>
+          onClick={() => save.mutate(null, { onSuccess: onClose })}>{t("MarketPrices.stopMonitoring")}</button>
       )}
     </MaintenanceFormSheet>
   );

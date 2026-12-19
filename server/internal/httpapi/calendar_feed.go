@@ -179,7 +179,7 @@ func (a *API) publicCalendarFeed(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Календарь недоступен.", http.StatusNotFound)
 		return
 	}
-	feed, err := a.store.CalendarFeedByToken(r.Context(), token, time.Now().UTC())
+	feed, err := a.store.CalendarFeedByTokenLanguage(r.Context(), token, time.Now().UTC(), r.URL.Query().Get("lang"))
 	if errors.Is(err, store.ErrNotFound) {
 		http.Error(w, "Календарь недоступен.", http.StatusNotFound)
 		return

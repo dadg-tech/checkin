@@ -56,11 +56,11 @@ import { loadServiceMap } from "./bmw/loaders.ts";
 const ServiceMap = lazy(loadServiceMap);
 
 const SERVICE_SECTIONS: { kind: MaintenanceKind; title: string; empty: string }[] = [
-  { kind: "service", title: t("Регламент ТО", "Service schedule"), empty: t("Добавьте первую работу по регламенту.", "Add the first scheduled task.") },
-  { kind: "document", title: t("ОСАГО и документы", "Insurance and documents"), empty: t("Добавьте срок ОСАГО или другого документа.", "Add an insurance or document expiry date.") },
+  { kind: "service", title: t("MaintenanceTab.serviceSchedule"), empty: t("MaintenanceTab.addTheFirstScheduledTask") },
+  { kind: "document", title: t("MaintenanceTab.insuranceAndDocuments"), empty: t("MaintenanceTab.addAnInsuranceOrDocumentExpiryDate") },
 ];
 
-const VISIT_STEPS = [t("Симптом", "Symptom"), t("Смета", "Estimate"), t("В СТО", "Workshop"), t("В книжку", "Log service")];
+const VISIT_STEPS = [t("MaintenanceTab.symptom"), t("MaintenanceTab.estimate"), t("MaintenanceTab.workshop"), t("MaintenanceTab.logService")];
 
 export interface MaintenanceTabProps {
   car: CarResponse | undefined;
@@ -115,12 +115,12 @@ function QueryContent({
   if (isOffline || query.isError) {
     return (
       <div className="maintenance-query-state" role="status">
-        <span>{isOffline ? t("Записи недоступны без сети", "Records unavailable offline") : getErrorMessage(query.error)}</span>
-        {isOffline ? null : <button className="section-action" type="button" onClick={() => void query.refetch()}>{t("Повторить", "Retry")}</button>}
+        <span>{isOffline ? t("MaintenanceTab.recordsUnavailableOffline") : getErrorMessage(query.error)}</span>
+        {isOffline ? null : <button className="section-action" type="button" onClick={() => void query.refetch()}>{t("MaintenanceTab.retry")}</button>}
       </div>
     );
   }
-  return <p className="maintenance-empty" role="status">{t("Загружаем…", "Loading…")}</p>;
+  return <p className="maintenance-empty" role="status">{t("MaintenanceTab.loading")}</p>;
 }
 
 export function MaintenanceTab(props: MaintenanceTabProps) {
@@ -143,13 +143,13 @@ export function MaintenanceTab(props: MaintenanceTabProps) {
 
   return (
     <div className="maintenance-tab">
-      <div className="mini-seg" role="group" aria-label={t("Раздел ТО", "Service section")}>
-        <button type="button" aria-pressed={!showMap && view !== "stock"} onClick={() => setView("schedule")}>{t("Обслуживание", "Service")}</button>
-        <button type="button" ref={mapButton} aria-pressed={showMap} onClick={() => setView("map")}>{t("По узлам", "By part")}</button>
-        <button type="button" aria-pressed={view === "stock"} onClick={() => setView("stock")}>{t("В наличии", "In stock")}</button>
+      <div className="mini-seg" role="group" aria-label={t("MaintenanceTab.serviceSection")}>
+        <button type="button" aria-pressed={!showMap && view !== "stock"} onClick={() => setView("schedule")}>{t("MaintenanceTab.service")}</button>
+        <button type="button" ref={mapButton} aria-pressed={showMap} onClick={() => setView("map")}>{t("MaintenanceTab.byPart")}</button>
+        <button type="button" aria-pressed={view === "stock"} onClick={() => setView("stock")}>{t("MaintenanceTab.inStock")}</button>
       </div>
       {showMap && props.car ? (
-        <Suspense fallback={<p role="status">{t("Загружаем карту…", "Loading map…")}</p>}>
+        <Suspense fallback={<p role="status">{t("MaintenanceTab.loadingMap")}</p>}>
           <ServiceMap {...props} car={props.car} isBmw={bmwMode} />
         </Suspense>
       ) : view === "stock" ? (
@@ -169,8 +169,8 @@ function SupplyList({ isOffline, onAddSupply }: Pick<MaintenanceTabProps, "isOff
   return (
     <section className="section-block" aria-labelledby="supplies-heading">
       <div className="section-head">
-        <h2 className="section-title" id="supplies-heading">{t("Расходники", "Supplies")}</h2>
-        <button className="section-action" type="button" aria-label={t("Добавить расходник", "Add supply")} disabled={readOnly} onClick={onAddSupply}>{t("+ Добавить", "+ Add")}</button>
+        <h2 className="section-title" id="supplies-heading">{t("MaintenanceTab.supplies")}</h2>
+        <button className="section-action" type="button" aria-label={t("MaintenanceTab.addSupply")} disabled={readOnly} onClick={onAddSupply}>{t("MaintenanceTab.add")}</button>
       </div>
       <div className="ios-group">
         <QueryContent query={supplies} isOffline={isOffline}>
@@ -179,15 +179,15 @@ function SupplyList({ isOffline, onAddSupply }: Pick<MaintenanceTabProps, "isOff
               <span className="maintenance-row-text">
                 <span className="maintenance-row-title">{supply.name}</span>
                 <span className="maintenance-meta">
-                  {SUPPLY_LOCATIONS[supply.location]} {t("· Куплено", "· Purchased")} {formatDateRu(supply.purchaseDate, referenceYear)}
-                  {supply.expenseId !== null ? t("· В расходах", "· Expensed") : ""}
+                  {SUPPLY_LOCATIONS[supply.location]} {t("MaintenanceTab.purchased")} {formatDateRu(supply.purchaseDate, referenceYear)}
+                  {supply.expenseId !== null ? t("MaintenanceTab.expensed") : ""}
                 </span>
               </span>
               <strong className="tnum">{formatSupplyQuantity(supply)}</strong>
-              {supply.quantity <= 0 && <PartsAppLink carId={carId} tab="parts">{t("Докупить →", "Buy more →")}</PartsAppLink>}
+              {supply.quantity <= 0 && <PartsAppLink carId={carId} tab="parts">{t("MaintenanceTab.buyMore")}</PartsAppLink>}
             </div>
           )) : (
-            <p className="maintenance-empty">{readOnly ? t("Расходников пока нет.", "No supplies yet.") : t("Добавьте масло, фильтры или другие запасы. Их можно списать при записи ТО.", "Add oil, filters or other supplies to use when recording service.")}</p>
+            <p className="maintenance-empty">{readOnly ? t("MaintenanceTab.noSuppliesYet") : t("MaintenanceTab.addOilFiltersOrOtherSuppliesToUse")}</p>
           )}
         </QueryContent>
       </div>
@@ -279,7 +279,7 @@ function MaintenanceSchedule({
 
   return (
     <>
-      <section className="maintenance-agenda" aria-label={t("Ближайшие и просроченные", "Upcoming and overdue")}>
+      <section className="maintenance-agenda" aria-label={t("MaintenanceTab.upcomingAndOverdue")}>
         <div className="ios-group maintenance-summary">
           <div className="maintenance-odometer">
             <span className="row-glyph"><Icon name="gauge" size={23} /></span>
@@ -288,7 +288,7 @@ function MaintenanceSchedule({
               odometerUpdatedAt={car ? car.odometerUpdatedAt : maintenance.data?.odometerUpdatedAt}
             />
             <button type="button" className="maintenance-action primary" disabled={!car || readOnly} onClick={onOpenOdometer}>
-              {t("Обновить пробег", "Update mileage")}
+              {t("MaintenanceTab.updateMileage")}
             </button>
           </div>
           {car && hasOilItems ? (
@@ -305,7 +305,7 @@ function MaintenanceSchedule({
                 />
               ) : (
                 <p className="maintenance-empty">
-                  {t("План ТО пока не настроен. Его заполняет владелец машины.", "The owner has not set up a service plan yet.")}
+                  {t("MaintenanceTab.theOwnerHasNotSetUpAService")}
                 </p>
               )
             )}
@@ -319,28 +319,28 @@ function MaintenanceSchedule({
           onOpenOdometer={onOpenOdometer} onOpenInspections={onOpenInspections} />
         {hasVisit && (
           <section className="ios-group maintenance-visit" aria-labelledby="maintenance-visit-heading">
-            <h2 id="maintenance-visit-heading">{t("Активный визит", "Active visit")}</h2>
-            <ol className="maintenance-visit-steps" role="list" aria-label={t("Этапы визита", "Visit steps")}>
+            <h2 id="maintenance-visit-heading">{t("MaintenanceTab.activeVisit")}</h2>
+            <ol className="maintenance-visit-steps" role="list" aria-label={t("MaintenanceTab.visitSteps")}>
               {VISIT_STEPS.map((step, i) => (
                 <li key={step} aria-current={i === visitStep ? "step" : undefined}
                   data-state={i < visitStep || recordedVisit ? "done" : i === visitStep ? "current" : "pending"}>
                   <span className="maintenance-visit-dot" aria-hidden="true" />
                   {step}
-                  {(i < visitStep || recordedVisit) && <span className="sr-only"> {t("— завершено", "— completed")}</span>}
+                  {(i < visitStep || recordedVisit) && <span className="sr-only"> {t("MaintenanceTab.completed")}</span>}
                 </li>
               ))}
             </ol>
             <div className="maintenance-actions maintenance-visit-actions">
-              <button type="button" className="maintenance-action" onClick={onOpenSymptoms}>{t("К симптомам", "Symptoms")}</button>
+              <button type="button" className="maintenance-action" onClick={onOpenSymptoms}>{t("MaintenanceTab.symptoms")}</button>
               {pilotBoard && (activeService.length > 0 || hasServicePartner) ? (
                 <button type="button" className="maintenance-action" onClick={onOrganize}>
-                  {activeService.length > 0 ? t("К заявкам", "Requests") : t("Записаться в СТО", "Book service")}
+                  {activeService.length > 0 ? t("MaintenanceTab.requests") : t("MaintenanceTab.bookService")}
                 </button>
               ) : onOpenLastOrder && (
-                <button type="button" className="maintenance-action" onClick={onOpenLastOrder}>{t("К заказ-наряду", "Work order")}</button>
+                <button type="button" className="maintenance-action" onClick={onOpenLastOrder}>{t("MaintenanceTab.workOrder")}</button>
               )}
               <button type="button" className="maintenance-action" onClick={(event) => onOpenServiceBook(event.currentTarget)}>
-                {t("Открыть книжку", "Open service book")}
+                {t("MaintenanceTab.openServiceBook")}
               </button>
             </div>
           </section>
@@ -398,9 +398,9 @@ function MaintenanceSchedule({
           <button type="button" className="ios-row maintenance-row-main" onClick={onOrganize}>
             <span className="row-glyph"><WrenchIcon /></span>
             <span className="maintenance-row-text">
-              <span className="maintenance-row-title">{pilotBoard.partners.length ? t("Организовать ТО", "Plan service") : t("Мои заявки", "My requests")}</span>
-              <span className="maintenance-meta">{active.some((r) => r.state === "reported") ? t("Проверьте заказ-наряд", "Review work order")
-                : active.length ? `Активных заявок · ${active.length}` : t("Казань · Сервисы, запчасти и уход", "Kazan · Services, parts and care")}</span>
+              <span className="maintenance-row-title">{pilotBoard.partners.length ? t("MaintenanceTab.planService") : t("MaintenanceTab.myRequests")}</span>
+              <span className="maintenance-meta">{active.some((r) => r.state === "reported") ? t("MaintenanceTab.reviewWorkOrder")
+                : active.length ? t("MaintenanceTab.activeRequestsLength", { length: active.length }) : t("MaintenanceTab.kazanServicesPartsAndCare")}</span>
             </span>
             <span className="chevron"><ChevronRightIcon /></span>
           </button>
@@ -411,16 +411,16 @@ function MaintenanceSchedule({
         <button type="button" className="ios-row maintenance-row-main" onClick={onOpenInspections}>
           <span className="row-glyph"><Icon name="checklist" /></span>
           <span className="maintenance-row-text">
-            <span className="maintenance-row-title">{t("Чек-листы осмотра", "Inspection checklists")}</span>
-            <span className="maintenance-meta">{t("Сезонная подготовка и история", "Seasonal preparation and history")}</span>
+            <span className="maintenance-row-title">{t("MaintenanceTab.inspectionChecklists")}</span>
+            <span className="maintenance-meta">{t("MaintenanceTab.seasonalPreparationAndHistory")}</span>
           </span>
           <span className="chevron"><ChevronRightIcon /></span>
         </button>
         <button type="button" className="ios-row maintenance-row-main" onClick={onOpenSymptoms}>
           <span className="row-glyph"><Icon name="waveform" /></span>
           <span className="maintenance-row-text">
-            <span className="maintenance-row-title">{t("Дневник симптомов", "Symptom log")}</span>
-            <span className="maintenance-meta">{t("Звуки и заметки для СТО", "Sounds and notes for the workshop")}</span>
+            <span className="maintenance-row-title">{t("MaintenanceTab.symptomLog")}</span>
+            <span className="maintenance-meta">{t("MaintenanceTab.soundsAndNotesForTheWorkshop")}</span>
           </span>
           <span className="chevron"><ChevronRightIcon /></span>
         </button>
@@ -435,7 +435,7 @@ function MaintenanceSchedule({
           <section key={kind} className="section-block" aria-labelledby={`maintenance-${kind}-heading`}>
             <div className="section-head">
               <h2 className="section-title" id={`maintenance-${kind}-heading`}>{kind === "service" ? <WrenchIcon size={21} /> : <DocumentIcon size={21} />}{title}</h2>
-              <button type="button" className="section-action" aria-label={`Добавить · ${title}`} disabled={readOnly} onClick={() => onAddItem(kind)}>{t("+ Добавить", "+ Add")}</button>
+              <button type="button" className="section-action" aria-label={t("MaintenanceTab.addTitle", { title: title })} disabled={readOnly} onClick={() => onAddItem(kind)}>{t("MaintenanceTab.add")}</button>
             </div>
             {(entries.length > 0 || showHint) && (
               <div className="ios-group">
@@ -448,7 +448,7 @@ function MaintenanceSchedule({
                     onOpen={onOpenItem}
                   />
                 ))}
-                {showHint && <p className="maintenance-empty">{readOnly ? t("Записей пока нет.", "No records yet.") : empty}</p>}
+                {showHint && <p className="maintenance-empty">{readOnly ? t("MaintenanceTab.noRecordsYet") : empty}</p>}
               </div>
             )}
           </section>
@@ -460,8 +460,8 @@ function MaintenanceSchedule({
         <div className="maintenance-col">
           <section className="section-block" aria-labelledby="maintenance-issues-heading">
         <div className="section-head">
-          <h2 className="section-title" id="maintenance-issues-heading"><Icon name="alert" />{t("Открытые проблемы", "Open issues")}</h2>
-          <button type="button" className="section-action" disabled={readOnly} onClick={onAddIssue}>{t("+ Проблема", "+ Issue")}</button>
+          <h2 className="section-title" id="maintenance-issues-heading"><Icon name="alert" />{t("MaintenanceTab.openIssues")}</h2>
+          <button type="button" className="section-action" disabled={readOnly} onClick={onAddIssue}>{t("MaintenanceTab.issue")}</button>
         </div>
         <div className="ios-group">
           <QueryContent query={issues} isOffline={isOffline}>
@@ -481,24 +481,24 @@ function MaintenanceSchedule({
                 </button>
                 {canChangeRecord(issue.createdBy) ? (
                 <div className="maintenance-actions maintenance-row-actions">
-                  <button type="button" className="maintenance-action" aria-label={`Закрыть: ${issue.title}`} onClick={() => onResolve(issue)}>{t("Закрыть", "Close")}</button>
+                  <button type="button" className="maintenance-action" aria-label={t("MaintenanceTab.closeTitle", { title: issue.title })} onClick={() => onResolve(issue)}>{t("MaintenanceTab.close")}</button>
                 </div>
                 ) : null}
               </div>
-            )) : <p className="maintenance-empty">{t("Открытых проблем нет.", "No open issues.")}</p>}
+            )) : <p className="maintenance-empty">{t("MaintenanceTab.noOpenIssues")}</p>}
           </QueryContent>
         </div>
       </section>
 
       <section className="section-block maintenance-history" aria-labelledby="maintenance-history-heading">
         <div className="section-head">
-          <h2 className="section-title" id="maintenance-history-heading"><Icon name="history" />{t("История ремонтов и ТО", "Repair and service history")}</h2>
+          <h2 className="section-title" id="maintenance-history-heading"><Icon name="history" />{t("MaintenanceTab.repairAndServiceHistory")}</h2>
           <button
             type="button"
             className="section-action"
             onClick={(event) => onOpenServiceBook(event.currentTarget)}
           >
-            {t("Сервисная книжка", "Service book")}
+            {t("MaintenanceTab.serviceBook")}
           </button>
         </div>
         <div className="ios-group">
@@ -506,8 +506,8 @@ function MaintenanceSchedule({
             <button type="button" className="ios-row maintenance-row-main" onClick={onOpenMap}>
               <span className="row-glyph"><Icon name="layers" /></span>
               <span className="maintenance-row-text">
-                <span className="maintenance-row-title">{t("Карта узлов BMW", "BMW parts map")}</span>
-                <span className="maintenance-meta">{t("Работы, чеки и 3D-рентген", "Work, receipts and 3D X-ray")}</span>
+                <span className="maintenance-row-title">{t("MaintenanceTab.bmwPartsMap")}</span>
+                <span className="maintenance-meta">{t("MaintenanceTab.workReceiptsAnd3DXRay")}</span>
               </span>
               <span className="chevron"><ChevronRightIcon /></span>
             </button>
@@ -515,7 +515,7 @@ function MaintenanceSchedule({
           <QueryContent query={logs} isOffline={isOffline}>
             {logItems.length ? logItems.map((log) => (
               <ServiceLogRow key={log.id} log={log} warranties={byLog.get(log.id)} referenceYear={referenceYear} onSelect={onOpenServiceLog} />
-            )) : <p className="maintenance-empty">{t("Выполненные работы появятся здесь.", "Completed work will appear here.")}</p>}
+            )) : <p className="maintenance-empty">{t("MaintenanceTab.completedWorkWillAppearHere")}</p>}
           </QueryContent>
         </div>
       </section>
@@ -523,7 +523,7 @@ function MaintenanceSchedule({
       {reminders ? (
       <section className="section-block" aria-labelledby="maintenance-reminders-heading">
         <div className="section-head">
-          <h2 className="section-title" id="maintenance-reminders-heading"><BellIcon size={21} />{t("Напоминания в Telegram", "Telegram reminders")}</h2>
+          <h2 className="section-title" id="maintenance-reminders-heading"><BellIcon size={21} />{t("MaintenanceTab.telegramReminders")}</h2>
         </div>
         <div className="ios-group">
           <QueryContent query={reminders} isOffline={isOffline}>
@@ -532,20 +532,20 @@ function MaintenanceSchedule({
                 <div className="maintenance-reminder">
                   <div className="maintenance-detail">
                     <span className="row-glyph"><BellIcon /></span>
-                    <strong>{reminders.data.botConfigured ? t("Бот настроен", "Bot configured") : t("Бот не настроен", "Bot not configured")}</strong>
+                    <strong>{reminders.data.botConfigured ? t("MaintenanceTab.botConfigured") : t("MaintenanceTab.botNotConfigured")}</strong>
                   </div>
                   {!dueSoon && !overdue ? (
-                    <span className="maintenance-meta">{t("Напоминания о сроках выключены. Включить их можно в профиле.", "Due date reminders are off. Enable them in your profile.")}</span>
+                    <span className="maintenance-meta">{t("MaintenanceTab.dueDateRemindersAreOffEnableThemIn")}</span>
                   ) : reminders.data.botConfigured ? (
                     <>
                       {dueSoon !== overdue ? (
                         <span className="maintenance-meta">
-                          {dueSoon ? t("Бот напомнит о деле до наступления срока.", "The bot will remind you before tasks are due.") : t("Бот напомнит о деле после истечения срока.", "The bot will remind you after tasks are due.")}
+                          {dueSoon ? t("MaintenanceTab.theBotWillRemindYouBeforeTasksAre") : t("MaintenanceTab.theBotWillRemindYouAfterTasksAre")}
                         </span>
                       ) : null}
-                      {!reminders.data.publicUrlConfigured ? <span className="maintenance-meta">{t("Ссылки на дела в сообщениях пока недоступны.", "Task links are unavailable in messages.")}</span> : null}
+                      {!reminders.data.publicUrlConfigured ? <span className="maintenance-meta">{t("MaintenanceTab.taskLinksAreUnavailableInMessages")}</span> : null}
                       <span className="maintenance-meta">
-                        {t("В чат можно отправить фото приборной панели, чек или сообщение «бензин 3200, 42 л, 84200 км».", "Send a dashboard photo, a receipt or a message to the chat.")}
+                        {t("MaintenanceTab.sendADashboardPhotoAReceiptOrA")}
                       </span>
                     </>
                   ) : null}
@@ -556,7 +556,7 @@ function MaintenanceSchedule({
                     <>
                       <span className="maintenance-row-text">
                         <span className="maintenance-row-title">{delivery.maintenanceTitle}</span>
-                        <span className="maintenance-meta">{t("Отправлено", "Sent")} {formatDateRu(delivery.sentAt.slice(0, 10), referenceYear)}</span>
+                        <span className="maintenance-meta">{t("MaintenanceTab.sent")} {formatDateRu(delivery.sentAt.slice(0, 10), referenceYear)}</span>
                       </span>
                       <MaintenanceStatusPill status={delivery.stage} />
                     </>
@@ -568,7 +568,7 @@ function MaintenanceSchedule({
                       ) : <div className="ios-row static maintenance-row-main">{content}</div>}
                     </div>
                   );
-                }) : <p className="maintenance-empty">{t("Отправленных напоминаний пока нет.", "No reminders sent yet.")}</p>}
+                }) : <p className="maintenance-empty">{t("MaintenanceTab.noRemindersSentYet")}</p>}
               </>
             ) : null}
           </QueryContent>

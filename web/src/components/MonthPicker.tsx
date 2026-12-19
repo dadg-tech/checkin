@@ -52,7 +52,7 @@ function MonthCalendar({
     <dialog
       ref={dialog}
       className="month-calendar"
-      aria-label={t("Выбрать месяц", "Choose month")}
+      aria-label={t("MonthPicker.chooseMonth")}
       onClose={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
@@ -60,11 +60,11 @@ function MonthCalendar({
     >
       <div className="month-calendar-body">
         <div className="month-calendar-year">
-          <button type="button" aria-label={t("Предыдущий год", "Previous year")} disabled={year <= 1} onClick={() => setYear(year - 1)}>
+          <button type="button" aria-label={t("MonthPicker.previousYear")} disabled={year <= 1} onClick={() => setYear(year - 1)}>
             <Icon name="previous" />
           </button>
           <strong className="tnum" aria-live="polite">{year}</strong>
-          <button type="button" aria-label={t("Следующий год", "Next year")} disabled={year >= Number(maxMonth.slice(0, 4))} onClick={() => setYear(year + 1)}>
+          <button type="button" aria-label={t("MonthPicker.nextYear")} disabled={year >= Number(maxMonth.slice(0, 4))} onClick={() => setYear(year + 1)}>
             <Icon name="next" />
           </button>
         </div>
@@ -78,7 +78,7 @@ function MonthCalendar({
                 key={index}
                 type="button"
                 ref={value === month ? selected : undefined}
-                aria-label={hasExpenses ? `${label}, ${t("есть расходы", "has expenses")}` : label}
+                aria-label={hasExpenses ? `${label}, ${t("MonthPicker.hasExpenses")}` : label}
                 aria-current={value === current ? "date" : undefined}
                 aria-pressed={value === month}
                 data-has-expenses={hasExpenses || undefined}
@@ -91,10 +91,10 @@ function MonthCalendar({
             );
           })}
         </div>
-        {availableMonths?.length ? <span className="month-calendar-key" aria-hidden="true">{t("Есть расходы", "Has expenses")}</span> : null}
+        {availableMonths?.length ? <span className="month-calendar-key" aria-hidden="true">{t("MonthPicker.hasExpenses2")}</span> : null}
         <div className="month-calendar-footer">
-          <button type="button" onClick={() => dialog.current?.close()}>{t("Отмена", "Cancel")}</button>
-          <button type="button" onClick={() => choose(current)} disabled={current > maxMonth}>{t("Этот месяц", "This month")}</button>
+          <button type="button" onClick={() => dialog.current?.close()}>{t("MonthPicker.cancel")}</button>
+          <button type="button" onClick={() => choose(current)} disabled={current > maxMonth}>{t("MonthPicker.thisMonth")}</button>
         </div>
       </div>
     </dialog>
@@ -111,13 +111,13 @@ export function MonthPicker(props: MonthPickerProps) {
 
   return (
     <div className="month-row">
-      <div className="month-pill" role="group" aria-label={t("Выбор месяца", "Month selection")}>
+      <div className="month-pill" role="group" aria-label={t("MonthPicker.monthSelection")}>
         <button
           type="button"
           className="month-arrow"
           onClick={() => onChange(prevMonth)}
           disabled={month === "0001-01"}
-          aria-label={t("Предыдущий месяц", "Previous month")}
+          aria-label={t("MonthPicker.previousMonth")}
         >
           <Icon name="previous" />
         </button>
@@ -137,14 +137,14 @@ export function MonthPicker(props: MonthPickerProps) {
           className="month-arrow"
           onClick={() => onChange(nextMonth)}
           disabled={!canGoNext}
-          aria-label={t("Следующий месяц", "Next month")}
+          aria-label={t("MonthPicker.nextMonth")}
         >
           <Icon name="next" />
         </button>
       </div>
       {rightText ? (
         <span className="month-summary-badge tnum">
-          <small>{t("Итого", "Total")}</small>
+          <small>{t("MonthPicker.total")}</small>
           <span>{rightText}</span>
         </span>
       ) : null}

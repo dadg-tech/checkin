@@ -1,16 +1,17 @@
+import { t } from '../lib/i18n.ts';
 import { Icon } from "./Icons.tsx";
 import { driveInPrice, SubscribeLink } from "./TelegramLink.tsx";
 
 export function AccessRequiredNotice({ canSubscribe, onCheck }: { canSubscribe?: boolean; onCheck?: () => void }) {
   return (
     <div className="auth-notice" role="alert">
-      <strong>Доступ к гаражу</strong>
+      <strong>{t("AccessRequiredNotice.garageAccess")}</strong>
       {canSubscribe
-        ? "Войдите по приглашению или оформите подписку через Tribute. После оплаты вступите в закрытый канал обновлений DADG Garage с этого аккаунта Telegram и проверьте доступ."
-        : "Вход по приглашению. Если подписка уже есть, вступите в закрытый канал DADG Garage по полученной ссылке и проверьте доступ с того же аккаунта Telegram."}
+        ? t("AccessRequiredNotice.signInWithAnInvitationOrSubscribeThrough")
+        : t("AccessRequiredNotice.signInWithAnInvitationIfYouAlready")}
       {canSubscribe && ` ${driveInPrice}`}
-      {canSubscribe && <SubscribeLink className="access-subscribe">Оформить подписку <Icon name="forward" size={16} /></SubscribeLink>}
-      {onCheck && <button type="button" className="auth-secondary-btn" onClick={onCheck}>Проверить доступ</button>}
+      {canSubscribe && <SubscribeLink className="access-subscribe">{t("AccessRequiredNotice.subscribe")} <Icon name="forward" size={16} /></SubscribeLink>}
+      {onCheck && <button type="button" className="auth-secondary-btn" onClick={onCheck}>{t("AccessRequiredNotice.checkAccess")}</button>}
     </div>
   );
 }
