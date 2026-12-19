@@ -1,6 +1,6 @@
 # Try Check-in locally
 
-Use Docker Compose v2.24 or newer with a local Docker engine. From the repository root, start the standalone demo.
+Use Docker Compose v2.24 or newer with a local Docker Engine 28 or newer. Earlier engines can expose localhost ports to other machines on the same network. From the repository root, start the standalone demo.
 
 ```sh
 docker compose -f compose.demo.yaml up --build --wait

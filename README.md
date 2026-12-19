@@ -21,7 +21,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 ## Демо без Telegram
 
-Из корня репозитория запустите `docker compose -f compose.demo.yaml up --build --wait`. В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**. Используйте только вымышленные данные. Команда `docker compose -f compose.demo.yaml down` удалит временный гараж.
+Для демо нужны Docker Engine 28+ и Compose 2.24+. Из корня репозитория запустите `docker compose -f compose.demo.yaml up --build --wait`. В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**. Используйте только вымышленные данные. Команда `docker compose -f compose.demo.yaml down` удалит временный гараж.
 
 ## Self-host и Managed Cloud
 

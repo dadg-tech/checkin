@@ -23,7 +23,7 @@ Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what e
 
 ## Try it without Telegram
 
-From the repository root run `docker compose -f compose.demo.yaml up --build --wait`. In a private browser window, open [the demo garage](http://127.0.0.1:18080) and select **Локальный вход (dev)**. Use fictional data only. Run `docker compose -f compose.demo.yaml down` to discard the temporary garage.
+Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker compose -f compose.demo.yaml up --build --wait`. In a private browser window, open [the demo garage](http://127.0.0.1:18080) and select **Локальный вход (dev)**. Use fictional data only. Run `docker compose -f compose.demo.yaml down` to discard the temporary garage.
 
 ## Prebuilt image
 
