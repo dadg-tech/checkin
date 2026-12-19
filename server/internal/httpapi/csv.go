@@ -65,17 +65,27 @@ func formatCSVComment(comment string) (string, string) {
 //go:embed checkin-expenses-example.csv
 var expensesCSVSample []byte
 
+// Request parameters only select a sample. All bytes come from the static
+// template and the same ISO code list used for validating ledger writes.
+var ledgerCSVSamples = func() map[string][]byte {
+	samples := make(map[string][]byte)
+	for _, code := range domain.LedgerCurrencies() {
+		samples[code] = []byte("date,category,amount_" + strings.ToLower(code) + ",liters,odometer_km,comment,is_full_tank,missed_previous\n2026-03-03,parking,12.50,,,,,\n2026-03-08,fuel,48.00,32,50000,,true,false\n")
+	}
+	return samples
+}()
+
 func expensesCSVExample(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="checkin-expenses-example.csv"`)
 	w.Header().Set("Cache-Control", "no-cache")
-	sample := expensesCSVSample
-	code := strings.ToUpper(r.URL.Query().Get("currency"))
-	if (domain.SupportedCurrency(code) && code != "RUB") || r.URL.Query().Get("lang") == "en" {
-		if !domain.SupportedCurrency(code) {
-			code = "RUB"
+	query := r.URL.Query()
+	sample := ledgerCSVSamples[strings.ToUpper(query.Get("currency"))]
+	if sample == nil || strings.EqualFold(query.Get("currency"), "RUB") {
+		sample = expensesCSVSample
+		if query.Get("lang") == "en" {
+			sample = ledgerCSVSamples["RUB"]
 		}
-		sample = []byte("date,category,amount_" + strings.ToLower(code) + ",liters,odometer_km,comment,is_full_tank,missed_previous\n2026-03-03,parking,12.50,,,,,\n2026-03-08,fuel,48.00,32,50000,,true,false\n")
 	}
 	_, _ = w.Write(sample)
 }

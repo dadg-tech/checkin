@@ -42,3 +42,26 @@ func TestCSVForeignPurchaseRoundTrip(t *testing.T) {
 		t.Fatalf("different currency classified as duplicate: %+v", changed)
 	}
 }
+
+func TestCSVExampleOnlyServesKnownSamples(t *testing.T) {
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	const path = "/api/v1/expenses/csv/example"
+	sample := func(query string) string {
+		t.Helper()
+		w := request(api, "GET", path+query, "", nil)
+		requireStatus(t, w, 200)
+		if w.Header().Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatal("missing content type protection")
+		}
+		return w.Body.String()
+	}
+	for _, code := range domain.LedgerCurrencies() {
+		key := strings.ToLower(code)
+		if !strings.HasPrefix(sample("?lang=en&currency="+key), "date,category,amount_"+key+",") {
+			t.Errorf("wrong header for %s", code)
+		}
+	}
+	if sample("?currency=unknown") != sample("") || sample("?lang=en&currency=usd%2Cextra") != sample("?lang=en&currency=RUB") {
+		t.Fatal("unexpected input changed the default sample")
+	}
+}

@@ -1,6 +1,9 @@
 package domain
 
-import "math/big"
+import (
+	"math/big"
+	"slices"
+)
 
 // All supported currencies have two minor digits. Omission means RUB for old clients.
 func LedgerCurrency(code string) string {
@@ -10,12 +13,13 @@ func LedgerCurrency(code string) string {
 	return code
 }
 
+// LedgerCurrencies returns a fresh list of supported two-decimal ISO codes.
+func LedgerCurrencies() []string {
+	return []string{"RUB", "USD", "EUR", "GBP", "CNY", "KZT", "BYN", "GEL", "AMD", "TRY", "AED", "CAD", "AUD", "CHF", "PLN", "UAH", "INR", "BRL", "MXN"}
+}
+
 func SupportedCurrency(code string) bool {
-	switch code {
-	case "RUB", "USD", "EUR", "GBP", "CNY", "KZT", "BYN", "GEL", "AMD", "TRY", "AED", "CAD", "AUD", "CHF", "PLN", "UAH", "INR", "BRL", "MXN":
-		return true
-	}
-	return false
+	return slices.Contains(LedgerCurrencies(), code)
 }
 
 type ExpenseExchange struct {
