@@ -23,3 +23,9 @@ For bank statements, use the separate statement importer. Expense exports omit g
 Open the app online before using it offline. A minimal garage and a queue for supported entries remain available when connectivity drops. Reconnect to sync, inspect failed entries and retry them. Full history, spreadsheet transfers and some attachments require a connection.
 
 A [personal calendar subscription](../shared/api-contract.md#personal-calendar-feed) can deliver alerts through a calendar app. Creating the feed requires a fresh login with Telegram or your personal key. Keep the subscription URL private. Your calendar client controls synchronization and alerts. Check-in includes reminder alarms seven days and one day before the event. There is no separate browser push service.
+
+## Ownership and predictions
+
+- Compare keeping your car with buying another. The [ownership calculator](ownership-comparison.md) breaks costs into depreciation, insurance, running expenses, loan interest and fees.
+- Review [service predictions and health scores](vehicle-health.md). Expand a task to inspect its mileage and service history. The forecast leaves the actual schedule unchanged.
+- Share an [annual report](annual-report.md) with identifying details omitted and spending hidden by default. Review unusual changes in fuel consumption against earlier full-tank intervals.

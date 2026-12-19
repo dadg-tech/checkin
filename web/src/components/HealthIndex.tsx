@@ -77,6 +77,12 @@ export function HealthIndex({
             <strong>{t("HealthIndex.serviceTasks")} {index.planned} &nbsp; {t("HealthIndex.openIssues")} {index.open}</strong>
             <p className="maintenance-meta">{t("HealthIndex.thisScoreIsBasedOnlyOnYourRecords")}</p>
           </div>
+          <div className="health-explanation">
+            <strong className="tnum">{t("HealthIndex.calculation")} · 100 − {index.total} {index.total > 100 ? "→" : "="} {index.score}</strong>
+            <span className="maintenance-meta">{index.factors.length
+              ? t("HealthIndex.eachRowShowsTheChangeIfYouResolve")
+              : t("HealthIndex.noOverdueOrUpcomingServicePenaltiesAndNo")}</span>
+          </div>
           {index.factors.map((factor) => {
             const issue = factor.kind === "issue";
             const record = issue ? factor.issue : factor.item;
@@ -88,6 +94,7 @@ export function HealthIndex({
                   <span className="maintenance-meta">{issue
                     ? t("HealthIndex.issueValuePriority", { value: SEVERITY_LABELS[factor.issue.severity] })
                     : factor.item.status === "overdue" ? t("HealthIndex.serviceOverdue") : t("HealthIndex.serviceDueSoon")}</span>
+                  <span className="maintenance-meta">{t("HealthIndex.ifResolved")} · {index.score + factor.gain}/100 (+{factor.gain})</span>
                 </span>
                 <strong className="tnum">−{factor.points}</strong>
                 <span className="chevron"><ChevronRightIcon /></span>

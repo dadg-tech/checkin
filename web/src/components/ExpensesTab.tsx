@@ -23,6 +23,7 @@ import {
   useSummaryQuery,
 } from "../lib/queries.ts";
 import { computePresetRanges, formatSignedPercent } from "../lib/stage4.ts";
+import { AnnualReport } from "./AnnualReport.tsx";
 import { buildWrapped, type WrappedCard } from "../lib/wrapped.ts";
 import { AccountingGapBanner } from "./AccountingGapBanner.tsx";
 import { ExpenseComparison } from "./ExpenseComparison.tsx";
@@ -458,6 +459,9 @@ export function ExpensesTab({
                 </div>
               ) : null}
             </dl>
+            {wrapped && period === "year" && (
+              <AnnualReport key={carId + "-" + month.slice(0, 4)} summary={periodSummary} currency={currency} />
+            )}
             {wrapped ? (
               <button
                 type="button"

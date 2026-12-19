@@ -1038,7 +1038,14 @@ export interface VehicleSubsystemSummary {
   unassignedCount: number;
 }
 
+export interface ServiceCompletion {
+  maintenanceItemId: number;
+  doneDate: string;
+  odometerKm: number | null;
+}
+
 export interface MaintenanceOverviewResponse {
+  serviceHistory?: ServiceCompletion[];
   odometerKm: number;
   odometerUpdatedAt: string | null;
   urgentCount: number;

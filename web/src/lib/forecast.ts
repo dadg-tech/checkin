@@ -13,7 +13,7 @@ function addDays(iso: string, days: number) {
 }
 
 // Match the maintenance API: highest reading on each of the two boundary days.
-function mileageRate(readings: OdometerReading[], today: string) {
+export function mileageRate(readings: OdometerReading[], today: string) {
   const cutoff = addDays(today, -90);
   let first: OdometerReading | undefined;
   let last: OdometerReading | undefined;

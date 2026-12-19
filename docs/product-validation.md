@@ -25,3 +25,7 @@ The baseline used “Edit car” for initial setup and left ownership shortcuts 
 ## What would keep a driver for three years?
 
 Thirty-six monthly parking entries dated 2023–2025 survived an app container replacement with its original volume. This checks persistence only. Test whether drivers return for the next fill-up, service reminder, annual review and eventual sale. Use opt-in feedback and distinguish later manual entries from a single bulk import. Preserve the ability to export and recover data regardless of how often the driver signs in.
+
+## What changed in v0.5.0?
+
+Mobile and desktop browser tests recorded three linked services, checked the forecast and score explanation, then verified the scheduled mileage stayed unchanged. Separate tests covered the annual report preview, sharing with spending hidden, and a fuel history with partial and missed fills. A synthetic service history with 98 unrelated journal entries retained the older linked completion. These checks exercise the workflows. They cannot establish whether a forecast is accurate for a particular vehicle or whether drivers return next year.

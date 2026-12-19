@@ -15,6 +15,7 @@ import {
   TCO_HORIZON_YEARS,
   type TcoHorizonYears,
 } from "../lib/tco-simulator.ts";
+import { OwnershipComparison } from "./OwnershipComparison.tsx";
 import "./TcoSimulatorPanel.css";
 
 export interface TcoSimulatorPanelProps {
@@ -169,6 +170,8 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
             )}
             {result.annualTaxKopecks > 0 && <> {t("TcoSimulatorPanel.taxIncluded")}</>}
           </p>
+
+          <OwnershipComparison projection={result} />
 
           <details className="expenses-meta tco-simulator-more">
             <summary>{t("TcoSimulatorPanel.howWeCalculateTheForecast")}</summary>

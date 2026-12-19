@@ -6,7 +6,8 @@ import { CategoryIcon } from "./Icons.tsx";
 import { FuelStationsPanel } from "./FuelStationsPanel.tsx";
 import { formatDateRangeRu, formatDateRu, formatFullDateRu, formatMonthRu } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { formatEconomy, volumeUnit, formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
+import { fuelAlerts } from "../lib/fuel-alerts.ts";
+import { formatConsumption, formatEconomy, volumeUnit, formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
 import { useFuelHistoryQuery } from "../lib/queries.ts";
 
 interface Point {
@@ -137,6 +138,7 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
   const heading = useRef<HTMLHeadingElement>(null);
   const { canChangeRecord } = useGarageAccess();
   const year = Number(month.slice(0, 4));
+  const alerts = fuelAlerts(history.data?.consumption ?? []);
   const completion = history.data?.completion;
   const advice = history.data?.guidance && guidance[history.data.guidance];
   return (
@@ -154,6 +156,21 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
             empty={advice ? "" : t("FuelTrend.recordTheOdometerAtTwoFullTanksAnd")}
             year={year}
           >
+            {alerts.length > 0 && (
+              <details className="fuel-trend-details">
+                <summary>{t("FuelTrend.unusualFuelConsumption")} · {alerts.length}</summary>
+                <p className="expenses-meta">{t("FuelTrend.fuelUsedPerDistanceChangedByMoreThan")}</p>
+                <ul className="expenses-list tnum">
+                  {alerts.toReversed().map(({ interval, reference, changePercent, sampleSize }) => (
+                    <li key={interval.expenseId}>
+                      <strong>{formatDateRangeRu(interval.startDate ?? interval.date, interval.date, year)} · {changePercent > 0 ? "+" : "−"}{Math.abs(changePercent)}%</strong>
+                      <span>{formatConsumption(interval.litersPer100Km)} · {t("FuelTrend.typical")} {formatConsumption(reference)} ({t("FuelTrend.intervals")} · {sampleSize})</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="expenses-meta">{t("FuelTrend.checkFuelVolumesMileageAndMissingFillsCold")}</p>
+              </details>
+            )}
             {advice && <p className="expenses-status">{advice}</p>}
             {completion && canChangeRecord(completion.createdBy) && (
               <div className="fuel-completion">

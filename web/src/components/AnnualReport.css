@@ -1,0 +1,36 @@
+.annual-report {
+  margin-block: var(--space-3);
+  color: var(--label);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.annual-report summary {
+  padding-block: var(--space-3);
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+.annual-report label,
+.annual-report-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+}
+
+.annual-report-actions {
+  flex-wrap: wrap;
+}
+
+.annual-report-preview {
+  margin-block: var(--space-2);
+  padding: var(--space-3);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--control-radius);
+  font-size: var(--text-row);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  user-select: text;
+}

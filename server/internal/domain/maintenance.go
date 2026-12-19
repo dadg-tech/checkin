@@ -64,7 +64,14 @@ type MaintenanceItem struct {
 	UpdatedAt             string            `json:"updatedAt"`
 }
 
+type ServiceCompletion struct {
+	MaintenanceItemID int64  `json:"maintenanceItemId"`
+	DoneDate          string `json:"doneDate"`
+	OdometerKm        *int64 `json:"odometerKm"`
+}
+
 type MaintenanceOverview struct {
+	ServiceHistory    []ServiceCompletion      `json:"serviceHistory"`
 	OdometerKm        int64                    `json:"odometerKm"`
 	OdometerUpdatedAt *string                  `json:"odometerUpdatedAt"`
 	UrgentCount       int                      `json:"urgentCount"`

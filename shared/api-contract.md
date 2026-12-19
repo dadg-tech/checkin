@@ -327,7 +327,7 @@ Timestamps are UTC RFC3339. The trimmed note and zone are limited to 120 and 32 
 
 ## Maintenance, inspections, symptoms, issues, and service book
 
-- `GET /api/v1/cars/{carId}/maintenance`: `200` `MaintenanceOverviewResponse` (sorted `overdue`, `due_soon`, `ok`; `estimatedDueDate` uses 90-day odometer rate, informational only; includes compact `subsystems` `VehicleSubsystemSummary` across all 8 `ServiceZone` values with distinct `no_data` vs `ok`/`soon`/`urgent` status and `unassignedCount` for «Без узла»).
+- `GET /api/v1/cars/{carId}/maintenance`: `200` `MaintenanceOverviewResponse` (sorted `overdue`, `due_soon`, `ok`; `estimatedDueDate` uses 90-day odometer rate, informational only; includes compact `subsystems` `VehicleSubsystemSummary` across all 8 `ServiceZone` values with distinct `no_data` vs `ok`/`soon`/`urgent` status and `unassignedCount` for «Без узла»). Includes `serviceHistory` (`ServiceCompletion[]`) from linked service logs on the same car, with up to seven distinct non-future completion dates per service task, newest first within each task. Each date uses the maximum recorded odometer reading or `null` when no reading exists. This history is independent of the service-log feed limit.
 - `POST /api/v1/cars/{carId}/maintenance`: `CreateMaintenanceItemRequest` (at least one of `dueDate`, `dueOdometerKm`, `intervalMonths` `1..120`, `intervalKm` `100..500000`; optional `zones` for non-document items). Returns `201` `MaintenanceItem`.
 - `PATCH /api/v1/cars/{carId}/maintenance/{id}`: `UpdateMaintenanceItemRequest` (at least one schedule target must remain). Returns `200` `MaintenanceItem`.
 - `DELETE /api/v1/cars/{carId}/maintenance/{id}`: `204` (nulls `maintenanceItemId` on logs/issues).

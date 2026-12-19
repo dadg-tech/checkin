@@ -321,3 +321,70 @@ func TestServiceBook(t *testing.T) {
 		assertExactKeys(t, rawAtts[0].(map[string]any), "id", "originalName")
 	})
 }
+
+func TestMaintenanceServiceHistory(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := devLogin(t, api)
+	const car = "/api/v1/cars/1"
+	createTask := func(carPath string, cookie *http.Cookie, kind string) domain.MaintenanceItem {
+		body := fmt.Sprintf(`{"kind":%q,"title":"Scheduled work","dueDate":"2025-06-01"}`, kind)
+		return response[domain.MaintenanceItem](t, request(api, "POST", carPath+"/maintenance", body, cookie), http.StatusCreated)
+	}
+	logWork := func(carPath string, cookie *http.Cookie, fields string) domain.ServiceLog {
+		body := `{"title":"Completed work",` + fields + `}`
+		return response[store.ServiceLogResult](t, request(api, "POST", carPath+"/service-logs", body, cookie), http.StatusCreated).Log
+	}
+	target := createTask(car, owner, "service")
+	oldest := logWork(car, owner, fmt.Sprintf(`"kind":"service","doneDate":"2025-01-01","maintenanceItemId":%d`, target.ID))
+	for _, day := range []string{"2025-02-01", "2025-03-01"} {
+		logWork(car, owner, fmt.Sprintf(`"kind":"service","doneDate":%q,"maintenanceItemId":%d`, day, target.ID))
+	}
+	for range 98 {
+		logWork(car, owner, `"kind":"service","doneDate":"2025-04-01"`)
+	}
+	feed := response[itemsResponse[domain.ServiceLog]](t, request(api, "GET", car+"/service-logs", "", owner), http.StatusOK)
+	if len(feed.Items) != 100 || slices.ContainsFunc(feed.Items, func(log domain.ServiceLog) bool { return log.ID == oldest.ID }) {
+		t.Fatal("expected the oldest linked completion to be outside the 100-record feed")
+	}
+
+	otherTask := createTask(car, owner, "service")
+	for day := 1; day <= 8; day++ {
+		logWork(car, owner, fmt.Sprintf(`"kind":"service","doneDate":"2024-12-%02d","maintenanceItemId":%d`, day, otherTask.ID))
+	}
+	for _, km := range []int{200, 100} {
+		logWork(car, owner, fmt.Sprintf(`"kind":"service","doneDate":"2024-12-08","maintenanceItemId":%d,"odometerKm":%d`, otherTask.ID, km))
+	}
+	logWork(car, owner, fmt.Sprintf(`"kind":"repair","doneDate":"2024-12-09","maintenanceItemId":%d`, otherTask.ID))
+	future := domain.AddCalendarDays(domain.Today(), 2)
+	logWork(car, owner, fmt.Sprintf(`"kind":"service","doneDate":%q,"maintenanceItemId":%d`, future, otherTask.ID))
+
+	stranger := loginAs(t, api, ownerID+1)
+	requireStatus(t, request(api, "GET", car+"/maintenance", "", stranger), http.StatusNotFound)
+	otherCar := fmt.Sprintf("/api/v1/cars/%d", listCars(t, api, stranger)[0].ID)
+	otherCarTask := createTask(otherCar, stranger, "service")
+	logWork(otherCar, stranger, fmt.Sprintf(`"kind":"service","doneDate":"2025-04-01","maintenanceItemId":%d`, otherCarTask.ID))
+	requireStatus(t, request(api, "POST", otherCar+"/service-logs",
+		fmt.Sprintf(`{"title":"Wrong car","kind":"service","maintenanceItemId":%d}`, target.ID), stranger), http.StatusBadRequest)
+
+	overview := response[domain.MaintenanceOverview](t, request(api, "GET", car+"/maintenance", "", owner), http.StatusOK)
+	datesByTask := make(map[int64][]string)
+	for _, completion := range overview.ServiceHistory {
+		datesByTask[completion.MaintenanceItemID] = append(datesByTask[completion.MaintenanceItemID], completion.DoneDate)
+		if completion.MaintenanceItemID == otherTask.ID && completion.DoneDate == "2024-12-08" &&
+			(completion.OdometerKm == nil || *completion.OdometerKm != 200) {
+			t.Fatalf("daily odometer maximum missing: %+v", completion)
+		}
+	}
+	if len(datesByTask) != 2 {
+		t.Fatalf("unexpected tasks in history: %v", datesByTask)
+	}
+	if got := datesByTask[target.ID]; !slices.Equal(got, []string{"2025-03-01", "2025-02-01", "2025-01-01"}) {
+		t.Fatalf("target history = %v, want all three dates", got)
+	}
+	if got := datesByTask[otherTask.ID]; !slices.Equal(got, []string{
+		"2024-12-08", "2024-12-07", "2024-12-06", "2024-12-05", "2024-12-04", "2024-12-03", "2024-12-02",
+	}) {
+		t.Fatalf("other task history = %v, want newest seven distinct service dates", got)
+	}
+}
