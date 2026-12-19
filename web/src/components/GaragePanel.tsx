@@ -89,7 +89,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
           <button
             type="button"
             className="garage-car-action"
-            aria-label={`${action} «${car.name}»`}
+            aria-label={`${action} «${label}»`}
             disabled={busy || readOnly || (archived && atLimit)}
             onClick={() => void handleArchive(car)}
           >
