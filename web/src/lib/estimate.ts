@@ -1,7 +1,7 @@
 import { t } from "./i18n.ts";
 import type { BmwClubReport, InstalledPart, ServiceLog, Warranty } from "@shared/types";
 import { daysBetweenIsoDates, formatDateRu } from "./date.ts";
-import { formatOdometerKm, formatWrappableKopecks as money, parseRublesToKopecks } from "./money.ts";
+import { currentCurrency, formatOdometerKm, formatWrappableKopecks as money, parseRublesToKopecks } from "./money.ts";
 import { matchOperation, suggestOperation } from "./operations.ts";
 import { estimateMarkupFlags, type EstimateMarkupFlag } from "./estimate-markup.ts";
 import { skuKey } from "./parts.ts";
@@ -174,10 +174,14 @@ function normalizeLabel(name: string) {
 
 export function checkEstimate(
   text: string, logs: readonly Work[], warranties: readonly Warranty[], today: string,
-  parts: readonly Part[] = [],
+  parts: readonly Part[] = [], ledger = currentCurrency(),
 ): EstimateReview {
   const result: EstimateReview = { rows: [], totalKopecks: 0, quotedKopecks: null, skipped: [] };
   if (text.length > estimateTextLimit) return { ...result, warning: t("estimate.pasteUpTo20000CharactersAtA") };
+  // The document parser recognizes ruble amounts. Never apply an unrelated ledger label.
+  if (ledger !== "RUB" && /₽|(?:^|[^a-zа-яё])(?:руб(?:ль|ля|лей)?|rub|rou?bles?)(?![a-zа-яё])/iu.test(text)) {
+    return { ...result, warning: t("estimate.thisEstimateUsesRUBEnterConvertedPricesIn") };
+  }
   const lastWork = new Map<string, Work>();
   for (const work of logs) {
     if (work.kind === "document" || work.doneDate > today) continue;

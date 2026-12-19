@@ -1,4 +1,5 @@
 import { t } from "./i18n.ts";
+import { regional } from "./regional.ts";
 import { convertedMinor } from "./exchange.ts";
 import type {
   CreateExpenseRequest,
@@ -106,18 +107,18 @@ export function validateExpenseDraft(draft: ExpenseDraft, ledgerCurrency?: strin
         return { ok: false, error: draft.gallons ? t("draft.enterAPositivePricePerGallonWithUp") : t("draft.enterAPositivePricePerLiterWithUp"), field: "fuelPrice" };
       }
       if (parseLiters(draft.litersInput) === null) {
-        return { ok: false, error: "Укажите объём заправки для расчёта суммы", field: "liters" };
+        return { ok: false, error: t("draft.enterTheFuelVolumeToCalculateTheTotal"), field: "liters" };
       }
-      return { ok: false, error: "Расчётная сумма должна быть от 0,01 до 100 000 000 ₽", field: "amount" };
+      return { ok: false, error: t("draft.theCalculatedAmountMustBeBetween001", { value: ledgerCurrency ?? "RUB" }), field: "amount" };
     }
-    return { ok: false, error: "Укажите сумму больше нуля", field: "amount" };
+    return { ok: false, error: t("draft.enterAnAmountGreaterThanZero"), field: "amount" };
   }
 
   if (draft.exchange && (draft.exchange.currency === ledgerCurrency || convertedMinor(draft.exchange) !== amountKopecks)) {
-    return { ok: false, error: "Проверьте курс валюты", field: "amount" };
+    return { ok: false, error: t("draft.checkTheExchangeRate"), field: "amount" };
   }
   if (!isValidIsoDate(draft.date)) {
-    return { ok: false, error: "Проверьте дату записи", field: "date" };
+    return { ok: false, error: t("draft.checkTheEntryDate"), field: "date" };
   }
 
   let liters: number | null = null;
@@ -132,13 +133,13 @@ export function validateExpenseDraft(draft: ExpenseDraft, ledgerCurrency?: strin
   if (draft.odometerInput.trim() !== "") {
     odometerKm = parseOdometerKm(draft.odometerInput);
     if (odometerKm === null) {
-      return { ok: false, error: "Проверьте пробег в километрах", field: "odometer" };
+      return { ok: false, error: regional.distance === "mi" ? t("draft.checkTheOdometerReadingInMiles") : t("draft.checkTheOdometerReadingInKilometers"), field: "odometer" };
     }
   }
 
   const comment = draft.comment.trim();
   if (comment.length > 500) {
-    return { ok: false, error: "Заметка не должна превышать 500 символов", field: "comment" };
+    return { ok: false, error: t("draft.keepTheNoteWithin500Characters"), field: "comment" };
   }
 
   const updatePayload = {

@@ -99,7 +99,8 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
   const unavailable = [
     book.isError && t("Estimate.serviceHistory"), warranties.isError && t("Estimate.warranties"), parts.isError && t("Estimate.partNumbers"),
   ].filter(Boolean).join(", ");
-  const review = checked ? checkEstimate(reviewedText, book.data?.works ?? [], warranties.data?.items ?? [], today, parts.data?.items) : null;
+  const unknownCurrency = Boolean(aiItems) && currency !== "RUB";
+  const review = checked && !unknownCurrency ? checkEstimate(reviewedText, book.data?.works ?? [], warranties.data?.items ?? [], today, parts.data?.items, currency) : null;
   for (const row of review?.rows ?? []) row.withMaterials ??= materials[priceKey(row)];
 
   useEffect(() => () => upload.current?.abort(), []);
@@ -331,6 +332,7 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
       {!readOnly && !editor && auditStatus.data?.estimateAuditAvailable && text.trim() && (
         <EstimateAuditPanel key={JSON.stringify([carId, text])} text={text.trim()} provider={auditStatus.data.provider} />
       )}
+      {unknownCurrency && <p role="alert">{t("Estimate.checkTheDocumentCurrencyAndEnterTheAmounts")}</p>}
       {review && (
         <>
           {pending && <p role="status">{t("Estimate.loadingCarHistory")}</p>}
@@ -550,7 +552,8 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children 
   const byLine = new Map(review.rows.map(row => [row.line, row]));
   const diff = review.quotedKopecks == null ? null : review.quotedKopecks - review.totalKopecks;
   const { editor } = useGarageAccess();
-  const compare = useModuleFeatures().bmwClub && !editor && review.rows.some(row => suggestOperation(row.name));
+  const { currency } = useCarScope();
+  const compare = useModuleFeatures().bmwClub && currency === "RUB" && !editor && review.rows.some(row => suggestOperation(row.name));
   const club = useBmwClubQuery(compare);
   const report = compare && club.isSuccess && club.data.variant ? club.data : undefined;
   return (

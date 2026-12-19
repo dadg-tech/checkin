@@ -1,5 +1,5 @@
-import { regional, type RegionalPreferences, kmPerMile, litersPerUnit } from "./regional.ts";
-import { t } from "./i18n.ts";
+import { readingFormat, regional, type RegionalPreferences, kmPerMile, litersPerUnit } from "./regional.ts";
+import { locale, t } from "./i18n.ts";
 import { parseLitersToMilliLiters, parseRublesToKopecks } from "./money.ts";
 
 export interface TripInputs {
@@ -10,12 +10,14 @@ export interface TripInputs {
   people: string;
 }
 
-export function tripBudget(input: TripInputs, units: Pick<RegionalPreferences, "distance" | "economy" | "volume"> = regional) {
-  const distance = input.distance.replace(/\s/g, "").match(/^(\d{1,7})(?:[.,](\d{1,3}))?$/);
+export function tripBudget(input: TripInputs, units: Pick<RegionalPreferences, "distance" | "economy" | "volume"> = regional, region = locale) {
+  const { normalize } = readingFormat(region);
+  const decimal = (value: string) => normalize(value, "l");
+  const distance = decimal(input.distance).match(/^(\d{1,7})(?:[.,](\d{1,3}))?$/);
   const meters = distance ? Number(distance[1]) * 1000 + Number((distance[2] ?? "").padEnd(3, "0")) : 0;
-  const rate = parseLitersToMilliLiters(input.consumption);
-  const price = parseRublesToKopecks(input.price);
-  const extras = input.extras.trim();
+  const rate = parseLitersToMilliLiters(decimal(input.consumption));
+  const price = parseRublesToKopecks(decimal(input.price));
+  const extras = decimal(input.extras);
   const extraCost = !extras || /^0+([.,]0{1,2})?$/.test(extras) ? 0 : parseRublesToKopecks(extras);
   const people = input.people.trim() || "1";
 

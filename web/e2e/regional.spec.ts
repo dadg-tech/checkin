@@ -25,6 +25,7 @@ test("miles and US gallons persist on the device and save metric fuel records", 
   await mileage.pressSequentially("1,23");
   await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(mileage).toHaveAttribute("aria-invalid", "true");
+  await expect(form.getByText("Check the odometer reading in miles", { exact: true })).toBeVisible();
   await mileage.press("End");
   await mileage.pressSequentially("4");
   await expect(mileage).toHaveValue("1,234");

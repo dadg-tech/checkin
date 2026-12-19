@@ -237,3 +237,12 @@ test("ориентиры клуба подбираются отдельно дл
   assert.doesNotMatch(mechanicQuestions(quote, { ...report, prices: [local] }).join(" "), /дополнительные/);
   assert.doesNotMatch(mechanicQuestions(checkEstimate("Замена масла 2600", [], [], today), report).join(" "), /дополнительные/);
 });
+
+test("an explicitly RUB quote cannot be displayed as a foreign ledger amount", () => {
+  for (const suffix of ["₽", "руб.", "RUB", "рублей"]) {
+    const review = checkEstimate("Замена масла — 2000 " + suffix, [], [], today, [], "EUR");
+    assert.ok(review.warning);
+    assert.equal(review.rows.length, 0);
+    assert.equal(review.totalKopecks, 0);
+  }
+});
