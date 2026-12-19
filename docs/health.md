@@ -15,6 +15,31 @@ The first command validates the configuration and shows the expected volume befo
 
 Use a full `.tar.gz.age` backup and its matching age identity file. Do not send a key to a web page. The verifier requires the current account deletion registry on the live volume so deleted accounts stay deleted. If the registry is missing, recover it from a trusted current copy. Only initialize a registry for a new installation with no previous deletions.
 
+On a **new garage only**, if the dashboard reports an absent registry, initialize it once using the same image and data volume. Stop writes before initialization. Never create an empty registry to replace a lost one.
+
+```sh
+(
+  set -e
+  app=$(docker compose ps -q app)
+  image=$(docker inspect --format '{{.Image}}' "$app")
+  docker compose stop app
+  trap 'docker compose start app' EXIT
+  docker run --rm --network none --volumes-from "$app" "$image" account-deletion init
+)
+```
+
+To create a full backup, put a post-quantum age **public recipient** in `CHECKIN_BACKUP_RECIPIENTS` in your shell. Keep the identity file outside the repository. Use a private destination on the host and a new filename for each backup.
+
+```sh
+(
+  set -euC
+  umask 077
+  docker compose exec -T -e CHECKIN_BACKUP_RECIPIENTS="${CHECKIN_BACKUP_RECIPIENTS:?}" app checkin backup - > /secure/garage.tar.gz.age
+)
+```
+
+Check the archive after the command succeeds. A failed export may leave a partial file.
+
 ```sh
 ./scripts/health.sh /secure/garage.tar.gz.age
 ./scripts/health.sh /secure/garage.tar.gz.age /secure/identity
