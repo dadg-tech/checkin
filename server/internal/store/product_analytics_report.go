@@ -76,6 +76,12 @@ type ProductAnalyticsCohort struct {
 	D30   *float64 `json:"d30"`
 }
 
+type ProductAnalyticsEarlyActivation struct {
+	EligibleUsers  int      `json:"eligibleUsers"`
+	ActivatedUsers int      `json:"activatedUsers"`
+	Rate           *float64 `json:"rate"`
+}
+
 type ProductAnalyticsChannelActivation struct {
 	Key            string   `json:"key"`
 	Label          string   `json:"label"`
@@ -106,6 +112,7 @@ type ProductAnalyticsResponse struct {
 	InterfaceTour     ProductAnalyticsTourStats           `json:"interfaceTour"`
 	Retention         []ProductAnalyticsRetention         `json:"retention"`
 	Cohorts           []ProductAnalyticsCohort            `json:"cohorts"`
+	EarlyActivation   ProductAnalyticsEarlyActivation     `json:"activationWithinFiveMinutes"`
 	UsefulRetention   []ProductAnalyticsRetention         `json:"usefulRetention"`
 	ChannelActivation []ProductAnalyticsChannelActivation `json:"channelActivation"`
 	AIModels          []domain.AIModelMetricRow           `json:"aiModels,omitempty"`
@@ -151,7 +158,6 @@ func (s *Store) ProductAnalytics(ctx context.Context, filters ProductAnalyticsFi
 		Daily: []ProductAnalyticsDay{}, Funnel: []ProductAnalyticsFunnelStep{},
 		OnboardingFunnel: []ProductAnalyticsOnboardingStep{}, AhaPaths: []ProductAnalyticsAhaPath{},
 		Retention: []ProductAnalyticsRetention{}, Cohorts: []ProductAnalyticsCohort{},
-		UsefulRetention:   []ProductAnalyticsRetention{{Day: 7}, {Day: 30}},
 		ChannelActivation: defaultChannelActivation(),
 	}
 	from, err := time.Parse(time.DateOnly, filters.From)
@@ -211,6 +217,9 @@ func (s *Store) ProductAnalytics(ctx context.Context, filters ProductAnalyticsFi
 	if err != nil {
 		return result, err
 	}
+	if result.EarlyActivation, err = analyticsEarlyActivation(ctx, tx, currentArgs, result.CoverageStartedAt); err != nil {
+		return result, err
+	}
 	if result.UsefulRetention, err = analyticsUsefulRetention(ctx, tx, currentArgs, today); err != nil {
 		return result, err
 	}
@@ -234,12 +243,31 @@ func defaultChannelActivation() []ProductAnalyticsChannelActivation {
 	}
 }
 
+// Registrations define the cohort. Allow the full five minutes even when
+// registration is just before midnight on the final day of the report.
+func analyticsEarlyActivation(ctx context.Context, tx *sql.Tx, baseArgs []any, coverage string) (ProductAnalyticsEarlyActivation, error) {
+	var result ProductAnalyticsEarlyActivation
+	args := append(append([]any{}, baseArgs...), coverage)
+	err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	SELECT COUNT(*), COUNT(*) FILTER (WHERE EXISTS (
+		SELECT 1 FROM product_analytics_events e
+		WHERE e.user_id = u.id AND e.kind = 'useful'
+		  AND (?3 = 'all' OR e.source = ?3)
+		  AND julianday(e.occurred_at) BETWEEN julianday(u.created_at) AND julianday(u.created_at, '+5 minutes')
+	))
+	FROM audience u
+	WHERE u.registered_day >= ?1 AND julianday(u.created_at) >= julianday(?6)
+	  AND julianday(u.created_at, '+5 minutes') <= julianday(?5)`, args...).Scan(&result.EligibleUsers, &result.ActivatedUsers)
+	result.Rate = analyticsPercent(result.ActivatedUsers, result.EligibleUsers)
+	return result, err
+}
+
 // analyticsUsefulRetention is rolling, not exact-day. The anchor is the first
 // useful action inside the selected period. A return is another useful action
 // on a later UTC day within N days. Session opens do not count. The window
 // counts only after its last day has ended.
 func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, today string) ([]ProductAnalyticsRetention, error) {
-	retention := []ProductAnalyticsRetention{{Day: 7}, {Day: 30}}
+	var retention []ProductAnalyticsRetention
 	args := append(append([]any{}, baseArgs...), today)
 	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
 	useful_days AS (
@@ -255,7 +283,7 @@ func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, t
 	    FROM useful_days
 	    WHERE event_day >= ?1 AND event_day < ?2
 	    GROUP BY user_id
-	), horizons(day) AS (VALUES (7), (30))
+	), horizons(day) AS (VALUES (7), (14), (30), (90))
 	SELECT h.day,
 	       COUNT(*) FILTER (WHERE date(a.anchor_day, '+' || h.day || ' days') < ?6),
 	       COUNT(*) FILTER (WHERE date(a.anchor_day, '+' || h.day || ' days') < ?6 AND EXISTS (
@@ -264,7 +292,7 @@ func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, t
 	             AND d.event_day > a.anchor_day
 	             AND d.event_day <= date(a.anchor_day, '+' || h.day || ' days')
 	       ))
-	FROM anchors a CROSS JOIN horizons h
+	FROM horizons h LEFT JOIN anchors a ON TRUE
 	GROUP BY h.day ORDER BY h.day`, args...)
 	if err != nil {
 		return nil, err
@@ -275,13 +303,9 @@ func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, t
 		if err := rows.Scan(&day, &eligible, &returned); err != nil {
 			return nil, err
 		}
-		index := 0
-		if day == 30 {
-			index = 1
-		}
-		retention[index].EligibleUsers = eligible
-		retention[index].ReturnedUsers = returned
-		retention[index].Rate = analyticsPercent(returned, eligible)
+		retention = append(retention, ProductAnalyticsRetention{
+			Day: day, EligibleUsers: eligible, ReturnedUsers: returned, Rate: analyticsPercent(returned, eligible),
+		})
 	}
 	return retention, rows.Err()
 }

@@ -78,7 +78,7 @@ function MonthCalendar({
                 key={index}
                 type="button"
                 ref={value === month ? selected : undefined}
-                aria-label={hasExpenses ? `${label}, есть расходы` : label}
+                aria-label={hasExpenses ? `${label}, ${t("есть расходы", "has expenses")}` : label}
                 aria-current={value === current ? "date" : undefined}
                 aria-pressed={value === month}
                 data-has-expenses={hasExpenses || undefined}

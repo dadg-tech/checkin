@@ -372,3 +372,25 @@ test("кнопка «Назад» в Telegram закрывает настрой�
   await expect(setup).toBeHidden();
   await expect(page.getByRole("button", { name: /Настроить машину/ })).toBeVisible();
 });
+
+test("first expense without documents or mileage is visible on mobile and survives reload", { tag: "@smoke" }, async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  const setup = await startSetup(page, 804017);
+  const name = setup.getByLabel("Марка и модель");
+  await expect(name).toBeInViewport({ ratio: 1 });
+  await name.fill("Kia Rio");
+  await setup.getByRole("button", { name: "Сохранить и продолжить" }).click();
+  const manual = setup.getByRole("button", { name: /Ввести расход вручную/ });
+  await expect(manual).toBeInViewport({ ratio: 1 });
+  await manual.click();
+  const expense = page.getByRole("dialog", { name: "Новый расход" });
+  await expense.getByRole("button", { name: "Мойка" }).click();
+  await expense.getByLabel(/Сумма в рублях/).fill("855,75");
+  await expense.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(expense).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText("855,75");
+  const { path } = await getActiveCar(page.request);
+  const records = await page.request.get(path + "/expenses?month=2026-12");
+  expect((await records.json()).items).toMatchObject([{ amountKopecks: 85575 }]);
+});

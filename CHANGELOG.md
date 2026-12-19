@@ -2,6 +2,16 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.3.0
+
+- Start with a car name and a manual expense. Mileage and document scans are optional.
+- Protect unsent writes from stale retries and warn before signing out with pending or failed entries.
+- Show five-minute activation and 14- and 90-day useful returns in local admin analytics.
+- Use English calendar controls, error messages and month labels.
+- Validate sign-in configuration before startup. [Check service health and rehearse encrypted recovery](docs/health.md) without replacing live data.
+
+The installer now requires jq. Keep your original Compose project, credentials and volume. Sync pending entries before upgrading. [Audit findings and verification](docs/audit-0.3.md).
+
 ## 0.2.0
 
 - [Install with a wizard](docs/self-host.md) and optionally use a single-user access key without Telegram. Existing Telegram installations keep their login settings. A key creates a separate garage.

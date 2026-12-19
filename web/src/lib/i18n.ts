@@ -12,6 +12,8 @@ export function readLanguage(read: () => string | null): Language {
 // A full navigation keeps module-level option lists and lazy screens in sync.
 export const language = readLanguage(() => localStorage.getItem(key));
 
+export const locale = language === "en" ? "en-GB" : "ru-RU";
+
 export function t(ru: string, en: string): string {
   return language === "en" ? en : ru;
 }

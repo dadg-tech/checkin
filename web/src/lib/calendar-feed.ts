@@ -1,11 +1,12 @@
+import { t } from "./i18n.ts";
 import type { CalendarFeedFilters, CalendarFeedResponse } from "@shared/types";
 
 export const CALENDAR_FEED_CATEGORIES = [
-  { key: "includeMaintenance", label: "ТО и напоминания" },
-  { key: "includeInsurance", label: "Страховки и документы" },
-  { key: "includeWarranties", label: "Гарантии" },
-  { key: "includeTires", label: "Сезонная переобувка" },
-  { key: "includeTax", label: "Транспортный налог (1 декабря)" },
+  { key: "includeMaintenance", label: t("ТО и напоминания", "Maintenance and reminders") },
+  { key: "includeInsurance", label: t("Страховки и документы", "Insurance and documents") },
+  { key: "includeWarranties", label: t("Гарантии", "Warranties") },
+  { key: "includeTires", label: t("Сезонная переобувка", "Seasonal tire changes") },
+  { key: "includeTax", label: t("Транспортный налог (1 декабря)", "Vehicle tax (1 December)") },
 ] as const satisfies readonly { key: keyof CalendarFeedFilters; label: string }[];
 
 export const DEFAULT_CALENDAR_FEED_FILTERS: CalendarFeedFilters = {

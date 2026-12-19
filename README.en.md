@@ -20,6 +20,8 @@ Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what e
 
 From a release checkout, run `./scripts/install.sh`. The [setup wizard](docs/self-host.md) offers a [personal key](docs/auth.md) for a single user or Telegram for multiple users. For Raspberry Pi, use a 64-bit OS. See the [product guide](docs/product.md) for spreadsheets, exchange rates, offline entries and calendar alerts.
 
+Install Docker Engine 28+, Compose 2.24+, Bash, jq and OpenSSL. Once configured, run `./scripts/install.sh --check` before upgrading. Use `./scripts/health.sh` to [check the running garage and verify a backup](docs/health.md).
+
 ## What you can do
 
 - Log fuel, receipts, mileage and repairs. Review running costs over time.
@@ -33,7 +35,7 @@ Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker co
 
 ## Prebuilt image
 
-The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.2.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.2.0`. Run `docker compose up --wait` and configure a personal key or Telegram.
+The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.3.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.3.0`. Run `docker compose up --wait` and configure a personal key or Telegram.
 
 ## Run from source
 

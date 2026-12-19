@@ -236,30 +236,9 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
           }}
         >
           <h3 ref={heading} tabIndex={-1}>{t("Какая у вас машина?", "What car do you drive?")}</h3>
-          <p>{t("Укажите название и пробег — план ТО, VIN и шины можно добавить позже прямо в разделах.", "Enter the name and mileage. Add service details, VIN and tires later.")}</p>
+          <p>{t("Достаточно названия машины. Пробег и другие данные можно добавить позже.", "Only the car name is required. You can add mileage and other details later.")}</p>
 
           <fieldset disabled={busy}>
-            <div className="setup-sts-card">
-              <div className="setup-sts-head">
-                <Icon name="camera" size={18} />
-                <strong>{t("Быстрое заполнение по СТС", "Fill from registration certificate")}</strong>
-              </div>
-              <StsScan
-                value={draft}
-                disabled={busy}
-                onApply={({ name, vin, plate }) => {
-                  trackOnboardingEvent({ step: "car_profile", outcome: "sts_scanned", detail: "sts" });
-                  setError(undefined);
-                  setDraft((prev) => ({
-                    ...prev,
-                    name: name || prev.name,
-                    vin: vin ? vin : prev.vin,
-                    plate: plate ? plate : prev.plate,
-                  }));
-                }}
-              />
-            </div>
-
             <div className="setup-field">
               <label htmlFor="setup-name">{t("Марка и модель", "Make and model")}</label>
               <input
@@ -300,6 +279,27 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
                   {error.message}
                 </span>
               )}
+            </div>
+
+            <div className="setup-sts-card">
+              <div className="setup-sts-head">
+                <Icon name="camera" size={18} />
+                <strong>{t("Быстрое заполнение по СТС", "Fill from registration certificate")}</strong>
+              </div>
+              <StsScan
+                value={draft}
+                disabled={busy}
+                onApply={({ name, vin, plate }) => {
+                  trackOnboardingEvent({ step: "car_profile", outcome: "sts_scanned", detail: "sts" });
+                  setError(undefined);
+                  setDraft((prev) => ({
+                    ...prev,
+                    name: name || prev.name,
+                    vin: vin ? vin : prev.vin,
+                    plate: plate ? plate : prev.plate,
+                  }));
+                }}
+              />
             </div>
 
             {draft.plate !== undefined && (
@@ -358,7 +358,22 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
       ) : step === "aha" ? (
         <div className="setup-body">
           <h3 ref={heading} tabIndex={-1}>{t("Машина настроена", "Car ready")}</h3>
-          <p>{t("Добавьте первую запись — это займёт меньше минуты.", "Add your first record in under a minute.")}</p>
+          <p>{t("Введите сумму и выберите категорию или загрузите документ.", "Enter an amount and choose a category, or import a document.")}</p>
+
+          <div className="form-group">
+            <button
+              type="button"
+              className="setup-link setup-link-compact"
+              disabled={!canWriteActive}
+              onClick={() => selectAhaAction("manual")}
+            >
+              <Icon name="edit" />
+              <span>
+                <strong>{t("Ввести расход вручную", "Enter expense manually")}</strong>
+              </span>
+              <Icon name="next" size={16} />
+            </button>
+          </div>
 
           <div className="form-group">
             <button
@@ -404,21 +419,6 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
                 <Icon name="next" size={16} />
               </button>
             )}
-          </div>
-
-          <div className="form-group">
-            <button
-              type="button"
-              className="setup-link setup-link-compact"
-              disabled={!canWriteActive}
-              onClick={() => selectAhaAction("manual")}
-            >
-              <Icon name="edit" />
-              <span>
-                <strong>{t("Ввести расход вручную", "Enter expense manually")}</strong>
-              </span>
-              <Icon name="next" size={16} />
-            </button>
           </div>
 
           {ahaBotUrl && (

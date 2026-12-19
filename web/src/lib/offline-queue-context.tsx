@@ -32,6 +32,7 @@ interface EnqueueBase {
 export interface OfflineQueueContextValue {
   operations: OfflineOperation[];
   counts: OfflineQueueCounts;
+  hasUnsent: () => Promise<boolean>;
   syncing: boolean;
   activeSeqs: ReadonlySet<number>;
   isOnline: boolean;
@@ -286,6 +287,10 @@ export function OfflineQueueProvider({
   const value = useMemo<OfflineQueueContextValue>(() => ({
     operations,
     counts,
+    hasUnsent: async () => {
+      if (typeof indexedDB === "undefined") return true;
+      return (await engine.list()).some(operation => operation.state.status !== "synced");
+    },
     syncing: activeSeqs.size > 0,
     activeSeqs,
     isOnline,
@@ -298,7 +303,7 @@ export function OfflineQueueProvider({
     enqueueSymptom,
     reload,
   }), [
-    operations, counts, activeSeqs, isOnline, lastSyncedAt, syncNow, retryOperation, removeOperation,
+    engine, operations, counts, activeSeqs, isOnline, lastSyncedAt, syncNow, retryOperation, removeOperation,
     enqueueExpense, enqueueOdometer, enqueueSymptom, reload,
   ]);
 

@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+
+function fixture(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "checkin-preflight-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  mkdirSync(join(cwd, "scripts"));
+  copyFileSync(new URL("install.sh", import.meta.url), join(cwd, "scripts/install.sh"));
+  writeFileSync(join(cwd, "docker"), `#!/bin/sh
+case "$*" in
+  "compose version --short") echo "$COMPOSE" ;;
+  "version --format {{.Server.Version}}") echo "$ENGINE" ;;
+  *"config --format json") echo "$CONFIG" ;;
+  *" up "*) echo "$*" > started; if [ "$4" = "-f" ]; then cat >> started; fi ;;
+  *) exit 91 ;;
+esac
+`, { mode: 0o700 });
+  const envFile = join(cwd, ".env");
+  const started = join(cwd, "started");
+  function run(environment, args = [], versions = {}) {
+    const result = spawnSync("bash", ["scripts/install.sh", ...args], {
+      cwd, encoding: "utf8", env: {
+        PATH: cwd + ":" + process.env.PATH,
+        ENGINE: "28.0.1", COMPOSE: "2.24.0", ...versions,
+        CONFIG: JSON.stringify({ services: { app: { environment } }, volumes: { garage: { name: "original_garage" } } }),
+      },
+    });
+    return { status: result.status, output: result.stdout + result.stderr };
+  }
+  return { envFile, started, run };
+}
+
+test("preflight never starts services or creates credentials", t => {
+  const { run, envFile, started } = fixture(t);
+  assert.notEqual(run({}, ["--check"]).status, 0);
+  assert.equal(existsSync(envFile), false);
+  writeFileSync(envFile, "# unchanged");
+  const key = randomBytes(32).toString("hex");
+  const result = run({ LOCAL_LOGIN_KEY: key }, ["--check"], { COMPOSE: "v5.6.1" });
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /original_garage.*personal key/);
+  assert.ok(!result.output.includes(key));
+  assert.equal(readFileSync(envFile, "utf8"), "# unchanged");
+  assert.equal(existsSync(started), false);
+});
+
+test("unsupported platforms and unusable authentication fail before launch", t => {
+  const { run, envFile, started } = fixture(t);
+  writeFileSync(envFile, "");
+  const local = { LOCAL_LOGIN_KEY: randomBytes(32).toString("hex") };
+  for (const config of [{ ...local, COOKIE_SECURE: "TrUe" },
+    { OWNER_TELEGRAM_ID: "1", TELEGRAM_BOT_TOKEN: "stub", COOKIE_SECURE: "TrUe" }, {}, { LOCAL_LOGIN_KEY: "short" }, { ...local, COOKIE_SECURE: "0" },
+    { ...local, OWNER_TELEGRAM_ID: "1" }, { TELEGRAM_BOT_TOKEN: "stub" }]) {
+    const result = run(config);
+    assert.notEqual(result.status, 0);
+    assert.ok(!result.output.includes(local.LOCAL_LOGIN_KEY));
+  }
+  assert.notEqual(run(local, [], { COMPOSE: "2.23.9" }).status, 0);
+  assert.notEqual(run(local, ["--source"], { ENGINE: "27.5.0" }).status, 0);
+  assert.equal(existsSync(started), false);
+});
+
+test("installer honors Telegram sign-in and the selected build mode", t => {
+  const { run, envFile, started } = fixture(t);
+  writeFileSync(envFile, "");
+  assert.equal(run({ OWNER_TELEGRAM_ID: "1", TELEGRAM_BOT_TOKEN: "stub" }).status, 0);
+  const version = run({}, ["--version"]).output.trim();
+  assert.ok(readFileSync(started, "utf8").includes("ghcr.io/dadg-tech/checkin:" + version));
+  assert.equal(run({ OWNER_TELEGRAM_ID: "1", TELEGRAM_OIDC_CLIENT_ID: "1", TELEGRAM_OIDC_CLIENT_SECRET: "stub",
+    TELEGRAM_OIDC_REDIRECT_URL: "https://garage.example/callback" }, ["--source"]).status, 0);
+  assert.match(readFileSync(started, "utf8"), /up --build --wait/);
+});

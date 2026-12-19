@@ -1,6 +1,6 @@
 # Self-host Check-in
 
-Use a release checkout on Linux AMD64 or ARM64 with Bash, Docker Engine 28+, Compose 2.24+ and OpenSSL. Keep this directory in place. Compose uses its name to find the data volume.
+Use a release checkout on Linux AMD64 or ARM64 with Bash, Docker Engine 28+, Compose 2.24+, jq and OpenSSL. Keep this directory in place. Compose uses its name to find the data volume.
 
 ## Start the garage
 
@@ -15,9 +15,21 @@ The wizard starts the versioned GHCR image and waits for the health check. Choos
 - **Personal key** is the default for one owner. Open the new `.env` privately and store the value of `LOCAL_LOGIN_KEY` in a password manager. Paste the key into the sign-in form at [localhost](http://localhost:8080). Anyone with this key can access your garage. Never put it in a URL.
 - **Telegram** requires a public HTTPS hostname. Register the callback shown by the wizard in BotFather. Have your numeric user ID, bot token and OIDC client credentials ready. Open your HTTPS address after setting up the proxy below.
 
-The wizard creates `.env` with owner-only permissions. It preserves an existing file and skips the questions, including when the file is an unconfigured copy of the example. Edit that file privately and rerun the script to apply changes. Keep `DEV_ALLOW_BYPASS=0` and `COOKIE_SECURE=1`. To build from the current checkout instead, use `./scripts/install.sh --source`.
+The wizard creates `.env` with owner-only permissions. It preserves an existing file and skips the questions. If you copied the example, configure [a personal key](auth.md) or [Telegram](../README.en.md#configure-telegram-sign-in) before starting. The installer stops if neither sign-in method is configured. Edit the file privately and rerun the script to apply changes. Keep `DEV_ALLOW_BYPASS=0` and `COOKIE_SECURE=1`. To build from the current checkout instead, use `./scripts/install.sh --source`.
 
 For a remote machine without a public domain, forward the loopback port over SSH with `ssh -N -L 8080:127.0.0.1:8080 user@host`. Use [localhost](http://localhost:8080) on your own machine with personal key sign-in.
+
+## Check an installation before changing it
+
+From the checkout you plan to run, use `./scripts/install.sh --check` with your existing `.env`. This checks the Docker server and Compose versions, resolves the Compose configuration and checks the sign-in settings. It prints the expected garage volume and sign-in mode. It does not start services, test credentials, create volumes or verify their contents.
+
+On an upgrade, compare that volume name with the one mounted at `/state` on your current container. Run this command from the **current** installation before stopping it.
+
+```sh
+docker inspect --format '{{range .Mounts}}{{if eq .Destination "/state"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -q app)"
+```
+
+If the names differ, stop the upgrade. Use the original directory and Compose project name. An empty garage after changing directories can mean Compose has selected a new volume. Keep both volumes until you locate the original data.
 
 ## HTTPS reverse proxy
 
@@ -43,4 +55,11 @@ Use a 64-bit OS. Check that `uname -m` reports `aarch64`. Follow the same instal
 
 Run `./scripts/check-update.sh` with curl and jq installed. It compares the installer's pinned version with public GitHub releases, including betas. Pass an explicit version such as `./scripts/check-update.sh 0.1.0` for a different installation. The check runs only on request and never modifies the installation.
 
-Before upgrading, read the [changelog](../CHANGELOG.md), stop the app with `docker compose down` and back up both the `garage` volume and your private `.env`. Keep the volume when stopping. Check out the desired release tag in the same directory and run the installer again. Verify sign-in and your records. If an upgrade migrated the database, restore the matching backup before rolling back the application.
+## Upgrade in place
+
+1. Read the [changelog](../CHANGELOG.md) and record the current release, Compose project name and mounted volume. Keep your existing sign-in method.
+2. Stop writes with `docker compose stop app`. Back up the entire garage volume, private `.env` and any separate encryption keys. Confirm the backup is readable before continuing.
+3. Check out the desired release tag in the same directory. Run [the preflight](#check-an-installation-before-changing-it) and compare volume names.
+4. Run `./scripts/install.sh` for the pinned image or `./scripts/install.sh --source` for a local build. Verify sign-in, vehicle history and an attachment before resuming writes.
+
+If preflight fails before any upgrade, return to the original checkout and use `docker compose start app` to resume. If a new version has already started, stop it and preserve the current data. Restore the matching pre-upgrade backup and configuration before starting the old version. Rolling back the image alone cannot undo a database migration.

@@ -197,7 +197,7 @@ func TestProductAnalyticsRollingUsefulRetentionAndTelegramFirst(t *testing.T) {
 		}
 	}
 	report := productReport(t, db, now, "all", "all")
-	d7, d30 := report.UsefulRetention[0], report.UsefulRetention[1]
+	d7, d30 := report.UsefulRetention[0], report.UsefulRetention[2]
 	if d7.Day != 7 || d7.EligibleUsers != 3 || d7.ReturnedUsers != 2 || d30.Day != 30 || d30.EligibleUsers != 0 || d30.Rate != nil {
 		t.Fatalf("useful retention = %+v", report.UsefulRetention)
 	}
@@ -252,4 +252,56 @@ func TestProductAnalyticsEstimateReviews(t *testing.T) {
 		t.Fatalf("miniapp reviews = %+v", mini.EstimateReviews)
 	}
 	assertAnalyticsRate(t, mini.EstimateReviews.RepeatRate, 0)
+}
+
+func TestFiveMinuteActivation(t *testing.T) {
+	t.Parallel()
+	db, now := productReportFixture(t)
+	if _, err := db.DB.ExecContext(t.Context(), `
+		INSERT INTO product_analytics_events(user_id, kind, source, occurred_at, event_key) VALUES
+		(11, 'useful', 'web', '2026-11-01T10:05:00Z', 'exact'),
+		(12, 'useful', 'web', '2026-11-05T10:05:01Z', 'late'),
+		(13, 'useful', 'telegram', '2026-11-11T00:03:00Z', 'midnight');
+		UPDATE users SET created_at='2026-11-10T23:59:00Z' WHERE id=13`); err != nil {
+		t.Fatal(err)
+	}
+	all := productReport(t, db, now, "all", "all").EarlyActivation
+	if all.EligibleUsers != 3 || all.ActivatedUsers != 2 {
+		t.Fatalf("five-minute activation = %+v", all)
+	}
+	assertAnalyticsRate(t, all.Rate, 200.0/3)
+	web := productReport(t, db, now, "web", "new").EarlyActivation
+	if web.EligibleUsers != 2 || web.ActivatedUsers != 1 {
+		t.Fatalf("web activation = %+v", web)
+	}
+	if older := productReport(t, db, now, "all", "returning").EarlyActivation; older.Rate != nil {
+		t.Fatal("returning users counted as new registrations")
+	}
+	incomplete := productReport(t, db, time.Date(2026, 11, 11, 0, 3, 30, 0, time.UTC), "all", "new").EarlyActivation
+	if incomplete.EligibleUsers != 2 || incomplete.ActivatedUsers != 1 {
+		t.Fatalf("unfinished interval counted = %+v", incomplete)
+	}
+}
+
+func TestUsefulRetentionLongIntervals(t *testing.T) {
+	t.Parallel()
+	db, now := productReportFixture(t)
+	if _, err := db.DB.ExecContext(t.Context(), `
+		INSERT INTO product_analytics_events(user_id, kind, source, occurred_at, event_key) VALUES
+		(12, 'useful', 'web', '2026-11-05T12:00:00Z', 'start'),
+		(12, 'useful', 'web', '2027-02-03T12:00:00Z', 'day90')`); err != nil {
+		t.Fatal(err)
+	}
+	if windows := productReport(t, db, now, "all", "all").UsefulRetention; len(windows) != 4 || windows[1].Rate != nil || windows[3].Rate != nil {
+		t.Fatalf("unfinished windows = %+v", windows)
+	}
+	windows := productReport(t, db, now.AddDate(0, 4, 0), "all", "new").UsefulRetention
+	if windows[1].Day != 14 || windows[1].EligibleUsers != 2 || windows[1].ReturnedUsers != 1 || windows[3].Day != 90 || windows[3].EligibleUsers != 2 || windows[3].ReturnedUsers != 2 {
+		t.Fatalf("long intervals = %+v", windows)
+	}
+	for _, window := range productReport(t, db, now, "mcp", "all").UsefulRetention {
+		if window.Rate != nil || window.EligibleUsers != 0 {
+			t.Fatalf("empty group = %+v", window)
+		}
+	}
 }

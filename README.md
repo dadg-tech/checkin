@@ -25,6 +25,8 @@ Check-in — личный гараж для учёта расходов, обс�
 
 Из каталога релиза запустите `./scripts/install.sh`. [Мастер установки](docs/self-host.md) предложит [личный ключ](docs/auth.md) для одного пользователя или Telegram для нескольких. Для Raspberry Pi нужна 64-битная ОС. [Возможности гаража](docs/product.md) включают импорт и экспорт Excel, пересчёт валют, работу без сети и напоминания в календаре. На экране входа и в профиле можно включить английский язык (бета).
 
+Для установки нужны Docker Engine 28+, Compose 2.24+, Bash, jq и OpenSSL. После настройки запустите `./scripts/install.sh --check` для проверки конфигурации и `./scripts/health.sh` для [проверки сервиса и резервной копии](docs/health.md).
+
 ## Демо без Telegram
 
 Для демо нужны Docker Engine 28+ и Compose 2.24+. Из корня репозитория запустите `docker compose -f compose.demo.yaml up --build --wait`. В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**. Используйте только вымышленные данные. Команда `docker compose -f compose.demo.yaml down` удалит временный гараж.
@@ -38,7 +40,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 ## Готовый образ
 
-[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.2.0`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
+[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.3.0`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
 
 ## Запуск из исходников
 
