@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { privateFile, privateText } from "./privacy.mjs";
+
+test("local data stays private even when force-added", () => {
+  const empty = Buffer.alloc(0);
+  for (const path of ["nested/.t3/session.json", ".env", "server/.env.test", ".env.example.bak",
+    "server/data/file", "keys/id_ed25519", "backup.sqlite3-wal", "nested/backup.key"]) {
+    assert.ok(privateFile(path, empty), path);
+  }
+  assert.equal(privateFile("server/.env.example", empty), undefined);
+  assert.equal(privateFile("docs/upload.bin", Buffer.from([0x50, 0x4b, 3, 4])), "unreviewed archive");
+  assert.equal(privateFile("web/public/checkin-grok-bot.zip", empty), "unreviewed archive");
+});
+
+test("private paths and hosted deployments are distinct from examples", () => {
+  for (const text of [
+    "/Users/" + "operator/test", "C:\\Users\\" + "operator\\photo",
+    "https://app." + "chatgpt.site", "worker@" + "gmail.com",
+    ["..", "integrations", "example-site", "tools.json"].join("/"),
+  ]) assert.ok(privateText(text), text);
+  for (const text of ["https://garage.example", "/admin/users/123/", "https://chatgpt.com/"]) {
+    assert.equal(privateText(text), undefined);
+  }
+});
+
+test("private fingerprints match nested hosts, handles and identifiers without echoing them", () => {
+  const names = ["corp.example", "sampleuser", "private_worker"];
+  const fingerprints = new Set(names.map(value => createHash("sha256").update(value).digest("hex")));
+  for (const text of ["https://ci.corp.example/", "@SampleUser", "PRIVATE_WORKER=1"]) {
+    assert.equal(privateText(text, fingerprints), "private identifier");
+  }
+  assert.equal(privateText("sampleuser2", fingerprints), undefined);
+});

@@ -1,8 +1,14 @@
 # Check-in
 
+[![CI](https://github.com/dadg-tech/checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dadg-tech/checkin/actions/workflows/ci.yml)
+[![AGPLv3](https://img.shields.io/badge/license-AGPLv3-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/dadg-tech/checkin?include_prereleases)](https://github.com/dadg-tech/checkin/releases)
+
 [Русский](README.md) · **English**
 
 Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what each car costs, when service is due and which repairs have already been done. The interface is in Russian.
+
+[Try the local demo without Telegram](docs/demo.md) · [Architecture](docs/architecture.md) · [Contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ![A sample garage, expense entry and spending breakdown](docs/demo.gif)
 
@@ -14,6 +20,16 @@ Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what e
 - Plan maintenance and get reminders through the Telegram bot.
 - Share individual cars with family or send a service history link to a mechanic or buyer.
 - Look up BMW variants and parts. This edition omits the BimmerArchive dataset, so VIN suggestions and trim coverage are limited.
+
+## Try it without Telegram
+
+Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker compose -f compose.demo.yaml up --build --wait`. In a private browser window, open [the demo garage](http://127.0.0.1:18080) and select **Локальный вход (dev)**. Use fictional data only. Run `docker compose -f compose.demo.yaml down` to discard the temporary garage.
+
+## Prebuilt image
+
+The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.1.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.1.0`. Run `docker compose up --wait` and follow the Telegram sign-in instructions below.
+
+If you cannot pull from GHCR, download the archive for your CPU from [v0.1.0](https://github.com/dadg-tech/checkin/releases/tag/v0.1.0). Verify it against `SHA256SUMS`, then run `docker load -i checkin-v0.1.0-linux-amd64.tar.gz` (use `arm64` on ARM). The archive supplies the same image tag for Compose.
 
 ## Run from source
 

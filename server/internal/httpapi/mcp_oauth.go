@@ -48,7 +48,7 @@ const localCallbackPrefix = "http://127.0.0.1:"
 
 func (o mcpOAuth) lookupMCPClient(id string) (mcpClient, bool) {
 	if id == sitesClient {
-		return mcpClient{"DriveIn в ChatGPT", o.sitesRedirect}, o.sitesRedirect != ""
+		return mcpClient{"Check-in в ChatGPT", o.sitesRedirect}, o.sitesRedirect != ""
 	}
 	port, local := strings.CutPrefix(id, localClientPrefix)
 	if !local {

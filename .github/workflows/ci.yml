@@ -16,6 +16,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+      - run: node scripts/privacy.mjs
       - run: bash scripts/install-gitleaks-ci.sh
       - run: gitleaks dir --redact=100 --max-archive-depth=3 .
       - run: gitleaks git --redact=100 --max-archive-depth=3 --log-opts="HEAD"

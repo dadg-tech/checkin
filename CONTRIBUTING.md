@@ -2,14 +2,39 @@
 
 Open an issue before starting a large feature. For a bug, include the version, expected behavior and reproduction steps. Report vulnerabilities through the [private security channel](SECURITY.md).
 
-Use Go as specified in `server/go.mod` and Node.js 24. Before opening a pull request, run:
+## First steps
+
+1. Try the [isolated demo](docs/demo.md) to explore the app without Telegram. Read the [architecture overview](docs/architecture.md) to find the components involved.
+2. Fork the repo, clone your fork and create a branch from `main`. Install Node.js 24 and the Go version in [go.mod](server/go.mod).
+3. From the repository root, start the API against a fresh data directory in one terminal. In another terminal, run the web development server. These commands assume a POSIX shell and a clean environment without production credentials.
+
+```sh
+# Terminal 1
+cd server
+ADDR=127.0.0.1:8080 DATA_DIR="$(mktemp -d)" go run ./cmd/server serve
+```
+
+```sh
+# Terminal 2
+cd web
+npm ci
+VITE_API_TARGET=http://127.0.0.1:8080 npm run dev -- --host 127.0.0.1
+```
+
+Open [the UI](http://127.0.0.1:5173) and check [API health](http://127.0.0.1:8080/api/v1/health). This starts the standard sign-in flow. For authenticated tests with synthetic accounts, run `npx playwright install chromium` then `npm run test:e2e:smoke` from `web`.
+
+## Before a pull request
+
+From the repository root, run the same checks as CI.
 
 ```sh
 (cd server && go vet ./... && go test ./...)
 (cd web && npm ci && npm run typecheck && npm test && npm run build)
-node --test scripts/api-contract.test.mjs
+node --test scripts/*.test.mjs
 ```
 
 Update [the HTTP contract](shared/api-contract.md) and [shared types](shared/types.ts) together when changing routes or payloads.
+
+Describe user-facing changes in [the changelog](CHANGELOG.md) under an Unreleased heading.
 
 GitHub Issues provide community support for self-host installations. Self-host operators manage their own deployments. Paid Managed Cloud customers use their service support channel.

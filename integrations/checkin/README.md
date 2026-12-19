@@ -8,14 +8,14 @@ In Profile, open **Помощники в чате** and pick an assistant. Start
 
 ## Garage access
 
-During OAuth login, select your owned cars (family-shared cars are excluded). Re-authorize after 90 days or revoke earlier in Check-in Profile. ChatGPT and Grok support reading and adding records; the personal DriveIn plugin uses separate Sites permissions.
+During OAuth login, select your owned cars (family-shared cars are excluded). Re-authorize after 90 days or revoke earlier in Check-in Profile. ChatGPT and Grok support reading and adding records. The optional ChatGPT Sites integration uses separate permissions.
 
 ## Codex
 
-Replace `https://garage.example` with your public Check-in origin. If the server is not yet added, run `codex mcp add drivein --url https://garage.example/api/v1/mcp`. To edit car details and covers, log in with the required scopes:
+Replace `https://garage.example` with your public Check-in origin. If the server is not yet added, run `codex mcp add checkin --url https://garage.example/api/v1/mcp`. To edit car details and covers, log in with the required scopes:
 
 ```sh
-codex mcp login drivein --scopes read,edit_car
+codex mcp login checkin --scopes read,edit_car
 ```
 
 Sign in via Telegram. Only approve «Локальное приложение» after running the command on this machine. Codex defaults to `read`. Append `,write` for expenses/odometer, `,passport` for reading/writing VIN, plate, and passport fields, or `,manage_cars` for garage/car lifecycle management.

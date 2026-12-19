@@ -124,7 +124,7 @@ export function AuthScreen({
               ) : null}
             </div>
           ) : null}
-          {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>Канал DriveIn</TelegramLink>}
+          {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>Канал Чек-ин</TelegramLink>}
           <SupportLink source="login" />
         </div>
       </div>

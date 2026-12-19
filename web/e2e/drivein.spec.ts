@@ -26,9 +26,9 @@ async function enterClub(page: Page, telegramId: number) {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
   const profile = await openProfile(page);
-  await expect(profile.getByRole("link", { name: "Канал DriveIn" })).toHaveAttribute("href", channel);
-  await profile.getByRole("button", { name: "DriveIn Club" }).click();
-  const panel = page.getByRole("dialog", { name: "DriveIn Club" });
+  await expect(profile.getByRole("link", { name: "Канал Чек-ин" })).toHaveAttribute("href", channel);
+  await profile.getByRole("button", { name: "Клуб Чек-ин" }).click();
+  const panel = page.getByRole("dialog", { name: "Клуб Чек-ин" });
   await expect(panel).toBeVisible();
   return panel;
 }
@@ -59,10 +59,10 @@ test("клубный доступ открывает расчёт и один и
   await expect(page.getByRole("dialog", { name: "Профиль" })).toBeVisible();
 });
 
-test("гость видит канал и Tribute, после проверки открываются функции без перезагрузки", async ({ page }) => {
+test("гость видит канал, после входа доступна подписка и проверка без перезагрузки", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".access-preview").getByRole("link", { name: "Канал DriveIn" })).toHaveAttribute("href", channel);
-  await expect(page.locator(".access-preview").getByRole("link", { name: /Tribute/ })).toHaveAttribute("href", checkout);
+  await expect(page.getByRole("link", { name: "Канал Чек-ин" })).toHaveAttribute("href", channel);
+  await expectNoCheckout(page);
   let polls = 0;
   page.on("request", r => { if (r.url().endsWith(poll)) polls++; });
   const panel = await enterClub(page, 708310011);
@@ -164,8 +164,8 @@ test("в Mini App после окончания подписки остаютс�
   await expectNoCheckout(page);
   const profile = await openProfile(page);
   await expectNoCheckout(page);
-  await profile.getByRole("button", { name: "DriveIn Club" }).click();
-  const panel = page.getByRole("dialog", { name: "DriveIn Club" });
+  await profile.getByRole("button", { name: "Клуб Чек-ин" }).click();
+  const panel = page.getByRole("dialog", { name: "Клуб Чек-ин" });
   await expect(panel.getByRole("button", { name: "Проверить доступ" })).toBeEnabled();
   await expectNoCheckout(page);
 });

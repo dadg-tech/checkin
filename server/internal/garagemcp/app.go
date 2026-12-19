@@ -84,9 +84,9 @@ func registerApp(server *mcp.Server, origin string) {
 	}
 	widget := strings.NewReplacer("__ATTACHMENT_CSP__", html.EscapeString(imageSource),
 		"__ATTACHMENT_ORIGIN__", html.EscapeString(origin)).Replace(appHTML)
-	server.AddResource(&mcp.Resource{URI: appURI, Name: "DriveIn", MIMEType: appMIME},
+	server.AddResource(&mcp.Resource{URI: appURI, Name: "Check-in", MIMEType: appMIME},
 		func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			meta := mcp.Meta{"ui": ui, "openai/widgetDescription": "Interactive DriveIn garage view. Summarize only the key finding."}
+			meta := mcp.Meta{"ui": ui, "openai/widgetDescription": "Interactive Check-in garage view. Summarize only the key finding."}
 			return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{
 				URI: appURI, MIMEType: appMIME, Text: widget, Meta: meta,
 			}}}, nil
@@ -95,7 +95,7 @@ func registerApp(server *mcp.Server, origin string) {
 
 func registerBMW(server *mcp.Server) {
 	mcp.AddTool(server, readTool("search_bmw", "Справочник BMW",
-		"Search DriveIn BMW examples by chassis, model or engine (e.g. G28 320Li). Narrow the query if hasMore. Never infer an exact VIN configuration."), searchBMW)
+		"Search Check-in BMW examples by chassis, model or engine (e.g. G28 320Li). Narrow the query if hasMore. Never infer an exact VIN configuration."), searchBMW)
 }
 
 type catalogQuery struct {

@@ -3,13 +3,13 @@
   "author": {
     "name": "Check-in maintainers"
   },
-  "description": "Explore your DriveIn garage, service history, spending and maintenance schedule. Search BMW configurations.",
+  "description": "Explore your Check-in garage, service history, spending and maintenance schedule. Search BMW configurations.",
   "extensions": {
     "com.openai": {
       "interface": {
         "developerName": "Check-in",
-        "displayName": "DriveIn",
-        "longDescription": "Use your DriveIn account to review mileage, service history and upcoming maintenance. Compare expenses, prepare for a service visit and look up example BMW configurations. Connect through Telegram sign-in. Reading is the default. Changes require additional access and confirmation.",
+        "displayName": "Check-in",
+        "longDescription": "Use your Check-in account to review mileage, service history and upcoming maintenance. Compare expenses, prepare for a service visit and look up example BMW configurations. Connect through Telegram sign-in. Reading is the default. Changes require additional access and confirmation.",
         "shortDescription": "Car costs and maintenance",
         "category": "Productivity",
         "capabilities": [
@@ -68,7 +68,7 @@
           ],
           "negative": [
             {
-              "description": "No DriveIn calls. Explain booking is unavailable. Do not create reminders.",
+              "description": "No Check-in calls. Explain booking is unavailable. Do not create reminders.",
               "prompt": "Запиши меня в автосервис на пятницу."
             },
             {

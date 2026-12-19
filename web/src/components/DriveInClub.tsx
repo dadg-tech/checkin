@@ -57,7 +57,7 @@ export default function DriveInClub({ userId, access, isOnline }: ClubProps) {
           {(!isOnline || refreshMessage) && <p className="sheet-section-note" role="status">{isOnline ? refreshMessage : "Для проверки нужен интернет."}</p>}
         </section>
       )}
-      {communityUrl && <TelegramLink className="club-channel" href={communityUrl}>Открытый канал DriveIn <Icon name="forward" size={16} /></TelegramLink>}
+      {communityUrl && <TelegramLink className="club-channel" href={communityUrl}>Открытый канал Чек-ин <Icon name="forward" size={16} /></TelegramLink>}
     </div>
   );
 }

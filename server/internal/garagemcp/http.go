@@ -63,7 +63,7 @@ func carGrant(ctx context.Context) store.MCPCarGrant {
 }
 
 func (a *adapter) transport(scopes store.MCPScopes) http.Handler {
-	server := mcp.NewServer(&mcp.Implementation{Name: "checkin", Title: "DriveIn", Version: "1.3.0"}, &mcp.ServerOptions{
+	server := mcp.NewServer(&mcp.Implementation{Name: "checkin", Title: "Check-in", Version: "1.3.0"}, &mcp.ServerOptions{
 		Instructions: serverInstructions,
 		SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) {
 			*c = mcp.Cacheable{CacheScope: "private"}

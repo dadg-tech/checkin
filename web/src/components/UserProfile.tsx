@@ -101,7 +101,7 @@ export function UserProfile(props: UserProfileProps) {
     <DraggableSheet
       key={clubOpen ? "club" : "profile"}
       open
-      title={clubOpen ? "DriveIn Club" : "Профиль"}
+      title={clubOpen ? "Клуб Чек-ин" : "Профиль"}
       formLayout
       focusOnOpen
       onClose={onClose}
@@ -182,10 +182,10 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
 
       <div className="form-group profile-actions">
         {onOpenClub && communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
-          <Icon name="journal" /> Канал DriveIn <ChevronRightIcon />
+          <Icon name="journal" /> Канал Чек-ин <ChevronRightIcon />
         </TelegramLink>}
         {onOpenClub && <button type="button" className="disclosure-btn" onClick={onOpenClub}>
-          <Icon name="people" /> DriveIn Club <ChevronRightIcon />
+          <Icon name="people" /> Клуб Чек-ин <ChevronRightIcon />
         </button>}
         <SupportLink source="profile" />
         {onOpenAdmin && (

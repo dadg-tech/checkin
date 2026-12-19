@@ -12,7 +12,7 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-func TestDriveInEntryGuidance(t *testing.T) {
+func TestCheckInEntryGuidance(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{accessRequiredText, readOnlyText} {
 		if !strings.Contains(text, "DADG Garage") || !strings.Contains(text, "/start") ||

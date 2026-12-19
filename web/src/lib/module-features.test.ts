@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { moduleAvailability } from "./module-features.ts";
 
-test("sessions from older servers keep BMW, DriveIn Club, and car-gated Pilot enabled by default", () => {
+test("sessions from older servers keep BMW, Check-in Club, and car-gated Pilot enabled by default", () => {
   assert.deepEqual(moduleAvailability(), { bmw: true, club: true, bmwClub: true, pilot: true });
 });
 

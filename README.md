@@ -1,5 +1,9 @@
 # Check-in
 
+[![CI](https://github.com/dadg-tech/checkin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dadg-tech/checkin/actions/workflows/ci.yml)
+[![AGPLv3](https://img.shields.io/badge/license-AGPLv3-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/dadg-tech/checkin?include_prereleases)](https://github.com/dadg-tech/checkin/releases)
+
 **Русский** · [English](README.en.md)
 
 Check-in — личный гараж для учёта расходов, обслуживания и истории автомобиля. Работает в браузере, Telegram Mini App и через бота.
@@ -9,9 +13,15 @@ Check-in — личный гараж для учёта расходов, обс�
 - Семейный доступ к отдельным машинам и ссылки на историю для сервиса или покупателя.
 - Справочник BMW, поиск запчастей и проверка смет. В открытой версии без данных BimmerArchive доступно меньше комплектаций и подсказок по VIN.
 
+[Демо без Telegram](docs/demo.md) · [Архитектура](docs/architecture.md) · [Разработка](CONTRIBUTING.md) · [История версий](CHANGELOG.md)
+
 ![Гараж, добавление расхода и аналитика на демонстрационных данных](docs/demo.gif)
 
 [Гараж](web/e2e/visual/interface.spec.ts/1280-dark-garage.png) · [Расходы](web/e2e/visual/interface.spec.ts/430-dark-expenses.png) · [Обслуживание](web/e2e/visual/interface.spec.ts/430-light-maintenance.png)
+
+## Демо без Telegram
+
+Для демо нужны Docker Engine 28+ и Compose 2.24+. Из корня репозитория запустите `docker compose -f compose.demo.yaml up --build --wait`. В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**. Используйте только вымышленные данные. Команда `docker compose -f compose.demo.yaml down` удалит временный гараж.
 
 ## Self-host и Managed Cloud
 
@@ -19,6 +29,12 @@ Check-in — личный гараж для учёта расходов, обс�
 | --- | --- |
 | Self-host | Вы управляете сервером, обновлениями и резервными копиями. Вопросы можно обсуждать с сообществом в GitHub Issues. |
 | Managed Cloud | Команда сервиса управляет размещением, обновлениями и резервными копиями. Поддержка входит в платный сервис. |
+
+## Готовый образ
+
+[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.1.0`. Запустите `docker compose up --wait` и настройте вход через Telegram по инструкции ниже. Порты и том с данными останутся такими же, как при сборке из исходников.
+
+Если GHCR недоступен, скачайте архив для своего процессора со [страницы v0.1.0](https://github.com/dadg-tech/checkin/releases/tag/v0.1.0). Сверьте контрольную сумму с `SHA256SUMS` и выполните `docker load -i checkin-v0.1.0-linux-amd64.tar.gz` (для ARM замените `amd64` на `arm64`). Compose найдёт образ локально по тому же тегу.
 
 ## Запуск из исходников
 
