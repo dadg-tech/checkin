@@ -33,7 +33,7 @@ COPY server/internal/domain/operations.json /build/server/internal/domain/
 COPY web/ ./
 RUN npm run build
 
-FROM golang:1.26.12-alpine@sha256:d8fb4fff81351d1107e8cf6e1e542e556dcb78bb55e70631c65813e4a4e685dd AS backend
+FROM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS backend
 ENV GOTOOLCHAIN=local
 WORKDIR /build
 COPY server/go.mod server/go.sum ./
