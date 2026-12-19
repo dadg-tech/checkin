@@ -415,6 +415,7 @@ export interface ProductAnalyticsResponse extends ProductAnalyticsFilters {
   interfaceTour: ProductAnalyticsTourStats;
   retention: { day: number; eligibleUsers: number; returnedUsers: number; rate: number | null }[];
   cohorts: { date: string; users: number; d1: number | null; d7: number | null; d30: number | null }[];
+  activationWithinFiveMinutes: { eligibleUsers: number; activatedUsers: number; rate: number | null };
   usefulRetention: { day: number; eligibleUsers: number; returnedUsers: number; rate: number | null }[];
   channelActivation: ProductAnalyticsChannelActivation[];
   estimateReviews: ProductAnalyticsEstimateReviews;

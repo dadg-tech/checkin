@@ -1,4 +1,4 @@
-import { t } from "./i18n.ts";
+import { locale, t } from "./i18n.ts";
 const MONTHS_NOMINATIVE = [
   t("Январь", "January"),
   t("Февраль", "February"),
@@ -119,7 +119,7 @@ export function formatMonthRu(monthIso: string): string {
 }
 
 export function formatFullDateRu(iso: string, referenceYear?: number): string {
-  return new Date(iso).toLocaleDateString(t("ru-RU", "en-GB"), {
+  return new Date(iso).toLocaleDateString(locale, {
     day: "numeric", month: "long", timeZone: "UTC",
     year: Number(iso.slice(0, 4)) !== referenceYear ? "numeric" : undefined,
   });

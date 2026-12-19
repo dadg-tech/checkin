@@ -1,3 +1,4 @@
+import { locale, t } from "../lib/i18n.ts";
 import { useEffect, useRef, type ReactNode } from "react";
 
 export type TokenAction = { kind: "issue" } | { kind: "confirm" | "revoke"; id: number };
@@ -9,7 +10,7 @@ interface ActiveTokenItem {
   expiresAt: string;
 }
 
-const expiryFormat = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" });
+const expiryFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
 
 export function formatTokenDate(iso: string): string {
   const date = new Date(iso);
@@ -38,11 +39,11 @@ export function CopyField({
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      onFeedback("Скопировано");
+      onFeedback(t("Скопировано", "Copied"));
     } catch {
       inputRef.current?.focus();
       inputRef.current?.select();
-      onFeedback("Скопируйте выделенный текст вручную.");
+      onFeedback(t("Скопируйте выделенный текст вручную.", "Copy the selected text manually."));
     }
   }
 
@@ -52,8 +53,8 @@ export function CopyField({
         {label}
         {multiline || value.includes("\n") ? <textarea {...field} rows={4} /> : <input {...field} />}
       </label>
-      <button type="button" className="odo-save-btn" aria-label={copyLabel ?? `Копировать: ${label}`} onClick={() => void copy()}>
-        {copyLabel ?? "Копировать"}
+      <button type="button" className="odo-save-btn" aria-label={copyLabel ?? `${t("Копировать", "Copy")}: ${label}`} onClick={() => void copy()}>
+        {copyLabel ?? t("Копировать", "Copy")}
       </button>
     </div>
   );
@@ -97,16 +98,16 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
 
   return (
     <>
-      {!list ? <p role="status">{connections ? "Проверяем подключения…" : "Загружаем подключения…"}</p> : null}
+      {!list ? <p role="status">{connections ? t("Проверяем подключения…", "Checking connections…") : t("Загружаем подключения…", "Loading connections…")}</p> : null}
       {list && "error" in list ? (
         <div className="sheet-error-box" role="alert">
           <span>{list.error}</span>
           <button type="button" className="sheet-retry-btn" disabled={!isOnline} onClick={onRetry}>
-            Повторить
+            {t("Повторить", "Retry")}
           </button>
         </div>
       ) : null}
-      {items?.length === 0 ? <p>{connections ? "Активных подключений пока нет." : "Активных ключей пока нет."}</p> : null}
+      {items?.length === 0 ? <p>{connections ? t("Активных подключений пока нет.", "No active connections.") : t("Активных ключей пока нет.", "No active keys.")}</p> : null}
       {items && items.length > 0 ? (
         <ul className="mcp-tokens">
           {items.map((item) => (
@@ -116,20 +117,20 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
                   <strong>{item.name}</strong>
                   {renderBadge ? renderBadge(item) : null}
                   <p>
-                    Действует до <time dateTime={item.expiresAt}>{formatTokenDate(item.expiresAt)}</time>
+                    {t("Действует до", "Expires")} <time dateTime={item.expiresAt}>{formatTokenDate(item.expiresAt)}</time>
                   </p>
                 </div>
                 <button
                   type="button"
                   className="inline-danger-btn"
                   disabled={pending || !isOnline}
-                  aria-label={connections ? `Отключить «${item.name}»` : `Отозвать токен «${item.name}»`}
+                  aria-label={connections ? t(`Отключить «${item.name}»`, `Disconnect ${item.name}`) : t(`Отозвать токен «${item.name}»`, `Revoke token ${item.name}`)}
                   onClick={(event) => {
                     revokeOpener.current = event.currentTarget;
                     onConfirmStart(item.id);
                   }}
                 >
-                  {connections ? "Отключить" : "Отозвать"}
+                  {connections ? t("Отключить", "Disconnect") : t("Отозвать", "Revoke")}
                 </button>
               </div>
               {action && "id" in action && action.id === item.id ? (
@@ -145,7 +146,7 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
                       revokeOpener.current?.focus();
                     }}
                   >
-                    Отмена
+                    {t("Отмена", "Cancel")}
                   </button>
                   <button
                     type="button"
@@ -153,7 +154,7 @@ export function ActiveTokensList<T extends ActiveTokenItem>({
                     disabled={pending || !isOnline}
                     onClick={() => onRevoke(item)}
                   >
-                    {connections ? (pending ? "Отключаем…" : "Подтвердить отключение") : (pending ? "Отзываем…" : "Подтвердить отзыв")}
+                    {connections ? (pending ? t("Отключаем…", "Disconnecting…") : t("Подтвердить отключение", "Confirm disconnection")) : (pending ? t("Отзываем…", "Revoking…") : t("Подтвердить отзыв", "Confirm revocation"))}
                   </button>
                 </div>
               ) : null}

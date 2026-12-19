@@ -60,4 +60,4 @@ jobs:
       - working-directory: web
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test release-quality language.spec csv-import.spec --project chromium-320 --workers=2
+          npx playwright test release-quality language.spec csv-import.spec onboarding.spec offline-queue.spec --project chromium-320 --workers=2

@@ -24,3 +24,33 @@ test("language persists through login, expense entry and switching back from pro
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
   await expect(page.getByRole("button", { name: "Добавить расход", exact: true }).first()).toBeVisible();
 });
+
+test("calendar settings, access errors and link controls follow the selected language", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 785400000 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(`${path}/onboarding`, { data: { skip: true } })).toBeOK();
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile", exact: true }).first().click();
+  const panel = page.getByRole("region", { name: "Calendar sync" });
+  await panel.getByRole("button", { name: "Calendar sync" }).click();
+  await expect(panel.getByRole("switch")).toHaveCount(5);
+  await panel.getByRole("switch", { name: "Warranties" }).click();
+  const connect = panel.getByRole("button", { name: "Connect calendar" });
+  await page.route("**/api/v1/calendar/feed", route => route.fulfill({
+    status: 403, json: { error: { code: "reauth_required", message: "Войдите заново." } },
+  }), { times: 1 });
+  await connect.click();
+  await expect(panel.getByRole("alert")).toContainText("Sign in again");
+  await connect.click();
+  await expect(panel.getByRole("link", { name: "Subscribe in Apple Calendar" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Copy: Google Calendar link" })).toBeVisible();
+  await expect(panel.getByRole("switch", { name: "Warranties" })).not.toBeChecked();
+  await panel.getByRole("button", { name: "Disconnect" }).click();
+  await panel.getByRole("button", { name: "Confirm disconnection" }).click();
+  await expect(panel.getByRole("status")).toHaveText("Calendar sync is off.");
+  await expect(connect).toBeVisible();
+});

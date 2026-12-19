@@ -1,4 +1,4 @@
-import { t } from "../lib/i18n.ts";
+import { locale, t } from "../lib/i18n.ts";
 import { useState } from "react";
 import type { CsvConfirmation, CsvPreviewResponse, CsvPreviewRow, CsvValues } from "@shared/types";
 import { getCategoryMeta } from "../lib/categories.ts";
@@ -15,7 +15,7 @@ interface Props {
 function Values({ values }: { values: CsvValues }) {
   const v = values;
   const measures = [
-    v.litersMl && (v.litersMl / 1000).toLocaleString(t("ru-RU", "en-GB")) + t(" л", " L"),
+    v.litersMl && (v.litersMl / 1000).toLocaleString(locale) + t(" л", " L"),
     v.odometerKm && formatOdometerKm(v.odometerKm),
     v.category === "fuel" && (v.isFullTank ? t("Полный бак", "Full tank") : t("Неполный бак", "Partial tank")),
     v.missedPrevious && t("Пропуск заправки", "Missed fill-up"),

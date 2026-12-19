@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=0.2.0
+version=0.3.0
 fail() { echo "$*" >&2; exit 1; }
 
 [[ $# -le 1 ]] || fail 'Expected at most one option.'
 case ${1:-} in
   --version) echo "$version"; exit ;;
-  --source|'') ;;
-  *) fail 'Usage: scripts/install.sh [--source|--version]' ;;
+  --check|--source|'') ;;
+  *) fail 'Usage: scripts/install.sh [--check|--source|--version]' ;;
 esac
 
-docker compose version >/dev/null || fail 'Install Docker with Compose 2.24+ first.'
-[[ ! -L .env ]] || fail 'Refusing a symbolic link at .env.'
+[[ ! -L .env && ( ! -e .env || -f .env ) ]] || fail 'Expected a regular .env file.'
+command -v jq >/dev/null || fail 'Install jq to check the Compose configuration.'
+compose=$(docker compose version --short) || fail 'Install Docker Compose 2.24+.'
+[[ $compose =~ ^v?([0-9]+)\.([0-9]+) ]] || fail 'Cannot determine Docker Compose version.'
+(( BASH_REMATCH[1] > 2 || (BASH_REMATCH[1] == 2 && BASH_REMATCH[2] >= 24) )) ||
+  fail 'Upgrade Docker Compose to 2.24 or newer.'
+engine=$(docker version --format '{{.Server.Version}}') || fail 'Start Docker and check daemon access.'
+[[ $engine =~ ^([0-9]+)\. ]] || fail 'Cannot determine Docker Engine version.'
+(( BASH_REMATCH[1] >= 28 )) || fail 'Upgrade Docker Engine to 28 or newer.'
 if [[ -f .env ]]; then
-  echo 'Keeping existing .env. Check your authentication settings before exposing the app.'
+  echo 'Keeping existing .env.'
 else
+  [[ ${1:-} != --check ]] || fail 'Missing .env. Run scripts/install.sh interactively for first setup.'
   [[ -t 0 ]] || fail 'Run interactively or prepare a .env file first.'
   umask 077
   read -r -p 'Sign in using a personal key or Telegram? [key/telegram] ' method
@@ -49,6 +57,31 @@ TELEGRAM_OIDC_REDIRECT_URL=$callback"
     *) fail 'Choose key or telegram.' ;;
   esac
   (set -C; printf '%s\n' "$config" 'COOKIE_SECURE=1' 'DEV_ALLOW_BYPASS=0' >.env)
+fi
+
+# Read Compose's effective values, including interpolation. Never print the environment.
+if ! docker compose -f docker-compose.yml config --format json 2>/dev/null | jq -er '
+  .services.app.environment as $e |
+  ([$e.TELEGRAM_OIDC_CLIENT_ID, $e.TELEGRAM_OIDC_CLIENT_SECRET, $e.TELEGRAM_OIDC_REDIRECT_URL]
+    | map(select(. != null and . != "")) | length) as $oidc |
+  .volumes.garage.name as $volume |
+  (if ($e.LOCAL_LOGIN_KEY // "") != "" then
+    if (($e.LOCAL_LOGIN_KEY | test("^[0-9a-fA-F]{64}$")) and
+        (["", "1", "true", "t"] | index(($e.COOKIE_SECURE // "" | ascii_downcase))) and
+        $oidc == 0 and ($e.TELEGRAM_BOT_TOKEN // "") == "" and
+        ($e.OWNER_TELEGRAM_ID // "") == "" and ($e.WHITELIST_TELEGRAM_IDS // "") == "")
+    then "personal key"
+    else error("Check LOCAL_LOGIN_KEY, secure cookies and conflicting Telegram settings. See docs/auth.md.") end
+  elif (($e.TELEGRAM_BOT_TOKEN // "") != "" or $oidc == 3) and
+       ($e.OWNER_TELEGRAM_ID // "" | test("^[1-9][0-9]*$")) then "Telegram"
+  else error("Configure a personal key or Telegram sign-in in .env. See docs/self-host.md.") end) as $mode |
+  "Garage volume: \($volume). Sign-in: \($mode)."
+'; then
+  fail 'Configuration check failed. No services were started.'
+fi
+if [[ ${1:-} == --check ]]; then
+  echo "Preflight passed for Check-in $version. No services were started."
+  exit
 fi
 
 if [[ ${1:-} == --source ]]; then

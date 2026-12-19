@@ -564,3 +564,28 @@ test("a lost expense response survives queue restart with the same car, key and 
   assert.equal(state.status, "synced");
   assert.equal(state.resultId, 41);
 });
+
+test("a durable enqueue succeeds even if the post-write refresh fails", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => ({}), () => 1000);
+  const originalList = storage.list.bind(storage);
+  storage.list = async () => { throw new Error("tab closed during refresh"); };
+  const added = await enqueuePayload(engine, expensePayload());
+  assert.deepEqual(await originalList(), [added]);
+});
+
+test("stale tabs cannot restore removed entries, replace other identities, or undo successful sync", async () => {
+  const storage = new MemoryOfflineQueueStorage();
+  const engine = engineFor(storage, 7, async () => ({ resultId: 42 }), () => 1000);
+  const stale = await enqueuePayload(engine, expensePayload());
+  const mismatch = { ...stale, id: generateIdempotencyKey() };
+  assert.equal(await storage.update(mismatch), false);
+  assert.equal(await storage.remove(mismatch), false);
+  assert.deepEqual(await storage.list(), [stale]);
+  await engine.drain();
+  assert.equal(await storage.update(stale), false);
+  assert.equal((await storage.list())[0]?.state.status, "synced");
+  await engine.remove(stale.seq);
+  assert.equal(await storage.update(stale), false);
+  assert.deepEqual(await storage.list(), []);
+});

@@ -28,10 +28,16 @@ export const SYNCED_MAX_RECORDS = 30;
 export interface OfflineQueueStorage {
   list(): Promise<OfflineOperation[]>;
   add(operation: NewOfflineOperation): Promise<OfflineOperation>;
-  update(operation: OfflineOperation): Promise<void>;
-  remove(seq: number): Promise<void>;
+  update(operation: OfflineOperation): Promise<boolean>;
+  remove(operation: OfflineOperation): Promise<boolean>;
   clearUser(userId: number): Promise<void>;
   clearAll(): Promise<void>;
+}
+
+// Sequence numbers can be reused after another tab clears the database.
+function sameOperation(current: OfflineOperation | undefined, expected: OfflineOperation): current is OfflineOperation {
+  return current?.seq === expected.seq && current.id === expected.id &&
+    current.userId === expected.userId && current.carId === expected.carId;
 }
 
 function clone<T>(value: T): T {
@@ -60,14 +66,16 @@ export class MemoryOfflineQueueStorage implements OfflineQueueStorage {
     return clone(parsed);
   }
 
-  async update(operation: OfflineOperation): Promise<void> {
+  async update(operation: OfflineOperation): Promise<boolean> {
     const parsed = parseOfflineOperation(operation);
-    if (!this.records.has(parsed.seq)) throw new Error("offline operation not found");
-    this.records.set(parsed.seq, clone(parsed));
+    const current = this.records.get(parsed.seq);
+    if (!sameOperation(current, parsed) || current.state.status === "synced") return false;
+    this.records.set(parsed.seq, { ...current, state: parsed.state });
+    return true;
   }
 
-  async remove(seq: number): Promise<void> {
-    this.records.delete(seq);
+  async remove(operation: OfflineOperation): Promise<boolean> {
+    return sameOperation(this.records.get(operation.seq), operation) && this.records.delete(operation.seq);
   }
 
   async clearUser(userId: number): Promise<void> {
@@ -200,19 +208,29 @@ export class IndexedDbOfflineQueueStorage implements OfflineQueueStorage {
     return parseOfflineOperation({ ...operation, seq: Number(key) });
   }
 
-  async update(operation: OfflineOperation): Promise<void> {
-    const parsed = parseOfflineOperation(operation);
-    const db = await this.open();
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(clone(parsed));
-    await transactionDone(tx);
+  update(operation: OfflineOperation): Promise<boolean> {
+    return this.mutate(parseOfflineOperation(operation), "update");
   }
 
-  async remove(seq: number): Promise<void> {
+  remove(operation: OfflineOperation): Promise<boolean> {
+    return this.mutate(operation, "remove");
+  }
+
+  private async mutate(operation: OfflineOperation, action: "update" | "remove"): Promise<boolean> {
     const db = await this.open();
     const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).delete(seq);
+    const store = tx.objectStore(STORE);
+    // Read and write in one transaction so another tab cannot delete between them.
+    const current = await requestResult(store.get(operation.seq));
+    if (!sameOperation(current, operation)) return false;
+    if (action === "remove") {
+      store.delete(operation.seq);
+    } else {
+      if (current.state.status === "synced") return false;
+      store.put({ ...current, state: operation.state });
+    }
     await transactionDone(tx);
+    return true;
   }
 
   async clearUser(userId: number): Promise<void> {
@@ -246,11 +264,11 @@ class UnavailableOfflineQueueStorage implements OfflineQueueStorage {
     throw new OfflineStorageUnavailableError();
   }
 
-  async update(): Promise<void> {
+  async update(): Promise<boolean> {
     throw new OfflineStorageUnavailableError();
   }
 
-  async remove(): Promise<void> {
+  async remove(): Promise<boolean> {
     throw new OfflineStorageUnavailableError();
   }
 
@@ -274,7 +292,7 @@ export async function clearOfflineQueueExceptUser(userId: number): Promise<void>
     const storage = createOfflineQueueStorage();
     const operations = await storage.list();
     await Promise.all(
-      operations.filter((operation) => operation.userId !== userId).map((operation) => storage.remove(operation.seq)),
+      operations.filter((operation) => operation.userId !== userId).map((operation) => storage.remove(operation)),
     );
   } catch {
     // Account scoping in the engine still prevents sending another user's queue.
@@ -448,7 +466,11 @@ export class OfflineQueueEngine {
       }),
     };
     const added = await this.storage.add(operation);
-    await this.emit();
+    try {
+      await this.emit();
+    } catch {
+      // The write already committed. Reporting failure here invites a second entry.
+    }
     return added;
   }
 
@@ -456,9 +478,9 @@ export class OfflineQueueEngine {
     const operation = (await this.list()).find((item) => item.seq === seq);
     if (!operation || operation.state.status !== "failed") return null;
     const updated = resetOperationForRetry(operation, this.now());
-    await this.storage.update(updated);
+    const changed = await this.storage.update(updated);
     await this.emit();
-    return updated;
+    return changed ? updated : null;
   }
 
   /** Re-arm failures caused by an expired session once, on a fresh sign-in mount. */
@@ -468,20 +490,21 @@ export class OfflineQueueEngine {
       (operation) => operation.state.status === "failed" &&
         (operation.state.httpStatus === 401 || operation.state.code === "unauthorized"),
     );
+    let changed = 0;
     for (const operation of unauthorized) {
-      await this.storage.update(resetOperationForRetry(operation, now));
+      if (await this.storage.update(resetOperationForRetry(operation, now))) changed++;
     }
     if (unauthorized.length > 0) await this.emit();
-    return unauthorized.length;
+    return changed;
   }
 
   async remove(seq: number): Promise<boolean> {
     if (this.active.has(seq)) return false;
     const operation = (await this.list()).find((item) => item.seq === seq);
     if (!operation) return false;
-    await this.storage.remove(seq);
+    const removed = await this.storage.remove(operation);
     await this.emit();
-    return true;
+    return removed;
   }
 
   async pruneSynced(): Promise<number> {
@@ -497,9 +520,10 @@ export class OfflineQueueEngine {
       if (index >= SYNCED_MAX_RECORDS) return true;
       return operation.state.status === "synced" && now - operation.state.syncedAt > SYNCED_RETENTION_MS;
     });
-    for (const operation of expired) await this.storage.remove(operation.seq);
+    let removed = 0;
+    for (const operation of expired) if (await this.storage.remove(operation)) removed++;
     if (expired.length > 0) await this.emit();
-    return expired.length;
+    return removed;
   }
 
   drain(options: { force?: boolean } = {}): Promise<void> {
@@ -517,7 +541,7 @@ export class OfflineQueueEngine {
       try {
         await Promise.all(Array.from(byCar.values()).map(async (operations) => {
           for (const snapshot of operations) {
-            const operation = (await this.list()).find((item) => item.seq === snapshot.seq);
+            const operation = (await this.list()).find((item) => sameOperation(item, snapshot));
             if (!operation || operation.state.status !== "pending" || this.active.has(operation.seq)) continue;
             if (!options.force && operation.state.nextAttemptAt > this.now()) break;
             this.setActive(operation.seq, true);
@@ -527,7 +551,7 @@ export class OfflineQueueEngine {
                 result = await this.send(operation);
               } catch (error) {
                 const finishedAt = this.now();
-                const current = (await this.list()).find((item) => item.seq === operation.seq);
+                const current = (await this.list()).find((item) => sameOperation(item, operation));
                 if (!current || current.state.status !== "pending") continue;
                 const failure = classifyQueueError(error);
                 if (failure.retryable) {
@@ -539,10 +563,10 @@ export class OfflineQueueEngine {
                 await this.storage.update(markOperationFailed(current, finishedAt, failure));
                 continue;
               }
-              const current = (await this.list()).find((item) => item.seq === operation.seq);
+              const current = (await this.list()).find((item) => sameOperation(item, operation));
               if (!current) continue;
               const synced = markOperationSynced(current, this.now(), result?.resultId);
-              await this.storage.update(synced);
+              if (!await this.storage.update(synced)) continue;
               try {
                 await this.options.onSynced?.(synced);
               } catch {

@@ -15,7 +15,7 @@ import (
 func TestReleaseRecovery(t *testing.T) {
 	binary := os.Getenv("CHECKIN_BASELINE_BIN")
 	if binary == "" {
-		t.Skip("set CHECKIN_BASELINE_BIN to the v0.1.0 executable")
+		t.Skip("set CHECKIN_BASELINE_BIN to a previous release executable")
 	}
 	ctx := t.Context()
 	live := t.TempDir()
@@ -36,6 +36,15 @@ func TestReleaseRecovery(t *testing.T) {
 		}
 	}
 	baseline("migrate")
+	const receipt = "%PDF-1.4\nreceipt-data"
+	const attachment = "users/1/cars/2/attachments/receipt.pdf"
+	file := filepath.Join(live, "uploads", attachment)
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(receipt), 0600); err != nil {
+		t.Fatal(err)
+	}
 	db, err := store.Open(ctx, filepath.Join(live, "checkin.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +55,9 @@ func TestReleaseRecovery(t *testing.T) {
 		INSERT INTO cars (id,user_id,name,created_at,updated_at) VALUES (2,1,'Demo',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
 		INSERT INTO expenses (car_id,created_by_user_id,entry_date,category,amount_kopecks,created_at,updated_at)
 		VALUES (2,1,'2026-05-20','parking',12345,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
-		INSERT INTO sessions VALUES ('test-session',x'01',9999999999);`)
+		INSERT INTO attachments (car_id, expense_id, file_path, original_name, content_type, size_bytes, created_at, created_by_user_id)
+		VALUES (2,1,?,'receipt.pdf','application/pdf',?,CURRENT_TIMESTAMP,1);
+		INSERT INTO sessions VALUES ('test-session',x'01',9999999999);`, attachment, len(receipt))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,6 +99,14 @@ func TestReleaseRecovery(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
+			var path string
+			if err := db.DB.QueryRowContext(ctx, "SELECT file_path FROM attachments WHERE expense_id=1 AND car_id=2 AND created_by_user_id=1").Scan(&path); err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(filepath.Join(tc.dir, "uploads", path))
+			if err != nil || path != attachment || string(data) != receipt {
+				t.Fatalf("receipt missing or altered: %v", err)
+			}
 			var version int
 			if err := db.DB.QueryRowContext(ctx, versionSQL).Scan(&version); err != nil {
 				t.Fatal(err)

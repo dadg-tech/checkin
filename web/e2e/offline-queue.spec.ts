@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openProfile, test } from "./garage.ts";
 
 const fixedTime = new Date("2026-12-12T12:00:00Z");
 
@@ -238,6 +238,15 @@ test("ошибка сервера показывает статус «Не от�
   expect(rejected).toBe(1);
   let expenses = await (await page.request.get(`${path}/expenses?month=2026-12`)).json();
   expect(expenses.items).toEqual([]);
+
+  const profile = await openProfile(page);
+  for (const label of ["Выйти", "Выйти на всех устройствах"]) {
+    await profile.getByRole("button", { name: label, exact: true }).click();
+    await expect(profile.getByRole("alert")).toContainText("неотправленные записи");
+    await profile.getByRole("button", { name: "Отменить выход" }).click();
+  }
+  await profile.getByRole("button", { name: "Готово", exact: true }).click();
+  await expect(profile).toBeHidden();
 
   const queue = await openQueue(page);
   const row = queue.locator(".offline-queue-row");

@@ -1,5 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { weatherCities } from "@shared/weather-cities";
@@ -158,6 +159,12 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
   UserProfileProps & { onOpenClub?: () => void }) {
   const update = useUpdateNotificationsMutation(user.id);
   const logout = useLogoutMutation(onLoggedOut);
+  const { counts } = useOfflineQueue();
+  const [confirmLogout, setConfirmLogout] = useState<"here" | "all" | null>(null);
+  function requestLogout(scope: "here" | "all") {
+    if (counts.pending || counts.failed) setConfirmLogout(scope);
+    else logout.mutate(scope === "all" ? "all" : undefined);
+  }
   const readOnly = accountReadOnly(access);
   const canInviteFriends = invitationsEnabled && !readOnly && (access?.source === "owner" || access?.source === "channel");
   const locked = readOnly || !isOnline || update.isPending;
@@ -323,22 +330,41 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
       <div className="form-group profile-actions">
         <LanguageSwitch className="disclosure-btn" />
       </div>
-      <button
-        type="button"
-        className="destructive-cell"
-        disabled={logout.isPending}
-        onClick={() => logout.mutate()}
-      >
-        {logout.isPending ? t("Выходим…", "Signing out…") : t("Выйти", "Sign out")}
-      </button>
-      <button
-        type="button"
-        className="destructive-cell"
-        disabled={logout.isPending}
-        onClick={() => logout.mutate("all")}
-      >
-        {t("Выйти на всех устройствах", "Sign out everywhere")}
-      </button>
+      {confirmLogout ? (
+        <div className="form-group profile-actions">
+          <p role="alert" className="sheet-section-note">
+            {t("При выходе с устройства удалятся неотправленные записи. Отмените выход и проверьте очередь.",
+              "Signing out will delete unsent entries on this device. Cancel and review the queue to keep them.")}
+          </p>
+          <button type="button" className="disclosure-btn" disabled={logout.isPending} onClick={() => setConfirmLogout(null)}>
+            {t("Отменить выход", "Cancel sign-out")}
+          </button>
+          <button type="button" className="destructive-cell" disabled={logout.isPending}
+            onClick={() => logout.mutate(confirmLogout === "all" ? "all" : undefined)}>
+            {confirmLogout === "all" ? t("Удалить очередь и выйти везде", "Discard queue and sign out everywhere")
+              : t("Удалить очередь и выйти", "Discard queue and sign out")}
+          </button>
+        </div>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="destructive-cell"
+            disabled={logout.isPending}
+            onClick={() => requestLogout("here")}
+          >
+            {logout.isPending ? t("Выходим…", "Signing out…") : t("Выйти", "Sign out")}
+          </button>
+          <button
+            type="button"
+            className="destructive-cell"
+            disabled={logout.isPending}
+            onClick={() => requestLogout("all")}
+          >
+            {t("Выйти на всех устройствах", "Sign out everywhere")}
+          </button>
+        </>
+      )}
       {logout.error ? <div className="sheet-error-box" role="alert">{getErrorMessage(logout.error)}</div> : null}
     </div>
   );

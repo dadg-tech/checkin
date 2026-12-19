@@ -199,6 +199,12 @@ function AnalyticsReport({ data, fetching }: { data: ProductAnalyticsResponse; f
     </section>
     <section className="analytics-section" aria-label="Воронка использования">
       <h3>Воронка использования</h3>
+      {data.activationWithinFiveMinutes && data.segment !== "returning" && (
+        <p className="analytics-note">
+          Полезное действие за первые 5 минут после регистрации: <strong>{percent(data.activationWithinFiveMinutes.rate)}</strong>
+          {" · "}{number.format(data.activationWithinFiveMinutes.activatedUsers)} из {number.format(data.activationWithinFiveMinutes.eligibleUsers)} новых участников с полными пятью минутами наблюдения.
+        </p>
+      )}
       <p className="analytics-note">Участники выбранной группы → полезное действие → действие в другой день. Действия считаются внутри периода.</p>
       <ol className="analytics-funnel">
         {data.funnel.map((step, index) => {
@@ -319,8 +325,8 @@ function AnalyticsReport({ data, fetching }: { data: ProductAnalyticsResponse; f
       <p className="analytics-note">Прочерк означает, что данных для расчёта ещё нет. 0% означает, что никто из подходящих участников не вернулся.</p>
     </section>
     <section className="analytics-section" aria-label="Полезное удержание">
-      <h3>Полезное удержание D7 / D30</h3>
-      <p className="analytics-note">Доля людей с полезным действием в периоде, которые снова сделали полезное действие в течение 7 или 30 дней. Открытие без записи не считается. Окно берётся только после того, как оно завершилось.</p>
+      <h3>Полезное удержание</h3>
+      <p className="analytics-note">Доля людей с полезным действием в периоде, которые снова сделали полезное действие в другой день в течение 7, 14, 30 или 90 дней. Для D90 выберите период, который начался более 90 дней назад. Открытие без записи не считается. Окно берётся только после того, как оно завершилось.</p>
       <dl className="analytics-retention analytics-retention-pair">
         {data.usefulRetention.map((item) => <div key={item.day}>
           <dt>D{item.day}</dt><dd><strong className="analytics-retention-value tnum">{percent(item.rate)}</strong>
