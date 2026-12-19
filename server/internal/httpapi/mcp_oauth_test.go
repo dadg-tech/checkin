@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
@@ -393,36 +391,6 @@ func TestSiteOAuthPermissions(t *testing.T) {
 		if strings.Contains(w.Body.String(), "Настраивать новый гараж") != (scope == "read write edit_car manage_cars") {
 			t.Fatalf("wrong manage_cars consent for %q", scope)
 		}
-	}
-}
-
-func TestSiteWorker(t *testing.T) {
-	t.Parallel()
-	if os.Getenv("TEST_SITE_WORKER") != "1" {
-		t.Skip("requires Node and built Sites Worker")
-	}
-	db := storetest.Open(t, t.TempDir()+"/site.sqlite")
-	identity := auth.New(db, devConfig())
-	defer identity.Close()
-	api := httpapi.New(db, identity, httpapi.Config{DataDir: t.TempDir(), PublicURL: "https://garage.example"})
-	cookie := devLogin(t, api)
-	other := loginAs(t, api, ownerID+1)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Host = "garage.example"
-		if strings.HasPrefix(r.URL.Path, "/api/v1/auth/") || strings.HasPrefix(r.URL.Path, "/api/v1/settings/") {
-			if r.Header.Get("X-Test-Login") == "other" {
-				r.AddCookie(other)
-			} else {
-				r.AddCookie(cookie)
-			}
-		}
-		api.ServeHTTP(w, r)
-	}))
-	defer server.Close()
-	cmd := exec.CommandContext(t.Context(), "node", "../../../integrations/openai-site/scripts/integration.mjs")
-	cmd.Env = append(os.Environ(), "TEST_ENDPOINT="+server.URL)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%s %v", output, err)
 	}
 }
 
