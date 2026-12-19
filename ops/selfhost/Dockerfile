@@ -22,7 +22,7 @@ COPY ${WEB_DIST} /srv/web
 USER 10001:10001
 
 # Full source-build stages remain the default target for local/selfhost docker compose builds.
-FROM node:24-bookworm-slim AS frontend
+FROM node:25-bookworm-slim AS frontend
 WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
