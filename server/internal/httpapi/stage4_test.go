@@ -253,6 +253,10 @@ func TestStage4EndToEndAndCleanRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	registry := accountdeletion.NewRegistry()
+	if err := registry.Save(filepath.Join(dataDir, accountdeletion.RegistryName)); err != nil {
+		t.Fatal(err)
+	}
 	var archive bytes.Buffer
 	if err := backup.Create(ctx, garage.db, dataDir, "-", &archive, []age.Recipient{identity.Recipient()}); err != nil {
 		t.Fatal(err)
@@ -262,7 +266,7 @@ func TestStage4EndToEndAndCleanRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanDir := filepath.Join(t.TempDir(), "clean-garage")
-	report, err := backup.RestoreArchive(ctx, decrypted, cleanDir, backup.RestoreOptions{Registry: accountdeletion.NewRegistry()})
+	report, err := backup.RestoreArchive(ctx, decrypted, cleanDir, backup.RestoreOptions{Registry: registry})
 	if err != nil {
 		t.Fatalf("restore operator backup: %v", err)
 	}

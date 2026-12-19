@@ -26,6 +26,7 @@ func TestRestoreInvalidatesFamilyAccessAndInvitations(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	src := t.TempDir()
+	registry := saveTestRegistry(t, src)
 	db := storetest.Open(t, filepath.Join(src, "checkin.sqlite"))
 	db.SetOwnerTelegramID(101)
 	owner, err := db.EnsureUserWithDefaultCar(ctx, 101, "Owner")
@@ -84,7 +85,7 @@ func TestRestoreInvalidatesFamilyAccessAndInvitations(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := t.TempDir()
-	if _, err := restoreFile(t, ctx, archivePath, dst, false); err != nil {
+	if _, err := restoreFile(t, ctx, archivePath, dst, false, registry); err != nil {
 		t.Fatal(err)
 	}
 	restored := storetest.Open(t, filepath.Join(dst, "checkin.sqlite"))
@@ -106,6 +107,7 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	srcDir := t.TempDir()
+	registry := saveTestRegistry(t, srcDir)
 	db := storetest.Open(t, filepath.Join(srcDir, "checkin.sqlite"))
 	const ownerID = 123456789
 	user, err := db.EnsureUserWithDefaultCar(ctx, ownerID, "Owner")
@@ -284,7 +286,7 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 
 	// Restore into a completely clean directory.
 	dstDir := filepath.Join(t.TempDir(), "clean-instance")
-	report, err := restoreFile(t, ctx, archivePath, dstDir, false)
+	report, err := restoreFile(t, ctx, archivePath, dstDir, false, registry)
 	if err != nil {
 		t.Fatalf("RestoreArchive: %v", err)
 	}
@@ -297,7 +299,7 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	}
 
 	// Second restore without --force must refuse to overwrite existing DB.
-	if _, err := restoreFile(t, ctx, archivePath, dstDir, false); err == nil {
+	if _, err := restoreFile(t, ctx, archivePath, dstDir, false, registry); err == nil {
 		t.Fatal("expected RestoreArchive without force to fail on existing database")
 	}
 
@@ -383,12 +385,12 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 
 	missingAudio := filepath.Join(t.TempDir(), "missing-audio.tar.gz")
 	copyArchiveWithout(t, archivePath, missingAudio, "uploads/"+recording)
-	if _, err := restoreFile(t, ctx, missingAudio, dstDir, true); err == nil {
+	if _, err := restoreFile(t, ctx, missingAudio, dstDir, true, registry); err == nil {
 		t.Fatal("restore accepted an archive missing a symptom recording")
 	}
 	incompleteArchive := filepath.Join(t.TempDir(), "incomplete.tar.gz")
 	copyArchiveWithout(t, archivePath, incompleteArchive, "uploads/"+otherPhoto)
-	if _, err := restoreFile(t, ctx, incompleteArchive, dstDir, true); err == nil {
+	if _, err := restoreFile(t, ctx, incompleteArchive, dstDir, true, registry); err == nil {
 		t.Fatal("restore accepted an archive missing an archived car's photo")
 	}
 	gotPhoto, err = os.ReadFile(filepath.Join(dstDir, "uploads", otherPhoto))
@@ -401,6 +403,7 @@ func TestRestoreDeletionCutoffKeepsReturnedAccount(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	src := t.TempDir()
+	registry := saveTestRegistry(t, src)
 	db := storetest.Open(t, filepath.Join(src, "checkin.sqlite"))
 	const telegramID = 900185
 	writePhoto := func(rel string, content []byte) {
@@ -460,10 +463,12 @@ func TestRestoreDeletionCutoffKeepsReturnedAccount(t *testing.T) {
 	oldArchive := archiveFile("before-delete")
 
 	time.Sleep(2 * time.Millisecond)
-	registry := accountdeletion.NewRegistry()
 	digest := registry.Digest(telegramID)
 	firstConfirmed := time.Now().UTC()
 	registry.Entries[digest] = firstConfirmed
+	if err := registry.Save(filepath.Join(src, accountdeletion.RegistryName)); err != nil {
+		t.Fatal(err)
+	}
 	report, err := db.ApplyAccountDeletions(ctx, registry, filepath.Join(src, "uploads"))
 	if err != nil || report.AccountsRemoved != 1 {
 		t.Fatalf("delete old account: report=%+v err=%v", report, err)
@@ -526,13 +531,26 @@ func TestRestoreDeletionCutoffKeepsReturnedAccount(t *testing.T) {
 
 	time.Sleep(2 * time.Millisecond)
 	secondConfirmed := time.Now().UTC()
+	stale := &accountdeletion.Registry{Key: registry.Key, Entries: map[string]time.Time{digest: firstConfirmed}}
 	registry.Entries[digest] = secondConfirmed
+	if err := registry.Save(filepath.Join(src, accountdeletion.RegistryName)); err != nil {
+		t.Fatal(err)
+	}
+	pendingArchive := archiveFile("before-second-delete-replay")
+	staleTarget := filepath.Join(t.TempDir(), "stale-restore")
+	if _, err := restoreFile(t, ctx, pendingArchive, staleTarget, false, stale); err == nil ||
+		!strings.Contains(err.Error(), "current deletion registry") {
+		t.Fatalf("restore accepted stale cutoff or failed for the wrong reason: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(staleTarget, dbFileName)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("rejected restore published a database: %v", err)
+	}
 	report, err = db.ApplyAccountDeletions(ctx, registry, filepath.Join(src, "uploads"))
 	if err != nil || report.AccountsRemoved != 1 {
 		t.Fatalf("re-delete returned account: report=%+v err=%v", report, err)
 	}
 	purgedTarget := filepath.Join(t.TempDir(), "purged-restore")
-	if report := restore(newArchive, purgedTarget, registry); report.AccountsRemoved != 1 {
+	if report := restore(pendingArchive, purgedTarget, registry); report.AccountsRemoved != 1 {
 		t.Fatalf("repeated deletion restore report = %+v", report)
 	}
 	purgedRestored := storetest.Open(t, filepath.Join(purgedTarget, "checkin.sqlite"))
@@ -609,7 +627,7 @@ func TestRestoreRejectsPathTraversal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := restoreFile(t, ctx, archivePath, filepath.Join(t.TempDir(), "out"), false); err == nil {
+	if _, err := restoreFile(t, ctx, archivePath, filepath.Join(t.TempDir(), "out"), false, accountdeletion.NewRegistry()); err == nil {
 		t.Fatal("expected RestoreArchive to reject path traversal")
 	}
 }
@@ -618,6 +636,7 @@ func TestRestoreLegacyBackupWithoutAutomationTokens(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	srcDir := t.TempDir()
+	registry := saveTestRegistry(t, srcDir)
 	db := storetest.Open(t, filepath.Join(srcDir, "checkin.sqlite"))
 	user, err := db.EnsureUserWithDefaultCar(ctx, 123456789, "Owner")
 	if err != nil {
@@ -644,7 +663,9 @@ func TestRestoreLegacyBackupWithoutAutomationTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	dstDir := filepath.Join(t.TempDir(), "restored")
-	report, err := restoreFile(t, ctx, archivePath, dstDir, false)
+	legacyArchive := filepath.Join(t.TempDir(), "without-manifest.tar.gz")
+	copyArchiveWithout(t, archivePath, legacyArchive, manifestFileName)
+	report, err := restoreFile(t, ctx, legacyArchive, dstDir, false, registry)
 	if err != nil || !report.DBRestored {
 		t.Fatalf("RestoreArchive: report=%+v err=%v", report, err)
 	}
@@ -690,18 +711,21 @@ func TestDiscardCredentialsBeforeCarGrantsAndInviteRevocation(t *testing.T) {
 	}
 }
 
-func restoreFile(t *testing.T, ctx context.Context, archive, dir string, force bool) (RestoreReport, error) {
+func saveTestRegistry(t *testing.T, dir string) *accountdeletion.Registry {
+	t.Helper()
+	registry := accountdeletion.NewRegistry()
+	if err := registry.Save(filepath.Join(dir, accountdeletion.RegistryName)); err != nil {
+		t.Fatal(err)
+	}
+	return registry
+}
+
+func restoreFile(t *testing.T, ctx context.Context, archive, dir string, force bool, registry *accountdeletion.Registry) (RestoreReport, error) {
 	t.Helper()
 	file, err := os.Open(archive)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer file.Close()
-	registry, err := accountdeletion.Load(filepath.Join(dir, accountdeletion.RegistryName))
-	if errors.Is(err, os.ErrNotExist) {
-		registry = accountdeletion.NewRegistry()
-	} else if err != nil {
-		t.Fatal(err)
-	}
 	return RestoreArchive(ctx, file, dir, RestoreOptions{Force: force, Registry: registry})
 }

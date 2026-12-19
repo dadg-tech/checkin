@@ -93,6 +93,9 @@ func TestAccountDeletionSurvivesOlderEncryptedBackup(t *testing.T) {
 	env["CHECKIN_BACKUP_IDENTITY_FILE"] = private
 	env["CHECKIN_BACKUP_RECIPIENTS"] = identity.Recipient().String()
 
+	if err := runAccountDeletion(ctx, db, live, "init", strings.NewReader(""), io.Discard); err != nil {
+		t.Fatal(err)
+	}
 	archive := filepath.Join(t.TempDir(), "before-delete.tar.gz.age")
 	if err := createBackup(ctx, archive, live, env.get); err != nil {
 		t.Fatal(err)
@@ -103,9 +106,6 @@ func TestAccountDeletionSurvivesOlderEncryptedBackup(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(diskFile, 0700); err != nil {
-		t.Fatal(err)
-	}
-	if err := runAccountDeletion(ctx, db, live, "init", strings.NewReader(""), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	registryPath := filepath.Join(live, accountdeletion.RegistryName)

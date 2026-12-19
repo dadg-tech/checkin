@@ -29,3 +29,9 @@ A [personal calendar subscription](../shared/api-contract.md#personal-calendar-f
 - Compare keeping your car with buying another. The [ownership calculator](ownership-comparison.md) breaks costs into depreciation, insurance, running expenses, loan interest and fees.
 - Review [service predictions and health scores](vehicle-health.md). Expand a task to inspect its mileage and service history. The forecast leaves the actual schedule unchanged.
 - Share an [annual report](annual-report.md) with identifying details omitted and spending hidden by default. Review unusual changes in fuel consumption against earlier full-tank intervals.
+
+## Migration, recovery and resale
+
+- Move supported [LubeLogger and Fuelio records](vehicle-migration.md) through a duplicate review. Transfer a single car’s eligible expenses between Check-in installations with the [owner journal](journal-transfer.md). The journal file is unencrypted.
+- Preview and print a [vehicle passport](vehicle-passport.md). The buyer copy excludes identifiers, private notes, costs and attachments.
+- Follow the recovery guide in garage settings. Operators can [move an entire instance](health.md#move-a-complete-instance-to-a-new-host) to a new directory using an encrypted v2 backup and current deletion registry. Keep upload keys separately. Earlier backups still support standard recovery.

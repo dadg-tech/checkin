@@ -5,6 +5,8 @@ import (
 	"bufio"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +17,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"checkin/server/internal/accountdeletion"
 	"checkin/server/internal/domain"
@@ -30,11 +33,14 @@ const (
 )
 
 type Manifest struct {
-	Version   int      `json:"version"`
-	CreatedAt string   `json:"createdAt"`
-	DBFile    string   `json:"dbFile"`
-	Files     []string `json:"files"`
-	FileCount int      `json:"fileCount"`
+	SHA256          map[string]string    `json:"sha256,omitempty"`
+	RegistryID      string               `json:"registryId,omitempty"`
+	DeletionCutoffs map[string]time.Time `json:"deletionCutoffs,omitempty"`
+	Version         int                  `json:"version"`
+	CreatedAt       string               `json:"createdAt"`
+	DBFile          string               `json:"dbFile"`
+	Files           []string             `json:"files"`
+	FileCount       int                  `json:"fileCount"`
 }
 
 type RestoreReport struct {
@@ -56,29 +62,21 @@ func writeArchive(ctx context.Context, snapshot *store.Store, snapshotPath, data
 	}
 
 	manifest := Manifest{
-		Version:   1,
+		Version:   2,
 		CreatedAt: domain.Timestamp(),
 		DBFile:    dbFileName,
 		Files:     uploadFiles,
 		FileCount: len(uploadFiles),
 	}
-	manifestBytes, err := json.MarshalIndent(manifest, "", "  ")
+	registry, err := accountdeletion.Load(filepath.Join(dataDir, accountdeletion.RegistryName))
 	if err != nil {
-		return err
+		return fmt.Errorf("full backup requires the source instance's current deletion registry: %w", err)
 	}
-
-	budget := archiveBudget{}
-	if err := budget.add(manifestFileName, int64(len(manifestBytes))); err != nil {
-		return err
-	}
+	manifest.RegistryID = registryID(registry)
+	manifest.DeletionCutoffs = registry.Entries
+	budget := archiveBudget{hashes: make(map[string]string)}
 	gz := gzip.NewWriter(w)
 	tw := tar.NewWriter(gz)
-
-	if err := writeBytesToTar(tw, manifestFileName, manifestBytes); err != nil {
-		_ = tw.Close()
-		_ = gz.Close()
-		return err
-	}
 	if err := writeFileToTar(tw, &budget, dbFileName, snapshotPath); err != nil {
 		_ = tw.Close()
 		_ = gz.Close()
@@ -94,6 +92,18 @@ func writeArchive(ctx context.Context, snapshot *store.Store, snapshotPath, data
 		}
 	}
 
+	// Write the manifest last so the hashes describe exactly the streamed bytes.
+	manifest.SHA256 = budget.hashes
+	manifestBytes, err := json.Marshal(manifest)
+	if err != nil {
+		return err
+	}
+	if err = budget.add(manifestFileName, int64(len(manifestBytes))); err != nil {
+		return err
+	}
+	if err = writeBytesToTar(tw, manifestFileName, manifestBytes); err != nil {
+		return err
+	}
 	if err := tw.Close(); err != nil {
 		_ = gz.Close()
 		return err
@@ -102,6 +112,8 @@ func writeArchive(ctx context.Context, snapshot *store.Store, snapshotPath, data
 }
 
 type RestoreOptions struct {
+	NewInstance           bool
+	UploadKeys            *uploads.KeyRing
 	Force                 bool
 	Registry              *accountdeletion.Registry
 	LegacyOwnerTelegramID int64
@@ -109,6 +121,13 @@ type RestoreOptions struct {
 
 // RestoreArchive validates and restores a .tar.gz backup into targetDataDir.
 func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string, options RestoreOptions) (RestoreReport, error) {
+	if options.NewInstance {
+		return restoreNewInstance(ctx, archive, targetDataDir, options)
+	}
+	return restoreInto(ctx, archive, targetDataDir, options)
+}
+
+func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, options RestoreOptions) (RestoreReport, error) {
 	var report RestoreReport
 	registry := options.Registry
 	if registry == nil {
@@ -154,7 +173,7 @@ func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string
 	defer os.RemoveAll(stageDir)
 
 	tr := tar.NewReader(gz)
-	budget := archiveBudget{}
+	budget := archiveBudget{hashes: make(map[string]string)}
 	hasDB := false
 
 	for {
@@ -188,7 +207,11 @@ func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string
 		if err != nil {
 			return report, err
 		}
-		_, copyErr := io.Copy(out, tr)
+		hash := sha256.New()
+		_, copyErr := io.Copy(io.MultiWriter(out, hash), tr)
+		if cleanName != manifestFileName {
+			budget.hashes[cleanName] = hex.EncodeToString(hash.Sum(nil))
+		}
 		closeErr := out.Close()
 		if err := errors.Join(copyErr, closeErr); err != nil {
 			return report, err
@@ -212,6 +235,9 @@ func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string
 		return report, errors.New("backup archive is missing checkin.sqlite")
 	}
 
+	if err := verifyManifest(stageDir, budget.hashes, options); err != nil {
+		return report, err
+	}
 	// Verify restored database integrity and that every referenced attachment/photo file exists in staged uploads.
 	stagedDBPath := filepath.Join(stageDir, dbFileName)
 	stagedStore, err := store.Open(ctx, stagedDBPath)
@@ -228,6 +254,12 @@ func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string
 		return report, fmt.Errorf("restored database integrity check failed: %s", integrity)
 	}
 
+	if options.NewInstance {
+		if err := stagedStore.RequireSupportedBackupSchema(ctx); err != nil {
+			stagedStore.DB.Close()
+			return report, err
+		}
+	}
 	if err := discardCredentials(ctx, stagedStore); err != nil {
 		stagedStore.DB.Close()
 		return report, fmt.Errorf("discard restored sessions and tokens: %w", err)
@@ -238,7 +270,7 @@ func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string
 		return report, err
 	}
 	stagedUploads := filepath.Join(stageDir, "uploads")
-	if appliedTable || len(registry.Entries) != 0 {
+	if options.NewInstance || appliedTable || len(registry.Entries) != 0 {
 		if err := stagedStore.Migrate(ctx); err != nil {
 			return report, fmt.Errorf("migrate database for deletion replay: %w", err)
 		}
@@ -259,6 +291,11 @@ func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string
 	uploadFiles, err := collectUploadFiles(stagedUploads)
 	if err != nil {
 		return report, err
+	}
+	if options.NewInstance {
+		if err := verifyUploadKeys(ctx, stagedUploads, uploadFiles, options.UploadKeys); err != nil {
+			return report, err
+		}
 	}
 	attachmentsVerified, err := verifyReferences(ctx, stagedStore, uploadFiles)
 	if err != nil {
@@ -481,15 +518,21 @@ func writeFileToTar(tw *tar.Writer, budget *archiveBudget, tarName, diskPath str
 	if err := tw.WriteHeader(hdr); err != nil {
 		return err
 	}
-	_, err = io.Copy(tw, f)
+	hash := sha256.New()
+	_, err = io.Copy(io.MultiWriter(tw, hash), f)
+	budget.hashes[tarName] = hex.EncodeToString(hash.Sum(nil))
 	return err
 }
 
 type archiveBudget struct {
-	total int64
+	hashes map[string]string
+	total  int64
 }
 
 func (b *archiveBudget) add(name string, size int64) error {
+	if name == manifestFileName && size > 16<<20 || name != manifestFileName && len(b.hashes) >= 100_000 {
+		return errors.New("backup inventory exceeds limits")
+	}
 	if size < 0 || size > maxRestorePerFile {
 		return fmt.Errorf("archive entry %q exceeds the %d byte limit", name, maxRestorePerFile)
 	}
@@ -505,7 +548,7 @@ func validateTarEntryName(name string) (string, bool) {
 		return "", false
 	}
 	clean := path.Clean(name)
-	if strings.HasPrefix(clean, "/") || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
+	if clean != name || strings.HasPrefix(clean, "/") || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", false
 	}
 	if clean == manifestFileName || clean == dbFileName {

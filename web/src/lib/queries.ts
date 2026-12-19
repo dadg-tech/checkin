@@ -11,6 +11,7 @@ import type {
   CarResponse,
   CarsResponse,
   CsvConfirmation,
+  CsvImportMode,
   CompleteMaintenanceRequest,
   CommitWorkOrderRequest,
   CreateExpenseRequest,
@@ -1514,8 +1515,8 @@ export function useUndoBankImportMutation() {
 export function useImportExpensesCsvMutation() {
   const { api: carApi } = useCarScope();
   return useGarageMutation(
-    ({ file, confirmation }: { file: File; confirmation: CsvConfirmation }) =>
-      carApi.confirmExpensesCsv(file, confirmation),
+    ({ file, confirmation, mode }: { file: File; confirmation: CsvConfirmation; mode?: CsvImportMode }) =>
+      carApi.confirmExpensesCsv(file, confirmation, mode),
     [...workQueries, ["bankImports"], queryKeys.retrofitProjects],
   );
 }

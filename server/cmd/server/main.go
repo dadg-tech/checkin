@@ -66,7 +66,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	case command == "restore":
 	case command == "account-deletion" && len(args) == 1 && slices.Contains([]string{"init", "confirm", "retry"}, args[0]):
 	default:
-		return errors.New("usage: server [serve | api | worker | bot | migrate | pilot-status | sync-bot [--skip-photo] | backup <out-path> | restore [--force] [--legacy-plaintext] [--deletion-registry path] [--legacy-owner id] <archive-path|-> | account-deletion <init|confirm|retry>]")
+		return errors.New("usage: server [serve | api | worker | bot | migrate | pilot-status | sync-bot [--skip-photo] | backup <out-path> | restore [--new-instance | --force] [--legacy-plaintext] [--deletion-registry path] [--legacy-owner id] <archive-path|-> | account-deletion <init|confirm|retry>]")
 	}
 
 	if command == "sync-bot" {
@@ -74,7 +74,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	}
 
 	dataDir := cmp.Or(getenv("DATA_DIR"), "./data")
-	if service || command == "migrate" || command == "restore" || command == "account-deletion" {
+	if service || command == "migrate" || command == "account-deletion" {
 		lock, err := lockDataDir(dataDir, split)
 		if err != nil {
 			return err

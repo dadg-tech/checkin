@@ -1,4 +1,6 @@
 import { displayCarName, storedCarName } from "../lib/car-name.ts";
+import { RecoveryGuide } from "./RecoveryGuide.tsx";
+import { JournalTransfer } from "./JournalTransfer.tsx";
 import { PwaPanel } from "./PwaPanel.tsx";
 import { ReadingInput } from "./ReadingInput.tsx";
 import { regional } from "../lib/regional.ts";
@@ -868,7 +870,9 @@ export function CarSheet({
             </div>
           )}
         </div>
-        <p className="sheet-section-note">{t("CarSheet.useAdvancedToImportAnArchiveFromAnother")}</p>
+        {!car.archivedAt && <JournalTransfer />}
+        <RecoveryGuide pending={queue.counts.pending + queue.counts.failed}
+          onImport={carLocked || car.archivedAt ? undefined : onImportCsv} />
       </div>
     </DraggableSheet>
   );

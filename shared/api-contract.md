@@ -394,6 +394,8 @@ Owner-only, active writable car. UTF-8 (optional BOM), `,` or `;`, 1–10,000 ro
 - `POST /api/v1/cars/{carId}/expenses/csv/preview`: multipart `file` or raw `text/csv` → `200` `CsvPreviewResponse` (`no-store`; read-only, returns `columns`, `headerErrors`, `needsUnits`, `reconciledMonths`, first 8 rows + exceptions with status `ready|invalid|duplicate|possible`, and snapshot `token`).
 - `POST /api/v1/cars/{carId}/expenses/csv/confirm`: multipart `file` + JSON `confirmation` (`CsvConfirmation`: `token`, per-line `decisions`, `unitsConfirmed`, `removeReconciliation`). Re-parses and verifies snapshot atomically (`409 csv_changed`). Returns `200` `CsvImportReport` (idempotent replay sets `replayed: true`).
 
+Check-in journal transfer sends `?mode=journal-transfer` on both requests. The mode is bound to the preview token and confirmation. Only the destination owner's authored records are considered for matching. Each exact destination record covers one file row. Other rows with the same date and amount as a destination record require an explicit `include` or `skip`. Rows in the same file never match each other.
+
 | Column | Accepted headers (case-insensitive) |
 |---|---|
 | Date (req) | `date`, `entry_date`, `дата` (`YYYY-MM-DD` / `DD.MM.YYYY`) |

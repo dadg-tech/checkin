@@ -6,11 +6,12 @@ type CSVColumn struct {
 }
 
 type CSVFile struct {
-	Digest       [32]byte
-	Columns      []CSVColumn
-	HeaderErrors []string
-	NeedsUnits   bool
-	Rows         []CSVRecord
+	Digest          [32]byte
+	Columns         []CSVColumn
+	HeaderErrors    []string
+	NeedsUnits      bool
+	JournalTransfer bool
+	Rows            []CSVRecord
 }
 
 type CSVRecord struct {

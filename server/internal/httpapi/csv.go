@@ -310,6 +310,7 @@ func (a *API) reviewExpensesCSV(w http.ResponseWriter, r *http.Request, confirm 
 		sendError(w, http.StatusBadRequest, "invalid_csv", err.Error(), "file")
 		return
 	}
+	file.JournalTransfer = r.URL.Query().Get("mode") == "journal-transfer"
 	w.Header().Set("Cache-Control", "no-store")
 	if confirm {
 		report, err := car.repo.ConfirmCSV(r.Context(), file, choice)

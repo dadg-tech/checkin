@@ -253,3 +253,30 @@
 }
 
 .csv-footer .sheet-error-box { text-align: start; }
+
+.migration-source,
+.migration-controls,
+.migration-controls label:not(.csv-choice) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.migration-controls strong:not(:first-child) { margin-top: var(--space-3); }
+
+.migration-source select,
+.migration-controls select,
+.migration-controls input[type="file"] {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: var(--space-2);
+  background: var(--sheet-surface);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--card-border);
+  border-radius: var(--space-2);
+}
+
+.migration-controls [role="alert"] { color: var(--red); }

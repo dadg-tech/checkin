@@ -1,0 +1,59 @@
+.journal-transfer {
+  min-width: 0;
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+  font-size: var(--text-meta);
+  line-height: 1.45;
+}
+
+.journal-transfer summary,
+.journal-transfer button,
+.journal-transfer input {
+  box-sizing: border-box;
+  min-height: var(--tap-size);
+  max-width: 100%;
+  align-content: center;
+  cursor: pointer;
+}
+
+.journal-transfer summary,
+.journal-transfer strong {
+  color: var(--label);
+  font-size: 1rem;
+}
+
+.journal-transfer button,
+.journal-transfer-scope {
+  padding: var(--space-2);
+  width: 100%;
+  border-radius: var(--radius-small);
+  border: 1px solid var(--card-border);
+  background: var(--fill-2);
+}
+
+.journal-transfer button {
+  color: var(--tint);
+}
+
+.journal-transfer input[type="checkbox"] {
+  vertical-align: middle;
+  margin-inline-end: var(--space-2);
+}
+
+.journal-transfer p,
+.journal-transfer label,
+.journal-transfer-scope {
+  display: block;
+  margin-block: var(--space-2);
+}
+
+.journal-transfer input[type="file"] {
+  display: block;
+  width: 100%;
+  padding-block: var(--space-2);
+}
+
+.journal-transfer :disabled {
+  opacity: .55;
+  cursor: default;
+}

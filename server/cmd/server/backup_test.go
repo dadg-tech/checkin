@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"checkin/server/internal/accountdeletion"
 	"checkin/server/internal/store"
 	"checkin/server/internal/storetest"
 
@@ -68,6 +69,16 @@ func TestBackupCLIEncryptsAndRemovesCredentials(t *testing.T) {
 
 	output := t.TempDir()
 	archivePath := filepath.Join(output, "backup.tar.gz.age")
+	if err := run(ctx, []string{"backup", archivePath}, env.get); err == nil ||
+		!bytes.Contains([]byte(err.Error()), []byte("current deletion registry")) {
+		t.Fatalf("backup without a source registry: %v", err)
+	}
+	if _, err := os.Stat(archivePath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("failed backup published an archive: %v", err)
+	}
+	if err := run(ctx, []string{"account-deletion", "init"}, env.get); err != nil {
+		t.Fatal(err)
+	}
 	if err := run(ctx, []string{"backup", archivePath}, env.get); err != nil {
 		t.Fatal(err)
 	}
@@ -124,11 +135,12 @@ func TestBackupCLIEncryptsAndRemovesCredentials(t *testing.T) {
 
 	target := filepath.Join(t.TempDir(), "restore")
 	env["DATA_DIR"] = target
-	if err := run(ctx, []string{"account-deletion", "init"}, env.get); err != nil {
-		t.Fatal(err)
+	registryPath := filepath.Join(source, accountdeletion.RegistryName)
+	restore := func(path string) error {
+		return run(ctx, []string{"restore", "--deletion-registry", registryPath, path}, env.get)
 	}
 	env["CHECKIN_BACKUP_IDENTITY_FILE"] = wrongPath
-	if err := run(ctx, []string{"restore", archivePath}, env.get); err == nil {
+	if err := restore(archivePath); err == nil {
 		t.Fatal("wrong identity restored the archive")
 	}
 	env["CHECKIN_BACKUP_IDENTITY_FILE"] = keyPath
@@ -139,14 +151,14 @@ func TestBackupCLIEncryptsAndRemovesCredentials(t *testing.T) {
 		if err := os.WriteFile(broken, data, 0600); err != nil {
 			t.Fatal(err)
 		}
-		if err := run(ctx, []string{"restore", broken}, env.get); err == nil {
+		if err := restore(broken); err == nil {
 			t.Fatal("damaged archive was accepted")
 		}
 		if _, err := os.Stat(filepath.Join(target, "checkin.sqlite")); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("failed restore changed the target: %v", err)
 		}
 	}
-	if err := run(ctx, []string{"restore", archivePath}, env.get); err != nil {
+	if err := restore(archivePath); err != nil {
 		t.Fatal(err)
 	}
 	restored := storetest.Open(t, filepath.Join(target, "checkin.sqlite"))
@@ -164,6 +176,9 @@ func TestBackupCLIRejectsFileAboveRestoreLimit(t *testing.T) {
 	ctx := t.Context()
 	source := t.TempDir()
 	storetest.Open(t, filepath.Join(source, "checkin.sqlite"))
+	if err := accountdeletion.NewRegistry().Save(filepath.Join(source, accountdeletion.RegistryName)); err != nil {
+		t.Fatal(err)
+	}
 	uploads := filepath.Join(source, "uploads")
 	if err := os.Mkdir(uploads, 0700); err != nil {
 		t.Fatal(err)

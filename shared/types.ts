@@ -1618,6 +1618,8 @@ export interface CsvPreviewResponse {
   rows: CsvPreviewRow[];
 }
 
+export type CsvImportMode = "csv" | "journal-transfer";
+
 export interface CsvConfirmation {
   token: string;
   decisions: Record<number, "include" | "skip">;

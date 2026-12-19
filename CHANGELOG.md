@@ -2,6 +2,12 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.6.0
+
+- Move supported [LubeLogger and Fuelio records](docs/vehicle-migration.md) through a duplicate review. Transfer a single car’s eligible expenses between Check-in installations with the [owner journal](docs/journal-transfer.md). The journal file is unencrypted.
+- Preview and print a [vehicle passport](docs/vehicle-passport.md). The buyer copy excludes identifiers, private notes, costs and attachments.
+- Follow the recovery guide in garage settings. Operators can [move an entire instance](docs/health.md#move-a-complete-instance-to-a-new-host) to a new directory using an encrypted v2 backup and current deletion registry. Keep upload keys separately. Earlier backups still support standard recovery.
+
 ## 0.5.0
 
 - Compare keeping your car with buying another. The [ownership calculator](docs/ownership-comparison.md) breaks costs into depreciation, insurance, running expenses, loan interest and fees.

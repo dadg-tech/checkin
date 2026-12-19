@@ -33,3 +33,7 @@ The audit reports Cyrillic strings and template fragments outside static transla
 ## Propose another language
 
 Start with a copy of the English dictionary. Preserve the keys. Add the language to the type, dictionary registry, preference validation and switcher in the same change. Choose a default formatting locale in [regional settings](../web/src/lib/regional.ts). Cover the switch, reload, fallback behavior and plural forms in tests. Use fictional data for screenshots and include a reviewer fluent in the language.
+
+## Translate validation feedback
+
+For a fixed Russian error returned by the server, add its exact text and English equivalent to [validation.en.json](../web/src/lib/locales/validation.en.json). Preserve limits and accepted formats. For a variable row number or range, use a narrowly matched numeric template in [validation-messages.ts](../web/src/lib/validation-messages.ts). Include a regression in [api-validation.test.ts](../web/src/lib/api-validation.test.ts) or [csv-messages.test.ts](../web/src/lib/csv-messages.test.ts). Check that user-entered text is unchanged and that a person reviewing a spreadsheet can inspect the original diagnostic.

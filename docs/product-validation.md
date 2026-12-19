@@ -16,7 +16,15 @@ A five-minute claim still needs first-time users. Time Docker-ready and clean ma
 
 A synthetic file covered January 2021 through December 2025 with two fill-ups and one service expense per month. The baseline accepted zero raw transactions from either [Fuelio](https://www.fuel.io/attachments/sample-file.csv) or [LubeLogger](https://github.com/hargata/lubelog/blob/b515838bf084d5c26a759b1d33ed476df6d93db8/Helper/StaticHelper.cs#L884-L905) layouts. Its normalized CSV imported 180 entries totaling RUB 655,170.00. Replaying confirmation wrote nothing more. A new preview detected all 180 duplicates. Checks included dates, categories, rounded volume, odometer readings, notes and fuel flags.
 
+The v0.6.0 converters processed 60 months of synthetic data from each layout. Browser tests exercised LubeLogger replay and confirmed that the Fuelio preview excluded the source filename, vehicle name and custom category label. A separate Check-in journal test transferred 1,827 daily expenses and replayed the journal without adding duplicates. Same-day purchases with identical amounts were checked separately, including rows that became identical after redaction.
+
 This measures expense fidelity. Files, reminders, linked maintenance jobs and multi-vehicle exports require separate comparisons. Keep the source and review any skipped fields.
+
+## Can an operator recover the files?
+
+A disposable Linux ARM64 container ran the v0.6.0 candidate server with a personal login, one vehicle, one parking expense and an encrypted PNG attachment. The source stopped before backup. An isolated restore to a separate Docker volume failed without the upload key. With the key, the same archive restored successfully. A second restore to that path was refused. The restored account could sign in and retrieve the expense, and the downloaded attachment matched its original stored SHA-256 digest.
+
+This exercise used a synthetic fixture. Before moving a real installation, verify the [full restore procedure](health.md#move-a-complete-instance-to-a-new-host) with your own archive, current deletion registry and complete upload key ring.
 
 ## Can an English speaker follow the workflows?
 
