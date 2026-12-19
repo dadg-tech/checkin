@@ -1,3 +1,7 @@
+import {
+  bodies, drives, engineDescriptions, fuels, issueCopy, layouts, markets, sourceLabels, systems, transmissionCopy,
+} from "./bmw-guide.en.ts";
+import type { Language } from "./i18n.ts";
 import { matchesBmwEngine } from "./bmw-engine-code.ts";
 import archive from "./bmw-archive.ts";
 import { lookupBMW } from "./bmw-catalog.ts";
@@ -97,11 +101,63 @@ export function matches(text: string, search: string) {
   return words(search).split(" ").every(part => tokens.includes(part));
 }
 
-export function variantText(row: Variant) {
+export function variantText(row: Variant, language: Language = "ru") {
   const g = byChassis.get(row.chassis);
   const e = byEngine.get(row.engine);
-  return ["BMW БМВ", row.chassis, row.model, row.engine, row.market, row.gearbox, row.drive,
-    g?.body, g?.series, e?.fuel].join(" ");
+  const original = ["BMW БМВ", row.chassis, row.model, row.engine, row.market, row.gearbox, row.drive,
+    g?.body, g?.series, e?.fuel];
+  if (language === "ru") return original.join(" ");
+  const { market, gearbox, drive } = variantDetails(row, language);
+  return [...original, market, gearbox, drive, g && bodies[g.body], e && fuels[e.fuel]].join(" ");
+}
+
+function englishVolume(value: string) {
+  return value.replaceAll(",", ".").replaceAll(" или ", " or ").replace(/ л$/, " L");
+}
+
+export function variantDetails(row: Variant, language: Language) {
+  if (language === "ru") return row;
+  return {
+    ...row,
+    drive: drives[row.drive] ?? row.drive,
+    market: markets[row.market] ?? row.market,
+    gearbox: row.gearbox.replaceAll("-ст. ", "-speed ")
+      .replaceAll("АКПП", "automatic").replaceAll("МКПП", "manual").replaceAll("ДВС", "combustion engine"),
+    specification: row.specification?.replaceAll("август", "August").replaceAll("см³", "cm³")
+      .replaceAll("л.с.", "PS").replaceAll("Н·м", "N·m").replaceAll("база ", "wheelbase ").replaceAll(" мм", " mm"),
+    volume: row.volume && englishVolume(row.volume),
+  };
+}
+
+export function guideReference(language: Language) {
+  if (language === "ru") return { byChassis, engines, transmissions, issues };
+
+  return {
+    byChassis: new Map(generations.map(g => [g.code, { ...g, body: bodies[g.body] ?? g.body }])),
+    engines: engines.map(e => ({
+      ...e,
+      fuel: fuels[e.fuel] ?? e.fuel,
+      layout: layouts[e.layout] ?? e.layout,
+      volume: englishVolume(e.volume),
+      description: engineDescriptions[e.code] ?? e.description,
+    })),
+    transmissions: transmissions.map(part => {
+      const copy = transmissionCopy[part.id];
+      if (!copy) return part;
+      const [title, scope, description, check] = copy;
+      return { ...part, title, scope, description, check };
+    }),
+    issues: issues.map(issue => {
+      const copy = issueCopy[issue.id];
+      if (!copy) return issue;
+      const [title, scope, symptoms, description, check] = copy;
+      return {
+        ...issue, title, scope, symptoms, description, check,
+        system: systems[issue.system] ?? issue.system,
+        source: issue.source.split(" · ").map(label => sourceLabels[label] ?? label).join(" · "),
+      };
+    }),
+  };
 }
 
 export function suggestBMW(name: string, spec: string, vin = "") {

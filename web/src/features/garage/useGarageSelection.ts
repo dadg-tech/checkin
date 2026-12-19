@@ -42,8 +42,8 @@ export function useGarageSelection({ user, access, startParam, tgReadyTick }: Ga
   const linkAvailable = launchLink?.carId === undefined || linkedCar !== undefined;
   const selectedCar = cars.find(car => car.id === selection?.id) ?? selected;
   const scope = useMemo(
-    () => selectedCar && createCarScope(user.id, selectedCar.id),
-    [user.id, selectedCar?.id],
+    () => selectedCar && createCarScope(user.id, selectedCar.id, selectedCar.currency),
+    [user.id, selectedCar?.id, selectedCar?.currency],
   );
 
   useEffect(() => {

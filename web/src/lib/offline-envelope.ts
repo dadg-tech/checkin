@@ -1,3 +1,4 @@
+import { isCurrency } from "./exchange.ts";
 import type { CarOption, CarResponse, ModuleFeatures, SessionAccess, SessionResponse, User } from "@shared/types";
 import { clearOfflineCheatSheets } from "./cheat-sheet-cache.ts";
 
@@ -119,7 +120,7 @@ function parseCarOption(raw: unknown): CarOption | null {
   if (
     !isBool(raw.onboardingPending) || !isPosInt(raw.id) ||
     !isStr(raw.name) || raw.name.length < 1 ||
-    !isNullStr(raw.archivedAt) ||
+    (raw.currency !== undefined && !isCurrency(raw.currency)) || !isNullStr(raw.archivedAt) ||
     !isEnum<CarOption["accessRole"]>(raw.accessRole, CAR_ACCESS_ROLE) ||
     !isOptStr(raw.ownerDisplayName) || !isBool(raw.writesAllowed)
   ) return null;
@@ -127,6 +128,7 @@ function parseCarOption(raw: unknown): CarOption | null {
     onboardingPending: raw.onboardingPending,
     id: raw.id,
     name: raw.name,
+    ...(raw.currency !== undefined && { currency: raw.currency }),
     archivedAt: raw.archivedAt,
     accessRole: raw.accessRole,
     ...(raw.ownerDisplayName !== undefined ? { ownerDisplayName: raw.ownerDisplayName } : {}),
@@ -154,7 +156,7 @@ function parseCarResponse(raw: unknown): CarResponse | null {
   if (
     studioLights === null ||
     !isPosInt(raw.id) || !isStr(raw.name) || raw.name.length < 1 ||
-    !isNullStr(raw.archivedAt) ||
+    (raw.currency !== undefined && !isCurrency(raw.currency)) || !isNullStr(raw.archivedAt) ||
     !isEnum<CarResponse["accessRole"]>(raw.accessRole, CAR_ACCESS_ROLE) ||
     !isOptStr(raw.ownerDisplayName) || !isBool(raw.writesAllowed) ||
     !isOptBool(raw.pilotEnabled) || !isStr(raw.spec) || !isStr(raw.plate) ||
@@ -171,6 +173,7 @@ function parseCarResponse(raw: unknown): CarResponse | null {
   return {
     id: raw.id,
     name: raw.name,
+    ...(raw.currency !== undefined && { currency: raw.currency }),
     archivedAt: raw.archivedAt,
     accessRole: raw.accessRole,
     ...(raw.ownerDisplayName !== undefined ? { ownerDisplayName: raw.ownerDisplayName } : {}),
@@ -235,7 +238,7 @@ function validateEnvelope(raw: unknown): OfflineEnvelope | null {
   let car: CarResponse | null = null;
   if (raw.car !== null) {
     car = parseCarResponse(raw.car);
-    if (!car || !cars.some((option) => option.id === car?.id)) return null;
+    if (!car || !cars.some((option) => option.id === car?.id && (option.currency ?? "RUB") === (car?.currency ?? "RUB"))) return null;
   }
 
   return {
@@ -306,7 +309,7 @@ export function saveOfflineEnvelope(input: {
   const existing = loadOfflineEnvelope();
   let car = input.car ?? null;
   if (input.car === undefined && existing?.userId === input.user.id && existing.car &&
-      input.cars.some((option) => option.id === existing.car?.id)) {
+      input.cars.some((option) => option.id === existing.car?.id && (option.currency ?? "RUB") === (existing.car?.currency ?? "RUB"))) {
     car = existing.car;
   }
   return writeEnvelope({
@@ -334,7 +337,7 @@ export function saveOfflineSessionEnvelope(input: {
 export function saveOfflineCarEnvelope(userId: number, car: CarResponse): boolean {
   const existing = loadOfflineEnvelope();
   if (!existing || existing.userId !== userId) return false;
-  if (!existing.cars.some((option) => option.id === car.id)) return false;
+  if (!existing.cars.some((option) => option.id === car.id && (option.currency ?? "RUB") === (car.currency ?? "RUB"))) return false;
   return writeEnvelope({
     ...existing,
     savedAt: Date.now(),

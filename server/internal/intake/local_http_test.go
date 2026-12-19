@@ -62,7 +62,7 @@ func TestLocalHTTPTranscriberSendsMultipartFile(t *testing.T) {
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			t.Errorf("parse multipart: %v", err)
 		} else {
-			if got := r.FormValue("language"); got != "ru" {
+			if got := r.FormValue("language"); got != "" {
 				t.Errorf("language = %q", got)
 			}
 			file, header, err := r.FormFile("file")

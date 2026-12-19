@@ -95,7 +95,7 @@ const ScheduledService = "Плановое ТО"
 
 func (in OnboardingInput) Validate(currentKm int64, latestDate string) error {
 	if in.Skip {
-		if in.Name != "" || in.Spec != nil || in.VIN != nil || in.Plate != nil || in.CoverCatalogID != nil || in.OdometerKm != nil || in.Calendar != nil || in.LastService != nil {
+		if in.Currency != "" || in.Name != "" || in.Spec != nil || in.VIN != nil || in.Plate != nil || in.CoverCatalogID != nil || in.OdometerKm != nil || in.Calendar != nil || in.LastService != nil {
 			return &ValidationError{"skip", "При пропуске настройки не передавайте данные машины."}
 		}
 		return nil

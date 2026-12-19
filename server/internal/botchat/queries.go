@@ -160,9 +160,9 @@ func (s *chatSession) queryCard(ctx context.Context, query garageQuery, now time
 				msg.Text += "\n<i>Чтобы записать первый, отправьте <code>мойка 900</code>.</i>"
 			}
 		} else {
-			block := []string{"<b>" + domain.FormatRublesTotalRU(summary.TotalKopecks) + "</b> за месяц"}
+			block := []string{"<b>" + s.formatTotal(summary.TotalKopecks) + "</b> за месяц"}
 			for _, row := range summary.ByCategory {
-				block = append(block, "• "+domain.CategoryLabelRU(row.Category)+" · "+domain.FormatRublesTotalRU(row.TotalKopecks))
+				block = append(block, "• "+domain.CategoryLabelRU(row.Category)+" · "+s.formatTotal(row.TotalKopecks))
 			}
 			msg.Text += quoteBlock(block...)
 		}
@@ -181,7 +181,7 @@ func (s *chatSession) queryCard(ctx context.Context, query garageQuery, now time
 		} else {
 			var rows []string
 			for _, e := range expenses {
-				line := "• " + domain.CategoryLabelRU(e.Category) + " · <b>" + domain.FormatRublesRU(e.Amount) + "</b> · " + expenseDateLabel(e)
+				line := "• " + domain.CategoryLabelRU(e.Category) + " · <b>" + s.formatAmount(e.Amount) + "</b> · " + expenseDateLabel(e)
 				if e.Comment != "" {
 					line += " · " + escapeHTML(truncateRunes(strings.Join(strings.Fields(e.Comment), " "), 38))
 				}

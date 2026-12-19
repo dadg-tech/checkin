@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -148,19 +149,19 @@ export function MileageRadar({
   const matchedLabel = evaluation.matchedLabel.trim();
   const subject = [familyLabel, matchedLabel].filter(Boolean).join(" · ");
   const subtitle = subject
-    ? `Проверенные точки внимания для ${subject} в ближайшие 10 000 км. Справочник не прогнозирует поломку и не назначает замену.`
-    : "Проверенные точки внимания для вашего автомобиля в ближайшие 10 000 км. Справочник не прогнозирует поломку и не назначает замену.";
+    ? t(`Проверенные точки внимания для ${subject} в ближайшие 10 000 км. Справочник не прогнозирует поломку и не назначает замену.`, `Checks for ${subject} over the next ${formatOdometerKm(10000)}. These are inspection tips, not failure predictions or replacement instructions.`)
+    : t("MileageRadar.checksForYourCarOverTheNextFormatOdometerKm");
 
   return (
     <section className="section-block" aria-labelledby="mileage-radar-heading">
       <div className="section-head">
-        <h2 className="section-title" id="mileage-radar-heading">Радар ближайших 10 000 км</h2>
+        <h2 className="section-title" id="mileage-radar-heading">{t("MileageRadar.mileageRadar")}</h2>
       </div>
       <div className="ios-group">
         <p className="maintenance-empty">{subtitle}</p>
         {evaluation.ambiguous && (
           <p className="maintenance-meta">
-            Укажите код мотора или КПП в карточке авто — радар станет точнее.
+            {t("MileageRadar.addTheEngineOrTransmissionCodeToYour")}
           </p>
         )}
         {hits.map((hit) => {
@@ -177,23 +178,23 @@ export function MileageRadar({
                     {hit.matchedBy}
                     {" · "}
                     {hit.status === "overdue"
-                      ? "Окно уже позади · спросить сейчас"
-                      : `Спросить до ${formatOdometerKm(hit.dueOdometerKm)}`}
+                      ? t("MileageRadar.windowPassedAskNow")
+                      : t("MileageRadar.askBeforeFormatOdometerKm", { formatOdometerKm: formatOdometerKm(hit.dueOdometerKm) })}
                   </span>
                 </span>
               </div>
               {done ? (
                 <div className="maintenance-actions maintenance-row-actions">
-                  <span className="maintenance-meta">Добавлено</span>
+                  <span className="maintenance-meta">{t("MileageRadar.added")}</span>
                 </div>
               ) : (
                 <div className="maintenance-actions maintenance-row-actions">
                   <button type="button" className="maintenance-action primary"
                     disabled={isOffline || readOnly || busy || pending !== null}
-                    onClick={() => void run(hit, "plan")}>В план ТО</button>
+                    onClick={() => void run(hit, "plan")}>{t("MileageRadar.addToMaintenance")}</button>
                   <button type="button" className="maintenance-action"
                     disabled={isOffline || readOnly || busy || pending !== null}
-                    onClick={() => void run(hit, "question")}>В вопросы СТО</button>
+                    onClick={() => void run(hit, "question")}>{t("MileageRadar.askTheWorkshop")}</button>
                 </div>
               )}
             </div>

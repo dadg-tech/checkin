@@ -527,6 +527,10 @@ func TestRecordArchiveMigrationRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMigrationForeignKeys(t, db)
+	// Run contemporary ledger queries against the historical schema under test.
+	if _, err := provider.ApplyVersion(ctx, 110, true); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := car.UpdateExpense(ctx, 1, func(e *domain.Expense) error {
 		e.Comment = "edited"
 		return nil
@@ -535,6 +539,9 @@ func TestRecordArchiveMigrationRoundTrip(t *testing.T) {
 	}
 	if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM record_audit WHERE car_id = ? AND record_type = 'expense' AND record_id = 1 AND action = 'update'`, car.scope.CarID); count != 1 {
 		t.Fatalf("audit rows = %d", count)
+	}
+	if _, err := provider.ApplyVersion(ctx, 110, false); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := provider.DownTo(ctx, 81); err != nil {
 		t.Fatal(err)

@@ -1,10 +1,12 @@
+import { consumptionValue, volumeFactor } from "../lib/regional.ts";
+import { t } from "../lib/i18n.ts";
 import { useId, useRef, type ReactNode } from "react";
 import type { Expense, FuelCompletion, FuelHistoryResponse } from "@shared/types";
 import { CategoryIcon } from "./Icons.tsx";
 import { FuelStationsPanel } from "./FuelStationsPanel.tsx";
 import { formatDateRangeRu, formatDateRu, formatFullDateRu, formatMonthRu } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { formatConsumption, formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
+import { formatEconomy, volumeUnit, formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
 import { useFuelHistoryQuery } from "../lib/queries.ts";
 
 interface Point {
@@ -15,16 +17,16 @@ interface Point {
 }
 
 const missingDetails = {
-  liters: "Не хватает литров.",
-  odometer: "Не хватает пробега.",
-  both: "Не хватает литров и пробега.",
+  liters: t("FuelTrend.missingFuelVolume"),
+  odometer: t("FuelTrend.missingOdometerReading"),
+  both: t("FuelTrend.missingFuelVolumeAndOdometerReading"),
 } satisfies Record<FuelCompletion["missing"], string>;
 
 const guidance = {
-  nextFull: "При следующей заправке до полного бака укажите литры и пробег. Запишите и литры всех дозаправок.",
-  missed: "Есть пропуск. После него нужны две заправки до полного бака с пробегом. Укажите литры всех заправок после первой.",
-  odometer: "Проверьте пробег. При второй заправке до полного бака он должен быть больше, чем при первой.",
-  multiple: "Для расчёта нужно дополнить несколько заправок в этом интервале.",
+  nextFull: t("FuelTrend.atYourNextFullTankEnterTheVolume"),
+  missed: t("FuelTrend.thereIsAGapAfterItRecordTwo"),
+  odometer: t("FuelTrend.checkTheOdometerReadingsTheSecondFullTank"),
+  multiple: t("FuelTrend.completeSeveralFuelEntriesInThisIntervalTo"),
 } satisfies Record<NonNullable<FuelHistoryResponse["guidance"]>, string>;
 
 function FuelSeries({ title, points, format, empty, year, children }: {
@@ -79,7 +81,7 @@ function FuelSeries({ title, points, format, empty, year, children }: {
       <p className="fuel-trend-reading tnum">
         <strong>{format(latest.value)}</strong>
         {latest.startDate
-          ? <span className="expenses-meta">Расчёт за {formatDateRangeRu(latest.startDate, latest.date, year)}</span>
+          ? <span className="expenses-meta">{t("FuelTrend.calculatedFor")} {formatDateRangeRu(latest.startDate, latest.date, year)}</span>
           : <time className="expenses-meta" dateTime={latest.date}>{formatDateRu(latest.date, year)}</time>}
       </p>
       {readings.length > 1 ? (
@@ -90,8 +92,8 @@ function FuelSeries({ title, points, format, empty, year, children }: {
           </div>
           <svg
             role="img"
-            aria-label={title + ", график"}
-            aria-description={`Минимум ${format(min)}, максимум ${format(max)}. Все замеры доступны в списке под графиком.`}
+            aria-label={title + t("FuelTrend.chart")}
+            aria-description={`${t("FuelTrend.minimum")} ${format(min)}, ${t("FuelTrend.maximum")} ${format(max)}. ${t("FuelTrend.allReadingsAreListedBelowTheChart")}`}
             viewBox="0 0 1000 112"
             preserveAspectRatio="none"
           >
@@ -109,7 +111,7 @@ function FuelSeries({ title, points, format, empty, year, children }: {
       ) : null}
       {readings.length > 1 ? (
         <details className="fuel-trend-details">
-          <summary>Значения за период</summary>
+          <summary>{t("FuelTrend.valuesForThisPeriod")}</summary>
           <ul className="expenses-list tnum">
             {readings.toReversed().map(({ expenseId, date, value }) => (
               <li key={expenseId}>
@@ -140,49 +142,49 @@ export function FuelTrend({ month, isOffline, onComplete, expenses }: {
   return (
     <section className="expenses-panel" aria-labelledby="fuel-trend-heading">
       <div className="fuel-trend-header">
-        <h3 ref={heading} tabIndex={-1} id="fuel-trend-heading" className="section-title"><CategoryIcon category="fuel" size={20} />Динамика топлива</h3>
-        <p className="expenses-meta">12 месяцев, включая {formatMonthRu(month).toLowerCase()}</p>
+        <h3 ref={heading} tabIndex={-1} id="fuel-trend-heading" className="section-title"><CategoryIcon category="fuel" size={20} />{t("FuelTrend.fuelTrends")}</h3>
+        <p className="expenses-meta">{t("FuelTrend.12MonthsIncluding")} {formatMonthRu(month).toLowerCase()}</p>
       </div>
       {history.data && !history.isError ? (
         <div className="fuel-trend-series">
           <FuelSeries
-            title="Расход топлива"
-            points={history.data.consumption.map(({ litersPer100Km, ...fill }) => ({ ...fill, value: litersPer100Km }))}
-            format={formatConsumption}
-            empty={advice ? "" : "Укажите пробег при двух заправках до полного бака и литры всех заправок после первой, включая вторую."}
+            title={t("FuelTrend.fuelEconomy")}
+            points={history.data.consumption.map(({ litersPer100Km, ...fill }) => ({ ...fill, value: litersPer100Km === null ? null : consumptionValue(litersPer100Km) }))}
+            format={formatEconomy}
+            empty={advice ? "" : t("FuelTrend.recordTheOdometerAtTwoFullTanksAnd")}
             year={year}
           >
             {advice && <p className="expenses-status">{advice}</p>}
             {completion && canChangeRecord(completion.createdBy) && (
               <div className="fuel-completion">
                 <strong className="tnum">
-                  <span>Заправка <time dateTime={completion.date}>{formatFullDateRu(completion.date, year)}</time></span>
+                  <span>{t("FuelTrend.fillUp")} <time dateTime={completion.date}>{formatFullDateRu(completion.date, year)}</time></span>
                   <span>{formatWrappableKopecks(completion.amountKopecks)}</span>
                 </strong>
                 <span>{missingDetails[completion.missing]}</span>
                 <button type="button" className="expenses-control" aria-haspopup="dialog" disabled={isOffline || history.isFetching}
                   onClick={() => heading.current && onComplete(completion, heading.current)}>
-                  {isOffline ? "Для правки нужна сеть" : history.isFetching ? "Обновляем…" : "Дополнить заправку"}
+                  {isOffline ? t("FuelTrend.connectToEdit") : history.isFetching ? t("FuelTrend.updating") : t("FuelTrend.completeFillUp")}
                 </button>
               </div>
             )}
           </FuelSeries>
           <FuelSeries
-            title="Цена за литр"
+            title={volumeFactor === 1 ? t("FuelTrend.pricePerLiter") : t("FuelTrend.pricePerGallon")}
             points={history.data.prices.map(({ pricePerLiterKopecks, ...fill }) => ({ ...fill, value: pricePerLiterKopecks }))}
-            format={(value) => formatKopecks(value, { alwaysShowKopecks: true }) + "/л"}
-            empty="Добавьте объём хотя бы одной заправки."
+            format={(value) => formatKopecks(Math.round(value * volumeFactor), { alwaysShowKopecks: true }) + "/" + volumeUnit()}
+            empty={t("FuelTrend.enterTheVolumeForAtLeastOneFill")}
             year={year}
           />
         </div>
       ) : history.isError || isOffline ? (
         <div role="status" className="expenses-status">
-          <p>{isOffline ? "Динамика топлива недоступна без сети" : "Не удалось загрузить динамику топлива"}</p>
+          <p>{isOffline ? t("FuelTrend.fuelTrendsUnavailableOffline") : t("FuelTrend.couldNotLoadFuelTrends")}</p>
           <button type="button" className="expenses-control" disabled={isOffline || history.isFetching}
-            onClick={() => void history.refetch()}>Повторить</button>
+            onClick={() => void history.refetch()}>{t("FuelTrend.retry")}</button>
         </div>
       ) : (
-        <p role="status" className="expenses-status">Загружаем динамику топлива…</p>
+        <p role="status" className="expenses-status">{t("FuelTrend.loadingFuelTrends")}</p>
       )}
       <FuelStationsPanel expenses={expenses} />
     </section>

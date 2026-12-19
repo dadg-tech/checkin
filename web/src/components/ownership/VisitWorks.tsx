@@ -1,3 +1,5 @@
+import { ledgerLabel } from "../../lib/money.ts";
+import { t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import type { AgreedEstimate, InstalledPart, PriceBreakdown, ServiceMapLog, ServiceZone, Supply, SupplyUse, WorkOrderLine } from "@shared/types";
@@ -46,14 +48,14 @@ function LinkTarget({ label, empty, targets, value, match, linked, onChange }: {
   return <>
     <label>{label}
       <select value={value ?? ""} onChange={e => onChange(Number(e.target.value) || undefined)}
-        ref={node => { node?.setCustomValidity(stale ? "Запись недоступна. Измените выбор." : ""); }}>
+        ref={node => { node?.setCustomValidity(stale ? t("VisitWorks.recordUnavailableChangeYourSelection") : ""); }}>
         <option value="">{empty}</option>
-        {stale && <option disabled value={value}>Запись недоступна</option>}
+        {stale && <option disabled value={value}>{t("VisitWorks.recordUnavailable")}</option>}
         {targets.map(target => <option key={target.id} value={target.id}>{target.title}</option>)}
       </select>
     </label>
     {suggestion && <button type="button" onClick={() => onChange(suggestion.id)}>
-      {linked ? "Обновить связанное дело" : label} «{suggestion.title}»
+      {linked ? t("VisitWorks.updateLinkedTask") : label} {t("VisitWorks.title", { title: suggestion.title })}
     </button>}
   </>;
 }
@@ -76,9 +78,9 @@ function NumberField({ label, value, supply, required, validation, onChange }: {
   const input = parse(raw) === (value ?? null) ? raw : !value ? ""
     : supply ? supplyQuantityInput({ unit: supply.unit, quantity: value }) : kopecksToInputString(value);
   const error = value === 0 && !(required && !input)
-    ? !supply ? "Введите сумму больше нуля с точностью до копеек."
-      : supply.unit === "ml" ? "Укажите объём в литрах." : "Укажите целое количество."
-    : supply && value && value > supply.quantity ? "Недостаточно запасов с учётом остальных работ." : validation ?? "";
+    ? !supply ? t("VisitWorks.enterAnAmountGreaterThanZeroWithUp")
+      : supply.unit === "ml" ? t("VisitWorks.enterTheVolumeInLitres") : t("VisitWorks.enterAWholeNumber")
+    : supply && value && value > supply.quantity ? t("VisitWorks.thereIsInsufficientStockAfterAccountingForOther") : validation ?? "";
   return <label>{label}
     <input inputMode={supply?.unit === "pcs" ? "numeric" : "decimal"} required={!!supply || required}
       ref={node => { node?.setCustomValidity(error); }} value={input}
@@ -106,67 +108,67 @@ function OperationPrice({ title, amount, value, parts, club, bmwClub, duplicate,
   if (!value) {
     if (!amount) return null;
     return <button type="button" onClick={() => onChange(splitPrice(amount, suggestOperation(title) ?? ""))}>
-      Разделить работу и материалы
+      {t("VisitWorks.splitLabourAndMaterials")}
     </button>;
   }
   const { operation, laborKopecks, materialsKopecks, share } = value;
   const scope = operations.find(item => item.code === operation)?.scope;
   const includesPads = discOperation(operation) && (includesBrakePads(title) || parts?.some(part => includesBrakePads(part.name)));
-  const invalid = !amount ? "Сначала укажите общую стоимость работы с деталями."
-    : includesPads ? "Отделите колодки от замены дисков или уберите разбивку."
-    : laborKopecks > amount ? "Цена работы превышает общую стоимость."
-    : laborKopecks + materialsKopecks !== amount ? "Цена изменилась. Уточните стоимость работы." : "";
+  const invalid = !amount ? t("VisitWorks.enterTheTotalCostIncludingPartsFirst")
+    : includesPads ? t("VisitWorks.separateBrakePadsFromDiscReplacementOrRemove")
+    : laborKopecks > amount ? t("VisitWorks.labourExceedsTheTotalCost")
+    : laborKopecks + materialsKopecks !== amount ? t("VisitWorks.thePriceChangedCheckTheLabourCost") : "";
   const enrolled = bmwClub && manageCar && club.isSuccess && !!club.data.variant;
   const ready = !!operation && laborKopecks > 0 && !invalid;
-  const warning = share && !enrolled ? "Не удалось подтвердить участие в клубе. Снимите отметку для личного сохранения." : "";
+  const warning = share && !enrolled ? t("VisitWorks.couldNotConfirmClubMembershipUncheckTheBox") : "";
   return <div className="own-stack">
-    <label>Операция
+    <label>{t("VisitWorks.job")}
       <select value={operation} required onChange={event => onChange(splitPrice(amount, event.target.value, laborKopecks))}>
-        <option value="">Выберите операцию</option>
+        <option value="">{t("VisitWorks.chooseAJob")}</option>
         {operations.map(item => <option key={item.code} value={item.code}>{item.shortTitle ?? item.title}</option>)}
       </select>
     </label>
     {scope && <p className="own-note">{scope}</p>}
-    <NumberField label="Только работа, ₽" value={laborKopecks} required validation={invalid}
+    <NumberField label={ledgerLabel(t("VisitWorks.labourOnly"))} value={laborKopecks} required validation={invalid}
       onChange={price => onChange(splitPrice(amount, operation, price ?? 0))} />
     {amount > 0 && <button type="button" onClick={() => onChange(splitPrice(amount, operation, amount))}>
-      Без материалов
+      {t("VisitWorks.withoutMaterials")}
     </button>}
     <p className="own-note" aria-live="polite">
       {laborKopecks && !invalid
-        ? "Материалы · " + formatWrappableKopecks(materialsKopecks)
-        : "Из общей суммы вычтем работу. Остаток запишем как стоимость материалов."}
+        ? t("VisitWorks.materials") + formatWrappableKopecks(materialsKopecks)
+        : t("VisitWorks.weDeductLabourFromTheTotalAndRecord")}
     </p>
-    {bmwClub && manageCar && club.isPending && <p className="own-note" role="status">Проверяем участие в BMW Club…</p>}
+    {bmwClub && manageCar && club.isPending && <p className="own-note" role="status">{t("VisitWorks.checkingBMWClubMembership")}</p>}
     {bmwClub && manageCar && club.isError && <p className="own-note">
-      BMW Club недоступен. Можно сохранить разбивку в гараже.{" "}
-      <button type="button" onClick={() => void club.refetch()}>Повторить запрос</button>
+      {t("VisitWorks.bmwClubIsUnavailableYouCanSaveThe")}{" "}
+      <button type="button" onClick={() => void club.refetch()}>{t("VisitWorks.retryRequest")}</button>
     </p>}
     {bmwClub && manageCar && club.isSuccess && !enrolled && <p className="own-note">
-      Разбивку сохраним в гараже. Для участия в сравнении цен подключите BMW Club в «Гараже».
+      {t("VisitWorks.weLlSaveTheBreakdownInYourGarage")}
     </p>}
     {(enrolled || share) && <>
       <label>
         <input type="checkbox" checked={share} disabled={!share && (!ready || duplicate)}
           ref={node => { node?.setCustomValidity(warning); }}
           onChange={event => onChange({ ...value, share: event.target.checked })} />
-        Подтверждаю цену этой операции для статистики BMW Club
+        {t("VisitWorks.shareThisJobSPriceWithBMWClub")}
       </label>
       {warning && <p className="own-error" role="alert">{warning}</p>}
       <p className="own-note">{duplicate
-        ? "За визит можно передать только одну цену каждой операции."
-        : "Учитываем только эту работу и её материалы после скидок. Другие владельцы увидят сводные цены."}</p>
+        ? t("VisitWorks.youCanShareOnePricePerJobType")
+        : t("VisitWorks.weUseThePriceOfThisJobAnd")}</p>
     </>}
-    <button type="button" onClick={() => onChange()}>Убрать разбивку</button>
+    <button type="button" onClick={() => onChange()}>{t("VisitWorks.removeBreakdown")}</button>
   </div>;
 }
 
 function Zone({ zone, part, onChange }: {
   zone?: ServiceZone; part?: boolean; onChange: (zone: ServiceZone | "") => void;
 }) {
-  return <label>{part ? "Узел детали" : "Узел автомобиля"}
+  return <label>{part ? t("VisitWorks.partSystem") : t("VisitWorks.carSystem")}
     <select required={part} value={zone ?? ""} onChange={e => onChange(e.target.value as ServiceZone | "")}>
-      <option value="" disabled={part}>{part ? "Выберите узел" : "Без привязки"}</option>
+      <option value="" disabled={part}>{part ? t("VisitWorks.chooseSystem") : t("VisitWorks.noLink")}</option>
       {zoneIds.map(id => <option key={id} value={id}>{zoneNames[id]}</option>)}
     </select>
   </label>;
@@ -180,43 +182,43 @@ function VisitParts({ parts, zone, positions, onChange }: {
       const change = (patch: Partial<VisitPart>) => onChange(replace(parts, i, patch));
       return <div key={i} className="own-stack">
         <div className="own-row">
-          <strong>Деталь {i + 1}</strong>
-          <button type="button" onClick={() => onChange(parts.filter((_, j) => i !== j))}>Убрать деталь</button>
+          <strong>{t("VisitWorks.part")} {i + 1}</strong>
+          <button type="button" onClick={() => onChange(parts.filter((_, j) => i !== j))}>{t("VisitWorks.removePart")}</button>
         </div>
-        {!!positions.length && <label>Позиция из истории
+        {!!positions.length && <label>{t("VisitWorks.positionFromHistory")}
           <select value="" onChange={e => {
             const selected = positions.find(p => p.id === e.target.value);
             if (selected) change({ name: selected.name, zone: selected.zone, side: selected.side, axle: selected.axle });
           }}>
-            <option value="">Выбрать положение и узел</option>
+            <option value="">{t("VisitWorks.choosePositionAndSystem")}</option>
             {positions.map(p => <option key={p.id} value={p.id}>{zoneNames[p.zone]} · {partPositionLabel(p)}</option>)}
           </select>
         </label>}
         <Zone part zone={part.zone} onChange={next => { if (next) change({ zone: next }); }} />
-        <label>Деталь и положение
+        <label>{t("VisitWorks.partAndPosition")}
           <input required pattern=".*\S.*" maxLength={120} value={part.name}
-            ref={node => { node?.setCustomValidity(part.name.length > 120 ? "Сократите название до 120 символов." : ""); }}
-            placeholder="Передние колодки" onChange={e => change({ name: e.target.value })} />
+            ref={node => { node?.setCustomValidity(part.name.length > 120 ? t("VisitWorks.shortenTheNameTo120Characters") : ""); }}
+            placeholder={t("VisitWorks.frontBrakePads")} onChange={e => change({ name: e.target.value })} />
         </label>
         <PartPositionFields value={part} onChange={change} />
-        <label>Производитель
-          <input maxLength={80} value={part.manufacturer ?? ""} placeholder="Необязательно"
+        <label>{t("VisitWorks.manufacturer")}
+          <input maxLength={80} value={part.manufacturer ?? ""} placeholder={t("VisitWorks.optional")}
             onChange={e => change({ manufacturer: e.target.value || undefined, purchaseUrl: "" })} />
         </label>
-        <label>Артикул
+        <label>{t("VisitWorks.partNumber")}
           <input required pattern=".*\S.*" maxLength={80} value={part.sku}
-            placeholder="Код детали" onChange={e => change({ sku: e.target.value, purchaseUrl: "" })} />
+            placeholder={t("VisitWorks.partCode")} onChange={e => change({ sku: e.target.value, purchaseUrl: "" })} />
         </label>
-        <NumberField label="Цена детали, ₽" value={part.amountKopecks} onChange={amountKopecks => change({ amountKopecks })} />
-        <label>Ссылка на товар
-          <input type="url" placeholder="Необязательно" maxLength={2048} value={part.purchaseUrl}
+        <NumberField label={ledgerLabel(t("VisitWorks.partPrice"))} value={part.amountKopecks} onChange={amountKopecks => change({ amountKopecks })} />
+        <label>{t("VisitWorks.productLink")}
+          <input type="url" placeholder={t("VisitWorks.optional")} maxLength={2048} value={part.purchaseUrl}
             onChange={e => change({ purchaseUrl: e.target.value })} />
         </label>
       </div>;
     })}
     {parts.length < 100 && <button type="button" onClick={() => onChange([...parts,
       { zone: zone ?? "" as ServiceZone, name: "", sku: "", amountKopecks: null, purchaseUrl: "" },
-    ])}>Добавить деталь</button>}
+    ])}>{t("VisitWorks.addPart")}</button>}
   </>;
 }
 
@@ -230,20 +232,20 @@ function VisitSupplies({ stock, uses, onChange }: {
       return <div key={supplyId} className="own-stack">
         {lot
           ? <NumberField supply={lot} value={quantity}
-            label={lot.name + " · " + SUPPLY_LOCATIONS[lot.location] + " · доступно " + formatSupplyQuantity(lot)}
+            label={lot.name + " · " + SUPPLY_LOCATIONS[lot.location] + t("VisitWorks.available") + formatSupplyQuantity(lot)}
             onChange={qty => onChange(replace(uses, i, { quantity: qty ?? 0 }))} />
-          : <label className="own-error">Запас недоступен
-            <select required value="" onChange={() => {}}><option value="">Уберите списание</option></select>
+          : <label className="own-error">{t("VisitWorks.stockItemUnavailable")}
+            <select required value="" onChange={() => {}}><option value="">{t("VisitWorks.removeStockDeduction")}</option></select>
           </label>}
-        <button type="button" onClick={() => onChange(uses.filter(use => use.supplyId !== supplyId))}>Убрать списание</button>
+        <button type="button" onClick={() => onChange(uses.filter(use => use.supplyId !== supplyId))}>{t("VisitWorks.removeStockDeduction2")}</button>
       </div>;
     })}
-    {!!choices.length && uses.length < 100 && <label>Списать со склада
+    {!!choices.length && uses.length < 100 && <label>{t("VisitWorks.deductFromStock")}
       <select value="" onChange={e => {
         const lot = choices.find(lot => lot.id === Number(e.target.value));
         if (lot) onChange([...uses, { supplyId: lot.id, quantity: lot.unit === "ml" ? lot.quantity : 1 }]);
       }}>
-        <option value="">Выберите запас</option>
+        <option value="">{t("VisitWorks.chooseStockItem")}</option>
         {choices.map(lot => <option key={lot.id} value={lot.id}>
           {lot.name} · {formatSupplyQuantity(lot)} · {SUPPLY_LOCATIONS[lot.location]} · {formatDateRu(lot.purchaseDate, 0)}
         </option>)}
@@ -263,15 +265,15 @@ export function VisitWorks({ works, existingLogs, onChange }: {
   const club = useBmwClubQuery(bmwClub && manageCar && works.some(work => !!work.priceBreakdown));
   const supplement = works.some(work => work.serviceLogId != null);
   const positions = useMemo(() => partHistories(history ?? [], null).map(row => row.current), [history]);
-  const queries = [["План ТО", calendar], ["Проблемы", open], ["Склад", stock], ["Артикулы", parts]] as const;
+  const queries = [[t("VisitWorks.maintenancePlan"), calendar], [t("VisitWorks.issues"), open], [t("VisitWorks.inventory"), stock], [t("VisitWorks.partNumbers"), parts]] as const;
   return <div className="own-stack">
-    <h3>Выполненные работы</h3>
+    <h3>{t("VisitWorks.completedJobs")}</h3>
     <p className="own-note">{supplement
-      ? "Бот уже записал работы и обновил сроки связанных дел ТО. Дополните записи, сроки повторно не сдвинутся."
-      : "Проверьте строки перед записью в журнал. Цены работ и деталей сохранятся для сравнения. Платёж останется один."}</p>
+      ? t("VisitWorks.theBotHasAlreadyLoggedTheseJobsAnd")
+      : t("VisitWorks.reviewTheLinesBeforeSavingToTheLogbook")}</p>
     {queries.map(([name, query]) => query.isError && <div key={name} className="own-row" role="alert">
-      <span className="own-error">{name} · не удалось загрузить</span>
-      <button type="button" onClick={() => void query.refetch()}>Повторить</button>
+      <span className="own-error">{name} {t("VisitWorks.couldNotLoad")}</span>
+      <button type="button" onClick={() => void query.refetch()}>{t("VisitWorks.retry")}</button>
     </div>)}
     {works.map((work, index) => {
       const recorded = work.serviceLogId != null;
@@ -294,24 +296,26 @@ export function VisitWorks({ works, existingLogs, onChange }: {
       const item = availableItems.find(item => item.id === maintenanceId);
       const issue = availableIssues.find(issue => issue.id === work.issueId);
       return <WorkDetails key={recorded ? "log-" + work.serviceLogId : index} expanded={index === 0 || !title}>
-        <summary>{index + 1}. {title || "Новая работа"}
+        <summary>{index + 1}. {title || t("VisitWorks.newJob")}
           {!!amount && " · " + formatWrappableKopecks(amount)}
           <span className="own-note">{[
-            item && (recorded ? "ТО «" : "обновить ТО «") + item.title + "»",
-            issue && "закрыть проблему «" + issue.title + "»",
-            bmwClub && work.priceBreakdown?.share && "цена для BMW Club",
-            work.parts?.length && "деталей " + work.parts.length, work.supplies?.length && "списаний " + work.supplies.length,
+            item && (recorded
+              ? t("VisitWorks.maintenanceTitle", { title: item.title })
+              : t("VisitWorks.updateMaintenanceTitle", { title: item.title })),
+            issue && t("VisitWorks.closeIssueTitle", { title: issue.title }),
+            bmwClub && work.priceBreakdown?.share && t("VisitWorks.bmwClubPrice"),
+            work.parts?.length && t("VisitWorks.parts") + work.parts.length, work.supplies?.length && t("VisitWorks.stockDeductions") + work.supplies.length,
           ].filter(Boolean).map(label => " · " + label)}</span>
         </summary>
         <div className="own-stack">
           {!recorded && <>
-            <label>Название работы
-              <input required pattern=".*\S.*" maxLength={120} value={work.title} placeholder="Замена масла"
-                ref={node => { node?.setCustomValidity(work.title.length > 120 ? "Сократите название до 120 символов." : ""); }}
+            <label>{t("VisitWorks.jobName")}
+              <input required pattern=".*\S.*" maxLength={120} value={work.title} placeholder={t("VisitWorks.oilChange")}
+                ref={node => { node?.setCustomValidity(work.title.length > 120 ? t("VisitWorks.shortenTheNameTo120Characters") : ""); }}
                 onChange={e => change({ title: e.target.value, priceBreakdown: work.priceBreakdown &&
                   splitPrice(amount ?? 0, "", work.priceBreakdown.laborKopecks) })} />
             </label>
-            <NumberField label="Стоимость работы с деталями, ₽" value={work.amountKopecks} required={!!work.priceBreakdown}
+            <NumberField label={ledgerLabel(t("VisitWorks.jobCostIncludingParts"))} value={work.amountKopecks} required={!!work.priceBreakdown}
               onChange={amountKopecks => change({ amountKopecks, priceBreakdown: work.priceBreakdown &&
                 splitPrice(amountKopecks ?? 0, work.priceBreakdown.operation, work.priceBreakdown.laborKopecks) })} />
           </>}
@@ -320,21 +324,21 @@ export function VisitWorks({ works, existingLogs, onChange }: {
             onChange={priceBreakdown => change({ priceBreakdown })} />
           {!recorded && <>
             <Zone zone={zone} onChange={zone => change({ zones: zone ? [zone] : undefined })} />
-            <LinkTarget label="Обновить срок ТО" empty="Без изменений" targets={availableItems}
+            <LinkTarget label={t("VisitWorks.updateMaintenanceDueDate")} empty={t("VisitWorks.leaveUnchanged")} targets={availableItems}
               value={work.maintenanceItemId} match={match} linked={!!linked}
               onChange={maintenanceItemId => change({ maintenanceItemId })} />
           </>}
-          <LinkTarget label="Закрыть проблему" empty="Не закрывать" targets={availableIssues}
+          <LinkTarget label={t("VisitWorks.closeIssue")} empty={t("VisitWorks.leaveOpen")} targets={availableIssues}
             value={work.issueId} match={issueMatch} onChange={issueId => change({ issueId })} />
           {history && <VisitParts parts={work.parts ?? []} zone={zone} positions={positions}
             onChange={parts => change({ parts, priceBreakdown: work.priceBreakdown && { ...work.priceBreakdown, share: false } })} />}
           <VisitSupplies uses={work.supplies ?? []} stock={stockForWork(stock.data?.items ?? [], works, index)}
             onChange={supplies => change({ supplies })} />
           {!supplement && works.length > 1 && <button type="button" className="own-danger"
-            onClick={() => onChange(others)}>Убрать работу</button>}
+            onClick={() => onChange(others)}>{t("VisitWorks.removeJob")}</button>}
         </div>
       </WorkDetails>;
     })}
-    {!supplement && works.length < 100 && <button type="button" onClick={() => onChange([...works, { title: "" }])}>Добавить работу</button>}
+    {!supplement && works.length < 100 && <button type="button" onClick={() => onChange([...works, { title: "" }])}>{t("VisitWorks.addJob")}</button>}
   </div>;
 }

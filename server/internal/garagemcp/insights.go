@@ -14,7 +14,7 @@ import (
 
 func (a *adapter) registerInsights(server *mcp.Server) {
 	mcp.AddTool(server, readTool("get_garage_overview", "Garage overview",
-		"Read accessible cars, active first, with mileage, counts, the three nearest deadlines and three newest open issues per car. Use offset to continue."), a.garageOverview)
+		"Read accessible cars, active first, with mileage, counts, the three nearest deadlines and three newest open issues per car. Maintenance cost strings use hundredths of that car currency. Use offset to continue."), a.garageOverview)
 	addCarRead(server, a, readTool("prepare_service_visit", "Prepare a service visit",
 		"Use for maintenance recommendations based on real deadlines and preparing a visit. Do not diagnose faults. Read open issues, symptoms, upcoming maintenance, active warranties and the service map including recent work in logs. Limit applies per section."), readServiceVisit)
 	addCarRead(server, a, readTool("get_period_analytics", "Compare spending",
@@ -34,7 +34,7 @@ func (a *adapter) registerInsights(server *mcp.Server) {
 	addCarRead(server, a, readTool("get_reminders", "Pending reminders",
 		"Read unsent one-time reminders including future dates, earliest first."), readReminders)
 	addCarRead(server, a, readTool("get_market_valuation", "Saved market valuation",
-		"Read cached monthly listing prices for the watched model and year, without refreshing. A null watch means no saved valuation. Prices are kopeck strings."), readMarketValuation)
+		"Read cached monthly listing prices for the watched model and year, without refreshing. A null watch means no saved valuation. Prices are Russian market quotes in RUB kopeck strings."), readMarketValuation)
 }
 
 func page[T any](items []T, limit int) readPage[T] {
@@ -97,6 +97,7 @@ type marketMonth struct {
 }
 
 type marketWatch struct {
+	Currency  string        `json:"currency"`
 	Model     market.Model  `json:"model"`
 	Year      int           `json:"year"`
 	Months    []marketMonth `json:"months"`
@@ -115,7 +116,7 @@ func readMarketValuation(ctx context.Context, car *store.CarStore, _ readCarInpu
 		return marketValuation{}, err
 	}
 	out := marketWatch{
-		Model: w.Model, Year: w.Year, UpdatedAt: w.UpdatedAt.Format(time.RFC3339Nano),
+		Currency: "RUB", Model: w.Model, Year: w.Year, UpdatedAt: w.UpdatedAt.Format(time.RFC3339Nano),
 		Stale: time.Since(w.UpdatedAt) >= 24*time.Hour, SourceURL: market.SourceURL(w.Model.ID, w.Year),
 		Months: make([]marketMonth, 0, len(w.Months)),
 	}

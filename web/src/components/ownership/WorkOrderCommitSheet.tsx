@@ -1,3 +1,8 @@
+import { ledgerLabel } from "../../lib/money.ts";
+import { ReadingInput } from "../ReadingInput.tsx";
+import { regional } from "../../lib/regional.ts";
+import { distanceLabel } from "../../lib/money.ts";
+import { t } from '../../lib/i18n.ts';
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AgreedEstimate, Attachment, CommitWorkOrderRequest, WorkOrderLine } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
@@ -63,7 +68,7 @@ function OrderFiles({ expenseId, onText, onBusy, seedFile }: {
       const draft = await api.recognizeOrderFile({ expenseId, attachmentId: file.id }, controller.signal);
       if (!controller.signal.aborted) onText(draft.text);
     } catch (error) {
-      if (!controller.signal.aborted) setError(getErrorMessage(error) + " Строки можно ввести вручную.");
+      if (!controller.signal.aborted) setError(getErrorMessage(error) + t("WorkOrderCommitSheet.youCanEnterTheLinesManually"));
     } finally {
       scan.current = null;
       setReading(false);
@@ -128,23 +133,23 @@ function OrderFiles({ expenseId, onText, onBusy, seedFile }: {
     return () => { alive = false; };
   }, [seedFile, expenseId, manageCar, onBusy]);
   return <>
-    {files.isError && <p role="alert">Не удалось получить файлы. <button type="button" onClick={() => void files.refetch()}>Повторить</button></p>}
+    {files.isError && <p role="alert">{t("WorkOrderCommitSheet.couldNotLoadFiles")} <button type="button" onClick={() => void files.refetch()}>{t("WorkOrderCommitSheet.retry")}</button></p>}
     {files.data?.items.map(file => <div className="own-row" key={file.id}>
-      <a href={api.attachmentDownloadUrl(file.id)} download aria-label={`Скачать ${file.originalName}`}>{file.originalName} ↓</a>
-      <button type="button" disabled={busy} onClick={() => void recognize(file)}>Распознать наряд</button>
+      <a href={api.attachmentDownloadUrl(file.id)} download aria-label={t("WorkOrderCommitSheet.downloadOriginalName", { originalName: file.originalName })}>{file.originalName} ↓</a>
+      <button type="button" disabled={busy} onClick={() => void recognize(file)}>{t("WorkOrderCommitSheet.readWorkOrder")}</button>
     </div>)}
     {manageCar && <>
-      <input hidden ref={picker} type="file" accept={orderFiles} aria-label="Прикрепить наряд к платежу"
+      <input hidden ref={picker} type="file" accept={orderFiles} aria-label={t("WorkOrderCommitSheet.attachWorkOrderToPayment")}
         onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (file) void attach(file, generateIdempotencyKey());
         }} />
       {retry
-        ? <button type="button" disabled={busy} onClick={() => void attach(retry.file, retry.key)}>Повторить загрузку</button>
-        : <button type="button" disabled={busy} onClick={() => picker.current?.click()}>Прикрепить фото или PDF к платежу</button>}
+        ? <button type="button" disabled={busy} onClick={() => void attach(retry.file, retry.key)}>{t("WorkOrderCommitSheet.retryLoading")}</button>
+        : <button type="button" disabled={busy} onClick={() => picker.current?.click()}>{t("WorkOrderCommitSheet.attachPhotoOrPDFToPayment")}</button>}
     </>}
-    {busy && <p role="status">{reading ? "Распознаём наряд…" : "Прикрепляем файл…"}</p>}
+    {busy && <p role="status">{reading ? t("WorkOrderCommitSheet.readingWorkOrder") : t("WorkOrderCommitSheet.attachingFile")}</p>}
     {error && <p role="alert" className="own-error">{error}</p>}
   </>;
 }
@@ -152,7 +157,7 @@ function OrderFiles({ expenseId, onText, onBusy, seedFile }: {
 export default function WorkOrderCommitSheet({ payment, estimate, installation, onBusy, onClose }: Props) {
   const { expense, text: initialText } = payment;
   const { canChangeRecord, manageCar } = useGarageAccess();
-  const { key: carKey } = useCarScope();
+  const { key: carKey, currency } = useCarScope();
   const client = useQueryClient();
   const estimates = useEstimatesQuery();
   const map = useServiceMapQuery();
@@ -183,20 +188,25 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const linked = (map.data?.logs ?? []).filter(log => (log.receipt?.expenseId ?? log.expenseId) === expense.id)
     .sort((a, b) => a.id - b.id);
   const intake = linked.length > 0 && linked.every(log => log.expenseId == null && !log.issueId && canChangeRecord(log.createdBy));
-  const aiWorks = !intake && selected?.id === estimate?.id && text.trim() === handedText ? payment.aiWorks : undefined;
-  const proposed = edits ? [] : aiWorks ?? suggest(source, paid, selected);
+  const aiWorks = currency === "RUB" && !intake && selected?.id === estimate?.id && text.trim() === handedText ? payment.aiWorks : undefined;
+  const suggestions = edits ? [] : aiWorks ?? suggest(source, paid, selected);
+  // Keep suggested job and part names. Imported prices have no verified exchange rate.
+  const proposed = currency === "RUB" ? suggestions : suggestions.map(work => ({
+    ...work, amountKopecks: null, priceBreakdown: undefined,
+    parts: work.parts?.map(part => ({ ...part, amountKopecks: null })),
+  }));
   const works = edits?.works ?? (intake ? supplementWorks(linked, proposed) : proposed);
   const unavailable = selected && estimates.data?.items.some(item => item.id === selected.id && item.expenseId != null);
   const subtotal = works.reduce((sum, line) => sum + (line.amountKopecks ?? 0), 0);
   const odometerKm = parseOdometerKm(km);
   const distanceKm = months ? parseOdometerKm(distance) : null;
-  const validation = unavailable ? "По смете уже проведён другой визит. Выберите другую смету или продолжите без неё." :
-    changed ? "Строки или смета изменились. Выберите, какие работы сохранить." :
-    replacement ? "Выберите, какие строки наряда сохранить." :
-    works.length > 100 ? "Оставьте в наряде до 100 работ." :
-    km.trim() && !odometerKm ? "Проверьте пробег автомобиля." :
-    months && distance.trim() && (!distanceKm || distanceKm > 1_000_000 || !odometerKm) ? "Для гарантии укажите пробег и лимит до 1 000 000 км." :
-    subtotal > paid ? "Стоимость работ превышает платёж на " + money(subtotal - paid) + ". Проверьте скидки и цены." : "";
+  const validation = unavailable ? t("WorkOrderCommitSheet.anotherVisitHasAlreadyBeenRecordedForThis") :
+    changed ? t("WorkOrderCommitSheet.theLinesOrEstimateChangedChooseWhichJobs") :
+    replacement ? t("WorkOrderCommitSheet.chooseWhichWorkOrderLinesToSave") :
+    works.length > 100 ? t("WorkOrderCommitSheet.keepUpTo100JobsInTheWork") :
+    km.trim() && !odometerKm ? t("WorkOrderCommitSheet.checkTheCarSMileage") :
+    months && distance.trim() && (!distanceKm || distanceKm > 1_000_000 || !odometerKm) ? t("WorkOrderCommitSheet.enterTheMileageAndAWarrantyLimitUp") :
+    subtotal > paid ? t("WorkOrderCommitSheet.theCostOfTheJobsExceedsThePayment") + money(subtotal - paid) + t("WorkOrderCommitSheet.checkTheDiscountsAndPrices") : "";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -205,7 +215,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
       expenseId: expense.id, paidKopecks: paid, paidDate: expense.date,
       aiMetricId: aiWorks ? payment.aiMetricId : undefined,
       estimateId: selected?.id, odometerKm: intake ? undefined : odometerKm, text, works,
-      warranty: months ? { title: "Заказ-наряд от " + formatDateRu(expense.date, 0), months: Number(months), distanceKm } : undefined,
+      warranty: months ? { title: t("WorkOrderCommitSheet.workOrderDated") + formatDateRu(expense.date, 0), months: Number(months), distanceKm } : undefined,
     };
     submitting.current = true;
     onBusy(true);
@@ -238,8 +248,8 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const pickup = {
     checklist,
     target: { expenseId: expense.id },
-    label: "Чек-лист приёмки (1 мин)",
-    title: "Заказ-наряд от " + formatDateRu(expense.date, 0),
+    label: t("WorkOrderCommitSheet.pickupChecklist1Min"),
+    title: t("WorkOrderCommitSheet.workOrderDated") + formatDateRu(expense.date, 0),
     date: expense.date,
     odometerKm,
     canChange: canChangeRecord(expense.createdBy),
@@ -248,7 +258,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   if (saved) {
     const agreed = record.data ? estimates.data?.items.find(e => e.id === record.data?.estimateId) : selected;
     return <div className="own-stack">
-      <h3 role="status">Визит проведён</h3>
+      <h3 role="status">{t("WorkOrderCommitSheet.visitRecorded")}</h3>
       <p>{paymentLabel(expense)}</p>
       <OrderComparison estimateText={agreed?.text} orderText={record.data?.text ?? text} paidKopecks={paid} />
       {map.data?.logs.filter(log => saved.logIds.includes(log.id)).map(log => {
@@ -258,8 +268,8 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
             <span>{log.title}</span>{log.amountKopecks != null && <strong>{money(log.amountKopecks)}</strong>}
           </div>
           {price && <>
-            <p className="own-note">{operationTitle(price.operation)}{manageCar && (price.share ? " · Для статистики BMW Club" : " · Только в гараже")}</p>
-            <p>Работа · {money(price.laborKopecks)}<br />Материалы · {money(price.materialsKopecks)}</p>
+            <p className="own-note">{operationTitle(price.operation)}{manageCar && (price.share ? t("WorkOrderCommitSheet.sharedWithBMWClub") : t("WorkOrderCommitSheet.garageOnly"))}</p>
+            <p>{t("WorkOrderCommitSheet.labour")} {money(price.laborKopecks)}<br />{t("WorkOrderCommitSheet.materials")} {money(price.materialsKopecks)}</p>
           </>}
         </div>;
       })}
@@ -267,109 +277,110 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
         const log = map.data?.logs.find(log => log.id === id);
         return log ? [{ id: `log-${log.id}`, title: log.title }] : [];
       })} />
-      {record.data?.text && <details><summary>Строки наряда</summary><p style={{ whiteSpace: "pre-wrap" }}>{record.data.text}</p></details>}
-      <button type="button" className="own-primary" onClick={onClose}>Готово</button>
+      {record.data?.text && <details><summary>{t("WorkOrderCommitSheet.workOrderLines")}</summary><p style={{ whiteSpace: "pre-wrap" }}>{record.data.text}</p></details>}
+      <button type="button" className="own-primary" onClick={onClose}>{t("WorkOrderCommitSheet.done")}</button>
     </div>;
   }
   if (!map.data || record.data === undefined) {
-    if (map.isError || record.isError) return <p role="alert">Не удалось проверить платёж.{" "}
-      <button type="button" onClick={() => { void map.refetch(); void record.refetch(); }}>Повторить</button>
+    if (map.isError || record.isError) return <p role="alert">{t("WorkOrderCommitSheet.couldNotVerifyPayment")}{" "}
+      <button type="button" onClick={() => { void map.refetch(); void record.refetch(); }}>{t("WorkOrderCommitSheet.retry")}</button>
     </p>;
-    return <p role="status">Проверяем платёж…</p>;
+    return <p role="status">{t("WorkOrderCommitSheet.checkingPayment")}</p>;
   }
   const available = availablePayments(map.data).find(e => e.id === expense.id);
   if (!commit.isPending && !retry && (!canChangeRecord(expense.createdBy) || (!available && !intake))) {
     return <div className="own-stack">
       <h3>{paymentLabel(expense)}</h3>
-      <p role="status">{linked.length ? "Работы по этому платежу" : "Платёж недоступен для привязки к визиту."}</p>
+      <p role="status">{linked.length ? t("WorkOrderCommitSheet.jobsLinkedToThisPayment") : t("WorkOrderCommitSheet.thisPaymentIsUnavailableForLinkingToThe")}</p>
       {linked.map(log => <div className="own-row" key={log.id}>
         <span>{log.title}</span>{log.amountKopecks != null && <strong>{money(log.amountKopecks)}</strong>}
       </div>)}
       {linked.length > 0 && <PickupChecklistSheet {...pickup}
         workItems={linked.map(log => ({ id: `log-${log.id}`, title: log.title }))} />}
-      <button type="button" onClick={onClose}>Готово</button>
+      <button type="button" onClick={onClose}>{t("WorkOrderCommitSheet.done")}</button>
     </div>;
   }
   if (!retry && available && (available.date !== expense.date || available.amountKopecks !== paid)) {
-    return <p role="alert">Дата или сумма платежа изменилась. Откройте обновлённую запись из журнала.</p>;
+    return <p role="alert">{t("WorkOrderCommitSheet.thePaymentDateOrAmountChangedOpenThe")}</p>;
   }
 
   return <form className="own-stack" onSubmit={submit}>
     <div>
-      <h3>Оплачено · {money(paid)}</h3>
-      <p className="own-note">{formatDateRu(expense.date, 0)} · {expense.comment || "Сервис"} · №{expense.id}</p>
+      <h3>{t("WorkOrderCommitSheet.paid")} {money(paid)}</h3>
+      <p className="own-note">{formatDateRu(expense.date, 0)} · {expense.comment || t("WorkOrderCommitSheet.service")} · {t("WorkOrderCommitSheet.label")}{expense.id}</p>
     </div>
     <fieldset className="own-stack" disabled={commit.isPending || !!retry}>
-      {estimates.isError && <p role="alert">Сметы не загрузились. <button type="button" onClick={() => void estimates.refetch()}>Повторить</button></p>}
-      {(choices.length > 0 || selected) && <label>Согласованная смета
+      {estimates.isError && <p role="alert">{t("WorkOrderCommitSheet.couldNotLoadEstimates")} <button type="button" onClick={() => void estimates.refetch()}>{t("WorkOrderCommitSheet.retry")}</button></p>}
+      {(choices.length > 0 || selected) && <label>{t("WorkOrderCommitSheet.approvedEstimate")}
         <select value={selected?.id ?? ""} onChange={event => setSelected(choices.find(e => e.id === Number(event.target.value)))}>
-          <option value="">Без сметы</option>
-          {selected && !choices.some(e => e.id === selected.id) && <option disabled value={selected.id}>Смета №{selected.id}</option>}
+          <option value="">{t("WorkOrderCommitSheet.noEstimate")}</option>
+          {selected && !choices.some(e => e.id === selected.id) && <option disabled value={selected.id}>{t("WorkOrderCommitSheet.estimate")}{selected.id}</option>}
           {choices.map(e => <option key={e.id} value={e.id}>
             {formatDateRu(e.createdAt.slice(0, 10), 0)} · №{e.id} · {e.text.split("\n", 1)[0]?.slice(0, 80)}
           </option>)}
         </select>
       </label>}
       <div className="own-card own-stack">
-        <h3>Заказ-наряд</h3>
+        <h3>{t("WorkOrderCommitSheet.workOrder")}</h3>
         <OrderFiles expenseId={expense.id} seedFile={payment.sourceFile} onBusy={setReading} onText={value => {
           if (!text.trim()) setText(value);
           setReplacement(text.trim() && value.trim() !== text.trim() ? value : undefined);
         }} />
         {replacement && <div className="own-stack">
-          <p>В файле другие строки. Заменить введённый текст?</p>
-          <button type="button" onClick={() => { setText(replacement); setReplacement(undefined); }}>Заменить строки</button>
-          <button type="button" onClick={() => setReplacement(undefined)}>Оставить введённый текст</button>
+          <p>{t("WorkOrderCommitSheet.theFileContainsDifferentLinesReplaceTheEntered")}</p>
+          <button type="button" onClick={() => { setText(replacement); setReplacement(undefined); }}>{t("WorkOrderCommitSheet.replaceLines")}</button>
+          <button type="button" onClick={() => setReplacement(undefined)}>{t("WorkOrderCommitSheet.keepEnteredText")}</button>
         </div>}
-        {handedText && text.trim() === handedText && <p className="own-note">Строки перенесены из проверенной сметы. Поправьте состав, цены и пробег — тот же документ распознавать ещё раз не нужно.</p>}
-        <label>Строки наряда
+        {handedText && text.trim() === handedText && <p className="own-note">{t("WorkOrderCommitSheet.theseLinesCameFromTheReviewedEstimateUpdate")}</p>}
+        <label>{t("WorkOrderCommitSheet.workOrderLines")}
           <textarea value={text} rows={4} spellCheck={false} maxLength={estimateTextLimit} readOnly={reading}
-            placeholder="Введите работы и детали из оплаченного наряда"
+            placeholder={t("WorkOrderCommitSheet.enterTheJobsAndPartsFromThePaid")}
             onChange={event => setText(event.target.value)} />
         </label>
-        <p className="own-note">Проверьте распознанные строки. Цена в рублях в конце каждой строки.</p>
+        <p className="own-note">{currency === "RUB" ? t("WorkOrderCommitSheet.checkTheExtractedLinesEnterThePriceIn")
+          : ledgerLabel(t("VisitWorks.jobCostIncludingParts")) + ". " + t("WorkOrderCommitSheet.enterPricesAfterDiscountsIfNeeded")}</p>
       </div>
       <OrderComparison estimateText={selected?.text} orderText={text} paidKopecks={paid} />
-      {!intake && <label>Пробег при визите, км
-        <input inputMode="numeric" value={km} onChange={event => setKm(event.target.value)} placeholder="Необязательно" />
+      {!intake && <label>{distanceLabel(t("WorkOrderCommitSheet.mileageAtVisitKm"))}
+        <ReadingInput unit={regional.distance} inputMode="numeric" value={km} onReading={reading => setKm(reading)} placeholder={t("WorkOrderCommitSheet.optional")} />
       </label>}
       {ready ? <>
-        {!intake && !text.trim() && selected && !edits && <p className="own-note">Работы предложены по смете. Проверьте, что выполнил сервис.</p>}
-        {!intake && !edits && works.some(work => work.amountKopecks === null) &&
-          <p className="own-note">Цены строк до скидок превышают платёж. {works.length === 1
-            ? "Для работы возьмём сумму платежа." : "При необходимости укажите цены после скидок."}</p>}
+        {!intake && !text.trim() && selected && !edits && <p className="own-note">{t("WorkOrderCommitSheet.suggestedJobsComeFromTheEstimateCheckWhat")}</p>}
+        {currency === "RUB" && !intake && !edits && works.some(work => work.amountKopecks === null) &&
+          <p className="own-note">{t("WorkOrderCommitSheet.theLinePricesBeforeDiscountsExceedThePayment")} {works.length === 1
+            ? t("WorkOrderCommitSheet.weLlUseThePaymentAmountForThe") : t("WorkOrderCommitSheet.enterPricesAfterDiscountsIfNeeded")}</p>}
         {changed && <div className="own-stack" role="alert">
-          <p>После правок изменилась смета или строки наряда. Проверьте привязки к ТО и проблемам.</p>
-          <button type="button" onClick={() => editWorks(works)}>Оставить мои работы и привязки</button>
+          <p>{t("WorkOrderCommitSheet.theEstimateOrWorkOrderLinesChangedAfter")}</p>
+          <button type="button" onClick={() => editWorks(works)}>{t("WorkOrderCommitSheet.keepMyJobsAndLinks")}</button>
         </div>}
         {edits && (source || changed) && <button type="button" onClick={() => setEdits(undefined)}>
-          {aiWorks ? "Сбросить правки к разбору ИИ" : intake ? "Обновить дополнения" : source ? "Заменить работы строками " + (text.trim() ? "наряда" : "сметы") : "Сбросить работы"}
+          {aiWorks ? t("WorkOrderCommitSheet.restoreAIExtractedLines") : intake ? t("WorkOrderCommitSheet.updateAdditionalDetails") : source ? t("WorkOrderCommitSheet.replaceJobsWithLinesFromThe") + (text.trim() ? t("WorkOrderCommitSheet.workOrder2") : t("WorkOrderCommitSheet.estimate2")) : t("WorkOrderCommitSheet.resetJobs")}
         </button>}
         <fieldset disabled={!!changed}>
           <VisitWorks works={works} onChange={editWorks} existingLogs={intake ? linked : undefined} />
         </fieldset>
-      </> : <p role="status">Загружаем дела и детали…</p>}
+      </> : <p role="status">{t("WorkOrderCommitSheet.loadingTasksAndParts")}</p>}
       <PickupChecklistSheet {...pickup} workItems={works.map((work, index) => ({
         id: workChecklistId(work, index), title: work.title,
       }))}
         warranty={{ months, distance, onMonths: setMonths, onDistance: setDistance, distanceAllowed: !intake || !!odometerKm }} />
       {manageCar && <div className="own-stack">
-        <label>Гарантия на весь наряд
+        <label>{t("WorkOrderCommitSheet.warrantyForTheEntireWorkOrder")}
           <select value={months} onChange={event => setMonths(event.target.value)}>
-            <option value="">Без гарантии</option>
-            {[1, 3, 6, 12, 24, 36].map(n => <option value={n} key={n}>{n} мес.</option>)}
+            <option value="">{t("WorkOrderCommitSheet.noWarranty")}</option>
+            {[1, 3, 6, 12, 24, 36].map(n => <option value={n} key={n}>{n} {t("WorkOrderCommitSheet.mo")}</option>)}
           </select>
         </label>
-        {months && (!intake || odometerKm) && <label>Лимит гарантии, км
-          <input inputMode="numeric" placeholder="Необязательно" value={distance} onChange={event => setDistance(event.target.value)} />
+        {months && (!intake || odometerKm) && <label>{distanceLabel(t("WorkOrderCommitSheet.warrantyLimitKm"))}
+          <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("WorkOrderCommitSheet.optional")} value={distance} onReading={reading => setDistance(reading)} />
         </label>}
       </div>}
     </fieldset>
     {validation && <p role="alert" className="own-error">{validation}</p>}
-    {commit.isError && <p role="alert" className="own-error">{getErrorMessage(commit.error)} {retry && "Повторите подтверждение с теми же данными."}</p>}
-    <p className="own-note">Работ в журнале · {works.length}. Сумма расходов не изменится.</p>
+    {commit.isError && <p role="alert" className="own-error">{getErrorMessage(commit.error)} {retry && t("WorkOrderCommitSheet.tryConfirmingAgainWithTheSameInformation")}</p>}
+    <p className="own-note">{t("WorkOrderCommitSheet.jobsLogged")} {works.length}{t("WorkOrderCommitSheet.totalExpensesStayTheSame")}</p>
     <button type="submit" className="own-primary" disabled={commit.isPending || reading || !ready || (!retry && !!validation)}>
-      {commit.isPending ? "Сохраняем…" : retry ? "Повторить подтверждение" : "Подтвердить визит"}
+      {commit.isPending ? t("WorkOrderCommitSheet.saving") : retry ? t("WorkOrderCommitSheet.retryConfirmation") : t("WorkOrderCommitSheet.confirmVisit")}
     </button>
   </form>;
 }

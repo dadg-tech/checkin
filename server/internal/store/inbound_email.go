@@ -86,7 +86,7 @@ func (s *Store) IssueInboundEmailAlias(ctx context.Context, scope domain.CarScop
 	err := s.DB.QueryRowContext(ctx, `
 		INSERT INTO car_inbound_emails (car_id, local_part, created_at, last_received_at)
 		SELECT id, ?, ?, NULL FROM cars
-		WHERE id = ? AND user_id = ? AND archived_at IS NULL
+		WHERE id = ? AND user_id = ? AND archived_at IS NULL AND currency = 'RUB'
 		ON CONFLICT(car_id) DO UPDATE SET
 		    local_part = excluded.local_part,
 		    created_at = excluded.created_at,
@@ -120,7 +120,7 @@ func (s *Store) InboundEmailAliasByLocalPart(ctx context.Context, localPart stri
 		FROM car_inbound_emails a
 		JOIN cars c ON c.id = a.car_id
 		JOIN users u ON u.id = c.user_id
-		WHERE a.local_part = ? AND c.archived_at IS NULL AND u.telegram_id > 0`, localPart).
+		WHERE a.local_part = ? AND c.archived_at IS NULL AND c.currency = 'RUB' AND u.telegram_id > 0`, localPart).
 		Scan(&target.CarID, &target.UserID, &target.CarName, &target.TelegramID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return InboundEmailAliasTarget{}, ErrNotFound
@@ -172,7 +172,7 @@ func (s *Store) CreateInboundEmailDraft(ctx context.Context, input InboundEmailD
 		UPDATE car_inbound_emails SET last_received_at = ?
 		WHERE car_id = ? AND local_part = ? AND EXISTS (
 			SELECT 1 FROM cars c
-			WHERE c.id = car_inbound_emails.car_id AND c.user_id = ? AND c.archived_at IS NULL
+			WHERE c.id = car_inbound_emails.car_id AND c.user_id = ? AND c.archived_at IS NULL AND c.currency = 'RUB'
 		)`, now.Unix(), input.CarID, input.LocalPart, input.UserID)
 	if err != nil {
 		return InboundEmailDraft{}, false, err

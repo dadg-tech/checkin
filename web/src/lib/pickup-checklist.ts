@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 export interface PickupSafetyCheck {
   id: string;
   label: string;
@@ -5,10 +6,10 @@ export interface PickupSafetyCheck {
 }
 
 export const pickupSafetyChecks = [
-  { id: "fluids", label: "Уровень жидкостей проверен", hint: "Масло, антифриз, тормозная жидкость" },
-  { id: "wheels", label: "Затяжка колёсных болтов проверена", hint: "Проверить ключом или уточнить момент у мастера" },
-  { id: "old_parts", label: "Старые снятые детали показаны", hint: "Сфотографируйте снятые запчасти для истории" },
-  { id: "cleanliness", label: "Кузов и салон без новых повреждений", hint: "ЛКП, диски, руль, сиденья" },
+  { id: "fluids", label: t("pickup-checklist.fluidLevelsChecked"), hint: t("pickup-checklist.oilCoolantBrakeFluid") },
+  { id: "wheels", label: t("pickup-checklist.wheelBoltTorqueChecked"), hint: t("pickup-checklist.useATorqueWrenchOrAskTheMechanic") },
+  { id: "old_parts", label: t("pickup-checklist.removedPartsShown"), hint: t("pickup-checklist.photographTheRemovedPartsForYourRecords") },
+  { id: "cleanliness", label: t("pickup-checklist.noNewExteriorOrInteriorDamage"), hint: t("pickup-checklist.paintworkWheelsSteeringWheelSeats") },
 ] as const satisfies readonly PickupSafetyCheck[];
 
 export function buildPickupSummary(state: readonly { label: string; checked: boolean }[]) {
@@ -18,6 +19,6 @@ export function buildPickupSummary(state: readonly { label: string; checked: boo
     totalCount: state.length,
     allDone: failedLabels.length === 0,
     failedLabels,
-    noteText: failedLabels.length ? ["Требуют проверки при приёмке после СТО", ...failedLabels.map(label => "• " + label)].join("\n") : "",
+    noteText: failedLabels.length ? [t("pickup-checklist.itemsToCheckAtWorkshopPickup"), ...failedLabels.map(label => "• " + label)].join("\n") : "",
   };
 }

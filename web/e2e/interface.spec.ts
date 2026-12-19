@@ -11,7 +11,7 @@ const referenceScreens = new Set([
 ]);
 
 const platformReferenceScreens: Partial<Record<NodeJS.Platform, Set<string>>> = {
-  darwin: new Set(["430-light-profile"]),
+  darwin: new Set(["430-light-profile", "320-light-journal"]),
   linux: new Set(["320-dark-garage", "375-light-garage", "430-light-maintenance"]),
 };
 

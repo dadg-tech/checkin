@@ -1,3 +1,8 @@
+import { displayCarName } from "../lib/car-name.ts";
+import { ledgerLabel } from "../lib/money.ts";
+import { distanceLabel } from "../lib/money.ts";
+import { distanceFactor } from "../lib/regional.ts";
+import { t } from "../lib/i18n.ts";
 import { useId, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -13,7 +18,7 @@ import { tripFormSchema } from "../lib/trips.ts";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 import { ExpenseRow } from "./ExpenseRow.tsx";
 import { CategoryIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
-import { MaintenanceInput } from "./MaintenanceFormSheet.tsx";
+import { DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { RecordByline } from "./RecordByline.tsx";
 import { TripSplitSheet } from "./TripSplitSheet.tsx";
 import "./TripsSheet.css";
@@ -30,15 +35,15 @@ interface Props {
 function tripDates({ startDate, endDate }: Trip) {
   const year = new Date().getFullYear();
   const start = formatDateRu(startDate, year);
-  if (!endDate) return `С ${start}`;
+  if (!endDate) return t("TripsSheet.sinceStart", { start: start });
   return startDate === endDate ? start : `${start} — ${formatDateRu(endDate, year)}`;
 }
 
 function TripHistory({ items, onSelect }: { items: Trip[]; onSelect: (id: number) => void }) {
   if (!items.length) return null;
   return (
-    <section className="section-block" aria-label="История поездок">
-      <h3 className="section-title">История поездок</h3>
+    <section className="section-block" aria-label={t("TripsSheet.tripHistory")}>
+      <h3 className="section-title">{t("TripsSheet.tripHistory")}</h3>
       <div className="form-group">
         {items.map((trip) => (
           <button key={trip.id} type="button" className="ios-row plain-sep trip-history-row" onClick={() => onSelect(trip.id)}>
@@ -62,12 +67,12 @@ function TripExpenses({ id, onEdit }: { id: number; onEdit: Props["onEditExpense
   if (expenses.error || expenses.isPaused) {
     return (
       <div role="status" className="maintenance-query-state">
-        {expenses.isPaused ? "Для загрузки расходов нужен интернет." : getErrorMessage(expenses.error)}
-        <button type="button" className="section-action" onClick={() => void expenses.refetch()}>Повторить</button>
+        {expenses.isPaused ? t("TripsSheet.connectToLoadExpenses") : getErrorMessage(expenses.error)}
+        <button type="button" className="section-action" onClick={() => void expenses.refetch()}>{t("TripsSheet.retry")}</button>
       </div>
     );
   }
-  if (!expenses.data) return <p role="status">Загружаем расходы…</p>;
+  if (!expenses.data) return <p role="status">{t("TripsSheet.loadingExpenses")}</p>;
   const year = new Date().getFullYear();
   return (
     <div className="form-group">
@@ -84,7 +89,7 @@ function TripSummary({ trip, writable, onEdit }: { trip: Trip; writable: boolean
   const lastKm = trip.endOdometerKm ?? trip.startOdometerKm + trip.distanceKm;
   return (
     <>
-      <section className="form-group trip-summary tnum" aria-label="Итоги поездки">
+      <section className="form-group trip-summary tnum" aria-label={t("TripsSheet.tripSummary")}>
         <div className="trip-title">
           <Icon name="route" size={26} />
           <div>
@@ -94,49 +99,49 @@ function TripSummary({ trip, writable, onEdit }: { trip: Trip; writable: boolean
           </div>
         </div>
         <div>
-          <div className="maintenance-meta">Потрачено</div>
+          <div className="maintenance-meta">{t("TripsSheet.spent")}</div>
           <strong className="trip-total">{money(trip.totalKopecks)}</strong>
           {remaining !== null && trip.budgetKopecks !== null && (
             <div className="trip-budget" data-over={remaining < 0}>
-              <progress aria-label="Потрачено из бюджета" value={Math.min(trip.totalKopecks, trip.budgetKopecks)}
+              <progress aria-label={t("TripsSheet.budgetSpent")} value={Math.min(trip.totalKopecks, trip.budgetKopecks)}
                 max={trip.budgetKopecks} />
               <div className="trip-line">
-                <strong>{remaining < 0 ? "Перерасход" : "Осталось"} {money(Math.abs(remaining))}</strong>
-                <span>Бюджет {money(trip.budgetKopecks)}</span>
+                <strong>{remaining < 0 ? t("TripsSheet.overBudget") : t("TripsSheet.remaining")} {money(Math.abs(remaining))}</strong>
+                <span>{t("TripsSheet.budget")} {money(trip.budgetKopecks)}</span>
               </div>
             </div>
           )}
         </div>
         <div className="trip-distance">
           <div className="trip-line">
-            <span>Пройдено</span>
+            <span>{t("TripsSheet.distanceTraveled")}</span>
             <strong>{formatOdometerKm(trip.distanceKm)}</strong>
           </div>
           <div className="trip-readings">
-            <span>Старт<strong>{formatOdometerKm(trip.startOdometerKm)}</strong></span>
-            <span>{trip.endDate ? "Финиш" : "Сейчас"}<strong>{formatOdometerKm(lastKm)}</strong></span>
+            <span>{t("TripsSheet.start")}<strong>{formatOdometerKm(trip.startOdometerKm)}</strong></span>
+            <span>{trip.endDate ? t("TripsSheet.finish") : t("TripsSheet.now")}<strong>{formatOdometerKm(lastKm)}</strong></span>
           </div>
         </div>
         {trip.costPerKmKopecks !== null && (
-          <div className="trip-line"><span>Стоимость 1 км</span><strong>{money(trip.costPerKmKopecks)}</strong></div>
+          <div className="trip-line"><span>{distanceLabel(t("TripsSheet.costPerKm"))}</span><strong>{money(Math.round(trip.costPerKmKopecks * distanceFactor))}</strong></div>
         )}
         {trip.fuelCount > 0 && (
           <div className="trip-line">
-            <span>Заправок за поездку · {trip.fuelCount}</span>
-            <strong>{trip.totalLiters > 0 ? formatLiters(trip.totalLiters) : "Объём не указан"}</strong>
+            <span>{t("TripsSheet.fillUpsOnTrip")} {trip.fuelCount}</span>
+            <strong>{trip.totalLiters > 0 ? formatLiters(trip.totalLiters) : t("TripsSheet.volumeUnknown")}</strong>
           </div>
         )}
       </section>
       {trip.entryCount > 0 ? (
         <section className="section-block">
           <div className="section-head">
-            <h3 className="section-title">Расходы · {trip.entryCount}</h3>
+            <h3 className="section-title">{t("TripsSheet.expenses")} {trip.entryCount}</h3>
             <button type="button" className="section-action" onClick={() => setShowEntries(!showEntries)}>
-              {showEntries ? "По категориям" : "Все записи"}
+              {showEntries ? t("TripsSheet.byCategory") : t("TripsSheet.allRecords")}
             </button>
           </div>
           {showEntries ? <TripExpenses id={trip.id} onEdit={onEdit} /> : (
-            <ul className="form-group trip-categories" aria-label="Расходы по категориям">
+            <ul className="form-group trip-categories" aria-label={t("TripsSheet.expensesByCategory")}>
               {trip.byCategory.map((row) => (
                 <li key={row.category} className="ios-row static operation-row" data-category={row.category}>
                   <span className="row-left">
@@ -150,8 +155,8 @@ function TripSummary({ trip, writable, onEdit }: { trip: Trip; writable: boolean
           )}
         </section>
       ) : (
-        <p className="maintenance-meta">{trip.endDate || !writable ? "За поездку нет расходов." :
-          "Пока нет расходов. Добавьте первый здесь или отправьте чек в Telegram."}</p>
+        <p className="maintenance-meta">{trip.endDate || !writable ? t("TripsSheet.noExpensesForThisTrip") :
+          t("TripsSheet.noExpensesYetAddOneHereOrSend")}</p>
       )}
     </>
   );
@@ -169,7 +174,7 @@ function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
   const [idempotencyKey] = useState(generateIdempotencyKey);
   const save = useSaveTripMutation();
   const currentKm = Math.max(car.odometerKm, finishing ? finishing.startOdometerKm + finishing.distanceKm : 0);
-  const { register, handleSubmit, watch, formState: { errors } } = useForm({
+  const { control, register, handleSubmit, watch, formState: { errors } } = useForm({
     values: { name: finishing?.name ?? "", odometerKm: currentKm ? String(currentKm) : "", budget: "" },
     resetOptions: { keepDirtyValues: true },
     resolver: zodResolver(tripFormSchema(currentKm)),
@@ -183,15 +188,15 @@ function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
       : { body: { ...body, utcOffsetMinutes }, idempotencyKey }, { onSuccess: onSaved });
   });
   return (
-    <DraggableSheet open formLayout focusOnOpen title={finishing ? "Финиш" : "Поездки"} onClose={onClose}
+    <DraggableSheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finish") : t("TripsSheet.trips")} onClose={onClose}
       dismissDisabled={save.isPending}
       leftAction={<button type="button" className="sheet-nav-btn left" disabled={save.isPending}
-        onClick={onClose}>{finishing ? "Назад" : "Закрыть"}</button>}
+        onClick={onClose}>{finishing ? t("TripsSheet.back") : t("TripsSheet.close")}</button>}
       bottomAction={
         <>
           {save.error && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}</div>}
           <button type="submit" form={formId} className="sheet-primary-btn" disabled={save.isPending || disabled}>
-            {save.isPending ? "Сохраняем…" : finishing ? "Подтвердить финиш" : "Начать поездку"}
+            {save.isPending ? t("TripsSheet.saving") : finishing ? t("TripsSheet.confirmFinish") : t("TripsSheet.startTrip")}
           </button>
         </>
       }>
@@ -199,27 +204,27 @@ function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
         <div className="trip-title">
           <Icon name="route" size={26} />
           <div>
-            <h3>{finishing?.name ?? car.name}</h3>
+            <h3>{finishing?.name ?? displayCarName(car.name)}</h3>
             <p className="maintenance-meta">{finishing
-              ? `На старте было ${formatOdometerKm(finishing.startOdometerKm)}. Проверьте пробег и внесите последние расходы до финиша.`
-              : "С момента старта и до финиша учтём новые расходы машины за дни поездки, в том числе из Telegram."}</p>
+              ? t("TripsSheet.initialReadingFormatOdometerKmCheckYourOdometerAndAdd", { formatOdometerKm: formatOdometerKm(finishing.startOdometerKm) })
+              : t("TripsSheet.newExpensesForThisCarDuringYourTrip")}</p>
           </div>
         </div>
         <fieldset className="form-group maintenance-fields" disabled={save.isPending}>
-          {!finishing && <MaintenanceInput label="Название поездки" registration={register("name")}
-            error={errors.name?.message} placeholder="Москва — Казань" />}
-          <MaintenanceInput label={finishing ? "Пробег на финише, км" : "Пробег на старте, км"} registration={register("odometerKm")}
-            inputMode="numeric" placeholder="По одометру" error={errors.odometerKm?.message} />
-          {!finishing && <MaintenanceInput label="Бюджет, ₽" registration={register("budget")}
-            inputMode="decimal" placeholder="Необязательно" error={errors.budget?.message} />}
+          {!finishing && <MaintenanceInput label={t("TripsSheet.tripName")} registration={register("name")}
+            error={errors.name?.message} placeholder={t("TripsSheet.moscowToKazan")} />}
+          <DistanceInput label={finishing ? t("TripsSheet.finalReadingKm") : t("TripsSheet.startingReadingKm")} control={control} name="odometerKm"
+            inputMode="numeric" placeholder={t("TripsSheet.odometerReading")} error={errors.odometerKm?.message} />
+          {!finishing && <MaintenanceInput label={ledgerLabel(t("TripsSheet.budget2"))} registration={register("budget")}
+            inputMode="decimal" placeholder={t("TripsSheet.optional")} error={errors.budget?.message} />}
         </fieldset>
         {finishing && (
           <div className="trip-line tnum" role="status">
-            <span>За поездку</span>
+            <span>{t("TripsSheet.thisTrip")}</span>
             <strong>{finishKm && finishKm >= currentKm ? formatOdometerKm(finishKm - finishing.startOdometerKm) : "—"}</strong>
           </div>
         )}
-        <p className="maintenance-meta">Новый пробег сохранится в журнале машины.</p>
+        <p className="maintenance-meta">{t("TripsSheet.theNewReadingWillBeSavedToThe")}</p>
       </form>
       {children}
     </DraggableSheet>
@@ -240,8 +245,8 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
   const disabled = offline || trips.isPaused || trips.isError;
   const notice = disabled && (
     <div role="status" className="maintenance-query-state">
-      {offline || trips.isPaused ? "Для обновления поездок нужен интернет." : getErrorMessage(trips.error)}
-      <button type="button" className="section-action" onClick={() => void trips.refetch()}>Повторить</button>
+      {offline || trips.isPaused ? t("TripsSheet.connectToUpdateTrips") : getErrorMessage(trips.error)}
+      <button type="button" className="section-action" onClick={() => void trips.refetch()}>{t("TripsSheet.retry")}</button>
     </div>
   );
   const list = <TripHistory items={history} onSelect={select} />;
@@ -273,27 +278,27 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
   const trip = selected ?? active;
   const back = () => select(null);
   return (
-    <DraggableSheet key={trip?.id} open formLayout focusOnOpen focusableBody title={selected ? "Итоги" : active ? "В пути" : "Поездки"}
+    <DraggableSheet key={trip?.id} open formLayout focusOnOpen focusableBody title={selected ? t("TripsSheet.summary") : active ? t("TripsSheet.onTheRoad") : t("TripsSheet.trips")}
       onClose={selected ? back : onClose}
-      leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>Закрыть</button>}
-      rightAction={selected && <button className="sheet-nav-btn right" type="button" onClick={back}>К списку</button>}
+      leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("TripsSheet.close")}</button>}
+      rightAction={selected && <button className="sheet-nav-btn right" type="button" onClick={back}>{t("TripsSheet.backToList")}</button>}
       bottomAction={active && !selected && writable && (
         <div className="trip-actions">
-          <button type="button" className="sheet-primary-btn" disabled={disabled} onClick={onAddExpense}>Добавить расход</button>
+          <button type="button" className="sheet-primary-btn" disabled={disabled} onClick={onAddExpense}>{t("TripsSheet.addExpense")}</button>
           {canFinish && <button type="button" className="maintenance-action" disabled={disabled}
-            onClick={() => finish(active.id)}>Завершить поездку</button>}
+            onClick={() => finish(active.id)}>{t("TripsSheet.finishTrip")}</button>}
         </div>
       )}>
       {notice}
-      {trips.isLoading && <p role="status">Загружаем поездки…</p>}
+      {trips.isLoading && <p role="status">{t("TripsSheet.loadingTrips")}</p>}
       {trip && <TripSummary trip={trip} writable={writable} onEdit={onEditExpense} />}
       {trip && <button className="maintenance-action" type="button" onClick={() => split(trip.id)} disabled={disabled}>
-        Общие расходы и переводы
+        {t("TripsSheet.sharedExpensesAndTransfers")}
       </button>}
       {!selected && active && writable && !canFinish && (
-        <p className="maintenance-meta">Завершить поездку может её автор или владелец машины.</p>
+        <p className="maintenance-meta">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>
       )}
-      {!selected && !writable && <p className="maintenance-meta">Поездки доступны только для просмотра.</p>}
+      {!selected && !writable && <p className="maintenance-meta">{t("TripsSheet.tripsAreReadOnly")}</p>}
       {!selected && list}
     </DraggableSheet>
   );

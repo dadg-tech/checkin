@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import type { BankEntry, ExpenseCategory } from "@shared/types";
 import type { BankChoice, ReviewRow } from "../lib/bank-review.ts";
@@ -6,16 +7,16 @@ import { formatDateRu } from "../lib/date.ts";
 import { formatKopecks } from "../lib/money.ts";
 
 const primaryGroups = [
-  ["new", "Новые расходы"],
-  ["matched", "Похожи на записи в журнале"],
-  ["review", "Нужно проверить"],
-  ["changed", "Расхождения с выпиской"],
+  ["new", t("BankReviewList.newExpenses")],
+  ["matched", t("BankReviewList.possibleMatchesInYourLog")],
+  ["review", t("BankReviewList.needsReview")],
+  ["changed", t("BankReviewList.statementDiscrepancies")],
 ] as const;
 
 const secondaryGroups = [
-  ["duplicate", "Уже учтены"],
-  ["refund", "Возвраты"],
-  ["other", "Остальные покупки"],
+  ["duplicate", t("BankReviewList.alreadyRecorded")],
+  ["refund", t("BankReviewList.refunds")],
+  ["other", t("BankReviewList.otherPurchases")],
 ] as const;
 
 type Change = (rows: ReviewRow[], patch: Partial<BankChoice>) => void;
@@ -38,33 +39,33 @@ function Purchase({ value, change }: { value: ReviewRow; change: Change }) {
       </label>
       {reason && state !== "duplicate" && <small>{reason}</small>}
       {existing && state === "changed" && (
-        <small>В журнале · {formatDateRu(existing.date, 0)} · {formatKopecks(existing.amountKopecks)}</small>
+        <small>{t("BankReviewList.inYourLog")} {formatDateRu(existing.date, 0)} · {formatKopecks(existing.amountKopecks)}</small>
       )}
       {existing && state !== "changed" && (
         <div className="bank-match">
-          <small>В журнале · {formatDateRu(existing.date)} · {getCategoryMeta(existing.category).label} {existing.comment}</small>
-          <select aria-label="Действие при совпадении" value={link ? "link" : "add"}
+          <small>{t("BankReviewList.inYourLog")} {formatDateRu(existing.date)} · {getCategoryMeta(existing.category).label} {existing.comment}</small>
+          <select aria-label={t("BankReviewList.whenAMatchIsFound")} value={link ? "link" : "add"}
             onChange={(e) => update({ link: e.target.value === "link", selected: true, remember: false })}>
-            <option value="link">Связать с записью</option>
-            <option value="add">Создать отдельный расход</option>
+            <option value="link">{t("BankReviewList.linkToEntry")}</option>
+            <option value="add">{t("BankReviewList.createASeparateExpense")}</option>
           </select>
         </div>
       )}
       {selected && !link && (
         <>
-          <select aria-label={'Категория · ' + candidate.merchant} value={category ?? ""}
+          <select aria-label={t("BankReviewList.category") + candidate.merchant} value={category ?? ""}
             onChange={(e) => update({ category: e.target.value as ExpenseCategory })}>
-            <option value="" disabled>Выберите категорию</option>
+            <option value="" disabled>{t("BankReviewList.selectACategory")}</option>
             {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
           <details className="bank-edit">
-            <summary>Продавец и правило</summary>
-            <input aria-label="Продавец" value={merchant} maxLength={120}
+            <summary>{t("BankReviewList.merchantAndRule")}</summary>
+            <input aria-label={t("BankReviewList.merchant")} value={merchant} maxLength={120}
               onChange={(e) => update({ merchant: e.target.value, remember: false })} />
-            {merchant === candidate.merchant && merchant !== "Без названия" &&
+            {merchant === candidate.merchant && merchant !== t("BankReviewList.untitled") &&
               <label className="bank-remember">
                 <input type="checkbox" checked={remember} onChange={(e) => update({ remember: e.target.checked })} />
-                Запомнить категорию для этого продавца
+                {t("BankReviewList.rememberThisCategoryForThisMerchant")}
               </label>}
           </details>
         </>
@@ -92,10 +93,10 @@ function PurchaseGroup({ title, rows, change }: { title: string; rows: ReviewRow
             })}
           </div>
         )}
-        {state === "refund" && <small>Возвраты показаны для сверки. Суммы расходов остаются прежними.</small>}
+        {state === "refund" && <small>{t("BankReviewList.refundsAreShownForReconciliationExpenseAmountsStay")}</small>}
         {listed.map((row) => <Purchase key={row.index} value={row} change={change} />)}
         {limit < rows.length && <button className="sheet-nav-btn" onClick={() => setLimit(limit + 30)}>
-          Показать ещё
+          {t("BankReviewList.showMore")}
         </button>}
       </>}
     </details>
@@ -115,19 +116,19 @@ export function BankReviewList({ rows, remaining, change }: {
     {primaryGroups.map(renderGroup)}
     {(more.some(Boolean) || remaining.length > 0) && (
       <details className="bank-card bank-all">
-        <summary>Все операции</summary>
+        <summary>{t("BankReviewList.allTransactions")}</summary>
         {more}
         {remaining.length > 0 && (
           <details className="bank-card">
-            <summary>Без совпадения в выписке · {remaining.length}</summary>
-            <small>Возможно, вы платили наличными или с другой карты. Эти записи останутся в журнале.</small>
+            <summary>{t("BankReviewList.noMatchInStatement")} {remaining.length}</summary>
+            <small>{t("BankReviewList.youMayHavePaidInCashOrWith")}</small>
             {remaining.slice(0, limit).map((entry) => (
               <div className="bank-line" key={entry.expenseId}>
                 <span>{entry.comment || getCategoryMeta(entry.category).label}<small>{formatDateRu(entry.date)}</small></span>
                 <strong className="tnum">{formatKopecks(entry.amountKopecks)}</strong>
               </div>
             ))}
-            {limit < remaining.length && <button className="sheet-nav-btn" onClick={() => setLimit(limit + 30)}>Показать ещё</button>}
+            {limit < remaining.length && <button className="sheet-nav-btn" onClick={() => setLimit(limit + 30)}>{t("BankReviewList.showMore")}</button>}
           </details>
         )}
       </details>

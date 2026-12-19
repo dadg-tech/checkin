@@ -1,3 +1,5 @@
+import { displayCarName } from "../../lib/car-name.ts";
+import { t } from "../../lib/i18n.ts";
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { PartsAppLink } from "../ShopLinks.tsx";
 import {
@@ -31,7 +33,7 @@ import { BmwDiagram } from "./BmwDiagram.tsx";
 import "./ServiceMap.css";
 
 const Xray = lazy(loadBmwXray);
-const views = { diagram: "Карта", xray: "3D-рентген", list: "Список" } as const;
+const views = { diagram: t("ServiceMap.map"), xray: t("ServiceMap.3dXRay"), list: t("ServiceMap.list") } as const;
 
 export type ServiceMapProps = Pick<MaintenanceTabProps, "maintenance" | "issues" | "onOpenServiceLog" | "onZoneSheet"
   | "onParts" | "onGuide" | "onOpenReceipt" | "onOpenIssue" | "onOpenItem" | "onOpenSymptoms" | "isOffline"> & {
@@ -58,15 +60,15 @@ function reveal(element: HTMLElement | null | undefined, block: ScrollLogicalPos
 
 function followUpStatus(entry: ZoneEntry & FollowUp) {
   if (entry.target === "issue") {
-    const severity = entry.issue.severity === "high" ? "высокая" : entry.issue.severity === "medium" ? "средняя" : "низкая";
-    return `Открытая проблема · ${severity} важность`;
+    const severity = entry.issue.severity === "high" ? t("ServiceMap.high") : entry.issue.severity === "medium" ? t("ServiceMap.medium") : t("ServiceMap.low");
+    return t("ServiceMap.openIssueSeveritySeverity", { severity: severity });
   }
   if (entry.target === "maintenance") {
     const timing = formatMaintenanceRemaining(entry.item);
-    return entry.item.status === "overdue" ? `Просрочено · ${timing}` :
-      entry.item.status === "due_soon" ? `Скоро ТО · ${timing}` : `По плану · ${timing}`;
+    return entry.item.status === "overdue" ? t("ServiceMap.overdueTiming", { timing: timing }) :
+      entry.item.status === "due_soon" ? t("ServiceMap.serviceDueSoonTiming", { timing: timing }) : t("ServiceMap.scheduledTiming", { timing: timing });
   }
-  return `Симптом · ${formatDateRu(entry.symptom.date, 0)}`;
+  return t("ServiceMap.symptomFormatDateRu", { formatDateRu: formatDateRu(entry.symptom.date, 0) });
 }
 
 export default function ServiceMap(props: ServiceMapProps) {
@@ -81,23 +83,23 @@ export default function ServiceMap(props: ServiceMapProps) {
   const unavailable = [map, maintenance, issues, symptoms, warranties].filter((query) => query.isError);
   return (
     <section
-      aria-label="История по узлам"
+      aria-label={t("ServiceMap.historyBySystem")}
       className="service-map"
       data-garage-view={props.garage?.view}
       data-subsystem-mode={props.isBmw === false ? "list" : undefined}
     >
       {unavailable.length > 0 && (
         <div className="maintenance-query-state" role="alert">
-          <span>{data && "Часть данных недоступна. "}{getErrorMessage(unavailable[0]?.error)}</span>
+          <span>{data && t("ServiceMap.someDataIsUnavailable")}{getErrorMessage(unavailable[0]?.error)}</span>
           <button className="section-action" type="button"
-            onClick={() => unavailable.forEach((query) => void query.refetch())}>Повторить</button>
+            onClick={() => unavailable.forEach((query) => void query.refetch())}>{t("ServiceMap.retry")}</button>
         </div>
       )}
       {data ? <MapContent data={data} controls={props} /> :
         props.garage ? <GarageMapLoading>{!map.isError && (props.isOffline
-          ? "История узлов недоступна без сети" : "Загружаем историю…")}</GarageMapLoading> :
+          ? t("ServiceMap.systemHistoryIsUnavailableOffline") : t("ServiceMap.loadingHistory"))}</GarageMapLoading> :
         !map.isError && <p role="status" className="map-loading">
-          {props.isOffline ? "История узлов недоступна без сети" : "Загружаем историю…"}
+          {props.isOffline ? t("ServiceMap.systemHistoryIsUnavailableOffline") : t("ServiceMap.loadingHistory")}
         </p>}
     </section>
   );
@@ -179,7 +181,7 @@ function MapContent({ data, controls }: {
   const readOnly = isOffline || car.archivedAt !== null || accessReadOnly;
   const zone = filter ? null : lastZone;
   const rows = filter ? data[filter] : data.byZone[lastZone];
-  const title = filter === "visit" ? "Перед визитом в сервис" : filter === "unassigned" ? "Без узла" : zoneNames[lastZone];
+  const title = filter === "visit" ? t("ServiceMap.beforeAShopVisit") : filter === "unassigned" ? t("ServiceMap.unassigned") : zoneNames[lastZone];
   const total = zone ? zoneTotal(rows) : null;
   const zoneSummaryInfo = zone ? zoneSummary(rows, data.stats[lastZone].status) : null;
   const lastWorkElapsed = zoneSummaryInfo?.lastWork
@@ -212,18 +214,18 @@ function MapContent({ data, controls }: {
   const visit = (
     <button type="button" className="map-shortcut" aria-pressed={filter === "visit"}
       onClick={() => filter === "visit" ? backToZones() : select("visit")}>
-      <Icon name="checklist" size={18} /> Перед СТО
+      <Icon name="checklist" size={18} />{t("ServiceMap.beforeAShopVisit2")}
     </button>
   );
   const unsorted = (
     <button type="button" className="map-unsorted" aria-pressed={filter === "unassigned"}
       onClick={() => filter === "unassigned" ? backToZones() : select("unassigned")}>
-      <Icon name="layers" size={18} />Без узла <span>{data.unassigned.length}</span><ChevronRightIcon />
+      <Icon name="layers" size={18} />{t("ServiceMap.unassigned2")}<span>{data.unassigned.length}</span><ChevronRightIcon />
     </button>
   );
   const listSwitch = garage && bmw && (
     <button type="button" className="map-list-switch" onClick={toggleList}>
-      <Icon name="layers" size={20} />{view === "list" ? "К карте узлов" : "Все узлы списком"}<ChevronRightIcon />
+      <Icon name="layers" size={20} />{view === "list" ? t("ServiceMap.backToSystemsMap") : t("ServiceMap.listAllSystems")}<ChevronRightIcon />
     </button>
   );
 
@@ -238,15 +240,15 @@ function MapContent({ data, controls }: {
         {!garage && (
           <div className="map-heading">
             <div>
-              <h2>{car.name}</h2>
-              <span>{car.odometerUpdatedAt || car.odometerKm ? formatOdometerKm(car.odometerKm) : "Пробег не указан"}</span>
+              <h2>{displayCarName(car.name)}</h2>
+              <span>{car.odometerUpdatedAt || car.odometerKm ? formatOdometerKm(car.odometerKm) : t("ServiceMap.odometerUnavailable")}</span>
             </div>
             {visit}
           </div>
         )}
         <div className="map-viewer">
           {!garage && bmw && (
-            <div role="group" className="mini-seg map-views" aria-label="Вид истории">
+            <div role="group" className="mini-seg map-views" aria-label={t("ServiceMap.historyView")}>
               {(Object.keys(views) as MapView[]).map((id) => (
                 <button
                   type="button"
@@ -299,7 +301,7 @@ function MapContent({ data, controls }: {
                   {unavailable ? (
                     view === "xray" ? <Fallback {...visual} /> : null
                   ) : (
-                    <Suspense fallback={<div className="map-loading" role="status">Загружаем модель BMW…</div>}>
+                    <Suspense fallback={<div className="map-loading" role="status">{t("ServiceMap.loadingBMWModel")}</div>}>
                       <Xray
                         {...visual}
                         active={view === "xray"}
@@ -323,97 +325,97 @@ function MapContent({ data, controls }: {
             <h3>{title}</h3>
             {rows.length > 0 && <span>
               {garage || total === null ? recordCount(rows.length) : null}
-              {total !== null && (garage ? " · " + formatKopecks(total) : formatKopecks(total) + " · по узлу")}
+              {total !== null && (garage ? " · " + formatKopecks(total) : formatKopecks(total) + t("ServiceMap.bySystem"))}
             </span>}
           </div>
-          {filter && <button type="button" className="map-shortcut" onClick={backToZones}>К узлам</button>}
+          {filter && <button type="button" className="map-shortcut" onClick={backToZones}>{t("ServiceMap.backToSystems")}</button>}
           {zone && !readOnly && (
             <button type="button" className="map-add" onClick={() => onZoneSheet({
               kind: "repair", zone, odometerKm: car.odometerKm, idempotencyKey: generateIdempotencyKey(),
-            })}><PlusIcon size={15} />Записать ремонт</button>
+            })}><PlusIcon size={15} />{t("ServiceMap.logARepair")}</button>
           )}
         </div>
         {zone && zoneSummaryInfo && (
           <section className="map-zone-summary" data-status={zoneSummaryInfo.status}
-            aria-label={`Сводка по узлу ${zoneNames[zone]}`}>
+            aria-label={t("ServiceMap.systemOverviewZone", { zone: zoneNames[zone] })}>
             <dl className="map-zone-grid">
               <div>
-                <dt>Последняя работа</dt>
+                <dt>{t("ServiceMap.lastWork")}</dt>
                 <dd>
                   {zoneSummaryInfo.lastWork ? (
                     <>
                       <strong>{zoneSummaryInfo.lastWork.title}</strong>
                       <span>
                         {formatDateRu(zoneSummaryInfo.lastWork.date, 0)}
-                        {lastWorkElapsed !== null ? ` · с тех пор ${formatOdometerKm(lastWorkElapsed)}` : null}
+                        {lastWorkElapsed !== null ? t("ServiceMap.formatodometerkmSince", { formatOdometerKm: formatOdometerKm(lastWorkElapsed) }) : null}
                       </span>
                     </>
-                  ) : "Нет работ"}
+                  ) : t("ServiceMap.noWorkRecorded")}
                 </dd>
               </div>
               <div>
-                <dt>Ближайшее дело / проблема</dt>
+                <dt>{t("ServiceMap.nextTaskOrOpenIssue")}</dt>
                 <dd>
                   {zoneSummaryInfo.nextAction ? (
                     <>
                       <strong>{zoneSummaryInfo.nextAction.title}</strong>
                       <span>{followUpStatus(zoneSummaryInfo.nextAction)}</span>
                     </>
-                  ) : "Нет открытых задач"}
+                  ) : t("ServiceMap.noOpenTasks")}
                 </dd>
               </div>
               <div>
-                <dt>Расходы по узлу</dt>
+                <dt>{t("ServiceMap.systemExpenses")}</dt>
                 <dd className="tnum">
                   {zoneSummaryInfo.spendKopecks !== null ? formatKopecks(zoneSummaryInfo.spendKopecks) : "—"}
                 </dd>
               </div>
               <div>
-                <dt>Записей</dt>
+                <dt>{t("ServiceMap.records")}</dt>
                 <dd className="tnum">{zoneSummaryInfo.recordCount}</dd>
               </div>
             </dl>
             {zoneSummaryInfo.recordCount === 0 && (
               <p className="map-no-data" data-status="no_data">
-                Нет данных: по этому узлу ещё нет записей. Начните с ремонта или распределите записи без узла.
+                {t("ServiceMap.thereAreNoRecordsForThisSystemLog")}
               </p>
             )}
           </section>
         )}
         {zone && <>
           <button type="button" className="map-shortcut" aria-haspopup="dialog" onClick={() => controls.onParts(zone)}>
-            <Icon name="history" size={17} />Детали и артикулы
+            <Icon name="history" size={17} />{t("ServiceMap.partsAndPartNumbers")}
           </button>
-          <PartsAppLink carId={car.id} tab="parts" zone={zone}>Открыть в Запчастях →</PartsAppLink>
+          <PartsAppLink carId={car.id} tab="parts" zone={zone}>{t("ServiceMap.openInParts")}</PartsAppLink>
         </>}
         {bmw && (zone === "engine" || zone === "transmission") && (
           <button type="button" className="map-shortcut" onClick={() => controls.onGuide(zone)}>
-            <Icon name="layers" size={17} />{zone === "engine" ? "Двигатель" : "Трансмиссия"} в справочнике BMW
+            <Icon name="layers" size={17} />{zone === "engine" ? t("ServiceMap.engine") : t("ServiceMap.transmission")}{t("ServiceMap.inTheBMWGuide")}
           </button>
         )}
         {garage && <div className="map-tools">{visit}{unsorted}</div>}
         {zone && data.unassigned.length > 0 && (
           <button type="button" className="map-triage" onClick={() => select("unassigned")}>
             <Icon name="layers" size={16} />
-            Распределить записи · {data.unassigned.length}
+            {t("ServiceMap.assignRecords")}{data.unassigned.length}
             <ChevronRightIcon />
           </button>
         )}
         {filter === "unassigned" && rows.length > 0 &&
-          <p className="map-note">Выберите узел для старых записей и расходов из чеков. Для одной работы можно отметить несколько узлов.</p>}
+          <p className="map-note">{t("ServiceMap.assignASystemToPastRecordsAndReceipt")}</p>}
         {filter === "visit" && rows.length > 0 &&
-          <p className="map-note">Открытые проблемы, ближайшее ТО, заметки о симптомах и работы с действующей гарантией.</p>}
+          <p className="map-note">{t("ServiceMap.openIssuesUpcomingMaintenanceSymptomNotesAndWork")}</p>}
         {(rows.length > 6 || !!search) && (
-          <input className="map-search" type="search" aria-label="Поиск в записях" placeholder="Найти запись"
+          <input className="map-search" type="search" aria-label={t("ServiceMap.searchRecords")} placeholder={t("ServiceMap.findARecord")}
             value={search} onChange={(e) => { setSearch(e.target.value); setLimit(12); }} />
         )}
         {!results.length ? (
           <div className="map-empty">
-            {search ? "Ничего не найдено" : filter === "visit" ? "Нет записей для визита в сервис" :
-              filter === "unassigned" ? "Нет записей без узла" : "По этому узлу пока нет записей"}
+            {search ? t("ServiceMap.noResults") : filter === "visit" ? t("ServiceMap.noRecordsForAShopVisit") :
+              filter === "unassigned" ? t("ServiceMap.noUnassignedRecords") : t("ServiceMap.noRecordsForThisSystemYet")}
             {zone && !search && data.unassigned.length > 0 && (
               <button type="button" className="section-action" onClick={() => select("unassigned")}>
-                Выбрать из старых записей
+                {t("ServiceMap.chooseFromPastRecords")}
               </button>
             )}
           </div>
@@ -429,7 +431,7 @@ function MapContent({ data, controls }: {
                 onQuickAssign={quickAssign}
               />)}
             {limit < results.length && <button type="button" className="section-action"
-              onClick={() => setLimit(limit + 12)}>Показать ещё</button>}
+              onClick={() => setLimit(limit + 12)}>{t("ServiceMap.showMore")}</button>}
           </div>
         )}
       </div>
@@ -467,13 +469,13 @@ function Entry({ item, controls, readOnly, quickZone, onQuickAssign }: {
     <article className="map-entry" aria-label={title}>
       <button type="button" className="map-record" onClick={open}>
         <span>
-          {item.target === "issue" && <small className="map-problem">Открытая проблема · {formatDateRu(item.issue.reportedDate, 0)}</small>}
-          {item.target === "maintenance" && <small data-due={item.item.status}>ТО · {formatMaintenanceRemaining(item.item)}</small>}
-          {item.target === "symptom" && <small>Симптом · {formatDateRu(item.symptom.date, 0)}</small>}
-          {work && <small>{target === "log" ? "Работа" : "Расход"} · {formatDateRu(work.date, 0)}
+          {item.target === "issue" && <small className="map-problem">{t("ServiceMap.openIssue")}{formatDateRu(item.issue.reportedDate, 0)}</small>}
+          {item.target === "maintenance" && <small data-due={item.item.status}>{t("ServiceMap.maintenance")}{formatMaintenanceRemaining(item.item)}</small>}
+          {item.target === "symptom" && <small>{t("ServiceMap.symptom")}{formatDateRu(item.symptom.date, 0)}</small>}
+          {work && <small>{target === "log" ? t("ServiceMap.work") : t("ServiceMap.expense")} · {formatDateRu(work.date, 0)}
             {work.odometerKm !== null && " · " + formatOdometerKm(work.odometerKm)}</small>}
           <strong>{title}</strong>
-          {distance !== null && <small>С тех пор · {formatOdometerKm(distance)}</small>}
+          {distance !== null && <small>{t("ServiceMap.sinceThen")}{formatOdometerKm(distance)}</small>}
         </span>
         {amount != null && !shared && <strong className="tnum">{formatKopecks(amount)}</strong>}
         <ChevronRightIcon />
@@ -481,36 +483,36 @@ function Entry({ item, controls, readOnly, quickZone, onQuickAssign }: {
       {item.target === "issue" && item.issue.description && <p>{item.issue.description}</p>}
       {item.target === "symptom" && item.symptom.fileUrl && <Recording entry={item.symptom} />}
       {item.target === "log" && item.log.comment && <p>{item.log.comment}</p>}
-      {shared && amount != null && <p>Общая сумма · {formatKopecks(amount)}. Без разбивки по узлам.</p>}
-      {target === "log" && !expenseId && amount != null && <p>Сумма из записи без связанного расхода. В итог не входит.</p>}
+      {shared && amount != null && <p>{t("ServiceMap.totalAmount")}{formatKopecks(amount)}{t("ServiceMap.noBreakdownBySystem")}</p>}
+      {target === "log" && !expenseId && amount != null && <p>{t("ServiceMap.amountFromARecordWithNoLinkedExpense")}</p>}
       {work?.warranties.map((w) => (
         <p key={w.id} className="map-warranty" data-expired={w.expired}>
-          {w.title} · {w.expired ? "гарантия истекла" : "гарантия до " + formatDateRu(w.endDate, 0)}
-          {!w.expired && w.endKm !== null && " или " + formatOdometerKm(w.endKm)}
+          {w.title} · {w.expired ? t("ServiceMap.warrantyExpired") : t("ServiceMap.warrantyUntil") + formatDateRu(w.endDate, 0)}
+          {!w.expired && w.endKm !== null && t("ServiceMap.or") + formatOdometerKm(w.endKm)}
         </p>
       ))}
       <div className="map-links">
         {item.target === "log" && <button type="button" onClick={open}>
-          <Icon name="receipt" size={15} />{item.log.attachmentCount ? "Заказ-наряд · " + item.log.attachmentCount : "Детали работы"}
+          <Icon name="receipt" size={15} />{item.log.attachmentCount ? t("ServiceMap.workOrder") + item.log.attachmentCount : t("ServiceMap.workDetails")}
         </button>}
         {item.target === "log" && item.log.sharedAttachmentId != null && (
-          <a href={api.attachmentDownloadUrl(item.log.sharedAttachmentId)} download>Скачать общий заказ-наряд</a>
+          <a href={api.attachmentDownloadUrl(item.log.sharedAttachmentId)} download>{t("ServiceMap.downloadCombinedWorkOrder")}</a>
         )}
         {expenseId != null && <button type="button" onClick={() => controls.onOpenReceipt(expenseId)}>
-          {receipt?.shared ? "Общий чек · " + formatKopecks(receipt.amountKopecks) : "Чек расхода"}
+          {receipt?.shared ? t("ServiceMap.combinedReceipt") + formatKopecks(receipt.amountKopecks) : t("ServiceMap.expenseReceipt")}
         </button>}
-        {item.target === "expense" && <button type="button" onClick={open}>Открыть расход</button>}
+        {item.target === "expense" && <button type="button" onClick={open}>{t("ServiceMap.openExpense")}</button>}
         {quickZone && !readOnly && onQuickAssign && !zones.includes(quickZone) && (
           <button type="button" className="map-quick-assign"
-            aria-label={`Назначить узел ${zoneNames[quickZone]} · ${title}`}
+            aria-label={t("ServiceMap.assignSystemQuickZoneTitle", { quickZone: zoneNames[quickZone], title: title })}
             onClick={() => onQuickAssign(item, quickZone)}>
-            В «{zoneNames[quickZone]}»
+            {t("ServiceMap.assignToQuickZone", { quickZone: zoneNames[quickZone] })}
           </button>
         )}
         {readOnly ? <span>{zones.map((z) => zoneNames[z]).join(", ")}</span> :
-          <button className="map-edit" type="button" aria-label={"Назначить узлы · " + title}
+          <button className="map-edit" type="button" aria-label={t("ServiceMap.assignSystems") + title}
             onClick={() => controls.onZoneSheet({ kind: "assign", title, assignment: { target, id, zones } })}>
-            <Icon name="edit" size={14} />{zones.length ? zones.map((z) => zoneNames[z]).join(", ") : "Назначить узел"}
+            <Icon name="edit" size={14} />{zones.length ? zones.map((z) => zoneNames[z]).join(", ") : t("ServiceMap.assignSystem")}
           </button>}
       </div>
     </article>
@@ -521,7 +523,7 @@ function ZoneList({ data, selected, stats, onSelect }: ZoneViewProps & { data: M
   const totals = zoneIds.map((zone) => zoneTotal(data.byZone[zone]));
   const max = Math.max(1, ...totals.map((total) => total ?? 0));
   return (
-    <div className="ios-group map-list" role="group" aria-label="Список узлов">
+    <div className="ios-group map-list" role="group" aria-label={t("ServiceMap.systemList")}>
       {zoneIds.map((zone, index) => {
         const total = totals[index];
         const { count, status } = stats[zone];
@@ -561,7 +563,7 @@ class XrayBoundary extends Component<{children: ReactNode; fallback: ReactNode}>
 function Fallback(props: ZoneViewProps) {
   return (
     <>
-      <p role="status" className="map-note">3D недоступно. Выберите узел на карте.</p>
+      <p role="status" className="map-note">{t("ServiceMap.3dUnavailableChooseASystemOnTheMap")}</p>
       <BmwDiagram {...props} />
     </>
   );

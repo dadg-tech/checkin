@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { ServiceZone, Symptom } from "@shared/types";
@@ -76,23 +77,23 @@ export function SymptomsSheet({
   }
 
   return (
-    <DraggableSheet open title="Симптомы" focusOnOpen formLayout onClose={onClose} dismissDisabled={remove.isPending}
-      leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose} disabled={remove.isPending}>Закрыть</button>}
+    <DraggableSheet open title={t("SymptomsSheet.symptoms")} focusOnOpen formLayout onClose={onClose} dismissDisabled={remove.isPending}
+      leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose} disabled={remove.isPending}>{t("SymptomsSheet.close")}</button>}
       rightAction={(manageCar || canDraft) && <button type="button" className="sheet-nav-btn right" disabled={remove.isPending}
-        onClick={() => { setConfirm(null); setAdding(true); }}>{manageCar ? "+ Запись" : "Черновик"}</button>}>
+        onClick={() => { setConfirm(null); setAdding(true); }}>{manageCar ? t("SymptomsSheet.entry") : t("SymptomsSheet.draft")}</button>}>
       <div className="section-block">
         <h3 className="section-title symptom-car">{carName}</h3>
-        {manageCar && <p className="maintenance-meta">В Telegram отправьте боту /symptom, затем запись звука и заметку. Кружок можно прислать сразу.</p>}
+        {manageCar && <p className="maintenance-meta">{t("SymptomsSheet.inTelegramSendSymptomToTheBotThen")}</p>}
       </div>
 
       {!isOffline && manageCar && aiStatus.data?.ownerDraftsAvailable && (
         <div className="form-group maintenance-field">
-          <p className="maintenance-meta">Для брифа отправим ИИ обезличенные записи о симптомах, открытых проблемах и связанных работах.</p>
+          <p className="maintenance-meta">{t("SymptomsSheet.toPrepareTheBriefWeLlSendAnonymized")}</p>
           <button type="button" className="maintenance-action" disabled={brief.isPending} onClick={() => brief.mutate()}>
-            {brief.isPending ? "Собираем бриф…" : "Собрать бриф мастеру"}
+            {brief.isPending ? t("SymptomsSheet.preparingBrief") : t("SymptomsSheet.prepareMechanicBrief")}
           </button>
           {brief.error && <p role="alert">{getErrorMessage(brief.error)}</p>}
-          {brief.data && <CopyableAIDraft label="Бриф для СТО" text={[
+          {brief.data && <CopyableAIDraft label={t("SymptomsSheet.workshopBrief")} text={[
             brief.data.summary,
             ...brief.data.checklist.map((item) => "• " + item),
             ...brief.data.questionsForMaster.map((item) => "• " + item),
@@ -103,11 +104,11 @@ export function SymptomsSheet({
       {query.error ? (
         <div className="maintenance-query-state sheet-error-box" role="alert">
           {getErrorMessage(query.error)}
-          <button type="button" className="section-action" onClick={() => void query.refetch()}>Повторить</button>
+          <button type="button" className="section-action" onClick={() => void query.refetch()}>{t("SymptomsSheet.retry")}</button>
         </div>
       ) : !items && isOffline ? (
-        <p className="maintenance-meta" role="status">Записи дневника недоступны без сети. Новые заметки можно сохранить на устройстве.</p>
-      ) : !items ? <p className="maintenance-meta" role="status">Загружаем дневник…</p> : null}
+        <p className="maintenance-meta" role="status">{t("SymptomsSheet.yourJournalIsUnavailableOfflineNewNotesCan")}</p>
+      ) : !items ? <p className="maintenance-meta" role="status">{t("SymptomsSheet.loadingJournal")}</p> : null}
 
       {localOperations.length > 0 ? (
         <div className="form-group">
@@ -116,10 +117,10 @@ export function SymptomsSheet({
               <div className="maintenance-detail">
                 <strong className="tnum">
                   {formatDateRu(operation.payload.date, Number(todayIso().slice(0, 4)))} ·{" "}
-                  {operation.payload.odometerKm === null ? "Нет пробега" : formatOdometerKm(operation.payload.odometerKm)}
+                  {operation.payload.odometerKm === null ? t("SymptomsSheet.noOdometerReading") : formatOdometerKm(operation.payload.odometerKm)}
                 </strong>
                 <span className="offline-queue-status" data-status={operation.state.status === "failed" ? "failed" : "pending"}>
-                  {operation.state.status === "failed" ? "Не отправлено" : "Ждёт отправки"}
+                  {operation.state.status === "failed" ? t("SymptomsSheet.notSent") : t("SymptomsSheet.queued")}
                 </span>
               </div>
               <p>{operation.payload.note}</p>
@@ -131,33 +132,33 @@ export function SymptomsSheet({
         </div>
       ) : null}
 
-      {items?.length === 0 && localOperations.length === 0 && !manageCar && <p className="maintenance-empty">В дневнике пока нет записей.</p>}
+      {items?.length === 0 && localOperations.length === 0 && !manageCar && <p className="maintenance-empty">{t("SymptomsSheet.noEntriesYet")}</p>}
       {items?.length === 0 && localOperations.length === 0 && manageCar ? (
         <div className="form-group maintenance-sheet-summary">
           <Icon name="waveform" size={26} />
-          <strong>Что вы заметили?</strong>
-          <p className="maintenance-meta">Запишите, когда появляется шум или вибрация. Дату и последний пробег добавим к заметке.</p>
-          <button type="button" className="maintenance-action primary" onClick={() => setAdding(true)}>Добавить запись</button>
+          <strong>{t("SymptomsSheet.whatDidYouNotice")}</strong>
+          <p className="maintenance-meta">{t("SymptomsSheet.describeWhenTheNoiseOrVibrationOccursWe")}</p>
+          <button type="button" className="maintenance-action primary" onClick={() => setAdding(true)}>{t("SymptomsSheet.addEntry")}</button>
         </div>
       ) : null}
       {items?.length ? (
         <>
           <div className="form-group maintenance-sheet-summary">
             <a className="maintenance-action primary symptom-download" href={api.symptomReportUrl} download>
-              <DocumentIcon /> Скачать сводку для СТО
+              <DocumentIcon /> {t("SymptomsSheet.downloadWorkshopSummary")}
             </a>
-            <p className="maintenance-meta">Мастер сможет открыть файл со всеми записями в браузере без входа. В Telegram сводку выдаёт команда /sto.</p>
+            <p className="maintenance-meta">{t("SymptomsSheet.aMechanicCanOpenAllEntriesInA")}</p>
           </div>
           <div className="form-group">
             {items.map((entry) => (
               <article className="maintenance-row symptom-entry" key={entry.id}>
                 <div className="maintenance-detail">
                   <strong className="tnum">
-                    {formatDateRu(entry.date, Number(todayIso().slice(0, 4)))} · {entry.odometerKm == null ? "Нет пробега" : formatOdometerKm(entry.odometerKm)}
+                    {formatDateRu(entry.date, Number(todayIso().slice(0, 4)))} · {entry.odometerKm == null ? t("SymptomsSheet.noOdometerReading") : formatOdometerKm(entry.odometerKm)}
                   </strong>
                   {manageCar && confirm !== entry.id && (
-                    <button type="button" className="section-action" aria-label={`Удалить запись «${entry.note}»`}
-                      disabled={remove.isPending} onClick={() => { remove.reset(); setConfirm(entry.id); }}>Удалить</button>
+                    <button type="button" className="section-action" aria-label={t("SymptomsSheet.deleteEntryNote", { note: entry.note })}
+                      disabled={remove.isPending} onClick={() => { remove.reset(); setConfirm(entry.id); }}>{t("SymptomsSheet.delete")}</button>
                   )}
                 </div>
                 <p>{entry.note}</p>
@@ -165,12 +166,12 @@ export function SymptomsSheet({
                 {entry.fileUrl && <Recording entry={entry} />}
                 {manageCar && confirm === entry.id && (
                   <div className="maintenance-confirm">
-                    <p>{entry.fileUrl ? "Удалить заметку вместе с файлом?" : "Удалить заметку?"}</p>
+                    <p>{entry.fileUrl ? t("SymptomsSheet.deleteThisNoteAndItsAttachment") : t("SymptomsSheet.deleteThisNote")}</p>
                     {remove.error && <div className="sheet-error-box" role="alert">{getErrorMessage(remove.error)}</div>}
                     <div className="maintenance-actions">
-                      <button type="button" className="maintenance-action" disabled={remove.isPending} onClick={() => setConfirm(null)}>Отмена</button>
+                      <button type="button" className="maintenance-action" disabled={remove.isPending} onClick={() => setConfirm(null)}>{t("SymptomsSheet.cancel")}</button>
                       <button type="button" className="maintenance-action danger" disabled={remove.isPending}
-                        onClick={() => remove.mutate(entry.id, { onSuccess: () => setConfirm(null) })}>Удалить</button>
+                        onClick={() => remove.mutate(entry.id, { onSuccess: () => setConfirm(null) })}>{t("SymptomsSheet.delete")}</button>
                     </div>
                   </div>
                 )}
@@ -190,11 +191,11 @@ export function Recording({ entry }: { entry: Symptom }) {
     : undefined;
   if (entry.contentType?.startsWith("image/")) {
     return failed
-      ? <a className="section-action" download href={downloadUrl}>Открыть фото</a>
+      ? <a className="section-action" download href={downloadUrl}>{t("SymptomsSheet.openPhoto")}</a>
       : <img className="symptom-photo" src={entry.fileUrl} alt={entry.note} loading="lazy" onError={() => setFailed(true)} />;
   }
   const props = { src: entry.fileUrl, controls: true, preload: "none", "aria-label": entry.note, onError: () => setFailed(true) } as const;
-  if (failed) return <a className="section-action" download href={downloadUrl}>Скачать запись</a>;
+  if (failed) return <a className="section-action" download href={downloadUrl}>{t("SymptomsSheet.downloadRecording")}</a>;
   return entry.contentType === "video/mp4" ? <video {...props} playsInline /> : <audio {...props} />;
 }
 
@@ -260,7 +261,7 @@ function AddSymptom({
     };
     if (offlineNow) {
       if (file) {
-        setErrorMessage("Фото, аудио или видео можно отправить только при подключении к интернету. Файл остался в форме.");
+        setErrorMessage(t("SymptomsSheet.photosAudioAndVideoRequireAnInternetConnection"));
         setBusy(false);
         return;
       }
@@ -274,7 +275,7 @@ function AddSymptom({
           odometerKm,
           zones: activeZones,
         });
-        onNotify?.("Заметка сохранена на устройстве. Отправим, когда появится связь.");
+        onNotify?.(t("SymptomsSheet.noteSavedOnThisDeviceWeLlSend"));
         onClose();
       } catch (err) {
         setErrorMessage(getErrorMessage(err));
@@ -289,7 +290,7 @@ function AddSymptom({
     } catch (err) {
       if (isRetryableWriteError(err)) {
         if (file) {
-          setErrorMessage("Нет связи с сервером. Фото, аудио или видео можно отправить только при подключении к интернету — файл остался в форме.");
+          setErrorMessage(t("SymptomsSheet.cannotReachTheServerPhotosAudioAndVideo"));
           return;
         }
         try {
@@ -303,7 +304,7 @@ function AddSymptom({
             zones: activeZones,
             afterFailure: err,
           });
-          onNotify?.("Заметка сохранена на устройстве. Отправим автоматически.");
+          onNotify?.(t("SymptomsSheet.noteSavedOnThisDeviceWeLlSend2"));
           onClose();
         } catch (queueError) {
           setErrorMessage(getErrorMessage(queueError));
@@ -317,21 +318,21 @@ function AddSymptom({
   }
 
   return (
-    <MaintenanceFormSheet title={canSave ? "Новая запись" : "Черновик симптома"} hideSave={!canSave} busy={busyNow} error={create.error} errorMessage={errorMessage}
+    <MaintenanceFormSheet title={canSave ? t("SymptomsSheet.newEntry") : t("SymptomsSheet.symptomDraft")} hideSave={!canSave} busy={busyNow} error={create.error} errorMessage={errorMessage}
       saveDisabled={disabled} onClose={onClose} onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}>
       <fieldset className="form-group maintenance-fields" disabled={busyNow}>
-        <MaintenanceField label="Что происходит и когда">
-          {(attrs) => <textarea {...attrs} rows={4} maxLength={500} required placeholder="Звон на холодную при 2–3 тыс. оборотов"
+        <MaintenanceField label={t("SymptomsSheet.whatHappensAndWhen")}>
+          {(attrs) => <textarea {...attrs} rows={4} maxLength={500} required placeholder={t("SymptomsSheet.rattlingAt20003000RpmWhen")}
             value={note} onChange={(event) => setNote(event.target.value)} />}
         </MaintenanceField>
         {!offlineNow && aiStatus.data?.symptomDraftAvailable && (
           <>
-            <p className="maintenance-meta">Отправим ИИ текст заметки, название автомобиля и пробег.</p>
+            <p className="maintenance-meta">{t("SymptomsSheet.weLlSendTheNoteCarNameAnd")}</p>
             <button type="button" className="maintenance-action" disabled={!note.trim()} onClick={() => draft.mutate(note.trim())}>
-              {draft.isPending ? "Уточняем…" : "Уточнить через ИИ"}
+              {draft.isPending ? t("SymptomsSheet.clarifying") : t("SymptomsSheet.clarifyWithAI")}
             </button>
             {draft.error && <p role="alert">{getErrorMessage(draft.error)}</p>}
             {draft.data && <ul>{draft.data.clarifyingQuestions.map((question) => <li key={question}>{question}</li>)}</ul>}
@@ -339,12 +340,12 @@ function AddSymptom({
         )}
         {canSave && (
           <>
-            <MaintenanceField label="Фото, аудио или видео до 10 МБ" error={oversized ? "Выберите файл до 10 МБ." : undefined}>
+            <MaintenanceField label={t("SymptomsSheet.photoAudioOrVideoUpTo10MB")} error={oversized ? t("SymptomsSheet.chooseAFileUpTo10MB") : undefined}>
               {(attrs) => (
                 <>
                   <div className="maintenance-action symptom-picker">
                     <PaperclipIcon size={16} />
-                    {file ? "Заменить файл" : "Выбрать файл"}
+                    {file ? t("SymptomsSheet.replaceFile") : t("SymptomsSheet.chooseFile")}
                     <input {...attrs} ref={picker} type="file" accept=".jpg,.jpeg,.png,.webp,.ogg,.mp3,.wav,.m4a,.mp4"
                       onChange={(event) => setFile(event.target.files?.[0])} />
                   </div>
@@ -355,15 +356,15 @@ function AddSymptom({
                         if (picker.current) picker.current.value = "";
                         setFile(undefined);
                         picker.current?.focus();
-                      }}>Убрать файл</button>
+                      }}>{t("SymptomsSheet.removeFile")}</button>
                     </div>
                   )}
                 </>
               )}
             </MaintenanceField>
             <p className="maintenance-note">
-              Фото или запись необязательны. Сохраним дату {formatDateRu(today, Number(today.slice(0, 4)))}
-              {odometerKm !== null ? ` и пробег ${formatOdometerKm(odometerKm)}` : " и последний известный пробег"}.
+              {t("SymptomsSheet.attachmentsAreOptionalWeLlSaveTheDate")} {formatDateRu(today, Number(today.slice(0, 4)))}
+              {odometerKm !== null ? t("SymptomsSheet.andOdometerReadingFormatOdometerKm", { formatOdometerKm: formatOdometerKm(odometerKm) }) : t("SymptomsSheet.andLastKnownOdometerReading")}.
             </p>
           </>
         )}

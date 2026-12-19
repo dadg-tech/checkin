@@ -1,0 +1,77 @@
+{
+  "engine_oil": {
+    "title": "Engine oil change"
+  },
+  "front_pads": {
+    "title": "Front brake pad replacement"
+  },
+  "rear_pads": {
+    "title": "Rear brake pad replacement"
+  },
+  "spark_plugs": {
+    "title": "Spark plug replacement"
+  },
+  "air_filter": {
+    "title": "Engine air filter replacement"
+  },
+  "cabin_filter": {
+    "title": "Cabin air filter replacement"
+  },
+  "brake_fluid": {
+    "title": "Brake fluid change"
+  },
+  "front_discs": {
+    "title": "Front brake disc pair replacement without pads",
+    "shortTitle": "Front discs, pair",
+    "scope": "Both front discs. Excludes pads, resurfacing and caliper repairs."
+  },
+  "rear_discs": {
+    "title": "Rear brake disc pair replacement without pads",
+    "shortTitle": "Rear discs, pair",
+    "scope": "Both rear discs. Excludes pads, resurfacing and caliper repairs."
+  },
+  "coolant": {
+    "title": "Coolant change",
+    "shortTitle": "Coolant change",
+    "scope": "One complete engine coolant change. Excludes top-ups, flushing and repairs."
+  },
+  "oil_filter": {
+    "title": "Oil filter replacement"
+  },
+  "fuel_filter": {
+    "title": "Fuel filter replacement"
+  },
+  "atf": {
+    "title": "Automatic transmission fluid change"
+  },
+  "mt_oil": {
+    "title": "Manual transmission oil change"
+  },
+  "diff_oil": {
+    "title": "Differential oil change"
+  },
+  "front_arm": {
+    "title": "Front control arm replacement"
+  },
+  "rear_arm": {
+    "title": "Rear control arm replacement"
+  },
+  "bushing": {
+    "title": "Bushing replacement"
+  },
+  "alignment": {
+    "title": "Wheel alignment"
+  },
+  "battery": {
+    "title": "Battery replacement"
+  },
+  "engine_diagnostics": {
+    "title": "Computer diagnostics"
+  },
+  "timing_chain": {
+    "title": "Timing chain replacement"
+  },
+  "timing_belt": {
+    "title": "Timing belt replacement"
+  }
+}

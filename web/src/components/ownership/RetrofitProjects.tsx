@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.ts';
 import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RetrofitProject, RetrofitProjectInput } from "@shared/types";
@@ -38,10 +39,10 @@ function RetrofitComparison({ project, carName }: { project: RetrofitProject; ca
   });
   const lastExpenseDate = project.expenses.reduce((latest, expense) => expense.date > latest ? expense.date : latest, "");
   return <>
-    {photos.isPending && <p role="status">Загружаем фото из расходов…</p>}
+    {photos.isPending && <p role="status">{t("RetrofitProjects.loadingExpensePhotos")}</p>}
     {(photos.isError || photos.data?.incomplete) && <p role="alert">
-      Не удалось загрузить все фото из расходов.{" "}
-      <button type="button" disabled={photos.isFetching} onClick={() => void photos.refetch()}>Повторить</button>
+      {t("RetrofitProjects.couldNotLoadAllExpensePhotos")}{" "}
+      <button type="button" disabled={photos.isFetching} onClick={() => void photos.refetch()}>{t("RetrofitProjects.retry")}</button>
     </p>}
     {!photos.isPending && <BeforeAfterSlider title={project.title} carName={carName}
       dateLabel={lastExpenseDate ? formatDateRu(lastExpenseDate, 0) : undefined}
@@ -122,9 +123,9 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
   return <div ref={container} className="retrofits own-stack">
     {projects.isError && <div role="alert" className="own-error">
       {getErrorMessage(projects.error)}{" "}
-      <button type="button" onClick={() => void projects.refetch()}>Повторить</button>
+      <button type="button" onClick={() => void projects.refetch()}>{t("RetrofitProjects.retry")}</button>
     </div>}
-    {projects.isPending && <p role="status">Загружаем проекты…</p>}
+    {projects.isPending && <p role="status">{t("RetrofitProjects.loadingProjects")}</p>}
     {editor && !readOnly && (!initial || canChangeRecord(initial.createdBy)) ? (
       <RetrofitEditor initial={initial} projects={list} busy={busy} error={save.error}
         onCancel={() => edit()}
@@ -133,11 +134,11 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
           : { kind: "create", body, key: requestKey })} />
     ) : projects.data && <>
       {!list.length && <div className="own-card own-stack">
-        <h3>{readOnly ? "Проектов пока нет" : "Что хотите установить?"}</h3>
-        {!readOnly && <p>Например, для камеры заднего вида добавьте в план саму камеру, проводку и монтаж. После покупки выберите расходы из журнала.</p>}
+        <h3>{readOnly ? t("RetrofitProjects.noProjectsYet") : t("RetrofitProjects.whatWouldYouLikeToInstall")}</h3>
+        {!readOnly && <p>{t("RetrofitProjects.forARearViewCameraForExampleAdd")}</p>}
       </div>}
       {!readOnly && <button type="button" className="own-primary retrofit-new" disabled={busy} onClick={() => edit("new")}>
-        <PlusIcon /> Новый проект
+        <PlusIcon /> {t("RetrofitProjects.newProject")}
       </button>}
       {error && !list.some(p => p.id === expanded) && error}
       {list.map(project => {
@@ -156,55 +157,55 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
           </h3>
           <div className="own-row own-note">
             <strong className="retrofit-status">{retrofitStatuses[status]}</strong>
-            {!!items.length && <span>Готово {totals.done} из {items.length}</span>}
+            {!!items.length && <span>{t("RetrofitProjects.done")} {totals.done} {t("RetrofitProjects.of")} {items.length}</span>}
           </div>
           <RecordByline author={project.createdBy} />
           <div className="retrofit-totals">
-            <div className="own-row"><span>Потрачено</span><strong>{totals.spent === null ? "Сумма слишком велика" : money(totals.spent)}</strong></div>
+            <div className="own-row"><span>{t("RetrofitProjects.spent")}</span><strong>{totals.spent === null ? t("RetrofitProjects.amountIsTooLarge") : money(totals.spent)}</strong></div>
             {budgetKopecks !== null && <>
-              {totals.spent !== null && <progress max={budgetKopecks} value={Math.min(totals.spent, budgetKopecks)} aria-label="Использовано из бюджета" />}
+              {totals.spent !== null && <progress max={budgetKopecks} value={Math.min(totals.spent, budgetKopecks)} aria-label={t("RetrofitProjects.budgetUsed")} />}
               <div className="own-row own-note">
-                <span>Бюджет {money(budgetKopecks)}</span>
+                <span>{t("RetrofitProjects.budget")} {money(budgetKopecks)}</span>
                 {totals.remaining !== null && (totals.remaining < 0
-                  ? <strong className="own-error">Перерасход {money(-totals.remaining)}</strong>
-                  : <span>Осталось {money(totals.remaining)}</span>)}
+                  ? <strong className="own-error">{t("RetrofitProjects.overBudget")} {money(-totals.remaining)}</strong>
+                  : <span>{t("RetrofitProjects.remaining")} {money(totals.remaining)}</span>)}
               </div>
             </>}
             {!!items.length && <div className="own-row own-note">
-              {totals.unpriced < items.length && <span>По плану {money(totals.planned)}</span>}
-              {totals.unpriced > 0 && <span>Без цены — {totals.unpriced}</span>}
+              {totals.unpriced < items.length && <span>{t("RetrofitProjects.scheduled")} {money(totals.planned)}</span>}
+              {totals.unpriced > 0 && <span>{t("RetrofitProjects.withoutAPrice")} {totals.unpriced}</span>}
             </div>}
           </div>
           {open && <div className="own-stack retrofit-body">
             {project.notes && <p className="retrofit-notes">{project.notes}</p>}
-            {!!items.length && <section aria-label="Детали и работы">
+            {!!items.length && <section aria-label={t("RetrofitProjects.partsAndJobs")}>
               {items.map((item, index) => <label key={index} className="retrofit-line">
                 <input type="checkbox" checked={item.done} disabled={!editable || confirm} aria-disabled={busy || undefined}
                   onChange={event => {
                     if (!busy) save.mutate({ kind: "update", id, body: changeRetrofitStep(project, index, event.target.checked) });
                   }} />
-                <span>{item.title}<small>{item.kind === "work" ? "Работа" : "Деталь"}{item.sku && " · " + item.sku}</small></span>
+                <span>{item.title}<small>{item.kind === "work" ? t("RetrofitProjects.labour") : t("RetrofitProjects.part")}{item.sku && " · " + item.sku}</small></span>
                 {item.plannedKopecks !== null && <span>{money(item.plannedKopecks)}</span>}
               </label>)}
             </section>}
-            {!!expenses.length && <section aria-label="Связанные расходы">
-              <strong>Расходы из журнала</strong>
+            {!!expenses.length && <section aria-label={t("RetrofitProjects.linkedExpenses")}>
+              <strong>{t("RetrofitProjects.logbookExpenses")}</strong>
               {expenses.map(expense => <div key={expense.id} className="retrofit-line"><ExpenseInfo expense={expense} /></div>)}
             </section>}
             <button type="button" aria-expanded={compare === id} onClick={() => setCompare(compare === id ? undefined : id)}>
-              До / После
+              {t("RetrofitProjects.beforeAfter")}
             </button>
             {compare === id && <RetrofitComparison project={project} carName={carName} />}
             {error}
             {editable && (confirm ? <>
-              <p>Удалить проект «{title}»? Все расходы останутся в журнале.</p>
+              <p>{t("RetrofitProjects.deleteProject")}{title}{t("RetrofitProjects.allExpensesWillRemainInTheLogbook")}</p>
               <div className="own-actions">
-                <button type="button" className="own-danger" disabled={busy} onClick={() => save.mutate({ kind: "delete", id })}>Да, удалить</button>
-                <button type="button" disabled={busy} onClick={() => setConfirm(false)}>Отмена</button>
+                <button type="button" className="own-danger" disabled={busy} onClick={() => save.mutate({ kind: "delete", id })}>{t("RetrofitProjects.yesDelete")}</button>
+                <button type="button" disabled={busy} onClick={() => setConfirm(false)}>{t("RetrofitProjects.cancel")}</button>
               </div>
             </> : <div className="own-actions">
-              <button type="button" disabled={busy} onClick={() => edit(project)}>Изменить проект</button>
-              {removable && <button type="button" className="own-danger" disabled={busy} onClick={() => setConfirm(true)}>Удалить проект</button>}
+              <button type="button" disabled={busy} onClick={() => edit(project)}>{t("RetrofitProjects.editProject")}</button>
+              {removable && <button type="button" className="own-danger" disabled={busy} onClick={() => setConfirm(true)}>{t("RetrofitProjects.deleteProject2")}</button>}
             </div>)}
           </div>}
         </article>;

@@ -1,12 +1,12 @@
-import { t } from "./i18n.ts";
+import { language, t } from "./i18n.ts";
 import type { CalendarFeedFilters, CalendarFeedResponse } from "@shared/types";
 
 export const CALENDAR_FEED_CATEGORIES = [
-  { key: "includeMaintenance", label: t("ТО и напоминания", "Maintenance and reminders") },
-  { key: "includeInsurance", label: t("Страховки и документы", "Insurance and documents") },
-  { key: "includeWarranties", label: t("Гарантии", "Warranties") },
-  { key: "includeTires", label: t("Сезонная переобувка", "Seasonal tire changes") },
-  { key: "includeTax", label: t("Транспортный налог (1 декабря)", "Vehicle tax (1 December)") },
+  { key: "includeMaintenance", label: t("calendar-feed.maintenanceAndReminders") },
+  { key: "includeInsurance", label: t("calendar-feed.insuranceAndDocuments") },
+  { key: "includeWarranties", label: t("calendar-feed.warranties") },
+  { key: "includeTires", label: t("calendar-feed.seasonalTireChanges") },
+  { key: "includeTax", label: t("calendar-feed.vehicleTax1December") },
 ] as const satisfies readonly { key: keyof CalendarFeedFilters; label: string }[];
 
 export const DEFAULT_CALENDAR_FEED_FILTERS: CalendarFeedFilters = {
@@ -17,10 +17,10 @@ export const DEFAULT_CALENDAR_FEED_FILTERS: CalendarFeedFilters = {
   includeTax: true,
 };
 
-export function buildCalendarFeedUrls(origin: string, path: string): { httpsUrl: string; webcalUrl: string } {
+export function buildCalendarFeedUrls(origin: string, path: string, lang = language): { httpsUrl: string; webcalUrl: string } {
   const cleanOrigin = origin.replace(/\/+$/, "");
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const httpsUrl = `${cleanOrigin}${cleanPath}`;
+  const httpsUrl = `${cleanOrigin}${cleanPath}${lang === "en" ? "?lang=en" : ""}`;
   const webcalUrl = httpsUrl.replace(/^https?:\/\//i, "webcal://");
   return { httpsUrl, webcalUrl };
 }

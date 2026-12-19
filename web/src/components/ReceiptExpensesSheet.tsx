@@ -1,3 +1,7 @@
+import { t } from "../lib/i18n.ts";
+import { ReadingInput } from "./ReadingInput.tsx";
+import { regional } from "../lib/regional.ts";
+import { ledgerLabel, distanceLabel, volumeLabel, volumeUnit } from "../lib/money.ts";
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import type { Expense, ExpenseCategory } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -94,14 +98,14 @@ export function ReceiptExpensesSheet({
       const { items } = await create.mutateAsync({ body: result.body, idempotencyKey });
       const first = items[0];
       if (!first) throw new Error();
-      onSaved(first, true, `На машину записано ${formatKopecks(included)}`,
+      onSaved(first, true, t("ReceiptExpensesSheet.recordedForVehicleFormatKopecks", { formatKopecks: formatKopecks(included) }),
         file && first.attachmentCount === 0 ? { file, idempotencyKey } : undefined);
     } catch (err) {
       onSaveFailed();
       telegramHaptic("error");
       const uncertain = !(err instanceof ApiError) || err.status >= 500;
       setRetry(uncertain);
-      setError(uncertain ? "Нет подтверждения от сервера. Повторите отправку, дублей не будет." : getErrorMessage(err));
+      setError(uncertain ? t("ReceiptExpensesSheet.noConfirmationFromTheServerYouCanRetry") : getErrorMessage(err));
     } finally {
       submitting.current = false;
     }
@@ -113,55 +117,55 @@ export function ReceiptExpensesSheet({
       formLayout
       swipeToDismiss
       focusOnOpen
-      title="Разбор чека"
+      title={t("ReceiptExpensesSheet.receiptDetails")}
       dismissDisabled={busy}
       onClose={close}
       bottomAction={error && <div className="sheet-error-box" role="alert">{error}</div>}
       leftAction={
         <button type="button" className="sheet-nav-btn left" onClick={retry ? close : onBack} disabled={busy}>
-          {retry ? "Закрыть" : "Назад"}
+          {retry ? t("ReceiptExpensesSheet.close") : t("ReceiptExpensesSheet.back")}
         </button>
       }
       rightAction={
         <button type="submit" form={formId} className="sheet-nav-btn right" disabled={!canSubmit}>
-          {busy ? "…" : retry ? "Повторить" : "Сохранить"}
+          {busy ? "…" : retry ? t("ReceiptExpensesSheet.retry") : t("ReceiptExpensesSheet.save")}
         </button>
       }
     >
       <form id={formId} className="expense-sheet-form receipt-review" onSubmit={submit} noValidate>
         <div className="receipt-summary" role="status">
-          <span>На машину</span>
+          <span>{t("ReceiptExpensesSheet.forVehicle")}</span>
           <strong className="tnum">{formatKopecks(included)}</strong>
           <div>
-            {total !== null && <span>Весь чек {formatKopecks(total)}</span>}
-            <span>Исключено {formatKopecks(excludedTotal)}</span>
+            {total !== null && <span>{t("ReceiptExpensesSheet.receiptTotal")} {formatKopecks(total)}</span>}
+            <span>{t("ReceiptExpensesSheet.excluded")} {formatKopecks(excludedTotal)}</span>
           </div>
         </div>
 
         {fields?.items?.length ? (
-          fields.needsReview && <p className="receipt-note">Часть цен не распознана. Проверьте список и добавьте пропущенные покупки.</p>
+          fields.needsReview && <p className="receipt-note">{t("ReceiptExpensesSheet.somePricesWereNotRecognizedCheckTheList")}</p>
         ) : (
-          <p className="receipt-note">Введите цены покупок для машины. Остаток можно исключить.</p>
+          <p className="receipt-note">{t("ReceiptExpensesSheet.enterPricesForVehiclePurchasesYouCanExclude")}</p>
         )}
         <fieldset className="form-group receipt-lines" disabled={busy || retry}>
-          <legend className="sr-only">Покупки для машины</legend>
+          <legend className="sr-only">{t("ReceiptExpensesSheet.vehiclePurchases")}</legend>
           {rows.map((row, index) => {
-            const label = row.name.trim() || `Позиция ${index + 1}`;
+            const label = row.name.trim() || t("ReceiptExpensesSheet.itemValue", { value: index + 1 });
             return (
               <div key={index} className="receipt-line" data-included={row.included}>
                 <label className="receipt-check">
                   <input
                     type="checkbox"
-                    aria-label={`Учесть ${label}`}
+                    aria-label={t("ReceiptExpensesSheet.includeLabel", { label: label })}
                     checked={row.included}
                     onChange={(event) => changeRow(index, { included: event.target.checked })}
                   />
                 </label>
                 <input
                   type="text"
-                  aria-label={`Название позиции ${index + 1}`}
+                  aria-label={t("ReceiptExpensesSheet.itemNameValue", { value: index + 1 })}
                   className="receipt-name"
-                  placeholder="Покупка"
+                  placeholder={t("ReceiptExpensesSheet.purchase")}
                   maxLength={500}
                   value={row.name}
                   onChange={(event) => changeRow(index, { name: event.target.value })}
@@ -171,15 +175,15 @@ export function ReceiptExpensesSheet({
                     type="text"
                     inputMode="decimal"
                     className="tnum"
-                    aria-label={`Сумма в рублях, ${label}`}
+                    aria-label={ledgerLabel(t("ReceiptExpensesSheet.amountInRublesLabel", { label: label }))}
                     placeholder="0"
                     value={row.amountInput}
                     onChange={(event) => changeRow(index, { amountInput: event.target.value })}
-                  /> ₽
+                  /> {ledgerLabel("₽")}
                 </label>
                 {row.included ? (
                   <select
-                    aria-label={`Категория, ${label}`}
+                    aria-label={t("ReceiptExpensesSheet.categoryLabel", { label: label })}
                     value={row.category}
                     onChange={(event) => {
                       telegramHaptic("selection");
@@ -189,18 +193,18 @@ export function ReceiptExpensesSheet({
                     {CATEGORIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                   </select>
                 ) : (
-                  <span className="receipt-excluded">{row.personal ? "Личное" : "Не учтено"}</span>
+                  <span className="receipt-excluded">{row.personal ? t("ReceiptExpensesSheet.personal") : t("ReceiptExpensesSheet.excluded2")}</span>
                 )}
                 {row.included && row.category === "fuel" && (
                   <label className="receipt-volume">
-                    <input
+                    <ReadingInput unit={regional.volume}
                       type="text"
                       inputMode="decimal"
-                      aria-label={`Литры, ${label}`}
-                      placeholder="Объём"
+                      aria-label={`${volumeLabel()}, ${label}`}
+                      placeholder={t("ReceiptExpensesSheet.volume")}
                       value={row.litersInput}
-                      onChange={(event) => changeRow(index, { litersInput: event.target.value })}
-                    /> л
+                      onReading={reading => changeRow(index, { litersInput: reading })}
+                    /> {volumeUnit()}
                   </label>
                 )}
               </div>
@@ -212,46 +216,46 @@ export function ReceiptExpensesSheet({
               setConfirmed(false);
               setError("");
             }}>
-              <PlusIcon /> Добавить позицию
+              <PlusIcon /> {t("ReceiptExpensesSheet.addItem")}
             </button>
           )}
         </fieldset>
 
-        {!selected.length && <p className="receipt-note">Отметьте покупки, которые относятся к машине.</p>}
+        {!selected.length && <p className="receipt-note">{t("ReceiptExpensesSheet.selectThePurchasesForYourVehicle")}</p>}
         {needsCheck && (
           <label className="form-group form-cell fuel-flag">
             <span>
               {difference > 0
-                ? `Не учитывать остаток ${formatKopecks(difference)}`
-                : `Сумма позиций больше итога на ${formatKopecks(-difference)}. Суммы проверены`}
+                ? t("ReceiptExpensesSheet.excludeRemainingFormatKopecks", { formatKopecks: formatKopecks(difference) })
+                : t("ReceiptExpensesSheet.itemsExceedTheReceiptTotalByFormatKopecksI", { formatKopecks: formatKopecks(-difference) })}
             </span>
             <input type="checkbox" checked={confirmed} disabled={busy || retry} onChange={(e) => setConfirmed(e.target.checked)} />
           </label>
         )}
         <fieldset className="form-group" disabled={busy || retry} onChange={() => setError("")}>
           <label className="form-cell">
-            Дата расхода
+            {t("ReceiptExpensesSheet.expenseDate")}
             <input type="date" value={details.date} onChange={(e) => setDetails({ ...details, date: e.target.value })} />
           </label>
           <label className="form-cell">
-            Пробег, км
-            <input type="text" inputMode="numeric" placeholder="необязательно" value={details.odometerInput}
-              onChange={(e) => setDetails({ ...details, odometerInput: e.target.value })} />
+            {distanceLabel(t("ReceiptExpensesSheet.odometerKm"))}
+            <ReadingInput unit={regional.distance} type="text" inputMode="numeric" placeholder={t("ReceiptExpensesSheet.optional")} value={details.odometerInput}
+              onReading={reading => setDetails({ ...details, odometerInput: reading })} />
           </label>
           {hasFuel && (
             <>
               <label className="form-cell fuel-flag">
-                Полный бак
+                {t("ReceiptExpensesSheet.fullTank")}
                 <input type="checkbox" checked={details.isFullTank} onChange={(e) => setDetails({ ...details, isFullTank: e.target.checked })} />
               </label>
               <label className="form-cell fuel-flag">
-                Предыдущая заправка пропущена
+                {t("ReceiptExpensesSheet.previousFillUpMissed")}
                 <input type="checkbox" checked={details.missedPrevious} onChange={(e) => setDetails({ ...details, missedPrevious: e.target.checked })} />
               </label>
             </>
           )}
         </fieldset>
-        {file && <p className="receipt-note">Весь чек прикрепится к первой отмеченной покупке.</p>}
+        {file && <p className="receipt-note">{t("ReceiptExpensesSheet.theFullReceiptWillBeAttachedToThe")}</p>}
       </form>
     </DraggableSheet>
   );

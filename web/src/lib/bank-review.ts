@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { BankEntry, BankHistory, BankItem, BankReconciliation, BankSource, ExpenseCategory } from "@shared/types";
 import { cleanMerchant, isNoticeMerchant } from "./bank-notice.ts";
 import type { BankCandidate, BankStatement } from "./bank-types.ts";
@@ -5,8 +6,8 @@ import { matchBankStatement, receiptDateWindow, shiftBankDate } from "./bank-mat
 import { currentMonthIso, daysBetweenIsoDates, formatMonthRu } from "./date.ts";
 
 export const bankNames: Record<BankSource, string> = {
-  sber: "Сбер", tbank: "Т-Банк", alfa: "Альфа-Банк", vtb: "ВТБ", ozon: "Озон Банк",
-  yandex_pay: "Яндекс Пэй", raiffeisen: "Райффайзен", notice: "Уведомление",
+  sber: t("bank-review.sber"), tbank: t("bank-review.tBank"), alfa: t("bank-review.alfaBank"), vtb: t("bank-review.vtb"), ozon: t("bank-review.ozonBank"),
+  yandex_pay: t("bank-review.yandexPay"), raiffeisen: t("bank-review.raiffeisen"), notice: t("bank-review.notification"),
 };
 
 function detectBankFormat(file: File, data: Uint8Array): "pdf" | "xlsx" | "csv" | null {
@@ -27,13 +28,13 @@ function detectBankFormat(file: File, data: Uint8Array): "pdf" | "xlsx" | "csv" 
 }
 
 export async function readBankFile(file: File): Promise<BankStatement> {
-  if (file.size > 10 * 1024 * 1024) throw new Error("Файл больше 10 МБ. Скачайте выписку за один месяц и загрузите снова.");
+  if (file.size > 10 * 1024 * 1024) throw new Error(t("bank-review.fileExceeds10MBDownloadAOneMonth"));
   const data = new Uint8Array(await file.arrayBuffer());
   switch (detectBankFormat(file, data)) {
     case "csv": return (await import("./bank-csv.ts")).parseBankCsv(data);
     case "xlsx": return (await import("./bank-xlsx.ts")).parseBankXlsx(data);
     case "pdf": return (await import("./bank-pdf.ts")).parseBankPdf(data);
-    default: throw new Error("Не удалось распознать формат выписки. Скачайте исходный файл из приложения банка без изменений.");
+    default: throw new Error(t("bank-review.unrecognizedStatementFormatDownloadTheOriginalFileFrom"));
   }
 }
 
@@ -50,9 +51,9 @@ export type ReviewRow = BankChoice & { candidate: BankCandidate; index: number }
 export function statementRange({ bank, rows }: BankStatement, month?: string) {
   if (month) {
     rows = rows.filter((row) => row.date.startsWith(month));
-    if (!rows.length) throw new Error(`В выписке нет покупок за ${formatMonthRu(month).toLowerCase()}. Выберите другой файл.`);
+    if (!rows.length) throw new Error(t(`В выписке нет покупок за ${formatMonthRu(month).toLowerCase()}. Выберите другой файл.`, `No purchases for ${formatMonthRu(month)}. Choose another file.`));
   }
-  if (!rows.length) throw new Error("В выписке не нашлось завершённых покупок в рублях.");
+  if (!rows.length) throw new Error(t("bank-review.noCompletedPurchasesInRublesFoundInThis"));
   let from = rows[0]!.date;
   let to = from;
   for (const { date } of rows) {
@@ -97,7 +98,7 @@ export async function prepareReview(statement: BankStatement, history: BankHisto
       // stay visible for review without offering to import that payment again.
       candidate.state = "changed";
       candidate.existing = entry;
-      candidate.reason = "Дата или сумма в журнале изменилась. Проверьте запись перед сверкой.";
+      candidate.reason = t("bank-review.dateOrAmountChangedInYourLogCheck");
     }
   }
   for (const { existing } of candidates) if (existing) remaining.delete(existing.expenseId);
@@ -130,7 +131,7 @@ export function summarizeSelection(bank: BankSource, rows: ReviewRow[]) {
     const chosen = existing?.category ?? category;
     const seller = cleanMerchant(merchant);
     if (!chosen || !seller || (bank === "notice" && !isNoticeMerchant(seller))) {
-      error = "Укажите продавца и категорию для всех выбранных покупок.";
+      error = t("bank-review.enterAMerchantAndCategoryForEverySelected");
       continue;
     }
     const { date, time, amountKopecks } = candidate.row;
@@ -143,6 +144,6 @@ export function summarizeSelection(bank: BankSource, rows: ReviewRow[]) {
       ...(remember ? { remember: true } : {}),
     });
   }
-  if (items.length > 500) error = "За один раз можно сохранить до 500 операций. Выберите один месяц или меньше покупок.";
+  if (items.length > 500) error = t("bank-review.saveUpTo500TransactionsAtOnceSelect");
   return { items, amount, linked, error };
 }

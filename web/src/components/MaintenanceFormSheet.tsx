@@ -1,6 +1,9 @@
+import { ReadingInput } from "./ReadingInput.tsx";
+import { regional, fromMetric } from "../lib/regional.ts";
+import { distanceLabel } from "../lib/money.ts";
 import { t } from "../lib/i18n.ts";
 import { useId, useLayoutEffect, useRef, type ComponentProps, type FormEventHandler, type ReactNode } from "react";
-import type { UseFormRegisterReturn } from "react-hook-form";
+import { useController, type UseFormRegisterReturn, type FieldValues, type FieldPath, type UseControllerProps } from "react-hook-form";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { DraggableSheet } from "./DraggableSheet.tsx";
@@ -23,7 +26,7 @@ export function MaintenanceFormSheet({
   busy,
   error,
   errorMessage,
-  saveLabel = t("Сохранить", "Save"),
+  saveLabel = t("MaintenanceFormSheet.save"),
   saveDisabled = false,
   hideSave = false,
   onClose,
@@ -48,12 +51,12 @@ export function MaintenanceFormSheet({
       onClose={onClose}
       leftAction={
         <button className="sheet-nav-btn left" type="button" onClick={onClose} disabled={busy}>
-          {t("Отмена", "Cancel")}
+          {t("MaintenanceFormSheet.cancel")}
         </button>
       }
       rightAction={hideSave ? undefined : (
         <button className="sheet-nav-btn right" type="submit" form={formId} disabled={busy || saveDisabled || readOnly}>
-          {busy ? t("Сохраняем…", "Saving…") : saveLabel}
+          {busy ? t("MaintenanceFormSheet.saving") : saveLabel}
         </button>
       )}
     >
@@ -102,6 +105,21 @@ export function MaintenanceInput({ label, error, registration, ...props }: Maint
   return (
     <MaintenanceField label={label} error={error}>
       {(attributes) => <input {...attributes} {...registration} {...props} />}
+    </MaintenanceField>
+  );
+}
+
+export function DistanceInput<T extends FieldValues, Output>({
+  label, error, control, name, rules, placeholder, ...props
+}: Omit<MaintenanceInputProps, "registration"> & UseControllerProps<T, FieldPath<T>, Output>) {
+  const { field } = useController({ control, name, rules });
+  return (
+    <MaintenanceField label={distanceLabel(label)} error={error}>
+      {(attributes) => <ReadingInput {...attributes} {...props} {...field}
+        unit={regional.distance}
+        value={String(field.value ?? "")}
+        placeholder={placeholder && /^\d+$/.test(placeholder) ? fromMetric(placeholder, regional.distance) : placeholder}
+        onReading={value => field.onChange(value)} />}
     </MaintenanceField>
   );
 }

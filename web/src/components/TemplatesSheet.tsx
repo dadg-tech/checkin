@@ -1,3 +1,8 @@
+import { ledgerLabel } from "../lib/money.ts";
+import { ReadingInput } from "./ReadingInput.tsx";
+import { regional } from "../lib/regional.ts";
+import { volumeLabel } from "../lib/money.ts";
+import { locale, t } from "../lib/i18n.ts";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
 import type { ExpenseTemplate, TemplateRecurrenceKind } from "@shared/types";
@@ -27,7 +32,7 @@ type ViewMode =
   | { kind: "create"; idempotencyKey: string }
   | { kind: "edit"; template: ExpenseTemplate };
 
-const monthFormatter = new Intl.DateTimeFormat("ru-RU", { month: "long" });
+const monthFormatter = new Intl.DateTimeFormat(locale, { month: "long" });
 const monthNames = Array.from({ length: 12 }, (_, index) => monthFormatter.format(new Date(2026, index, 1)));
 
 type TemplateField = Extract<TemplateValidationResult, { ok: false }>["field"];
@@ -140,19 +145,19 @@ export function TemplatesSheet({
           body: validation.payload,
           idempotencyKey: view.idempotencyKey,
         });
-        onNotify(`Шаблон «${created.name}» создан`);
+        onNotify(t("TemplatesSheet.createdTemplateName", { name: created.name }));
       } else {
         const updated = await updateMutation.mutateAsync({
           id: view.template.id,
           body: validation.updatePayload,
         });
-        onNotify(`Шаблон «${updated.name}» обновлён`);
+        onNotify(t("TemplatesSheet.updatedTemplateName", { name: updated.name }));
       }
       setView({ kind: "list" });
     } catch (err) {
       setFormError({
         message: view.kind === "create" && isConnectionError(err)
-          ? "Связь прервалась. Нажмите «Сохранить» ещё раз."
+          ? t("TemplatesSheet.connectionLostPressSaveAgain")
           : getErrorMessage(err),
       });
     }
@@ -167,7 +172,7 @@ export function TemplatesSheet({
       await deleteMutation.mutateAsync(view.template.id);
       setConfirmDelete(false);
       setView({ kind: "list" });
-      onNotify("Шаблон удалён");
+      onNotify(t("TemplatesSheet.templateDeleted"));
     } catch (err) {
       setFormError({ message: getErrorMessage(err) });
     }
@@ -200,10 +205,10 @@ export function TemplatesSheet({
   const selectedCategory = getCategoryMeta(draft.category);
   const title =
     view.kind === "list"
-      ? "Шаблоны"
+      ? t("TemplatesSheet.templates")
       : view.kind === "create"
-        ? "Новый шаблон"
-        : "Изменить шаблон";
+        ? t("TemplatesSheet.newTemplate")
+        : t("TemplatesSheet.editTemplate");
 
   return (
     <DraggableSheet
@@ -216,7 +221,7 @@ export function TemplatesSheet({
       leftAction={
         view.kind === "list" ? (
           <button type="button" className="sheet-nav-btn left" onClick={onClose}>
-            Закрыть
+            {t("TemplatesSheet.close")}
           </button>
         ) : (
           <button
@@ -225,14 +230,14 @@ export function TemplatesSheet({
             onClick={backToList}
             disabled={isBusy}
           >
-            Назад
+            {t("TemplatesSheet.back")}
           </button>
         )
       }
       rightAction={
         view.kind === "list" ? (
           <button type="button" className="sheet-nav-btn right" onClick={openCreate}>
-            + Новый
+            {t("TemplatesSheet.new")}
           </button>
         ) : (
           <button
@@ -241,7 +246,7 @@ export function TemplatesSheet({
             className="sheet-nav-btn right"
             disabled={isBusy}
           >
-            {createMutation.isPending || updateMutation.isPending ? "…" : "Сохранить"}
+            {createMutation.isPending || updateMutation.isPending ? "…" : t("TemplatesSheet.save")}
           </button>
         )
       }
@@ -251,14 +256,14 @@ export function TemplatesSheet({
           <div className="form-group">
             {isLoading && templates.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-sub">Загружаем шаблоны…</div>
+                <div className="empty-state-sub">{t("TemplatesSheet.loadingTemplates")}</div>
               </div>
             ) : error && templates.length === 0 ? (
               <div className="empty-state">
-                <div className="empty-state-title">Не удалось загрузить шаблоны</div>
+                <div className="empty-state-title">{t("TemplatesSheet.couldNotLoadTemplates")}</div>
                 <div className="empty-state-sub">{getErrorMessage(error)}</div>
                 <button type="button" className="empty-cta" onClick={onRetry}>
-                  Повторить
+                  {t("TemplatesSheet.retry")}
                 </button>
               </div>
             ) : templates.length > 0 ? (
@@ -287,7 +292,7 @@ export function TemplatesSheet({
                       className="maintenance-action primary"
                       onClick={() => onApplyTemplate(template)}
                     >
-                      Применить
+                      {t("TemplatesSheet.apply")}
                     </button>
                     {template.canManage !== false && (
                       <button
@@ -295,7 +300,7 @@ export function TemplatesSheet({
                         className="maintenance-action"
                         onClick={() => openEdit(template)}
                       >
-                        Изменить
+                        {t("TemplatesSheet.edit")}
                       </button>
                     )}
                   </div>
@@ -303,12 +308,12 @@ export function TemplatesSheet({
               ))
             ) : (
               <div className="empty-state">
-                <div className="empty-state-title">Шаблонов пока нет</div>
+                <div className="empty-state-title">{t("TemplatesSheet.noTemplatesYet")}</div>
                 <div className="empty-state-sub">
-                  Сохраните частые заправки, мойку или парковку для быстрого заполнения.
+                  {t("TemplatesSheet.saveFrequentFillUpsWashesOrParkingExpenses")}
                 </div>
                 <button type="button" className="empty-cta" onClick={openCreate}>
-                  Создать шаблон
+                  {t("TemplatesSheet.createTemplate")}
                 </button>
               </div>
             )}
@@ -322,7 +327,7 @@ export function TemplatesSheet({
             </div>
           ) : null}
 
-          <div id="tpl-category" tabIndex={-1} className="cat-pills" role="group" aria-label="Категория шаблона"
+          <div id="tpl-category" tabIndex={-1} className="cat-pills" role="group" aria-label={t("TemplatesSheet.templateCategory")}
             {...invalidFieldProps("category")}>
             {CATEGORIES.map((category) => (
               <button
@@ -343,7 +348,7 @@ export function TemplatesSheet({
 
           <div className="form-group">
             <div className="form-cell">
-              <label htmlFor="tpl-name">Название</label>
+              <label htmlFor="tpl-name">{t("TemplatesSheet.name")}</label>
               <input
                 ref={nameInputRef}
                 id="tpl-name"
@@ -362,14 +367,14 @@ export function TemplatesSheet({
             {fieldError("name")}
 
             <div className="form-cell">
-              <label htmlFor="tpl-amount">Сумма, ₽</label>
+              <label htmlFor="tpl-amount">{ledgerLabel(t("TemplatesSheet.amount"))}</label>
               <input
                 id="tpl-amount"
                 {...invalidFieldProps("amount")}
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="необязательно"
+                placeholder={t("TemplatesSheet.optional")}
                 value={draft.amountInput}
                 onChange={(e) => {
                   setDraft((prev) => ({ ...prev, amountInput: e.target.value }));
@@ -380,17 +385,17 @@ export function TemplatesSheet({
             {fieldError("amount")}
 
             <div className="form-cell">
-              <label htmlFor="tpl-liters">Литры</label>
-              <input
+              <label htmlFor="tpl-liters">{volumeLabel()}</label>
+              <ReadingInput unit={regional.volume}
                 id="tpl-liters"
                 {...invalidFieldProps("liters")}
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="необязательно"
+                placeholder={t("TemplatesSheet.optional")}
                 value={draft.litersInput}
-                onChange={(e) => {
-                  setDraft((prev) => ({ ...prev, litersInput: e.target.value }));
+                onReading={reading => {
+                  setDraft((prev) => ({ ...prev, litersInput: reading }));
                   setFormError(null);
                 }}
               />
@@ -398,7 +403,7 @@ export function TemplatesSheet({
             {fieldError("liters")}
 
             <div className="form-cell">
-              <label htmlFor="tpl-comment">Заметка</label>
+              <label htmlFor="tpl-comment">{t("TemplatesSheet.note")}</label>
               <input
                 id="tpl-comment"
                 {...invalidFieldProps("comment")}
@@ -417,7 +422,7 @@ export function TemplatesSheet({
 
           <div className="form-group template-schedule">
             <label className="form-cell fuel-flag" htmlFor="tpl-scheduled">
-              <span>Регулярный платёж</span>
+              <span>{t("TemplatesSheet.recurringPayment")}</span>
               <input
                 id="tpl-scheduled"
                 type="checkbox"
@@ -432,20 +437,20 @@ export function TemplatesSheet({
             {draft.recurrenceKind && (
               <>
                 <div className="form-cell">
-                  <label htmlFor="tpl-recurrence-kind">Период</label>
+                  <label htmlFor="tpl-recurrence-kind">{t("TemplatesSheet.frequency")}</label>
                   <select
                     id="tpl-recurrence-kind"
                     value={draft.recurrenceKind}
                     disabled={isBusy}
                     onChange={(event) => updateSchedule({ recurrenceKind: event.target.value as TemplateRecurrenceKind })}
                   >
-                    <option value="monthly">Каждый месяц</option>
-                    <option value="quarterly">В начале каждого квартала</option>
-                    <option value="yearly">Каждый год</option>
+                    <option value="monthly">{t("TemplatesSheet.monthly")}</option>
+                    <option value="quarterly">{t("TemplatesSheet.atTheStartOfEachQuarter")}</option>
+                    <option value="yearly">{t("TemplatesSheet.yearly")}</option>
                   </select>
                 </div>
                 <div className="form-cell">
-                  <label htmlFor="tpl-recurrence-day">День месяца</label>
+                  <label htmlFor="tpl-recurrence-day">{t("TemplatesSheet.dayOfMonth")}</label>
                   <input
                     id="tpl-recurrence-day"
                     type="number"
@@ -462,7 +467,7 @@ export function TemplatesSheet({
                 {draft.recurrenceKind === "yearly" && (
                   <>
                     <div className="form-cell">
-                      <label htmlFor="tpl-recurrence-month">Месяц</label>
+                      <label htmlFor="tpl-recurrence-month">{t("TemplatesSheet.month")}</label>
                       <select
                         id="tpl-recurrence-month"
                         value={draft.recurrenceMonth ?? ""}
@@ -470,7 +475,7 @@ export function TemplatesSheet({
                         {...invalidFieldProps("recurrence-month")}
                         onChange={(event) => updateSchedule({ recurrenceMonth: event.target.value })}
                       >
-                        <option value="">Выберите месяц</option>
+                        <option value="">{t("TemplatesSheet.chooseAMonth")}</option>
                         {monthNames.map((month, index) => (
                           <option key={month} value={index + 1}>{month}</option>
                         ))}
@@ -481,7 +486,7 @@ export function TemplatesSheet({
                 )}
                 {nextDueDate && (
                   <div className="form-cell">
-                    <span>Следующий платёж</span>
+                    <span>{t("TemplatesSheet.nextPayment")}</span>
                     <time dateTime={nextDueDate}>{formatFullDateRu(nextDueDate)}</time>
                   </div>
                 )}
@@ -493,7 +498,7 @@ export function TemplatesSheet({
             confirmDelete ? (
               <div className="form-group">
                 <div className="maintenance-confirm">
-                  <p>Удалить шаблон «{view.template.name}»? Уже записанные расходы сохранятся.</p>
+                  <p>{t("TemplatesSheet.deleteTemplate")}{view.template.name}{t("TemplatesSheet.recordedExpensesWillStayInTheLog")}</p>
                   <div className="maintenance-actions">
                     <button
                       type="button"
@@ -501,7 +506,7 @@ export function TemplatesSheet({
                       disabled={isBusy}
                       onClick={() => setConfirmDelete(false)}
                     >
-                      Отмена
+                      {t("TemplatesSheet.cancel")}
                     </button>
                     <button
                       type="button"
@@ -509,7 +514,7 @@ export function TemplatesSheet({
                       disabled={isBusy}
                       onClick={() => void handleDelete()}
                     >
-                      {deleteMutation.isPending ? "Удаляем…" : "Удалить"}
+                      {deleteMutation.isPending ? t("TemplatesSheet.deleting") : t("TemplatesSheet.delete")}
                     </button>
                   </div>
                 </div>
@@ -521,7 +526,7 @@ export function TemplatesSheet({
                 disabled={isBusy}
                 onClick={() => setConfirmDelete(true)}
               >
-                Удалить шаблон
+                {t("TemplatesSheet.deleteTemplate2")}
               </button>
             )
           ) : null}

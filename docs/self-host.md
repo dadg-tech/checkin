@@ -2,6 +2,8 @@
 
 Use a release checkout on Linux AMD64 or ARM64 with Bash, Docker Engine 28+, Compose 2.24+, jq and OpenSSL. Keep this directory in place. Compose uses its name to find the data volume.
 
+For a new single-owner installation, the [NAS and HTTPS templates](../ops/templates/README.md) support local disk storage or an integrated Caddy proxy with personal key sign-in.
+
 ## Start the garage
 
 Run this command from the repository root.

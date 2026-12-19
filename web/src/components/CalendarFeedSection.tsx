@@ -33,7 +33,7 @@ export function CalendarFeedSection(props: CalendarFeedSectionProps) {
   const panelId = useId();
   const [expanded, setExpanded] = useState(false);
   return (
-    <section className="profile-notifications" aria-label={t("Синхронизация с календарём", "Calendar sync")}>
+    <section className="profile-notifications" aria-label={t("CalendarFeedSection.calendarSync")}>
       <div className="form-group">
         <button
           type="button"
@@ -42,11 +42,11 @@ export function CalendarFeedSection(props: CalendarFeedSectionProps) {
           aria-controls={panelId}
           onClick={() => setExpanded(!expanded)}
         >
-          {t("Синхронизация с календарём", "Calendar sync")}
+          {t("CalendarFeedSection.calendarSync")}
           <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </button>
       </div>
-      <p className="sheet-section-note">{t("ТО, страховки, гарантии, шиномонтаж и налог в Apple Calendar и Google Calendar", "See maintenance, insurance, warranties, tire changes and tax deadlines in Apple Calendar or Google Calendar.")}</p>
+      <p className="sheet-section-note">{t("CalendarFeedSection.seeMaintenanceInsuranceWarrantiesTireChangesAndTax")}</p>
       <div id={panelId} hidden={!expanded}>
         <div className="form-group">
           <CalendarFeedPanel expanded={expanded} isOnline={props.isOnline} readOnly={props.readOnly} />
@@ -141,7 +141,7 @@ function CalendarFeedPanel({
         issuedCreatedAtRef.current = null;
         setDraft((current) => applyCalendarFeedRevoked({ ...current, filters: previousFilters }));
         setConfirm(null);
-        setNotice(t("Подписка была отключена на другом устройстве.", "Calendar sync was turned off on another device."));
+        setNotice(t("CalendarFeedSection.calendarSyncWasTurnedOffOnAnotherDevice"));
       } else {
         setDraft((current) => ({ ...current, filters: previousFilters }));
         setError(calendarError(err));
@@ -160,7 +160,7 @@ function CalendarFeedPanel({
       setFeed(response);
       issuedCreatedAtRef.current = response.createdAt;
       setDraft((current) => applyCalendarFeedCreated(current, response));
-      setNotice(t("Подписка создана. Добавьте ссылку в календарь — для безопасности она показывается один раз.", "Subscription created. Add the link to your calendar now. It is shown only once."));
+      setNotice(t("CalendarFeedSection.subscriptionCreatedAddTheLinkToYourCalendar"));
     } catch (err) {
       setError(calendarError(err));
     } finally {
@@ -178,7 +178,7 @@ function CalendarFeedPanel({
       issuedCreatedAtRef.current = response.createdAt;
       setDraft((current) => applyCalendarFeedCreated(current, response));
       setConfirm(null);
-      setNotice(t("Ссылка обновлена. Старая ссылка сразу перестала работать.", "Link replaced. The old link no longer works."));
+      setNotice(t("CalendarFeedSection.linkReplacedTheOldLinkNoLongerWorks"));
     } catch (err) {
       setError(calendarError(err));
     } finally {
@@ -198,7 +198,7 @@ function CalendarFeedPanel({
       issuedCreatedAtRef.current = null;
       setDraft((current) => applyCalendarFeedRevoked(current));
       setConfirm(null);
-      setNotice(t("Синхронизация с календарём отключена.", "Calendar sync is off."));
+      setNotice(t("CalendarFeedSection.calendarSyncIsOff"));
     } catch (err) {
       setError(calendarError(err));
     } finally {
@@ -210,7 +210,7 @@ function CalendarFeedPanel({
     return (
       <div className="mcp-panel automation-panel">
         <p role="status">
-          {error ? "" : isOnline ? t("Проверяем подписку…", "Checking subscription…") : t("Нет интернета. Управлять синхронизацией можно только в сети.", "You are offline. Reconnect to manage calendar sync.")}
+          {error ? "" : isOnline ? t("CalendarFeedSection.checkingSubscription") : t("CalendarFeedSection.youAreOfflineReconnectToManageCalendarSync")}
         </p>
         {error && <div className="sheet-error-box" role="alert">{error}</div>}
       </div>
@@ -222,8 +222,8 @@ function CalendarFeedPanel({
 
   return (
     <div className="mcp-panel automation-panel">
-      <p><strong>{t("Напоминания за 7 и 1 день до события", "Reminders 7 days and 1 day before each event")}</strong></p>
-      {!isOnline && <p role="status">{t("Нет интернета. Управлять синхронизацией можно только в сети.", "You are offline. Reconnect to manage calendar sync.")}</p>}
+      <p><strong>{t("CalendarFeedSection.reminders7DaysAnd1DayBeforeEach")}</strong></p>
+      {!isOnline && <p role="status">{t("CalendarFeedSection.youAreOfflineReconnectToManageCalendarSync")}</p>}
       <div className="form-group" aria-busy={busy.startsWith("filter-")}>
         {CALENDAR_FEED_CATEGORIES.map(({ key, label }) => (
           <button
@@ -244,60 +244,60 @@ function CalendarFeedPanel({
         <>
           {urls ? (
             <>
-              <a className="sheet-primary-btn calendar-feed-link" href={urls.webcalUrl}>{t("Подписать Apple Calendar", "Subscribe in Apple Calendar")}</a>
-              <CopyField label={t("Ссылка для Google Calendar", "Google Calendar link")} value={urls.httpsUrl} onFeedback={setNotice} />
-              <p>{t("Google Calendar: Другие календари → По URL", "Google Calendar: Other calendars → From URL")}</p>
+              <a className="sheet-primary-btn calendar-feed-link" href={urls.webcalUrl}>{t("CalendarFeedSection.subscribeInAppleCalendar")}</a>
+              <CopyField label={t("CalendarFeedSection.googleCalendarLink")} value={urls.httpsUrl} onFeedback={setNotice} />
+              <p>{t("CalendarFeedSection.googleCalendarOtherCalendarsFromURL")}</p>
             </>
           ) : (
-            <p role="status">{t("Подписка активна. Ссылка показывается один раз при создании — при необходимости сбросьте её.", "Calendar sync is on. The link is shown only once. Replace it if you need a new one.")}</p>
+            <p role="status">{t("CalendarFeedSection.calendarSyncIsOnTheLinkIsShown")}</p>
           )}
           {confirm === "rotate" ? (
             <div className="mcp-confirm">
-              <p>{t("Старая ссылка сразу перестанет работать. Выпустить новую?", "The old link will stop working immediately. Create a new one?")}</p>
+              <p>{t("CalendarFeedSection.theOldLinkWillStopWorkingImmediatelyCreate")}</p>
               <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
                 setConfirm(null);
                 clearFeedback();
-              }}>{t("Отмена", "Cancel")}</button>
+              }}>{t("CalendarFeedSection.cancel")}</button>
               <button type="button" className="odo-save-btn" disabled={pending || !isOnline || readOnly}
                 onClick={() => void rotate()}>
-                {busy === "rotate" ? t("Обновляем…", "Replacing…") : t("Подтвердить", "Confirm replacement")}
+                {busy === "rotate" ? t("CalendarFeedSection.replacing") : t("CalendarFeedSection.confirmReplacement")}
               </button>
             </div>
           ) : confirm === "delete" ? (
             <div className="mcp-confirm">
-              <p>{t("Отключить синхронизацию с календарём?", "Turn off calendar sync?")}</p>
+              <p>{t("CalendarFeedSection.turnOffCalendarSync")}</p>
               <button type="button" className="odo-save-btn" disabled={pending} onClick={() => {
                 setConfirm(null);
                 clearFeedback();
-              }}>{t("Отмена", "Cancel")}</button>
+              }}>{t("CalendarFeedSection.cancel")}</button>
               <button type="button" className="inline-danger-btn" disabled={pending || !isOnline}
                 onClick={() => void revoke()}>
-                {busy === "delete" ? t("Отключаем…", "Disconnecting…") : t("Подтвердить отключение", "Confirm disconnection")}
+                {busy === "delete" ? t("CalendarFeedSection.disconnecting") : t("CalendarFeedSection.confirmDisconnection")}
               </button>
             </div>
           ) : (
             <div className="inbound-address-actions">
               <button type="button" className="sheet-nav-btn" disabled={pending || !isOnline || readOnly}
                 onClick={() => { clearFeedback(); setConfirm("rotate"); }}>
-                {t("Сбросить ссылку", "Replace link")}
+                {t("CalendarFeedSection.replaceLink")}
               </button>
               <button type="button" className="inline-danger-btn" disabled={pending || !isOnline}
                 onClick={() => { clearFeedback(); setConfirm("delete"); }}>
-                {t("Отключить", "Disconnect")}
+                {t("CalendarFeedSection.disconnect")}
               </button>
             </div>
           )}
-          {readOnly && <p>{t("В режиме просмотра можно отключить синхронизацию, но не изменить настройки.", "In read-only mode you can disconnect the calendar but cannot change its settings.")}</p>}
+          {readOnly && <p>{t("CalendarFeedSection.inReadOnlyModeYouCanDisconnectThe")}</p>}
         </>
       ) : (
         <>
-          <p>{t("Подключите календарь, чтобы видеть сроки ТО, страховок и документов, гарантий, сезонного шиномонтажа и уплаты транспортного налога.", "Connect your calendar to see service dates, expiring insurance, documents and warranties, seasonal tire changes and vehicle tax deadlines.")}</p>
+          <p>{t("CalendarFeedSection.connectYourCalendarToSeeServiceDatesExpiring")}</p>
           {readOnly ? (
-            <p>{t("Подключить календарь можно после восстановления доступа.", "Restore write access to connect a calendar.")}</p>
+            <p>{t("CalendarFeedSection.restoreWriteAccessToConnectACalendar")}</p>
           ) : (
             <button type="button" className="odo-save-btn" disabled={!isOnline || readOnly || pending}
               onClick={() => void connect()}>
-              {busy === "create" ? t("Подключаем…", "Connecting…") : t("Подключить календарь", "Connect calendar")}
+              {busy === "create" ? t("CalendarFeedSection.connecting") : t("CalendarFeedSection.connectCalendar")}
             </button>
           )}
         </>

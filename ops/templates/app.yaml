@@ -1,0 +1,21 @@
+# Shared service for nas.yaml and https.yaml. Start a complete template.
+services:
+  app:
+    image: ghcr.io/dadg-tech/checkin:${CHECKIN_VERSION:?Set CHECKIN_VERSION to a release without the v prefix}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    user: "10001:10001"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      DATA_DIR: /state/garage
+      WEB_DIST_DIR: /srv/web
+      LOCAL_LOGIN_KEY: ${LOCAL_LOGIN_KEY:?Generate a private 64-character hex sign-in key}
+      COOKIE_SECURE: "1"
+      DEV_ALLOW_BYPASS: "0"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 15s
+      start_period: 20s
+      timeout: 5s
+      retries: 5

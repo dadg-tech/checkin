@@ -1,3 +1,5 @@
+import { t } from "./i18n.ts";
+import { convertedMinor, isCurrency } from "./exchange.ts";
 import type {
   CreateExpenseRequest,
   CreateOdometerRequest,
@@ -49,7 +51,7 @@ const SERVICE_ZONES = new Set(["engine", "transmission", "front", "rear", "brake
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const EXPENSE_BODY_KEYS = new Set([
-  "category", "amountKopecks", "date", "liters", "odometerKm",
+  "ledgerCurrency", "exchange", "category", "amountKopecks", "date", "liters", "odometerKm",
   "isFullTank", "missedPrevious", "comment", "source", "templateId", "expectedServicePayments",
 ]);
 const ODOMETER_BODY_KEYS = new Set(["odometerKm", "recordedDate"]);
@@ -84,6 +86,16 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
   if (!isStrictRecord(raw, EXPENSE_BODY_KEYS)) return null;
   if (typeof raw.category !== "string" || !EXPENSE_CATEGORIES.has(raw.category)) return null;
   if (!isPosInt(raw.amountKopecks)) return null;
+  if (raw.ledgerCurrency !== undefined && !isCurrency(raw.ledgerCurrency)) return null;
+  let exchange: CreateExpenseRequest["exchange"];
+  if (raw.exchange !== undefined) {
+    const x = raw.exchange;
+    if (!isStrictRecord(x, new Set(["currency", "amountMinor", "rateMicros"])) ||
+        !isCurrency(x.currency) || !isPosInt(x.amountMinor) || !isPosInt(x.rateMicros) ||
+        x.currency === (raw.ledgerCurrency ?? "RUB")) return null;
+    exchange = { currency: x.currency, amountMinor: x.amountMinor, rateMicros: x.rateMicros };
+    if (convertedMinor(exchange) !== raw.amountKopecks) return null;
+  }
   if (raw.date !== undefined && !isIsoDate(raw.date)) return null;
   if (raw.liters !== undefined && raw.liters !== null && (typeof raw.liters !== "number" || !Number.isFinite(raw.liters) || raw.liters <= 0)) return null;
   if (raw.odometerKm !== undefined && raw.odometerKm !== null && !isPosInt(raw.odometerKm)) return null;
@@ -97,6 +109,8 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
   return {
     category: raw.category as ExpenseCategory,
     amountKopecks: raw.amountKopecks,
+    ...(raw.ledgerCurrency && { ledgerCurrency: raw.ledgerCurrency }),
+    ...(exchange && { exchange }),
     ...(raw.date !== undefined ? { date: raw.date } : {}),
     ...(raw.liters !== undefined ? { liters: raw.liters as number | null } : {}),
     ...(raw.odometerKm !== undefined ? { odometerKm: raw.odometerKm as number | null } : {}),
@@ -252,13 +266,13 @@ export function payloadDate(payload: OfflineQueuePayload, fallback: string): str
 export function operationKindLabel(operation: Pick<OfflineOperation, "payload">): string {
   switch (operation.payload.kind) {
     case "fuel":
-      return "Заправка";
+      return t("offline-queue-model.fillUp");
     case "expense":
-      return "Расход";
+      return t("offline-queue-model.expense");
     case "odometer":
-      return "Пробег";
+      return t("offline-queue-model.mileage");
     case "symptom":
-      return "Симптом";
+      return t("offline-queue-model.symptom");
   }
 }
 

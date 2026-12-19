@@ -1,0 +1,111 @@
+import { expect, getActiveCar, test } from "./garage.ts";
+
+test("EUR car stores original USD payment and historical rate on reload", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await page.route("https://telegram.org/**", (route) => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804031 } })).toBeOK();
+  await page.goto("/");
+  await page.getByRole("button", { name: /Настроить машину/ }).click();
+  const setup = page.getByRole("dialog");
+  await setup.getByLabel("Марка и модель").fill("Kia Rio");
+  await setup.getByLabel("Валюта учёта").selectOption("EUR");
+  await setup.getByRole("button", { name: "Сохранить и продолжить" }).click();
+  await setup.getByRole("button", { name: /Ввести расход вручную/ }).click();
+  const form = page.getByRole("dialog", { name: "Новый расход" });
+  await form.getByRole("button", { name: /робег и заметка/ }).click();
+  await form.getByText("Другая валюта", { exact: true }).click();
+  await form.getByLabel("Сумма (USD)").fill("10");
+  await form.getByLabel("EUR / USD").fill("0.95");
+  await form.getByRole("button", { name: /Применить.*9,50.*EUR/ }).click();
+  await expect(form.locator("#expense-amount")).toBeEditable({ editable: false });
+  await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(form).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/9,50.*EUR/);
+  await page.locator(".operation-row").filter({ hasText: "EUR/USD" }).first().click();
+  const edit = page.getByRole("dialog", { name: "Редактировать запись" });
+  await edit.getByLabel("Заметка", { exact: true }).fill("Receipt retained");
+  await edit.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(edit).toBeHidden();
+  const { path } = await getActiveCar(page.request);
+  const records = await page.request.get(path + "/expenses?month=2026-12");
+  expect((await records.json()).items).toMatchObject([{ comment: "Receipt retained", amountKopecks: 950, ledgerCurrency: "EUR",
+    exchange: { currency: "USD", amountMinor: 1000, rateMicros: 950000 } }]);
+
+  await page.locator(".operation-row").filter({ hasText: "EUR/USD" }).first().click();
+  await edit.getByRole("button", { name: "Убрать конвертацию" }).click();
+  await edit.locator("#expense-amount").fill("15");
+  await edit.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(edit).toBeHidden();
+  const corrected = await page.request.get(path + "/expenses?month=2026-12");
+  const [item] = (await corrected.json()).items;
+  expect(item).toMatchObject({ amountKopecks: 1500, ledgerCurrency: "EUR" });
+  expect(item.exchange).toBeUndefined();
+});
+
+test("EUR work orders require a manual payment and never assign document prices to jobs", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804032 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Kia Rio", currency: "EUR" } })).toBeOK();
+  await page.goto("/?action=order");
+  const order = page.getByRole("dialog", { name: "Последний заказ-наряд" });
+  await order.getByLabel("Текст заказ-наряда").fill("Дата 10.02.2025\nПробег 50000 км\nЗамена масла 20\nОплачено 20 ₽");
+  const amount = order.getByLabel("Сумма платежа, EUR");
+  await expect(order.getByLabel("Дата оплаты")).toHaveValue("2025-02-10");
+  await expect(amount).toHaveValue("");
+  const save = order.getByRole("button", { name: "Сохранить платёж и проверить работы" });
+  await expect(save).toBeDisabled();
+  await amount.fill("50");
+  await save.click();
+  await expect(page.getByLabel("Стоимость работы с деталями, EUR").first()).toHaveValue("");
+  const list = await page.request.get(path + "/expenses?month=2025-02");
+  expect((await list.json()).items).toMatchObject([{ category: "service", amountKopecks: 5000, ledgerCurrency: "EUR" }]);
+});
+
+test("quick templates and undo preserve the ledger and original foreign amount", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804033 } })).toBeOK();
+  const { path, car } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Kia Rio", currency: "EUR" } })).toBeOK();
+  await expect(await page.request.post(path + "/templates", {
+    data: { name: "Quick wash", category: "wash", amountKopecks: 1800 },
+    headers: { "Idempotency-Key": "quick-template-eur-2026" },
+  })).toBeOK();
+  const data = { category: "parking", amountKopecks: 950, ledgerCurrency: "EUR", date: "2026-12-11",
+    exchange: { currency: "USD", amountMinor: 1000, rateMicros: 950000 } };
+  const purchase = await page.request.post(path + "/expenses", { data });
+  await expect(purchase).toBeOK();
+  await page.goto("/?car=" + car.id + "&expense=" + (await purchase.json()).id + "&tab=journal");
+  await page.getByRole("button", { name: "Удалить запись", exact: true }).click();
+  await page.getByRole("button", { name: "Да, удалить" }).click();
+  await page.getByRole("button", { name: "Отменить", exact: true }).click();
+  await expect(page.getByText("Запись восстановлена", { exact: true })).toBeVisible();
+  const list = async () => (await (await page.request.get(path + "/expenses?month=2026-12")).json()).items;
+  expect(await list()).toMatchObject([data]);
+  await page.goto("/");
+  await page.locator(".quick-template-chip").filter({ hasText: "Quick wash" }).click();
+  await expect.poll(list).toEqual(expect.arrayContaining([expect.objectContaining({
+    category: "wash", amountKopecks: 1800, ledgerCurrency: "EUR",
+  })]));
+});
+
+test("English recurring payments show both actions and the ledger currency", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804034 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Kia Rio", currency: "EUR" } })).toBeOK();
+  await page.route("**/templates", route => route.fulfill({ json: { items: [{
+    id: 42, name: "Parking pass", category: "parking", recurrenceKind: "monthly",
+    nextDueDate: "2024-01-01", amountKopecks: 1200, canManage: true,
+  }] } }));
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Expenses", exact: true }).click();
+  await page.getByRole("button", { name: "Analytics", exact: true }).click();
+  const banner = page.getByRole("region", { name: "Recurring payments due" });
+  await expect(banner).toContainText(/12\sEUR/);
+  await expect(banner.getByRole("button", { name: "Record payment" })).toBeEnabled();
+  await expect(banner.getByRole("button", { name: "Skip" })).toBeEnabled();
+});

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useState } from "react";
 import type { Expense, OdometerReading } from "@shared/types";
 import { detectAccountingGaps, type AccountingGap } from "../lib/accounting-gaps.ts";
@@ -28,18 +29,18 @@ function writeDismissedGapKey(carId: number, gapKey: string): void {
 function gapCopy(gap: AccountingGap, referenceYear: number): { title: string; body: string } {
   if (gap.kind === "odometer_without_fuel") {
     return {
-      title: "Возможен пробел в учёте заправок",
+      title: t("AccountingGapBanner.possibleGapInFuelRecords"),
       body:
-        `Одометр вырос на ${formatOdometerKm(gap.deltaKm)} с ${formatDateRu(gap.fromDate, referenceYear)}` +
-        ` по ${formatDateRu(gap.toDate, referenceYear)}, но заправки за этот период не записаны.` +
-        " Проверьте чеки или выписку.",
+        `${t("AccountingGapBanner.theOdometerIncreasedBy")} ${formatOdometerKm(gap.deltaKm)} ${t("AccountingGapBanner.from")} ${formatDateRu(gap.fromDate, referenceYear)}` +
+        ` ${t("AccountingGapBanner.to")} ${formatDateRu(gap.toDate, referenceYear)}, ${t("AccountingGapBanner.butNoFillUpsWereRecordedDuringThis")}` +
+        t("AccountingGapBanner.checkYourReceiptsOrStatement"),
     };
   }
   return {
-    title: "Давно не было записей о расходах",
+    title: t("AccountingGapBanner.noRecentExpenses"),
     body:
-      `Последний расход записан ${formatDateRu(gap.lastDate, referenceYear)} — ${gap.daysSinceLast} дн. назад.` +
-      " Добавьте свежие траты или импортируйте выписку, чтобы история не теряла расходы.",
+      `${t("AccountingGapBanner.lastExpenseRecordedOn")} ${formatDateRu(gap.lastDate, referenceYear)} — ${gap.daysSinceLast} ${t("AccountingGapBanner.daysAgo")}` +
+      t("AccountingGapBanner.addRecentExpensesOrImportAStatementTo"),
   };
 }
 
@@ -92,16 +93,16 @@ export function AccountingGapBanner({
       <div className="accounting-gap-actions">
         {onOpenBank ? (
           <button type="button" className="accounting-gap-btn accounting-gap-primary" onClick={onOpenBank}>
-            Импортировать выписку
+            {t("AccountingGapBanner.importStatement")}
           </button>
         ) : null}
         {onAddExpense ? (
           <button type="button" className="accounting-gap-btn accounting-gap-secondary" onClick={onAddExpense}>
-            Записать расход
+            {t("AccountingGapBanner.addExpense")}
           </button>
         ) : null}
         <button type="button" className="accounting-gap-btn accounting-gap-ghost" onClick={dismiss}>
-          Скрыть
+          {t("AccountingGapBanner.dismiss")}
         </button>
       </div>
     </section>

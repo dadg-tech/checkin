@@ -1,3 +1,5 @@
+import { distanceFactor } from "../lib/regional.ts";
+import { locale, t } from "../lib/i18n.ts";
 import { useState, type FormEvent } from "react";
 import type { CarIssue, CarResponse, MaintenanceItem, PilotBoard, PilotDraft, PilotNeed, PilotPartner, PilotRequest, Supply } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -7,6 +9,7 @@ import { buildNeed, distanceKm, isActive, partnerLines, presets, previousParts, 
 import { useSuppliesQuery, type usePilotActions } from "../lib/queries.ts";
 import { formatSupplyQuantity, SUPPLY_LOCATIONS } from "../lib/supplies.ts";
 import { MaintenanceField } from "./MaintenanceFormSheet.tsx";
+import { pilotJobTitle } from "./PilotRequestCard.tsx";
 
 interface Props {
   board: PilotBoard;
@@ -33,6 +36,16 @@ function jobsFor({ board, items, issues }: Props): Job[] {
   return jobs.filter((job) => !job.id || !board.requests.some((r) => isActive(r) && r.kind === job.kind && r.sourceId === job.id));
 }
 
+const vehicleClassLabels: Record<string, string> = {
+  "Компактный": t("PilotForm.compact"),
+  "Седан": t("PilotForm.sedan"),
+  "Универсал": t("PilotForm.wagon"),
+  "Кроссовер": t("PilotForm.crossover"),
+  "Внедорожник": t("PilotForm.suv"),
+  "Минивэн": t("PilotForm.minivan"),
+  "Другой": t("PilotForm.other"),
+};
+
 function jobKey(job: Pick<Job, "kind" | "id">) {
   return job.kind + (job.id ?? "");
 }
@@ -47,33 +60,33 @@ export function PilotForm(props: Props) {
     ? create.variables : null;
   if (retry) return (
     <>
-      <p className="sheet-error-box" role="alert">{getErrorMessage(create.error)} Повторите отправку, чтобы проверить, дошла ли заявка.</p>
+      <p className="sheet-error-box" role="alert">{getErrorMessage(create.error)}{t("PilotForm.retrySendingToCheckWhetherTheRequestWent")}</p>
       <button type="button" className="sheet-primary-btn" disabled={props.isOffline}
-        onClick={() => create.mutate(retry, { onSuccess: props.onCreated })}>Повторить</button>
+        onClick={() => create.mutate(retry, { onSuccess: props.onCreated })}>{t("PilotForm.retry")}</button>
     </>
   );
 
   return (
     <>
       <div className="form-group">
-        <p className="maintenance-note">Выбранная машина · <strong>{vehicle}</strong></p>
-        <MaintenanceField label="Что нужно сделать в Казани">
+        <p className="maintenance-note">{t("PilotForm.selectedVehicle")}<strong>{vehicle}</strong></p>
+        <MaintenanceField label={t("PilotForm.whatDoYouNeedDoneInKazan")}>
           {(attr) => (
             <select {...attr} disabled={create.isPending} value={job ? selection : ""} onChange={(e) => {
               setSelection(e.target.value);
               create.reset();
             }}>
-              {!job ? <option value="">Выберите услугу</option> : null}
+              {!job ? <option value="">{t("PilotForm.chooseAService")}</option> : null}
               {jobs.map((j) => (
                 <option key={jobKey(j)} value={jobKey(j)}>
-                  {j.kind === "issue" ? "Ремонт · " : j.kind === "maintenance" ? "ТО · " : ""}{j.title}
+                  {j.kind === "issue" ? t("PilotForm.repair") : j.kind === "maintenance" ? t("PilotForm.maintenance") : ""}{pilotJobTitle(j.kind, j.title)}
                 </option>
               ))}
             </select>
           )}
         </MaintenanceField>
         {!jobs.some((j) => j.id) && props.board.partners.some((p) => p.kind === "service") ? (
-          <p className="maintenance-note">Чтобы запросить цены на обслуживание, добавьте дело или проблему без активной заявки.</p>
+          <p className="maintenance-note">{t("PilotForm.toRequestMaintenanceQuotesAddATaskOr")}</p>
         ) : null}
       </div>
       {job ? <DraftForm key={`${props.car.id}-${selection}`} {...props} job={job} vehicle={vehicle} /> : null}
@@ -140,53 +153,54 @@ function DraftForm({ board, job, vehicle, isOffline, create, onCreated }: Props 
     <form className="maintenance-form" onSubmit={submit}>
       <fieldset className="form-group maintenance-fields" disabled={create.isPending}>
         {passes.length || passId ? (
-          <MaintenanceField label="Абонемент">
+          <MaintenanceField label={t("PilotForm.pass")}>
             {(attr) => <select {...attr} value={passId} onChange={(e) => setPassId(Number(e.target.value))}>
-              <option value={0}>Запросить стоимость</option>
-              {passes.map((p) => <option key={p.request.id} value={p.request.id}>{p.partner.name} · осталось {p.remaining} · до {formatDateRu(p.until)}</option>)}
-              {passId && !pass ? <option disabled value={passId}>Абонемент недоступен</option> : null}
+              <option value={0}>{t("PilotForm.requestAQuote")}</option>
+              {passes.map((p) => <option key={p.request.id} value={p.request.id}>{p.partner.name}{t("PilotForm.remaining")}{p.remaining}{t("PilotForm.through")}{formatDateRu(p.until)}</option>)}
+              {passId && !pass ? <option disabled value={passId}>{t("PilotForm.passUnavailable")}</option> : null}
             </select>}
           </MaintenanceField>
         ) : null}
         {care ? (
-          <MaintenanceField label="Класс автомобиля">
+          <MaintenanceField label={t("PilotForm.vehicleClass")}>
             {(attr) => <select {...attr} required disabled={!!pass} value={pass?.request.class ?? vehicleClass} onChange={(e) => setVehicleClass(e.target.value)}>
-              <option value="">Выберите класс</option>
-              {pass ? <option>{pass.request.class}</option> : ["Компактный", "Седан", "Универсал", "Кроссовер", "Внедорожник", "Минивэн", "Другой"].map((c) => <option key={c}>{c}</option>)}
+              <option value="">{t("PilotForm.chooseAClass")}</option>
+              {pass ? <option value={pass.request.class}>{vehicleClassLabels[pass.request.class] ?? pass.request.class}</option>
+                : Object.entries(vehicleClassLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>}
           </MaintenanceField>
         ) : null}
-        {job.kind === "wash" && board.washDay ? <p className="maintenance-note">Для мойки подойдёт {formatDateRu(board.washDay)}. По данным <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, вероятность осадков ниже 30% два дня подряд.</p> : null}
+        {job.kind === "wash" && board.washDay ? <p className="maintenance-note">{t("PilotForm.goodDayForAWash")}{formatDateRu(board.washDay)}{t("PilotForm.accordingTo")}<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>{t("PilotForm.theChanceOfPrecipitationStaysBelow30For")}</p> : null}
         {!care && (
-          <MaintenanceField label="Объём работ">
+          <MaintenanceField label={t("PilotForm.scopeOfWork")}>
             {(attr) => <textarea {...attr} rows={2} maxLength={300} value={scope} onChange={(e) => setScope(e.target.value)}
-              placeholder="Например, заменить масло и фильтр, проверить тормоза" />}
+              placeholder={t("PilotForm.forExampleChangeTheOilAndFilterAnd")} />}
           </MaintenanceField>
         )}
-        <MaintenanceField label="Пожелания к работе и времени">
+        <MaintenanceField label={t("PilotForm.workAndSchedulingPreferences")}>
           {(attr) => <textarea {...attr} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
-            placeholder={job.kind === "wash" ? "Например, четыре комплексные мойки на месяц" : "Например, в субботу до обеда"} />}
+            placeholder={job.kind === "wash" ? t("PilotForm.forExampleFourFullWashesInOneMonth") : t("PilotForm.forExampleSaturdayMorning")} />}
         </MaintenanceField>
       </fieldset>
 
       {!care && (
         <fieldset className="form-group maintenance-fields" disabled={create.isPending}>
-          <legend>Расходники</legend>
-          <p className="maintenance-note">{previous.length ? "Список из прошлой заявки на это ТО. " : ""}Уточните количество и выберите, что привезёте сами. Совместимость проверит поставщик.</p>
-          {stock.isError && <p className="maintenance-note" role="alert">Не удалось загрузить запасы. <button type="button" className="section-action" onClick={() => void stock.refetch()}>Повторить</button></p>}
+          <legend>{t("PilotForm.supplies")}</legend>
+          <p className="maintenance-note">{previous.length ? t("PilotForm.listFromThePreviousRequestForThisService") : ""}{t("PilotForm.confirmQuantitiesAndChooseWhatYouLlBring")}</p>
+          {stock.isError && <p className="maintenance-note" role="alert">{t("PilotForm.couldNotLoadStock")}<button type="button" className="section-action" onClick={() => void stock.refetch()}>{t("PilotForm.retry")}</button></p>}
           <PartsEditor rows={rows} supplies={supplies} onChange={setRows} />
         </fieldset>
       )}
 
       <fieldset className="form-group maintenance-fields" disabled={create.isPending}>
-        <legend>{care ? "Студии" : "Сервисы и магазины"}</legend>
+        <legend>{care ? t("PilotForm.studios") : t("PilotForm.repairShopsAndPartsStores")}</legend>
         {recipients.some((p) => p.location) && navigator.geolocation && !position && (
           <button className="maintenance-action" type="button" disabled={locating} onClick={locate}>
-            {locating ? "Определяем расстояние…" : "Сначала ближайшие"}
+            {locating ? t("PilotForm.calculatingDistances") : t("PilotForm.nearestFirst")}
           </button>
         )}
-        {locationError && <p className="maintenance-note" role="status">Геопозиция недоступна. Выберите по адресу.</p>}
-        {position && <p className="maintenance-note">Расстояние по прямой. Ваша геопозиция остаётся на устройстве.</p>}
+        {locationError && <p className="maintenance-note" role="status">{t("PilotForm.locationUnavailableChooseByAddress")}</p>}
+        {position && <p className="maintenance-note">{t("PilotForm.distancesAreMeasuredInAStraightLineYour")}</p>}
         {nearby.map(({ p, km }) => (
           <label key={p.id} className="maintenance-toggle pilot-partner">
             <input type="checkbox" checked={!!pass || selected.includes(p.id)} disabled={!!pass}
@@ -195,11 +209,11 @@ function DraftForm({ board, job, vehicle, isOffline, create, onCreated }: Props 
               }} />
             <span className="maintenance-row-text">
               <strong>{p.name}</strong>
-              <span className="maintenance-meta">{p.kind === "shop" ? "Магазин" : p.kind === "service" ? "СТО" : "Уход"} · {p.address}{Number.isFinite(km) ? " · " + km.toFixed(1).replace(".", ",") + " км" : ""}</span>
+              <span className="maintenance-meta">{p.kind === "shop" ? t("PilotForm.partsStore") : p.kind === "service" ? t("PilotForm.repairShop") : t("PilotForm.carCare")} · {p.address}{Number.isFinite(km) ? " · " + (km / distanceFactor).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }) + (distanceFactor === 1 ? t("PilotForm.km") : t("PilotForm.mi")) : ""}</span>
             </span>
           </label>
         ))}
-        {!hasService && <p className="maintenance-note">{care ? "Выберите студию." : "Выберите хотя бы один сервис."}</p>}
+        {!hasService && <p className="maintenance-note">{care ? t("PilotForm.chooseAStudio") : t("PilotForm.chooseAtLeastOneRepairShop")}</p>}
       </fieldset>
 
       {create.error ? <p className="sheet-error-box" role="alert">{getErrorMessage(create.error)}</p> : null}
@@ -216,19 +230,19 @@ function Consent({ draft, partners, pending, offline }: {
   offline: boolean;
 }) {
   const [consent, setConsent] = useState(false);
-  const roles = { service: "СТО", shop: "Магазин", care: "Студия" };
+  const roles = { service: t("PilotForm.repairShop"), shop: t("PilotForm.partsStore"), care: t("PilotForm.studio") };
   return (
     <>
       {draft && (
-        <section className="form-group" aria-label="Что получат партнёры">
+        <section className="form-group" aria-label={t("PilotForm.whatPartnersWillReceive")}>
           <div className="pilot-preview">
-            <strong>Что получат партнёры</strong>
-            <span className="maintenance-meta">Все увидят номер заявки и эти данные</span>
-            <span>{[draft.expectedVehicle, draft.class].filter(Boolean).join(" · ")}</span>
-            <strong>{draft.expectedTitle}</strong>
-            {draft.passId && <span>Визит по абонементу</span>}
-            {draft.scope && <span>Работы · {draft.scope}</span>}
-            {draft.note && <span>Пожелания · {draft.note}</span>}
+            <strong>{t("PilotForm.whatPartnersWillReceive")}</strong>
+            <span className="maintenance-meta">{t("PilotForm.allSelectedPartnersWillSeeTheRequestNumber")}</span>
+            <span>{[draft.expectedVehicle, vehicleClassLabels[draft.class] ?? draft.class].filter(Boolean).join(" · ")}</span>
+            <strong>{draft.expectedTitle && pilotJobTitle(draft.kind, draft.expectedTitle)}</strong>
+            {draft.passId && <span>{t("PilotForm.visitCoveredByPass")}</span>}
+            {draft.scope && <span>{t("PilotForm.work")}{draft.scope}</span>}
+            {draft.note && <span>{t("PilotForm.preferences")}{draft.note}</span>}
           </div>
           {(["service", "care", "shop"] as const).map((kind) => {
             const names = partners.filter((p) => p.kind === kind).map((p) => p.name);
@@ -236,21 +250,21 @@ function Consent({ draft, partners, pending, offline }: {
             return (
               <div className="pilot-preview" key={kind}>
                 <strong>{roles[kind]} · {names.join(", ")}</strong>
-                {draft.needs.length > 0 && <span className="maintenance-meta">{kind === "shop" ? "Только недостающее" : "Все расходники"}</span>}
+                {draft.needs.length > 0 && <span className="maintenance-meta">{kind === "shop" ? t("PilotForm.onlyItemsYouNeedToBuy") : t("PilotForm.allSupplies")}</span>}
                 {partnerLines(draft.needs, kind).map((line) => <span key={line}>{line}</span>)}
-                {kind === "shop" && <span className="maintenance-meta">При записи выбранный магазин получит название и адрес СТО, артикулы и количество деталей.</span>}
+                {kind === "shop" && <span className="maintenance-meta">{t("PilotForm.whenYouBookTheSelectedStoreWillReceive")}</span>}
               </div>
             );
           })}
-          <p className="maintenance-note">Проверьте текст. Журнал, VIN, госномер и контакты из профиля не отправляем.</p>
+          <p className="maintenance-note">{t("PilotForm.reviewTheTextYourLogVINLicensePlate")}</p>
           <label className="maintenance-toggle pilot-partner">
             <input type="checkbox" name="consent" required checked={consent} disabled={pending} onChange={(e) => setConsent(e.target.checked)} />
-            <span>Разрешаю передать эти данные выбранным партнёрам</span>
+            <span>{t("PilotForm.iAgreeToShareTheseDetailsWithThe")}</span>
           </label>
         </section>
       )}
       <button type="submit" className="sheet-primary-btn" disabled={!draft || !consent || offline || pending}>
-        {pending ? "Отправляем…" : "Запросить предложения"}
+        {pending ? t("PilotForm.sending") : t("PilotForm.requestQuotes")}
       </button>
     </>
   );
@@ -272,38 +286,38 @@ function PartsEditor({ rows, supplies, onChange }: {
         return (
           <div key={index} className="pilot-line">
             <div className="pilot-line-name">
-              <input value={row.name} maxLength={120} aria-label={`Расходник ${index + 1}`} placeholder="Название или артикул" required
+              <input value={row.name} maxLength={120} aria-label={t("PilotForm.supplyValue", { value: index + 1 })} placeholder={t("PilotForm.nameOrPartNumber")} required
                 onChange={(e) => update({ name: e.target.value, supplyId: undefined })} />
-              <button type="button" className="maintenance-action" aria-label={`Удалить ${row.name || "позицию"}`}
+              <button type="button" className="maintenance-action" aria-label={t(`Удалить ${row.name || "позицию"}`, `Remove ${row.name || "item"}`)}
                 onClick={() => onChange(rows.filter((_, i) => i !== index))}>×</button>
             </div>
             <div className="pilot-line-quantity">
-              <input value={row.amount} required placeholder="Сколько нужно" aria-label={`Количество · ${row.name}`} inputMode={row.unit === "ml" ? "decimal" : "numeric"}
+              <input value={row.amount} required placeholder={t("PilotForm.quantityNeeded")} aria-label={t("PilotForm.quantityName", { name: row.name })} inputMode={row.unit === "ml" ? "decimal" : "numeric"}
                 onChange={(e) => update({ amount: e.target.value })} />
-              <select aria-label={`Единица · ${row.name}`} value={row.unit} onChange={(e) => update({ unit: e.target.value === "ml" ? "ml" : "pcs", supplyId: undefined, amount: "" })}>
-                <option value="pcs">шт.</option><option value="ml">л</option>
+              <select aria-label={t("PilotForm.unitName", { name: row.name })} value={row.unit} onChange={(e) => update({ unit: e.target.value === "ml" ? "ml" : "pcs", supplyId: undefined, amount: "" })}>
+                <option value="pcs">{t("PilotForm.pcs")}</option><option value="ml">{t("PilotForm.l")}</option>
               </select>
             </div>
             {match && (
               <button type="button" className="maintenance-action" onClick={() => update({ supplyId: match.id })}>
-                Взять из запасов · {formatSupplyQuantity(match)}
+                {t("PilotForm.useStock")}{formatSupplyQuantity(match)}
               </button>
             )}
             {(available.length > 0 || row.supplyId) ? (
-              <select aria-label={`Из запасов · ${row.name}`} value={row.supplyId ?? ""} onChange={(e) => update({ supplyId: Number(e.target.value) || undefined })}>
-                <option value="">Купить всё</option>
+              <select aria-label={t("PilotForm.fromStockName", { name: row.name })} value={row.supplyId ?? ""} onChange={(e) => update({ supplyId: Number(e.target.value) || undefined })}>
+                <option value="">{t("PilotForm.buyEverything")}</option>
                 {available.map((s) => <option key={s.id} value={s.id}>{SUPPLY_LOCATIONS[s.location]} · {s.name} · {formatSupplyQuantity(s)}</option>)}
-                {row.supplyId && !available.some((s) => s.id === row.supplyId) ? <option disabled value={row.supplyId}>Запас недоступен</option> : null}
+                {row.supplyId && !available.some((s) => s.id === row.supplyId) ? <option disabled value={row.supplyId}>{t("PilotForm.stockUnavailable")}</option> : null}
               </select>
             ) : null}
             {need ? (
               <span className="maintenance-meta">
-                {need.fromStock ? `С собой ${formatSupplyQuantity({ unit: need.unit, quantity: need.fromStock })} · ` : ""}
-                {need.fromStock === need.quantity ? "Покупать не нужно" : `Купить ${formatSupplyQuantity({ unit: need.unit, quantity: need.quantity - (need.fromStock ?? 0) })}`}
+                {need.fromStock ? t("PilotForm.bringFormatSupplyQuantity", { formatSupplyQuantity: formatSupplyQuantity({ unit: need.unit, quantity: need.fromStock }) }) : ""}
+                {need.fromStock === need.quantity ? t("PilotForm.noPurchaseNeeded") : t("PilotForm.buyFormatSupplyQuantity", { formatSupplyQuantity: formatSupplyQuantity({ unit: need.unit, quantity: need.quantity - (need.fromStock ?? 0) }) })}
               </span>
             ) : !row.amount ? (
-              <span className="maintenance-meta">{row.unit === "ml" ? "Укажите нужный объём в литрах." : "Укажите количество в штуках."}</span>
-            ) : <span className="maintenance-field-error">Проверьте название, количество и запас.</span>}
+              <span className="maintenance-meta">{row.unit === "ml" ? t("PilotForm.enterTheVolumeInLiters") : t("PilotForm.enterTheNumberOfPieces")}</span>
+            ) : <span className="maintenance-field-error">{t("PilotForm.checkTheNameQuantityAndStock")}</span>}
           </div>
         );
       })}
@@ -311,7 +325,7 @@ function PartsEditor({ rows, supplies, onChange }: {
         {presets.filter((part) => !rows.some((r) => r.name === part.name)).map((part) => (
           <button key={part.name} type="button" className="maintenance-action" onClick={() => onChange([...rows, part])}>+ {part.name}</button>
         ))}
-        <button type="button" className="maintenance-action" onClick={() => onChange([...rows, { name: "", unit: "pcs", amount: "1" }])}>+ Своя позиция</button>
+        <button type="button" className="maintenance-action" onClick={() => onChange([...rows, { name: "", unit: "pcs", amount: "1" }])}>{t("PilotForm.addYourOwnItem")}</button>
       </div>}
     </>
   );

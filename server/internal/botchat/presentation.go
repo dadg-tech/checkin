@@ -84,7 +84,7 @@ func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (Outgoing
 		return OutgoingMessage{}, err
 	}
 	lines := []string{"<b>🚘 Чек-ин</b> · " + escapeHTML(car.Name)}
-	metrics := []string{"За этот месяц · <b>" + domain.FormatRublesTotalRU(summary.TotalKopecks) + "</b>"}
+	metrics := []string{"За этот месяц · <b>" + s.formatTotal(summary.TotalKopecks) + "</b>"}
 	if domain.StaleMileage(car, today) {
 		metrics = append(metrics, "На "+dateLabel(*car.OdometerUpdatedAt)+" · <b>"+odometerLabel(car.OdometerKm)+"</b>")
 	} else if car.OdometerUpdatedAt != nil {
@@ -110,7 +110,11 @@ func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (Outgoing
 			msg.Buttons = append(msg.Buttons, []InlineButton{appButton("Открыть гараж", link, "primary")})
 		}
 	} else if s.state.Mode == domain.ChatModeIdle {
-		hint := "Напишите <code>мойка 900</code> или пришлите фото чека."
+		rubleLedger := domain.LedgerCurrency(car.Currency) == "RUB"
+		hint := expenseInApp
+		if rubleLedger {
+			hint = "Напишите <code>мойка 900</code> или пришлите фото чека."
+		}
 		if domain.StaleMileage(car, today) {
 			hint = "Обновите пробег для расчёта ТО. Например, <code>пробег 84 720</code>."
 			if s.intake.CanReadImages() {
@@ -123,11 +127,15 @@ func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (Outgoing
 				msg.Buttons = append(msg.Buttons, []InlineButton{appButton("Настроить машину", link, "primary")})
 			}
 		}
-		actions := []InlineButton{{Text: "Добавить расход", Style: "primary", CallbackData: "entry:add"}}
-		if templates, err := s.car.Templates(ctx); err == nil && len(templates) > 0 {
-			actions = append(actions, InlineButton{Text: "Шаблоны", CallbackData: "tpl:list"})
+		if rubleLedger {
+			actions := []InlineButton{{Text: "Добавить расход", Style: "primary", CallbackData: "entry:add"}}
+			if templates, err := s.car.Templates(ctx); err == nil && len(templates) > 0 {
+				actions = append(actions, InlineButton{Text: "Шаблоны", CallbackData: "tpl:list"})
+			}
+			msg.Buttons = append(msg.Buttons, actions)
+		} else if link := s.appLink("expenses", ""); link != "" {
+			msg.Buttons = append(msg.Buttons, []InlineButton{appButton("Открыть расходы", link, "primary")})
 		}
-		msg.Buttons = append(msg.Buttons, actions)
 		if s.active.AccessRole == domain.RoleOwner {
 			msg.Buttons = append(msg.Buttons, []InlineButton{{Text: "На приёмку в СТО", CallbackData: "sto:visit"}})
 		}
@@ -159,7 +167,10 @@ func resumeButton() InlineButton {
 
 func (s *chatSession) sendExamples(ctx context.Context, reason string) {
 	msg := OutgoingMessage{HTML: true}
-	if s.state.Mode != domain.ChatModeIdle {
+	if domain.LedgerCurrency(s.active.Currency) != "RUB" {
+		msg.Text = "📄 <b>Чек-ин</b>\n" + quoteBlock(escapeHTML(reason), expenseInApp)
+		msg.Buttons = [][]InlineButton{{thisMonth.button("Расходы")}}
+	} else if s.state.Mode != domain.ChatModeIdle {
 		msg.Text = "📄 <b>Черновик на месте</b>\n" + quoteBlock(escapeHTML(reason)) + "\n<i>Продолжите черновик или закройте через /cancel.</i>"
 		msg.Buttons = [][]InlineButton{{resumeButton()}}
 	} else {
@@ -186,6 +197,9 @@ func (s *chatSession) sendHelp(ctx context.Context, chatID int64) {
 	recordLines := []string{
 		"<code>мойка 900</code> · <code>пробег 84 720</code>",
 		"Фото чека или PDF",
+	}
+	if domain.LedgerCurrency(s.active.Currency) != "RUB" {
+		recordLines = []string{"<code>пробег 84 720</code>", expenseInApp}
 	}
 	if s.intake.CanTranscribe() {
 		recordLines = append(recordLines, "Можно голосом.")
@@ -280,7 +294,7 @@ func (s *chatSession) sendCarPassport(ctx context.Context, chatID int64) {
 		appendItem("Дата покупки", domain.FormatDateRU(passport.Ownership.PurchaseDate))
 	}
 	if passport.Ownership.PurchasePriceKopecks != nil {
-		appendItem("Стоимость покупки", domain.FormatRublesRU(*passport.Ownership.PurchasePriceKopecks))
+		appendItem("Стоимость покупки", s.formatAmount(*passport.Ownership.PurchasePriceKopecks))
 	}
 	if passport.Ownership.InitialOdometerKm != nil {
 		appendItem("Начальный пробег", domain.FormatOdometerRU(*passport.Ownership.InitialOdometerKm))
@@ -294,7 +308,7 @@ func (s *chatSession) sendCarPassport(ctx context.Context, chatID int64) {
 			value += " · " + domain.FormatDateRU(policy.StartDate) + "–" + domain.FormatDateRU(policy.EndDate)
 		}
 		if policy.PremiumKopecks != nil {
-			value += " · " + domain.FormatRublesRU(*policy.PremiumKopecks)
+			value += " · " + s.formatAmount(*policy.PremiumKopecks)
 		}
 		appendItem("Полис "+policy.Kind.LabelRU(), value)
 	}
@@ -332,7 +346,7 @@ func (s *chatSession) recentAttachmentTargets(ctx context.Context, prefix string
 	if expenses, err := s.car.RecentExpenses(ctx, 3); err == nil {
 		for _, expense := range expenses {
 			buttons = append(buttons, []InlineButton{{
-				Text:         domain.CategoryLabelRU(expense.Category) + " · " + domain.FormatRublesRU(expense.Amount) + " · " + expenseDateLabel(expense),
+				Text:         domain.CategoryLabelRU(expense.Category) + " · " + s.formatAmount(expense.Amount) + " · " + expenseDateLabel(expense),
 				CallbackData: prefix + "exp:" + strconv.FormatInt(expense.ID, 10),
 			}})
 		}
@@ -425,7 +439,7 @@ func (s *chatSession) intakeSaved(ctx context.Context, result domain.IntakeCommi
 		}
 		line := escapeHTML(log.Title)
 		if log.Amount != nil {
-			line += " · " + domain.FormatRublesRU(*log.Amount)
+			line += " · " + s.formatAmount(*log.Amount)
 		}
 		extra = append(extra, line)
 	}
@@ -478,7 +492,7 @@ func expenseDateLabel(expense domain.Expense) string {
 }
 
 func expenseDetails(expense domain.Expense) string {
-	details := []string{"<b>" + domain.FormatRublesRU(expense.Amount) + "</b>"}
+	details := []string{"<b>" + formatLedgerAmount(expense.Amount, expense.LedgerCurrency) + "</b>"}
 	if expense.IsRefund {
 		details = append(details, "Возврат")
 	}
@@ -507,7 +521,7 @@ func expenseDetails(expense domain.Expense) string {
 			lines = append(lines, fmt.Sprintf("Ещё позиций · %d", len(expense.LineItems)-4))
 			break
 		}
-		lines = append(lines, escapeHTML(truncateRunes(item.Name, 60))+" · "+domain.FormatRublesRU(item.AmountKopecks))
+		lines = append(lines, escapeHTML(truncateRunes(item.Name, 60))+" · "+formatLedgerAmount(item.AmountKopecks, expense.LedgerCurrency))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -758,7 +772,7 @@ func (s *chatSession) addSavedExpenseInfo(ctx context.Context, msg *OutgoingMess
 	defer cancel()
 	summary, err := s.car.SummaryForPeriod(summaryCtx, date.Format("2006-01"), domain.SummaryMonth)
 	if err == nil || (summaryCtx.Err() == context.DeadlineExceeded && summary.TotalKopecks != nil) {
-		msg.Text += "\n<i>" + savedExpenseMonth(date, summary) + "</i>"
+		msg.Text += "\n<i>" + savedExpenseMonth(date, summary, s.active.Currency) + "</i>"
 	}
 	if expense.Category == domain.Fuel && expense.OdometerKm == nil && s.active.ID == s.state.ActiveCarID &&
 		expense.Date == s.clock().Format(time.DateOnly) && s.intake.CanReadImages() {
@@ -766,9 +780,9 @@ func (s *chatSession) addSavedExpenseInfo(ctx context.Context, msg *OutgoingMess
 	}
 }
 
-func savedExpenseMonth(date time.Time, summary domain.Summary) string {
+func savedExpenseMonth(date time.Time, summary domain.Summary, currency string) string {
 	month := domain.FormatMonthRU(date)
-	total := domain.FormatRublesTotalRU(summary.TotalKopecks)
+	total := formatLedgerTotal(summary.TotalKopecks, currency)
 	norm := summary.MonthlyNorm
 	if norm == nil || norm.TotalKopecks.Sign() <= 0 {
 		return month + " · всего " + total
@@ -783,10 +797,10 @@ func savedExpenseMonth(date time.Time, summary domain.Summary) string {
 		case domain.Other:
 			label = "Прочее"
 		}
-		return "Выше обычного · " + escapeHTML(label) + " " + domain.FormatRublesTotalRU(reason.TotalKopecks)
+		return "Выше обычного · " + escapeHTML(label) + " " + formatLedgerTotal(reason.TotalKopecks, currency)
 	}
 	name, _, _ := strings.Cut(month, " ")
-	return name + " " + strings.TrimSuffix(total, " ₽") + " из ~" + domain.FormatRublesTotalRU(norm.TotalKopecks)
+	return name + " " + strings.TrimSuffix(total, moneySuffix(currency)) + " из ~" + formatLedgerTotal(norm.TotalKopecks, currency)
 }
 
 func (s *chatSession) addExpenseLink(msg *OutgoingMessage, id int64) {

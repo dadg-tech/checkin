@@ -133,6 +133,10 @@ func TestMCPManageCarsMigration(t *testing.T) {
 	if _, err := db.IssueMCPToken(ctx, id, "new", []byte("new"), now, legacy|MCPManageCars); err != nil {
 		t.Fatal(err)
 	}
+	// Run contemporary ledger queries against the historical schema under test.
+	if _, err := provider.ApplyVersion(ctx, 110, true); err != nil {
+		t.Fatal(err)
+	}
 	carID, created, err := db.MCPCreateCar(ctx, id, domain.CarSetup{CarProfileInput: domain.CarProfileInput{Name: "BMW X3"}}, "mcp:add_car:mig", MCPCarGrant{})
 	if err != nil || !created || carID <= 0 {
 		t.Fatalf("MCPCreateCar = %d, %v, %v", carID, created, err)
@@ -140,6 +144,9 @@ func TestMCPManageCarsMigration(t *testing.T) {
 	replayID, replayCreated, err := db.MCPCreateCar(ctx, id, domain.CarSetup{CarProfileInput: domain.CarProfileInput{Name: " BMW X3 "}}, "mcp:add_car:mig", MCPCarGrant{})
 	if err != nil || replayCreated || replayID != carID {
 		t.Fatalf("MCPCreateCar replay = %d, %v, %v", replayID, replayCreated, err)
+	}
+	if _, err := provider.ApplyVersion(ctx, 110, false); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := provider.DownTo(ctx, 65); err != nil {
 		t.Fatal(err)

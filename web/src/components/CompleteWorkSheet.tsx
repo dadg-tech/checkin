@@ -1,3 +1,5 @@
+import { ledgerLabel } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
 import { useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,7 +17,7 @@ import { formatKopecks, formatOdometerKm, kopecksToInputString, parseOdometerKm 
 import { queryKeys, useCompleteMaintenanceItemMutation, useResolveIssueMutation, useSuppliesQuery } from "../lib/queries.ts";
 import { buildPlanCandidateFromSupply, inferZoneFromWork, matchSuppliesForWork, missingConsumablesForWork } from "../lib/supply-match.ts";
 import { formatSupplyQuantity, parseSupplyQuantity, SUPPLY_LOCATIONS, supplyQuantityInput } from "../lib/supplies.ts";
-import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
+import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile } from "./ReceiptFilePicker.tsx";
 import { WorkPaymentField } from "./WorkPaymentField.tsx";
 
@@ -98,9 +100,9 @@ export function CompleteWorkSheet({
     const remaining = available.find((lot) => lot.id === supply.id)?.quantity ?? 0;
     const quantity = parseSupplyQuantity(input, supply.unit);
     let error: string | undefined;
-    if (!canUseSupplies) error = "Для документов нельзя списывать расходники";
-    else if (quantity === null) error = supply.unit === "ml" ? "Укажите объём в литрах" : "Укажите целое количество";
-    else if (quantity > remaining) error = "На складе меньше указанного количества";
+    if (!canUseSupplies) error = t("CompleteWorkSheet.suppliesCannotBeUsedForDocuments");
+    else if (quantity === null) error = supply.unit === "ml" ? t("CompleteWorkSheet.enterAVolumeInLiters") : t("CompleteWorkSheet.enterAWholeNumber");
+    else if (quantity > remaining) error = t("CompleteWorkSheet.thereIsLessStockThanRequested");
     return { supply, input, remaining, quantity, error };
   });
   const invalidStock = rows.some(({ error }) => error);
@@ -134,10 +136,10 @@ export function CompleteWorkSheet({
   function planAction(rowKey: string, name: string, showName = false) {
     const state = planStates[rowKey];
     return <div key={rowKey}>
-      {showName && <p className="maintenance-note">{name} · нет в наличии</p>}
+      {showName && <p className="maintenance-note">{name} {t("CompleteWorkSheet.outOfStock")}</p>}
       <button className="maintenance-action" type="button" disabled={state?.status === "pending" || state?.status === "saved"}
         onClick={() => void addToPlan(rowKey, name)}>
-        {state?.status === "saved" ? "В плане ✓" : state?.status === "pending" ? "Добавляем…" : "В план покупок"}
+        {state?.status === "saved" ? t("CompleteWorkSheet.onTheList") : state?.status === "pending" ? t("CompleteWorkSheet.adding") : t("CompleteWorkSheet.addToShoppingList")}
       </button>
       {state?.message && <p className="maintenance-note" role="alert">{state.message}</p>}
     </div>;
@@ -191,7 +193,7 @@ export function CompleteWorkSheet({
               intervalKm: values.intervalKm ?? undefined,
             },
           });
-      const savedMessage = target.kind === "maintenance" ? "Работа записана" : "Проблема закрыта";
+      const savedMessage = target.kind === "maintenance" ? t("CompleteWorkSheet.workRecorded") : t("CompleteWorkSheet.issueClosed");
       onSaved(result.expense ? `${savedMessage} · ${formatKopecks(result.expense.amountKopecks)}` : savedMessage);
     } catch (err) {
       setError(err);
@@ -228,22 +230,22 @@ export function CompleteWorkSheet({
 
   return (
     <MaintenanceFormSheet
-      title={item ? "Отметить работу" : "Закрыть проблему"}
+      title={item ? t("CompleteWorkSheet.recordWork") : t("CompleteWorkSheet.closeIssue")}
       busy={busy}
       error={error}
-      saveLabel={retry ? "Повторить" : "Записать"}
+      saveLabel={retry ? t("CompleteWorkSheet.retry") : t("CompleteWorkSheet.save")}
       saveDisabled={readingReceipt || blockedLink || (!retry && invalidStock)}
       onClose={onClose}
       onSubmit={submit}
     >
       <div className="form-group maintenance-sheet-summary">
         <strong>{workTitle}</strong>
-        {retry ? <span className="maintenance-meta">Повторите отправку, чтобы подтвердить сохранение этой записи.</span> : null}
+        {retry ? <span className="maintenance-meta">{t("CompleteWorkSheet.resubmitToConfirmThatThisRecordWasSaved")}</span> : null}
       </div>
 
       {item ? (
         <ReceiptFilePicker
-          label="Заказ-наряд"
+          label={t("CompleteWorkSheet.workOrder")}
           receipt={receipt}
           disabled={busy || retry !== null}
           onSelect={selectReceipt}
@@ -252,16 +254,16 @@ export function CompleteWorkSheet({
 
       {selected.length > 0 || (canUseSupplies && (available.length > 0 || stock.isError || missingStock.length > 0)) ? (
         <fieldset className="form-group maintenance-fields" disabled={busy || retry !== null}>
-          <legend>Со склада</legend>
+          <legend>{t("CompleteWorkSheet.fromInventory")}</legend>
           {stock.isError ? (
             <div className="maintenance-query-state" role="status">
-              Не удалось обновить остатки
-              <button className="section-action" type="button" onClick={() => void stock.refetch()}>Повторить</button>
+              {t("CompleteWorkSheet.couldNotUpdateStock")}
+              <button className="section-action" type="button" onClick={() => void stock.refetch()}>{t("CompleteWorkSheet.retry")}</button>
             </div>
           ) : null}
           {canUseSupplies && suggested.length > 0 && (
             <div>
-              <p className="maintenance-note">Подойдут со склада:</p>
+              <p className="maintenance-note">{t("CompleteWorkSheet.availableInInventory")}</p>
               <div className="maintenance-actions">
                 {suggested.map((supply) => (
                   <button key={supply.id} type="button" className="maintenance-action" onClick={() => selectSupply(supply)}>
@@ -275,7 +277,7 @@ export function CompleteWorkSheet({
           {rows.map(({ supply, input, remaining, quantity, error }) => (
             <div key={supply.id}>
               <MaintenanceField
-                label={`${supply.name} · ${SUPPLY_LOCATIONS[supply.location]} · в наличии ${formatSupplyQuantity({ unit: supply.unit, quantity: remaining })}`}
+                label={t("CompleteWorkSheet.nameValueInStockFormatSupplyQuantity", { name: supply.name, value: SUPPLY_LOCATIONS[supply.location], formatSupplyQuantity: formatSupplyQuantity({ unit: supply.unit, quantity: remaining }) })}
                 error={retry || busy ? undefined : error}
               >
                 {(attributes) => (
@@ -284,9 +286,9 @@ export function CompleteWorkSheet({
                       onChange={(event) => setSelected(selected.map((row) =>
                         row.supply.id === supply.id ? { ...row, input: event.target.value } : row))}
                     />
-                    <span>{supply.unit === "ml" ? "л" : "шт."}</span>
-                    <button className="maintenance-action" type="button" aria-label={`Убрать ${supply.name}`}
-                      onClick={() => setSelected(selected.filter((row) => row.supply.id !== supply.id))}>Убрать</button>
+                    <span>{supply.unit === "ml" ? t("CompleteWorkSheet.l") : t("CompleteWorkSheet.pcs")}</span>
+                    <button className="maintenance-action" type="button" aria-label={t("CompleteWorkSheet.removeName", { name: supply.name })}
+                      onClick={() => setSelected(selected.filter((row) => row.supply.id !== supply.id))}>{t("CompleteWorkSheet.remove")}</button>
                   </div>
                 )}
               </MaintenanceField>
@@ -295,13 +297,13 @@ export function CompleteWorkSheet({
             </div>
           ))}
           {canUseSupplies && choices.length ? (
-            <MaintenanceField label="Списать расходник">
+            <MaintenanceField label={t("CompleteWorkSheet.useASupply")}>
               {(attributes) => (
                 <select {...attributes} value="" onChange={(event) => {
                   const supply = choices.find((item) => item.id === Number(event.target.value));
                   if (supply) selectSupply(supply);
                 }}>
-                  <option value="">{selected.length ? "Добавить ещё" : "Выберите из запасов"}</option>
+                  <option value="">{selected.length ? t("CompleteWorkSheet.addAnother") : t("CompleteWorkSheet.selectFromInventory")}</option>
                   {choices.map((supply) => (
                     <option key={supply.id} value={supply.id}>
                       {supply.name} · {formatSupplyQuantity(supply)} · {SUPPLY_LOCATIONS[supply.location]} · {formatDateRu(supply.purchaseDate, referenceYear)}
@@ -324,14 +326,14 @@ export function CompleteWorkSheet({
             if (!dirtyFields.odometerKm) setValue("odometerKm", km);
           }} />
         )}
-        <MaintenanceInput type="date" label="Дата работы" registration={register("doneDate")} error={errors.doneDate?.message} />
-        <MaintenanceInput inputMode="numeric" label="Пробег, км" registration={register("odometerKm")} error={errors.odometerKm?.message} />
+        <MaintenanceInput type="date" label={t("CompleteWorkSheet.serviceDate")} registration={register("doneDate")} error={errors.doneDate?.message} />
+        <DistanceInput inputMode="numeric" label={t("CompleteWorkSheet.odometerKm")} control={control} name="odometerKm" error={errors.odometerKm?.message} />
         {!expenseId && <>
-          <MaintenanceInput inputMode="decimal" label={selected.length ? "Доплата, ₽" : "Стоимость, ₽"} registration={register("costRubles")} error={errors.costRubles?.message} />
+          <MaintenanceInput inputMode="decimal" label={ledgerLabel(selected.length ? t("CompleteWorkSheet.extraCost") : t("CompleteWorkSheet.cost"))} registration={register("costRubles")} error={errors.costRubles?.message} />
           <p className="maintenance-note">{selected.length
-            ? "Укажите только то, что заплатили сейчас. Стоимость запасов повторно в расходы не попадёт."
-            : "Если указать стоимость больше нуля, она один раз добавится в расходы."}</p>
-          <MaintenanceField label="Категория расхода" error={errors.expenseCategory?.message}>
+            ? t("CompleteWorkSheet.enterOnlyWhatYouPaidTodaySuppliesFrom")
+            : t("CompleteWorkSheet.aPositiveAmountWillBeAddedToExpenses")}</p>
+          <MaintenanceField label={t("CompleteWorkSheet.expenseCategory")} error={errors.expenseCategory?.message}>
             {(attributes) => (
               <select {...attributes} {...register("expenseCategory")}>
                 {CATEGORIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
@@ -339,28 +341,28 @@ export function CompleteWorkSheet({
             )}
           </MaintenanceField>
         </>}
-        <MaintenanceField label="Комментарий" error={errors.comment?.message}>
+        <MaintenanceField label={t("CompleteWorkSheet.comment")} error={errors.comment?.message}>
           {(attributes) => <textarea {...attributes} {...register("comment")} rows={2} maxLength={500} />}
         </MaintenanceField>
       </fieldset>
 
       {item ? (
         <fieldset className="form-group maintenance-fields" disabled={busy || retry !== null}>
-          <legend>Следующий срок</legend>
-          <MaintenanceInput type="date" label="Задать дату" registration={register("nextDueDate")} error={errors.nextDueDate?.message} />
-          {autoDate ? <p className="maintenance-note">По интервалу · {formatDateRu(autoDate, referenceYear)}</p> : null}
-          <MaintenanceInput inputMode="numeric" label="Задать пробег, км" registration={register("nextDueOdometerKm")} error={errors.nextDueOdometerKm?.message} />
-          {autoKm !== null ? <p className="maintenance-note">По интервалу · {formatOdometerKm(autoKm)}</p> : null}
+          <legend>{t("CompleteWorkSheet.nextDue")}</legend>
+          <MaintenanceInput type="date" label={t("CompleteWorkSheet.setDate")} registration={register("nextDueDate")} error={errors.nextDueDate?.message} />
+          {autoDate ? <p className="maintenance-note">{t("CompleteWorkSheet.byInterval")} {formatDateRu(autoDate, referenceYear)}</p> : null}
+          <DistanceInput inputMode="numeric" label={t("CompleteWorkSheet.setOdometerKm")} control={control} name="nextDueOdometerKm" error={errors.nextDueOdometerKm?.message} />
+          {autoKm !== null ? <p className="maintenance-note">{t("CompleteWorkSheet.byInterval")} {formatOdometerKm(autoKm)}</p> : null}
         </fieldset>
       ) : (
         <fieldset className="form-group maintenance-fields" disabled={busy || retry !== null}>
-          <legend>Связь с ТО</legend>
+          <legend>{t("CompleteWorkSheet.maintenanceLink")}</legend>
           {!createInterval ? (
-            <MaintenanceField label="Связанное дело" error={errors.maintenanceItemId?.message}>
+            <MaintenanceField label={t("CompleteWorkSheet.linkedTask")} error={errors.maintenanceItemId?.message}>
               {(attributes) => (
                 <select {...attributes} {...register("maintenanceItemId")}>
-                  {linkedId === null ? <option value="">Без связи</option> : null}
-                  {hasUnloadedLink ? <option value={linkedId}>Текущее дело</option> : null}
+                  {linkedId === null ? <option value="">{t("CompleteWorkSheet.noLink")}</option> : null}
+                  {hasUnloadedLink ? <option value={linkedId}>{t("CompleteWorkSheet.currentTask")}</option> : null}
                   {items.map((entry) => (
                     <option key={entry.id} value={entry.id} disabled={!canChangeRecord(entry.createdBy) || (selected.length > 0 && entry.kind === "document")}>
                       {entry.title}
@@ -370,17 +372,17 @@ export function CompleteWorkSheet({
               )}
             </MaintenanceField>
           ) : null}
-          {blockedLink && <p className="maintenance-note">Чтобы закрыть проблему, отвяжите чужое дело в карточке проблемы или выберите своё.</p>}
+          {blockedLink && <p className="maintenance-note">{t("CompleteWorkSheet.toCloseThisIssueUnlinkTheOtherPerson")}</p>}
           {linkedId === null ? (
             <label className="maintenance-toggle">
               <input type="checkbox" checked={createInterval ?? false} onChange={(event) => toggleInterval(event.target.checked)} />
-              Создать дело с интервалом
+              {t("CompleteWorkSheet.createARecurringTask")}
             </label>
-          ) : <p className="maintenance-note">При закрытии обновится срок выбранного дела.</p>}
+          ) : <p className="maintenance-note">{t("CompleteWorkSheet.closingThisIssueUpdatesTheSelectedTaskS")}</p>}
           {createInterval ? (
             <>
-              <MaintenanceInput inputMode="numeric" label="Интервал, мес." registration={register("intervalMonths")} error={errors.intervalMonths?.message} />
-              <MaintenanceInput inputMode="numeric" label="Интервал, км" registration={register("intervalKm")} error={errors.intervalKm?.message} />
+              <MaintenanceInput inputMode="numeric" label={t("CompleteWorkSheet.intervalMonths")} registration={register("intervalMonths")} error={errors.intervalMonths?.message} />
+              <DistanceInput inputMode="numeric" label={t("CompleteWorkSheet.intervalKm")} control={control} name="intervalKm" error={errors.intervalKm?.message} />
             </>
           ) : null}
         </fieldset>

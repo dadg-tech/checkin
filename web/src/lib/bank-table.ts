@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { BankRow, BankStatement } from "./bank-types.ts";
 import { cleanMerchant } from "./bank-notice.ts";
 import { isValidIsoDate } from "./date.ts";
@@ -239,17 +240,17 @@ export function parseBankTable(table: Iterable<string[]>, excel = false): BankSt
       header.reference = referenceColumn(headerFields, bank);
       continue;
     }
-    if (++totalRows > 20_000) throw new Error("В выписке больше 20 000 строк. Выберите период покороче.");
+    if (++totalRows > 20_000) throw new Error(t("bank-table.statementExceeds20000RowsSelectAShorter"));
     const result = parseRow(cells, header, excel, bank);
     if (result === "invalid") invalid++;
     else if (result !== "skip") rows.push(result);
   }
-  if (!header) throw new Error("Не удалось определить столбцы. Выберите историю операций Т-Банка, Альфа-Банка, ВТБ или Райффайзена.");
-  if (!totalRows) throw new Error("В файле нет операций за выбранный период.");
-  if (invalid === totalRows) throw new Error("Проверьте формат дат, сумм и статусов операций в выписке.");
+  if (!header) throw new Error(t("bank-table.couldNotIdentifyColumnsChooseTransactionHistoryFrom"));
+  if (!totalRows) throw new Error(t("bank-table.noTransactionsInThisPeriod"));
+  if (invalid === totalRows) throw new Error(t("bank-table.checkDatesAmountsAndTransactionStatusesInThe"));
   return {
     bank,
     rows, totalRows, skipped: totalRows - rows.length,
-    warnings: invalid ? [`Не удалось разобрать строк: ${invalid}. Проверьте даты, суммы и статусы в исходном файле.`] : [],
+    warnings: invalid ? [t("bank-table.unreadableRowsInvalidCheckDatesAmountsAndStatuses", { invalid: invalid })] : [],
   };
 }

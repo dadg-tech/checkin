@@ -2,6 +2,15 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.4.0
+
+- Select English and set regional dates, numbers, fuel economy, distances and volumes. [Contribute translations](docs/translations.md).
+- Choose a ledger from 19 supported currencies when setting up a car. Foreign purchases retain their amount and conversion rate. Mixed-currency portfolios show costs per car. API clients must handle nullable mixed totals and use the correct ledger for writes. See the [contract](shared/api-contract.md).
+- Import and export amounts with explicit currency headers. Old RUB files and existing car ledgers keep their original meaning. Bank imports and some specialized tools still require RUB.
+- Install the mobile app from Profile, connect [Home Assistant](integrations/home-assistant/README.md) or use [additional Compose templates](ops/templates/README.md).
+
+Sync pending entries, make an encrypted backup and keep your existing volume before upgrading. Review the [product checks](docs/product-validation.md).
+
 ## 0.3.0
 
 - Start with a car name and a manual expense. Mileage and document scans are optional.

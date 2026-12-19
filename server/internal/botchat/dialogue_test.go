@@ -16,16 +16,16 @@ func TestSavedExpenseMonth(t *testing.T) {
 	t.Parallel()
 	date := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
 	summary := domain.Summary{TotalKopecks: big.NewInt(1_840_050)}
-	if got := savedExpenseMonth(date, summary); got != "Декабрь 2026 · всего 18 400,50 ₽" {
+	if got := savedExpenseMonth(date, summary, "RUB"); got != "Декабрь 2026 · всего 18 400,50 ₽" {
 		t.Fatal(got)
 	}
 	summary.MonthlyNorm = &domain.MonthlyNorm{TotalKopecks: big.NewInt(2_200_000)}
-	if got := savedExpenseMonth(date, summary); got != "Декабрь 18 400,50 из ~22 000 ₽" {
+	if got := savedExpenseMonth(date, summary, "RUB"); got != "Декабрь 18 400,50 из ~22 000 ₽" {
 		t.Fatal(got)
 	}
 	summary.TotalKopecks = big.NewInt(3_240_050)
 	summary.MonthlyNorm.Reason = &domain.NormReason{Category: domain.Service, TotalKopecks: big.NewInt(1_400_000)}
-	if got := savedExpenseMonth(date, summary); got != "Выше обычного · ТО 14 000 ₽" {
+	if got := savedExpenseMonth(date, summary, "RUB"); got != "Выше обычного · ТО 14 000 ₽" {
 		t.Fatal(got)
 	}
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=0.3.0
+version=0.4.0
 fail() { echo "$*" >&2; exit 1; }
 
 [[ $# -le 1 ]] || fail 'Expected at most one option.'

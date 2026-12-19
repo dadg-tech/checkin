@@ -286,10 +286,11 @@ func (s *chatSession) showParking(ctx context.Context, repo *store.CarStore, sco
 			if !location {
 				row = append(row, InlineButton{Text: "3 ч", CallbackData: "pk_dur:" + key + ":180"})
 			}
-			msg.Buttons = [][]InlineButton{row, {
-				{Text: "Записать в расходы", CallbackData: "pk_exp:" + key},
-				{Text: "Уехал", CallbackData: "pk_end:" + key},
-			}}
+			actions := []InlineButton{{Text: "Уехал", CallbackData: "pk_end:" + key}}
+			if err == nil && domain.LedgerCurrency(car.Currency) == "RUB" {
+				actions = append([]InlineButton{{Text: "Записать в расходы", CallbackData: "pk_exp:" + key}}, actions...)
+			}
+			msg.Buttons = [][]InlineButton{row, actions}
 		}
 		if err == nil && p.ZoneCode != "" && strings.TrimSpace(car.Plate) != "" {
 			hours := 1
@@ -368,6 +369,9 @@ func (s *chatSession) applyParkingCallback(ctx context.Context, repo *store.CarS
 		}
 		return err
 	case "pk_exp":
+		if err := rubleInputError(ctx, repo); err != nil {
+			return err
+		}
 		p, err := repo.ParkingByID(ctx, id)
 		if err != nil {
 			return err

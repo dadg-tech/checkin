@@ -1,5 +1,5 @@
 import type { EstimateAIItem, WorkOrderLine } from "@shared/types";
-import { kopecksToInputString } from "./money.ts";
+import { currentCurrency, kopecksToInputString } from "./money.ts";
 import { discOperation, includesBrakePads } from "./operations.ts";
 import { readLastOrder } from "./last-order.ts";
 import { parseOrder } from "./work-order.ts";
@@ -41,13 +41,14 @@ export function workOrderVisitComment(title: string) {
 export function prefillWorkOrderFromEstimate(
   text: string,
   today: string,
-  options?: { title?: string; file?: File },
+  options?: { title?: string; file?: File; currency?: string },
 ): WorkOrderPrefill {
   const raw = text.replace(/\r\n/g, "\n");
   const lines = raw.split("\n");
   const shop = lines.map(workshopTitle).find(Boolean) ?? "";
   const body = shop ? lines.filter(line => workshopTitle(line) !== shop).join("\n") : raw;
-  const read = readLastOrder(body, today);
+  const currency = options?.currency ?? currentCurrency();
+  const read = readLastOrder(body, today, currency);
   const jobs = (read.text || body).trim();
   const review = parseOrder(jobs);
   const items = review.rows.filter(row => row.amountKopecks > 0).map(row => ({
@@ -61,8 +62,8 @@ export function prefillWorkOrderFromEstimate(
   const title = (shop || options?.title || "").replace(/\s+/g, " ").trim().slice(0, 500);
   return {
     text: jobs,
-    items,
-    totalKopecks: agreed,
+    items: currency === "RUB" ? items : [],
+    totalKopecks: currency === "RUB" ? agreed : null,
     date: read.date,
     title,
     odometerKm: read.odometerKm,

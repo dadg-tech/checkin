@@ -589,3 +589,16 @@ test("stale tabs cannot restore removed entries, replace other identities, or un
   assert.equal(await storage.update(stale), false);
   assert.deepEqual(await storage.list(), []);
 });
+
+test("offline queue round trips historical FX and rejects contradictory totals", () => {
+  const exchange = { currency: "USD", amountMinor: 1000, rateMicros: 950000 };
+  const body = { ...fuelBody, amountKopecks: 950, ledgerCurrency: "EUR", exchange };
+  const operation = baseOperation({ payload: { kind: "fuel", body } });
+  assert.deepEqual(parseOfflineOperation(JSON.parse(JSON.stringify(operation))).payload, operation.payload);
+  for (const override of [{ amountKopecks: 949 }, { ledgerCurrency: "USD" }, { ledgerCurrency: "XXX" },
+    { exchange: { ...exchange, rateMicros: 0 } }, { exchange: { ...exchange, extra: true } }]) {
+    assert.equal(safeParseOfflineOperation({
+      ...operation, payload: { kind: "fuel", body: { ...body, ...override } },
+    }).success, false);
+  }
+});

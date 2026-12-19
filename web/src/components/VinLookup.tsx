@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useBmwCatalogQuery } from "../lib/queries.ts";
 import type { CreateCarRequest, SaveCarPassportRequest } from "@shared/types";
@@ -22,9 +23,9 @@ export function VinSuggestion({ vin, children, fallback }: {
   const match = catalog.data?.lookupBMW(vin);
   if (!match) {
     if (!children || !normalizeVin(vin)) return null;
-    const hint = !code ? "Поиск доступен только для BMW." :
-      catalog.isError ? "Не удалось загрузить справочник BMW." :
-      catalog.isPending ? "Ищем модель…" : `Кода ${code} пока нет в справочнике BMW.`;
+    const hint = !code ? t("VinLookup.vinLookupIsAvailableForBMWOnly") :
+      catalog.isError ? t("VinLookup.couldNotLoadTheBMWCatalog") :
+      catalog.isPending ? t("VinLookup.lookingUpTheModel") : t("VinLookup.codeCodeIsNotInTheBMWCatalog", { code: code });
     return (
       <>
         <span className="vin-note" role="status">{hint}</span>
@@ -39,7 +40,7 @@ export function VinSuggestion({ vin, children, fallback }: {
     <div className="vin-match">
       <div role="status">
         <strong>{name}</strong>
-        <span>Кузов {chassis}{engine && ` · двигатель ${engine}`}</span>
+        <span>{t("VinLookup.chassis")} {chassis}{engine && t("VinLookup.engineEngine", { engine: engine })}</span>
       </div>
       {children?.({ name, spec })}
     </div>
@@ -69,63 +70,63 @@ export function NewCarFields({ value, onChange, disabled, setup = false, nameErr
       <div className="vin-lookup">
         {value.vin ? (
           <div className="vin-selected">
-            <span>VIN для паспорта<strong>{value.vin}</strong></span>
+            <span>{t("VinLookup.vinForVehicleDetails")}<strong>{value.vin}</strong></span>
             <button type="button" className="sheet-nav-btn" disabled={disabled}
-              onClick={() => onChange({ ...value, vin: undefined })}>Убрать VIN</button>
+              onClick={() => onChange({ ...value, vin: undefined })}>{t("VinLookup.removeVIN")}</button>
           </div>
         ) : search === null ? (
           <button type="button" className="sheet-nav-btn vin-open" disabled={disabled}
             onClick={() => setSearch("")}>
-            <SearchIcon size={17} /> {bmw ? "Найти BMW по VIN" : "Добавить VIN"}
+            <SearchIcon size={17} /> {bmw ? t("VinLookup.lookUpABMWByVIN") : t("VinLookup.addVIN")}
           </button>
         ) : (
           <>
             <div className="vin-heading">
               <label htmlFor={inputId}>VIN</label>
-              <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={closeSearch}>Отмена</button>
+              <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={closeSearch}>{t("VinLookup.cancel")}</button>
             </div>
-            <input id={inputId} className="garage-name-input" value={search} placeholder="17 символов"
+            <input id={inputId} className="garage-name-input" value={search} placeholder={t("VinLookup.17Characters")}
               autoFocus autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
               disabled={disabled} aria-describedby={`${inputId}-hint`}
               onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }}
               onChange={(event) => setSearch(event.target.value)} />
             <span className="vin-note" id={`${inputId}-hint`}>
-              {vin ? (bmw ? "Поиск на устройстве. Проверьте результат." : "Проверьте VIN.") :
-                "Нужно 17 символов. Только цифры и латинские буквы без I, O и Q."}
+              {vin ? (bmw ? t("VinLookup.lookupRunsOnYourDeviceCheckTheResult") : t("VinLookup.checkTheVIN")) :
+                t("VinLookup.enter17CharactersUsingDigitsAndLatinLetters")}
             </span>
             {vin && (
               <VinSuggestion vin={vin} fallback={
                 <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={() => {
                   onChange({ ...value, vin });
                   closeSearch();
-                }}>Добавить только VIN</button>
+                }}>{t("VinLookup.addVINOnly")}</button>
               }>{(profile) => (
                 <button type="button" className="sheet-nav-btn" disabled={disabled} onClick={() => {
                   onChange({ ...profile, vin, plate: value.plate });
                   closeSearch();
-                }}>Подставить данные</button>
+                }}>{t("VinLookup.useTheseDetails")}</button>
               )}</VinSuggestion>
             )}
           </>
         )}
       </div>
       <div className="vin-model">
-        <label htmlFor={`${inputId}-name`} className={setup ? undefined : "sr-only"}>{setup ? "Марка и модель" : "Название новой машины"}</label>
+        <label htmlFor={`${inputId}-name`} className={setup ? undefined : "sr-only"}>{setup ? t("VinLookup.makeAndModel") : t("VinLookup.newCarName")}</label>
         <input className="garage-name-input" ref={nameRef}
           id={`${inputId}-name`} aria-invalid={nameError ? true : undefined}
           aria-describedby={nameError ? `${inputId}-error` : undefined}
-          placeholder={setup ? "Например, Kia Rio" : "Название новой машины"} value={value.name} maxLength={80}
+          placeholder={setup ? t("VinLookup.forExampleKiaRio") : t("VinLookup.newCarName")} value={value.name} maxLength={80}
           disabled={disabled} required onChange={(event) => onChange({ ...value, name: event.target.value })} />
         {nameError && <span id={`${inputId}-error`} className="setup-error" role="alert">{nameError}</span>}
       </div>
       {value.spec !== undefined && (
-        <label className="vin-spec">Версия
+        <label className="vin-spec">{t("VinLookup.trim")}
           <input className="garage-name-input" value={value.spec} maxLength={80} disabled={disabled}
             onChange={(event) => onChange({ ...value, spec: event.target.value })} />
         </label>
       )}
       {value.plate !== undefined && (
-        <label className="vin-spec">Госномер
+        <label className="vin-spec">{t("VinLookup.licensePlate")}
           <input className="garage-name-input" value={value.plate} maxLength={24} disabled={disabled}
             onChange={(event) => onChange({ ...value, plate: event.target.value })} />
         </label>

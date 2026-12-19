@@ -119,3 +119,10 @@ test("applyCalendarFeedCreated stores path and state; revoke clears issued path"
   );
   assert.equal(legacyPartial.filters.includeTax, true);
 });
+
+test("English subscriptions carry a language hint for both calendar clients", () => {
+  assert.deepEqual(buildCalendarFeedUrls("https://checkin.example.com", "/cal/key.ics", "en"), {
+    httpsUrl: "https://checkin.example.com/cal/key.ics?lang=en",
+    webcalUrl: "webcal://checkin.example.com/cal/key.ics?lang=en",
+  });
+});

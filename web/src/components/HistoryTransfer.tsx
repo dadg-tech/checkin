@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n.ts';
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { SessionResponse } from "@shared/types";
@@ -94,55 +95,55 @@ export function HistoryTransfer({
             <div className="auth-card auth-garage">
               <div className="auth-cover">
                 <img src={garageCover} alt="" />
-                <div className="auth-wordmark"><BrandMark />Чек-ин</div>
+                <div className="auth-wordmark"><BrandMark />{t("HistoryTransfer.checkIn")}</div>
               </div>
               <div className="auth-body">
                 <div className="auth-brand">
-                  <h1 className="auth-title">{unavailable ? "Ссылка недоступна" : "Передача истории"}</h1>
+                  <h1 className="auth-title">{unavailable ? t("HistoryTransfer.linkUnavailable") : t("HistoryTransfer.historyTransfer")}</h1>
                   {unavailable ? (
                     <p role="alert" className="auth-subtitle">
-                      Срок действия истёк, ссылку отозвали или историю уже приняли. Проверьте гараж или обратитесь к продавцу.
+                      {t("HistoryTransfer.theLinkHasExpiredWasRevokedOrHas")}
                     </p>
                   ) : preview.data ? (
                     <>
                       <h2 className="auth-subtitle">{preview.data.name}</h2>
-                      {verified && session.user?.displayName && <p className="auth-subtitle">Получатель — {session.user.displayName}</p>}
+                      {verified && session.user?.displayName && <p className="auth-subtitle">{t("HistoryTransfer.recipient")} {session.user.displayName}</p>}
                       <p className="auth-subtitle">
-                        В вашем гараже появятся работы, детали, замеры пробега, план ТО и шины. Цены, личные заметки и файлы останутся у продавца.
+                        {t("HistoryTransfer.yourGarageWillReceiveMaintenancePartsOdometerReadings")}
                       </p>
                       <p className="auth-subtitle">
                         {verified
-                          ? "После подтверждения машина перейдёт в архив продавца. Ссылку можно использовать только один раз."
-                          : "Войдите через Telegram, чтобы подтвердить приём. Новым владельцам доступен гостевой вход."}
+                          ? t("HistoryTransfer.afterConfirmationTheCarIsArchivedInThe")
+                          : t("HistoryTransfer.signInWithTelegramToAcceptTheTransfer")}
                       </p>
                     </>
-                  ) : preview.isPending && <p role="status">Проверяем ссылку…</p>}
+                  ) : preview.isPending && <p role="status">{t("HistoryTransfer.checkingTheLink")}</p>}
                 </div>
                 {!unavailable && problem != null && <p className="auth-error" role="alert">{getErrorMessage(problem)}</p>}
-                {storageBlocked && <p className="auth-error" role="alert">Откройте ссылку в браузере с доступным хранилищем вкладки.</p>}
+                {storageBlocked && <p className="auth-error" role="alert">{t("HistoryTransfer.openTheLinkInABrowserWithSession")}</p>}
                 <div className="auth-actions">
                   {!unavailable && (preview.isError ? (
-                    <button className="auth-primary-btn" onClick={() => void preview.refetch()}>Проверить снова</button>
+                    <button className="auth-primary-btn" onClick={() => void preview.refetch()}>{t("HistoryTransfer.checkAgain")}</button>
                   ) : preview.data && (verified ? (
                     <button className="auth-primary-btn" disabled={accept.isPending || accept.isSuccess}
                       onClick={() => accept.mutate()}>
-                      {accept.isPending ? "Принимаем историю…" : "Принять историю"}
+                      {accept.isPending ? t("HistoryTransfer.acceptingHistory") : t("HistoryTransfer.acceptHistory")}
                     </button>
                   ) : (
                     <>
                       {canLogin && (
                         <button className="auth-primary-btn" disabled={busy} onClick={inMiniApp ? onMiniAppLogin : login}>
-                          <TelegramIcon />{busy ? "Входим…" : "Войти через Telegram"}
+                          <TelegramIcon />{busy ? t("HistoryTransfer.signingIn") : t("HistoryTransfer.signInWithTelegram")}
                         </button>
                       )}
                       {session.authModes.devBypass && (
-                        <button className="auth-secondary-btn" disabled={busy} onClick={onDevLogin}>Локальный вход (dev)</button>
+                        <button className="auth-secondary-btn" disabled={busy} onClick={onDevLogin}>{t("HistoryTransfer.localSignInDev")}</button>
                       )}
-                      {!canLogin && !session.authModes.devBypass && <p role="alert">Вход через Telegram сейчас недоступен.</p>}
+                      {!canLogin && !session.authModes.devBypass && <p role="alert">{t("HistoryTransfer.telegramSignInIsCurrentlyUnavailable")}</p>}
                     </>
                   )))}
                   <button className="auth-secondary-btn" disabled={accept.isPending} onClick={() => leaveTransfer()}>
-                    {session.authenticated ? "Перейти в гараж" : "Закрыть"}
+                    {session.authenticated ? t("HistoryTransfer.goToGarage") : t("HistoryTransfer.close")}
                   </button>
                 </div>
               </div>

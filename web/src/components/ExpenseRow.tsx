@@ -1,3 +1,4 @@
+import { exchangeLabel } from "../lib/exchange.ts";
 import { t } from "../lib/i18n.ts";
 import { memo, useContext } from "react";
 import type { Expense, ServiceLog, Warranty } from "@shared/types";
@@ -12,9 +13,9 @@ import { RecordByline } from "./RecordByline.tsx";
 
 function warrantyLabel(items?: Warranty[]) {
   if (!items?.[0]) return null;
-  if (items.length > 1) return `Гарантии · ${items.length}`;
+  if (items.length > 1) return t("ExpenseRow.warrantiesLength", { length: items.length });
   const item = items[0];
-  return item.expired ? t("Гарантия истекла", "Warranty expired") : `Гарантия до ${warrantyEnd(item)}`;
+  return item.expired ? t("ExpenseRow.warrantyExpired") : t("ExpenseRow.warrantyUntilWarrantyEnd", { warrantyEnd: warrantyEnd(item) });
 }
 
 interface RowProps {
@@ -51,14 +52,15 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
   const warranty = "log" in props && warrantyLabel(props.warranties);
   const details = [
     !props.groupedByDate && dateLabel,
-    isExpense && item.isRefund && t("Возврат", "Refund"),
+    isExpense && item.isRefund && t("ExpenseRow.refund"),
     !isExpense && LOG_LABELS[item.kind],
     isExpense && item.liters !== null && formatLiters(item.liters),
-    isExpense && item.tankStatus === "unknown" && t("Бак неизвестен", "Tank unknown"),
+    isExpense && item.tankStatus === "unknown" && t("ExpenseRow.tankUnknown"),
     item.odometerKm !== null && formatOdometerKm(item.odometerKm),
-    !isExpense && item.expenseId !== null && t("В расходах", "In expenses"),
+    !isExpense && item.expenseId !== null && t("ExpenseRow.inExpenses"),
     !isExpense && formatUsedSupplies(item.supplies),
-    isExpense && (item.lineItems?.length ?? 0) > 0 && `Позиций: ${item.lineItems?.length}`,
+    isExpense && (item.lineItems?.length ?? 0) > 0 && t("ExpenseRow.itemsLength", { length: item.lineItems?.length }),
+    isExpense && item.exchange && exchangeLabel(item.exchange, item.ledgerCurrency ?? "RUB"),
     item.comment.trim(),
   ].filter(Boolean).join(" · ");
 
@@ -78,20 +80,20 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
           <span className="row-title">{isExpense ? getCategoryMeta(category).label : item.title}</span>
           {props.groupedByDate && <time className="sr-only" dateTime={date}>{dateLabel}</time>}
           {details && <span className="row-sub">{details}</span>}
-          {!isExpense && item.attachmentCount > 0 && <span className="row-sub"><PaperclipIcon size={13} /> {t("Файлы ·", "Files ·")} {item.attachmentCount}</span>}
+          {!isExpense && item.attachmentCount > 0 && <span className="row-sub"><PaperclipIcon size={13} /> {t("ExpenseRow.files")} {item.attachmentCount}</span>}
           {warranty && <span className="row-sub">{warranty}</span>}
           <RecordByline author={item.createdBy} />
         </span>
       </span>
       <span className="row-right">
         {isExpense && item.attachmentCount > 0 && (
-          <span className="att-count-pill tnum" role="img" aria-label={`Вложений: ${item.attachmentCount}`}>
+          <span className="att-count-pill tnum" role="img" aria-label={t("ExpenseRow.attachmentsAttachmentCount", { attachmentCount: item.attachmentCount })}>
             <PaperclipIcon />
             {item.attachmentCount > 1 && item.attachmentCount}
           </span>
         )}
         {item.amountKopecks !== null && (
-          <span className="row-amount tnum">{formatKopecks(item.amountKopecks)}</span>
+          <span className="row-amount tnum">{formatKopecks(item.amountKopecks, { currency: isExpense ? item.ledgerCurrency : undefined })}</span>
         )}
         <span className="chevron">
           <ChevronRightIcon />

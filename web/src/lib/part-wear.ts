@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type { InstalledPart } from "@shared/types";
 import { daysBetweenIsoDates, shiftMonth } from "./date.ts";
 import type { PartHistory } from "./parts.ts";
@@ -12,21 +13,21 @@ interface PartWearGuide {
 }
 
 export const PART_WEAR_GUIDES: readonly PartWearGuide[] = [
-  { id: "front-pads", label: "Передние тормозные колодки", match: /колод/, exclude: /ручник|стояночн|датчик/, typicalKm: 35_000 },
-  { id: "rear-pads", label: "Задние тормозные колодки", match: /колод/, exclude: /ручник|стояночн|датчик/, typicalKm: 45_000 },
-  { id: "brake-discs", label: "Тормозные диски", match: /тормозн.*диск|диск.*тормозн/, typicalKm: 75_000 },
-  { id: "spark-plugs", label: "Свечи зажигания", match: /свеч/, exclude: /накал/, typicalKm: 45_000 },
-  { id: "air-filter", label: "Воздушный фильтр двигателя", match: /воздушн.*фильтр|фильтр.*воздушн/, exclude: /салон/, typicalKm: 15_000, typicalMonths: 12 },
-  { id: "cabin-filter", label: "Салонный фильтр", match: /салон.*фильтр|фильтр.*салон/, typicalKm: 15_000, typicalMonths: 12 },
-  { id: "oil-filter", label: "Масляный фильтр", match: /маслян.*фильтр|фильтр.*маслян|фильтр.*масл/, exclude: /акпп|коробк|трансмис/, typicalKm: 10_000, typicalMonths: 12 },
-  { id: "fuel-filter", label: "Топливный фильтр", match: /топлив.*фильтр|фильтр.*топлив/, typicalKm: 40_000 },
-  { id: "battery", label: "Аккумулятор", match: /аккумулятор|(?:^| )акб(?: |$)/, exclude: /клемм|кронштейн/, typicalMonths: 48 },
-  { id: "shock-absorbers", label: "Амортизаторы", match: /амортизатор/, exclude: /капот|багажник|упор|пыльник|опор|отбойник/, typicalKm: 80_000 },
-  { id: "timing-belt", label: "Ремень ГРМ", match: /реме?н.*грм|грм.*реме?н/, exclude: /кожух|крышк|сальник|шестерн/, typicalKm: 90_000, typicalMonths: 60 },
-  { id: "drive-belt", label: "Приводной ремень", match: /приводн.*ремен|ремен.*привод|ремен.*генератор|поликлинов.*ремен/, exclude: /грм|ролик|натяжител[ья]|кожух|крышк/, typicalKm: 60_000 },
-  { id: "wipers", label: "Щётки стеклоочистителя", match: /щетк.*стеклоочистител|стеклоочистител.*щетк|дворник/, typicalMonths: 12 },
-  { id: "brake-fluid", label: "Тормозная жидкость", match: /тормозн.*жидкост|жидкост.*тормозн/, exclude: /бач[ок]|крышк|датчик|шланг|трубк/, typicalMonths: 24 },
-  { id: "coolant", label: "Антифриз", match: /антифриз|охлаждающ.*жидкост|жидкост.*охлаждающ/, exclude: /бач[ок]|крышк|датчик|патруб|шланг|радиатор|помп|термостат/, typicalKm: 60_000, typicalMonths: 48 },
+  { id: "front-pads", label: t("part-wear.frontBrakePads"), match: /\b(?:brake )?pads?\b|колод/, exclude: /ручник|стояночн|датчик/, typicalKm: 35_000 },
+  { id: "rear-pads", label: t("part-wear.rearBrakePads"), match: /\b(?:brake )?pads?\b|колод/, exclude: /ручник|стояночн|датчик/, typicalKm: 45_000 },
+  { id: "brake-discs", label: t("part-wear.brakeDiscs"), match: /\bbrake (?:dis[ck]s?|rotors?)\b|тормозн.*диск|диск.*тормозн/, typicalKm: 75_000 },
+  { id: "spark-plugs", label: t("part-wear.sparkPlugs"), match: /\bspark plugs?\b|свеч/, exclude: /накал/, typicalKm: 45_000 },
+  { id: "air-filter", label: t("part-wear.engineAirFilter"), match: /\b(?:engine )?air filters?\b|воздушн.*фильтр|фильтр.*воздушн/, exclude: /салон/, typicalKm: 15_000, typicalMonths: 12 },
+  { id: "cabin-filter", label: t("part-wear.cabinAirFilter"), match: /\b(?:cabin|pollen)(?: air)? filters?\b|салон.*фильтр|фильтр.*салон/, typicalKm: 15_000, typicalMonths: 12 },
+  { id: "oil-filter", label: t("part-wear.oilFilter"), match: /\boil filters?\b|маслян.*фильтр|фильтр.*маслян|фильтр.*масл/, exclude: /акпп|коробк|трансмис/, typicalKm: 10_000, typicalMonths: 12 },
+  { id: "fuel-filter", label: t("part-wear.fuelFilter"), match: /\bfuel filters?\b|топлив.*фильтр|фильтр.*топлив/, typicalKm: 40_000 },
+  { id: "battery", label: t("part-wear.battery"), match: /\bbatter(?:y|ies)\b|аккумулятор|(?:^| )акб(?: |$)/, exclude: /клемм|кронштейн/, typicalMonths: 48 },
+  { id: "shock-absorbers", label: t("part-wear.shockAbsorbers"), match: /\bshock absorbers?\b|амортизатор/, exclude: /капот|багажник|упор|пыльник|опор|отбойник/, typicalKm: 80_000 },
+  { id: "timing-belt", label: t("part-wear.timingBelt"), match: /\btiming belt\b|реме?н.*грм|грм.*реме?н/, exclude: /кожух|крышк|сальник|шестерн/, typicalKm: 90_000, typicalMonths: 60 },
+  { id: "drive-belt", label: t("part-wear.driveBelt"), match: /\b(?:drive|serpentine|accessory) belt\b|приводн.*ремен|ремен.*привод|ремен.*генератор|поликлинов.*ремен/, exclude: /грм|ролик|натяжител[ья]|кожух|крышк/, typicalKm: 60_000 },
+  { id: "wipers", label: t("part-wear.wiperBlades"), match: /\bwiper blades?\b|щетк.*стеклоочистител|стеклоочистител.*щетк|дворник/, typicalMonths: 12 },
+  { id: "brake-fluid", label: t("part-wear.brakeFluid"), match: /\bbrake fluid\b|тормозн.*жидкост|жидкост.*тормозн/, exclude: /бач[ок]|крышк|датчик|шланг|трубк/, typicalMonths: 24 },
+  { id: "coolant", label: t("part-wear.coolant"), match: /\b(?:antifreeze|coolant)\b|антифриз|охлаждающ.*жидкост|жидкост.*охлаждающ/, exclude: /бач[ок]|крышк|датчик|патруб|шланг|радиатор|помп|термостат/, typicalKm: 60_000, typicalMonths: 48 },
 ];
 
 export type PartWearStatus = "ok" | "approaching" | "overdue" | "unknown";
@@ -47,8 +48,10 @@ type PartInstallation = Pick<InstalledPart, "name" | "axle" | "doneDate">;
 
 function findGuide(part: PartInstallation): PartWearGuide | undefined {
   const name = part.name.toLowerCase().replace(/ё/g, "е").replace(/[^\p{L}\d]+/gu, " ").trim();
-  const axle = part.axle ?? (/передн|спереди/.test(name) ? "front" : /задн|сзади/.test(name) ? "rear" : undefined);
+  const axle = part.axle ?? (/передн|спереди|\bfront\b/.test(name) ? "front" : /задн|сзади|\brear\b/.test(name) ? "rear" : undefined);
+  if (/\b(?:sensor|hose|bracket|tank|reservoir|cap|cover|housing|terminal|pulley|tensioner|clip|seal|gasket|pump|radiator|wiring|tool|tester)\b/.test(name)) return;
   return PART_WEAR_GUIDES.find(guide =>
+    (guide.id !== "air-filter" || !/\b(?:cabin|pollen)\b/.test(name)) &&
     guide.match.test(name) && !guide.exclude?.test(name) &&
     (guide.id !== "front-pads" || axle === "front") &&
     (guide.id !== "rear-pads" || axle === "rear"));
@@ -74,10 +77,10 @@ function calendarAgeMonths(from: string, today: string): number {
 function formatAge(ageDays: number | null, ageMonths: number | null): string {
   if (ageDays === null || ageMonths === null) return "";
   const months = Math.floor(ageMonths);
-  if (months < 1) return ageDays === 0 ? "сегодня" : `${ageDays} дн.`;
-  if (months < 12) return `${months} мес.`;
-  const years = `${Math.floor(months / 12)} г.`;
-  return months % 12 === 0 ? years : `${years} ${months % 12} мес.`;
+  if (months < 1) return ageDays === 0 ? t("part-wear.today") : t("part-wear.agedaysD", { ageDays: ageDays });
+  if (months < 12) return t("part-wear.monthsMo", { months: months });
+  const years = t("part-wear.valueYr", { value: Math.floor(months / 12) });
+  return months % 12 === 0 ? years : t("part-wear.yearsValueMo", { years: years, value: months % 12 });
 }
 
 export function estimatePartWear(part: PartInstallation, elapsedKm: number | null, today: string): PartWearEstimate {
@@ -91,9 +94,9 @@ export function estimatePartWear(part: PartInstallation, elapsedKm: number | nul
     ? null : Math.floor(100 * Math.max(mileageRatio ?? 0, ageRatio ?? 0));
   const status: PartWearStatus = wearPercent === null ? "unknown"
     : wearPercent >= 100 ? "overdue" : wearPercent >= 80 ? "approaching" : "ok";
-  const summary = status === "unknown" ? "Недостаточно данных для оценки ресурса"
-    : status === "overdue" ? "Превышен ориентир ресурса"
-    : `Использовано ~${wearPercent}% ресурса${status === "approaching" ? " · скоро проверка" : ""}`;
+  const summary = status === "unknown" ? t("part-wear.insufficientDataToEstimateWear")
+    : status === "overdue" ? t("part-wear.typicalServiceLifeExceeded")
+    : t(`Использовано ~${wearPercent}% ресурса${status === "approaching" ? " · скоро проверка" : ""}`, `~${wearPercent}% of expected life used${status === "approaching" ? " · check soon" : ""}`);
   return {
     elapsedKm, ageDays, ageLabel: formatAge(ageDays, ageMonths), wearPercent, status, summary,
     ...(guide && { guideLabel: guide.label, expectedKm: guide.typicalKm, expectedMonths: guide.typicalMonths }),

@@ -23,6 +23,22 @@ func (b *expenseBatch) reconcile(ctx context.Context) error {
 	return reconcileOdometer(ctx, b.tx, b.car.scope.CarID)
 }
 
+// createCarExpense is only for amounts already denominated in this car's ledger,
+// such as a recurring template or a service charge. Imports, hooks and direct
+// expense requests must supply their own currency and pass the normal checks.
+func (s *CarStore) createCarExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, templateID *int64) (domain.Expense, error) {
+	if e.LedgerCurrency != "" || e.Exchange != nil {
+		return domain.Expense{}, errors.New("generated car expense cannot override the ledger currency")
+	}
+	code, err := s.currency(ctx, tx)
+	if err != nil {
+		return domain.Expense{}, err
+	}
+	e.LedgerCurrency = code
+	saved, _, err := s.createExpenseWithTemplate(ctx, tx, e, "", templateID)
+	return saved, err
+}
+
 func (s *CarStore) createExpenseWithTemplate(ctx context.Context, tx *sql.Tx, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
 	batch := expenseBatch{tx: tx, car: s}
 	carID := s.scope.CarID
@@ -127,18 +143,19 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	if e.RefundOfExpenseID != nil {
 		refundOf = *e.RefundOfExpenseID
 	}
+	e.LedgerCurrency = domain.LedgerCurrency(e.LedgerCurrency)
 	e.CreatedAt = domain.Timestamp()
 	e.UpdatedAt = e.CreatedAt
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO expenses (car_id, entry_date, category, subcategory, amount_kopecks, liters_ml, odometer_km,
 		    is_full_tank, tank_status, missed_previous, date_precision, line_items, refund_of_expense_id, refund_reason,
-		    external_transaction_id, comment, source, idempotency_key, created_by_user_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
+		    ledger_currency, exchange_json, external_transaction_id, comment, source, idempotency_key, created_by_user_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
 		ON CONFLICT (car_id, idempotency_key) DO NOTHING
 		RETURNING id`,
 		carID, e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
 		e.IsFullTank, e.TankStatus, e.MissedPrevious, e.DatePrecision, lineItems, refundOf, e.RefundReason,
-		external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt).Scan(&e.ID)
+		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt).Scan(&e.ID)
 	if err != nil {
 		return domain.Expense{}, err
 	}

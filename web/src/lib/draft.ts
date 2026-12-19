@@ -1,14 +1,18 @@
+import { t } from "./i18n.ts";
+import { convertedMinor } from "./exchange.ts";
 import type {
   CreateExpenseRequest,
   EntrySource,
   Expense,
   ExpenseCategory,
+  ExpenseExchange,
   ExpenseTemplate,
   UpdateExpenseRequest,
 } from "@shared/types";
 import { isValidIsoDate, todayIso } from "./date.ts";
 import {
   computeFuelAmountKopecks,
+  type GallonReading,
   kopecksToInputString,
   parseLiters,
   parseOdometerKm,
@@ -16,11 +20,13 @@ import {
 } from "./money.ts";
 
 export interface ExpenseDraft {
+  exchange?: ExpenseExchange;
   amountInput: string;
   category: ExpenseCategory;
   date: string;
   litersInput: string;
   fuelPriceInput: string | null;
+  gallons?: GallonReading;
   isFullTank: boolean;
   missedPrevious: boolean;
   odometerInput: string;
@@ -54,6 +60,7 @@ export function createEmptyDraft(
 export function draftFromExpense(expense: Expense): ExpenseDraft {
   return {
     ...createEmptyDraft(expense.category, expense.date, expense.source),
+    exchange: expense.exchange,
     amountInput: kopecksToInputString(expense.amountKopecks),
     isFullTank: expense.isFullTank,
     missedPrevious: expense.missedPrevious,
@@ -86,17 +93,17 @@ export function draftFromTemplate(
 
 export function expenseAmountKopecks(draft: ExpenseDraft): number | null {
   return draft.category === "fuel" && draft.fuelPriceInput
-    ? computeFuelAmountKopecks(draft.fuelPriceInput, draft.litersInput)
+    ? computeFuelAmountKopecks(draft.fuelPriceInput, draft.litersInput, draft.gallons)
     : parseRublesToKopecks(draft.amountInput);
 }
 
-export function validateExpenseDraft(draft: ExpenseDraft): DraftValidationResult {
+export function validateExpenseDraft(draft: ExpenseDraft, ledgerCurrency?: string): DraftValidationResult {
   const enteredPrice = draft.category === "fuel" && draft.fuelPriceInput;
   const amountKopecks = expenseAmountKopecks(draft);
   if (amountKopecks === null) {
     if (enteredPrice) {
       if (parseRublesToKopecks(enteredPrice) === null) {
-        return { ok: false, error: "Укажите цену литра больше нуля, до двух знаков после запятой", field: "fuelPrice" };
+        return { ok: false, error: draft.gallons ? t("draft.enterAPositivePricePerGallonWithUp") : t("draft.enterAPositivePricePerLiterWithUp"), field: "fuelPrice" };
       }
       if (parseLiters(draft.litersInput) === null) {
         return { ok: false, error: "Укажите объём заправки для расчёта суммы", field: "liters" };
@@ -106,6 +113,9 @@ export function validateExpenseDraft(draft: ExpenseDraft): DraftValidationResult
     return { ok: false, error: "Укажите сумму больше нуля", field: "amount" };
   }
 
+  if (draft.exchange && (draft.exchange.currency === ledgerCurrency || convertedMinor(draft.exchange) !== amountKopecks)) {
+    return { ok: false, error: "Проверьте курс валюты", field: "amount" };
+  }
   if (!isValidIsoDate(draft.date)) {
     return { ok: false, error: "Проверьте дату записи", field: "date" };
   }
@@ -114,7 +124,7 @@ export function validateExpenseDraft(draft: ExpenseDraft): DraftValidationResult
   if (draft.category === "fuel" && draft.litersInput.trim() !== "") {
     liters = parseLiters(draft.litersInput);
     if (liters === null) {
-      return { ok: false, error: "Проверьте количество литров", field: "liters" };
+      return { ok: false, error: draft.gallons ? t("draft.checkTheNumberOfGallons") : t("draft.checkTheNumberOfLiters"), field: "liters" };
     }
   }
 
@@ -131,7 +141,9 @@ export function validateExpenseDraft(draft: ExpenseDraft): DraftValidationResult
     return { ok: false, error: "Заметка не должна превышать 500 символов", field: "comment" };
   }
 
-  const updatePayload: UpdateExpenseRequest = {
+  const updatePayload = {
+    ...(ledgerCurrency && ledgerCurrency !== "RUB" && { ledgerCurrency }),
+    ...(draft.exchange && { exchange: draft.exchange }),
     category: draft.category,
     amountKopecks,
     date: draft.date,
@@ -139,7 +151,7 @@ export function validateExpenseDraft(draft: ExpenseDraft): DraftValidationResult
     odometerKm,
     comment,
     ...(draft.category === "fuel" ? { isFullTank: draft.isFullTank, missedPrevious: draft.missedPrevious } : {}),
-  };
+  } satisfies UpdateExpenseRequest;
 
   const payload: CreateExpenseRequest = {
     ...updatePayload,

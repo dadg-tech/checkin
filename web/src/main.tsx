@@ -1,4 +1,4 @@
-import { language } from "./lib/i18n.ts";
+import { language, t } from "./lib/i18n.ts";
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { queryKeys, sessionOptions } from "./lib/queries.ts";
@@ -12,6 +12,7 @@ import "./styles/layout.css";
 import "./styles/auth.css";
 
 document.documentElement.lang = language;
+document.title = t("main.checkInMyGarage");
 
 const queryClient = new QueryClient({
   defaultOptions: {

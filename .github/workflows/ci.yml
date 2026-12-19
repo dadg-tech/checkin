@@ -52,7 +52,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: node --test scripts/*.test.mjs
       - working-directory: web
-        run: npm ci && npm run typecheck && npm test && npm run build
+        run: npm ci && node scripts/i18n.mjs --check && npm run typecheck && npm test && npm run build
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: server/go.mod
@@ -60,4 +60,4 @@ jobs:
       - working-directory: web
         run: |
           npx playwright install --with-deps chromium
-          npx playwright test release-quality language.spec csv-import.spec onboarding.spec offline-queue.spec --project chromium-320 --workers=2
+          npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec offline-queue.spec --project chromium-320 --workers=2

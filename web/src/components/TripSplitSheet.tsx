@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Trip, TripPayment, TripSplitInput, TripSplitReport } from "@shared/types";
@@ -26,20 +27,20 @@ function Entry({ expense, people, payment, onChange }: {
           {expense.comment && ` · ${expense.comment}`}</span>
       </div>
       <label className="trip-line">
-        Кто платил
+        {t("TripSplitSheet.paidBy")}
         <select value={payment?.payer ?? 0} onChange={(e) => {
           const payer = Number(e.target.value);
           onChange(payer ? {
             expenseId: expense.id, payer, shares: payment?.shares ?? people.map((_, i) => i + 1),
           } : undefined);
         }}>
-          <option value="0">Не делить</option>
+          <option value="0">{t("TripSplitSheet.doNotSplit")}</option>
           {people.map((name, i) => <option key={i} value={i + 1}>{name}</option>)}
         </select>
       </label>
       {payment && (
-        <div className="trip-split-shares" role="group" aria-label="На кого делить">
-          <span className="maintenance-meta">На кого делить</span>
+        <div className="trip-split-shares" role="group" aria-label={t("TripSplitSheet.splitBetween")}>
+          <span className="maintenance-meta">{t("TripSplitSheet.splitBetween")}</span>
           {people.map((name, i) => {
             const id = i + 1;
             const checked = payment.shares.includes(id);
@@ -52,7 +53,7 @@ function Entry({ expense, people, payment, onChange }: {
               </label>
             );
           })}
-          {!payment.shares.length && <span role="alert" className="sheet-error-box">Выберите хотя бы одного участника</span>}
+          {!payment.shares.length && <span role="alert" className="sheet-error-box">{t("TripSplitSheet.selectAtLeastOnePerson")}</span>}
         </div>
       )}
     </div>
@@ -70,13 +71,13 @@ function Editor({ data, onChange, ask }: {
   onChange: (next: TripSplitReport) => void;
 }) {
   const { participants, payments, expenses } = data;
-  const people = participants.map((name, i) => name.trim() || `Участник ${i + 1}`);
+  const people = participants.map((name, i) => name.trim() || t("TripSplitSheet.travelerValue", { value: i + 1 }));
   const byId = new Map(payments.map((p) => [p.expenseId, p]));
   const remove = (i: number) => {
     const next = withoutParticipant(payments, i + 1);
     const proceed = () => onChange({ ...data, participants: participants.filter((_, n) => n !== i), payments: next });
     if (payments.length !== next.length) {
-      ask({ message: "Удалить участника? Траты без плательщика или долей выйдут из расчёта.", proceed });
+      ask({ message: t("TripSplitSheet.removeThisPersonExpensesWithNoPayerOr"), proceed });
     } else {
       proceed();
     }
@@ -84,28 +85,28 @@ function Editor({ data, onChange, ask }: {
   return (
     <>
       <section className="section-block">
-        <h3 className="section-title">Участники</h3>
-        <p className="maintenance-meta">Укажите имена или прозвища попутчиков. Список виден в гараже. Гостям доступ не нужен.</p>
+        <h3 className="section-title">{t("TripSplitSheet.travelers")}</h3>
+        <p className="maintenance-meta">{t("TripSplitSheet.enterNamesOrNicknamesEveryoneWithGarageAccess")}</p>
         <div className="form-group">
           {participants.map((name, i) => (
             <div className="form-cell" key={i}>
-              <input aria-label={`Участник ${i + 1}`} placeholder={`Участник ${i + 1}`} value={name}
+              <input aria-label={t("TripSplitSheet.travelerValue", { value: i + 1 })} placeholder={t("TripSplitSheet.travelerValue", { value: i + 1 })} value={name}
                 maxLength={40} autoComplete="off" onChange={(e) => onChange({
                   ...data, participants: participants.with(i, e.target.value),
                 })} />
               {participants.length > 2 && <button className="section-action" type="button" onClick={() => remove(i)}
-                aria-label={`Удалить участника ${i + 1}`}>Удалить</button>}
+                aria-label={t("TripSplitSheet.removeTravelerValue", { value: i + 1 })}>{t("TripSplitSheet.delete")}</button>}
             </div>
           ))}
           {participants.length < 20 && <button className="ios-row plain-sep section-action" type="button"
-            onClick={() => onChange({ ...data, participants: [...participants, ""] })}>+ Добавить участника</button>}
+            onClick={() => onChange({ ...data, participants: [...participants, ""] })}>{t("TripSplitSheet.addTraveler")}</button>}
         </div>
       </section>
       <section className="section-block">
-        <h3 className="section-title">Общие расходы · {payments.length} из {expenses.length}</h3>
+        <h3 className="section-title">{t("TripSplitSheet.sharedExpenses")} {payments.length} {t("TripSplitSheet.of")} {expenses.length}</h3>
         <p className="maintenance-meta">{expenses.length
-          ? "Выберите плательщика для общих трат. Отметьте тех, кто делит сумму поровну. Оставшиеся копейки распределим по одной с начала списка."
-          : "Добавьте расходы в поездку, чтобы разделить их между участниками."}</p>
+          ? t("TripSplitSheet.chooseWhoPaidAndWhoSharesEachCost")
+          : t("TripSplitSheet.addTripExpensesToSplitThemBetweenTravelers")}</p>
         {expenses.map((expense) => (
           <Entry key={expense.id} expense={expense} people={people} payment={byId.get(expense.id)} onChange={(next) => {
             const others = payments.filter((p) => p.expenseId !== expense.id);
@@ -119,9 +120,9 @@ function Editor({ data, onChange, ask }: {
 
 function Result({ name, data }: { name: string; data: TripSplitReport }) {
   const [copy, setCopy] = useState<"done" | "manual" | null>(null);
-  if (!data.participants.length) return <p className="maintenance-meta">Укажите попутчиков и выберите общие чеки. Здесь появится список переводов, которым можно поделиться.</p>;
+  if (!data.participants.length) return <p className="maintenance-meta">{t("TripSplitSheet.addTravelersAndChooseSharedExpensesToCreate")}</p>;
   const result = settleTrip(data);
-  if (!result) return <p role="alert">Сумма слишком велика для точного расчёта.</p>;
+  if (!result) return <p role="alert">{t("TripSplitSheet.thisAmountIsTooLargeToSplitAccurately")}</p>;
   const message = settlementText(name, result);
   const send = async () => {
     try {
@@ -142,32 +143,32 @@ function Result({ name, data }: { name: string; data: TripSplitReport }) {
   return (
     <>
       <div className="form-group trip-split-group">
-        <span className="maintenance-meta">Общие расходы · {data.payments.length} из {data.expenses.length}</span>
+        <span className="maintenance-meta">{t("TripSplitSheet.sharedExpenses")} {data.payments.length} {t("TripSplitSheet.of")} {data.expenses.length}</span>
         <strong className="trip-total">{money(result.total)}</strong>
-        <span className="maintenance-meta">Суммы обновляются из журнала. Новые расходы добавляйте в расчёт вручную.</span>
+        <span className="maintenance-meta">{t("TripSplitSheet.amountsUpdateFromTheLogIncludeNewExpenses")}</span>
       </div>
       <section className="section-block">
-        <h3 className="section-title">Кто кому переводит</h3>
+        <h3 className="section-title">{t("TripSplitSheet.whoPaysWhom")}</h3>
         <div className="form-group trip-split-group">
           {result.transfers.map(({ from, to, amount }, i) => (
             <div className="trip-line" key={i}><span>{from} → {to}</span><strong>{money(amount)}</strong></div>
           ))}
-          {!result.transfers.length && (result.total ? "Все в расчёте" : "Нет общих расходов")}
+          {!result.transfers.length && (result.total ? t("TripSplitSheet.everyoneIsSettled") : t("TripSplitSheet.noSharedExpenses"))}
         </div>
         {result.total > 0 && <button type="button" className="maintenance-action" onClick={() => void send()}>
-          {typeof navigator.share === "function" ? "Поделиться расчётом" : "Скопировать расчёт"}
+          {typeof navigator.share === "function" ? t("TripSplitSheet.shareSplit") : t("TripSplitSheet.copySplit")}
         </button>}
-        {copy === "done" && <span role="status">Расчёт скопирован</span>}
-        {copy === "manual" && <textarea aria-label="Скопируйте расчёт вручную" readOnly rows={7}
+        {copy === "done" && <span role="status">{t("TripSplitSheet.splitCopied")}</span>}
+        {copy === "manual" && <textarea aria-label={t("TripSplitSheet.copyTheSplitManually")} readOnly rows={7}
           value={message} onFocus={(event) => event.target.select()} />}
       </section>
       <section className="section-block">
-        <h3 className="section-title">Участники</h3>
+        <h3 className="section-title">{t("TripSplitSheet.travelers")}</h3>
         <div className="form-group trip-split-group">
           {result.people.map((person) => (
             <div key={person.name}>
               <strong>{person.name}</strong>
-              <div className="maintenance-meta">Оплачено {money(person.paid)} · Доля {money(person.share)}</div>
+              <div className="maintenance-meta">{t("TripSplitSheet.paid")} {money(person.paid)} {t("TripSplitSheet.share")} {money(person.share)}</div>
             </div>
           ))}
         </div>
@@ -201,13 +202,13 @@ export function TripSplitSheet({ trip, writable, onClose }: {
   const close = () => {
     if (save.isPending) return;
     if (confirm) ask(null);
-    else if (draft && writable) ask({ message: "Выйти без сохранения расчёта?", proceed: onClose });
+    else if (draft && writable) ask({ message: t("TripSplitSheet.leaveWithoutSavingTheSplit"), proceed: onClose });
     else onClose();
   };
   const names = draft?.participants.map((name) => name.trim().toLowerCase()) ?? [];
   const invalid = draft && (!names.every(Boolean) || new Set(names).size !== names.length
-    ? "Введите разные имена участников." : draft.payments.some((p) => !p.shares.length)
-      ? "Выберите участников каждого расхода." : "");
+    ? t("TripSplitSheet.giveEachTravelerADifferentName") : draft.payments.some((p) => !p.shares.length)
+      ? t("TripSplitSheet.selectTravelersForEachExpense") : "");
   const stale = draft && (draft.revision !== report?.revision || (save.error instanceof ApiError && save.error.status === 409));
   const refresh = async () => {
     const updated = await query.refetch();
@@ -227,31 +228,31 @@ export function TripSplitSheet({ trip, writable, onClose }: {
   };
   return (
     <DraggableSheet key={draft ? "edit" : "result"} open formLayout focusOnOpen focusableBody
-      title="Общие расходы" onClose={close} dismissDisabled={save.isPending}
-      leftAction={<button className="sheet-nav-btn left" type="button" onClick={close} disabled={save.isPending}>Назад</button>}
+      title={t("TripSplitSheet.sharedExpenses2")} onClose={close} dismissDisabled={save.isPending}
+      leftAction={<button className="sheet-nav-btn left" type="button" onClick={close} disabled={save.isPending}>{t("TripSplitSheet.back")}</button>}
       bottomAction={current && writable && (confirm ? <>
         <div role="alert">{confirm.message}</div>
         <div className="trip-actions">
-          <button type="button" className="maintenance-action" onClick={() => ask(null)}>Отмена</button>
+          <button type="button" className="maintenance-action" onClick={() => ask(null)}>{t("TripSplitSheet.cancel")}</button>
           <button type="button" className="maintenance-action danger" onClick={() => {
             ask(null);
             confirm.proceed();
-          }}>Подтвердить</button>
+          }}>{t("TripSplitSheet.confirm")}</button>
         </div>
       </> : <>
-        {stale && <div role="alert" className="sheet-error-box">Данные изменились. <button className="section-action"
-          type="button" onClick={() => ask({ message: "Загрузить сохранённые данные вместо текущих правок?", proceed: refresh })}>Обновить расчёт</button></div>}
+        {stale && <div role="alert" className="sheet-error-box">{t("TripSplitSheet.theDataHasChanged")} <button className="section-action"
+          type="button" onClick={() => ask({ message: t("TripSplitSheet.replaceYourEditsWithTheSavedData"), proceed: refresh })}>{t("TripSplitSheet.refreshSplit")}</button></div>}
         {save.error && !stale && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}</div>}
         {invalid && <div className="maintenance-meta">{invalid}</div>}
         <button className="sheet-primary-btn" type="button" disabled={busy || !!stale || !!invalid} onClick={submit}>
-          {save.isPending ? "Сохраняем…" : draft ? "Сохранить расчёт" : current.participants.length ? "Изменить расчёт" : "Разделить расходы"}
+          {save.isPending ? t("TripSplitSheet.saving") : draft ? t("TripSplitSheet.saveSplit") : current.participants.length ? t("TripSplitSheet.editSplit") : t("TripSplitSheet.splitExpenses")}
         </button>
       </>)}>
       {(query.error || query.isPaused) && <div role="status" className="maintenance-query-state">
-        {query.isPaused ? "Для расчёта нужен интернет." : getErrorMessage(query.error)}
-        <button className="section-action" type="button" onClick={() => void query.refetch()}>Повторить</button>
+        {query.isPaused ? t("TripSplitSheet.connectToCalculateShares") : getErrorMessage(query.error)}
+        <button className="section-action" type="button" onClick={() => void query.refetch()}>{t("TripSplitSheet.retry")}</button>
       </div>}
-      {query.isLoading && <p role="status">Загружаем расходы…</p>}
+      {query.isLoading && <p role="status">{t("TripSplitSheet.loadingExpenses")}</p>}
       <div className="trip-split">
         <h3>{trip.name}</h3>
         {draft && writable
@@ -259,12 +260,12 @@ export function TripSplitSheet({ trip, writable, onClose }: {
               <Editor data={draft} ask={ask} onChange={(next) => { setDraft(next); save.reset(); }} />
               {!!report?.participants.length && <button className="maintenance-action danger" type="button" disabled={busy || !!stale}
                 onClick={() => ask({
-                  message: "Удалить участников и расчёт? Расходы останутся в журнале.",
+                  message: t("TripSplitSheet.deleteTravelersAndTheSplitExpensesWillRemain"),
                   proceed: () => save.mutate({ revision: draft.revision, participants: [], payments: [] }),
-                })}>Удалить расчёт</button>}
+                })}>{t("TripSplitSheet.deleteSplit")}</button>}
             </fieldset>
           : report && <Result key={report.revision} data={report} name={trip.name} />}
-        {!writable && <p className="maintenance-meta">Расчёт доступен только для просмотра.</p>}
+        {!writable && <p className="maintenance-meta">{t("TripSplitSheet.thisSplitIsReadOnly")}</p>}
       </div>
     </DraggableSheet>
   );

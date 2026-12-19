@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { StudioLight } from "@shared/types";
 import {
@@ -114,7 +115,7 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
                     left: `${(light.x / STUDIO_STAGE_WIDTH) * 100}%`,
                     top: `${(light.y / STUDIO_STAGE_HEIGHT) * 100}%`,
                   }}
-                  aria-label={`Фара ${index + 1}`}
+                  aria-label={t("StudioLightsEditor.headlightValue", { value: index + 1 })}
                   onPointerDown={(event) => handlePointerDown(event, index)}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerEnd}
@@ -127,7 +128,7 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
         </div>
       </div>
       <div className="studio-lights-toolbar">
-        {lights.length > 0 && <span className="studio-lights-hint">Перетащите точки на фары</span>}
+        {lights.length > 0 && <span className="studio-lights-hint">{t("StudioLightsEditor.dragTheDotsOntoTheHeadlights")}</span>}
         <div className="studio-lights-actions">
           <button
             type="button"
@@ -136,10 +137,10 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
             disabled={lights.length === 0}
             onClick={() => setLit((value) => !value)}
           >
-            {lit ? "Свет вкл" : "Свет выкл"}
+            {lit ? t("StudioLightsEditor.lightsOn") : t("StudioLightsEditor.lightsOff")}
           </button>
           <button type="button" className="studio-lights-preset" onClick={toggleStarterLights}>
-            {lights.length > 0 ? "Убрать фары" : "Добавить фары"}
+            {lights.length > 0 ? t("StudioLightsEditor.removeHeadlights") : t("StudioLightsEditor.addHeadlights")}
           </button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-# Apple Watch & iPhone Shortcuts, Home Assistant Odometer
+# Apple Watch & iPhone Shortcuts, Home Assistant
 
 Select a car in Check-in and open **Профиль → Команды и вебхуки** over HTTPS. The shortcut and YAML files are shared across all users; the token binds the integration to the selected car and defines which records it can create.
 
@@ -29,6 +29,10 @@ You can add the shortcut to the Home Screen or trigger it via a [personal automa
 Requires internet. If the response is lost, re-enter the same numbers and fill-up type on the same day — the shortcut computes the same idempotency key. Two identical fill-ups with the same odometer on the same day are treated as one. If the date has rolled over, check the journal before retrying.
 
 Never share a configured shortcut or token string. Issue a separate token for another phone and import the clean shared file.
+
+## Record fill-ups from Home Assistant
+
+Install the [fuel package](home-assistant/README.md) to send confirmed purchases in the selected car’s ledger currency. Use a separate fuel token for this script.
 
 ## Send odometer from Home Assistant
 

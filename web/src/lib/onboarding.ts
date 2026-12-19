@@ -50,23 +50,23 @@ export interface InterfaceTourHighlight {
 export const INTERFACE_TOUR_HIGHLIGHTS: readonly InterfaceTourHighlight[] = [
   {
     id: "fast_entry",
-    title: t("Быстрое добавление расходов", "Quick expense entry"),
-    description: t("Сфотографируйте чек, загрузите заказ-наряд или импортируйте банковскую выписку — поля заполнятся автоматически.", "Take a receipt photo or upload a work order or bank statement to fill in details automatically."),
-    actionLabel: t("Добавить по чеку", "Add from receipt"),
+    title: t("onboarding.quickExpenseEntry"),
+    description: t("onboarding.takeAReceiptPhotoOrUploadAWork"),
+    actionLabel: t("onboarding.addFromReceipt"),
     action: "receipt",
   },
   {
     id: "progressive_profile",
-    title: t("План ТО и профиль авто на месте", "Service plan and car details"),
-    description: t("Настраивайте календарь обслуживания, VIN и комплекты шин прямо в соответствующих разделах, без длинных анкет.", "Set up service, VIN and tires in their own sections."),
-    actionLabel: t("Открыть план ТО", "Open service plan"),
+    title: t("onboarding.servicePlanAndCarDetails"),
+    description: t("onboarding.setUpServiceVINAndTiresInTheir"),
+    actionLabel: t("onboarding.openServicePlan"),
     action: "maintenance_plan",
   },
   {
     id: "unified_links",
-    title: t("Единые ссылки бот ↔ Mini App ↔ Web", "Bot, Mini App and web links"),
-    description: t("Отправляйте чеки и выписки в Telegram-бот и мгновенно переходите к нужной машине или действию в приложении.", "Send receipts and statements to the Telegram bot, then jump to the right car or action in the app."),
-    actionLabel: t("Импорт выписки", "Import statement"),
+    title: t("onboarding.botMiniAppAndWebLinks"),
+    description: t("onboarding.sendReceiptsAndStatementsToTheTelegramBot"),
+    actionLabel: t("onboarding.importStatement"),
     action: "bank",
   },
 ] as const;
@@ -94,26 +94,26 @@ export function buildActivationChecklist(input: {
     const items: ChecklistItem[] = [
       {
         id: "car_profile",
-        title: t("Настроить профиль авто", "Set up car profile"),
-        description: t("Укажите название, текущий пробег и базовые данные машины.", "Enter the car name, mileage and basic details."),
+        title: t("onboarding.setUpCarProfile"),
+        description: t("onboarding.enterTheCarNameMileageAndBasicDetails"),
         done: !input.onboardingPending,
-        actionLabel: t("Настроить", "Set up"),
+        actionLabel: t("onboarding.setUp"),
         action: "setup",
       },
       {
         id: "first_expense",
-        title: t("Добавить первый расход", "Add first expense"),
-        description: t("Загрузите фото чека, заказ-наряд или банковскую выписку.", "Upload a receipt photo, work order or bank statement."),
+        title: t("onboarding.addFirstExpense"),
+        description: t("onboarding.uploadAReceiptPhotoWorkOrderOrBank"),
         done: input.hasExpenses,
-        actionLabel: t("Добавить", "Add"),
+        actionLabel: t("onboarding.add"),
         action: "receipt",
       },
       {
         id: "maintenance_plan",
-        title: t("Настроить план ТО", "Set up service plan"),
-        description: t("Отметьте ближайшее обслуживание, чтобы получать напоминания вовремя.", "Schedule your next service for reminders."),
+        title: t("onboarding.setUpServicePlan"),
+        description: t("onboarding.scheduleYourNextServiceForReminders"),
         done: input.hasMaintenance,
-        actionLabel: t("Открыть ТО", "Open service"),
+        actionLabel: t("onboarding.openService"),
         action: "maintenance_plan",
       },
     ];
@@ -122,8 +122,8 @@ export function buildActivationChecklist(input: {
     const allDone = completedCount === totalCount;
     return {
       role: "owner",
-      title: t("Быстрый старт в гараже", "Get started"),
-      subtitle: t("Три коротких шага, чтобы расходы и план ТО работали на вас.", "Three steps to track expenses and service."),
+      title: t("onboarding.getStarted"),
+      subtitle: t("onboarding.threeStepsToTrackExpensesAndService"),
       items,
       completedCount,
       totalCount,
@@ -136,18 +136,18 @@ export function buildActivationChecklist(input: {
     const items: ChecklistItem[] = [
       {
         id: "first_expense",
-        title: t("Добавить первый расход", "Add first expense"),
-        description: t("Запишите заправку, мойку или визит на сервис по этой машине.", "Log fuel, a wash or a workshop visit for this car."),
+        title: t("onboarding.addFirstExpense"),
+        description: t("onboarding.logFuelAWashOrAWorkshopVisit"),
         done: input.hasExpenses,
-        actionLabel: t("Добавить", "Add"),
+        actionLabel: t("onboarding.add"),
         action: "expense",
       },
       {
         id: "review_maintenance",
-        title: t("Проверить план ТО", "Review service plan"),
-        description: t("Посмотрите ближайшие регламентные работы и напоминания.", "See upcoming maintenance tasks and reminders."),
+        title: t("onboarding.reviewServicePlan"),
+        description: t("onboarding.seeUpcomingMaintenanceTasksAndReminders"),
         done: input.hasMaintenance,
-        actionLabel: t("Открыть ТО", "Open service"),
+        actionLabel: t("onboarding.openService"),
         action: "maintenance",
       },
     ];
@@ -156,8 +156,8 @@ export function buildActivationChecklist(input: {
     const allDone = completedCount === totalCount;
     return {
       role: "editor",
-      title: t("Семейный доступ к авто", "Family car access"),
-      subtitle: t("Вы можете добавлять расходы, пробег и работы, а редактировать только свои записи.", "Add expenses, mileage and service. You can edit only your records."),
+      title: t("onboarding.familyCarAccess"),
+      subtitle: t("onboarding.addExpensesMileageAndServiceYouCanEdit"),
       items,
       completedCount,
       totalCount,
@@ -168,8 +168,8 @@ export function buildActivationChecklist(input: {
 
   return {
     role: "guest",
-    title: t("Режим просмотра", "Read-only access"),
-    subtitle: t("Вы можете смотреть расходы, историю и план ТО этой машины. Добавление и редактирование записей недоступны.", "View expenses, history and service plans for this car. You cannot add or edit records."),
+    title: t("onboarding.readOnlyAccess"),
+    subtitle: t("onboarding.viewExpensesHistoryAndServicePlansForThis"),
     items: [],
     completedCount: 0,
     totalCount: 0,

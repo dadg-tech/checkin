@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { BankBatch, BankCategorizeRequest, BankResult } from "@shared/types";
@@ -27,9 +28,9 @@ interface Props {
 
 function importSummary(batch: BankBatch, skipped = 0) {
   return [
-    batch.imported && `Новые расходы · ${batch.imported}`,
-    batch.linked && `Связано с журналом · ${batch.linked}`,
-    skipped && `Уже учтено · ${skipped}`,
+    batch.imported && t("BankImportSheet.newExpensesImported", { imported: batch.imported }),
+    batch.linked && t("BankImportSheet.linkedToLogLinked", { linked: batch.linked }),
+    skipped && t("BankImportSheet.alreadyRecordedSkipped", { skipped: skipped }),
   ].filter(Boolean).join("  /  ");
 }
 
@@ -40,25 +41,36 @@ function UndoImport({ batch, onUndo, skipped }: { batch: BankBatch; onUndo: () =
   return (
     <div className="bank-card">
       <strong>{batch.reconciledMonth
-        ? `${formatMonthRu(batch.reconciledMonth)} · Сверено по выписке от ${date}`
-        : `Загрузка от ${date}`}</strong>
+        ? t("BankImportSheet.formatmonthruReconciledWithStatementDatedDate", { formatMonthRu: formatMonthRu(batch.reconciledMonth), date: date })
+        : t("BankImportSheet.importedOnDate", { date: date })}</strong>
       {!markOnly && <p role="status">{importSummary(batch, skipped)}</p>}
       {confirm ? <>
-        {markOnly ? <p>Снять отметку о сверке? Все записи останутся в журнале.</p> : (
-          <p>Отменить загрузку{batch.reconciledMonth && " и снять отметку о сверке"}? Новые расходы и привязки удалятся. Старые записи останутся в журнале.</p>
+        {markOnly ? <p>{t("BankImportSheet.markAsUnreconciledAllEntriesWillRemainIn")}</p> : (
+          <p>{t("BankImportSheet.undoImport")}{batch.reconciledMonth && t("BankImportSheet.andMarkAsUnreconciled")}{t("BankImportSheet.thisRemovesNewExpensesAndLinksExistingEntries")}</p>
         )}
         <div className="bank-actions">
-          <button className="sheet-nav-btn" onClick={() => setConfirm(false)}>Оставить</button>
-          <button className="sheet-nav-btn bank-danger" onClick={onUndo}>{markOnly ? "Снять отметку" : "Отменить загрузку"}</button>
+          <button className="sheet-nav-btn" onClick={() => setConfirm(false)}>{t("BankImportSheet.keep")}</button>
+          <button className="sheet-nav-btn bank-danger" onClick={onUndo}>{markOnly ? t("BankImportSheet.removeMark") : t("BankImportSheet.undoImport")}</button>
         </div>
       </> : <button className="sheet-nav-btn" onClick={() => setConfirm(true)}>
-        {markOnly ? "Отменить сверку" : "Отменить последнюю загрузку"}
+        {markOnly ? t("BankImportSheet.undoReconciliation") : t("BankImportSheet.undoLastImport")}
       </button>}
     </div>
   );
 }
 
-export default function BankImportSheet({ carName, initialMonth, tgReadyTick, onImported, onClose }: Props) {
+export default function BankImportSheet(props: Props) {
+  const { currency } = useCarScope();
+  if (currency === "RUB") return <RubleBankImportSheet {...props} />;
+  return (
+    <DraggableSheet open onClose={props.onClose} title={t("BankImportSheet.bankStatement")}
+      leftAction={<button className="sheet-nav-btn left" onClick={props.onClose}>{t("BankImportSheet.close")}</button>}>
+      <p role="status">{t("BankImportSheet.bankStatementsAndNotificationsCanOnlyBeImported")}</p>
+    </DraggableSheet>
+  );
+}
+
+function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, onClose }: Props) {
   const { api } = useCarScope();
   const history = useBankHistoryQuery();
   const aiStatus = useAssistantStatusQuery(true);
@@ -84,7 +96,7 @@ export default function BankImportSheet({ carName, initialMonth, tgReadyTick, on
   const rows = review?.rows.filter((r) => r.candidate.row.date.startsWith(month)) ?? [];
   const unknownMerchants = rows.filter(({ candidate, category, merchant, index }) =>
     (candidate.state === "other" || candidate.state === "review") && !candidate.existing &&
-    !candidate.category && !category && merchant && merchant !== "Без названия" && !categorized.has(index));
+    !candidate.category && !category && merchant && merchant !== t("BankImportSheet.untitled") && !categorized.has(index));
   const selection = review ? summarizeSelection(review.bank, rows) : { items: [], amount: 0, linked: 0, error: "" };
   const reconciliation = review && !selection.error ? reconciliationForMonth(review, month, selection.items) : undefined;
   const reconcile = confirmed && !!reconciliation;
@@ -128,7 +140,7 @@ export default function BankImportSheet({ carName, initialMonth, tgReadyTick, on
     } catch (err) {
       if (signal.aborted) return;
       setError(local && err instanceof Error && /[А-Яа-я]/u.test(err.message)
-        ? err.message : local ? "Не удалось открыть файл. Проверьте формат выписки." : getErrorMessage(err));
+        ? err.message : local ? t("BankImportSheet.couldNotOpenTheFileCheckTheStatement") : getErrorMessage(err));
     } finally {
       if (!signal.aborted) setLoading(false);
     }
@@ -153,15 +165,15 @@ export default function BankImportSheet({ carName, initialMonth, tgReadyTick, on
                 ...row.candidate,
                 state: "review",
                 reason: row.candidate.reason
-                  ? `${row.candidate.reason} Категория предложена ИИ.`
-                  : "Категория предложена ИИ. Проверьте перед сохранением.",
+                  ? t("BankImportSheet.reasonAISuggestedThisCategory", { reason: row.candidate.reason })
+                  : t("BankImportSheet.aiSuggestedThisCategoryCheckItBeforeSaving"),
               },
             } : row;
           }),
         });
         setCategorized((current) => new Set([...current, ...items.map((item) => item.index)]));
         setConfirmed(false);
-        setCategoryNotice(categories.size ? `Предложено категорий · ${categories.size}` : "ИИ не распознал автомобильные покупки в этой группе.");
+        setCategoryNotice(categories.size ? t("BankImportSheet.categoriesSuggestedSize", { size: categories.size }) : t("BankImportSheet.aiFoundNoVehiclePurchasesInThisGroup"));
       },
       onError: (err) => setError(getErrorMessage(err)),
     });
@@ -189,57 +201,57 @@ export default function BankImportSheet({ carName, initialMonth, tgReadyTick, on
   }
 
   const done = result || undo.isSuccess;
-  const saveLabel = retry ? "Повторить сохранение"
-    : selection.amount > 0 ? "Добавить " + formatKopecks(selection.amount)
-    : selection.linked ? "Связать с журналом"
-    : reconcile ? "Сверить месяц" : "Выберите покупки";
+  const saveLabel = retry ? t("BankImportSheet.retrySaving")
+    : selection.amount > 0 ? t("BankImportSheet.add") + formatKopecks(selection.amount)
+    : selection.linked ? t("BankImportSheet.linkToLog")
+    : reconcile ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.selectPurchases");
 
   return (
     <DraggableSheet open formLayout focusOnOpen dismissDisabled={busy} onClose={back}
-      title={review ? "Сверка" : done ? "Готово" : initialMonth ? "Сверить месяц" : "Выписка из банка"}
-      leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={back}>{review ? "Назад" : "Закрыть"}</button>}
+      title={review ? t("BankImportSheet.reconciliation") : done ? t("BankImportSheet.done") : initialMonth ? t("BankImportSheet.reconcileMonth") : t("BankImportSheet.bankStatement")}
+      leftAction={<button className="sheet-nav-btn left" disabled={busy} onClick={back}>{review ? t("BankImportSheet.back") : t("BankImportSheet.close")}</button>}
       bottomAction={<>
         {(error || selection.error) && <div role="alert" className="sheet-error-box">{error || selection.error}</div>}
-        {loading ? <div role="status">Читаем операции и сверяем с журналом…</div>
-          : done ? <button className="sheet-primary-btn" disabled={busy} onClick={onClose}>К расходам</button>
+        {loading ? <div role="status">{t("BankImportSheet.readingTransactionsAndCheckingYourLog")}</div>
+          : done ? <button className="sheet-primary-btn" disabled={busy} onClick={onClose}>{t("BankImportSheet.backToExpenses")}</button>
           : review ? <>
             {selection.items.length > 0 && <small className="bank-tally" aria-live="polite">
-              {selection.items.length > selection.linked && `Новые расходы · ${selection.items.length - selection.linked}`}
-              {selection.linked > 0 && ` Связать с журналом · ${selection.linked}`}
+              {selection.items.length > selection.linked && t("BankImportSheet.newExpensesValue", { value: selection.items.length - selection.linked })}
+              {selection.linked > 0 && t("BankImportSheet.linkToLogLinked", { linked: selection.linked })}
             </small>}
             <button className="sheet-primary-btn" disabled={busy || !!selection.error || (!selection.items.length && !reconcile)} onClick={commit}>
-              {save.isPending ? "Сохраняем…" : saveLabel}
+              {save.isPending ? t("BankImportSheet.saving") : saveLabel}
             </button>
-          </> : <button className="sheet-primary-btn" disabled={busy} onClick={() => picker.current?.click()}>Выбрать выписку</button>}
+          </> : <button className="sheet-primary-btn" disabled={busy} onClick={() => picker.current?.click()}>{t("BankImportSheet.chooseStatement")}</button>}
       </>}>
       <fieldset className="bank-form" disabled={busy || loading || !!retry} key={review ? "review" : done ? "done" : "start"}>
         <strong className="bank-car">{carName}{initialMonth && !review && !done && " · " + formatMonthRu(initialMonth)}</strong>
         {undo.isSuccess ? <p role="status">{undo.variables.imported || undo.variables.linked
-          ? "Загрузка отменена. Журнал обновлён." : "Отметка о сверке снята. Записи не изменились."}</p>
-          : result ? (batch ? null : <p role="status">Все выбранные операции уже есть в журнале.</p>)
+          ? t("BankImportSheet.importUndoneYourLogHasBeenUpdated") : t("BankImportSheet.monthMarkedAsUnreconciledEntriesUnchanged")}</p>
+          : result ? (batch ? null : <p role="status">{t("BankImportSheet.allSelectedTransactionsAreAlreadyInYourLog")}</p>)
           : review ? (
             <>
               <div className="bank-period">
                 <strong>{bankNames[review.bank]}</strong>
                 {review.months.length > 1 ? (
-                  <select aria-label="Период импорта" value={month} onChange={(e) => {
+                  <select aria-label={t("BankImportSheet.importPeriod")} value={month} onChange={(e) => {
                     setMonth(e.target.value);
                     setConfirmed(false);
                     setError("");
                   }}>
-                    <option value="">Весь период</option>
+                    <option value="">{t("BankImportSheet.allDates")}</option>
                     {review.months.map((m) => <option key={m} value={m}>{formatMonthRu(m)}</option>)}
                   </select>
                 ) : <span>{formatMonthRu(review.months[0]!)}</span>}
               </div>
-              <small>В гараж попадут только отмеченные покупки за выбранный период.
-                {review.skipped > 0 && " Пропущено строк в файле · " + review.skipped + "."}</small>
+              <small>{t("BankImportSheet.onlySelectedPurchasesWithinThisPeriodWillBe")}
+                {review.skipped > 0 && t("BankImportSheet.skippedRows") + review.skipped + "."}</small>
               {review.warnings.map((warning) => <small key={warning}>{warning}</small>)}
               {aiStatus.data?.ownerDraftsAvailable && (unknownMerchants.length > 0 || categorize.isPending) && (
                 <div className="bank-card">
-                  <small>Отправим ИИ названия продавцов и суммы до 40 покупок. Проверьте предложенные категории перед сохранением.</small>
+                  <small>{t("BankImportSheet.merchantNamesAndAmountsForUpTo40")}</small>
                   <button type="button" className="sheet-nav-btn" onClick={suggestCategories}>
-                    {categorize.isPending ? "Разбираем покупки…" : "Разобрать неизвестные через ИИ"}
+                    {categorize.isPending ? t("BankImportSheet.checkingPurchases") : t("BankImportSheet.categorizeUnknownPurchasesWithAI")}
                   </button>
                 </div>
               )}
@@ -256,30 +268,30 @@ export default function BankImportSheet({ carName, initialMonth, tgReadyTick, on
               {reconciliation && (
                 <label className="bank-remember bank-reconcile">
                   <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-                  <span>Отметить месяц сверенным
-                    <small>Все расходы на машину за {formatMonthRu(month).toLowerCase()} учтены.</small>
+                  <span>{t("BankImportSheet.markMonthAsReconciled")}
+                    <small>{t("BankImportSheet.allVehicleExpensesFor")} {formatMonthRu(month).toLowerCase()} {t("BankImportSheet.areRecorded")}</small>
                   </span>
                 </label>
               )}
-              {!month && <small>Для отметки о сверке выберите один месяц.</small>}
+              {!month && <small>{t("BankImportSheet.selectASingleMonthToMarkItAs")}</small>}
             </>
           ) : (
             <>
-              <input ref={picker} type="file" hidden aria-label="Выписка банка" accept=".csv,.pdf,.xlsx"
+              <input ref={picker} type="file" hidden aria-label={t("BankImportSheet.bankStatement2")} accept=".csv,.pdf,.xlsx"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (file) void preview(() => readBankFile(file));
                 }} />
               <div className="bank-card bank-formats">
-                <div><strong>Сбер</strong><small>Выписка по счёту дебетовой карты</small><b>PDF</b></div>
-                <div><strong>Т-Банк, Альфа-Банк, ВТБ, Райффайзен</strong><small>История операций</small><b>Таблица</b></div>
-                <div><strong>Озон Банк</strong><small>Справка о движении средств</small><b>PDF</b></div>
-                <div><strong>Яндекс Пэй</strong><small>Выписка по договору</small><b>PDF</b></div>
+                <div><strong>{t("BankImportSheet.sber")}</strong><small>{t("BankImportSheet.debitCardAccountStatement")}</small><b>PDF</b></div>
+                <div><strong>{t("BankImportSheet.tBankAlfaBankVTBRaiffeisen")}</strong><small>{t("BankImportSheet.transactionHistory")}</small><b>{t("BankImportSheet.spreadsheet")}</b></div>
+                <div><strong>{t("BankImportSheet.ozonBank")}</strong><small>{t("BankImportSheet.cashFlowStatement")}</small><b>PDF</b></div>
+                <div><strong>{t("BankImportSheet.yandexPay")}</strong><small>{t("BankImportSheet.contractStatement")}</small><b>PDF</b></div>
               </div>
-              <small>Скачайте выписку в PDF или таблице за весь месяц — Чек-ин сам определит банк и формат. Подойдёт файл до 10 МБ с текстом, без пароля.</small>
+              <small>{t("BankImportSheet.downloadAFullMonthSStatementAsA")}</small>
               {!initialMonth && <div className="bank-card bank-notice-input">
-                <label htmlFor="bank-notice">Уведомление о покупке</label>
+                <label htmlFor="bank-notice">{t("BankImportSheet.purchaseNotification")}</label>
                 <textarea id="bank-notice" ref={noticeInput} rows={3} maxLength={1024} autoComplete="off" spellCheck={false} />
                 <button type="button" className="sheet-nav-btn" onClick={() => {
                   const input = noticeInput.current;
@@ -287,10 +299,9 @@ export default function BankImportSheet({ carName, initialMonth, tgReadyTick, on
                   const raw = input.value;
                   input.value = "";
                   void preview(() => parseBankNotice(raw));
-                }}>Разобрать уведомление</button>
+                }}>{t("BankImportSheet.readNotification")}</button>
               </div>}
-              <div className="bank-privacy">Файл останется на устройстве.
-                Перед сохранением вы увидите покупки и сможете сверить их с журналом.</div>
+              <div className="bank-privacy">{t("BankImportSheet.theFileStaysOnThisDeviceReviewPurchases")}</div>
             </>
           )}
         {!review && !undo.isSuccess && batch && (

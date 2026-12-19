@@ -100,6 +100,7 @@ func (a *adapter) prepareCover(ctx context.Context, _ *mcp.CallToolRequest, in c
 }
 
 type addCarInput struct {
+	Currency       string  `json:"currency,omitempty" jsonschema:"Ledger currency code confirmed by the owner, such as EUR. Defaults to RUB. The ledger currency cannot be changed after setup."`
 	IdempotencyKey string  `json:"idempotencyKey" jsonschema:"Required non-blank client key (up to 128 characters) to safely deduplicate retries. Use a new key for each distinct car."`
 	Name           string  `json:"name" jsonschema:"Make and model or display name, 1 to 80 characters."`
 	Spec           *string `json:"spec,omitempty" jsonschema:"Optional version, year and trim, up to 80 characters."`
@@ -127,6 +128,7 @@ type initializeCalendar struct {
 }
 
 type initializeGarageInput struct {
+	Currency    string                 `json:"currency,omitempty" jsonschema:"Ledger currency code confirmed by the owner, such as EUR. Defaults to RUB. The ledger currency cannot be changed after setup."`
 	CarID       domain.CarID           `json:"carId" jsonschema:"Explicit ID of the owned pending car returned by list_cars with onboardingPending=true."`
 	Name        string                 `json:"name" jsonschema:"Make and model or display name, 1 to 80 characters."`
 	Spec        *string                `json:"spec,omitempty" jsonschema:"Optional version, year and trim, up to 80 characters."`
@@ -174,6 +176,7 @@ func (a *adapter) initializeGarage(ctx context.Context, _ *mcp.CallToolRequest, 
 	}
 	input := domain.OnboardingInput{
 		CarSetup: domain.CarSetup{
+			Currency:        in.Currency,
 			CarProfileInput: domain.CarProfileInput{Name: in.Name, Spec: in.Spec},
 			VIN:             in.VIN,
 		},
@@ -225,6 +228,7 @@ func (a *adapter) addCar(ctx context.Context, _ *mcp.CallToolRequest, in addCarI
 		return nil, writeReceipt{}, errors.New("passport consent required")
 	}
 	input := domain.CarSetup{
+		Currency:        in.Currency,
 		CarProfileInput: domain.CarProfileInput{Name: in.Name, Spec: in.Spec},
 		VIN:             in.VIN,
 	}

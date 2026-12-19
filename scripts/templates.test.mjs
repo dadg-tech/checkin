@@ -1,0 +1,78 @@
+import { strict as assert } from "node:assert";
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const cwd = fileURLToPath(new URL("../ops/templates/", import.meta.url));
+const values = {
+  CHECKIN_VERSION: "1.2.3",
+  LOCAL_LOGIN_KEY: randomBytes(32).toString("hex"),
+  CHECKIN_DOMAIN: "garage.example.org",
+  CHECKIN_STATE: "/var/lib/checkin-template-test",
+};
+
+function config(name, missing = "") {
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, COMPOSE_ANSI: "never", ...values };
+  if (missing) delete env[missing];
+  const result = spawnSync("docker", [
+    "compose", "--env-file", "/dev/null", "-f", name + ".yaml", "config", "--format", "json",
+  ], {
+    cwd, encoding: "utf8", env,
+  });
+  assert.ifError(result.error);
+  if (missing) {
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, new RegExp(missing));
+    return;
+  }
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+for (const name of ["nas", "https"]) {
+  test(`${name} template requires a personal key, a pinned version and deployment settings`, () => {
+    const { services: { app } } = config(name);
+    assert.equal(app.image, "ghcr.io/dadg-tech/checkin:1.2.3");
+    assert.equal(app.user, "10001:10001");
+    assert.deepEqual(app.cap_drop, ["ALL"]);
+    assert.ok(app.environment.LOCAL_LOGIN_KEY === values.LOCAL_LOGIN_KEY);
+    assert.equal(app.environment.COOKIE_SECURE, "1");
+    assert.equal(app.environment.DEV_ALLOW_BYPASS, "0");
+    assert.equal(app.environment.DATA_DIR, "/state/garage");
+    assert.equal(app.volumes[0].target, "/state");
+    assert.equal(app.healthcheck.test.at(-1), "http://127.0.0.1:8080/api/v1/health");
+    for (const field of ["LOCAL_LOGIN_KEY", "CHECKIN_VERSION", name === "nas" ? "CHECKIN_STATE" : "CHECKIN_DOMAIN"]) {
+      config(name, field);
+    }
+  });
+}
+
+test("NAS keeps state on a pre-existing local disk and listens only on loopback", () => {
+  const { services: { app } } = config("nas");
+  assert.equal(app.ports.length, 1);
+  assert.equal(app.ports[0].host_ip, "127.0.0.1");
+  assert.equal(app.ports[0].published, "8080");
+  assert.equal(app.volumes[0].type, "bind");
+  assert.equal(app.volumes[0].source, values.CHECKIN_STATE);
+  assert.ok(!app.volumes[0].bind?.create_host_path);
+});
+
+test("only Caddy publishes ports and it never receives the sign-in key", () => {
+  const { services: { app, caddy }, volumes } = config("https");
+  assert.equal(app.ports, undefined);
+  assert.equal(app.network_mode, "service:caddy");
+  assert.equal(app.environment.ADDR, "127.0.0.1:8080");
+  assert.equal(app.environment.APP_PUBLIC_URL, "https://" + values.CHECKIN_DOMAIN);
+  assert.equal(app.volumes[0].source, "garage");
+  assert.ok(volumes.garage && volumes.certificates);
+  assert.deepEqual(caddy.environment, { CHECKIN_DOMAIN: values.CHECKIN_DOMAIN });
+  assert.deepEqual(caddy.ports.map(p => p.published + "/" + p.protocol).sort(), ["443/tcp", "443/udp", "80/tcp"]);
+  const file = caddy.volumes.find(v => v.target === "/etc/caddy/Caddyfile");
+  assert.ok(file.read_only);
+  const proxy = readFileSync(file.source, "utf8");
+  assert.match(proxy, /reverse_proxy 127\.0\.0\.1:8080/);
+  assert.match(proxy, /respond @internal 404/);
+  assert.ok(readFileSync(new URL("../ops/selfhost/compose.yaml", import.meta.url), "utf8").includes("image: " + caddy.image));
+});

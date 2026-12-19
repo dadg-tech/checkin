@@ -1,3 +1,5 @@
+import { ledgerLabel } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
@@ -43,47 +45,47 @@ export function SupplySheet({ idempotencyKey, onClose, onSaved }: SupplySheetPro
     if (busy) return;
     create.mutate({ body, idempotencyKey }, {
       onSuccess: () => onSaved(body.amountKopecks
-        ? `Расходник добавлен · ${formatKopecks(body.amountKopecks)} в расходах`
-        : "Расходник добавлен"),
+        ? t("SupplySheet.supplyAddedFormatKopecksRecordedInExpenses", { formatKopecks: formatKopecks(body.amountKopecks) })
+        : t("SupplySheet.supplyAdded")),
     });
   }
 
   return (
     <MaintenanceFormSheet
-      title="Новый расходник"
+      title={t("SupplySheet.newSupply")}
       busy={busy}
       error={create.error}
-      saveLabel={retry ? "Повторить" : "Сохранить"}
+      saveLabel={retry ? t("SupplySheet.retry") : t("SupplySheet.save")}
       onClose={onClose}
       onSubmit={retry ? (event) => { event.preventDefault(); save(retry); } : handleSubmit(save)}
     >
-      {retry ? <p className="maintenance-note">Повторите отправку, чтобы проверить, сохранилась ли покупка.</p> : null}
+      {retry ? <p className="maintenance-note">{t("SupplySheet.submitAgainToCheckWhetherThePurchaseWas")}</p> : null}
       <fieldset className="form-group maintenance-fields" disabled={busy || retry !== null}>
-        <MaintenanceInput label="Название" placeholder="Например, масло 5W-30" maxLength={120}
+        <MaintenanceInput label={t("SupplySheet.name")} placeholder={t("SupplySheet.eG5W30Oil")} maxLength={120}
           registration={register("name")} error={errors.name?.message} />
         <div className="supply-amount-fields">
-          <MaintenanceField label="Единица" error={errors.unit?.message}>
+          <MaintenanceField label={t("SupplySheet.unit")} error={errors.unit?.message}>
             {(attributes) => (
               <select {...attributes} {...register("unit")}>
-                <option value="pcs">Штуки</option>
-                <option value="ml">Литры</option>
+                <option value="pcs">{t("SupplySheet.pieces")}</option>
+                <option value="ml">{t("SupplySheet.liters")}</option>
               </select>
             )}
           </MaintenanceField>
-          <MaintenanceInput label={liters ? "Количество, л" : "Количество, шт."} inputMode={liters ? "decimal" : "numeric"}
+          <MaintenanceInput label={liters ? t("SupplySheet.quantityL") : t("SupplySheet.quantityPcs")} inputMode={liters ? "decimal" : "numeric"}
             registration={register("quantity")} error={errors.quantity?.message} />
         </div>
-        <MaintenanceField label="Место хранения" error={errors.location?.message}>
+        <MaintenanceField label={t("SupplySheet.storageLocation")} error={errors.location?.message}>
           {(attributes) => (
             <select {...attributes} {...register("location")}>
               {Object.entries(SUPPLY_LOCATIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           )}
         </MaintenanceField>
-        <MaintenanceInput label="Дата покупки" type="date" registration={register("purchaseDate")} error={errors.purchaseDate?.message} />
-        <MaintenanceInput label="Сумма покупки, ₽" inputMode="decimal" placeholder="Необязательно"
+        <MaintenanceInput label={t("SupplySheet.purchaseDate")} type="date" registration={register("purchaseDate")} error={errors.purchaseDate?.message} />
+        <MaintenanceInput label={ledgerLabel(t("SupplySheet.purchaseAmount"))} inputMode="decimal" placeholder={t("SupplySheet.optional")}
           registration={register("costRubles")} error={errors.costRubles?.message} />
-        <p className="maintenance-note">Сумма за всю партию попадёт в расходы. Если покупка уже учтена, оставьте поле пустым.</p>
+        <p className="maintenance-note">{t("SupplySheet.theTotalBatchCostWillBeRecordedAs")}</p>
       </fieldset>
     </MaintenanceFormSheet>
   );

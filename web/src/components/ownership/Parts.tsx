@@ -1,3 +1,6 @@
+import { displayCarName } from "../../lib/car-name.ts";
+import { ledgerLabel } from "../../lib/money.ts";
+import { t } from '../../lib/i18n.ts';
 import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
@@ -33,17 +36,17 @@ function PositionFields({ position, onChange, busy }: {
   position: PartPosition; onChange: (value: PartPosition) => void; busy?: boolean;
 }) {
   return <>
-    <label>Узел
+    <label>{t("Parts.system")}
       <select value={position.zone} disabled={busy} onChange={event => onChange({ ...position, zone: event.target.value as ServiceZone })}>
         {zoneIds.map(z => <option key={z} value={z}>{zoneNames[z]}</option>)}
       </select>
     </label>
-    <label>Деталь и положение
-      <input required pattern=".*\S.*" disabled={busy} maxLength={120} value={position.name} placeholder="Например, суппорт"
+    <label>{t("Parts.partAndPosition")}
+      <input required pattern=".*\S.*" disabled={busy} maxLength={120} value={position.name} placeholder={t("Parts.forExampleCaliper")}
         onChange={event => onChange({ ...position, name: event.target.value })} />
     </label>
     <PartPositionFields value={position} onChange={patch => onChange({ ...position, ...patch })} disabled={busy} />
-    <p className="own-note">Для истории замен используйте одно название, узел, ось и сторону. Если ось или сторона не важны, оставьте их пустыми.</p>
+    <p className="own-note">{t("Parts.useTheSameNameSystemAxleAndSide")}</p>
   </>;
 }
 
@@ -53,9 +56,9 @@ function NewPosition({ zone, onSelect }: { zone: ServiceZone; onSelect: (positio
     event.preventDefault();
     if (position.name.trim()) onSelect(positionOf(position));
   }}>
-    <h3>Подбор для новой позиции</h3>
+    <h3>{t("Parts.findPartsForANewPosition")}</h3>
     <PositionFields position={position} onChange={setPosition} />
-    <button type="submit" className="own-primary">Подобрать деталь</button>
+    <button type="submit" className="own-primary">{t("Parts.findAPart")}</button>
   </form>;
 }
 
@@ -101,53 +104,53 @@ function PartEditor({ editor, logs, onClose, onDone, onVisit }: {
       if (busy || confirm || !name.trim() || !work || invalidPrice || !sku.trim()) return;
       const part = { ...positionOf(position), manufacturer: manufacturer.trim(), sku: sku.trim(), amountKopecks, purchaseUrl: url.trim() };
       if (newWork) {
-        onVisit({ title: ("Установка " + part.name).slice(0, 120), zones: [zone], parts: [part] });
+        onVisit({ title: (t("Parts.install") + part.name).slice(0, 120), zones: [zone], parts: [part] });
       } else update.mutate({ ...part, serviceLogId: Number(work) });
     }}>
-      <h3>{editing ? "Изменить деталь" : candidate ? "Установка из плана" : repeat ? "Следующая замена" : "Добавить деталь"}</h3>
+      <h3>{editing ? t("Parts.editPart") : candidate ? t("Parts.installationFromPlan") : repeat ? t("Parts.nextReplacement") : t("Parts.addPart")}</h3>
       <PositionFields position={position} onChange={setPosition} busy={busy} />
-      <label>Выполненная работа
+      <label>{t("Parts.completedJob")}
         <select required disabled={busy} value={work} onChange={(e) => setWork(e.target.value)}>
-          <option value="">Выберите работу</option>
-          {!editing && <option value="new">+ Добавить к визиту на СТО</option>}
+          <option value="">{t("Parts.chooseAJob")}</option>
+          {!editing && <option value="new">{t("Parts.addToAWorkshopVisit")}</option>}
           {logs.map(log => <option key={log.id} value={log.id}>
             {formatDateRu(log.doneDate, 0)} · {log.title}{log.odometerKm !== null ? " · " + formatOdometerKm(log.odometerKm) : ""}
           </option>)}
         </select>
       </label>
       {selectedWork && <p className="own-note">{selectedWork.title} · {formatDateRu(selectedWork.doneDate, 0)} · {
-        selectedWork.odometerKm === null ? "Пробег не указан" : formatOdometerKm(selectedWork.odometerKm)
+        selectedWork.odometerKm === null ? t("Parts.mileageUnknown") : formatOdometerKm(selectedWork.odometerKm)
       }</p>}
-      <label>Производитель
-        <input disabled={busy} maxLength={80} value={manufacturer} placeholder="Необязательно" onChange={event => {
+      <label>{t("Parts.manufacturer")}
+        <input disabled={busy} maxLength={80} value={manufacturer} placeholder={t("Parts.optional")} onChange={event => {
           if (!editing && url === source?.purchaseUrl && event.target.value !== source.manufacturer) setUrl("");
           setManufacturer(event.target.value);
         }} />
       </label>
-      <label>Артикул
-        <input required pattern=".*\S.*" disabled={busy} maxLength={80} value={sku} placeholder="Код детали" onChange={(e) => {
+      <label>{t("Parts.partNumber")}
+        <input required pattern=".*\S.*" disabled={busy} maxLength={80} value={sku} placeholder={t("Parts.partCode")} onChange={(e) => {
           if (!editing && url === source?.purchaseUrl && e.target.value !== source.sku) setUrl("");
           setSku(e.target.value);
         }} />
       </label>
-      <label>Цена детали, ₽
-        <input disabled={busy} inputMode="decimal" value={price} placeholder="Необязательно" onChange={(e) => setPrice(e.target.value)} />
+      <label>{ledgerLabel(t("Parts.partPrice"))}
+        <input disabled={busy} inputMode="decimal" value={price} placeholder={t("Parts.optional")} onChange={(e) => setPrice(e.target.value)} />
       </label>
-      {invalidPrice && <p className="own-error">Укажите сумму больше нуля с точностью до копеек.</p>}
-      <p className="own-note">{newWork ? "Выберите платёж за визит. Деталь сохранится вместе с работой." : "Цена сохраняется для сравнения. Новый расход не создаётся."}</p>
-      <label>Ссылка на товар
+      {invalidPrice && <p className="own-error">{t("Parts.enterAnAmountGreaterThanZeroWithUp")}</p>}
+      <p className="own-note">{newWork ? t("Parts.chooseAPaymentForTheVisitThePart") : t("Parts.thePriceIsSavedForComparisonWithoutCreating")}</p>
+      <label>{t("Parts.productLink")}
         <input type="url" disabled={busy} maxLength={2048} value={url} placeholder="https://" onChange={(e) => setUrl(e.target.value)} />
       </label>
       {update.isError && <p className="own-error" role="alert">{getErrorMessage(update.error)}</p>}
-      {confirm && <p>Удалить эту установку? Работа, расходы и документы сохранятся.</p>}
+      {confirm && <p>{t("Parts.deleteThisInstallationTheJobExpensesAndDocuments")}</p>}
       <div className="own-actions">
         {confirm ? (
-          <button type="button" className="own-danger" disabled={busy} onClick={() => update.mutate(null)}>Да, удалить</button>
+          <button type="button" className="own-danger" disabled={busy} onClick={() => update.mutate(null)}>{t("Parts.yesDelete")}</button>
         ) : (
-          <button type="submit" className="own-primary" disabled={busy}>{newWork ? "Перейти к визиту" : "Сохранить деталь"}</button>
+          <button type="submit" className="own-primary" disabled={busy}>{newWork ? t("Parts.continueToVisit") : t("Parts.savePart")}</button>
         )}
-        <button type="button" disabled={busy} onClick={() => confirm ? setConfirm(false) : onClose()}>Отмена</button>
-        {editing && !confirm && <button type="button" disabled={busy} className="own-danger" onClick={() => setConfirm(true)}>Удалить установку</button>}
+        <button type="button" disabled={busy} onClick={() => confirm ? setConfirm(false) : onClose()}>{t("Parts.cancel")}</button>
+        {editing && !confirm && <button type="button" disabled={busy} className="own-danger" onClick={() => setConfirm(true)}>{t("Parts.deleteInstallation")}</button>}
       </div>
     </form>
   );
@@ -166,23 +169,23 @@ function Installation({ warranties, onEdit, ...summary }: InstallationProps & {
     <div className="own-stack">
       <PartSummary {...summary} />
       {coverage.map(w => <p key={w.id} className="own-note">
-        Гарантия по записи «{w.title}» до {formatDateRu(w.endDate, 0)}{w.endKm !== null && " или " + formatOdometerKm(w.endKm)}{w.expired && " · истекла"}
+        {t("Parts.warrantyFor")}{w.title}{t("Parts.until")} {formatDateRu(w.endDate, 0)}{w.endKm !== null && t("Parts.or") + formatOdometerKm(w.endKm)}{w.expired && t("Parts.expired")}
       </p>)}
       <div className="own-actions">
-        <ShopLink href={part.purchaseUrl}>Купить снова ↗</ShopLink>
+        <ShopLink href={part.purchaseUrl}>{t("Parts.buyAgain")}</ShopLink>
         <AutodocLink sku={part.sku} brand={part.manufacturer} />
         <CopySku sku={part.sku} />
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>Гарантии и файлы</button>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{t("Parts.warrantiesAndFiles")}</button>
         {manageCar && <>
-          <button type="button" onClick={() => onEdit({ zone: part.zone, initial: part })}>Изменить</button>
-          {!previous && <button type="button" onClick={() => onEdit({ zone: part.zone, initial: part, repeat: true })}>Следующая замена</button>}
+          <button type="button" onClick={() => onEdit({ zone: part.zone, initial: part })}>{t("Parts.edit")}</button>
+          {!previous && <button type="button" onClick={() => onEdit({ zone: part.zone, initial: part, repeat: true })}>{t("Parts.nextReplacement")}</button>}
         </>}
       </div>
       {open && <>
         <Warranties source={{ target: { serviceLogId: part.serviceLogId }, title: part.name, date: part.doneDate, km: part.odometerKm }} />
-        <AttachmentSection target={{ serviceLogId: part.serviceLogId }} label="Фото и чеки работы" />
-        {expense !== null && <AttachmentSection target={{ expenseId: expense }} label="Чеки связанного расхода" />}
-        {log?.sharedAttachmentId && <a href={api.attachmentDownloadUrl(log.sharedAttachmentId)} download>Скачать общий чек работ</a>}
+        <AttachmentSection target={{ serviceLogId: part.serviceLogId }} label={t("Parts.jobPhotosAndReceipts")} />
+        {expense !== null && <AttachmentSection target={{ expenseId: expense }} label={t("Parts.receiptsForLinkedExpense")} />}
+        {log?.sharedAttachmentId && <a href={api.attachmentDownloadUrl(log.sharedAttachmentId)} download>{t("Parts.downloadSharedReceipt")}</a>}
       </>}
     </div>
   );
@@ -220,7 +223,7 @@ export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false
       await client.cancelQueries({ queryKey });
       await client.invalidateQueries({ queryKey });
       setView("plan");
-      setNotice("add" in change ? "Деталь в плане покупки" : "Деталь убрана из плана");
+      setNotice("add" in change ? t("Parts.partAddedToPurchasePlan") : t("Parts.partRemovedFromPurchasePlan"));
     },
   });
   useLayoutEffect(() => {
@@ -230,8 +233,8 @@ export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false
   }, [view, editor, updatePlan.isError]);
 
   const query = [parts, map].find(q => q.isError);
-  if (query && !editor) return <p className="own-error" role="alert">{getErrorMessage(query.error)} <button type="button" onClick={() => void query.refetch()}>Повторить</button></p>;
-  if (!parts.data || !map.data) return <p role="status">Загружаем историю замен…</p>;
+  if (query && !editor) return <p className="own-error" role="alert">{getErrorMessage(query.error)} <button type="button" onClick={() => void query.refetch()}>{t("Parts.retry")}</button></p>;
+  if (!parts.data || !map.data) return <p role="status">{t("Parts.loadingReplacementHistory")}</p>;
   const logs = map.data.logs.filter(log => log.kind !== "document");
   const byID = new Map(logs.map(log => [log.id, log]));
   const histories = partHistories(parts.data.items, car.odometerKm, car.odometerUpdatedAt);
@@ -265,26 +268,26 @@ export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false
         setFilter(z);
         setSearch("");
         setAttentionOnly(false);
-        setNotice(id ? "Деталь сохранена" : "Установка удалена");
+        setNotice(id ? t("Parts.partSaved") : t("Parts.installationDeleted"));
       }} /> : <>
-      {typeof view === "string" && <strong>{car.name}</strong>}
+      {typeof view === "string" && <strong>{displayCarName(car.name)}</strong>}
       {view === "history" || view === "plan" ? !familyEditor && (
-        <div className="own-switch" role="group" aria-label="Детали автомобиля">
-          <button type="button" disabled={busy} aria-pressed={view === "history"} onClick={() => navigate("history")}>История</button>
+        <div className="own-switch" role="group" aria-label={t("Parts.carParts")}>
+          <button type="button" disabled={busy} aria-pressed={view === "history"} onClick={() => navigate("history")}>{t("Parts.history")}</button>
           <button type="button" disabled={busy} aria-pressed={view === "plan"} onClick={() => navigate("plan")}>
-            План покупки{saved.length > 0 && " · " + saved.length}
+            {t("Parts.purchasePlan")}{saved.length > 0 && " · " + saved.length}
           </button>
         </div>
       ) : <div className="own-row">
-        <button type="button" disabled={busy} onClick={() => navigate("history")}>‹ К позициям</button>
-        {!familyEditor && <button type="button" disabled={busy} onClick={() => navigate("plan")}>План покупки</button>}
+        <button type="button" disabled={busy} onClick={() => navigate("history")}>{t("Parts.backToPositions")}</button>
+        {!familyEditor && <button type="button" disabled={busy} onClick={() => navigate("plan")}>{t("Parts.purchasePlan")}</button>}
       </div>}
       {notice && <p className="own-note" role="status">{notice}</p>}
-      {!familyEditor && plan.isError && <p className="own-error" role="alert">План недоступен.{" "}
-        <button type="button" onClick={() => void plan.refetch()}>Повторить</button>
+      {!familyEditor && plan.isError && <p className="own-error" role="alert">{t("Parts.purchasePlanUnavailable")}{" "}
+        <button type="button" onClick={() => void plan.refetch()}>{t("Parts.retry")}</button>
       </p>}
       {updatePlan.isError && <p className="own-error" role="alert">{getErrorMessage(updatePlan.error)}</p>}
-      {view === "plan" && !familyEditor && (plan.isPending ? <p role="status">Загружаем план…</p> : plan.data &&
+      {view === "plan" && !familyEditor && (plan.isPending ? <p role="status">{t("Parts.loadingPurchasePlan")}</p> : plan.data &&
         <PartsPlan standalone={standalone} items={saved} busy={busy} onSelect={select} onInstall={candidate => edit({ zone: candidate.zone, candidate })}
           onRemove={manageCar ? remove => updatePlan.mutate({ remove }) : undefined} />)}
       {view === "new" && <NewPosition zone={filter || "engine"} onSelect={select} />}
@@ -293,36 +296,36 @@ export function Parts({ car, zone, onVisit, onOpenServiceLog, standalone = false
         onOpenServiceLog={onOpenServiceLog} busy={busy} saved={saved}
         onSave={manageCar ? add => updatePlan.mutate({ add }) : undefined} />}
       {view === "history" && <>
-        <label>Узел автомобиля
+        <label>{t("Parts.carSystem")}
           <select value={filter} onChange={(e) => setFilter(e.target.value as ServiceZone | "")}>
-            <option value="">Все узлы</option>
+            <option value="">{t("Parts.allSystems")}</option>
             {zoneIds.map(z => <option key={z} value={z}>{zoneNames[z]}</option>)}
           </select>
         </label>
-        {parts.data.items.length > 0 && <input type="search" aria-label="Поиск деталей"
-          placeholder="Название, артикул или марка" value={search} onChange={(e) => setSearch(e.target.value)} />}
+        {parts.data.items.length > 0 && <input type="search" aria-label={t("Parts.searchParts")}
+          placeholder={t("Parts.namePartNumberOrBrand")} value={search} onChange={(e) => setSearch(e.target.value)} />}
         {attentionCount > 0 && <div className="own-switch">
           <button type="button" aria-pressed={attentionActive} onClick={() => setAttentionOnly(!attentionActive)}>
-            Требуют внимания · {attentionCount}
+            {t("Parts.needsAttention")} {attentionCount}
           </button>
         </div>}
         <div className="own-actions">
-          <button type="button" className="own-primary" onClick={() => navigate("new")}>Новая позиция</button>
-          {manageCar && <button type="button" onClick={() => edit({ zone: filter || "engine" })}>Добавить деталь</button>}
+          <button type="button" className="own-primary" onClick={() => navigate("new")}>{t("Parts.newPosition")}</button>
+          {manageCar && <button type="button" onClick={() => edit({ zone: filter || "engine" })}>{t("Parts.addPart")}</button>}
         </div>
-        {warranties.isError && <p className="own-error" role="alert">Гарантии недоступны. <button type="button" onClick={() => void warranties.refetch()}>Повторить</button></p>}
-        {!entries.length && <p className="own-note">{needle || attentionActive ? "Совпадений нет" : "Установок пока нет. Для подбора до покупки откройте новую позицию."}</p>}
+        {warranties.isError && <p className="own-error" role="alert">{t("Parts.warrantiesUnavailable")} <button type="button" onClick={() => void warranties.refetch()}>{t("Parts.retry")}</button></p>}
+        {!entries.length && <p className="own-note">{needle || attentionActive ? t("Parts.noMatches") : t("Parts.noInstallationsYetCreateANewPositionTo")}</p>}
         {entries.map(({ current, distanceKm, previous }) => (
           <article className="own-card own-stack" key={current.id}>
             <header>
               <p className="own-note">{zoneNames[current.zone]}</p>
               <h3>{partPositionLabel(current)}</h3>
             </header>
-            <button type="button" className="own-primary" onClick={() => select(current)}>Подобрать деталь</button>
+            <button type="button" className="own-primary" onClick={() => select(current)}>{t("Parts.findAPart")}</button>
             <Installation {...shared} part={current} log={byID.get(current.serviceLogId)} distanceKm={distanceKm} />
             {previous.length > 0 && (
               <details open={!!needle && !matches(current)}>
-                <summary>Прошлые установки · {previous.length}</summary>
+                <summary>{t("Parts.previousInstallations")} {previous.length}</summary>
                 <div className="own-stack">
                   {previous.map(row => <Installation key={row.part.id} {...shared} {...row} previous log={byID.get(row.part.serviceLogId)} />)}
                 </div>

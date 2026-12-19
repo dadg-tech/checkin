@@ -1,3 +1,4 @@
+import { locale, t } from "./i18n.ts";
 import { z } from "zod";
 import { isValidIsoDate, todayIso } from "./date.ts";
 import { parseRublesToKopecks } from "./money.ts";
@@ -8,8 +9,8 @@ export {
   nextMaintenanceDate,
 } from "./maintenance-format.ts";
 
-const titleSchema = z.string().trim().min(1, "Введите название").max(120, "До 120 символов");
-const dateSchema = z.string().refine(isValidIsoDate, "Укажите корректную дату");
+const titleSchema = z.string().trim().min(1, t("maintenance.enterATitle")).max(120, t("maintenance.upTo120Characters"));
+const dateSchema = z.string().refine(isValidIsoDate, t("maintenance.enterAValidDate"));
 const optionalDate = z.union([z.literal("").transform(() => null), dateSchema]).nullish().transform((value) => value ?? null);
 
 function readInteger(value: number | string | null | undefined): number | null {
@@ -24,7 +25,7 @@ function readInteger(value: number | string | null | undefined): number | null {
 }
 
 function optionalInteger(min: number, max: number) {
-  const message = `Введите целое число от ${min.toLocaleString("ru-RU")} до ${max.toLocaleString("ru-RU")}`;
+  const message = t(`Введите целое число от ${min.toLocaleString("ru-RU")} до ${max.toLocaleString("ru-RU")}`, `Enter a whole number from ${min.toLocaleString(locale)} to ${max.toLocaleString(locale)}`);
   return z.union([z.string(), z.number()]).nullish().transform((input, ctx) => {
     const value = readInteger(input);
     if (value !== null && (!Number.isSafeInteger(value) || value < min || value > max)) {
@@ -50,7 +51,7 @@ const optionalCostRubles = z.string().optional().transform((input, ctx) => {
   }
   const kopecks = parseRublesToKopecks(value);
   if (kopecks === null) {
-    ctx.addIssue({ code: "custom", message: "Укажите сумму в рублях с точностью до копеек" });
+    ctx.addIssue({ code: "custom", message: t("maintenance.enterAnAmountWithUpToTwoDecimal") });
     return z.NEVER;
   }
   return kopecks;
@@ -59,7 +60,7 @@ const optionalCostRubles = z.string().optional().transform((input, ctx) => {
 export const maintenanceItemSchema = z.object({
   kind: z.enum(["service", "document"]),
   title: titleSchema,
-  notes: z.string().max(500, "До 500 символов").default(""),
+  notes: z.string().max(500, t("maintenance.upTo500Characters")).default(""),
   intervalMonths,
   intervalKm,
   dueDate: optionalDate,
@@ -71,7 +72,7 @@ export const maintenanceItemSchema = z.object({
   remindKmBefore: optionalInteger(0, 50_000),
 }).superRefine((value, ctx) => {
   if (value.dueDate === null && value.dueOdometerKm === null && value.intervalMonths === null && value.intervalKm === null) {
-    ctx.addIssue({ code: "custom", path: ["dueDate"], message: "Укажите срок или интервал по дате либо пробегу" });
+    ctx.addIssue({ code: "custom", path: ["dueDate"], message: t("maintenance.setADueDateOdometerThresholdOrInterval") });
   }
 }).transform(({ expectedCostRubles, ...value }) => ({
   ...value,
@@ -87,14 +88,14 @@ export const supplySchema = z.object({
   unit: z.enum(["pcs", "ml"]),
   location: z.enum(["garage", "trunk"]),
   quantity: z.string(),
-  purchaseDate: dateSchema.refine((date) => date <= todayIso(), "Дата покупки не может быть в будущем"),
+  purchaseDate: dateSchema.refine((date) => date <= todayIso(), t("maintenance.purchaseDateCannotBeInTheFuture")),
   costRubles,
 }).transform(({ quantity, costRubles: amountKopecks, ...lot }, ctx) => {
   const count = parseSupplyQuantity(quantity, lot.unit);
   if (count === null) {
     ctx.addIssue({
       code: "custom", path: ["quantity"],
-      message: lot.unit === "ml" ? "Укажите объём от 0,001 до 9 999,999 л" : "Укажите целое число от 1 до 9 999 999",
+      message: lot.unit === "ml" ? t("maintenance.enterAVolumeFrom0001To9") : t("maintenance.enterAWholeNumberFrom1To9"),
     });
     return z.NEVER;
   }
@@ -106,9 +107,9 @@ export const completeWorkSchema = z.object({
   odometerKm: odometer,
   costRubles,
   expenseCategory: z.enum(["fuel", "service", "wash", "parking", "insurance", "tires", "other"], {
-    error: "Выберите категорию",
+    error: t("maintenance.selectACategory"),
   }).optional(),
-  comment: z.string().max(500, "До 500 символов").default(""),
+  comment: z.string().max(500, t("maintenance.upTo500Characters")).default(""),
   nextDueDate: optionalDate,
   nextDueOdometerKm: odometer,
   maintenanceItemId: itemId,
@@ -117,10 +118,10 @@ export const completeWorkSchema = z.object({
   intervalKm,
 }).superRefine((value, ctx) => {
   if (value.createInterval && value.maintenanceItemId !== null) {
-    ctx.addIssue({ code: "custom", path: ["maintenanceItemId"], message: "Выберите существующее дело или задайте новый интервал" });
+    ctx.addIssue({ code: "custom", path: ["maintenanceItemId"], message: t("maintenance.selectAnExistingTaskOrSetANew") });
   }
   if (value.createInterval && value.intervalMonths === null && value.intervalKm === null) {
-    ctx.addIssue({ code: "custom", path: ["intervalMonths"], message: "Укажите интервал по дате или пробегу" });
+    ctx.addIssue({ code: "custom", path: ["intervalMonths"], message: t("maintenance.setATimeOrDistanceInterval") });
   }
 }).transform(({ costRubles: amountKopecks, createInterval, intervalMonths, intervalKm, ...work }) => ({
   ...work,
@@ -136,13 +137,13 @@ export const postponeSchema = z.object({
   postponeKm: optionalInteger(100, 500_000),
 }).superRefine(({ dueDate, postponeDays, dueOdometerKm, postponeKm }, ctx) => {
   if (dueDate === null && postponeDays === null && dueOdometerKm === null && postponeKm === null) {
-    ctx.addIssue({ code: "custom", path: ["dueDate"], message: "Выберите быстрый срок или укажите новый срок" });
+    ctx.addIssue({ code: "custom", path: ["dueDate"], message: t("maintenance.chooseAPresetOrEnterANewDue") });
   }
   if (dueDate !== null && postponeDays !== null) {
-    ctx.addIssue({ code: "custom", path: ["dueDate"], message: "Укажите дату или прибавьте дни" });
+    ctx.addIssue({ code: "custom", path: ["dueDate"], message: t("maintenance.setADateOrAddDays") });
   }
   if (dueOdometerKm !== null && postponeKm !== null) {
-    ctx.addIssue({ code: "custom", path: ["dueOdometerKm"], message: "Укажите пробег или прибавьте километры" });
+    ctx.addIssue({ code: "custom", path: ["dueOdometerKm"], message: t("maintenance.setAnOdometerReadingOrAddDistance") });
   }
 }).transform(({ dueDate, dueOdometerKm, postponeDays, postponeKm }) => ({
   dueDate: dueDate ?? undefined,
@@ -153,9 +154,9 @@ export const postponeSchema = z.object({
 
 export const issueSchema = z.object({
   title: titleSchema,
-  severity: z.enum(["low", "medium", "high"], { error: "Выберите важность" }),
+  severity: z.enum(["low", "medium", "high"], { error: t("maintenance.selectAPriority") }),
   reportedDate: dateSchema,
   reportedOdometerKm: odometer,
   maintenanceItemId: itemId,
-  description: z.string().max(1000, "До 1000 символов").default(""),
+  description: z.string().max(1000, t("maintenance.upTo1000Characters")).default(""),
 });

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CarIssue, CarPassport, CarRecallCheck, CarResponse, RecallCheckListResponse, RecallCheckStatus } from "@shared/types";
 import type { CampaignKind, CampaignMarket, RecallCampaign } from "../../../shared/recalls/schema.ts";
@@ -13,21 +14,21 @@ import { radarMarker, radarQuestion } from "../lib/radar-engine.ts";
 import { hasFreeRecallRepair, loadRecallCatalog, matchRecallCampaigns, recallCatalog, recallCheckId } from "../lib/recalls.ts";
 
 const statuses: Record<RecallCheckStatus, string> = {
-  not_affected: "Не подпадает по VIN",
-  completed: "Выполнено у дилера",
-  planned: "Запланировано",
+  not_affected: t("RecallCampaigns.vinNotAffected"),
+  completed: t("RecallCampaigns.completedAtTheDealer"),
+  planned: t("RecallCampaigns.scheduled"),
 };
 const kinds: Record<CampaignKind, string> = {
-  recall: "Отзыв",
-  tsb: "Сервисный бюллетень (TSB)",
-  service_action: "Сервисная акция",
+  recall: t("RecallCampaigns.recall"),
+  tsb: t("RecallCampaigns.technicalServiceBulletinTSB"),
+  service_action: t("RecallCampaigns.serviceCampaign"),
 };
 const markets: Record<CampaignMarket, string> = {
-  RU: "РФ",
-  CN: "Китай",
-  US: "США",
-  EU: "ЕС",
-  GLOBAL: "Международный",
+  RU: t("RecallCampaigns.russia"),
+  CN: t("RecallCampaigns.china"),
+  US: t("RecallCampaigns.unitedStates"),
+  EU: t("RecallCampaigns.eu"),
+  GLOBAL: t("RecallCampaigns.international"),
 };
 
 export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: {
@@ -76,8 +77,8 @@ export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: 
 
   if (reference.isError && !isOffline) {
     return <div className="maintenance-query-state" role="status">
-      <span>Каталог отзывов и TSB недоступен</span>
-      <button type="button" className="section-action" onClick={() => void reference.refetch()}>Повторить</button>
+      <span>{t("RecallCampaigns.recallAndTSBCatalogUnavailable")}</span>
+      <button type="button" className="section-action" onClick={() => void reference.refetch()}>{t("RecallCampaigns.retry")}</button>
     </div>;
   }
   if (!matches.length) return null;
@@ -122,20 +123,20 @@ export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: 
             <h3 className="maintenance-row-title recall-title">{campaign.title}</h3>
             <span className="maintenance-meta">{campaign.campaignCode} · {campaign.scope}</span>
             {hasFreeRecallRepair(campaign) && (
-              <span className="maintenance-badge" data-level="due_soon">Можно проверить/заменить у дилера бесплатно</span>
+              <span className="maintenance-badge" data-level="due_soon">{t("RecallCampaigns.freeInspectionOrReplacementAtTheDealer")}</span>
             )}
           </div>
         </div>
         <div className="maintenance-actions maintenance-row-actions">
-          <a className="maintenance-action" href={campaign.url} target="_blank" rel="noreferrer">Источник</a>
+          <a className="maintenance-action" href={campaign.url} target="_blank" rel="noreferrer">{t("RecallCampaigns.source")}</a>
           {campaign.vinCheckUrl ? (
-            <a className="maintenance-action" href={campaign.vinCheckUrl} target="_blank" rel="noreferrer">Проверить VIN</a>
+            <a className="maintenance-action" href={campaign.vinCheckUrl} target="_blank" rel="noreferrer">{t("RecallCampaigns.checkVIN")}</a>
           ) : (
-            <span className="maintenance-meta">Передайте VIN и номер кампании дилеру. {campaign.check}</span>
+            <span className="maintenance-meta">{t("RecallCampaigns.giveTheDealerYourVINAndTheCampaign")} {campaign.check}</span>
           )}
-          {added ? <span className="maintenance-meta">Добавлено в вопросы СТО</span> : (
+          {added ? <span className="maintenance-meta">{t("RecallCampaigns.addedToWorkshopQuestions")}</span> : (
             <button type="button" className="maintenance-action" disabled={readOnly || createQuestion.isPending}
-              onClick={() => void addQuestion(campaign)}>Добавить в вопросы СТО</button>
+              onClick={() => void addQuestion(campaign)}>{t("RecallCampaigns.addToWorkshopQuestions")}</button>
           )}
           <RecallStatus
             title={campaign.title}
@@ -152,23 +153,23 @@ export function RecallCampaigns({ car, passport, issues, isOffline, onNotify }: 
   return (
     <section className="section-block" aria-labelledby="recall-campaigns-heading">
       <div className="section-head">
-        <h2 className="section-title" id="recall-campaigns-heading">Отзывы и TSB</h2>
+        <h2 className="section-title" id="recall-campaigns-heading">{t("RecallCampaigns.recallsAndTSBs")}</h2>
         {vin && <button type="button" className="maintenance-action" onClick={async () => {
-          onNotify(await writeClipboard(vin) ? "VIN скопирован" : "Не удалось скопировать VIN");
-        }}>Скопировать VIN</button>}
+          onNotify(await writeClipboard(vin) ? t("RecallCampaigns.vinCopied") : t("RecallCampaigns.couldNotCopyVIN"));
+        }}>{t("RecallCampaigns.copyVIN")}</button>}
       </div>
       <div className="ios-group">
-        <p className="maintenance-empty">Список по модели и году — точное попадание подтверждается по VIN у дилера.</p>
+        <p className="maintenance-empty">{t("RecallCampaigns.campaignsAreListedByModelAndYearAsk")}</p>
         {checks.isError && (
           <div className="maintenance-query-state" role="status">
-            <span>Не удалось загрузить статусы проверок</span>
-            {!isOffline && <button type="button" className="section-action" onClick={() => void checks.refetch()}>Повторить</button>}
+            <span>{t("RecallCampaigns.couldNotLoadCheckStatuses")}</span>
+            {!isOffline && <button type="button" className="section-action" onClick={() => void checks.refetch()}>{t("RecallCampaigns.retry")}</button>}
           </div>
         )}
         {open.map(renderCampaign)}
         {reviewed.length > 0 && (
           <details>
-            <summary className="recall-reviewed">Проверенные кампании · {reviewed.length}</summary>
+            <summary className="recall-reviewed">{t("RecallCampaigns.reviewedCampaigns")} · {reviewed.length}</summary>
             {reviewed.map(renderCampaign)}
           </details>
         )}
@@ -185,16 +186,16 @@ function RecallStatus({ title, check, disabled, onChange }: {
 }) {
   return (
     <div className="maintenance-actions recall-status">
-      <select className="maintenance-action" aria-label={`Статус проверки · ${title}`}
+      <select className="maintenance-action" aria-label={t("RecallCampaigns.checkStatusTitle", { title: title })}
         disabled={disabled} value={check?.status ?? ""} onChange={(event) => {
           const value = event.target.value as RecallCheckStatus;
           if (Object.hasOwn(statuses, value)) onChange(value);
         }}>
-        <option value="" disabled>Отметить проверку</option>
+        <option value="" disabled>{t("RecallCampaigns.setCheckStatus")}</option>
         {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
       {check && <button type="button" className="maintenance-action" disabled={disabled}
-        aria-label={`Сбросить статус · ${title}`} onClick={() => onChange("")}>Сбросить</button>}
+        aria-label={t("RecallCampaigns.clearStatusTitle", { title: title })} onClick={() => onChange("")}>{t("RecallCampaigns.clear")}</button>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type {
   CarHistoryResponse, CarIssue, Expense, Inspection, OdometerReading, ServiceLog, TireChangeover,
 } from "@shared/types";
@@ -7,14 +8,14 @@ import { formatKopecks, formatLiters } from "./money.ts";
 import { formatUsedSupplies } from "./supplies.ts";
 
 export const historyKinds = {
-  all: "Все события",
-  expense: "Расходы",
-  fuel: "Заправки",
-  work: "Работы и ТО",
-  mileage: "С пробегом",
-  issue: "Проблемы",
-  inspection: "Осмотры",
-  tires: "Смена шин",
+  all: t("car-history.allEvents"),
+  expense: t("car-history.expenses"),
+  fuel: t("car-history.fuelStops"),
+  work: t("car-history.repairsAndMaintenance"),
+  mileage: t("car-history.withMileage"),
+  issue: t("car-history.issues"),
+  inspection: t("car-history.inspections"),
+  tires: t("car-history.tireChange"),
 };
 
 export type HistoryFilter = {
@@ -40,7 +41,7 @@ export type HistoryEntry = {
   | { kind: "tires"; change: TireChangeover }
 );
 
-const sources = { manual: "Вручную", expense: "Из расхода", service: "Из работы" };
+const sources = { manual: t("car-history.manual"), expense: t("car-history.fromExpense"), service: t("car-history.fromServiceRecord") };
 
 export function buildHistory(data: CarHistoryResponse): HistoryEntry[] {
   const entries: HistoryEntry[] = [];
@@ -66,10 +67,10 @@ export function buildHistory(data: CarHistoryResponse): HistoryEntry[] {
     const logs = visits.get(expense.id) ?? [];
     const category = getCategoryMeta(expense.category).label;
     const title = logs[0]?.title || expense.comment.trim() || category;
-    const label = logs[0] ? LOG_LABELS[logs[0].kind] : title === category ? "Расход" : category;
+    const label = logs[0] ? LOG_LABELS[logs[0].kind] : title === category ? t("car-history.expense") : category;
     entries.push({
       key: `expense-${expense.id}`, kind: "operation", expense, logs, date: expense.date,
-      title: logs.length > 1 ? `${title} и ещё ${logs.length - 1}` : title,
+      title: logs.length > 1 ? t("car-history.titleAndValueMore", { title: title, value: logs.length - 1 }) : title,
       label: expense.liters !== null ? `${label} · ${formatLiters(expense.liters)}` : label,
       km: expense.odometerKm ?? logs.find(log => log.odometerKm !== null)?.odometerKm ?? null,
     });
@@ -83,14 +84,14 @@ export function buildHistory(data: CarHistoryResponse): HistoryEntry[] {
         (job?.doneDate === date && job.odometerKm === km)) continue;
     entries.push({
       key: `reading-${id}`, kind: "reading", reading, date, km,
-      title: "Показание одометра", label: sources[reading.source],
+      title: t("car-history.odometerReading"), label: sources[reading.source],
     });
   }
   for (const issue of data.issues) {
     entries.push({
       key: `issue-${issue.id}`, kind: "issue", issue, date: issue.reportedDate,
       km: issue.reportedOdometerKm, title: issue.title,
-      label: issue.status === "resolved" ? "Проблема закрыта" : "Открытая проблема",
+      label: issue.status === "resolved" ? t("car-history.resolvedIssue") : t("car-history.openIssue"),
     });
   }
   for (const inspection of data.inspections) {
@@ -98,14 +99,14 @@ export function buildHistory(data: CarHistoryResponse): HistoryEntry[] {
     entries.push({
       key: `inspection-${inspection.id}`, kind: "inspection", inspection, date: inspection.date,
       km: inspection.odometerKm, title: inspection.name,
-      label: failed ? `Осмотр · замечаний ${failed}` : "Осмотр без замечаний",
+      label: failed ? t("car-history.inspectionFindingsFailed", { failed: failed }) : t("car-history.inspectionWithNoFindings"),
     });
   }
   for (const change of data.changeovers) {
     entries.push({
       key: `tires-${change.id}`, kind: "tires", change, date: change.date, km: change.odometerKm,
-      title: change.season === "winter" ? "Установлены зимние шины" : "Установлены летние шины",
-      label: "Смена шин",
+      title: change.season === "winter" ? t("car-history.winterTiresFitted") : t("car-history.summerTiresFitted"),
+      label: t("car-history.tireChange"),
     });
   }
   return entries.sort((a, b) => b.date.localeCompare(a.date) || (b.km ?? -1) - (a.km ?? -1));

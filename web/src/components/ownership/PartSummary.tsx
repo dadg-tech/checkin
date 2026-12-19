@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.ts';
 import { useState } from "react";
 import type { InstalledPart, ServiceMapLog } from "@shared/types";
 import { formatDateRu, todayIso } from "../../lib/date.ts";
@@ -10,11 +11,11 @@ export function CopySku({ sku }: { sku: string }) {
     <button type="button" onClick={async () => {
       try {
         await navigator.clipboard.writeText(sku);
-        setMessage("Артикул скопирован");
+        setMessage(t("PartSummary.partNumberCopied"));
       } catch {
-        setMessage("Скопируйте артикул вручную — " + sku);
+        setMessage(t("PartSummary.copyThePartNumberManually") + sku);
       }
-    }}>Скопировать артикул</button>
+    }}>{t("PartSummary.copyPartNumber")}</button>
     {message && <span className="own-note" role="status">{message}</span>}
   </>;
 }
@@ -29,28 +30,28 @@ export interface InstallationProps {
 
 export function PartSummary({ part, distanceKm, previous, log, onOpenServiceLog }: InstallationProps) {
   const wear = previous ? null : estimatePartWear(part, distanceKm, todayIso());
-  const mileage = distanceKm === null ? "Для расчёта не хватает точных замеров" :
-    (previous ? "До замены " : "После установки ") + formatOdometerKm(distanceKm);
+  const mileage = distanceKm === null ? t("PartSummary.morePreciseReadingsAreNeededToCalculateThis") :
+    (previous ? t("PartSummary.beforeReplacement") : t("PartSummary.afterInstallation")) + formatOdometerKm(distanceKm);
   return <div className="part-summary">
     <div className="own-row">
       <strong>{part.manufacturer && part.manufacturer + " · "}{part.sku}</strong>
       {part.amountKopecks !== null && <span>{formatKopecks(part.amountKopecks)}</span>}
     </div>
     <p className="own-note">
-      {formatDateRu(part.doneDate, 0)} · {part.odometerKm === null ? "Пробег не указан" : formatOdometerKm(part.odometerKm)}
-      {log?.amountKopecks != null && " · Сумма в журнале " + formatKopecks(log.amountKopecks)}
+      {formatDateRu(part.doneDate, 0)} · {part.odometerKm === null ? t("PartSummary.mileageUnknown") : formatOdometerKm(part.odometerKm)}
+      {log?.amountKopecks != null && t("PartSummary.amountInLogbook") + formatKopecks(log.amountKopecks)}
     </p>
-    <p>{wear?.ageLabel && distanceKm === null ? "После установки " + wear.ageLabel : mileage}
+    <p>{wear?.ageLabel && distanceKm === null ? t("PartSummary.afterInstallation") + wear.ageLabel : mileage}
       {wear?.ageLabel && distanceKm !== null && " · " + wear.ageLabel}</p>
-    {wear?.ageLabel && distanceKm === null && <p className="own-note">Пробег после установки неизвестен</p>}
+    {wear?.ageLabel && distanceKm === null && <p className="own-note">{t("PartSummary.mileageSinceInstallationUnknown")}</p>}
     {wear?.guideLabel && <div className="part-wear" data-status={wear.status}>
       <span className="part-wear-status">{wear.summary}</span>
       {wear.wearPercent !== null && <progress max={100} value={Math.min(wear.wearPercent, 100)}
-        aria-label={`Износ детали «${part.name}»`} aria-valuetext={`Использовано примерно ${wear.wearPercent}% ориентира ресурса`} />}
-      <p className="own-note">Ориентир по среднему ресурсу</p>
+        aria-label={t("PartSummary.wearForName", { name: part.name })} aria-valuetext={t("PartSummary.approximatelyWearPercentOfTypicalServiceLifeUsed", { wearPercent: wear.wearPercent })} />}
+      <p className="own-note">{t("PartSummary.basedOnAverageServiceLife")}</p>
     </div>}
     {log && <button type="button" className="part-work" aria-haspopup="dialog" onClick={() => onOpenServiceLog(log)}>
-      Работа «{log.title}» ›
+      {t("PartSummary.jobTitle", { title: log.title })}
     </button>}
   </div>;
 }

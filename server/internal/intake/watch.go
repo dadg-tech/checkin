@@ -112,14 +112,14 @@ func trimWatchPrefix(text string, prefixes ...string) (string, bool) {
 
 func detectWatchTank(lower string) string {
 	if containsAny(lower,
-		"не полный", "неполный", "не до полного", "неполная",
+		"not full", "partial tank", "partially full", "не полный", "неполный", "не до полного", "неполная",
 		"частичная", "частично", "частичную", "частичный",
 		"долил", "долила", "долив", "доливка",
 	) {
 		return domain.WatchTankPartial
 	}
 	if containsAny(lower,
-		"полный бак", "полного бака", "полным баком", "бак полный",
+		"full tank", "tank full", "полный бак", "полного бака", "полным баком", "бак полный",
 		"до полного", "до отсечки", "под завязку",
 	) {
 		return domain.WatchTankFull

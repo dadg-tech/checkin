@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useRef, useState } from "react";
 import type { AssistantActionDraft, AssistantTurn } from "@shared/types";
@@ -16,15 +17,16 @@ interface Props {
 }
 
 const examples = [
-  "Что предстоит по ТО?",
-  "Сколько отложить на 3 месяца?",
-  "Когда меняли масло?",
-  "Что на гарантии?",
-  "Расходы за месяц",
-];
-const estimatePrompt = "Что уточнить по смете?";
+  ["Что предстоит по ТО?", "What's coming up for maintenance?"],
+  ["Сколько отложить на 3 месяца?", "How much should I set aside for 3 months?"],
+  ["Когда меняли масло?", "When was the oil changed?"],
+  ["Что на гарантии?", "What's under warranty?"],
+  ["Расходы за месяц", "Monthly expenses"],
+] as const;
+const bmwExample = ["Слабые места моей BMW", "Common issues with my BMW"] as const;
+const estimatePrompt = t("Assistant.whatShouldIClarifyAboutTheEstimate");
 type Turn = GarageAnswer & { question: string; reply?: string; actions?: AssistantActionDraft[] };
-const draftLabels = { reminder: "Напоминание", symptom: "Наблюдение", part_plan: "План покупки детали" } as const;
+const draftLabels = { reminder: t("Assistant.reminder"), symptom: t("Assistant.observation"), part_plan: t("Assistant.partsPurchasePlan") } as const;
 const prose = { whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0 } as const;
 
 export function Assistant(props: Props) {
@@ -45,7 +47,7 @@ function Conversation({ estimate, onEstimate }: Props) {
   const provider = manageCar && status.data?.available && status.data.provider;
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>(() => estimate
-    ? [{ source: "Проверка сметы", question: estimatePrompt, text: estimate, estimateText: "" }] : []);
+    ? [{ source: t("Assistant.estimateReview"), question: estimatePrompt, text: estimate, estimateText: "" }] : []);
   const [draft, setReview] = useState<{ question: string; facts: string; provider: string; includeHistory: boolean }>();
   const review = draft?.provider === provider ? draft : undefined;
   const [error, setError] = useState("");
@@ -76,13 +78,13 @@ function Conversation({ estimate, onEstimate }: Props) {
     }
   }
 
-  function ask(value: string) {
+  function ask(value: string, label = value.trim()) {
     const prompt = value.trim();
     if (!prompt) return;
     void run(async signal => {
       const answer = await garageAnswer(prompt, api, todayIso(), signal, estimate, bmw);
       if (signal.aborted) return;
-      setTurns(prev => [{ question: prompt, ...answer }, ...prev.slice(0, 7)]);
+      setTurns(prev => [{ question: label, ...answer }, ...prev.slice(0, 7)]);
       setActionDraft(undefined);
       setCopyStatus("");
       setQuestion("");
@@ -108,19 +110,22 @@ function Conversation({ estimate, onEstimate }: Props) {
     <div className="own-stack">
       {!review && <>
         <form className="own-stack" onSubmit={event => { event.preventDefault(); ask(question); }}>
-          <textarea aria-label="Вопрос о машине" value={question} maxLength={1200} rows={2}
-            placeholder="Например, когда меняли свечи?" disabled={busy}
+          <textarea aria-label={t("Assistant.questionAboutYourCar")} value={question} maxLength={1200} rows={2}
+            placeholder={t("Assistant.forExampleWhenWereTheSparkPlugsChanged")} disabled={busy}
             onChange={event => setQuestion(event.target.value)} />
           <div className="own-row">
-            <button type="button" disabled={busy} onClick={() => onEstimate()}>Проверить смету</button>
-            <button type="submit" className="own-primary" disabled={busy || !question.trim()}>Спросить</button>
+            <button type="button" disabled={busy} onClick={() => onEstimate()}>{t("Assistant.reviewEstimate")}</button>
+            <button type="submit" className="own-primary" disabled={busy || !question.trim()}>{t("Assistant.ask")}</button>
           </div>
         </form>
         {!latest && <div className="own-actions">
-          {(bmw ? [...examples, "Слабые места моей BMW"] : examples).map(item => <button key={item} type="button" disabled={busy} onClick={() => ask(item)}>{item}</button>)}
+          {(bmw ? [...examples, bmwExample] : examples).map(([prompt, english]) => {
+            const label = t(prompt, english);
+            return <button key={prompt} type="button" disabled={busy} onClick={() => ask(prompt, label)}>{label}</button>;
+          })}
         </div>}
       </>}
-      {busy && <div role="status" className="own-note">{review ? "Ждём ответ ИИ…" : "Сверяем записи…"}</div>}
+      {busy && <div role="status" className="own-note">{review ? t("Assistant.waitingForTheAIResponse") : t("Assistant.checkingYourRecords")}</div>}
       {error && <div role="alert" className="own-error">{error}</div>}
       {latest && !review && <section className="own-card own-stack" aria-live="polite">
         <strong style={prose}>{latest.question}</strong>
@@ -128,11 +133,11 @@ function Conversation({ estimate, onEstimate }: Props) {
         <p style={prose}>{latest.text}</p>
         {latest.links?.map(link => <a key={link.url + link.title} href={link.url} target="_blank" rel="noreferrer" style={prose}>{link.title}</a>)}
         {latest.reply && <div className="own-ai-reply">
-          <strong>Ответ ИИ</strong>
+          <strong>{t("Assistant.aiResponse")}</strong>
           <p style={prose}>{latest.reply}</p>
-          <div className="own-note">Сверьте рекомендации с документами и мастером.</div>
+          <div className="own-note">{t("Assistant.verifyTheRecommendationsAgainstYourRecordsAndWith")}</div>
         </div>}
-        {!!latest.actions?.length && <div className="own-actions" aria-label="Черновики по ответу ИИ">
+        {!!latest.actions?.length && <div className="own-actions" aria-label={t("Assistant.draftsFromTheAIResponse")}>
           {latest.actions.map((action, index) => (
             <button type="button" key={index} aria-pressed={actionDraft === action} onClick={() => {
               setActionDraft(action);
@@ -141,13 +146,13 @@ function Conversation({ estimate, onEstimate }: Props) {
           ))}
         </div>}
         {actionDraft && draftText && <div className="own-stack">
-          <strong>Черновик · {draftLabels[actionDraft.kind]}</strong>
+          <strong>{t("Assistant.draft")} {draftLabels[actionDraft.kind]}</strong>
           <p style={prose}>{draftText}</p>
           <div className="own-actions">
             <button type="button" onClick={async () => {
               const copied = await copyText(draftText).catch(() => false);
-              setCopyStatus(copied ? "Черновик скопирован" : "Выделите и скопируйте текст вручную");
-            }}>Копировать черновик</button>
+              setCopyStatus(copied ? t("Assistant.draftCopied") : t("Assistant.selectAndCopyTheTextManually"));
+            }}>{t("Assistant.copyDraft")}</button>
           </div>
           <span className="own-note" role="status">{copyStatus}</span>
         </div>}
@@ -160,10 +165,10 @@ function Conversation({ estimate, onEstimate }: Props) {
               question: latest.estimateText ? estimatePrompt : latest.question,
               facts: latest.source === "Помощник" ? "" : latest.text.slice(0, 3200),
             });
-          }}>Обсудить с ИИ</button>}
+          }}>{t("Assistant.discussWithAI")}</button>}
           {latest.estimateText != null && <button type="button" disabled={busy}
-            onClick={() => onEstimate(latest.estimateText || undefined)}>Открыть смету</button>}
-          <button type="button" disabled={busy} onClick={() => { setTurns([]); setActionDraft(undefined); setCopyStatus(""); setError(""); }}>Очистить диалог</button>
+            onClick={() => onEstimate(latest.estimateText || undefined)}>{t("Assistant.openEstimate")}</button>}
+          <button type="button" disabled={busy} onClick={() => { setTurns([]); setActionDraft(undefined); setCopyStatus(""); setError(""); }}>{t("Assistant.clearConversation")}</button>
         </div>
       </section>}
       {review && provider && (() => {
@@ -175,20 +180,22 @@ function Conversation({ estimate, onEstimate }: Props) {
         return (
           <form className="own-card own-stack" onSubmit={event => { event.preventDefault(); explain(); }}>
             <div className="own-consent-head">
-              <strong>Проверить перед отправкой</strong>
-              <span className="own-privacy-pill">Приватный контур</span>
+              <strong>{t("Assistant.reviewBeforeSending")}</strong>
+              <span className="own-privacy-pill">{t("Assistant.privateReview")}</span>
             </div>
-            <div className="own-note">В {provider} уйдут данные, выбранные ниже. Удалите личные данные и лишние строки.</div>
-            {latest && latest.text.length > 3200 && <span className="own-note">Для отправки выбрано начало сводки. Можно изменить фрагмент вручную.</span>}
+            <div className="own-note">{t(
+              "Assistant.weLlSendTheInformationSelectedBelowTo", { provider: provider },
+            )}</div>
+            {latest && latest.text.length > 3200 && <span className="own-note">{t("Assistant.theBeginningOfTheSummaryWasSelectedFor")}</span>}
             {factLines.length >= 2 && (
-              <div className="own-fact-list" role="group" aria-label="Быстро убрать строки из сводки">
+              <div className="own-fact-list" role="group" aria-label={t("Assistant.quicklyRemoveLinesFromTheSummary")}>
                 {factLines.slice(0, 6).map((line, idx) => (
                   <button
                     key={`${idx}-${line.slice(0, 24)}`}
                     type="button"
                     className="own-fact-chip"
                     disabled={busy}
-                    title={`Убрать строку: ${line}`}
+                    title={t("Assistant.removeLineLine", { line: line })}
                     onClick={() => removeFactLine(idx)}
                   >
                     <span>{line}</span>
@@ -197,45 +204,45 @@ function Conversation({ estimate, onEstimate }: Props) {
                 ))}
               </div>
             )}
-            <label>Вопрос
+            <label>{t("Assistant.question")}
               <textarea value={review.question} required maxLength={1200} rows={2} disabled={busy}
                 onChange={e => setReview({ ...review, question: e.target.value })} />
             </label>
-            <label>Данные для ответа
+            <label>{t("Assistant.informationForTheResponse")}
               <textarea value={review.facts} maxLength={3200} rows={5} disabled={busy}
                 onChange={e => setReview({ ...review, facts: e.target.value })} />
             </label>
             {history.length > 0 && <label>
               <input type="checkbox" checked={review.includeHistory} disabled={busy}
                 onChange={e => setReview({ ...review, includeHistory: e.target.checked })} />
-              Передать историю диалога
+              {t("Assistant.includeConversationHistory")}
             </label>}
             {review.includeHistory && history.length > 0 && <details>
-              <summary>История для отправки · {history.length}</summary>
+              <summary>{t("Assistant.historyToSend")} {history.length}</summary>
               {history.map((turn, index) => <div key={index} className="own-stack">
                 <strong style={prose}>{turn.question}</strong>
                 <p style={prose}>{turn.answer}</p>
               </div>)}
             </details>}
             <div className="own-row">
-              <button type="button" disabled={busy} onClick={() => { setError(""); setReview(undefined); }}>Отмена</button>
-              <button type="submit" className="own-primary" disabled={busy || !review.question.trim()}>Отправить в ИИ</button>
+              <button type="button" disabled={busy} onClick={() => { setError(""); setReview(undefined); }}>{t("Assistant.cancel")}</button>
+              <button type="submit" className="own-primary" disabled={busy || !review.question.trim()}>{t("Assistant.sendToAI")}</button>
             </div>
           </form>
         );
       })()}
       {!review && turns.length > 1 && <details>
-        <summary>Предыдущие вопросы · {turns.length - 1}</summary>
+        <summary>{t("Assistant.previousQuestions")} {turns.length - 1}</summary>
         {turns.slice(1).map((turn,index) => <div key={index} className="own-card own-stack">
           <strong style={prose}>{turn.question}</strong>
           <div className="own-note">{turn.source}</div>
           <p style={prose}>{turn.text}</p>
-          {turn.reply && <p style={prose}>Ответ ИИ · {turn.reply}</p>}
+          {turn.reply && <p style={prose}>{t("Assistant.aiResponse2")} {turn.reply}</p>}
         </div>)}
       </details>}
-      <div className="own-note">Сводку собирает ваш браузер по данным выбранной машины. {provider
-        ? "ИИ получает данные только после вашего подтверждения."
-        : "Внешний ИИ не используется."}</div>
+      <div className="own-note">{t("Assistant.yourBrowserBuildsTheSummaryFromTheSelected")} {provider
+        ? t("Assistant.aiReceivesTheInformationOnlyAfterYouConfirm")
+        : t("Assistant.externalAIIsDisabled")}</div>
     </div>
   );
 }

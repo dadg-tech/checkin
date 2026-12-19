@@ -1,3 +1,5 @@
+import { displayCarName } from "../../lib/car-name.ts";
+import { t } from '../../lib/i18n.ts';
 import { ShopLink } from "../ShopLinks.tsx";
 import { useEffect, useMemo, useState } from "react";
 import type { CarResponse, PartCandidate, PartCandidateInput, PartPosition, ServiceMapLog } from "@shared/types";
@@ -28,13 +30,13 @@ export function PartFitment(props: Props) {
 function CatalogEvidence({ row }: { row: CatalogResult }) {
   return <>
     <p className="own-note">{row.source} · {formatDateRu(row.asOf, 0)}</p>
-    {row.status === "conflict" ? <strong className="own-error">Конфликт · {row.conflicts.join(", ")}</strong>
-      : <strong>{row.status === "verified" ? "Совместимость подтверждена" : "Совместимость не проверена"}</strong>}
-    {row.missing.length > 0 && <p>Проверьте · {row.missing.join(", ")}</p>}
+    {row.status === "conflict" ? <strong className="own-error">{t("PartFitment.conflict")} {row.conflicts.join(", ")}</strong>
+      : <strong>{row.status === "verified" ? t("PartFitment.compatibilityConfirmed") : t("PartFitment.compatibilityUnverified")}</strong>}
+    {row.missing.length > 0 && <p>{t("PartFitment.check")} {row.missing.join(", ")}</p>}
     <details>
-      <summary>Применимость и основание</summary>
+      <summary>{t("PartFitment.fitmentAndSupportingInformation")}</summary>
       <ul>{row.restrictions.map(item => <li key={item}>{item}</li>)}</ul>
-      {row.matched.length > 0 && <p>Совпали · {row.matched.join(", ")}</p>}
+      {row.matched.length > 0 && <p>{t("PartFitment.matched")} {row.matched.join(", ")}</p>}
     </details>
   </>;
 }
@@ -55,7 +57,7 @@ function useCatalogResults(catalog: PartsCatalog | null, position: PartPosition,
         const items = await searchPartsCatalog(source, { position, sku, manufacturer }, signal, vehicle);
         if (!signal.aborted) setResult({ items, request });
       } catch (error) {
-        if (!signal.aborted) setResult({ items: [], request, error: error instanceof Error ? error.message : "Каталог недоступен." });
+        if (!signal.aborted) setResult({ items: [], request, error: error instanceof Error ? error.message : t("PartFitment.catalogUnavailable") });
       }
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -80,27 +82,27 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
   const hasConflict = (item: Pick<PartCandidateInput, "sku" | "manufacturer">) => response?.items.some(row =>
     row.status === "conflict" && row.sku === item.sku && row.manufacturer === item.manufacturer);
   function saveButton(item: Pick<PartCandidateInput, "sku" | "manufacturer" | "purchaseUrl">) {
-    if (hasConflict(item)) return <span className="own-error">Конфликт с данными каталога</span>;
+    if (hasConflict(item)) return <span className="own-error">{t("PartFitment.conflictWithCatalogData")}</span>;
     if (!onSave) return null;
     const added = inPlan(item);
     return <button type="button" className="own-primary" disabled={busy || added}
       onClick={() => onSave({ ...position, sku: item.sku, manufacturer: item.manufacturer, purchaseUrl: item.purchaseUrl })}>
-      {added ? "Уже в плане" : "В план покупки"}
+      {added ? t("PartFitment.alreadyPlanned") : t("PartFitment.addToPurchasePlan")}
     </button>;
   }
   const candidate = { ...position, sku: sku.trim(), manufacturer: manufacturer.trim(), purchaseUrl: url.trim() };
   return <>
     <header>
-      <p className="own-note">{car.name} · {zoneNames[position.zone]}</p>
+      <p className="own-note">{displayCarName(car.name)} · {zoneNames[position.zone]}</p>
       <h3>{partPositionLabel(position)}</h3>
     </header>
     <div className="part-fields">
-      <label>Артикул
-        <input type="search" maxLength={80} value={sku} placeholder="Все номера" disabled={busy}
+      <label>{t("PartFitment.partNumber")}
+        <input type="search" maxLength={80} value={sku} placeholder={t("PartFitment.allPartNumbers")} disabled={busy}
           onChange={event => { setSku(event.target.value); setUrl(""); }} />
       </label>
-      <label>Производитель
-        <input type="search" maxLength={80} value={manufacturer} placeholder="Все марки" disabled={busy}
+      <label>{t("PartFitment.manufacturer")}
+        <input type="search" maxLength={80} value={manufacturer} placeholder={t("PartFitment.allBrands")} disabled={busy}
           onChange={event => { setManufacturer(event.target.value); setUrl(""); }} />
       </label>
     </div>
@@ -108,48 +110,48 @@ function PositionSearch({ car, position, history, logs, onOpenServiceLog, catalo
       event.preventDefault();
       if (candidate.sku && !inPlan(candidate) && !hasConflict(candidate) && !busy) onSave(candidate);
     }}>
-      <h3>Добавить вручную</h3>
-      <p className="part-code">{candidate.sku ? [candidate.manufacturer, candidate.sku].filter(Boolean).join(" · ") : "Введите артикул выше."}</p>
-      <label>Ссылка на товар
-        <input type="url" maxLength={2048} value={url} placeholder="Необязательно" disabled={busy}
+      <h3>{t("PartFitment.addManually")}</h3>
+      <p className="part-code">{candidate.sku ? [candidate.manufacturer, candidate.sku].filter(Boolean).join(" · ") : t("PartFitment.enterAPartNumberAbove")}</p>
+      <label>{t("PartFitment.productLink")}
+        <input type="url" maxLength={2048} value={url} placeholder={t("PartFitment.optional")} disabled={busy}
           onChange={event => setUrl(event.target.value)} />
       </label>
-      {hasConflict(candidate) ? <p className="own-error">Конфликт с данными каталога</p>
-        : <p className="own-note">Совместимость не проверена. Сверьте модификацию, комплектацию, дату выпуска и коды опций.</p>}
+      {hasConflict(candidate) ? <p className="own-error">{t("PartFitment.conflictWithCatalogData")}</p>
+        : <p className="own-note">{t("PartFitment.compatibilityIsUnverifiedCheckTheVariantEquipmentProduction")}</p>}
       <div className="own-actions">
         <button type="submit" className="own-primary" disabled={busy || !candidate.sku || inPlan(candidate) || hasConflict(candidate)}>
-          {inPlan(candidate) ? "Уже в плане" : "Сохранить в план"}
+          {inPlan(candidate) ? t("PartFitment.alreadyPlanned") : t("PartFitment.saveToPlan")}
         </button>
-        <button type="button" disabled={busy} onClick={() => setManual(false)}>Отмена</button>
+        <button type="button" disabled={busy} onClick={() => setManual(false)}>{t("PartFitment.cancel")}</button>
       </div>
-    </form> : <button type="button" onClick={() => setManual(true)}>Добавить вручную</button>)}
+    </form> : <button type="button" onClick={() => setManual(true)}>{t("PartFitment.addManually")}</button>)}
 
-    <section className="own-stack" aria-label="Ставили на эту машину">
-      <h3>Ставили на эту машину</h3>
-      {!!history && <p className="own-note">По журналу работ. Установка не подтверждает совместимость. Сверьте модификацию, комплектацию, дату выпуска и коды опций.</p>}
-      {!installations.length && <p className="own-note">{history ? "Совпадений нет" : "Установок для этой позиции пока нет."}</p>}
+    <section className="own-stack" aria-label={t("PartFitment.installedOnThisCar")}>
+      <h3>{t("PartFitment.installedOnThisCar")}</h3>
+      {!!history && <p className="own-note">{t("PartFitment.basedOnTheServiceLogAnInstallationAlone")}</p>}
+      {!installations.length && <p className="own-note">{history ? t("PartFitment.noMatches") : t("PartFitment.noInstallationsForThisPositionYet")}</p>}
       {installations.map(({ part, distanceKm }) => <article key={part.id} className="own-card own-stack">
-        <span className="own-note">{part === history?.current ? "Последняя известная установка" : "Прошлая установка"}</span>
+        <span className="own-note">{part === history?.current ? t("PartFitment.lastKnownInstallation") : t("PartFitment.previousInstallation")}</span>
         <PartSummary part={part} previous={part !== history?.current} distanceKm={distanceKm}
           log={logs.get(part.serviceLogId)} onOpenServiceLog={onOpenServiceLog} />
         <div className="own-actions">
           {saveButton(part)}
           <CopySku sku={part.sku} />
-          <ShopLink href={part.purchaseUrl}>Купить снова ↗</ShopLink>
+          <ShopLink href={part.purchaseUrl}>{t("PartFitment.buyAgain")}</ShopLink>
         </div>
       </article>)}
     </section>
 
-    {catalog && !response && <p role="status">Ищем в каталоге…</p>}
+    {catalog && !response && <p role="status">{t("PartFitment.searchingTheCatalog")}</p>}
     {response?.error && <p role="status" className="own-error">{response.error}{" "}
-      <button type="button" onClick={retry}>Повторить поиск</button>
+      <button type="button" onClick={retry}>{t("PartFitment.retrySearch")}</button>
     </p>}
     {(["original", "analog"] as const).map(kind => {
       const items = response?.items.filter(row => row.kind === kind) ?? [];
       return <section className="own-stack" key={kind}>
-        <h3>{kind === "original" ? "Оригинал по каталогу" : "Аналоги"}</h3>
-        {!catalog && <p className="own-note">Источник не подключён</p>}
-        {response && !items.length && <p className="own-note">{response.error ? "Нет данных" : "Совпадений нет"}</p>}
+        <h3>{kind === "original" ? t("PartFitment.originalCatalogPart") : t("PartFitment.alternatives")}</h3>
+        {!catalog && <p className="own-note">{t("PartFitment.sourceDisconnected")}</p>}
+        {response && !items.length && <p className="own-note">{response.error ? t("PartFitment.noData") : t("PartFitment.noMatches")}</p>}
         {items.map((row, i) => <article key={i} className="own-card own-stack">
           <strong className="part-code">{row.manufacturer} · {row.sku}</strong>
           <CatalogEvidence row={row} />

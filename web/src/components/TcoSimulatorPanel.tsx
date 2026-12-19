@@ -1,3 +1,6 @@
+import { t } from "../lib/i18n.ts";
+import { distanceFactor } from "../lib/regional.ts";
+import { distanceLabel } from "../lib/money.ts";
 import { useId, useMemo, useState } from "react";
 import type { FuelStats, OwnershipCost } from "@shared/types";
 import { formatConsumption, formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
@@ -40,15 +43,15 @@ function signedMoney(kopecks: number): string {
 }
 
 function horizonLabel(years: TcoHorizonYears): string {
-  if (years === 1) return "1 год";
-  if (years === 2) return "2 года";
-  return "3 года";
+  if (years === 1) return t("TcoSimulatorPanel.1Year");
+  if (years === 2) return t("TcoSimulatorPanel.2Years");
+  return t("TcoSimulatorPanel.3Years");
 }
 
 function horizonTotalLabel(years: TcoHorizonYears): string {
-  if (years === 1) return "За 1 год";
-  if (years === 2) return "За 2 года";
-  return "За 3 года";
+  if (years === 1) return t("TcoSimulatorPanel.over1Year");
+  if (years === 2) return t("TcoSimulatorPanel.over2Years");
+  return t("TcoSimulatorPanel.over3Years");
 }
 
 export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimulatorPanelProps) {
@@ -77,10 +80,10 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
       <details className="tco-simulator-details">
         <summary className="tco-simulator-summary">
           <span className="tco-simulator-summary-text">
-            <span className="cost-surface-kicker">What-If · сценарий владения</span>
-            <span id={headingId} className="cost-surface-title">Симулятор стоимости владения</span>
+            <span className="cost-surface-kicker">{t("TcoSimulatorPanel.whatIfOwnershipScenario")}</span>
+            <span id={headingId} className="cost-surface-title">{t("TcoSimulatorPanel.ownershipCostSimulator")}</span>
             <span className="expenses-meta">
-              Пробег, цена топлива и срок — прогноз не меняет факт TCO.
+              {t("TcoSimulatorPanel.adjustMileageFuelPricesAndDurationWithoutChanging")}
             </span>
           </span>
           <span className="tco-simulator-chevron" aria-hidden="true">›</span>
@@ -89,7 +92,7 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
           <div className="tco-simulator-controls">
             <label className="tco-simulator-control">
               <span className="tco-simulator-label">
-                <span>Годовой пробег</span>
+                <span>{t("TcoSimulatorPanel.annualDistance")}</span>
                 <output>{formatOdometerKm(annualKm)}</output>
               </span>
               <input
@@ -104,7 +107,7 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
             </label>
             <label className="tco-simulator-control">
               <span className="tco-simulator-label">
-                <span>Цена топлива</span>
+                <span>{t("TcoSimulatorPanel.fuelPrice")}</span>
                 <output>{formatSignedPercent(fuelDelta)}</output>
               </span>
               <input
@@ -113,12 +116,12 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
                 max={TCO_FUEL_DELTA_MAX}
                 step={TCO_FUEL_DELTA_STEP}
                 value={fuelDelta}
-                aria-valuetext={`${formatSignedPercent(fuelDelta)} к текущей цене`}
+                aria-valuetext={`${formatSignedPercent(fuelDelta)} ${t("TcoSimulatorPanel.vsCurrentPrice")}`}
                 onChange={event => setFuelDelta(Number(event.target.value))}
               />
             </label>
-            <div className="tco-simulator-control" role="group" aria-label="Горизонт прогноза">
-              <span className="tco-simulator-label"><span>Горизонт</span></span>
+            <div className="tco-simulator-control" role="group" aria-label={t("TcoSimulatorPanel.forecastPeriod")}>
+              <span className="tco-simulator-label"><span>{t("TcoSimulatorPanel.period")}</span></span>
               <div className="tco-simulator-segment">
                 {TCO_HORIZON_YEARS.map(year => (
                   <button
@@ -136,7 +139,7 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
 
           <dl className="tco-simulator-metrics tnum" aria-live="polite">
             <div>
-              <dt>В месяц</dt>
+              <dt>{t("TcoSimulatorPanel.perMonth")}</dt>
               <dd>{money(result.monthlyKopecks)}</dd>
             </div>
             <div>
@@ -144,36 +147,33 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
               <dd>{money(result.horizonTotalKopecks)}</dd>
             </div>
             <div>
-              <dt>За километр</dt>
-              <dd>{money(result.projectedPerKmKopecks, { alwaysShowKopecks: true })}/км</dd>
+              <dt>{distanceFactor === 1 ? t("TcoSimulatorPanel.perKilometer") : t("TcoSimulatorPanel.perMile")}</dt>
+              <dd>{money(Math.round(result.projectedPerKmKopecks * distanceFactor), { alwaysShowKopecks: true })}{distanceLabel(t("TcoSimulatorPanel.km"))}</dd>
             </div>
           </dl>
 
           <p className="tco-simulator-delta tnum" data-direction={deltaDirection}>
-            <span>К текущему темпу расходов</span>
-            <strong>{signedMoney(result.deltaMonthlyKopecks)}/мес</strong>
+            <span>{t("TcoSimulatorPanel.comparedWithCurrentSpending")}</span>
+            <strong>{signedMoney(result.deltaMonthlyKopecks)}{t("TcoSimulatorPanel.mo")}</strong>
           </p>
           <p className="expenses-meta tco-simulator-delta-detail tnum">
-            За {horizonLabel(horizonYears)}: {signedMoney(result.deltaHorizonKopecks)} к факту
+            {t("TcoSimulatorPanel.over")} {horizonLabel(horizonYears)}: {signedMoney(result.deltaHorizonKopecks)} {t("TcoSimulatorPanel.vsActual")}
           </p>
 
           <p className="expenses-meta tco-simulator-breakdown tnum">
-            Постоянные {money(result.fixedAnnualKopecks)}/год · топливо{" "}
-            {money(result.fuelPerKmKopecks, { alwaysShowKopecks: true })}/км · ТО и шины{" "}
-            {money(result.maintenancePerKmKopecks, { alwaysShowKopecks: true })}/км
+            {t("TcoSimulatorPanel.fixedCosts")} {money(result.fixedAnnualKopecks)}{t("TcoSimulatorPanel.yearFuel")}{" "}
+            {money(Math.round(result.fuelPerKmKopecks * distanceFactor), { alwaysShowKopecks: true })}{distanceLabel(t("TcoSimulatorPanel.km"))} {t("TcoSimulatorPanel.serviceAndTires")}{" "}
+            {money(Math.round(result.maintenancePerKmKopecks * distanceFactor), { alwaysShowKopecks: true })}{distanceLabel(t("TcoSimulatorPanel.km"))}
             {averageConsumption != null && Number.isFinite(averageConsumption) && averageConsumption > 0 && (
-              <> · расход {formatConsumption(averageConsumption)}</>
+              <> {t("TcoSimulatorPanel.fuelEconomy")} {formatConsumption(averageConsumption)}</>
             )}
-            {result.annualTaxKopecks > 0 && <> · налог включён</>}
+            {result.annualTaxKopecks > 0 && <> {t("TcoSimulatorPanel.taxIncluded")}</>}
           </p>
 
           <details className="expenses-meta tco-simulator-more">
-            <summary>Как считаем прогноз</summary>
+            <summary>{t("TcoSimulatorPanel.howWeCalculateTheForecast")}</summary>
             <p>
-              Постоянные расходы за год — страховка, транспортный налог и базовая часть
-              (парковки, прочие расходы и мойки). Переменные расходы считаем за километр:
-              топливо с учётом выбранного изменения цены и ТО с шинами по фактическому пробегу.
-              База сравнения — текущий фактический темп расходов за период.
+              {t("TcoSimulatorPanel.annualFixedCostsIncludeInsuranceVehicleTaxParking")}
             </p>
           </details>
         </div>

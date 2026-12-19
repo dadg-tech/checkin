@@ -1,11 +1,12 @@
+import { t } from "./i18n.ts";
 import { cleanMerchant } from "./bank-notice.ts";
 import type { BankRow, BankStatement } from "./bank-types.ts";
 import { isValidIsoDate } from "./date.ts";
 import { parseRublesToKopecks } from "./money.ts";
 
-const unsupported = "Нужна текстовая PDF-выписка Сбера по счёту дебетовой карты в рублях.";
-const incomplete = "Не удалось сверить операции с итогами Сбера. Скачайте полную выписку за период.";
-const encrypted = "PDF защищён паролем. Выберите выписку без пароля.";
+const unsupported = t("bank-pdf.selectATextBasedPDFForASber");
+const incomplete = t("bank-pdf.transactionsDoNotMatchSberTotalsDownloadThe");
+const encrypted = t("bank-pdf.passwordProtectedPDFChooseAnUnprotectedStatement");
 const money = String.raw`(?:[+-] ?)?(?:\d{1,3}(?: \d{3})+|\d+),\d{2}`;
 const movement = new RegExp(String.raw`^(\d\d)\.(\d\d)\.(\d{4}) (\d\d:\d\d) (?:\d{6} )?(.+?) (${money}) (${money})$`);
 const posting = /^\d\d\.\d\d\.\d{4} (?:\d{6} )?/;
@@ -163,8 +164,8 @@ function lineText(line: string): string {
   return line.replace(/\s+/gu, " ").trim();
 }
 
-const ozonIncomplete = "Не удалось сверить операции с итогами Озон Банка. Скачайте полную выписку за период.";
-const ozonCurrency = "Нужна PDF-выписка Озон Банка в рублях.";
+const ozonIncomplete = t("bank-pdf.transactionsDoNotMatchOzonBankTotalsDownload");
+const ozonCurrency = t("bank-pdf.selectAnOzonBankPDFStatementInRubles");
 
 function ozonTotals(lines: string[]) {
   let opening: number | undefined;
@@ -241,8 +242,8 @@ export function parseOzonLines(lines: string[]): BankStatement {
   return { bank: "ozon", rows, totalRows: operations.length, skipped: operations.length - rows.length, warnings: [] };
 }
 
-const yandexIncomplete = "Не удалось сверить операции с итогами Яндекс Пэй. Скачайте полную выписку за период.";
-const yandexCurrency = "Нужна PDF-выписка Яндекс Пэй в рублях.";
+const yandexIncomplete = t("bank-pdf.transactionsDoNotMatchYandexPayTotalsDownload");
+const yandexCurrency = t("bank-pdf.selectAYandexPayPDFStatementInRubles");
 const yandexDate = String.raw`\d{2}\.\d{2}\.\d{4}`;
 const yandexAmount = String.raw`[+–−-]?\d[\d \u00A0\u202F]*,\d{2}\s*₽`;
 
@@ -286,7 +287,7 @@ function yandexTotals(lines: string[]) {
 
 export function parseYandexLines(lines: string[]): BankStatement {
   const kind = yandexKind(lines);
-  if (!kind) throw new Error("Нужна текстовая PDF-выписка Яндекс Пэй по договору в рублях.");
+  if (!kind) throw new Error(t("bank-pdf.selectATextBasedYandexPayContractStatement"));
   const totals = yandexTotals(lines);
   const cardPattern = new RegExp(String.raw`^(.*?) ?(${yandexDate}) (${yandexDate})(?: (\*\d+))? (${yandexAmount}) (${yandexAmount})$`);
   const depositPattern = new RegExp(String.raw`^(.*?) (${yandexDate}) (${yandexAmount})$`);
@@ -384,7 +385,7 @@ export function parseBankPdfLines(lines: string[]): BankStatement {
     /Описание операции\s+Дата операции\s+Сумма в валюте/i.test(head)) {
     return parseYandexLines(lines);
   }
-  throw new Error("Нужна текстовая PDF-выписка Сбера, Озон Банка или Яндекс Пэй в рублях. Для ВТБ и Райффайзена подойдёт таблица CSV/XLSX.");
+  throw new Error(t("bank-pdf.selectATextBasedPDFInRublesFrom"));
 }
 
 // PDF text objects may be written column by column. Order by baseline, then x.
@@ -405,7 +406,7 @@ function pageLines(items: { x: number; y: number; text: string }[]): string[] {
 }
 
 async function readPdfLines(data: Uint8Array, mode: "statement" | "first-page"): Promise<string[]> {
-  if (data.byteLength > 10 * 1024 * 1024) throw new Error("Выберите PDF до 10 МБ.");
+  if (data.byteLength > 10 * 1024 * 1024) throw new Error(t("bank-pdf.selectAPDFUpTo10MB"));
   const decoder = new TextDecoder();
   if (decoder.decode(data.subarray(0, 5)) !== "%PDF-") throw new Error(unsupported);
   // PDF.js can recover a truncated file even with stopAtErrors enabled.
@@ -421,7 +422,7 @@ async function readPdfLines(data: Uint8Array, mode: "statement" | "first-page"):
     stopAtErrors: true, verbosity: 0,
   });
   const lines: string[] = [];
-  const tooLarge = new Error("Слишком большая выписка. Выберите PDF до 200 страниц за более короткий период.");
+  const tooLarge = new Error(t("bank-pdf.statementTooLargeChooseAShorterPeriodWith"));
   const protectedPdf = new Error(encrypted);
   try {
     const pdf = await task.promise;

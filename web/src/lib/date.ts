@@ -1,32 +1,33 @@
+import { regional } from "./regional.ts";
 import { locale, t } from "./i18n.ts";
 const MONTHS_NOMINATIVE = [
-  t("Январь", "January"),
-  t("Февраль", "February"),
-  t("Март", "March"),
-  t("Апрель", "April"),
-  t("Май", "May"),
-  t("Июнь", "June"),
-  t("Июль", "July"),
-  t("Август", "August"),
-  t("Сентябрь", "September"),
-  t("Октябрь", "October"),
-  t("Ноябрь", "November"),
-  t("Декабрь", "December"),
+  t("date.january"),
+  t("date.february"),
+  t("date.march"),
+  t("date.april"),
+  t("date.may"),
+  t("date.june"),
+  t("date.july"),
+  t("date.august"),
+  t("date.september"),
+  t("date.october"),
+  t("date.november"),
+  t("date.december"),
 ] as const;
 
 const MONTHS_SHORT_GENITIVE = [
-  t("янв", "Jan"),
-  t("фев", "Feb"),
-  t("мар", "Mar"),
-  t("апр", "Apr"),
-  t("мая", "May"),
-  t("июн", "Jun"),
-  t("июл", "Jul"),
-  t("авг", "Aug"),
-  t("сен", "Sep"),
-  t("окт", "Oct"),
-  t("ноя", "Nov"),
-  t("дек", "Dec"),
+  t("date.jan"),
+  t("date.feb"),
+  t("date.mar"),
+  t("date.apr"),
+  t("date.may2"),
+  t("date.jun"),
+  t("date.jul"),
+  t("date.aug"),
+  t("date.sep"),
+  t("date.oct"),
+  t("date.nov"),
+  t("date.dec"),
 ] as const;
 
 const MS_PER_DAY = 86_400_000;
@@ -115,6 +116,7 @@ export function formatMonthRu(monthIso: string): string {
   if (!name) {
     return monthIso;
   }
+  if (regional.region !== "auto") return new Date(monthIso + "-01").toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" });
   return `${name} ${year}`;
 }
 
@@ -128,7 +130,7 @@ export function formatFullDateRu(iso: string, referenceYear?: number): string {
 export function formatDateRangeRu(start: string, end: string, referenceYear: number): string {
   const last = formatFullDateRu(end, referenceYear);
   if (start === end) return last;
-  if (start.slice(0, 7) === end.slice(0, 7)) return Number(start.slice(-2)) + "–" + last;
+  if (start.slice(0, 7) === end.slice(0, 7) && locale !== "en-US" && locale !== "en-CA") return Number(start.slice(-2)) + "–" + last;
   return formatFullDateRu(start, referenceYear) + " – " + last;
 }
 
@@ -144,6 +146,10 @@ export function formatDateRu(iso: string, referenceYear?: number): string {
   if (!monthName) {
     return iso;
   }
+  if (regional.region !== "auto" && isValidIsoDate(iso)) return new Date(iso).toLocaleDateString(locale, {
+    day: "numeric", month: "short", timeZone: "UTC",
+    year: referenceYear !== undefined && year !== referenceYear ? "numeric" : undefined,
+  });
   if (referenceYear !== undefined && year !== referenceYear) {
     return `${day} ${monthName} ${year}`;
   }

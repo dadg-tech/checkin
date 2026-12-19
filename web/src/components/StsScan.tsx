@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CreateCarRequest } from "@shared/types";
 import type { StsFields } from "../lib/sts-fields.ts";
@@ -36,7 +37,7 @@ export function StsScan({ value, onApply, disabled }: {
     reset();
     setApplied(false);
     if (!file.size || file.size > maxFileBytes) {
-      setError("Выберите фото размером до 20 МБ.");
+      setError(t("StsScan.chooseAPhotoUpTo20MB"));
       return;
     }
 
@@ -49,15 +50,15 @@ export function StsScan({ value, onApply, disabled }: {
       const result = await scanSts(file, controller.signal);
       if (activeScan.current !== controller) return;
       if (!result.name && !result.vin && !result.plate) {
-        setError("Не удалось прочитать СТС. Снимите сторону с VIN при хорошем свете или заполните данные вручную.");
+        setError(t("StsScan.couldNotReadTheRegistrationCertificatePhotographThe"));
         return;
       }
       setFields({ name: result.name || value.name, vin: result.vin || value.vin || "", plate: result.plate || value.plate || "" });
     } catch {
       if (activeScan.current !== controller) return;
       setError(controller.signal.aborted
-        ? "Распознавание заняло слишком много времени. Попробуйте ещё раз или заполните данные вручную."
-        : "Не удалось обработать фото. Попробуйте другое фото или заполните данные вручную.");
+        ? t("StsScan.recognitionTimedOutTryAgainOrEnterThe")
+        : t("StsScan.couldNotProcessThePhotoTryAnotherPhoto"));
     } finally {
       clearTimeout(timer);
       if (activeScan.current === controller) {
@@ -69,7 +70,7 @@ export function StsScan({ value, onApply, disabled }: {
 
   return (
     <div className="sts-scan">
-      <input ref={fileInput} type="file" accept="image/*" aria-label="Фото СТС" hidden
+      <input ref={fileInput} type="file" accept="image/*" aria-label={t("StsScan.registrationCertificatePhoto")} hidden
         onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
@@ -81,36 +82,35 @@ export function StsScan({ value, onApply, disabled }: {
           void import("../lib/sts-ocr.ts").catch(() => {});
           fileInput.current?.click();
         }}>
-        {busy || fields || applied ? "Выбрать другое фото СТС" : "Заполнить по фото СТС"}
+        {busy || fields || applied ? t("StsScan.chooseAnotherRegistrationPhoto") : t("StsScan.fillInFromRegistrationPhoto")}
       </button>
       <span className="vin-note" id={`${id}-privacy`}>
-        Фото СТС обрабатывается на устройстве и никуда не отправляется. При сохранении отправляются только данные машины.
-        Снимите сторону с VIN.
+        {t("StsScan.theRegistrationPhotoStaysOnYourDeviceOnly")}
       </span>
       {busy && (
         <div className="sts-scan-status">
-          <span className="vin-note" role="status">Распознаём СТС на устройстве…</span>
-          <button type="button" className="sheet-nav-btn" onClick={reset}>Отменить распознавание</button>
+          <span className="vin-note" role="status">{t("StsScan.readingRegistrationDetailsOnYourDevice")}</span>
+          <button type="button" className="sheet-nav-btn" onClick={reset}>{t("StsScan.cancelRecognition")}</button>
         </div>
       )}
       {error && <span className="setup-error" role="alert">{error}</span>}
-      {applied && <span className="vin-note" role="status">Данные подставлены. Проверьте их перед сохранением машины.</span>}
+      {applied && <span className="vin-note" role="status">{t("StsScan.detailsFilledInReviewThemBeforeSavingThe")}</span>}
       {fields && (
         <fieldset className="sts-review" disabled={disabled} onKeyDown={(event) => {
           if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
         }}>
-          <legend>Проверьте данные из СТС</legend>
-          <label className="vin-spec">Марка и модель из СТС
+          <legend>{t("StsScan.reviewRegistrationDetails")}</legend>
+          <label className="vin-spec">{t("StsScan.makeAndModelFromRegistration")}
             <input className="garage-name-input" maxLength={80} value={fields.name}
               onChange={(event) => setFields({ ...fields, name: event.target.value })} />
           </label>
-          <label className="vin-spec">VIN из СТС
+          <label className="vin-spec">{t("StsScan.vinFromRegistration")}
             <input className="garage-name-input" maxLength={17} autoCapitalize="characters" autoComplete="off" spellCheck={false}
               aria-invalid={invalidVin || undefined} aria-describedby={invalidVin ? `${id}-vin-error` : undefined}
               value={fields.vin} onChange={(event) => setFields({ ...fields, vin: event.target.value })} />
           </label>
-          {invalidVin && <span className="setup-error" id={`${id}-vin-error`}>Проверьте 17 символов VIN или оставьте поле пустым.</span>}
-          <label className="vin-spec">Госномер из СТС
+          {invalidVin && <span className="setup-error" id={`${id}-vin-error`}>{t("StsScan.checkThe17CharacterVINOrLeaveThe")}</span>}
+          <label className="vin-spec">{t("StsScan.licensePlateFromRegistration")}
             <input className="garage-name-input" maxLength={24} autoCapitalize="characters" autoComplete="off" spellCheck={false}
               value={fields.plate} onChange={(event) => setFields({ ...fields, plate: event.target.value })} />
           </label>
@@ -120,8 +120,8 @@ export function StsScan({ value, onApply, disabled }: {
                 onApply({ name: fields.name.trim(), vin: normalizeVin(fields.vin) ?? "", plate: fields.plate.trim() });
                 reset();
                 setApplied(true);
-              }}>Подставить в форму</button>
-            <button type="button" className="sheet-nav-btn" onClick={reset}>Отмена</button>
+              }}>{t("StsScan.fillInForm")}</button>
+            <button type="button" className="sheet-nav-btn" onClick={reset}>{t("StsScan.cancel")}</button>
           </div>
         </fieldset>
       )}

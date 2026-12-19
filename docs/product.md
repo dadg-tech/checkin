@@ -2,9 +2,9 @@
 
 ## Move expenses between Check-in and a spreadsheet
 
-In garage settings, open **Данные машины**. **Скачать расходы таблицей** downloads CSV. Under **Для продвинутых**, choose **Скачать расходы в Excel** for an XLSX workbook or **Загрузить расходы из таблицы** to import either format.
+The Expenses tab produces readable reports for review. For a file you can import, use the transfer format instead. Open **Car details** in garage settings. Choose **Download expense spreadsheet** for CSV or expand the advanced options for Excel and **Upload expense spreadsheet**.
 
-1. Download the sample CSV from the import screen to see the column names. A simple sheet needs `date`, `category` and `amount_rub`. Use dates such as `2026-03-08`, categories such as `fuel`, and amounts in rubles such as `1250.50`.
+1. Download the sample for your car. Use `date`, `category` and an amount column such as `amount_usd` for a USD car. A row can contain `2026-03-08,fuel,42.50`. The importer checks the currency against the car. Plain `amount` and `amount_kopecks` are legacy RUB fields. The file always uses kilometers and liters. Leave the three exchange columns together when moving purchases between garages.
 2. Use one worksheet with headers in the first row. Paste formulas as values and keep identifiers as text. Use the standard 1900 date system or ISO date text. Legacy XLS files are unsupported.
 3. Keep imports to 10,000 records and 5 MiB per file, including the CSV generated from a workbook. For larger exports use CSV. Split large imports into files with the same header.
 4. Review invalid rows and potential duplicates before confirming. Check-in converts a workbook in your browser and sends the expense table for preview. Only confirmation adds records.
@@ -13,8 +13,9 @@ For bank statements, use the separate statement importer. Expense exports omit g
 
 ## What the numbers mean
 
-- The garage tracks rubles, kilometers and liters. For a new expense, open the mileage and note section, expand **Foreign currency**, enter the amount and the number of rubles per unit, then choose **Apply**. Check-in rounds once to kopecks and appends the original amount and manual rate to your editable note. It does not fetch rates or maintain separate balances. Convert foreign purchases before importing them.
-- Check-in calculates running costs per kilometer and day, and fuel consumption in liters per 100 kilometers. Missing readings can leave a result blank. Record odometer readings and mark partial tanks and missed refuels accurately.
+- Choose one ledger currency per car during setup. Older cars keep RUB. A purchase of EUR 25.00 at 1.10 USD per EUR adds USD 27.50 to a USD ledger. Enter the purchase rate manually. Check-in retains the original amount and rate and rounds once to the nearest minor unit. Editing a rate changes the ledger amount. Cars with different currencies have separate totals.
+- In Profile, choose a date and number format, miles or kilometers, liters or US or imperial gallons, and L/100 km, km/L or either form of mpg. Preferences apply on this device. Readings are stored in whole kilometers and milliliters. Changing the display units leaves records intact.
+- Mark partial tanks and missed fill-ups accurately. Missing readings can leave consumption blank. Bank statements and Russian market valuations require RUB.
 - Maintenance estimates use recorded driving pace to project when a mileage threshold will be reached. With too little history the estimated date may be unavailable.
 
 ## Offline use and reminders

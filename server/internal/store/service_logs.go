@@ -240,10 +240,10 @@ func (s *CarStore) insertServiceLog(ctx context.Context, tx *sql.Tx, log domain.
 	result := ServiceLogResult{}
 	var createdExpenseID *int64
 	if log.ExpenseID == nil && log.Amount != nil {
-		expense, err := s.insertExpense(ctx, tx, domain.Expense{
+		expense, err := s.createCarExpense(ctx, tx, domain.Expense{
 			Date: log.DoneDate, Category: category, Amount: *log.Amount, OdometerKm: log.OdometerKm,
 			Comment: expenseComment(log.Title, log.Comment), Source: domain.Manual, IsFullTank: true,
-		}, "")
+		}, nil)
 		if err != nil {
 			return result, err
 		}

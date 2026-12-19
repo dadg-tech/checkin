@@ -1,3 +1,5 @@
+import { displayCarName } from "../lib/car-name.ts";
+import { t } from '../lib/i18n.ts';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AutomationToken, AutomationTokenScope, CarOption, CreateAutomationTokenResponse } from "@shared/types";
 import { createCarApi, getErrorMessage } from "../lib/api.ts";
@@ -7,19 +9,19 @@ import { ActiveTokensList, CopyField, type TokenAction, type TokenListState } fr
 
 const integrations = {
   fuel: {
-    name: "Команда iOS", access: "Только заправки",
-    file: "/checkin-fuel.shortcut", filename: "Чек-ин Заправка.shortcut",
-    download: "Добавить команду iOS", issue: "Создать ключ для заправок",
+    name: t("AutomationAccessSection.iosShortcut"), access: t("AutomationAccessSection.fillUpsOnly"),
+    file: "/checkin-fuel.shortcut", filename: t("AutomationAccessSection.checkInFillUpShortcut"),
+    download: t("AutomationAccessSection.addIOSShortcut"), issue: t("AutomationAccessSection.createFillUpKey"),
   },
   watch: {
-    name: "Apple Watch", access: "Расходы, заправки, пробег и симптомы",
-    file: "/checkin-watch.shortcut", filename: "Записать в Чек-ин.shortcut",
-    download: "Скачать «Записать в Чек-ин»", issue: "Создать ключ для Apple Watch",
+    name: "Apple Watch", access: t("AutomationAccessSection.expensesFillUpsOdometerReadingsAndSymptoms"),
+    file: "/checkin-watch.shortcut", filename: t("AutomationAccessSection.logToCheckInShortcut"),
+    download: t("AutomationAccessSection.downloadLogToCheckIn"), issue: t("AutomationAccessSection.createAppleWatchKey"),
   },
   odometer: {
-    name: "Home Assistant", access: "Только пробег",
+    name: "Home Assistant", access: t("AutomationAccessSection.odometerReadingsOnly"),
     file: "/checkin-odometer.yaml", filename: "checkin-odometer.yaml",
-    download: "Скачать настройку Home Assistant", issue: "Создать ключ для пробега",
+    download: t("AutomationAccessSection.downloadHomeAssistantConfiguration"), issue: t("AutomationAccessSection.createOdometerKey"),
   },
 } as const satisfies Record<AutomationTokenScope, {
   name: string; access: string; file: string; filename: string; download: string; issue: string;
@@ -44,10 +46,10 @@ export function AutomationAccessSection(props: Props) {
   if (props.car.accessRole !== "owner") return null;
 
   return (
-    <section ref={sectionRef} className="form-group" aria-label="Быстрые команды и умный дом">
+    <section ref={sectionRef} className="form-group" aria-label={t("AutomationAccessSection.shortcutsAndSmartHome")}>
       <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={expanded}
         aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
-        Быстрые команды и умный дом
+        {t("AutomationAccessSection.shortcutsAndSmartHome")}
         <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </button>
       <div id={panelId} hidden={!expanded}>
@@ -102,7 +104,7 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
     if (readOnly || !isOnline || !items || action) return;
     const name = nameRef.current?.value.trim();
     if (!name) {
-      setError("Введите название подключения.");
+      setError(t("AutomationAccessSection.enterAConnectionName"));
       nameRef.current?.focus();
       return;
     }
@@ -130,7 +132,7 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
       if (issued?.item.id === item.id) setIssued(null);
       setList({ items: items.filter(({ id }) => id !== item.id) });
       setAction(null);
-      setNotice(`Подключение «${item.name}» отключено`);
+      setNotice(t("AutomationAccessSection.connectionNameDisabled", { name: item.name }));
       headingRef.current?.focus();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -140,57 +142,57 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
 
   return (
     <div className="mcp-panel automation-panel">
-      <div className="mini-seg automation-choice" role="group" aria-label="Способ записи">
+      <div className="mini-seg automation-choice" role="group" aria-label={t("AutomationAccessSection.loggingMethod")}>
         {integrationScopes.map((option) => (
           <button key={option} type="button" aria-pressed={scope === option} disabled={!!action}
             onClick={() => select(option)}>{integrations[option].name}</button>
         ))}
       </div>
-      <p><strong dir="auto">{car.name}</strong> · {config.access} · 90 дней</p>
-      {!isOnline && <p role="status">Нет интернета. Управлять подключениями можно только в сети.</p>}
-      {readOnly ? <p>Автоматическая запись приостановлена, пока доступ не восстановлен.</p> : fuel ? (
-        <p>Создайте ключ и скопируйте настройку. При добавлении команды вставьте её один раз. На АЗС останется ввести литры, сумму и пробег.</p>
+      <p><strong dir="auto">{displayCarName(car.name)}</strong> · {config.access} {t("AutomationAccessSection.90Days")}</p>
+      {!isOnline && <p role="status">{t("AutomationAccessSection.youReOfflineConnectToTheInternetTo")}</p>}
+      {readOnly ? <p>{t("AutomationAccessSection.automatedLoggingIsPausedUntilAccessIsRestored")}</p> : fuel ? (
+        <p>{t("AutomationAccessSection.createAKeyAndCopyTheConfigurationPaste")}</p>
       ) : scope === "watch" ? (
-        <p>Создайте ключ и скопируйте настройку. Вставьте её один раз при добавлении команды на iPhone.</p>
+        <p>{t("AutomationAccessSection.createAKeyAndCopyTheConfigurationPaste2")}</p>
       ) : (
         <>
-          <p>Создайте ключ, скачайте готовый файл настройки для Home Assistant и укажите свой датчик пробега в километрах.</p>
+          <p>{t("AutomationAccessSection.createAKeyDownloadTheHomeAssistantConfiguration")}</p>
           <details>
-            <summary>Настройка Home Assistant вручную</summary>
-            <p>Замените <code>sensor.car_odometer</code> в файле настройки на свой датчик пробега и сохраните адрес с ключом в <code>secrets.yaml</code>.</p>
-            <CopyField label="Адрес для передачи пробега" value={endpoint} onFeedback={setNotice} />
+            <summary>{t("AutomationAccessSection.setUpHomeAssistantManually")}</summary>
+            <p>{t("AutomationAccessSection.replace")} <code>sensor.car_odometer</code> {t("AutomationAccessSection.inTheConfigurationFileWithYourOdometerSensor")} <code>secrets.yaml</code>.</p>
+            <CopyField label={t("AutomationAccessSection.odometerSubmissionURL")} value={endpoint} onFeedback={setNotice} />
           </details>
         </>
       )}
       {issued ? (
         <div className="mcp-issued" ref={issuedRef}>
-          <p>Скопируйте настройку сейчас. После закрытия или переключения ключ скроется.</p>
+          <p>{t("AutomationAccessSection.copyTheConfigurationNowTheKeyWillBe")}</p>
           {fuel ? (
             <>
-              <CopyField label="Настройка для команды iOS" value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
+              <CopyField label={t("AutomationAccessSection.iosShortcutConfiguration")} value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
               <details>
-                <summary>Для своего приложения</summary>
-                <CopyField label="Адрес для передачи заправок" value={endpoint} onFeedback={setNotice} />
-                <CopyField label="Ключ доступа" value={issued.token} onFeedback={setNotice} />
+                <summary>{t("AutomationAccessSection.forYourOwnApp")}</summary>
+                <CopyField label={t("AutomationAccessSection.fillUpSubmissionURL")} value={endpoint} onFeedback={setNotice} />
+                <CopyField label={t("AutomationAccessSection.accessKey")} value={issued.token} onFeedback={setNotice} />
               </details>
             </>
           ) : scope === "watch" ? (
-            <CopyField label="Настройка для Apple Watch" value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
+            <CopyField label={t("AutomationAccessSection.appleWatchConfiguration")} value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
           ) : (
             <>
-              <CopyField label="Ключ пробега" value={issued.token} onFeedback={setNotice} />
-              <p>Запишите адрес в <code>checkin_odometer_url</code>, а ключ с префиксом <code>Bearer </code> в <code>checkin_odometer_auth</code>.</p>
+              <CopyField label={t("AutomationAccessSection.odometerKey")} value={issued.token} onFeedback={setNotice} />
+              <p>{t("AutomationAccessSection.enterTheURLIn")} <code>checkin_odometer_url</code>{t("AutomationAccessSection.andTheKeyPrefixedWith")} <code>Bearer </code> {t("AutomationAccessSection.in")} <code>checkin_odometer_auth</code>.</p>
             </>
           )}
         </div>
       ) : !readOnly && (
         <form className="mcp-form" onSubmit={(event) => void issue(event)}>
-          <label>Название подключения
+          <label>{t("AutomationAccessSection.connectionName")}
             <input key={scope} ref={nameRef} type="text" defaultValue={config.name} maxLength={80}
               autoComplete="off" disabled={action?.kind === "issue"} />
           </label>
           <button type="submit" className="odo-save-btn" disabled={!isOnline || !items || !!action}>
-            {action?.kind === "issue" ? "Создаём…" : config.issue}
+            {action?.kind === "issue" ? t("AutomationAccessSection.creating") : config.issue}
           </button>
         </form>
       )}
@@ -207,9 +209,9 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
         {config.download}
         <span aria-hidden="true">v1</span>
       </a>
-      {fuel && <p>Откройте файл в «Командах». Обновления устанавливаются вручную.</p>}
-      {scope === "watch" && <p>Откройте файл в «Командах» на iPhone. В сведениях включите «Показывать на Apple Watch» и выберите команду в расширении циферблата.</p>}
-      <h3 ref={headingRef} tabIndex={-1}>Активные подключения</h3>
+      {fuel && <p>{t("AutomationAccessSection.openTheFileInShortcutsInstallUpdatesManually")}</p>}
+      {scope === "watch" && <p>{t("AutomationAccessSection.openTheFileInShortcutsOnYourIPhone")}</p>}
+      <h3 ref={headingRef} tabIndex={-1}>{t("AutomationAccessSection.activeConnections")}</h3>
       {(list || isOnline) && <ActiveTokensList
         connections
         list={list}
@@ -219,7 +221,7 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
         onConfirmStart={(id) => { setError(""); setAction({ kind: "confirm", id }); }}
         onConfirmCancel={() => { setAction(null); setError(""); }}
         onRevoke={(item) => void revoke(item)}
-        getConfirmText={(item) => `Отключить «${item.name}»? Запись с этим ключом перестанет работать.`}
+        getConfirmText={(item) => t("AutomationAccessSection.disableNameThisKeyWillNoLongerWork", { name: item.name })}
         renderBadge={(item) => <p>{integrations[item.scope].access}</p>}
       />}
     </div>

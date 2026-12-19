@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 
 	"checkin/server/internal/domain"
 )
@@ -25,6 +26,15 @@ func (s *CarStore) ImportExpenses(ctx context.Context, items []domain.Expense, s
 
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return result, err
+	}
+	base, err := s.currency(ctx, tx)
+	if err != nil {
+		return result, err
+	}
+	for _, e := range items {
+		if domain.LedgerCurrency(e.LedgerCurrency) != base {
+			return result, &domain.ValidationError{Field: "ledgerCurrency", Message: "Валюта операции не совпадает с валютой автомобиля."}
+		}
 	}
 	if skipDuplicates {
 		records := make([]domain.CSVRecord, len(items))
@@ -72,14 +82,18 @@ type csvMatch struct {
 }
 
 type csvExactKey struct {
-	values domain.CSVValues
-	source domain.EntrySource
-	items  string
-	links  string
+	exchange domain.ExpenseExchange
+	values   domain.CSVValues
+	source   domain.EntrySource
+	items    string
+	links    string
 }
 
 func csvKey(e domain.Expense, v domain.CSVValues) csvExactKey {
 	key := csvExactKey{values: v}
+	if e.Exchange != nil {
+		key.exchange = *e.Exchange
+	}
 	if v.ExternalTransactionID != "" {
 		key.source = e.Source
 	}
@@ -237,6 +251,17 @@ func (s *CarStore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFil
 	if len(p.HeaderErrors) != 0 {
 		p.Invalid = p.Total
 		return p, nil
+	}
+	base, err := s.currency(ctx, tx)
+	if err != nil {
+		return p, err
+	}
+	for _, r := range file.Rows {
+		if r.Error == nil && domain.LedgerCurrency(r.Expense.LedgerCurrency) != base {
+			p.HeaderErrors = append(p.HeaderErrors, "Валюта файла не совпадает с валютой автомобиля. Требуется amount_"+strings.ToLower(base)+".")
+			p.Invalid = p.Total
+			return p, nil
+		}
 	}
 	months, err := csvMonths(ctx, tx, p.CarID, file.Rows)
 	if err != nil {

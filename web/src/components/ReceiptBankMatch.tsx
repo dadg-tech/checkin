@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { BankEntry, Expense } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -40,7 +41,7 @@ export function ReceiptBankMatch({ entries, file, onEdit, onNew, back }: Receipt
       const expense = await api.getExpense(entry.expenseId, signal);
       if (signal.aborted) return;
       if (expense.date !== entry.date || expense.amountKopecks !== entry.amountKopecks) {
-        setError("Запись изменилась. Проверьте сумму и дату в расходах.");
+        setError(t("ReceiptBankMatch.thisEntryChangedCheckTheAmountAndDate"));
         return;
       }
       if (file) await upload.mutateAsync({
@@ -56,8 +57,8 @@ export function ReceiptBankMatch({ entries, file, onEdit, onNew, back }: Receipt
   }
 
   return (
-    <DraggableSheet open focusOnOpen title="Похожий расход" onClose={onNew} dismissDisabled={opening !== null}>
-      <p className="receipt-note">Дата и сумма чека совпали с записью в гараже. Это та же покупка?</p>
+    <DraggableSheet open focusOnOpen title={t("ReceiptBankMatch.similarExpense")} onClose={onNew} dismissDisabled={opening !== null}>
+      <p className="receipt-note">{t("ReceiptBankMatch.theReceiptDateAndAmountMatchAnExisting")}</p>
       {entries.map((entry) => (
         <div key={entry.expenseId} className="form-group maintenance-confirm">
           <p><strong>{formatKopecks(entry.amountKopecks)}</strong> · {entry.merchant || entry.comment || getCategoryMeta(entry.category).label}</p>
@@ -68,13 +69,13 @@ export function ReceiptBankMatch({ entries, file, onEdit, onNew, back }: Receipt
           </p>
           <button type="button" className="sheet-primary-btn" disabled={opening !== null}
             onClick={() => void openExisting(entry)}>
-            {opening === entry.expenseId ? "Открываем…" : file ? "Прикрепить чек и открыть" : "Открыть запись"}
+            {opening === entry.expenseId ? t("ReceiptBankMatch.opening") : file ? t("ReceiptBankMatch.attachReceiptAndOpen") : t("ReceiptBankMatch.openEntry")}
           </button>
         </div>
       ))}
       {error && <div role="alert" className="sheet-error-box">{error}</div>}
       <button type="button" className="maintenance-action" onClick={onNew} disabled={opening !== null}>
-        Продолжить с новым расходом
+        {t("ReceiptBankMatch.continueWithANewExpense")}
       </button>
     </DraggableSheet>
   );

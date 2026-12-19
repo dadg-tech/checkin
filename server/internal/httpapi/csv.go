@@ -65,11 +65,19 @@ func formatCSVComment(comment string) (string, string) {
 //go:embed checkin-expenses-example.csv
 var expensesCSVSample []byte
 
-func expensesCSVExample(w http.ResponseWriter, _ *http.Request) {
+func expensesCSVExample(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="checkin-expenses-example.csv"`)
 	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(expensesCSVSample)
+	sample := expensesCSVSample
+	code := strings.ToUpper(r.URL.Query().Get("currency"))
+	if (domain.SupportedCurrency(code) && code != "RUB") || r.URL.Query().Get("lang") == "en" {
+		if !domain.SupportedCurrency(code) {
+			code = "RUB"
+		}
+		sample = []byte("date,category,amount_" + strings.ToLower(code) + ",liters,odometer_km,comment,is_full_tank,missed_previous\n2026-03-03,parking,12.50,,,,,\n2026-03-08,fuel,48.00,32,50000,,true,false\n")
+	}
+	_, _ = w.Write(sample)
 }
 
 func (a *API) exportExpensesCSV(w http.ResponseWriter, r *http.Request) {
@@ -108,10 +116,26 @@ func (a *API) exportExpensesCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	code, err := carRequest(r).repo.Currency(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	withFX := false
+	for _, e := range items {
+		if e.Exchange != nil {
+			withFX = true
+			break
+		}
+	}
 	var buf bytes.Buffer
 	writer := csv.NewWriter(&buf)
-	_ = writer.Write([]string{"date", "category", "amount_rub", "liters", "odometer_km", "comment", "source", "is_full_tank", "missed_previous", csvCommentEncoding,
-		"date_precision", "tank_status", "subcategory", "external_transaction_id", "line_items", "refund_of_expense_id", "refund_reason", "links", csvDetailsEncoding})
+	header := []string{"date", "category", "amount_" + strings.ToLower(code), "liters", "odometer_km", "comment", "source", "is_full_tank", "missed_previous", csvCommentEncoding,
+		"date_precision", "tank_status", "subcategory", "external_transaction_id", "line_items", "refund_of_expense_id", "refund_reason", "links", csvDetailsEncoding}
+	if withFX {
+		header = append(header, "exchange_currency", "exchange_amount_minor", "exchange_rate_micros")
+	}
+	_ = writer.Write(header)
 	for _, e := range items {
 		odo := ""
 		if e.OdometerKm != nil {
@@ -148,7 +172,7 @@ func (a *API) exportExpensesCSV(w http.ResponseWriter, r *http.Request) {
 		}
 		lineItemsJSON, _ := json.Marshal(lineItems)
 		linksJSON, _ := json.Marshal(links)
-		_ = writer.Write([]string{
+		row := []string{
 			date,
 			string(e.Category),
 			domain.FormatRublesCSV(e.Amount),
@@ -168,7 +192,15 @@ func (a *API) exportExpensesCSV(w http.ResponseWriter, r *http.Request) {
 			formatCSVDetail(e.RefundReason),
 			string(linksJSON),
 			csvCommentEscaped,
-		})
+		}
+		if withFX {
+			if x := e.Exchange; x != nil {
+				row = append(row, x.Currency, strconv.FormatInt(x.AmountMinor, 10), strconv.FormatInt(x.RateMicros, 10))
+			} else {
+				row = append(row, "", "", "")
+			}
+		}
+		_ = writer.Write(row)
 	}
 	writer.Flush()
 	if err := writer.Error(); err != nil {

@@ -185,6 +185,9 @@ func (s *CarStore) ImportBankStatement(ctx context.Context, key string, items []
 	if err := s.requireActiveOwnerTx(ctx, tx); err != nil {
 		return result, err
 	}
+	if err := s.checkCurrency(ctx, tx, "RUB"); err != nil {
+		return result, err
+	}
 	carID := s.scope.CarID
 	var matches bool
 	batch := &result.Batch

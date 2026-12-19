@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n.ts';
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { driveInPrice, SubscribeLink } from "./TelegramLink.tsx";
 
@@ -5,9 +6,9 @@ export function AccessBanner() {
   const { readOnly, editor, canSubscribe, onRefresh, refreshing, refreshMessage, onDismissCheckoutError } = useGarageAccess();
   if (onDismissCheckoutError) return (
     <section className="access-banner" role="alert">
-      <p>Оформление подписки временно недоступно. Если вы уже оплатили, проверьте доступ через «Клуб Чек-ин» в профиле.</p>
+      <p>{t("AccessBanner.subscriptionsAreTemporarilyUnavailableIfYouVeAlready")}</p>
       <div className="access-banner-actions">
-        <button type="button" className="access-banner-btn" onClick={onDismissCheckoutError}>Понятно</button>
+        <button type="button" className="access-banner-btn" onClick={onDismissCheckoutError}>{t("AccessBanner.gotIt")}</button>
       </div>
     </section>
   );
@@ -16,16 +17,16 @@ export function AccessBanner() {
     <section className="access-banner" role="status">
       <p>
         {editor
-          ? "Гараж владельца сейчас только для просмотра. Новые записи недоступны, пока владелец не продлит доступ."
-          : <>Доступны просмотр, сохранение сервисной книжки в PDF и скачивание расходов таблицей. Для записи вернитесь в DADG Garage и проверьте доступ.
+          ? t("AccessBanner.theOwnerSGarageIsCurrentlyReadOnly")
+          : <>{t("AccessBanner.youCanBrowseTheGarageSaveTheService")}
             {canSubscribe && ` ${driveInPrice}`}</>}
       </p>
       <div className="access-banner-actions">
         {!editor && canSubscribe ? (
-          <SubscribeLink className="access-banner-btn">Продлить подписку</SubscribeLink>
+          <SubscribeLink className="access-banner-btn">{t("AccessBanner.renewSubscription")}</SubscribeLink>
         ) : null}
         <button type="button" className="access-banner-btn" onClick={onRefresh} disabled={refreshing}>
-          {refreshing ? "Проверяем…" : "Проверить доступ"}
+          {refreshing ? t("AccessBanner.checking") : t("AccessBanner.checkAccess")}
         </button>
       </div>
       {refreshMessage && !editor && <p>{refreshMessage}</p>}

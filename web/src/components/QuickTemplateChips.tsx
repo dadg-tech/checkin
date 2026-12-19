@@ -27,7 +27,7 @@ export function QuickTemplateChips({
 
   return (
     <div className="quick-template-strip">
-      <div className="quick-template-chips" role="group" aria-label={t("Быстрые пресеты расходов", "Quick expense presets")}>
+      <div className="quick-template-chips" role="group" aria-label={t("QuickTemplateChips.quickExpensePresets")}>
         {quickTemplates.map((template) => {
           const isPending = pendingTemplateId === template.id;
           const amountKopecks = template.amountKopecks;
@@ -58,7 +58,7 @@ export function QuickTemplateChips({
       <button
         type="button"
         className="quick-template-manage"
-        aria-label={t("Все шаблоны", "All templates")}
+        aria-label={t("QuickTemplateChips.allTemplates")}
         aria-haspopup="dialog"
         onClick={(event) => onOpenTemplates(event.currentTarget)}
       >

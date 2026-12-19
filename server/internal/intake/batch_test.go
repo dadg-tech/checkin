@@ -136,3 +136,46 @@ func TestParseBatchTextSegmentsAndNormalizes(t *testing.T) {
 		}
 	})
 }
+
+func TestEnglishVoiceExpenses(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	got := ParseBatchText("yesterday fuel 3400 52.5 liters odometer 91200 full tank and car wash 900", now)
+	if len(got.Items) != 2 || len(got.Warnings) > 0 {
+		t.Fatalf("batch: %+v", got)
+	}
+	fuel, wash := got.Items[0], got.Items[1]
+	if fuel.Category != domain.Fuel || fuel.AmountKopecks != 340000 || fuel.LitersML == nil || *fuel.LitersML != 52500 || fuel.OdometerKm == nil || *fuel.OdometerKm != 91200 || !fuel.FullTank || fuel.Date != "2026-12-15" {
+		t.Errorf("fuel: %+v", fuel)
+	}
+	if wash.Category != domain.Wash || wash.AmountKopecks != 90000 || wash.Date != "2026-12-15" {
+		t.Errorf("wash: %+v", wash)
+	}
+	for phrase, category := range map[string]domain.Category{"parking": domain.Parking, "insurance": domain.Insurance, "tyres": domain.TireExpense, "oil change": domain.Service, "gasoline": domain.Fuel, "Washington": domain.Other} {
+		result := ParseBatchText(phrase+" 42.75", now)
+		if len(result.Items) != 1 || result.Items[0].Category != category || result.Items[0].AmountKopecks != 4275 {
+			t.Errorf("%s: %+v", phrase, result)
+		}
+	}
+}
+
+func TestEnglishVoiceUnits(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	for unit, ml := range map[string]int64{"US gallons": 37854, "imperial gallons": 45461, "UK gal": 45461, "gal": 0} {
+		text := "fuel 10 " + unit + " odometer 1,000 miles for 65"
+		result := ParseBatchText(text, now)
+		if result.Transcript != text || len(result.Items) != 1 {
+			t.Fatalf("%s: %+v", text, result)
+		}
+		row := result.Items[0]
+		if row.AmountKopecks != 6500 || row.OdometerKm == nil || *row.OdometerKm != 1609 {
+			t.Errorf("%s: %+v", text, row)
+		}
+		if ml == 0 {
+			if row.LitersML != nil || len(row.Warnings) != 1 {
+				t.Errorf("ambiguous unit: %+v", row)
+			}
+		} else if row.LitersML == nil || *row.LitersML != ml {
+			t.Errorf("%s: %+v", text, row)
+		}
+	}
+}

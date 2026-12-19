@@ -1,5 +1,5 @@
 import { isValidIsoDate } from "./date.ts";
-import { parseOdometerKm, parseRublesToKopecks } from "./money.ts";
+import { currentCurrency, parseOdometerKm, parseRublesToKopecks } from "./money.ts";
 import { parseOrder } from "./work-order.ts";
 
 const orderHeader = /^(?:заказ[-‐‑–—\s]*наряд|наряд|заказ)(?!\p{L})/iu;
@@ -17,7 +17,7 @@ function isoDate(raw: string) {
 
 // Keep document headers out of the list of paid jobs. In particular, a
 // labelled odometer reading can look exactly like a job priced in roubles.
-export function readLastOrder(raw: string, today: string) {
+export function readLastOrder(raw: string, today: string, ledgerCurrency = currentCurrency()) {
   const dates = new Set<string>();
   const readings = new Set<number>();
   const paid = new Map<number, string>();
@@ -59,7 +59,7 @@ export function readLastOrder(raw: string, today: string) {
   const [date] = dates;
   return {
     text,
-    amountKopecks: amount && amount > 0 ? amount : null,
+    amountKopecks: ledgerCurrency === "RUB" && amount && amount > 0 ? amount : null,
     date: dates.size === 1 && date && isValidIsoDate(date) && date <= today ? date : "",
     odometerKm: readings.size === 1 ? [...readings][0]! : null,
   };

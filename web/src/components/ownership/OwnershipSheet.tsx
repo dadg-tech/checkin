@@ -1,3 +1,4 @@
+import { t } from '../../lib/i18n.ts';
 import { ownershipTitles } from "./titles.ts";
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import type { AgreedEstimate, CarResponse, ServiceLog, WorkOrderLine } from "@shared/types";
@@ -24,11 +25,11 @@ const Club = lazy(() => import("./Club.tsx").then(m => ({ default: m.Club })));
 function SpendingPlan({ initial }: { initial: OwnershipAction["forecast"] }) {
   const calendar = useMaintenanceQuery();
   const readings = useOdometerQuery(true);
-  if (!calendar.data && !calendar.isError) return <p role="status">Загружаем план ТО…</p>;
+  if (!calendar.data && !calendar.isError) return <p role="status">{t("OwnershipSheet.loadingMaintenancePlan")}</p>;
   return <>
     {[calendar, readings].map((query, i) => query.isError && <p role="alert" key={i} className="own-error">
-      {i ? "Пробег" : "План ТО"} · {getErrorMessage(query.error)}{" "}
-      <button type="button" onClick={() => void query.refetch()}>Повторить</button>
+      {i ? t("OwnershipSheet.mileage") : t("OwnershipSheet.maintenancePlan")} · {getErrorMessage(query.error)}{" "}
+      <button type="button" onClick={() => void query.refetch()}>{t("OwnershipSheet.retry")}</button>
     </p>)}
     {calendar.data && <Forecast initial={initial} items={calendar.data.items} readings={readings.data?.items ?? []} today={initial?.asOf ?? todayIso()} />}
   </>;
@@ -61,12 +62,12 @@ export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpen
   return (
     <DraggableSheet open title={ownershipTitles[section]} onClose={onClose} dismissDisabled={busy}
       leftAction={section !== action.section && !payment && (
-        <button type="button" className="sheet-nav-btn left" disabled={busy} onClick={() => select(action.section)}>Назад</button>
+        <button type="button" className="sheet-nav-btn left" disabled={busy} onClick={() => select(action.section)}>{t("OwnershipSheet.back")}</button>
       )}
-      rightAction={<button type="button" className="sheet-nav-btn right" disabled={busy} onClick={onClose}>Закрыть</button>}>
+      rightAction={<button type="button" className="sheet-nav-btn right" disabled={busy} onClick={onClose}>{t("OwnershipSheet.close")}</button>}>
       <GarageAccessProvider value={car.archivedAt ? { ...access, manageCar: false, readOnly: true } : access}>
         <div className="ownership" ref={content}>
-          <Suspense fallback={<p role="status">Загружаем…</p>}>
+          <Suspense fallback={<p role="status">{t("OwnershipSheet.loading")}</p>}>
             {section === "forecast" && <SpendingPlan initial={action.forecast} />}
             {section === "workshops" && <MyWorkshops onBusy={setBusy} />}
             {section === "retrofits" && <RetrofitProjects carName={car.name} onBusy={setBusy} />}

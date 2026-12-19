@@ -319,7 +319,7 @@ func (s *CarStore) SaveParkingExpense(ctx context.Context, id int64, in domain.R
 		}
 		// The session's expense link is the idempotency record. Expense keys
 		// belong to a separate API and must never resolve to an unrelated expense.
-		e, err = s.insertExpense(WithActor(ctx, s.parkingActor()), tx, e, "")
+		e, err = s.createCarExpense(WithActor(ctx, s.parkingActor()), tx, e, nil)
 	} else {
 		e, err = scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, *p.ExpenseID))
 	}

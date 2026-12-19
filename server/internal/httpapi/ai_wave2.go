@@ -149,6 +149,9 @@ func workshopBriefContext(r *http.Request) (ai.WorkshopBriefInput, error) {
 }
 
 func (a *API) categorizeBankAI(w http.ResponseWriter, r *http.Request) {
+	if !requireRUBSource(w, r) {
+		return
+	}
 	if !a.requireDocumentAI(w, r, true) {
 		return
 	}

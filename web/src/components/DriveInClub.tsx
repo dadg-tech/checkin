@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,6 +11,12 @@ import { driveInPrice, SubscribeLink, SupportLink, TelegramLink } from "./Telegr
 import { ClubServices } from "./ClubServices.tsx";
 import { TripBudget } from "./TripBudget.tsx";
 import "./DriveInClub.css";
+
+const pollOptionEnglish: Record<string, string> = {
+  services: "Map of repair shops based on club reviews",
+  maintenance: "Compare maintenance prices across cities",
+  shared_trip: "Trips with shared expenses",
+};
 
 interface ClubProps {
   userId: number;
@@ -24,40 +31,40 @@ export default function DriveInClub({ userId, access, isOnline }: ClubProps) {
   const communityUrl = useAppInfo()?.communityUrl;
   return (
     <div className="profile-content club-content">
-      <section className="club-intro" aria-label="О клубе">
-        <h2>{member ? "Полный доступ" : "DADG Garage"}</h2>
+      <section className="club-intro" aria-label={t("DriveInClub.aboutTheClub")}>
+        <h2>{member ? t("DriveInClub.fullAccess") : "DADG Garage"}</h2>
         {member ? (
-          <p>Пробуйте новые функции первыми и выбирайте, что появится в гараже дальше.</p>
+          <p>{t("DriveInClub.tryNewFeaturesFirstAndVoteOnWhat")}</p>
         ) : (
           <>
-            <p>В закрытом канале публикуем обновления и приглашаем тестировать новые функции.</p>
-            {canSubscribe && <p>Подписка даёт доступ к голосованиям и гаражу на пять машин. За всё время можно пригласить двух друзей.</p>}
+            <p>{t("DriveInClub.wePostUpdatesAndInviteMembersToTest")}</p>
+            {canSubscribe && <p>{t("DriveInClub.yourSubscriptionIncludesVotingAndAFiveCar")}</p>}
           </>
         )}
       </section>
       {member && <ClubFeatures userId={userId} isOnline={isOnline} />}
 
       {!member && (
-        <section aria-label="Участие в клубе">
-          <h2 className="form-group-label">Проверка доступа</h2>
+        <section aria-label={t("DriveInClub.clubMembership")}>
+          <h2 className="form-group-label">{t("DriveInClub.accessCheck")}</h2>
           <p className="sheet-section-note">
-            Если подписка уже есть, вступите в DADG Garage по полученной ссылке и проверьте доступ с того же аккаунта Telegram.
+            {t("DriveInClub.ifYouAlreadySubscribeJoinDADGGarageUsing")}
           </p>
           <div className="form-group profile-actions">
             {canSubscribe ? (
               <SubscribeLink className="form-cell disclosure-btn">
-                <Icon name="people" />{access?.status === "read_only" ? "Продлить подписку" : "Оформить подписку"}<ChevronRightIcon />
+                <Icon name="people" />{access?.status === "read_only" ? t("DriveInClub.renewSubscription") : t("DriveInClub.subscribe")}<ChevronRightIcon />
               </SubscribeLink>
             ) : <SupportLink source="profile" />}
             <button type="button" className="disclosure-btn" onClick={onRefresh} disabled={refreshing || !isOnline}>
-              <Icon name="repeat" />{refreshing ? "Проверяем…" : "Проверить доступ"}
+              <Icon name="repeat" />{refreshing ? t("DriveInClub.checking") : t("DriveInClub.checkAccess")}
             </button>
           </div>
-          {canSubscribe && <p className="sheet-section-note">{driveInPrice} Итоговую сумму вы увидите до оплаты.</p>}
-          {(!isOnline || refreshMessage) && <p className="sheet-section-note" role="status">{isOnline ? refreshMessage : "Для проверки нужен интернет."}</p>}
+          {canSubscribe && <p className="sheet-section-note">{driveInPrice}{t("DriveInClub.youLlSeeTheTotalBeforeYouPay")}</p>}
+          {(!isOnline || refreshMessage) && <p className="sheet-section-note" role="status">{isOnline ? refreshMessage : t("DriveInClub.checkingAccessRequiresAnInternetConnection")}</p>}
         </section>
       )}
-      {communityUrl && <TelegramLink className="club-channel" href={communityUrl}>Открытый канал Чек-ин <Icon name="forward" size={16} /></TelegramLink>}
+      {communityUrl && <TelegramLink className="club-channel" href={communityUrl}>{t("DriveInClub.publicCheckInChannel")}<Icon name="forward" size={16} /></TelegramLink>}
     </div>
   );
 }
@@ -102,18 +109,18 @@ function ClubFeatures({ userId, isOnline }: Pick<ClubProps, "userId" | "isOnline
   return (
     <>
       <section>
-        <h2 className="form-group-label">Ранний доступ</h2>
+        <h2 className="form-group-label">{t("DriveInClub.earlyAccess")}</h2>
         <div className="form-group profile-actions">
           <button type="button" className="disclosure-btn" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            <Icon name="fuel" />Бюджет поездки<ChevronRightIcon />
+            <Icon name="fuel" />{t("DriveInClub.tripBudget")}<ChevronRightIcon />
           </button>
           <div hidden={!expanded}><TripBudget /></div>
         </div>
-        <p className="sheet-section-note">Посчитайте затраты на топливо и разделите сумму на всех. В журнале ничего не сохранится.</p>
+        <p className="sheet-section-note">{t("DriveInClub.estimateFuelCostsAndSplitTheTotalAmong")}</p>
       </section>
       <ClubServices key={userId} userId={userId} isOnline={isOnline} />
       <section aria-labelledby="club-question">
-        <h2 className="form-group-label" id="club-question">Что добавить в «Чек-ин» дальше?</h2>
+        <h2 className="form-group-label" id="club-question">{t("DriveInClub.whatShouldCheckInAddNext")}</h2>
         {poll.data && (
           <div className="form-group" aria-busy={vote.isPending}>
             {poll.data.options.map(option => (
@@ -122,22 +129,22 @@ function ClubFeatures({ userId, isOnline }: Pick<ClubProps, "userId" | "isOnline
                 disabled={!isOnline || vote.isPending}
                 onClick={() => { if (option.id !== poll.data.selectedId) vote.mutate(option.id); }}>
                 <span className="club-mark">{option.id === poll.data.selectedId && <Icon name="check" size={16} />}</span>
-                {option.title}
-                <span className="tnum"><span className="sr-only">Голосов </span>{option.votes}</span>
+                {t(option.title, pollOptionEnglish[option.id] ?? option.title)}
+                <span className="tnum"><span className="sr-only">{t("DriveInClub.votes")}</span>{option.votes}</span>
               </button>
             ))}
           </div>
         )}
         <p className="sheet-section-note" role="status">
-          {!isOnline ? "Для голосования нужен интернет." : vote.isPending ? "Сохраняем голос…"
-            : poll.isLoading ? "Загружаем варианты…" : poll.data?.selectedId ? "Ваш голос учтён. Выбор можно изменить."
-            : "Нажмите на вариант, чтобы проголосовать. У каждого один голос."}
+          {!isOnline ? t("DriveInClub.votingRequiresAnInternetConnection") : vote.isPending ? t("DriveInClub.savingVote")
+            : poll.isLoading ? t("DriveInClub.loadingOptions") : poll.data?.selectedId ? t("DriveInClub.yourVoteWasCountedYouCanChangeIt")
+            : t("DriveInClub.tapAnOptionToVoteEachMemberGets")}
         </p>
         {Boolean(error) && isOnline && (
           <div className="sheet-error-box" role="alert">
             {getErrorMessage(error)}
             <button type="button" className="disclosure-btn" disabled={poll.isFetching}
-              onClick={() => { vote.reset(); void poll.refetch(); }}>Обновить результаты</button>
+              onClick={() => { vote.reset(); void poll.refetch(); }}>{t("DriveInClub.refreshResults")}</button>
           </div>
         )}
       </section>

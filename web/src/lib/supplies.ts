@@ -1,7 +1,8 @@
+import { t } from "./i18n.ts";
 import type { ServiceLog, Supply, SupplyLocation, SupplyUnit } from "@shared/types";
 import { parseLitersToMilliLiters } from "./money.ts";
 
-export const SUPPLY_LOCATIONS: Record<SupplyLocation, string> = { garage: "Гараж", trunk: "Багажник" };
+export const SUPPLY_LOCATIONS: Record<SupplyLocation, string> = { garage: t("supplies.garage"), trunk: t("supplies.trunk") };
 
 export function parseSupplyQuantity(input: string, unit: SupplyUnit): number | null {
   if (unit === "ml") return parseLitersToMilliLiters(input);
@@ -17,18 +18,18 @@ export function supplyQuantityInput({ unit, quantity }: Quantity): string {
 }
 
 export function formatSupplyQuantity(value: Quantity): string {
-  return `${supplyQuantityInput(value)}\u00a0${value.unit === "ml" ? "л" : "шт."}`;
+  return t(`${supplyQuantityInput(value)}\u00a0${value.unit === "ml" ? "л" : "шт."}`, `${supplyQuantityInput(value)}\u00a0${value.unit === "ml" ? "L" : "pcs"}`);
 }
 
 export function formatUsedSupplies(items: ServiceLog["supplies"]): string {
   if (!items?.length) return "";
-  return "Со склада · " + items.map((item) => `${item.name} × ${formatSupplyQuantity(item)}`).join(", ");
+  return t("supplies.fromStock") + items.map((item) => `${item.name} × ${formatSupplyQuantity(item)}`).join(", ");
 }
 
 export function serviceDeletionMessage(log: ServiceLog): string {
   return [
-    "Удалить работу вместе с её гарантиями и файлами?",
-    log.supplies?.length && "Расходники вернутся на склад.",
-    log.expenseId !== null && "Связанный расход сохранится.",
+    t("supplies.deleteThisServiceAndItsWarrantiesAndFiles"),
+    log.supplies?.length && t("supplies.suppliesWillReturnToStock"),
+    log.expenseId !== null && t("supplies.theLinkedExpenseWillStayInTheLog"),
   ].filter(Boolean).join(" ");
 }

@@ -69,7 +69,7 @@ import { applyThemePreference, loadThemePreference, saveThemePreference, type Th
 import { bindViewportMetrics } from "./lib/viewport.ts";
 
 const AdminPanel = lazy(() => import("./components/AdminPanel.tsx"));
-const loadingShell = <div className="loading-shell" role="status">{t("Загружаем…", "Loading…")}</div>;
+const loadingShell = <div className="loading-shell" role="status">{t("SessionGate.loading")}</div>;
 
 type MiniAppAuthState =
   | { status: "idle" }
@@ -105,7 +105,7 @@ export function SessionGate() {
       .then(async (session) => {
         if (!await applyAccessRefresh(queryClient, userId, session)) return;
         if (session.access?.status !== "club_member") {
-          setAccessNotice({ userId, text: t("Участие пока не подтверждено. Вступите в DADG Garage с этого аккаунта Telegram и повторите проверку.", "Membership unconfirmed. Join DADG Garage with this Telegram account and retry.") });
+          setAccessNotice({ userId, text: t("SessionGate.membershipUnconfirmedJoinDADGGarageWithThisTelegram") });
         }
       })
       .catch(error => setAccessNotice({
@@ -374,11 +374,11 @@ export function SessionGate() {
             <main className="auth-screen">
               <div className="auth-card">
                 <div className="auth-brand">
-                  <h1 className="auth-title">{t("Чек-ин", "Check-in")}</h1>
+                  <h1 className="auth-title">{t("SessionGate.checkIn")}</h1>
                   <p className="auth-subtitle">
                     {!isOnline
-                      ? t("Нет подключения к интернету. Записи гаража хранятся на сервере и откроются, как только появится сеть.", "You are offline. Your records will be available when you reconnect.")
-                      : t("Не удалось связаться с сервером гаража. Проверьте соединение и попробуйте снова.", "Could not reach the garage. Check your connection and try again.")}
+                      ? t("SessionGate.youAreOfflineYourRecordsWillBeAvailable")
+                      : t("SessionGate.couldNotReachTheGarageCheckYourConnection")}
                   </p>
                 </div>
                 <button
@@ -386,7 +386,7 @@ export function SessionGate() {
                   className="auth-primary-btn"
                   onClick={() => void sessionQuery.refetch()}
                 >
-                  {t("Повторить", "Retry")}
+                  {t("SessionGate.retry")}
                 </button>
                 <SupportLink source="login" />
               </div>
@@ -400,7 +400,7 @@ export function SessionGate() {
   const browserLoginError = inMiniApp ? null
     : browserLoginResult === "access_unavailable" ? new ApiError(503, browserLoginResult, "")
     : browserLoginResult === "invalid_login" ? new ApiError(400, browserLoginResult,
-      t("Не удалось завершить вход через Telegram. Нажмите «Войти» и завершите вход в этом же браузере.", "Telegram sign-in failed. Select Sign in and finish in this browser."))
+      t("SessionGate.telegramSignInFailedSelectSignInAnd"))
     : null;
   const authError = miniAppError ?? devLoginMutation.error ?? browserLoginError;
   function devLogin() {
@@ -464,7 +464,7 @@ export function SessionGate() {
 
   if (admin.section) {
     return (
-      <Suspense fallback={<div role="status">{t("Загружаем управление бетой…", "Loading beta management…")}</div>}>
+      <Suspense fallback={<div role="status">{t("SessionGate.loadingBetaManagement")}</div>}>
         <AdminPanel
           key={user.id}
           userId={user.id}

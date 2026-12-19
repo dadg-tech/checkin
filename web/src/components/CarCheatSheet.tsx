@@ -1,3 +1,5 @@
+import { displayCarName } from "../lib/car-name.ts";
+import { t } from "../lib/i18n.ts";
 import { writeClipboard } from "../lib/clipboard.ts";
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import type { CarCheatSheet, CarCheatSheetBatteryType, CarResponse } from "@shared/types";
@@ -130,7 +132,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
 
   async function copy(key: string, value: string) {
     const ok = await writeClipboard(value);
-    setCopyStatus({ key, message: ok ? "Скопировано" : "Не удалось скопировать" });
+    setCopyStatus({ key, message: ok ? t("CarCheatSheet.copied") : t("CarCheatSheet.couldNotCopy") });
   }
 
   function closeSheet() {
@@ -173,7 +175,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
       setEditing(false);
       setDraft(null);
       setCopyStatus(null);
-      onNotify?.("Шпаргалка сохранена");
+      onNotify?.(t("CarCheatSheet.cheatSheetSaved"));
     } catch (err) {
       setSaveError(getErrorMessage(err));
     }
@@ -269,10 +271,10 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
       const prepared = preparedCard.current?.model === cardModel ? preparedCard.current : null;
       const file = prepared?.file ?? await (prepared?.promise ?? renderCheatSheetCardPng(cardModel));
       if (controller.signal.aborted) return;
-      const result = await exportCheatSheetCard(file, `Шпаргалка · ${cardModel.title}`, controller.signal);
+      const result = await exportCheatSheetCard(file, t("CarCheatSheet.cheatSheetTitle", { title: cardModel.title }), controller.signal);
       if (controller.signal.aborted) return;
-      if (result.status === "shared") onNotify?.("Карточка готова к отправке");
-      if (result.status === "downloaded") onNotify?.("Карточка сохранена в PNG");
+      if (result.status === "shared") onNotify?.(t("CarCheatSheet.cardReadyToShare"));
+      if (result.status === "downloaded") onNotify?.(t("CarCheatSheet.cardSavedAsPNG"));
     } catch {
       if (!controller.signal.aborted) setExportError(true);
     } finally {
@@ -284,30 +286,30 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
   }
 
   const editBlockedReason = !isOnline
-    ? (cached ? "Без сети шпаргалку можно только смотреть." : "Офлайн-копия ещё не сохранена — откройте гараж с интернетом.")
+    ? (cached ? t("CarCheatSheet.theCheatSheetIsReadOnlyOffline") : t("CarCheatSheet.anOfflineCopyIsUnavailableOpenTheGarage"))
     : cheatSheetQuery.isError
-      ? "Обновите шпаргалку перед редактированием, чтобы не потерять сохранённые поля."
+      ? t("CarCheatSheet.refreshTheCheatSheetBeforeEditingToKeep")
       : cheatSheetQuery.isPending
-        ? "Загружаем актуальную шпаргалку…"
+        ? t("CarCheatSheet.loadingTheLatestCheatSheet")
         : car.archivedAt
-          ? "Машина в архиве — изменения недоступны."
+          ? t("CarCheatSheet.thisCarIsArchivedAndCannotBeEdited")
           : readOnly
-            ? "Гараж сейчас только для просмотра."
-            : "Заполнить шпаргалку может владелец гаража.";
+            ? t("CarCheatSheet.theGarageIsCurrentlyReadOnly")
+            : t("CarCheatSheet.theGarageOwnerCanFillInTheCheat");
 
   return (
     <DraggableSheet
       open={open}
       formLayout={editing}
-      title="Шпаргалка по машине"
+      title={t("CarCheatSheet.carCheatSheet")}
       onClose={closeSheet}
       leftAction={(
         <button type="button" onClick={editing ? cancelEditing : closeSheet}>
-          {editing ? "Отмена" : "Закрыть"}
+          {editing ? t("CarCheatSheet.cancel") : t("CarCheatSheet.close")}
         </button>
       )}
       rightAction={!editing && canEdit ? (
-        <button type="button" onClick={startEditing}>Изменить</button>
+        <button type="button" onClick={startEditing}>{t("CarCheatSheet.edit")}</button>
       ) : undefined}
       bottomAction={editing ? (
         <button
@@ -316,12 +318,12 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
           className="sheet-primary-btn"
           disabled={saving || !canEdit}
         >
-          {saving ? "Сохраняем…" : "Сохранить шпаргалку"}
+          {saving ? t("CarCheatSheet.saving") : t("CarCheatSheet.saveCheatSheet")}
         </button>
       ) : canExportCard ? (
         <>
           {exportError ? (
-            <div className="sheet-error-box cheat-export-error" role="alert">Не удалось создать карточку PNG.</div>
+            <div className="sheet-error-box cheat-export-error" role="alert">{t("CarCheatSheet.couldNotCreateThePNGCard")}</div>
           ) : null}
           <button
             type="button"
@@ -330,7 +332,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
             onClick={() => void exportCard()}
           >
             <DownloadIcon size={18} />
-            <span>{exporting ? "Готовим карточку…" : "Карточка для экрана и Избранного"}</span>
+            <span>{exporting ? t("CarCheatSheet.preparingCard") : t("CarCheatSheet.cardForYourScreenAndSavedMessages")}</span>
           </button>
         </>
       ) : undefined}
@@ -338,16 +340,16 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
       <div className="car-cheat">
         <header className="cheat-header">
           <div className="cheat-header-top">
-            <strong className="cheat-car-name">{car.name}</strong>
-            {!isOnline && cached ? <span className="cheat-offline-badge">Офлайн-копия</span> : null}
+            <strong className="cheat-car-name">{displayCarName(car.name)}</strong>
+            {!isOnline && cached ? <span className="cheat-offline-badge">{t("CarCheatSheet.offlineCopy")}</span> : null}
           </div>
           {(contextVin || contextEngine || contextTireSize || contextPlate) ? (
-            <div className="cheat-context" aria-label="Данные автомобиля">
+            <div className="cheat-context" aria-label={t("CarCheatSheet.vehicleDetails")}>
               {contextVin ? (
                 <button
                   type="button"
                   className="cheat-chip cheat-chip--copy"
-                  aria-label={`Копировать VIN ${contextVin}`}
+                  aria-label={t("CarCheatSheet.copyVINContextVin", { contextVin: contextVin })}
                   onClick={() => void copy("context.vin", contextVin)}
                 >
                   <span className="cheat-chip-key">VIN</span>
@@ -361,13 +363,13 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
               ) : null}
               {contextEngine ? (
                 <span className="cheat-chip">
-                  <span className="cheat-chip-key">Двигатель</span>
+                  <span className="cheat-chip-key">{t("CarCheatSheet.engine")}</span>
                   <span>{contextEngine}</span>
                 </span>
               ) : null}
               {contextTireSize ? (
                 <span className="cheat-chip">
-                  <span className="cheat-chip-key">Шины</span>
+                  <span className="cheat-chip-key">{t("CarCheatSheet.tires")}</span>
                   <span>
                     {contextTireSize}
                     {contextTireSeason ? ` · ${cheatSheetTireSeasonLabels[contextTireSeason]}` : ""}
@@ -376,7 +378,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
               ) : null}
               {contextPlate ? (
                 <span className="cheat-chip">
-                  <span className="cheat-chip-key">Госномер</span>
+                  <span className="cheat-chip-key">{t("CarCheatSheet.licensePlate")}</span>
                   <span>{contextPlate}</span>
                 </span>
               ) : null}
@@ -392,10 +394,10 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
             onChange={() => setSaveError(null)}
           >
             {!isOnline ? (
-              <p className="cheat-form-note" role="status">Нет сети — сохранение недоступно.</p>
+              <p className="cheat-form-note" role="status">{t("CarCheatSheet.savingRequiresAnInternetConnection")}</p>
             ) : null}
             <section className="cheat-form-section">
-              <h3 className="form-group-label">Жидкости</h3>
+              <h3 className="form-group-label">{t("CarCheatSheet.fluids")}</h3>
               <div className="form-group">
                 {textField("fluids.engineOil", cheatSheetFieldLabels.fluids.engineOil, draft.fluids.engineOil,
                   (value) => updateDraft((current) => ({ ...current, fluids: { ...current.fluids, engineOil: value } })))}
@@ -410,7 +412,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
               </div>
             </section>
             <section className="cheat-form-section">
-              <h3 className="form-group-label">Колёса и шины</h3>
+              <h3 className="form-group-label">{t("CarCheatSheet.wheelsAndTires")}</h3>
               <div className="form-group">
                 {textField("wheels.pressureFront", cheatSheetFieldLabels.wheels.pressureFront, draft.wheels.pressureFront,
                   (value) => updateDraft((current) => ({ ...current, wheels: { ...current.wheels, pressureFront: value } })))}
@@ -425,7 +427,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
               </div>
             </section>
             <section className="cheat-form-section">
-              <h3 className="form-group-label">Дворники</h3>
+              <h3 className="form-group-label">{t("CarCheatSheet.wipers")}</h3>
               <div className="form-group">
                 {textField("wipers.driver", cheatSheetFieldLabels.wipers.driver, draft.wipers.driver,
                   (value) => updateDraft((current) => ({ ...current, wipers: { ...current.wipers, driver: value } })))}
@@ -438,7 +440,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
               </div>
             </section>
             <section className="cheat-form-section">
-              <h3 className="form-group-label">Аккумулятор</h3>
+              <h3 className="form-group-label">{t("CarCheatSheet.battery")}</h3>
               <div className="form-group">
                 {textField("battery.capacityAh", cheatSheetFieldLabels.battery.capacityAh, draft.battery.capacityAh,
                   (value) => updateDraft((current) => ({ ...current, battery: { ...current.battery, capacityAh: value } })))}
@@ -467,7 +469,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
               </div>
             </section>
             <section className="cheat-form-section">
-              <h3 className="form-group-label">Лампы</h3>
+              <h3 className="form-group-label">{t("CarCheatSheet.bulbs")}</h3>
               <div className="form-group">
                 {textField("bulbs.lowBeam", cheatSheetFieldLabels.bulbs.lowBeam, draft.bulbs.lowBeam,
                   (value) => updateDraft((current) => ({ ...current, bulbs: { ...current.bulbs, lowBeam: value } })))}
@@ -483,33 +485,32 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
           </form>
         ) : showLoading ? (
           <div className="cheat-empty" role="status">
-            <p className="cheat-empty-text">Загружаем шпаргалку…</p>
+            <p className="cheat-empty-text">{t("CarCheatSheet.loadingCheatSheet")}</p>
           </div>
         ) : (
           <>
             {showQueryError ? (
               <div className="sheet-error-box" role="alert">
-                Не удалось загрузить шпаргалку.
+                {t("CarCheatSheet.couldNotLoadTheCheatSheet")}
                 <button
                   type="button"
                   className="sheet-retry-btn"
                   disabled={cheatSheetQuery.isFetching}
                   onClick={() => void cheatSheetQuery.refetch()}
                 >
-                  Повторить
+                  {t("CarCheatSheet.retry")}
                 </button>
               </div>
             ) : null}
             {showQueryError && !cached ? null : !hasValues ? (
               <div className="cheat-empty">
-                <strong className="cheat-empty-title">Пока пусто</strong>
+                <strong className="cheat-empty-title">{t("CarCheatSheet.nothingHereYet")}</strong>
                 <p className="cheat-empty-text">
-                  Соберите здесь масла, давление шин, дворники, лампы и АКБ. Шпаргалка сохранится на устройстве
-                  и откроется без интернета.
+                  {t("CarCheatSheet.keepTrackOfOilsTirePressureWipersBulbs")}
                 </p>
                 {canEdit ? (
                   <button type="button" className="sheet-primary-btn cheat-empty-btn" onClick={startEditing}>
-                    Заполнить шпаргалку
+                    {t("CarCheatSheet.fillInCheatSheet")}
                   </button>
                 ) : (
                   <p className="cheat-empty-note">{editBlockedReason}</p>
@@ -529,13 +530,13 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                             <div className="cheat-group">
                               {block.rows.map((item) => {
                                 const status = copyStatus?.key === item.key ? copyStatus.message : null;
-                                const copied = status === "Скопировано";
+                                const copied = status === t("CarCheatSheet.copied");
                                 return (
                                   <button
                                     key={item.key}
                                     type="button"
                                     className="cheat-row"
-                                    aria-label={`${item.label}: ${item.value}. ${status ?? "Копировать"}`}
+                                    aria-label={`${item.label}: ${item.value}. ${status ?? t("CarCheatSheet.copy")}`}
                                     onClick={() => void copy(item.key, item.value)}
                                   >
                                     <span className="cheat-row-main">
@@ -553,7 +554,7 @@ export function CarCheatSheet({ open, car, isOnline, onClose, onNotify }: CarChe
                                           <span role="status">{status}</span>
                                         </>
                                       ) : (
-                                        <span>Копировать</span>
+                                        <span>{t("CarCheatSheet.copy")}</span>
                                       )}
                                     </span>
                                   </button>

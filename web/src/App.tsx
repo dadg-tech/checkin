@@ -1,3 +1,6 @@
+import { displayCarName } from "./lib/car-name.ts";
+import { useLayoutEffect } from "react";
+import { setWorkspaceCurrency } from "./lib/money.ts";
 import { t } from "./lib/i18n.ts";
 import { useModuleFeatures } from "./lib/module-features.ts";
 import "./styles/garage.css";
@@ -23,7 +26,7 @@ import { LazySheet } from "./components/LazySheet.tsx";
 import { SheetHost } from "./components/SheetHost.ts";
 import { SheetNotice } from "./components/DraggableSheet.tsx";
 import { AccessBanner } from "./components/AccessBanner.tsx";
-import { UpdateNotice } from "./components/UpdateNotice.tsx";
+import { GarageUpdateNotice } from "./components/UpdateNotice.tsx";
 import { GaragePanel } from "./components/GaragePanel.tsx";
 import {
   BrandMark,
@@ -87,9 +90,9 @@ const GaragePortfolioView = lazy(() =>
 type PrimaryTabId = Exclude<TabId, "journal">;
 
 const TABS: ReadonlyArray<{ id: PrimaryTabId; label: string; pageTitle?: string }> = [
-  { id: "overview", label: t("Гараж", "Garage") },
-  { id: "maintenance", label: t("ТО", "Service"), pageTitle: t("ТО и обслуживание", "Service & maintenance") },
-  { id: "expenses", label: t("Расходы", "Expenses"), pageTitle: t("Расходы", "Expenses") },
+  { id: "overview", label: t("App.garage") },
+  { id: "maintenance", label: t("App.service"), pageTitle: t("App.serviceMaintenance") },
+  { id: "expenses", label: t("App.expenses"), pageTitle: t("App.expenses") },
 ];
 
 function renderTabIcon(id: PrimaryTabId) {
@@ -105,7 +108,7 @@ function renderTabIcon(id: PrimaryTabId) {
 
 const loadingShell = (
   <div className="loading-shell" role="status" aria-busy="true">
-    <span className="sr-only">{t("Загружаем…", "Loading…")}</span>
+    <span className="sr-only">{t("App.loading")}</span>
     <div className="skeleton-stack" aria-hidden="true">
       <div className="skeleton-card skeleton-hero" />
       <div className="skeleton-row-pair">
@@ -144,6 +147,14 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
   } = useGarageSelection({ user, access: props.access, startParam, tgReadyTick: props.tgReadyTick });
   const [tab, setTab] = useState<TabId | null>(null);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
+  const currency = scope?.currency ?? "RUB";
+  const selectedId = scope?.carId;
+  const [display, setDisplay] = useState<{ carId?: number; currency: string }>({ currency: "RUB" });
+  useLayoutEffect(() => {
+    setWorkspaceCurrency(currency);
+    setDisplay({ carId: selectedId, currency });
+    return () => setWorkspaceCurrency("RUB");
+  }, [currency, selectedId]);
   const personalReadOnly = accountReadOnly(props.access);
   const accessValue = {
     ...inheritedAccess,
@@ -210,14 +221,14 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
             <AccessBanner />
             <main className="app-scroll">
               <div className="app-scroll-inner garage-empty">
-                <h1 className="chrome-title">{t("Чек-ин", "Check-in")}</h1>
-                {showLinkError ? <p role="status">{t("Эта машина недоступна в вашем гараже.", "This car is unavailable in your garage.")}</p> : null}
+                <h1 className="chrome-title">{t("App.checkIn")}</h1>
+                {showLinkError ? <p role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p> : null}
                 {!carsQuery.data && carsQuery.isError ? (
                   <div className="empty-state">
-                    <div className="empty-state-title">{t("Не удалось загрузить машины", "Could not load cars")}</div>
+                    <div className="empty-state-title">{t("App.couldNotLoadCars")}</div>
                     <div className="empty-state-sub">{getErrorMessage(carsQuery.error)}</div>
                     <button type="button" className="empty-cta" onClick={() => void carsQuery.refetch()}>
-                      {t("Повторить", "Retry")}
+                      {t("App.retry")}
                     </button>
                   </div>
                 ) : null}
@@ -231,6 +242,9 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
     );
   }
 
+  // Mount a different car only after its currency is available to memoized summaries.
+  // Keep the setup sheet mounted when onboarding assigns the current car's currency.
+  if (selectedId !== display.carId && currency !== display.currency) return null;
   return (
     <GarageAccessProvider value={accessValue}>
     <CarScopeContext.Provider value={scope}>
@@ -469,7 +483,7 @@ function CarWorkspace({
     if (launchLink.tab === "expenses") {
       handleTabChange("expenses", true);
       if (launchLink.month) setMonth(launchLink.month);
-      if (!isArchived && manageCar) setBankSession({ month: launchLink.month });
+      if (!isArchived && manageCar && (selectedCar.currency ?? "RUB") === "RUB") setBankSession({ month: launchLink.month });
       return;
     }
     if (launchLink.tab === "journal") {
@@ -507,7 +521,7 @@ function CarWorkspace({
         setOnboarding("tour");
         break;
     }
-  }, [launchLink, handleTabChange, openCarSheet, isArchived, manageCar, readOnly, selectedCar.onboardingPending]);
+  }, [launchLink, handleTabChange, openCarSheet, isArchived, manageCar, readOnly, selectedCar.onboardingPending, selectedCar.currency]);
 
   useEffect(() => {
     if (!pendingScrollTires || tab !== "overview" || !carQuery.data) return;
@@ -567,17 +581,17 @@ function CarWorkspace({
         handleOpenAddExpense("fuel", false);
       }}
       disabled={readOnly || !car}
-      aria-label={t("Добавить расход", "Add expense")}
+      aria-label={t("App.addExpense")}
     >
       {useBottomNav && freshId !== null ? (
         <span className="just-saved-icon"><Icon name="check" size={22} /></span>
       ) : (
         <PlusIcon size={useBottomNav ? 22 : 15} />
       )}
-      <span className="chrome-add-label">{t("Добавить расход", "Add expense")}</span>
+      <span className="chrome-add-label">{t("App.addExpense")}</span>
     </button>
   );
-  const voiceDictationButton = (
+  const voiceDictationButton = (selectedCar.currency ?? "RUB") === "RUB" && (
     <button
       type="button"
       className="chrome-mic-btn"
@@ -586,7 +600,7 @@ function CarWorkspace({
         sheets.handleOpenVoice();
       }}
       disabled={readOnly || !car}
-      aria-label={t("Голосовая диктовка", "Voice input")}
+      aria-label={t("App.voiceInput")}
     >
       <MicIcon size={useBottomNav ? 22 : 20} />
     </button>
@@ -602,14 +616,14 @@ function CarWorkspace({
       type="button"
       className="circle-icon-btn chrome-profile-btn"
       ref={profileRef}
-      aria-label={t("Профиль", "Profile")}
+      aria-label={t("App.profile")}
       aria-haspopup="dialog"
       onClick={handleOpenProfile}
     >
       <ProfileAvatar user={user} />
       {useDesktopSidebar && (
         <>
-          <span className="sidebar-profile-name" dir="auto">{user.displayName.trim() || t("Профиль", "Profile")}</span>
+          <span className="sidebar-profile-name" dir="auto">{user.displayName.trim() || t("App.profile")}</span>
           <Icon name="next" size={16} />
         </>
       )}
@@ -620,7 +634,7 @@ function CarWorkspace({
     <div
       className={useBottomNav ? "mini-app-tabs" : "ios-seg"}
       role="tablist"
-      aria-label={t("Разделы гаража", "Garage sections")}
+      aria-label={t("App.garageSections")}
       style={useBottomNav ? ({ "--tab-index": activeTabIndex } as CSSProperties) : undefined}
     >
       {useBottomNav ? <span className="nav-tab-lens" aria-hidden="true" /> : null}
@@ -663,11 +677,11 @@ function CarWorkspace({
         <Suspense
           fallback={
             <main style={{ padding: "24px 16px", maxWidth: "820px", margin: "0 auto" }} aria-busy="true">
-              <h1 style={{ margin: "0 0 12px" }}>{t("Сервисная книжка", "Service book")}</h1>
+              <h1 style={{ margin: "0 0 12px" }}>{t("App.serviceBook")}</h1>
               <button type="button" onClick={handleCloseServiceBook}>
-                {t("Назад к ТО", "Back to service")}
+                {t("App.backToService")}
               </button>
-              <p role="status">{t("Загружаем сервисную книжку…", "Loading service book…")}</p>
+              <p role="status">{t("App.loadingServiceBook")}</p>
             </main>
           }
         >
@@ -691,7 +705,7 @@ function CarWorkspace({
           />
           <AccessBanner />
 
-          <UpdateNotice deferred={anySheetOpen || !!pausedExpense || hasConnectionIssue || serviceBookOpen} />
+          <GarageUpdateNotice deferred={inMiniApp || anySheetOpen || !!pausedExpense || hasConnectionIssue || serviceBookOpen} />
           <ToastPill toast={anySheetOpen ? null : toast} />
 
           <div
@@ -702,15 +716,15 @@ function CarWorkspace({
             {maintenanceUrgency !== null ? (
               <span id="tab-maintenance-urgency" className="sr-only">
                 {overdueCount > 0
-                  ? `Просрочено: ${maintenanceBadgeCount}`
-                  : `Скоро по сроку или открытых замечаний: ${maintenanceBadgeCount}`}
+                  ? t("App.overdueMaintenanceBadgeCount", { maintenanceBadgeCount: maintenanceBadgeCount })
+                  : t("App.dueSoonOrUnresolvedMaintenanceBadgeCount", { maintenanceBadgeCount: maintenanceBadgeCount })}
               </span>
             ) : null}
             <a href="#garage-content" className="skip-content" onClick={event => {
               event.preventDefault();
               scrollRef.current?.focus({ preventScroll: true });
             }}>
-              {t("К содержимому", "Skip to content")}
+              {t("App.skipToContent")}
             </a>
             <aside className="app-chrome" data-scrolled={scrolled}>
               <div className="chrome-brand-row">
@@ -719,11 +733,11 @@ function CarWorkspace({
                     <BrandMark />
                   </span>
                   <div className="chrome-brand-text">
-                    <h1 className="chrome-title">{t("Чек-ин", "Check-in")}</h1>
-                    {useDesktopSidebar ? null : <span className="chrome-subtitle">{t("Личный гараж", "My garage")}</span>}
+                    <h1 className="chrome-title">{t("App.checkIn")}</h1>
+                    {useDesktopSidebar ? null : <span className="chrome-subtitle">{t("App.myGarage")}</span>}
                   </div>
                   {useDesktopSidebar && cars.length > 0 ? (
-                    <span className="sidebar-garage-count">{t("Гараж ·", "Garage ·")} {cars.length} {t("авто", "cars")}</span>
+                    <span className="sidebar-garage-count">{t("App.garage2")} {cars.length} {cars.length === 1 ? t("App.car") : t("App.cars")}</span>
                   ) : null}
                 </div>
 
@@ -732,7 +746,7 @@ function CarWorkspace({
                     <button
                       type="button"
                       className="circle-icon-btn chrome-theme-btn"
-                      aria-label={t("Переключить тему", "Switch theme")}
+                      aria-label={t("App.switchTheme")}
                       onClick={() => onChangeTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}
                     >
                       <Icon name="sun" size={21} />
@@ -744,7 +758,7 @@ function CarWorkspace({
                       type="button"
                       className="circle-icon-btn chrome-settings-btn"
                       onClick={() => handleOpenCarSheet("garage")}
-                      aria-label={t("Настройки гаража", "Garage settings")}
+                      aria-label={t("App.garageSettings")}
                     >
                       <SlidersIcon size={22} />
                     </button>
@@ -771,7 +785,7 @@ function CarWorkspace({
                   <span className="sidebar-car-meta">
                     <span className="sidebar-car-name">{carChoiceLabel(selectedCar)}</span>
                     <span className="sidebar-car-odo tnum">
-                      {car.odometerKm > 0 ? formatOdometerKm(car.odometerKm) : t("Настроить авто", "Edit car")}
+                      {car.odometerKm > 0 ? formatOdometerKm(car.odometerKm) : t("App.editCar")}
                     </span>
                   </span>
                   <span className="sidebar-car-chevron" aria-hidden="true">
@@ -784,35 +798,35 @@ function CarWorkspace({
                 <select
                   ref={switcherRef}
                   className="car-switcher"
-                  aria-label={t("Выбрать машину", "Select car")}
+                  aria-label={t("App.selectCar")}
                   value={isArchived ? "" : selectedCar.id}
                   onChange={(event) => onSelectCar(Number(event.target.value), true)}
                 >
-                  {isArchived ? <option value="" disabled>{selectedCar.name} {t("(архив)", "(archived)")}</option> : null}
+                  {isArchived ? <option value="" disabled>{displayCarName(selectedCar.name)} {t("App.archived")}</option> : null}
                   {activeCars.map((option) => <option key={option.id} value={option.id}>{carChoiceLabel(option)}</option>)}
                 </select>
               ) : null}
               {cars.length >= 2 ? (
                 <button type="button" className="garage-portfolio-btn" onClick={onOpenPortfolio}>
-                  {t("Весь гараж · свод и TCO", "All cars · summary and TCO")}
+                  {t("App.allCarsSummaryAndTCO")}
                 </button>
               ) : null}
 
               {useBottomNav ? null : tabs}
 
               {useDesktopSidebar && car ? (
-                <div className="sidebar-shortcuts" role="group" aria-label={t("Быстрый доступ", "Shortcuts")}>
+                <div className="sidebar-shortcuts" role="group" aria-label={t("App.shortcuts")}>
                   <button type="button" aria-haspopup="dialog" onClick={() => handleOpenCarSheet("passport")}>
                     <Icon name="document" size={18} />
-                    {t("Паспорт", "Vehicle details")}
+                    {t("App.vehicleDetails")}
                   </button>
                   <button type="button" aria-haspopup="dialog" onClick={() => openMaintenanceSheet({ kind: "trips" })}>
                     <Icon name="route" size={18} />
-                    {t("Путешествия", "Trips")}
+                    {t("App.trips")}
                   </button>
                   <button type="button" aria-haspopup="dialog" onClick={() => openMaintenanceSheet({ kind: "ownership", section: "assistant" })}>
                     <Icon name="conversation" size={18} />
-                    {t("Помощник", "Assistant")}
+                    {t("App.assistant")}
                   </button>
                 </div>
               ) : null}
@@ -820,12 +834,12 @@ function CarWorkspace({
               {useDesktopSidebar ? (
                 <div className="chrome-desktop-footer">
                   {primaryActions}
-                  <div className="sidebar-theme-row" role="group" aria-label={t("Тема оформления", "Theme")}>
+                  <div className="sidebar-theme-row" role="group" aria-label={t("App.theme")}>
                     {(
                       [
-                        { id: "system", label: t("Авто", "Auto") },
-                        { id: "light", label: t("Светлая", "Light") },
-                        { id: "dark", label: t("Тёмная", "Dark") },
+                        { id: "system", label: t("App.auto") },
+                        { id: "light", label: t("App.light") },
+                        { id: "dark", label: t("App.dark") },
                       ] as const
                     ).map((opt) => (
                       <button
@@ -858,8 +872,8 @@ function CarWorkspace({
               }}
             >
               <div className="app-scroll-inner">
-                {showLinkError ? <p className="garage-notice" role="status">{t("Эта машина недоступна в вашем гараже.", "This car is unavailable in your garage.")}</p> : null}
-                {isArchived ? <p className="garage-notice" role="status">{selectedCar.name} {t("· в архиве", "· archived")}</p> : null}
+                {showLinkError ? <p className="garage-notice" role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p> : null}
+                {isArchived ? <p className="garage-notice" role="status">{displayCarName(selectedCar.name)} {t("App.archived2")}</p> : null}
                 {activeTabMeta.pageTitle && !showHistory ? (
                   <div className="desktop-page-head">
                     <h2 className="desktop-page-title">{activeTabMeta.pageTitle}</h2>
@@ -875,12 +889,12 @@ function CarWorkspace({
                   data-tab={tab}
                 >
                   {primaryTab === "expenses" && !showHistory ? (
-                    <div className="mini-seg expense-view-switch" role="group" aria-label={t("Разделы расходов", "Expense sections")}>
+                    <div className="mini-seg expense-view-switch" role="group" aria-label={t("App.expenseSections")}>
                       <button type="button" aria-pressed={tab === "journal"} onClick={() => handleTabChange("journal")}>
-                        {t("Операции", "Transactions")}
+                        {t("App.transactions")}
                       </button>
                       <button type="button" aria-pressed={tab === "expenses"} onClick={() => handleTabChange("expenses")}>
-                        {t("Аналитика", "Analytics")}
+                        {t("App.analytics")}
                       </button>
                     </div>
                   ) : null}
@@ -898,7 +912,7 @@ function CarWorkspace({
                             onDismissChecklist={handleDismissChecklist}
                             onOpenTour={handleOpenTour}
                             onDismissTour={handleDismissTour}
-                            onOpenBank={imports.allowed ? handleOpenBank : undefined}
+                            onOpenBank={imports.allowed && (selectedCar.currency ?? "RUB") === "RUB" ? handleOpenBank : undefined}
                             onOwnership={openMaintenanceSheet}
                             service={serviceControls}
                             isBmw={bmw}
@@ -953,11 +967,11 @@ function CarWorkspace({
                           <div className="ios-group">
                             <div className="empty-state">
                               <div className="empty-state-title">
-                                {!isOnline ? t("Гараж недоступен без сети", "Garage unavailable offline") : t("Не удалось загрузить гараж", "Could not load garage")}
+                                {!isOnline ? t("App.garageUnavailableOffline") : t("App.couldNotLoadGarage")}
                               </div>
                               <div className="empty-state-sub">
                                 {!isOnline
-                                  ? t("Записи хранятся на сервере и откроются, как только появится интернет.", "Your records will be available when you reconnect.")
+                                  ? t("App.yourRecordsWillBeAvailableWhenYouReconnect")
                                   : getErrorMessage(carQuery.error)}
                               </div>
                               <button
@@ -965,7 +979,7 @@ function CarWorkspace({
                                 className="empty-cta"
                                 onClick={() => void carQuery.refetch()}
                               >
-                                {t("Повторить", "Retry")}
+                                {t("App.retry")}
                               </button>
                             </div>
                           </div>
@@ -1003,7 +1017,7 @@ function CarWorkspace({
                           ) : null}
                           {showHistory ? (
                             <CarHistory
-                              carName={car?.name ?? selectedCar.name}
+                              carName={displayCarName(car?.name ?? selectedCar.name)}
                               car={car}
                               onBack={closeHistory}
                               onEditExpense={handleOpenEditExpense}
@@ -1017,8 +1031,8 @@ function CarWorkspace({
                               onOpenHistory={openHistory}
                               role={onboardingRole}
                               botUsername={botUsername}
-                              onOpenReceipt={readOnly ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "receipt" })}
-                              onOpenBank={imports.allowed ? handleOpenBank : undefined}
+                              onOpenReceipt={readOnly || (selectedCar.currency ?? "RUB") !== "RUB" ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "receipt" })}
+                              onOpenBank={imports.allowed && (selectedCar.currency ?? "RUB") === "RUB" ? handleOpenBank : undefined}
                               onOpenLastOrder={!manageCar || isArchived ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "lastOrder" })}
                               month={month}
                               maxMonth={maxMonth}
@@ -1047,11 +1061,11 @@ function CarWorkspace({
                               role={onboardingRole}
                               onOpenForecast={(forecast) => openMaintenanceSheet({ kind: "ownership", section: "forecast", forecast })}
                               onOpenMaintenanceItem={openMaintenanceItem}
-                              onOpenReceipt={readOnly ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "receipt" })}
+                              onOpenReceipt={readOnly || (selectedCar.currency ?? "RUB") !== "RUB" ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "receipt" })}
                               onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false)}
                               onOpenLastOrder={!manageCar || isArchived ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "lastOrder" })}
-                              onOpenBank={imports.allowed ? handleOpenBank : undefined}
-                              carName={car?.name ?? selectedCar.name}
+                              onOpenBank={imports.allowed && (selectedCar.currency ?? "RUB") === "RUB" ? handleOpenBank : undefined}
+                              carName={displayCarName(car?.name ?? selectedCar.name)}
                               onOpenWrapped={sheets.handleOpenWrapped}
                               month={month}
                               maxMonth={maxMonth}
@@ -1086,7 +1100,7 @@ function CarWorkspace({
           </div>
         </div>
 
-        <LazySheet open={parkingOpen} title={t("Парковка", "Parking")} onClose={closeParking}>
+        <LazySheet open={parkingOpen} title={t("App.parking")} onClose={closeParking}>
           <ParkingSheet
             car={{ id: selectedCar.id, name: car?.name ?? selectedCar.name, plate: car?.plate ?? "" }}
             archived={isArchived}

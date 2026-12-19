@@ -1,3 +1,4 @@
+import { language, t } from "./i18n.ts";
 import { generateIdempotencyKey } from "./draft.ts";
 import type {
   ParkingExpenseResponse,
@@ -199,7 +200,7 @@ import type {
   VoiceStatusResponse,
 } from "@shared/types";
 import { reportClientError } from "./error-tracker.ts";
-import { OfflineStorageUnavailableError } from "./offline-storage-error.ts";
+import { OFFLINE_STORAGE_UNAVAILABLE_MESSAGE, OfflineStorageUnavailableError } from "./offline-storage-error.ts";
 
 const REQUEST_TIMEOUT_MS = 15_000;
 // Uploads can include a QR scan and OCR after the entire file has arrived.
@@ -262,20 +263,56 @@ export function isConnectionError(error: unknown): boolean {
 }
 
 function fallbackHttpError(status: number): string {
-  if (status === 400 || status === 422) return "Проверьте заполненные поля и попробуйте снова.";
-  if (status === 401) return "Сессия истекла. Войдите снова — после входа вы вернётесь в гараж.";
-  if (status === 403) return "Недостаточно прав для этого действия. Проверьте доступ в профиле.";
-  if (status === 404) return "Запись не найдена — возможно, её уже удалили. Обновите экран.";
-  if (status === 409) return "Данные успели измениться. Обновите экран и попробуйте снова.";
-  if (status === 413) return "Файл слишком большой. Выберите файл меньшего размера и попробуйте снова.";
-  if (status === 429) return "Слишком много попыток подряд. Подождите несколько секунд и повторите.";
-  if (status >= 500) return "Сервер временно не отвечает. Попробуйте через минуту — введённые данные сохранятся.";
-  return "Не удалось завершить действие. Проверьте сеть и попробуйте снова.";
+  if (status === 400 || status === 422) return t("api.checkTheFieldsYouFilledInAndTry");
+  if (status === 401) return t("api.yourSessionExpiredSignInAgainToReturn");
+  if (status === 403) return t("api.youDonTHavePermissionForThisAction");
+  if (status === 404) return t("api.thisRecordMayHaveBeenDeletedRefreshThe");
+  if (status === 409) return t("api.theDataHasChangedRefreshThePageAnd");
+  if (status === 413) return t("api.theFileIsTooLargeChooseASmaller");
+  if (status === 429) return t("api.tooManyAttemptsWaitAFewSecondsAnd");
+  if (status >= 500) return t("api.theServerIsTemporarilyUnavailableTryAgainIn");
+  return t("api.couldNotCompleteTheActionCheckYourConnection");
+}
+
+function localizedApiDetail(error: ApiError): string | undefined {
+  if (language === "ru" || !/\p{Script=Cyrillic}/u.test(error.message)) return error.message;
+  switch (error.code) {
+    case "init_data_expired":
+      return t("api.yourTelegramSignInHasExpiredReopenThe");
+    case "invalid_init_data":
+      return t("api.couldNotVerifyYourTelegramSignInReopen");
+    case "miniapp_unavailable":
+      return t("api.telegramSignInIsTemporarilyUnavailableTryAgain");
+    case "market_unavailable":
+      return t("api.vehiclePricingDataIsTemporarilyUnavailableTryAgain");
+    case "photo_too_large":
+      return t("api.theMaximumPhotoSizeIs8MB");
+    case "attachment_too_large":
+      return t("api.theMaximumAttachmentSizeIs10MB");
+    case "csv_too_large":
+      return t("api.theFileExceeds5MBSplitTheSpreadsheet");
+    case "family_limit":
+      return t("api.allThreeFamilyPlacesAreTakenRevokeAn");
+    case "invite_revoked":
+      return t("api.thisInvitationWasRevoked");
+    case "invite_redeemed":
+      return t("api.thisInvitationHasAlreadyBeenAccepted");
+    case "draft_closed":
+      return t("api.thisReceiptDraftHasAlreadyBeenProcessedOr");
+  }
+
+  // The same validation code can describe different field constraints.
+  if (error.status === 400 || error.status === 422 || error.field || error.rowErrors?.length) {
+    return error.message;
+  }
+  return undefined;
 }
 
 export function getErrorMessage(error: unknown): string {
   if (error instanceof OfflineStorageUnavailableError) {
-    return error.message;
+    return error.message === OFFLINE_STORAGE_UNAVAILABLE_MESSAGE
+      ? t(OFFLINE_STORAGE_UNAVAILABLE_MESSAGE, "Could not save to this device because browser storage is unavailable. Reconnect to the internet and try again.")
+      : error.message;
   }
   if (error instanceof NetworkError) {
     return error.message;
@@ -283,28 +320,25 @@ export function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) {
       if (error.code === "init_data_expired" || error.code === "invalid_init_data") {
-        return error.message || "Данные входа Telegram устарели. Откройте приложение заново.";
+        return localizedApiDetail(error) || t("api.yourTelegramSignInHasExpiredReopenThe2");
       }
-      return "Сессия истекла. Войдите снова — после входа вы вернётесь в гараж.";
+      return fallbackHttpError(401);
     }
-    if (error.code === "access_unavailable") return "Не удалось проверить подписку в Telegram. Попробуйте ещё раз через минуту. Если уже оплатили, повторный платёж не нужен.";
-    if (error.code === "invites_unavailable") return "Приглашения временно недоступны. Попробуйте чуть позже.";
-    if (error.code === "invite_quota") return "Лимит приглашений закончился.";
+    if (error.code === "access_unavailable") return t("api.couldNotVerifyYourTelegramSubscriptionTryAgain");
+    if (error.code === "invites_unavailable") return t("api.invitationsAreTemporarilyUnavailableTryAgainLater");
+    if (error.code === "invite_quota") return t("api.youVeReachedTheInvitationLimit");
     if (error.status === 413) {
-      return error.message || "Файл слишком большой. Выберите файл меньшего размера.";
+      return localizedApiDetail(error) || t("api.theFileIsTooLargeChooseASmaller2");
     }
     if (error.code === "bot_unavailable") {
-      return "Напоминания через бота сейчас не настроены.";
+      return t("api.botRemindersArenTSetUpRightNow");
     }
-    if (error.status >= 500) {
-      if ((error.code === "miniapp_unavailable" || error.code === "market_unavailable") && error.message) {
-        return error.message;
-      }
-      return "Сервер временно не отвечает. Попробуйте через минуту — введённые данные сохранятся.";
+    if (error.status >= 500 && error.code !== "miniapp_unavailable" && error.code !== "market_unavailable") {
+      return fallbackHttpError(error.status);
     }
-    return error.message || fallbackHttpError(error.status);
+    return localizedApiDetail(error) || fallbackHttpError(error.status);
   }
-  return "Что-то пошло не так. Попробуйте ещё раз — введённые данные не пропадут.";
+  return t("api.somethingWentWrongTryAgainYourInputWill");
 }
 
 type UnauthorizedHandler = () => void;
@@ -326,7 +360,7 @@ interface RequestOptions {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (options.signal?.aborted) throw options.signal.reason;
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
-    throw new NetworkError("Нет подключения к интернету. Проверьте сеть и попробуйте снова — введённые данные сохранятся.");
+    throw new NetworkError(t("api.youReOfflineCheckYourConnectionAndTry"));
   }
 
   const controller = new AbortController();
@@ -334,7 +368,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   options.signal?.addEventListener("abort", cancel, { once: true });
   const timeoutMs = options.timeoutMs ?? (options.body instanceof FormData ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
   const timeoutId = setTimeout(() => {
-    controller.abort(new NetworkError("Сервер отвечает слишком долго. Попробуйте повторить — введённые данные на месте."));
+    controller.abort(new NetworkError(t("api.theServerTookTooLongToRespondTry")));
   }, timeoutMs);
 
   // Keep one deadline through the body, even if a stalled stream ignores abort.
@@ -361,7 +395,7 @@ async function fetchJson<T>(path: string, options: RequestOptions, signal: Abort
       signal,
     });
   } catch {
-    throw new NetworkError("Нет связи с сервером. Проверьте интернет и попробуйте снова.");
+    throw new NetworkError(t("api.couldNotReachTheServerCheckYourConnection"));
   }
 
   if (response.status === 401 && !options.skipAuthRedirect && !signal.aborted) {
@@ -410,7 +444,7 @@ async function fetchJson<T>(path: string, options: RequestOptions, signal: Abort
     return (await response.json()) as T;
   } catch (error) {
     if (error instanceof TypeError || error instanceof SyntaxError) {
-      throw new NetworkError("Ответ пришёл не полностью. Повторите попытку.");
+      throw new NetworkError(t("api.theResponseWasIncompleteTryAgain"));
     }
     throw error;
   }

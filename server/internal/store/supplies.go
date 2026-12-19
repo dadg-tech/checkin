@@ -40,10 +40,10 @@ func (s *CarStore) CreateSupply(ctx context.Context, input domain.CreateSupplyIn
 	}
 	var expenseID *int64
 	if input.Amount != nil {
-		expense, err := s.insertExpense(ctx, tx, domain.Expense{
+		expense, err := s.createCarExpense(ctx, tx, domain.Expense{
 			Date: input.PurchaseDate, Category: domain.Service, Amount: *input.Amount,
 			Comment: input.Name, Source: domain.Manual, IsFullTank: true,
-		}, "")
+		}, nil)
 		if err != nil {
 			return domain.Supply{}, false, err
 		}

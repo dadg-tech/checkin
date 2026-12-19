@@ -5,6 +5,7 @@ import {
   computeNominalSpan,
   computeSharedSparklineMax,
   computeSubsetRatioOfSums,
+  sharedPortfolioCurrency,
 } from "./garage-overview.ts";
 
 function makeCar(overrides: Partial<GarageCarTcoBenchmark>): GarageCarTcoBenchmark {
@@ -85,4 +86,15 @@ test("garage-overview computes non-additive ratio-of-sums across subset", () => 
     maxYear: 2026,
     nominalWarning: true,
   });
+});
+
+test("garage-overview determines the shared currency for the selected cars", () => {
+  const rub = { carId: 1 };
+  const eur = { carId: 2 };
+  const anotherEur = { carId: 3 };
+  const currencyForCar = (carId: number) => carId === rub.carId ? "RUB" : "EUR";
+
+  assert.equal(sharedPortfolioCurrency([rub, eur], currencyForCar), null);
+  assert.equal(sharedPortfolioCurrency([eur, anotherEur], currencyForCar), "EUR");
+  assert.equal(sharedPortfolioCurrency([rub], currencyForCar), "RUB");
 });

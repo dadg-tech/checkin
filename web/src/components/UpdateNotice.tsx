@@ -1,8 +1,15 @@
+import { t } from "../lib/i18n.ts";
 import { useEffect, useState } from "react";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { Icon } from "./Icons.tsx";
 
 // Session checks may still be running when the new worker activates.
 const initialWorker = navigator.serviceWorker?.controller;
+
+export function GarageUpdateNotice({ deferred }: { deferred: boolean }) {
+  const { counts, syncing } = useOfflineQueue();
+  return <UpdateNotice deferred={deferred || syncing || counts.pending > 0 || counts.failed > 0} />;
+}
 
 // A worker can take control while a form or a receipt is still open.
 // Reload only at the user's request, and ignore the first installation.
@@ -39,9 +46,9 @@ export function UpdateNotice({ deferred }: { deferred: boolean }) {
   if (!available || deferred) return null;
   return (
     <div className="update-notice" role="status">
-      Доступна новая версия
-      <button type="button" onClick={() => window.location.reload()}>Обновить</button>
-      <button type="button" aria-label="Обновить позже" onClick={() => setAvailable(false)}>
+      {t("UpdateNotice.aNewVersionIsAvailable")}
+      <button type="button" onClick={() => window.location.reload()}>{t("UpdateNotice.update")}</button>
+      <button type="button" aria-label={t("UpdateNotice.updateLater")} onClick={() => setAvailable(false)}>
         <Icon name="close" size={18} />
       </button>
     </div>

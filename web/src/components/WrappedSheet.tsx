@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DURATION, drawFrame, drawScene, preparePoster, reveal, type Poster, type WrappedPhoto } from "../lib/draw-wrapped.ts";
 import type { WrappedCard } from "../lib/wrapped.ts";
@@ -119,7 +120,7 @@ function ReadyPreview({ preview, text, card, photo }: {
       setVideo(result);
     } catch {
       if (controller.signal.aborted) return;
-      setError("Не удалось записать видео. Попробуйте ещё раз или скачайте PNG.");
+      setError(t("WrappedSheet.couldNotRecordAVideoTryAgainOr"));
       setVideo(null);
     }
   }
@@ -130,7 +131,7 @@ function ReadyPreview({ preview, text, card, photo }: {
       await navigator.share({ files: [file] });
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
-        setError("Скачайте файл и прикрепите его к сообщению.");
+        setError(t("WrappedSheet.downloadTheFileAndAttachItToYour"));
       }
     }
   }
@@ -141,23 +142,23 @@ function ReadyPreview({ preview, text, card, photo }: {
       {error && <p role="alert">{error}</p>}
       <div className="wrapped-actions">
         <button type="button" className="wrapped-link wrapped-play" onClick={() => setPlaying(!playing)}
-          aria-label={playing ? "Остановить анимацию" : "Воспроизвести анимацию"}>
+          aria-label={playing ? t("WrappedSheet.stopAnimation") : t("WrappedSheet.playAnimation")}>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path d={playing ? "M5 5h10v10H5z" : "M6 3l11 7-11 7z"} />
           </svg>
         </button>
         {canShare && (
           <button className="sheet-primary-btn" type="button" onClick={share} disabled={video === "recording"}>
-            <UploadIcon size={20} /> {isVideo ? "Поделиться видео" : "Поделиться карточкой"}
+            <UploadIcon size={20} /> {isVideo ? t("WrappedSheet.shareVideo") : t("WrappedSheet.shareCard")}
           </button>
         )}
         <a className={canShare ? "wrapped-link" : "sheet-primary-btn"} href={url} download={file.name}>
-          <DownloadIcon size={18} /> {isVideo ? "Скачать видео" : "Скачать PNG"}
+          <DownloadIcon size={18} /> {isVideo ? t("WrappedSheet.downloadVideo") : t("WrappedSheet.downloadPNG")}
         </a>
         {videoFormat() && (
           <button className="wrapped-link" type="button" disabled={video === "recording"}
             onClick={isVideo ? () => setVideo(null) : createVideo}>
-            {isVideo ? "Вернуться к PNG" : video === "recording" ? "Запись…" : "Создать видео"}
+            {isVideo ? t("WrappedSheet.backToPNG") : video === "recording" ? t("WrappedSheet.recording") : t("WrappedSheet.createVideo")}
           </button>
         )}
       </div>
@@ -183,26 +184,26 @@ export default function WrappedSheet({ card, photo, onClose }: Props) {
   telegramUrl.searchParams.set("text", card.text);
 
   return (
-    <DraggableSheet open focusOnOpen title="Итоги" onClose={onClose}
-      leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose}>Закрыть</button>}
+    <DraggableSheet open focusOnOpen title={t("WrappedSheet.highlights")} onClose={onClose}
+      leftAction={<button type="button" className="sheet-nav-btn left" onClick={onClose}>{t("WrappedSheet.close")}</button>}
       rightAction={<button type="button" className="sheet-nav-btn right" onClick={() => {
         setPreview({ status: "loading" });
         setWithPhoto(!withPhoto);
-      }}>{withPhoto ? "Без фото" : "С фото"}</button>}
+      }}>{withPhoto ? t("WrappedSheet.withoutPhoto") : t("WrappedSheet.withPhoto")}</button>}
     >
       <div className="wrapped-preview">
         {preview.status === "ready" ? (
           <ReadyPreview preview={preview} text={card.text} card={card} photo={withPhoto ? photo : null} />
         ) : preview.status === "loading" ? (
-          <div className="wrapped-loading" role="status">Готовим карточку…</div>
+          <div className="wrapped-loading" role="status">{t("WrappedSheet.preparingYourCard")}</div>
         ) : (
           <>
-            <p role="alert">Не удалось создать изображение. {withPhoto ? "Попробуйте без фото или отправьте итоги текстом." : "Можно отправить итоги текстом."}</p>
+            <p role="alert">{t("WrappedSheet.couldNotCreateTheImage")} {withPhoto ? t("WrappedSheet.tryWithoutAPhotoOrShareYourHighlights") : t("WrappedSheet.youCanShareYourHighlightsAsText")}</p>
             <p className="wrapped-text">{card.text}</p>
           </>
         )}
         <TelegramLink className="wrapped-link" href={telegramUrl.href}>
-          <TelegramIcon /> Отправить текст в Telegram
+          <TelegramIcon /> {t("WrappedSheet.sendTextViaTelegram")}
         </TelegramLink>
       </div>
     </DraggableSheet>

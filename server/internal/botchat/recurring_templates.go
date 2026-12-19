@@ -41,6 +41,9 @@ func (s *chatSession) handleRecurringTemplate(ctx context.Context, cb *models.Ca
 	}
 	message := "Платёж записан."
 	if parts[1] == "save" {
+		if !s.allowRubleCallback(ctx, cb.ID) {
+			return
+		}
 		_, _, err = s.car.ConfirmRecurringTemplate(ctx, id, "telegram:"+due+":"+revision, due, revision, s.clock())
 	} else {
 		_, err = s.car.SkipRecurringTemplate(ctx, id, due, revision, s.clock())

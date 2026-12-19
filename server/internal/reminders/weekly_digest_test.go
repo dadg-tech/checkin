@@ -39,7 +39,7 @@ func TestWeeklyDigestText(t *testing.T) {
 		UpcomingInsurance:   []store.WeeklyDigestEvent{{Title: "ОСАГО", Date: "2026-12-27"}},
 	}
 	trigger := domain.WeatherTrigger{Kind: domain.FrostBattery}
-	got := weeklyDigestText(d, []domain.WeatherTrigger{trigger})
+	got := weeklyDigestText(d, []domain.WeatherTrigger{trigger}, "RUB")
 	for _, want := range []string{"🚘", "Пульс гаража", "BMW &lt;M5&gt;", "<blockquote>",
 		"Пробег за неделю · 340 км", "Траты · 4 200 ₽ · норма ~3 500 ₽/нед (+20%)",
 		"<b>На следующей неделе</b>", "ТО &amp; масло · просрочено", "ОСАГО · истекает 27.12", trigger.Title()} {
@@ -47,7 +47,7 @@ func TestWeeklyDigestText(t *testing.T) {
 			t.Errorf("missing %q in %s", want, got)
 		}
 	}
-	empty := weeklyDigestText(&store.WeeklyDigest{WeekSpendKopecks: new(big.Int)}, nil)
+	empty := weeklyDigestText(&store.WeeklyDigest{WeekSpendKopecks: new(big.Int)}, nil, "RUB")
 	if !strings.Contains(empty, "нужны два замера") || !strings.Contains(empty, "Спокойная неделя") || strings.Contains(empty, "норма") {
 		t.Fatalf("empty digest: %s", empty)
 	}

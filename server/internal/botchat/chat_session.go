@@ -405,6 +405,9 @@ func (s *chatSession) handleAddressedEntry(ctx context.Context, car domain.CarOp
 		s.handleEntryText(ctx, text, messageID)
 		return
 	}
+	if !routed.allowRubleInput(ctx) {
+		return
+	}
 	if receipt := receipts.ExtractText(text, s.clock()); len(receipt.Items) > 0 || receipt.NeedsReview {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Чтобы разделить чек, выберите машину через /cars и пришлите покупки ещё раз."})
 		return

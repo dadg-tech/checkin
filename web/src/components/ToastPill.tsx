@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { Icon } from "./Icons.tsx";
 
 export interface ToastState {
@@ -29,7 +30,7 @@ export function ToastPill({ toast }: ToastPillProps) {
         </button>
       ) : null}
       {toast?.onDismiss && (
-        <button type="button" className="toast-dismiss" aria-label="Закрыть уведомление" onClick={toast.onDismiss}>
+        <button type="button" className="toast-dismiss" aria-label={t("ToastPill.dismissNotification")} onClick={toast.onDismiss}>
           <Icon name="close" size={18} />
         </button>
       )}

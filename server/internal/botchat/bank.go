@@ -50,6 +50,9 @@ func (s *chatSession) bankReply(ctx context.Context, id int, msg OutgoingMessage
 }
 
 func (s *chatSession) sendStatementImport(ctx context.Context, messageID int) {
+	if !s.allowRubleInput(ctx) {
+		return
+	}
 	if !s.requireCar(ctx, messageID) {
 		return
 	}
@@ -118,6 +121,9 @@ func (s *chatSession) handleBankTextAt(ctx context.Context, text string, id int,
 		return false
 	}
 	notice := banknotice.Parse(text, date)
+	if notice.Kind != banknotice.Ordinary && s.car != nil && !s.allowRubleInput(ctx) {
+		return true
+	}
 	switch notice.Kind {
 	case banknotice.Ordinary:
 		return false
@@ -201,6 +207,9 @@ func (s *chatSession) matchingExpense(ctx context.Context, date string, amount d
 }
 
 func (s *chatSession) saveDocument(ctx context.Context, state domain.TelegramChatState, messageID int, data domain.IntakeData) bool {
+	if intakeHasMoney(data) && !s.allowRubleInput(ctx) {
+		return false
+	}
 	save := func() bool {
 		file := pendingAttachment(state)
 		return s.saveIntake(ctx, state.ChatID, messageID, data, &file)

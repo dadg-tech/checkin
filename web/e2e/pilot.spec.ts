@@ -1,6 +1,17 @@
 import { expect, getActiveCar, test } from "./garage.ts";
-import type { Locator } from "@playwright/test";
-import type { PilotBoard, PilotDraft, PilotOption, PilotPartner, PilotRequest } from "../../shared/types.ts";
+import type { Locator, Page } from "@playwright/test";
+import type { CarOption, PilotBoard, PilotDraft, PilotOption, PilotPartner, PilotRequest } from "../../shared/types.ts";
+
+async function enablePilot(page: Page, editor?: CarOption) {
+  await page.route("**/api/v1/auth/session", async route => {
+    const response = await route.fetch();
+    const session = await response.json();
+    await route.fulfill({ response, json: {
+      ...session, features: { ...session.features, pilot: true },
+      ...(editor && { cars: [editor] }),
+    } });
+  });
+}
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -33,8 +44,9 @@ test("без партнёров доступны личные дела и рем
 test("семейный редактор не получает заявки даже при включённом пилоте", async ({ page }) => {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 8753000 + page.viewportSize()!.width } })).toBeOK();
   const { path, car } = await getActiveCar(page.request);
-  const editor = { ...car, accessRole: "editor", writesAllowed: true };
-  await page.route("**/api/v1/{auth/session,cars}", async (route) => {
+  const editor: CarOption = { ...car, accessRole: "editor", writesAllowed: true };
+  await enablePilot(page, editor);
+  await page.route("**/api/v1/cars", async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), cars: [editor] } });
   });
@@ -70,6 +82,7 @@ test("владелец сравнивает комплект и ТО под кл
   });
   await expect(expense).toBeOK();
   const { id: expenseId } = await expense.json();
+  await enablePilot(page);
   await page.route(`**${path}`, async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), pilotEnabled: true } });
@@ -242,6 +255,7 @@ test("последняя студия приостановила приём во
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 8752000 + page.viewportSize()!.width } })).toBeOK();
   const { path } = await getActiveCar(page.request);
+  await enablePilot(page);
   await page.route(`**${path}`, async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), pilotEnabled: true } });

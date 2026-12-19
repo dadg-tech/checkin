@@ -231,16 +231,16 @@ func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOpt
 		return nil, err
 	}
 	rows, err := s.DB.QueryContext(ctx, `
-		SELECT id, name, archived_at, pending, role, owner_name, owner_id,
+		SELECT id, name, currency, archived_at, pending, role, owner_name, owner_id,
 		       owner_telegram, whitelisted, channel_member, invited
 		FROM (
-		    SELECT c.id, c.name, c.archived_at, c.onboarding_state IS 'pending' AS pending,
+		    SELECT c.id, c.name, c.currency, c.archived_at, c.onboarding_state IS 'pending' AS pending,
 		           'owner' AS role, '' AS owner_name, c.user_id AS owner_id,
 		           0 AS owner_telegram, 0 AS whitelisted, 0 AS channel_member, 0 AS invited,
 		           1 AS own
 		    FROM cars c WHERE c.user_id = ?1
 		    UNION ALL
-		    SELECT c.id, c.name, c.archived_at, 0,
+		    SELECT c.id, c.name, c.currency, c.archived_at, 0,
 		           'editor', u.display_name, u.id,
 		           u.telegram_id, u.whitelisted, u.channel_member,
 		           `+activeGuestSQL+`,
@@ -261,7 +261,7 @@ func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOpt
 		var role string
 		var telegram int64
 		var whitelisted, channel, invited int
-		if err = rows.Scan(&car.ID, &car.Name, &car.ArchivedAt, &car.OnboardingPending, &role,
+		if err = rows.Scan(&car.ID, &car.Name, &car.Currency, &car.ArchivedAt, &car.OnboardingPending, &role,
 			&car.OwnerDisplayName, &car.OwnerUserID, &telegram, &whitelisted, &channel, &invited); err != nil {
 			return nil, err
 		}
@@ -379,11 +379,11 @@ func (s *Store) createCarTx(ctx context.Context, tx *sql.Tx, userID domain.UserI
 		return domain.CarOption{}, ErrCarLimit
 	}
 	now := domain.Timestamp()
-	car := domain.CarOption{Name: input.Name}
+	car := domain.CarOption{Name: input.Name, Currency: domain.LedgerCurrency(input.Currency)}
 	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO cars (user_id, name, spec, vin, plate, created_at, updated_at)
-		VALUES (?, ?, COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, ''), ?, ?) RETURNING id`,
-		userID, car.Name, input.Spec, input.VIN, input.Plate, now, now).Scan(&car.ID); err != nil {
+		INSERT INTO cars (user_id, name, currency, spec, vin, plate, created_at, updated_at)
+		VALUES (?, ?, ?, COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, ''), ?, ?) RETURNING id`,
+		userID, car.Name, car.Currency, input.Spec, input.VIN, input.Plate, now, now).Scan(&car.ID); err != nil {
 		return domain.CarOption{}, err
 	}
 	if err = syncCover(ctx, tx, s.covers, car.ID, explicitCover(input.CoverCatalogID)); err != nil {

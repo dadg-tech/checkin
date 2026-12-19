@@ -77,8 +77,13 @@ test("Telegram проверяет подписанный запуск, преж�
   });
   const signInRequest = page.waitForRequest("**/api/v1/auth/telegram/miniapp");
   const garageRequests: string[] = [];
+  const publicInfoRequests: Promise<Record<string, string>>[] = [];
   page.on("request", (request) => {
     const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/v1/info" && request.method() === "GET") {
+      publicInfoRequests.push(request.allHeaders());
+      return;
+    }
     if (pathname.startsWith("/api/v1/") && !pathname.startsWith("/api/v1/auth/")) {
       garageRequests.push(pathname);
     }
@@ -100,6 +105,10 @@ test("Telegram проверяет подписанный запуск, преж�
   await expect(page.getByRole("region", { name: "Пригласить друга" })).toHaveCount(0);
   await expect(page).toHaveURL(/campaign=beta.*#help$/);
   expect(garageRequests).toEqual([]);
+  for (const headers of await Promise.all(publicInfoRequests)) {
+    expect(headers.cookie).toBeUndefined();
+    expect(headers.authorization).toBeUndefined();
+  }
   await expect(page.getByText("Старая машина")).toHaveCount(0);
 });
 

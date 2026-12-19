@@ -1,3 +1,5 @@
+import { ledgerLabel } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { ParkingCityCode, ParkingSession, StartParkingRequest } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -21,14 +23,14 @@ type ParkingMutation = ReturnType<typeof useParkingMutation>;
 type Car = { id: number; name: string; plate: string };
 
 const durations = [
-  [0, "Без таймера"], [30, "30 мин"], [60, "1 ч"], [120, "2 ч"], [180, "3 ч"], [240, "4 ч"],
+  [0, t("ParkingSheet.noTimer")], [30, t("ParkingSheet.30Min")], [60, t("ParkingSheet.1H")], [120, t("ParkingSheet.2H")], [180, t("ParkingSheet.3H")], [240, t("ParkingSheet.4H")],
 ] as const;
 const cityCodes: ParkingCityCode[] = ["msk", "spb", "kzn", ""];
-const smsActions = [["start", "Оплатить"], ["extend", "Продлить"], ["stop", "Стоп"]] as const;
+const smsActions = [["start", t("ParkingSheet.pay")], ["extend", t("ParkingSheet.extend")], ["stop", t("ParkingSheet.stop")]] as const;
 const photoLimit = 10 * 1024 * 1024;
 
 function CityField({ city, onChange }: { city: ParkingCityCode; onChange: (city: ParkingCityCode) => void }) {
-  return <label>Город
+  return <label>{t("ParkingSheet.city")}
     <select value={city} onChange={event => {
       const value = cityCodes.find(code => code === event.currentTarget.value);
       if (value !== undefined) onChange(value);
@@ -44,7 +46,7 @@ function GeoButton({ disabled, onSave }: { disabled: boolean; onSave: (point: Co
   function capture() {
     setError("");
     if (!navigator.geolocation) {
-      setError("Геолокация недоступна в этом браузере.");
+      setError(t("ParkingSheet.locationIsUnavailableInThisBrowser"));
       return;
     }
     setBusy(true);
@@ -56,14 +58,14 @@ function GeoButton({ disabled, onSave }: { disabled: boolean; onSave: (point: Co
       failure => {
         setBusy(false);
         setError(failure.code === 1
-          ? "Разрешите доступ к геопозиции в настройках браузера или Telegram."
-          : "Не удалось получить геопозицию. Попробуйте ещё раз.");
+          ? t("ParkingSheet.allowLocationAccessInYourBrowserOrTelegram")
+          : t("ParkingSheet.couldNotGetYourLocationTryAgain"));
       },
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
     );
   }
   return <div className="parking-capture">
-    <button type="button" disabled={disabled || busy} onClick={capture}>{busy ? "Ищем геопозицию…" : "Геоточка"}</button>
+    <button type="button" disabled={disabled || busy} onClick={capture}>{busy ? t("ParkingSheet.findingLocation") : t("ParkingSheet.location")}</button>
     {error && <small role="alert">{error}</small>}
   </div>;
 }
@@ -78,7 +80,7 @@ function PhotoButton({ disabled, label, onPick }: { disabled: boolean; label: st
       event.currentTarget.value = "";
       if (!file) return;
       if (file.size > photoLimit) {
-        setError("Выберите фото размером до 10 МиБ.");
+        setError(t("ParkingSheet.chooseAPhotoUpTo10MiB"));
         return;
       }
       setError("");
@@ -111,7 +113,7 @@ function StartParking({ mutation, formId }: { mutation: ParkingMutation; formId:
     if (mutation.isPending) return;
     const hourlyRateKopecks = parseRublesToKopecks(rate);
     if (rate.trim() && (hourlyRateKopecks === null || hourlyRateKopecks < 1 || hourlyRateKopecks > 10_000_000)) {
-      setError("Укажите тариф от 1 копейки до 100 000 ₽ в час.");
+      setError(ledgerLabel(t("ParkingSheet.enterAnHourlyRateFrom001To")));
       return;
     }
     setError("");
@@ -126,43 +128,43 @@ function StartParking({ mutation, formId }: { mutation: ParkingMutation; formId:
     <fieldset className="parking-layout" disabled={mutation.isPending}>
       <div className="parking-actions parking-actions-pair">
         <GeoButton disabled={mutation.isPending} onSave={setPoint} />
-        <PhotoButton disabled={mutation.isPending} label="Фото места" onPick={setFile} />
+        <PhotoButton disabled={mutation.isPending} label={t("ParkingSheet.parkingSpotPhoto")} onPick={setFile} />
       </div>
       {point && <div className="parking-inline">
         <span className="tnum">{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</span>
-        <button type="button" onClick={() => setPoint(null)}>Убрать геоточку</button>
+        <button type="button" onClick={() => setPoint(null)}>{t("ParkingSheet.removeLocation")}</button>
       </div>}
       {file && preview && <div className="parking-inline">
-        <img className="parking-thumb" src={preview} alt="Фото места" />
-        <button type="button" onClick={() => setFile(null)}>Убрать фото</button>
+        <img className="parking-thumb" src={preview} alt={t("ParkingSheet.parkingSpotPhoto")} />
+        <button type="button" onClick={() => setFile(null)}>{t("ParkingSheet.removePhoto")}</button>
       </div>}
-      <label>Место парковки
-        <input value={note} maxLength={120} placeholder="Этаж -2, место B-14" onChange={event => setNote(event.target.value)} />
+      <label>{t("ParkingSheet.parkingSpot")}
+        <input value={note} maxLength={120} placeholder={t("ParkingSheet.level2SpaceB14")} onChange={event => setNote(event.target.value)} />
       </label>
-      <div className="parking-actions" aria-label="Подсказки для места" role="group">
-        {["-1 этаж", "-2 этаж", "У лифта", "У входа"].map(chip => (
+      <div className="parking-actions" aria-label={t("ParkingSheet.parkingSpotSuggestions")} role="group">
+        {[t("ParkingSheet.level1"), t("ParkingSheet.level2"), t("ParkingSheet.byTheElevator"), t("ParkingSheet.byTheEntrance")].map(chip => (
           <button type="button" key={chip} onClick={() => setNote(value => [value.trim(), chip].filter(Boolean).join(", ").slice(0, 120))}>{chip}</button>
         ))}
       </div>
       <section className="parking-card">
-        <h3>Таймер парковки</h3>
-        <div className="parking-actions" role="group" aria-label="Длительность парковки">
+        <h3>{t("ParkingSheet.parkingTimer")}</h3>
+        <div className="parking-actions" role="group" aria-label={t("ParkingSheet.parkingDuration")}>
           {durations.map(([minutes, label]) => (
             <button type="button" key={minutes} aria-pressed={duration === minutes} onClick={() => setDuration(minutes)}>{label}</button>
           ))}
         </div>
-        <small>Пуш в Telegram за 10 мин до конца</small>
+        <small>{t("ParkingSheet.telegramReminder10MinutesBeforeExpiry")}</small>
         <details>
-          <summary>Город, зона и тариф</summary>
+          <summary>{t("ParkingSheet.cityZoneAndRate")}</summary>
           <div className="parking-layout">
             <CityField city={city} onChange={setCity} />
             <div className="parking-fields-pair">
-              <label>Зона<input maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.target.value)} /></label>
-              <label>Тариф, ₽/ч<input inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} /></label>
+              <label>{t("ParkingSheet.zone")}<input maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.target.value)} /></label>
+              <label>{ledgerLabel(t("ParkingSheet.rateH"))}<input inputMode="decimal" value={rate} onChange={event => setRate(event.target.value)} /></label>
             </div>
-            <div className="parking-actions" role="group" aria-label="Тарифы в рублях за час">
+            <div className="parking-actions" role="group" aria-label={ledgerLabel(t("ParkingSheet.hourlyRatesInRubles"))}>
               {[50, 60, 150, 380, 450].map(value => <button key={value} type="button" aria-pressed={rate === String(value)}
-                onClick={() => setRate(String(value))}>{value} ₽/ч</button>)}
+                onClick={() => setRate(String(value))}>{value} {ledgerLabel(t("ParkingSheet.h"))}</button>)}
             </div>
           </div>
         </details>
@@ -205,49 +207,49 @@ function ParkingSms({ active, car, mapUrl, timer }: { active: ParkingSession; ca
   }
 
   return <section className="parking-card">
-    <h3>SMS / Сообщения / Мессенджер</h3>
+    <h3>{t("ParkingSheet.smsMessagesMessenger")}</h3>
     <CityField city={city} onChange={setCity} />
     {city ? <>
-      <div className="parking-actions" role="group" aria-label="Команда SMS">
+      <div className="parking-actions" role="group" aria-label={t("ParkingSheet.smsCommand")}>
         {smsActions.map(([value, label]) => (
           <button key={value} type="button" aria-pressed={value === action} onClick={() => setAction(value)}>{label}</button>
         ))}
       </div>
       {action === "start" && <div className="parking-fields-pair">
-        <label>Зона<input maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.target.value)} /></label>
-        <label>Госномер<input value={plate ?? car.plate} onChange={event => setPlate(event.target.value)} autoCapitalize="characters" /></label>
+        <label>{t("ParkingSheet.zone")}<input maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.target.value)} /></label>
+        <label>{t("ParkingSheet.licensePlate")}<input value={plate ?? car.plate} onChange={event => setPlate(event.target.value)} autoCapitalize="characters" /></label>
       </div>}
-      {action !== "stop" && <div className="parking-actions" role="group" aria-label="Количество часов">
+      {action !== "stop" && <div className="parking-actions" role="group" aria-label={t("ParkingSheet.numberOfHours")}>
         {[1, 2, 3, 4, ...(hours > 4 ? [hours] : [])].map(value => <button type="button" key={value} aria-pressed={hours === value}
-          onClick={() => setHoursOverride(value)}>{value} ч</button>)}
+          onClick={() => setHoursOverride(value)}>{value} {t("ParkingSheet.h2")}</button>)}
       </div>}
     </> : <>
-      <label>Номер получателя<input type="tel" value={customPhone} onChange={event => setCustomPhone(event.target.value)} /></label>
-      <label>Текст SMS<textarea rows={2} value={customBody} onChange={event => setCustomBody(event.target.value)} /></label>
+      <label>{t("ParkingSheet.recipientNumber")}<input type="tel" value={customPhone} onChange={event => setCustomPhone(event.target.value)} /></label>
+      <label>{t("ParkingSheet.smsText")}<textarea rows={2} value={customBody} onChange={event => setCustomBody(event.target.value)} /></label>
     </>}
     {(sms.phone || sms.body) && <output className="parking-command">{[sms.phone, sms.body].filter(Boolean).join(" · ")}</output>}
     {city && action === "start" && timerHours !== null && hours !== timerHours &&
       <p className="parking-sms-warning" role="status">
-        Таймер на {timerHours} ч, а SMS на {hours} ч — проверьте часы, чтобы пуш не пришёл позже оплаченного времени.
+        {t("ParkingSheet.timerSetFor")} {timerHours} {t("ParkingSheet.hSMSFor")} {hours} {t("ParkingSheet.hCheckBothDurationsSoYourReminderArrives")}
       </p>}
     <div className="parking-actions">
       {ready
-        ? <a href={buildSmsHref(sms.phone, sms.body)}>В Сообщения</a>
-        : <button type="button" disabled>В Сообщения</button>}
-      <button type="button" onClick={() => void share()}>В мессенджер</button>
+        ? <a href={buildSmsHref(sms.phone, sms.body)}>{t("ParkingSheet.openMessages")}</a>
+        : <button type="button" disabled>{t("ParkingSheet.openMessages")}</button>}
+      <button type="button" onClick={() => void share()}>{t("ParkingSheet.shareInMessenger")}</button>
       <button type="button" disabled={!sms.body} onClick={async () => setCopyStatus({ body: sms.body, ok: await writeClipboard(sms.body) })}>
-        {copyStatus?.body === sms.body && copyStatus.ok ? "Скопировано" : "Скопировать"}
+        {copyStatus?.body === sms.body && copyStatus.ok ? t("ParkingSheet.copied") : t("ParkingSheet.copy")}
       </button>
     </div>
-    {copyStatus?.body === sms.body && <small role="status">{copyStatus.ok ? "SMS скопировано" : "Выделите и скопируйте текст SMS вручную."}</small>}
+    {copyStatus?.body === sms.body && <small role="status">{copyStatus.ok ? t("ParkingSheet.smsCopied") : t("ParkingSheet.selectAndCopyTheSMSTextManually")}</small>}
     <details className="parking-sms-help">
-      <summary>Как работает оплата по SMS</summary>
+      <summary>{t("ParkingSheet.howSMSPaymentsWork")}</summary>
       <ul>
-        <li>Чек-ин сам не списывает деньги и не отправляет SMS. «В Сообщения» откроет приложение с готовым текстом.</li>
-        <li>Оплата списывается с баланса <strong>SIM-карты, с которой вы отправили SMS</strong>, или с парковочного счёта этого номера.</li>
-        <li>Дождитесь <strong>ответного SMS с подтверждением</strong> от оператора или парковочной службы.</li>
-        <li>Команда «Стоп» (<code>С</code>, <code>Р16*С</code> или <code>S</code>) завершает оплаченную парковку досрочно. Остаток по правилам города возвращается на парковочный счёт номера.</li>
-        <li>«В мессенджер» пересылает текст SMS или карточку места со ссылкой на карту без оплаты парковки.</li>
+        <li>{t("ParkingSheet.checkInNeverTakesPaymentOrSendsAn")}</li>
+        <li>{t("ParkingSheet.paymentComesFromTheBalanceOfThe")} <strong>{t("ParkingSheet.simCardYouUseToSendTheSMS")}</strong>{t("ParkingSheet.orTheParkingAccountLinkedToThatNumber")}</li>
+        <li>{t("ParkingSheet.waitForA")} <strong>{t("ParkingSheet.confirmationSMS")}</strong> {t("ParkingSheet.fromYourCarrierOrParkingService")}</li>
+        <li>{t("ParkingSheet.theStopCommand")}<code>С</code>, <code>Р16*С</code> {t("ParkingSheet.or")} <code>S</code>{t("ParkingSheet.endsPaidParkingEarlyAnyRemainingBalanceReturns")}</li>
+        <li>{t("ParkingSheet.shareInMessengerSendsTheSMSTextOr")}</li>
       </ul>
     </details>
   </section>;
@@ -262,14 +264,14 @@ function ParkingExpense({ active, mutation, onSaved }: {
   const [finish, setFinish] = useState(active.endedAt === null);
   const [error, setError] = useState("");
   const attempt = useRef<{ amount: number; finish: boolean; key: string } | null>(null);
-  if (active.expenseId !== null) return <p className="parking-recorded">Записано в расходы</p>;
+  if (active.expenseId !== null) return <p className="parking-recorded">{t("ParkingSheet.expenseRecorded")}</p>;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (mutation.isPending) return;
     const parsed = parseRublesToKopecks(amount ?? "");
     if (parsed === null || parsed < 1) {
-      setError("Укажите сумму больше нуля.");
+      setError(t("ParkingSheet.enterAnAmountAboveZero"));
       return;
     }
     setError("");
@@ -283,16 +285,16 @@ function ParkingExpense({ active, mutation, onSaved }: {
     <button className="sheet-primary-btn" type="button" disabled={mutation.isPending} onClick={() => {
       const cost = estimateParkingCostKopecks(active.startedAt, active.endedAt ?? Date.now(), active.hourlyRateKopecks ?? 0);
       setAmount(cost ? kopecksToInputString(cost) : "");
-    }}>Записать в расходы</button>
+    }}>{t("ParkingSheet.recordExpense")}</button>
   ) : (
     <form className={active.endedAt ? "parking-layout" : "parking-card"} onSubmit={submit}>
       <fieldset className="parking-layout" disabled={mutation.isPending}>
-        <label>Сумма, ₽<input inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+        <label>{ledgerLabel(t("ParkingSheet.amount"))}<input inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
         {active.endedAt === null && <label className="parking-checkbox"><input type="checkbox" checked={finish}
-          onChange={event => setFinish(event.target.checked)} />Сразу завершить парковку</label>}
+          onChange={event => setFinish(event.target.checked)} />{t("ParkingSheet.endParkingNow")}</label>}
         {error && <p role="alert">{error}</p>}
-        <button className="sheet-primary-btn" type="submit">Сохранить расход</button>
-        <button type="button" onClick={() => setAmount(null)}>Отмена</button>
+        <button className="sheet-primary-btn" type="submit">{t("ParkingSheet.saveExpense")}</button>
+        <button type="button" onClick={() => setAmount(null)}>{t("ParkingSheet.cancel")}</button>
       </fieldset>
     </form>
   );
@@ -312,16 +314,16 @@ function ActiveParking({ active, car, canEdit, mutation, onShowPhoto }: {
   const countdown = active.expiresAt ? formatParkingCountdown(active.expiresAt, now) : null;
   const elapsed = formatParkingElapsed(active.startedAt, now);
   const tone = countdown?.isExpired ? "expired" : countdown?.isWarning ? "warning" : undefined;
-  const timer = countdown ? countdown.isExpired ? "Таймер истёк" : `Осталось ${countdown.label}` : `На парковке ${elapsed}`;
+  const timer = countdown ? countdown.isExpired ? t("ParkingSheet.timerExpired") : t("ParkingSheet.labelLeft", { label: countdown.label }) : t("ParkingSheet.parkedForElapsed", { elapsed: elapsed });
   const maps = active.latitude !== null && active.longitude !== null ? buildParkingMapLinks(active.latitude, active.longitude) : null;
   const busy = mutation.isPending;
 
   return <div className="parking-layout" aria-busy={busy}>
     <section className="parking-card parking-clock" data-tone={tone}>
-      <h3>{countdown ? countdown.isExpired ? "Время вышло" : "Осталось" : "На парковке"}</h3>
+      <h3>{countdown ? countdown.isExpired ? t("ParkingSheet.timeIsUp") : t("ParkingSheet.remaining") : t("ParkingSheet.parkedFor")}</h3>
       <strong className="tnum">{countdown?.label ?? elapsed}</strong>
-      {countdown && <small>На парковке {elapsed}</small>}
-      {canEdit && <div className="parking-actions" role="group" aria-label={countdown ? "Продление таймера" : "Установить таймер"}>
+      {countdown && <small>{t("ParkingSheet.parkedFor")} {elapsed}</small>}
+      {canEdit && <div className="parking-actions" role="group" aria-label={countdown ? t("ParkingSheet.extendTimer") : t("ParkingSheet.setTimer")}>
         {durations.slice(1, countdown ? 3 : 4).map(([minutes, label]) => (
           <button type="button" key={minutes} disabled={busy}
             onClick={() => mutation.mutate({ kind: "update", id: active.id, body: countdown ? { extendMinutes: minutes } : { durationMinutes: minutes } })}>
@@ -331,33 +333,33 @@ function ActiveParking({ active, car, canEdit, mutation, onShowPhoto }: {
       </div>}
     </section>
     <section className="parking-card">
-      <h3>Место парковки</h3>
+      <h3>{t("ParkingSheet.parkingSpot")}</h3>
       {note !== null && canEdit ? <form className="parking-layout" onSubmit={event => {
         event.preventDefault();
         if (!busy) mutation.mutate({ kind: "update", id: active.id, body: { spotNote: note } }, { onSuccess: () => setNote(null) });
       }}>
-        <label>Заметка<input value={note} disabled={busy} maxLength={120} onChange={event => setNote(event.target.value)} /></label>
+        <label>{t("ParkingSheet.note")}<input value={note} disabled={busy} maxLength={120} onChange={event => setNote(event.target.value)} /></label>
         <div className="parking-actions">
-          <button type="submit" disabled={busy}>Сохранить место</button>
-          <button type="button" disabled={busy} onClick={() => setNote(null)}>Отмена</button>
+          <button type="submit" disabled={busy}>{t("ParkingSheet.saveSpot")}</button>
+          <button type="button" disabled={busy} onClick={() => setNote(null)}>{t("ParkingSheet.cancel")}</button>
         </div>
       </form> : <div className="parking-inline">
         {active.spotNote && <strong>{active.spotNote}</strong>}
-        {active.zoneCode && <small>Зона {active.zoneCode}</small>}
+        {active.zoneCode && <small>{t("ParkingSheet.zone")} {active.zoneCode}</small>}
         {canEdit && <button type="button" disabled={busy} onClick={() => setNote(active.spotNote)}>
-          {active.spotNote ? "Изменить место" : "Добавить место"}
+          {active.spotNote ? t("ParkingSheet.editSpot") : t("ParkingSheet.addSpot")}
         </button>}
       </div>}
-      {photoUrl && <button className="parking-photo" type="button" onClick={() => onShowPhoto(photoUrl)} aria-label="Открыть фото места">
-        <img src={photoUrl} alt="Фото места" />
+      {photoUrl && <button className="parking-photo" type="button" onClick={() => onShowPhoto(photoUrl)} aria-label={t("ParkingSheet.viewParkingSpotPhoto")}>
+        <img src={photoUrl} alt={t("ParkingSheet.parkingSpotPhoto")} />
       </button>}
       <div className="parking-actions">
         {maps && <>
-          <a href={maps.yandex} target="_blank" rel="noreferrer">Яндекс Карты</a>
-          <a href={maps.twoGis} target="_blank" rel="noreferrer">2ГИС</a>
+          <a href={maps.yandex} target="_blank" rel="noreferrer">{t("ParkingSheet.yandexMaps")}</a>
+          <a href={maps.twoGis} target="_blank" rel="noreferrer">{t("ParkingSheet.2gis")}</a>
         </>}
         {canEdit && !maps && <GeoButton disabled={busy} onSave={point => mutation.mutate({ kind: "update", id: active.id, body: point })} />}
-        {canEdit && <PhotoButton disabled={busy} label={active.photoUrl ? "Заменить фото" : "Фото места"}
+        {canEdit && <PhotoButton disabled={busy} label={active.photoUrl ? t("ParkingSheet.replacePhoto") : t("ParkingSheet.parkingSpotPhoto")}
           onPick={file => mutation.mutate({ kind: "photo", id: active.id, file }, {
             onSuccess: () => setPhotoRevision(revision => revision + 1),
           })} />}
@@ -365,7 +367,7 @@ function ActiveParking({ active, car, canEdit, mutation, onShowPhoto }: {
     </section>
     <ParkingSms active={active} car={car} mapUrl={maps?.yandex} timer={timer} />
     {canEdit ? <ParkingExpense active={active} mutation={mutation} />
-      : active.expenseId !== null && <p className="parking-recorded">Записано в расходы</p>}
+      : active.expenseId !== null && <p className="parking-recorded">{t("ParkingSheet.expenseRecorded")}</p>}
   </div>;
 }
 
@@ -392,11 +394,11 @@ export default function ParkingSheet({ car, archived, onClose, tgReadyTick }: {
     else onClose();
   }, [mutation.isPending, onClose, photoOpen]);
   useEffect(() => syncTelegramBackButton(true, close, 1), [close, tgReadyTick]);
-  const title = photoOpen ? "Фото места" : active || finishedPendingExpense ? "Парковка" : "Я припарковался";
+  const title = photoOpen ? t("ParkingSheet.parkingSpotPhoto") : active || finishedPendingExpense ? t("ParkingSheet.parking") : t("ParkingSheet.iParked");
 
   return <DraggableSheet open title={title} onClose={close} dismissDisabled={mutation.isPending}
     leftAction={<button type="button" className="sheet-nav-btn left" disabled={mutation.isPending} onClick={close}>
-      {photoOpen ? "Назад" : "Закрыть"}
+      {photoOpen ? t("ParkingSheet.back") : t("ParkingSheet.close")}
     </button>}
     bottomAction={!photoOpen && (canEdit && active
       ? <button type="button" className="parking-finish" disabled={mutation.isPending}
@@ -404,36 +406,36 @@ export default function ParkingSheet({ car, archived, onClose, tgReadyTick }: {
             onSuccess: session => {
               if (session.expenseId === null) setFinishedPendingExpense(session);
             },
-          })}>Я уехал</button>
+          })}>{t("ParkingSheet.iLeft")}</button>
       : parking.data && !active && canStart && !forbidden
         ? <button type="submit" form={formId} className="sheet-primary-btn" disabled={mutation.isPending}>
-            {mutation.isPending ? "Сохраняем…" : "Я припарковался"}
+            {mutation.isPending ? t("ParkingSheet.saving") : t("ParkingSheet.iParked")}
           </button> : null)}>
     <div className="parking-layout parking-sheet">
       {mutation.error && <p role="alert" className="sheet-error-box">
-        {forbidden && editor && active ? "Изменить парковку может её автор или владелец машины." : getErrorMessage(mutation.error)}
+        {forbidden && editor && active ? t("ParkingSheet.onlyThePersonWhoCreatedThisEntryOr") : getErrorMessage(mutation.error)}
       </p>}
       {active && editor && !canChangeRecord(active.createdBy) && !readOnly && !archived && !forbidden &&
-        <small>Изменить парковку может её автор или владелец машины.</small>}
+        <small>{t("ParkingSheet.onlyThePersonWhoCreatedThisEntryOr")}</small>}
       {!parking.data && (parking.isError ? <>
         <p role="alert">{getErrorMessage(parking.error)}</p>
-        <button type="button" onClick={() => void parking.refetch()}>Повторить</button>
-      </> : <p role="status">Загружаем парковку…</p>)}
-      {photoOpen && <img className="parking-full-photo" src={photo.url} alt="Фото места парковки" />}
+        <button type="button" onClick={() => void parking.refetch()}>{t("ParkingSheet.retry")}</button>
+      </> : <p role="status">{t("ParkingSheet.loadingParking")}</p>)}
+      {photoOpen && <img className="parking-full-photo" src={photo.url} alt={t("ParkingSheet.parkingSpotPhoto2")} />}
       {active && <div hidden={photoOpen}>
         <ActiveParking key={active.id} active={active} car={car} canEdit={canEdit} mutation={mutation}
           onShowPhoto={url => setPhoto({ id: active.id, url })} />
       </div>}
       {!photoOpen && finishedPendingExpense?.carId === car.id && canStart && canChangeRecord(finishedPendingExpense.createdBy) &&
         <section className="parking-card">
-          <h3>Парковка завершена — записать в расходы?</h3>
+          <h3>{t("ParkingSheet.parkingEndedRecordTheExpense")}</h3>
           <ParkingExpense key={finishedPendingExpense.id} active={finishedPendingExpense} mutation={mutation}
             onSaved={() => setFinishedPendingExpense(null)} />
-          <button type="button" disabled={mutation.isPending} onClick={() => setFinishedPendingExpense(null)}>Скрыть</button>
+          <button type="button" disabled={mutation.isPending} onClick={() => setFinishedPendingExpense(null)}>{t("ParkingSheet.hide")}</button>
         </section>}
       {parking.data && !active && (canStart && !forbidden
         ? <StartParking mutation={mutation} formId={formId} />
-        : <p>Активной парковки нет.</p>)}
+        : <p>{t("ParkingSheet.noActiveParking")}</p>)}
     </div>
   </DraggableSheet>;
 }

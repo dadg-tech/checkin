@@ -77,10 +77,10 @@ func (s *CarStore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot
 	}
 	for i, p := range payments {
 		if p.ExpenseID == 0 {
-			e, err := s.insertExpense(ctx, tx, domain.Expense{
+			e, err := s.createCarExpense(ctx, tx, domain.Expense{
 				Date: work.DoneDate, Category: domain.Service, Amount: domain.Kopecks(p.Amount),
 				Comment: expenseComment(r.Title, work.Comment), Source: domain.Manual, IsFullTank: true,
-			}, "")
+			}, nil)
 			if err != nil {
 				return nil, err
 			}

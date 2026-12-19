@@ -17,6 +17,9 @@ type receiptAIResponse struct {
 }
 
 func (a *API) recognizeReceiptAI(w http.ResponseWriter, r *http.Request) {
+	if !requireRUBSource(w, r) {
+		return
+	}
 	if !a.requireDocumentAI(w, r, false) {
 		return
 	}

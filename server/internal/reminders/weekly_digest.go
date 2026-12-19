@@ -17,15 +17,22 @@ import (
 func (s *Service) sendWeeklyDigest(ctx context.Context, scope domain.CarScope) error {
 	now := s.clock()
 	car := s.store.ForCar(scope)
+	currency, err := car.Currency(ctx)
+	if err != nil {
+		return err
+	}
 	digest, err := car.ClaimWeeklyDigest(ctx, now)
 	if err != nil || digest == nil {
 		return err
 	}
 
-	text := weeklyDigestText(digest, s.weatherTriggers(digest.User, now))
-	insight := s.digestInsight(ctx, scope, "weekly", digest.WeekKey, func() ai.DigestInsightInput {
-		return weeklyInsightInput(digest)
-	})
+	text := weeklyDigestText(digest, s.weatherTriggers(digest.User, now), currency)
+	var insight string
+	if currency == "RUB" {
+		insight = s.digestInsight(ctx, scope, "weekly", digest.WeekKey, func() ai.DigestInsightInput {
+			return weeklyInsightInput(digest)
+		})
+	}
 	sendCtx, cancelSend := context.WithTimeout(ctx, 10*time.Second)
 	id, err := s.dispatch(sendCtx, digest.TelegramID, deliveryMessage{
 		Text: appendDigestInsight(text, insight), HTML: true, Silent: true,
@@ -46,14 +53,14 @@ func (s *Service) sendWeeklyDigest(ctx context.Context, scope domain.CarScope) e
 	return car.FinishWeeklyDigest(saveCtx, digest, &id)
 }
 
-func weeklyDigestText(d *store.WeeklyDigest, weather []domain.WeatherTrigger) string {
+func weeklyDigestText(d *store.WeeklyDigest, weather []domain.WeatherTrigger, currency string) string {
 	mileage := "Пробег · для расчёта нужны два замера за неделю"
 	if d.DistanceKm != nil {
 		mileage = fmt.Sprintf("Пробег за неделю · %d км", *d.DistanceKm)
 	}
-	spend := "Траты · " + domain.FormatRublesTotalRU(d.WeekSpendKopecks)
+	spend := "Траты · " + formatTotal(d.WeekSpendKopecks, currency)
 	if norm := d.WeeklyNormKopecks; norm != nil && norm.Sign() > 0 {
-		spend += " · норма ~" + domain.FormatRublesTotalRU(norm) + "/нед"
+		spend += " · норма ~" + formatTotal(norm, currency) + "/нед"
 		delta := new(big.Int).Sub(d.WeekSpendKopecks, norm)
 		if pct := domain.ExactDeltaPercent(delta, norm); pct != nil {
 			spend += fmt.Sprintf(" (%+d%%)", pct)

@@ -30,12 +30,12 @@ import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { Icon } from "./Icons.tsx";
 import "./DateField.css";
 
-const WEEKDAYS = [t("Пн", "Mo"), t("Вт", "Tu"), t("Ср", "We"), t("Чт", "Th"), t("Пт", "Fr"), t("Сб", "Sa"), t("Вс", "Su")] as const;
+const WEEKDAYS = [t("DateField.mo"), t("DateField.tu"), t("DateField.we"), t("DateField.th"), t("DateField.fr"), t("DateField.sa"), t("DateField.su")] as const;
 
 const SEGMENT_DEFS: readonly { key: DateSegment; label: string; placeholder: string }[] = [
-  { key: "day", label: t("День", "Day"), placeholder: t("дд", "dd") },
-  { key: "month", label: t("Месяц", "Month"), placeholder: t("мм", "mm") },
-  { key: "year", label: t("Год", "Year"), placeholder: t("гггг", "yyyy") },
+  { key: "day", label: t("DateField.day"), placeholder: t("DateField.dd") },
+  { key: "month", label: t("DateField.month"), placeholder: t("DateField.mm") },
+  { key: "year", label: t("DateField.year"), placeholder: t("DateField.yyyy") },
 ];
 
 interface DateFieldProps {
@@ -167,7 +167,7 @@ export function DateField({
           ref={triggerEl}
           type="button"
           className="date-trigger"
-          aria-label={t("Выбрать дату", "Choose date")}
+          aria-label={t("DateField.chooseDate")}
           aria-haspopup="dialog"
           aria-expanded={open}
           disabled={disabled}
@@ -297,7 +297,7 @@ function DatePickerDialog({
     <dialog
       ref={dialogRef}
       className="date-picker"
-      aria-label={t("Выбрать дату", "Choose date")}
+      aria-label={t("DateField.chooseDate")}
       onClose={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) event.currentTarget.close();
@@ -308,7 +308,7 @@ function DatePickerDialog({
           <button
             type="button"
             className="date-nav"
-            aria-label={t("Предыдущий месяц", "Previous month")}
+            aria-label={t("DateField.previousMonth")}
             disabled={viewMonth <= "0001-01"}
             onClick={() => changeMonth(-1)}
           >
@@ -318,7 +318,7 @@ function DatePickerDialog({
           <button
             type="button"
             className="date-nav"
-            aria-label={t("Следующий месяц", "Next month")}
+            aria-label={t("DateField.nextMonth")}
             disabled={nextMonth > maxMonth}
             onClick={() => changeMonth(1)}
           >
@@ -328,7 +328,7 @@ function DatePickerDialog({
         <div className="date-weekdays" aria-hidden="true">
           {WEEKDAYS.map((weekday) => <span key={weekday}>{weekday}</span>)}
         </div>
-        <div ref={gridRef} className="date-grid" role="grid" aria-label={t("Дни месяца", "Days of month")} onKeyDown={handleGridKeyDown}>
+        <div ref={gridRef} className="date-grid" role="grid" aria-label={t("DateField.daysOfMonth")} onKeyDown={handleGridKeyDown}>
           {rows.map((row, rowIndex) => (
             <div className="date-row" role="row" key={rowIndex}>
               {row.map((cell) => {
@@ -359,8 +359,8 @@ function DatePickerDialog({
           ))}
         </div>
         <div className="date-picker-footer">
-          <button type="button" onClick={() => dialogRef.current?.close()}>{t("Отмена", "Cancel")}</button>
-          <button type="button" onClick={() => choose(max)}>{t("Сегодня", "Today")}</button>
+          <button type="button" onClick={() => dialogRef.current?.close()}>{t("DateField.cancel")}</button>
+          <button type="button" onClick={() => choose(max)}>{t("DateField.today")}</button>
         </div>
       </div>
     </dialog>

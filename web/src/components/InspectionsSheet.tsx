@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -26,11 +27,17 @@ import "./InspectionsSheet.css";
 type Draft = InspectionTemplateInput & { id?: number };
 type View = { kind: "list" } | { kind: "edit"; draft: Draft } | { kind: "run"; template: InspectionTemplate };
 
+const seasonNames: Record<Season, string> = {
+  Весна: t("InspectionsSheet.spring"),
+  Лето: t("InspectionsSheet.summer"),
+  Осень: t("InspectionsSheet.autumn"),
+  Зима: t("InspectionsSheet.winter"),
+};
 const plural = new Intl.PluralRules("ru");
 
 function itemCount(count: number) {
   const form = plural.select(count);
-  return `${count} ${form === "one" ? "пункт" : form === "few" ? "пункта" : "пунктов"}`;
+  return t(`${count} ${form === "one" ? "пункт" : form === "few" ? "пункта" : "пунктов"}`, `${count} ${count === 1 ? "item" : "items"}`);
 }
 
 interface SheetProps {
@@ -52,9 +59,9 @@ export function InspectionsSheet({ onClose, onSaved, draft }: SheetProps & { dra
     return <TemplateEditor draft={view.draft} onClose={toList} onStart={start} />;
   }
   return (
-    <DraggableSheet open formLayout focusOnOpen title="Осмотры" onClose={onClose}
-      leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>Закрыть</button>}
-      rightAction={<button className="sheet-nav-btn right" type="button" onClick={() => edit({ name: "", items: [] })}>+ Новый</button>}>
+    <DraggableSheet open formLayout focusOnOpen title={t("InspectionsSheet.inspections")} onClose={onClose}
+      leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("InspectionsSheet.close")}</button>}
+      rightAction={<button className="sheet-nav-btn right" type="button" onClick={() => edit({ name: "", items: [] })}>{t("InspectionsSheet.new")}</button>}>
       <SeasonalPreparation season={season} onSelect={setSeason} onEdit={edit} onStart={start} />
       <InspectionTemplates onEdit={edit} onStart={start} />
       <InspectionHistory />
@@ -63,11 +70,11 @@ export function InspectionsSheet({ onClose, onSaved, draft }: SheetProps & { dra
 }
 
 function QueryStatus({ query }: { query: { isPaused: boolean; error: unknown; refetch: () => unknown } }) {
-  if (!query.isPaused && !query.error) return <p className="maintenance-empty" role="status">Загружаем…</p>;
+  if (!query.isPaused && !query.error) return <p className="maintenance-empty" role="status">{t("InspectionsSheet.loading")}</p>;
   return (
     <div className="maintenance-query-state" role="status">
-      {query.isPaused ? "Нет подключения к сети" : getErrorMessage(query.error)}
-      <button className="section-action" type="button" onClick={() => void query.refetch()}>Повторить</button>
+      {query.isPaused ? t("InspectionsSheet.noNetworkConnection") : getErrorMessage(query.error)}
+      <button className="section-action" type="button" onClick={() => void query.refetch()}>{t("InspectionsSheet.retry")}</button>
     </div>
   );
 }
@@ -91,13 +98,13 @@ function SeasonalPreparation({ season, onSelect, onEdit, onStart }: TemplateActi
   const last = inspections.data?.items.find((item) => item.name === preset.name);
 
   return (
-    <section className="section-block" aria-label="Сезонная подготовка">
-      <h3 className="section-title inspection-heading">Сезонная подготовка</h3>
-      <div className="inspection-seasons" role="group" aria-label="Сезон">
+    <section className="section-block" aria-label={t("InspectionsSheet.seasonalPreparation")}>
+      <h3 className="section-title inspection-heading">{t("InspectionsSheet.seasonalPreparation")}</h3>
+      <div className="inspection-seasons" role="group" aria-label={t("InspectionsSheet.season")}>
         {seasons.map((option) => (
           <button type="button" className={season === option ? "maintenance-action primary" : "maintenance-action"}
             aria-pressed={season === option} key={option} onClick={() => onSelect(option)}>
-            {option}
+            {seasonNames[option]}
           </button>
         ))}
       </div>
@@ -108,18 +115,18 @@ function SeasonalPreparation({ season, onSelect, onEdit, onStart }: TemplateActi
           <span className="maintenance-row-text">
             <span className="maintenance-row-title">{preset.name}</span>
             <span className="maintenance-meta">
-              {itemCount((saved ?? preset).items.length)} · {saved ? "Ваш шаблон" : "Можно изменить"}
+              {itemCount((saved ?? preset).items.length)} · {saved ? t("InspectionsSheet.yourTemplate") : t("InspectionsSheet.editable")}
             </span>
           </span>
-          <span className="inspection-start">{saved ? "Начать" : "Открыть"}</span>
+          <span className="inspection-start">{saved ? t("InspectionsSheet.start") : t("InspectionsSheet.open")}</span>
         </button>
       </div>
       {tires.data && car.data && (
         <p className="maintenance-meta">{tirePreparation(season, tires.data, car.data)}</p>
       )}
       {last && <p className="maintenance-meta">
-        Последний осмотр · {formatDateRu(last.date, 0)} · {last.failedIndexes.length
-          ? `Замечаний — ${last.failedIndexes.length}` : "Без замечаний"}
+        {t("InspectionsSheet.lastInspection")} {formatDateRu(last.date, 0)} · {last.failedIndexes.length
+          ? t("InspectionsSheet.issuesLength", { length: last.failedIndexes.length }) : t("InspectionsSheet.noIssues")}
       </p>}
     </section>
   );
@@ -135,20 +142,20 @@ function InspectionTemplates({ onEdit, onStart }: TemplateActions) {
     <>
       {templates.length > 0 && (
         <section className="section-block">
-          <h3 className="section-title inspection-heading">Мои шаблоны</h3>
+          <h3 className="section-title inspection-heading">{t("InspectionsSheet.myTemplates")}</h3>
           <div className="form-group">
             {templates.map((template) => (
               <div key={template.id} className="maintenance-row inspection-row">
                 <button className="ios-row maintenance-row-main" type="button"
-                  aria-label={`Начать осмотр «${template.name}»`} onClick={() => onStart(template)}>
+                  aria-label={t("InspectionsSheet.startInspectionName", { name: template.name })} onClick={() => onStart(template)}>
                   <span className="maintenance-row-text">
                     <span className="maintenance-row-title">{template.name}</span>
                     <span className="maintenance-meta">{itemCount(template.items.length)}</span>
                   </span>
-                  <span className="inspection-start">Начать</span>
+                  <span className="inspection-start">{t("InspectionsSheet.start")}</span>
                 </button>
                 <button type="button" className="inspection-edit section-action"
-                  aria-label={`Изменить «${template.name}»`} onClick={() => onEdit(template)}>
+                  aria-label={t("InspectionsSheet.editName", { name: template.name })} onClick={() => onEdit(template)}>
                   <Icon name="edit" size={18} />
                 </button>
               </div>
@@ -158,7 +165,7 @@ function InspectionTemplates({ onEdit, onStart }: TemplateActions) {
       )}
       {presets.length > 0 && (
         <section className="section-block">
-          <h3 className="section-title inspection-heading">Готовые шаблоны</h3>
+          <h3 className="section-title inspection-heading">{t("InspectionsSheet.builtInTemplates")}</h3>
           <div className="form-group">
             {presets.map((preset) => (
               <button key={preset.name} type="button" className="ios-row plain-sep maintenance-row-main inspection-row"
@@ -169,7 +176,7 @@ function InspectionTemplates({ onEdit, onStart }: TemplateActions) {
               </button>
             ))}
           </div>
-          <p className="maintenance-meta">Перед осмотром можно изменить список.</p>
+          <p className="maintenance-meta">{t("InspectionsSheet.youCanEditTheListBeforeStarting")}</p>
         </section>
       )}
     </>
@@ -196,31 +203,31 @@ function TemplateEditor({ draft, onClose, onStart }: {
     save.mutate({ id, body, idempotencyKey }, { onSuccess: (saved) => start ? onStart(saved) : onClose() });
   });
   return (
-    <MaintenanceFormSheet title={id ? "Шаблон" : "Новый шаблон"} busy={busy} onClose={onClose}
+    <MaintenanceFormSheet title={id ? t("InspectionsSheet.template") : t("InspectionsSheet.newTemplate")} busy={busy} onClose={onClose}
       saveDisabled={confirmDelete} onSubmit={submit(false)} error={confirmDelete ? remove.error : save.error}>
       <fieldset className="form-group maintenance-fields" disabled={busy || confirmDelete}>
-        <MaintenanceInput label="Название" registration={register("name")} error={errors.name?.message} placeholder="Перед поездкой" />
-        <MaintenanceField label="Пункты" error={errors.items?.message}>
+        <MaintenanceInput label={t("InspectionsSheet.name")} registration={register("name")} error={errors.name?.message} placeholder={t("InspectionsSheet.beforeATrip")} />
+        <MaintenanceField label={t("InspectionsSheet.items")} error={errors.items?.message}>
           {(attrs) => (
             <textarea {...attrs} {...register("items")} rows={7} className="inspection-input"
-              placeholder={"Давление в шинах\nБлижний свет\nУровень масла"} />
+              placeholder={t("InspectionsSheet.tirePressureLowBeamsOilLevel")} />
           )}
         </MaintenanceField>
-        <p className="maintenance-note">Каждый пункт с новой строки. До 50 пунктов.</p>
+        <p className="maintenance-note">{t("InspectionsSheet.oneItemPerLineUpTo50Items")}</p>
       </fieldset>
       {!id ? (
-        <button className="sheet-primary-btn" type="button" disabled={busy} onClick={submit(true)}>Сохранить и начать</button>
+        <button className="sheet-primary-btn" type="button" disabled={busy} onClick={submit(true)}>{t("InspectionsSheet.saveAndStart")}</button>
       ) : confirmDelete ? (
         <div className="maintenance-confirm">
-          <p>Удалить шаблон «{draft.name}»? История осмотров и открытые проблемы сохранятся.</p>
+          <p>{t("InspectionsSheet.deleteTemplate")}{draft.name}{t("InspectionsSheet.inspectionHistoryAndOpenIssuesWillRemain")}</p>
           <div className="maintenance-actions">
-            <button type="button" className="maintenance-action" disabled={busy} onClick={() => setConfirmDelete(false)}>Оставить</button>
+            <button type="button" className="maintenance-action" disabled={busy} onClick={() => setConfirmDelete(false)}>{t("InspectionsSheet.keep")}</button>
             <button type="button" className="maintenance-action danger" disabled={busy}
-              onClick={() => remove.mutate(id, { onSuccess: onClose })}>Удалить</button>
+              onClick={() => remove.mutate(id, { onSuccess: onClose })}>{t("InspectionsSheet.delete")}</button>
           </div>
         </div>
       ) : (
-        <button type="button" className="destructive-cell" disabled={busy} onClick={() => setConfirmDelete(true)}>Удалить шаблон</button>
+        <button type="button" className="destructive-cell" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("InspectionsSheet.deleteTemplate2")}</button>
       )}
     </MaintenanceFormSheet>
   );
@@ -240,32 +247,32 @@ function RunInspection({ template, onClose, onSaved }: SheetProps & { template: 
     create.mutate({ body: { templateId: id, name, items, failedIndexes }, idempotencyKey }, {
       onSuccess: (result) => {
         const count = result.createdIssueIds.length;
-        if (!result.failedIndexes.length) onSaved("Осмотр завершён без замечаний");
-        else if (!count) onSaved("Осмотр сохранён. Проблемы уже открыты");
-        else onSaved(`Осмотр сохранён. Новых проблем — ${count}`);
+        if (!result.failedIndexes.length) onSaved(t("InspectionsSheet.inspectionCompletedWithNoIssues"));
+        else if (!count) onSaved(t("InspectionsSheet.inspectionSavedIssuesAlreadyOpen"));
+        else onSaved(t("InspectionsSheet.inspectionSavedNewIssuesCount", { count: count }));
       },
     });
   }
 
   return (
-    <DraggableSheet open formLayout focusOnOpen title="Осмотр" onClose={onClose} dismissDisabled={create.isPending}
-      leftAction={<button className="sheet-nav-btn left" type="button" disabled={create.isPending} onClick={onClose}>Назад</button>}
+    <DraggableSheet open formLayout focusOnOpen title={t("InspectionsSheet.inspection")} onClose={onClose} dismissDisabled={create.isPending}
+      leftAction={<button className="sheet-nav-btn left" type="button" disabled={create.isPending} onClick={onClose}>{t("InspectionsSheet.back")}</button>}
       bottomAction={
         <div className="inspection-footer">
           <div className="maintenance-detail maintenance-meta tnum" role="status">
-            <span>Проверено {checked} из {items.length}</span>
-            <span>Не ОК — {failedIndexes.length}</span>
+            <span>{t("InspectionsSheet.checked")} {checked} {t("InspectionsSheet.of")} {items.length}</span>
+            <span>{t("InspectionsSheet.failed")} {failedIndexes.length}</span>
           </div>
           <span className="maintenance-progress" aria-hidden="true"><span style={{ width: `${100 * checked / items.length}%` }} /></span>
           {create.error && <div className="sheet-error-box" role="alert">{getErrorMessage(create.error)}</div>}
           <button type="button" className="sheet-primary-btn" disabled={!complete || create.isPending} onClick={finish}>
-            {create.isPending ? "Сохраняем…" : "Завершить осмотр"}
+            {create.isPending ? t("InspectionsSheet.saving") : t("InspectionsSheet.completeInspection")}
           </button>
         </div>
       }>
       <div className="section-block">
         <h3 className="section-title inspection-heading">{name}</h3>
-        <p className="maintenance-meta">Оцените каждый пункт. После осмотра пункты с отметкой «Не ОК» попадут в «Открытые проблемы».</p>
+        <p className="maintenance-meta">{t("InspectionsSheet.rateEachItemFailedChecksWillAppearIn")}</p>
       </div>
       <div className="form-group">
         {items.map((item, index) => (
@@ -275,7 +282,7 @@ function RunInspection({ template, onClose, onSaved }: SheetProps & { template: 
               <button type="button" className="maintenance-action" key={String(ok)} disabled={create.isPending}
                 data-result={ok ? "ok" : "failed"} aria-pressed={answers[index] === ok}
                 onClick={() => setAnswers((previous) => ({ ...previous, [index]: ok }))}>
-                {ok ? "ОК" : "Не ОК"}
+                {ok ? t("InspectionsSheet.pass") : t("InspectionsSheet.fail")}
               </button>
             ))}
           </div>
@@ -290,11 +297,11 @@ function InspectionHistory() {
   const entries = query.data?.items;
   return (
     <section className="section-block">
-      <h3 className="section-title inspection-heading">История осмотров</h3>
+      <h3 className="section-title inspection-heading">{t("InspectionsSheet.inspectionHistory")}</h3>
       <div className="form-group">
         {!entries ? <QueryStatus query={query} /> : entries.length ? (
           entries.map((entry) => <InspectionResult key={entry.id} entry={entry} />)
-        ) : <p className="maintenance-empty">Здесь появятся результаты завершённых осмотров.</p>}
+        ) : <p className="maintenance-empty">{t("InspectionsSheet.completedInspectionResultsWillAppearHere")}</p>}
       </div>
     </section>
   );
@@ -315,7 +322,7 @@ function InspectionResult({ entry }: { entry: Inspection }) {
           </span>
         </span>
         <span className="maintenance-badge" data-level={failed ? "overdue" : "ok"}>
-          {failed ? `Не ОК · ${failed}` : "Всё ОК"}
+          {failed ? t("InspectionsSheet.failedFailed", { failed: failed }) : t("InspectionsSheet.allPassed")}
         </span>
         <span className="chevron"><ChevronRightIcon /></span>
       </button>
@@ -323,7 +330,7 @@ function InspectionResult({ entry }: { entry: Inspection }) {
         <ul className="inspection-results">
           {entry.items.map((item, index) => {
             const failed = entry.failedIndexes.includes(index);
-            return <li key={item}><span>{item}</span><strong data-failed={failed}>{failed ? "Не ОК" : "ОК"}</strong></li>;
+            return <li key={item}><span>{item}</span><strong data-failed={failed}>{failed ? t("InspectionsSheet.fail") : t("InspectionsSheet.pass")}</strong></li>;
           })}
         </ul>
       )}

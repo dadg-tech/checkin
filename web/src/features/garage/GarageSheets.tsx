@@ -1,3 +1,5 @@
+import { displayCarName } from "../../lib/car-name.ts";
+import { t } from "../../lib/i18n.ts";
 import { lazy, useEffect, useMemo, type ReactNode } from "react";
 import type { CarOption, Expense } from "@shared/types";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -74,7 +76,7 @@ export function GarageSheets({
   const { templatesSheetEverOpened, templatesSheetOpen, templatesQuery, closeTemplates } = journal;
   const { showToast, handleSelectTemplate } = expenses;
   const { userId, carId } = useCarScope();
-  const carName = car?.name ?? selectedCar.name;
+  const carName = displayCarName(car?.name ?? selectedCar.name);
   const templates = templatesQuery.data?.items ?? [];
 
   const warmEnabled = Boolean(car && isOnline);
@@ -115,7 +117,7 @@ export function GarageSheets({
 
   return (
     <>
-      <LazySheet open={wrapped !== null} title="Итоги" loadingLabel="Готовим карточку…" onClose={handleCloseSheets}>
+      <LazySheet open={wrapped !== null} title={t("GarageSheets.recap")} loadingLabel={t("GarageSheets.preparingYourCard")} onClose={handleCloseSheets}>
         {wrapped && <WrappedSheet {...wrapped} onClose={handleCloseSheets} />}
       </LazySheet>
 
@@ -151,7 +153,7 @@ export function GarageSheets({
 
       <LazySheet
         open={Boolean(car && onboarding)}
-        title={onboarding === "setup" ? "Настройка машины" : onboarding === "aha" ? "Первый шаг" : "Обновлённый Чек-ин"}
+        title={onboarding === "setup" ? t("GarageSheets.carSetup") : onboarding === "aha" ? t("GarageSheets.firstStep") : t("GarageSheets.whatSNewInCheckIn")}
         onClose={handleCloseSheets}
       >
         {car && onboarding && (
@@ -167,7 +169,7 @@ export function GarageSheets({
       </LazySheet>
 
       {templatesSheetEverOpened && (
-        <LazySheet open={templatesSheetOpen} keepMounted title="Шаблоны" loadingLabel="Загружаем шаблоны…" onClose={closeTemplates}>
+        <LazySheet open={templatesSheetOpen} keepMounted title={t("GarageSheets.templates")} loadingLabel={t("GarageSheets.loadingTemplates")} onClose={closeTemplates}>
           <TemplatesSheet
             open={templatesSheetOpen}
             templates={templates}
@@ -185,7 +187,7 @@ export function GarageSheets({
         <LazySheet
           open={serviceLogSheet !== null}
           keepMounted
-          title={serviceLogSheet ? LOG_LABELS[serviceLogSheet.kind] : "Работа"}
+          title={serviceLogSheet ? LOG_LABELS[serviceLogSheet.kind] : t("GarageSheets.work")}
           onClose={() => setServiceLogSheet(null)}
         >
           <ServiceLogSheet
@@ -194,7 +196,7 @@ export function GarageSheets({
             onClose={() => setServiceLogSheet(null)}
             onDeleted={() => {
               setServiceLogSheet(null);
-              showToast({ message: "Запись о работе удалена" });
+              showToast({ message: t("GarageSheets.serviceRecordDeleted") });
             }}
             onNotify={(message) => showToast({ message })}
           />
@@ -202,7 +204,7 @@ export function GarageSheets({
       )}
 
       {car && carSheetEverOpened && (
-        <LazySheet open={carSheetOpen} keepMounted title="Автомобиль" onClose={closeCarSheet}>
+        <LazySheet open={carSheetOpen} keepMounted title={t("GarageSheets.car")} onClose={closeCarSheet}>
           <CarSheet
             open={carSheetOpen}
             focusSection={carSheetFocus}
@@ -226,8 +228,8 @@ export function GarageSheets({
       {car && (
         <LazySheet
           open={cheatSheetOpen}
-          title="Шпаргалка по машине"
-          loadingLabel="Загружаем шпаргалку…"
+          title={t("GarageSheets.carReference")}
+          loadingLabel={t("GarageSheets.loadingCarReference")}
           onClose={closeCheatSheet}
         >
           <CarCheatSheet

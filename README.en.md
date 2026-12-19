@@ -6,7 +6,7 @@
 
 [Русский](README.md) · **English**
 
-Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what each car costs, when service is due and which repairs have already been done. Russian is the default. Select **English (beta)** on the sign-in screen or in Profile. Some secondary screens and server messages remain in Russian.
+Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what each car costs, when service is due and which repairs have already been done. Russian is the default. Select **English (beta)** on the sign-in screen or in Profile. Set regional units in Profile. Imported content, reference material and some server diagnostics can still appear in their original language.
 
 [Try the local demo without Telegram](docs/demo.md) · [Architecture](docs/architecture.md) · [Contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
@@ -14,7 +14,7 @@ Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what e
 
 [Desktop garage](web/e2e/visual/interface.spec.ts/1280-dark-garage.png) · [Expenses](web/e2e/visual/interface.spec.ts/430-dark-expenses.png) · [Maintenance](web/e2e/visual/interface.spec.ts/430-light-maintenance.png)
 
-[Try the sample garage](https://dadg-tech.github.io/checkin/) · [Roadmap](ROADMAP.md) · [Discussions](https://github.com/dadg-tech/checkin/discussions)
+[Try the sample garage](https://dadg-tech.github.io/checkin/) · [Roadmap](ROADMAP.md) · [API guide](docs/api.md) · [Translate](docs/translations.md) · [Discussions](https://github.com/dadg-tech/checkin/discussions)
 
 ## Install Check-in
 
@@ -35,7 +35,7 @@ Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker co
 
 ## Prebuilt image
 
-The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.3.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.3.0`. Run `docker compose up --wait` and configure a personal key or Telegram.
+The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.4.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.4.0`. Run `docker compose up --wait` and configure a personal key or Telegram.
 
 ## Run from source
 

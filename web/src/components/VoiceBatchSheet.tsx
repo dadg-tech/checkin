@@ -1,3 +1,7 @@
+import { t } from "../lib/i18n.ts";
+import { ReadingInput } from "./ReadingInput.tsx";
+import { regional } from "../lib/regional.ts";
+import { ledgerLabel, distanceLabel, volumeLabel, volumeUnit } from "../lib/money.ts";
 import {
   useEffect,
   useId,
@@ -72,6 +76,25 @@ function voiceErrorMessage(error: unknown): string {
   return getErrorMessage(error);
 }
 
+function voiceWarning(message: string): string {
+  switch (message) {
+    case "Укажите объём вручную или уточните вид галлона: США или британский.":
+      return t("VoiceBatchSheet.enterTheVolumeManuallyOrSpecifyUSOr");
+    case "Сумма не распознана — укажите вручную":
+      return t("VoiceBatchSheet.amountNotRecognizedEnterItManually");
+    case "Пробег меньше последнего записанного":
+      return t("VoiceBatchSheet.readingBelowTheLastRecordedMileage");
+    case "За один раз можно разобрать не более 8 расходов.":
+      return t("VoiceBatchSheet.youCanParseUpTo8ExpensesAt");
+    case "Часть фразы не распознана и пропущена.":
+      return t("VoiceBatchSheet.partOfThePhraseWasNotRecognizedAnd");
+    case "Не удалось распознать расходы. Скажите, например: «заправка 3400 52 литра и мойка 900».":
+      return t("VoiceBatchSheet.noExpensesRecognizedTryAgainOrEnterExpenses");
+    default:
+      return message;
+  }
+}
+
 function visibleRowWarnings(row: VoiceDraftRow, latestOdometerKm: number): string[] {
   const amountValid = parseRublesToKopecks(row.amountInput) !== null;
   const warnings = row.warnings.filter((warning) => {
@@ -83,18 +106,18 @@ function visibleRowWarnings(row: VoiceDraftRow, latestOdometerKm: number): strin
     return true;
   });
   if (!amountValid && !warnings.some((warning) => warning.toLowerCase().includes("сумм"))) {
-    warnings.unshift("Укажите сумму");
+    warnings.unshift(t("VoiceBatchSheet.enterAnAmount"));
   }
   if (ODOMETER_CATEGORIES.has(row.category) && row.odometerInput.trim() !== "") {
     const odometer = parseOdometerKm(row.odometerInput);
     if (odometer === null) {
-      warnings.push("Проверьте пробег");
+      warnings.push(t("VoiceBatchSheet.checkTheOdometerReading"));
     } else if (latestOdometerKm > 0 && odometer < latestOdometerKm &&
       !warnings.some((warning) => warning.includes("Пробег меньше последнего"))) {
-      warnings.push("Пробег меньше последнего записанного");
+      warnings.push(t("VoiceBatchSheet.readingBelowTheLastRecordedMileage"));
     }
   }
-  if (!isValidIsoDate(row.date)) warnings.push("Проверьте дату");
+  if (!isValidIsoDate(row.date)) warnings.push(t("VoiceBatchSheet.checkTheDate"));
   return warnings;
 }
 
@@ -156,7 +179,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
   const canSubmit = state.phase === "review" && !create.isPending &&
     (pendingSubmission !== null || state.rows.length > 0);
   const aiAvailable = status?.aiParserAvailable === true;
-  const aiProvider = status?.aiProvider ?? "внешний ИИ-сервис";
+  const aiProvider = status?.aiProvider ?? t("VoiceBatchSheet.externalAIService");
   const showAiOptIn = aiAvailable && (state.transcript.trim() !== "" || state.phase === "review");
 
   useEffect(() => {
@@ -347,7 +370,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
         setMicBlocked(true);
         dispatch({
           type: "recording_failed",
-          error: "Не удалось записать звук. Попробуйте ещё раз или введите фразу текстом.",
+          error: t("VoiceBatchSheet.couldNotRecordAudioTryAgainOrType"),
         });
         telegramHaptic("error");
       };
@@ -362,7 +385,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
         clearCaptureResources();
         if (discardRef.current || !mountedRef.current) return;
         if (blob.size === 0) {
-          dispatch({ type: "parse_failed", error: "Запись получилась пустой. Попробуйте ещё раз или введите текст." });
+          dispatch({ type: "parse_failed", error: t("VoiceBatchSheet.theRecordingIsEmptyTryAgainOrType") });
           return;
         }
         void transcribeAudio({ blob, filename: `voice-${Date.now()}.${extension}` });
@@ -382,8 +405,8 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
       dispatch({
         type: "recording_failed",
         error: isPermissionDenied(error)
-          ? "Нет доступа к микрофону. Разрешите его в настройках браузера или введите фразу текстом."
-          : "Не удалось включить микрофон. Введите фразу текстом или попробуйте ещё раз.",
+          ? t("VoiceBatchSheet.microphoneAccessIsBlockedAllowItInBrowser")
+          : t("VoiceBatchSheet.couldNotStartTheMicrophoneTypeYourExpenses"),
       });
       telegramHaptic("error");
     } finally {
@@ -415,7 +438,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
       recorderRef.current = null;
       recordingSessionRef.current = null;
       clearCaptureResources();
-      dispatch({ type: "parse_failed", error: "Не удалось завершить запись. Попробуйте ещё раз." });
+      dispatch({ type: "parse_failed", error: t("VoiceBatchSheet.couldNotFinishRecordingTryAgain") });
     }
   }
 
@@ -487,7 +510,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
     if (text === "") {
       dispatch({
         type: "error_set",
-        error: "Скажите или введите расход, например «заправка 3400 52 литра и мойка 900».",
+        error: t("VoiceBatchSheet.sayOrTypeAnExpenseForExampleFuel"),
       });
       transcriptRef.current?.focus();
       return;
@@ -558,7 +581,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
       }
       dispatch({
         type: "save_ambiguous_failed",
-        error: "Нет подтверждения от сервера. Повторите отправку, дублей не будет.",
+        error: t("VoiceBatchSheet.noConfirmationFromTheServerYouCanRetry"),
         pendingSubmission: { body, idempotencyKey, totalKopecks: total },
       });
     }
@@ -581,45 +604,45 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
           <div className="voice-meter" ref={meterRef} data-active="true" aria-hidden="true">
             {METER_BARS.map((bar) => <span key={bar} />)}
           </div>
-          <span className="voice-caption">Скажите, например: «заправка 3400 52 литра и мойка 900»</span>
+          <span className="voice-caption">{t("VoiceBatchSheet.trySayingFuel340052LitersAndCar")}</span>
         </>
       );
     }
     if (state.phase === "transcribing") {
       return (
         <>
-          <strong className="voice-timer">Распознаём…</strong>
-          <span className="voice-caption">Разбираем фразу на расходы</span>
+          <strong className="voice-timer">{t("VoiceBatchSheet.transcribing")}</strong>
+          <span className="voice-caption">{t("VoiceBatchSheet.findingExpensesInYourText")}</span>
         </>
       );
     }
     if (state.phase === "consent_required") {
       return (
         <>
-          <strong className="voice-timer">Нужно согласие</strong>
-          <span className="voice-caption">Запись готова к расшифровке</span>
+          <strong className="voice-timer">{t("VoiceBatchSheet.permissionRequired")}</strong>
+          <span className="voice-caption">{t("VoiceBatchSheet.recordingReadyToTranscribe")}</span>
         </>
       );
     }
     if (micFallback) {
       return (
         <span className="voice-caption voice-fallback-hint" role="status">
-          Можно надиктовать через микрофон клавиатуры или ввести фразу текстом
+          {t("VoiceBatchSheet.useYourKeyboardMicrophoneOrTypeYourExpenses")}
         </span>
       );
     }
     if (statusQuery.isLoading) {
       return (
         <>
-          <strong className="voice-timer">Проверяем микрофон…</strong>
-          <span className="voice-caption">Секунду</span>
+          <strong className="voice-timer">{t("VoiceBatchSheet.checkingMicrophone")}</strong>
+          <span className="voice-caption">{t("VoiceBatchSheet.oneMoment")}</span>
         </>
       );
     }
     return (
       <>
-        <strong className="voice-timer">Нажмите и продиктуйте</strong>
-        <span className="voice-caption">Несколько расходов одной фразой</span>
+        <strong className="voice-timer">{t("VoiceBatchSheet.tapAndSpeak")}</strong>
+        <span className="voice-caption">{t("VoiceBatchSheet.multipleExpensesInOnePhrase")}</span>
       </>
     );
   }
@@ -629,7 +652,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
       open
       formLayout
       focusOnOpen
-      title="Голосовые расходы"
+      title={t("VoiceBatchSheet.voiceExpenses")}
       dismissDisabled={closeBlocked}
       onClose={requestClose}
       leftAction={
@@ -639,7 +662,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
           onClick={state.phase === "recording" ? cancelRecording : requestClose}
           disabled={state.phase === "transcribing" || state.phase === "saving"}
         >
-          {state.phase === "recording" ? "Отмена" : "Закрыть"}
+          {state.phase === "recording" ? t("VoiceBatchSheet.cancel") : t("VoiceBatchSheet.close")}
         </button>
       }
       bottomAction={
@@ -648,10 +671,10 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
           {pendingSubmission && (state.phase === "review" || state.phase === "saving") && (
             <div className="voice-pending-banner" role="alert">
               <p className="voice-pending-text">
-                {state.error || "Нет подтверждения от сервера. Повторите отправку, дублей не будет."}
+                {state.error || t("VoiceBatchSheet.noConfirmationFromTheServerYouCanRetry")}
               </p>
               <p className="voice-pending-note">
-                Повторная отправка использует тот же ключ. Если вы проверили журнал и записей нет, сбросьте блокировку и отредактируйте список.
+                {t("VoiceBatchSheet.retryingUsesTheSameKeyIfYouHave")}
               </p>
               <div className="voice-pending-actions">
                 <button
@@ -660,7 +683,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                   disabled={!canSubmit}
                   onClick={() => void submit()}
                 >
-                  {state.phase === "saving" ? "Повторяем…" : "Повторить отправку"}
+                  {state.phase === "saving" ? t("VoiceBatchSheet.retrying") : t("VoiceBatchSheet.retrySubmission")}
                 </button>
                 <button
                   type="button"
@@ -668,7 +691,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                   disabled={state.phase === "saving" || create.isPending}
                   onClick={discardPendingSubmission}
                 >
-                  Сбросить и редактировать
+                  {t("VoiceBatchSheet.unlockAndEdit")}
                 </button>
               </div>
             </div>
@@ -681,22 +704,22 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
               onClick={() => void submit()}
             >
               {state.phase === "saving"
-                ? "Сохраняем…"
-                : `Сохранить ${state.rows.length} ${voiceRecordsWord(state.rows.length)} · ${formatKopecks(totalKopecks)}`}
+                ? t("VoiceBatchSheet.saving")
+                : t("VoiceBatchSheet.saveLengthVoiceRecordsWordFormatKopecks", { length: state.rows.length, voiceRecordsWord: voiceRecordsWord(state.rows.length), formatKopecks: formatKopecks(totalKopecks) })}
             </button>
           )}
         </div>
       }
     >
       <div className="voice-sheet">
-        <section className="voice-capture" aria-label="Голосовой ввод">
+        <section className="voice-capture" aria-label={t("VoiceBatchSheet.voiceInput")}>
           <div className="voice-mic-row">
             <button
               type="button"
               className="voice-mic-btn"
               data-recording={state.phase === "recording" || undefined}
               disabled={micDisabled}
-              aria-label={state.phase === "recording" ? "Остановить запись" : "Начать запись"}
+              aria-label={state.phase === "recording" ? t("VoiceBatchSheet.stopRecording") : t("VoiceBatchSheet.startRecording")}
               aria-pressed={state.phase === "recording"}
               onClick={() => {
                 if (state.phase === "recording") stopRecording();
@@ -711,7 +734,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
           {state.phase === "consent_required" && (
             <div className="voice-consent" role="alert">
               <p>
-                Для расшифровки запись будет отправлена во внешний сервис распознавания речи
+                {t("VoiceBatchSheet.theRecordingWillBeSentToAnExternal")}
                 {status?.externalHost ? <> <strong>{status.externalHost}</strong></> : null}.
               </p>
               <div className="voice-consent-actions">
@@ -721,18 +744,18 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                   disabled={!state.pendingAudio || !status?.consentKey}
                   onClick={allowConsentAndTranscribe}
                 >
-                  Разрешить и расшифровать
+                  {t("VoiceBatchSheet.allowAndTranscribe")}
                 </button>
                 <button type="button" className="voice-secondary-btn" onClick={declineConsent}>
-                  Ввести текстом
+                  {t("VoiceBatchSheet.typeInstead")}
                 </button>
               </div>
             </div>
           )}
         </section>
 
-        <section className="voice-panel" aria-label="Текст фразы">
-          <label className="voice-field-label" htmlFor={transcriptId}>Фраза</label>
+        <section className="voice-panel" aria-label={t("VoiceBatchSheet.expenseText")}>
+          <label className="voice-field-label" htmlFor={transcriptId}>{t("VoiceBatchSheet.phrase")}</label>
           <textarea
             ref={transcriptRef}
             id={transcriptId}
@@ -741,7 +764,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
             maxLength={1500}
             spellCheck
             autoComplete="off"
-            placeholder="Например: заправка 3400 52л пробег 91200 и мойка 900"
+            placeholder={t("VoiceBatchSheet.forExampleFuel340052LOdometer91200")}
             value={state.transcript}
             disabled={editingLocked}
             onChange={(event) => dispatch({ type: "transcript_changed", transcript: event.target.value })}
@@ -753,7 +776,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
               disabled={editingLocked || state.phase === "recording" || state.transcript.trim() === ""}
               onClick={() => void parseText(false)}
             >
-              {state.parser !== null ? "Переразобрать" : "Разобрать"}
+              {state.parser !== null ? t("VoiceBatchSheet.parseAgain") : t("VoiceBatchSheet.parse")}
             </button>
             {showAiOptIn && (
               <button
@@ -762,13 +785,13 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                 disabled={editingLocked || state.phase === "recording" || state.transcript.trim() === ""}
                 onClick={() => void parseText(true)}
               >
-                Уточнить через ИИ ({aiProvider})
+                {t("VoiceBatchSheet.refineWithAI")}{aiProvider})
               </button>
             )}
           </div>
           {showAiOptIn && (
             <p className="voice-ai-note">
-              Текст фразы будет отправлен на {aiProvider} только после нажатия кнопки «Уточнить через ИИ».
+              {t("VoiceBatchSheet.yourTextWillBeSentTo")} {aiProvider} {t("VoiceBatchSheet.onlyWhenYouTapRefineWithAI")}
             </p>
           )}
         </section>
@@ -776,28 +799,28 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
         {state.warnings.length > 0 && (
           <div className="voice-warnings" role="status">
             {state.warnings.map((warning, index) => (
-              <span className="voice-warning-pill" key={`${warning}-${index}`}>{warning}</span>
+              <span className="voice-warning-pill" key={`${warning}-${index}`}>{voiceWarning(warning)}</span>
             ))}
           </div>
         )}
 
         {(state.phase === "review" || state.phase === "saving") && (
-          <section className="voice-review" aria-label="Проверка записей">
+          <section className="voice-review" aria-label={t("VoiceBatchSheet.reviewEntries")}>
             {state.rows.length > 0 && (
               <div className="voice-review-head">
-                <span>Проверьте записи</span>
+                <span>{t("VoiceBatchSheet.checkYourEntries")}</span>
                 {state.parser && (
-                  <span className="voice-parser-badge">{state.parser === "ai" ? "ИИ" : "Локально"}</span>
+                  <span className="voice-parser-badge">{state.parser === "ai" ? t("VoiceBatchSheet.ai") : t("VoiceBatchSheet.local")}</span>
                 )}
               </div>
             )}
             {state.rows.length === 0 && state.warnings.length === 0 && (
               <p className="voice-empty-hint">
-                Не удалось найти расходы. Исправьте фразу и нажмите «Переразобрать».
+                {t("VoiceBatchSheet.noExpensesFoundEditYourTextAndTap")}
               </p>
             )}
             {state.rows.map((row, index) => {
-              const label = `Запись ${index + 1}`;
+              const label = t("VoiceBatchSheet.entryValue", { value: index + 1 });
               const warnings = visibleRowWarnings(row, car.odometerKm);
               const showLiters = row.category === "fuel";
               const showOdometer = ODOMETER_CATEGORIES.has(row.category);
@@ -808,7 +831,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                     <button
                       type="button"
                       className="voice-row-delete"
-                      aria-label={`Удалить ${label.toLowerCase()}`}
+                      aria-label={t("VoiceBatchSheet.removeValue", { value: label.toLowerCase() })}
                       disabled={editingLocked}
                       onClick={() => {
                         telegramHaptic("selection");
@@ -820,17 +843,17 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                       }}
                     >
                       <Icon name="close" size={13} />
-                      Удалить
+                      {t("VoiceBatchSheet.remove")}
                     </button>
                   </header>
 
                   <div className="voice-row-fields">
                     <label className="voice-cell voice-cell-category">
-                      <span>Категория</span>
+                      <span>{t("VoiceBatchSheet.category")}</span>
                       <select
                         value={row.category}
                         disabled={editingLocked}
-                        aria-label={`Категория, ${label}`}
+                        aria-label={t("VoiceBatchSheet.categoryLabel", { label: label })}
                         onChange={(event) => {
                           telegramHaptic("selection");
                           changeRow(row.id, { category: event.target.value as ExpenseCategory });
@@ -843,7 +866,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                     </label>
 
                     <label className="voice-cell">
-                      <span>Сумма</span>
+                      <span>{t("VoiceBatchSheet.amount")}</span>
                       <span className="voice-input-suffix">
                         <input
                           type="text"
@@ -851,76 +874,76 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                           placeholder="0"
                           value={row.amountInput}
                           disabled={editingLocked}
-                          aria-label={`Сумма в рублях, ${label}`}
+                          aria-label={ledgerLabel(t("VoiceBatchSheet.amountInRublesLabel", { label: label }))}
                           onChange={(event) => changeRow(row.id, { amountInput: event.target.value })}
                         />
-                        <span>₽</span>
+                        <span>{ledgerLabel("₽")}</span>
                       </span>
                     </label>
 
                     <label className="voice-cell">
-                      <span>Дата</span>
+                      <span>{t("VoiceBatchSheet.date")}</span>
                       <input
                         type="date"
                         value={row.date}
                         disabled={editingLocked}
-                        aria-label={`Дата, ${label}`}
+                        aria-label={t("VoiceBatchSheet.dateLabel", { label: label })}
                         onChange={(event) => changeRow(row.id, { date: event.target.value })}
                       />
                     </label>
 
                     {showLiters && (
                       <label className="voice-cell">
-                        <span>Литры</span>
+                        <span>{volumeLabel()}</span>
                         <span className="voice-input-suffix">
-                          <input
+                          <ReadingInput unit={regional.volume}
                             type="text"
                             inputMode="decimal"
                             placeholder="0"
                             value={row.litersInput}
                             disabled={editingLocked}
-                            aria-label={`Литры, ${label}`}
-                            onChange={(event) => changeRow(row.id, { litersInput: event.target.value })}
+                            aria-label={`${volumeLabel()}, ${label}`}
+                            onReading={reading => changeRow(row.id, { litersInput: reading })}
                           />
-                          <span>л</span>
+                          <span>{volumeUnit()}</span>
                         </span>
                       </label>
                     )}
 
                     {showOdometer && (
                       <label className="voice-cell">
-                        <span>Пробег, км</span>
+                        <span>{distanceLabel(t("VoiceBatchSheet.odometerKm"))}</span>
                         <span className="voice-input-suffix">
-                          <input
+                          <ReadingInput unit={regional.distance}
                             type="text"
                             inputMode="numeric"
                             placeholder="—"
                             value={row.odometerInput}
                             disabled={editingLocked}
-                            aria-label={`Пробег в километрах, ${label}`}
-                            onChange={(event) => changeRow(row.id, { odometerInput: event.target.value })}
+                            aria-label={t(`${regional.distance === "km" ? "Пробег в километрах" : "Пробег в милях"}, ${label}`, `${regional.distance === "km" ? "Odometer in kilometers" : "Odometer in miles"}, ${label}`)}
+                            onReading={reading => changeRow(row.id, { odometerInput: reading })}
                           />
-                          <span>км</span>
+                          <span>{distanceLabel(t("VoiceBatchSheet.km"))}</span>
                         </span>
                       </label>
                     )}
 
                     <label className="voice-cell voice-cell-comment">
-                      <span>Комментарий</span>
+                      <span>{t("VoiceBatchSheet.comment")}</span>
                       <input
                         type="text"
                         maxLength={500}
                         placeholder={getCategoryMeta(row.category).commentPlaceholder}
                         value={row.comment}
                         disabled={editingLocked}
-                        aria-label={`Комментарий, ${label}`}
+                        aria-label={t("VoiceBatchSheet.commentLabel", { label: label })}
                         onChange={(event) => changeRow(row.id, { comment: event.target.value })}
                       />
                     </label>
 
                     {row.category === "fuel" && (
                       <label className="voice-full-tank">
-                        <span>Полный бак</span>
+                        <span>{t("VoiceBatchSheet.fullTank")}</span>
                         <input
                           type="checkbox"
                           checked={row.fullTank}
@@ -934,7 +957,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                   {warnings.length > 0 && (
                     <div className="voice-row-warnings">
                       {warnings.map((warning, warningIndex) => (
-                        <span className="voice-warning-pill" key={`${warning}-${warningIndex}`}>{warning}</span>
+                        <span className="voice-warning-pill" key={`${warning}-${warningIndex}`}>{voiceWarning(warning)}</span>
                       ))}
                     </div>
                   )}
@@ -950,7 +973,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                 onClick={addRow}
               >
                 <PlusIcon size={14} />
-                Добавить ещё строку
+                {t("VoiceBatchSheet.addAnotherRow")}
               </button>
             )}
           </section>

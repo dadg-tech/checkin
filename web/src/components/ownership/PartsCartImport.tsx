@@ -1,3 +1,4 @@
+import { locale, t } from '../../lib/i18n.ts';
 import { useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ServiceZone, TireSeason } from "@shared/types";
@@ -11,15 +12,15 @@ import { zoneNames } from "../../lib/service-map.ts";
 type Destination = "plan" | "supplies" | "tires";
 
 const destinationLabels: Record<Destination, string> = {
-  plan: "Сохранить в план покупки",
-  supplies: "Добавить на склад расходников",
-  tires: "Сохранить как комплект шин",
+  plan: t("PartsCartImport.saveToPurchasePlan"),
+  supplies: t("PartsCartImport.addToSuppliesInventory"),
+  tires: t("PartsCartImport.saveAsATyreSet"),
 };
 
-const priceFormat = new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB" });
+const priceFormat = new Intl.NumberFormat(locale, { style: "currency", currency: "RUB" });
 
 export function PartsCartImport({ busy, tires = false }: { busy: boolean; tires?: boolean }) {
-  const { api, key } = useCarScope();
+  const { api, key, currency } = useCarScope();
   const { manageCar } = useGarageAccess();
   const client = useQueryClient();
   const [text, setText] = useState("");
@@ -83,9 +84,9 @@ export function PartsCartImport({ busy, tires = false }: { busy: boolean; tires?
             (body, idempotencyKey) => createExpense.mutateAsync({ body, idempotencyKey }),
             input => saveTires.mutateAsync(input),
           );
-          setStatus("Комплект шин сохранён.");
+          setStatus(t("PartsCartImport.tyreSetSaved"));
         } catch {
-          setError("Не удалось сохранить комплект шин. Повторите сохранение.");
+          setError(t("PartsCartImport.couldNotSaveTheTyreSetTrySaving"));
         }
         return;
       }
@@ -110,29 +111,30 @@ export function PartsCartImport({ busy, tires = false }: { busy: boolean; tires?
       }
       await client.cancelQueries({ queryKey });
       await client.invalidateQueries({ queryKey });
-      if (saved) setStatus(`Сохранено позиций: ${saved}.`);
-      if (failed) setError(`Не удалось сохранить позиций: ${failed}. Повторите сохранение оставшихся позиций.`);
+      if (saved) setStatus(t("PartsCartImport.itemsSavedSaved", { saved: saved }));
+      if (failed) setError(t("PartsCartImport.itemsThatCouldNotBeSavedFailedTry", { failed: failed }));
     } finally {
       submitting.current = false;
       setPending(false);
     }
   }
 
+  if (currency !== "RUB") return null;
   return <details className="own-card">
-    <summary>{tires ? "Импорт заказа Колёса Даром" : "Импорт из корзины магазина"}</summary>
+    <summary>{tires ? t("PartsCartImport.importAKolesaDaromOrder") : t("PartsCartImport.importAShoppingCart")}</summary>
     <div className="own-stack">
       <label>
-        Текст корзины или заказа
+        {t("PartsCartImport.cartOrOrderText")}
         <textarea rows={4} value={text} disabled={locked}
           onChange={event => changeText(event.target.value)} />
       </label>
       {text.trim() && <p className="own-note" role="status">
-        {items.length ? `Найдено позиций: ${items.length}.` : "Позиции не распознаны."}
-        {skippedLines > 0 && ` Пропущено строк: ${skippedLines}.`}
+        {items.length ? t("PartsCartImport.itemsFoundLength", { length: items.length }) : t("PartsCartImport.noItemsRecognised")}
+        {skippedLines > 0 && t("PartsCartImport.linesSkippedSkippedLines", { skippedLines: skippedLines })}
       </p>}
       {items.length > 0 && <>
         <label>
-          Куда сохранить
+          {t("PartsCartImport.saveTo")}
           <select value={destination} disabled={locked} onChange={event => {
             setDestination(event.target.value as Destination);
             setStatus("");
@@ -162,14 +164,14 @@ export function PartsCartImport({ busy, tires = false }: { busy: boolean; tires?
               {" "}{item.name}
             </label>
             <p className="own-note">
-              {[item.manufacturer, item.sku, `${item.quantity} шт.`,
+              {[item.manufacturer, item.sku, t("PartsCartImport.quantityPcs", { quantity: item.quantity }),
                 item.amountKopecks === null ? "" : priceFormat.format(item.amountKopecks / 100),
               ].filter(Boolean).join(" · ")}
-              {needsSku && " · Для плана нужен артикул"}
-              {attempt?.done && " · Сохранено"}
+              {needsSku && t("PartsCartImport.aPartNumberIsRequiredForThePlan")}
+              {attempt?.done && t("PartsCartImport.saved")}
             </p>
             {destination === "plan" && <label>
-              Узел автомобиля
+              {t("PartsCartImport.carSystem")}
               <select value={zones[item.id] ?? item.zone} disabled={locked || needsSku || !!attempt}
                 onChange={event => setZones({ ...zones, [item.id]: event.target.value as ServiceZone })}>
                 {Object.entries(zoneNames).map(([zone, name]) => <option key={zone} value={zone}>{name}</option>)}
@@ -179,23 +181,23 @@ export function PartsCartImport({ busy, tires = false }: { busy: boolean; tires?
         })}
         {destination === "tires" && selectedTire && <>
           <label>
-            Сезон
+            {t("PartsCartImport.season")}
             <select value={tireAttempt?.purchase.season ?? season} disabled={locked || !!tireAttempt}
               onChange={event => setSeason(event.target.value === "winter" ? "winter" : "summer")}>
-              <option value="summer">Лето</option>
-              <option value="winter">Зима</option>
+              <option value="summer">{t("PartsCartImport.summer")}</option>
+              <option value="winter">{t("PartsCartImport.winter")}</option>
             </select>
           </label>
           <label>
             <input type="checkbox" checked={tireAttempt ? !!tireAttempt.purchase.expense : canRecordExpense && recordExpense}
               disabled={locked || !!tireAttempt || !canRecordExpense}
               onChange={event => setRecordExpense(event.target.checked)} />
-            {" "}Записать расход на шины
+            {" "}{t("PartsCartImport.logTyreExpense")}
           </label>
         </>}
         <div className="own-actions">
           <button type="button" className="own-primary" disabled={locked || selected.length === 0} onClick={() => void save()}>
-            {pending ? "Сохраняем…" : destinationLabels[destination]}
+            {pending ? t("PartsCartImport.saving") : destinationLabels[destination]}
           </button>
         </div>
       </>}

@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import type {
   CarIssue,
   MaintenanceItem,
@@ -58,19 +59,19 @@ export interface VehicleHeroInput {
   today: string;
 }
 
-export const vehicleHeroDisclaimer = "Цифровая модель по вашим записям, не телеметрия с датчиков";
+export const vehicleHeroDisclaimer = t("vehicle-hub.basedOnYourRecordsWithoutLiveSensorReadings");
 
 export const subsystemStatusLabels: Record<SubsystemStatus, string> = {
-  no_data: "Нет данных",
-  ok: "В порядке",
-  soon: "Скоро ТО",
-  urgent: "Требует внимания",
+  no_data: t("vehicle-hub.noData"),
+  ok: t("vehicle-hub.ok"),
+  soon: t("vehicle-hub.serviceDueSoon"),
+  urgent: t("vehicle-hub.needsAttention"),
 };
 
 export const healthToneLabels: Record<HealthTone, string> = {
-  good: "Отлично",
-  warn: "Внимание",
-  bad: "Требует ТО",
+  good: t("vehicle-hub.excellent"),
+  warn: t("vehicle-hub.needsAttention2"),
+  bad: t("vehicle-hub.serviceNeeded"),
 };
 
 const issueSeverityRank: Record<CarIssue["severity"], number> = { high: 0, medium: 1, low: 2 };

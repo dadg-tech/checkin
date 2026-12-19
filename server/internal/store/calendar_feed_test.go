@@ -303,6 +303,11 @@ func TestCalendarFeedEventsPrivacyAndFilters(t *testing.T) {
 	events := feedEventsByUID(feed)
 
 	serviceUID := uid("maint-", f.serviceItemID)
+	english, err := db.CalendarFeedByTokenLanguage(ctx, created.Token, now, "en")
+	if err != nil || english.Name != "Check-in garage" || len(english.Events) != len(feed.Events) || feedEventsByUID(english)[serviceUID].Summary != "Service: Замена масла · BMW X5" {
+		t.Fatalf("English calendar must preserve titles, IDs and event count: %v %+v", err, english)
+	}
+
 	if event, ok := events[serviceUID]; !ok || event.Summary != "ТО: Замена масла · BMW X5" ||
 		!event.Date.Equal(time.Date(2026, 4, 20, 0, 0, 0, 0, time.UTC)) || !slices.Equal(event.RemindDays, []int{10, 7, 1}) ||
 		!event.LastModified.Equal(time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)) {

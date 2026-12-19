@@ -15,6 +15,7 @@ type overviewInput struct {
 }
 
 type carBrief struct {
+	Currency          string                     `json:"currency"`
 	ID                int64                      `json:"id"`
 	Name              string                     `json:"name"`
 	ArchivedAt        *string                    `json:"archivedAt"`
@@ -67,7 +68,8 @@ func readBrief(ctx context.Context, car *store.CarStore, limit int) (carBrief, e
 		return carBrief{}, err
 	}
 	out := carBrief{
-		ID: c.ID, Name: c.Name, ArchivedAt: c.ArchivedAt, OdometerKm: c.OdometerKm, OdometerUpdatedAt: c.OdometerUpdatedAt,
+		Currency: c.Currency,
+		ID:       c.ID, Name: c.Name, ArchivedAt: c.ArchivedAt, OdometerKm: c.OdometerKm, OdometerUpdatedAt: c.OdometerUpdatedAt,
 		OpenIssueCount: len(issues), OpenIssues: page(issues, limit),
 		Maintenance: readPage[maintenanceEntry]{Items: make([]maintenanceEntry, 0, min(limit, len(items))), HasMore: len(items) > limit},
 	}

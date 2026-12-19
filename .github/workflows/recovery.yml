@@ -19,6 +19,7 @@ jobs:
         baseline:
           - d8ac714419429ac0638c10fadc404f2148900163 # v0.1.0
           - e41964b667d9e73e8b088d6299fd2c4259d3d8d7 # v0.2.0
+          - 7c7de76da2405b31121c4adc53e17b2ac072a24d # v0.3.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

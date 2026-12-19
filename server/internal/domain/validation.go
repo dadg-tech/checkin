@@ -60,6 +60,9 @@ func ValidateExpense(e Expense) error {
 
 // PrepareExpense normalizes the record that will be written, then validates it.
 func PrepareExpense(e *Expense) error {
+	if err := e.validateExchange(); err != nil {
+		return err
+	}
 	if err := NormalizeExpense(e); err != nil {
 		return err
 	}

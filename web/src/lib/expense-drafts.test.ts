@@ -114,3 +114,16 @@ test("a storage quota failure does not throw or overwrite another purchase", t =
   assert.equal(saveExpenseDraft(purchase()), null);
   assert.deepEqual(loadExpenseDrafts(scope), [entry]);
 });
+
+test("recovery preserves the historical conversion and never changes the ledger currency", t => {
+  storage(t);
+  setDraftConsent(scope.userId, true);
+  const exchange = { currency: "RUB", amountMinor: 12345, rateMicros: 10000 };
+  const fields = draftFields({ ...createEmptyDraft(), amountInput: "1.23", exchange });
+  const entry = { ...purchase(), fields, currency: "EUR", status: "retry" as const };
+  assert.ok(saveExpenseDraft(entry));
+  assert.deepEqual(loadExpenseDrafts(scope), []);
+  const [saved] = loadExpenseDrafts({ ...scope, currency: "EUR" });
+  assert.ok(saved);
+  assert.deepEqual(restoreFields(saved).exchange, exchange);
+});

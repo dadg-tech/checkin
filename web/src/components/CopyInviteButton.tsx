@@ -1,3 +1,4 @@
+import { t } from '../lib/i18n.ts';
 import { useEffect, useState } from "react";
 
 export function CopyInviteButton({ url, className, label }: { url: string; className: string; label: string }) {
@@ -11,9 +12,9 @@ export function CopyInviteButton({ url, className, label }: { url: string; class
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setFeedback("Скопировано");
+      setFeedback(t("CopyInviteButton.copied"));
     } catch {
-      setFeedback("Скопируйте ссылку вручную");
+      setFeedback(t("CopyInviteButton.copyTheLinkManually"));
     }
   }
 

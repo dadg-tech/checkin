@@ -1,3 +1,4 @@
+import { language, t } from "../lib/i18n.ts";
 import { useEffect, useState } from "react";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { expenseAmountKopecks } from "../lib/draft.ts";
@@ -7,11 +8,11 @@ import { ChevronRightIcon, Icon } from "./Icons.tsx";
 
 function ageLabel(updatedAt: number) {
   const minutes = Math.floor((Date.now() - updatedAt) / 60_000);
-  if (minutes < 1) return "только что";
-  const ending = minutes % 10;
-  const word = minutes >= 11 && minutes <= 14 ? "минут"
-    : ending === 1 ? "минуту" : ending >= 2 && ending <= 4 ? "минуты" : "минут";
-  return `${minutes} ${word} назад`;
+  if (minutes < 1) return t("ExpenseDraftOffer.justNow");
+  const ending = language === "en" ? minutes : minutes % 10;
+  const word = minutes >= 11 && minutes <= 14 ? t("ExpenseDraftOffer.minutes")
+    : ending === 1 ? t("ExpenseDraftOffer.minute") : ending >= 2 && ending <= 4 ? t("ExpenseDraftOffer.minutes2") : t("ExpenseDraftOffer.minutes");
+  return t("ExpenseDraftOffer.minutesWordAgo", { minutes: minutes, word: word });
 }
 
 interface Props {
@@ -36,22 +37,22 @@ export function ExpenseDraftOffer({ offers, cachedKey, dirty, onResume, onDelete
   if (!entry) return null;
   const { fields, idempotencyKey } = entry;
   const amount = expenseAmountKopecks(restoreFields(entry));
-  const category = fields.category === "fuel" ? "Заправка" : getCategoryMeta(fields.category).label;
+  const category = fields.category === "fuel" ? t("ExpenseDraftOffer.fuel") : getCategoryMeta(fields.category).label;
   const checkJournal = entry.status === "check" && cachedKey !== idempotencyKey;
   const replacing = dirty && confirm === idempotencyKey;
 
   return (
-    <section className="expense-draft-offer" aria-label="Незавершённый расход">
+    <section className="expense-draft-offer" aria-label={t("ExpenseDraftOffer.unfinishedExpense")}>
       <div className="expense-draft-summary">
         <Icon name="history" size={20} />
         <div aria-live="polite">
-          <strong>Незавершённый расход</strong>
+          <strong>{t("ExpenseDraftOffer.unfinishedExpense")}</strong>
           <div className="tnum">
             {[category, amount !== null && formatKopecks(amount), ageLabel(entry.updatedAt)].filter(Boolean).join(" · ")}
           </div>
         </div>
         {offers.length > 1 && (
-          <button type="button" aria-label={`Следующий черновик, сейчас ${index + 1} из ${offers.length}`}
+          <button type="button" aria-label={t("ExpenseDraftOffer.nextDraftCurrentlyValueOfLength", { value: index + 1, length: offers.length })}
             onClick={() => {
               setSelected(offers[(index + 1) % offers.length]?.idempotencyKey);
               setConfirm(undefined);
@@ -62,23 +63,23 @@ export function ExpenseDraftOffer({ offers, cachedKey, dirty, onResume, onDelete
       </div>
       {replacing ? (
         <>
-          <p role="status">Заменить текущий ввод? Данные новой покупки будут удалены.</p>
+          <p role="status">{t("ExpenseDraftOffer.replaceYourCurrentInputTheNewPurchaseDetails")}</p>
           <div className="draft-resume">
-            <button type="button" onClick={() => onResume(entry)}>Заменить</button>
-            <button type="button" onClick={() => setConfirm(undefined)}>Назад</button>
+            <button type="button" onClick={() => onResume(entry)}>{t("ExpenseDraftOffer.replace")}</button>
+            <button type="button" onClick={() => setConfirm(undefined)}>{t("ExpenseDraftOffer.back")}</button>
           </div>
         </>
       ) : (
         <>
           {entry.status !== "editing" && (
             <p>{checkJournal
-              ? "Проверьте журнал. Ответ не получен, а текст заметки и позиции чека на устройстве не хранятся."
-              : "Нет ответа от сервера. Можно повторить отправку без дубля."}</p>
+              ? t("ExpenseDraftOffer.checkYourLogNoResponseReceivedNoteText")
+              : t("ExpenseDraftOffer.noServerResponseYouCanRetryWithoutCreating")}</p>
           )}
           <div className="draft-resume">
             {!checkJournal && <button type="button"
-              onClick={() => dirty ? setConfirm(idempotencyKey) : onResume(entry)}>Продолжить</button>}
-            <button type="button" onClick={() => onDelete(entry)}>Удалить</button>
+              onClick={() => dirty ? setConfirm(idempotencyKey) : onResume(entry)}>{t("ExpenseDraftOffer.continue")}</button>}
+            <button type="button" onClick={() => onDelete(entry)}>{t("ExpenseDraftOffer.remove")}</button>
           </div>
         </>
       )}

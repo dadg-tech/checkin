@@ -1,16 +1,17 @@
+import { t } from "./i18n.ts";
 import { z } from "zod";
 import { formatOdometerKm, parseOdometerKm, parseRublesToKopecks } from "./money.ts";
 
 export function tripFormSchema(currentKm: number) {
   return z.object({
-    name: z.string().trim().min(1, "Назовите поездку")
-      .refine((value) => Array.from(value).length <= 80, "До 80 символов"),
+    name: z.string().trim().min(1, t("trips.nameYourTrip"))
+      .refine((value) => Array.from(value).length <= 80, t("trips.upTo80Characters")),
     odometerKm: z.string().transform((input, ctx) => {
       const km = parseOdometerKm(input);
       if (km !== null && km >= currentKm) return km;
       ctx.addIssue({
         code: "custom",
-        message: km === null ? "Введите целое число от 1 до 9 999 999" : `Укажите не меньше ${formatOdometerKm(currentKm)}`,
+        message: km === null ? t("trips.enterAWholeNumberFrom1To9") : t("trips.enterAtLeastFormatOdometerKm", { formatOdometerKm: formatOdometerKm(currentKm) }),
       });
       return z.NEVER;
     }),
@@ -18,7 +19,7 @@ export function tripFormSchema(currentKm: number) {
       if (!input) return undefined;
       const amount = parseRublesToKopecks(input);
       if (amount !== null) return amount;
-      ctx.addIssue({ code: "custom", message: "Введите сумму от 0,01 до 100 000 000 ₽ с точностью до копеек" });
+      ctx.addIssue({ code: "custom", message: t("trips.enter001To100000000With") });
       return z.NEVER;
     }),
   }).transform(({ name, odometerKm, budget }) => ({ name, odometerKm, budgetKopecks: budget }));

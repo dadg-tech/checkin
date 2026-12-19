@@ -1,12 +1,13 @@
+import { t } from "./i18n.ts";
 import type { MarketWatch, OwnershipCost, RepairSellVerdict } from "@shared/types";
 
 export const REPAIR_SELL_KEEP_MAX_PERCENT = 15;
 export const REPAIR_SELL_BORDERLINE_MAX_PERCENT = 30;
 
 export const REPAIR_SELL_VERDICT_LABELS: Record<RepairSellVerdict, string> = {
-  keep: "Рационально обслуживать",
-  borderline: "Пограничная зона",
-  consider_sell: "Повод сравнить с заменой",
+  keep: t("repair-vs-sell.worthMaintaining"),
+  borderline: t("repair-vs-sell.closeCall"),
+  consider_sell: t("repair-vs-sell.considerReplacing"),
 };
 
 export interface RepairVsSellInput {

@@ -96,6 +96,9 @@ func (a *API) recognizeReceipt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { <-a.recognitionSlots }()
+	if !requireRUBSource(w, r) {
+		return
+	}
 
 	filename, data, ok := readDocumentUpload(w, r)
 	if !ok {
@@ -134,6 +137,9 @@ func (a *API) recognizeReceipt(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) parseReceiptQR(w http.ResponseWriter, r *http.Request) {
+	if !requireRUBSource(w, r) {
+		return
+	}
 	var input struct {
 		Text string `json:"text"`
 	}

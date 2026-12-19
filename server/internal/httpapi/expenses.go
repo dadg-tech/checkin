@@ -31,6 +31,8 @@ func expenseListJSON(items []domain.Expense) itemList[expenseResponse] {
 }
 
 type expensePatch struct {
+	LedgerCurrency        string                                  `json:"ledgerCurrency"`
+	Exchange              nullableField[domain.ExpenseExchange]   `json:"exchange"`
 	Category              *domain.Category                        `json:"category"`
 	Subcategory           *string                                 `json:"subcategory"`
 	Amount                *domain.Kopecks                         `json:"amountKopecks"`
@@ -63,6 +65,10 @@ func (input createExpenseInput) expense(today string) (domain.Expense, error) {
 }
 
 func (p expensePatch) apply(e *domain.Expense) error {
+	e.LedgerCurrency = domain.LedgerCurrency(p.LedgerCurrency)
+	if p.Exchange.Set {
+		e.Exchange = p.Exchange.Value
+	}
 	patch := domain.ExpensePatch{
 		Category: p.Category, Subcategory: p.Subcategory, Amount: p.Amount,
 		Date: p.Date, DatePrecision: p.DatePrecision, Comment: p.Comment, Source: p.Source,
@@ -142,7 +148,7 @@ func (a *API) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input createExpenseInput
-	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links")
+	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
 	if !ok {
 		return
 	}
@@ -183,6 +189,8 @@ func (a *API) createExpense(w http.ResponseWriter, r *http.Request) {
 }
 
 type expenseRequestFingerprint struct {
+	LedgerCurrency        string                   `json:"ledgerCurrency,omitempty"`
+	Exchange              *domain.ExpenseExchange  `json:"exchange,omitempty"`
 	DatePrecision         domain.DatePrecision     `json:"datePrecision"`
 	Subcategory           string                   `json:"subcategory"`
 	TankStatus            domain.TankStatus        `json:"tankStatus"`
@@ -215,6 +223,7 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 			cmp.Compare(a.TargetID, b.TargetID), cmp.Compare(a.TargetKey, b.TargetKey))
 	})
 	fingerprint := expenseRequestFingerprint{
+		Exchange:              normalized.Exchange,
 		Links:                 links,
 		DatePrecision:         normalized.DatePrecision,
 		Subcategory:           normalized.Subcategory,
@@ -242,6 +251,9 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 	if staged != nil {
 		fingerprint.FileDigest = staged.FileDigest
 	}
+	if normalized.LedgerCurrency != "RUB" {
+		fingerprint.LedgerCurrency = normalized.LedgerCurrency
+	}
 	return requestDigest(fingerprint)
 }
 
@@ -254,7 +266,7 @@ func (a *API) updateExpense(w http.ResponseWriter, r *http.Request) {
 		expensePatch
 		FuelCompletion *domain.FuelCompletionCheck `json:"fuelCompletion"`
 	}
-	if !decodeJSON(w, r, &input, "liters", "odometerKm", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links") {
+	if !decodeJSON(w, r, &input, "liters", "odometerKm", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange") {
 		return
 	}
 	e, err := carRequest(r).repo.UpdateExpenseChecked(r.Context(), id, input.FuelCompletion, input.apply)

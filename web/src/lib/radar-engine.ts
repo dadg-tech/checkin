@@ -1,3 +1,5 @@
+import { language, t } from "./i18n.ts";
+import english from "./locales/radar.en.json" with { type: "json" };
 import type { CreateIssueRequest, CreateMaintenanceItemRequest, ServiceZone } from "@shared/types";
 import type {
   RadarAggregateSource,
@@ -619,6 +621,13 @@ export function resolveCarInPack(car: RadarCarInput, pack: RadarPack): ResolvedR
   };
 }
 
+const englishLabels: Record<string, string> = english.labels;
+const englishCards: Record<string, { title: string; check: string }> = english.cards;
+
+function displayLabel(label: string): string {
+  return language === "en" ? englishLabels[label] ?? label : label;
+}
+
 function generationDisplay(code: string, pack: RadarPack): string {
   const generations = pack.generations ?? [];
   const generation = generations.find((item) => item.code === code) ??
@@ -676,7 +685,7 @@ function buildMatchedLabel(
   for (const kind of ["engine", "gearbox", "hybrid"] as const) {
     for (const aggregate of aggregates) {
       if (aggregate.kind !== kind || !confirmedAggregates.has(aggregate.id)) continue;
-      const rawLabel = (aggregate.label || aggregate.id).trim();
+      const rawLabel = displayLabel((aggregate.label || aggregate.id).trim());
       const label = rawLabel.replace(/\s*\([^)]*\)/g, "").trim() || rawLabel;
       if (label && !aggregateLabels.includes(label)) aggregateLabels.push(label);
     }
@@ -694,16 +703,16 @@ function buildMatchedLabel(
 }
 
 const TRAIT_LABELS: Readonly<Record<RadarTrait, string>> = {
-  turbo: "Турбонаддув",
-  diesel: "Дизель",
-  cvt: "Вариатор",
-  dct: "Роботизированная КПП",
-  at: "Автоматическая КПП",
-  awd: "Полный привод",
-  hybrid: "Гибрид",
-  air_suspension: "Пневмоподвеска",
-  direct_injection: "Прямой впрыск",
-  general: "Общая проверка",
+  turbo: t("radar-engine.turbocharger"),
+  diesel: t("radar-engine.diesel"),
+  cvt: t("radar-engine.cvt"),
+  dct: t("radar-engine.automatedManual"),
+  at: t("radar-engine.automaticTransmission"),
+  awd: t("radar-engine.allWheelDrive"),
+  hybrid: t("radar-engine.hybrid"),
+  air_suspension: t("radar-engine.airSuspension"),
+  direct_injection: t("radar-engine.directInjection"),
+  general: t("radar-engine.generalCheck"),
 };
 
 function confirmedHasAggregate(
@@ -878,7 +887,7 @@ function buildMatchedBy(
     for (const ref of rule.aggregates) {
       if (!matchedRefs.has(ref)) continue;
       const aggregate = findAggregate(ref, pack);
-      const label = (aggregate?.label || aggregate?.id || ref).trim();
+      const label = displayLabel((aggregate?.label || aggregate?.id || ref).trim());
       if (label && !labels.includes(label)) labels.push(label);
     }
     if (labels.length) return labels.join(" · ");
@@ -906,7 +915,7 @@ function buildMatchedBy(
     return rule.brands.join(" · ");
   }
 
-  return resolved.matchedLabel || pack.label || "Справочник";
+  return resolved.matchedLabel || displayLabel(pack.label || "") || t("radar-engine.referenceGuide");
 }
 
 interface EvaluatedHit {
@@ -930,7 +939,10 @@ function evaluatePack(
       ruleMatches(rule, resolved, pack, car, odometerKm));
     if (!matchingRules.length) continue;
     if (card.topic) topics.add(card.topic);
-    if (radarLogged(card.id, card.title, history, card.legacyMarkerPrefix)) continue;
+    const translated = englishCards[card.id];
+    if (radarLogged(card.id, card.title, history, card.legacyMarkerPrefix) ||
+      (translated && radarLogged(card.id, translated.title, history, card.legacyMarkerPrefix))) continue;
+    const display = language === "en" && translated ? translated : card;
 
     for (const rule of matchingRules) {
       const status = radarOverlap(rule.fromKm, rule.untilKm, odometerKm);
@@ -941,9 +953,9 @@ function evaluatePack(
         id: card.id,
         family: pack.family,
         kind: card.kind,
-        title: card.title,
-        system: card.system,
-        check: card.check,
+        title: display.title,
+        system: displayLabel(card.system),
+        check: display.check,
         fromKm: rule.fromKm,
         untilKm: rule.untilKm,
         status,

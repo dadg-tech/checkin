@@ -7,7 +7,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export type PwaInstallState = {
-  kind: "installed" | "telegram" | "prompt" | "ios-manual" | "unavailable";
+  kind: "installed" | "telegram" | "prompt" | "ios-manual" | "android-manual" | "unavailable";
   promptInstall?: () => Promise<boolean>;
 };
 
@@ -25,19 +25,13 @@ function isStandaloneMode(): boolean {
   return mediaStandalone || iosStandalone;
 }
 
-function isIosSafari(): boolean {
+function isIosDevice(): boolean {
   if (typeof navigator === "undefined") {
     return false;
   }
   const ua = navigator.userAgent;
-  const isIosDevice =
-    /iPhone|iPad|iPod/i.test(ua) ||
+  return /iPhone|iPad|iPod/i.test(ua) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (!isIosDevice) {
-    return false;
-  }
-  const isNonSafariIos = /CriOS|FxiOS|OPiOS|EdgiOS|YaBrowser/i.test(ua);
-  return !isNonSafariIos && /Safari/i.test(ua);
 }
 
 export function usePwaInstallState(isMiniApp: boolean): PwaInstallState {
@@ -109,8 +103,11 @@ export function usePwaInstallState(isMiniApp: boolean): PwaInstallState {
   if (deferredPrompt) {
     return { kind: "prompt", promptInstall };
   }
-  if (isIosSafari()) {
+  if (isIosDevice()) {
     return { kind: "ios-manual" };
+  }
+  if (typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)) {
+    return { kind: "android-manual" };
   }
   return { kind: "unavailable" };
 }

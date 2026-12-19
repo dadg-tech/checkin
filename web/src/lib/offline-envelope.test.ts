@@ -143,3 +143,13 @@ test("synthetic session restores only the minimal authenticated garage", (t) => 
     telegramOidc: false, telegramMiniApp: false, devBypass: false, invitations: false,
   });
 });
+
+test("offline car details cannot relabel the stored ledger", t => {
+  storage(t);
+  assert.ok(saveOfflineSessionEnvelope({ user, cars: [{ ...carOption, currency: "EUR" }] }));
+  assert.equal(saveOfflineCarEnvelope(user.id, { ...carResponse, currency: "USD" }), false);
+  assert.ok(saveOfflineCarEnvelope(user.id, { ...carResponse, currency: "EUR" }));
+  assert.equal(loadOfflineEnvelope()?.car?.currency, "EUR");
+  assert.ok(saveOfflineSessionEnvelope({ user, cars: [carOption] }));
+  assert.equal(loadOfflineEnvelope()?.car, null);
+});

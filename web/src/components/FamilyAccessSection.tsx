@@ -1,3 +1,5 @@
+import { displayCarName } from "../lib/car-name.ts";
+import { t } from '../lib/i18n.ts';
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CarOption, FamilyMember } from "@shared/types";
@@ -41,9 +43,9 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
 
   function carLabel(id: number) {
     const car = ownCars.find((option) => option.id === id);
-    if (!car) return `Машина №${id}`;
+    if (!car) return t("FamilyAccessSection.carId", { id: id });
     const duplicate = ownCars.some((other) => other.id !== id && other.name === car.name);
-    return car.name + (duplicate ? ` №${id}` : "") + (car.archivedAt ? " · Архив" : "");
+    return displayCarName(car.name) + (duplicate ? ` №${id}` : "") + (car.archivedAt ? t("FamilyAccessSection.archived") : "");
   }
 
   function confirm(button: HTMLButtonElement, target: ConfirmTarget) {
@@ -123,32 +125,31 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
       <h3>
         <button ref={familyToggle} type="button" className="disclosure-btn mcp-toggle"
           aria-expanded={expanded} aria-controls={panelId} onClick={() => setExpanded(!expanded)}>
-          <span id={titleId}>Семейный доступ</span>
-          {data && <span className="family-count tnum"><span className="sr-only">Занято мест </span>{data.used} из {data.limit}</span>}
+          <span id={titleId}>{t("FamilyAccessSection.familyAccess")}</span>
+          {data && <span className="family-count tnum"><span className="sr-only">{t("FamilyAccessSection.placesUsed")} </span>{data.used} {t("FamilyAccessSection.of")} {data.limit}</span>}
           <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
         </button>
       </h3>
       <div id={panelId} hidden={!expanded} className="family-card">
         <p className="sheet-section-note">
-          Ссылка откроет только выбранную машину. Близкие смогут записывать расходы, заправки, пробег и ТО.
-          Редактировать они смогут только свои записи.
+          {t("FamilyAccessSection.theLinkGivesAccessToTheSelectedCar")}
         </p>
-        {editor ? <p className="sheet-section-note">К семейной машине может приглашать только её владелец.</p> : null}
-        {expanded && !isOnline && <p className="sheet-section-note" role="status">Для управления семейным доступом нужен интернет.</p>}
-        {status.isLoading ? <p className="sheet-section-note" role="status">Загружаем семью…</p> : null}
+        {editor ? <p className="sheet-section-note">{t("FamilyAccessSection.onlyTheCarSOwnerCanInvitePeople")}</p> : null}
+        {expanded && !isOnline && <p className="sheet-section-note" role="status">{t("FamilyAccessSection.connectToTheInternetToManageFamilyAccess")}</p>}
+        {status.isLoading ? <p className="sheet-section-note" role="status">{t("FamilyAccessSection.loadingFamilyMembers")}</p> : null}
         {(status.isError || unscoped) && isOnline ? (
           <div className="sheet-error-box" role="alert">
-            <span>{unscoped ? "Семейный доступ обновляется. Повторите через минуту." : getErrorMessage(status.error)}</span>
+            <span>{unscoped ? t("FamilyAccessSection.familyAccessIsUpdatingTryAgainInA") : getErrorMessage(status.error)}</span>
             <button type="button" className="sheet-retry-btn" disabled={!isOnline || status.isFetching}
-              onClick={() => void status.refetch()}>Повторить</button>
+              onClick={() => void status.refetch()}>{t("FamilyAccessSection.retry")}</button>
           </div>
         ) : null}
         {data ? (
           <>
             {data.members.length ? (
-              <ul className="family-list" aria-label="Участники семьи">
+              <ul className="family-list" aria-label={t("FamilyAccessSection.familyMembers")}>
                 {data.members.map((member) => {
-                  const name = member.displayName.trim() || "Участник";
+                  const name = member.displayName.trim() || t("FamilyAccessSection.member");
                   const car = carLabel(member.carId);
                   const confirming = confirmTarget?.kind === "member" && confirmTarget.id === member.userId && confirmTarget.carId === member.carId;
                   return (
@@ -158,19 +159,19 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                         <p className="sheet-section-note" dir="auto">{car}</p>
                       </div>
                       <button type="button" className="inline-danger-btn" hidden={confirming}
-                          aria-label={`Исключить ${member.displayName.trim() || "участника"} из «${car}»`}
+                          aria-label={t(`Исключить ${member.displayName.trim() || "участника"} из «${car}»`, `Remove ${member.displayName.trim() || "member"} from “${car}”`)}
                           disabled={!isOnline || busy}
-                          onClick={(event) => confirm(event.currentTarget, { kind: "member", id: member.userId, carId: member.carId })}>Исключить</button>
+                          onClick={(event) => confirm(event.currentTarget, { kind: "member", id: member.userId, carId: member.carId })}>{t("FamilyAccessSection.remove")}</button>
                       {confirming && (
-                        <div className="family-confirm" role="group" aria-label={`Подтвердить исключение ${name} из «${car}»`}>
+                        <div className="family-confirm" role="group" aria-label={t("FamilyAccessSection.confirmRemovalOfNameFromCar", { name: name, car: car })}>
                           <button autoFocus type="button" className="sheet-nav-btn" disabled={busy}
-                            onClick={cancel}>Отмена</button>
+                            onClick={cancel}>{t("FamilyAccessSection.cancel")}</button>
                           <button type="button" className="inline-danger-btn" disabled={!isOnline || busy}
                             onClick={() => {
                               familyToggle.current?.focus({ preventScroll: true });
                               remove.mutate(member);
                             }}>
-                            {remove.isPending ? "Исключаем…" : "Подтвердить"}
+                            {remove.isPending ? t("FamilyAccessSection.removing") : t("FamilyAccessSection.confirm")}
                           </button>
                         </div>
                       )}
@@ -180,7 +181,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
               </ul>
             ) : null}
             {data.invites.length ? (
-              <ul className="family-list" aria-label="Приглашения в семью">
+              <ul className="family-list" aria-label={t("FamilyAccessSection.familyInvitations")}>
                 {data.invites.map((entry) => {
                   const invite = create.data?.id === entry.id ? create.data : entry;
                   const car = carLabel(invite.carId);
@@ -191,33 +192,33 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                       {invite.url ? (
                         <>
                           <span className="family-invite-url">{invite.url}</span>
-                          <span>Ссылка действует 7 дней. Скопируйте её сейчас.</span>
+                          <span>{t("FamilyAccessSection.theLinkIsValidFor7DaysCopy")}</span>
                         </>
-                      ) : <span>Приглашение {invite.id}</span>}
+                      ) : <span>{t("FamilyAccessSection.invitation")} {invite.id}</span>}
                       <div className="family-invite-actions">
                         {invite.url && (
-                          <CopyInviteButton url={invite.url} label="Скопировать" className="sheet-nav-btn family-action-btn" />
+                          <CopyInviteButton url={invite.url} label={t("FamilyAccessSection.copy")} className="sheet-nav-btn family-action-btn" />
                         )}
                         {invite.shareUrl && (
                           <TelegramLink href={invite.shareUrl} className="sheet-nav-btn family-action-btn">
-                            Поделиться в Telegram
+                            {t("FamilyAccessSection.shareOnTelegram")}
                           </TelegramLink>
                         )}
                         <button type="button" className="inline-danger-btn" hidden={confirming}
-                            aria-label={`Отозвать приглашение ${invite.id} к «${car}»`}
+                            aria-label={t("FamilyAccessSection.revokeInvitationIdForCar", { id: invite.id, car: car })}
                             disabled={!isOnline || busy}
-                            onClick={(event) => confirm(event.currentTarget, { kind: "invite", id: invite.id })}>Отозвать</button>
+                            onClick={(event) => confirm(event.currentTarget, { kind: "invite", id: invite.id })}>{t("FamilyAccessSection.revoke")}</button>
                       </div>
                       {confirming && (
-                        <div className="family-confirm" role="group" aria-label={`Подтвердить отзыв приглашения ${invite.id} к «${car}»`}>
+                        <div className="family-confirm" role="group" aria-label={t("FamilyAccessSection.confirmRevocationOfInvitationIdForCar", { id: invite.id, car: car })}>
                           <button autoFocus type="button" className="sheet-nav-btn" disabled={busy}
-                            onClick={cancel}>Отмена</button>
+                            onClick={cancel}>{t("FamilyAccessSection.cancel")}</button>
                           <button type="button" className="inline-danger-btn" disabled={!isOnline || busy}
                             onClick={() => {
                               familyToggle.current?.focus({ preventScroll: true });
                               revoke.mutate(invite.id);
                             }}>
-                            {revoke.isPending ? "Отзываем…" : "Подтвердить"}
+                            {revoke.isPending ? t("FamilyAccessSection.revoking") : t("FamilyAccessSection.confirm")}
                           </button>
                         </div>
                       )}
@@ -228,7 +229,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
             ) : null}
             {activeCars.length ? (
               <>
-                <label htmlFor={carSelectId}>Машина для приглашения</label>
+                <label htmlFor={carSelectId}>{t("FamilyAccessSection.carToShare")}</label>
                 <select
                   id={carSelectId}
                   value={selectedCar?.id ?? ""}
@@ -238,7 +239,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                     create.reset();
                   }}
                 >
-                  {!selectedCar && <option value="" disabled>Выберите машину</option>}
+                  {!selectedCar && <option value="" disabled>{t("FamilyAccessSection.selectACar")}</option>}
                   {activeCars.map((car) => <option key={car.id} value={car.id}>{carLabel(car.id)}</option>)}
                 </select>
                 <button
@@ -247,28 +248,28 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                   disabled={inviteDisabled || !selectedCar?.writesAllowed}
                   onClick={() => selectedCar && create.mutate(selectedCar.id)}
                 >
-                  {create.isPending ? "Создаём ссылку…" : "Ссылка для семьи"}
+                  {create.isPending ? t("FamilyAccessSection.creatingLink") : t("FamilyAccessSection.createAFamilyLink")}
                 </button>
               </>
-            ) : <p className="sheet-section-note">Для приглашения нужна своя активная машина.</p>}
-            {!invitationsEnabled ? <p className="sheet-section-note">Приглашения сейчас недоступны.</p>
-              : !canInvite ? <p className="sheet-section-note">В режиме просмотра создать ссылку нельзя.</p> : null}
-            {data.remaining === 0 ? <p className="sheet-section-note">Три места заняты. Отзовите приглашение или закройте участнику доступ ко всем машинам.</p> : null}
+            ) : <p className="sheet-section-note">{t("FamilyAccessSection.youNeedAnActiveCarOfYourOwn")}</p>}
+            {!invitationsEnabled ? <p className="sheet-section-note">{t("FamilyAccessSection.invitationsAreCurrentlyUnavailable")}</p>
+              : !canInvite ? <p className="sheet-section-note">{t("FamilyAccessSection.youCannotCreateALinkWithReadOnly")}</p> : null}
+            {data.remaining === 0 ? <p className="sheet-section-note">{t("FamilyAccessSection.allThreePlacesAreTakenRevokeAnInvitation")}</p> : null}
           </>
         ) : null}
         {create.isError || revoke.isError || remove.isError ? (
           <p className="sheet-error-box" role="alert">{getErrorMessage(create.error ?? revoke.error ?? remove.error)}</p>
         ) : null}
         <form className="family-redeem" onSubmit={(event) => void submitCode(event)}>
-          <label htmlFor={codeId}>Ссылка или код семейного приглашения</label>
-          <input id={codeId} value={code} placeholder="https://t.me/... или код" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          <label htmlFor={codeId}>{t("FamilyAccessSection.familyInvitationLinkOrCode")}</label>
+          <input id={codeId} value={code} placeholder={t("FamilyAccessSection.httpsTMeOrCode")} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
             aria-describedby={redeem.isError ? `${codeId}-error` : undefined}
             onChange={(event) => {
               if (redeem.isError) redeem.reset();
               setCode(event.target.value);
             }} />
           <button type="submit" className="sheet-primary-btn" disabled={!isOnline || busy || code.trim() === ""}>
-            {redeem.isPending ? "Принимаем…" : "Принять"}
+            {redeem.isPending ? t("FamilyAccessSection.accepting") : t("FamilyAccessSection.accept")}
           </button>
         </form>
         {redeem.isError ? <p className="sheet-error-box" id={`${codeId}-error`} role="alert">{getErrorMessage(redeem.error)}</p> : null}

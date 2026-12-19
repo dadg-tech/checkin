@@ -28,13 +28,13 @@ import { QuickTemplateChips } from "./QuickTemplateChips.tsx";
 const TireSets = lazy(() => import("./TireSets.tsx").then((m) => ({ default: m.TireSets })));
 
 const quickControls = {
-  fuel: t("Заправка", "Fill up"),
-  receipt: t("Чек / Наряд", "Receipt / Job"),
-  parking: t("Парковка", "Parking"),
-  wash: t("Мойка", "Car wash"),
-  templates: t("Шаблоны", "Templates"),
-  odometer: t("Пробег", "Mileage"),
-  symptom: t("Помощник", "Assistant"),
+  fuel: t("OverviewTab.fillUp"),
+  receipt: t("OverviewTab.receiptJob"),
+  parking: t("OverviewTab.parking"),
+  wash: t("OverviewTab.carWash"),
+  templates: t("OverviewTab.templates"),
+  odometer: t("OverviewTab.mileage"),
+  symptom: t("OverviewTab.assistant"),
 } as const;
 type QuickControl = keyof typeof quickControls;
 const quickControlIds = Object.keys(quickControls) as QuickControl[];
@@ -90,14 +90,14 @@ function DeferredSection({ headingId, title, height, children }: {
 function ActiveParkingBanner({ active, onOpen }: { active: ParkingSession; onOpen: () => void }) {
   const now = useParkingClock();
   const timer = active.expiresAt ? formatParkingCountdown(active.expiresAt, now) : null;
-  const timeLabel = timer ? timer.isExpired ? t("Таймер истёк", "Timer expired") : `Осталось ${timer.label}`
-    : `На парковке ${formatParkingElapsed(active.startedAt, now)}`;
-  const spot = active.spotNote || (active.zoneCode && `Зона ${active.zoneCode}`);
+  const timeLabel = timer ? timer.isExpired ? t("OverviewTab.timerExpired") : t("OverviewTab.timeLeftLabel", { label: timer.label })
+    : t("OverviewTab.parkedForFormatParkingElapsed", { formatParkingElapsed: formatParkingElapsed(active.startedAt, now) });
+  const spot = active.spotNote || (active.zoneCode && t("OverviewTab.zoneZoneCode", { zoneCode: active.zoneCode }));
   return <div className="overview-tools">
     <button type="button" className="guide-entry parking-entry" aria-haspopup="dialog" onClick={onOpen}
       data-tone={timer?.isExpired ? "expired" : timer?.isWarning ? "warning" : undefined}>
       <CategoryIcon category="parking" size={24} />
-      <span>{t("Парковка", "Parking")}<small className="tnum">{[spot, timeLabel].filter(Boolean).join(" · ")}</small></span>
+      <span>{t("OverviewTab.parking")}<small className="tnum">{[spot, timeLabel].filter(Boolean).join(" · ")}</small></span>
       <Icon name="next" size={16} />
     </button>
   </div>;
@@ -254,10 +254,10 @@ export function OverviewTab({
       aria-haspopup="dialog" onClick={onOpenTrips}>
       <Icon name="route" />
       <span>
-        {t("Режим путешествия", "Trip mode")}
+        {t("OverviewTab.tripMode")}
         <small className="tnum">{trip
-          ? `В пути · ${trip.name} · ${formatOdometerKm(trip.distanceKm)} · ${formatWrappableKopecks(trip.totalKopecks)}`
-          : t("Пробег и расходы за поездку", "Mileage and trip expenses")}</small>
+          ? `${t("OverviewTab.onTheRoad")} · ${trip.name} · ${formatOdometerKm(trip.distanceKm)} · ${formatWrappableKopecks(trip.totalKopecks)}`
+          : t("OverviewTab.mileageAndTripExpenses")}</small>
       </span>
       <Icon name="next" size={16} />
     </button>
@@ -290,7 +290,7 @@ export function OverviewTab({
           studioPending={studioPending}
         >
           {!readOnly && <>
-            <div className="quick-actions" role="group" aria-label={t("Быстрые действия", "Quick actions")}
+            <div className="quick-actions" role="group" aria-label={t("OverviewTab.quickActions")}
               style={{ gridTemplateColumns: `repeat(${quickSelection.length}, minmax(0, 1fr))` }}>
               {quickSelection.map(id => <Fragment key={id}>{quickButtons[id]}</Fragment>)}
             </div>
@@ -303,11 +303,11 @@ export function OverviewTab({
             />
             <button type="button" className="quick-customize" aria-expanded={customizingQuick} aria-controls={quickTrayId}
               onClick={() => setCustomizingQuick(open => !open)}>
-              {customizingQuick ? t("Готово", "Done") : t("Настроить", "Customize")}
+              {customizingQuick ? t("OverviewTab.done") : t("OverviewTab.customize")}
             </button>
             <div className="quick-chip-tray" id={quickTrayId} hidden={!customizingQuick}
-              role="group" aria-label={t("Выберите от 3 до 5 быстрых действий", "Choose 3 to 5 quick actions")}>
-              <p>{t("Выберите от 3 до 5 действий", "Choose 3 to 5 actions")}</p>
+              role="group" aria-label={t("OverviewTab.choose3To5QuickActions")}>
+              <p>{t("OverviewTab.choose3To5Actions")}</p>
               {quickControlIds.map(id => {
                 const selected = quickSelection.includes(id);
                 return (
@@ -339,7 +339,7 @@ export function OverviewTab({
         <section className="section-block recent-ops" aria-labelledby="recent-ops-heading">
           <div className="section-head">
             <h2 id="recent-ops-heading" className="section-title">
-              {t("Последние операции", "Recent transactions")}
+              {t("OverviewTab.recentTransactions")}
             </h2>
           </div>
 
@@ -355,27 +355,27 @@ export function OverviewTab({
               ))
             ) : isSummaryLoading || (legacy && fallback.isLoading) ? (
               <div className="empty-state">
-                <div className="empty-state-sub" role="status">{t("Загружаем операции…", "Loading transactions…")}</div>
+                <div className="empty-state-sub" role="status">{t("OverviewTab.loadingTransactions")}</div>
               </div>
             ) : listError ? (
               <div className="empty-state">
                 <div className="empty-state-title">
-                  {isOffline ? t("Записи недоступны без сети", "Records unavailable offline") : t("Не удалось загрузить операции", "Could not load transactions")}
+                  {isOffline ? t("OverviewTab.recordsUnavailableOffline") : t("OverviewTab.couldNotLoadTransactions")}
                 </div>
                 <div className="empty-state-sub">
                   {isOffline
-                    ? t("Записи гаража хранятся на сервере и появятся, как только вернётся подключение.", "Your records will appear when you reconnect.")
+                    ? t("OverviewTab.yourRecordsWillAppearWhenYouReconnect")
                     : getErrorMessage(listError)}
                 </div>
                 <button type="button" className="empty-cta" onClick={onRetry}>
-                  {t("Повторить", "Retry")}
+                  {t("OverviewTab.retry")}
                 </button>
               </div>
             ) : role === "owner" ? (
               <div className="empty-state">
-                <div className="empty-state-title">{t("Добавьте первую запись", "Add your first record")}</div>
+                <div className="empty-state-title">{t("OverviewTab.addYourFirstRecord")}</div>
                 <div className="empty-state-sub">
-                  {t("Сфотографируйте чек, загрузите заказ-наряд или выписку из банка.", "Take a receipt photo or upload a work order or bank statement.")}
+                  {t("OverviewTab.takeAReceiptPhotoOrUploadAWork")}
                 </div>
                 <div className="empty-actions">
                   <button
@@ -383,50 +383,50 @@ export function OverviewTab({
                     className="empty-cta"
                     onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}
                   >
-                    {t("Фото чека", "Receipt photo")}
+                    {t("OverviewTab.receiptPhoto")}
                   </button>
                   <button
                     type="button"
                     className="empty-cta secondary"
                     onClick={() => onOwnership({ kind: "ownership", section: "lastOrder" })}
                   >
-                    {t("Заказ-наряд", "Work order")}
+                    {t("OverviewTab.workOrder")}
                   </button>
                   {onOpenBank && (
                     <button type="button" className="empty-cta secondary" onClick={onOpenBank}>
-                      {t("Выписка", "Statement")}
+                      {t("OverviewTab.statement")}
                     </button>
                   )}
                   <button type="button" className="empty-cta secondary" onClick={onAddExpense}>
-                    <PlusIcon size={14} /> {t("Вручную", "Manual")}
+                    <PlusIcon size={14} /> {t("OverviewTab.manual")}
                   </button>
                 </div>
               </div>
             ) : role === "editor" ? (
               <div className="empty-state">
-                <div className="empty-state-title">{t("За этот месяц пока нет записей", "No records yet this month")}</div>
-                <div className="empty-state-sub">{t("Вы редактируете только свои записи.", "You can only edit your own records.")}</div>
+                <div className="empty-state-title">{t("OverviewTab.noRecordsYetThisMonth")}</div>
+                <div className="empty-state-sub">{t("OverviewTab.youCanOnlyEditYourOwnRecords")}</div>
                 <div className="empty-actions">
                   <button
                     type="button"
                     className="empty-cta"
                     onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}
                   >
-                    {t("Фото чека", "Receipt photo")}
+                    {t("OverviewTab.receiptPhoto")}
                   </button>
                   <button type="button" className="empty-cta secondary" onClick={onAddExpense}>
-                    <PlusIcon size={14} /> {t("Вручную", "Manual")}
+                    <PlusIcon size={14} /> {t("OverviewTab.manual")}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="empty-state">
-                <div className="empty-state-title">{t("За этот месяц записей нет", "No records this month")}</div>
+                <div className="empty-state-title">{t("OverviewTab.noRecordsThisMonth")}</div>
                 <div className="empty-state-sub">
-                  {t("В режиме просмотра доступны история, сервисная книжка и план ТО.", "View history, service book and maintenance plan in read-only mode.")}
+                  {t("OverviewTab.viewHistoryServiceBookAndMaintenancePlanIn")}
                 </div>
                 <button type="button" className="empty-cta" onClick={onOpenHistory}>
-                  {t("История автомобиля", "Vehicle history")}
+                  {t("OverviewTab.vehicleHistory")}
                 </button>
               </div>
             )}
@@ -435,7 +435,7 @@ export function OverviewTab({
         <div className="overview-tools">
           <button type="button" className="guide-entry" onClick={onOpenHistory}>
             <Icon name="history" size={23} />
-            <span>{t("История автомобиля", "Vehicle history")}<small>{t("Пробег, работы и расходы по годам", "Mileage, service and expenses by year")}</small></span>
+            <span>{t("OverviewTab.vehicleHistory")}<small>{t("OverviewTab.mileageServiceAndExpensesByYear")}</small></span>
             <Icon name="next" size={16} />
           </button>
         </div>
@@ -446,7 +446,7 @@ export function OverviewTab({
         {onOpenServiceBook && (
           <button type="button" className="guide-entry" onClick={(event) => onOpenServiceBook(event.currentTarget)}>
             <Icon name="document" size={23} />
-            <span>{t("Паспорт и продажа", "Vehicle details and sale")}<small>{t("Единый паспорт автомобиля и сервисная книжка", "Vehicle details and service book")}</small></span>
+            <span>{t("OverviewTab.vehicleDetailsAndSale")}<small>{t("OverviewTab.vehicleDetailsAndServiceBook")}</small></span>
             <Icon name="next" size={16} />
           </button>
         )}
@@ -454,7 +454,7 @@ export function OverviewTab({
         {bmwVisuals && service && (
           <button type="button" className="guide-entry" aria-haspopup="dialog" onClick={() => service.onGuide()}>
             <Icon name="journal" size={23} />
-            <span>{t("Справочник BMW", "BMW guide")}<small>{t("Агрегаты и слабые места", "Components and common issues")}</small></span>
+            <span>{t("OverviewTab.bmwGuide")}<small>{t("OverviewTab.componentsAndCommonIssues")}</small></span>
             <Icon name="next" size={16} />
           </button>
         )}
@@ -462,7 +462,7 @@ export function OverviewTab({
         <OwnershipEntry bmw={bmwVisuals} onOpen={onOwnership} />
       </div>
 
-      <DeferredSection headingId="tires-heading" title={t("Сезонные шины", "Seasonal tires")} height={230}>
+      <DeferredSection headingId="tires-heading" title={t("OverviewTab.seasonalTires")} height={230}>
         <TireSets car={car} isOffline={isOffline} />
       </DeferredSection>
     </div>

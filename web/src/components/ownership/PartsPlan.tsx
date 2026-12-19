@@ -1,3 +1,5 @@
+import { ledgerLabel } from "../../lib/money.ts";
+import { t } from '../../lib/i18n.ts';
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PartCandidate, PartCandidateInput, PartPosition, PartTier } from "@shared/types";
@@ -39,33 +41,33 @@ function VariantFields({ position, item, busy, error, onSave, onCancel }: {
       sku: sku.trim(), amountKopecks, purchaseUrl: url.trim() });
   }}>
     <div className="part-fields">
-      <label>Категория
+      <label>{t("PartsPlan.category")}
         <select value={tier} disabled={busy} onChange={event => setTier(event.target.value as PartTier)}>
-          <option value="">Без категории</option>
+          <option value="">{t("PartsPlan.uncategorised")}</option>
           {Object.entries(PART_TIER_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
-      <label>Производитель
+      <label>{t("PartsPlan.manufacturer")}
         <input value={manufacturer} maxLength={80} readOnly={Boolean(item)} disabled={busy}
           onChange={event => setManufacturer(event.target.value)} />
       </label>
-      <label>Артикул
+      <label>{t("PartsPlan.partNumber")}
         <input value={sku} required maxLength={80} readOnly={Boolean(item)} disabled={busy}
           onChange={event => setSku(event.target.value)} />
       </label>
-      <label>Цена, ₽
+      <label>{ledgerLabel(t("PartsPlan.price"))}
         <input value={price} inputMode="decimal" disabled={busy} aria-invalid={invalidPrice || undefined}
           onChange={event => setPrice(event.target.value)} />
       </label>
     </div>
-    <label>Ссылка на товар
+    <label>{t("PartsPlan.productLink")}
       <input type="url" value={url} maxLength={2048} disabled={busy} onChange={event => setUrl(event.target.value)} />
     </label>
-    {invalidPrice && <p className="own-error" role="alert">Укажите цену в рублях, например 1250,50.</p>}
+    {invalidPrice && <p className="own-error" role="alert">{ledgerLabel(t("PartsPlan.enterAPriceInRoublesForExample1250"))}</p>}
     {error && <p className="own-error" role="alert">{error}</p>}
     <div className="own-actions">
-      <button type="submit" className="own-primary" disabled={busy || invalidPrice || !sku.trim()}>Сохранить вариант</button>
-      <button type="button" disabled={busy} onClick={onCancel}>Отмена</button>
+      <button type="submit" className="own-primary" disabled={busy || invalidPrice || !sku.trim()}>{t("PartsPlan.saveOption")}</button>
+      <button type="button" disabled={busy} onClick={onCancel}>{t("PartsPlan.cancel")}</button>
     </div>
   </form>;
 }
@@ -106,16 +108,19 @@ export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalo
   }
 
   return <>
-    {!standalone && <PartsAppLink carId={carId} tab="parts">Открыть в отдельной апке Запчасти →</PartsAppLink>}
+    {!standalone && <PartsAppLink carId={carId} tab="parts">{t("PartsPlan.openInTheSeparatePartsApp")}</PartsAppLink>}
     {manageCar && <PartsCartImport key={`${userId}:${carId}`} busy={working} />}
     <p className="own-note">{items.length
-      ? "Список виден только вам. После установки привяжите деталь к выполненной работе и уберите из плана."
-      : "План пуст. Откройте подбор для нужной позиции, чтобы сохранить артикул до покупки."}</p>
+      ? t("PartsPlan.onlyYouCanSeeThisListAfterInstallation")
+      : t("PartsPlan.yourPlanIsEmptyFindPartsForThe")}</p>
     {budget.pricedPositions > 0 && (
-      <section className="own-ai-reply" aria-label="Бюджет покупок">
-        <p className="own-note">Цены указаны для {budget.pricedPositions} из {budget.totalPositions} позиций</p>
-        <p>Минимум <strong>{formatWrappableKopecks(budget.minTotalKopecks)}</strong> · Максимум <strong>{formatWrappableKopecks(budget.maxTotalKopecks)}</strong></p>
-        {budget.savingsKopecks > 0 && <p>Возможная экономия <strong>{formatWrappableKopecks(budget.savingsKopecks)}</strong></p>}
+      <section className="own-ai-reply" aria-label={t("PartsPlan.purchaseBudget")}>
+        <p className="own-note">{t(
+          `Цены указаны для ${budget.pricedPositions} из ${budget.totalPositions} позиций`,
+          `Prices available for ${budget.pricedPositions} of ${budget.totalPositions} ${budget.totalPositions === 1 ? "position" : "positions"}`,
+        )}</p>
+        <p>{t("PartsPlan.minimum")} <strong>{formatWrappableKopecks(budget.minTotalKopecks)}</strong> {t("PartsPlan.maximum")} <strong>{formatWrappableKopecks(budget.maxTotalKopecks)}</strong></p>
+        {budget.savingsKopecks > 0 && <p>{t("PartsPlan.potentialSavings")} <strong>{formatWrappableKopecks(budget.savingsKopecks)}</strong></p>}
       </section>
     )}
     {groups.map(group => {
@@ -124,29 +129,29 @@ export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalo
         <header>
           <p className="own-note">{zoneNames[group.zone]}</p>
           <h3>{partPositionLabel({ ...position, name: group.name })}</h3>
-          <p className="own-note">Совместимость не проверена</p>
+          <p className="own-note">{t("PartsPlan.compatibilityUnverified")}</p>
         </header>
         {group.variants.map(item => <div key={item.id} className="own-stack part-plan-variant">
           <div>
             <div className="own-actions">
               {item.tier && <span className="own-privacy-pill">{PART_TIER_LABELS[item.tier]}</span>}
               <strong className="part-code">{[item.manufacturer, item.sku].filter(Boolean).join(" · ")}</strong>
-              <span>{item.amountKopecks == null ? "Цена не указана" : formatWrappableKopecks(item.amountKopecks)}</span>
+              <span>{item.amountKopecks == null ? t("PartsPlan.priceUnspecified") : formatWrappableKopecks(item.amountKopecks)}</span>
             </div>
-            <p className="own-note">В плане с {formatDateRu(item.savedAt.slice(0, 10), 0)}</p>
+            <p className="own-note">{t("PartsPlan.plannedSince")} {formatDateRu(item.savedAt.slice(0, 10), 0)}</p>
           </div>
           <div className="own-actions">
             {onRemove && <button type="button" className="own-primary" disabled={working}
-              onClick={() => onInstall(item)}>Привязать к работе</button>}
+              onClick={() => onInstall(item)}>{t("PartsPlan.linkToJob")}</button>}
             <CopySku sku={item.sku} />
             <AutodocLink sku={item.sku} brand={item.manufacturer} />
-            <ShopLink href={item.purchaseUrl}>К товару ↗</ShopLink>
-            <button type="button" disabled={working} onClick={() => onSelect(item)}>К подбору</button>
-            {manageCar && <button type="button" disabled={working} onClick={() => openEditor(group.key, item)}>Изменить вариант</button>}
+            <ShopLink href={item.purchaseUrl}>{t("PartsPlan.viewProduct")}</ShopLink>
+            <button type="button" disabled={working} onClick={() => onSelect(item)}>{t("PartsPlan.backToPartsSearch")}</button>
+            {manageCar && <button type="button" disabled={working} onClick={() => openEditor(group.key, item)}>{t("PartsPlan.editOption")}</button>}
             {onRemove && (confirm === item.id ? <>
-              <button type="button" className="own-danger" disabled={working} onClick={() => onRemove(item.id)}>Да, убрать</button>
-              <button type="button" disabled={working} onClick={() => setConfirm(undefined)}>Отмена</button>
-            </> : <button type="button" disabled={working} onClick={() => setConfirm(item.id)}>Убрать из плана</button>)}
+              <button type="button" className="own-danger" disabled={working} onClick={() => onRemove(item.id)}>{t("PartsPlan.yesRemove")}</button>
+              <button type="button" disabled={working} onClick={() => setConfirm(undefined)}>{t("PartsPlan.cancel")}</button>
+            </> : <button type="button" disabled={working} onClick={() => setConfirm(item.id)}>{t("PartsPlan.removeFromPlan")}</button>)}
           </div>
         </div>)}
         {compareAvailable && group.variants.length >= 2 && <PartsComparison
@@ -156,7 +161,7 @@ export function PartsPlan({ items, busy, onRemove, onInstall, onSelect, standalo
         {manageCar && (editing?.groupKey === group.key ? <VariantFields key={editing.item?.id ?? "new"}
           item={editing.item} position={position} busy={working} error={save.isError ? getErrorMessage(save.error) : ""}
           onCancel={() => setEditing(undefined)} onSave={(id, candidate) => save.mutate({ id, candidate })} />
-          : <div><button type="button" disabled={working} onClick={() => openEditor(group.key)}>+ Вариант</button></div>)}
+          : <div><button type="button" disabled={working} onClick={() => openEditor(group.key)}>{t("PartsPlan.option")}</button></div>)}
       </article>;
     })}
   </>;
@@ -175,21 +180,21 @@ function PartsComparison({ position, count, busy }: { position: PartPosition; co
   const result = comparison.data;
   return <div className="own-stack">
     <p className="own-note">{count > 8
-      ? "Одновременно можно сравнить до 8 вариантов."
-      : "Для сравнения отправим ИИ данные автомобиля без VIN и госномера, сохранённые артикулы, категории и цены."}</p>
+      ? t("PartsPlan.compareUpTo8OptionsAtATime")
+      : t("PartsPlan.forTheComparisonWeLlSendAIThe")}</p>
     <button type="button" disabled={busy || comparison.isPending || count > 8} onClick={() => comparison.mutate()}>
-      {comparison.isPending ? "Сравниваем варианты…" : "Сравнить варианты (ИИ)"}
+      {comparison.isPending ? t("PartsPlan.comparingOptions") : t("PartsPlan.compareOptionsWithAI")}
     </button>
     {comparison.isError && <p className="own-error" role="alert">{getErrorMessage(comparison.error)}</p>}
-    {result && <section className="own-ai-reply own-stack" aria-label="Сравнение вариантов" aria-live="polite">
+    {result && <section className="own-ai-reply own-stack" aria-label={t("PartsPlan.optionComparison")} aria-live="polite">
       <p>{result.summary}</p>
-      {result.bestValueLabel && <p><strong>По сохранённой цене</strong> · {result.bestValueLabel}</p>}
+      {result.bestValueLabel && <p><strong>{t("PartsPlan.bySavedPrice")}</strong> · {result.bestValueLabel}</p>}
       {result.tradeoffs.map(({ label, pros, cons }) => <div key={label}>
         <strong>{label}</strong>
         <p>{pros}</p>
         <p>{cons}</p>
       </div>)}
-      <strong>Перед заказом</strong>
+      <strong>{t("PartsPlan.beforeOrdering")}</strong>
       <ul>{result.checkBeforeOrder.map(check => <li key={check}>{check}</li>)}</ul>
     </section>}
   </div>;

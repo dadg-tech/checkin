@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -8,7 +9,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { issueSchema } from "../lib/maintenance.ts";
 import { parseOdometerKm } from "../lib/money.ts";
 import { useCarQuery, useCreateIssueMutation, useDeleteIssueMutation, useUpdateIssueMutation } from "../lib/queries.ts";
-import { MaintenanceField, MaintenanceFormSheet, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
+import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { RecurrenceNotice, useRecurrenceHistory } from "./RecurrenceNotice.tsx";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
 import { OptionalZones } from "./bmw/ZoneSheets.tsx";
@@ -35,7 +36,7 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
   const [error, setError] = useState<unknown>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [zones, setZones] = useState<ServiceZone[]>([]);
-  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } =
+  const { control, register, handleSubmit, watch, formState: { errors, isSubmitting } } =
     useForm<IssueForm, unknown, IssueValues>({
       resolver: zodResolver(issueSchema),
       defaultValues: {
@@ -73,7 +74,7 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
       } else {
         await create.mutateAsync(bmw && zones.length ? { ...body, zones } : body);
       }
-      onSaved(issue ? "Проблема обновлена" : "Проблема добавлена");
+      onSaved(issue ? t("IssueSheet.issueUpdated") : t("IssueSheet.issueAdded"));
     } catch (err) {
       setError(err);
     }
@@ -86,41 +87,41 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
     setError(null);
     try {
       await remove.mutateAsync(issue.id);
-      onSaved("Проблема удалена");
+      onSaved(t("IssueSheet.issueDeleted"));
     } catch (err) {
       setError(err);
     }
   }
 
   return (
-    <MaintenanceFormSheet title={issue ? "Проблема" : "Новая проблема"} busy={busy} saveDisabled={!canChange} error={error} onClose={onClose} onSubmit={save}>
+    <MaintenanceFormSheet title={issue ? t("IssueSheet.issue") : t("IssueSheet.newIssue")} busy={busy} saveDisabled={!canChange} error={error} onClose={onClose} onSubmit={save}>
       {canChange && issue?.status === "open" && onOrganize ? (
-        <button type="button" className="maintenance-action primary" disabled={busy} onClick={() => onOrganize(issue.id)}>Найти сервис</button>
+        <button type="button" className="maintenance-action primary" disabled={busy} onClick={() => onOrganize(issue.id)}>{t("IssueSheet.findAWorkshop")}</button>
       ) : null}
       {canChange && issue?.status === "open" ? (
-        <button type="button" className="sheet-primary-btn" disabled={busy} onClick={() => onResolve(issue)}>Закрыть с ремонтом</button>
+        <button type="button" className="sheet-primary-btn" disabled={busy} onClick={() => onResolve(issue)}>{t("IssueSheet.closeWithRepair")}</button>
       ) : null}
       <fieldset className="form-group maintenance-fields" disabled={busy || !canChange}>
-        <MaintenanceInput label="Название" registration={register("title")} error={errors.title?.message} maxLength={120} />
-        <MaintenanceField label="Важность" error={errors.severity?.message}>
+        <MaintenanceInput label={t("IssueSheet.title")} registration={register("title")} error={errors.title?.message} maxLength={120} />
+        <MaintenanceField label={t("IssueSheet.priority")} error={errors.severity?.message}>
           {(attributes) => (
             <select {...attributes} {...register("severity")}>
               {Object.entries(SEVERITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           )}
         </MaintenanceField>
-        <MaintenanceInput type="date" label="Когда замечена" registration={register("reportedDate")} error={errors.reportedDate?.message} />
-        <MaintenanceInput inputMode="numeric" label="Пробег, км" registration={register("reportedOdometerKm")} error={errors.reportedOdometerKm?.message} />
-        <MaintenanceField label="Связанное дело" error={errors.maintenanceItemId?.message}>
+        <MaintenanceInput type="date" label={t("IssueSheet.dateNoticed")} registration={register("reportedDate")} error={errors.reportedDate?.message} />
+        <DistanceInput inputMode="numeric" label={t("IssueSheet.odometerKm")} control={control} name="reportedOdometerKm" error={errors.reportedOdometerKm?.message} />
+        <MaintenanceField label={t("IssueSheet.linkedTask")} error={errors.maintenanceItemId?.message}>
           {(attributes) => (
             <select {...attributes} {...register("maintenanceItemId")}>
-              <option value="">Без связи</option>
-              {hasUnloadedLink ? <option value={linkedItemId}>Текущее дело</option> : null}
+              <option value="">{t("IssueSheet.noLink")}</option>
+              {hasUnloadedLink ? <option value={linkedItemId}>{t("IssueSheet.currentTask")}</option> : null}
               {items.map((item) => <option key={item.id} value={item.id} disabled={!canChangeRecord(item.createdBy)}>{item.title}</option>)}
             </select>
           )}
         </MaintenanceField>
-        <MaintenanceField label="Описание" error={errors.description?.message}>
+        <MaintenanceField label={t("IssueSheet.description")} error={errors.description?.message}>
           {(attributes) => <textarea {...attributes} {...register("description")} rows={3} maxLength={1000} />}
         </MaintenanceField>
       </fieldset>
@@ -129,14 +130,14 @@ export function IssueSheet({ bmw, issue, items, onClose, onSaved, onResolve, onO
       {issue && canChange ? (
         confirmDelete ? (
           <div className="maintenance-confirm">
-            <p>Удалить проблему «{issue.title}»?</p>
+            <p>{t("IssueSheet.deleteIssue")}{issue.title}»?</p>
             <div className="maintenance-actions">
-              <button type="button" className="maintenance-action" disabled={busy} onClick={() => setConfirmDelete(false)}>Отмена</button>
-              <button type="button" className="maintenance-action danger" disabled={busy} onClick={() => void deleteIssue()}>Удалить</button>
+              <button type="button" className="maintenance-action" disabled={busy} onClick={() => setConfirmDelete(false)}>{t("IssueSheet.cancel")}</button>
+              <button type="button" className="maintenance-action danger" disabled={busy} onClick={() => void deleteIssue()}>{t("IssueSheet.delete")}</button>
             </div>
           </div>
         ) : (
-          <button type="button" className="destructive-cell" disabled={busy} onClick={() => setConfirmDelete(true)}>Удалить проблему</button>
+          <button type="button" className="destructive-cell" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("IssueSheet.deleteIssue2")}</button>
         )
       ) : null}
     </MaintenanceFormSheet>

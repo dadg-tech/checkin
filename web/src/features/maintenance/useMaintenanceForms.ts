@@ -1,3 +1,4 @@
+import { t } from "../../lib/i18n.ts";
 import { useEffect } from "react";
 import type { CarIssue, MaintenanceItem } from "@shared/types";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
@@ -65,7 +66,7 @@ export function useMaintenanceForms({
     if (item) {
       setMaintenanceSheet({ kind: "editItem", item });
     } else {
-      showToast({ message: "Дело не найдено" });
+      showToast({ message: t("useMaintenanceForms.taskNotFound") });
     }
   }, [linkedItemId, maintenanceQuery.data, showToast, setLinkedItemId, setMaintenanceSheet]);
 

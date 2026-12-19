@@ -1,3 +1,8 @@
+import { ledgerLabel } from "../lib/money.ts";
+import { ReadingInput } from "./ReadingInput.tsx";
+import { regional, fromMetric } from "../lib/regional.ts";
+import { distanceLabel } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import type { Expense, PilotConfirm, PilotReport, PilotRequest, SupplyUse } from "@shared/types";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -29,9 +34,9 @@ function RepairConfirmation(props: Props) {
   return (
     <>
       {map.isError && <div role="alert">
-        Не удалось проверить платежи в журнале. <button type="button" onClick={() => void map.refetch()}>Повторить</button>
+        {t("PilotConfirmation.couldNotCheckPaymentsInTheLog")}<button type="button" onClick={() => void map.refetch()}>{t("PilotConfirmation.retry")}</button>
       </div>}
-      {map.isLoading && <p role="status">Проверяем платежи в журнале…</p>}
+      {map.isLoading && <p role="status">{t("PilotConfirmation.checkingPaymentsInTheLog")}</p>}
       <Confirmation {...props} available={available} disabled={props.disabled || map.isError || map.isLoading} />
     </>
   );
@@ -45,8 +50,8 @@ function PaymentFields({ available, rows, setRows, disabled }: {
 }) {
   return (
     <>
-      <strong>Фактические платежи</strong>
-      <p>Платите партнёрам напрямую. Если расход уже в журнале, выберите его вместо нового.</p>
+      <strong>{t("PilotConfirmation.actualPayments")}</strong>
+      <p>{t("PilotConfirmation.payPartnersDirectlyIfYouVeAlreadyLogged")}</p>
       {rows.map((row, i) => {
         const replace = (next: PaymentDraft) => setRows(rows.map((item, index) => i === index ? next : item));
         const selected = available.find(item => item.id === row.expenseId);
@@ -54,18 +59,18 @@ function PaymentFields({ available, rows, setRows, disabled }: {
         return (
           <div className="pilot-card-payment" key={i}>
             <div className="pilot-card-line">
-              <b>Платёж {i + 1}</b>
-              {rows.length > 1 && <button type="button" aria-label={`Убрать платёж ${i + 1}`} disabled={disabled}
-                onClick={() => setRows(rows.filter((_, index) => index !== i))}>Убрать</button>}
+              <b>{t("PilotConfirmation.payment")}{i + 1}</b>
+              {rows.length > 1 && <button type="button" aria-label={t("PilotConfirmation.removePaymentValue", { value: i + 1 })} disabled={disabled}
+                onClick={() => setRows(rows.filter((_, index) => index !== i))}>{t("PilotConfirmation.remove")}</button>}
             </div>
             {available.length || missing ? (
-              <select aria-label={`Платёж ${i + 1}`} value={missing ? "stale" : row.expenseId ?? ""} disabled={disabled}
+              <select aria-label={t("PilotConfirmation.paymentValue", { value: i + 1 })} value={missing ? "stale" : row.expenseId ?? ""} disabled={disabled}
                 onChange={event => {
                   const existing = available.find(item => item.id === Number(event.target.value));
                   replace(existing ? { expenseId: existing.id, amount: kopecksToInputString(existing.amountKopecks) } : { amount: row.amount });
                 }}>
-                <option value="">Новый расход</option>
-                {missing && <option value="stale" disabled>Обновите выбор платежа</option>}
+                <option value="">{t("PilotConfirmation.newExpense")}</option>
+                {missing && <option value="stale" disabled>{t("PilotConfirmation.selectThePaymentAgain")}</option>}
                 {available.map(expense => (
                   <option value={expense.id} key={expense.id}
                     disabled={rows.some((item, index) => index !== i && item.expenseId === expense.id)}>
@@ -78,8 +83,8 @@ function PaymentFields({ available, rows, setRows, disabled }: {
               selected && <p>{paymentLabel(selected)}</p>
             ) : (
               <label className="pilot-card-input">
-                Новый расход, ₽
-                <input inputMode="decimal" aria-label={`Сумма платежа ${i + 1}, ₽`} disabled={disabled} value={row.amount}
+                {ledgerLabel(t("PilotConfirmation.newExpense2"))}
+                <input inputMode="decimal" aria-label={ledgerLabel(t("PilotConfirmation.paymentValueAmount", { value: i + 1 }))} disabled={disabled} value={row.amount}
                   onChange={event => replace({ amount: event.target.value })} />
               </label>
             )}
@@ -87,7 +92,7 @@ function PaymentFields({ available, rows, setRows, disabled }: {
         );
       })}
       {rows.length < 20 && <button type="button" disabled={disabled}
-        onClick={() => setRows([...rows, { amount: "" }])}>Добавить платёж</button>}
+        onClick={() => setRows([...rows, { amount: "" }])}>{t("PilotConfirmation.addPayment")}</button>}
     </>
   );
 }
@@ -118,14 +123,14 @@ function Confirmation({ request, report, cost, changed, disabled, odometerKm, su
       const quantity = parseSupplyQuantity(value, need.unit);
       if (!quantity || quantity > need.fromStock!) {
         const maximum = formatSupplyQuantity({ unit: need.unit, quantity: need.fromStock! });
-        setError(`${need.name} · укажите от 0 до ${maximum}.`);
+        setError(t("PilotConfirmation.nameEnterAValueFrom0ToMaximum", { name: need.name, maximum: maximum }));
         return;
       }
       supplies.push({ supplyId: need.supplyId!, quantity });
     }
     const odometer = parseOdometerKm(km);
     if (km.trim() && !odometer) {
-      setError("Укажите пробег целым числом от 1 до 9 999 999 км.");
+      setError(t("PilotConfirmation.enterAWholeNumberOdometerReadingFrom1"));
       return;
     }
     setError("");
@@ -139,42 +144,42 @@ function Confirmation({ request, report, cost, changed, disabled, odometerKm, su
           <PaymentFields available={available} rows={rows} setRows={setRows} disabled={disabled} />
           {review && (
             <div className="pilot-card-terms">
-              <p>В журнале за день визита есть платежи на ту же сумму · {matches.map(p => formatKopecks(p.amountKopecks)).join(", ")}. Выберите их выше или подтвердите новые.</p>
+              <p>{t("PilotConfirmation.theLogHasMatchingPaymentsOnTheVisit")}{matches.map(p => formatKopecks(p.amountKopecks)).join(", ")}{t("PilotConfirmation.selectThemAboveOrConfirmTheNewPayments")}</p>
               <label className="pilot-card-consent">
                 <input type="checkbox" disabled={disabled} checked={acceptedMatches === review}
                   onChange={event => setAcceptedMatches(event.target.checked ? review : "")} />
-                Это отдельные расходы
+                {t("PilotConfirmation.theseAreSeparateExpenses")}
               </label>
             </div>
           )}
-          {!result ? <p role="alert">Проверьте суммы и доступность платежей. Если платёж изменился, выберите его заново.</p> : (
+          {!result ? <p role="alert">{t("PilotConfirmation.checkTheAmountsAndAvailablePaymentsIfA")}</p> : (
             <div aria-live="polite">
-              <div className="pilot-card-line"><span>Уже в журнале</span><b>{formatKopecks(result.linked)}</b></div>
-              <div className="pilot-card-line"><span>Добавим в расходы</span><b>{formatKopecks(result.created)}</b></div>
-              {difference ? <p className="pilot-card-warning">{difference > 0 ? "Не хватает" : "Лишняя сумма"} · {formatKopecks(Math.abs(difference))}</p> : null}
+              <div className="pilot-card-line"><span>{t("PilotConfirmation.alreadyInTheLog")}</span><b>{formatKopecks(result.linked)}</b></div>
+              <div className="pilot-card-line"><span>{t("PilotConfirmation.toBeAddedToExpenses")}</span><b>{formatKopecks(result.created)}</b></div>
+              {difference ? <p className="pilot-card-warning">{difference > 0 ? t("PilotConfirmation.shortfall") : t("PilotConfirmation.excess")} · {formatKopecks(Math.abs(difference))}</p> : null}
             </div>
           )}
         </>
       )}
-      {stock.length > 0 && <strong>Списать из гаража</strong>}
+      {stock.length > 0 && <strong>{t("PilotConfirmation.deductFromGarageStock")}</strong>}
       {stock.map((need, i) => (
         <label key={need.supplyId} className="pilot-card-input">
-          {need.name}, {need.unit === "ml" ? "л" : "шт."}
+          {need.name}, {need.unit === "ml" ? t("PilotConfirmation.l") : t("PilotConfirmation.pcs")}
           <input inputMode={need.unit === "ml" ? "decimal" : "numeric"} disabled={disabled} value={amounts[i]}
             onChange={(event) => setAmounts(amounts.map((amount, index) => index === i ? event.target.value : amount))} />
         </label>
       ))}
       <label className="pilot-card-input">
-        Пробег при визите, км (по желанию)
-        <input inputMode="numeric" value={km} disabled={disabled} placeholder={odometerKm ? `Было ${odometerKm}` : "Необязательно"}
-          onChange={(event) => setKm(event.target.value)} />
+        {distanceLabel(t("PilotConfirmation.odometerAtVisitKmOptional"))}
+        <ReadingInput unit={regional.distance} inputMode="numeric" value={km} disabled={disabled} placeholder={odometerKm ? t("PilotConfirmation.previousReadingFromMetric", { fromMetric: fromMetric(String(odometerKm), regional.distance) }) : t("PilotConfirmation.optional")}
+          onReading={reading => setKm(reading)} />
       </label>
       {changed && <label className="pilot-card-consent">
         <input type="checkbox" checked={accepted} disabled={disabled} onChange={event => setAccepted(event.target.checked)} />
-        Подтверждаю изменения в наряде и итог {formatKopecks(report.amountKopecks + cost.external)}
+        {t("PilotConfirmation.iConfirmTheWorkOrderChangesAndTotal")}{formatKopecks(report.amountKopecks + cost.external)}
       </label>}
       {error && <p role="alert">{error}</p>}
-      <button type="button" className="pilot-card-primary" disabled={!ready} onClick={confirm}>Подтвердить и записать в гараж</button>
+      <button type="button" className="pilot-card-primary" disabled={!ready} onClick={confirm}>{t("PilotConfirmation.confirmAndSaveToGarage")}</button>
     </div>
   );
 }
