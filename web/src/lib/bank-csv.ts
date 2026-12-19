@@ -11,7 +11,7 @@ function decode(data: Uint8Array): string {
 }
 
 // Descriptions can contain delimiters, escaped quotes and embedded newlines.
-function* records(text: string, delimiter: string): Generator<string[]> {
+export function* csvRecords(text: string, delimiter: string): Generator<string[]> {
   let row: string[] = [];
   let start = 0;
   let quoted = false;
@@ -43,5 +43,5 @@ export function parseBankCsv(data: Uint8Array): BankStatement {
     /дата\s+(?:и\s+время\s+)?(?:операции|совершения операции|транзакции)/i.test(line));
   if (!header) throw new Error("Не нашли столбец с датой операции. Скачайте историю операций из банка без изменений.");
   const delimiter = header.includes(";") ? ";" : header.includes("\t") ? "\t" : ",";
-  return parseBankTable(records(text, delimiter));
+  return parseBankTable(csvRecords(text, delimiter));
 }

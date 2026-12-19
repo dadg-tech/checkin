@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { CarResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -47,17 +48,17 @@ export function ActivationChecklist({
       {showTourPrompt && (
         <section className="onboarding-card onboarding-tour-banner" aria-labelledby={tourHeadingId}>
           <div className="onboarding-card-head">
-            <h2 id={tourHeadingId} className="onboarding-card-title">Обновлённый интерфейс</h2>
+            <h2 id={tourHeadingId} className="onboarding-card-title">{t("Обновлённый интерфейс", "Updated interface")}</h2>
           </div>
           <p className="onboarding-card-sub">
-            Быстрый ввод по чеку, настройка ТО прямо в разделе и единые ссылки с ботом.
+            {t("Быстрый ввод по чеку, настройка ТО прямо в разделе и единые ссылки с ботом.", "Enter receipts faster, set up maintenance in place and share links with the bot.")}
           </p>
           <div className="onboarding-card-actions">
             <button type="button" className="onboarding-primary-btn" onClick={onOpenTour}>
-              Посмотреть
+              {t("Посмотреть", "View")}
             </button>
             <button type="button" className="onboarding-secondary-btn" onClick={onDismissTour}>
-              Скрыть
+              {t("Скрыть", "Hide")}
             </button>
           </div>
         </section>
@@ -68,7 +69,7 @@ export function ActivationChecklist({
           <div className="onboarding-card-head">
             <h2 id={checklistHeadingId} className="onboarding-card-title">{checklist.title}</h2>
             <button type="button" className="onboarding-dismiss-btn" onClick={onDismissChecklist}>
-              Скрыть
+              {t("Скрыть", "Hide")}
             </button>
           </div>
           <p className="onboarding-card-sub">{checklist.subtitle}</p>
@@ -78,7 +79,7 @@ export function ActivationChecklist({
               className="onboarding-secondary-btn"
               onClick={() => onAction("refresh_access")}
             >
-              Проверить доступ
+              {t("Проверить доступ", "Check access")}
             </button>
           </div>
         </section>
@@ -90,11 +91,11 @@ export function ActivationChecklist({
             <div className="onboarding-card-title-row">
               <h2 id={checklistHeadingId} className="onboarding-card-title">{checklist.title}</h2>
               <span className="onboarding-progress-badge tnum">
-                {checklist.completedCount} из {checklist.totalCount}
+                {checklist.completedCount} {t("из", "of")} {checklist.totalCount}
               </span>
             </div>
             <button type="button" className="onboarding-dismiss-btn" onClick={onDismissChecklist}>
-              Скрыть
+              {t("Скрыть", "Hide")}
             </button>
           </div>
           <p className="onboarding-card-sub">{checklist.subtitle}</p>
@@ -134,7 +135,7 @@ export function ActivationChecklist({
           {botReceiptUrl && (
             <TelegramLink href={botReceiptUrl} className="onboarding-bot-link">
               <TelegramIcon />
-              <span>Быстрая запись в Telegram-боте</span>
+              <span>{t("Быстрая запись в Telegram-боте", "Quick entry via Telegram bot")}</span>
               <Icon name="next" size={14} />
             </TelegramLink>
           )}
@@ -206,11 +207,11 @@ export function MaintenanceQuickSetupCard({
 
     if (!unknownLast) {
       if (!isValidIsoDate(lastDate) || lastDate > today) {
-        setError({ field: "lastDate", message: "Выберите дату последнего ТО не позднее сегодняшней." });
+        setError({ field: "lastDate", message: t("Выберите дату последнего ТО не позднее сегодняшней.", "Last service cannot be in the future.") });
         return;
       }
       if (mileage.trim() && !lastKm) {
-        setError({ field: "mileage", message: "Проверьте пробег на ТО или оставьте поле пустым." });
+        setError({ field: "mileage", message: t("Проверьте пробег на ТО или оставьте поле пустым.", "Check service mileage or leave blank.") });
         return;
       }
       if (lastKm && car.odometerKm > 0 && lastKm > car.odometerKm) {
@@ -221,31 +222,31 @@ export function MaintenanceQuickSetupCard({
         return;
       }
     } else if (!isValidIsoDate(nextDue)) {
-      setError({ field: "nextDue", message: "Выберите дату следующего ТО." });
+      setError({ field: "nextDue", message: t("Выберите дату следующего ТО.", "Choose the next service date.") });
       return;
     }
 
     if (!validMonths) {
-      setError({ field: "months", message: "Укажите от 1 до 120 месяцев." });
+      setError({ field: "months", message: t("Укажите от 1 до 120 месяцев.", "Enter 1 to 120 months.") });
       return;
     }
     if (!unknownLast && lastKm && invalidDistance) {
-      setError({ field: "distance", message: "Укажите от 100 до 500 000 км или оставьте поле пустым." });
+      setError({ field: "distance", message: t("Укажите от 100 до 500 000 км или оставьте поле пустым.", "Enter 100 to 500,000 km or leave blank.") });
       return;
     }
     if (excessiveMileage) {
-      setError({ field: "distance", message: "Пробег следующего ТО превышает 9 999 999 км." });
+      setError({ field: "distance", message: t("Пробег следующего ТО превышает 9 999 999 км.", "Next service mileage exceeds 9,999,999 km.") });
       return;
     }
     if (!dueDate || !isValidIsoDate(dueDate)) {
-      setError({ field: unknownLast ? "nextDue" : "lastDate", message: "Не удалось рассчитать дату следующего ТО." });
+      setError({ field: unknownLast ? "nextDue" : "lastDate", message: t("Не удалось рассчитать дату следующего ТО.", "Could not calculate the next service date.") });
       return;
     }
 
     try {
       const created = await createMaintenance.mutateAsync({
         kind: "service",
-        title: "Плановое ТО",
+        title: t("Плановое ТО", "Scheduled service"),
         intervalMonths,
         intervalKm: intervalKm ?? null,
         lastDoneDate: !unknownLast ? lastDate : null,
@@ -259,7 +260,7 @@ export function MaintenanceQuickSetupCard({
           await createRepair.mutateAsync({
             body: {
               kind: "service",
-              title: "Плановое ТО",
+              title: t("Плановое ТО", "Scheduled service"),
               maintenanceItemId: created.id,
               doneDate: lastDate,
               odometerKm: lastKm ?? null,
@@ -271,7 +272,7 @@ export function MaintenanceQuickSetupCard({
         }
       }
 
-      onSaved("Календарь ТО настроен");
+      onSaved(t("Календарь ТО настроен", "Service calendar ready"));
     } catch (err) {
       setSubmitError(getErrorMessage(err));
     }
@@ -284,8 +285,8 @@ export function MaintenanceQuickSetupCard({
           <div className="maintenance-quick-head">
             <span className="row-glyph"><Icon name="calendar" /></span>
             <div className="maintenance-quick-copy">
-              <strong>Настройте календарь ТО</strong>
-              <span>Укажите дату последнего или следующего ТО — напомним заранее по сроку и пробегу.</span>
+              <strong>{t("Настройте календарь ТО", "Set up service calendar")}</strong>
+              <span>{t("Укажите дату последнего или следующего ТО — напомним заранее по сроку и пробегу.", "Enter the last or next service date for advance reminders by date and mileage.")}</span>
             </div>
           </div>
           <div className="onboarding-card-actions">
@@ -294,7 +295,7 @@ export function MaintenanceQuickSetupCard({
               className="onboarding-primary-btn"
               onClick={() => setExpanded(true)}
             >
-              Настроить план ТО
+              {t("Настроить план ТО", "Set up service plan")}
             </button>
             {canImportOrder && onOpenLastOrder && (
               <button
@@ -302,7 +303,7 @@ export function MaintenanceQuickSetupCard({
                 className="onboarding-secondary-btn"
                 onClick={onOpenLastOrder}
               >
-                Загрузить заказ-наряд
+                {t("Загрузить заказ-наряд", "Upload work order")}
               </button>
             )}
           </div>
@@ -318,18 +319,18 @@ export function MaintenanceQuickSetupCard({
           }}
         >
           <div className="maintenance-quick-form-head">
-            <strong>Календарь ТО</strong>
+            <strong>{t("Календарь ТО", "Service calendar")}</strong>
             <button
               type="button"
               className="onboarding-dismiss-btn"
               disabled={busy}
               onClick={() => setExpanded(false)}
             >
-              Свернуть
+              {t("Свернуть", "Collapse")}
             </button>
           </div>
 
-          <div className="mini-seg maintenance-quick-mode" role="group" aria-label="От чего рассчитать ТО">
+          <div className="mini-seg maintenance-quick-mode" role="group" aria-label={t("От чего рассчитать ТО", "Calculate service from")}>
             <button
               type="button"
               disabled={busy}
@@ -339,7 +340,7 @@ export function MaintenanceQuickSetupCard({
                 setError(undefined);
               }}
             >
-              От последнего ТО
+              {t("От последнего ТО", "Last service")}
             </button>
             <button
               type="button"
@@ -350,7 +351,7 @@ export function MaintenanceQuickSetupCard({
                 setError(undefined);
               }}
             >
-              Не помню / ТО ещё не было
+              {t("Не помню / ТО ещё не было", "Unknown / no previous service")}
             </button>
           </div>
 
@@ -358,7 +359,7 @@ export function MaintenanceQuickSetupCard({
             {!unknownLast ? (
               <div className="maintenance-quick-grid">
                 <div className="onboarding-field">
-                  <label htmlFor={`${baseId}-last-date`}>Дата последнего ТО</label>
+                  <label htmlFor={`${baseId}-last-date`}>{t("Дата последнего ТО", "Last service date")}</label>
                   <input
                     id={`${baseId}-last-date`}
                     type="date"
@@ -374,12 +375,12 @@ export function MaintenanceQuickSetupCard({
                 </div>
 
                 <div className="onboarding-field">
-                  <label htmlFor={`${baseId}-mileage`}>Пробег на ТО, км</label>
+                  <label htmlFor={`${baseId}-mileage`}>{t("Пробег на ТО, км", "Service mileage, km")}</label>
                   <input
                     id={`${baseId}-mileage`}
                     type="text"
                     inputMode="numeric"
-                    placeholder="Необязательно"
+                    placeholder={t("Необязательно", "Optional")}
                     value={mileage}
                     aria-invalid={error?.field === "mileage" ? true : undefined}
                     onChange={(event) => setMileage(event.target.value)}
@@ -391,7 +392,7 @@ export function MaintenanceQuickSetupCard({
               </div>
             ) : (
               <div className="onboarding-field">
-                <label htmlFor={`${baseId}-next-due`}>Дата следующего ТО</label>
+                <label htmlFor={`${baseId}-next-due`}>{t("Дата следующего ТО", "Next service date")}</label>
                 <input
                   id={`${baseId}-next-due`}
                   type="date"
@@ -408,7 +409,7 @@ export function MaintenanceQuickSetupCard({
 
             <div className="maintenance-quick-grid">
               <div className="onboarding-field">
-                <label htmlFor={`${baseId}-months`}>Интервал, мес.</label>
+                <label htmlFor={`${baseId}-months`}>{t("Интервал, мес.", "Interval, months")}</label>
                 <input
                   id={`${baseId}-months`}
                   type="text"
@@ -425,12 +426,12 @@ export function MaintenanceQuickSetupCard({
 
               {!unknownLast && lastKm && (
                 <div className="onboarding-field">
-                  <label htmlFor={`${baseId}-distance`}>Интервал, км</label>
+                  <label htmlFor={`${baseId}-distance`}>{t("Интервал, км", "Interval, km")}</label>
                   <input
                     id={`${baseId}-distance`}
                     type="text"
                     inputMode="numeric"
-                    placeholder="Без пробега"
+                    placeholder={t("Без пробега", "Without mileage")}
                     value={distance}
                     aria-invalid={error?.field === "distance" ? true : undefined}
                     onChange={(event) => setDistance(event.target.value)}
@@ -447,7 +448,7 @@ export function MaintenanceQuickSetupCard({
             <div className="maintenance-quick-preview" aria-live="polite" data-overdue={overdue || undefined}>
               <Icon name="calendar" size={18} />
               <div>
-                <strong>{overdue ? "ТО просрочено" : "Следующее ТО"}</strong>
+                <strong>{overdue ? t("ТО просрочено", "Service overdue") : t("Следующее ТО", "Next service")}</strong>
                 <span>
                   {formatDateRu(dueDate, 0)}
                   {dueKm !== null ? ` или ${formatOdometerKm(dueKm)}` : ""}
@@ -464,7 +465,7 @@ export function MaintenanceQuickSetupCard({
 
           <div className="onboarding-card-actions">
             <button type="submit" className="onboarding-primary-btn" disabled={busy}>
-              {busy ? "Сохраняем…" : "Сохранить календарь"}
+              {busy ? t("Сохраняем…", "Saving…") : t("Сохранить календарь", "Save calendar")}
             </button>
             {canImportOrder && onOpenLastOrder && (
               <button
@@ -473,7 +474,7 @@ export function MaintenanceQuickSetupCard({
                 disabled={busy}
                 onClick={onOpenLastOrder}
               >
-                Загрузить заказ-наряд
+                {t("Загрузить заказ-наряд", "Upload work order")}
               </button>
             )}
           </div>
@@ -521,14 +522,14 @@ export function ProgressiveVinCard({ carId, onOpenPassport }: ProgressiveVinCard
   return (
     <section className="onboarding-card onboarding-vin-card" aria-labelledby={headingId}>
       <div className="onboarding-card-head">
-        <h2 id={headingId} className="onboarding-card-title">Добавьте VIN автомобиля</h2>
+        <h2 id={headingId} className="onboarding-card-title">{t("Добавьте VIN автомобиля", "Add vehicle VIN")}</h2>
       </div>
       <p className="onboarding-card-sub">
-        Откроет паспорт запчастей, подбор расходников и карту узлов для BMW.
+        {t("Откроет паспорт запчастей, подбор расходников и карту узлов для BMW.", "Unlock parts details, supplies and the BMW parts map.")}
       </p>
       <div className="onboarding-card-actions">
         <button type="button" className="onboarding-primary-btn" onClick={onOpenPassport}>
-          Указать VIN
+          {t("Указать VIN", "Enter VIN")}
         </button>
         <button
           type="button"
@@ -538,7 +539,7 @@ export function ProgressiveVinCard({ carId, onOpenPassport }: ProgressiveVinCard
             setDismissed(true);
           }}
         >
-          Позже
+          {t("Позже", "Later")}
         </button>
       </div>
     </section>

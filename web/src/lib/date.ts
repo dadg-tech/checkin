@@ -1,31 +1,32 @@
+import { t } from "./i18n.ts";
 const MONTHS_NOMINATIVE = [
-  "Январь",
-  "Февраль",
-  "Март",
-  "Апрель",
-  "Май",
-  "Июнь",
-  "Июль",
-  "Август",
-  "Сентябрь",
-  "Октябрь",
-  "Ноябрь",
-  "Декабрь",
+  t("Январь", "January"),
+  t("Февраль", "February"),
+  t("Март", "March"),
+  t("Апрель", "April"),
+  t("Май", "May"),
+  t("Июнь", "June"),
+  t("Июль", "July"),
+  t("Август", "August"),
+  t("Сентябрь", "September"),
+  t("Октябрь", "October"),
+  t("Ноябрь", "November"),
+  t("Декабрь", "December"),
 ] as const;
 
 const MONTHS_SHORT_GENITIVE = [
-  "янв",
-  "фев",
-  "мар",
-  "апр",
-  "мая",
-  "июн",
-  "июл",
-  "авг",
-  "сен",
-  "окт",
-  "ноя",
-  "дек",
+  t("янв", "Jan"),
+  t("фев", "Feb"),
+  t("мар", "Mar"),
+  t("апр", "Apr"),
+  t("мая", "May"),
+  t("июн", "Jun"),
+  t("июл", "Jul"),
+  t("авг", "Aug"),
+  t("сен", "Sep"),
+  t("окт", "Oct"),
+  t("ноя", "Nov"),
+  t("дек", "Dec"),
 ] as const;
 
 const MS_PER_DAY = 86_400_000;
@@ -118,7 +119,7 @@ export function formatMonthRu(monthIso: string): string {
 }
 
 export function formatFullDateRu(iso: string, referenceYear?: number): string {
-  return new Date(iso).toLocaleDateString("ru-RU", {
+  return new Date(iso).toLocaleDateString(t("ru-RU", "en-GB"), {
     day: "numeric", month: "long", timeZone: "UTC",
     year: Number(iso.slice(0, 4)) !== referenceYear ? "numeric" : undefined,
   });

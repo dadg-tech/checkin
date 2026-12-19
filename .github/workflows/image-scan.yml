@@ -1,0 +1,33 @@
+name: Scan published images
+on:
+  schedule:
+    - cron: '24 5 * * 1'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      digest:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  scan:
+    if: github.repository == 'dadg-tech/checkin'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Select the published platform image
+        env:
+          IMAGE: ghcr.io/dadg-tech/checkin${{ inputs.digest && format('@{0}', inputs.digest) || ':latest' }}
+        run: |
+          digest=$(docker buildx imagetools inspect --raw "$IMAGE" | jq -er '.manifests[] | select(.platform.os == "linux" and .platform.architecture == "${{ matrix.arch }}") | .digest')
+          echo "TARGET=ghcr.io/dadg-tech/checkin@$digest" >> "$GITHUB_ENV"
+      - uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ env.TARGET }}
+          output-format: table
+          severity-cutoff: high
+          only-fixed: true

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import type { ExpenseTemplate } from "@shared/types";
 import { formatKopecks } from "../lib/money.ts";
 import { selectQuickTemplates } from "../lib/quick-templates.ts";
@@ -26,7 +27,7 @@ export function QuickTemplateChips({
 
   return (
     <div className="quick-template-strip">
-      <div className="quick-template-chips" role="group" aria-label="Быстрые пресеты расходов">
+      <div className="quick-template-chips" role="group" aria-label={t("Быстрые пресеты расходов", "Quick expense presets")}>
         {quickTemplates.map((template) => {
           const isPending = pendingTemplateId === template.id;
           const amountKopecks = template.amountKopecks;
@@ -57,7 +58,7 @@ export function QuickTemplateChips({
       <button
         type="button"
         className="quick-template-manage"
-        aria-label="Все шаблоны"
+        aria-label={t("Все шаблоны", "All templates")}
         aria-haspopup="dialog"
         onClick={(event) => onOpenTemplates(event.currentTarget)}
       >

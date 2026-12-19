@@ -2,6 +2,16 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.2.0
+
+- [Install with a wizard](docs/self-host.md) and optionally use a single-user access key without Telegram. Existing Telegram installations keep their login settings. A key creates a separate garage.
+- Select English (beta) at sign-in or in Profile. Some secondary screens and server errors remain in Russian.
+- [Import and export Excel expenses](docs/product.md) and convert foreign purchases at a manually supplied rate. Garage balances remain in rubles.
+- Explore the [sample garage](https://dadg-tech.github.io/checkin/) without an account. Changes stay in the browser and expire after ten minutes of inactivity.
+- Verify upgrades and encrypted restore from 0.1.0 in CI. Check mobile accessibility and script size. Publish image SBOMs and signed build provenance, then scan both architectures on release and weekly.
+
+Back up the garage before upgrading. Keep the existing Compose project name, volume and login configuration. No manual schema migration is required.
+
 ## 0.1.0
 
 First open-source beta.

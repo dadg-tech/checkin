@@ -1,3 +1,4 @@
+import { language } from "./lib/i18n.ts";
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { queryKeys, sessionOptions } from "./lib/queries.ts";
@@ -9,6 +10,8 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/layout.css";
 import "./styles/auth.css";
+
+document.documentElement.lang = language;
 
 const queryClient = new QueryClient({
   defaultOptions: {

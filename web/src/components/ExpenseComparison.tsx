@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import type { CompareAnalyticsResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -9,18 +10,18 @@ import { useCompareAnalyticsQuery } from "../lib/queries.ts";
 import { computePresetRanges, formatSignedKopecks, formatSignedPercent, type ComparePreset } from "../lib/stage4.ts";
 
 const PRESET_OPTIONS: ReadonlyArray<{ id: ComparePreset; label: string }> = [
-  { id: "month_prev", label: "К прошлому мес." },
-  { id: "month_yoy", label: "К прошлому году" },
-  { id: "quarter_prev", label: "3 месяца" },
-  { id: "year_yoy", label: "Год к году" },
-  { id: "custom", label: "Свой период" },
+  { id: "month_prev", label: t("К прошлому мес.", "vs last month") },
+  { id: "month_yoy", label: t("К прошлому году", "vs last year") },
+  { id: "quarter_prev", label: t("3 месяца", "3 months") },
+  { id: "year_yoy", label: t("Год к году", "Year over year") },
+  { id: "custom", label: t("Свой период", "Custom period") },
 ];
 
 const DATE_FIELDS = [
-  ["from", "Начало периода"],
-  ["to", "Конец периода"],
-  ["compareFrom", "Начало периода сравнения"],
-  ["compareTo", "Конец периода сравнения"],
+  ["from", t("Начало периода", "Period start")],
+  ["to", t("Конец периода", "Period end")],
+  ["compareFrom", t("Начало периода сравнения", "Comparison start")],
+  ["compareTo", t("Конец периода сравнения", "Comparison end")],
 ] as const;
 
 function PeriodBar({ label, amount, max, baseline, caption }: {
@@ -49,10 +50,10 @@ function PeriodDelta({ amount, percent }: { amount: number; percent: number | nu
 
   return (
     <p className="expenses-period-delta tnum">
-      <span>Разница</span>
+      <span>{t("Разница", "Difference")}</span>
       <strong>{formatSignedKopecks(amount)}</strong>
       <span className="expenses-meta">
-        {signedPercent ?? "Процент не определён: база 0 ₽"}
+        {signedPercent ?? t("Процент не определён: база 0 ₽", "Percentage undefined for ₽0 baseline")}
       </span>
     </p>
   );
@@ -71,13 +72,13 @@ function ComparisonResults({ comparison }: { comparison: CompareAnalyticsRespons
     <div className="expenses-comparison-results">
       <div className="expenses-period-totals">
         <PeriodBar
-          label="Текущий период"
+          label={t("Текущий период", "Current period")}
           amount={current.totalKopecks}
           max={maxTotal}
           caption={`${formatDateRu(current.from, referenceYear)} – ${formatDateRu(current.to, referenceYear)} · операций: ${current.entryCount}`}
         />
         <PeriodBar
-          label="Период сравнения"
+          label={t("Период сравнения", "Comparison period")}
           amount={previous.totalKopecks}
           max={maxTotal}
           caption={`${formatDateRu(previous.from, referenceYear)} – ${formatDateRu(previous.to, referenceYear)} · операций: ${previous.entryCount}`}
@@ -87,17 +88,17 @@ function ComparisonResults({ comparison }: { comparison: CompareAnalyticsRespons
       </div>
 
       {current.entryCount === 0 && previous.entryCount === 0 ? (
-        <p className="expenses-status">Нет расходов в выбранных периодах</p>
+        <p className="expenses-status">{t("Нет расходов в выбранных периодах", "No expenses in these periods")}</p>
       ) : showBreakdown ? (
         <details className="expenses-compare-breakdown">
-          <summary>Разбивка по категориям</summary>
-          <p className="expenses-meta">Одна шкала для всех категорий</p>
+          <summary>{t("Разбивка по категориям", "Category breakdown")}</summary>
+          <p className="expenses-meta">{t("Одна шкала для всех категорий", "Same scale for all categories")}</p>
           <ul className="expenses-list">
             {byCategory.map((item) => (
               <li key={item.category}>
                 <h4>{getCategoryMeta(item.category).label}</h4>
-                <PeriodBar label="Текущий" amount={item.currentKopecks} max={maxCategory} />
-                <PeriodBar label="Сравнение" amount={item.previousKopecks} max={maxCategory} baseline />
+                <PeriodBar label={t("Текущий", "Current")} amount={item.currentKopecks} max={maxCategory} />
+                <PeriodBar label={t("Сравнение", "Comparison")} amount={item.previousKopecks} max={maxCategory} baseline />
                 <PeriodDelta amount={item.deltaKopecks} percent={item.deltaPercent} />
               </li>
             ))}
@@ -130,8 +131,8 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
 
   return (
     <section className="expenses-panel" aria-labelledby="compare-heading">
-      <h3 id="compare-heading" className="section-title"><Icon name="layers" size={20} />Сравнение периодов</h3>
-      <div className="expenses-preset-bar" role="group" aria-label="Период сравнения">
+      <h3 id="compare-heading" className="section-title"><Icon name="layers" size={20} />{t("Сравнение периодов", "Compare periods")}</h3>
+      <div className="expenses-preset-bar" role="group" aria-label={t("Период сравнения", "Comparison period")}>
         {PRESET_OPTIONS.map(({ id, label }) => (
           <button key={id} type="button" className="expenses-control" aria-pressed={preset === id} onClick={() => selectPreset(id)}>
             {label}
@@ -139,9 +140,9 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
         ))}
       </div>
       <label className="expenses-field expenses-category-filter">
-        Категория сравнения
+        {t("Категория сравнения", "Comparison category")}
         <select value={category} onChange={(event) => setCategory(CATEGORIES.find(({ id }) => id === event.target.value)?.id ?? "")}>
-          <option value="">Все категории</option>
+          <option value="">{t("Все категории", "All categories")}</option>
           {CATEGORIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
@@ -164,18 +165,18 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
 
       {!valid ? (
         <p className="expenses-status" id="comparison-dates-error" role="status">
-          Укажите корректные границы периодов. Заполните все даты и проверьте, что начало не позже конца.
+          {t("Укажите корректные границы периодов. Заполните все даты и проверьте, что начало не позже конца.", "Enter all dates and check that each period starts before it ends.")}
         </p>
       ) : query.data ? (
         <ComparisonResults comparison={query.data} />
       ) : query.isError || isOffline ? (
         <div className="expenses-status" role="status">
-          <p>{isOffline ? "Сравнение недоступно без сети" : "Не удалось сравнить периоды"}</p>
+          <p>{isOffline ? t("Сравнение недоступно без сети", "Comparison unavailable offline") : t("Не удалось сравнить периоды", "Could not compare periods")}</p>
           {query.isError && !isOffline ? <p>{getErrorMessage(query.error)}</p> : null}
-          <button type="button" className="expenses-control" onClick={() => void query.refetch()}>Повторить</button>
+          <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("Повторить", "Retry")}</button>
         </div>
       ) : (
-        <p className="expenses-status" role="status">Считаем сравнение…</p>
+        <p className="expenses-status" role="status">{t("Считаем сравнение…", "Comparing…")}</p>
       )}
     </section>
   );

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import type { MaintenanceItem } from "@shared/types";
 import { computeMaintenanceProgress, formatMaintenanceRemaining } from "../lib/maintenance-format.ts";
 import { ChevronRightIcon, DocumentIcon, Icon, WrenchIcon } from "./Icons.tsx";
@@ -52,16 +53,16 @@ export function UpcomingMaintenance({
   return (
     <section className="section-block" aria-labelledby="overview-upcoming-heading">
       <div className="section-head">
-        <h2 id="overview-upcoming-heading" className="section-title">Ближайшие дела</h2>
-        <button type="button" className="section-action" onClick={onOpenMaintenance}>Все дела</button>
+        <h2 id="overview-upcoming-heading" className="section-title">{t("Ближайшие дела", "Upcoming tasks")}</h2>
+        <button type="button" className="section-action" onClick={onOpenMaintenance}>{t("Все дела", "All tasks")}</button>
       </div>
       <div className="ios-group">
         {urgent.map((item) => <MaintenanceItemRow key={item.id} item={item} onOpen={onOpenItem} onComplete={onComplete} />)}
         <div className="maintenance-actions maintenance-overview-actions">
-          <button type="button" className="maintenance-action" onClick={onOpenOdometer}><Icon name="gauge" size={17} /> Пробег</button>
+          <button type="button" className="maintenance-action" onClick={onOpenOdometer}><Icon name="gauge" size={17} /> {t("Пробег", "Mileage")}</button>
           {openIssuesCount > 0 ? (
             <button type="button" className="maintenance-action maintenance-count-action" onClick={onOpenMaintenance}>
-              Открытые проблемы <span className="maintenance-badge">{openIssuesCount}</span>
+              {t("Открытые проблемы", "Open issues")} <span className="maintenance-badge">{openIssuesCount}</span>
             </button>
           ) : null}
         </div>

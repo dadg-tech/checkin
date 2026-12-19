@@ -6,13 +6,19 @@
 
 [Русский](README.md) · **English**
 
-Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what each car costs, when service is due and which repairs have already been done. The interface is in Russian.
+Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what each car costs, when service is due and which repairs have already been done. Russian is the default. Select **English (beta)** on the sign-in screen or in Profile. Some secondary screens and server messages remain in Russian.
 
 [Try the local demo without Telegram](docs/demo.md) · [Architecture](docs/architecture.md) · [Contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ![A sample garage, expense entry and spending breakdown](docs/demo.gif)
 
 [Desktop garage](web/e2e/visual/interface.spec.ts/1280-dark-garage.png) · [Expenses](web/e2e/visual/interface.spec.ts/430-dark-expenses.png) · [Maintenance](web/e2e/visual/interface.spec.ts/430-light-maintenance.png)
+
+[Try the sample garage](https://dadg-tech.github.io/checkin/) · [Roadmap](ROADMAP.md) · [Discussions](https://github.com/dadg-tech/checkin/discussions)
+
+## Install Check-in
+
+From a release checkout, run `./scripts/install.sh`. The [setup wizard](docs/self-host.md) offers a [personal key](docs/auth.md) for a single user or Telegram for multiple users. For Raspberry Pi, use a 64-bit OS. See the [product guide](docs/product.md) for spreadsheets, exchange rates, offline entries and calendar alerts.
 
 ## What you can do
 
@@ -27,9 +33,7 @@ Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker co
 
 ## Prebuilt image
 
-The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.1.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.1.0`. Run `docker compose up --wait` and follow the Telegram sign-in instructions below.
-
-If you cannot pull from GHCR, download the archive for your CPU from [v0.1.0](https://github.com/dadg-tech/checkin/releases/tag/v0.1.0). Verify it against `SHA256SUMS`, then run `docker load -i checkin-v0.1.0-linux-amd64.tar.gz` (use `arm64` on ARM). The archive supplies the same image tag for Compose.
+The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.2.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.2.0`. Run `docker compose up --wait` and configure a personal key or Telegram.
 
 ## Run from source
 
@@ -41,7 +45,7 @@ docker compose up --build --wait
 docker compose ps
 ```
 
-Open [the local app](http://127.0.0.1:8080). The first build downloads dependencies. Check [the health endpoint](http://127.0.0.1:8080/api/v1/health) to verify startup. Signing in requires Telegram setup.
+Open [the local app](http://127.0.0.1:8080). The first build downloads dependencies. Check [the health endpoint](http://127.0.0.1:8080/api/v1/health) to verify startup. Configure a personal key or Telegram before signing in.
 
 SQLite and attachments live in the `garage` volume. Run `docker compose down` to stop the app and retain the volume. Back up the volume before upgrading, then run `docker compose up --build --wait` with the new source.
 

@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -34,9 +35,9 @@ const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const FOCAL_PRESETS = [
-  { label: "Выше", value: 28 },
-  { label: "Центр", value: 55 },
-  { label: "Ниже", value: 78 },
+  { label: t("Выше", "Higher"), value: 28 },
+  { label: t("Центр", "Center"), value: 55 },
+  { label: t("Ниже", "Lower"), value: 78 },
 ] as const;
 
 interface CarSheetProps {
@@ -87,6 +88,21 @@ export function CarSheet({
   const [editingLights, setEditingLights] = useState<StudioLight[]>([]);
   const photoSrc = car.photoPreviewUrl ?? car.photoUrl;
   const [coverError, setCoverError] = useState<string | null>(null);
+  const [excelBusy, setExcelBusy] = useState(false);
+  const [excelError, setExcelError] = useState("");
+  async function exportExcel() {
+    setExcelBusy(true);
+    setExcelError("");
+    try {
+      const { downloadExpenses } = await import("../lib/expense-xlsx.ts");
+      await downloadExpenses(api.exportExpensesCsvUrl());
+    } catch (err) {
+      setExcelError(err instanceof Error && !(err instanceof TypeError) ? err.message : t(getErrorMessage(err), "Could not download the spreadsheet. Try again."));
+    } finally {
+      setExcelBusy(false);
+    }
+  }
+
   const [advancedDataOpen, setAdvancedDataOpen] = useState(false);
   const advancedDataId = useId();
 
@@ -217,7 +233,7 @@ export function CarSheet({
         spec: spec.trim(),
         plate: plate.trim(),
       });
-      onNotify("Данные машины сохранены");
+      onNotify(t("Данные машины сохранены", "Car details saved"));
     } catch (err) {
       setProfileError(getErrorMessage(err));
     }
@@ -231,18 +247,18 @@ export function CarSheet({
     }
 
     if (file.type && !ALLOWED_MIME.has(file.type)) {
-      setPhotoError("Поддерживаются только изображения JPEG, PNG или WebP");
+      setPhotoError(t("Поддерживаются только изображения JPEG, PNG или WebP", "Only JPEG, PNG or WebP images are supported"));
       return;
     }
     if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError("Размер фото не должен превышать 8 МБ");
+      setPhotoError(t("Размер фото не должен превышать 8 МБ", "Photos must be 8 MB or smaller"));
       return;
     }
 
     setPhotoError(null);
     try {
       await uploadPhoto.mutateAsync(file);
-      onNotify("Фото машины обновлено");
+      onNotify(t("Фото машины обновлено", "Car photo updated"));
     } catch (err) {
       setPhotoError(getErrorMessage(err));
     }
@@ -254,7 +270,7 @@ export function CarSheet({
     setPreviewLights([]);
     try {
       await deletePhoto.mutateAsync();
-      onNotify("Фото удалено");
+      onNotify(t("Фото удалено", "Photo deleted"));
     } catch (err) {
       setPhotoError(getErrorMessage(err));
     }
@@ -263,11 +279,11 @@ export function CarSheet({
   async function handleStudioGenerate(file?: File) {
     if (file) {
       if (file.type && !ALLOWED_MIME.has(file.type)) {
-        setPhotoError("Поддерживаются только изображения JPEG, PNG или WebP");
+        setPhotoError(t("Поддерживаются только изображения JPEG, PNG или WebP", "Only JPEG, PNG or WebP images are supported"));
         return;
       }
       if (file.size > MAX_PHOTO_BYTES) {
-        setPhotoError("Размер фото не должен превышать 8 МБ");
+        setPhotoError(t("Размер фото не должен превышать 8 МБ", "Photos must be 8 MB or smaller"));
         return;
       }
     }
@@ -295,7 +311,7 @@ export function CarSheet({
       await applyStudioCover.mutateAsync({ previewId: studioPreview.previewId, studioLights: previewLights });
       setStudioPreview(null);
       setPreviewLights([]);
-      onNotify("Студийная обложка установлена");
+      onNotify(t("Студийная обложка установлена", "Studio cover applied"));
     } catch (err) {
       setPhotoError(getErrorMessage(err));
     }
@@ -312,7 +328,7 @@ export function CarSheet({
     try {
       await updateCar.mutateAsync({ studioLights: editingLights });
       setLightsEditorOpen(false);
-      onNotify("Подсветка фар сохранена");
+      onNotify(t("Подсветка фар сохранена", "Headlights saved"));
     } catch (err) {
       setPhotoError(getErrorMessage(err));
     }
@@ -334,7 +350,7 @@ export function CarSheet({
     setCoverError(null);
     try {
       await updateCar.mutateAsync({ coverCatalogId });
-      onNotify(coverCatalogId ? "Выбран кузов BMW" : "Включён автоматический подбор кузова");
+      onNotify(coverCatalogId ? t("Выбран кузов BMW", "BMW body selected") : t("Включён автоматический подбор кузова", "Automatic body selection enabled"));
     } catch (err) {
       setCoverError(getErrorMessage(err));
     }
@@ -350,17 +366,17 @@ export function CarSheet({
       open={open}
       formLayout
       focusOnOpen
-      title="Автомобиль"
+      title={t("Автомобиль", "Car")}
       onClose={onClose}
       bottomAction={
         <button type="button" className="sheet-primary-btn" onClick={onClose}>
-          Готово
+          {t("Готово", "Done")}
         </button>
       }
     >
       <button type="button" className="setup-invite" onClick={onOpenGuide}>
         <Icon name="layers" />
-        <span>Обновлённый интерфейс</span>
+        <span>{t("Обновлённый интерфейс", "Updated interface")}</span>
         <Icon name="next" size={16} />
       </button>
 
@@ -374,7 +390,7 @@ export function CarSheet({
           >
             <span className="car-cheat-entry-label">
               <Icon name="bookmark" size={17} />
-              <span>Шпаргалка по машине</span>
+              <span>{t("Шпаргалка по машине", "Car quick facts")}</span>
             </span>
             <span className="chevron"><ChevronRightIcon /></span>
           </button>
@@ -384,15 +400,15 @@ export function CarSheet({
       {/* Odometer section */}
       <div>
         <h3 className="form-group-label car-odometer-heading">
-          <span><Icon name="gauge" size={17} /> Пробег, км</span>
+          <span><Icon name="gauge" size={17} /> {t("Пробег, км", "Mileage, km")}</span>
           {car.odometerUpdatedAt ? (
-            <span>Последний замер {formatDateRu(car.odometerUpdatedAt, currentYear)}</span>
+            <span>{t("Последний замер", "Last reading")} {formatDateRu(car.odometerUpdatedAt, currentYear)}</span>
           ) : null}
         </h3>
         <div className="form-group">
           <form className="odo-inline-row" onSubmit={handleOdometerSubmit}>
             <label htmlFor="car-odo-input" className="sr-only">
-              Текущий пробег в километрах
+              {t("Текущий пробег в километрах", "Current mileage in kilometers")}
             </label>
             <input
               ref={odoInputRef}
@@ -416,20 +432,20 @@ export function CarSheet({
               className="odo-save-btn"
               disabled={readOnly || parsedOdo === null || odometerSaving}
             >
-              {odometerSaving ? "…" : "Обновить"}
+              {odometerSaving ? "…" : t("Обновить", "Update")}
             </button>
           </form>
 
           {(invalidOdometer || odometerError) && (
             <p className="car-field-error" role="alert" id="car-odo-error">
-              {odometerError ?? "Укажите целое число от 1 до 9 999 999 км."}
+              {odometerError ?? t("Укажите целое число от 1 до 9 999 999 км.", "Enter a whole number from 1 to 9,999,999 km.")}
             </p>
           )}
           {odometerQuery.isError && (
             <div className="sheet-error-box" role="alert">
-              Не удалось загрузить историю пробега.
+              {t("Не удалось загрузить историю пробега.", "Could not load mileage history.")}
               <button type="button" className="sheet-retry-btn" disabled={odometerQuery.isFetching}
-                onClick={() => void odometerQuery.refetch()}>Повторить</button>
+                onClick={() => void odometerQuery.refetch()}>{t("Повторить", "Retry")}</button>
             </div>
           )}
           {queue.operations.filter((operation) => operation.carId === carId &&
@@ -437,7 +453,7 @@ export function CarSheet({
             <p key={operation.seq} className="maintenance-note" role="status">
               {operation.payload.kind === "odometer"
                 ? `${formatOdometerKm(operation.payload.body.odometerKm)} · ${
-                  operation.state.status === "failed" ? "Не отправлено" : "Ждёт отправки"
+                  operation.state.status === "failed" ? t("Не отправлено", "Unsent") : t("Ждёт отправки", "Pending")
                 }`
                 : null}
             </p>
@@ -450,7 +466,7 @@ export function CarSheet({
               </span>
               <span className="odo-history-meta">
                 {formatDateRu(reading.recordedDate, currentYear)} ·{" "}
-                {{ expense: "Из расхода", service: "Из работы", manual: "Вручную" }[reading.source]}
+                {{ expense: t("Из расхода", "From expense"), service: t("Из работы", "From service"), manual: t("Вручную", "Manual") }[reading.source]}
               </span>
             </div>
           ))}
@@ -467,19 +483,19 @@ export function CarSheet({
       </div>
 
       {bmw && <div ref={coverSectionRef} className="car-cover-settings" tabIndex={-1} role="group" aria-labelledby="car-cover-label">
-        <h3 id="car-cover-label" className="form-group-label"><CarIcon size={18} /> Кузов</h3>
+        <h3 id="car-cover-label" className="form-group-label"><CarIcon size={18} /> {t("Кузов", "Body")}</h3>
         <div className="form-group">
           {carLocked ? (
-            <div className="form-cell"><span>Обложка</span><span>{car.bodyCode || "Автоподбор"}</span></div>
+            <div className="form-cell"><span>{t("Обложка", "Cover")}</span><span>{car.bodyCode || t("Автоподбор", "Auto-select")}</span></div>
           ) : covers.data ? (
             <div className="car-cover-select">
               <select
-                aria-label="Кузова BMW"
+                aria-label={t("Кузова BMW", "BMW body styles")}
                 value={currentBody?.id ?? ""}
                 onChange={(event) => void changeCover(event.target.value)}
                 disabled={updateCar.isPending}
               >
-                <option value="">Автоподбор</option>
+                <option value="">{t("Автоподбор", "Auto-select")}</option>
                 {bodies.map((body) => (
                   <option key={body.id} value={body.id}>{body.name} · {body.code}</option>
                 ))}
@@ -488,13 +504,13 @@ export function CarSheet({
             </div>
           ) : covers.isError ? (
             <div className="sheet-error-box" role="alert">
-              Не удалось загрузить кузова BMW.
+              {t("Не удалось загрузить кузова BMW.", "Could not load BMW body styles.")}
               <button type="button" className="sheet-retry-btn" disabled={covers.isFetching}
-                onClick={() => void covers.refetch()}>Повторить</button>
+                onClick={() => void covers.refetch()}>{t("Повторить", "Retry")}</button>
             </div>
-          ) : <p className="pwa-hint-cell" role="status">Загружаем кузова…</p>}
+          ) : <p className="pwa-hint-cell" role="status">{t("Загружаем кузова…", "Loading body styles…")}</p>}
           {car.coverSource === "custom" && (
-            <p className="passport-note">Обложка появится, когда вы уберёте своё фото.</p>
+            <p className="passport-note">{t("Обложка появится, когда вы уберёте своё фото.", "Remove your photo to see the cover.")}</p>
           )}
           {coverError && <div className="sheet-error-box" role="alert">{coverError}</div>}
         </div>
@@ -502,12 +518,12 @@ export function CarSheet({
 
       {/* Car photo section */}
       <div ref={photoSectionRef} className="car-photo-settings" tabIndex={-1} role="group" aria-labelledby="car-photo-label">
-        <h3 className="form-group-label" id="car-photo-label"><CameraIcon size={18} /> Фото на главном экране</h3>
+        <h3 className="form-group-label" id="car-photo-label"><CameraIcon size={18} /> {t("Фото на главном экране", "Home screen photo")}</h3>
         <div className="form-group">
           {photoSrc && (unavailablePhoto === photoSrc ? (
             <p className="pwa-hint-cell" role="status">
-              Предпросмотр недоступен. Можно скачать оригинал.{" "}
-              <button type="button" className="sheet-retry-btn" onClick={() => setUnavailablePhoto(null)}>Повторить</button>
+              {t("Предпросмотр недоступен. Можно скачать оригинал.", "Preview unavailable. Download the original instead.")}{" "}
+              <button type="button" className="sheet-retry-btn" onClick={() => setUnavailablePhoto(null)}>{t("Повторить", "Retry")}</button>
             </p>
           ) : (
             <div className="car-photo-preview">
@@ -525,10 +541,10 @@ export function CarSheet({
               <CameraIcon size={15} />
               <span>
                 {uploadPhoto.isPending
-                  ? "Загружаем…"
+                  ? t("Загружаем…", "Loading…")
                   : car.photoUrl
-                    ? "Заменить фото"
-                    : "Выбрать фото"}
+                    ? t("Заменить фото", "Replace photo")
+                    : t("Выбрать фото", "Choose photo")}
               </span>
               <input
                 type="file"
@@ -548,13 +564,13 @@ export function CarSheet({
                   onClick={() => void handleStudioGenerate()}
                 >
                   <span>
-                    {generateStudioPreview.isPending ? "Обрабатываем в ChatGPT…" : "В студийный стиль (ИИ)"}
+                    {generateStudioPreview.isPending ? t("Обрабатываем в ChatGPT…", "Processing in ChatGPT…") : t("В студийный стиль (ИИ)", "Apply studio style (AI)")}
                   </span>
                 </button>
               ) : (
                 <label className="upload-label-btn btn-control">
                   <span>
-                    {generateStudioPreview.isPending ? "Обрабатываем в ChatGPT…" : "Студийное фото (ИИ)"}
+                    {generateStudioPreview.isPending ? t("Обрабатываем в ChatGPT…", "Processing in ChatGPT…") : t("Студийное фото (ИИ)", "Studio photo (AI)")}
                   </span>
                   <input
                     type="file"
@@ -570,7 +586,7 @@ export function CarSheet({
             {car.photoUrl && (
               <a href={api.carPhotoDownloadUrl} className="upload-label-btn btn-control" download>
                 <DownloadIcon size={15} />
-                Скачать оригинал
+                {t("Скачать оригинал", "Download original")}
               </a>
             )}
             {car.photoUrl ? (
@@ -580,7 +596,7 @@ export function CarSheet({
                 disabled={carLocked || photoBusy}
                 onClick={() => void handleDeletePhoto()}
               >
-                {bmw && car.coverSource === "custom" ? "Вернуть обложку каталога" : "Удалить"}
+                {bmw && car.coverSource === "custom" ? t("Вернуть обложку каталога", "Restore catalog cover") : t("Удалить", "Delete")}
               </button>
             ) : null}
           </div>
@@ -590,7 +606,7 @@ export function CarSheet({
               <StudioLightsEditor
                 key={studioPreview.previewId}
                 src={studioPreview.previewDataUrl}
-                alt="Предпросмотр студийной обложки"
+                alt={t("Предпросмотр студийной обложки", "Studio cover preview")}
                 lights={previewLights}
                 onChange={setPreviewLights}
               />
@@ -601,7 +617,7 @@ export function CarSheet({
                   disabled={applyStudioCover.isPending}
                   onClick={() => void handleApplyStudioPreview()}
                 >
-                  {applyStudioCover.isPending ? "Сохраняем…" : "Установить обложку"}
+                  {applyStudioCover.isPending ? t("Сохраняем…", "Saving…") : t("Установить обложку", "Apply cover")}
                 </button>
                 <button
                   type="button"
@@ -612,7 +628,7 @@ export function CarSheet({
                     setPreviewLights([]);
                   }}
                 >
-                  Отмена
+                  {t("Отмена", "Cancel")}
                 </button>
               </div>
             </div>
@@ -626,7 +642,7 @@ export function CarSheet({
                 disabled={carLocked || photoBusy}
                 onClick={openLightsEditor}
               >
-                Настроить фары
+                {t("Настроить фары", "Adjust headlights")}
               </button>
               {lightsEditorOpen && (
                 <div className="studio-lights-panel">
@@ -644,7 +660,7 @@ export function CarSheet({
                       disabled={carLocked || photoBusy}
                       onClick={() => void handleSaveLights()}
                     >
-                      {updateCar.isPending ? "Сохраняем…" : "Сохранить"}
+                      {updateCar.isPending ? t("Сохраняем…", "Saving…") : t("Сохранить", "Save")}
                     </button>
                     <button
                       type="button"
@@ -652,7 +668,7 @@ export function CarSheet({
                       disabled={updateCar.isPending}
                       onClick={() => setLightsEditorOpen(false)}
                     >
-                      Отмена
+                      {t("Отмена", "Cancel")}
                     </button>
                   </div>
                 </div>
@@ -664,15 +680,15 @@ export function CarSheet({
           {car.photoUrl ? (
             <>
               <div className="form-cell">
-                <label>Стиль</label>
-                <div className="mini-seg" role="group" aria-label="Стиль карточки">
+                <label>{t("Стиль", "Style")}</label>
+                <div className="mini-seg" role="group" aria-label={t("Стиль карточки", "Card style")}>
                   <button
                     type="button"
                     disabled={carLocked || photoBusy}
                     aria-pressed={car.photoStyle === "cover"}
                     onClick={() => void changePhotoLayout({ photoStyle: "cover" })}
                   >
-                    Обложка
+                    {t("Обложка", "Cover")}
                   </button>
                   <button
                     type="button"
@@ -680,14 +696,14 @@ export function CarSheet({
                     aria-pressed={car.photoStyle === "studio"}
                     onClick={() => void changePhotoLayout({ photoStyle: "studio" })}
                   >
-                    Студия
+                    {t("Студия", "Studio")}
                   </button>
                 </div>
               </div>
 
               <div className="form-cell">
-                <label>Кадрирование</label>
-                <div className="mini-seg" role="group" aria-label="Фокус фото">
+                <label>{t("Кадрирование", "Crop")}</label>
+                <div className="mini-seg" role="group" aria-label={t("Фокус фото", "Photo focus")}>
                   {FOCAL_PRESETS.map((preset) => {
                     const isClosest =
                       Math.abs(car.photoFocalY - preset.value) <=
@@ -716,10 +732,10 @@ export function CarSheet({
       {/* Car profile section */}
       <form className="car-profile" onSubmit={handleProfileSubmit} onChange={() => setProfileError(null)}>
         <div>
-          <h3 className="form-group-label"><CarIcon size={18} /> Профиль машины</h3>
+          <h3 className="form-group-label"><CarIcon size={18} /> {t("Профиль машины", "Car profile")}</h3>
           <div className="form-group">
             <div className="form-cell">
-              <label htmlFor="car-name">Модель</label>
+              <label htmlFor="car-name">{t("Модель", "Model")}</label>
               <input
                 id="car-name"
                 aria-invalid={!name.trim() || undefined}
@@ -732,9 +748,9 @@ export function CarSheet({
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
-            {!name.trim() && <p id="car-name-error" className="car-field-error" role="alert">Укажите название машины.</p>}
+            {!name.trim() && <p id="car-name-error" className="car-field-error" role="alert">{t("Укажите название машины.", "Enter a car name.")}</p>}
             <div className="form-cell">
-              <label htmlFor="car-spec">Версия</label>
+              <label htmlFor="car-spec">{t("Версия", "Version")}</label>
               <input
                 id="car-spec"
                 disabled={carLocked || savingProfile}
@@ -746,13 +762,13 @@ export function CarSheet({
               />
             </div>
             <div className="form-cell">
-              <label htmlFor="car-plate">Госномер</label>
+              <label htmlFor="car-plate">{t("Госномер", "License plate")}</label>
               <input
                 id="car-plate"
                 disabled={carLocked || savingProfile}
                 type="text"
                 maxLength={24}
-                placeholder="А 418 МР 777"
+                placeholder={t("А 418 МР 777", "A 418 MP 777")}
                 value={plate}
                 onChange={(e) => setPlate(e.target.value)}
               />
@@ -767,23 +783,23 @@ export function CarSheet({
             className="sheet-primary-btn"
             disabled={carLocked || savingProfile || !name.trim() || updateCar.isPending}
           >
-            {updateCar.isPending ? "Сохраняем…" : "Сохранить данные машины"}
+            {updateCar.isPending ? t("Сохраняем…", "Saving…") : t("Сохранить данные машины", "Save car details")}
           </button>
         ) : null}
       </form>
 
       {/* Subtle theme toggle */}
       <div>
-        <h3 className="form-group-label"><Icon name="sun" size={17} /> Оформление</h3>
+        <h3 className="form-group-label"><Icon name="sun" size={17} /> {t("Оформление", "Appearance")}</h3>
         <div className="form-group">
           <div className="form-cell">
-            <label>Тема</label>
-            <div className="mini-seg" role="group" aria-label="Тема оформления">
+            <label>{t("Тема", "Theme")}</label>
+            <div className="mini-seg" role="group" aria-label={t("Тема оформления", "Theme")}>
               {(
                 [
-                  ["system", "Авто"],
-                  ["light", "Светлая"],
-                  ["dark", "Тёмная"],
+                  ["system", t("Авто", "Auto")],
+                  ["light", t("Светлая", "Light")],
+                  ["dark", t("Тёмная", "Dark")],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -803,7 +819,7 @@ export function CarSheet({
       {/* PWA Install helper (shown only in installable browser / iOS Safari) */}
       {installState.kind === "prompt" || installState.kind === "ios-manual" ? (
         <div>
-          <h3 className="form-group-label">Приложение</h3>
+          <h3 className="form-group-label">{t("Приложение", "App")}</h3>
           <div className="form-group">
             {installState.kind === "prompt" ? (
               <button
@@ -812,19 +828,19 @@ export function CarSheet({
                 onClick={() => {
                   void installState.promptInstall?.().then((accepted) => {
                     if (accepted) {
-                      onNotify("Чек-ин установлен на экран «Домой»");
+                      onNotify(t("Чек-ин установлен на экран «Домой»", "Check-in is on your home screen"));
                     }
                   });
                 }}
               >
-                <span>Установить на экран «Домой»</span>
+                <span>{t("Установить на экран «Домой»", "Add to home screen")}</span>
                 <span className="chevron">
                   <ChevronRightIcon />
                 </span>
               </button>
             ) : (
               <div className="pwa-hint-cell">
-                В Safari нажмите «Поделиться» → «На экран „Домой“»
+                {t("В Safari нажмите «Поделиться» → «На экран „Домой“»", "In Safari tap Share → Add to Home Screen")}
               </div>
             )}
           </div>
@@ -832,7 +848,7 @@ export function CarSheet({
       ) : null}
 
       <div className="car-data">
-        <h3 className="form-group-label">Данные машины</h3>
+        <h3 className="form-group-label">{t("Данные машины", "Car details")}</h3>
         <div className="form-group">
           <a
             href={api.exportExpensesCsvUrl()}
@@ -841,7 +857,7 @@ export function CarSheet({
           >
             <span>
               <DownloadIcon size={15} />
-              <span>Скачать расходы таблицей</span>
+              <span>{t("Скачать расходы таблицей", "Download expense spreadsheet")}</span>
             </span>
             <span className="chevron">
               <ChevronRightIcon />
@@ -854,25 +870,29 @@ export function CarSheet({
             aria-controls={advancedDataId}
             onClick={() => setAdvancedDataOpen(!advancedDataOpen)}
           >
-            <span>Для продвинутых</span>
+            <span>{t("Для продвинутых", "Advanced")}</span>
             <span className="chevron" aria-hidden="true">
               <ChevronRightIcon />
             </span>
           </button>
           {advancedDataOpen && (
             <div id={advancedDataId}>
+              <button type="button" className="pwa-install-row btn-control" onClick={exportExcel} disabled={excelBusy}>
+                <span><DownloadIcon size={15} /><span>{excelBusy ? t("Готовим Excel…", "Preparing Excel…") : t("Скачать расходы в Excel", "Download expenses as Excel")}</span></span>
+              </button>
+              {excelError && <p className="car-field-error" role="alert">{excelError}</p>}
               <button type="button" className="pwa-install-row btn-control" onClick={onImportCsv}
                 disabled={carLocked || !!car.archivedAt}>
                 <span>
                   <UploadIcon size={15} />
-                  <span>Загрузить расходы из таблицы</span>
+                  <span>{t("Загрузить расходы из таблицы", "Upload expense spreadsheet")}</span>
                 </span>
                 <span className="chevron"><ChevronRightIcon /></span>
               </button>
             </div>
           )}
         </div>
-        <p className="sheet-section-note">В блоке «Для продвинутых» можно перенести архив из другого приложения или своей таблицы.</p>
+        <p className="sheet-section-note">{t("В блоке «Для продвинутых» можно перенести архив из другого приложения или своей таблицы.", "Use Advanced to import an archive from another app or spreadsheet.")}</p>
       </div>
     </DraggableSheet>
   );

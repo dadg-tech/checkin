@@ -39,6 +39,10 @@ func (s *Service) CheckSession(ctx context.Context) error {
 	if id == 0 {
 		return nil
 	}
+	fingerprint := s.Sessions.GetString(ctx, "auth.local")
+	if s.LocalEnabled() != (fingerprint != "") || (fingerprint != "" && fingerprint != s.localFingerprint()) {
+		return s.Sessions.Destroy(ctx)
+	}
 	epoch, admin, err := s.sessionAccount(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && epoch != s.Sessions.GetInt64(ctx, "auth.epoch")) {
 		return s.Sessions.Destroy(ctx)

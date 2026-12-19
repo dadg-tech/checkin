@@ -1,0 +1,35 @@
+name: Release recovery
+
+on:
+  pull_request:
+    paths: ["server/**", ".github/workflows/recovery.yml"]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: dadg-tech/checkin
+          ref: d8ac714419429ac0638c10fadc404f2148900163 # v0.1.0
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Build released server
+        working-directory: baseline/server
+        run: go build -o "$RUNNER_TEMP/checkin-baseline" ./cmd/server
+      - name: Upgrade live data and recover an encrypted backup
+        working-directory: server
+        run: CHECKIN_BASELINE_BIN="$RUNNER_TEMP/checkin-baseline" go test -count=1 -run '^TestReleaseRecovery$' -v ./cmd/server

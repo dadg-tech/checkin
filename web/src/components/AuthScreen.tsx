@@ -1,3 +1,6 @@
+import { t } from "../lib/i18n.ts";
+import { LanguageSwitch } from "./LanguageSwitch.tsx";
+import { LocalLogin } from "./LocalLogin.tsx";
 import { useAppInfo } from "../lib/app-info.ts";
 import garageCover from "../assets/garage.webp";
 import type { SessionResponse } from "@shared/types";
@@ -51,15 +54,15 @@ export function AuthScreen({
       <div className="auth-card auth-garage">
         <div className="auth-cover">
           <img src={garageCover} alt="" />
-          <div className="auth-wordmark"><BrandMark />Чек-ин</div>
+          <div className="auth-wordmark"><BrandMark />{t("Чек-ин", "Check-in")}</div>
         </div>
         <div className="auth-body">
           <div className="auth-brand">
-            <h1 className="auth-title">Личный гараж</h1>
+            <h1 className="auth-title">{t("Личный гараж", "My garage")}</h1>
             <p className="auth-subtitle" role="status">
               {isMiniAppLoggingIn
-                ? "Проверяем данные Telegram…"
-                : "Добавляй чеки и смотри, сколько уходит на машину каждый месяц."}
+                ? t("Проверяем данные Telegram…", "Checking Telegram data…")
+                : t("Добавляй чеки и смотри, сколько уходит на машину каждый месяц.", "Add receipts and track how much you spend on your car each month.")}
             </p>
           </div>
 
@@ -67,27 +70,28 @@ export function AuthScreen({
             <AccessRequiredNotice canSubscribe={canSubscribe} onCheck={canUseOidc ? handleTelegramOidcLogin : undefined} />
           ) : closedBeta ? (
             <div className="auth-notice" role="alert">
-              <strong>Закрытая бета</strong>
-              Для доступа откройте ссылку-приглашение в Telegram.
+              <strong>{t("Закрытая бета", "Closed beta")}</strong>
+              {t("Для доступа откройте ссылку-приглашение в Telegram.", "Open your Telegram invitation to get access.")}
             </div>
           ) : error ? (
             <div className="auth-error" role="alert">
               {getErrorMessage(error)}
             </div>
-          ) : !isMiniApp && !canUseOidc && !authModes.devBypass ? (
-            <div className="auth-notice" role="status">Способ входа ещё не настроен на сервере.</div>
+          ) : !isMiniApp && !canUseOidc && !authModes.devBypass && !authModes.localKey ? (
+            <div className="auth-notice" role="status">{t("Способ входа ещё не настроен на сервере.", "Sign-in is not configured on this server.")}</div>
           ) : null}
 
           {isMiniApp && !closedBeta && !authModes.telegramMiniApp ? (
             <div className="auth-notice" role="status">
-              Вход через Telegram Mini App сейчас недоступен.
+              {t("Вход через Telegram Mini App сейчас недоступен.", "Telegram Mini App sign-in is unavailable.")}
             </div>
           ) : isMiniApp && !closedBeta && !hasMiniAppInitData ? (
             <div className="auth-notice" role="status">
-              Не удалось получить данные запуска Telegram. Закройте и откройте приложение из Telegram снова.
+              {t("Не удалось получить данные запуска Telegram. Закройте и откройте приложение из Telegram снова.", "Could not read launch data. Reopen the app from Telegram.")}
             </div>
           ) : null}
 
+          {authModes.localKey && <LocalLogin />}
           {canUseMiniApp || showOidcLogin || authModes.devBypass ? (
             <div className="auth-actions">
               {canUseMiniApp ? (
@@ -99,14 +103,14 @@ export function AuthScreen({
                   aria-busy={isMiniAppLoggingIn}
                 >
                   <TelegramIcon />
-                  {isMiniAppLoggingIn ? "Входим через Telegram…" : accessRequired ? "Проверить доступ" : "Войти через Telegram"}
+                  {isMiniAppLoggingIn ? t("Входим через Telegram…", "Signing in with Telegram…") : accessRequired ? t("Проверить доступ", "Check access") : t("Войти через Telegram", "Sign in with Telegram")}
                 </button>
               ) : null}
 
               {showOidcLogin && (
                 <button type="button" className="auth-primary-btn" onClick={handleTelegramOidcLogin} disabled={isDevLoggingIn}>
                   <TelegramIcon />
-                  Войти через Telegram
+                  {t("Войти через Telegram", "Sign in with Telegram")}
                 </button>
               )}
 
@@ -119,13 +123,14 @@ export function AuthScreen({
                   onClick={onDevLogin}
                   disabled={isDevLoggingIn || isMiniAppLoggingIn}
                 >
-                  {isDevLoggingIn ? "Входим…" : "Локальный вход (dev)"}
+                  {isDevLoggingIn ? t("Входим…", "Signing in…") : t("Локальный вход (dev)", "Local sign-in (dev)")}
                 </button>
               ) : null}
             </div>
           ) : null}
-          {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>Канал Чек-ин</TelegramLink>}
+          {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>{t("Канал Чек-ин", "Check-in channel")}</TelegramLink>}
           <SupportLink source="login" />
+          <LanguageSwitch className="support-link" />
         </div>
       </div>
     </main>

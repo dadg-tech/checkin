@@ -1,3 +1,4 @@
+import { t } from "../lib/i18n.ts";
 import {
   cloneElement,
   createContext,
@@ -134,12 +135,12 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right"): ReactNod
   let glyph: "close" | "previous" | "check" | null = null;
   let primary = false;
   if (side === "left") {
-    if (label === "Закрыть" || label === "Отмена") {
+    if (label === t("Закрыть", "Close") || label === t("Отмена", "Cancel")) {
       glyph = "close";
-    } else if (label === "Назад") {
+    } else if (label === t("Назад", "Back")) {
       glyph = "previous";
     }
-  } else if (side === "right" && (label === "Сохранить" || label === "Готово")) {
+  } else if (side === "right" && (label === t("Сохранить", "Save") || label === t("Готово", "Done"))) {
     glyph = "check";
     primary = true;
   }

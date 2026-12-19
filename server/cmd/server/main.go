@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -232,7 +233,11 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		}
 	}
 	db.SetOwnerTelegramID(config.OwnerTelegramID)
-	db.SetWhitelistTelegramIDs(club.whitelist)
+	if config.LocalLoginKey != "" {
+		db.SetWhitelistTelegramIDs([]int64{auth.LocalAccountID})
+	} else {
+		db.SetWhitelistTelegramIDs(club.whitelist)
+	}
 	for _, id := range club.whitelist {
 		if _, err := db.EnsureUserWithDefaultCar(ctx, id, ""); err != nil {
 			return fmt.Errorf("ensure whitelist user: %w", err)
@@ -618,6 +623,15 @@ func authConfig(getenv func(string) string) (auth.Config, error) {
 		if err != nil || config.OwnerTelegramID <= 0 {
 			return auth.Config{}, errors.New("OWNER_TELEGRAM_ID must be a positive integer")
 		}
+	}
+	if key := getenv("LOCAL_LOGIN_KEY"); key != "" {
+		if raw, err := hex.DecodeString(key); err != nil || len(raw) != 32 {
+			return auth.Config{}, errors.New("LOCAL_LOGIN_KEY must be 64 hex characters generated from 32 random bytes")
+		}
+		if config.DevBypass || !config.CookieSecure || config.OwnerTelegramID != 0 || config.BotToken != "" || config.ClientID != "" || config.ClientSecret != "" || config.RedirectURL != "" || strings.TrimSpace(getenv("WHITELIST_TELEGRAM_IDS")) != "" {
+			return auth.Config{}, errors.New("LOCAL_LOGIN_KEY requires secure cookies, disabled dev bypass and no Telegram login, owner or whitelist settings")
+		}
+		config.LocalLoginKey = key
 	}
 	return config, nil
 }

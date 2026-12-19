@@ -2,7 +2,7 @@ import { unzipSync } from "fflate";
 import { parseBankTable } from "./bank-table.ts";
 import type { BankStatement } from "./bank-types.ts";
 
-const badFile = "Не удалось открыть файл Excel. Скачайте исходную историю операций из банка без изменений.";
+const badFile = "Не удалось открыть файл Excel. Проверьте формат таблицы.";
 const oversized = "Слишком большая таблица Excel. Выберите период покороче.";
 
 function workbook(data: Uint8Array) {
@@ -73,25 +73,30 @@ function* sheetRows(sheet: Document, shared: string[]): Generator<string[]> {
   }
 }
 
-export async function parseBankXlsx(data: Uint8Array): Promise<BankStatement> {
+export function* spreadsheetTables(data: Uint8Array): Generator<string[][]> {
   const files = workbook(data);
   const sheets = Object.keys(files).filter((path) => path.startsWith("xl/worksheets/"));
   if (!sheets.length) throw new Error(badFile);
   if (files["xl/workbook.xml"]) {
     const props = xml(files["xl/workbook.xml"]).getElementsByTagNameNS("*", "workbookPr")[0];
     if (/^(?:true|1)$/.test(props?.getAttribute("date1904") ?? "")) {
-      throw new Error("В этой таблице нестандартный формат дат. Скачайте выписку из банка заново другим способом.");
+      throw new Error("В этой таблице нестандартный формат дат. Используйте систему дат 1900 года.");
     }
   }
   const strings = files["xl/sharedStrings.xml"];
   const shared = strings
     ? Array.from(xml(strings).getElementsByTagNameNS("*", "si"), (item) => item.textContent?.trim() ?? "")
     : [];
-  let statement: BankStatement | undefined;
   for (const path of sheets) {
     const data = files[path];
     if (!data) continue;
-    const table = Array.from(sheetRows(xml(data), shared));
+    yield Array.from(sheetRows(xml(data), shared));
+  }
+}
+
+export async function parseBankXlsx(data: Uint8Array): Promise<BankStatement> {
+  let statement: BankStatement | undefined;
+  for (const table of spreadsheetTables(data)) {
     if (!table.some((row) => row.some((cell) =>
       /дата\s+(?:и\s+время\s+)?(?:операции|совершения операции|транзакции)/i.test(cell)))) continue;
     if (statement) throw new Error("В книге несколько выписок. Загрузите историю одного счёта.");

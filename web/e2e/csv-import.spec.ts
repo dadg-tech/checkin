@@ -4,12 +4,16 @@ import { expect, getActiveCar, test } from "./garage.ts";
 
 const fixture = (name: string) => `../server/internal/httpapi/testdata/csv/${name}.csv`;
 
-async function openImport(page: Page) {
+async function openAdvanced(page: Page) {
   const settings = page.viewportSize()!.width > 768
     ? page.locator(".sidebar-car-btn")
     : page.getByRole("button", { name: "Настройки гаража" });
   await settings.click();
   await page.getByRole("button", { name: "Для продвинутых" }).click();
+}
+
+async function openImport(page: Page) {
+  await openAdvanced(page);
   await page.getByRole("button", { name: "Загрузить расходы из таблицы" }).click();
   await expect(page.getByRole("dialog", { name: "Загрузка из таблицы" })).toBeVisible();
   return page.getByRole("dialog");
@@ -90,7 +94,7 @@ test("неизвестные заголовки, валюта и совпаде�
   const { path, dialog } = await setup(page, 908711);
   const load = (name: string) => dialog.getByLabel("Таблица с расходами").setInputFiles(fixture(name));
   await dialog.getByText("Для продвинутых: все колонки и формат таблицы").click();
-  await expect(dialog.getByText(/В Excel сохраните таблицу в формате «CSV UTF-8»/)).toBeVisible();
+  await expect(dialog.getByText(/один лист без формул/)).toBeVisible();
   await dialog.getByLabel("Таблица с расходами").setInputFiles({
     name: "legacy.csv",
     mimeType: "text/csv",
@@ -140,4 +144,24 @@ test("устаревший просмотр не сохраняет измене
   await dialog.getByRole("button", { name: "Проверить заново" }).click();
   await expect(dialog.getByRole("button", { name: "Добавить 2 записи" })).toBeEnabled();
   expect(await (await page.request.get(path + "/summary?month=2026-03")).json()).toMatchObject({ entryCount: 1 });
+});
+
+test("расходы Excel проходят предпросмотр и проверку дублей", async ({ page }) => {
+  const { dialog } = await setup(page, 908775);
+  await dialog.getByLabel("Таблица с расходами").setInputFiles("../server/internal/httpapi/checkin-expenses-example.csv");
+  await dialog.getByRole("button", { name: "Добавить 3 записи" }).click();
+  await expect(dialog.getByText("Расходы добавлены")).toBeVisible();
+  await dialog.getByRole("button", { name: "Открыть операции" }).click();
+  await openAdvanced(page);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Скачать расходы в Excel" }).click();
+  const book = await download;
+  expect(book.suggestedFilename()).toBe("checkin-expenses.xlsx");
+  await page.getByRole("button", { name: "Загрузить расходы из таблицы" }).click();
+  await dialog.getByLabel("Таблица с расходами").setInputFiles({
+    name: book.suggestedFilename(), mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    buffer: await readFile(await book.path()),
+  });
+  await expect(dialog.getByText("В файле нет новых расходов.")).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Итоги проверки" }).getByText("Точные дубли").locator("..")).toContainText("3");
 });
