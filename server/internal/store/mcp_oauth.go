@@ -101,8 +101,8 @@ func (s *Store) RotateMCPToken(ctx context.Context, previous []byte, next MCPCre
 	defer tx.Rollback()
 	var id int64
 	var rotation MCPRotation
-	err = tx.QueryRowContext(ctx, `UPDATE mcp_tokens SET digest=?, refresh_digest=?, access_expires_at=min(expires_at,?)
-		WHERE refresh_digest=? AND oauth_client=? AND expires_at>? RETURNING id,scopes,access_expires_at-?`,
+	err = tx.QueryRowContext(ctx, `UPDATE mcp_tokens SET digest=?1, refresh_digest=?2, access_expires_at=CASE WHEN expires_at < ?3 THEN expires_at ELSE ?3 END
+		WHERE refresh_digest=?4 AND oauth_client=?5 AND expires_at>?6 RETURNING id,scopes,access_expires_at-CAST(?7 AS BIGINT)`,
 		next.Access, next.Refresh, now.Add(MCPAccessLifetime).Unix(), previous, next.Client, now.Unix(), now.Unix()).Scan(&id, &rotation.Scopes, &rotation.ExpiresIn)
 	if errors.Is(err, sql.ErrNoRows) {
 		if _, err = tx.ExecContext(ctx, `DELETE FROM mcp_tokens WHERE oauth_client=? AND id=(SELECT token_id FROM mcp_used_refresh WHERE digest=?)`, next.Client, previous); err != nil {

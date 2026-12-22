@@ -41,13 +41,21 @@ type Trip struct {
 // Crossing an expense ID boundary distinguishes two trips on the same day.
 // The AUTOINCREMENT sequence survives deletions and is read in the very same
 // transaction as the start/finish, covering all writers including the bot.
-const expenseSequence = `(SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'expenses')`
+func expenseSequence(pg bool) string {
+	if pg {
+		return `COALESCE(pg_sequence_last_value(pg_get_serial_sequence('expenses', 'id')::regclass), 0)`
+	}
+	return `(SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'expenses')`
+}
 
-const tripSelect = `
+func tripSelect(pg bool) string {
+	return `
 	SELECT t.id, t.name, t.budget_kopecks, t.started_at, t.finished_at,
 		t.start_odometer_km, t.end_odometer_km, COALESCE(t.end_odometer_km, c.odometer_km),
-		t.start_expense_seq, COALESCE(t.end_expense_seq, ` + expenseSequence + `)` + authorByID + `t.created_by_user_id)
+		t.start_expense_seq, COALESCE(t.end_expense_seq, ` + expenseSequence(pg) + `)` + authorByID + `t.created_by_user_id)
 	FROM trips t JOIN cars c ON c.id = t.car_id WHERE t.car_id = ?`
+
+}
 
 func tripTime(km int64, offsetMinutes *int) (time.Time, error) {
 	now := time.Now()
@@ -88,22 +96,29 @@ func (trip *Trip) expenseDates(startedAt string, finishedAt *string, now time.Ti
 	}, nil
 }
 
-func (s *CarStore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row scanner, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
-	var trip Trip
-	var author sql.NullString
-	var startedAt string
-	var finishedAt *string
-	var km, after, through int64
-	if err := row.Scan(&trip.ID, &trip.Name, &trip.BudgetKopecks, &startedAt, &finishedAt,
-		&trip.StartOdometerKm, &trip.EndOdometerKm, &km, &after, &through, &author); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return Trip{}, nil, ErrNotFound
-		}
-		return Trip{}, nil, err
+type tripRow struct {
+	trip               Trip
+	author             sql.NullString
+	startedAt          string
+	finishedAt         *string
+	km, after, through int64
+}
+
+func scanTrip(row scanner) (tripRow, error) {
+	var r tripRow
+	err := row.Scan(&r.trip.ID, &r.trip.Name, &r.trip.BudgetKopecks, &r.startedAt, &r.finishedAt,
+		&r.trip.StartOdometerKm, &r.trip.EndOdometerKm, &r.km, &r.after, &r.through, &r.author)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrNotFound
 	}
-	trip.CreatedBy = decodeAuthor(author)
-	trip.DistanceKm = max(0, km-trip.StartOdometerKm)
-	dates, err := trip.expenseDates(startedAt, finishedAt, now)
+	return r, err
+}
+
+func (s *CarStore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
+	trip := row.trip
+	trip.CreatedBy = decodeAuthor(row.author)
+	trip.DistanceKm = max(0, row.km-trip.StartOdometerKm)
+	dates, err := trip.expenseDates(row.startedAt, row.finishedAt, now)
 	if err != nil {
 		return Trip{}, nil, err
 	}
@@ -116,7 +131,7 @@ func (s *CarStore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row scanner,
 				AND p.id > ? AND p.id <= ? AND p.entry_date BETWEEN ? AND ?
 			))
 		)
-		ORDER BY `+order, s.scope.CarID, after, through, dates.first, dates.last, after, through, dates.first, dates.last)
+		ORDER BY `+order, s.scope.CarID, row.after, row.through, dates.first, dates.last, row.after, row.through, dates.first, dates.last)
 	return trip, rows, err
 }
 
@@ -126,8 +141,11 @@ func (s *CarStore) TripExpenses(ctx context.Context, id int64) ([]domain.Expense
 		return nil, err
 	}
 	defer tx.Rollback()
-	row := tx.QueryRowContext(ctx, tripSelect+" AND t.id = ?", s.scope.CarID, id)
-	_, rows, err := s.tripExpenseRows(ctx, tx, row, time.Now(), expenseSelectColumns, "e.entry_date DESC, e.id DESC")
+	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
+	if err != nil {
+		return nil, err
+	}
+	_, rows, err := s.tripExpenseRows(ctx, tx, row, time.Now(), expenseSelectCols(s.isPG()), "e.entry_date DESC, e.id DESC")
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +153,7 @@ func (s *CarStore) TripExpenses(ctx context.Context, id int64) ([]domain.Expense
 	return scanExpenseList(rows)
 }
 
-func (s *CarStore) readTrip(ctx context.Context, tx *sql.Tx, row scanner, now time.Time) (Trip, error) {
+func (s *CarStore) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time) (Trip, error) {
 	// Recompute after journal edits. ID order favors the (car_id, id) index
 	// so trips on the same day read disjoint ranges of expenses.
 	trip, rows, err := s.tripExpenseRows(ctx, tx, row, now, "category, amount_kopecks, liters_ml, 0 AS future, refund_of_expense_id IS NOT NULL", "e.id")
@@ -160,29 +178,31 @@ func (s *CarStore) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	query := tripSelect
+	query := tripSelect(s.isPG())
 	if activeOnly {
 		query += " AND t.finished_at IS NULL"
 	}
-	rows, err := tx.QueryContext(ctx, query+" ORDER BY t.id DESC", s.scope.CarID)
+	rows, err := queryItems(ctx, tx, scanTrip, query+" ORDER BY t.id DESC", s.scope.CarID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	now := time.Now()
 	items := make([]Trip, 0)
-	for rows.Next() {
-		trip, err := s.readTrip(ctx, tx, rows, now)
+	for _, row := range rows {
+		trip, err := s.readTrip(ctx, tx, row, now)
 		if err != nil {
 			return nil, err
 		}
 		items = append(items, trip)
 	}
-	return items, rows.Err()
+	return items, nil
 }
 
 func (s *CarStore) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
-	row := tx.QueryRowContext(ctx, tripSelect+" AND t.id = ?", s.scope.CarID, id)
+	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
+	if err != nil {
+		return Trip{}, err
+	}
 	trip, err := s.readTrip(ctx, tx, row, now)
 	if err != nil {
 		return Trip{}, err
@@ -240,7 +260,7 @@ func (s *CarStore) StartTrip(ctx context.Context, input StartTripInput, key stri
 	var id int64
 	var matches bool
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, name = ? AND start_odometer_km = ? AND budget_kopecks IS ? AND created_by_user_id IS ?
+		SELECT id, name = ? AND start_odometer_km = ? AND budget_kopecks IS NOT DISTINCT FROM ? AND created_by_user_id IS NOT DISTINCT FROM ?
 		FROM trips WHERE car_id = ? AND request_key = ?`,
 		input.Name, input.OdometerKm, input.BudgetKopecks, actorArg(ctx), s.scope.CarID, key).Scan(&id, &matches)
 	if err == nil {
@@ -259,7 +279,7 @@ func (s *CarStore) StartTrip(ctx context.Context, input StartTripInput, key stri
 
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO trips (car_id, name, budget_kopecks, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
-		VALUES (?, ?, ?, ?, ?, `+expenseSequence+`, ?, ?)
+		VALUES (?, ?, ?, ?, ?, `+expenseSequence(s.isPG())+`, ?, ?)
 		ON CONFLICT (car_id) WHERE finished_at IS NULL DO NOTHING RETURNING id`,
 		s.scope.CarID, input.Name, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), key).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -315,7 +335,7 @@ func (s *CarStore) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *
 		return Trip{}, err
 	}
 	_, err = tx.ExecContext(ctx, `
-		UPDATE trips SET finished_at = ?, end_odometer_km = ?, end_expense_seq = `+expenseSequence+`
+		UPDATE trips SET finished_at = ?, end_odometer_km = ?, end_expense_seq = `+expenseSequence(s.isPG())+`
 		WHERE car_id = ? AND id = ?`, now.Format(time.RFC3339Nano), km, s.scope.CarID, id)
 	if err != nil {
 		return Trip{}, err

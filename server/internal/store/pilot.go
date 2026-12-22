@@ -39,11 +39,11 @@ func (s PilotStore) activeOffers(r pilot.Request) []pilot.Offer {
 	})
 }
 
-func loadPilot(ctx context.Context, tx *sql.Tx, id int64) (pilot.Request, error) {
+func loadPilot(ctx context.Context, tx *sql.Tx, pg bool, id int64) (pilot.Request, error) {
 	r := pilot.Request{ID: id, Offers: []pilot.Offer{}, Options: []pilot.Option{}}
 	var draft, booking, report, revision, agreement, declined []byte
 	err := tx.QueryRowContext(ctx, `SELECT draft, title, vehicle, state, booking, report, COALESCE(log_id,0),
-        revision, agreement, (SELECT json_group_array(partner_id ORDER BY partner_id) FROM pilot_declines WHERE request_id = r.id)
+        revision, agreement, (SELECT `+sqlJSONAgg(pg, "partner_id ORDER BY partner_id")+` FROM pilot_declines WHERE request_id = r.id)
         FROM pilot_requests r WHERE id=?`, id).Scan(&draft, &r.Title, &r.Vehicle, &r.State, &booking, &report, &r.LogID, &revision, &agreement, &declined)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
@@ -118,7 +118,7 @@ func (s PilotStore) Requests(ctx context.Context) ([]pilot.Request, error) {
 	items := make([]pilot.Request, 0, len(ids))
 	now := pilot.Now()
 	for _, id := range ids {
-		r, err := loadPilot(ctx, tx, id)
+		r, err := loadPilot(ctx, tx, s.isPG(), id)
 		if err != nil {
 			return nil, err
 		}
@@ -279,7 +279,7 @@ func (s PilotStore) Create(ctx context.Context, d pilot.Draft, key string) (pilo
 		if saved != string(raw) {
 			return r, false, ErrIdempotencyConflict
 		}
-		r, err = loadPilot(ctx, tx, r.ID)
+		r, err = loadPilot(ctx, tx, s.isPG(), r.ID)
 		if err == nil && r.State == "open" {
 			err = s.availablePilotOptions(ctx, tx, &r, pilot.Now())
 		}
@@ -327,7 +327,7 @@ func (s PilotStore) Create(ctx context.Context, d pilot.Draft, key string) (pilo
 	if err != nil {
 		return r, false, err
 	}
-	r, err = loadPilot(ctx, tx, r.ID)
+	r, err = loadPilot(ctx, tx, s.isPG(), r.ID)
 	if err != nil {
 		return r, false, err
 	}

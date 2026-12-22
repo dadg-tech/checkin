@@ -98,20 +98,18 @@ func (s *Store) RecordErrorIssue(ctx context.Context, input RecordErrorIssueInpu
 	var result RecordErrorIssueResult
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		res, insertErr := tx.ExecContext(ctx, `
+		var id int64
+		insertErr := tx.QueryRowContext(ctx, `
 			INSERT INTO error_issues (
 				fingerprint, source, level, title, sample_message, sample_stack, sample_route,
 				sample_meta_json, status, occurrences, first_seen_at, last_seen_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?, ?)`,
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', 1, ?, ?)
+			RETURNING id`,
 			input.Fingerprint, input.Source, input.Level, input.Title,
 			input.SampleMessage, input.SampleStack, input.SampleRoute, meta, ts, ts,
-		)
+		).Scan(&id)
 		if insertErr != nil {
 			return RecordErrorIssueResult{}, insertErr
-		}
-		id, idErr := res.LastInsertId()
-		if idErr != nil {
-			return RecordErrorIssueResult{}, idErr
 		}
 		result = RecordErrorIssueResult{
 			Issue: ErrorIssue{
@@ -473,6 +471,9 @@ func (s *Store) HealthCheck(ctx context.Context) (journalMode string, err error)
 	var ping int
 	if err := s.DB.QueryRowContext(ctx, `SELECT 1`).Scan(&ping); err != nil {
 		return "", err
+	}
+	if s.IsPostgres() {
+		return "postgres", nil
 	}
 	if err := s.DB.QueryRowContext(ctx, `PRAGMA journal_mode`).Scan(&journalMode); err != nil {
 		return "", err

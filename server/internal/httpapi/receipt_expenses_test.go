@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/storetest"
 )
 
 const receiptExpenses = `{"items":[
@@ -93,19 +94,14 @@ func TestReceiptExpensesValidationAndRollback(t *testing.T) {
 	}
 
 	// A database failure after the fuel entry must also roll back its linked reading.
-	if _, err := garage.db.DB.Exec(`CREATE TEMP TRIGGER fail_second BEFORE INSERT ON expenses WHEN NEW.category = 'other'
-		BEGIN SELECT RAISE(ABORT, 'second item failed'); END`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, garage.db, "fail_second", "BEFORE INSERT", "expenses", "NEW.category = 'other'", "second item failed")
 	requireStatus(t, post("split", receiptExpenses), http.StatusInternalServerError)
 	requireSummary(t, request(api, "GET", "/api/v1/cars/1/summary?month=2026-12", "", cookie), 0, 0, 0, 0)
 	car := response[testCar](t, request(api, "GET", "/api/v1/cars/1", "", cookie), http.StatusOK)
 	if car.OdometerKm != 0 {
 		t.Fatalf("odometer was not rolled back: %d", car.OdometerKm)
 	}
-	if _, err := garage.db.DB.Exec("DROP TRIGGER fail_second"); err != nil {
-		t.Fatal(err)
-	}
+	storetest.DropTrigger(t, garage.db, "fail_second", "expenses")
 	requireStatus(t, post("split", receiptExpenses), http.StatusCreated)
 }
 

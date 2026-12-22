@@ -11,6 +11,7 @@ import (
 	"checkin/server/internal/domain"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/store"
+	"checkin/server/internal/storetest"
 	"github.com/go-telegram/bot/models"
 )
 
@@ -41,17 +42,12 @@ func TestDashboardPhotoCompletesQuickFuelAndRecalculatesMileage(t *testing.T) {
 	}
 	svc.SetIntake(intake.NewEngine(transcript("TRIP A 198.2 km\nODO 84 700 km"), nil, nil))
 	update := panelUpdate(msg, 171, "")
-	if _, err := db.DB.ExecContext(ctx, `CREATE TRIGGER reject_panel BEFORE INSERT ON odometer_readings
-		BEGIN SELECT RAISE(ABORT, 'test reading failure'); END`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, db.account, "reject_panel", "BEFORE INSERT", "odometer_readings", "", "test reading failure")
 	svc.HandleUpdate(ctx, update)
 	if expenses := readBotExpenses(t, db.CarStore); len(expenses) != 2 || expenses[0].OdometerKm != nil {
 		t.Fatalf("failed reading modified fuel entry: %+v", expenses)
 	}
-	if _, err := db.DB.ExecContext(ctx, "DROP TRIGGER reject_panel"); err != nil {
-		t.Fatal(err)
-	}
+	storetest.DropTrigger(t, db.account, "reject_panel", "odometer_readings")
 	svc.HandleUpdate(ctx, update)
 	responses := len(msg.sent)
 	svc.HandleUpdate(ctx, update)

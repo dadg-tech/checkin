@@ -12,8 +12,8 @@ import (
 
 // Use only completed calendar months with recurring spending. An empty month
 // may be a gap in the journal. A single large bill cannot dominate the median.
-func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, carID domain.CarID, start time.Time, summary domain.Summary) (*domain.MonthlyNorm, error) {
-	rows, err := tx.QueryContext(ctx, paidWork+`
+func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, start time.Time, summary domain.Summary) (*domain.MonthlyNorm, error) {
+	rows, err := tx.QueryContext(ctx, paidWork(pg)+`
 		SELECT substr(e.entry_date, 1, 7), e.category, e.amount_kopecks,
 			sl.maintenance_item_id IS NOT NULL OR EXISTS (
 				SELECT 1 FROM tire_sets t WHERE t.car_id = e.car_id AND t.purchase_expense_id = e.id

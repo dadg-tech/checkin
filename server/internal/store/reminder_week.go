@@ -185,11 +185,15 @@ func (s *CarStore) snoozeInsuranceKey(ctx context.Context, tx *sql.Tx, key, targ
 }
 
 func (s *CarStore) ensureSnoozeFollowUp(ctx context.Context, tx *sql.Tx, title, target string, weatherFollowUp bool) (string, bool, error) {
+	weatherFlag := 0
+	if weatherFollowUp {
+		weatherFlag = 1
+	}
 	var existing string
 	err := tx.QueryRowContext(ctx, `
 		SELECT remind_on FROM scheduled_reminders
 		WHERE car_id = ? AND sent_at IS NULL AND title = ? AND remind_on >= ? AND weather_follow_up=?
-		ORDER BY remind_on LIMIT 1`, s.scope.CarID, title, target, weatherFollowUp).Scan(&existing)
+		ORDER BY remind_on LIMIT 1`, s.scope.CarID, title, target, weatherFlag).Scan(&existing)
 	if err == nil {
 		return existing, false, nil
 	}
@@ -198,7 +202,7 @@ func (s *CarStore) ensureSnoozeFollowUp(ctx context.Context, tx *sql.Tx, title, 
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO scheduled_reminders (car_id, title, remind_on, created_at, created_by_user_id, weather_follow_up)
-		VALUES (?, ?, ?, ?, ?, ?)`, s.scope.CarID, title, target, domain.Timestamp(), actorArg(ctx), weatherFollowUp)
+		VALUES (?, ?, ?, ?, ?, ?)`, s.scope.CarID, title, target, domain.Timestamp(), actorArg(ctx), weatherFlag)
 	if err != nil {
 		return "", false, err
 	}

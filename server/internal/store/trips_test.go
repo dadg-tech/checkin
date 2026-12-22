@@ -128,7 +128,7 @@ func TestTripMigrationAndDeletionAtBoundary(t *testing.T) {
 		ID: migrationValue[int64](t, db, `INSERT INTO trips
 			(car_id, name, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
 			VALUES (?, 'За город', ?, 100,
-				(SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'expenses'), ?, 'start')
+				`+expenseSequence(car.isPG())+`, ?, 'start')
 			RETURNING id`, car.scope.CarID, domain.Timestamp(), car.scope.UserID),
 		Name: "За город",
 	}
@@ -140,7 +140,7 @@ func TestTripMigrationAndDeletionAtBoundary(t *testing.T) {
 	if entries := migrationValue[int](t, db, `SELECT count(*) FROM expenses
 		WHERE car_id = ? AND entry_date BETWEEN ? AND ?
 		AND id > (SELECT start_expense_seq FROM trips WHERE car_id = ? AND id = ?)
-		AND id <= (SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'expenses')`,
+		AND id <= `+expenseSequence(car.isPG())+``,
 		car.scope.CarID, domain.Today(), domain.Today(), car.scope.CarID, trip.ID); entries != 0 {
 		t.Fatalf("trip after upgrade = %+v, entries = %d", trip, entries)
 	}
@@ -148,7 +148,7 @@ func TestTripMigrationAndDeletionAtBoundary(t *testing.T) {
 		t.Fatalf("deleted expense = %d", deleted)
 	}
 	migrationExec(t, db, `UPDATE trips SET finished_at = ?, end_odometer_km = 120,
-		end_expense_seq = (SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'expenses')
+		end_expense_seq = `+expenseSequence(car.isPG())+`
 		WHERE car_id = ? AND id = ?`, domain.Timestamp(), car.scope.CarID, trip.ID)
 	migrationExec(t, db, `INSERT INTO odometer_readings
 		(car_id, odometer_km, recorded_date, source, created_by_user_id, created_at)

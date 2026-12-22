@@ -95,7 +95,7 @@ func (s *CarStore) SaveTelegramIntake(ctx context.Context, chatID int64, message
 					break
 				}
 			}
-			log, err := insertIntakeLog(ctx, tx, s.scope.CarID, data, work.Title, work.Amount, item)
+			log, err := insertIntakeLog(ctx, tx, s.isPG(), s.scope.CarID, data, work.Title, work.Amount, item)
 			if err != nil {
 				return err
 			}
@@ -113,7 +113,7 @@ func (s *CarStore) SaveTelegramIntake(ctx context.Context, chatID int64, message
 			if _, used := usedMaintenance[item.ID]; used {
 				continue
 			}
-			log, err := insertIntakeLog(ctx, tx, s.scope.CarID, data, item.Title, nil, &item)
+			log, err := insertIntakeLog(ctx, tx, s.isPG(), s.scope.CarID, data, item.Title, nil, &item)
 			if err != nil {
 				return err
 			}
@@ -247,7 +247,7 @@ func maintenanceItemsTx(ctx context.Context, tx *sql.Tx, carID domain.CarID) ([]
 	return items, rows.Err()
 }
 
-func insertIntakeLog(ctx context.Context, tx *sql.Tx, carID domain.CarID, data domain.IntakeData, title string, amount *domain.Kopecks, item *domain.MaintenanceItem) (domain.ServiceLog, error) {
+func insertIntakeLog(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, data domain.IntakeData, title string, amount *domain.Kopecks, item *domain.MaintenanceItem) (domain.ServiceLog, error) {
 	log := domain.ServiceLog{
 		Kind: domain.LogService, Title: title, DoneDate: data.Date,
 		OdometerKm: data.OdometerKm, Amount: amount, Comment: strings.TrimSpace(data.Comment),
@@ -276,7 +276,7 @@ func insertIntakeLog(ctx context.Context, tx *sql.Tx, carID domain.CarID, data d
 	if err != nil {
 		return log, err
 	}
-	return log, inheritServiceZones(ctx, tx, carID, log)
+	return log, inheritServiceZones(ctx, tx, pg, carID, log)
 }
 
 func expenseIntakeReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, expenseID int64) (domain.Reading, error) {
@@ -333,7 +333,7 @@ func (s *CarStore) undoTelegramIntakeTx(ctx context.Context, tx *sql.Tx, chatID,
 	err := tx.QueryRowContext(ctx, `
 		SELECT expense_id, reading_id, service_log_ids, maintenance_snapshots, additional_expense_ids, confirmed_visit,
 			EXISTS (SELECT 1 FROM retrofit_project_expenses p WHERE p.car_id = b.car_id AND p.expense_id IN (
-				SELECT b.expense_id UNION ALL SELECT value FROM json_each(b.additional_expense_ids)
+				SELECT b.expense_id UNION ALL `+sqlJSONInInts(s.isPG(), "b.additional_expense_ids")+`
 			))
 		FROM telegram_intake_batches b WHERE car_id = ? AND chat_id = ? AND id = ?`,
 		carID, chatID, batchID).Scan(&expenseID, &readingID, &rawLogIDs, &rawSnapshots, &rawAdditionalIDs, &confirmed, &linked)

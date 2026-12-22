@@ -129,10 +129,11 @@ func (s *Store) Dossier(ctx context.Context, token, today string) (Dossier, erro
 	var d Dossier
 	var carID domain.CarID
 	var vin, plate string
+	cutoff := time.Now().UTC().Add(-30 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err = tx.QueryRowContext(ctx, `
         SELECT c.id, c.name, c.spec, c.vin, c.plate, c.odometer_km
         FROM dossier_shares ds JOIN cars c ON c.id = ds.car_id
-        WHERE ds.token = ? AND c.archived_at IS NULL AND julianday(ds.created_at) > julianday('now','-30 days')`, linkDigest(token)).
+        WHERE ds.token = ? AND c.archived_at IS NULL AND ds.created_at > ?`, linkDigest(token), cutoff).
 		Scan(&carID, &d.Name, &d.Spec, &vin, &plate, &d.OdometerKm)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Dossier{}, ErrNotFound
@@ -146,7 +147,7 @@ func (s *Store) Dossier(ctx context.Context, token, today string) (Dossier, erro
 	redact := redactCarIdentifiers(vin, plate)
 	d.Name, d.Spec = redact(d.Name), redact(d.Spec)
 
-	works, _, err := queryServiceBookWorks(ctx, tx, carID, today, false, showAmounts)
+	works, _, err := queryServiceBookWorks(ctx, tx, s.IsPostgres(), carID, today, false, showAmounts)
 	if err != nil {
 		return Dossier{}, err
 	}
@@ -162,7 +163,7 @@ func (s *Store) Dossier(ctx context.Context, token, today string) (Dossier, erro
 		}
 		d.Works = append(d.Works, work.DossierWork)
 	}
-	if err = tx.QueryRowContext(ctx, technicalReceiptCount, carID).Scan(&d.ReceiptCount); err != nil {
+	if err = tx.QueryRowContext(ctx, technicalReceiptCount(s.IsPostgres()), carID).Scan(&d.ReceiptCount); err != nil {
 		return Dossier{}, err
 	}
 	readings, err := queryServiceBookReadings(ctx, tx, carID, today)
@@ -175,7 +176,7 @@ func (s *Store) Dossier(ctx context.Context, token, today string) (Dossier, erro
 			RecordedDate: r.RecordedDate, CreatedDate: r.createdDate, OdometerKm: r.OdometerKm, Archived: r.Archived,
 		})
 	}
-	if err = d.activeWarranties(ctx, tx, carID, today, redact); err != nil {
+	if err = d.activeWarranties(ctx, tx, s.IsPostgres(), carID, today, redact); err != nil {
 		return Dossier{}, err
 	}
 	if err = d.tireSets(ctx, tx, carID, redact); err != nil {
@@ -186,15 +187,16 @@ func (s *Store) Dossier(ctx context.Context, token, today string) (Dossier, erro
 
 // One order can cover multiple works or be split into several expenses.
 // Count each source batch once, including a service QR without a separate log.
-const technicalReceiptCount = `
+func technicalReceiptCount(pg bool) string {
+	return `
 	WITH receipts AS (
 	    SELECT ids.value AS expense_id, 'web:' || b.request_key AS source
-	    FROM receipt_expense_batches b JOIN json_each(b.expense_ids) ids WHERE b.car_id = ?1
+	    FROM receipt_expense_batches b JOIN ` + sqlJSONEachInts(pg, "b.expense_ids", "ids") + ` ON TRUE WHERE b.car_id = ?1
 	), intake AS (
 	    SELECT b.expense_id, b.id, b.attachment_id FROM telegram_intake_batches b WHERE b.car_id = ?1
 	    UNION ALL
 	    SELECT ids.value, b.id, b.attachment_id FROM telegram_intake_batches b
-	    JOIN json_each(b.additional_expense_ids) ids WHERE b.car_id = ?1
+	    JOIN ` + sqlJSONEachInts(pg, "b.additional_expense_ids", "ids") + ` ON TRUE WHERE b.car_id = ?1
 	)
 	SELECT COUNT(DISTINCT COALESCE(r.source, 'tg:' || i.id, 'qr:' || e.id))
 	FROM expenses e
@@ -205,14 +207,16 @@ const technicalReceiptCount = `
 	  AND NOT EXISTS (SELECT 1 FROM service_logs sl WHERE sl.car_id = ?1 AND sl.expense_id = e.id
 	                  AND (sl.kind = 'document' OR sl.idempotency_scope = 'pilot'))`
 
-func (d *Dossier) activeWarranties(ctx context.Context, tx *sql.Tx, carID domain.CarID, today string, redact func(string) string) error {
+}
+
+func (d *Dossier) activeWarranties(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, today string, redact func(string) string) error {
 	rows, err := tx.QueryContext(ctx, `
         SELECT w.title, w.start_date, w.months, w.start_km, w.distance_km
         FROM warranties w
         LEFT JOIN expenses e ON e.car_id = w.car_id AND e.id = w.expense_id
         LEFT JOIN service_logs sl ON sl.car_id = w.car_id AND sl.id = w.service_log_id
-        WHERE w.car_id = ? AND w.start_date <= ?
-            AND (e.category = 'service' OR (`+technicalServiceLog+`))
+        WHERE w.car_id = ?1 AND w.start_date <= ?2
+            AND (e.category = 'service' OR (`+technicalServiceLog(pg)+`))
         ORDER BY w.start_date DESC, w.id`, carID, today)
 	if err != nil {
 		return err
@@ -233,7 +237,7 @@ func (d *Dossier) activeWarranties(ctx context.Context, tx *sql.Tx, carID domain
 
 func (d *Dossier) tireSets(ctx context.Context, tx *sql.Tx, carID domain.CarID, redact func(string) string) error {
 	rows, err := tx.QueryContext(ctx, `
-        SELECT season, model, size, purchase_date, season IS (
+        SELECT season, model, size, purchase_date, season IS NOT DISTINCT FROM (
             SELECT season FROM tire_changeovers WHERE car_id = ?1
             ORDER BY date DESC, odometer_km DESC LIMIT 1)
         FROM tire_sets WHERE car_id = ?1 ORDER BY season`, carID)

@@ -19,7 +19,7 @@ func (s *CarStore) CreateAutomationFuel(ctx context.Context, e domain.Expense, k
 	if err != nil {
 		return domain.Expense{}, false, err
 	}
-	if prior, err := expenseByKey(ctx, tx, s.scope.CarID, key); err == nil {
+	if prior, err := expenseByKey(ctx, tx, s.isPG(), s.scope.CarID, key); err == nil {
 		if !domain.SameAutomationFuel(prior, e) {
 			return domain.Expense{}, false, ErrIdempotencyConflict
 		}

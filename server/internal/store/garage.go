@@ -153,7 +153,7 @@ func (s *Store) queryUser(ctx context.Context, db rowQuerier, userID domain.User
 		SELECT u.id, u.telegram_id, u.display_name, u.interface_tour_version,
 		       u.channel_member, u.channel_checked_at, u.whitelisted, u.whitelist_note,
 		       ` + activeGuestSQL + `,
-		       CASE WHEN u.channel_member THEN
+		       CASE WHEN u.channel_member <> 0 THEN
 		           (SELECT COUNT(*) FROM beta_invites WHERE creator_id = u.id AND request_key <> ?)
 		       ELSE 0 END,
 		       u.notify_due_soon, u.notify_overdue, u.notify_monthly_report, u.notify_missed_fuel,
@@ -217,7 +217,7 @@ func (s *Store) UpdateNotifications(ctx context.Context, userID domain.UserID, p
 		                 city_code = COALESCE(?, city_code), updated_at = ?
 		WHERE id = ? AND telegram_id IS NOT NULL
 		RETURNING notify_due_soon, notify_overdue, notify_monthly_report, notify_missed_fuel, notify_weather, notify_weekly_digest, notify_ai_insights`,
-		patch.DueSoon, patch.Overdue, patch.MonthlyReport, patch.WeeklyDigest, patch.AIInsights, patch.MissedFuel, patch.CityCode, patch.WeatherAlerts, patch.CityCode, domain.Timestamp(), userID).
+		optionalFlagInt(patch.DueSoon), optionalFlagInt(patch.Overdue), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.WeeklyDigest), optionalFlagInt(patch.AIInsights), optionalFlagInt(patch.MissedFuel), patch.CityCode, optionalFlagInt(patch.WeatherAlerts), patch.CityCode, domain.Timestamp(), userID).
 		Scan(&settings.DueSoon, &settings.Overdue, &settings.MonthlyReport, &settings.MissedFuel, &settings.WeatherAlerts, &settings.WeeklyDigest, &settings.AIInsights)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -234,13 +234,14 @@ func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOpt
 		SELECT id, name, currency, archived_at, pending, role, owner_name, owner_id,
 		       owner_telegram, whitelisted, channel_member, invited
 		FROM (
-		    SELECT c.id, c.name, c.currency, c.archived_at, c.onboarding_state IS 'pending' AS pending,
+		    SELECT c.id, c.name, c.currency, c.archived_at,
+		           (c.onboarding_state IS NOT DISTINCT FROM 'pending') AS pending,
 		           'owner' AS role, '' AS owner_name, c.user_id AS owner_id,
-		           0 AS owner_telegram, 0 AS whitelisted, 0 AS channel_member, 0 AS invited,
+		           0 AS owner_telegram, 0 AS whitelisted, 0 AS channel_member, FALSE AS invited,
 		           1 AS own
 		    FROM cars c WHERE c.user_id = ?1
 		    UNION ALL
-		    SELECT c.id, c.name, c.currency, c.archived_at, 0,
+		    SELECT c.id, c.name, c.currency, c.archived_at, FALSE,
 		           'editor', u.display_name, u.id,
 		           u.telegram_id, u.whitelisted, u.channel_member,
 		           `+activeGuestSQL+`,
@@ -249,7 +250,7 @@ func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOpt
 		    JOIN users u ON u.id = m.owner_user_id
 		    JOIN cars c ON c.user_id = m.owner_user_id AND c.id = m.car_id
 		    WHERE m.member_user_id = ?1 AND m.revoked_at IS NULL
-		)
+		) AS car_rows
 		ORDER BY archived_at IS NOT NULL, own DESC, id`, userID)
 	if err != nil {
 		return nil, err
@@ -260,7 +261,8 @@ func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOpt
 		var car domain.CarOption
 		var role string
 		var telegram int64
-		var whitelisted, channel, invited int
+		var whitelisted, channel int
+		var invited bool
 		if err = rows.Scan(&car.ID, &car.Name, &car.Currency, &car.ArchivedAt, &car.OnboardingPending, &role,
 			&car.OwnerDisplayName, &car.OwnerUserID, &telegram, &whitelisted, &channel, &invited); err != nil {
 			return nil, err
@@ -273,7 +275,7 @@ func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOpt
 		} else {
 			access := domain.ResolveAccess(domain.AccessInput{
 				TelegramID: telegram, OwnerTelegramID: s.ownerTelegramID,
-				Whitelisted: whitelisted == 1 || s.envWhitelist[telegram], ChannelMember: channel == 1, HasActiveInvite: invited == 1,
+				Whitelisted: whitelisted == 1 || s.envWhitelist[telegram], ChannelMember: channel == 1, HasActiveInvite: invited,
 			})
 			car.WritesAllowed = access.AllowsWrite()
 		}
@@ -371,6 +373,9 @@ func (s *Store) MCPCreateCar(ctx context.Context, userID domain.UserID, input do
 }
 
 func (s *Store) createCarTx(ctx context.Context, tx *sql.Tx, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
+	if err := s.lockGarageOwner(ctx, tx, userID); err != nil {
+		return domain.CarOption{}, err
+	}
 	user, err := s.queryUser(ctx, tx, userID)
 	if err != nil {
 		return domain.CarOption{}, err
@@ -433,6 +438,9 @@ func (s *Store) UnarchiveCar(ctx context.Context, userID domain.UserID, carID do
 	}
 	defer tx.Rollback()
 
+	if err := s.lockGarageOwner(ctx, tx, userID); err != nil {
+		return err
+	}
 	archivedAt, err := carArchiveTime(ctx, tx, userID, carID)
 	if err != nil || archivedAt == nil {
 		return err
@@ -450,6 +458,19 @@ func (s *Store) UnarchiveCar(ctx context.Context, userID domain.UserID, carID do
 		return err
 	}
 	return tx.Commit()
+}
+
+// Serialize car quota checks for the same owner across PostgreSQL connections.
+func (s *Store) lockGarageOwner(ctx context.Context, tx *sql.Tx, userID domain.UserID) error {
+	if !s.IsPostgres() {
+		return nil
+	}
+	var id domain.UserID
+	err := tx.QueryRowContext(ctx, "SELECT id FROM users WHERE id = ? FOR UPDATE", userID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	return err
 }
 
 func carArchiveTime(ctx context.Context, db rowQuerier, userID domain.UserID, carID domain.CarID) (*string, error) {
@@ -538,7 +559,7 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
 		  )
 		  AND NOT EXISTS (
 		      SELECT 1 FROM telegram_chat_state
-		      WHERE pending_file_path = path AND (user_id IS NOT ?2 OR active_car_id IS NOT ?1)
+		      WHERE pending_file_path = path AND (user_id IS DISTINCT FROM ?2 OR active_car_id IS DISTINCT FROM ?1)
 		  )
 		ORDER BY path`, carID, userID)
 	if err != nil {
@@ -592,7 +613,7 @@ func (s *Store) ActiveCarScopes(ctx context.Context) ([]domain.CarScope, error) 
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT c.user_id, c.id FROM cars c JOIN users u ON u.id = c.user_id
 		WHERE c.archived_at IS NULL AND u.telegram_id IS NOT NULL
-		ORDER BY c.user_id, (SELECT MAX(id) FROM missed_fuel_reminders WHERE car_id = c.id), c.id`)
+		ORDER BY c.user_id, COALESCE((SELECT MAX(id) FROM missed_fuel_reminders WHERE car_id = c.id), 0), c.id`)
 	if err != nil {
 		return nil, err
 	}

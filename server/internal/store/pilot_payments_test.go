@@ -77,11 +77,11 @@ func TestPilotSplitPaymentsOnLinkedIssue(t *testing.T) {
 		}
 	}
 	lines := []pilot.Payment{prepaid, {Amount: 50000}, paid}
-	migrationExec(t, db, "CREATE TRIGGER fail_link BEFORE INSERT ON pilot_additional_payments BEGIN SELECT RAISE(ABORT, 'link failed'); END;")
+	removeFault := installFaultTrigger(t, db, "fail_link", "pilot_additional_payments", "INSERT", "")
 	if _, err := confirm(lines); err == nil {
 		t.Fatal("expected link failure")
 	}
-	migrationExec(t, db, "DROP TRIGGER fail_link")
+	removeFault()
 	if n := migrationValue[int](t, db, `SELECT (SELECT count(*) FROM service_logs)
 		+ (SELECT count(*) FROM expenses) + (SELECT count(*) FROM service_payment_links)`); n != 3 {
 		t.Fatalf("partial confirmation after failure, row count = %d", n)
@@ -115,7 +115,7 @@ func TestPilotSplitPaymentsOnLinkedIssue(t *testing.T) {
 	if date := migrationValue[string](t, db, "SELECT last_done_date FROM maintenance_items WHERE id=?", item); date != today {
 		t.Fatalf("linked maintenance unfinished: %s", date)
 	}
-	if total := migrationValue[int64](t, db, paidWork+`
+	if total := migrationValue[int64](t, db, paidWork(db.IsPostgres())+`
 		SELECT sum(e.amount_kopecks) FROM paid_work p JOIN expenses e ON e.id=p.expense_id
 		WHERE p.maintenance_item_id=?2`, owner.scope.CarID, item); total != report.Amount {
 		t.Fatalf("payments attributed to maintenance: %d", total)

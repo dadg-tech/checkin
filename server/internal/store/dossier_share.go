@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"errors"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -23,10 +24,11 @@ func (s *CarStore) DossierActive(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	var active bool
+	cutoff := time.Now().UTC().Add(-30 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT EXISTS (SELECT 1 FROM dossier_shares d WHERE d.car_id = c.id
-			AND julianday(d.created_at) > julianday('now', '-30 days'))
-		FROM cars c WHERE c.id = ? AND c.user_id = ?`, s.scope.CarID, s.scope.UserID).Scan(&active)
+			AND d.created_at > ?)
+		FROM cars c WHERE c.id = ? AND c.user_id = ?`, cutoff, s.scope.CarID, s.scope.UserID).Scan(&active)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, ErrNotFound
 	}

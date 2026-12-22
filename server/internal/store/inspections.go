@@ -114,6 +114,9 @@ func (s *CarStore) CreateInspection(ctx context.Context, t domain.InspectionTemp
 		return result, false, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return result, false, err
+	}
 	carID := s.scope.CarID
 	// A committed retry must still work after the template or mileage has changed.
 	existing, templateID, err := scanInspection(tx.QueryRowContext(ctx,

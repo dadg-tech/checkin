@@ -41,7 +41,7 @@ func (s *CarStore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot
 			if !care {
 				var matches int
 				err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses e
-					WHERE e.car_id=?1 AND e.entry_date=?2 AND e.amount_kopecks=?3 AND `+availableServicePayment,
+					WHERE e.car_id=?1 AND e.entry_date=?2 AND e.amount_kopecks=?3 AND `+availableServicePaymentSQL(s.isPG()),
 					s.scope.CarID, work.DoneDate, p.Amount).Scan(&matches)
 				if err != nil {
 					return nil, err

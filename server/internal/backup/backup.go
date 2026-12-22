@@ -117,6 +117,7 @@ type RestoreOptions struct {
 	Force                 bool
 	Registry              *accountdeletion.Registry
 	LegacyOwnerTelegramID int64
+	DatabaseURL           string
 }
 
 // RestoreArchive validates and restores a .tar.gz backup into targetDataDir.
@@ -124,10 +125,16 @@ func RestoreArchive(ctx context.Context, archive io.Reader, targetDataDir string
 	if options.NewInstance {
 		return restoreNewInstance(ctx, archive, targetDataDir, options)
 	}
-	return restoreInto(ctx, archive, targetDataDir, options)
+	return restoreInto(ctx, archive, targetDataDir, options, restorePublishHooks{})
 }
 
-func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, options RestoreOptions) (RestoreReport, error) {
+type restorePublishHooks struct {
+	stageParent string
+	publish     func() error
+	rollback    func()
+}
+
+func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, options RestoreOptions, hooks restorePublishHooks) (RestoreReport, error) {
 	var report RestoreReport
 	registry := options.Registry
 	if registry == nil {
@@ -146,8 +153,15 @@ func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, o
 		return report, err
 	}
 
+	targetPostgres := store.IsPostgresDSN(options.DatabaseURL)
 	targetDB := filepath.Join(targetDataDir, dbFileName)
-	if _, err := os.Stat(targetDB); err == nil {
+	if targetPostgres {
+		if options.Force {
+			if err := verifyCurrentRegistry(ctx, options.DatabaseURL, registry); err != nil {
+				return report, err
+			}
+		}
+	} else if _, err := os.Stat(targetDB); err == nil {
 		if !options.Force {
 			return report, fmt.Errorf("target database %s already exists (use --force to overwrite)", targetDB)
 		}
@@ -166,7 +180,11 @@ func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, o
 	defer gz.Close()
 	gz.Multistream(false)
 
-	stageDir, err := os.MkdirTemp(targetDataDir, ".checkin-restore-*")
+	stageParent := targetDataDir
+	if hooks.stageParent != "" {
+		stageParent = hooks.stageParent
+	}
+	stageDir, err := os.MkdirTemp(stageParent, ".checkin-restore-*")
 	if err != nil {
 		return report, err
 	}
@@ -301,6 +319,101 @@ func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, o
 	if err != nil {
 		return report, fmt.Errorf("verify restored database: %w", err)
 	}
+	if targetPostgres {
+		pgStore, err := store.Open(ctx, options.DatabaseURL)
+		if err != nil {
+			return report, fmt.Errorf("open target postgres database: %w", err)
+		}
+		defer pgStore.Close()
+		if err := pgStore.DB.PingContext(ctx); err != nil {
+			return report, fmt.Errorf("connect target postgres database: %w", err)
+		}
+
+		// Stage filesystem changes with full rollback BEFORE committing into
+		// PostgreSQL so a failed file/directory cutover never leaves PostgreSQL
+		// populated without its files, and a failed PostgreSQL transfer restores
+		// the previous uploads and deletion registry.
+		var (
+			hadPrevRegistry   bool
+			prevRegistryBytes []byte
+			movedPrevUploads  bool
+			installedUploads  bool
+		)
+		targetUploads := filepath.Join(targetDataDir, "uploads")
+		prevUploads := filepath.Join(stageDir, "previous-uploads")
+		if hooks.rollback == nil {
+			if raw, readErr := os.ReadFile(registryPath); readErr == nil {
+				hadPrevRegistry = true
+				prevRegistryBytes = raw
+			} else if !errors.Is(readErr, os.ErrNotExist) {
+				return report, fmt.Errorf("read existing deletion registry: %w", readErr)
+			}
+		}
+		rollbackFiles := func() {
+			if hooks.rollback != nil {
+				hooks.rollback()
+				return
+			}
+			if installedUploads {
+				_ = os.RemoveAll(targetUploads)
+			}
+			if movedPrevUploads {
+				_ = os.Rename(prevUploads, targetUploads)
+			}
+			if hadPrevRegistry {
+				_ = os.WriteFile(registryPath, prevRegistryBytes, 0600)
+			} else {
+				_ = os.Remove(registryPath)
+			}
+		}
+
+		if err := registry.Save(registryPath); err != nil {
+			return report, fmt.Errorf("install deletion registry: %w", err)
+		}
+		if options.Force && hooks.rollback == nil {
+			if _, statErr := os.Lstat(targetUploads); statErr == nil {
+				if err := os.Rename(targetUploads, prevUploads); err != nil {
+					rollbackFiles()
+					return report, fmt.Errorf("preserve previous uploads: %w", err)
+				}
+				movedPrevUploads = true
+			} else if !errors.Is(statErr, os.ErrNotExist) {
+				rollbackFiles()
+				return report, fmt.Errorf("inspect existing uploads: %w", statErr)
+			}
+		}
+		if len(uploadFiles) > 0 {
+			if err := os.Rename(stagedUploads, targetUploads); err != nil {
+				rollbackFiles()
+				return report, fmt.Errorf("install restored uploads: %w", err)
+			}
+			installedUploads = true
+		}
+		if hooks.publish != nil {
+			if err := ctx.Err(); err != nil {
+				rollbackFiles()
+				return report, err
+			}
+			if err := hooks.publish(); err != nil {
+				rollbackFiles()
+				return report, fmt.Errorf("publish new data directory: %w", err)
+			}
+		}
+		if _, err := store.TransferDatabase(ctx, stagedStore, pgStore, store.TransferOptions{
+			TruncateDestination: options.Force,
+		}); err != nil {
+			rollbackFiles()
+			return report, fmt.Errorf("load restored data into postgres: %w", err)
+		}
+		if err := stagedStore.Close(); err != nil {
+			return report, err
+		}
+		report.DBRestored = true
+		report.FilesRestored = len(uploadFiles)
+		report.AttachmentsVerified = attachmentsVerified
+		return report, nil
+	}
+
 	compactPath := filepath.Join(stageDir, "restored.sqlite")
 	compactErr := stagedStore.Backup(ctx, compactPath)
 	if err := errors.Join(compactErr, stagedStore.DB.Close()); err != nil {
@@ -349,15 +462,7 @@ func verifyCurrentRegistry(ctx context.Context, path string, registry *accountde
 }
 
 func verifyReferences(ctx context.Context, db *store.Store, uploadFiles []string) (int, error) {
-	rows, err := db.DB.QueryContext(ctx, "PRAGMA foreign_key_check")
-	if err != nil {
-		return 0, err
-	}
-	if rows.Next() {
-		rows.Close()
-		return 0, errors.New("database has a broken foreign key reference")
-	}
-	if err := rows.Err(); err != nil {
+	if err := db.CheckForeignKeys(ctx); err != nil {
 		return 0, err
 	}
 
@@ -408,10 +513,7 @@ func verifyReferences(ctx context.Context, db *store.Store, uploadFiles []string
 }
 
 func tableExists(ctx context.Context, db *store.Store, name string) (bool, error) {
-	var exists bool
-	err := db.DB.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?)`, name).Scan(&exists)
-	return exists, err
+	return db.TableExists(ctx, name)
 }
 
 func optionalFilePaths(ctx context.Context, db *store.Store, table, query string) ([]string, error) {

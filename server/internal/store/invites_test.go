@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -202,9 +203,10 @@ func TestSharedSecretsExpireAndAreNotStored(t *testing.T) {
 	if err != nil || before.Used != 1 || len(before.Invites) != 1 || before.Invites[0].WithLinks("checkin_bot").URL != "" {
 		t.Fatalf("family list: %+v %v", before, err)
 	}
-	migrationExec(t, db, `UPDATE beta_invites SET created_at=datetime('now','-8 days');
-		UPDATE garage_member_invites SET created_at=datetime('now','-8 days');
-		UPDATE dossier_shares SET created_at=datetime('now','-31 days')`)
+	oldInvite := time.Now().UTC().AddDate(0, 0, -8).Format(time.RFC3339)
+	migrationExec(t, db, "UPDATE beta_invites SET created_at = ?", oldInvite)
+	migrationExec(t, db, "UPDATE garage_member_invites SET created_at = ?", oldInvite)
+	migrationExec(t, db, "UPDATE dossier_shares SET created_at = ?", time.Now().UTC().AddDate(0, 0, -31).Format(time.RFC3339))
 	if _, err := db.AdmitTelegramUser(ctx, 102, "Guest", code); !errors.Is(err, ErrInviteInvalid) {
 		t.Fatalf("expired beta: %v", err)
 	}

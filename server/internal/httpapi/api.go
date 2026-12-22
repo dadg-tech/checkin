@@ -504,7 +504,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 func (a *API) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 	defer cancel()
-	var exists int
+	var exists bool
 	if err := a.store.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM cars LIMIT 1)").Scan(&exists); err != nil {
 		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return

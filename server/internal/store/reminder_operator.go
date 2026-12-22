@@ -115,12 +115,19 @@ func ResolveReminderOutbox(ctx context.Context, path string, d OutboxDecision) e
 		return errors.New("unknown action")
 	}
 	// Never create a database, migrate it or change journal mode.
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return err
+	var db *sql.DB
+	var err error
+	if IsPostgresDSN(path) {
+		db, err = sql.Open(postgresDriverName, strings.TrimSpace(path))
+	} else {
+		var abs string
+		abs, err = filepath.Abs(path)
+		if err != nil {
+			return err
+		}
+		uri := url.URL{Scheme: "file", Path: filepath.ToSlash(abs), RawQuery: "mode=rw&_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"}
+		db, err = sql.Open("sqlite", uri.String())
 	}
-	uri := url.URL{Scheme: "file", Path: filepath.ToSlash(abs), RawQuery: "mode=rw&_txlock=immediate&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"}
-	db, err := sql.Open("sqlite", uri.String())
 	if err != nil {
 		return err
 	}
@@ -130,10 +137,11 @@ func ResolveReminderOutbox(ctx context.Context, path string, d OutboxDecision) e
 		return err
 	}
 	defer tx.Rollback()
+	nowUnix := time.Now().Unix()
 	e, err := readOutboxEntry(tx.QueryRowContext(ctx, outboxSelect+`
  JOIN reminder_checks r ON r.car_id=o.car_id JOIN reminder_schedule s ON s.car_id=o.car_id
  WHERE o.car_id=? AND o.dedup_key=? AND o.state='uncertain' AND c.archived_at IS NULL
- AND r.lease_until<=unixepoch() AND s.lease_until<=unixepoch()`, d.CarID, d.Key))
+ AND r.lease_until<=? AND s.lease_until<=?`, d.CarID, d.Key, nowUnix, nowUnix))
 	if errors.Is(err, sql.ErrNoRows) {
 		return errOutboxConflict
 	}
@@ -156,9 +164,9 @@ func ResolveReminderOutbox(ctx context.Context, path string, d OutboxDecision) e
 			return err
 		}
 	}
-	err = requireOneOutboxRow(tx.ExecContext(ctx, `UPDATE reminder_outbox SET state=?,updated_at=unixepoch(),telegram_message_id=NULLIF(?,0),
+	err = requireOneOutboxRow(tx.ExecContext(ctx, `UPDATE reminder_outbox SET state=?,updated_at=?,telegram_message_id=NULLIF(?,0),
  attempt=CASE WHEN ?='pending' THEN 'operator' ELSE attempt END
- WHERE car_id=? AND dedup_key=? AND state='uncertain'`, state, d.MessageID, state, e.CarID, e.Key))
+ WHERE car_id=? AND dedup_key=? AND state='uncertain'`, state, time.Now().Unix(), d.MessageID, state, e.CarID, e.Key))
 	if err != nil {
 		return err
 	}
@@ -177,7 +185,7 @@ func resolveOutboxDomain(ctx context.Context, tx *sql.Tx, e OutboxEntry, d Outbo
 		}
 		var valid bool
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM reminder_checks r JOIN cars c ON c.id=r.car_id
- WHERE r.car_id=? AND c.odometer_updated_at=? AND r.mileage_prompt_for IS NOT ?)`, e.CarID, e.Mileage, e.Mileage).Scan(&valid)
+ WHERE r.car_id=? AND c.odometer_updated_at=? AND r.mileage_prompt_for IS DISTINCT FROM ?)`, e.CarID, e.Mileage, e.Mileage).Scan(&valid)
 		if err != nil {
 			return err
 		}

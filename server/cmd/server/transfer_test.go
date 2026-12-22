@@ -25,7 +25,7 @@ func TestNewInstanceTransfer(t *testing.T) {
 	if err := registry.Save(registryPath); err != nil {
 		t.Fatal(err)
 	}
-	db := storetest.Open(t, filepath.Join(source, "checkin.sqlite"))
+	db := storetest.OpenSQLite(t, filepath.Join(source, "checkin.sqlite"))
 	owner, err := db.EnsureUserWithDefaultCar(ctx, 101, "Owner")
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestNewInstanceTransfer(t *testing.T) {
 	if err = transfer(); err == nil {
 		t.Fatal("overwrote restored instance")
 	}
-	restored := storetest.Open(t, filepath.Join(dest, "checkin.sqlite"))
+	restored := storetest.OpenSQLite(t, filepath.Join(dest, "checkin.sqlite"))
 	var count int
 	for _, query := range []string{
 		"SELECT count(*) FROM sessions", "SELECT count(*) FROM users WHERE telegram_id=102",

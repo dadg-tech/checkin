@@ -301,9 +301,9 @@ func (s *CarStore) CloseWatchEntry(ctx context.Context, tokenID int64, key strin
 	if status == "pending" {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE watch_submissions
-			SET status = 'cancelled', open = 0, payload_hash = X'', payload_json = '', summary = '', updated_at = ?
+			SET status = 'cancelled', open = 0, payload_hash = ?, payload_json = '', summary = '', updated_at = ?
 			WHERE token_id = ? AND user_id = ? AND car_id = ? AND idempotency_key = ?`,
-			ts, tokenID, s.scope.UserID, s.scope.CarID, key); err != nil {
+			[]byte{}, ts, tokenID, s.scope.UserID, s.scope.CarID, key); err != nil {
 			return err
 		}
 	} else {

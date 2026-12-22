@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const privateJPEGMarker = "EXIF-SECRET-GPS-12345"
@@ -73,22 +74,27 @@ func TestStoLinkAccessAndPublicProjection(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(uploadDir, "selected.jpg"), picture, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.db.DB.ExecContext(t.Context(), `
-		UPDATE cars SET name='BMW А123ВС77', spec='G20', vin='WBA12345678901234', plate='А123ВС77', odometer_km=42000 WHERE id=?1;
-		INSERT INTO symptoms (id, car_id, recorded_date, odometer_km, note, file_path, content_type) VALUES
+	for _, stmt := range []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE cars SET name='BMW А123ВС77', spec='G20', vin='WBA12345678901234', plate='А123ВС77', odometer_km=42000 WHERE id=?`, []any{carID}},
+		{`INSERT INTO symptoms (id, car_id, recorded_date, odometer_km, note, file_path, content_type) VALUES
 			(1, ?1, '2026-12-01', 41000, 'Стук А123ВС77 за 8 000 ₽', ?2, 'image/jpeg'),
-			(2, ?1, '2026-12-02', 42000, 'Лишний симптом', NULL, NULL);
-		INSERT INTO service_logs (id, car_id, kind, title, done_date, odometer_km, amount_kopecks, comment, created_at, updated_at) VALUES
+			(2, ?1, '2026-12-02', 42000, 'Лишний симптом', NULL, NULL)`, []any{carID, fmt.Sprintf("users/%d/cars/%d/symptoms/selected.jpg", ownerID, carID)}},
+		{`INSERT INTO service_logs (id, car_id, kind, title, done_date, odometer_km, amount_kopecks, comment, created_at, updated_at) VALUES
 			(10, ?1, 'repair', 'Замена опоры', '2026-11-01', 40000, 991234, 'секретный комментарий', '2026-11-01', '2026-11-01'),
-			(11, ?1, 'service', 'Лишняя работа', '2026-10-01', 39000, 555555, 'секрет', '2026-10-01', '2026-10-01');
-		INSERT INTO installed_parts (car_id, id, service_log_id, zone, name, name_key, sku, amount_kopecks, purchase_url, manufacturer) VALUES
-			(?1, '11111111-1111-4111-8111-111111111111', 10, 'engine', 'Опора', 'опора', 'SKU-10', 123456, 'https://private.example/part', 'Бренд');
-		INSERT INTO retrofit_projects (id, car_id, title, status, budget_kopecks, notes, items) VALUES
-			(20, ?1, 'Подвеска', 'completed', 777777, 'личная заметка', '[{"kind":"part","title":"Амортизатор","sku":"AM-1","plannedKopecks":456789,"done":true}]');
-		INSERT INTO part_candidates (car_id, id, zone, name, name_key, side, axle, manufacturer, sku, purchase_url, saved_at) VALUES
-			(?1, '22222222-2222-4222-8222-222222222222', 'brakes', 'Колодки', 'колодки', 'left', 'front', 'ATE', 'P-1', 'https://shop.example/private', '2026-12-01');
-	`, carID, fmt.Sprintf("users/%d/cars/%d/symptoms/selected.jpg", ownerID, carID)); err != nil {
-		t.Fatal(err)
+			(11, ?1, 'service', 'Лишняя работа', '2026-10-01', 39000, 555555, 'секрет', '2026-10-01', '2026-10-01')`, []any{carID}},
+		{`INSERT INTO installed_parts (car_id, id, service_log_id, zone, name, name_key, sku, amount_kopecks, purchase_url, manufacturer) VALUES
+			(?1, '11111111-1111-4111-8111-111111111111', 10, 'engine', 'Опора', 'опора', 'SKU-10', 123456, 'https://private.example/part', 'Бренд')`, []any{carID}},
+		{`INSERT INTO retrofit_projects (id, car_id, title, status, budget_kopecks, notes, items) VALUES
+			(20, ?1, 'Подвеска', 'completed', 777777, 'личная заметка', '[{"kind":"part","title":"Амортизатор","sku":"AM-1","plannedKopecks":456789,"done":true}]')`, []any{carID}},
+		{`INSERT INTO part_candidates (car_id, id, zone, name, name_key, side, axle, manufacturer, sku, purchase_url, saved_at) VALUES
+			(?1, '22222222-2222-4222-8222-222222222222', 'brakes', 'Колодки', 'колодки', 'left', 'front', 'ATE', 'P-1', 'https://shop.example/private', '2026-12-01')`, []any{carID}},
+	} {
+		if _, err := f.db.DB.ExecContext(t.Context(), stmt.sql, stmt.args...); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	body := `{"symptomIds":[1],"repairIds":[10],"retrofitIds":[20],"partIds":["22222222-2222-4222-8222-222222222222"],"expiresInDays":7}`
@@ -236,8 +242,9 @@ func TestStoLinkAccessAndPublicProjection(t *testing.T) {
 	// Expired links are unavailable without requiring a cleanup job.
 	created = response[stoLinkResponse](t, request(api, "POST", link, body, owner), 200)
 	token = strings.TrimPrefix(created.Path, "/sto/#")
+	now := time.Now().Unix()
 	if _, err := f.db.DB.ExecContext(t.Context(),
-		"UPDATE sto_shares SET created_at = unixepoch() - 100, expires_at = unixepoch() - 1 WHERE car_id = ?", carID); err != nil {
+		"UPDATE sto_shares SET created_at = ?, expires_at = ? WHERE car_id = ?", now-100, now-1, carID); err != nil {
 		t.Fatal(err)
 	}
 	expired := request(api, "GET", "/api/v1/sto-share", "", nil, "X-Sto-Token", token).Result()

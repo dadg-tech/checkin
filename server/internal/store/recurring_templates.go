@@ -125,7 +125,7 @@ func (s *CarStore) advanceTemplate(ctx context.Context, tx *sql.Tx, t *domain.Ex
 }
 
 // Ambiguous Telegram deliveries remain fenced by the outbox for that occurrence.
-const unremindedRecurringTemplate = `recurrence_kind <> '' AND last_reminded_date IS NOT next_due_date
+const unremindedRecurringTemplate = `recurrence_kind <> '' AND last_reminded_date IS DISTINCT FROM next_due_date
  AND NOT EXISTS (SELECT 1 FROM reminder_outbox
    WHERE car_id = expense_templates.car_id AND state = 'uncertain'
      AND dedup_key = 'recurring:' || expense_templates.id || ':' || expense_templates.next_due_date)`

@@ -67,8 +67,8 @@ func TestReleaseRecovery(t *testing.T) {
 	archive := filepath.Join(t.TempDir(), "garage.tar.gz.age")
 	baseline("backup", archive)
 
-	fresh := storetest.Open(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
-	const versionSQL = "SELECT max(version_id) FROM goose_db_version WHERE is_applied"
+	fresh := storetest.OpenSQLite(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
+	const versionSQL = "SELECT max(version_id) FROM goose_db_version WHERE is_applied = 1"
 	var wantVersion int
 	if err := fresh.DB.QueryRowContext(ctx, versionSQL).Scan(&wantVersion); err != nil {
 		t.Fatal(err)

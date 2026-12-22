@@ -59,6 +59,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	case service && len(args) == 0:
 	case command == "pilot-status" && len(args) == 0:
 	case command == "migrate" && len(args) == 0:
+	case command == "migrate-db":
 	case command == "sync-bot" && len(args) == 0:
 	case command == "sync-bot" && len(args) == 1 && args[0] == "--skip-photo":
 		syncSkipPhoto = true
@@ -66,11 +67,14 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	case command == "restore":
 	case command == "account-deletion" && len(args) == 1 && slices.Contains([]string{"init", "confirm", "retry"}, args[0]):
 	default:
-		return errors.New("usage: server [serve | api | worker | bot | migrate | pilot-status | sync-bot [--skip-photo] | backup <out-path> | restore [--new-instance | --force] [--legacy-plaintext] [--deletion-registry path] [--legacy-owner id] <archive-path|-> | account-deletion <init|confirm|retry>]")
+		return errors.New("usage: server [serve | api | worker | bot | migrate | migrate-db --from <src> --to <dst> [--force] [--verify-only] | pilot-status | sync-bot [--skip-photo] | backup <out-path> | restore [--new-instance | --force] [--legacy-plaintext] [--deletion-registry path] [--legacy-owner id] <archive-path|-> | account-deletion <init|confirm|retry>]")
 	}
 
 	if command == "sync-bot" {
 		return syncBotProfile(ctx, syncSkipPhoto)
+	}
+	if command == "migrate-db" {
+		return runMigrateDB(ctx, args, os.Stdout)
 	}
 
 	dataDir := cmp.Or(getenv("DATA_DIR"), "./data")
@@ -110,9 +114,10 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		}
 		files = uploads.WrapEncrypted(uploads.NewLocal(uploadsDir), ring)
 	}
-	dbPath := filepath.Join(dataDir, "checkin.sqlite")
-	if command == "account-deletion" && args[0] == "init" {
-		if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) {
+	dbTarget := store.ResolveTarget(dataDir, getenv("DATABASE_URL"))
+	usePostgres := store.IsPostgresDSN(dbTarget)
+	if !usePostgres && command == "account-deletion" && args[0] == "init" {
+		if _, err := os.Stat(dbTarget); errors.Is(err, os.ErrNotExist) {
 			registry, err := loadLocalRegistry(dataDir)
 			if err != nil || registry != nil {
 				return err
@@ -120,8 +125,8 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			return accountdeletion.NewRegistry().Save(filepath.Join(dataDir, accountdeletion.RegistryName))
 		}
 	}
-	if split || command == "pilot-status" || command == "account-deletion" && args[0] != "init" {
-		if _, err := os.Stat(dbPath); err != nil {
+	if !usePostgres && (split || command == "pilot-status" || command == "account-deletion" && args[0] != "init") {
+		if _, err := os.Stat(dbTarget); err != nil {
 			if split {
 				return fmt.Errorf("run migrate before starting separate processes: %w", err)
 			}
@@ -131,7 +136,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return err
 	}
 
-	db, err := store.Open(ctx, dbPath)
+	db, err := store.Open(ctx, dbTarget)
 	if err != nil {
 		return err
 	}

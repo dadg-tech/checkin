@@ -33,7 +33,7 @@ func (s *CarStore) pilotPassEnd(ctx context.Context, tx *sql.Tx, d pilot.Draft, 
 	if err != nil {
 		return "", err
 	}
-	pass, err := loadPilot(ctx, tx, d.PassID)
+	pass, err := loadPilot(ctx, tx, s.isPG(), d.PassID)
 	if err != nil {
 		return "", err
 	}
@@ -67,7 +67,7 @@ func (s PilotStore) availablePilotOptions(ctx context.Context, tx *sql.Tx, r *pi
 		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT o.id FROM pilot_offers o
-        JOIN pilot_slots s ON s.partner_id=o.partner_id AND s.slot=json_extract(o.payload,'$.slot')
+        JOIN pilot_slots s ON s.partner_id=o.partner_id AND s.slot=`+sqlJSONExtractText(s.isPG(), "o.payload", "slot")+`
         WHERE o.request_id=?`, r.ID)
 	if err != nil {
 		return err
@@ -174,7 +174,7 @@ func (s PilotStore) Action(ctx context.Context, id int64, action string, choice 
 	if err != nil {
 		return r, err
 	}
-	r, err = loadPilot(ctx, tx, id)
+	r, err = loadPilot(ctx, tx, s.isPG(), id)
 	if err != nil {
 		return r, err
 	}
@@ -247,7 +247,7 @@ func (s PilotStore) Action(ctx context.Context, id int64, action string, choice 
 	if err != nil {
 		return r, err
 	}
-	r, err = loadPilot(ctx, tx, id)
+	r, err = loadPilot(ctx, tx, s.isPG(), id)
 	if err != nil {
 		return r, err
 	}

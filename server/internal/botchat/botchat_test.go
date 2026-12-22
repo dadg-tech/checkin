@@ -586,12 +586,7 @@ func TestBotReceiptRetriesAfterAttachmentFailure(t *testing.T) {
 	ctx := t.Context()
 	svc, db, messenger, _ := setupBotTest(t)
 	messenger.files["receipt"] = []byte("%PDF-1.4\n1 0 obj\n<<>>\nendobj\n")
-	if _, err := db.DB.ExecContext(ctx, `
-		CREATE TRIGGER reject_receipt BEFORE INSERT ON attachments
-		BEGIN SELECT RAISE(ABORT, 'test attachment failure'); END
-	`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, db.account, "reject_receipt", "BEFORE INSERT", "attachments", "", "test attachment failure")
 	update := textUpdate(777, 777, "")
 	update.Message.ID = 71
 	update.Message.Document = &models.Document{FileID: "receipt", FileName: "receipt.pdf"}
@@ -601,9 +596,7 @@ func TestBotReceiptRetriesAfterAttachmentFailure(t *testing.T) {
 	if err != nil || len(items) != 0 {
 		t.Fatalf("could not attach the file but the expense survived: %+v, %v", items, err)
 	}
-	if _, err := db.DB.ExecContext(ctx, "DROP TRIGGER reject_receipt"); err != nil {
-		t.Fatal(err)
-	}
+	storetest.DropTrigger(t, db.account, "reject_receipt", "attachments")
 	svc.HandleUpdate(ctx, update)
 	items, err = db.Expenses(ctx, "2026-12")
 	if err != nil || len(items) != 1 || items[0].AttachmentCount != 1 {
@@ -1186,21 +1179,14 @@ func TestBotOdometerReadingRefreshesMaintenanceAndDedupes(t *testing.T) {
 	}
 
 	// Retry succeeds after a transient DB error rolls back the processed-message marker.
-	if _, err := db.DB.ExecContext(ctx, `
-		CREATE TRIGGER reject_reading BEFORE INSERT ON odometer_readings
-		BEGIN SELECT RAISE(ABORT, 'test reading failure'); END
-	`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, db.account, "reject_reading", "BEFORE INSERT", "odometer_readings", "", "test reading failure")
 	unicodeMsg := textUpdate(777, 777, "Пробег\u00a085\u202f100\u202fкм")
 	unicodeMsg.Message.ID = 92
 	svc.HandleUpdate(ctx, unicodeMsg)
 	if readings, err := db.Readings(ctx); err != nil || len(readings) != 2 {
 		t.Fatalf("failed reading insert should roll back cleanly, got %+v, err=%v", readings, err)
 	}
-	if _, err := db.DB.ExecContext(ctx, "DROP TRIGGER reject_reading"); err != nil {
-		t.Fatal(err)
-	}
+	storetest.DropTrigger(t, db.account, "reject_reading", "odometer_readings")
 	svc.HandleUpdate(ctx, unicodeMsg)
 	if !strings.Contains(msg.lastMessage().Text, "<b>85\u202f100 км</b>") {
 		t.Fatalf("expected retry confirmation for 85 100, got %+v", msg.lastMessage())

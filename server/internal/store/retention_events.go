@@ -77,11 +77,6 @@ func (s *Store) RecordRetentionInteraction(ctx context.Context, userID domain.Us
 }
 
 func recordRetentionWrite(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID domain.CarID, event string, id int64, target, at string) error {
-	// Business operations are also exercised against older schemas by migration tests.
-	var supported bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='retention_events')`).Scan(&supported); err != nil || !supported {
-		return err
-	}
 	if parsed, err := time.Parse(time.RFC3339Nano, at); err == nil {
 		at = retentionTimestamp(parsed)
 	}

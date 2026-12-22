@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -59,6 +60,10 @@ func (s *Store) AdminSummary(ctx context.Context) (AdminSummary, error) {
 	if err != nil {
 		return summary, err
 	}
+	pinnedInSQL := `SELECT value FROM json_each(?)`
+	if s.IsPostgres() {
+		pinnedInSQL = `SELECT (value)::BIGINT FROM jsonb_array_elements_text((?)::jsonb) AS t(value)`
+	}
 	err = s.DB.QueryRowContext(ctx, `
 		SELECT
 		    COUNT(*),
@@ -66,17 +71,18 @@ func (s *Store) AdminSummary(ctx context.Context) (AdminSummary, error) {
 		    COUNT(*) FILTER (WHERE NOT club AND invited),
 		    COUNT(*) FILTER (WHERE NOT club AND NOT invited)
 		FROM (
-		    SELECT (telegram_id IN (SELECT value FROM json_each(?)) OR whitelisted = 1 OR channel_member = 1) AS club,
+		    SELECT (telegram_id IN (`+pinnedInSQL+`) OR whitelisted = 1 OR channel_member = 1) AS club,
 		           `+activeGuestSQL+` AS invited
 		    FROM users u WHERE telegram_id IS NOT NULL
-		)`, string(pinned)).Scan(&summary.Users, &summary.ClubMembers, &summary.InvitedGuests, &summary.ReadOnlyUsers)
+		) AS summary_rows`, string(pinned)).Scan(&summary.Users, &summary.ClubMembers, &summary.InvitedGuests, &summary.ReadOnlyUsers)
 	if err != nil {
 		return summary, err
 	}
+	inviteCutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err = s.DB.QueryRowContext(ctx, `
-		SELECT COUNT(*) FILTER (WHERE redeemed_by IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now','-7 days')),
+		SELECT COUNT(*) FILTER (WHERE redeemed_by IS NULL AND revoked_at IS NULL AND created_at > ?),
 		       COUNT(redeemed_by), COUNT(revoked_at)
-		FROM beta_invites WHERE request_key <> ?`, devGuestRequestKey).
+		FROM beta_invites WHERE request_key <> ?`, inviteCutoff, devGuestRequestKey).
 		Scan(&summary.ActiveInvites, &summary.RedeemedInvites, &summary.RevokedInvites)
 	return summary, err
 }
@@ -102,7 +108,8 @@ func (s *Store) AdminUsers(ctx context.Context, search string, offset, limit int
 	users := make([]AdminUser, 0)
 	for len(users) < limit && rows.Next() {
 		var user AdminUser
-		var whitelisted, channel, invited int
+		var whitelisted, channel int
+		var invited bool
 		if err := rows.Scan(&user.ID, &user.TelegramID, &user.DisplayName, &whitelisted, &user.WhitelistNote,
 			&channel, &user.CreatedAt, &invited, &user.ActiveCarCount); err != nil {
 			return nil, err
@@ -110,7 +117,7 @@ func (s *Store) AdminUsers(ctx context.Context, search string, offset, limit int
 		isWhitelisted := whitelisted == 1 || s.envWhitelist[user.TelegramID]
 		access := domain.ResolveAccess(domain.AccessInput{
 			TelegramID: user.TelegramID, OwnerTelegramID: s.ownerTelegramID,
-			Whitelisted: isWhitelisted, ChannelMember: channel == 1, HasActiveInvite: invited == 1,
+			Whitelisted: isWhitelisted, ChannelMember: channel == 1, HasActiveInvite: invited,
 		})
 		user.Whitelisted = isWhitelisted
 		user.AccessStatus = access.Status
@@ -132,16 +139,17 @@ func (s *Store) AdminUsers(ctx context.Context, search string, offset, limit int
 }
 
 func (s *Store) AdminInvites(ctx context.Context, offset, limit int) ([]AdminInvite, error) {
+	inviteCutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT i.id, i.created_at, i.redeemed_at, i.revoked_at,
-		       i.redeemed_at IS NULL AND i.revoked_at IS NULL AND julianday(i.created_at) <= julianday('now','-7 days'),
+		       i.redeemed_at IS NULL AND i.revoked_at IS NULL AND i.created_at <= ?,
 		       COALESCE(c.telegram_id, 0), COALESCE(c.display_name, 'Аккаунт удалён'),
 		       r.telegram_id, COALESCE(r.display_name, '')
 		FROM beta_invites i
 		LEFT JOIN users c ON c.id = i.creator_id
 		LEFT JOIN users r ON r.id = i.redeemed_by
 		WHERE i.request_key <> ?
-		ORDER BY i.id DESC LIMIT ? OFFSET ?`, devGuestRequestKey, limit, offset)
+		ORDER BY i.id DESC LIMIT ? OFFSET ?`, inviteCutoff, devGuestRequestKey, limit, offset)
 	if err != nil {
 		return nil, err
 	}

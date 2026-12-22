@@ -27,6 +27,21 @@ jobs:
   backend:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: checkin
+          POSTGRES_PASSWORD: checkin
+          POSTGRES_DB: checkin_test
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd="pg_isready -U checkin -d checkin_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -37,6 +52,10 @@ jobs:
           cache-dependency-path: server/go.sum
       - working-directory: server
         run: go vet ./... && go test ./...
+      - working-directory: server
+        env:
+          CHECKIN_TEST_POSTGRES_URL: postgres://checkin:checkin@127.0.0.1:5432/checkin_test?sslmode=disable
+        run: go test -p 2 -parallel 4 ./...
 
   web:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'

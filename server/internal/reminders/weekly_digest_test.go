@@ -10,6 +10,7 @@ import (
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
+	"checkin/server/internal/storetest"
 )
 
 func TestWeeklyDigestTime(t *testing.T) {
@@ -125,11 +126,7 @@ func TestWeeklyDigestDoesNotRetryUncertainDelivery(t *testing.T) {
 			scope, car := activeCar(t, db, 101)
 			addExpense(t, car, "2026-12-19", 420000)
 			if tc.id > 0 {
-				if _, err := db.DB.ExecContext(ctx, `CREATE TRIGGER fail_digest_ack
-					BEFORE UPDATE OF telegram_message_id ON weekly_digest_deliveries
-					BEGIN SELECT RAISE(ABORT, 'failed acknowledgment'); END`); err != nil {
-					t.Fatal(err)
-				}
+				storetest.InstallAbortTrigger(t, db, "fail_digest_ack", "BEFORE UPDATE OF telegram_message_id", "weekly_digest_deliveries", "", "failed acknowledgment")
 			}
 			now := time.Date(2026, 12, 20, 7, 0, 0, 0, time.UTC)
 			attempts := 0

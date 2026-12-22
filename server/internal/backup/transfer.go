@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"checkin/server/internal/accountdeletion"
+	"checkin/server/internal/store"
 	"checkin/server/internal/uploads"
 )
 
@@ -105,7 +106,26 @@ func restoreNewInstance(ctx context.Context, archive io.Reader, target string, o
 		return empty, err
 	}
 	defer os.RemoveAll(stage)
-	report, err := restoreInto(ctx, archive, stage, options)
+	if store.IsPostgresDSN(options.DatabaseURL) {
+		published := false
+		hooks := restorePublishHooks{
+			stageParent: filepath.Dir(target),
+			publish: func() error {
+				if err := publishNewDirectory(stage, target); err != nil {
+					return err
+				}
+				published = true
+				return nil
+			},
+			rollback: func() {
+				if published {
+					_ = os.RemoveAll(target)
+				}
+			},
+		}
+		return restoreInto(ctx, archive, stage, options, hooks)
+	}
+	report, err := restoreInto(ctx, archive, stage, options, restorePublishHooks{})
 	if err != nil {
 		return empty, err
 	}

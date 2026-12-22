@@ -31,10 +31,14 @@ func lastBankBatch(ctx context.Context, db rowQuerier, carID domain.CarID) (*dom
 }
 
 // Rules belong to their operations. Undoing a later import restores the previous choice.
-func bankRules(ctx context.Context, db rowsQuerier, carID domain.CarID) (map[string]domain.Category, error) {
+func bankRules(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID) (map[string]domain.Category, error) {
+	order := "rowid"
+	if pg {
+		order = "operation_date, operation_time, fingerprint"
+	}
 	rows, err := db.QueryContext(ctx, `
 		SELECT merchant, rule_category FROM bank_operations
-		WHERE car_id = ? AND rule_category IS NOT NULL ORDER BY batch_id, rowid`, carID)
+		WHERE car_id = ? AND rule_category IS NOT NULL ORDER BY batch_id, `+order, carID)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +90,7 @@ func (s *CarStore) BankHistory(ctx context.Context, from, to string) (domain.Ban
 	if err != nil {
 		return history, err
 	}
-	history.Rules, err = bankRules(ctx, tx, carID)
+	history.Rules, err = bankRules(ctx, tx, s.isPG(), carID)
 	if err != nil || from == "" {
 		return history, err
 	}
@@ -182,6 +186,9 @@ func (s *CarStore) ImportBankStatement(ctx context.Context, key string, items []
 		return result, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return result, err
+	}
 	if err := s.requireActiveOwnerTx(ctx, tx); err != nil {
 		return result, err
 	}
@@ -235,10 +242,23 @@ func (s *CarStore) ImportBankStatement(ctx context.Context, key string, items []
 	if err != nil {
 		return result, err
 	}
+	// Keep the last remembered rule per merchant in input order. PostgreSQL
+	// has no insertion-order key on bank_operations.
+	remembered := make(map[string]string)
 	for _, item := range items {
 		skipped, err := s.importBankItem(ctx, tx, batch.ID, item)
 		if err != nil {
 			return domain.BankResult{}, err
+		}
+		if s.isPG() && !skipped && item.Remember {
+			merchant := domain.BankMerchantKey(item.Merchant)
+			if previous, ok := remembered[merchant]; ok {
+				if _, err := tx.ExecContext(ctx, `UPDATE bank_operations SET rule_category = NULL
+					WHERE car_id = ? AND batch_id = ? AND fingerprint = ?`, carID, batch.ID, previous); err != nil {
+					return domain.BankResult{}, err
+				}
+			}
+			remembered[merchant] = item.Fingerprint
 		}
 		switch {
 		case skipped:
@@ -255,7 +275,7 @@ func (s *CarStore) ImportBankStatement(ctx context.Context, key string, items []
 		return domain.BankResult{}, err
 	}
 	if review != nil {
-		if err := reconcileBankMonth(ctx, tx, carID, *review, *batch); err != nil {
+		if err := reconcileBankMonth(ctx, tx, s.isPG(), carID, *review, *batch); err != nil {
 			return domain.BankResult{}, err
 		}
 		batch.ReconciledMonth = review.Month
@@ -268,7 +288,7 @@ func (s *CarStore) ImportBankStatement(ctx context.Context, key string, items []
 	return result, tx.Commit()
 }
 
-func reconcileBankMonth(ctx context.Context, tx *sql.Tx, carID domain.CarID, review domain.BankReconciliation, batch domain.BankBatch) error {
+func reconcileBankMonth(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, review domain.BankReconciliation, batch domain.BankBatch) error {
 	if batch.Imported+batch.Linked == 0 {
 		// For an already matched statement only a fingerprint leaves the device.
 		var matched bool
@@ -279,7 +299,7 @@ func reconcileBankMonth(ctx context.Context, tx *sql.Tx, carID domain.CarID, rev
 				WHERE b.car_id = ? AND b.fingerprint = ? AND b.bank <> 'notice'
 				  AND substr(b.operation_date, 1, 7) = ?
 				  AND (e.entry_date = b.operation_date OR (
-					`+bankReceipt+` AND abs(julianday(e.entry_date) - julianday(b.operation_date)) <= 2
+					`+bankReceipt+` AND abs(`+sqlDayDifference(pg, "e.entry_date", "b.operation_date")+`) <= 2
 				  ))
 				  AND e.amount_kopecks = b.amount_kopecks
 			)`, carID, review.ExistingFingerprint, review.Month).Scan(&matched)
@@ -292,7 +312,7 @@ func reconcileBankMonth(ctx context.Context, tx *sql.Tx, carID domain.CarID, rev
 	}
 	_, err := tx.ExecContext(ctx, `
 		INSERT INTO bank_months(car_id, month, revision, batch_id) VALUES (?, ?, 1, ?)
-		ON CONFLICT(car_id, month) DO UPDATE SET revision = revision + 1, batch_id = excluded.batch_id`,
+		ON CONFLICT(car_id, month) DO UPDATE SET revision = bank_months.revision + 1, batch_id = excluded.batch_id`,
 		carID, review.Month, batch.ID)
 	return err
 }
@@ -302,7 +322,7 @@ func (s *CarStore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64
 	// Compare against the original purchase, even if its expense was later edited.
 	var matches bool
 	err = tx.QueryRowContext(ctx, `
-		SELECT bank = ? AND operation_date = ? AND amount_kopecks = ? AND (? = 0 OR expense_id = ?)
+		SELECT bank = ? AND operation_date = ? AND amount_kopecks = ? AND (CAST(? AS BIGINT) = 0 OR expense_id = ?)
 		FROM bank_operations WHERE car_id = ? AND fingerprint = ?`,
 		item.Bank, item.Date, item.AmountKopecks, item.LinkExpenseID, item.LinkExpenseID, carID, item.Fingerprint).Scan(&matches)
 	if err == nil {
@@ -335,7 +355,7 @@ func (s *CarStore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64
 			WHERE e.car_id = ?1 AND e.id = ?2 AND e.amount_kopecks = ?4
 			AND (e.entry_date = ?3 OR (
 				?5 <> 'notice' AND e.category = ?6 AND `+bankReceipt+`
-				AND abs(julianday(e.entry_date) - julianday(?3)) <= 2
+				AND abs(`+sqlDayDifference(s.isPG(), "e.entry_date", "?3")+`) <= 2
 			))
 			AND NOT EXISTS (
 				SELECT 1 FROM bank_operations b WHERE b.car_id = e.car_id AND b.expense_id = e.id
@@ -359,7 +379,7 @@ func (s *CarStore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64
 			operation_time, amount_kopecks, merchant, rule_category, created_expense)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		carID, batchID, expenseID, item.Fingerprint, item.Bank, item.Date, item.Time, item.AmountKopecks,
-		item.Merchant, rule, item.LinkExpenseID == 0)
+		item.Merchant, rule, flagInt(item.LinkExpenseID == 0))
 	return false, err
 }
 
@@ -369,6 +389,9 @@ func (s *CarStore) UndoBank(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return err
+	}
 	if err := s.requireActiveOwnerTx(ctx, tx); err != nil {
 		return err
 	}

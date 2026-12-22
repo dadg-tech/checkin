@@ -54,7 +54,7 @@ func (s *CarStore) History(ctx context.Context, year string) (CarHistory, error)
 	first, last := year+"-01-01", year+"-12-31"
 	h.Expenses, err = queryItems(ctx, tx, func(row scanner) (domain.Expense, error) {
 		return scanExpenseWithCount(row)
-	}, `SELECT `+expenseSelectColumns+` FROM expenses e
+	}, `SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e
 		WHERE e.car_id = ? AND e.entry_date BETWEEN ? AND ?
 		ORDER BY e.entry_date DESC, e.id DESC`, carID, first, last)
 	if err != nil {
@@ -69,8 +69,8 @@ func (s *CarStore) History(ctx context.Context, year string) (CarHistory, error)
 			log.ExpenseID = paymentID
 		}
 		return log, err
-	}, `WITH payments AS (`+mapPayments+`)
-		SELECT `+logSelectColumns+`, p.expense_id FROM service_logs sl
+	}, `WITH payments AS (`+mapPaymentsSQL(s.isPG())+`)
+		SELECT `+logSelectCols(s.isPG())+`, p.expense_id FROM service_logs sl
 		LEFT JOIN payments p ON p.log_id = sl.id
 		WHERE sl.car_id = ?1 AND sl.done_date BETWEEN ?2 AND ?3
 		ORDER BY sl.done_date DESC, sl.id DESC`, carID, first, last)

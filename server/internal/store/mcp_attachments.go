@@ -612,8 +612,10 @@ func (s *CarStore) MCPCreateAttachmentPreviews(ctx context.Context, tokenDigest 
 		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO mcp_attachment_previews(digest, token_id, car_id, attachment_id, expires_at)
-			VALUES (?, ?, ?, ?, ?)`, item.Digest, tokenID, s.scope.CarID, item.AttachmentID, now.Add(mcpAttachmentPreviewTTL).Unix()); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO mcp_attachment_previews(digest, token_id, car_id, attachment_id, expires_at)
+			VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT (digest) DO UPDATE SET token_id = excluded.token_id, car_id = excluded.car_id, attachment_id = excluded.attachment_id, expires_at = excluded.expires_at`,
+			item.Digest, tokenID, s.scope.CarID, item.AttachmentID, now.Add(mcpAttachmentPreviewTTL).Unix()); err != nil {
 			return err
 		}
 	}

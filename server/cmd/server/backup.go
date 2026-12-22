@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"checkin/server/internal/accountdeletion"
@@ -31,11 +30,11 @@ func createBackup(ctx context.Context, output, dataDir string, getenv func(strin
 		}
 		recipients = append(recipients, recipient)
 	}
-	db, err := store.OpenBackupSource(ctx, filepath.Join(dataDir, "checkin.sqlite"))
+	db, err := store.OpenBackupSource(ctx, store.ResolveTarget(dataDir, getenv("DATABASE_URL")))
 	if err != nil {
 		return err
 	}
-	defer db.DB.Close()
+	defer db.Close()
 	return backup.Create(ctx, db, dataDir, output, os.Stdout, recipients)
 }
 
@@ -112,7 +111,12 @@ func restoreBackup(ctx context.Context, args []string, dataDir string, getenv fu
 		}
 	}
 	report, err := backup.RestoreArchive(ctx, input, dataDir, backup.RestoreOptions{
-		NewInstance: *fresh, UploadKeys: ring, Force: *force, Registry: registry, LegacyOwnerTelegramID: *legacyOwner,
+		NewInstance:           *fresh,
+		UploadKeys:            ring,
+		Force:                 *force,
+		Registry:              registry,
+		LegacyOwnerTelegramID: *legacyOwner,
+		DatabaseURL:           strings.TrimSpace(getenv("DATABASE_URL")),
 	})
 	if err != nil {
 		return fmt.Errorf("restore backup: %w", err)

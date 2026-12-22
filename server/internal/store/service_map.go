@@ -33,54 +33,68 @@ type ServiceMapReceipt struct {
 	Shared    bool           `json:"shared"`
 }
 
-const mapPayments = `
-	SELECT sl.id AS log_id, sl.expense_id, 0 AS shared, sl.kind
+func mapPaymentsSQL(pg bool) string {
+	return `
+	SELECT sl.id AS log_id, sl.expense_id, FALSE AS shared, sl.kind
 	FROM service_logs sl
 	WHERE sl.car_id = ?1 AND sl.expense_id IS NOT NULL
 	UNION ALL
-	SELECT p.service_log_id, p.expense_id, json_array_length(o.log_ids) > 1, 'service'
+	SELECT p.service_log_id, p.expense_id, COALESCE(` + sqlJSONArrayLen(pg, "o.log_ids") + ` > 1, FALSE), 'service'
 	FROM service_log_payments p
 	LEFT JOIN work_orders o ON o.car_id = p.car_id AND o.expense_id = p.expense_id
 	WHERE p.car_id = ?1 AND NOT EXISTS (
 		SELECT 1 FROM telegram_intake_batches b
 		WHERE b.car_id = p.car_id AND b.expense_id = p.expense_id AND b.confirmed_visit = 1
-		  AND p.service_log_id IN (SELECT value FROM json_each(b.service_log_ids))
+		  AND p.service_log_id IN (` + sqlJSONInInts(pg, "b.service_log_ids") + `)
 	)
 	UNION ALL
-	SELECT sl.id, b.expense_id, json_array_length(b.service_log_ids) > 1, sl.kind
+	SELECT sl.id, b.expense_id, ` + sqlJSONArrayLen(pg, "b.service_log_ids") + ` > 1, sl.kind
 	FROM telegram_intake_batches b
-	JOIN json_each(b.service_log_ids) j
+	JOIN ` + sqlJSONEachInts(pg, "b.service_log_ids", "j") + ` ON TRUE
 	JOIN service_logs sl ON sl.car_id = b.car_id AND sl.id = j.value
 	WHERE b.car_id = ?1 AND b.expense_id IS NOT NULL
-	    AND sl.expense_id IS NULL AND json_array_length(b.additional_expense_ids) = 0`
+	    AND sl.expense_id IS NULL AND ` + sqlJSONArrayLen(pg, "b.additional_expense_ids") + ` = 0`
+}
 
 // History needs one primary receipt per log, while payment eligibility and
 // spending calculations must include every receipt of a split visit.
-const allServicePayments = mapPayments + `
+func allServicePaymentsSQL(pg bool) string {
+	return mapPaymentsSQL(pg) + `
 	UNION ALL
-	SELECT service_log_id, expense_id, 0, 'service'
+	SELECT service_log_id, expense_id, FALSE, 'service'
 	FROM pilot_additional_payments WHERE car_id = ?1`
+}
 
-const standaloneService = `category = 'service'
-	AND id NOT IN (SELECT expense_id FROM (` + allServicePayments + `) WHERE kind <> 'document')`
+func standaloneServiceSQL(pg bool) string {
+	return `category = 'service'
+	AND id NOT IN (SELECT expense_id FROM (` + allServicePaymentsSQL(pg) + `) AS all_p WHERE kind <> 'document')`
+}
 
 // Keep purchases, documents and orders whose last log was deleted visible on
 // the map. They are already accounted for and cannot fund another visit.
-const unavailablePayment = `id IN (
-	SELECT expense_id FROM (` + mapPayments + `) WHERE kind = 'document'
+func unavailablePaymentSQL(pg bool) string {
+	return `id IN (
+	SELECT expense_id FROM (` + mapPaymentsSQL(pg) + `) AS map_p WHERE kind = 'document'
 	UNION ALL SELECT expense_id FROM work_orders WHERE car_id = ?1
 	UNION ALL SELECT purchase_expense_id FROM tire_sets WHERE car_id = ?1 AND purchase_expense_id IS NOT NULL
 	UNION ALL SELECT expense_id FROM supplies WHERE car_id = ?1 AND expense_id IS NOT NULL
 )`
+}
 
-const availableServicePayment = standaloneService + " AND NOT " + unavailablePayment
+func availableServicePaymentSQL(pg bool) string {
+	return standaloneServiceSQL(pg) + " AND NOT " + unavailablePaymentSQL(pg)
+}
 
-var zoneTargets = []struct{ name, table, eligible string }{
-	{"log", "service_logs", "kind <> 'document'"},
-	{"expense", "expenses", standaloneService},
-	{"maintenance", "maintenance_items", "kind = 'service'"},
-	{"issue", "car_issues", "status = 'open'"},
-	{"symptom", "symptoms", "1"},
+type zoneTarget struct{ name, table, eligible string }
+
+func zoneTargetsFor(pg bool) []zoneTarget {
+	return []zoneTarget{
+		{"log", "service_logs", "kind <> 'document'"},
+		{"expense", "expenses", standaloneServiceSQL(pg)},
+		{"maintenance", "maintenance_items", "kind = 'service'"},
+		{"issue", "car_issues", "status = 'open'"},
+		{"symptom", "symptoms", "1=1"},
+	}
 }
 
 func (s *CarStore) SetServiceZones(ctx context.Context, target string, id int64, zones []domain.ServiceZone) error {
@@ -96,7 +110,7 @@ func (s *CarStore) setServiceZones(ctx context.Context, db interface {
 	if err := domain.ValidateServiceZones(zones); err != nil {
 		return err
 	}
-	for _, t := range zoneTargets {
+	for _, t := range zoneTargetsFor(s.isPG()) {
 		if t.name == target {
 			raw, err := json.Marshal(zones)
 			if err != nil {
@@ -109,21 +123,25 @@ func (s *CarStore) setServiceZones(ctx context.Context, db interface {
 	return &domain.ValidationError{Field: "target", Message: "Выберите допустимый вид записи."}
 }
 
-func inheritServiceZones(ctx context.Context, tx *sql.Tx, carID domain.CarID, log domain.ServiceLog) error {
+func inheritServiceZones(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, log domain.ServiceLog) error {
 	if log.Kind == domain.LogDocument || log.MaintenanceItemID == nil && log.IssueID == nil && log.ExpenseID == nil {
 		return nil
 	}
 	// Linking hides the standalone payment on the map. Preserve its zones
 	// unless the job has more specific assignments from a task or an issue.
+	aggSQL := `SELECT json_group_array(value)`
+	if pg {
+		aggSQL = `SELECT json_agg(value ORDER BY value)::text`
+	}
 	_, err := tx.ExecContext(ctx, `
 		UPDATE service_logs SET service_zones = COALESCE(
-			(SELECT json_group_array(value) FROM (
-				SELECT z.value FROM maintenance_items m JOIN json_each(m.service_zones) z
+			(`+aggSQL+` FROM (
+				SELECT z.value FROM maintenance_items m JOIN `+sqlJSONEachTexts(pg, "m.service_zones", "z")+` ON TRUE
 				WHERE m.car_id = ?1 AND m.id = ?2 AND m.kind = 'service'
 				UNION
-				SELECT z.value FROM car_issues i JOIN json_each(i.service_zones) z
+				SELECT z.value FROM car_issues i JOIN `+sqlJSONEachTexts(pg, "i.service_zones", "z")+` ON TRUE
 				WHERE i.car_id = ?1 AND i.id = ?3
-			) HAVING COUNT(*) > 0),
+			) AS zones_union HAVING COUNT(*) > 0),
 			(SELECT service_zones FROM expenses WHERE car_id = ?1 AND id = ?5),
 			'[]'
 		) WHERE car_id = ?1 AND id = ?4`, carID, log.MaintenanceItemID, log.IssueID, log.ID, log.ExpenseID)
@@ -136,14 +154,15 @@ func (s *CarStore) ServiceMap(ctx context.Context) (ServiceMap, error) {
 		return ServiceMap{}, err
 	}
 	defer tx.Rollback()
+	pg := s.isPG()
 	carID := s.scope.CarID
 	result := ServiceMap{Assignments: []ZoneAssignment{}, Expenses: []domain.Expense{}}
-	result.Logs, err = serviceMapLogs(ctx, tx, carID)
+	result.Logs, err = serviceMapLogs(ctx, tx, pg, carID)
 	if err != nil {
 		return ServiceMap{}, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT `+expenseSelectColumns+`, `+unavailablePayment+`
-		FROM expenses e WHERE e.car_id = ?1 AND `+standaloneService+`
+	rows, err := tx.QueryContext(ctx, `SELECT `+expenseSelectCols(pg)+`, `+unavailablePaymentSQL(pg)+`
+		FROM expenses e WHERE e.car_id = ?1 AND `+standaloneServiceSQL(pg)+`
 		ORDER BY e.entry_date DESC, e.id DESC`, carID)
 	if err != nil {
 		return ServiceMap{}, err
@@ -163,7 +182,7 @@ func (s *CarStore) ServiceMap(ctx context.Context) (ServiceMap, error) {
 	if err = rows.Err(); err != nil {
 		return ServiceMap{}, err
 	}
-	for _, t := range zoneTargets {
+	for _, t := range zoneTargetsFor(pg) {
 		rows, err := tx.QueryContext(ctx, "SELECT id, service_zones FROM "+t.table+" WHERE car_id = ?1 AND service_zones <> '[]' AND "+t.eligible+" ORDER BY id", carID)
 		if err != nil {
 			return ServiceMap{}, err
@@ -212,7 +231,7 @@ func (s *CarStore) SubsystemSummary(ctx context.Context, items []domain.Maintena
 	}
 
 	carID := s.scope.CarID
-	for _, t := range zoneTargets {
+	for _, t := range zoneTargetsFor(s.isPG()) {
 		rows, err := tx.QueryContext(ctx, "SELECT id, service_zones FROM "+t.table+" WHERE car_id = ?1 AND "+t.eligible, carID)
 		if err != nil {
 			return domain.VehicleSubsystemSummary{}, err
@@ -276,9 +295,10 @@ func (s *CarStore) SubsystemSummary(ctx context.Context, items []domain.Maintena
 	return summary, tx.Commit()
 }
 
-func serviceMapLogs(ctx context.Context, tx *sql.Tx, carID domain.CarID) ([]ServiceMapLog, error) {
+func serviceMapLogs(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID) ([]ServiceMapLog, error) {
+
 	rows, err := tx.QueryContext(ctx, `
-		WITH payments AS (`+mapPayments+`),
+		WITH payments AS (`+mapPaymentsSQL(pg)+`),
 		additional AS (
 			SELECT p.service_log_id, SUM(e.amount_kopecks) AS amount
 			FROM pilot_additional_payments p
@@ -289,11 +309,11 @@ func serviceMapLogs(ctx context.Context, tx *sql.Tx, carID domain.CarID) ([]Serv
 			SELECT j.value AS log_id, a.id AS attachment_id
 			FROM telegram_intake_batches b
 			JOIN attachments a ON a.car_id = b.car_id AND a.id = b.attachment_id
-			    AND a.service_log_id = json_extract(b.service_log_ids, '$[0]') AND a.deleted_at IS NULL
-			JOIN json_each(b.service_log_ids) j ON j.key > 0
+			    AND a.service_log_id = `+sqlJSONExtractFirstInt(pg, "b.service_log_ids")+` AND a.deleted_at IS NULL
+			JOIN `+sqlJSONEachOrderedInts(pg, "b.service_log_ids", "j")+` ON j.key > 0
 			WHERE b.car_id = ?1 AND b.expense_id IS NULL
 		)
-		SELECT `+logSelectColumns+`, e.id, e.amount_kopecks + COALESCE(a.amount, 0), COALESCE(p.shared, 0), f.attachment_id
+		SELECT `+logSelectCols(pg)+`, e.id, e.amount_kopecks + COALESCE(a.amount, 0), COALESCE(p.shared, FALSE), f.attachment_id
 		FROM service_logs sl
 		LEFT JOIN shared_files f ON f.log_id = sl.id
 		LEFT JOIN payments p ON p.log_id = sl.id

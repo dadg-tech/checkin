@@ -122,25 +122,28 @@ type ProductAnalyticsResponse struct {
 // Every query uses the same population definition. Source describes a channel
 // used by the account by the end of the period, never marketing attribution.
 // Segment membership is recalculated independently for the comparison period.
-const productAnalyticsAudience = `WITH audience AS (
+func productAnalyticsAudience(pg bool) string {
+	return `WITH audience AS (
 	SELECT u.id, u.created_at, substr(u.created_at, 1, 10) AS registered_day
 	FROM users u
 	WHERE u.telegram_id IS NOT NULL AND u.created_at < ?2
-	  AND julianday(u.created_at) <= julianday(?5)
+	  AND ` + sqlTimestamp(pg, "u.created_at", 0) + ` <= ` + sqlTimestamp(pg, "?5", 0) + `
 	  AND (?4 = 'all' OR (?4 = 'new' AND substr(u.created_at, 1, 10) >= ?1)
 	       OR (?4 = 'returning' AND substr(u.created_at, 1, 10) < ?1))
 	  AND (?3 = 'all' OR EXISTS (
 	      SELECT 1 FROM product_analytics_events seen
 	      WHERE seen.user_id = u.id AND seen.source = ?3 AND seen.occurred_at < ?2
-	        AND julianday(seen.occurred_at) <= julianday(?5)
+	        AND ` + sqlTimestamp(pg, "seen.occurred_at", 0) + ` <= ` + sqlTimestamp(pg, "?5", 0) + `
 	  ))
 ), period_events AS (
 	SELECT e.user_id, e.kind, substr(e.occurred_at, 1, 10) AS event_day
 	FROM product_analytics_events e JOIN audience u ON u.id = e.user_id
 	WHERE e.occurred_at >= ?1 AND e.occurred_at < ?2
-	  AND julianday(e.occurred_at) <= julianday(?5)
+	  AND ` + sqlTimestamp(pg, "e.occurred_at", 0) + ` <= ` + sqlTimestamp(pg, "?5", 0) + `
 	  AND (?3 = 'all' OR e.source = ?3)
 ) `
+
+}
 
 func analyticsPercent(numerator, denominator int) *float64 {
 	if denominator == 0 {
@@ -193,11 +196,11 @@ func (s *Store) ProductAnalytics(ctx context.Context, filters ProductAnalyticsFi
 		return result, err
 	}
 	var population, repeating int
-	result.Current, population, repeating, err = analyticsMetrics(ctx, tx, currentArgs)
+	result.Current, population, repeating, err = analyticsMetrics(ctx, tx, s.IsPostgres(), currentArgs)
 	if err != nil {
 		return result, err
 	}
-	result.Previous, _, _, err = analyticsMetrics(ctx, tx, previousArgs)
+	result.Previous, _, _, err = analyticsMetrics(ctx, tx, s.IsPostgres(), previousArgs)
 	if err != nil {
 		return result, err
 	}
@@ -206,27 +209,27 @@ func (s *Store) ProductAnalytics(ctx context.Context, filters ProductAnalyticsFi
 		{Key: "first_action", Label: "Полезное действие", Users: result.Current.ContributingUsers, ConversionRate: analyticsPercent(result.Current.ContributingUsers, population)},
 		{Key: "repeat_action", Label: "Повтор в другой день", Users: repeating, ConversionRate: analyticsPercent(repeating, result.Current.ContributingUsers)},
 	}
-	if result.OnboardingFunnel, result.AhaPaths, result.InterfaceTour, err = analyticsOnboarding(ctx, tx, currentArgs, population); err != nil {
+	if result.OnboardingFunnel, result.AhaPaths, result.InterfaceTour, err = analyticsOnboarding(ctx, tx, s.IsPostgres(), currentArgs, population); err != nil {
 		return result, err
 	}
-	if result.Daily, err = analyticsDaily(ctx, tx, currentArgs, from, days); err != nil {
+	if result.Daily, err = analyticsDaily(ctx, tx, s.IsPostgres(), currentArgs, from, days); err != nil {
 		return result, err
 	}
 	today := now.UTC().Format(time.DateOnly)
-	result.Retention, result.Cohorts, err = analyticsRetention(ctx, tx, currentArgs, result.CoverageStartedAt, today)
+	result.Retention, result.Cohorts, err = analyticsRetention(ctx, tx, s.IsPostgres(), currentArgs, result.CoverageStartedAt, today)
 	if err != nil {
 		return result, err
 	}
-	if result.EarlyActivation, err = analyticsEarlyActivation(ctx, tx, currentArgs, result.CoverageStartedAt); err != nil {
+	if result.EarlyActivation, err = analyticsEarlyActivation(ctx, tx, s.IsPostgres(), currentArgs, result.CoverageStartedAt); err != nil {
 		return result, err
 	}
-	if result.UsefulRetention, err = analyticsUsefulRetention(ctx, tx, currentArgs, today); err != nil {
+	if result.UsefulRetention, err = analyticsUsefulRetention(ctx, tx, s.IsPostgres(), currentArgs, today); err != nil {
 		return result, err
 	}
-	if result.ChannelActivation, err = analyticsChannelActivation(ctx, tx, currentArgs); err != nil {
+	if result.ChannelActivation, err = analyticsChannelActivation(ctx, tx, s.IsPostgres(), currentArgs); err != nil {
 		return result, err
 	}
-	if result.EstimateReviews, err = analyticsEstimateReviews(ctx, tx, currentArgs); err != nil {
+	if result.EstimateReviews, err = analyticsEstimateReviews(ctx, tx, s.IsPostgres(), currentArgs); err != nil {
 		return result, err
 	}
 	if result.AIModels, err = aiModelMetrics(ctx, tx, filters.From, toExclusive); err != nil {
@@ -245,19 +248,19 @@ func defaultChannelActivation() []ProductAnalyticsChannelActivation {
 
 // Registrations define the cohort. Allow the full five minutes even when
 // registration is just before midnight on the final day of the report.
-func analyticsEarlyActivation(ctx context.Context, tx *sql.Tx, baseArgs []any, coverage string) (ProductAnalyticsEarlyActivation, error) {
+func analyticsEarlyActivation(ctx context.Context, tx *sql.Tx, pg bool, baseArgs []any, coverage string) (ProductAnalyticsEarlyActivation, error) {
 	var result ProductAnalyticsEarlyActivation
 	args := append(append([]any{}, baseArgs...), coverage)
-	err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	err := tx.QueryRowContext(ctx, productAnalyticsAudience(pg)+`
 	SELECT COUNT(*), COUNT(*) FILTER (WHERE EXISTS (
 		SELECT 1 FROM product_analytics_events e
 		WHERE e.user_id = u.id AND e.kind = 'useful'
 		  AND (?3 = 'all' OR e.source = ?3)
-		  AND julianday(e.occurred_at) BETWEEN julianday(u.created_at) AND julianday(u.created_at, '+5 minutes')
+		  AND `+sqlTimestamp(pg, "e.occurred_at", 0)+` BETWEEN `+sqlTimestamp(pg, "u.created_at", 0)+` AND `+sqlTimestamp(pg, "u.created_at", 5)+`
 	))
 	FROM audience u
-	WHERE u.registered_day >= ?1 AND julianday(u.created_at) >= julianday(?6)
-	  AND julianday(u.created_at, '+5 minutes') <= julianday(?5)`, args...).Scan(&result.EligibleUsers, &result.ActivatedUsers)
+	WHERE u.registered_day >= ?1 AND `+sqlTimestamp(pg, "u.created_at", 0)+` >= `+sqlTimestamp(pg, "?6", 0)+`
+	  AND `+sqlTimestamp(pg, "u.created_at", 5)+` <= `+sqlTimestamp(pg, "?5", 0)+``, args...).Scan(&result.EligibleUsers, &result.ActivatedUsers)
 	result.Rate = analyticsPercent(result.ActivatedUsers, result.EligibleUsers)
 	return result, err
 }
@@ -266,16 +269,16 @@ func analyticsEarlyActivation(ctx context.Context, tx *sql.Tx, baseArgs []any, c
 // useful action inside the selected period. A return is another useful action
 // on a later UTC day within N days. Session opens do not count. The window
 // counts only after its last day has ended.
-func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, today string) ([]ProductAnalyticsRetention, error) {
+func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, pg bool, baseArgs []any, today string) ([]ProductAnalyticsRetention, error) {
 	var retention []ProductAnalyticsRetention
 	args := append(append([]any{}, baseArgs...), today)
-	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience(pg)+`,
 	useful_days AS (
 	    SELECT e.user_id, substr(e.occurred_at, 1, 10) AS event_day
 	    FROM product_analytics_events e
 	    JOIN audience u ON u.id = e.user_id
 	    WHERE e.kind = 'useful'
-	      AND julianday(e.occurred_at) <= julianday(?5)
+	      AND `+sqlTimestamp(pg, "e.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	      AND (?3 = 'all' OR e.source = ?3)
 	    GROUP BY e.user_id, event_day
 	), anchors AS (
@@ -285,12 +288,12 @@ func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, t
 	    GROUP BY user_id
 	), horizons(day) AS (VALUES (7), (14), (30), (90))
 	SELECT h.day,
-	       COUNT(*) FILTER (WHERE date(a.anchor_day, '+' || h.day || ' days') < ?6),
-	       COUNT(*) FILTER (WHERE date(a.anchor_day, '+' || h.day || ' days') < ?6 AND EXISTS (
+	       COUNT(*) FILTER (WHERE `+sqlDatePlusDays(pg, "a.anchor_day", "h.day")+` < ?6),
+	       COUNT(*) FILTER (WHERE `+sqlDatePlusDays(pg, "a.anchor_day", "h.day")+` < ?6 AND EXISTS (
 	           SELECT 1 FROM useful_days d
 	           WHERE d.user_id = a.user_id
 	             AND d.event_day > a.anchor_day
-	             AND d.event_day <= date(a.anchor_day, '+' || h.day || ' days')
+	             AND d.event_day <= `+sqlDatePlusDays(pg, "a.anchor_day", "h.day")+`
 	       ))
 	FROM horizons h LEFT JOIN anchors a ON TRUE
 	GROUP BY h.day ORDER BY h.day`, args...)
@@ -313,25 +316,25 @@ func analyticsUsefulRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, t
 // analyticsChannelActivation groups the audience by the first observed event.
 // A Telegram bot or Mini App first event is Telegram-first. Activation is a
 // useful action in the selected period on the filtered channel.
-func analyticsChannelActivation(ctx context.Context, tx *sql.Tx, args []any) ([]ProductAnalyticsChannelActivation, error) {
+func analyticsChannelActivation(ctx context.Context, tx *sql.Tx, pg bool, args []any) ([]ProductAnalyticsChannelActivation, error) {
 	result := defaultChannelActivation()
 	index := map[string]int{"telegram": 0, "web": 1, "other": 2}
-	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience(pg)+`,
 	first_hits AS (
 	    SELECT e.user_id, e.source
 	    FROM product_analytics_events e
 	    JOIN audience u ON u.id = e.user_id
-	    WHERE julianday(e.occurred_at) <= julianday(?5)
+	    WHERE `+sqlTimestamp(pg, "e.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	      AND e.occurred_at = (
 	          SELECT MIN(earliest.occurred_at) FROM product_analytics_events earliest
 	          WHERE earliest.user_id = e.user_id
-	            AND julianday(earliest.occurred_at) <= julianday(?5)
+	            AND `+sqlTimestamp(pg, "earliest.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	      )
 	), first_channel AS (
 	    SELECT user_id,
 	           CASE
-	               WHEN MAX(source IN ('telegram', 'miniapp')) = 1 THEN 'telegram'
-	               WHEN MAX(source = 'web') = 1 THEN 'web'
+	               WHEN MAX(CASE WHEN source IN ('telegram', 'miniapp') THEN 1 ELSE 0 END) = 1 THEN 'telegram'
+	               WHEN MAX(CASE WHEN source = 'web' THEN 1 ELSE 0 END) = 1 THEN 'web'
 	               ELSE 'other'
 	           END AS channel
 	    FROM first_hits
@@ -360,9 +363,9 @@ func analyticsChannelActivation(ctx context.Context, tx *sql.Tx, args []any) ([]
 	return result, rows.Err()
 }
 
-func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, args []any) (ProductAnalyticsEstimateReviews, error) {
+func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, pg bool, args []any) (ProductAnalyticsEstimateReviews, error) {
 	var result ProductAnalyticsEstimateReviews
-	err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	err := tx.QueryRowContext(ctx, productAnalyticsAudience(pg)+`
 	SELECT COUNT(*),
 	       COUNT(DISTINCT r.user_id),
 	       COUNT(DISTINCT CASE WHEN r.user_id IN (
@@ -372,7 +375,7 @@ func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, args []any) (Prod
 	               JOIN audience u ON u.id = r2.user_id
 	               WHERE r2.event = 'estimate_reviewed'
 	                 AND r2.occurred_at >= ?1 AND r2.occurred_at < ?2
-	                 AND julianday(r2.occurred_at) <= julianday(?5)
+	                 AND `+sqlTimestamp(pg, "r2.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	                 AND (?3 = 'all' OR r2.surface = ?3)
 	               GROUP BY r2.user_id
 	               HAVING COUNT(*) > 1
@@ -382,7 +385,7 @@ func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, args []any) (Prod
 	JOIN audience u ON u.id = r.user_id
 	WHERE r.event = 'estimate_reviewed'
 	  AND r.occurred_at >= ?1 AND r.occurred_at < ?2
-	  AND julianday(r.occurred_at) <= julianday(?5)
+	  AND `+sqlTimestamp(pg, "r.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	  AND (?3 = 'all' OR r.surface = ?3)`, args...).Scan(&result.Reviews, &result.Reviewers, &result.RepeatReviewers)
 	if err != nil {
 		return result, err
@@ -391,10 +394,10 @@ func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, args []any) (Prod
 	return result, nil
 }
 
-func analyticsMetrics(ctx context.Context, tx *sql.Tx, args []any) (ProductAnalyticsMetrics, int, int, error) {
+func analyticsMetrics(ctx context.Context, tx *sql.Tx, pg bool, args []any) (ProductAnalyticsMetrics, int, int, error) {
 	var metrics ProductAnalyticsMetrics
 	var population, repeating int
-	err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	err := tx.QueryRowContext(ctx, productAnalyticsAudience(pg)+`
 	SELECT (SELECT COUNT(*) FROM audience),
 	       (SELECT COUNT(*) FROM audience WHERE registered_day >= ?1),
 	       (SELECT COUNT(DISTINCT user_id) FROM period_events),
@@ -408,14 +411,14 @@ func analyticsMetrics(ctx context.Context, tx *sql.Tx, args []any) (ProductAnaly
 	return metrics, population, repeating, err
 }
 
-func analyticsDaily(ctx context.Context, tx *sql.Tx, args []any, from time.Time, days int) ([]ProductAnalyticsDay, error) {
+func analyticsDaily(ctx context.Context, tx *sql.Tx, pg bool, args []any, from time.Time, days int) ([]ProductAnalyticsDay, error) {
 	result := make([]ProductAnalyticsDay, days)
 	byDate := make(map[string]int, days)
 	for i := range result {
 		result[i].Date = from.AddDate(0, 0, i).Format(time.DateOnly)
 		byDate[result[i].Date] = i
 	}
-	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience(pg)+`
 	SELECT day, SUM(active), SUM(registrations), SUM(actions) FROM (
 	    SELECT event_day AS day, COUNT(DISTINCT user_id) AS active, 0 AS registrations,
 	           COUNT(*) FILTER (WHERE kind = 'useful') AS actions
@@ -440,23 +443,23 @@ func analyticsDaily(ctx context.Context, tx *sql.Tx, args []any, from time.Time,
 	return result, rows.Err()
 }
 
-func analyticsRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, coverage, today string) ([]ProductAnalyticsRetention, []ProductAnalyticsCohort, error) {
+func analyticsRetention(ctx context.Context, tx *sql.Tx, pg bool, baseArgs []any, coverage, today string) ([]ProductAnalyticsRetention, []ProductAnalyticsCohort, error) {
 	retention := []ProductAnalyticsRetention{{Day: 1}, {Day: 7}, {Day: 30}}
 	cohorts := []ProductAnalyticsCohort{}
 	args := append(append([]any{}, baseArgs...), coverage, today)
-	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience(pg)+`,
 	cohort_users AS (
 	    SELECT * FROM audience WHERE registered_day >= ?1
-	      AND julianday(created_at) >= julianday(?6)
+	      AND `+sqlTimestamp(pg, "created_at", 0)+` >= `+sqlTimestamp(pg, "?6", 0)+`
 	), horizons(day) AS (VALUES (1), (7), (30))
 	SELECT u.registered_day, h.day, COUNT(*) AS users,
-	       COUNT(*) FILTER (WHERE date(u.registered_day, '+' || h.day || ' days') < ?7) AS eligible,
-	       COUNT(*) FILTER (WHERE date(u.registered_day, '+' || h.day || ' days') < ?7 AND EXISTS (
+	       COUNT(*) FILTER (WHERE `+sqlDatePlusDays(pg, "u.registered_day", "h.day")+` < ?7) AS eligible,
+	       COUNT(*) FILTER (WHERE `+sqlDatePlusDays(pg, "u.registered_day", "h.day")+` < ?7 AND EXISTS (
 	           SELECT 1 FROM product_analytics_events e
 	           WHERE e.user_id = u.id AND (?3 = 'all' OR e.source = ?3)
-	             AND e.occurred_at >= date(u.registered_day, '+' || h.day || ' days')
-	             AND e.occurred_at < date(u.registered_day, '+' || (h.day + 1) || ' days')
-	             AND julianday(e.occurred_at) <= julianday(?5)
+	             AND e.occurred_at >= `+sqlDatePlusDays(pg, "u.registered_day", "h.day")+`
+	             AND e.occurred_at < `+sqlDatePlusDays(pg, "u.registered_day", "(h.day + 1)")+`
+	             AND `+sqlTimestamp(pg, "e.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	       )) AS returned
 	FROM cohort_users u CROSS JOIN horizons h
 	GROUP BY u.registered_day, h.day ORDER BY u.registered_day, h.day`, args...)
@@ -497,7 +500,7 @@ func analyticsRetention(ctx context.Context, tx *sql.Tx, baseArgs []any, coverag
 	return retention, cohorts, nil
 }
 
-func analyticsOnboarding(ctx context.Context, tx *sql.Tx, args []any, population int) ([]ProductAnalyticsOnboardingStep, []ProductAnalyticsAhaPath, ProductAnalyticsTourStats, error) {
+func analyticsOnboarding(ctx context.Context, tx *sql.Tx, pg bool, args []any, population int) ([]ProductAnalyticsOnboardingStep, []ProductAnalyticsAhaPath, ProductAnalyticsTourStats, error) {
 	funnel := []ProductAnalyticsOnboardingStep{
 		{Step: domain.OnboardingStepWelcome, Label: "Приветствие"},
 		{Step: domain.OnboardingStepCarProfile, Label: "Профиль авто"},
@@ -510,15 +513,15 @@ func analyticsOnboarding(ctx context.Context, tx *sql.Tx, args []any, population
 		domain.OnboardingStepAhaPrompt:   2,
 		domain.OnboardingStepFirstAction: 3,
 	}
-	rows, err := tx.QueryContext(ctx, productAnalyticsAudience+`,
+	rows, err := tx.QueryContext(ctx, productAnalyticsAudience(pg)+`,
 	period_onboarding AS (
 	    SELECT o.user_id, o.step, o.outcome, o.occurred_at
 	    FROM onboarding_events o JOIN audience u ON u.id = o.user_id
 	    WHERE o.occurred_at >= ?1 AND o.occurred_at < ?2
-	      AND julianday(o.occurred_at) <= julianday(?5)
+	      AND `+sqlTimestamp(pg, "o.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	      AND (?3 = 'all' OR o.source = ?3)
 	), aha_cohort AS (
-	    SELECT user_id, MIN(julianday(occurred_at)) AS reached_at
+	    SELECT user_id, MIN(`+sqlTimestamp(pg, "occurred_at", 0)+`) AS reached_at
 	    FROM period_onboarding WHERE step = 'aha_prompt'
 	    GROUP BY user_id
 	), step_events AS (
@@ -531,13 +534,13 @@ func analyticsOnboarding(ctx context.Context, tx *sql.Tx, args []any, population
 	    WHERE EXISTS (
 	        SELECT 1 FROM product_analytics_events e
 	        WHERE e.user_id = c.user_id AND e.kind = 'useful'
-	          AND julianday(e.occurred_at) >= c.reached_at AND e.occurred_at < ?2
-	          AND julianday(e.occurred_at) <= julianday(?5)
+	          AND `+sqlTimestamp(pg, "e.occurred_at", 0)+` >= c.reached_at AND e.occurred_at < ?2
+	          AND `+sqlTimestamp(pg, "e.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	          AND (?3 = 'all' OR e.source = ?3)
 	          AND NOT EXISTS (
 	              SELECT 1 FROM product_analytics_events earlier
 	              WHERE earlier.user_id = e.user_id AND earlier.kind = 'useful'
-	                AND julianday(earlier.occurred_at) < julianday(e.occurred_at)
+	                AND `+sqlTimestamp(pg, "earlier.occurred_at", 0)+` < `+sqlTimestamp(pg, "e.occurred_at", 0)+`
 	          )
 	    )
 	), user_steps AS (
@@ -598,11 +601,11 @@ func analyticsOnboarding(ctx context.Context, tx *sql.Tx, args []any, population
 		domain.OnboardingDetailBank:      2,
 		domain.OnboardingDetailManual:    3,
 	}
-	ahaRows, err := tx.QueryContext(ctx, productAnalyticsAudience+`
+	ahaRows, err := tx.QueryContext(ctx, productAnalyticsAudience(pg)+`
 	SELECT o.detail, COUNT(DISTINCT o.user_id)
 	FROM onboarding_events o JOIN audience u ON u.id = o.user_id
 	WHERE o.occurred_at >= ?1 AND o.occurred_at < ?2
-	  AND julianday(o.occurred_at) <= julianday(?5)
+	  AND `+sqlTimestamp(pg, "o.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	  AND (?3 = 'all' OR o.source = ?3)
 	  AND o.step = 'aha_prompt' AND o.outcome = 'action_selected'
 	  AND o.detail IN ('receipt', 'last_order', 'bank', 'manual')
@@ -626,13 +629,13 @@ func analyticsOnboarding(ctx context.Context, tx *sql.Tx, args []any, population
 	}
 
 	var tour ProductAnalyticsTourStats
-	if err := tx.QueryRowContext(ctx, productAnalyticsAudience+`
+	if err := tx.QueryRowContext(ctx, productAnalyticsAudience(pg)+`
 	SELECT COUNT(DISTINCT CASE WHEN o.outcome = 'viewed' THEN o.user_id END),
 	       COUNT(DISTINCT CASE WHEN o.outcome = 'completed' THEN o.user_id END),
 	       COUNT(DISTINCT CASE WHEN o.outcome = 'dismissed' THEN o.user_id END)
 	FROM onboarding_events o JOIN audience u ON u.id = o.user_id
 	WHERE o.occurred_at >= ?1 AND o.occurred_at < ?2
-	  AND julianday(o.occurred_at) <= julianday(?5)
+	  AND `+sqlTimestamp(pg, "o.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	  AND (?3 = 'all' OR o.source = ?3)
 	  AND o.step = 'interface_tour'`, args...).Scan(&tour.ViewedUsers, &tour.CompletedUsers, &tour.DismissedUsers); err != nil {
 		return nil, nil, ProductAnalyticsTourStats{}, err

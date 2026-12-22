@@ -23,7 +23,8 @@ func TestPilotVisit(t *testing.T) {
 	t.Parallel()
 	start := time.Now().UTC().Truncate(24 * time.Hour).Add(25 * time.Hour)
 	dir := t.TempDir()
-	db := storetest.Open(t, filepath.Join(dir, "pilot.sqlite"))
+	// synctest.Test isolates timers in a fake-clock bubble, which forbids TCP socket timers from pgx.
+	db := storetest.OpenSQLite(t, filepath.Join(dir, "pilot.sqlite"))
 	identity := auth.New(db, devConfig())
 	defer identity.Close()
 	synctest.Test(t, func(t *testing.T) {

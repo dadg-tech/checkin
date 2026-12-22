@@ -15,7 +15,8 @@ import (
 
 func TestDetailingVisitThroughPartnerChat(t *testing.T) {
 	t.Parallel()
-	db := storetest.Open(t, filepath.Join(t.TempDir(), "garage.sqlite"))
+	// synctest.Test isolates timers in a fake-clock bubble, which forbids TCP socket timers from pgx.
+	db := storetest.OpenSQLite(t, filepath.Join(t.TempDir(), "garage.sqlite"))
 	ctx := t.Context()
 	owner, err := db.EnsureUserWithDefaultCar(ctx, 10001, "Владелец")
 	if err != nil {

@@ -31,9 +31,59 @@ func openGarage(t *testing.T, dir string, config auth.Config, webDist string) fi
 	return openGarageWithConfig(t, config, httpapi.Config{DataDir: dir, WebDistDir: webDist})
 }
 
+var (
+	garageTargetsMu sync.Mutex
+	garageTargets   = map[string]string{}
+)
+
 func openGarageWithConfig(t *testing.T, config auth.Config, apiConfig httpapi.Config) fixture {
 	t.Helper()
-	db := storetest.Open(t, filepath.Join(apiConfig.DataDir, "checkin.sqlite"))
+	var db *store.Store
+	if apiConfig.DataDir != "" {
+		garageTargetsMu.Lock()
+		target, exists := garageTargets[apiConfig.DataDir]
+		garageTargetsMu.Unlock()
+		if exists {
+			var err error
+			db, err = store.Open(t.Context(), target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return openGarageWithDB(t, db, config, apiConfig)
+		}
+	}
+	db = storetest.Open(t, filepath.Join(apiConfig.DataDir, "checkin.sqlite"))
+	if apiConfig.DataDir != "" {
+		dir := apiConfig.DataDir
+		garageTargetsMu.Lock()
+		garageTargets[dir] = db.Target()
+		garageTargetsMu.Unlock()
+		t.Cleanup(func() {
+			garageTargetsMu.Lock()
+			delete(garageTargets, dir)
+			garageTargetsMu.Unlock()
+		})
+	}
+	return openGarageWithDB(t, db, config, apiConfig)
+}
+
+func openSQLiteGarage(t *testing.T, dir string, config auth.Config, webDist string) fixture {
+	t.Helper()
+	db := storetest.OpenSQLite(t, filepath.Join(dir, "checkin.sqlite"))
+	return openGarageWithDB(t, db, config, httpapi.Config{DataDir: dir, WebDistDir: webDist})
+}
+
+func reopenGarage(t *testing.T, prev fixture, dir string, config auth.Config, webDist string) fixture {
+	t.Helper()
+	db, err := store.Open(t.Context(), prev.db.Target())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return openGarageWithDB(t, db, config, httpapi.Config{DataDir: dir, WebDistDir: webDist})
+}
+
+func openGarageWithDB(t *testing.T, db *store.Store, config auth.Config, apiConfig httpapi.Config) fixture {
+	t.Helper()
 	identity := auth.New(db, config)
 	closeOnce := sync.OnceFunc(func() {
 		identity.Close()
@@ -368,7 +418,7 @@ func TestBackup(t *testing.T) {
 	source := requireSummary(t, request(api, "GET", "/api/v1/cars/1/summary?month=2026-12", "", cookie), 9007199255060993, 2, 1, 48.5)
 
 	// Run the backup on a separate connection while the serving database is open in WAL mode.
-	backupSource, err := store.Open(t.Context(), filepath.Join(dir, "checkin.sqlite"))
+	backupSource, err := store.Open(t.Context(), garage.db.Target())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -389,8 +439,10 @@ func TestBackup(t *testing.T) {
 	if err = restore.DB.QueryRowContext(t.Context(), "PRAGMA integrity_check").Scan(&integrity); err != nil || integrity != "ok" {
 		t.Fatalf("backup integrity: %q, %v", integrity, err)
 	}
-	if err = garage.db.DB.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&journal); err != nil || journal != "wal" {
-		t.Fatalf("source journal: %q, %v", journal, err)
+	if !garage.db.IsPostgres() {
+		if err = garage.db.DB.QueryRowContext(t.Context(), "PRAGMA journal_mode").Scan(&journal); err != nil || journal != "wal" {
+			t.Fatalf("source journal: %q, %v", journal, err)
+		}
 	}
 	assertRestoredExpenses(t, garage.db, restore)
 	summary, err := restore.ForCar(domain.CarScope{UserID: 1, CarID: 1}).SummaryForPeriod(t.Context(), "2026-12", domain.SummaryMonth)
