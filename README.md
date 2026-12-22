@@ -52,7 +52,7 @@ docker compose up --build --wait
 docker compose ps
 ```
 
-Интерфейс откроется на [http://127.0.0.1:8080](http://127.0.0.1:8080). SQLite и вложения сохраняются в томе `garage`. При первом запуске Docker скачает зависимости и соберёт приложение. После обновления исходников повторите `docker compose up --build --wait`. Команда `docker compose down` останавливает приложение и сохраняет том.
+Интерфейс откроется на [http://127.0.0.1:8080](http://127.0.0.1:8080). По умолчанию используется встроенная SQLite: база и вложения сохраняются в томе `garage`. Для продакшена можно подключить PostgreSQL 17 через переменную `DATABASE_URL=postgres://...` (локальный пример — `docker compose -f docker-compose.yml -f compose.postgres.yaml up -d`, миграция данных из SQLite — `checkin migrate-db --from <sqlite> --to "$DATABASE_URL"`). При первом запуске Docker скачает зависимости и соберёт приложение. После обновления исходников повторите `docker compose up --build --wait`. Команда `docker compose down` останавливает приложение и сохраняет том.
 
 Для входа через Telegram настройте бота и веб-вход в BotFather, заполните `.env` и опубликуйте приложение по HTTPS через обратный прокси. Адрес перенаправления должен совпадать с зарегистрированным в BotFather. После правок примените настройки командой `docker compose up --wait`.
 

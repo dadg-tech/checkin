@@ -49,7 +49,7 @@ docker compose ps
 
 Open [the local app](http://127.0.0.1:8080). The first build downloads dependencies. Check [the health endpoint](http://127.0.0.1:8080/api/v1/health) to verify startup. Configure a personal key or Telegram before signing in.
 
-SQLite and attachments live in the `garage` volume. Run `docker compose down` to stop the app and retain the volume. Back up the volume before upgrading, then run `docker compose up --build --wait` with the new source.
+By default, SQLite and attachments live in the `garage` volume (zero external DB setup). For production deployments, set `DATABASE_URL=postgres://...` to use PostgreSQL 17 (see `compose.postgres.yaml` for a local overlay and `checkin migrate-db --from <sqlite> --to "$DATABASE_URL"` to migrate existing data). Run `docker compose down` to stop the app and retain the volume. Back up the volume before upgrading, then run `docker compose up --build --wait` with the new source.
 
 ## Configure Telegram sign-in
 
