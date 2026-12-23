@@ -41,13 +41,20 @@ export function AuthScreen({
 
   function handleTelegramOidcLogin() {
     const section = currentAdminSection();
-    const query = section ? `?admin=${section.id}` : window.location.search;
-    window.location.href = `/api/v1/auth/telegram/login${query}`;
+    const params = new URLSearchParams(section ? `admin=${section.id}` : window.location.search);
+    if (!params.has("return_to")) params.set("return_to", window.location.pathname);
+    window.location.href = `/api/v1/auth/telegram/login?${params.toString()}`;
+  }
+
+  function handleDadgLogin() {
+    window.location.href = `/api/v1/auth/dadg/login?return_to=${encodeURIComponent(window.location.pathname)}`;
   }
 
   const canUseMiniApp = isMiniApp && authModes.telegramMiniApp && hasMiniAppInitData;
   const canUseOidc = !isMiniApp && authModes.telegramOidc;
   const showOidcLogin = canUseOidc && !accessRequired;
+  const canUseDadg = !isMiniApp && authModes.dadgId === true;
+  const showDadgLogin = canUseDadg && !accessRequired && !closedBeta;
 
   return (
     <main className="auth-screen">
@@ -77,7 +84,7 @@ export function AuthScreen({
             <div className="auth-error" role="alert">
               {getErrorMessage(error)}
             </div>
-          ) : !isMiniApp && !canUseOidc && !authModes.devBypass && !authModes.localKey ? (
+          ) : !isMiniApp && !canUseOidc && !canUseDadg && !authModes.devBypass && !authModes.localKey ? (
             <div className="auth-notice" role="status">{t("AuthScreen.signInIsNotConfiguredOnThisServer")}</div>
           ) : null}
 
@@ -92,7 +99,7 @@ export function AuthScreen({
           ) : null}
 
           {authModes.localKey && <LocalLogin />}
-          {canUseMiniApp || showOidcLogin || authModes.devBypass ? (
+          {canUseMiniApp || showOidcLogin || showDadgLogin || authModes.devBypass ? (
             <div className="auth-actions">
               {canUseMiniApp ? (
                 <button
@@ -114,11 +121,22 @@ export function AuthScreen({
                 </button>
               )}
 
+              {showDadgLogin && (
+                <button
+                  type="button"
+                  className={canUseMiniApp || showOidcLogin ? "auth-secondary-btn" : "auth-primary-btn"}
+                  onClick={handleDadgLogin}
+                  disabled={isDevLoggingIn}
+                >
+                  {t("AuthScreen.signInWithDadgId")}
+                </button>
+              )}
+
               {authModes.devBypass ? (
                 <button
                   type="button"
                   className={
-                    canUseMiniApp || showOidcLogin ? "auth-secondary-btn" : "auth-primary-btn"
+                    canUseMiniApp || showOidcLogin || showDadgLogin ? "auth-secondary-btn" : "auth-primary-btn"
                   }
                   onClick={onDevLogin}
                   disabled={isDevLoggingIn || isMiniAppLoggingIn}

@@ -147,6 +147,40 @@
   overflow-wrap: anywhere;
 }
 
+.dadg-notice {
+  position: fixed;
+  top: calc(8px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--layer-connection);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 10px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--label);
+  border: 0.5px solid var(--sep);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: var(--text-meta);
+  line-height: 1.35;
+}
+
+.dadg-notice[data-status="error"] {
+  border-color: var(--red);
+}
+
+.dadg-notice-dismiss {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
 .offline-queue-sheet {
   display: flex;
   flex-direction: column;

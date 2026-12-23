@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -217,6 +219,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/auth/telegram/callback", route{"GET", a.telegramCallback})
 	register(mux, prefix+"/auth/telegram/miniapp", route{"POST", a.telegramMiniApp})
 	register(mux, prefix+"/auth/dadg/login", route{"GET", a.dadgLogin})
+	register(mux, prefix+"/auth/dadg/link", route{"POST", a.dadgLink})
 	register(mux, prefix+"/auth/dadg/callback", route{"GET", a.dadgCallback})
 	register(mux, prefix+"/auth/local-login", route{"POST", a.localLogin})
 	register(mux, prefix+"/auth/dev-login", route{"POST", a.devLogin})
@@ -757,7 +760,7 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
-	location, err := a.auth.StartTelegram(r.Context())
+	location, err := a.auth.StartTelegram(r.Context(), r.URL.Query().Get("return_to"))
 	if err != nil {
 		a.authError(w, r, err)
 		return
@@ -786,7 +789,11 @@ func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	launch := url.URL{Path: "/", RawQuery: a.auth.Sessions.GetString(r.Context(), "oidc.launchQuery")}
+	basePath := a.auth.Sessions.GetString(r.Context(), "oidc.returnTo")
+	if basePath == "" {
+		basePath = "/"
+	}
+	launch := url.URL{Path: basePath, RawQuery: a.auth.Sessions.GetString(r.Context(), "oidc.launchQuery")}
 	// Only the section saved before leaving for Telegram can choose the return page.
 	if section := launch.Query().Get("admin"); section != "" {
 		launch = url.URL{Path: "/admin"}
@@ -798,6 +805,7 @@ func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
 	err := a.auth.FinishTelegram(r.Context(), query.Get("state"), query.Get("code"), launch.Query().Get("transfer") == "1")
 	switch {
 	case err == nil:
+		a.auth.Sessions.Remove(r.Context(), "oidc.returnTo")
 		a.auth.Sessions.Remove(r.Context(), "oidc.launchQuery")
 		if launch.Query().Get("mcp") == "1" && mcpRequest != "" {
 			a.auth.Sessions.Put(r.Context(), "mcp.resume", mcpRequest)
@@ -825,7 +833,7 @@ func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) dadgLogin(w http.ResponseWriter, r *http.Request) {
-	location, err := a.auth.StartDADG(r.Context())
+	location, err := a.auth.StartDADG(r.Context(), r.URL.Query().Get("return_to"))
 	if err != nil {
 		a.authError(w, r, err)
 		return
@@ -833,17 +841,81 @@ func (a *API) dadgLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, location, http.StatusFound)
 }
 
+func (a *API) dadgLink(w http.ResponseWriter, r *http.Request) {
+	if a.auth.UserID(r.Context()) <= 0 {
+		sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите, чтобы привязать DADG ID.", "")
+		return
+	}
+	if !a.auth.Fresh(r.Context()) {
+		if a.auth.LocalEnabled() {
+			sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново с помощью ключа.", "")
+			return
+		}
+		sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново через Telegram. В мини-приложении закройте окно и откройте его из меню бота.", "")
+		return
+	}
+	returnTo := r.URL.Query().Get("return_to")
+	if r.Body != nil {
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				sendError(w, http.StatusRequestEntityTooLarge, "body_too_large", "Запрос слишком большой. Сократите текст или уменьшите файл и попробуйте снова.", "")
+			} else {
+				sendError(w, http.StatusBadRequest, "invalid_json", "Не удалось прочитать переданные данные. Обновите страницу и повторите действие.", "")
+			}
+			return
+		}
+		if len(bytes.TrimSpace(raw)) > 0 {
+			var input struct {
+				ReturnTo string `json:"returnTo"`
+			}
+			if !decodeJSONReader(w, bytes.NewReader(raw), &input) {
+				return
+			}
+			if strings.TrimSpace(input.ReturnTo) != "" {
+				returnTo = input.ReturnTo
+			}
+		}
+	}
+	location, err := a.auth.StartDADGLink(r.Context(), returnTo)
+	if err != nil {
+		a.authError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, struct {
+		URL string `json:"url"`
+	}{URL: location})
+}
+
+func dadgAuthRedirect(returnTo, result string) string {
+	if result == "" {
+		return returnTo
+	}
+	return returnTo + "?auth=" + result
+}
+
 func (a *API) dadgCallback(w http.ResponseWriter, r *http.Request) {
-	err := a.auth.FinishDADG(r.Context(), r.URL.Query())
+	result, err := a.auth.FinishDADG(r.Context(), r.URL.Query())
+	returnTo := result.ReturnTo
+	if returnTo == "" {
+		returnTo = "/"
+	}
 	switch {
+	case err == nil && result.Linked:
+		http.Redirect(w, r, dadgAuthRedirect(returnTo, "dadg_linked"), http.StatusFound)
 	case err == nil:
-		http.Redirect(w, r, "/", http.StatusFound)
+		http.Redirect(w, r, returnTo, http.StatusFound)
+	case errors.Is(err, store.ErrDADGIdentityTaken):
+		http.Redirect(w, r, dadgAuthRedirect(returnTo, "dadg_taken"), http.StatusFound)
+	case errors.Is(err, store.ErrDADGAlreadyLinked):
+		http.Redirect(w, r, dadgAuthRedirect(returnTo, "dadg_already_linked"), http.StatusFound)
 	case errors.Is(err, access.ErrAccessRequired):
-		http.Redirect(w, r, "/?auth=access_required", http.StatusFound)
+		http.Redirect(w, r, dadgAuthRedirect(returnTo, "access_required"), http.StatusFound)
 	case errors.Is(err, store.ErrBetaClosed):
-		http.Redirect(w, r, "/?auth=closed_beta", http.StatusFound)
+		http.Redirect(w, r, dadgAuthRedirect(returnTo, "closed_beta"), http.StatusFound)
 	case errors.Is(err, auth.ErrDADGInvalidLogin):
-		http.Redirect(w, r, "/?auth=invalid_login", http.StatusFound)
+		http.Redirect(w, r, dadgAuthRedirect(returnTo, "invalid_login"), http.StatusFound)
 	default:
 		a.authError(w, r, err)
 	}

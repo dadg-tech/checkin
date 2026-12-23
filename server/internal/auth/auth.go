@@ -56,6 +56,7 @@ type Config struct {
 	DADGClientID       string
 	DADGRedirectURL    string
 	DADGRequirePasskey bool
+	AppEntryPath       string
 	Invitations        *store.Invitations
 	Access             *access.Gate
 }
@@ -90,6 +91,7 @@ type Session struct {
 	Access          *SessionAccess     `json:"access,omitempty"`
 	TributeURL      string             `json:"tributeUrl,omitempty"`
 	BotUsername     string             `json:"botUsername,omitempty"`
+	DADGLinked      bool               `json:"dadgLinked,omitempty"`
 }
 
 type sessionCleanupStore interface {
@@ -204,6 +206,13 @@ func (s *Service) Session(ctx context.Context) (Session, error) {
 		}
 		if user.CarLimit != domain.UnlimitedCarLimit {
 			session.Access.MaxCars = &user.CarLimit
+		}
+		if s.dadgEnabled() {
+			linked, err := s.garage.HasDADGIdentity(ctx, id, s.dadgIssuer())
+			if err != nil {
+				return session, err
+			}
+			session.DADGLinked = linked
 		}
 	} else if telegramID, _ := s.PendingTransfer(ctx); telegramID > 0 {
 		session.TransferPending = true
@@ -358,6 +367,7 @@ func (s *Service) setUser(ctx context.Context, id domain.UserID, avatarURL strin
 	now := time.Now()
 	s.Sessions.Put(ctx, "auth.epoch", epoch)
 	s.Sessions.Put(ctx, "auth.at", now.Unix())
+	s.Sessions.Put(ctx, "auth.freshAt", now.Unix())
 	if err := s.refreshDeadline(ctx, now, admin); err != nil {
 		return err
 	}
@@ -390,13 +400,18 @@ func (s *Service) oidcClient(ctx context.Context) (oauth2.Config, *oidc.Provider
 	}, s.provider, nil
 }
 
-func (s *Service) StartTelegram(ctx context.Context) (string, error) {
+func (s *Service) StartTelegram(ctx context.Context, returnTo ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(oidc.ClientContext(ctx, s.client), 12*time.Second)
 	defer cancel()
 	client, _, err := s.oidcClient(ctx)
 	if err != nil {
 		return "", err
 	}
+	requested := ""
+	if len(returnTo) > 0 {
+		requested = returnTo[0]
+	}
+	s.Sessions.Put(ctx, "oidc.returnTo", s.returnToOrDefault(requested))
 	state, nonce, verifier := rand.Text(), rand.Text(), oauth2.GenerateVerifier()
 	s.Sessions.Put(ctx, "oidc.state", state)
 	s.Sessions.Put(ctx, "oidc.nonce", nonce)

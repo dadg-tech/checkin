@@ -52,6 +52,7 @@ func TestSessionDeadlinesAndFreshLogin(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.Sessions.Put(ctx, "auth.at", time.Now().Add(-age).Unix())
+			s.Sessions.Put(ctx, "auth.freshAt", time.Now().Add(-age).Unix())
 			if _, _, err := s.Sessions.Commit(ctx); err != nil {
 				t.Fatal(err)
 			}

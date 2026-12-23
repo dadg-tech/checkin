@@ -54,7 +54,11 @@ func (s *Service) CheckSession(ctx context.Context) error {
 }
 
 func (s *Service) Fresh(ctx context.Context) bool {
-	return time.Since(time.Unix(s.Sessions.GetInt64(ctx, "auth.at"), 0)) < 15*time.Minute
+	freshAt := s.Sessions.GetInt64(ctx, "auth.freshAt")
+	if freshAt == 0 {
+		freshAt = s.Sessions.GetInt64(ctx, "auth.at")
+	}
+	return freshAt > 0 && time.Since(time.Unix(freshAt, 0)) < 15*time.Minute
 }
 
 func (s *Service) LogoutAll(ctx context.Context) error {

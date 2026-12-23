@@ -604,6 +604,10 @@ export const api = {
     });
   },
 
+  startDadgLink(returnTo: string): Promise<{ url: string }> {
+    return jsonRequest<{ url: string }>("/api/v1/auth/dadg/link", "POST", { returnTo });
+  },
+
   localLogin(key: string): Promise<SessionResponse> {
     return request<SessionResponse>("/api/v1/auth/local-login", {
       method: "POST",
