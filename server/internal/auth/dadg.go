@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -78,7 +79,63 @@ func (s *Service) dadgClient(ctx context.Context) (oauth2.Config, *oidc.Provider
 	}, s.dadgProvider, nil
 }
 
-func (s *Service) StartDADG(ctx context.Context) (string, error) {
+// SanitizeReturnTo accepts only safe relative app paths and returns "" for
+// anything else, including absolute URLs, scheme-relative paths and backslashes.
+func SanitizeReturnTo(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw[0] != '/' || (len(raw) > 1 && (raw[1] == '/' || raw[1] == '\\')) || strings.ContainsAny(raw, "\\?#") {
+		return ""
+	}
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f {
+			return ""
+		}
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "" || parsed.Host != "" || parsed.User != nil {
+		return ""
+	}
+	if path.Clean(raw) != raw {
+		return ""
+	}
+	if raw == "/" || raw == "/app" || strings.HasPrefix(raw, "/app/") {
+		return raw
+	}
+	return ""
+}
+
+func (s *Service) returnToOrDefault(raw string) string {
+	if safe := SanitizeReturnTo(raw); safe != "" {
+		return safe
+	}
+	if safe := SanitizeReturnTo(s.config.AppEntryPath); safe != "" {
+		return safe
+	}
+	return "/"
+}
+
+func (s *Service) defaultReturnTo() string {
+	return s.returnToOrDefault("")
+}
+
+func (s *Service) StartDADG(ctx context.Context, returnTo, launchQuery string, forceLogin bool) (string, error) {
+	target := s.returnToOrDefault(returnTo)
+	if launchQuery != "" {
+		target += "?" + launchQuery
+	}
+	return s.startDADGAuth(ctx, "login", 0, target, forceLogin)
+}
+
+// StartDADGLink starts a dual-proof link flow for the authenticated account.
+func (s *Service) StartDADGLink(ctx context.Context, returnTo string) (string, error) {
+	userID := s.UserID(ctx)
+	if userID <= 0 {
+		return "", ErrDADGInvalidLogin
+	}
+	return s.startDADGAuth(ctx, "link", int64(userID), s.returnToOrDefault(returnTo), false)
+}
+
+func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID int64, returnTo string, forceLogin bool) (string, error) {
 	ctx, cancel := context.WithTimeout(oidc.ClientContext(ctx, s.dadgHTTPClient()), 12*time.Second)
 	defer cancel()
 	client, _, err := s.dadgClient(ctx)
@@ -99,9 +156,10 @@ func (s *Service) StartDADG(ctx context.Context) (string, error) {
 		return "", err
 	}
 	if _, err := s.garage.DB.ExecContext(ctx, `
-		INSERT INTO dadg_oidc_transactions (state, browser_key, nonce, verifier, started_at, expires_at)
-		VALUES (?, ?, ?, ?, ?, ?)`,
-		state, browserKey, nonce, verifier, startedAt, expiresAt); err != nil {
+		INSERT INTO dadg_oidc_transactions
+			(state, browser_key, nonce, verifier, started_at, expires_at, intent, link_user_id, return_to)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		state, browserKey, nonce, verifier, startedAt, expiresAt, intent, linkUserID, returnTo); err != nil {
 		return "", err
 	}
 
@@ -112,69 +170,89 @@ func (s *Service) StartDADG(ctx context.Context) (string, error) {
 	if s.config.DADGRequirePasskey {
 		opts = append(opts, oauth2.SetAuthURLParam("acr_values", dadgACRPasskey))
 	}
+	if forceLogin {
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "login"))
+	}
 	return client.AuthCodeURL(state, opts...), nil
 }
 
-func (s *Service) FinishDADG(ctx context.Context, query url.Values) error {
+// DADGResult describes the outcome of a consumed DADG OIDC transaction.
+type DADGResult struct {
+	ReturnTo string
+	Linked   bool
+}
+
+func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult, error) {
+	invalid := DADGResult{ReturnTo: s.defaultReturnTo()}
 	if !s.dadgEnabled() {
-		return ErrDADGUnavailable
+		return invalid, ErrDADGUnavailable
 	}
 	for _, forbidden := range dadgForbiddenParams {
 		if query.Has(forbidden) {
-			return ErrDADGInvalidLogin
+			return invalid, ErrDADGInvalidLogin
 		}
 	}
 	for _, name := range dadgSingleParams {
 		if len(query[name]) > 1 {
-			return ErrDADGInvalidLogin
+			return invalid, ErrDADGInvalidLogin
 		}
 	}
 	state := query.Get("state")
 	code := query.Get("code")
 	browserKey := s.Sessions.GetString(ctx, "dadg.browser")
 	if browserKey == "" || state == "" || code == "" || len(code) > 1024 {
-		return ErrDADGInvalidLogin
+		return invalid, ErrDADGInvalidLogin
 	}
 	issuer := s.dadgIssuer()
 	if query.Has("iss") && query.Get("iss") != issuer {
-		return ErrDADGInvalidLogin
+		return invalid, ErrDADGInvalidLogin
 	}
 
-	// Atomically consume the browser-bound transaction in SQLite before any token exchange.
-	var nonce, verifier string
-	var startedAt, expiresAt int64
+	// Atomically consume the browser-bound transaction before any token exchange.
+	var nonce, verifier, intent, returnTo string
+	var startedAt, expiresAt, linkUserID int64
 	err := s.garage.DB.QueryRowContext(ctx, `
 		DELETE FROM dadg_oidc_transactions
 		WHERE state = ? AND browser_key = ?
-		RETURNING nonce, verifier, started_at, expires_at`,
-		state, browserKey).Scan(&nonce, &verifier, &startedAt, &expiresAt)
+		RETURNING nonce, verifier, started_at, expires_at, intent, link_user_id, return_to`,
+		state, browserKey).Scan(&nonce, &verifier, &startedAt, &expiresAt, &intent, &linkUserID, &returnTo)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrDADGInvalidLogin
+		return invalid, ErrDADGInvalidLogin
 	}
 	if err != nil {
-		return err
+		return invalid, err
+	}
+	returnPath, returnQuery, hasQuery := strings.Cut(returnTo, "?")
+	safeReturnTo := s.returnToOrDefault(returnPath)
+	if hasQuery && returnQuery != "" && !strings.ContainsAny(returnQuery, "#\\\r\n") {
+		safeReturnTo += "?" + returnQuery
+	}
+	result := DADGResult{ReturnTo: safeReturnTo, Linked: linkUserID > 0}
+	if (intent == "link" && linkUserID <= 0) || (intent == "login" && linkUserID != 0) ||
+		(intent != "link" && intent != "login") {
+		return result, ErrDADGInvalidLogin
 	}
 	now := time.Now().Unix()
 	if nonce == "" || verifier == "" || startedAt <= 0 || now >= expiresAt || startedAt > now+30 {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 
 	ctx, cancel := context.WithTimeout(oidc.ClientContext(ctx, s.dadgHTTPClient()), 12*time.Second)
 	defer cancel()
 	client, provider, err := s.dadgClient(ctx)
 	if err != nil {
-		return err
+		return result, err
 	}
 	token, err := client.Exchange(ctx, code,
 		oauth2.VerifierOption(verifier),
 		oauth2.SetAuthURLParam("client_id", client.ClientID),
 	)
 	if err != nil {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 	rawIDToken, ok := token.Extra("id_token").(string)
 	if !ok || rawIDToken == "" {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 	verifierCfg := &oidc.Config{
 		ClientID:             client.ClientID,
@@ -182,11 +260,11 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) error {
 	}
 	idToken, err := provider.Verifier(verifierCfg).Verify(ctx, rawIDToken)
 	if err != nil {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 	if idToken.Issuer != issuer || !slices.Equal(idToken.Audience, []string{client.ClientID}) ||
 		subtle.ConstantTimeCompare([]byte(idToken.Nonce), []byte(nonce)) != 1 {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 
 	var claims struct {
@@ -198,24 +276,36 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) error {
 		AuthTime int64           `json:"auth_time"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 	if strings.TrimSpace(claims.Subject) == "" {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 	if len(claims.AZP) > 0 {
 		var azp string
 		if err := json.Unmarshal(claims.AZP, &azp); err != nil || azp != client.ClientID {
-			return ErrDADGInvalidLogin
+			return result, ErrDADGInvalidLogin
 		}
 	}
 	if !s.validDADGACR(claims.ACR) {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
 	}
 	verifyNow := time.Now().Unix()
 	if claims.IAT < startedAt-30 || claims.IAT > verifyNow+30 || claims.EXP <= claims.IAT ||
 		claims.AuthTime <= 0 || claims.AuthTime > claims.IAT {
-		return ErrDADGInvalidLogin
+		return result, ErrDADGInvalidLogin
+	}
+
+	if linkUserID > 0 {
+		// Dual proof: the browser session that started the link must still be
+		// authenticated as the same Check-in account.
+		if s.UserID(ctx) != domain.UserID(linkUserID) {
+			return result, ErrDADGInvalidLogin
+		}
+		if err := s.garage.LinkDADGIdentity(ctx, domain.UserID(linkUserID), issuer, claims.Subject); err != nil {
+			return result, err
+		}
+		return result, nil
 	}
 
 	var user domain.User
@@ -223,20 +313,30 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) error {
 	case s.config.Access != nil:
 		user, err = s.garage.FindDADGUser(ctx, issuer, claims.Subject)
 		if errors.Is(err, store.ErrNotFound) {
-			return access.ErrAccessRequired
+			return result, access.ErrAccessRequired
 		}
 	case s.config.Invitations != nil:
 		user, err = s.garage.FindDADGUser(ctx, issuer, claims.Subject)
 		if errors.Is(err, store.ErrNotFound) {
-			return store.ErrBetaClosed
+			return result, store.ErrBetaClosed
 		}
 	default:
 		user, err = s.garage.EnsureDADGUserWithDefaultCar(ctx, issuer, claims.Subject, "")
 	}
 	if err != nil {
-		return err
+		return result, err
 	}
-	return s.setUser(ctx, user.ID, "")
+	if err := s.setUser(ctx, user.ID, ""); err != nil {
+		return result, err
+	}
+	// A provider SSO event may be older than the step-up window; cap freshness
+	// at the token's auth_time so old authentication cannot satisfy it.
+	freshAt := time.Now().Unix()
+	if claims.AuthTime < freshAt {
+		freshAt = claims.AuthTime
+	}
+	s.Sessions.Put(ctx, "auth.freshAt", freshAt)
+	return result, nil
 }
 
 func (s *Service) validDADGACR(acr string) bool {

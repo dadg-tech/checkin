@@ -234,7 +234,7 @@ export interface CreateCarResponse {
 }
 
 /** Values of the auth query parameter on the browser login return URL. */
-export type BrowserLoginResult = "closed_beta" | "access_required" | "access_unavailable" | "invalid_login";
+export type BrowserLoginResult = "closed_beta" | "access_required" | "access_unavailable" | "invalid_login" | "dadg_linked" | "dadg_taken" | "dadg_already_linked";
 export type AdminLoginSection = "users" | "invites" | "analytics" | "ops";
 
 export interface AppInfoResponse {
@@ -268,7 +268,9 @@ export interface SessionResponse {
     devBypass: boolean;
     localKey?: boolean;
     invitations?: boolean;
+    dadgId?: boolean;
   };
+  dadgLinked?: boolean;
   access?: SessionAccess;
   tributeUrl?: string;
   botUsername?: string;

@@ -7,7 +7,8 @@ import { useAppInfo } from "../lib/app-info.ts";
 import { weatherCities } from "@shared/weather-cities";
 import { lazy, Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CarOption, SessionAccess, User } from "@shared/types";
-import { getErrorMessage } from "../lib/api.ts";
+import { api, getErrorMessage } from "../lib/api.ts";
+import { isTelegramMiniApp } from "../lib/telegram.ts";
 import { draftConsent, observeExpenseDrafts, setDraftConsent } from "../lib/expense-drafts.ts";
 import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
@@ -81,6 +82,8 @@ interface UserProfileProps {
   onClose?: () => void;
   isOnline: boolean;
   invitationsEnabled: boolean;
+  dadgIdEnabled?: boolean;
+  dadgLinked?: boolean;
   activeCar: CarOption | null;
   cars: CarOption[];
   onLoggedOut: () => void;
@@ -156,13 +159,28 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
   );
 }
 
-function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, onOpenClub, isOnline, invitationsEnabled, activeCar, cars, onLoggedOut, children }:
+function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, onOpenClub, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, activeCar, cars, onLoggedOut, children }:
   UserProfileProps & { onOpenClub?: () => void }) {
   const update = useUpdateNotificationsMutation(user.id);
   const logout = useLogoutMutation(onLoggedOut);
   const { hasUnsent } = useOfflineQueue();
   const [checking, setChecking] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState<"here" | "all" | null>(null);
+  const [dadgLinking, setDadgLinking] = useState(false);
+  const [dadgLinkError, setDadgLinkError] = useState<string | null>(null);
+  const inMiniApp = isTelegramMiniApp();
+  async function linkDADG() {
+    if (dadgLinking) return;
+    setDadgLinkError(null);
+    setDadgLinking(true);
+    try {
+      const result = await api.startDadgLink(window.location.pathname);
+      window.location.assign(result.url);
+    } catch (error) {
+      setDadgLinkError(getErrorMessage(error));
+      setDadgLinking(false);
+    }
+  }
   async function requestLogout(scope: "here" | "all") {
     if (checking || logout.isPending) return;
     setChecking(true);
@@ -203,6 +221,21 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
         {onOpenClub && <button type="button" className="disclosure-btn" onClick={onOpenClub}>
           <Icon name="people" /> {t("UserProfile.checkInClub")} <ChevronRightIcon />
         </button>}
+        {dadgIdEnabled && (dadgLinked ? (
+          <div className="form-cell" role="status">
+            <Icon name="journal" /> {t("UserProfile.dadgIdConnected")}
+          </div>
+        ) : !inMiniApp && (
+          <button
+            type="button"
+            className="disclosure-btn"
+            disabled={dadgLinking}
+            onClick={() => void linkDADG()}
+          >
+            <Icon name="journal" /> {t("UserProfile.linkDadgId")} <ChevronRightIcon />
+          </button>
+        ))}
+        {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
         <SupportLink source="profile" />
         {onOpenAdmin && (
           <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>

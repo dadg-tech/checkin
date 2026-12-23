@@ -89,8 +89,22 @@ export function SessionGate() {
 
   const [browserLoginResult, setBrowserLoginResult] = useState<BrowserLoginResult | null>(() => {
     const result = new URLSearchParams(window.location.search).get("auth");
-    return result === "closed_beta" || result === "access_required" || result === "access_unavailable" || result === "invalid_login" ? result : null;
+    return result === "closed_beta" || result === "access_required" || result === "access_unavailable" ||
+      result === "invalid_login" || result === "dadg_linked" || result === "dadg_taken" ||
+      result === "dadg_already_linked" ? result : null;
   });
+  const [dadgNotice, setDadgNotice] = useState<"dadg_linked" | "dadg_taken" | "dadg_already_linked" | null>(() => {
+    const result = new URLSearchParams(window.location.search).get("auth");
+    return result === "dadg_linked" || result === "dadg_taken" || result === "dadg_already_linked" ? result : null;
+  });
+  useEffect(() => {
+    if (!dadgNotice) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("auth") === dadgNotice) {
+      url.searchParams.delete("auth");
+      window.history.replaceState(window.history.state, "", url);
+    }
+  }, [dadgNotice]);
   const attemptedInitData = useRef<string | null>(null);
   const sessionQuery = useSessionQuery();
   const [offlineEnvelope, setOfflineEnvelope] = useState<OfflineEnvelope | null>(() => loadOfflineEnvelope());
@@ -401,6 +415,10 @@ export function SessionGate() {
     : browserLoginResult === "access_unavailable" ? new ApiError(503, browserLoginResult, "")
     : browserLoginResult === "invalid_login" ? new ApiError(400, browserLoginResult,
       t("SessionGate.telegramSignInFailedSelectSignInAnd"))
+    : browserLoginResult === "dadg_taken" ? new ApiError(409, browserLoginResult,
+      t("SessionGate.thisDadgIdIsAlreadyLinkedToAnotherAccount"))
+    : browserLoginResult === "dadg_already_linked" ? new ApiError(409, browserLoginResult,
+      t("SessionGate.thisAccountAlreadyHasAnotherDadgIdLinked"))
     : null;
   const authError = miniAppError ?? devLoginMutation.error ?? browserLoginError;
   function devLogin() {
@@ -494,6 +512,29 @@ export function SessionGate() {
       onDismissCheckoutError: checkoutFailed ? () => setBrowserLoginResult(null) : undefined,
       onRefresh: refreshAccess,
     }}>
+      {dadgNotice && (
+        <div
+          className="dadg-notice"
+          data-status={dadgNotice === "dadg_linked" ? "success" : "error"}
+          role={dadgNotice === "dadg_linked" ? "status" : "alert"}
+        >
+          <span>
+            {dadgNotice === "dadg_linked"
+              ? t("SessionGate.dadgIdLinkedSuccess")
+              : dadgNotice === "dadg_taken"
+                ? t("SessionGate.thisDadgIdIsAlreadyLinkedToAnotherAccount")
+                : t("SessionGate.thisAccountAlreadyHasAnotherDadgIdLinked")}
+          </span>
+          <button
+            type="button"
+            className="dadg-notice-dismiss"
+            onClick={() => setDadgNotice(null)}
+            aria-label={t("SessionGate.dismiss")}
+          >
+            ×
+          </button>
+        </div>
+      )}
       <GarageWorkspace
         aiInsightsAvailable={sessionData.aiInsightsAvailable}
         key={user.id}
@@ -503,6 +544,8 @@ export function SessionGate() {
         onOpenAdmin={isAdmin ? () => admin.navigate(adminSections[0]) : undefined}
         profileRef={admin.profileRef}
         invitationsEnabled={sessionData.authModes.invitations === true}
+        dadgIdEnabled={sessionData.authModes.dadgId === true}
+        dadgLinked={sessionData.dadgLinked === true}
         inMiniApp={inMiniApp}
         startParam={startParam}
         installState={installState}
