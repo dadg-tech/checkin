@@ -23,8 +23,6 @@ import (
 )
 
 const (
-	DefaultDADGIssuer = "https://id.dadg.ru"
-
 	dadgACRPasskey  = "urn:dadg:acr:passkey-uv"
 	dadgACREmail    = "urn:dadg:acr:email-otp"
 	dadgACRPassword = "urn:dadg:acr:password"
@@ -40,15 +38,11 @@ var dadgForbiddenParams = []string{"error", "error_description", "error_uri", "r
 var dadgSingleParams = []string{"code", "state", "iss", "token_type", "expires_in", "scope", "session_state"}
 
 func (s *Service) dadgEnabled() bool {
-	return strings.TrimSpace(s.config.DADGClientID) != "" && strings.TrimSpace(s.config.DADGRedirectURL) != ""
+	return s.dadgIssuer() != "" && strings.TrimSpace(s.config.DADGClientID) != "" && strings.TrimSpace(s.config.DADGRedirectURL) != ""
 }
 
 func (s *Service) dadgIssuer() string {
-	issuer := strings.TrimRight(strings.TrimSpace(s.config.DADGIssuer), "/")
-	if issuer == "" {
-		return DefaultDADGIssuer
-	}
-	return issuer
+	return strings.TrimRight(strings.TrimSpace(s.config.DADGIssuer), "/")
 }
 
 func (s *Service) dadgHTTPClient() *http.Client {
