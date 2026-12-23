@@ -40,7 +40,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 ## Готовый образ
 
-[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.7.1`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
+[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.7.2`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
 
 ## Запуск из исходников
 

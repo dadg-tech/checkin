@@ -2,6 +2,12 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.7.2
+
+- Unify **Home** and **Car** into a single **Car** (`Авто`) primary tab with a 3-tab equal-height bottom dock (**Car**, **Service**, **Expenses**).
+- Remove the Check-in Club (`DriveInClub`) profile screen while keeping BMW Club features (moving the club repair-shop map into the BMW Club section).
+- Fix mobile Car hero top alignment so the car name and mileage pills align on the same level.
+
 ## 0.7.1
 
 - Add dual-proof DADG ID account linking (`POST /api/v1/auth/dadg/link`) for gated deployments, atomic OIDC transaction intent binding, conflict-safe identity linking, and provider `auth_time` step-up freshness checks.
