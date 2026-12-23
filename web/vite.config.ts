@@ -137,7 +137,6 @@ const collectShell: Plugin = {
       "/src/components/MaintenanceTab.tsx",
       "/src/components/MileageRadar.tsx",
       "/src/components/JournalTab.tsx",
-      "/src/components/CarTab.tsx",
     ];
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk") continue;

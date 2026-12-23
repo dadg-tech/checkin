@@ -82,7 +82,7 @@ export function useOnboardingActions({
     if (action === "tires") {
       flushSync(() => {
         handleCloseSheets();
-        handleTabChange("car", true);
+        handleTabChange("overview", true);
       });
       setPendingScrollTires(true);
       return;

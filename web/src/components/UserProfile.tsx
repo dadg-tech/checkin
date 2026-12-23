@@ -18,7 +18,6 @@ import { ChevronRightIcon, Icon, SlidersIcon } from "./Icons.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 import "./UserProfile.css";
 
-const DriveInClub = lazy(() => import("./DriveInClub.tsx"));
 const AutomationAccessSection = lazy(() =>
   import("./AutomationAccessSection.tsx").then((m) => ({ default: m.AutomationAccessSection })),
 );
@@ -92,27 +91,15 @@ interface UserProfileProps {
 
 export function UserProfile(props: UserProfileProps) {
   const { onClose } = props;
-  const { club } = useModuleFeatures();
-  const [showClub, setClubOpen] = useState(false);
-  const clubOpen = club && showClub;
-  const back = <button type="button" className="sheet-nav-btn left" onClick={() => setClubOpen(false)}>{t("UserProfile.back")}</button>;
-  const content = clubOpen ? (
-    <Suspense fallback={<div role="status">{t("UserProfile.loadingClub")}</div>}>
-      <DriveInClub access={props.access} userId={props.user.id} isOnline={props.isOnline} />
-    </Suspense>
-  ) : (
-    <ProfileContent {...props} onOpenClub={club ? () => setClubOpen(true) : undefined} />
-  );
-  if (!onClose) return <>{clubOpen && <div className="form-cell">{back}</div>}{content}</>;
+  const content = <ProfileContent {...props} />;
+  if (!onClose) return content;
   return (
     <DraggableSheet
-      key={clubOpen ? "club" : "profile"}
       open
-      title={clubOpen ? t("UserProfile.checkInClub") : t("UserProfile.profile")}
+      title={t("UserProfile.profile")}
       formLayout
       focusOnOpen
       onClose={onClose}
-      leftAction={clubOpen && back}
       bottomAction={<button type="button" className="sheet-primary-btn" onClick={onClose}>{t("UserProfile.done")}</button>}
     >
       {content}
@@ -159,8 +146,8 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
   );
 }
 
-function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, onOpenClub, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, activeCar, cars, onLoggedOut, children }:
-  UserProfileProps & { onOpenClub?: () => void }) {
+function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, activeCar, cars, onLoggedOut, children }:
+  UserProfileProps) {
   const update = useUpdateNotificationsMutation(user.id);
   const logout = useLogoutMutation(onLoggedOut);
   const { hasUnsent } = useOfflineQueue();
@@ -215,12 +202,9 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
       </div>
 
       <div className="form-group profile-actions">
-        {onOpenClub && communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
+        {communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
           <Icon name="journal" /> {t("UserProfile.checkInChannel")} <ChevronRightIcon />
         </TelegramLink>}
-        {onOpenClub && <button type="button" className="disclosure-btn" onClick={onOpenClub}>
-          <Icon name="people" /> {t("UserProfile.checkInClub")} <ChevronRightIcon />
-        </button>}
         {dadgIdEnabled && (dadgLinked ? (
           <div className="form-cell" role="status">
             <Icon name="journal" /> {t("UserProfile.dadgIdConnected")}

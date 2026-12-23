@@ -22,10 +22,8 @@ test("обзор получает только три последних опе�
   const recent = page.getByRole("region", { name: "Последние операции" });
   await expect(recent.getByRole("button", { name: /Парковка №/ })).toHaveCount(3);
   await expect(recent).toContainText("Парковка №7");
-  await expect(page.getByRole("button", { name: /ТО и состояние машины/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /История автомобиля/ })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Вид автомобиля" })).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Индекс здоровья" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /История автомобиля/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Вид автомобиля" })).toBeVisible();
   await expect(recent).not.toContainText("Парковка №2");
   expect(reads).not.toContain(`${path}/expenses`);
   expect(reads).not.toContain(`${path}/tires`);

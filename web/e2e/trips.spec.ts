@@ -45,7 +45,7 @@ test("поездка переживает повтор старта и счит�
   await expense.getByRole("button", { name: "Мойка" }).click();
   await expense.getByLabel(/Сумма в рублях/).fill("1200,50");
   await expense.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await page.getByRole("tab", { name: "Главная", exact: true }).click();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await expect(open).toContainText(/1\s200,50\s₽/);
 
   await page.reload();
@@ -121,7 +121,6 @@ test("после финиша на другом устройстве гараж 
   await expect(sheet.getByRole("button", { name: /К озеру/ })).toContainText(/250\sкм/);
   await expect(sheet.getByLabel("Пробег на старте, км")).toHaveValue("80750");
   await sheet.getByRole("button", { name: "Закрыть" }).click();
-  await expect(page.getByRole("button", { name: /Режим путешествия/ })).toHaveCount(0);
-  await openCarTab(page);
+  await expect(page.locator(".trip-entry")).toHaveCount(0);
   await expect(open).not.toContainText(name);
 });
