@@ -2,6 +2,12 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.7.1
+
+- Add dual-proof DADG ID account linking (`POST /api/v1/auth/dadg/link`) for gated deployments, atomic OIDC transaction intent binding, conflict-safe identity linking, and provider `auth_time` step-up freshness checks.
+- Preserve canonical `return_to` paths (and optional `APP_ENTRY_PATH` default) plus garage deep-link parameters across DADG ID and Telegram OIDC callbacks.
+- Add DADG ID sign-in button to the web/PWA login screen and account linking status/action to the user profile.
+
 ## 0.7.0
 
 - Restructure navigation into four primary sections (**Home**, **Car**, **Service**, **Expenses**) plus the global `+` action. Move interactive Overview/Map/X-Ray, vehicle health index, history, tires, parts and in-stock supplies, retrofits, BMW guide, and unified passport & sale into **Car**.
