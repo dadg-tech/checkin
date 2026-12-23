@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"checkin/server/internal/accountdeletion"
 	"checkin/server/internal/store"
 	"checkin/server/internal/storetest"
 
@@ -91,7 +92,7 @@ func TestReleaseRecovery(t *testing.T) {
 			}
 			if tc.name == "restore" {
 				current("account-deletion", "init")
-				current("restore", archive)
+				current("restore", "--deletion-registry", filepath.Join(live, accountdeletion.RegistryName), archive)
 			}
 			current("migrate")
 			current("migrate")
