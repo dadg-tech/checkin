@@ -13,8 +13,8 @@ func (s *Store) ReserveAIQuota(ctx context.Context, user domain.UserID, car doma
 		INSERT INTO ai_usage_monthly (user_id, car_id, bucket, month, used_count, updated_at)
 		SELECT ?, ?, ?, ?, 1, ? WHERE ? > 0
 		ON CONFLICT (user_id, car_id, bucket, month) DO UPDATE
-		SET used_count = used_count + 1, updated_at = excluded.updated_at
-		WHERE used_count < ?`, user, car, bucket, month, now, limit, limit)
+		SET used_count = ai_usage_monthly.used_count + 1, updated_at = excluded.updated_at
+		WHERE ai_usage_monthly.used_count < ?`, user, car, bucket, month, now, limit, limit)
 	if err != nil {
 		return false, err
 	}
@@ -42,15 +42,13 @@ func (s *Store) AIQuotaStatus(ctx context.Context, user domain.UserID, car domai
 }
 
 func (s *Store) RecordAICallMetric(ctx context.Context, metric domain.AICallMetric) (int64, error) {
-	result, err := s.DB.ExecContext(ctx, `INSERT INTO ai_call_metrics
+	var id int64
+	err := s.DB.QueryRowContext(ctx, `INSERT INTO ai_call_metrics
 		(created_at, feature, model, provider_host, status, latency_ms, prompt_tokens, completion_tokens, confirmation_user_id, confirmation_car_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, metric.CreatedAt, metric.Feature, metric.Model,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, metric.CreatedAt, metric.Feature, metric.Model,
 		metric.ProviderHost, metric.Status, metric.LatencyMs, metric.PromptTokens, metric.CompletionTokens,
-		metric.ConfirmationUserID, metric.ConfirmationCarID)
-	if err != nil {
-		return 0, err
-	}
-	return result.LastInsertId()
+		metric.ConfirmationUserID, metric.ConfirmationCarID).Scan(&id)
+	return id, err
 }
 
 func (s *Store) ConfirmAICallMetric(ctx context.Context, id int64) error {
@@ -74,7 +72,7 @@ func aiModelMetrics(ctx context.Context, db interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }, fromISO, toISO string) ([]domain.AIModelMetricRow, error) {
 	rows, err := db.QueryContext(ctx, `SELECT feature, model, COUNT(*),
-		SUM(status = 'ok'), SUM(status = 'error'), SUM(status = 'fallback'),
+		COUNT(*) FILTER (WHERE status = 'ok'), COUNT(*) FILTER (WHERE status = 'error'), COUNT(*) FILTER (WHERE status = 'fallback'),
 		AVG(latency_ms), SUM(prompt_tokens), SUM(completion_tokens), SUM(confirmed)
 		FROM ai_call_metrics WHERE created_at >= ? AND created_at < ?
 		GROUP BY feature, model ORDER BY feature, COUNT(*) DESC, model`, fromISO, toISO)

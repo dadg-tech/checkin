@@ -9,10 +9,10 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func requireTechnicalHistory(ctx context.Context, tx *sql.Tx, id domain.CarID) error {
+func requireTechnicalHistory(ctx context.Context, tx *sql.Tx, pg bool, id domain.CarID) error {
 	var present bool
 	err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM service_logs sl WHERE sl.car_id = c.id AND `+technicalServiceLog+`)
+		SELECT EXISTS (SELECT 1 FROM service_logs sl WHERE sl.car_id = c.id AND `+technicalServiceLog(pg)+`)
 		    OR EXISTS (SELECT 1 FROM maintenance_items WHERE car_id = c.id AND kind = 'service')
 		    OR EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = c.id)
 		    OR EXISTS (SELECT 1 FROM tire_changeovers WHERE car_id = c.id)
@@ -95,7 +95,7 @@ func (src historyVehicle) destination(ctx context.Context, tx *sql.Tx, buyer dom
 // Each insert lists the fields the buyer may receive. In particular, omit
 // comments, prices, authors, file references, request keys and replay bodies.
 // Keep the original creation timestamps for future chronology checks.
-func (src historyVehicle) copyTo(ctx context.Context, tx *sql.Tx, buyer domain.User) (domain.CarOption, error) {
+func (src historyVehicle) copyTo(ctx context.Context, tx *sql.Tx, pg bool, buyer domain.User) (domain.CarOption, error) {
 	car, err := src.destination(ctx, tx, buyer)
 	if err != nil {
 		return car, err
@@ -104,7 +104,7 @@ func (src historyVehicle) copyTo(ctx context.Context, tx *sql.Tx, buyer domain.U
 	if err != nil {
 		return car, err
 	}
-	logs, err := src.copyLogs(ctx, tx, car.ID, items)
+	logs, err := src.copyLogs(ctx, tx, pg, car.ID, items)
 	if err != nil {
 		return car, err
 	}
@@ -118,19 +118,23 @@ func (src historyVehicle) copyTo(ctx context.Context, tx *sql.Tx, buyer domain.U
 }
 
 func (src historyVehicle) copyMaintenance(ctx context.Context, tx *sql.Tx, dest domain.CarID) (map[int64]int64, error) {
-	rows, err := tx.QueryContext(ctx, `
+	type sourceRow struct {
+		id    int64
+		title string
+	}
+	rows, err := queryItems(ctx, tx, func(scanner scanner) (sourceRow, error) {
+		var row sourceRow
+		err := scanner.Scan(&row.id, &row.title)
+		return row, err
+	}, `
 		SELECT id, title FROM maintenance_items WHERE car_id = ? AND kind = 'service' ORDER BY id`, src.id)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	ids := make(map[int64]int64)
-	for rows.Next() {
-		var id, newID int64
-		var title string
-		if err := rows.Scan(&id, &title); err != nil {
-			return nil, err
-		}
+	for _, row := range rows {
+		id, title := row.id, row.title
+		var newID int64
 		err := tx.QueryRowContext(ctx, `
 			INSERT INTO maintenance_items (car_id, kind, title, interval_months, interval_km,
 				last_done_date, last_done_odometer_km, due_date, due_odometer_km,
@@ -144,24 +148,28 @@ func (src historyVehicle) copyMaintenance(ctx context.Context, tx *sql.Tx, dest 
 		}
 		ids[id] = newID
 	}
-	return ids, rows.Err()
+	return ids, nil
 }
 
-func (src historyVehicle) copyLogs(ctx context.Context, tx *sql.Tx, dest domain.CarID, items map[int64]int64) (map[int64]int64, error) {
-	rows, err := tx.QueryContext(ctx, `
+func (src historyVehicle) copyLogs(ctx context.Context, tx *sql.Tx, pg bool, dest domain.CarID, items map[int64]int64) (map[int64]int64, error) {
+	type sourceRow struct {
+		id, item int64
+		title    string
+	}
+	rows, err := queryItems(ctx, tx, func(scanner scanner) (sourceRow, error) {
+		var row sourceRow
+		err := scanner.Scan(&row.id, &row.title, &row.item)
+		return row, err
+	}, `
 		SELECT sl.id, sl.title, COALESCE(sl.maintenance_item_id, 0) FROM service_logs sl
-		WHERE sl.car_id = ?1 AND `+technicalServiceLog+` ORDER BY sl.id`, src.id)
+		WHERE sl.car_id = ?1 AND `+technicalServiceLog(pg)+` ORDER BY sl.id`, src.id)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	ids := make(map[int64]int64)
-	for rows.Next() {
-		var id, newID, item int64
-		var title string
-		if err := rows.Scan(&id, &title, &item); err != nil {
-			return nil, err
-		}
+	for _, row := range rows {
+		id, title, item := row.id, row.title, row.item
+		var newID int64
 		err := tx.QueryRowContext(ctx, `
 			INSERT INTO service_logs (car_id, kind, title, done_date, odometer_km,
 				maintenance_item_id, service_zones, created_at, updated_at)
@@ -173,22 +181,25 @@ func (src historyVehicle) copyLogs(ctx context.Context, tx *sql.Tx, dest domain.
 		}
 		ids[id] = newID
 	}
-	return ids, rows.Err()
+	return ids, nil
 }
 
 func (src historyVehicle) copyParts(ctx context.Context, tx *sql.Tx, dest domain.CarID, logs map[int64]int64) error {
-	rows, err := tx.QueryContext(ctx, `
+	type sourceRow struct {
+		log                                       int64
+		zone, name, sku, manufacturer, side, axle string
+	}
+	rows, err := queryItems(ctx, tx, func(scanner scanner) (sourceRow, error) {
+		var row sourceRow
+		err := scanner.Scan(&row.log, &row.zone, &row.name, &row.sku, &row.manufacturer, &row.side, &row.axle)
+		return row, err
+	}, `
 		SELECT service_log_id, zone, name, sku, manufacturer, side, axle FROM installed_parts WHERE car_id = ? ORDER BY id`, src.id)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var log int64
-		var zone, name, sku, manufacturer, side, axle string
-		if err := rows.Scan(&log, &zone, &name, &sku, &manufacturer, &side, &axle); err != nil {
-			return err
-		}
+	for _, row := range rows {
+		log, zone, name, sku, manufacturer, side, axle := row.log, row.zone, row.name, row.sku, row.manufacturer, row.side, row.axle
 		if logs[log] == 0 {
 			continue
 		}
@@ -216,13 +227,21 @@ func (src historyVehicle) copyParts(ctx context.Context, tx *sql.Tx, dest domain
 			name = fmt.Sprintf("%.*s%s", 120-len(suffix), base, suffix)
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func (src historyVehicle) copyReadings(ctx context.Context, tx *sql.Tx, dest domain.CarID, logs map[int64]int64) error {
 	// A paid service stores its reading on the linked expense. Move such
 	// readings to the copied work and detach all other expense information.
-	rows, err := tx.QueryContext(ctx, `
+	type sourceRow struct {
+		km, log       int64
+		date, created string
+	}
+	rows, err := queryItems(ctx, tx, func(scanner scanner) (sourceRow, error) {
+		var row sourceRow
+		err := scanner.Scan(&row.km, &row.date, &row.created, &row.log)
+		return row, err
+	}, `
 		SELECT r.odometer_km, r.recorded_date, r.created_at, COALESCE(r.service_log_id, sl.id, 0)
 		FROM odometer_readings r
 		LEFT JOIN service_logs sl ON sl.car_id = r.car_id AND sl.expense_id = r.expense_id
@@ -232,13 +251,8 @@ func (src historyVehicle) copyReadings(ctx context.Context, tx *sql.Tx, dest dom
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var km, log int64
-		var date, created string
-		if err := rows.Scan(&km, &date, &created, &log); err != nil {
-			return err
-		}
+	for _, row := range rows {
+		km, date, created, log := row.km, row.date, row.created, row.log
 		source := "manual"
 		if logs[log] != 0 {
 			source = "service"
@@ -249,33 +263,30 @@ func (src historyVehicle) copyReadings(ctx context.Context, tx *sql.Tx, dest dom
 			return err
 		}
 	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
 	return reconcileOdometer(ctx, tx, dest)
 }
 
 func (src historyVehicle) copyTires(ctx context.Context, tx *sql.Tx, dest domain.CarID) error {
-	rows, err := tx.QueryContext(ctx, `
+	type sourceRow struct {
+		season, model, size string
+		date                *string
+	}
+	rows, err := queryItems(ctx, tx, func(scanner scanner) (sourceRow, error) {
+		var row sourceRow
+		err := scanner.Scan(&row.season, &row.model, &row.size, &row.date)
+		return row, err
+	}, `
 		SELECT season, model, size, purchase_date FROM tire_sets WHERE car_id = ?`, src.id)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var season, model, size string
-		var date *string
-		if err := rows.Scan(&season, &model, &size, &date); err != nil {
-			return err
-		}
+	for _, row := range rows {
+		season, model, size, date := row.season, row.model, row.size, row.date
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE tire_sets SET model = ?, size = ?, purchase_date = ?
 			WHERE car_id = ? AND season = ?`, src.redact(model), src.redact(size), date, dest, season); err != nil {
 			return err
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO tire_changeovers (car_id, season, date, odometer_km)

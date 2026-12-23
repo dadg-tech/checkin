@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -164,12 +165,13 @@ func maintenanceKeyForSnooze(item domain.MaintenanceItem, snooze, today string) 
 // BeginReminderCheck serializes senders across processes without holding SQLite
 // open during a network call. Renew the lease before each bounded send.
 func (s *CarStore) BeginReminderCheck(ctx context.Context, lease string) (promptedFor string, acquired bool, err error) {
+	nowUnix := time.Now().Unix()
 	err = s.DB.QueryRowContext(ctx, `
 		INSERT INTO reminder_checks (car_id, lease, lease_until)
-		SELECT id, ?, unixepoch() + 60 FROM cars WHERE id = ? AND user_id = ? AND archived_at IS NULL
+		SELECT id, ?, ? FROM cars WHERE id = ? AND user_id = ? AND archived_at IS NULL
 		ON CONFLICT (car_id) DO UPDATE SET lease = excluded.lease, lease_until = excluded.lease_until
-		WHERE reminder_checks.lease_until <= unixepoch()
-		RETURNING COALESCE(mileage_prompt_for, '')`, lease, s.scope.CarID, s.scope.UserID).Scan(&promptedFor)
+		WHERE reminder_checks.lease_until <= ?
+		RETURNING COALESCE(mileage_prompt_for, '')`, lease, nowUnix+60, s.scope.CarID, s.scope.UserID, nowUnix).Scan(&promptedFor)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}

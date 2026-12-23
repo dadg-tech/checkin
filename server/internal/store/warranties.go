@@ -54,9 +54,9 @@ func (s *CarStore) saveWarrantyTx(ctx context.Context, tx *sql.Tx, id string, w 
 		ON CONFLICT(car_id, id) DO UPDATE SET
 			title=excluded.title, start_date=excluded.start_date, months=excluded.months,
 			start_km=excluded.start_km, distance_km=excluded.distance_km,
-			notified_at=CASE WHEN start_date=excluded.start_date AND months=excluded.months
-				AND start_km IS excluded.start_km AND distance_km IS excluded.distance_km THEN notified_at END
-		WHERE expense_id IS excluded.expense_id AND service_log_id IS excluded.service_log_id
+			notified_at=CASE WHEN warranties.start_date=excluded.start_date AND warranties.months=excluded.months
+				AND warranties.start_km IS NOT DISTINCT FROM excluded.start_km AND warranties.distance_km IS NOT DISTINCT FROM excluded.distance_km THEN warranties.notified_at END
+		WHERE warranties.expense_id IS NOT DISTINCT FROM excluded.expense_id AND warranties.service_log_id IS NOT DISTINCT FROM excluded.service_log_id
 		RETURNING id`, carID, id, w.ExpenseID, w.ServiceLogID, w.Title, w.StartDate, w.Months, w.StartKm, w.DistanceKm).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return &domain.ValidationError{Field: "id", Message: "Гарантия уже привязана к другой записи."}

@@ -133,7 +133,7 @@ func (s *CarStore) SaveEstimate(ctx context.Context, input SaveEstimateInput, ke
 	}
 	var matches bool
 	item, err = scanEstimate(tx.QueryRowContext(ctx, `
-		SELECT `+estimateColumns+`, e.request_hash = ? AND e.created_by_user_id IS ? FROM agreed_estimates e
+		SELECT `+estimateColumns+`, e.request_hash = ? AND e.created_by_user_id IS NOT DISTINCT FROM ? FROM agreed_estimates e
 		WHERE e.car_id = ? AND e.request_key = ?`, hash[:], actorArg(ctx), s.scope.CarID, key), &matches)
 	if err == nil {
 		if err = s.requireAuthor(ctx, tx, "agreed_estimates", item.ID); err != nil {

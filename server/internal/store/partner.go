@@ -19,7 +19,7 @@ func (s *Store) PartnerRequests(ctx context.Context, p pilot.Partner) ([]pilot.R
 	defer tx.Rollback()
 	rows, err := tx.QueryContext(ctx, `SELECT r.id FROM pilot_requests r JOIN cars c ON c.id=r.car_id
  WHERE c.archived_at IS NULL AND r.state IN ('open','booked','reported')
- AND EXISTS(SELECT 1 FROM json_each(r.draft,'$.partners') WHERE value=?)
+ AND ? IN (`+sqlJSONPathInTexts(s.IsPostgres(), "r.draft", "partners")+`)
  AND NOT EXISTS(SELECT 1 FROM pilot_declines d WHERE d.request_id=r.id AND d.partner_id=?)
  ORDER BY r.id DESC`, p.ID, p.ID)
 	if err != nil {
@@ -39,7 +39,7 @@ func (s *Store) PartnerRequests(ctx context.Context, p pilot.Partner) ([]pilot.R
 	}
 	var requests []pilot.Request
 	for _, id := range ids {
-		r, err := loadPilot(ctx, tx, id)
+		r, err := loadPilot(ctx, tx, s.IsPostgres(), id)
 		if err != nil {
 			return nil, err
 		}
@@ -117,7 +117,7 @@ func (s *Store) partnerUpdate(ctx context.Context, p pilot.Partner, id, update i
 	}
 	var allowed bool
 	err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM pilot_requests r JOIN cars c ON c.id=r.car_id
- WHERE r.id=? AND c.archived_at IS NULL AND EXISTS(SELECT 1 FROM json_each(r.draft,'$.partners') WHERE value=?)
+ WHERE r.id=? AND c.archived_at IS NULL AND ? IN (`+sqlJSONPathInTexts(s.IsPostgres(), "r.draft", "partners")+`)
  AND NOT EXISTS(SELECT 1 FROM pilot_declines d WHERE d.request_id=r.id AND d.partner_id=?))`, id, p.ID, p.ID).Scan(&allowed)
 	if err != nil {
 		return err
@@ -125,7 +125,7 @@ func (s *Store) partnerUpdate(ctx context.Context, p pilot.Partner, id, update i
 	if !allowed {
 		return ErrNotFound
 	}
-	request, err := loadPilot(ctx, tx, id)
+	request, err := loadPilot(ctx, tx, s.IsPostgres(), id)
 	if err != nil {
 		return err
 	}

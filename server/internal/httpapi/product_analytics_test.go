@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"checkin/server/internal/store"
+	"checkin/server/internal/storetest"
 )
 
 func TestProductAnalyticsValidation(t *testing.T) {
@@ -82,11 +83,7 @@ func TestProductAnalyticsRollsBackWithBusinessWrite(t *testing.T) {
 	db, api := openBetaAdmin(t)
 	cookie := devLogin(t, api)
 	// Force a failure after the expense and its analytics event were inserted.
-	_, err := db.DB.Exec(`CREATE TRIGGER reject_reading BEFORE INSERT ON odometer_readings
-		BEGIN SELECT RAISE(ABORT, 'test rollback'); END`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, db, "reject_reading", "BEFORE INSERT", "odometer_readings", "", "test rollback")
 	requireStatus(t, request(api, "POST", "/api/v1/cars/1/expenses", fuelExpense, cookie), 500)
 	var records, events int
 	if err := db.DB.QueryRow(`SELECT (SELECT COUNT(*) FROM expenses), (SELECT COUNT(*) FROM product_analytics_events WHERE kind='useful')`).Scan(&records, &events); err != nil {

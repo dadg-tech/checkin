@@ -15,10 +15,10 @@ func assertAuditQueryPlans(t *testing.T, db *Store) {
 		{"recent_deliveries", recentReminderDeliveries, []any{1}, []string{
 			"SEARCH d USING INDEX reminder_deliveries_car_id_desc_idx (car_id=?)",
 		}},
-		{"confirmed_visit", mapPayments, []any{1}, []string{
+		{"confirmed_visit", mapPaymentsSQL(false), []any{1}, []string{
 			"SEARCH b USING INDEX telegram_intake_batches_car_expense_confirmed_idx (car_id=? AND expense_id=?)",
 		}},
-		{"import_date_amount", importDateMatchQuery(1), []any{1, "2024-01-01", 500}, []string{
+		{"import_date_amount", importDateMatchQuery(false, 1), []any{1, "2024-01-01", 500}, []string{
 			"SEARCH e USING INDEX expenses_import_date_amount_idx (car_id=? AND entry_date=? AND amount_kopecks=?)",
 		}},
 		{"import_external_id", importExternalMatchQuery(1), []any{1, "bank", "test"}, []string{

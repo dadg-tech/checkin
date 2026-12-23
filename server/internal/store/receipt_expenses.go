@@ -35,7 +35,7 @@ func (s *CarStore) CreateReceiptExpenses(ctx context.Context, key string, digest
 		if !matches {
 			return nil, false, ErrIdempotencyConflict
 		}
-		items, err := receiptExpenses(ctx, tx, carID, rawIDs, len(expenses))
+		items, err := receiptExpenses(ctx, tx, s.isPG(), carID, rawIDs, len(expenses))
 		return items, false, err
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -84,10 +84,14 @@ func (s *CarStore) CreateReceiptExpenses(ctx context.Context, key string, digest
 	return items, true, nil
 }
 
-func receiptExpenses(ctx context.Context, tx *sql.Tx, carID domain.CarID, rawIDs string, count int) ([]domain.Expense, error) {
+func receiptExpenses(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, rawIDs string, count int) ([]domain.Expense, error) {
+	fromClause := `json_each(?) ids`
+	if pg {
+		fromClause = `(SELECT elem::bigint AS value, ord - 1 AS key FROM jsonb_array_elements_text((?)::jsonb) WITH ORDINALITY AS items(elem, ord)) ids`
+	}
 	rows, err := tx.QueryContext(ctx, `
-		SELECT `+expenseSelectColumns+`
-		FROM json_each(?) ids JOIN expenses e ON e.id = ids.value
+		SELECT `+expenseSelectCols(pg)+`
+		FROM `+fromClause+` JOIN expenses e ON e.id = ids.value
 		WHERE e.car_id = ? ORDER BY ids.key`, rawIDs, carID)
 	if err != nil {
 		return nil, err

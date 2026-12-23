@@ -12,7 +12,7 @@ func TestInspectionConcurrentRetries(t *testing.T) {
 	ctx := t.Context()
 	db := openStoreForCarTest(t)
 	first := provisionTestCar(t, db, 101)
-	other, err := Open(ctx, migrationValue[string](t, db, "SELECT file FROM pragma_database_list WHERE name = 'main'"))
+	other, err := Open(ctx, db.Target())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +85,7 @@ func TestInspectionRollbackIncludesCreatedIssues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	migrationExec(t, db, `CREATE TRIGGER fail_inspection BEFORE INSERT ON inspections
-		BEGIN SELECT RAISE(ABORT, 'report failed'); END;`)
+	removeFault := installFaultTrigger(t, db, "fail_inspection", "inspections", "INSERT", "")
 	if _, _, err = car.CreateInspection(ctx, template, []int{0, 1}, "run"); err == nil {
 		t.Fatal("report insertion should have failed")
 	}
@@ -94,7 +93,7 @@ func TestInspectionRollbackIncludesCreatedIssues(t *testing.T) {
 	if err != nil || len(issues) != 0 {
 		t.Fatalf("failed report left repair tasks: %+v, err=%v", issues, err)
 	}
-	migrationExec(t, db, "DROP TRIGGER fail_inspection")
+	removeFault()
 	report, created, err := car.CreateInspection(ctx, template, []int{0, 1}, "run")
 	if err != nil || !created || len(report.CreatedIssueIDs) != 2 {
 		t.Fatalf("retry failed: %+v, created=%v, err=%v", report, created, err)

@@ -68,7 +68,7 @@ func (s *CarStore) ServiceBook(ctx context.Context) (ServiceBook, error) {
 		return ServiceBook{}, err
 	}
 	today := domain.Today()
-	works, workIndex, err := queryServiceBookWorks(ctx, tx, s.scope.CarID, today, true, false)
+	works, workIndex, err := queryServiceBookWorks(ctx, tx, s.isPG(), s.scope.CarID, today, true, false)
 	if err != nil {
 		return ServiceBook{}, err
 	}
@@ -101,24 +101,28 @@ func queryServiceBookCar(ctx context.Context, db rowQuerier, carID domain.CarID)
 // Bind the car as ?1 so SQLite can find non-technical imports once per car.
 // Only wash/detailing bookings create service logs in the pilot scope, even
 // when a prepaid pass means no expense is recorded.
-const technicalServiceLog = `sl.kind IN ('service', 'repair')
-	AND sl.idempotency_scope IS NOT 'pilot'
+func technicalServiceLog(pg bool) string {
+	return `sl.kind IN ('service', 'repair')
+	AND sl.idempotency_scope IS DISTINCT FROM 'pilot'
 	AND NOT EXISTS (SELECT 1 FROM expenses ex
 	    WHERE ex.car_id = sl.car_id AND ex.id = ` + linkedExpenseID + ` AND ex.category <> 'service')
 	AND sl.id NOT IN (
 	    SELECT ids.value FROM telegram_intake_batches batch
 	    JOIN expenses ex ON ex.car_id = batch.car_id AND ex.id = batch.expense_id
-	    JOIN json_each(batch.service_log_ids) ids
+	    JOIN ` + sqlJSONEachInts(pg, "batch.service_log_ids", "ids") + ` ON TRUE
 	    WHERE batch.car_id = ?1 AND ex.category <> 'service' AND ids.value IS NOT NULL
 	)`
+
+}
 
 // Telegram intake can associate several works with a single order, instead
 // of setting expense_id on the individual log. A plain upload is only evidence
 // of a file, never proof of a receipt or its contents.
-const serviceBookHistory = `
+func serviceBookHistory(pg bool) string {
+	return `
 	WITH intake AS MATERIALIZED (
 	    SELECT ids.value AS log_id, b.expense_id, b.attachment_id
-	    FROM telegram_intake_batches b JOIN json_each(b.service_log_ids) ids
+	    FROM telegram_intake_batches b JOIN ` + sqlJSONEachInts(pg, "b.service_log_ids", "ids") + ` ON TRUE
 	    WHERE b.car_id = ?1
 	)
 	SELECT sl.id, sl.kind, sl.title, sl.done_date, sl.odometer_km, sl.created_at,
@@ -126,21 +130,23 @@ const serviceBookHistory = `
 	        WHEN e.source = 'qr' THEN 'qr'
 	        WHEN (e.source = 'photo' AND i.attachment_id IS NOT NULL)
 	             OR e.id IN (SELECT ids.value FROM receipt_expense_batches b
-	                         JOIN json_each(b.expense_ids) ids WHERE b.car_id = ?1) THEN 'receipt'
+	                         JOIN ` + sqlJSONEachInts(pg, "b.expense_ids", "ids") + ` ON TRUE WHERE b.car_id = ?1) THEN 'receipt'
 	        WHEN i.attachment_id IS NOT NULL
 	             OR EXISTS (SELECT 1 FROM attachments a WHERE a.car_id = sl.car_id AND a.service_log_id = sl.id AND a.deleted_at IS NULL)
 	             OR EXISTS (SELECT 1 FROM attachments a WHERE a.car_id = sl.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL) THEN 'attachment'
 	        ELSE 'none'
 	    END,
-	    (SELECT json_group_array(json_object('name', p.name, 'sku', p.sku, 'manufacturer', p.manufacturer) ORDER BY p.name, p.sku)
+	    (SELECT ` + sqlJSONAgg(pg, sqlJSONObj(pg, "'name', p.name, 'sku', p.sku, 'manufacturer', p.manufacturer")+" ORDER BY p.name, p.sku") + `
 	     FROM installed_parts p WHERE p.car_id = sl.car_id AND p.service_log_id = sl.id)`
 
-func queryServiceBookWorks(ctx context.Context, db rowsQuerier, carID domain.CarID, today string, private, showAmounts bool) ([]ServiceBookWork, map[int64]int, error) {
-	query, filter := serviceBookHistory, technicalServiceLog
+}
+
+func queryServiceBookWorks(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID, today string, private, showAmounts bool) ([]ServiceBookWork, map[int64]int, error) {
+	query, filter := serviceBookHistory(pg), technicalServiceLog(pg)
 	if private {
 		query += `, e.id, COALESCE((SELECT operation FROM work_order_prices p
 			WHERE p.car_id = sl.car_id AND p.service_log_id = sl.id), ''),
-			sl.comment,` + logSuppliesJSON
+			sl.comment,` + logSuppliesSQL(pg)
 		filter = "sl.kind IN ('service', 'repair')"
 	}
 	if private || showAmounts {

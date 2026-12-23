@@ -275,7 +275,7 @@ func TestStage4EndToEndAndCleanRestore(t *testing.T) {
 	}
 
 	// Open a fresh server handler on the restored clean directory and verify everything over HTTP!
-	cleanGarage := openGarage(t, cleanDir, devConfig(), "")
+	cleanGarage := openSQLiteGarage(t, cleanDir, devConfig(), "")
 	requireStatus(t, request(cleanGarage.handler, "GET", expAtt.FileURL, "", cookie), http.StatusUnauthorized)
 	cleanCookie := devLogin(t, cleanGarage.handler)
 

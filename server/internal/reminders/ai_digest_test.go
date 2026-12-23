@@ -37,7 +37,11 @@ func TestAIDigestDelivery(t *testing.T) {
 			ctx := t.Context()
 			db := reminderStore(t)
 			scope, car := activeCar(t, db, 101)
-			if _, err := db.DB.ExecContext(ctx, "UPDATE users SET whitelisted = ? WHERE id = ?", tc.club, scope.UserID); err != nil {
+			whitelisted := 0
+			if tc.club {
+				whitelisted = 1
+			}
+			if _, err := db.DB.ExecContext(ctx, "UPDATE users SET whitelisted = ? WHERE id = ?", whitelisted, scope.UserID); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := db.UpdateNotifications(ctx, scope.UserID, domain.NotificationSettingsPatch{AIInsights: &tc.optIn}); err != nil {

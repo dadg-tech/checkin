@@ -230,7 +230,7 @@ func (s *CarStore) requireIncomingLinkAuthors(ctx context.Context, tx *sql.Tx, t
 		SELECT EXISTS (
 			SELECT 1 FROM expense_links l
 			JOIN expenses e ON e.car_id = l.car_id AND e.id = l.expense_id
-			WHERE l.car_id = ?1 AND e.created_by_user_id IS NOT ?2 AND (
+			WHERE l.car_id = ?1 AND e.created_by_user_id IS DISTINCT FROM ?2 AND (
 				(l.target_id = ?4 AND (l.target_type = ?3
 					OR (?3 = 'expense' AND l.target_type = 'work_order')
 					OR (?3 = 'service_log' AND l.target_type = 'document')))

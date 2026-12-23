@@ -25,7 +25,7 @@ func TestAccountDeletionSurvivesOlderEncryptedBackup(t *testing.T) {
 	env := testEnv{}
 	ctx := t.Context()
 	live := t.TempDir()
-	db := storetest.Open(t, filepath.Join(live, "checkin.sqlite"))
+	db := storetest.OpenSQLite(t, filepath.Join(live, "checkin.sqlite"))
 	const telegramID = 700185
 	const personalData = "account-deletion-personal-canary"
 	account, err := db.EnsureUserWithDefaultCar(ctx, telegramID, personalData)
@@ -211,7 +211,7 @@ func TestAccountDeletionSurvivesOlderEncryptedBackup(t *testing.T) {
 	if bytes.Contains(data, []byte(personalData)) {
 		t.Fatal("restored compact database retained deleted data")
 	}
-	restored := storetest.Open(t, filepath.Join(target, "checkin.sqlite"))
+	restored := storetest.OpenSQLite(t, filepath.Join(target, "checkin.sqlite"))
 	if _, err := restored.UserByTelegram(ctx, telegramID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("backup resurrected account: %v", err)
 	}
@@ -231,7 +231,7 @@ func TestAccountDeletionAllowsReturnAndProtectsNewerBackup(t *testing.T) {
 	env := testEnv{}
 	ctx := t.Context()
 	live := t.TempDir()
-	db := storetest.Open(t, filepath.Join(live, "checkin.sqlite"))
+	db := storetest.OpenSQLite(t, filepath.Join(live, "checkin.sqlite"))
 	const telegramID = 700190
 	const adminID = 700191
 	const oldCanary = "old-account-photo-canary"
@@ -353,7 +353,7 @@ func TestAccountDeletionAllowsReturnAndProtectsNewerBackup(t *testing.T) {
 	if err := run(ctx, []string{"restore", "--deletion-registry", registryPath, newerArchive}, env.get); err != nil {
 		t.Fatalf("restore newer backup rejected returning account: %v", err)
 	}
-	restoredNew := storetest.Open(t, filepath.Join(keptTarget, "checkin.sqlite"))
+	restoredNew := storetest.OpenSQLite(t, filepath.Join(keptTarget, "checkin.sqlite"))
 	kept, err := restoredNew.UserByTelegram(ctx, telegramID)
 	if err != nil {
 		t.Fatalf("newer backup lost the returned account: %v", err)
@@ -399,7 +399,7 @@ func TestAccountDeletionAllowsReturnAndProtectsNewerBackup(t *testing.T) {
 	if err := run(ctx, []string{"restore", "--force", "--deletion-registry", registryPath, newerArchive}, env.get); err != nil {
 		t.Fatalf("force restore with advanced deletion registry failed: %v", err)
 	}
-	restoredPurged := storetest.Open(t, filepath.Join(keptTarget, "checkin.sqlite"))
+	restoredPurged := storetest.OpenSQLite(t, filepath.Join(keptTarget, "checkin.sqlite"))
 	if _, err := restoredPurged.UserByTelegram(ctx, telegramID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("repeated deletion resurrected the second account: %v", err)
 	}
@@ -413,7 +413,7 @@ func TestDeleteUnclaimedLegacyGarageDuringRestore(t *testing.T) {
 	env := testEnv{}
 	ctx := t.Context()
 	live := t.TempDir()
-	db := storetest.Open(t, filepath.Join(live, "checkin.sqlite"))
+	db := storetest.OpenSQLite(t, filepath.Join(live, "checkin.sqlite"))
 	const telegramID = 700185
 	if _, err := db.DB.ExecContext(ctx, `
 		INSERT INTO users (id,created_at,updated_at) VALUES (1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
@@ -474,7 +474,7 @@ func TestDeleteUnclaimedLegacyGarageDuringRestore(t *testing.T) {
 	if err := run(ctx, []string{"restore", "--deletion-registry", registryPath, "--legacy-owner", strconv.Itoa(telegramID), archive}, env.get); err != nil {
 		t.Fatal(err)
 	}
-	restored := storetest.Open(t, targetDB)
+	restored := storetest.OpenSQLite(t, targetDB)
 	var users, cars int
 	err = restored.DB.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM cars)").Scan(&users, &cars)
 	if err != nil || users != 0 || cars != 0 {

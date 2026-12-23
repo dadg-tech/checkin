@@ -7,6 +7,8 @@ import (
 
 	"errors"
 	"net/url"
+	"strings"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -56,15 +58,20 @@ type FamilyStatus struct {
 func (s *Store) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm CarPerm) (domain.CarScope, error) {
 	var ownerID domain.UserID
 	var ownerName string
-	err := s.DB.QueryRowContext(ctx, `
+	const authQuery = `
 		SELECT c.user_id, u.display_name
 		FROM cars c JOIN users u ON u.id = c.user_id
-		WHERE c.id = ?1 AND u.telegram_id IS NOT NULL
+		WHERE c.id = ?1 AND ` + claimedUserSQL + `
 		  AND (c.user_id = ?2 OR EXISTS (
 		      SELECT 1 FROM car_members m
 		      WHERE m.owner_user_id = c.user_id AND m.car_id = c.id
 		        AND m.member_user_id = ?2 AND m.revoked_at IS NULL
-		  ))`, carID, actorID).Scan(&ownerID, &ownerName)
+		  ))`
+	err := s.DB.QueryRowContext(ctx, authQuery, carID, actorID).Scan(&ownerID, &ownerName)
+	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+		legacy := strings.Replace(authQuery, claimedUserSQL, "u.telegram_id IS NOT NULL", 1)
+		err = s.DB.QueryRowContext(ctx, legacy, carID, actorID).Scan(&ownerID, &ownerName)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.CarScope{}, ErrNotFound
 	}
@@ -102,7 +109,7 @@ func (s *Store) ClassifyInvite(ctx context.Context, code string) (string, error)
 	if code == "" {
 		return "", nil
 	}
-	var family, beta int
+	var family, beta bool
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT
 			EXISTS (SELECT 1 FROM garage_member_invites WHERE code = ?),
@@ -110,10 +117,10 @@ func (s *Store) ClassifyInvite(ctx context.Context, code string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	if family == 1 {
+	if family {
 		return "family", nil
 	}
-	if beta == 1 {
+	if beta {
 		return "beta", nil
 	}
 	return "", nil
@@ -121,12 +128,13 @@ func (s *Store) ClassifyInvite(ctx context.Context, code string) (string, error)
 
 func (s *Store) familyUsed(ctx context.Context, db rowQuerier, ownerID domain.UserID) (int, error) {
 	var used int
+	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err := db.QueryRowContext(ctx, `
 		SELECT
 			(SELECT COUNT(DISTINCT member_user_id) FROM car_members WHERE owner_user_id = ? AND revoked_at IS NULL) +
 			(SELECT COUNT(*) FROM garage_member_invites
-			 WHERE owner_user_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now', '-7 days'))`,
-		ownerID, ownerID).Scan(&used)
+			 WHERE owner_user_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND created_at > ?)`,
+		ownerID, ownerID, cutoff).Scan(&used)
 	return used, err
 }
 
@@ -165,10 +173,11 @@ func (s *Store) FamilyStatus(ctx context.Context, ownerID domain.UserID) (Family
 	if err = rows.Err(); err != nil {
 		return FamilyStatus{}, err
 	}
+	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	invites, err := tx.QueryContext(ctx, `
 		SELECT car_id, id, created_at FROM garage_member_invites
-		WHERE owner_user_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now', '-7 days')
-		ORDER BY id`, ownerID)
+		WHERE owner_user_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND created_at > ?
+		ORDER BY id`, ownerID, cutoff)
 	if err != nil {
 		return FamilyStatus{}, err
 	}
@@ -209,9 +218,10 @@ func (s *Store) CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, c
 	invite := FamilyInvite{CarID: carID}
 	var stored string
 	var expired bool
+	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, code, created_at, redeemed_at, revoked_at, julianday(created_at) <= julianday('now','-7 days')
-		FROM garage_member_invites WHERE owner_user_id = ? AND car_id = ? AND request_key = ?`, ownerID, carID, key).
+		SELECT id, code, created_at, redeemed_at, revoked_at, created_at <= ?
+		FROM garage_member_invites WHERE owner_user_id = ? AND car_id = ? AND request_key = ?`, cutoff, ownerID, carID, key).
 		Scan(&invite.ID, &stored, &invite.CreatedAt, &invite.RedeemedAt, &invite.RevokedAt, &expired)
 	if err == nil {
 		invite.code = s.inviteCode(ownerID, carID, key, invite.CreatedAt)
@@ -317,12 +327,13 @@ func redeemFamilyInviteTx(ctx context.Context, tx *sql.Tx, memberID domain.UserI
 	var ownerID domain.UserID
 	var carID domain.CarID
 	now := domain.Timestamp()
+	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err := tx.QueryRowContext(ctx, `
 		UPDATE garage_member_invites SET redeemed_by = ?, redeemed_at = ?
-		WHERE code = ? AND owner_user_id <> ? AND redeemed_at IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now', '-7 days')
+		WHERE code = ? AND owner_user_id <> ? AND redeemed_at IS NULL AND revoked_at IS NULL AND created_at > ?
 		  AND EXISTS (SELECT 1 FROM cars c WHERE c.id = garage_member_invites.car_id
 		              AND c.user_id = garage_member_invites.owner_user_id AND c.archived_at IS NULL)
-		RETURNING owner_user_id, car_id`, memberID, now, linkDigest(code), memberID).Scan(&ownerID, &carID)
+		RETURNING owner_user_id, car_id`, memberID, now, linkDigest(code), memberID, cutoff).Scan(&ownerID, &carID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrInviteInvalid
 	}

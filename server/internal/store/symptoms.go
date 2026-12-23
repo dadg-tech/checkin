@@ -12,7 +12,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-const symptomColumns = `id, recorded_date, odometer_km, note, COALESCE(file_path, ''), COALESCE(content_type, ''), COALESCE(file_digest, X'')`
+const symptomColumns = `id, recorded_date, odometer_km, note, COALESCE(file_path, ''), COALESCE(content_type, ''), file_digest`
 
 func scanSymptom(row scanner) (domain.Symptom, error) {
 	var entry domain.Symptom
@@ -67,7 +67,7 @@ func (s *CarStore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.S
 		// A retry can cross midnight or follow a mileage update. Only the
 		// sender's original note and recording identify the request.
 		saved, err = scanSymptom(tx.QueryRowContext(ctx, `SELECT `+symptomColumns+` FROM symptoms
-			WHERE car_id = ? AND idempotency_key = ? AND note = ? AND content_type IS NULLIF(?, '') AND file_digest IS ?`,
+			WHERE car_id = ? AND idempotency_key = ? AND note = ? AND content_type IS NOT DISTINCT FROM NULLIF(?, '') AND file_digest IS NOT DISTINCT FROM ?`,
 			s.scope.CarID, key, entry.Note, entry.ContentType, entry.FileDigest))
 		if errors.Is(err, ErrNotFound) {
 			return domain.Symptom{}, false, ErrIdempotencyConflict

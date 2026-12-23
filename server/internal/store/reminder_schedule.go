@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"checkin/server/internal/domain"
@@ -30,11 +31,11 @@ func (s *Store) DueReminderJobs(ctx context.Context, now time.Time) ([]ReminderJ
 	// when they compete for the same missed-fuel notification allowance.
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT c.user_id, c.id, q.revision
-		FROM reminder_schedule q INDEXED BY reminder_schedule_due
-		CROSS JOIN cars c ON c.id = q.car_id
-		CROSS JOIN users u ON u.id = c.user_id
+		FROM reminder_schedule q
+		JOIN cars c ON c.id = q.car_id
+		JOIN users u ON u.id = c.user_id
 		WHERE q.next_run_at > 0 AND q.next_run_at <= ? AND c.archived_at IS NULL AND u.telegram_id IS NOT NULL
-		ORDER BY c.user_id, (SELECT MAX(id) FROM missed_fuel_reminders WHERE car_id = c.id), c.id`, now.Unix())
+		ORDER BY c.user_id, COALESCE((SELECT MAX(id) FROM missed_fuel_reminders WHERE car_id = c.id), 0), c.id`, now.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -57,12 +58,13 @@ var errReminderLeaseLost = errors.New("reminder job lease lost")
 
 func (s *Store) ClaimReminderJob(ctx context.Context, job ReminderJob, now time.Time) (ReminderJob, bool, error) {
 	job.token = rand.Text()
-	res, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_token = ?, lease_until = unixepoch() + ?
+	leaseNow := time.Now().Unix()
+	res, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_token = ?, lease_until = ?
 		WHERE car_id = ? AND revision = ? AND next_run_at > 0 AND next_run_at <= ?
-			AND lease_until <= unixepoch() AND EXISTS (
+			AND lease_until <= ? AND EXISTS (
 				SELECT 1 FROM cars c JOIN users u ON u.id = c.user_id
 				WHERE c.id = reminder_schedule.car_id AND c.user_id = ? AND c.archived_at IS NULL AND u.telegram_id IS NOT NULL
-			)`, job.token, int64(ReminderJobLease/time.Second), job.Scope.CarID, job.revision, now.Unix(), job.Scope.UserID)
+			)`, job.token, leaseNow+int64(ReminderJobLease/time.Second), job.Scope.CarID, job.revision, now.Unix(), leaseNow, job.Scope.UserID)
 	if err != nil {
 		return ReminderJob{}, false, err
 	}
@@ -73,8 +75,9 @@ func (s *Store) ClaimReminderJob(ctx context.Context, job ReminderJob, now time.
 // Writes can invalidate the plan while delivery is in progress. Keep exclusive
 // ownership until delivery ends, even if the revision has already changed.
 func (s *Store) RenewReminderJob(ctx context.Context, job ReminderJob) error {
-	return checkReminderLease(s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_until = unixepoch() + ?
-		WHERE car_id = ? AND lease_token = ? AND lease_until > unixepoch()`, int64(ReminderJobLease/time.Second), job.Scope.CarID, job.token))
+	leaseNow := time.Now().Unix()
+	return checkReminderLease(s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_until = ?
+		WHERE car_id = ? AND lease_token = ? AND lease_until > ?`, leaseNow+int64(ReminderJobLease/time.Second), job.Scope.CarID, job.token, leaseNow))
 }
 
 func (s *Store) ReleaseReminderJob(ctx context.Context, job ReminderJob) error {
@@ -92,7 +95,7 @@ func (s *Store) FinishReminderJob(ctx context.Context, job ReminderJob, next tim
 	return checkReminderLease(s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET
 		next_run_at = CASE WHEN revision = ? THEN ? ELSE next_run_at END,
 		revision = revision + 1, lease_token = NULL, lease_until = 0
-		WHERE car_id = ? AND lease_token = ? AND lease_until > unixepoch()`, job.revision, at, job.Scope.CarID, job.token))
+		WHERE car_id = ? AND lease_token = ? AND lease_until > ?`, job.revision, at, job.Scope.CarID, job.token, time.Now().Unix()))
 }
 
 func checkReminderLease(res sql.Result, err error) error {
@@ -113,6 +116,24 @@ func (s *Store) NextReminderRun(ctx context.Context, job ReminderJob, now, repor
 	var pendingWarranty, monthly, weekly bool
 	digestAt := WeeklyDigestTime(now)
 	var fuelAfter, reportRetry sql.NullInt64
+	dateSubDays := func(col, daysExpr string) string {
+		if s.IsPostgres() {
+			return "to_char(" + col + "::date - (" + daysExpr + ") * interval '1 day', 'YYYY-MM-DD')"
+		}
+		return "date(" + col + ", '-' || (" + daysExpr + ") || ' days')"
+	}
+	dateAddDays := func(col string, days int) string {
+		if s.IsPostgres() {
+			return fmt.Sprintf("to_char(%s::date + %d, 'YYYY-MM-DD')", col, days)
+		}
+		if days >= 0 {
+			return fmt.Sprintf("date(%s, '+%d days')", col, days)
+		}
+		return fmt.Sprintf("date(%s, '%d days')", col, days)
+	}
+	maxTwo := func(a, b string) string {
+		return "CASE WHEN (" + a + ") > (" + b + ") THEN (" + a + ") ELSE (" + b + ") END"
+	}
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT (SELECT MIN(day) FROM (
 			SELECT MIN(remind_on) AS day FROM scheduled_reminders WHERE car_id = ?1 AND sent_at IS NULL
@@ -120,31 +141,31 @@ func (s *Store) NextReminderRun(ctx context.Context, job ReminderJob, now, repor
 			UNION ALL SELECT MIN(next_due_date) FROM expense_templates
     WHERE car_id = ?1 AND `+unremindedRecurringTemplate+`
    UNION ALL SELECT MIN(remind_on) FROM reminder_snoozes WHERE car_id = ?1 AND remind_on > ?2
-			UNION ALL SELECT MIN(date(due_date, '-' || remind_days_before || ' days')) FROM maintenance_items
-				WHERE car_id = ?1 AND date(due_date, '-' || remind_days_before || ' days') > ?2
-			UNION ALL SELECT MIN(date(due_date, '+1 day')) FROM maintenance_items WHERE car_id = ?1 AND due_date >= ?2
-			UNION ALL SELECT date(odometer_updated_at, '+30 days') FROM cars
-				WHERE id = ?1 AND date(odometer_updated_at, '+30 days') > ?2 AND EXISTS (
+			UNION ALL SELECT MIN(`+dateSubDays("due_date", "remind_days_before")+`) FROM maintenance_items
+				WHERE car_id = ?1 AND due_date IS NOT NULL AND `+dateSubDays("due_date", "remind_days_before")+` > ?2
+			UNION ALL SELECT MIN(`+dateAddDays("due_date", 1)+`) FROM maintenance_items WHERE car_id = ?1 AND due_date >= ?2
+			UNION ALL SELECT `+dateAddDays("odometer_updated_at", 30)+` FROM cars
+				WHERE id = ?1 AND odometer_updated_at IS NOT NULL AND `+dateAddDays("odometer_updated_at", 30)+` > ?2 AND EXISTS (
 					SELECT 1 FROM maintenance_items WHERE car_id = ?1 AND due_odometer_km IS NOT NULL)
-			UNION ALL SELECT MIN(date(end_date, '-30 days')) FROM insurance_policies
-				WHERE car_id = ?1 AND date(end_date, '-30 days') > ?2
-			UNION ALL SELECT MIN(date(end_date, '-14 days')) FROM insurance_policies
-				WHERE car_id = ?1 AND date(end_date, '-14 days') > ?2
-			UNION ALL SELECT MIN(date(end_date, '-3 days')) FROM insurance_policies
-				WHERE car_id = ?1 AND date(end_date, '-3 days') > ?2
-		)),
+			UNION ALL SELECT MIN(`+dateAddDays("end_date", -30)+`) FROM insurance_policies
+				WHERE car_id = ?1 AND `+dateAddDays("end_date", -30)+` > ?2
+			UNION ALL SELECT MIN(`+dateAddDays("end_date", -14)+`) FROM insurance_policies
+				WHERE car_id = ?1 AND `+dateAddDays("end_date", -14)+` > ?2
+			UNION ALL SELECT MIN(`+dateAddDays("end_date", -3)+`) FROM insurance_policies
+				WHERE car_id = ?1 AND `+dateAddDays("end_date", -3)+` > ?2
+		) AS due_dates),
 		EXISTS (SELECT 1 FROM warranties WHERE car_id = ?1 AND notified_at IS NULL),
-		u.notify_monthly_report AND (EXISTS (SELECT 1 FROM expenses WHERE car_id = ?1)
+		(u.notify_monthly_report <> 0) AND (EXISTS (SELECT 1 FROM expenses WHERE car_id = ?1)
 			OR EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = ?1)
 			OR EXISTS (SELECT 1 FROM maintenance_items WHERE car_id = ?1)),
-		CASE WHEN u.notify_missed_fuel AND EXISTS (
+		CASE WHEN u.notify_missed_fuel <> 0 AND EXISTS (
 			SELECT 1 FROM expenses WHERE car_id = ?1 AND category = 'fuel' AND refund_of_expense_id IS NULL LIMIT 1 OFFSET 1
-		) THEN MAX(
-			COALESCE((SELECT MAX(claimed_at) FROM missed_fuel_reminders WHERE user_id = u.id) + 259200, 0),
-			COALESCE((SELECT MAX(dismissed_until) FROM missed_fuel_reminders WHERE car_id = ?1), 0)
-		) END,
+		) THEN `+maxTwo(
+		`COALESCE((SELECT MAX(claimed_at) FROM missed_fuel_reminders WHERE user_id = u.id) + 259200, 0)`,
+		`COALESCE((SELECT MAX(dismissed_until) FROM missed_fuel_reminders WHERE car_id = ?1), 0)`,
+	)+` END,
 		(SELECT claimed_at + 60 FROM monthly_report_deliveries WHERE car_id = ?1 AND report_month = ?3 AND telegram_message_id IS NULL),
-		u.notify_weekly_digest AND `+weeklyDigestHasData+`
+		(u.notify_weekly_digest <> 0) AND `+weeklyDigestHasData+`
 		FROM cars c JOIN users u ON u.id = c.user_id WHERE c.id = ?1 AND c.user_id = ?4`,
 		job.Scope.CarID, now.Format(time.DateOnly), reportAt.AddDate(0, -1, 0).Format("2006-01"), job.Scope.UserID).
 		Scan(&day, &pendingWarranty, &monthly, &fuelAfter, &reportRetry, &weekly)

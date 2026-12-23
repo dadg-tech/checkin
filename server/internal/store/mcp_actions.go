@@ -59,7 +59,7 @@ func (s *CarStore) recordActionResultTx(ctx context.Context, tx *sql.Tx, key str
 		actor = s.scope.UserID
 	}
 	err = tx.QueryRowContext(ctx, `
-		SELECT result_id, result_key, request_digest = ? AND (applied_at IS NULL OR actor_id IS ?)
+		SELECT result_id, result_key, request_digest = ? AND (applied_at IS NULL OR actor_id IS NOT DISTINCT FROM ?)
 		FROM mcp_action_receipts
 		WHERE car_id = ? AND request_key = ?`, digest[:], actor, s.scope.CarID, key).Scan(&resultID, &savedKey, &matches)
 	if err == nil {

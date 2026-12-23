@@ -14,18 +14,23 @@ func TestSummaryReaders(t *testing.T) {
 	db := openStoreForCarTest(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
+	writerLimit := 1
+	if db.IsPostgres() {
+		writerLimit = db.DB.Stats().MaxOpenConnections
+	}
 	if err := db.EnableSummaryReaders(ctx); err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
 	car := provisionTestCar(t, db, 303)
 	readers := car.summaryDB()
-	if readers == db.DB || readers.Stats().MaxOpenConnections != 2 || db.DB.Stats().MaxOpenConnections != 1 {
+	if readers == db.DB || readers.Stats().MaxOpenConnections != 2 || writerLimit <= 0 || db.DB.Stats().MaxOpenConnections != writerLimit {
 		t.Fatal("unexpected connection limits")
 	}
 	if _, err := readers.ExecContext(ctx, "DELETE FROM expenses"); err == nil {
 		t.Fatal("summary reader accepted a write")
 	}
+	db.DB.SetMaxOpenConns(1)
 	// While the only writer is occupied, both summary paths must still read the
 	// committed snapshot. An accidental fallback to DB would time out here.
 	tx, err := db.DB.BeginTx(ctx, nil)
@@ -34,7 +39,7 @@ func TestSummaryReaders(t *testing.T) {
 	}
 	defer tx.Rollback()
 	if _, err = tx.ExecContext(ctx, `INSERT INTO expenses(car_id,entry_date,category,amount_kopecks,created_at,updated_at)
-		VALUES (?,'2026-12-01','parking',10000,datetime('now'),datetime('now'))`, car.scope.CarID); err != nil {
+		VALUES (?,'2026-12-01','parking',10000,'2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')`, car.scope.CarID); err != nil {
 		t.Fatal(err)
 	}
 	check := func(want int) {
@@ -57,7 +62,11 @@ func TestSummaryReaders(t *testing.T) {
 	if _, _, err := car.Maintenance(ctx, "2026-12-01"); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := readers.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	opts := &sql.TxOptions{ReadOnly: true}
+	if db.IsPostgres() {
+		opts.Isolation = sql.LevelRepeatableRead
+	}
+	snapshot, err := readers.BeginTx(ctx, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

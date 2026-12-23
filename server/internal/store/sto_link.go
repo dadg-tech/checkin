@@ -168,15 +168,15 @@ func validateStoList(ctx context.Context, tx *sql.Tx, carID domain.CarID, field,
 	return nil
 }
 
-func validateStoSelection(ctx context.Context, tx *sql.Tx, carID domain.CarID, input StoLinkInput) error {
+func validateStoSelection(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, input StoLinkInput) error {
 	checks := []struct {
 		field string
 		ids   []int64
 		query string
 	}{
-		{"symptomIds", input.SymptomIDs, `SELECT COUNT(*) FROM symptoms WHERE car_id = ? AND id IN (SELECT value FROM json_each(?))`},
-		{"repairIds", input.RepairIDs, `SELECT COUNT(*) FROM service_logs WHERE car_id = ? AND kind IN ('service', 'repair') AND id IN (SELECT value FROM json_each(?))`},
-		{"retrofitIds", input.RetrofitIDs, `SELECT COUNT(*) FROM retrofit_projects WHERE car_id = ? AND id IN (SELECT value FROM json_each(?))`},
+		{"symptomIds", input.SymptomIDs, `SELECT COUNT(*) FROM symptoms WHERE car_id = ? AND id IN (` + sqlJSONInInts(pg, "?") + `)`},
+		{"repairIds", input.RepairIDs, `SELECT COUNT(*) FROM service_logs WHERE car_id = ? AND kind IN ('service', 'repair') AND id IN (` + sqlJSONInInts(pg, "?") + `)`},
+		{"retrofitIds", input.RetrofitIDs, `SELECT COUNT(*) FROM retrofit_projects WHERE car_id = ? AND id IN (` + sqlJSONInInts(pg, "?") + `)`},
 	}
 	for _, check := range checks {
 		if err := validateStoList(ctx, tx, carID, check.field, check.query, jsonIDList(check.ids), len(check.ids)); err != nil {
@@ -184,7 +184,7 @@ func validateStoSelection(ctx context.Context, tx *sql.Tx, carID domain.CarID, i
 		}
 	}
 	if err := validateStoList(ctx, tx, carID, "partIds",
-		`SELECT COUNT(*) FROM part_candidates WHERE car_id = ? AND id IN (SELECT value FROM json_each(?))`,
+		`SELECT COUNT(*) FROM part_candidates WHERE car_id = ? AND id IN (`+sqlJSONInTexts(pg, "?")+`)`,
 		jsonIDList(input.PartIDs), len(input.PartIDs)); err != nil {
 		return err
 	}
@@ -231,7 +231,7 @@ func (s *CarStore) CreateStoLink(ctx context.Context, input StoLinkInput) (StoLi
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return StoLink{}, err
 	}
-	if err := validateStoSelection(ctx, tx, s.scope.CarID, input); err != nil {
+	if err := validateStoSelection(ctx, tx, s.isPG(), s.scope.CarID, input); err != nil {
 		return StoLink{}, err
 	}
 	selection, err := json.Marshal(StoSelection{
@@ -298,7 +298,7 @@ func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error
 		SELECT c.id, c.name, c.spec, c.body_code, c.vin, c.plate, c.odometer_km,
 		       ss.selection, ss.expires_at
 		FROM sto_shares ss JOIN cars c ON c.id = ss.car_id
-		WHERE ss.digest = ? AND ss.expires_at > unixepoch() AND c.archived_at IS NULL`, digest).
+		WHERE ss.digest = ? AND ss.expires_at > ? AND c.archived_at IS NULL`, digest, time.Now().Unix()).
 		Scan(&carID, &d.Name, &d.Spec, &d.BodyCode, &vin, &plate, &d.OdometerKm, &selectionRaw, &expiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return StoDossier{}, ErrNotFound
@@ -321,7 +321,7 @@ func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, recorded_date, odometer_km, note, COALESCE(content_type, '')
 		FROM symptoms
-		WHERE car_id = ? AND id IN (SELECT value FROM json_each(?))
+		WHERE car_id = ? AND id IN (`+sqlJSONInInts(s.IsPostgres(), "?")+`)
 		ORDER BY recorded_date DESC, id DESC`, carID, jsonIDList(selection.SymptomIDs))
 	if err != nil {
 		return StoDossier{}, err
@@ -348,7 +348,7 @@ func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error
 		SELECT id, kind, title, done_date, odometer_km
 		FROM service_logs
 		WHERE car_id = ? AND kind IN ('service', 'repair')
-		  AND id IN (SELECT value FROM json_each(?))
+		  AND id IN (`+sqlJSONInInts(s.IsPostgres(), "?")+`)
 		ORDER BY done_date DESC, id DESC`, carID, jsonIDList(selection.RepairIDs))
 	if err != nil {
 		return StoDossier{}, err
@@ -377,7 +377,7 @@ func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error
 			FROM installed_parts p
 			JOIN service_logs sl ON sl.car_id = p.car_id AND sl.id = p.service_log_id
 			WHERE p.car_id = ? AND sl.kind IN ('service', 'repair')
-			  AND p.service_log_id IN (SELECT value FROM json_each(?))
+			  AND p.service_log_id IN (`+sqlJSONInInts(s.IsPostgres(), "?")+`)
 			ORDER BY p.service_log_id, p.name_key, p.id`, carID, jsonIDList(selection.RepairIDs))
 		if err != nil {
 			return StoDossier{}, err
@@ -407,7 +407,7 @@ func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error
 	d.Retrofits = []StoDossierRetrofit{}
 	rows, err = tx.QueryContext(ctx, `
 		SELECT title, status, items FROM retrofit_projects
-		WHERE car_id = ? AND id IN (SELECT value FROM json_each(?))
+		WHERE car_id = ? AND id IN (`+sqlJSONInInts(s.IsPostgres(), "?")+`)
 		ORDER BY id DESC`, carID, jsonIDList(selection.RetrofitIDs))
 	if err != nil {
 		return StoDossier{}, err
@@ -443,7 +443,7 @@ func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error
 	d.Parts = []StoDossierPart{}
 	rows, err = tx.QueryContext(ctx, `
 		SELECT zone, name, side, axle, manufacturer, sku FROM part_candidates
-		WHERE car_id = ? AND id IN (SELECT value FROM json_each(?))
+		WHERE car_id = ? AND id IN (`+sqlJSONInTexts(s.IsPostgres(), "?")+`)
 		ORDER BY saved_at DESC, id`, carID, jsonIDList(selection.PartIDs))
 	if err != nil {
 		return StoDossier{}, err
@@ -477,9 +477,9 @@ func (s *Store) StoMedia(ctx context.Context, token string, symptomID int64) (st
 		FROM sto_shares ss
 		JOIN cars c ON c.id = ss.car_id
 		JOIN symptoms sym ON sym.car_id = c.id AND sym.id = ?
-		WHERE ss.digest = ? AND ss.expires_at > unixepoch() AND c.archived_at IS NULL
-		  AND EXISTS (SELECT 1 FROM json_each(ss.selection, '$.symptomIds') WHERE value = ?)`,
-		symptomID, digest, symptomID).Scan(&filePath, &contentType)
+		WHERE ss.digest = ? AND ss.expires_at > ? AND c.archived_at IS NULL
+		  AND ? IN (`+sqlJSONPathInInts(s.IsPostgres(), "ss.selection", "symptomIds")+`)`,
+		symptomID, digest, time.Now().Unix(), symptomID).Scan(&filePath, &contentType)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && (filePath == "" || contentType == "") {
 		return "", "", ErrNotFound
 	}

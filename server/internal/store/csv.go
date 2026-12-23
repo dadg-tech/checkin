@@ -41,7 +41,7 @@ func (s *CarStore) ImportExpenses(ctx context.Context, items []domain.Expense, s
 		for i, e := range items {
 			records[i] = domain.CSVRecord{Row: i + 1, Expense: e}
 		}
-		index, err := csvIndex(ctx, tx, s.scope.CarID, records, 0)
+		index, err := csvIndex(ctx, tx, s.isPG(), s.scope.CarID, records, 0)
 		if err != nil {
 			return result, err
 		}
@@ -153,7 +153,7 @@ func csvValues(e domain.Expense) domain.CSVValues {
 
 // Index the same fields for the journal and the file. Keep only the keys
 // needed by this upload, even for cars with a long history.
-func csvIndex(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []domain.CSVRecord, ownerID domain.UserID) (csvMatchIndex, error) {
+func csvIndex(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, records []domain.CSVRecord, ownerID domain.UserID) (csvMatchIndex, error) {
 	index := csvMatchIndex{exact: make(map[csvExactKey]int), possible: make(map[csvPayment]csvMatch)}
 	if ownerID != 0 {
 		index.ownerCounts = make(map[csvExactKey]int)
@@ -173,7 +173,7 @@ func csvIndex(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []dom
 	if from == "" {
 		return index, nil
 	}
-	query := `SELECT ` + expenseColumns + ` FROM expenses WHERE car_id = ? AND entry_date BETWEEN ? AND ?`
+	query := `SELECT ` + expenseCols(pg) + ` FROM expenses WHERE car_id = ? AND entry_date BETWEEN ? AND ?`
 	args := []any{carID, from, to}
 	if ownerID != 0 {
 		query += ` AND created_by_user_id = ?`
@@ -324,7 +324,7 @@ func (s *CarStore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFil
 		ownerID = s.scope.UserID
 		tokenVersion = "csv-journal-transfer-v1"
 	}
-	index, err := csvIndex(ctx, tx, p.CarID, file.Rows, ownerID)
+	index, err := csvIndex(ctx, tx, s.isPG(), p.CarID, file.Rows, ownerID)
 	if err != nil {
 		return p, err
 	}

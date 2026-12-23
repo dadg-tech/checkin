@@ -12,17 +12,32 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/pressly/goose/v3"
 	_ "modernc.org/sqlite"
 )
 
-//go:embed migrations/*.sql
+//go:embed migrations/sqlite/*.sql migrations/postgres/*.sql
 var migrations embed.FS
+
+// SquashedBaselineVersion is the Goose version ID of the squashed baseline
+// migration. Existing v0.6.0 SQLite databases already have version 110 applied.
+const SquashedBaselineVersion int64 = 110
+
+type Dialect string
+
+const (
+	DialectSQLite   Dialect = "sqlite"
+	DialectPostgres Dialect = "postgres"
+)
 
 var ErrNotFound = errors.New("record not found")
 
 type Store struct {
+	dialect         Dialect
+	target          string
 	summaryReaders  *sql.DB
 	analyticsReader *sql.DB
 	readDSN         string
@@ -31,6 +46,41 @@ type Store struct {
 	ownerTelegramID int64
 	envWhitelist    map[int64]bool
 	covers          bmwcover.Manifest
+}
+
+// IsPostgresDSN reports whether target is a PostgreSQL connection URL.
+func IsPostgresDSN(target string) bool {
+	trimmed := strings.TrimSpace(target)
+	return strings.HasPrefix(trimmed, "postgres://") || strings.HasPrefix(trimmed, "postgresql://")
+}
+
+// ResolveTarget chooses the database target from DATABASE_URL (if non-empty)
+// or falls back to the local SQLite database inside dataDir.
+func ResolveTarget(dataDir, databaseURL string) string {
+	trimmed := strings.TrimSpace(databaseURL)
+	if trimmed != "" {
+		return trimmed
+	}
+	return filepath.Join(dataDir, "checkin.sqlite")
+}
+
+func (s *Store) Dialect() Dialect {
+	if s == nil || s.dialect == "" {
+		return DialectSQLite
+	}
+	return s.dialect
+}
+
+func (s *Store) IsPostgres() bool {
+	return s.Dialect() == DialectPostgres
+}
+
+// Target returns the original path or PostgreSQL DSN used to open this store.
+func (s *Store) Target() string {
+	if s == nil {
+		return ""
+	}
+	return s.target
 }
 
 func (s *Store) SetOwnerTelegramID(id int64) {
@@ -54,16 +104,25 @@ func (s *Store) IsWhitelistLocked(telegramID int64) bool {
 	return telegramID > 0 && (telegramID == s.ownerTelegramID || s.envWhitelist[telegramID])
 }
 
-// Open expects the parent directory to exist.
-func Open(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, false)
+// Open opens either a local SQLite database file (expecting the parent
+// directory to exist) or a PostgreSQL database when target is a postgres:// URL.
+func Open(ctx context.Context, target string) (*Store, error) {
+	return open(ctx, target, false)
 }
 
-func OpenBackupSource(ctx context.Context, path string) (*Store, error) {
-	return open(ctx, path, true)
+// OpenBackupSource opens a read-only handle to a SQLite file or PostgreSQL URL.
+func OpenBackupSource(ctx context.Context, target string) (*Store, error) {
+	return open(ctx, target, true)
 }
 
-func open(ctx context.Context, path string, readOnly bool) (*Store, error) {
+func open(ctx context.Context, target string, readOnly bool) (*Store, error) {
+	if IsPostgresDSN(target) {
+		return openPostgres(ctx, strings.TrimSpace(target), readOnly)
+	}
+	return openSQLite(ctx, target, readOnly)
+}
+
+func openSQLite(ctx context.Context, path string, readOnly bool) (*Store, error) {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
@@ -83,7 +142,7 @@ func open(ctx context.Context, path string, readOnly bool) (*Store, error) {
 	// Serialize short repository transactions and session writes inside this process.
 	db.SetMaxOpenConns(1)
 	if readOnly {
-		return &Store{DB: db}, nil
+		return &Store{dialect: DialectSQLite, target: absolute, DB: db}, nil
 	}
 	var mode string
 	if err = db.QueryRowContext(ctx, "PRAGMA journal_mode = WAL").Scan(&mode); err != nil {
@@ -95,16 +154,90 @@ func open(ctx context.Context, path string, readOnly bool) (*Store, error) {
 		return nil, fmt.Errorf("SQLite journal mode is %q, expected wal", mode)
 	}
 	dsn.RawQuery = "mode=ro&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
-	return &Store{DB: db, readDSN: dsn.String(), inviteKey: rand.Text(), covers: bmwcover.Pilot()}, nil
+	return &Store{
+		dialect:   DialectSQLite,
+		target:    absolute,
+		DB:        db,
+		readDSN:   dsn.String(),
+		inviteKey: rand.Text(),
+		covers:    bmwcover.Pilot(),
+	}, nil
+}
+
+func openPostgres(ctx context.Context, dsn string, readOnly bool) (*Store, error) {
+	openDSN := dsn
+	var err error
+	if readOnly {
+		openDSN, err = WithPostgresReadOnly(dsn)
+		if err != nil {
+			return nil, err
+		}
+	}
+	db, err := sql.Open(postgresDriverName, openDSN)
+	if err != nil {
+		return nil, err
+	}
+	if readOnly {
+		db.SetMaxOpenConns(4)
+		db.SetMaxIdleConns(2)
+	} else {
+		db.SetMaxOpenConns(25)
+		db.SetMaxIdleConns(5)
+		db.SetConnMaxLifetime(30 * time.Minute)
+		db.SetConnMaxIdleTime(5 * time.Minute)
+	}
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if readOnly {
+		return &Store{dialect: DialectPostgres, target: dsn, DB: db}, nil
+	}
+	readDSN, err := WithPostgresReadOnly(dsn)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	return &Store{
+		dialect:   DialectPostgres,
+		target:    dsn,
+		DB:        db,
+		readDSN:   readDSN,
+		inviteKey: rand.Text(),
+		covers:    bmwcover.Pilot(),
+	}, nil
+}
+
+// WithPostgresReadOnly returns a PostgreSQL DSN configured with
+// default_transaction_read_only=on.
+func WithPostgresReadOnly(dsn string) (string, error) {
+	return withPostgresParameter(dsn, "default_transaction_read_only", "on")
+}
+
+// WithPostgresSearchPath returns a PostgreSQL DSN whose connections default to
+// the given schema search_path.
+func WithPostgresSearchPath(dsn, schema string) (string, error) {
+	return withPostgresParameter(dsn, "search_path", schema)
+}
+
+func withPostgresParameter(dsn, key, value string) (string, error) {
+	u, err := url.Parse(dsn)
+	if err != nil {
+		return "", err
+	}
+	q := u.Query()
+	q.Set(key, value)
+	u.RawQuery = strings.ReplaceAll(q.Encode(), "+", "%20")
+	return u.String(), nil
 }
 
 // EnableSummaryReaders is called once after migration, before serving requests.
-// Keep CLI operations and backups on their original single connection.
+// Keep CLI operations and backups on their original connection.
 func (s *Store) EnableSummaryReaders(ctx context.Context) error {
 	return s.enableReaders(ctx, &s.summaryReaders, 2)
 }
 
-// EnableAnalyticsReader gives cross-account reports one dedicated WAL reader.
+// EnableAnalyticsReader gives cross-account reports one dedicated read-only pool.
 // Concurrent reports wait for it under their request context without occupying
 // the writer or either of the interactive summary connections.
 func (s *Store) EnableAnalyticsReader(ctx context.Context) error {
@@ -116,11 +249,25 @@ func (s *Store) enableReaders(ctx context.Context, pool **sql.DB, limit int) err
 		return nil
 	}
 	if s.readDSN == "" {
-		return errors.New("missing SQLite reader DSN")
+		return errors.New("missing reader DSN")
 	}
-	readers, err := sql.Open("sqlite", s.readDSN)
+	driverName := "sqlite"
+	if s.IsPostgres() {
+		driverName = postgresDriverName
+	}
+	readers, err := sql.Open(driverName, s.readDSN)
 	if err != nil {
 		return err
+	}
+	if s.IsPostgres() {
+		var ro string
+		if err := readers.QueryRowContext(ctx, "SHOW default_transaction_read_only").Scan(&ro); err != nil || strings.ToLower(strings.TrimSpace(ro)) != "on" {
+			_ = readers.Close()
+			if err != nil {
+				return fmt.Errorf("verify read-only postgres pool: %w", err)
+			}
+			return fmt.Errorf("postgres reader pool is not read-only (default_transaction_read_only=%q)", ro)
+		}
 	}
 	readers.SetMaxOpenConns(limit)
 	if err = readers.PingContext(ctx); err != nil {
@@ -142,12 +289,26 @@ func (s *Store) Close() error {
 	return errors.Join(err, s.DB.Close())
 }
 
+func (s *Store) migrationFSAndDialect() (fs.FS, goose.Dialect, error) {
+	if s.IsPostgres() {
+		files, err := fs.Sub(migrations, "migrations/postgres")
+		return files, goose.DialectPostgres, err
+	}
+	files, err := fs.Sub(migrations, "migrations/sqlite")
+	return files, goose.DialectSQLite3, err
+}
+
 func (s *Store) Migrate(ctx context.Context) error {
-	files, err := fs.Sub(migrations, "migrations")
+	if !s.IsPostgres() {
+		if err := s.checkLegacySQLiteBaseline(ctx); err != nil {
+			return err
+		}
+	}
+	files, dialect, err := s.migrationFSAndDialect()
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, s.DB, files)
+	provider, err := goose.NewProvider(dialect, s.DB, files)
 	if err != nil {
 		return err
 	}
@@ -155,7 +316,50 @@ func (s *Store) Migrate(ctx context.Context) error {
 	return err
 }
 
+func (s *Store) checkLegacySQLiteBaseline(ctx context.Context) error {
+	exists, err := s.TableExists(ctx, "goose_db_version")
+	if err != nil || !exists {
+		return err
+	}
+	var maxVersion sql.NullInt64
+	if err := s.DB.QueryRowContext(ctx, "SELECT MAX(version_id) FROM goose_db_version WHERE is_applied = 1").Scan(&maxVersion); err != nil {
+		return err
+	}
+	if maxVersion.Valid && maxVersion.Int64 > 0 && maxVersion.Int64 < SquashedBaselineVersion {
+		return fmt.Errorf("database schema version %d is older than Check-in v0.6.0 (%d); upgrade to v0.6.0 first before upgrading to this release", maxVersion.Int64, SquashedBaselineVersion)
+	}
+	return nil
+}
+
+// TableExists reports whether table name exists in the active schema.
+func (s *Store) TableExists(ctx context.Context, name string) (bool, error) {
+	return tableExistsQuery(ctx, s.DB, s.Dialect(), name)
+}
+
+type queryRower interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func tableExistsQuery(ctx context.Context, q queryRower, dialect Dialect, name string) (bool, error) {
+	var exists bool
+	var err error
+	if dialect == DialectPostgres {
+		err = q.QueryRowContext(ctx, `
+			SELECT EXISTS (
+				SELECT 1 FROM information_schema.tables
+				WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND table_name = ?
+			)`, name).Scan(&exists)
+	} else {
+		err = q.QueryRowContext(ctx, `
+			SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?)`, name).Scan(&exists)
+	}
+	return exists, err
+}
+
 func (s *Store) Backup(ctx context.Context, outPath string) error {
+	if s.IsPostgres() {
+		return s.exportToSQLiteSnapshot(ctx, outPath)
+	}
 	// A private staging directory keeps incomplete backups out of the final location.
 	dir, err := os.MkdirTemp(filepath.Dir(outPath), ".checkin-backup-*")
 	if err != nil {
@@ -171,4 +375,21 @@ func (s *Store) Backup(ctx context.Context, outPath string) error {
 	}
 	// Publish atomically without replacing a live database or an existing backup.
 	return os.Link(snapshot, outPath)
+}
+
+// CheckForeignKeys verifies referential integrity. SQLite runs PRAGMA
+// foreign_key_check; PostgreSQL enforces foreign keys transactionally at write time.
+func (s *Store) CheckForeignKeys(ctx context.Context) error {
+	if s.IsPostgres() {
+		return s.DB.PingContext(ctx)
+	}
+	rows, err := s.DB.QueryContext(ctx, "PRAGMA foreign_key_check")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		return errors.New("database has a broken foreign key reference")
+	}
+	return rows.Err()
 }

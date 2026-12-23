@@ -14,7 +14,7 @@ func TestTripSplitMigration(t *testing.T) {
 		ID: migrationValue[int64](t, db, `INSERT INTO trips
 			(car_id, name, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
 			VALUES (?, 'Озеро', '2026-03-01T10:00:00Z', 100,
-				(SELECT COALESCE(MAX(seq), 0) FROM sqlite_sequence WHERE name = 'expenses'), ?, 'trip')
+				`+expenseSequence(car.isPG())+`, ?, 'trip')
 			RETURNING id`, car.scope.CarID, car.scope.UserID),
 		Name: "Озеро",
 	}

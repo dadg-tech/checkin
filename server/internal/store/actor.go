@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strconv"
+	"strings"
 
 	"checkin/server/internal/domain"
 )
@@ -32,7 +34,7 @@ func actorArg(ctx context.Context) any {
 	return int64(id)
 }
 
-const authorByID = `, (SELECT json_object('id', u.id, 'displayName', u.display_name)
+const authorByID = `, (SELECT CAST(u.id AS TEXT) || ':' || u.display_name
 	FROM users u WHERE u.id = `
 const authorColumn = authorByID + "created_by_user_id)"
 const expenseAuthorColumn = authorByID + "e.created_by_user_id)"
@@ -42,11 +44,22 @@ func decodeAuthor(raw sql.NullString) *domain.RecordAuthor {
 	if !raw.Valid || raw.String == "" {
 		return nil
 	}
-	var author domain.RecordAuthor
-	if err := json.Unmarshal([]byte(raw.String), &author); err != nil || author.ID == 0 {
+	if strings.HasPrefix(raw.String, "{") {
+		var author domain.RecordAuthor
+		if err := json.Unmarshal([]byte(raw.String), &author); err != nil || author.ID == 0 {
+			return nil
+		}
+		return &author
+	}
+	idStr, name, ok := strings.Cut(raw.String, ":")
+	if !ok {
 		return nil
 	}
-	return &author
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	if err != nil || id <= 0 {
+		return nil
+	}
+	return &domain.RecordAuthor{ID: domain.UserID(id), DisplayName: name}
 }
 
 func loadActor(ctx context.Context, db rowQuerier) *domain.RecordAuthor {
@@ -112,6 +125,17 @@ func (s *CarStore) requireRecordAuthor(author sql.NullInt64) error {
 	return nil
 }
 
+// Serialize writes that inspect a car's current state before making changes.
+// Uses the same transaction-scoped advisory lock everywhere so concurrent
+// writes to one car never deadlock against row locks on cars.
+func (s *CarStore) lockCarForWrite(ctx context.Context, tx *sql.Tx) error {
+	if !s.isPG() || s.scope.CarID <= 0 {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?)", int64(s.scope.CarID))
+	return err
+}
+
 func (s *CarStore) requireActiveOwnerTx(ctx context.Context, tx *sql.Tx) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
@@ -124,6 +148,9 @@ func (s *CarStore) requireActiveOwnerTx(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (s *CarStore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return err
+	}
 	return s.requireCarTx(ctx, tx, true)
 }
 
@@ -176,7 +203,7 @@ func (s *CarStore) deleteLinkedRecord(ctx context.Context, table string, id int6
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM (
 			SELECT created_by_user_id FROM agreed_estimates WHERE car_id = ?1 AND `+column+` = ?2
 			UNION ALL SELECT created_by_user_id FROM service_logs WHERE car_id = ?1 AND `+column+` = ?2`+extra+`
-		) WHERE created_by_user_id IS NOT ?3)`, s.scope.CarID, id, s.scope.ActorID).Scan(&protected)
+		) AS linked WHERE created_by_user_id IS DISTINCT FROM ?3)`, s.scope.CarID, id, s.scope.ActorID).Scan(&protected)
 		if err != nil {
 			return err
 		}

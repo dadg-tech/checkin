@@ -56,11 +56,7 @@ func TestOneTimeRemindersWithoutMaintenance(t *testing.T) {
 	}
 	sender.failChat = 0
 	// A second server process has an independent connection and service lock.
-	var path string
-	if err := db.DB.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name = 'main'").Scan(&path); err != nil {
-		t.Fatal(err)
-	}
-	second, err := store.Open(ctx, path)
+	second, err := store.Open(ctx, db.Target())
 	if err != nil {
 		t.Fatal(err)
 	}

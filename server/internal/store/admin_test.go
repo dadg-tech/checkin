@@ -18,7 +18,7 @@ func TestAdminInviteMigration(t *testing.T) {
 			(2, 102, 'Анна', '2026-01-02', '2026-01-02');
 		INSERT INTO beta_invites (code, creator_id, request_key, created_at, redeemed_by, redeemed_at) VALUES
 			(?1, 1, 'first', '2026-01-01', 2, '2026-01-02'),
-			(?2, 1, 'second', datetime('now'), NULL, NULL);`, linkDigest("used"), linkDigest("active"))
+			(?2, 1, 'second', '2026-12-01T00:00:00Z', NULL, NULL);`, linkDigest("used"), linkDigest("active"))
 	if _, err := provider.UpTo(ctx, 31); err != nil {
 		t.Fatal(err)
 	}
@@ -54,9 +54,9 @@ func TestLinkDigestMigrationRetiresLegacyInvites(t *testing.T) {
 	owner := migrationCar(t, db, 101)
 	migrationExec(t, db, `
 		INSERT INTO beta_invites (id, code, creator_id, request_key, created_at)
-		VALUES (1, 'legacy-beta', ?1, 'beta', datetime('now'));
+		VALUES (1, 'legacy-beta', ?1, 'beta', '2026-12-01T00:00:00Z');
 		INSERT INTO garage_member_invites (id, owner_user_id, car_id, code, request_key, created_at)
-		VALUES (1, ?1, ?2, 'legacy-family', 'family', datetime('now'))`, owner.scope.UserID, owner.scope.CarID)
+		VALUES (1, ?1, ?2, 'legacy-family', 'family', '2026-12-01T00:00:00Z')`, owner.scope.UserID, owner.scope.CarID)
 	ctx := t.Context()
 	if _, err := provider.UpTo(ctx, 71); err != nil {
 		t.Fatal(err)
@@ -80,7 +80,7 @@ func TestInviteRetryDoesNotReissueLegacyCode(t *testing.T) {
 	db := openStoreForCarTest(t)
 	car := provisionTestCar(t, db, 101)
 	migrationExec(t, db, `INSERT INTO beta_invites (code, creator_id, request_key, created_at)
-		VALUES ('retired:1', ?, 'second', datetime('now'))`, car.scope.UserID)
+		VALUES ('retired:1', ?, 'second', '2026-12-01T00:00:00Z')`, car.scope.UserID)
 	svc, err := NewInvitations(db, 101, "garage_bot")
 	if err != nil {
 		t.Fatal(err)

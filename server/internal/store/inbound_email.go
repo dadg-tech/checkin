@@ -317,7 +317,7 @@ func (s *CarStore) confirmInboundDraft(ctx context.Context, selector string, key
 	draft.ID = id
 	if status == "saved" && expenseID.Valid {
 		existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `
-			SELECT `+expenseSelectColumns+` FROM expenses e
+			SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e
 			WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, expenseID.Int64))
 		if err != nil {
 			return domain.Expense{}, false, err
@@ -372,19 +372,9 @@ func (s *CarStore) confirmInboundDraft(ctx context.Context, selector string, key
 	return saved, created, nil
 }
 
-// deleteInboundEmailDataTx removes a car's inbound address and drafts. Table
-// checks keep older partially migrated databases usable during upgrades.
+// deleteInboundEmailDataTx removes a car's inbound address and drafts.
 func deleteInboundEmailDataTx(ctx context.Context, tx *sql.Tx, carID domain.CarID) error {
 	for _, table := range []string{"car_inbound_emails", "inbound_email_drafts"} {
-		var exists bool
-		if err := tx.QueryRowContext(ctx, `
-			SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)`, table).
-			Scan(&exists); err != nil {
-			return err
-		}
-		if !exists {
-			continue
-		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE car_id = ?`, carID); err != nil {
 			return err
 		}

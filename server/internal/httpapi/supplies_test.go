@@ -200,9 +200,10 @@ func TestSupplyValidation(t *testing.T) {
 func TestOnlyOneWorkCanUseLastSupply(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	first := openGarage(t, dir, devConfig(), "").handler
+	firstGarage := openGarage(t, dir, devConfig(), "")
+	first := firstGarage.handler
 	cookie := devLogin(t, first)
-	second := openGarage(t, dir, devConfig(), "").handler
+	second := reopenGarage(t, firstGarage, dir, devConfig(), "").handler
 	const car = carsPath + "/1"
 	lot := response[domain.Supply](t, request(first, "POST", car+"/supplies",
 		`{"name":"Шайба","location":"trunk","unit":"pcs","quantity":1}`, cookie, "Idempotency-Key", "washer"), 201)

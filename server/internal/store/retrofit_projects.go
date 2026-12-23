@@ -119,7 +119,7 @@ func (s *CarStore) RetrofitProjects(ctx context.Context) ([]RetrofitProject, err
 func (s *CarStore) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64) ([]RetrofitProject, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, version, title, status, budget_kopecks, notes, items`+authorColumn+`
-		FROM retrofit_projects WHERE car_id = ?1 AND (?2 IS NULL OR id = ?2)
+		FROM retrofit_projects WHERE car_id = ?1 AND (CAST(?2 AS BIGINT) IS NULL OR id = ?2)
 		ORDER BY id DESC`, s.scope.CarID, id)
 	if err != nil {
 		return nil, err
@@ -146,10 +146,10 @@ func (s *CarStore) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64
 		return projects, err
 	}
 	links, err := tx.QueryContext(ctx, `
-		SELECT `+expenseSelectColumns+`, l.project_id
+		SELECT `+expenseSelectCols(s.isPG())+`, l.project_id
 		FROM retrofit_project_expenses l
 		JOIN expenses e ON e.car_id = l.car_id AND e.id = l.expense_id
-		WHERE l.car_id = ?1 AND (?2 IS NULL OR l.project_id = ?2)
+		WHERE l.car_id = ?1 AND (CAST(?2 AS BIGINT) IS NULL OR l.project_id = ?2)
 		ORDER BY e.entry_date DESC, e.id DESC`, s.scope.CarID, id)
 	if err != nil {
 		return nil, err

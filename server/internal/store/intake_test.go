@@ -89,7 +89,7 @@ func TestTelegramIntakeCommitAndUndo(t *testing.T) {
 		t.Fatalf("paid Telegram service retention count = %d, err = %v", count, err)
 	}
 	if err := db.DB.QueryRowContext(ctx, `SELECT count(*) FROM product_analytics_events
-		WHERE event_key = 'service:' || ? || ':' || ?`, car.scope.CarID, logID).Scan(&count); err != nil || count != 0 {
+		WHERE event_key = 'service:' || CAST(CAST(? AS BIGINT) AS TEXT) || ':' || CAST(CAST(? AS BIGINT) AS TEXT)`, car.scope.CarID, logID).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("paid service added a legacy useful action: count = %d, err = %v", count, err)
 	}
 

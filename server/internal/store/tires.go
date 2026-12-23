@@ -64,7 +64,7 @@ func (s *CarStore) updateTireSet(ctx context.Context, db rowQuerier, season doma
 		UPDATE tire_sets
 		SET model = ?1, size = ?2, purchase_date = ?3, storage_location = ?4,
 		    purchase_expense_id = ?5, lifespan_km = ?6
-		WHERE car_id = ?7 AND season = ?8 AND (?5 IS NULL OR EXISTS (
+		WHERE car_id = ?7 AND season = ?8 AND (CAST(?5 AS BIGINT) IS NULL OR EXISTS (
 			SELECT 1 FROM expenses e
 			WHERE e.car_id = ?7 AND e.id = ?5 AND e.entry_date = ?3 AND e.category IN ('service', 'other', 'tires') AND e.refund_of_expense_id IS NULL
 			  AND (e.created_by_user_id IS NULL OR e.created_by_user_id = ?9)
@@ -74,9 +74,9 @@ func (s *CarStore) updateTireSet(ctx context.Context, db rowQuerier, season doma
 			  AND NOT EXISTS (SELECT 1 FROM service_payment_links WHERE car_id = ?7 AND expense_id = ?5)
 			  AND NOT EXISTS (SELECT 1 FROM work_orders WHERE car_id = ?7 AND expense_id = ?5)
 			  AND NOT EXISTS (SELECT 1 FROM telegram_intake_batches b
-			      JOIN json_each(b.service_log_ids) j
+			      JOIN `+sqlJSONEachInts(s.isPG(), "b.service_log_ids", "j")+` ON TRUE
 			      JOIN service_logs sl ON sl.car_id = b.car_id AND sl.id = j.value
-			      WHERE b.car_id = ?7 AND b.expense_id = ?5 AND json_array_length(b.additional_expense_ids) = 0)
+			      WHERE b.car_id = ?7 AND b.expense_id = ?5 AND `+sqlJSONArrayLen(s.isPG(), "b.additional_expense_ids")+` = 0)
 		)) RETURNING season`,
 		details.Model, details.Size, details.PurchaseDate, details.StorageLocation,
 		details.PurchaseExpenseID, details.LifespanKm, s.scope.CarID, season, s.scope.UserID).Scan(&season)

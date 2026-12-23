@@ -16,10 +16,10 @@ func (s *Store) SetPartnerAvailability(ctx context.Context, p pilot.Partner, mes
 	}
 	var current bool
 	err := s.DB.QueryRowContext(ctx, `UPDATE pilot_recipients SET
- accepting=CASE WHEN last_command<? THEN ? ELSE accepting END,
- last_command=max(last_command,?)
- WHERE partner_id=? AND kind=? AND telegram_id=? RETURNING accepting`,
-		messageID, accepting, messageID, p.ID, p.Kind, p.TelegramID).Scan(&current)
+ accepting=CASE WHEN last_command<?1 THEN ?2 ELSE accepting END,
+ last_command=CASE WHEN last_command > ?1 THEN last_command ELSE ?1 END
+ WHERE partner_id=?3 AND kind=?4 AND telegram_id=?5 RETURNING accepting`,
+		messageID, flagInt(accepting), p.ID, p.Kind, p.TelegramID).Scan(&current)
 	return current, err
 }
 

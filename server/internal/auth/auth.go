@@ -19,6 +19,7 @@ import (
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 
+	"github.com/alexedwards/scs/postgresstore"
 	"github.com/alexedwards/scs/sqlite3store"
 	"github.com/alexedwards/scs/v2"
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -48,17 +49,22 @@ type Config struct {
 	ClientID        string
 	ClientSecret    string
 	RedirectURL     string
-	BotToken        string
-	BotUsername     string
-	MiniAppMaxAge   time.Duration
-	Invitations     *store.Invitations
-	Access          *access.Gate
+	BotToken           string
+	BotUsername        string
+	MiniAppMaxAge      time.Duration
+	DADGIssuer         string
+	DADGClientID       string
+	DADGRedirectURL    string
+	DADGRequirePasskey bool
+	Invitations        *store.Invitations
+	Access             *access.Gate
 }
 
 type Modes struct {
 	LocalKey        bool `json:"localKey,omitempty"`
 	TelegramOIDC    bool `json:"telegramOidc"`
 	TelegramMiniApp bool `json:"telegramMiniApp"`
+	DADGID          bool `json:"dadgId,omitempty"`
 	DevBypass       bool `json:"devBypass"`
 	Invitations     bool `json:"invitations"`
 }
@@ -86,22 +92,34 @@ type Session struct {
 	BotUsername     string             `json:"botUsername,omitempty"`
 }
 
+type sessionCleanupStore interface {
+	scs.Store
+	StopCleanup()
+}
+
 type Service struct {
 	Sessions *scs.SessionManager
-	store    *sqlite3store.SQLite3Store
+	store    sessionCleanupStore
 	garage   *store.Store
 	config   Config
 	client   *http.Client
 
-	providerMu sync.Mutex
-	provider   *oidc.Provider
+	providerMu   sync.Mutex
+	provider     *oidc.Provider
+	dadgMu       sync.Mutex
+	dadgProvider *oidc.Provider
 }
 
 func New(db *store.Store, config Config) *Service {
 	if config.Issuer == "" {
 		config.Issuer = DefaultIssuer
 	}
-	sessionStore := sqlite3store.New(db.DB)
+	var sessionStore sessionCleanupStore
+	if db.IsPostgres() {
+		sessionStore = postgresstore.New(db.DB)
+	} else {
+		sessionStore = sqlite3store.New(db.DB)
+	}
 	sessions := scs.New()
 	sessions.Store = sessionStore
 	sessions.HashTokenInStore = true
@@ -151,6 +169,7 @@ func (s *Service) modes() Modes {
 		LocalKey:        s.LocalEnabled(),
 		TelegramOIDC:    s.config.ClientID != "" && s.config.ClientSecret != "" && s.config.RedirectURL != "",
 		TelegramMiniApp: s.config.BotToken != "",
+		DADGID:          s.dadgEnabled(),
 		DevBypass:       s.config.DevBypass,
 		Invitations:     s.config.Invitations.Available(),
 	}

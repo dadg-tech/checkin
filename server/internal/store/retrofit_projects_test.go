@@ -15,7 +15,7 @@ func TestRetrofitMigrationPreservesPaymentsAndUnrelatedReceipts(t *testing.T) {
 	id := migrationValue[int64](t, db, `INSERT INTO expenses (car_id, entry_date, category, amount_kopecks, created_at, updated_at)
 		VALUES (?, '2026-03-01', 'service', 320001, '', '') RETURNING id`, car.scope.CarID)
 	migrationExec(t, db, `INSERT INTO mcp_action_receipts (car_id, request_key, request_digest, result_id)
-		VALUES (?, 'http:other:key', X'01', ?)`, car.scope.CarID, id)
+		VALUES (?, 'http:other:key', ?, ?)`, car.scope.CarID, []byte{1}, id)
 	if _, err := provider.UpTo(ctx, 50); err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestRetrofitMigrationPreservesPaymentsAndUnrelatedReceipts(t *testing.T) {
 	migrationExec(t, db, `INSERT INTO retrofit_project_expenses (car_id, project_id, expense_id)
 		VALUES (?, ?, ?)`, car.scope.CarID, projectID, id)
 	migrationExec(t, db, `INSERT INTO mcp_action_receipts (car_id, request_key, request_digest, result_id)
-		VALUES (?, 'http:retrofit:key', X'02', ?)`, car.scope.CarID, projectID)
+		VALUES (?, 'http:retrofit:key', ?, ?)`, car.scope.CarID, []byte{2}, projectID)
 	if _, err := provider.DownTo(ctx, 49); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestRetrofitMigrationPreservesPaymentsAndUnrelatedReceipts(t *testing.T) {
 	if amount := migrationValue[int64](t, db, "SELECT amount_kopecks FROM expenses WHERE id = ?", id); amount != 320001 {
 		t.Fatalf("payment after downgrade: %d", amount)
 	}
-	if keys := migrationValue[string](t, db, "SELECT group_concat(request_key) FROM mcp_action_receipts"); keys != "http:other:key" {
+	if keys := migrationValue[string](t, db, "SELECT request_key FROM mcp_action_receipts"); keys != "http:other:key" {
 		t.Fatalf("remaining receipt keys: %q", keys)
 	}
 }

@@ -20,20 +20,14 @@ func TestTelegramReceiptAtomicityAndUndoScope(t *testing.T) {
 			{Name: "Омывайка", Amount: 35000, Category: domain.Other},
 		},
 	}
-	if _, err := db.DB.ExecContext(ctx, `
-		CREATE TRIGGER fail_second_item BEFORE INSERT ON expenses WHEN NEW.category = 'other'
-		BEGIN SELECT RAISE(ABORT, 'second item failed'); END`); err != nil {
-		t.Fatal(err)
-	}
+	removeFault := installFaultTrigger(t, db, "fail_second_item", "expenses", "INSERT", "NEW.category = 'other'")
 	if _, err := car.SaveTelegramIntake(ctx, 777, 85, data, nil); err == nil {
 		t.Fatal("expected the second insert to fail")
 	}
 	if expenses, err := car.Expenses(ctx, ""); err != nil || len(expenses) != 0 {
 		t.Fatalf("partial save = %+v, err = %v", expenses, err)
 	}
-	if _, err := db.DB.ExecContext(ctx, "DROP TRIGGER fail_second_item"); err != nil {
-		t.Fatal(err)
-	}
+	removeFault()
 	saved, err := car.SaveTelegramIntake(ctx, 777, 85, data, nil)
 	if err != nil || saved.Expense == nil || saved.Reading == nil || saved.Car.OdometerKm != km {
 		t.Fatalf("retry = %+v, err = %v", saved, err)
@@ -46,8 +40,8 @@ func TestTelegramReceiptAtomicityAndUndoScope(t *testing.T) {
 		t.Fatalf("cross-car undo error = %v", err)
 	}
 	if _, err := db.DB.ExecContext(ctx, `
-		UPDATE telegram_intake_batches SET additional_expense_ids = json_array(?)
-		WHERE car_id = ? AND id = ?`, otherSaved.Expense.ID, car.scope.CarID, saved.BatchID); err != nil {
+		UPDATE telegram_intake_batches SET additional_expense_ids = ?
+		WHERE car_id = ? AND id = ?`, jsonIDList([]int64{otherSaved.Expense.ID}), car.scope.CarID, saved.BatchID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := car.UndoTelegramIntake(ctx, 777, saved.BatchID); !errors.Is(err, ErrNotFound) {

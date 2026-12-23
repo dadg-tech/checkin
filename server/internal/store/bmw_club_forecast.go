@@ -46,7 +46,7 @@ type clubMileageBand struct {
 
 const issueBandKm = 10000
 
-func (r *BMWClubReport) forecast(ctx context.Context, tx *sql.Tx, id domain.CarID, cohortSize int) error {
+func (r *BMWClubReport) forecast(ctx context.Context, tx *sql.Tx, pg bool, id domain.CarID, cohortSize int) error {
 	var km int
 	err := tx.QueryRowContext(ctx, `
 		SELECT c.odometer_km, b.issue_mileage_consented_at IS NOT NULL
@@ -81,7 +81,7 @@ func (r *BMWClubReport) forecast(ctx context.Context, tx *sql.Tx, id domain.CarI
 					THEN i.reported_odometer_km END) / ?4 AS band
 			FROM cohort c JOIN cars car ON car.id=c.car_id
 			JOIN bmw_club_consent b ON b.car_id=c.car_id
-			JOIN car_issues i ON i.car_id=c.car_id JOIN json_each(i.service_zones) z
+			JOIN car_issues i ON i.car_id=c.car_id JOIN `+sqlJSONEachTexts(pg, "i.service_zones", "z")+` ON TRUE
 			WHERE i.reported_date BETWEEN ?2 AND ?3
 			GROUP BY z.value, c.car_id
 		), counts AS (

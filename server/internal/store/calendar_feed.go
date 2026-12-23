@@ -341,10 +341,11 @@ func (s *Store) UpdateCalendarFeedFilters(ctx context.Context, userID domain.Use
 }
 
 func (s *Store) RevokeCalendarFeed(ctx context.Context, userID domain.UserID) error {
+	nowUnix := time.Now().Unix()
 	_, err := s.DB.ExecContext(ctx, `
 		UPDATE calendar_feeds
-		SET revoked_at = unixepoch(), updated_at = unixepoch()
-		WHERE user_id = ? AND revoked_at IS NULL`, userID)
+		SET revoked_at = ?, updated_at = ?
+		WHERE user_id = ? AND revoked_at IS NULL`, nowUnix, nowUnix, userID)
 	return err
 }
 

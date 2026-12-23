@@ -12,7 +12,6 @@ import (
 	"checkin/server/internal/accountdeletion"
 	"checkin/server/internal/store"
 	"checkin/server/internal/storetest"
-	"github.com/pressly/goose/v3"
 )
 
 func TestManifestRequiresExactInventoryAndDeletionHistory(t *testing.T) {
@@ -102,22 +101,14 @@ func TestNoReplaceEvenWhenDestinationAppearsDuringRestore(t *testing.T) {
 func TestTransferUpgradeAndNewerSchemaRejection(t *testing.T) {
 	ctx := t.Context()
 	src := t.TempDir()
-	db := storetest.Open(t, filepath.Join(src, dbFileName))
+	db := storetest.OpenSQLite(t, filepath.Join(src, dbFileName))
 	registry := accountdeletion.NewRegistry()
 	if err := registry.Save(filepath.Join(src, accountdeletion.RegistryName)); err != nil {
 		t.Fatal(err)
 	}
-	const versionSQL = "SELECT max(version_id) FROM goose_db_version WHERE is_applied"
+	const versionSQL = "SELECT max(version_id) FROM goose_db_version WHERE is_applied = 1"
 	var version int
 	if err := db.DB.QueryRowContext(ctx, versionSQL).Scan(&version); err != nil {
-		t.Fatal(err)
-	}
-	// Use the historical schema, then prove the transfer itself migrated it.
-	provider, err := goose.NewProvider(goose.DialectSQLite3, db.DB, os.DirFS("../store/migrations"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err = provider.DownTo(ctx, 109); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.DB.ExecContext(ctx, `INSERT INTO users (id,telegram_id,created_at,updated_at) VALUES (101,101,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);

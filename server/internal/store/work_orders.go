@@ -79,7 +79,7 @@ func (s *CarStore) CommitWorkOrder(ctx context.Context, input WorkOrderInput, ke
 	var logIDs []byte
 	var matches bool
 	err = tx.QueryRowContext(ctx, `
-		SELECT expense_id, log_ids, request_hash = ? AND created_by_user_id IS ?
+		SELECT expense_id, log_ids, request_hash = ? AND created_by_user_id IS NOT DISTINCT FROM ?
 		FROM work_orders WHERE car_id = ? AND request_key = ?`, hash[:], actorArg(ctx), carID, key).
 		Scan(&result.ExpenseID, &logIDs, &matches)
 	if err == nil {
@@ -212,7 +212,7 @@ func (s *CarStore) checkOrder(ctx context.Context, tx *sql.Tx, input *WorkOrderI
 	var err error
 	supplement := input.Works[0].ServiceLogID != nil
 	if supplement {
-		expense, err = scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectColumns+`
+		expense, err = scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+`
 			FROM expenses e WHERE e.car_id = ?1 AND e.id = ?2 AND e.category = 'service'
 			AND NOT EXISTS (SELECT 1 FROM service_logs WHERE car_id = ?1 AND expense_id = ?2)
 			AND NOT EXISTS (SELECT 1 FROM service_payment_links WHERE car_id = ?1 AND expense_id = ?2)

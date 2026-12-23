@@ -9,17 +9,29 @@ import (
 	"checkin/server/internal/domain"
 )
 
-const expenseColumns = `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
+func expenseLinksSQL(pg bool, alias string) string {
+	obj := sqlJSONObj(pg, `'type', l.link_type, 'targetType', l.target_type, 'targetId', l.target_id, 'targetKey', l.target_key`)
+	return `COALESCE((SELECT ` + sqlJSONAgg(pg, obj) + `
+		FROM expense_links l WHERE l.car_id = ` + alias + `.car_id AND l.expense_id = ` + alias + `.id), '[]')`
+}
+
+func expenseCols(pg bool) string {
+	return `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
 	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
-	COALESCE((SELECT json_group_array(json_object('type', l.link_type, 'targetType', l.target_type, 'targetId', l.target_id, 'targetKey', l.target_key))
-		FROM expense_links l WHERE l.car_id = expenses.car_id AND l.expense_id = expenses.id), '[]'),
+	` + expenseLinksSQL(pg, "expenses") + `,
 	created_at, updated_at` + authorColumn
-const expenseSignatureColumns = `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
+}
+
+func expenseSigCols(pg bool) string {
+	return `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
 	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
-	COALESCE((SELECT json_group_array(json_object('type', l.link_type, 'targetType', l.target_type, 'targetId', l.target_id, 'targetKey', l.target_key))
-		FROM expense_links l WHERE l.car_id = e.car_id AND l.expense_id = e.id), '[]')`
-const expenseSelectColumns = expenseSignatureColumns + `,
+	` + expenseLinksSQL(pg, "e")
+}
+
+func expenseSelectCols(pg bool) string {
+	return expenseSigCols(pg) + `,
 	(SELECT COUNT(*) FROM attachments a WHERE a.car_id = e.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL), e.created_at, e.updated_at` + expenseAuthorColumn
+}
 
 type scanner interface {
 	Scan(dest ...any) error
@@ -75,11 +87,11 @@ func (s *CarStore) Expenses(ctx context.Context, month string) ([]domain.Expense
 	if month == "" {
 		limit = 100
 	}
-	return queryExpenses(ctx, s.DB, s.scope.CarID, month, limit)
+	return queryExpenses(ctx, s.DB, s.isPG(), s.scope.CarID, month, limit)
 }
 
-func queryExpenses(ctx context.Context, db rowsQuerier, carID domain.CarID, month string, limit int) ([]domain.Expense, error) {
-	query := "SELECT " + expenseSelectColumns + " FROM expenses e WHERE e.car_id = ?"
+func queryExpenses(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID, month string, limit int) ([]domain.Expense, error) {
+	query := "SELECT " + expenseSelectCols(pg) + " FROM expenses e WHERE e.car_id = ?"
 	args := []any{carID}
 	if month != "" {
 		query += " AND e.entry_date BETWEEN ? AND ?"
@@ -110,12 +122,12 @@ func scanExpenseList(rows *sql.Rows) ([]domain.Expense, error) {
 	return items, rows.Err()
 }
 
-func expenseByKey(ctx context.Context, db rowQuerier, carID domain.CarID, key string) (domain.Expense, error) {
-	return scanExpenseWithCount(db.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.idempotency_key = ?", carID, key))
+func expenseByKey(ctx context.Context, db rowQuerier, pg bool, carID domain.CarID, key string) (domain.Expense, error) {
+	return scanExpenseWithCount(db.QueryRowContext(ctx, "SELECT "+expenseSelectCols(pg)+" FROM expenses e WHERE e.car_id = ? AND e.idempotency_key = ?", carID, key))
 }
 
 func (s *CarStore) ExpenseByKey(ctx context.Context, key string) (domain.Expense, error) {
-	return expenseByKey(ctx, s.DB, s.scope.CarID, key)
+	return expenseByKey(ctx, s.DB, s.isPG(), s.scope.CarID, key)
 }
 
 func (s *CarStore) CreateExpenseWithTemplate(ctx context.Context, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
@@ -151,11 +163,11 @@ func (s *CarStore) createExpenseWithAttachment(ctx context.Context, e domain.Exp
 			return domain.Expense{}, false, err
 		}
 		if found {
-			existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, receipt.RecordID))
+			existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, receipt.RecordID))
 			return existing, false, err
 		}
 		// Old rows recorded only the unique key on the record itself.
-		existing, err := expenseByKey(ctx, tx, s.scope.CarID, key)
+		existing, err := expenseByKey(ctx, tx, s.isPG(), s.scope.CarID, key)
 		if err == nil {
 			if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash, existing.ID, false); err != nil {
 				return domain.Expense{}, false, err
@@ -215,17 +227,17 @@ func (s *CarStore) requirePaymentAuthor(ctx context.Context, tx *sql.Tx, id int6
 	var forbidden bool
 	err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS (
-			SELECT 1 FROM attachments WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS NOT ?3
-			UNION ALL SELECT 1 FROM odometer_readings WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS NOT ?3
-			UNION ALL SELECT 1 FROM work_orders WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS NOT ?3
+			SELECT 1 FROM attachments WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS DISTINCT FROM ?3
+			UNION ALL SELECT 1 FROM odometer_readings WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS DISTINCT FROM ?3
+			UNION ALL SELECT 1 FROM work_orders WHERE car_id = ?1 AND expense_id = ?2 AND created_by_user_id IS DISTINCT FROM ?3
 			UNION ALL
 			SELECT 1 FROM service_payment_links p
 			JOIN service_logs sl ON sl.car_id = p.car_id AND sl.id = p.service_log_id
-			WHERE p.car_id = ?1 AND p.expense_id = ?2 AND sl.created_by_user_id IS NOT ?3
+			WHERE p.car_id = ?1 AND p.expense_id = ?2 AND sl.created_by_user_id IS DISTINCT FROM ?3
 			UNION ALL
 			SELECT 1 FROM retrofit_project_expenses link
 			JOIN retrofit_projects p ON p.car_id = link.car_id AND p.id = link.project_id
-			WHERE link.car_id = ?1 AND link.expense_id = ?2 AND p.created_by_user_id IS NOT ?3
+			WHERE link.car_id = ?1 AND link.expense_id = ?2 AND p.created_by_user_id IS DISTINCT FROM ?3
 			UNION ALL
 			SELECT 1 FROM warranties WHERE car_id = ?1 AND expense_id = ?2
 			UNION ALL
@@ -261,7 +273,7 @@ func (s *CarStore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, co
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return domain.Expense{}, err
 	}
-	e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
+	e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
 	if err != nil {
 		return domain.Expense{}, err
 	}
@@ -319,7 +331,7 @@ func (s *CarStore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, co
 		    updated_at = ?
 		WHERE car_id = ? AND id = ?`,
 		e.Date, e.Category, e.Subcategory, encodeExchange(e.Exchange), e.Amount, e.LitersML, e.OdometerKm,
-		e.IsFullTank, e.TankStatus, e.MissedPrevious, e.DatePrecision, lineItems,
+		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems,
 		refundOf, e.RefundReason, external, e.Comment, e.Source,
 		e.UpdatedAt, s.scope.CarID, id)
 	if err != nil {

@@ -263,7 +263,9 @@ func TestBankConcurrentImportsAndRuleSpelling(t *testing.T) {
 	}
 	next := bankPurchase("b")
 	next.Merchant, next.Remember, next.Category = "еж авто", true, domain.Service
-	if _, err := car.ImportBank(ctx, "three", []domain.BankItem{next}); err != nil {
+	earlierInBatch := bankPurchase("c")
+	earlierInBatch.Merchant, earlierInBatch.Remember, earlierInBatch.Time = "ёж-авто", true, "18:00"
+	if _, err := car.ImportBank(ctx, "three", []domain.BankItem{earlierInBatch, next}); err != nil {
 		t.Fatal(err)
 	}
 	if rules, err := car.BankRules(ctx); err != nil || len(rules) != 1 || rules[next.Merchant] != next.Category {
@@ -318,8 +320,8 @@ func TestBankMigrationPreservesExpenses(t *testing.T) {
 		VALUES (?, ?, ?, ?, ?, ?) RETURNING id`,
 		car.scope.CarID, purchase.Date, purchase.Category, purchase.AmountKopecks, purchase.Date, purchase.Date)
 	batchID := migrationValue[int64](t, db, `INSERT INTO bank_imports
-		(car_id, request_key, request_digest, created_at) VALUES (?, 'statement', X'01', ?) RETURNING id`,
-		car.scope.CarID, purchase.Date)
+		(car_id, request_key, request_digest, created_at) VALUES (?, 'statement', ?, ?) RETURNING id`,
+		car.scope.CarID, []byte{1}, purchase.Date)
 	migrationExec(t, db, `INSERT INTO bank_operations
 		(car_id, batch_id, expense_id, fingerprint, bank, operation_date, operation_time, amount_kopecks, merchant, created_expense)
 		VALUES (?, ?, ?, ?, 'sber', ?, '12:00', ?, 'Магазин', 1)`,

@@ -35,10 +35,14 @@ func readCatalog(tx *sql.Tx) (catalog, error) {
 	c := catalog{map[string]bool{}, map[string][]reference{}}
 	var complete bool
 	var version int
-	// Version 6 was never shipped. A new migration needs a registry review.
-	if err := tx.QueryRow(`SELECT COALESCE(max(version_id), 0), count(DISTINCT version_id)=max(version_id)-1
- AND max(version_id) BETWEEN 91 AND 100 AND min(version_id)=1
- AND sum(version_id=6)=0 AND min(is_applied)=1 FROM goose_db_version WHERE version_id<>0`).Scan(&version, &complete); err != nil {
+	// Version 6 was never shipped; squashed baseline starts directly at version 110.
+	// Raise the upper bound (110) only after auditing new migrations for upload references.
+	if err := tx.QueryRow(`SELECT COALESCE(max(version_id), 0),
+ min(is_applied)=1 AND (
+     (min(version_id)=110 AND max(version_id)=110 AND count(DISTINCT version_id)=1)
+  OR (min(version_id)=1 AND max(version_id) BETWEEN 91 AND 110 AND sum(version_id=6)=0 AND count(DISTINCT version_id)=max(version_id)-1)
+ )
+ FROM goose_db_version WHERE version_id<>0`).Scan(&version, &complete); err != nil {
 		return c, err
 	}
 	if !complete {

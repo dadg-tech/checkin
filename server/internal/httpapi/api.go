@@ -216,6 +216,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/auth/telegram/login", route{"GET", a.telegramLogin})
 	register(mux, prefix+"/auth/telegram/callback", route{"GET", a.telegramCallback})
 	register(mux, prefix+"/auth/telegram/miniapp", route{"POST", a.telegramMiniApp})
+	register(mux, prefix+"/auth/dadg/login", route{"GET", a.dadgLogin})
+	register(mux, prefix+"/auth/dadg/callback", route{"GET", a.dadgCallback})
 	register(mux, prefix+"/auth/local-login", route{"POST", a.localLogin})
 	register(mux, prefix+"/auth/dev-login", route{"POST", a.devLogin})
 	register(mux, prefix+"/auth/logout", route{"POST", a.logout})
@@ -504,7 +506,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 func (a *API) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 	defer cancel()
-	var exists int
+	var exists bool
 	if err := a.store.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM cars LIMIT 1)").Scan(&exists); err != nil {
 		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return
@@ -822,6 +824,31 @@ func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, launch.String(), http.StatusFound)
 }
 
+func (a *API) dadgLogin(w http.ResponseWriter, r *http.Request) {
+	location, err := a.auth.StartDADG(r.Context())
+	if err != nil {
+		a.authError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, location, http.StatusFound)
+}
+
+func (a *API) dadgCallback(w http.ResponseWriter, r *http.Request) {
+	err := a.auth.FinishDADG(r.Context(), r.URL.Query())
+	switch {
+	case err == nil:
+		http.Redirect(w, r, "/", http.StatusFound)
+	case errors.Is(err, access.ErrAccessRequired):
+		http.Redirect(w, r, "/?auth=access_required", http.StatusFound)
+	case errors.Is(err, store.ErrBetaClosed):
+		http.Redirect(w, r, "/?auth=closed_beta", http.StatusFound)
+	case errors.Is(err, auth.ErrDADGInvalidLogin):
+		http.Redirect(w, r, "/?auth=invalid_login", http.StatusFound)
+	default:
+		a.authError(w, r, err)
+	}
+}
+
 func (a *API) telegramMiniApp(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		InitData string `json:"initData"`
@@ -845,8 +872,10 @@ func (a *API) authError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, auth.ErrUnavailable):
 		sendError(w, http.StatusServiceUnavailable, "oidc_unavailable", "Вход через Telegram сейчас недоступен. Попробуйте ещё раз через минуту.", "")
-	case errors.Is(err, auth.ErrInvalidLogin):
-		sendError(w, http.StatusBadRequest, "invalid_login", "Ссылка входа устарела. Начните вход через Telegram заново.", "")
+	case errors.Is(err, auth.ErrDADGUnavailable):
+		sendError(w, http.StatusServiceUnavailable, "dadg_unavailable", "Вход через DADG ID сейчас недоступен. Попробуйте ещё раз через минуту.", "")
+	case errors.Is(err, auth.ErrInvalidLogin), errors.Is(err, auth.ErrDADGInvalidLogin):
+		sendError(w, http.StatusBadRequest, "invalid_login", "Ссылка входа устарела. Начните вход заново.", "")
 	case errors.Is(err, auth.ErrMiniAppUnavailable):
 		sendError(w, http.StatusServiceUnavailable, "miniapp_unavailable", "Вход из Telegram сейчас недоступен. Попробуйте ещё раз через минуту.", "")
 	case errors.Is(err, auth.ErrExpiredInitData):

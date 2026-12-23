@@ -40,7 +40,7 @@ func TestBMWClubForecast(t *testing.T) {
 		t.Helper()
 		migrationExec(t, db, `INSERT INTO car_issues(car_id,title,severity,status,
 			reported_date,reported_odometer_km,service_zones,created_by_user_id,created_at,updated_at)
-			VALUES (?,'private text','medium','open',?,?,json_array(?),?,'','')`, car.scope.CarID, date, km, zone, user)
+			VALUES (?,'private text','medium','open',?,?,?,?,'','')`, car.scope.CarID, date, km, jsonIDList([]string{zone}), user)
 	}
 	setKm := func(km int) {
 		t.Helper()

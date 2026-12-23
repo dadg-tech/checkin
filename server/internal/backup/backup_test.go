@@ -88,7 +88,7 @@ func TestRestoreInvalidatesFamilyAccessAndInvitations(t *testing.T) {
 	if _, err := restoreFile(t, ctx, archivePath, dst, false, registry); err != nil {
 		t.Fatal(err)
 	}
-	restored := storetest.Open(t, filepath.Join(dst, "checkin.sqlite"))
+	restored := storetest.OpenSQLite(t, filepath.Join(dst, "checkin.sqlite"))
 	if _, err := restored.AuthorizeCar(ctx, owner.ID, scope.CarID, store.PermRead); err != nil {
 		t.Fatal(err)
 	}
@@ -502,7 +502,7 @@ func TestRestoreDeletionCutoffKeepsReturnedAccount(t *testing.T) {
 	if report := restore(oldArchive, oldTarget, registry); report.AccountsRemoved != 1 {
 		t.Fatalf("old backup deletion report = %+v", report)
 	}
-	oldRestored := storetest.Open(t, filepath.Join(oldTarget, "checkin.sqlite"))
+	oldRestored := storetest.OpenSQLite(t, filepath.Join(oldTarget, "checkin.sqlite"))
 	if _, err := oldRestored.UserByTelegram(ctx, telegramID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("old backup resurrected deleted account: %v", err)
 	}
@@ -514,7 +514,7 @@ func TestRestoreDeletionCutoffKeepsReturnedAccount(t *testing.T) {
 	if report := restore(newArchive, newTarget, registry); report.AccountsRemoved != 0 {
 		t.Fatalf("new backup unexpectedly removed the returned account: %+v", report)
 	}
-	newRestored := storetest.Open(t, filepath.Join(newTarget, "checkin.sqlite"))
+	newRestored := storetest.OpenSQLite(t, filepath.Join(newTarget, "checkin.sqlite"))
 	kept, err := newRestored.UserByTelegram(ctx, telegramID)
 	if err != nil || kept.ID != returned.ID || kept.DisplayName != "Returned" {
 		t.Fatalf("new backup lost returned account: %+v (%v)", kept, err)
@@ -553,7 +553,7 @@ func TestRestoreDeletionCutoffKeepsReturnedAccount(t *testing.T) {
 	if report := restore(pendingArchive, purgedTarget, registry); report.AccountsRemoved != 1 {
 		t.Fatalf("repeated deletion restore report = %+v", report)
 	}
-	purgedRestored := storetest.Open(t, filepath.Join(purgedTarget, "checkin.sqlite"))
+	purgedRestored := storetest.OpenSQLite(t, filepath.Join(purgedTarget, "checkin.sqlite"))
 	if _, err := purgedRestored.UserByTelegram(ctx, telegramID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("repeated deletion resurrected returned account: %v", err)
 	}
@@ -637,7 +637,7 @@ func TestRestoreLegacyBackupWithoutAutomationTokens(t *testing.T) {
 	ctx := t.Context()
 	srcDir := t.TempDir()
 	registry := saveTestRegistry(t, srcDir)
-	db := storetest.Open(t, filepath.Join(srcDir, "checkin.sqlite"))
+	db := storetest.OpenSQLite(t, filepath.Join(srcDir, "checkin.sqlite"))
 	user, err := db.EnsureUserWithDefaultCar(ctx, 123456789, "Owner")
 	if err != nil {
 		t.Fatal(err)
