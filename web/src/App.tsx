@@ -12,8 +12,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import type {
@@ -28,25 +26,14 @@ import { SheetNotice } from "./components/DraggableSheet.tsx";
 import { AccessBanner } from "./components/AccessBanner.tsx";
 import { GarageUpdateNotice } from "./components/UpdateNotice.tsx";
 import { GaragePanel } from "./components/GaragePanel.tsx";
-import {
-  BrandMark,
-  Icon,
-  CarIcon,
-  ChartIcon,
-  MicIcon,
-  PlusIcon,
-  SlidersIcon,
-  WrenchIcon,
-} from "./components/Icons.tsx";
-import { OfflineBanner, OfflineQueueBanner } from "./components/OfflineBanner.tsx";
+import { OfflineQueueBanner } from "./components/OfflineBanner.tsx";
 import { getErrorMessage, isConnectionError } from "./lib/api.ts";
 import { OverviewTab } from "./components/OverviewTab.tsx";
 import { ToastPill } from "./components/ToastPill.tsx";
-import { ProfileAvatar, UserProfile } from "./components/UserProfile.tsx";
+import { UserProfile } from "./components/UserProfile.tsx";
 import {
   accountReadOnly,
   carAccessState,
-  carChoiceLabel,
   GarageAccessProvider,
   useGarageAccess,
 } from "./lib/garage-access.tsx";
@@ -54,7 +41,6 @@ import { CarScopeContext, defaultCarName, useCarScope } from "./lib/car-scope.ts
 import { FreshExpense } from "./components/ExpenseFeedback.ts";
 import { todayIso } from "./lib/date.ts";
 import type { GarageDeepLink } from "./lib/garage-link.ts";
-import { formatOdometerKm } from "./lib/money.ts";
 import { telegramHaptic } from "./lib/telegram.ts";
 import { useExpenseJournal } from "./features/expenses/useExpenseJournal.ts";
 import { useGarageMaintenance } from "./features/maintenance/useGarageMaintenance.ts";
@@ -70,6 +56,10 @@ import { useExpenseForms } from "./features/expenses/useExpenseForms.ts";
 import { useExpenseImports } from "./features/expenses/ImportSheets.tsx";
 import { useMaintenanceForms } from "./features/maintenance/useMaintenanceForms.ts";
 import { useOnboardingActions } from "./features/onboarding/useOnboardingActions.ts";
+import { useWorkspaceViewport, useIdleTabWarmup } from "./app/useWorkspaceViewport.ts";
+import { useLaunchLinkEffect } from "./app/useLaunchLinkEffect.ts";
+import { TABS, WorkspaceSidebar, WorkspaceBottomBar, type PrimaryTabId } from "./app/WorkspaceChrome.tsx";
+import { GarageEmptyState, loadingShell } from "./app/GarageEmptyState.tsx";
 
 const loadMaintenance = () => import("./components/MaintenanceTab.tsx");
 const MaintenanceTab = lazy(() => loadMaintenance().then((m) => ({ default: m.MaintenanceTab })));
@@ -84,39 +74,6 @@ const ServiceBook = lazy(() =>
 );
 const GaragePortfolioView = lazy(() =>
   import("./components/GaragePortfolioView.tsx").then((m) => ({ default: m.GaragePortfolioView })),
-);
-
-type PrimaryTabId = Exclude<TabId, "journal" | "car">;
-
-const TABS: ReadonlyArray<{ id: PrimaryTabId; label: string; pageTitle?: string }> = [
-  { id: "overview", label: t("App.carTab") },
-  { id: "maintenance", label: t("App.service"), pageTitle: t("App.serviceMaintenance") },
-  { id: "expenses", label: t("App.expenses"), pageTitle: t("App.expenses") },
-];
-
-function renderTabIcon(id: PrimaryTabId) {
-  switch (id) {
-    case "overview":
-      return <CarIcon size={22} />;
-    case "maintenance":
-      return <WrenchIcon size={22} />;
-    case "expenses":
-      return <ChartIcon size={22} />;
-  }
-}
-
-const loadingShell = (
-  <div className="loading-shell" role="status" aria-busy="true">
-    <span className="sr-only">{t("App.loading")}</span>
-    <div className="skeleton-stack" aria-hidden="true">
-      <div className="skeleton-card skeleton-hero" />
-      <div className="skeleton-row-pair">
-        <div className="skeleton-card" />
-        <div className="skeleton-card" />
-      </div>
-      <div className="skeleton-card skeleton-list" />
-    </div>
-  </div>
 );
 
 interface GarageWorkspaceProps {
@@ -216,32 +173,15 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
   if (!scope || !selectedCar) {
     const connectionIssue = !isOnline || isConnectionError(carsQuery.error);
     return (
-      <GarageAccessProvider value={accessValue}>
-      <div className="app-stage">
-        <div className="app-viewport">
-          <div className="app-canvas" data-has-offline={connectionIssue}>
-            <OfflineBanner visible={connectionIssue} isOffline={!isOnline} onRetry={onRetryConnection} />
-            <AccessBanner />
-            <main className="app-scroll">
-              <div className="app-scroll-inner garage-empty">
-                <h1 className="chrome-title">{t("App.checkIn")}</h1>
-                {showLinkError ? <p role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p> : null}
-                {!carsQuery.data && carsQuery.isError ? (
-                  <div className="empty-state">
-                    <div className="empty-state-title">{t("App.couldNotLoadCars")}</div>
-                    <div className="empty-state-sub">{getErrorMessage(carsQuery.error)}</div>
-                    <button type="button" className="empty-cta" onClick={() => void carsQuery.refetch()}>
-                      {t("App.retry")}
-                    </button>
-                  </div>
-                ) : null}
-                {carsQuery.isLoading ? loadingShell : renderProfile()}
-              </div>
-            </main>
-          </div>
-        </div>
-      </div>
-      </GarageAccessProvider>
+      <GarageEmptyState
+        accessValue={accessValue}
+        connectionIssue={connectionIssue}
+        isOnline={isOnline}
+        onRetryConnection={onRetryConnection}
+        showLinkError={showLinkError}
+        carsQuery={carsQuery}
+        renderProfile={renderProfile}
+      />
     );
   }
 
@@ -301,17 +241,11 @@ function CarWorkspace({
   } = journal;
   const primaryTab: PrimaryTabId = tab === "journal" ? "expenses" : tab === "car" ? "overview" : tab;
   const [scrolled, setScrolled] = useState(false);
-  const [viewportSize, setViewportSize] = useState(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "tablet";
-    if (window.matchMedia("(min-width: 1024px)").matches) return "desktop";
-    return window.matchMedia("(max-width: 767px)").matches ? "compact" : "tablet";
-  });
+  const { useBottomNav, useDesktopSidebar } = useWorkspaceViewport(inMiniApp);
   const [autoOpenMaintenancePlan, setAutoOpenMaintenancePlan] = useState(false);
   const [parkingOpen, setParkingOpen] = useState(false);
   const closeParking = useCallback(() => setParkingOpen(false), []);
   const [pendingScrollTires, setPendingScrollTires] = useState(false);
-
-  const handledLaunchLinkRef = useRef<GarageDeepLink | null>(null);
 
   const scrollRef = useRef<HTMLElement | null>(null);
   const filters = useMemo<Partial<TabFilters>>(() => ({}), []);
@@ -319,8 +253,6 @@ function CarWorkspace({
   const tabRefs = useRef<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>({});
   const switcherRef = useRef<HTMLSelectElement>(null);
   const selectionFocusedRef = useRef(false);
-  const useBottomNav = inMiniApp || viewportSize === "compact";
-  const useDesktopSidebar = !inMiniApp && viewportSize === "desktop";
   const isArchived = selectedCar.archivedAt !== null;
 
   const details = useCarDetails({ user, access, cars });
@@ -353,53 +285,8 @@ function CarWorkspace({
     ? t("ServiceBook.backToCar")
     : t("ServiceBook.backToService");
 
-  // Warm lazy tab chunks when the main thread is idle so tab switches feel instantaneous.
-  useEffect(() => {
-    const warm = () => {
-      void loadJournal().catch(() => {});
-      void loadMaintenance().catch(() => {});
-      void loadExpenses().catch(() => {});
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === "function") {
-      const id = w.requestIdleCallback(warm, { timeout: 1800 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(warm, 700);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  // Warm only the screen code during entry. Reads stay scoped to the active tab and car.
   const addingFromGarage = primaryTab === "overview" && expenseSheet?.mode === "add";
-  useEffect(() => {
-    if (!addingFromGarage) return;
-    const timer = window.setTimeout(() => void loadJournal().catch(() => {}), 100);
-    return () => window.clearTimeout(timer);
-  }, [addingFromGarage]);
-  useEffect(() => {
-    if (launchLink?.notification && launchLink.carId === selectedCar.id) {
-      carApi.recordRetentionEvent({ event: "notification_opened", notification: launchLink.notification });
-    }
-  }, [carApi, launchLink, selectedCar.id]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return;
-    }
-    const compact = window.matchMedia("(max-width: 767px)");
-    const desktop = window.matchMedia("(min-width: 1024px)");
-    const updateViewport = () => setViewportSize(desktop.matches ? "desktop" : compact.matches ? "compact" : "tablet");
-    updateViewport();
-    compact.addEventListener("change", updateViewport);
-    desktop.addEventListener("change", updateViewport);
-    return () => {
-      compact.removeEventListener("change", updateViewport);
-      desktop.removeEventListener("change", updateViewport);
-    };
-  }, []);
+  useIdleTabWarmup({ loadJournal, loadMaintenance, loadExpenses }, addingFromGarage);
 
   const handleTabChange = useCallback((nextTab: TabId, reset = false) => {
     const normalizedTab: TabId = nextTab === "car" ? "overview" : nextTab;
@@ -458,83 +345,25 @@ function CarWorkspace({
     [handleTabChange],
   );
 
-  const handleTabKeyDown = useCallback(
-    (event: ReactKeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
-      let nextIndex: number | null = null;
-      if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-        nextIndex = (currentIndex + 1) % TABS.length;
-      } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-        nextIndex = (currentIndex - 1 + TABS.length) % TABS.length;
-      } else if (event.key === "Home") {
-        nextIndex = 0;
-      } else if (event.key === "End") {
-        nextIndex = TABS.length - 1;
-      }
-      if (nextIndex === null) {
-        return;
-      }
-      event.preventDefault();
-      const nextTab = TABS[nextIndex];
-      if (nextTab) {
-        handlePrimaryTabChange(nextTab.id);
-        tabRefs.current[nextTab.id]?.focus();
-      }
-    },
-    [handlePrimaryTabChange],
-  );
-
-  useEffect(() => {
-    if (!launchLink || handledLaunchLinkRef.current === launchLink) return;
-    handledLaunchLinkRef.current = launchLink;
-    if (launchLink.tab === "maintenance") {
-      handleTabChange("maintenance", true);
-      setLinkedItemId(launchLink.itemId);
-      if (launchLink.symptoms) setMaintenanceSheet({ kind: "symptoms" });
-      if (launchLink.action === "maintenance_plan") setAutoOpenMaintenancePlan(true);
-      return;
-    }
-    if (launchLink.tab === "expenses") {
-      handleTabChange("expenses", true);
-      if (launchLink.month) setMonth(launchLink.month);
-      if (!isArchived && manageCar && (selectedCar.currency ?? "RUB") === "RUB") setBankSession({ month: launchLink.month });
-      return;
-    }
-    if (launchLink.tab === "journal") {
-      handleTabChange("journal", true);
-      setLinkedExpenseId(launchLink.expenseId);
-      return;
-    }
-    switch (launchLink.action) {
-      case "setup":
-        if (manageCar && !isArchived) {
-          if (selectedCar.onboardingPending) {
-            setOnboarding("setup");
-          } else {
-            openCarSheet("garage");
-          }
-        }
-        break;
-      case "receipt":
-        if (!readOnly) setMaintenanceSheet({ kind: "ownership", section: "receipt" });
-        break;
-      case "order":
-        if (manageCar && !isArchived) setMaintenanceSheet({ kind: "ownership", section: "lastOrder" });
-        break;
-      case "parking":
-        setParkingOpen(true);
-        break;
-      case "passport":
-        openCarSheet("passport");
-        break;
-      case "tires":
-        handleTabChange("overview", true);
-        setPendingScrollTires(true);
-        break;
-      case "tour":
-        setOnboarding("tour");
-        break;
-    }
-  }, [launchLink, handleTabChange, openCarSheet, isArchived, manageCar, readOnly, selectedCar.onboardingPending, selectedCar.currency]);
+  useLaunchLinkEffect({
+    carApi,
+    launchLink,
+    selectedCar,
+    isArchived,
+    manageCar,
+    readOnly,
+    handleTabChange,
+    setLinkedItemId,
+    setMaintenanceSheet,
+    setAutoOpenMaintenancePlan,
+    setMonth,
+    setBankSession,
+    setLinkedExpenseId,
+    setOnboarding,
+    openCarSheet,
+    setParkingOpen,
+    setPendingScrollTires,
+  });
 
   useEffect(() => {
     if (pendingScrollTires && primaryTab !== "overview") setPendingScrollTires(false);
@@ -585,104 +414,14 @@ function CarWorkspace({
   });
 
   const activeTabMeta = TABS.find((item) => item.id === primaryTab) ?? TABS[0]!;
-  const addExpenseButton = (
-    <button
-      type="button"
-      className="chrome-add-btn"
-      onClick={() => {
-        telegramHaptic("light");
-        handleOpenAddExpense("fuel", false, undefined, undefined, "full");
-      }}
-      disabled={readOnly || !car}
-      aria-label={t("App.addExpense")}
-    >
-      {useBottomNav && freshId !== null ? (
-        <span className="just-saved-icon"><Icon name="check" size={22} /></span>
-      ) : (
-        <PlusIcon size={useBottomNav ? 22 : 15} />
-      )}
-      <span className="chrome-add-label">{t("App.addExpense")}</span>
-    </button>
-  );
-  const voiceDictationButton = (selectedCar.currency ?? "RUB") === "RUB" && (
-    <button
-      type="button"
-      className="chrome-mic-btn"
-      onClick={() => {
-        telegramHaptic("light");
-        sheets.handleOpenVoice();
-      }}
-      disabled={readOnly || !car}
-      aria-label={t("App.voiceInput")}
-    >
-      <MicIcon size={useBottomNav ? 22 : 20} />
-    </button>
-  );
-  const primaryActions = (
-    <div className="chrome-primary-actions">
-      {voiceDictationButton}
-      {addExpenseButton}
-    </div>
-  );
-  const profileButton = (
-    <button
-      type="button"
-      className="circle-icon-btn chrome-profile-btn"
-      ref={profileRef}
-      aria-label={t("App.profile")}
-      aria-haspopup="dialog"
-      onClick={handleOpenProfile}
-    >
-      <ProfileAvatar user={user} />
-      {useDesktopSidebar && (
-        <>
-          <span className="sidebar-profile-name" dir="auto">{user.displayName.trim() || t("App.profile")}</span>
-          <Icon name="next" size={16} />
-        </>
-      )}
-    </button>
-  );
-  const activeTabIndex = Math.max(0, TABS.findIndex((item) => item.id === primaryTab));
-  const tabs = (
-    <div
-      className={useBottomNav ? "mini-app-tabs" : "ios-seg"}
-      role="tablist"
-      aria-label={t("App.garageSections")}
-      style={useBottomNav ? ({ "--tab-index": activeTabIndex, "--tab-count": TABS.length } as CSSProperties) : undefined}
-    >
-      {useBottomNav ? <span className="nav-tab-lens" aria-hidden="true" /> : null}
-      {TABS.map((item, index) => {
-        const isMaintenance = item.id === "maintenance";
-        const showMaintenanceBadge = isMaintenance && maintenanceUrgency !== null;
-        const isSelected = primaryTab === item.id;
-        return (
-          <button
-            key={item.id}
-            ref={(el) => {
-              tabRefs.current[item.id] = el;
-            }}
-            id={`tab-${item.id}`}
-            type="button"
-            role="tab"
-            aria-selected={isSelected}
-            aria-controls={isSelected ? `panel-${item.id}` : undefined}
-            aria-describedby={showMaintenanceBadge ? "tab-maintenance-urgency" : undefined}
-            tabIndex={isSelected ? 0 : -1}
-            onClick={() => handlePrimaryTabChange(item.id)}
-            onKeyDown={(e) => handleTabKeyDown(e, index)}
-          >
-            <span className="tab-icon" aria-hidden="true">{renderTabIcon(item.id)}</span>
-            <span className="tab-label">{item.label}</span>
-            {showMaintenanceBadge ? (
-              <span className="tab-badge tnum" data-level={maintenanceUrgency} aria-hidden="true">
-                {maintenanceBadgeCount > 9 ? "9+" : maintenanceBadgeCount}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
-  );
+  const handleAddExpenseClick = () => {
+    telegramHaptic("light");
+    handleOpenAddExpense("fuel", false, undefined, undefined, "full");
+  };
+  const handleOpenVoiceClick = () => {
+    telegramHaptic("light");
+    sheets.handleOpenVoice();
+  };
 
   return (
     <>
@@ -740,134 +479,35 @@ function CarWorkspace({
             }}>
               {t("App.skipToContent")}
             </a>
-            <aside className="app-chrome" data-scrolled={scrolled}>
-              <div className="chrome-brand-row">
-                <div className="chrome-brand">
-                  <span className="chrome-brand-icon" aria-hidden="true">
-                    <BrandMark />
-                  </span>
-                  <div className="chrome-brand-text">
-                    <h1 className="chrome-title">{t("App.checkIn")}</h1>
-                    {useDesktopSidebar ? null : <span className="chrome-subtitle">{t("App.myGarage")}</span>}
-                  </div>
-                  {useDesktopSidebar && cars.length > 0 ? (
-                    <span className="sidebar-garage-count">{t("App.garage2")} {cars.length} {cars.length === 1 ? t("App.car") : t("App.cars")}</span>
-                  ) : null}
-                </div>
-
-                <div className="chrome-actions">
-                  {useBottomNav && (
-                    <button
-                      type="button"
-                      className="circle-icon-btn chrome-theme-btn"
-                      aria-label={t("App.switchTheme")}
-                      onClick={() => onChangeTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}
-                    >
-                      <Icon name="sun" size={21} />
-                      <Icon name="moon" size={21} />
-                    </button>
-                  )}
-                  {car ? (
-                    <button
-                      type="button"
-                      className="circle-icon-btn chrome-settings-btn"
-                      onClick={() => handleOpenCarSheet("garage")}
-                      aria-label={t("App.garageSettings")}
-                    >
-                      <SlidersIcon size={22} />
-                    </button>
-                  ) : null}
-                  {useDesktopSidebar ? null : profileButton}
-                  {useBottomNav || useDesktopSidebar ? null : primaryActions}
-                </div>
-              </div>
-
-              {useDesktopSidebar && car ? (
-                <button
-                  type="button"
-                  className="sidebar-car-btn"
-                  aria-haspopup="dialog"
-                  onClick={() => handleOpenCarSheet("garage")}
-                >
-                  <span className="sidebar-car-thumb" aria-hidden="true">
-                    {car.photoUrl ? (
-                      <img src={car.photoPreviewUrl ?? car.photoUrl} alt="" />
-                    ) : (
-                      <CarIcon size={17} />
-                    )}
-                  </span>
-                  <span className="sidebar-car-meta">
-                    <span className="sidebar-car-name">{carChoiceLabel(selectedCar)}</span>
-                    <span className="sidebar-car-odo tnum">
-                      {car.odometerKm > 0 ? formatOdometerKm(car.odometerKm) : t("App.editCar")}
-                    </span>
-                  </span>
-                  <span className="sidebar-car-chevron" aria-hidden="true">
-                    <Icon name="next" size={16} />
-                  </span>
-                </button>
-              ) : null}
-
-              {activeCars.length >= 2 ? (
-                <select
-                  ref={switcherRef}
-                  className="car-switcher"
-                  aria-label={t("App.selectCar")}
-                  value={isArchived ? "" : selectedCar.id}
-                  onChange={(event) => onSelectCar(Number(event.target.value), true)}
-                >
-                  {isArchived ? <option value="" disabled>{displayCarName(selectedCar.name)} {t("App.archived")}</option> : null}
-                  {activeCars.map((option) => <option key={option.id} value={option.id}>{carChoiceLabel(option)}</option>)}
-                </select>
-              ) : null}
-              {cars.length >= 2 ? (
-                <button type="button" className="garage-portfolio-btn" onClick={onOpenPortfolio}>
-                  {t("App.allCarsSummaryAndTCO")}
-                </button>
-              ) : null}
-
-              {useBottomNav ? null : tabs}
-
-              {useDesktopSidebar && car ? (
-                <div className="sidebar-shortcuts" role="group" aria-label={t("App.shortcuts")}>
-                  <button type="button" aria-haspopup="dialog" onClick={() => openMaintenanceSheet({ kind: "trips" })}>
-                    <Icon name="route" size={18} />
-                    {t("App.trips")}
-                  </button>
-                  <button type="button" aria-haspopup="dialog" onClick={() => openMaintenanceSheet({ kind: "ownership", section: "assistant" })}>
-                    <Icon name="conversation" size={18} />
-                    {t("App.assistant")}
-                  </button>
-                </div>
-              ) : null}
-
-              {useDesktopSidebar ? (
-                <div className="chrome-desktop-footer">
-                  {primaryActions}
-                  <div className="sidebar-theme-row" role="group" aria-label={t("App.theme")}>
-                    {(
-                      [
-                        { id: "system", label: t("App.auto") },
-                        { id: "light", label: t("App.light") },
-                        { id: "dark", label: t("App.dark") },
-                      ] as const
-                    ).map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        className="sidebar-theme-btn"
-                        aria-pressed={themePref === opt.id}
-                        onClick={() => onChangeTheme(opt.id)}
-                      >
-                        <Icon name={opt.id === "light" ? "sun" : opt.id === "dark" ? "moon" : "system"} size={17} />
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                  {profileButton}
-                </div>
-              ) : null}
-            </aside>
+            <WorkspaceSidebar
+              user={user}
+              car={car}
+              selectedCar={selectedCar}
+              cars={cars}
+              activeCars={activeCars}
+              isArchived={isArchived}
+              readOnly={readOnly}
+              scrolled={scrolled}
+              freshId={freshId}
+              useBottomNav={useBottomNav}
+              useDesktopSidebar={useDesktopSidebar}
+              primaryTab={primaryTab}
+              maintenanceUrgency={maintenanceUrgency}
+              maintenanceBadgeCount={maintenanceBadgeCount}
+              tabRefs={tabRefs}
+              profileRef={profileRef}
+              themePref={themePref}
+              onChangeTheme={onChangeTheme}
+              onPrimaryTabChange={handlePrimaryTabChange}
+              onAddExpense={handleAddExpenseClick}
+              onOpenVoice={handleOpenVoiceClick}
+              onOpenProfile={handleOpenProfile}
+              onSelectCar={onSelectCar}
+              onOpenPortfolio={onOpenPortfolio}
+              onOpenCarSheet={handleOpenCarSheet}
+              openMaintenanceSheet={openMaintenanceSheet}
+              switcherRef={switcherRef}
+            />
 
             <main
               ref={scrollRef}
@@ -1105,11 +745,20 @@ function CarWorkspace({
             </main>
 
             {useBottomNav ? (
-              <footer className="mini-app-bar">
-                {tabs}
-                {voiceDictationButton}
-                {addExpenseButton}
-              </footer>
+              <WorkspaceBottomBar
+                car={car}
+                selectedCar={selectedCar}
+                readOnly={readOnly}
+                freshId={freshId}
+                useBottomNav={useBottomNav}
+                primaryTab={primaryTab}
+                maintenanceUrgency={maintenanceUrgency}
+                maintenanceBadgeCount={maintenanceBadgeCount}
+                tabRefs={tabRefs}
+                onPrimaryTabChange={handlePrimaryTabChange}
+                onAddExpense={handleAddExpenseClick}
+                onOpenVoice={handleOpenVoiceClick}
+              />
             ) : null}
           </div>
         </div>
