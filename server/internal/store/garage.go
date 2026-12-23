@@ -89,7 +89,13 @@ func (s *Store) ClaimBootstrapOwner(ctx context.Context, telegramID int64) error
 	defer tx.Rollback()
 
 	var id domain.UserID
-	err = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE telegram_id IS NULL").Scan(&id)
+	err = tx.QueryRowContext(ctx, `
+		SELECT id FROM users
+		WHERE telegram_id IS NULL
+		  AND NOT EXISTS (SELECT 1 FROM dadg_identities d WHERE d.user_id = users.id)`).Scan(&id)
+	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+		err = tx.QueryRowContext(ctx, "SELECT id FROM users WHERE telegram_id IS NULL").Scan(&id)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -150,7 +156,7 @@ func (s *Store) queryUser(ctx context.Context, db rowQuerier, userID domain.User
 			ORDER BY b.consented_at DESC, b.car_id LIMIT 1
 		),'') ELSE '' END`
 	const query = `
-		SELECT u.id, u.telegram_id, u.display_name, u.interface_tour_version,
+		SELECT u.id, COALESCE(u.telegram_id, 0), u.display_name, u.interface_tour_version,
 		       u.channel_member, u.channel_checked_at, u.whitelisted, u.whitelist_note,
 		       ` + activeGuestSQL + `,
 		       CASE WHEN u.channel_member <> 0 THEN
@@ -159,24 +165,30 @@ func (s *Store) queryUser(ctx context.Context, db rowQuerier, userID domain.User
 		       u.notify_due_soon, u.notify_overdue, u.notify_monthly_report, u.notify_missed_fuel,
 		       (SELECT COUNT(*) FROM cars WHERE user_id = u.id AND archived_at IS NULL)
 		       ` + profileColumns + weeklyColumn + aiColumn + `
-		FROM users u WHERE u.id = ? AND u.telegram_id IS NOT NULL`
+		FROM users u WHERE u.id = ? AND (u.telegram_id IS NOT NULL OR EXISTS (SELECT 1 FROM dadg_identities d WHERE d.user_id = u.id))`
 	dest := []any{&user.ID, &user.TelegramID, &user.DisplayName, &user.InterfaceTourVersion,
 		&user.ChannelMember, &checkedAt, &user.Whitelisted, &user.WhitelistNote, &invited, &issued,
 		&user.Notifications.DueSoon, &user.Notifications.Overdue, &user.Notifications.MonthlyReport,
 		&user.Notifications.MissedFuel, &user.ActiveCarCount}
-	err := db.QueryRowContext(ctx, query, devGuestRequestKey, userID).
+	q := query
+	err := db.QueryRowContext(ctx, q, devGuestRequestKey, userID).
 		Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity, &user.Notifications.WeeklyDigest, &user.Notifications.AIInsights)...)
+	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+		q = strings.Replace(q, "(u.telegram_id IS NOT NULL OR EXISTS (SELECT 1 FROM dadg_identities d WHERE d.user_id = u.id))", "u.telegram_id IS NOT NULL", 1)
+		err = db.QueryRowContext(ctx, q, devGuestRequestKey, userID).
+			Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity, &user.Notifications.WeeklyDigest, &user.Notifications.AIInsights)...)
+	}
 	if err != nil && strings.Contains(err.Error(), "notify_ai_insights") {
-		err = db.QueryRowContext(ctx, strings.Replace(query, aiColumn, "", 1), devGuestRequestKey, userID).
+		err = db.QueryRowContext(ctx, strings.Replace(q, aiColumn, "", 1), devGuestRequestKey, userID).
 			Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity, &user.Notifications.WeeklyDigest)...)
 	}
 	if err != nil && strings.Contains(err.Error(), "notify_weekly_digest") {
-		err = db.QueryRowContext(ctx, strings.Replace(query, weeklyColumn+aiColumn, "", 1), devGuestRequestKey, userID).
+		err = db.QueryRowContext(ctx, strings.Replace(q, weeklyColumn+aiColumn, "", 1), devGuestRequestKey, userID).
 			Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity)...)
 	}
 	if err != nil && (strings.Contains(err.Error(), "city_code") || strings.Contains(err.Error(), "interface_tour_version")) {
 		// Legacy-schema rollback tests exercise store methods against older versions.
-		legacyQuery := strings.Replace(query, profileColumns+weeklyColumn+aiColumn, "", 1)
+		legacyQuery := strings.Replace(q, profileColumns+weeklyColumn+aiColumn, "", 1)
 		err = db.QueryRowContext(ctx, legacyQuery, devGuestRequestKey, userID).Scan(dest...)
 		if err != nil && strings.Contains(err.Error(), "interface_tour_version") {
 			legacyQuery = strings.Replace(legacyQuery, "u.interface_tour_version", "''", 1)
@@ -190,7 +202,7 @@ func (s *Store) queryUser(ctx context.Context, db rowQuerier, userID domain.User
 	if err != nil {
 		return domain.User{}, err
 	}
-	user.Whitelisted = user.Whitelisted || s.envWhitelist[user.TelegramID]
+	user.Whitelisted = user.Whitelisted || (user.TelegramID > 0 && s.envWhitelist[user.TelegramID])
 	user.Access = domain.ResolveAccess(domain.AccessInput{
 		TelegramID: user.TelegramID, OwnerTelegramID: s.ownerTelegramID,
 		Whitelisted: user.Whitelisted, ChannelMember: user.ChannelMember,
@@ -475,9 +487,13 @@ func (s *Store) lockGarageOwner(ctx context.Context, tx *sql.Tx, userID domain.U
 
 func carArchiveTime(ctx context.Context, db rowQuerier, userID domain.UserID, carID domain.CarID) (*string, error) {
 	var archivedAt *string
-	err := db.QueryRowContext(ctx, `
+	const q = `
 		SELECT c.archived_at FROM cars c JOIN users u ON u.id = c.user_id
-		WHERE c.id = ? AND c.user_id = ? AND u.telegram_id IS NOT NULL`, carID, userID).Scan(&archivedAt)
+		WHERE c.id = ? AND c.user_id = ? AND ` + claimedUserSQL
+	err := db.QueryRowContext(ctx, q, carID, userID).Scan(&archivedAt)
+	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+		err = db.QueryRowContext(ctx, strings.Replace(q, claimedUserSQL, "u.telegram_id IS NOT NULL", 1), carID, userID).Scan(&archivedAt)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -580,10 +596,13 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
 
 func (s *Store) CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error) {
 	var scope domain.CarScope
-	err := s.DB.QueryRowContext(ctx, `
+	const q = `
 		SELECT c.user_id, c.id FROM cars c JOIN users u ON u.id = c.user_id
-		WHERE c.user_id = ? AND c.id = ? AND u.telegram_id IS NOT NULL`, userID, carID).
-		Scan(&scope.UserID, &scope.CarID)
+		WHERE c.user_id = ? AND c.id = ? AND ` + claimedUserSQL
+	err := s.DB.QueryRowContext(ctx, q, userID, carID).Scan(&scope.UserID, &scope.CarID)
+	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+		err = s.DB.QueryRowContext(ctx, strings.Replace(q, claimedUserSQL, "u.telegram_id IS NOT NULL", 1), userID, carID).Scan(&scope.UserID, &scope.CarID)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}

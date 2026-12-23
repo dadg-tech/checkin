@@ -36,6 +36,7 @@ type TransferReport struct {
 var transferTableOrder = []string{
 	// Root / standalone tables
 	"users",
+	"dadg_oidc_transactions",
 	"product_analytics_meta",
 	"error_issues",
 	"telegram_processed_messages",
@@ -45,6 +46,7 @@ var transferTableOrder = []string{
 	"pilot_recipients",
 	"pilot_updates",
 	// User-owned tables
+	"dadg_identities",
 	"cars",
 	"beta_invites",
 	"privacy_consents",

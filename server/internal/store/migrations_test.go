@@ -91,8 +91,8 @@ func TestSquashedBaselineMigrationIdempotent(t *testing.T) {
 		t.Fatalf("repeat migrate failed: %v", err)
 	}
 	version := migrationValue[int64](t, db, "SELECT MAX(version_id) FROM goose_db_version WHERE is_applied IS TRUE")
-	if version != SquashedBaselineVersion {
-		t.Fatalf("version = %d, want %d", version, SquashedBaselineVersion)
+	if version < SquashedBaselineVersion {
+		t.Fatalf("version = %d, want >= %d", version, SquashedBaselineVersion)
 	}
 	assertMigrationForeignKeys(t, db)
 }

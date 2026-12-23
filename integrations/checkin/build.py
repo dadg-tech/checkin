@@ -20,5 +20,5 @@ pack("checkin-grok-bot.zip", {
     ".cursor-plugin/plugin.json": root / "grok-bot/.cursor-plugin/plugin.json",
     "mcp.json": root / "grok-bot/mcp.json",
     "skills/checkin/SKILL.md": root / "SKILL.md",
-    "assets/checkin.svg": public / "favicon.svg",
+    "assets/checkin.svg": root / "grok-bot/assets/checkin.svg",
 })

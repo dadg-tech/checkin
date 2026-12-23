@@ -49,17 +49,22 @@ type Config struct {
 	ClientID        string
 	ClientSecret    string
 	RedirectURL     string
-	BotToken        string
-	BotUsername     string
-	MiniAppMaxAge   time.Duration
-	Invitations     *store.Invitations
-	Access          *access.Gate
+	BotToken           string
+	BotUsername        string
+	MiniAppMaxAge      time.Duration
+	DADGIssuer         string
+	DADGClientID       string
+	DADGRedirectURL    string
+	DADGRequirePasskey bool
+	Invitations        *store.Invitations
+	Access             *access.Gate
 }
 
 type Modes struct {
 	LocalKey        bool `json:"localKey,omitempty"`
 	TelegramOIDC    bool `json:"telegramOidc"`
 	TelegramMiniApp bool `json:"telegramMiniApp"`
+	DADGID          bool `json:"dadgId,omitempty"`
 	DevBypass       bool `json:"devBypass"`
 	Invitations     bool `json:"invitations"`
 }
@@ -99,8 +104,10 @@ type Service struct {
 	config   Config
 	client   *http.Client
 
-	providerMu sync.Mutex
-	provider   *oidc.Provider
+	providerMu   sync.Mutex
+	provider     *oidc.Provider
+	dadgMu       sync.Mutex
+	dadgProvider *oidc.Provider
 }
 
 func New(db *store.Store, config Config) *Service {
@@ -162,6 +169,7 @@ func (s *Service) modes() Modes {
 		LocalKey:        s.LocalEnabled(),
 		TelegramOIDC:    s.config.ClientID != "" && s.config.ClientSecret != "" && s.config.RedirectURL != "",
 		TelegramMiniApp: s.config.BotToken != "",
+		DADGID:          s.dadgEnabled(),
 		DevBypass:       s.config.DevBypass,
 		Invitations:     s.config.Invitations.Available(),
 	}

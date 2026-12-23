@@ -610,13 +610,17 @@ func serve(ctx context.Context, server *http.Server) error {
 
 func authConfig(getenv func(string) string) (auth.Config, error) {
 	config := auth.Config{
-		DevBypass:    getenv("DEV_ALLOW_BYPASS") == "1",
-		Issuer:       cmp.Or(getenv("TELEGRAM_OIDC_ISSUER"), auth.DefaultIssuer),
-		ClientID:     getenv("TELEGRAM_OIDC_CLIENT_ID"),
-		ClientSecret: getenv("TELEGRAM_OIDC_CLIENT_SECRET"),
-		RedirectURL:  getenv("TELEGRAM_OIDC_REDIRECT_URL"),
-		BotToken:     getenv("TELEGRAM_BOT_TOKEN"),
-		BotUsername:  strings.TrimPrefix(strings.TrimSpace(getenv("TELEGRAM_BOT_USERNAME")), "@"),
+		DevBypass:          getenv("DEV_ALLOW_BYPASS") == "1",
+		Issuer:             cmp.Or(getenv("TELEGRAM_OIDC_ISSUER"), auth.DefaultIssuer),
+		ClientID:           getenv("TELEGRAM_OIDC_CLIENT_ID"),
+		ClientSecret:       getenv("TELEGRAM_OIDC_CLIENT_SECRET"),
+		RedirectURL:        getenv("TELEGRAM_OIDC_REDIRECT_URL"),
+		BotToken:           getenv("TELEGRAM_BOT_TOKEN"),
+		BotUsername:        strings.TrimPrefix(strings.TrimSpace(getenv("TELEGRAM_BOT_USERNAME")), "@"),
+		DADGIssuer:         getenv("DADG_ID_ISSUER"),
+		DADGClientID:       getenv("DADG_ID_CLIENT_ID"),
+		DADGRedirectURL:    getenv("DADG_ID_REDIRECT_URL"),
+		DADGRequirePasskey: getenv("DADG_ID_REQUIRE_PASSKEY") == "1" || strings.EqualFold(getenv("DADG_ID_REQUIRE_PASSKEY"), "true"),
 	}
 	var err error
 	config.CookieSecure, err = strconv.ParseBool(cmp.Or(getenv("COOKIE_SECURE"), "1"))
@@ -633,8 +637,8 @@ func authConfig(getenv func(string) string) (auth.Config, error) {
 		if raw, err := hex.DecodeString(key); err != nil || len(raw) != 32 {
 			return auth.Config{}, errors.New("LOCAL_LOGIN_KEY must be 64 hex characters generated from 32 random bytes")
 		}
-		if config.DevBypass || !config.CookieSecure || config.OwnerTelegramID != 0 || config.BotToken != "" || config.ClientID != "" || config.ClientSecret != "" || config.RedirectURL != "" || strings.TrimSpace(getenv("WHITELIST_TELEGRAM_IDS")) != "" {
-			return auth.Config{}, errors.New("LOCAL_LOGIN_KEY requires secure cookies, disabled dev bypass and no Telegram login, owner or whitelist settings")
+		if config.DevBypass || !config.CookieSecure || config.OwnerTelegramID != 0 || config.BotToken != "" || config.ClientID != "" || config.ClientSecret != "" || config.RedirectURL != "" || config.DADGClientID != "" || config.DADGRedirectURL != "" || strings.TrimSpace(getenv("WHITELIST_TELEGRAM_IDS")) != "" {
+			return auth.Config{}, errors.New("LOCAL_LOGIN_KEY requires secure cookies, disabled dev bypass and no Telegram, DADG ID, owner or whitelist settings")
 		}
 		config.LocalLoginKey = key
 	}

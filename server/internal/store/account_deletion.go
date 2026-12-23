@@ -64,7 +64,16 @@ func (s *Store) RequireClaimedLegacyGarage(ctx context.Context) error {
 
 func requireClaimedLegacyGarage(ctx context.Context, db rowQuerier) error {
 	var unclaimed bool
-	if err := db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM users WHERE telegram_id IS NULL)").Scan(&unclaimed); err != nil {
+	err := db.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM users u
+			WHERE u.telegram_id IS NULL
+			  AND NOT EXISTS (SELECT 1 FROM dadg_identities d WHERE d.user_id = u.id)
+		)`).Scan(&unclaimed)
+	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+		err = db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM users WHERE telegram_id IS NULL)").Scan(&unclaimed)
+	}
+	if err != nil {
 		return err
 	}
 	if unclaimed {
