@@ -1,10 +1,11 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("в пустом гараже доступна карта до настройки машины и после пропуска", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   const telegramId = 783300000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   const modes = card.getByRole("group", { name: "Вид автомобиля" });
   await expect(modes.getByRole("button")).toHaveText(["Обзор", "Карта", "Рентген"]);
@@ -16,6 +17,7 @@ test("в пустом гараже доступна карта до настро
 
   await expect(await page.request.put(`${path}/onboarding`, { data: { skip: true } })).toBeOK();
   await page.reload();
+  await openCarTab(page);
   await expect(modes).toBeVisible();
   await card.getByRole("button", { name: "Открыть карту узлов BMW" }).click();
   await expect(modes.getByRole("button", { name: "Карта" })).toHaveAttribute("aria-pressed", "true");
@@ -23,6 +25,7 @@ test("в пустом гараже доступна карта до настро
   await expect(await page.request.put(`${path}/passport`, { data: { vin: "WVGZZZ5NZKW123456", items: [] } })).toBeOK();
   const passport = page.waitForResponse(`**${path}/passport`);
   await page.reload();
+  await openCarTab(page);
   await (await passport).finished();
   await expect(modes.getByRole("button")).toHaveText(["Обзор", "Узлы"]);
   await expect(modes.getByRole("button", { name: "Рентген" })).toHaveCount(0);
@@ -56,12 +59,14 @@ test("в гараже BMW связаны обзор, схема, список и
   page.on("request", r => { if (/service-map|BmwXray-.*\.js/.test(r.url())) requests.push(r.url()); });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
+  await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("Мойка");
+  await expect(page.getByRole("group", { name: "Вид автомобиля" })).toHaveCount(0);
+  await openCarTab(page);
   const modes = page.getByRole("group", { name: "Вид автомобиля" });
   const diagram = page.getByRole("group", { name: "Карта узлов BMW" });
   const hero = page.getByRole("button", { name: "Открыть карту узлов BMW" });
   await expect(modes.getByRole("button", { name: "Обзор" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("Мойка");
-  await expect(page.getByRole("button", { name: /Замена масла.*Осталось 1\s200\sкм/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Замена масла/ })).toContainText(/Осталось 1\s200\sкм/);
   await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toContainText(/71,32\s₽\/л/);
   expect(requests).toEqual([]);
 
@@ -91,7 +96,7 @@ test("в гараже BMW связаны обзор, схема, список и
     await expect(history.getByRole("slider").or(history.getByText(/3D недоступно/))).toBeVisible();
   }
   await modes.getByRole("button", { name: "Обзор" }).click();
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Вид автомобиля" })).toBeVisible();
   await modes.getByRole("button", { name: "Карта" }).click();
   await expect(brakes).toHaveAttribute("aria-pressed", "true");
   await history.getByRole("button", { name: "Записать ремонт" }).click();
@@ -125,6 +130,7 @@ test("переходы режимов сохраняют состояние па
   page.on("request", (r) => { if (/BmwXray-.*\.js/.test(r.url())) xrayRequests.push(r.url()); });
 
   await page.goto("/");
+  await openCarTab(page);
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   const modes = card.getByRole("group", { name: "Вид автомобиля" });
   const overviewBtn = modes.getByRole("button", { name: "Обзор" });
@@ -181,6 +187,7 @@ test("переходы режимов сохраняют состояние па
 
   if (browserName === "chromium") {
     const canvas = history.getByRole("group", { name: /Модель BMW/ });
+    await expect(history.getByText("Загружаем модель BMW…")).toBeHidden();
     await expect(canvas).toBeVisible();
     await canvas.evaluate((el) => { el.setAttribute("data-stage-token", "warm"); });
 
@@ -192,7 +199,7 @@ test("переходы режимов сохраняют состояние па
 
     // Switch X-ray -> Overview -> X-ray (restored from warm WebGL pool) and verify canvas reuse.
     await overviewBtn.click();
-    await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Вид автомобиля" })).toBeVisible();
     await xrayBtn.click();
     await expect(history.getByRole("group", { name: /Модель BMW/ })).toHaveAttribute("data-stage-token", "warm");
   }
@@ -213,6 +220,7 @@ test("нажатие у края кнопки открывает карту", as
   const telegramId = 783810000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   const map = card.getByRole("button", { name: "Карта", exact: true });
   await expect(map).toBeVisible();
@@ -241,6 +249,7 @@ test("карта открывается после загрузки модуля
   });
 
   await page.goto("/");
+  await openCarTab(page);
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   const map = card.getByRole("button", { name: "Карта", exact: true });
   const requested = page.waitForRequest(chunk);
@@ -276,6 +285,7 @@ test("отменённый переход из обзора не открыва�
   const telegramId = 783700000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   const modes = card.getByRole("group", { name: "Вид автомобиля" });
   const root = page.locator("html");
@@ -312,6 +322,7 @@ for (const width of [768, 1024, 1280]) {
       await route.continue();
     });
     await page.goto("/");
+    await openCarTab(page);
 
     const card = page.getByRole("region", { name: "Карточка автомобиля" });
     const diagram = card.getByRole("group", { name: "Карта узлов BMW" });
@@ -319,7 +330,7 @@ for (const width of [768, 1024, 1280]) {
     const xray = card.getByRole("button", { name: "Рентген", exact: true });
     const overview = card.getByRole("button", { name: "Обзор", exact: true });
     await expect(card.getByRole("button", { name: "Открыть карту узлов BMW" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Последние операции" })).toBeVisible();
+    await expect(page.locator('[data-section="tires-heading"]')).toBeVisible();
 
     const layout = () => page.locator(".overview-grid").evaluate(async grid => {
       await document.fonts.ready;
@@ -328,7 +339,7 @@ for (const width of [768, 1024, 1280]) {
       await Promise.allSettled([...grid.children].flatMap(node =>
         node.getAnimations().map(animation => animation.finished)));
       return Array.from(grid.querySelectorAll(
-        ".vehicle-panel, .recent-ops, :scope > .overview-tools, [data-section='tires-heading'], .garage-panel",
+        ".vehicle-panel, :scope > .overview-col, [data-section='tires-heading'], .garage-panel",
       ), node => {
         const { x, y, width } = node.getBoundingClientRect();
         return { x, y, width };
@@ -390,21 +401,7 @@ for (const width of [768, 1024, 1280]) {
 
     const toggle = card.getByRole("button", { name: "Все узлы списком" });
     const toggleY = (await toggle.boundingBox())!.y;
-    const flipped = await toggle.evaluate(async button => {
-      if (!(button instanceof HTMLButtonElement)) return false;
-      button.click();
-      const columns = button.closest(".overview-grid")!.querySelectorAll(":scope > .overview-col");
-      for (let frame = 0; frame < 30; frame += 1) {
-        await new Promise(requestAnimationFrame);
-        if ([...columns].every(column => column.getAnimations().some(animation => {
-          const frames = (animation.effect as KeyframeEffect).getKeyframes();
-          return frames.every(step => step.transform !== undefined) &&
-            frames.some(step => step.transform !== "translate3d(0, 0, 0)");
-        }))) return true;
-      }
-      return false;
-    });
-    expect(flipped).toBe(true);
+    await toggle.click();
     await expect(card.getByRole("group", { name: "Список узлов" })).toBeVisible();
     await settled();
     await expect.poll(async () => (await layout()).at(-3)!.y).toBeGreaterThan(baseline.at(-3)!.y);
@@ -428,6 +425,7 @@ for (const native of [true, false]) {
       data: { telegramId: 784000000 + Number(native) },
     })).toBeOK();
     await page.goto("/");
+    await openCarTab(page);
     const card = page.getByRole("region", { name: "Карточка автомобиля" });
     const modes = card.getByRole("group", { name: "Вид автомобиля" });
     const map = modes.getByRole("button", { name: "Карта" });

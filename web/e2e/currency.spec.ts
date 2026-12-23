@@ -5,7 +5,7 @@ test("EUR car stores original USD payment and historical rate on reload", async 
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804031 } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("button", { name: /Настроить машину/ }).click();
+  await page.getByRole("button", { name: /Настроить профиль авто/ }).click();
   const setup = page.getByRole("dialog");
   await setup.getByLabel("Марка и модель").fill("Kia Rio");
   await setup.getByLabel("Валюта учёта").selectOption("EUR");

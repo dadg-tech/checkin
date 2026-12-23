@@ -46,6 +46,7 @@ test("trip form edits miles without changing the canonical odometer unit", async
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.post(path + "/odometer", { data: { odometerKm: 1609 } })).toBeOK();
   await page.goto("/");
+  await page.getByRole("tab", { name: "Car" }).click();
   await page.getByRole("button", { name: /Trip mode/ }).press("Enter");
   const sheet = page.getByRole("dialog");
   const reading = sheet.getByLabel("Starting reading, mi");

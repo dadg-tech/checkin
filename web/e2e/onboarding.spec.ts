@@ -5,8 +5,8 @@ async function startSetup(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
-  const start = page.getByRole("button", { name: /Настроить машину/ });
-  await expect(start).toBeInViewport();
+  const start = page.getByRole("button", { name: /Настроить профиль авто/ });
+  await expect(start).toBeInViewport({ ratio: 1 });
   await start.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Настройка машины" })).toBeVisible();
@@ -65,8 +65,8 @@ test("прогрессивный календарь ТО рассчитывае�
   await setup.getByRole("button", { name: "Перейти в гараж" }).click();
   await expect(setup).toBeHidden();
 
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
-  const panel = page.getByRole("tabpanel", { name: "ТО", exact: true });
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  const panel = page.getByRole("tabpanel", { name: "Сервис", exact: true });
   await panel.getByRole("button", { name: "Настроить план ТО" }).click();
   await expect(panel.getByRole("button", { name: "От последнего ТО" })).toHaveAttribute("aria-pressed", "true");
 
@@ -98,7 +98,7 @@ test("прогрессивный календарь ТО рассчитывае�
 test("пропуск настройки сохраняется, а календарь ТО можно начать с выбранной даты без выдуманного ТО", async ({ page }) => {
   const setup = await startSetup(page, 804003);
   await page.keyboard.press("Escape");
-  const start = page.getByRole("button", { name: /Настроить машину/ });
+  const start = page.getByRole("button", { name: /Настроить профиль авто/ });
   await expect(start).toBeFocused();
   await start.click();
   await setup.getByRole("button", { name: "Пропустить настройку" }).click();
@@ -108,8 +108,8 @@ test("пропуск настройки сохраняется, а календ�
   await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
   await expect(start).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
-  const panel = page.getByRole("tabpanel", { name: "ТО", exact: true });
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  const panel = page.getByRole("tabpanel", { name: "Сервис", exact: true });
   await panel.getByRole("button", { name: "Настроить план ТО" }).click();
   await panel.getByRole("button", { name: "Не помню / ТО ещё не было" }).click();
 
@@ -134,7 +134,7 @@ test("чек-лист активации обновляется по реаль�
   const { path } = await getActiveCar(page.request);
   await page.goto("/");
 
-  const checklist = page.getByRole("region", { name: "Быстрый старт в гараже" });
+  const checklist = page.getByRole("region", { name: "Давайте настроим ваш автомобиль" });
   await expect(checklist).toBeVisible();
   await expect(checklist).toContainText("0 из 3");
 
@@ -167,7 +167,7 @@ test("скрытие чек-листа активации сохраняется
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804010 } })).toBeOK();
   await page.goto("/");
 
-  const checklist = page.getByRole("region", { name: "Быстрый старт в гараже" });
+  const checklist = page.getByRole("region", { name: "Давайте настроим ваш автомобиль" });
   await expect(checklist).toBeVisible();
   await checklist.getByRole("button", { name: "Скрыть" }).click();
   await expect(checklist).toHaveCount(0);
@@ -213,8 +213,8 @@ test("deep links открывают план ТО, паспорт автомоб
   await expect(await page.request.put(path + "/onboarding", { data: { name: "Mazda 3" } })).toBeOK();
 
   await page.goto("/?action=maintenance_plan");
-  await expect(page.getByRole("tab", { name: "ТО", exact: true })).toHaveAttribute("aria-selected", "true");
-  const maintenancePanel = page.getByRole("tabpanel", { name: "ТО", exact: true });
+  await expect(page.getByRole("tab", { name: "Сервис", exact: true })).toHaveAttribute("aria-selected", "true");
+  const maintenancePanel = page.getByRole("tabpanel", { name: "Сервис", exact: true });
   await expect(maintenancePanel.getByLabel("Дата последнего ТО")).toBeVisible();
   await expect(maintenancePanel.getByRole("button", { name: "Сохранить календарь" })).toBeVisible();
 
@@ -370,7 +370,7 @@ test("кнопка «Назад» в Telegram закрывает настрой�
   await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
   await abandoned;
   await expect(setup).toBeHidden();
-  await expect(page.getByRole("button", { name: /Настроить машину/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Настроить профиль авто/ })).toBeVisible();
 });
 
 test("first expense without documents or mileage is visible on mobile and survives reload", { tag: "@smoke" }, async ({ page }) => {

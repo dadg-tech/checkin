@@ -80,7 +80,8 @@ test.describe("офлайн-очередь с service worker", () => {
   await carSheet.getByRole("button", { name: "Готово", exact: true }).click();
   await expect(carSheet).toBeHidden();
 
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "Проблемы", exact: true }).click();
   await page.getByRole("button", { name: /Дневник симптомов/ }).click();
   const symptoms = page.getByRole("dialog", { name: "Симптомы" });
   await symptoms.getByRole("button", { name: "+ Запись" }).click();
@@ -286,7 +287,8 @@ test.describe("офлайн-симптомы с service worker", () => {
   test("офлайн симптом с аудио не теряет файл и просит подключение", async ({ page, context }) => {
   await openGarage(page, 742630000, 0, true);
   await goOffline(page, context);
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "Проблемы", exact: true }).click();
   await page.getByRole("button", { name: /Дневник симптомов/ }).click();
   const symptoms = page.getByRole("dialog", { name: "Симптомы" });
   await symptoms.getByRole("button", { name: "+ Запись" }).click();

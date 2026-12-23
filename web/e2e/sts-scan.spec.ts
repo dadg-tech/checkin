@@ -41,7 +41,7 @@ test("recognizes STS locally and sends only confirmed car fields", async ({ page
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 806101 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await page.goto("/");
-  await page.getByRole("button", { name: /Настроить машину/ }).click();
+  await page.getByRole("button", { name: /Настроить профиль авто/ }).click();
   const setup = page.getByRole("dialog");
   const startScan = setup.getByRole("button", { name: "Заполнить по фото СТС" });
   await expect(startScan).toHaveAccessibleDescription(/никуда не отправляется/);

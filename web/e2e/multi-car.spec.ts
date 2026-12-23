@@ -136,7 +136,7 @@ test("переключает машины, запоминает выбор и о
   }
   await expect(page.getByText("Мойка семейной машины")).toBeVisible();
   await expect(page.getByText("Мойка рабочей машины")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Гараж" }).click();
+  await page.getByRole("tab", { name: "Главная" }).click();
   await expect(hero.getByRole("button", { name: /Пробег/ })).toContainText(formatOdometerKm(12_345));
   const expense = page.getByRole("dialog", { name: "Новый расход" });
   const add = page.getByRole("button", { name: "Добавить расход", exact: true });

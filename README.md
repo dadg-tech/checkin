@@ -19,7 +19,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 [Гараж](web/e2e/visual/interface.spec.ts/1280-dark-garage.png) · [Расходы](web/e2e/visual/interface.spec.ts/430-dark-expenses.png) · [Обслуживание](web/e2e/visual/interface.spec.ts/430-light-maintenance.png)
 
-[Попробовать в браузере](https://dadg-tech.github.io/checkin/) · [Планы](ROADMAP.md) · [Обсуждения](https://github.com/dadg-tech/checkin/discussions)
+[Сайт](https://drivein.dadg.ru/) · [Живой пример](https://drivein.dadg.ru/demo) · [Планы](ROADMAP.md) · [Обсуждения](https://github.com/dadg-tech/checkin/discussions)
 
 ## Установка
 
@@ -40,7 +40,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 ## Готовый образ
 
-[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.6.0`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
+[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.7.0`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
 
 ## Запуск из исходников
 

@@ -11,7 +11,7 @@ import { ApiError, getErrorMessage, isConnectionError, isRetryableWriteError } f
 import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
-import { formatFullDateRu, formatMonthRu, todayIso, yesterdayIso } from "../lib/date.ts";
+import { formatDateRu, formatFullDateRu, formatMonthRu, todayIso, yesterdayIso } from "../lib/date.ts";
 import {
   createEmptyDraft,
   draftFromExpense,
@@ -79,10 +79,13 @@ function applyRecognizedDraft(
   };
 }
 
+export type ExpensePreset = "fuel" | "wash" | "full";
+
 export type ExpenseSheetState =
   | {
       mode: "add";
       category: ExpenseCategory;
+      preset?: ExpensePreset;
       expandDetails: boolean;
       idempotencyKey: string;
       template?: ExpenseTemplate;
@@ -191,6 +194,11 @@ export function ExpenseSheet({
   const [readyDraftId, setReadyDraftId] = useState<string | null>(null);
   const local = useExpenseDrafts(sheetState, draft, paused, setPaused);
   const [showDetails, setShowDetails] = useState(false);
+  const [fullForm, setFullForm] = useState(false);
+  const preset = sheetState?.mode === "add" ? sheetState.preset ?? "full" : "full";
+  const compactFuel = sheetState?.mode === "add" && !fullForm && preset === "fuel" && draft.category === "fuel";
+  const compactWash = sheetState?.mode === "add" && !fullForm && preset === "wash" && draft.category === "wash";
+  const compact = compactFuel || compactWash;
   const { api: carApi, carId, currency } = useCarScope();
   const symbol = currency === "RUB" ? "₽" : currency;
   const queue = useOfflineQueue();
@@ -249,6 +257,7 @@ export function ExpenseSheet({
       // A retry must keep its original key even when the form was dismissed.
       setPaused({
         mode: "add", category: draft.category, expandDetails: showDetails,
+        preset: fullForm ? "full" : sheetState.preset,
         template: sheetState.template, idempotencyKey: sheetState.idempotencyKey,
         resume: {
           draft, file: pendingFile, status, split, stored,
@@ -271,7 +280,7 @@ export function ExpenseSheet({
       return;
     }
     onOpen({
-      mode: "add", category: entry.fields.category, expandDetails: true,
+      mode: "add", category: entry.fields.category, preset: "full", expandDetails: true,
       idempotencyKey: entry.idempotencyKey,
       resume: {
         draft: restoreFields(entry), stored: entry, file: null, status: { kind: "idle" },
@@ -293,6 +302,7 @@ export function ExpenseSheet({
     setSplitReceipt(false);
     setSplitDraft(sheetState?.mode === "add" ? sheetState.resume?.split : undefined);
     setReadyDraftId(sheetState?.mode === "add" ? sheetState.idempotencyKey : null);
+    setFullForm(false);
     if (!sheetState) {
       // An old alert must not take focus when the next expense opens.
       setErrorText(null);
@@ -307,12 +317,15 @@ export function ExpenseSheet({
           : createEmptyDraft(sheetState.category));
       local.begin(nextDraft);
       setDraft(nextDraft);
+      const compactStart = (sheetState.preset === "fuel" || sheetState.preset === "wash") && !sheetState.template;
       setShowDetails(
-        sheetState.template
-          ? sheetState.expandDetails ||
-              sheetState.template.liters !== null ||
-              sheetState.template.comment.trim() !== ""
-          : sheetState.expandDetails,
+        compactStart
+          ? Boolean(sheetState.resume && sheetState.expandDetails)
+          : sheetState.template
+            ? sheetState.expandDetails ||
+                sheetState.template.liters !== null ||
+                sheetState.template.comment.trim() !== ""
+            : sheetState.expandDetails,
       );
       const resumed = sheetState.resume;
       if (resumed) {
@@ -473,7 +486,15 @@ export function ExpenseSheet({
         setErrorText(null);
         setCanRetry(false);
         setCheckedField(validation.field);
-        if (validation.field !== "amount" && validation.field !== "date") setShowDetails(true);
+        const opensMore = compact && (
+          validation.field === "date" ||
+          validation.field === "comment" ||
+          validation.field === "fuelPrice" ||
+          (compactWash && validation.field === "odometer")
+        );
+        if (opensMore || (!compact && validation.field !== "amount" && validation.field !== "date")) {
+          setShowDetails(true);
+        }
       });
       const field = document.getElementById(fieldIds[validation.field]);
       field?.focus({ preventScroll: true });
@@ -773,14 +794,16 @@ export function ExpenseSheet({
   const totalId = !completion && parsedAmount !== null && !saving ? `${formId}-total` : undefined;
   const saveDescription = [carLabelId, totalId, warningId].filter(Boolean).join(" ") || undefined;
 
-  const odometer = showDetails && (
+  const morePanelId = `${formId}-more`;
+  const odometerNext = compact ? (showDetails ? "comment" : undefined) : "comment";
+  const odometerField = (
     <div className="form-cell">
       <label htmlFor={fieldIds.odometer}>{regional.distance === "mi" ? t("ExpenseSheet.mileageMi") : t("ExpenseSheet.mileageKm")}</label>
       <ReadingInput unit={regional.distance}
-        {...fieldProps("odometer", "comment")}
+        {...fieldProps("odometer", odometerNext)}
         type="text"
         inputMode="numeric"
-        enterKeyHint="next"
+        enterKeyHint={odometerNext ? "next" : "done"}
         autoComplete="off"
         placeholder={completion ? (completion.missing === "liters" ? t("ExpenseSheet.optional") : t("ExpenseSheet.enterMileage"))
           : carOdometerKm > 0 ? fromMetric(String(carOdometerKm), regional.distance) : t("ExpenseSheet.optional")}
@@ -792,6 +815,149 @@ export function ExpenseSheet({
         }}
       />
       {fieldError("odometer")}
+    </div>
+  );
+
+  const litersNext: DraftField = compact ? "odometer" : completion ? "odometer" : "fuelPrice";
+  const litersField = (
+    <div className="form-cell">
+      <label htmlFor={fieldIds.liters}>{volume === "l" ? t("ExpenseSheet.liters") : volume === "us" ? t("ExpenseSheet.usGallons") : t("ExpenseSheet.imperialGallons")}</label>
+      <ReadingInput unit={volume}
+        {...fieldProps("liters", litersNext)}
+        type="text"
+        inputMode="decimal"
+        enterKeyHint="next"
+        autoComplete="off"
+        placeholder={completion && completion.missing !== "odometer" ? t("ExpenseSheet.enterVolume") : t("ExpenseSheet.optional")}
+        value={draft.litersInput}
+        originalQuantity={draft.gallons?.quantity}
+        onReading={(reading, normalized) => {
+          const quantity = Number(normalized);
+          setDraft((prev) => ({ ...prev, litersInput: reading,
+            gallons: volume === "l" ? undefined : { unit: volume, quantity: Number.isFinite(quantity) ? quantity : undefined },
+          }));
+          setErrorText(null);
+          setCanRetry(false);
+        }}
+      />
+      {fieldError("liters")}
+    </div>
+  );
+
+  const fuelPriceField = (
+    <div className="form-cell">
+      <label htmlFor={fieldIds.fuelPrice}>{t("ExpenseSheet.price").replace("₽", symbol)}/{volumeUnit(volume)}</label>
+      <input
+        {...fieldProps("fuelPrice", completion ? undefined : "odometer")}
+        tabIndex={completion ? -1 : undefined}
+        readOnly={lockedRecord || !!completion || !!draft.exchange}
+        type="text"
+        inputMode="decimal"
+        enterKeyHint="next"
+        autoComplete="off"
+        placeholder={completion ? "—" : t("ExpenseSheet.optional")}
+        value={priceInput}
+        onChange={(e) => {
+          const fuelPriceInput = e.target.value;
+          setDraft((prev) => ({ ...prev, gallons, fuelPriceInput, amountInput: amountInput || prev.amountInput }));
+          setErrorText(null);
+          setCanRetry(false);
+        }}
+      />
+      {fieldError("fuelPrice")}
+    </div>
+  );
+
+  const dateField = !completion ? (
+    <div className="form-cell date-cell">
+      <label htmlFor={fieldIds.date}>{t("ExpenseSheet.date")}</label>
+      <div className="date-cell-controls">
+        <div className="date-quick-chips" role="group" aria-label={t("ExpenseSheet.quickDateSelection")}>
+          {([[today, t("ExpenseSheet.today")], [yesterday, t("ExpenseSheet.yesterday")]] as const).map(([date, label]) => (
+            <button
+              key={label}
+              type="button"
+              className="date-chip"
+              disabled={lockedRecord}
+              aria-pressed={draft.date === date}
+              onMouseDown={keepAmountFocus}
+              onClick={() => {
+                setDraft((prev) => ({ ...prev, date }));
+                setErrorText(null);
+                setCanRetry(false);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <input
+          {...fieldProps("date")}
+          required
+          type="date"
+          value={draft.date}
+          aria-label={t("ExpenseSheet.expenseDate")}
+          onChange={(e) => {
+            setDraft((prev) => ({ ...prev, date: e.target.value }));
+            setErrorText(null);
+            setCanRetry(false);
+          }}
+        />
+      </div>
+      {fieldError("date")}
+    </div>
+  ) : null;
+
+  const fullTankToggle = (
+    <label className="form-cell fuel-flag">
+      <span>{t("ExpenseSheet.fullTank")}</span>
+      <input
+        type="checkbox"
+        disabled={lockedRecord}
+        checked={draft.isFullTank}
+        onChange={(e) => setDraft((prev) => ({ ...prev, isFullTank: e.target.checked }))}
+      />
+    </label>
+  );
+
+  const missedPreviousToggle = (
+    <label className="form-cell fuel-flag">
+      <span>{t("ExpenseSheet.missedPreviousFillUp")}</span>
+      <input
+        type="checkbox"
+        disabled={lockedRecord}
+        checked={draft.missedPrevious}
+        onChange={(e) => setDraft((prev) => ({ ...prev, missedPrevious: e.target.checked }))}
+      />
+    </label>
+  );
+
+  const exchangeField = sheetState && !completion && !lockedRecord ? (
+    <ExchangeAmount key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
+      ledgerCurrency={currency} value={draft.exchange} apply={(amountInput, exchange) => {
+      setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));
+      setErrorText(null);
+      setCanRetry(false);
+    }} />
+  ) : null;
+
+  const commentField = (
+    <div className="form-cell">
+      <label htmlFor={fieldIds.comment}>{t("ExpenseSheet.note")}</label>
+      <input
+        {...fieldProps("comment")}
+        type="text"
+        enterKeyHint="done"
+        maxLength={500}
+        placeholder={selectedCategory.commentPlaceholder}
+        value={draft.comment}
+        onChange={(e) => {
+          setDraft((prev) => ({ ...prev, comment: e.target.value }));
+          setErrorText(null);
+          setCanRetry(false);
+        }}
+      />
+      {fieldError("comment")}
     </div>
   );
 
@@ -867,6 +1033,22 @@ export function ExpenseSheet({
     </div>
   ));
 
+  const capturePanel = isAdd ? (
+    <div className="expense-capture" data-expanded={captureExpanded || undefined}>
+      {currency === "RUB" && <ReceiptFilePicker
+        label={t("ExpenseSheet.receiptOrEstimate")}
+        receipt={receipt}
+        disabled={isBusy}
+        reviewCategory
+        onSelect={selectReceipt}
+        onRefine={(text) => void receipt.refine(text, startReceiptApply(draft))}
+        onSplit={() => setSplitReceipt(true)}
+        onScanQr={canScanQr ? scanReceiptQr : undefined}
+      />}
+      {templateAction}
+    </div>
+  ) : null;
+
   return (
     <DraggableSheet
       open={open}
@@ -929,21 +1111,7 @@ export function ExpenseSheet({
           data-add={isAdd || undefined}
           disabled={isBusy || (canRetry && !isEdit)}
         >
-          {isAdd && (
-            <div className="expense-capture" data-expanded={captureExpanded || undefined}>
-              {currency === "RUB" && <ReceiptFilePicker
-                label={t("ExpenseSheet.receiptOrEstimate")}
-                receipt={receipt}
-                disabled={isBusy}
-                reviewCategory
-                onSelect={selectReceipt}
-                onRefine={(text) => void receipt.refine(text, startReceiptApply(draft))}
-                onSplit={() => setSplitReceipt(true)}
-                onScanQr={canScanQr ? scanReceiptQr : undefined}
-              />}
-              {templateAction}
-            </div>
-          )}
+          {isAdd && !compact && capturePanel}
 
           {activeTemplate ? (
             <div className="template-preview-banner" role="status">
@@ -1017,53 +1185,43 @@ export function ExpenseSheet({
             <div className="sheet-section-note" role="status">{t("ExpenseSheet.couldNotSaveDraftOnThisDevice")}</div>
           )}
 
-          {showDetails && draft.category === "fuel" && (
+          {compact && (
+            <div className="compact-preset-head">
+              <span className="compact-category-pill">
+                <CategoryIcon category={draft.category} size={18} />
+                {selectedCategory.label}
+              </span>
+              {!showDetails && draft.date !== today && (
+                <span className="compact-preset-date tnum">{formatDateRu(draft.date)}</span>
+              )}
+              <button
+                type="button"
+                className="compact-change-btn"
+                onClick={() => {
+                  setFullForm(true);
+                  setErrorText(null);
+                  setCanRetry(false);
+                }}
+              >
+                {t("ExpenseSheet.change")}
+              </button>
+            </div>
+          )}
+
+          {compactFuel && (
+            <div className="form-group expense-details expense-readings expense-readings--compact">
+              {litersField}
+              {odometerField}
+              {fullTankToggle}
+            </div>
+          )}
+
+          {!compact && showDetails && draft.category === "fuel" && (
             <div className="form-group expense-details expense-readings">
-              <div className="form-cell">
-                <label htmlFor={fieldIds.liters}>{volume === "l" ? t("ExpenseSheet.liters") : volume === "us" ? t("ExpenseSheet.usGallons") : t("ExpenseSheet.imperialGallons")}</label>
-                <ReadingInput unit={volume}
-                  {...fieldProps("liters", completion ? "odometer" : "fuelPrice")}
-                  type="text"
-                  inputMode="decimal"
-                  enterKeyHint="next"
-                  autoComplete="off"
-                  placeholder={completion && completion.missing !== "odometer" ? t("ExpenseSheet.enterVolume") : t("ExpenseSheet.optional")}
-                  value={draft.litersInput}
-                  originalQuantity={draft.gallons?.quantity}
-                  onReading={(reading, normalized) => {
-                    const quantity = Number(normalized);
-                    setDraft((prev) => ({ ...prev, litersInput: reading,
-                      gallons: volume === "l" ? undefined : { unit: volume, quantity: Number.isFinite(quantity) ? quantity : undefined },
-                    }));
-                    setErrorText(null);
-                    setCanRetry(false);
-                  }}
-                />
-                {fieldError("liters")}
-              </div>
-              {completion && odometer}
-              <div className="form-cell">
-                <label htmlFor={fieldIds.fuelPrice}>{t("ExpenseSheet.price").replace("₽", symbol)}/{volumeUnit(volume)}</label>
-                <input
-                  {...fieldProps("fuelPrice", completion ? undefined : "odometer")}
-                  tabIndex={completion ? -1 : undefined}
-                  readOnly={lockedRecord || !!completion || !!draft.exchange}
-                  type="text"
-                  inputMode="decimal"
-                  enterKeyHint="next"
-                  autoComplete="off"
-                  placeholder={completion ? "—" : t("ExpenseSheet.optional")}
-                  value={priceInput}
-                  onChange={(e) => {
-                    const fuelPriceInput = e.target.value;
-                    setDraft((prev) => ({ ...prev, gallons, fuelPriceInput, amountInput: amountInput || prev.amountInput }));
-                    setErrorText(null);
-                    setCanRetry(false);
-                  }}
-                />
-                {fieldError("fuelPrice")}
-              </div>
-              {!completion && odometer}
+              {litersField}
+              {completion && odometerField}
+              {fuelPriceField}
+              {!completion && odometerField}
             </div>
           )}
 
@@ -1092,7 +1250,7 @@ export function ExpenseSheet({
           {completion?.beforeKm !== undefined && (
             <div className="maintenance-note">{t("ExpenseSheet.nextFullTank")} {formatOdometerKm(completion.beforeKm)}</div>
           )}
-          {!completion && (
+          {!completion && !compact && (
             <div className="cat-pills" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
               {CATEGORIES.map((category) => (
                 <button
@@ -1138,120 +1296,66 @@ export function ExpenseSheet({
             </div>
           )}
 
-          <div className="form-group expense-details">
-            {!completion && (
-              <div className="form-cell date-cell">
-                <label htmlFor={fieldIds.date}>{t("ExpenseSheet.date")}</label>
-                <div className="date-cell-controls">
-                  <div className="date-quick-chips" role="group" aria-label={t("ExpenseSheet.quickDateSelection")}>
-                    {([[today, t("ExpenseSheet.today")], [yesterday, t("ExpenseSheet.yesterday")]] as const).map(([date, label]) => (
-                      <button
-                        key={label}
-                        type="button"
-                        className="date-chip"
-                        disabled={lockedRecord}
-                        aria-pressed={draft.date === date}
-                        onMouseDown={keepAmountFocus}
-                        onClick={() => {
-                          setDraft((prev) => ({ ...prev, date }));
-                          setErrorText(null);
-                          setCanRetry(false);
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    {...fieldProps("date")}
-                    required
-                    type="date"
-                    value={draft.date}
-                    aria-label={t("ExpenseSheet.expenseDate")}
-                    onChange={(e) => {
-                      setDraft((prev) => ({ ...prev, date: e.target.value }));
-                      setErrorText(null);
-                      setCanRetry(false);
-                    }}
-                  />
-                </div>
-                {fieldError("date")}
-              </div>
-            )}
+          {compact && (
+            <button
+              type="button"
+              className="disclosure-btn compact-more-toggle"
+              aria-expanded={showDetails}
+              aria-controls={morePanelId}
+              onClick={() => setShowDetails((open) => !open)}
+            >
+              <span><Icon name="sliders" size={18} />{t("ExpenseSheet.more")}</span>
+              <span className="chevron"><ChevronRightIcon /></span>
+            </button>
+          )}
 
-            {showDetails ? (
-              <>
-                {draft.category === "fuel" ? (
-                  <>
-                    <label className="form-cell fuel-flag">
-                      <span>{t("ExpenseSheet.fullTank")}</span>
-                      <input
-                        type="checkbox"
-                        disabled={lockedRecord}
-                        checked={draft.isFullTank}
-                        onChange={(e) => setDraft((prev) => ({ ...prev, isFullTank: e.target.checked }))}
-                      />
-                    </label>
-                    <label className="form-cell fuel-flag">
-                      <span>{t("ExpenseSheet.missedPreviousFillUp")}</span>
-                      <input
-                        type="checkbox"
-                        disabled={lockedRecord}
-                        checked={draft.missedPrevious}
-                        onChange={(e) => setDraft((prev) => ({ ...prev, missedPrevious: e.target.checked }))}
-                      />
-                    </label>
-                  </>
-                ) : odometer}
-
-                {sheetState && !completion && !lockedRecord && (
-                  <ExchangeAmount key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
-                    ledgerCurrency={currency} value={draft.exchange} apply={(amountInput, exchange) => {
-                    setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));
-                    setErrorText(null);
-                    setCanRetry(false);
-                  }} />
-                )}
-                <div className="form-cell">
-                  <label htmlFor={fieldIds.comment}>{t("ExpenseSheet.note")}</label>
-                  <input
-                    {...fieldProps("comment")}
-                    type="text"
-                    enterKeyHint="done"
-                    maxLength={500}
-                    placeholder={selectedCategory.commentPlaceholder}
-                    value={draft.comment}
-                    onChange={(e) => {
-                      setDraft((prev) => ({ ...prev, comment: e.target.value }));
-                      setErrorText(null);
-                      setCanRetry(false);
-                    }}
-                  />
-                  {fieldError("comment")}
-                </div>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="disclosure-btn"
-                onClick={() => {
-                  flushSync(() => setShowDetails(true));
-                  document.getElementById(draft.category === "fuel" ? fieldIds.liters : fieldIds.odometer)?.focus();
-                }}
-              >
-                <span><Icon name="gauge" size={18} />{draft.category === "fuel" ? volume === "l" ? t("ExpenseSheet.litersMileageAndNote") : t("ExpenseSheet.gallonsMileageAndNote") : t("ExpenseSheet.mileageAndNote")}</span>
-                <span className="chevron">
-                  <ChevronRightIcon />
-                </span>
-              </button>
-            )}
-          </div>
+          {compact ? (
+            <div className="form-group expense-details compact-more-panel" id={morePanelId} hidden={!showDetails}>
+              {capturePanel}
+              {dateField}
+              {compactFuel && missedPreviousToggle}
+              {compactFuel && fuelPriceField}
+              {compactWash && odometerField}
+              {exchangeField}
+              {commentField}
+            </div>
+          ) : (
+            <div className="form-group expense-details">
+              {dateField}
+              {showDetails ? (
+                <>
+                  {draft.category === "fuel" ? (
+                    <>
+                      {fullTankToggle}
+                      {missedPreviousToggle}
+                    </>
+                  ) : odometerField}
+                  {exchangeField}
+                  {commentField}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="disclosure-btn"
+                  onClick={() => {
+                    flushSync(() => setShowDetails(true));
+                    document.getElementById(draft.category === "fuel" ? fieldIds.liters : fieldIds.odometer)?.focus();
+                  }}
+                >
+                  <span><Icon name="gauge" size={18} />{draft.category === "fuel" ? volume === "l" ? t("ExpenseSheet.litersMileageAndNote") : t("ExpenseSheet.gallonsMileageAndNote") : t("ExpenseSheet.mileageAndNote")}</span>
+                  <span className="chevron">
+                    <ChevronRightIcon />
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
 
           {sheetState?.mode === "edit" && !readOnly && !completion && (
             <button type="button" className="repeat-expense" disabled={isBusy} onClick={() => {
               const expense = sheetState.expense;
               flushSync(() => onOpen({
-                mode: "add", category: expense.category, repeat: expense,
+                mode: "add", category: expense.category, preset: "full", repeat: expense,
                 expandDetails: expense.liters !== null || Boolean(expense.comment),
                 idempotencyKey: generateIdempotencyKey(),
               }));

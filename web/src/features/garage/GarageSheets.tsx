@@ -55,6 +55,7 @@ interface GarageSheetsProps {
   selectedCar: CarOption;
   multipleCars: boolean;
   isOnline: boolean;
+  allowExpenseHistory: boolean;
   renderProfile: (onClose: () => void) => ReactNode;
   botUsername?: string;
   tgReadyTick: number;
@@ -65,7 +66,7 @@ interface GarageSheetsProps {
 
 export function GarageSheets({
   sheets, details, journal, maintenance, expenses, forms, imports, handleOnboardingAction,
-  selectedCar, multipleCars, isOnline, renderProfile, botUsername, tgReadyTick, themePref, installState, onChangeTheme,
+  selectedCar, multipleCars, isOnline, allowExpenseHistory, renderProfile, botUsername, tgReadyTick, themePref, installState, onChangeTheme,
 }: GarageSheetsProps) {
   const {
     wrapped, handleCloseSheets, profileOpen, queueOpen, setQueueOpen, onboarding, setOnboarding,
@@ -84,7 +85,7 @@ export function GarageSheets({
   const warmPassport = useCarPassportQuery(warmEnabled);
   const warmTires = useTiresQuery(false);
   const expenseHistory = useExpenseHistoryQuery(
-    sheets.expenseSheet !== null && journal.expensesQuery.isFetched,
+    allowExpenseHistory && sheets.expenseSheet !== null && journal.expensesQuery.isFetched,
   );
   const recentExpenses = useMemo(() => {
     const byId = new Map<number, Expense>();

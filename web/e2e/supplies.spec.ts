@@ -1,5 +1,5 @@
 import { loginWithCar } from "./fixtures/seed-car.ts";
-import { expect, test } from "./garage.ts";
+import { expect, openCarTab, openServiceSection, test } from "./garage.ts";
 
 test("склад учитывает покупку один раз и возвращает списанное при удалении ТО", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -13,9 +13,9 @@ test("склад учитывает покупку один раз и возвр
   })).toBeOK();
   await page.goto("/?tab=maintenance");
   await expect(page.getByText("Замена масла", { exact: true })).toHaveCount(1);
-  const stock = page.getByRole("button", { name: "В наличии", exact: true });
-  await stock.press("Enter");
-  const list = page.getByRole("region", { name: "Расходники" });
+  await openCarTab(page);
+  const list = page.locator(".supply-list-embedded");
+  await expect(list.getByRole("heading", { name: /Расходники/ })).toBeVisible();
   await expect(list).toContainText("Масляный фильтр");
   await list.getByRole("button", { name: "Добавить расходник" }).click();
   const add = page.getByRole("dialog", { name: "Новый расходник" });
@@ -36,7 +36,7 @@ test("склад учитывает покупку один раз и возвр
   const summary = async () => (await page.request.get(`${path}/summary?period=all`)).json();
   expect(await summary()).toMatchObject({ totalKopecks: 320005, entryCount: 1, serviceVisitCount: 0 });
 
-  await page.getByRole("button", { name: "Обслуживание", exact: true }).click();
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
   await page.getByRole("button", { name: "Выполнено: Замена масла" }).click();
   const work = page.getByRole("dialog", { name: "Отметить работу" });
   const picker = work.getByLabel("Списать расходник");
@@ -51,16 +51,17 @@ test("склад учитывает покупку один раз и возвр
   expect(await work.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await save.click();
   await expect(work).toBeHidden();
+  await openServiceSection(page, "История");
   const history = page.getByRole("region", { name: "История ремонтов и ТО" });
   await expect(history).toContainText(/Масло 5W-30 × 3,75\sл/);
   await expect(history).toContainText(/Масляный фильтр × 1\sшт/);
   expect(await summary()).toMatchObject({ totalKopecks: 370005, entryCount: 2, serviceVisitCount: 1 });
-  await stock.click();
+  await openCarTab(page);
   await expect(list).toContainText(/0,25\sл/);
   await expect(list).not.toContainText("Масляный фильтр");
   expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
-  await page.getByRole("button", { name: "Обслуживание", exact: true }).click();
+  await openServiceSection(page, "История");
   const entry = history.getByRole("button", { name: /Замена масла/ });
   await expect(history.getByRole("button", { name: /Удалить/ })).toHaveCount(0);
   await entry.press("Enter");
@@ -73,7 +74,7 @@ test("склад учитывает покупку один раз и возвр
   await details.getByRole("button", { name: "Удалить из истории" }).click();
   await details.getByRole("button", { name: "Удалить", exact: true }).click();
   await expect(history).not.toContainText("Замена масла");
-  await stock.click();
+  await openCarTab(page);
   await expect(list).toContainText(/Масло 5W-30.*4\sл/);
   await expect(list).toContainText("Масляный фильтр");
   expect(await summary()).toMatchObject({ totalKopecks: 370005, entryCount: 2 });

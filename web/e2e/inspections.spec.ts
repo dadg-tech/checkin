@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 import type { Inspection } from "../../shared/types.ts";
 
 test("повторный осмотр сохраняет историю и не дублирует открытую проблему", async ({ page }) => {
@@ -7,7 +7,7 @@ test("повторный осмотр сохраняет историю и не 
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.post(`${path}/odometer`, { data: { odometerKm: 84720 } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await openServiceSection(page, "Проблемы");
 
   const open = page.getByRole("button", { name: /Чек-листы осмотра/ });
   const sheet = page.getByRole("dialog");

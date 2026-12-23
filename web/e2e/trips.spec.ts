@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test.use({ timezoneId: "Pacific/Kiritimati" });
 
@@ -13,6 +13,7 @@ test("поездка переживает повтор старта и счит�
   });
   await expect(await parking()).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
 
   const open = page.getByRole("button", { name: /Режим путешествия/ });
   const sheet = page.getByRole("dialog");
@@ -44,6 +45,7 @@ test("поездка переживает повтор старта и счит�
   await expense.getByRole("button", { name: "Мойка" }).click();
   await expense.getByLabel(/Сумма в рублях/).fill("1200,50");
   await expense.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.getByRole("tab", { name: "Главная", exact: true }).click();
   await expect(open).toContainText(/1\s200,50\s₽/);
 
   await page.reload();
@@ -69,6 +71,7 @@ test("поездка переживает повтор старта и счит�
 
   await expect(await parking()).toBeOK();
   await page.reload();
+  await openCarTab(page);
   await open.click();
   await sheet.getByRole("button", { name: new RegExp(name) }).click();
   await expect(sheet).toContainText(/1\s200,50\s₽/);
@@ -118,5 +121,7 @@ test("после финиша на другом устройстве гараж 
   await expect(sheet.getByRole("button", { name: /К озеру/ })).toContainText(/250\sкм/);
   await expect(sheet.getByLabel("Пробег на старте, км")).toHaveValue("80750");
   await sheet.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.getByRole("button", { name: /Режим путешествия/ })).toHaveCount(0);
+  await openCarTab(page);
   await expect(open).not.toContainText(name);
 });

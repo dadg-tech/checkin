@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("language persists through login, expense entry and switching back from profile", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -16,8 +16,9 @@ test("language persists through login, expense entry and switching back from pro
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(`${path}/onboarding`, { data: { skip: true } })).toBeOK();
   await page.reload();
+  await expect(page.getByLabel("Car card", { exact: true })).toContainText("My car");
+  await openCarTab(page);
   const card = page.getByLabel("Car card", { exact: true });
-  await expect(card).toContainText("My car");
   await expect(card).toContainText("Based on your records, without live sensor readings");
   await expect(card.getByRole("button", { name: "Engine: No data" })).toBeVisible();
   await page.getByRole("button", { name: "Add expense", exact: true }).first().click();

@@ -73,7 +73,8 @@
   font-weight: var(--weight-medium);
   padding: var(--space-1) var(--space-2);
   margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
-  min-height: 36px;
+  min-height: var(--tap-size);
+  min-width: var(--tap-size);
   border-radius: var(--radius-small);
   cursor: pointer;
 }
@@ -222,7 +223,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 36px;
+  min-height: var(--tap-size);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--control-radius);
   background: var(--fill-2);
@@ -238,6 +239,162 @@
 
 .onboarding-bot-link svg {
   flex: none;
+}
+
+/* First-launch owner setup card: one focused next step + compact checklist */
+.onboarding-setup-card {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.onboarding-setup-card .onboarding-card-head {
+  align-items: center;
+}
+
+.onboarding-next-step {
+  appearance: none;
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-size);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--tint) 26%, var(--card-border));
+  border-radius: var(--control-radius);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--tint) 14%, transparent), transparent 70%),
+    var(--fill-2);
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.onboarding-next-step:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.onboarding-next-step-kicker {
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  letter-spacing: .01em;
+  color: var(--tint);
+  text-transform: uppercase;
+}
+
+.onboarding-next-step-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.onboarding-next-step-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--tint-soft);
+  color: var(--tint);
+}
+
+.onboarding-next-step-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.onboarding-next-step-copy strong {
+  font-size: var(--text-row);
+  font-weight: var(--weight-semibold);
+  line-height: 1.3;
+  color: var(--label);
+}
+
+.onboarding-next-step-copy small {
+  font-size: var(--text-meta);
+  line-height: 1.4;
+  color: var(--label-2);
+}
+
+.onboarding-next-step-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--tap-size);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--action);
+  color: #fff;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.onboarding-step-summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.onboarding-step-summary li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-meta);
+  line-height: 1.3;
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.onboarding-step-summary .onboarding-step-mark {
+  width: 18px;
+  height: 18px;
+  border-width: 1.5px;
+}
+
+.onboarding-step-summary li[data-current] {
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.onboarding-step-summary li[data-current] .onboarding-step-mark {
+  border-color: var(--tint);
+  background: var(--tint-soft);
+}
+
+.onboarding-step-summary li[data-done] > span:last-child {
+  color: var(--label-3);
+  text-decoration: line-through;
+}
+
+.onboarding-step-summary li[data-done] .onboarding-step-mark {
+  border-color: var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding-next-step {
+    transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
+  }
+
+  .onboarding-next-step:active {
+    transform: scale(.99);
+    opacity: .86;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .onboarding-next-step:hover {
+    border-color: color-mix(in srgb, var(--tint) 46%, var(--card-border));
+  }
 }
 
 /* Inline Maintenance Quick Setup */

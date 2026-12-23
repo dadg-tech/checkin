@@ -2,6 +2,14 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.7.0
+
+- Restructure navigation into four primary sections (**Home**, **Car**, **Service**, **Expenses**) plus the global `+` action. Move interactive Overview/Map/X-Ray, vehicle health index, history, tires, parts and in-stock supplies, retrofits, BMW guide, and unified passport & sale into **Car**.
+- De-clutter **Home** with a compact car hero (tap to open **Car**), single-line monthly spend summary, attention-only status strip, active-only parking and trip banners, three recent transactions, and an edit-icon toggle for quick actions.
+- Simplify quick expense entry with compact **Fuel** and **Car wash** presets and collapsible extra details, and redesign first-launch onboarding as a single focused next-step card above the fold.
+- Rebuild **Service** into **Plan**, **Issues**, and **History** subsections; reposition save notifications so they never overlap the Transactions / Analytics toggle; rename the journal service-work filter to **Work orders**.
+- Add dual-DB SQLite and PostgreSQL 17 support (`DATABASE_URL` and `checkin migrate-db`), DADG ID OIDC+PKCE sign-in, and DADG Loose Ink visual identity updates.
+
 ## 0.6.0
 
 - Move supported [LubeLogger and Fuelio records](docs/vehicle-migration.md) through a duplicate review. Transfer a single car’s eligible expenses between Check-in installations with the [owner journal](docs/journal-transfer.md). The journal file is unencrypted.
@@ -38,7 +46,7 @@ The installer now requires jq. Keep your original Compose project, credentials a
 - [Install with a wizard](docs/self-host.md) and optionally use a single-user access key without Telegram. Existing Telegram installations keep their login settings. A key creates a separate garage.
 - Select English (beta) at sign-in or in Profile. Some secondary screens and server errors remain in Russian.
 - [Import and export Excel expenses](docs/product.md) and convert foreign purchases at a manually supplied rate. Garage balances remain in rubles.
-- Explore the [sample garage](https://dadg-tech.github.io/checkin/) without an account. Changes stay in the browser and expire after ten minutes of inactivity.
+- Explore the [sample garage](https://drivein.dadg.ru/demo) without an account.
 - Verify upgrades and encrypted restore from 0.1.0 in CI. Check mobile accessibility and script size. Publish image SBOMs and signed build provenance, then scan both architectures on release and weekly.
 
 Back up the garage before upgrading. Keep the existing Compose project name, volume and login configuration. No manual schema migration is required.

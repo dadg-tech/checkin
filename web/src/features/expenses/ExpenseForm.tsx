@@ -35,7 +35,7 @@ export function ExpenseForm({
         accept="image/jpeg,image/png,image/webp,application/pdf" onChange={event => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = "";
-          if (file) handleOpenAddExpense("fuel", false, undefined, file);
+          if (file) handleOpenAddExpense("fuel", false, undefined, file, "full");
         }} />}
       <ExpenseSheet
         onVisit={expense => openMaintenanceSheet({ kind: "ownership", section: "visit", expense })}

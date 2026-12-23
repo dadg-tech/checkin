@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 
 // Half a second of 8-bit mono PCM so both the authenticated player and the
 // downloaded document can be checked without an external fixture or codec.
@@ -71,6 +71,7 @@ test("дневник из Telegram, запись звука и автономн�
   await offline.close();
 
   await page.keyboard.press("Escape");
+  await openServiceSection(page, "Проблемы");
   const open = page.getByRole("button", { name: /Дневник симптомов/ });
   await open.press("Enter");
   const entry = sheet.getByRole("article").filter({ hasText: note });

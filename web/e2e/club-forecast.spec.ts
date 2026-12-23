@@ -24,6 +24,7 @@ test("прогноз BMW Club по пробегу доступен без пер
   })));
   const car = await enroll(page.request, 11, 84720);
   await page.goto("/");
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await page.getByRole("button", { name: "BMW Club", exact: true }).click();
   const forecast = page.getByRole("region", { name: "Прогноз по пробегу" });
   await expect(forecast).toContainText(/Сейчас.*80\s000.*89\s999.*Недостаточно данных/);

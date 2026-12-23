@@ -1,5 +1,5 @@
 import type { CreateServiceLogResponse, InstalledPart, PartCandidate } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("карта → позиция → выбор → личный план → выполненная работа", async ({ page }) => {
   const vin = "WBA3B11000A123456";
@@ -50,6 +50,7 @@ test("карта → позиция → выбор → личный план →
     await route.fulfill({ json: { items: [] } });
   }, { times: 1 });
   await page.goto("/");
+  await openCarTab(page);
   await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Карта", exact: true }).click();
   await page.getByRole("group", { name: "Карта узлов BMW" }).getByRole("button", { name: "Тормоза", exact: true }).click();
   await page.getByRole("region", { name: "История по узлам" }).getByRole("button", { name: "Детали и артикулы" }).click();
@@ -93,6 +94,7 @@ test("карта → позиция → выбор → личный план →
   expect(plan.items.map(p => [p.manufacturer, p.sku])).toEqual([["Boreal", disk.sku], ["Alto", disk.sku]]);
   expect((await (await page.request.get(path + "/parts")).json()).items).toHaveLength(3);
   await page.reload();
+  await openCarTab(page);
   await page.getByRole("button", { name: "Детали и артикулы" }).first().click();
   await button("План покупки · 2").click();
   await variants.filter({ hasText: "Boreal" }).getByRole("button", { name: "Убрать из плана" }).click();
@@ -124,6 +126,7 @@ test("подбор с нуля и повтор после потери отве�
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320i" } })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   await page.getByRole("button", { name: "Детали и артикулы" }).click();
   const dialog = page.getByRole("dialog", { name: "Детали и артикулы" });
   await dialog.getByRole("button", { name: "Новая позиция" }).click();

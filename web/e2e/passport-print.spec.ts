@@ -37,8 +37,9 @@ for (const lang of ["ru", "en"] as const) {
       await route.fulfill({ response, json: book });
     });
     await page.goto("/");
-    await page.getByRole("tab", { name: en ? "Service" : "ТО", exact: true }).click();
-    await page.getByRole("button", { name: en ? "Service book" : "Сервисная книжка", exact: true }).click();
+    await page.getByRole("tab", { name: en ? "Service" : "Сервис", exact: true }).click();
+    await page.getByRole("group", { name: en ? "Service sections" : "Разделы сервиса" }).getByRole("button", { name: en ? "History" : "История", exact: true }).click();
+    await page.getByRole("button", { name: en ? /^Service book/ : /^Сервисная книжка/ }).click();
     const buyer = page.getByRole("button", { name: en ? "Buyer vehicle passport" : "Паспорт для покупателя" });
     const optIn = page.getByRole("checkbox", { name: en ? /Include vehicle details/ : /Включить в личную копию/ });
     const owner = page.getByRole("button", { name: en ? "Open private copy" : "Открыть личную копию" });

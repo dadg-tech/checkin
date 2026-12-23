@@ -83,7 +83,7 @@ test("полоса фильтров журнала: на мобильном ск
   const pills = strip.locator(".filter-pill");
   await expect(panel).toBeVisible();
   await expect(panel.locator(".ios-row").first()).toBeVisible();
-  const labels = ["Все", "Работы и ТО", ...CATEGORIES.map(category => category.label)];
+  const labels = ["Все", "Заказ-наряды", ...CATEGORIES.map(category => category.label)];
   await expect(pills).toHaveText(labels);
 
   const initial = await geometry(page);
@@ -197,7 +197,7 @@ test("полоса фильтров журнала: на мобильном ск
   }
 
   // The chosen filter stays visible after the journal is remounted by a tab switch.
-  await page.getByRole("tab", { name: /^ТО/ }).click();
+  await page.getByRole("tab", { name: /^Сервис/ }).click();
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   await expect(panel).toBeVisible();
   await expect(pills.last()).toHaveAttribute("aria-pressed", "true");

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { SessionResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { expect, getActiveCar, openCompactMore, openProfile, test } from "./garage.ts";
 
 const time = new Date("2026-12-12T12:00:00Z");
 
@@ -47,6 +47,7 @@ function drafts(page: Page) {
 test("после перезагрузки только Продолжить возвращает показания, флаги, дату и цену", async ({ page }) => {
   const { add, form, amount, liters, odometer, offer, resume, save, fuel, records } = await setup(page, 752010000);
   await fuel();
+  await openCompactMore(page);
   await form.getByLabel("Цена, ₽/л").fill("63");
   await form.getByLabel("Полный бак").uncheck();
   await form.getByLabel("Предыдущая заправка пропущена").check();
@@ -62,6 +63,7 @@ test("после перезагрузки только Продолжить во
   await expect(liters).toHaveValue("");
   await expect(odometer).toHaveValue("");
   await expect(form.getByLabel("Полный бак")).toBeChecked();
+  await openCompactMore(page);
   await expect(form.getByLabel("Заметка")).toHaveValue("");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-12");
   expect(await records()).toEqual([]);
@@ -70,6 +72,7 @@ test("после перезагрузки только Продолжить во
   await expect(amount).toHaveValue("2520");
   await expect(liters).toHaveValue("40");
   await expect(odometer).toHaveValue("84720");
+  await openCompactMore(page);
   await expect(form.getByLabel("Цена, ₽/л")).toHaveValue("63");
   await expect(form.getByLabel("Заметка")).toHaveValue("АИ-95");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-11");
@@ -141,11 +144,13 @@ test("потерянный после записи ответ простой ф�
 test("скрытие страницы сбрасывает debounce, заметки и вложения остаются вне хранилища", async ({ page }) => {
   const { form, add, amount, resume, offer, records } = await setup(page, 752018000);
   await add.click();
+  await openCompactMore(page);
   await form.getByLabel("Чек или смета").setInputFiles({
     name: "private-document.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.5\n%%EOF"),
   });
   await expect(form.getByRole("button", { name: "Отправить чек" })).toBeVisible();
   await form.getByLabel("Заметка").fill("Номер карты 1234");
+  await form.getByRole("button", { name: "Изменить", exact: true }).click();
   await form.getByRole("button", { name: "Мойка" }).click();
   await amount.fill("780,");
   await page.evaluate(() => {
@@ -162,6 +167,7 @@ test("скрытие страницы сбрасывает debounce, замет�
   await expect(offer).toContainText("Мойка");
   await resume.click();
   await expect(amount).toHaveValue("780,");
+  await openCompactMore(page);
   await expect(form.getByLabel("Заметка")).toHaveValue("");
   await expect(form.getByRole("button", { name: "Отправить чек" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Мойка" })).toHaveAttribute("aria-pressed", "true");

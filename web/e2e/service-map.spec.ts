@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { CreateServiceLogResponse, ServiceMapResponse } from "../../shared/types.ts";
 import { loginWithCar } from "./fixtures/seed-car.ts";
-import { expect, test } from "./garage.ts";
+import { expect, openCarTab, test } from "./garage.ts";
 
 async function garage(page: Page, telegramId: number, name = "BMW 530i") {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -11,8 +11,9 @@ async function garage(page: Page, telegramId: number, name = "BMW 530i") {
 }
 
 async function openMap(page: Page) {
-  await page.goto("/?tab=maintenance");
-  await page.getByRole("button", { name: "По узлам", exact: true }).click();
+  await page.goto("/");
+  await openCarTab(page);
+  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Карта", exact: true }).click();
   const map = page.getByRole("region", { name: "История по узлам" });
   const diagram = map.getByRole("group", { name: "Карта узлов BMW" });
   await expect(diagram.getByRole("button")).toHaveCount(8);
@@ -62,7 +63,7 @@ test("все восемь узлов доступны касанием и с к�
   await page.addStyleTag({ content: ":root { font-size: 125% }" });
   await page.evaluate(() => document.fonts.ready);
   await checkWidth(page);
-  await map.getByRole("button", { name: "Список", exact: true }).focus();
+  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Рентген", exact: true }).focus();
   for (const button of await diagram.getByRole("button").all()) {
     await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
     await expect(button).toBeFocused();
@@ -134,7 +135,7 @@ test("карта, подготовка к СТО, заказ-наряд и на�
     await diagram.getByRole("button", { name }).click();
     await expect(shared).toContainText(/Общая сумма · 24\s?000\s?₽/);
   }
-  await map.getByRole("button", { name: "Список", exact: true }).click();
+  await map.getByRole("button", { name: "Все узлы списком" }).click();
   const list = map.getByRole("group", { name: "Список узлов" });
   await expect(list).not.toContainText(/24\s?000|32\s?400/);
   await expect(list).toContainText(/8\s?400/);
@@ -205,12 +206,12 @@ test("повторный выбор карты отменяет переход �
     await download.promise;
     await route.continue();
   });
-  const { map, diagram } = await openMap(page);
-  const views = map.getByRole("group", { name: "Вид истории" });
+  const { diagram } = await openMap(page);
+  const views = page.getByRole("group", { name: "Вид автомобиля" });
   const button = views.getByRole("button", { name: "Карта", exact: true });
   const requested = page.waitForRequest(chunk);
   try {
-    await views.getByRole("button", { name: "3D-рентген" }).click();
+    await views.getByRole("button", { name: "Рентген" }).click();
     await requested;
     await button.click();
   } finally {
@@ -243,7 +244,7 @@ test("рентген загружается по запросу, вращает�
   if (browserName === "webkit") {
     await page.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   }
-  await map.getByRole("button", { name: "3D-рентген" }).click();
+  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Рентген" }).click();
   if (browserName === "chromium") {
     const canvas = map.getByRole("group", { name: /Модель BMW/ });
     const slider = map.getByRole("slider", { name: "Прозрачность кузова" });
@@ -290,12 +291,12 @@ test("для другой марки работает адаптивный сп�
   });
 
   await page.goto("/");
+  await openCarTab(page);
   await expect(page.getByText(/Цифровая модель по вашим записям/)).toBeVisible();
   expect(mapRequests).toEqual([]);
   expect(bmwRequests).toEqual([]);
 
-  await page.goto("/?tab=maintenance");
-  await page.getByRole("button", { name: "По узлам", exact: true }).click();
+  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Узлы", exact: true }).click();
   const map = page.getByRole("region", { name: "История по узлам" });
   const list = map.getByRole("group", { name: "Список узлов" });
   await expect(list).toBeVisible();

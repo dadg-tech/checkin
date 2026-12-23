@@ -15,9 +15,11 @@ export type OwnershipAction = {
 interface Props {
   bmw: boolean;
   onOpen: (action: OwnershipAction) => void;
+  /** CarTab surfaces parts and retrofit projects as dedicated entries. */
+  showCatalogLinks?: boolean;
 }
 
-export function OwnershipEntry({ bmw, onOpen }: Props) {
+export function OwnershipEntry({ bmw, onOpen, showCatalogLinks = true }: Props) {
   const { bmwClub } = useModuleFeatures();
   const open = (section: OwnershipAction["section"]) => onOpen({ kind: "ownership", section });
   return (
@@ -27,13 +29,17 @@ export function OwnershipEntry({ bmw, onOpen }: Props) {
         {bmw ? t("OwnershipEntry.askAboutMyBMW") : t("OwnershipEntry.askAboutMyCar")}
         <Icon name="forward" size={18} />
       </button>
-      <div className="ownership-links">
-        <button type="button" aria-haspopup="dialog" aria-label={t("OwnershipEntry.partsAndPartNumbers")} onClick={() => open("parts")}>
-          <Icon name="layers" size={21} />{t("OwnershipEntry.parts")}
-        </button>
-        <button type="button" aria-haspopup="dialog" aria-label={t("OwnershipEntry.retrofitProjects")} onClick={() => open("retrofits")}>
-          <Icon name="checklist" size={21} />{t("OwnershipEntry.projects")}
-        </button>
+      <div className={showCatalogLinks ? "ownership-links" : "ownership-links ownership-links--compact"}>
+        {showCatalogLinks && (
+          <>
+            <button type="button" aria-haspopup="dialog" aria-label={t("OwnershipEntry.partsAndPartNumbers")} onClick={() => open("parts")}>
+              <Icon name="layers" size={21} />{t("OwnershipEntry.parts")}
+            </button>
+            <button type="button" aria-haspopup="dialog" aria-label={t("OwnershipEntry.retrofitProjects")} onClick={() => open("retrofits")}>
+              <Icon name="checklist" size={21} />{t("OwnershipEntry.projects")}
+            </button>
+          </>
+        )}
         <button type="button" aria-haspopup="dialog" onClick={() => open("workshops")}>
           <Icon name="service" size={21} />{t("OwnershipEntry.myWorkshops")}
         </button>

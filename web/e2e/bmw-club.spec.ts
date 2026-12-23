@@ -1,5 +1,5 @@
 import type { BmwClubReport } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("BMW Club требует согласия, скрывает малую выборку и позволяет отозвать согласие", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -10,6 +10,7 @@ test("BMW Club требует согласия, скрывает малую вы
   const dialog = page.getByRole("dialog", { name: "BMW Club" });
   async function openClub() {
     await page.goto("/");
+    await openCarTab(page);
     await page.getByRole("button", { name: "BMW Club", exact: true }).click();
     await expect(dialog).toBeVisible();
   }

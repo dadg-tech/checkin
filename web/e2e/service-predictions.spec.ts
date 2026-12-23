@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("service history and mileage explain a prediction without changing the schedule", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -33,10 +33,12 @@ test("service history and mileage explain a prediction without changing the sche
   await expect(row).toContainText("Median interval · 30 days");
   await expect(row).toContainText(/1[,\s]500\skm → 14[,\s]500\skm/);
   await expect(row).toContainText("Past service distances");
+  await row.click();
+  await expect(page.getByRole("dialog").getByLabel("Title", { exact: true })).toHaveValue("Oil change");
+  await page.keyboard.press("Escape");
+  await openCarTab(page);
   const health = page.getByRole("region", { name: "Health score", exact: true });
   await health.getByRole("button", { name: /Vehicle health/ }).click();
   await expect(health.getByRole("button", { name: /Rattle/ })).toContainText("If resolved · 100/100 (+35)");
-  await row.click();
-  await expect(page.getByRole("dialog").getByLabel("Title", { exact: true })).toHaveValue("Oil change");
   expect(await schedule()).toEqual(before);
 });

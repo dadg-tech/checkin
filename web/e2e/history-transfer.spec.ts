@@ -92,7 +92,7 @@ test("покупатель открывает досье без входа и п
   expect((await getActiveCar(request)).path).toBe(path);
   await confirm.click();
   await expect(page).toHaveURL(/\/\?car=\d+$/);
-  await expect(page.getByRole("tab", { name: "ТО", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Сервис", exact: true })).toBeVisible();
   const buyer = await getActiveCar(page.request);
   expect(buyer.car).toMatchObject({ name: "BMW 320i", onboardingPending: false, writesAllowed: true });
   const history: ServiceBookResponse = await (await page.request.get(`${buyer.path}/service-book`)).json();

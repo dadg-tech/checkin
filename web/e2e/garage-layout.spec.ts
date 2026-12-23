@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("графит открывается по умолчанию, выбор темы сохраняется", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -9,6 +9,7 @@ test("графит открывается по умолчанию, выбор т
     data: { name: "BMW 320Li", odometerKm: 42100 },
   })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   const quick = page.getByRole("button", { name: "Переключить тему" });
   const choose = async (label: string) => {
     if (await quick.isVisible()) return quick.click();
@@ -20,6 +21,7 @@ test("графит открывается по умолчанию, выбор т
   await choose("Светлая");
   await expect(root).toHaveAttribute("data-theme", "light");
   await page.reload();
+  await openCarTab(page);
   await expect(page.getByRole("group", { name: "Вид автомобиля" })).toBeVisible();
   await expect(root).toHaveAttribute("data-theme", "light");
   await choose("Тёмная");

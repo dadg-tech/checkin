@@ -12,6 +12,18 @@
   container: maintenance / inline-size;
 }
 
+.maintenance-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.maintenance-view > .maintenance-grid,
+.maintenance-view > .maintenance-col {
+  min-width: 0;
+}
+
 .maintenance-tab .section-head {
   gap: 0 var(--space-2);
   min-height: var(--tap-size);
@@ -43,6 +55,10 @@
 }
 
 .maintenance-tab > .mini-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   flex: 1 1 auto;
   min-width: 0;
   min-height: var(--tap-size);
@@ -50,6 +66,27 @@
   overflow-wrap: anywhere;
   border-radius: var(--radius-pill);
   transition: transform var(--duration-press) var(--ease-out);
+}
+
+.maintenance-seg-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  color: var(--label-2);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+.maintenance-tab > .mini-seg button[aria-pressed="true"] .maintenance-seg-count {
+  background: var(--tint-soft);
+  color: color-mix(in srgb, var(--tint) 76%, var(--label));
 }
 
 .maintenance-tab > .mini-seg button[aria-pressed="true"] {
@@ -320,7 +357,8 @@
 }
 
 .maintenance-summary .row-glyph,
-.maintenance-tools .row-glyph {
+.maintenance-tools .row-glyph,
+.maintenance-links .row-glyph {
   color: var(--tint);
   background: var(--tint-soft);
 }

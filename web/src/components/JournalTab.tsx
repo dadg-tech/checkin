@@ -20,7 +20,7 @@ import { TelegramLink } from "./TelegramLink.tsx";
 
 const FILTERS = [
   { id: "all", label: t("JournalTab.all"), icon: "layers" },
-  { id: "jobs", label: t("JournalTab.repairsAndService"), icon: "checklist" },
+  { id: "jobs", label: t("JournalTab.workOrders"), icon: "checklist" },
   ...CATEGORIES.map(({ id, label }) => ({ id, label, icon: id })),
 ] as const;
 

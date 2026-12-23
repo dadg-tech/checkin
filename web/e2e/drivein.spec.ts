@@ -135,7 +135,7 @@ test("старая вкладка не ведёт гостя на оплату �
   await expectNoCheckout(popup);
   await popup.getByRole("button", { name: "Понятно" }).click();
   await expect(popup.locator(".access-banner")).toHaveCount(0);
-  await expect(popup.getByRole("tab", { name: "Гараж" })).toBeVisible();
+  await expect(popup.getByRole("tab", { name: "Главная" })).toBeVisible();
 });
 
 test("отключённая подписка в правах гостя имеет приоритет над старой ссылкой", async ({ page }) => {
@@ -277,7 +277,7 @@ test("Mini App повторно проверяет подписанный зап
   await expectNoCheckout(page);
   await expect(page.getByRole("link", { name: /поддержку/ })).toHaveAttribute("href", "https://t.me/checkin_test_support_bot?start=login");
   await page.getByRole("button", { name: "Проверить доступ" }).click();
-  await expect(page.getByRole("tab", { name: "Гараж" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Главная" })).toBeVisible();
   expect(requests).toEqual(["hash=signed", "hash=signed"]);
 });
 
@@ -328,10 +328,12 @@ test("режим просмотра сохраняет все машины и э
   await settings.getByRole("button", { name: "Для продвинутых" }).click();
   await expect(settings.getByRole("button", { name: /Загрузить расходы из таблицы/ })).toBeDisabled();
   await settings.getByRole("button", { name: "Готово" }).click();
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
   await expect(page.getByRole("button", { name: "Добавить · Регламент ТО" })).toBeDisabled();
+  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "Проблемы", exact: true }).click();
   await expect(page.getByRole("button", { name: "+ Проблема" })).toBeDisabled();
-  await page.getByRole("button", { name: "Сервисная книжка", exact: true }).click();
+  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "История", exact: true }).click();
+  await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Паспорт для покупателя" }).click();
   const preview = await popup;
@@ -339,10 +341,11 @@ test("режим просмотра сохраняет все машины и э
   await preview.getByRole("button", { name: "Сохранить в PDF" }).click();
   await expect(preview.locator("html")).toHaveAttribute("data-print", "yes");
   await preview.close();
-  await page.getByRole("button", { name: "Назад к ТО" }).click();
+  await page.getByRole("button", { name: "Назад к Сервису" }).click();
   await page.getByRole("button", { name: "Проверить доступ" }).click();
   await expect(page.getByRole("link", { name: "Продлить подписку" })).toHaveCount(0);
   await expect(add).toBeEnabled();
+  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "План", exact: true }).click();
   await expect(page.getByRole("button", { name: "Добавить · Регламент ТО" })).toBeEnabled();
   await page.route("**/api/v1/invites", route => route.fulfill({ json: { quota: 2, remaining: 0 } }));
   const renewed = await openProfile(page);

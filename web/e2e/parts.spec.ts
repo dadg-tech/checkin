@@ -1,5 +1,5 @@
 import type { CreateServiceLogResponse, InstalledPart } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("из карты доступны артикулы, файлы и пробег сменивших друг друга комплектов", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -16,6 +16,7 @@ test("из карты доступны артикулы, файлы и проб�
   const dialog = page.getByRole("dialog", { name: "Детали и артикулы" });
   async function openParts() {
     await page.goto("/");
+    await openCarTab(page);
     await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Карта", exact: true }).click();
     await page.getByRole("group", { name: "Карта узлов BMW" }).getByRole("button", { name: "Тормоза", exact: true }).click();
     await page.getByRole("region", { name: "История по узлам" }).getByRole("button", { name: "Детали и артикулы" }).click();

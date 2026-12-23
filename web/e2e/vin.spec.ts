@@ -13,7 +13,7 @@ async function signIn(page: Page, telegramId: number) {
 test("при прогрессивной настройке BMW поиск по VIN остаётся локальным до сохранения паспорта", async ({ page }) => {
   const { path } = await signIn(page, 806001);
   await page.goto("/");
-  await page.getByRole("button", { name: /Настроить машину/ }).click();
+  await page.getByRole("button", { name: /Настроить профиль авто/ }).click();
   const setup = page.getByRole("dialog");
   await setup.getByRole("button", { name: "Пропустить настройку" }).click();
   await expect(setup).toBeHidden();
@@ -25,7 +25,7 @@ test("при прогрессивной настройке BMW поиск по V
     }
   });
 
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
   await page.getByRole("button", { name: "Указать VIN" }).click();
   const carSheet = page.getByRole("dialog", { name: "Автомобиль" });
   await expect(carSheet).toBeVisible();
