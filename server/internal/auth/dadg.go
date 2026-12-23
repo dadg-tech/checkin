@@ -83,7 +83,7 @@ func (s *Service) dadgClient(ctx context.Context) (oauth2.Config, *oidc.Provider
 // anything else, including absolute URLs, scheme-relative paths and backslashes.
 func SanitizeReturnTo(raw string) string {
 	raw = strings.TrimSpace(raw)
-	if raw == "" || raw[0] != '/' || strings.HasPrefix(raw, "//") || strings.ContainsAny(raw, "\\?#") {
+	if raw == "" || raw[0] != '/' || (len(raw) > 1 && (raw[1] == '/' || raw[1] == '\\')) || strings.ContainsAny(raw, "\\?#") {
 		return ""
 	}
 	for _, r := range raw {
@@ -118,8 +118,12 @@ func (s *Service) defaultReturnTo() string {
 	return s.returnToOrDefault("")
 }
 
-func (s *Service) StartDADG(ctx context.Context, returnTo string) (string, error) {
-	return s.startDADGAuth(ctx, "login", 0, s.returnToOrDefault(returnTo))
+func (s *Service) StartDADG(ctx context.Context, returnTo, launchQuery string, forceLogin bool) (string, error) {
+	target := s.returnToOrDefault(returnTo)
+	if launchQuery != "" {
+		target += "?" + launchQuery
+	}
+	return s.startDADGAuth(ctx, "login", 0, target, forceLogin)
 }
 
 // StartDADGLink starts a dual-proof link flow for the authenticated account.
@@ -128,10 +132,10 @@ func (s *Service) StartDADGLink(ctx context.Context, returnTo string) (string, e
 	if userID <= 0 {
 		return "", ErrDADGInvalidLogin
 	}
-	return s.startDADGAuth(ctx, "link", int64(userID), s.returnToOrDefault(returnTo))
+	return s.startDADGAuth(ctx, "link", int64(userID), s.returnToOrDefault(returnTo), false)
 }
 
-func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID int64, returnTo string) (string, error) {
+func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID int64, returnTo string, forceLogin bool) (string, error) {
 	ctx, cancel := context.WithTimeout(oidc.ClientContext(ctx, s.dadgHTTPClient()), 12*time.Second)
 	defer cancel()
 	client, _, err := s.dadgClient(ctx)
@@ -165,6 +169,9 @@ func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID i
 	}
 	if s.config.DADGRequirePasskey {
 		opts = append(opts, oauth2.SetAuthURLParam("acr_values", dadgACRPasskey))
+	}
+	if forceLogin {
+		opts = append(opts, oauth2.SetAuthURLParam("prompt", "login"))
 	}
 	return client.AuthCodeURL(state, opts...), nil
 }
@@ -215,7 +222,12 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 	if err != nil {
 		return invalid, err
 	}
-	result := DADGResult{ReturnTo: s.returnToOrDefault(returnTo), Linked: linkUserID > 0}
+	returnPath, returnQuery, hasQuery := strings.Cut(returnTo, "?")
+	safeReturnTo := s.returnToOrDefault(returnPath)
+	if hasQuery && returnQuery != "" && !strings.ContainsAny(returnQuery, "#\\\r\n") {
+		safeReturnTo += "?" + returnQuery
+	}
+	result := DADGResult{ReturnTo: safeReturnTo, Linked: linkUserID > 0}
 	if (intent == "link" && linkUserID <= 0) || (intent == "login" && linkUserID != 0) ||
 		(intent != "link" && intent != "login") {
 		return result, ErrDADGInvalidLogin

@@ -47,7 +47,10 @@ export function AuthScreen({
   }
 
   function handleDadgLogin() {
-    window.location.href = `/api/v1/auth/dadg/login?return_to=${encodeURIComponent(window.location.pathname)}`;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("auth");
+    params.set("return_to", window.location.pathname);
+    window.location.href = `/api/v1/auth/dadg/login?${params.toString()}`;
   }
 
   const canUseMiniApp = isMiniApp && authModes.telegramMiniApp && hasMiniAppInitData;

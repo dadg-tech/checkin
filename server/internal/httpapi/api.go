@@ -759,13 +759,8 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
-	location, err := a.auth.StartTelegram(r.Context(), r.URL.Query().Get("return_to"))
-	if err != nil {
-		a.authError(w, r, err)
-		return
-	}
-	launch, values := make(url.Values), r.URL.Query()
+func sanitizeLaunchQuery(values url.Values) url.Values {
+	launch := make(url.Values)
 	if values.Get("transfer") == "1" {
 		launch.Set("transfer", "1")
 	}
@@ -777,6 +772,17 @@ func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
 	if ref := values.Get("notification"); retentionRef.MatchString(ref) {
 		launch.Set("notification", ref)
 	}
+	return launch
+}
+
+func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
+	location, err := a.auth.StartTelegram(r.Context(), r.URL.Query().Get("return_to"))
+	if err != nil {
+		a.authError(w, r, err)
+		return
+	}
+	values := r.URL.Query()
+	launch := sanitizeLaunchQuery(values)
 	if !launch.Has("transfer") && len(values["admin"]) == 1 {
 		switch section := values.Get("admin"); section {
 		case "users", "invites", "analytics", "ops":
@@ -833,7 +839,9 @@ func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) dadgLogin(w http.ResponseWriter, r *http.Request) {
-	location, err := a.auth.StartDADG(r.Context(), r.URL.Query().Get("return_to"))
+	values := r.URL.Query()
+	launch := sanitizeLaunchQuery(values)
+	location, err := a.auth.StartDADG(r.Context(), values.Get("return_to"), launch.Encode(), values.Get("reauth") == "1")
 	if err != nil {
 		a.authError(w, r, err)
 		return
@@ -892,7 +900,14 @@ func dadgAuthRedirect(returnTo, result string) string {
 	if result == "" {
 		return returnTo
 	}
-	return returnTo + "?auth=" + result
+	u, err := url.Parse(returnTo)
+	if err != nil {
+		return returnTo + "?auth=" + result
+	}
+	q := u.Query()
+	q.Set("auth", result)
+	u.RawQuery = q.Encode()
+	return u.String()
 }
 
 func (a *API) dadgCallback(w http.ResponseWriter, r *http.Request) {
