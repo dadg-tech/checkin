@@ -2,6 +2,14 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## 0.7.0
+
+- Restructure navigation into four primary sections (**Home**, **Car**, **Service**, **Expenses**) plus the global `+` action. Move interactive Overview/Map/X-Ray, vehicle health index, history, tires, parts and in-stock supplies, retrofits, BMW guide, and unified passport & sale into **Car**.
+- De-clutter **Home** with a compact car hero (tap to open **Car**), single-line monthly spend summary, attention-only status strip, active-only parking and trip banners, three recent transactions, and an edit-icon toggle for quick actions.
+- Simplify quick expense entry with compact **Fuel** and **Car wash** presets and collapsible extra details, and redesign first-launch onboarding as a single focused next-step card above the fold.
+- Rebuild **Service** into **Plan**, **Issues**, and **History** subsections; reposition save notifications so they never overlap the Transactions / Analytics toggle; rename the journal service-work filter to **Work orders**.
+- Add dual-DB SQLite and PostgreSQL 17 support (`DATABASE_URL` and `checkin migrate-db`), DADG ID OIDC+PKCE sign-in, and DADG Loose Ink visual identity updates.
+
 ## 0.6.0
 
 - Move supported [LubeLogger and Fuelio records](docs/vehicle-migration.md) through a duplicate review. Transfer a single car’s eligible expenses between Check-in installations with the [owner journal](docs/journal-transfer.md). The journal file is unencrypted.

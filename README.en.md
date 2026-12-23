@@ -35,7 +35,7 @@ Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker co
 
 ## Prebuilt image
 
-The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.6.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.6.0`. Run `docker compose up --wait` and configure a personal key or Telegram.
+The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.7.0 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.7.0`. Run `docker compose up --wait` and configure a personal key or Telegram.
 
 ## Run from source
 
