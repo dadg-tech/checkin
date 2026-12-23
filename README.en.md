@@ -14,7 +14,7 @@ Check-in is a self-hosted vehicle logbook for the web and Telegram. Track what e
 
 [Desktop garage](web/e2e/visual/interface.spec.ts/1280-dark-garage.png) · [Expenses](web/e2e/visual/interface.spec.ts/430-dark-expenses.png) · [Maintenance](web/e2e/visual/interface.spec.ts/430-light-maintenance.png)
 
-[Try the sample garage](https://dadg-tech.github.io/checkin/) · [Roadmap](ROADMAP.md) · [API guide](docs/api.md) · [Translate](docs/translations.md) · [Discussions](https://github.com/dadg-tech/checkin/discussions)
+[Website](https://drivein.dadg.ru/) · [Live demo](https://drivein.dadg.ru/demo) · [Roadmap](ROADMAP.md) · [API guide](docs/api.md) · [Translate](docs/translations.md) · [Discussions](https://github.com/dadg-tech/checkin/discussions)
 
 ## Install Check-in
 

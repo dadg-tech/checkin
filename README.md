@@ -19,7 +19,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 [Гараж](web/e2e/visual/interface.spec.ts/1280-dark-garage.png) · [Расходы](web/e2e/visual/interface.spec.ts/430-dark-expenses.png) · [Обслуживание](web/e2e/visual/interface.spec.ts/430-light-maintenance.png)
 
-[Попробовать в браузере](https://dadg-tech.github.io/checkin/) · [Планы](ROADMAP.md) · [Обсуждения](https://github.com/dadg-tech/checkin/discussions)
+[Сайт](https://drivein.dadg.ru/) · [Живой пример](https://drivein.dadg.ru/demo) · [Планы](ROADMAP.md) · [Обсуждения](https://github.com/dadg-tech/checkin/discussions)
 
 ## Установка
 
