@@ -37,9 +37,51 @@ func (s *Store) HasDADGIdentity(ctx context.Context, userID domain.UserID, issue
 	return true, nil
 }
 
+// CheckDADGLinkAllowed reports whether linking (issuer, subject) to userID
+// would conflict with an existing link, without mutating any state.
+func (s *Store) CheckDADGLinkAllowed(ctx context.Context, userID domain.UserID, issuer, subject string) error {
+	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
+		return errInvalidDADGIdentity
+	}
+	var existingUserID domain.UserID
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT user_id FROM dadg_identities WHERE issuer = ? AND subject = ?`,
+		issuer, subject).Scan(&existingUserID)
+	switch {
+	case err == nil:
+		if existingUserID != userID {
+			return ErrDADGIdentityTaken
+		}
+		return nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
+	}
+	var existingSubject string
+	err = s.DB.QueryRowContext(ctx, `
+		SELECT subject FROM dadg_identities WHERE user_id = ? AND issuer = ?`,
+		userID, issuer).Scan(&existingSubject)
+	switch {
+	case err == nil:
+		if existingSubject != subject {
+			return ErrDADGAlreadyLinked
+		}
+		return nil
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
+	}
+	return nil
+}
+
 // LinkDADGIdentity links a DADG identity to an existing account. Relinking the
 // same (issuer, subject) to the same account is idempotent.
 func (s *Store) LinkDADGIdentity(ctx context.Context, userID domain.UserID, issuer, subject string) error {
+	return s.LinkDADGIdentityWithLink(ctx, userID, issuer, subject, "", 0)
+}
+
+// LinkDADGIdentityWithLink links a DADG identity and records the DADG ID
+// app_links metadata returned by the hub. Relinking the same (issuer, subject)
+// to the same account is idempotent.
+func (s *Store) LinkDADGIdentityWithLink(ctx context.Context, userID domain.UserID, issuer, subject, linkID string, linkGeneration int64) error {
 	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
 		return errInvalidDADGIdentity
 	}
@@ -51,9 +93,9 @@ func (s *Store) LinkDADGIdentity(ctx context.Context, userID domain.UserID, issu
 
 	now := domain.Timestamp()
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO dadg_identities (issuer, subject, user_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT DO NOTHING`, issuer, subject, userID, now, now)
+		INSERT INTO dadg_identities (issuer, subject, user_id, link_id, link_generation, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT DO NOTHING`, issuer, subject, userID, linkID, linkGeneration, now, now)
 	if err != nil {
 		return err
 	}
@@ -74,7 +116,15 @@ func (s *Store) LinkDADGIdentity(ctx context.Context, userID domain.UserID, issu
 		if existingUserID != userID {
 			return ErrDADGIdentityTaken
 		}
-		if _, err := tx.ExecContext(ctx, `
+		if linkID != "" && linkGeneration > 0 {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE dadg_identities SET link_id = ?, link_generation = ?, updated_at = ?
+				WHERE issuer = ? AND subject = ?
+				  AND (link_id != ? OR link_generation <= ?)`,
+				linkID, linkGeneration, now, issuer, subject, linkID, linkGeneration); err != nil {
+				return err
+			}
+		} else if _, err := tx.ExecContext(ctx, `
 			UPDATE dadg_identities SET updated_at = ? WHERE issuer = ? AND subject = ?`,
 			now, issuer, subject); err != nil {
 			return err
@@ -95,6 +145,38 @@ func (s *Store) LinkDADGIdentity(ctx context.Context, userID domain.UserID, issu
 		return err
 	}
 	return ErrDADGIdentityTaken
+}
+
+// UpdateDADGLinkMetadata opportunistically stores app_links metadata from a
+// DADG ID token without changing the linked identity.
+func (s *Store) UpdateDADGLinkMetadata(ctx context.Context, issuer, subject, linkID string, linkGeneration int64) error {
+	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
+		return errInvalidDADGIdentity
+	}
+	if linkID == "" || linkGeneration <= 0 {
+		return nil
+	}
+	_, err := s.DB.ExecContext(ctx, `
+		UPDATE dadg_identities
+		SET link_id = ?, link_generation = ?, updated_at = ?
+		WHERE issuer = ? AND subject = ?
+		  AND (link_id != ? OR link_generation <= ?)`,
+		linkID, linkGeneration, domain.Timestamp(), issuer, subject, linkID, linkGeneration)
+	return err
+}
+
+// DADGIdentityLink returns the stored app_links link_id and generation for an
+// identity, or empty values when not recorded.
+func (s *Store) DADGIdentityLink(ctx context.Context, issuer, subject string) (string, int64, error) {
+	var linkID string
+	var linkGeneration int64
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT link_id, link_generation FROM dadg_identities WHERE issuer = ? AND subject = ?`,
+		issuer, subject).Scan(&linkID, &linkGeneration)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, ErrNotFound
+	}
+	return linkID, linkGeneration, err
 }
 
 // FindDADGUser returns an existing account keyed strictly on exact (issuer, subject).

@@ -1,16 +1,18 @@
 import { t } from '../../lib/i18n.ts';
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { BmwClubConsent, BmwClubMean, BmwClubMileageConsent, BmwClubReport, CarResponse } from "@shared/types";
+import type { BmwClubConsent, BmwClubMean, BmwClubMileageConsent, BmwClubReport, CarResponse, SessionResponse } from "@shared/types";
 import { getErrorMessage } from "../../lib/api.ts";
 import { suggestBMW, variantId, variants } from "../../lib/bmw-guide.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { formatMonthRu } from "../../lib/date.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
+import { useModuleFeatures } from "../../lib/module-features.ts";
 import { formatConsumption, formatKopecks, formatOdometerKm, formatWrappableKopecks } from "../../lib/money.ts";
 import { operations } from "../../lib/operations.ts";
-import { useBmwClubQuery } from "../../lib/queries.ts";
+import { queryKeys, useBmwClubQuery } from "../../lib/queries.ts";
 import { ClubForecast, type ForecastProps } from "./ClubForecast.tsx";
+import { ClubServices } from "../ClubServices.tsx";
 import { zoneNames } from "../../lib/service-map.ts";
 import { ClubPriceRange } from "./ClubPriceRange.tsx";
 
@@ -250,7 +252,17 @@ function ClubPanel({ car, vin }: ClubProps) {
 }
 
 export function Club({ car, vin }: ClubProps) {
-  const { editor } = useGarageAccess();
-  if (editor) return <p>{t("Club.theGarageOwnerManagesBMWClubParticipation")}</p>;
-  return <ClubPanel key={car.id} car={car} vin={vin} />;
+  const { editor, userId } = useGarageAccess();
+  const { club } = useModuleFeatures();
+  const client = useQueryClient();
+  const accessStatus = client.getQueryData<SessionResponse>(queryKeys.session)?.access?.status;
+  const showServices = club && userId > 0 && accessStatus === "club_member";
+  return (
+    <div className="own-stack">
+      {editor
+        ? <p>{t("Club.theGarageOwnerManagesBMWClubParticipation")}</p>
+        : <ClubPanel key={car.id} car={car} vin={vin} />}
+      {showServices && <ClubServices userId={userId} isOnline={typeof navigator === "undefined" ? true : navigator.onLine} />}
+    </div>
+  );
 }

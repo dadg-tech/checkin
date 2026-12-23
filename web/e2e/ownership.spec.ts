@@ -52,7 +52,7 @@ test("прогноз и помощник показывают один план,
   await dialog.getByRole("button", { name: "Открыть смету" }).click();
   await expect(dialog.getByLabel("Строки сметы")).toHaveValue(draft);
   await page.keyboard.press("Escape");
-  await page.getByRole("tab", { name: "Главная", exact: true }).click();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await page.getByRole("button", { name: "Чек / Наряд", exact: true }).click();
   await page.getByRole("button", { name: "Проверить смету СТО" }).click();
   await expect(dialog.getByLabel("Строки сметы")).toHaveValue("");

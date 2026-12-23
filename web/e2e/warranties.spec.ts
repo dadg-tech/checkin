@@ -62,7 +62,7 @@ test("гарантия в расходе не дублируется при по
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  await expect(page.getByRole("tab", { name: "Главная" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
   const { car, path } = await getActiveCar(page.request);
   const created = await page.request.post(`${path}/expenses`, {
     data: { category: "service", amountKopecks: 500000, date: "2025-10-31", comment: "АКБ" },

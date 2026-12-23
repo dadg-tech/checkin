@@ -67,7 +67,7 @@ for (const size of [null, { width: 375, height: 812 }, { width: 430, height: 932
         }
       }
       const tab = (name: string) => page.getByRole("tab", { name, exact: true });
-      await tab("Главная").click();
+      await expect(page.getByRole("tab")).toHaveText(["Авто", /^Сервис/, "Расходы"]);
       await expect(page.getByRole("button", { name: "Заправка" })).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/11\s030,50/);
       await capture("garage");
@@ -100,7 +100,7 @@ test("крупный текст, длинная заметка и сумма н�
   await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/100\s004\s330,49/);
   await page.getByRole("link", { name: "К содержимому" }).press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  for (const name of ["Главная", "Авто", "Сервис", "Расходы"]) {
+  for (const name of ["Авто", "Сервис", "Расходы"]) {
     await page.getByRole("tab", { name, exact: true }).click();
     await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
     if (name === "Расходы") {

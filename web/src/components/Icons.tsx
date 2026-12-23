@@ -264,10 +264,6 @@ export function CarIcon({ size = 22 }: IconProps) {
   return <Icon name="car" size={size} />;
 }
 
-export function OverviewIcon({ size = 18 }: IconProps) {
-  return <Icon name="car" size={size} />;
-}
-
 export function WrenchIcon({ size = 18 }: IconProps) {
   return <Icon name="service" size={size} />;
 }

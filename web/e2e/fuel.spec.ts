@@ -24,7 +24,7 @@ test("расход учитывает дозаправку, а цена литр
     ids.push((await response.json() as Expense).id);
   }
   await page.reload();
-  await page.getByRole("tab", { name: "Главная", exact: true }).click();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await page.getByRole("button", { name: "Добавить расход", exact: true }).first().click();
   const dialog = page.getByRole("dialog", { name: "Новый расход" });
   await dialog.getByRole("button", { name: "Литры, пробег и заметка" }).click();

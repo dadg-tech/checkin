@@ -75,7 +75,7 @@ interface CarHeroCardProps {
   onSetup?: () => void;
   service?: Omit<ServiceMapProps, "car" | "garage">;
   studioPending: boolean;
-  /** Home embeds only the compact hero; detailed modes and the hub live on the Car tab. */
+  /** Legacy compact home mode; the unified Car tab uses the full interactive hero. */
   homeMode?: boolean;
   onOpenCarTab?: () => void;
   children?: ReactNode;

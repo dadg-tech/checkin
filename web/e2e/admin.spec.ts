@@ -42,7 +42,7 @@ async function openAdmin(page: Page) {
   const panel = page.getByRole("region", { name: "Управление бетой" });
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("tab", { name: "Главная" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Авто" })).toHaveCount(0);
   return panel;
 }
 
@@ -55,7 +55,7 @@ async function openAdminFromProfile(page: Page) {
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("dialog", { name: "Профиль" })).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: "Главная" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Авто" })).toHaveCount(0);
   return panel;
 }
 

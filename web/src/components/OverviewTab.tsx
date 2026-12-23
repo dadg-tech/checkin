@@ -1,10 +1,17 @@
 import { t } from "../lib/i18n.ts";
-import { Fragment, useId, useState, type ComponentProps, type ReactNode } from "react";
+import {
+  Fragment, lazy, Suspense, useEffect, useId, useRef, useState,
+  type ComponentProps, type ReactNode,
+} from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
 import type {
   CarIssue,
   CarResponse,
   Expense,
   ExpenseTemplate,
+  IssueListResponse,
+  MaintenanceItem,
+  MaintenanceKind,
   MaintenanceOverviewResponse,
   MonthlySummaryResponse,
   ParkingSession,
@@ -17,13 +24,18 @@ import { getErrorMessage } from "../lib/api.ts";
 import { formatMaintenanceRemaining } from "../lib/maintenance-format.ts";
 import { formatParkingCountdown, formatParkingElapsed } from "../lib/parking-sms.ts";
 import { useParkingClock } from "../lib/use-parking-clock.ts";
+import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { CarHeroCard } from "./CarHeroCard.tsx";
 import { ExpenseRow } from "./ExpenseRow.tsx";
+import { HealthIndex } from "./HealthIndex.tsx";
 import { CategoryIcon, ChevronRightIcon, Icon, PlusIcon, SlidersIcon } from "./Icons.tsx";
-import type { OwnershipAction } from "./ownership/OwnershipEntry.tsx";
+import { OwnershipEntry, type OwnershipAction } from "./ownership/OwnershipEntry.tsx";
 import { ActivationChecklist } from "./ProgressiveOnboarding.tsx";
 import { QuickTemplateChips } from "./QuickTemplateChips.tsx";
+import { SupplyList } from "./SupplyList.tsx";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
+
+const TireSets = lazy(() => import("./TireSets.tsx").then((m) => ({ default: m.TireSets })));
 
 const quickControls = {
   fuel: t("OverviewTab.fillUp"),
@@ -139,6 +151,39 @@ function HomeAttentionStrip({ maintenance, issues, onOpenService, onOpenIssues }
   );
 }
 
+function DeferredSection({ headingId, title, height, children }: {
+  headingId: string;
+  title: string;
+  height: number;
+  children: ReactNode;
+}) {
+  const anchor = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(() => typeof IntersectionObserver === "undefined");
+
+  useEffect(() => {
+    const element = anchor.current;
+    if (ready || !element) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setReady(true);
+    }, { root: element.closest(".app-scroll"), rootMargin: "160px 0px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ready]);
+
+  // Keep the deep-link scroll target mounted before the lazy chunk loads.
+  const placeholder = (
+    <section className="section-block deferred-section" aria-labelledby={headingId} aria-busy="true" style={{ minHeight: height }}>
+      <h2 className="section-title" id={headingId}>{title}</h2>
+      <div className="deferred-content" aria-hidden="true"><span /><span /><span /></div>
+    </section>
+  );
+  return (
+    <div ref={anchor} data-section={headingId} tabIndex={ready ? undefined : 0} onFocus={() => setReady(true)}>
+      {ready ? <Suspense fallback={placeholder}>{children}</Suspense> : placeholder}
+    </div>
+  );
+}
+
 interface OverviewTabProps {
   car: CarResponse;
   role: OnboardingRole;
@@ -159,7 +204,6 @@ interface OverviewTabProps {
   isSummaryLoading: boolean;
   onOpenExpenses: () => void;
   onOpenJournal: () => void;
-  onOpenCarTab: () => void;
   onOpenMaintenance: () => void;
   onOpenIssues: () => void;
   onSetup?: () => void;
@@ -168,6 +212,10 @@ interface OverviewTabProps {
   month: string;
   referenceYear: number;
   onOpenCarSheet: ComponentProps<typeof CarHeroCard>["onOpenCarSheet"];
+  onOpenOdometer: () => void;
+  onOpenServiceBook: (opener?: HTMLElement) => void;
+  onOpenCheatSheet?: () => void;
+  onOpenHistory: () => void;
   onQuickRefuel: () => void;
   onAddExpense: () => void;
   onEditExpense: (expense: Expense) => void;
@@ -179,6 +227,16 @@ interface OverviewTabProps {
   onOpenParking: () => void;
   maintenanceOverview?: MaintenanceOverviewResponse;
   openIssues?: CarIssue[];
+  maintenanceQuery: UseQueryResult<MaintenanceOverviewResponse>;
+  issuesQuery: UseQueryResult<IssueListResponse>;
+  service: Omit<ServiceMapProps, "car" | "garage">;
+  onOpenIssue: (issue: CarIssue) => void;
+  onOpenItem: (item: MaintenanceItem) => void;
+  onAddItem: (kind: MaintenanceKind) => void;
+  onAddSupply: () => void;
+  onOpenInspections: () => void;
+  scrollToTires?: boolean;
+  onScrollToTiresDone?: () => void;
   onRetry: () => void;
 }
 
@@ -202,7 +260,6 @@ export function OverviewTab({
   isSummaryLoading,
   onOpenExpenses,
   onOpenJournal,
-  onOpenCarTab,
   onOpenMaintenance,
   onOpenIssues,
   onSetup,
@@ -211,6 +268,10 @@ export function OverviewTab({
   month,
   referenceYear,
   onOpenCarSheet,
+  onOpenOdometer,
+  onOpenServiceBook,
+  onOpenCheatSheet,
+  onOpenHistory,
   onQuickRefuel,
   onAddExpense,
   onEditExpense,
@@ -222,12 +283,31 @@ export function OverviewTab({
   onOpenParking,
   maintenanceOverview,
   openIssues,
+  maintenanceQuery,
+  issuesQuery,
+  service,
+  onOpenIssue,
+  onOpenItem,
+  onAddItem,
+  onAddSupply,
+  onOpenInspections,
+  scrollToTires = false,
+  onScrollToTiresDone,
   onRetry,
 }: OverviewTabProps) {
   const { readOnly } = useGarageAccess();
   const [quickSelection, setQuickSelection] = useState(readQuickControls);
   const [customizingQuick, setCustomizingQuick] = useState(false);
   const quickTrayId = useId();
+  const bmwVisuals = Boolean(isBmw || showBmwVisuals);
+
+  useEffect(() => {
+    if (!scrollToTires) return;
+    const heading = document.getElementById("tires-heading");
+    if (!heading) return;
+    heading.scrollIntoView({ block: "start" });
+    onScrollToTiresDone?.();
+  }, [scrollToTires, onScrollToTiresDone]);
 
   function toggleQuickControl(id: QuickControl) {
     const selected = quickSelection.includes(id);
@@ -309,7 +389,7 @@ export function OverviewTab({
   );
 
   return (
-    <div className="overview-grid overview-home">
+    <div className="overview-grid overview-home car-tab">
       {firstLaunchOnboarding && checklistCard}
       <div className="vehicle-panel">
         <CarHeroCard
@@ -321,12 +401,17 @@ export function OverviewTab({
           issues={openIssues}
           isBmw={isBmw}
           showBmwVisuals={showBmwVisuals}
+          onOpenMaintenanceItem={onOpenItem}
+          onOpenIssue={onOpenIssue}
+          onOpenOdometer={onOpenOdometer}
+          onOpenServiceBook={onOpenServiceBook}
+          onOpenCheatSheet={onOpenCheatSheet}
           onOpenCarSheet={onOpenCarSheet}
           onOpenExpenses={onOpenExpenses}
           onSetup={checklist.visible ? undefined : onSetup}
+          service={service}
           studioPending={studioPending}
-          homeMode
-          onOpenCarTab={onOpenCarTab}
+          homeMode={false}
         >
           {!readOnly && <>
             <div className="quick-actions-row">
@@ -474,15 +559,121 @@ export function OverviewTab({
                 <div className="empty-state-sub">
                   {t("OverviewTab.viewHistoryServiceBookAndMaintenancePlanIn")}
                 </div>
-                <button type="button" className="empty-cta" onClick={onOpenCarTab}>
-                  {t("OverviewTab.openCar")}
-                </button>
               </div>
             )}
           </div>
         </section>
         )}
+
+        <HealthIndex
+          maintenance={maintenanceQuery}
+          issues={issuesQuery}
+          isOffline={isOffline}
+          onOpenIssue={onOpenIssue}
+          onOpenItem={onOpenItem}
+          onAddItem={onAddItem}
+          onOpenOdometer={onOpenOdometer}
+          onOpenInspections={onOpenInspections}
+        />
+        <section className="section-block" aria-labelledby="car-info-heading">
+          <div className="section-head">
+            <h2 className="section-title" id="car-info-heading">{t("CarTab.vehicleSection")}</h2>
+          </div>
+          <div className="ios-group">
+            <button type="button" className="ios-row maintenance-row-main" onClick={onOpenHistory}>
+              <span className="row-glyph"><Icon name="history" size={21} /></span>
+              <span className="maintenance-row-text">
+                <span className="maintenance-row-title">{t("OverviewTab.vehicleHistory")}</span>
+                <span className="maintenance-meta">{t("OverviewTab.mileageServiceAndExpensesByYear")}</span>
+              </span>
+              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            </button>
+            <button
+              type="button"
+              className="ios-row maintenance-row-main"
+              aria-haspopup="dialog"
+              onClick={(event) => onOpenServiceBook(event.currentTarget)}
+            >
+              <span className="row-glyph"><Icon name="document" size={21} /></span>
+              <span className="maintenance-row-text">
+                <span className="maintenance-row-title">{t("OverviewTab.vehicleDetailsAndSale")}</span>
+                <span className="maintenance-meta">{t("OverviewTab.vehicleDetailsAndServiceBook")}</span>
+              </span>
+              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            </button>
+            {bmwVisuals && (
+              <button
+                type="button"
+                className="ios-row maintenance-row-main"
+                aria-haspopup="dialog"
+                onClick={() => service.onGuide()}
+              >
+                <span className="row-glyph"><Icon name="bookmark" size={21} /></span>
+                <span className="maintenance-row-text">
+                  <span className="maintenance-row-title">{t("OverviewTab.bmwGuide")}</span>
+                  <span className="maintenance-meta">{t("OverviewTab.componentsAndCommonIssues")}</span>
+                </span>
+                <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+              </button>
+            )}
+            {!trip && (
+              <button
+                type="button"
+                className="ios-row maintenance-row-main"
+                aria-haspopup="dialog"
+                onClick={onOpenTrips}
+              >
+                <span className="row-glyph"><Icon name="route" size={21} /></span>
+                <span className="maintenance-row-text">
+                  <span className="maintenance-row-title">{t("OverviewTab.tripMode")}</span>
+                  <span className="maintenance-meta">{t("OverviewTab.mileageAndTripExpenses")}</span>
+                </span>
+                <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="ios-row maintenance-row-main"
+              aria-haspopup="dialog"
+              onClick={() => onOwnership({ kind: "ownership", section: "retrofits" })}
+            >
+              <span className="row-glyph"><Icon name="checklist" size={21} /></span>
+              <span className="maintenance-row-text">
+                <span className="maintenance-row-title">{t("OwnershipEntry.retrofitProjects")}</span>
+                <span className="maintenance-meta">{t("CarTab.retrofitsHint")}</span>
+              </span>
+              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            </button>
+          </div>
+        </section>
+
+        <section className="section-block car-details" aria-labelledby="car-details-heading">
+          <div className="section-head">
+            <h2 className="section-title" id="car-details-heading">{t("CarTab.partsAndSupplies")}</h2>
+          </div>
+          <div className="ios-group">
+            <button
+              type="button"
+              className="ios-row maintenance-row-main"
+              aria-haspopup="dialog"
+              onClick={() => onOwnership({ kind: "ownership", section: "parts" })}
+            >
+              <span className="row-glyph"><Icon name="layers" size={21} /></span>
+              <span className="maintenance-row-text">
+                <span className="maintenance-row-title">{t("OwnershipEntry.partsAndPartNumbers")}</span>
+                <span className="maintenance-meta">{t("CarTab.partsCatalogHint")}</span>
+              </span>
+              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+            </button>
+          </div>
+          <SupplyList embedded isOffline={isOffline} onAddSupply={onAddSupply} />
+        </section>
+        <OwnershipEntry bmw={bmwVisuals} showCatalogLinks={false} onOpen={onOwnership} />
       </div>
+
+      <DeferredSection headingId="tires-heading" title={t("OverviewTab.seasonalTires")} height={230}>
+        <TireSets car={car} isOffline={isOffline} />
+      </DeferredSection>
     </div>
   );
 }

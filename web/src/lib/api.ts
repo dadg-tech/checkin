@@ -604,8 +604,8 @@ export const api = {
     });
   },
 
-  startDadgLink(returnTo: string): Promise<{ url: string }> {
-    return jsonRequest<{ url: string }>("/api/v1/auth/dadg/link", "POST", { returnTo });
+  startDadgLink(returnTo?: string, handoff?: boolean): Promise<{ url: string }> {
+    return jsonRequest<{ url: string }>("/api/v1/auth/dadg/link", "POST", { returnTo, handoff });
   },
 
   localLogin(key: string): Promise<SessionResponse> {

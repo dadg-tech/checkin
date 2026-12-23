@@ -124,7 +124,7 @@ test("операции сохраняют поиск, фильтры и пози
     })).toBeOK();
   }
   const expenses = page.getByRole("tab", { name: "Расходы" });
-  const overview = page.getByRole("tab", { name: "Главная" });
+  const overview = page.getByRole("tab", { name: "Авто" });
   const main = page.getByRole("main");
   await expenses.click();
   await page.getByRole("button", { name: "Мойка", exact: true }).click();

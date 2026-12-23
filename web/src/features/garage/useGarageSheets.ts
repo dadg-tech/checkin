@@ -9,7 +9,7 @@ import type { WrappedPhoto } from "../../lib/draw-wrapped.ts";
 import type { WrappedCard } from "../../lib/wrapped.ts";
 import { syncTelegramBackButton } from "../../lib/telegram.ts";
 
-type PrimaryTab = Exclude<TabId, "journal">;
+type PrimaryTab = Exclude<TabId, "journal" | "car">;
 export type ServiceBookOrigin = "car" | "service";
 
 interface GarageSheetOptions {

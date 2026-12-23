@@ -10,7 +10,7 @@ const receiptImage = readFileSync(new URL("../public/icons/icon-192.png", import
 async function signIn(page: Page, telegramId: number) {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
-  await expect(page.getByRole("tab", { name: "Главная" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
 }
 
 function manageTemplates(page: Page) {
@@ -68,7 +68,7 @@ test("выбранная обложка уступает место личном
 test("мобильная навигация и Telegram держат разделы и быстрый ввод внизу экрана", { tag: "@smoke" }, async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  await expect(page.getByRole("tab", { name: "Главная" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
   const tabs = page.getByRole("tablist", { name: "Разделы гаража" });
   const viewport = page.viewportSize()!;
   if (viewport.width < 768) {
@@ -96,7 +96,7 @@ test("мобильная навигация и Telegram держат разде�
   await page.reload();
 
   const expenses = tabs.getByRole("tab", { name: "Расходы" });
-  await expect(tabs.getByRole("tab")).toHaveText(["Главная", "Авто", /^Сервис/, "Расходы"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["Авто", /^Сервис/, "Расходы"]);
   await expenses.click();
   await expect(expenses).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel", { name: "Расходы" })).toBeVisible();
@@ -708,7 +708,7 @@ test("редактирует запись из шаблона и безопас�
   await expect(manageTemplates(page)).toBeFocused();
   await page.getByRole("tab", { name: "Расходы" }).click();
   await expect(page.getByRole("tabpanel").getByRole("button", { name: /АИ-95/ })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Главная" }).click();
+  await page.getByRole("tab", { name: "Авто" }).click();
 
   await manageTemplates(page).click();
   await preset.click();
@@ -763,7 +763,7 @@ test("редактирует запись из шаблона и безопас�
     entryCount: previous.entryCount + 1,
   });
 
-  await page.getByRole("tab", { name: "Главная" }).click();
+  await page.getByRole("tab", { name: "Авто" }).click();
   await manageTemplates(page).click();
   await savedTemplate.getByRole("button", { name: "Изменить" }).click();
   await expect(dialog.getByLabel("Сумма, ₽")).toHaveValue("1800");
@@ -823,15 +823,12 @@ test("догружает вкладки по клавиатуре и удерж�
     json: { botConfigured: true, publicUrlConfigured: true, recentDeliveries: [] },
   }));
   await signIn(page, 743211021);
-  const overview = page.getByRole("tab", { name: "Главная" });
+  const overview = page.getByRole("tab", { name: "Авто" });
   await expect(overview).toBeVisible();
   await expect(manageTemplates(page)).toBeVisible();
 
   await overview.focus();
-  const carTab = page.getByRole("tab", { name: "Авто", exact: true });
   const maintenance = page.getByRole("tab", { name: "Сервис", exact: true });
-  await page.keyboard.press("ArrowRight");
-  await expect(carTab).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(maintenance).toBeFocused();
   await expect(maintenance).toHaveAttribute("aria-selected", "true");
@@ -901,7 +898,7 @@ test("быстрые действия открывают нужную форму
   await shortcuts.getByRole("button", { name: "Заправка" }).click();
   await expect(dialog.getByLabel("Литры", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  const overview = page.getByRole("tab", { name: "Главная" });
+  const overview = page.getByRole("tab", { name: "Авто" });
   const expenses = page.getByRole("tab", { name: "Расходы" });
   const picker = page.getByRole("group", { name: "Выбор месяца" });
   await expenses.click();
@@ -939,7 +936,7 @@ test("гараж загружает шаблоны на обзоре, а жур�
   await page.getByRole("tab", { name: /^Сервис/ }).click();
   await expect.poll(() => reads.has("reminders")).toBe(true);
 
-  await page.getByRole("tab", { name: "Главная", exact: true }).click();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await manageTemplates(page).click();
   await expect(page.getByRole("dialog", { name: "Шаблоны" })).toBeVisible();
 });

@@ -114,7 +114,7 @@ test("цены десяти владельцев попадают в BMW Club и
   await expect(filter).toContainText(/Работа.*1\s200.*Материалы.*2\s000/);
   expect(await dialog.locator(".sheet-body").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
-  await page.getByRole("tab", { name: "Главная", exact: true }).click();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await page.getByRole("button", { name: "Чек / Наряд" }).click();
   await dialog.getByRole("button", { name: "Проверить смету СТО" }).click();
   await dialog.getByLabel("Строки сметы").fill("Замена масла 5000\nЗамена салонного фильтра 4800");

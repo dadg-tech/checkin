@@ -47,7 +47,7 @@ export function useGarageMaintenance({ tab, isJournalTabOpen, isArchived, car }:
   const loadReminders = isMaintenanceTabOpen && !isArchived;
   const bmwByName = features.bmw && !!car && isBmw(car);
   const passport = useCarPassportQuery(
-    !!car && (isMaintenanceTabOpen || tab === "car" || (features.bmw && tab === "overview" && !bmwByName)),
+    !!car && (isMaintenanceTabOpen || tab === "overview" || tab === "car" || (features.bmw && !bmwByName)),
   );
   const bmw = bmwByName || (features.bmw && !!car && isBmw(car, passport.data?.vin));
   const pilotEnabled = features.pilot && manageCar && !isArchived && car?.pilotEnabled === true;

@@ -347,7 +347,7 @@ for (const width of [768, 1024, 1280]) {
     });
     const settled = () => expect(page.locator("html")).not.toHaveAttribute("data-garage-vt", /.+/);
     const baseline = await layout();
-    expect(baseline).toHaveLength(5);
+    expect(baseline).toHaveLength(4);
     const shifts = await page.evaluateHandle(() => {
       const values: number[] = [];
       const observer = new PerformanceObserver(list => {
