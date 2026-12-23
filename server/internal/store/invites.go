@@ -56,8 +56,18 @@ func (s *Store) AdmitTelegramUser(ctx context.Context, telegramID int64, name, c
 		if err != nil {
 			return domain.User{}, err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE beta_invites SET redeemed_by = ?, redeemed_at = ? WHERE code = ?`, id, domain.Timestamp(), linkDigest(code)); err != nil {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE beta_invites
+			SET redeemed_by = ?, redeemed_at = ?
+			WHERE code = ? AND redeemed_by IS NULL AND revoked_at IS NULL AND created_at > ?`,
+			id, domain.Timestamp(), linkDigest(code), cutoff)
+		if err != nil {
 			return domain.User{}, err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return domain.User{}, err
+		} else if n == 0 {
+			return domain.User{}, ErrInviteInvalid
 		}
 	} else if err != nil {
 		return domain.User{}, err
