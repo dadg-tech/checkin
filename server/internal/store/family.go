@@ -7,6 +7,7 @@ import (
 
 	"errors"
 	"net/url"
+	"strings"
 
 	"checkin/server/internal/domain"
 )
@@ -56,15 +57,20 @@ type FamilyStatus struct {
 func (s *Store) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm CarPerm) (domain.CarScope, error) {
 	var ownerID domain.UserID
 	var ownerName string
-	err := s.DB.QueryRowContext(ctx, `
+	const authQuery = `
 		SELECT c.user_id, u.display_name
 		FROM cars c JOIN users u ON u.id = c.user_id
-		WHERE c.id = ?1 AND u.telegram_id IS NOT NULL
+		WHERE c.id = ?1 AND ` + claimedUserSQL + `
 		  AND (c.user_id = ?2 OR EXISTS (
 		      SELECT 1 FROM car_members m
 		      WHERE m.owner_user_id = c.user_id AND m.car_id = c.id
 		        AND m.member_user_id = ?2 AND m.revoked_at IS NULL
-		  ))`, carID, actorID).Scan(&ownerID, &ownerName)
+		  ))`
+	err := s.DB.QueryRowContext(ctx, authQuery, carID, actorID).Scan(&ownerID, &ownerName)
+	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+		legacy := strings.Replace(authQuery, claimedUserSQL, "u.telegram_id IS NOT NULL", 1)
+		err = s.DB.QueryRowContext(ctx, legacy, carID, actorID).Scan(&ownerID, &ownerName)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.CarScope{}, ErrNotFound
 	}
