@@ -91,7 +91,6 @@ func TestReleaseRecovery(t *testing.T) {
 				}
 			}
 			if tc.name == "restore" {
-				current("account-deletion", "init")
 				current("restore", "--deletion-registry", filepath.Join(live, accountdeletion.RegistryName), archive)
 			}
 			current("migrate")
