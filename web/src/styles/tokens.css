@@ -57,7 +57,7 @@
   --glass-specular: inset 0 1px 1px rgba(255, 255, 255, 0.96), inset 0 -0.5px 1px rgba(15, 28, 56, 0.06);
   --glass-ring: 0 0 0 0.5px rgba(15, 28, 56, 0.1);
   --glass-shadow: 0 10px 30px -6px rgba(12, 26, 54, 0.16), 0 2px 8px -2px rgba(12, 26, 54, 0.08);
-  --glass-tint-bg: linear-gradient(160deg, rgba(16, 118, 242, 0.92) 0%, rgba(0, 92, 212, 0.96) 100%);
+  --glass-tint-bg: linear-gradient(160deg, #0058c4 0%, #00449e 100%);
   --glass-tint-specular: inset 0 1px 1px rgba(255, 255, 255, 0.44), inset 0 -1px 1px rgba(0, 28, 78, 0.24);
   --glass-tint-shadow: 0 8px 22px -4px rgba(0, 98, 218, 0.44), 0 2px 6px rgba(0, 82, 190, 0.2);
   --card-specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -93,7 +93,7 @@
   );
   --sheet-safe-bottom: var(--safe-bottom);
 
-  --action: #0062d6;
+  --action: #005bc5;
   --action-hover: #0054ba;
   --card-dark: #10141c;
   --bg: #ffffff;
@@ -111,8 +111,8 @@
   --fill-2: #1626440a;
   --seg-track: #1626440f;
   --seg-active: #ffffff;
-  --label: #10141c;
-  --label-2: #4c5666;
+  --label: #092f43;
+  --label-2: #485e72;
   --label-3: #576170;
   --ink-secondary: var(--label-2);
   --ink-muted: var(--label-3);
@@ -154,7 +154,7 @@
   --glass-specular: inset 0 1px 0.8px rgba(215, 234, 255, 0.24), inset 0 -1px 1px rgba(0, 0, 0, 0.35);
   --glass-ring: 0 0 0 0.5px rgba(0, 0, 0, 0.45);
   --glass-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.68), 0 2px 8px rgba(0, 0, 0, 0.35);
-  --glass-tint-bg: linear-gradient(160deg, rgba(32, 134, 255, 0.9) 0%, rgba(10, 102, 224, 0.95) 100%);
+  --glass-tint-bg: linear-gradient(160deg, #005bc5 0%, #004cae 100%);
   --glass-tint-specular: inset 0 1px 1px rgba(255, 255, 255, 0.4), inset 0 -1px 1px rgba(0, 20, 60, 0.35);
   --glass-tint-shadow: 0 10px 26px -4px rgba(16, 122, 255, 0.48);
   --card-specular: inset 0 1px 0 rgba(255, 255, 255, 0.065);
@@ -174,8 +174,8 @@
   --fill: #ffffff1c;
   --fill-2: #ffffff0e;
   --seg-active: #2a313e;
-  --label: #f6f8fc;
-  --label-2: #aeb6c4;
+  --label: #f3f7fb;
+  --label-2: #b4c5da;
   --label-3: #99a2b2;
   --sep: rgba(215, 234, 255, 0.10);
   --tint: #38bdf8;

@@ -73,7 +73,7 @@ test("владелец выпускает токен, пишет через MCP 
       ".cursor-plugin/plugin.json": "../integrations/checkin/grok-bot/.cursor-plugin/plugin.json",
       "mcp.json": "../integrations/checkin/grok-bot/mcp.json",
       "skills/checkin/SKILL.md": "../integrations/checkin/SKILL.md",
-      "assets/checkin.svg": "public/favicon.svg",
+      "assets/checkin.svg": "../integrations/checkin/grok-bot/assets/checkin.svg",
     };
     expect(Object.keys(files).sort()).toEqual(Object.keys(expected).sort());
     for (const [name, path] of Object.entries(expected)) {
