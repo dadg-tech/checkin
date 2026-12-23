@@ -123,7 +123,7 @@ func (s *Service) StartDADG(ctx context.Context, returnTo, launchQuery string, f
 	if launchQuery != "" {
 		target += "?" + launchQuery
 	}
-	return s.startDADGAuth(ctx, "login", 0, target, forceLogin)
+	return s.startDADGAuth(ctx, "login", 0, target, forceLogin, 0, 0)
 }
 
 // StartDADGLink starts a dual-proof link flow for the authenticated account.
@@ -132,10 +132,11 @@ func (s *Service) StartDADGLink(ctx context.Context, returnTo string) (string, e
 	if userID <= 0 {
 		return "", ErrDADGInvalidLogin
 	}
-	return s.startDADGAuth(ctx, "link", int64(userID), s.returnToOrDefault(returnTo), false)
+	return s.startDADGAuth(ctx, "link", int64(userID), s.returnToOrDefault(returnTo),
+		s.dadgPrivateKeyConfigured(), s.localAuthTime(ctx), s.Sessions.GetInt64(ctx, "auth.epoch"))
 }
 
-func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID int64, returnTo string, forceLogin bool) (string, error) {
+func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID int64, returnTo string, forceLogin bool, localAuthTime, sessionEpoch int64) (string, error) {
 	ctx, cancel := context.WithTimeout(oidc.ClientContext(ctx, s.dadgHTTPClient()), 12*time.Second)
 	defer cancel()
 	client, _, err := s.dadgClient(ctx)
@@ -157,9 +158,9 @@ func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID i
 	}
 	if _, err := s.garage.DB.ExecContext(ctx, `
 		INSERT INTO dadg_oidc_transactions
-			(state, browser_key, nonce, verifier, started_at, expires_at, intent, link_user_id, return_to)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		state, browserKey, nonce, verifier, startedAt, expiresAt, intent, linkUserID, returnTo); err != nil {
+			(state, browser_key, nonce, verifier, started_at, expires_at, intent, link_user_id, return_to, local_auth_time, session_epoch)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		state, browserKey, nonce, verifier, startedAt, expiresAt, intent, linkUserID, returnTo, localAuthTime, sessionEpoch); err != nil {
 		return "", err
 	}
 
@@ -170,6 +171,9 @@ func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID i
 	if s.config.DADGRequirePasskey {
 		opts = append(opts, oauth2.SetAuthURLParam("acr_values", dadgACRPasskey))
 	}
+	if intent == "link_handoff" || (intent == "link" && s.dadgPrivateKeyConfigured()) {
+		forceLogin = true
+	}
 	if forceLogin {
 		opts = append(opts, oauth2.SetAuthURLParam("prompt", "login"))
 	}
@@ -178,8 +182,9 @@ func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID i
 
 // DADGResult describes the outcome of a consumed DADG OIDC transaction.
 type DADGResult struct {
-	ReturnTo string
-	Linked   bool
+	ReturnTo       string
+	Linked         bool
+	LinkConfirmURL string
 }
 
 func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult, error) {
@@ -210,12 +215,12 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 
 	// Atomically consume the browser-bound transaction before any token exchange.
 	var nonce, verifier, intent, returnTo string
-	var startedAt, expiresAt, linkUserID int64
+	var startedAt, expiresAt, linkUserID, localAuthTime, sessionEpoch int64
 	err := s.garage.DB.QueryRowContext(ctx, `
 		DELETE FROM dadg_oidc_transactions
 		WHERE state = ? AND browser_key = ?
-		RETURNING nonce, verifier, started_at, expires_at, intent, link_user_id, return_to`,
-		state, browserKey).Scan(&nonce, &verifier, &startedAt, &expiresAt, &intent, &linkUserID, &returnTo)
+		RETURNING nonce, verifier, started_at, expires_at, intent, link_user_id, return_to, local_auth_time, session_epoch`,
+		state, browserKey).Scan(&nonce, &verifier, &startedAt, &expiresAt, &intent, &linkUserID, &returnTo, &localAuthTime, &sessionEpoch)
 	if errors.Is(err, sql.ErrNoRows) {
 		return invalid, ErrDADGInvalidLogin
 	}
@@ -228,8 +233,9 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 		safeReturnTo += "?" + returnQuery
 	}
 	result := DADGResult{ReturnTo: safeReturnTo, Linked: linkUserID > 0}
-	if (intent == "link" && linkUserID <= 0) || (intent == "login" && linkUserID != 0) ||
-		(intent != "link" && intent != "login") {
+	if (intent == "link" && linkUserID <= 0) || (intent == "link_handoff" && linkUserID <= 0) ||
+		(intent == "login" && linkUserID != 0) ||
+		(intent != "link" && intent != "link_handoff" && intent != "login") {
 		return result, ErrDADGInvalidLogin
 	}
 	now := time.Now().Unix()
@@ -268,12 +274,14 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 	}
 
 	var claims struct {
-		Subject  string          `json:"sub"`
-		ACR      string          `json:"acr"`
-		AZP      json.RawMessage `json:"azp"`
-		IAT      int64           `json:"iat"`
-		EXP      int64           `json:"exp"`
-		AuthTime int64           `json:"auth_time"`
+		Subject        string          `json:"sub"`
+		ACR            string          `json:"acr"`
+		AZP            json.RawMessage `json:"azp"`
+		IAT            int64           `json:"iat"`
+		EXP            int64           `json:"exp"`
+		AuthTime       int64           `json:"auth_time"`
+		LinkID         string          `json:"link_id"`
+		LinkGeneration int64           `json:"link_generation"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
 		return result, ErrDADGInvalidLogin
@@ -296,16 +304,84 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 		return result, ErrDADGInvalidLogin
 	}
 
-	if linkUserID > 0 {
-		// Dual proof: the browser session that started the link must still be
-		// authenticated as the same Check-in account.
-		if s.UserID(ctx) != domain.UserID(linkUserID) {
+	if intent == "link" || intent == "link_handoff" {
+		// For the normal link flow the browser session that started the link
+		// must still be authenticated as the same Check-in account. The
+		// Mini App handoff flow intentionally carried the account through the
+		// single-use token instead (the external browser has no session yet).
+		if intent == "link" && s.UserID(ctx) != domain.UserID(linkUserID) {
 			return result, ErrDADGInvalidLogin
 		}
-		if err := s.garage.LinkDADGIdentity(ctx, domain.UserID(linkUserID), issuer, claims.Subject); err != nil {
+		if intent == "link_handoff" {
+			epoch, _, err := s.sessionAccount(ctx, domain.UserID(linkUserID))
+			if errors.Is(err, sql.ErrNoRows) {
+				return result, ErrDADGInvalidLogin
+			}
+			if err != nil {
+				return result, err
+			}
+			if epoch != sessionEpoch {
+				return result, ErrDADGInvalidLogin
+			}
+		}
+		userID := domain.UserID(linkUserID)
+		if !s.dadgPrivateKeyConfigured() {
+			if err := s.garage.LinkDADGIdentity(ctx, userID, issuer, claims.Subject); err != nil {
+				return result, err
+			}
+			if intent == "link_handoff" {
+				if err := s.setUser(ctx, userID, ""); err != nil {
+					return result, err
+				}
+			}
+			return result, nil
+		}
+		if localAuthTime <= 0 || localAuthTime > now || localAuthTime <= now-300 {
+			return result, ErrDADGInvalidLogin
+		}
+		if err := s.garage.CheckDADGLinkAllowed(ctx, userID, issuer, claims.Subject); err != nil {
 			return result, err
 		}
-		return result, nil
+		now = time.Now().Unix()
+		linkState, err := randomDADGIdentifier()
+		if err != nil {
+			return result, err
+		}
+		jti, err := randomDADGIdentifier()
+		if err != nil {
+			return result, err
+		}
+		fromHandoff := 0
+		if intent == "link_handoff" {
+			fromHandoff = 1
+		}
+		if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM dadg_link_confirmations WHERE expires_at <= ?", now); err != nil {
+			return result, err
+		}
+		if _, err := s.garage.DB.ExecContext(ctx, `
+			INSERT INTO dadg_link_confirmations
+				(state, browser_key, user_id, issuer, subject, return_to, from_handoff, expires_at, session_epoch)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			linkState, browserKey, linkUserID, issuer, claims.Subject, safeReturnTo, fromHandoff,
+			now+int64(dadgLinkConfirmTTL/time.Second), sessionEpoch); err != nil {
+			return result, err
+		}
+		proof, err := s.signDADGJWT("dadg-link-confirm+jwt", map[string]any{
+			"iss":             strings.TrimSpace(s.config.DADGClientID),
+			"sub":             strings.TrimSpace(s.config.DADGClientID),
+			"aud":             []string{issuer + "/api/v1/apps/link-confirm"},
+			"jti":             jti,
+			"iat":             now,
+			"exp":             now + 120,
+			"dadg_sub":        claims.Subject,
+			"local_auth_time": localAuthTime,
+			"link_callback":   strings.TrimSpace(s.config.DADGRedirectURL),
+			"link_state":      linkState,
+		})
+		if err != nil {
+			return result, err
+		}
+		return DADGResult{ReturnTo: safeReturnTo, LinkConfirmURL: issuer + "/oauth2/link#proof=" + proof}, nil
 	}
 
 	var user domain.User
@@ -325,6 +401,11 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 	}
 	if err != nil {
 		return result, err
+	}
+	if claims.LinkID != "" && claims.LinkGeneration > 0 {
+		if err := s.garage.UpdateDADGLinkMetadata(ctx, issuer, claims.Subject, claims.LinkID, claims.LinkGeneration); err != nil {
+			return result, err
+		}
 	}
 	if err := s.setUser(ctx, user.ID, ""); err != nil {
 		return result, err

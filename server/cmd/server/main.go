@@ -623,6 +623,18 @@ func authConfig(getenv func(string) string) (auth.Config, error) {
 		DADGRequirePasskey: getenv("DADG_ID_REQUIRE_PASSKEY") == "1" || strings.EqualFold(getenv("DADG_ID_REQUIRE_PASSKEY"), "true"),
 		AppEntryPath:       cmp.Or(getenv("APP_ENTRY_PATH"), "/"),
 	}
+	if keyFile := strings.TrimSpace(getenv("DADG_ID_PRIVATE_KEY_FILE")); keyFile != "" {
+		data, readErr := os.ReadFile(keyFile)
+		if readErr != nil {
+			return auth.Config{}, errors.New("DADG_ID_PRIVATE_KEY_FILE could not be read")
+		}
+		config.DADGPrivateKey = strings.TrimSpace(string(data))
+	} else {
+		config.DADGPrivateKey = strings.TrimSpace(getenv("DADG_ID_PRIVATE_KEY"))
+	}
+	if err := auth.ValidateDADGPrivateKey(config.DADGPrivateKey); err != nil {
+		return auth.Config{}, err
+	}
 	var err error
 	config.CookieSecure, err = strconv.ParseBool(cmp.Or(getenv("COOKIE_SECURE"), "1"))
 	if err != nil {

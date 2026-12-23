@@ -220,6 +220,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/auth/telegram/miniapp", route{"POST", a.telegramMiniApp})
 	register(mux, prefix+"/auth/dadg/login", route{"GET", a.dadgLogin})
 	register(mux, prefix+"/auth/dadg/link", route{"POST", a.dadgLink})
+	register(mux, prefix+"/auth/dadg/link-handoff", route{"GET", a.dadgLinkHandoff})
 	register(mux, prefix+"/auth/dadg/callback", route{"GET", a.dadgCallback})
 	register(mux, prefix+"/auth/local-login", route{"POST", a.localLogin})
 	register(mux, prefix+"/auth/dev-login", route{"POST", a.devLogin})
@@ -854,15 +855,8 @@ func (a *API) dadgLink(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите, чтобы привязать DADG ID.", "")
 		return
 	}
-	if !a.auth.Fresh(r.Context()) {
-		if a.auth.LocalEnabled() {
-			sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново с помощью ключа.", "")
-			return
-		}
-		sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново через Telegram. В мини-приложении закройте окно и откройте его из меню бота.", "")
-		return
-	}
 	returnTo := r.URL.Query().Get("return_to")
+	var handoff bool
 	if r.Body != nil {
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
 		if err != nil {
@@ -877,6 +871,7 @@ func (a *API) dadgLink(w http.ResponseWriter, r *http.Request) {
 		if len(bytes.TrimSpace(raw)) > 0 {
 			var input struct {
 				ReturnTo string `json:"returnTo"`
+				Handoff  bool   `json:"handoff"`
 			}
 			if !decodeJSONReader(w, bytes.NewReader(raw), &input) {
 				return
@@ -884,9 +879,31 @@ func (a *API) dadgLink(w http.ResponseWriter, r *http.Request) {
 			if strings.TrimSpace(input.ReturnTo) != "" {
 				returnTo = input.ReturnTo
 			}
+			handoff = input.Handoff
 		}
 	}
-	location, err := a.auth.StartDADGLink(r.Context(), returnTo)
+	if !a.auth.FreshForDADGLink(r.Context(), handoff) {
+		if a.auth.LocalEnabled() {
+			sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново с помощью ключа.", "")
+			return
+		}
+		sendError(w, http.StatusForbidden, "reauth_required", "Войдите заново через Telegram. В мини-приложении закройте окно и откройте его из меню бота.", "")
+		return
+	}
+	var (
+		location string
+		err      error
+	)
+	if handoff {
+		origin := a.auth.DADGOrigin()
+		if origin == "" {
+			a.authError(w, r, auth.ErrDADGUnavailable)
+			return
+		}
+		location, err = a.auth.StartDADGLinkHandoff(r.Context(), returnTo, origin)
+	} else {
+		location, err = a.auth.StartDADGLink(r.Context(), returnTo)
+	}
 	if err != nil {
 		a.authError(w, r, err)
 		return
@@ -894,6 +911,26 @@ func (a *API) dadgLink(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, struct {
 		URL string `json:"url"`
 	}{URL: location})
+}
+
+func (a *API) dadgLinkHandoff(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	location, err := a.auth.FinishDADGLinkHandoff(r.Context(), r.URL.Query().Get("token"))
+	if err != nil {
+		if errors.Is(err, auth.ErrDADGInvalidLogin) {
+			http.Redirect(w, r, dadgAuthRedirect(a.auth.DefaultReturnTo(), "invalid_login"), http.StatusFound)
+			return
+		}
+		a.authError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, location, http.StatusFound)
 }
 
 func dadgAuthRedirect(returnTo, result string) string {
@@ -911,7 +948,19 @@ func dadgAuthRedirect(returnTo, result string) string {
 }
 
 func (a *API) dadgCallback(w http.ResponseWriter, r *http.Request) {
-	result, err := a.auth.FinishDADG(r.Context(), r.URL.Query())
+	var result auth.DADGResult
+	var err error
+	if r.URL.Query().Has("link_proof") {
+		result, err = a.auth.FinishDADGLinkConfirm(r.Context(), r.URL.Query())
+	} else {
+		result, err = a.auth.FinishDADG(r.Context(), r.URL.Query())
+		if err == nil && result.LinkConfirmURL != "" {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			http.Redirect(w, r, result.LinkConfirmURL, http.StatusFound)
+			return
+		}
+	}
 	returnTo := result.ReturnTo
 	if returnTo == "" {
 		returnTo = "/"

@@ -53,12 +53,25 @@ func (s *Service) CheckSession(ctx context.Context) error {
 	return s.refreshDeadline(ctx, time.Now(), admin)
 }
 
-func (s *Service) Fresh(ctx context.Context) bool {
+func (s *Service) FreshWithin(ctx context.Context, window time.Duration) bool {
 	freshAt := s.Sessions.GetInt64(ctx, "auth.freshAt")
 	if freshAt == 0 {
 		freshAt = s.Sessions.GetInt64(ctx, "auth.at")
 	}
-	return freshAt > 0 && time.Since(time.Unix(freshAt, 0)) < 15*time.Minute
+	return freshAt > 0 && time.Since(time.Unix(freshAt, 0)) < window
+}
+
+func (s *Service) Fresh(ctx context.Context) bool {
+	return s.FreshWithin(ctx, 15*time.Minute)
+}
+
+// FreshForDADGLink requires a 5-minute login window for Mini App handoffs and
+// hub-confirmed dual-proof links, matching DADG ID's step-up confirmation.
+func (s *Service) FreshForDADGLink(ctx context.Context, handoff bool) bool {
+	if handoff || s.dadgPrivateKeyConfigured() {
+		return s.FreshWithin(ctx, 5*time.Minute)
+	}
+	return s.Fresh(ctx)
 }
 
 func (s *Service) LogoutAll(ctx context.Context) error {

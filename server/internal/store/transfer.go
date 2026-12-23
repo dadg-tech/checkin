@@ -36,6 +36,9 @@ type TransferReport struct {
 var transferTableOrder = []string{
 	// Root / standalone tables
 	"users",
+	"dadg_link_handoffs",
+	"dadg_link_confirmations",
+	"dadg_link_proof_jtis",
 	"dadg_oidc_transactions",
 	"product_analytics_meta",
 	"error_issues",

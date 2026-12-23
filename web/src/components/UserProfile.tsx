@@ -5,10 +5,10 @@ import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { weatherCities } from "@shared/weather-cities";
-import { lazy, Suspense, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CarOption, SessionAccess, User } from "@shared/types";
 import { api, getErrorMessage } from "../lib/api.ts";
-import { isTelegramMiniApp } from "../lib/telegram.ts";
+import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
 import { draftConsent, observeExpenseDrafts, setDraftConsent } from "../lib/expense-drafts.ts";
 import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
@@ -168,12 +168,28 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
   const [confirmLogout, setConfirmLogout] = useState<"here" | "all" | null>(null);
   const [dadgLinking, setDadgLinking] = useState(false);
   const [dadgLinkError, setDadgLinkError] = useState<string | null>(null);
+  const [dadgHandoffUrl, setDadgHandoffUrl] = useState<string | null>(null);
   const inMiniApp = isTelegramMiniApp();
+  useEffect(() => {
+    if (dadgLinked) setDadgHandoffUrl(null);
+  }, [dadgLinked]);
   async function linkDADG() {
     if (dadgLinking) return;
     setDadgLinkError(null);
     setDadgLinking(true);
     try {
+      if (inMiniApp) {
+        const result = await api.startDadgLink(window.location.pathname, true);
+        setDadgHandoffUrl(result.url);
+        const telegram = getTelegramWebApp();
+        if (typeof telegram?.openLink === "function") {
+          telegram.openLink(result.url);
+        } else {
+          window.open(result.url, "_blank", "noopener,noreferrer");
+        }
+        setDadgLinking(false);
+        return;
+      }
       const result = await api.startDadgLink(window.location.pathname);
       window.location.assign(result.url);
     } catch (error) {
@@ -225,7 +241,7 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
           <div className="form-cell" role="status">
             <Icon name="journal" /> {t("UserProfile.dadgIdConnected")}
           </div>
-        ) : !inMiniApp && (
+        ) : (
           <button
             type="button"
             className="disclosure-btn"
@@ -235,6 +251,16 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
             <Icon name="journal" /> {t("UserProfile.linkDadgId")} <ChevronRightIcon />
           </button>
         ))}
+        {dadgHandoffUrl && !dadgLinked && (
+          <a
+            className="disclosure-btn"
+            href={dadgHandoffUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="journal" /> {t("UserProfile.openDadgIdLink")} <ChevronRightIcon />
+          </a>
+        )}
         {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
         <SupportLink source="profile" />
         {onOpenAdmin && (
