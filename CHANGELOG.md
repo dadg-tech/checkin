@@ -38,7 +38,7 @@ The installer now requires jq. Keep your original Compose project, credentials a
 - [Install with a wizard](docs/self-host.md) and optionally use a single-user access key without Telegram. Existing Telegram installations keep their login settings. A key creates a separate garage.
 - Select English (beta) at sign-in or in Profile. Some secondary screens and server errors remain in Russian.
 - [Import and export Excel expenses](docs/product.md) and convert foreign purchases at a manually supplied rate. Garage balances remain in rubles.
-- Explore the [sample garage](https://dadg-tech.github.io/checkin/) without an account. Changes stay in the browser and expire after ten minutes of inactivity.
+- Explore the [sample garage](https://drivein.dadg.ru/demo) without an account.
 - Verify upgrades and encrypted restore from 0.1.0 in CI. Check mobile accessibility and script size. Publish image SBOMs and signed build provenance, then scan both architectures on release and weekly.
 
 Back up the garage before upgrading. Keep the existing Compose project name, volume and login configuration. No manual schema migration is required.

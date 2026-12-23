@@ -1,6 +1,6 @@
 # Check-in roadmap
 
-[Try the demo](https://dadg-tech.github.io/checkin/) · [Releases](https://github.com/dadg-tech/checkin/releases) · [First contributions](CONTRIBUTING.md)
+[Try the demo](https://drivein.dadg.ru/demo) · [Releases](https://github.com/dadg-tech/checkin/releases) · [First contributions](CONTRIBUTING.md)
 
 ## Vote on a feature
 

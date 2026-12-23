@@ -63,7 +63,12 @@ export function privateFile(path, data) {
   if (archives.has(path) || isArchive(path, data)) {
     return archives.get(path) === digest(data) ? undefined : "unreviewed archive";
   }
-  return privateText(data.toString("utf8"));
+  let text = data.toString("utf8");
+  if (["README.md", "README.en.md", "ROADMAP.md", "CHANGELOG.md"].includes(path)) {
+    // Only the two public Markdown destinations are approved for publication.
+    text = text.replace(/\]\(https:\/\/drivein\.dadg\.ru\/(?:demo)?\)/g, "]()");
+  }
+  return privateText(text);
 }
 
 if (import.meta.main) {

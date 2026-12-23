@@ -1,7 +1,23 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { privateFile, privateText } from "./privacy.mjs";
+
+test("public website links are limited to the published docs and exact routes", () => {
+  const readme = readFileSync(new URL("../README.en.md", import.meta.url), "utf8");
+  const site = readme.match(/\[Website\]\((https:\/\/[^/]+\/)\)/)[1];
+  const link = url => Buffer.from("[Check-in](" + url + ")");
+  for (const path of ["README.md", "README.en.md", "ROADMAP.md", "CHANGELOG.md"]) {
+    assert.equal(privateFile(path, link(site)), undefined);
+    assert.equal(privateFile(path, link(site + "demo")), undefined);
+  }
+  assert.equal(privateFile("other.md", link(site)), "private identifier");
+  for (const url of [site + "admin", site + "demo?key=x", site.replace("://", "://internal.")]) {
+    assert.equal(privateFile("README.md", link(url)), "private identifier");
+  }
+  assert.ok(privateFile("README.md", Buffer.from(link(site) + " " + site)));
+});
 
 test("local data stays private even when force-added", () => {
   const empty = Buffer.alloc(0);
