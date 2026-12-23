@@ -41,14 +41,14 @@ var (
 )
 
 type Config struct {
-	OwnerTelegramID int64
-	LocalLoginKey   string
-	DevBypass       bool
-	CookieSecure    bool
-	Issuer          string
-	ClientID        string
-	ClientSecret    string
-	RedirectURL     string
+	OwnerTelegramID    int64
+	LocalLoginKey      string
+	DevBypass          bool
+	CookieSecure       bool
+	Issuer             string
+	ClientID           string
+	ClientSecret       string
+	RedirectURL        string
 	BotToken           string
 	BotUsername        string
 	MiniAppMaxAge      time.Duration
@@ -56,6 +56,7 @@ type Config struct {
 	DADGClientID       string
 	DADGRedirectURL    string
 	DADGRequirePasskey bool
+	DADGPrivateKey     string
 	AppEntryPath       string
 	Invitations        *store.Invitations
 	Access             *access.Gate
