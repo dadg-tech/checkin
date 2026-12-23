@@ -17,7 +17,7 @@ func TestRevokeAllSessions(t *testing.T) {
 	first, second := devLogin(t, f.handler), devLogin(t, f.handler)
 	other := sessionCookie(t, request(f.handler, "POST", "/api/v1/auth/dev-login", `{"telegramId":202}`, nil))
 	var total, raw int
-	if err := f.db.DB.QueryRow("SELECT COUNT(*), SUM(token IN (?, ?, ?)) FROM sessions", first.Value, second.Value, other.Value).Scan(&total, &raw); err != nil || total != 3 || raw != 0 {
+	if err := f.db.DB.QueryRow("SELECT COUNT(*), COUNT(*) FILTER (WHERE token IN (?, ?, ?)) FROM sessions", first.Value, second.Value, other.Value).Scan(&total, &raw); err != nil || total != 3 || raw != 0 {
 		t.Fatalf("stored sessions %d, raw tokens %d: %v", total, raw, err)
 	}
 	requireStatus(t, request(f.handler, "POST", "/api/v1/auth/logout-all", "", first), 204)
@@ -69,7 +69,11 @@ func TestExpiredIdleSessionCannotResume(t *testing.T) {
 	t.Parallel()
 	f := openGarage(t, t.TempDir(), devConfig(), "")
 	cookie := devLogin(t, f.handler)
-	if _, err := f.db.DB.Exec("UPDATE sessions SET expiry = julianday('now','-1 minute')"); err != nil {
+	expireSQL := "UPDATE sessions SET expiry = julianday('now','-1 minute')"
+	if f.db.IsPostgres() {
+		expireSQL = "UPDATE sessions SET expiry = NOW() - INTERVAL '1 minute'"
+	}
+	if _, err := f.db.DB.Exec(expireSQL); err != nil {
 		t.Fatal(err)
 	}
 	requireStatus(t, request(f.handler, "GET", carsPath, "", cookie), http.StatusUnauthorized)

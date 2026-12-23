@@ -33,7 +33,7 @@ func (s *Store) HistoryTransferActive(ctx context.Context, ownerID domain.UserID
 	var active bool
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT EXISTS (SELECT 1 FROM history_transfers
-		               WHERE car_id = ? AND expires_at > unixepoch())`, carID).Scan(&active)
+		               WHERE car_id = ? AND expires_at > ?)`, carID, time.Now().Unix()).Scan(&active)
 	return active, err
 }
 
@@ -57,7 +57,7 @@ func (s *Store) CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID
 	if !owner.Access.AllowsWrite() {
 		return "", domain.ErrAccessReadOnly
 	}
-	if err := requireTechnicalHistory(ctx, tx, carID); err != nil {
+	if err := requireTechnicalHistory(ctx, tx, s.IsPostgres(), carID); err != nil {
 		return "", err
 	}
 	digest := sha256.Sum256([]byte(token))
@@ -101,7 +101,7 @@ func lookupHistoryTransfer(ctx context.Context, db rowQuerier, token string) (hi
 	err := db.QueryRowContext(ctx, `
 		SELECT c.id, c.user_id, c.name, c.spec, c.vin, c.plate
 		FROM history_transfers t JOIN cars c ON c.id = t.car_id
-		WHERE t.digest = ? AND t.expires_at > unixepoch() AND c.archived_at IS NULL`, digest[:]).
+		WHERE t.digest = ? AND t.expires_at > ? AND c.archived_at IS NULL`, digest[:], time.Now().Unix()).
 		Scan(&car.id, &car.owner, &car.name, &car.spec, &vin, &plate)
 	if errors.Is(err, sql.ErrNoRows) {
 		return historyVehicle{}, ErrNotFound
@@ -173,7 +173,7 @@ func (s *Store) acceptHistoryTransfer(ctx context.Context, buyerID domain.UserID
 	if !seller.Access.AllowsWrite() {
 		return 0, car, domain.ErrAccessReadOnly
 	}
-	if err := requireTechnicalHistory(ctx, tx, source.id); err != nil {
+	if err := requireTechnicalHistory(ctx, tx, s.IsPostgres(), source.id); err != nil {
 		return 0, car, err
 	}
 	now := domain.Timestamp()
@@ -181,7 +181,7 @@ func (s *Store) acceptHistoryTransfer(ctx context.Context, buyerID domain.UserID
 	// invalidates both sharing routes but preserves the accepted marker.
 	result, err := tx.ExecContext(ctx, `
 		UPDATE history_transfers SET digest = NULL, expires_at = NULL, accepted_at = ?
-		WHERE car_id = ? AND accepted_at IS NULL AND expires_at > unixepoch()`, now, source.id)
+		WHERE car_id = ? AND accepted_at IS NULL AND expires_at > ?`, now, source.id, time.Now().Unix())
 	if err = checkDeleted(result, err); err != nil {
 		return 0, car, err
 	}
@@ -201,7 +201,7 @@ func (s *Store) acceptHistoryTransfer(ctx context.Context, buyerID domain.UserID
 		}
 		buyer.CarLimit = domain.GuestCarLimit
 	}
-	car, err = source.copyTo(ctx, tx, buyer)
+	car, err = source.copyTo(ctx, tx, s.IsPostgres(), buyer)
 	if err != nil {
 		return 0, domain.CarOption{}, err
 	}

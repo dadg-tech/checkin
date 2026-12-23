@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -136,7 +137,7 @@ func TestStoLinkLifecycleAndProjection(t *testing.T) {
 	if _, _, err := db.StoMedia(ctx, link.Token, 1); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("replaced token media still valid: %v", err)
 	}
-	migrationExec(t, db, "UPDATE sto_shares SET created_at = unixepoch() - 100, expires_at = unixepoch() - 1 WHERE car_id = ?", owner.scope.CarID)
+	migrationExec(t, db, "UPDATE sto_shares SET created_at = ?, expires_at = ? WHERE car_id = ?", time.Now().Unix()-100, time.Now().Unix()-1, owner.scope.CarID)
 	if state, err := owner.StoLinkState(ctx); err != nil || state.Active {
 		t.Fatalf("expired state: %+v %v", state, err)
 	}

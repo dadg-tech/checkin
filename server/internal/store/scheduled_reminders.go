@@ -153,7 +153,7 @@ func (s *CarStore) checkSnoozeAuthor(ctx context.Context, tx *sql.Tx, id int64) 
 	var protected bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM reminder_snoozes r JOIN maintenance_items m ON m.car_id=r.car_id AND m.id=r.maintenance_item_id
-		WHERE r.car_id=? AND r.maintenance_item_id=? AND r.item_updated_at=m.updated_at AND r.created_by_user_id IS NOT ?
+		WHERE r.car_id=? AND r.maintenance_item_id=? AND r.item_updated_at=m.updated_at AND r.created_by_user_id IS DISTINCT FROM ?
 	)`, s.scope.CarID, id, s.scope.ActorID).Scan(&protected)
 	if err != nil {
 		return err

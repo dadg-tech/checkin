@@ -36,22 +36,22 @@ func (s *CarStore) Workshops(ctx context.Context, today string) ([]domain.Worksh
 	if err != nil {
 		return nil, err
 	}
-	summaries, err := summarizeCarWorkshops(ctx, tx, s.scope.CarID, items, today)
+	summaries, err := summarizeCarWorkshops(ctx, tx, s.isPG(), s.scope.CarID, items, today)
 	if err != nil {
 		return nil, err
 	}
 	return summaries, tx.Commit()
 }
 
-func summarizeCarWorkshops(ctx context.Context, tx *sql.Tx, carID domain.CarID, items []domain.WorkshopRecord, today string) ([]domain.WorkshopSummary, error) {
+func summarizeCarWorkshops(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, items []domain.WorkshopRecord, today string) ([]domain.WorkshopSummary, error) {
 	if len(items) == 0 {
 		return []domain.WorkshopSummary{}, nil
 	}
 	rows, err := queryItems(ctx, tx, scanWorkshopLog, `
-		WITH payments AS (`+mapPayments+`), all_payments AS (`+allServicePayments+`)
+		WITH payments AS (`+mapPaymentsSQL(pg)+`), all_payments AS (`+allServicePaymentsSQL(pg)+`)
 		SELECT sl.id, sl.kind, sl.title, sl.done_date, sl.odometer_km, sl.amount_kopecks, sl.comment, sl.issue_id,
 		       COALESCE(sl.expense_id, (SELECT expense_id FROM payments WHERE log_id = sl.id ORDER BY expense_id LIMIT 1)),
-		       sl.service_zones, (SELECT json_group_array(DISTINCT expense_id) FROM all_payments WHERE log_id = sl.id)
+		       sl.service_zones, (SELECT `+sqlJSONAgg(pg, "DISTINCT expense_id")+` FROM all_payments WHERE log_id = sl.id)
 		FROM service_logs sl WHERE sl.car_id = ?1`, carID)
 	if err != nil {
 		return nil, err
@@ -62,7 +62,7 @@ func summarizeCarWorkshops(ctx context.Context, tx *sql.Tx, carID domain.CarID, 
 		logs = append(logs, row.log)
 		paymentsByLog[row.log.ID] = row.paymentIDs
 	}
-	expenses, err := queryExpenses(ctx, tx, carID, "", 0)
+	expenses, err := queryExpenses(ctx, tx, pg, carID, "", 0)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (s *CarStore) CreateWorkshop(ctx context.Context, input domain.WorkshopInpu
 	if err != nil {
 		return domain.WorkshopSummary{}, err
 	}
-	return finishWorkshopWrite(ctx, tx, s.scope.CarID, record)
+	return finishWorkshopWrite(ctx, tx, s.isPG(), s.scope.CarID, record)
 }
 
 func (s *CarStore) UpdateWorkshop(ctx context.Context, id int64, input domain.WorkshopInput) (domain.WorkshopSummary, error) {
@@ -159,11 +159,11 @@ func (s *CarStore) PatchWorkshop(ctx context.Context, id int64, apply func(*doma
 	if err != nil {
 		return domain.WorkshopSummary{}, err
 	}
-	return finishWorkshopWrite(ctx, tx, s.scope.CarID, record)
+	return finishWorkshopWrite(ctx, tx, s.isPG(), s.scope.CarID, record)
 }
 
-func finishWorkshopWrite(ctx context.Context, tx *sql.Tx, carID domain.CarID, record domain.WorkshopRecord) (domain.WorkshopSummary, error) {
-	items, err := summarizeCarWorkshops(ctx, tx, carID, []domain.WorkshopRecord{record}, domain.Today())
+func finishWorkshopWrite(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, record domain.WorkshopRecord) (domain.WorkshopSummary, error) {
+	items, err := summarizeCarWorkshops(ctx, tx, pg, carID, []domain.WorkshopRecord{record}, domain.Today())
 	if err != nil {
 		return domain.WorkshopSummary{}, err
 	}

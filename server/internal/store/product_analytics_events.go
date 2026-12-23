@@ -58,14 +58,6 @@ func (s *Store) RecordAnalyticsActivity(ctx context.Context, userID domain.UserI
 // recordUsefulAction runs in the business transaction: retries, rolled-back
 // imports and derived odometer rows cannot inflate the action count.
 func recordUsefulAction(ctx context.Context, tx *sql.Tx, carID domain.CarID, kind string, id int64, occurredAt string) error {
-	// Legacy-schema rollback tests exercise store methods against older versions.
-	var supported bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='product_analytics_events')`).Scan(&supported); err != nil {
-		return err
-	}
-	if !supported {
-		return nil
-	}
 	userID, ok := actorID(ctx)
 	if !ok {
 		// Internal jobs without a verified actor are not human activity.
@@ -87,13 +79,6 @@ func (s *Store) RecordOnboardingEvent(ctx context.Context, userID domain.UserID,
 	if userID <= 0 {
 		return nil
 	}
-	var supported bool
-	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='onboarding_events')`).Scan(&supported); err != nil {
-		return err
-	}
-	if !supported {
-		return nil
-	}
 	eventKey := fmt.Sprintf("%d:%s:%s:%s", userID, input.Step, input.Outcome, input.Detail)
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO onboarding_events
 		(event_key, user_id, step, outcome, detail, source, occurred_at) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -104,13 +89,6 @@ func (s *Store) RecordOnboardingEvent(ctx context.Context, userID domain.UserID,
 
 func recordOnboardingEventTx(ctx context.Context, tx *sql.Tx, userID domain.UserID, step, outcome, detail, occurredAt string) error {
 	if userID <= 0 {
-		return nil
-	}
-	var supported bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='onboarding_events')`).Scan(&supported); err != nil {
-		return err
-	}
-	if !supported {
 		return nil
 	}
 	eventKey := fmt.Sprintf("%d:%s:%s:%s", userID, step, outcome, detail)

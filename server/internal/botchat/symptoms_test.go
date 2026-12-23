@@ -13,6 +13,7 @@ import (
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/intake"
+	"checkin/server/internal/storetest"
 	"github.com/go-telegram/bot/models"
 )
 
@@ -177,18 +178,13 @@ func TestSymptomWriteFailureRemovesFileAndAllowsRetry(t *testing.T) {
 	audio.Message.Voice = &models.Voice{FileID: "voice"}
 	audio.Message.Caption = "/symptom Стук"
 	audio.Message.ID = 13
-	if _, err := db.DB.ExecContext(ctx, `CREATE TRIGGER fail_symptom BEFORE INSERT ON symptoms
-		BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, db.account, "fail_symptom", "BEFORE INSERT", "symptoms", "", "simulated write failure")
 	svc.HandleUpdate(ctx, audio)
 	folder := filepath.Join(dir, "users", fmt.Sprint(db.scope.UserID), "cars", fmt.Sprint(db.scope.CarID), "symptoms")
 	if files, err := os.ReadDir(folder); err != nil || len(files) != 0 {
 		t.Fatalf("failed insert left an upload: %v, %v", files, err)
 	}
-	if _, err := db.DB.ExecContext(ctx, "DROP TRIGGER fail_symptom"); err != nil {
-		t.Fatal(err)
-	}
+	storetest.DropTrigger(t, db.account, "fail_symptom", "symptoms")
 	svc.HandleUpdate(ctx, audio)
 	svc.HandleUpdate(ctx, audio)
 	if files, err := os.ReadDir(folder); err != nil || len(files) != 1 {

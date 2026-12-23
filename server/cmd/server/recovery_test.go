@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"checkin/server/internal/accountdeletion"
 	"checkin/server/internal/store"
 	"checkin/server/internal/storetest"
 
@@ -36,6 +37,7 @@ func TestReleaseRecovery(t *testing.T) {
 		}
 	}
 	baseline("migrate")
+	baseline("account-deletion", "init")
 	const receipt = "%PDF-1.4\nreceipt-data"
 	const attachment = "users/1/cars/2/attachments/receipt.pdf"
 	file := filepath.Join(live, "uploads", attachment)
@@ -67,8 +69,8 @@ func TestReleaseRecovery(t *testing.T) {
 	archive := filepath.Join(t.TempDir(), "garage.tar.gz.age")
 	baseline("backup", archive)
 
-	fresh := storetest.Open(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
-	const versionSQL = "SELECT max(version_id) FROM goose_db_version WHERE is_applied"
+	fresh := storetest.OpenSQLite(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
+	const versionSQL = "SELECT max(version_id) FROM goose_db_version WHERE is_applied = 1"
 	var wantVersion int
 	if err := fresh.DB.QueryRowContext(ctx, versionSQL).Scan(&wantVersion); err != nil {
 		t.Fatal(err)
@@ -89,8 +91,7 @@ func TestReleaseRecovery(t *testing.T) {
 				}
 			}
 			if tc.name == "restore" {
-				current("account-deletion", "init")
-				current("restore", archive)
+				current("restore", "--deletion-registry", filepath.Join(live, accountdeletion.RegistryName), archive)
 			}
 			current("migrate")
 			current("migrate")

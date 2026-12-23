@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/storetest"
 	"checkin/server/internal/httpapi"
 )
 
@@ -45,8 +46,14 @@ func confirmCSV(t *testing.T, api http.Handler, cookie *http.Cookie, body string
 
 func TestCSVExportNeutralizesCommentsAndRoundTrips(t *testing.T) {
 	t.Parallel()
-	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	api := garage.handler
 	cookie := devLogin(t, api)
+	controlComment := "заметка\r\nсо строкой\x00"
+	if garage.db.IsPostgres() {
+		// PostgreSQL UTF-8 TEXT rejects NUL bytes; keep the CR/LF escaping case.
+		controlComment = "заметка\r\nсо строкой"
+	}
 	comments := []struct {
 		comment string
 		escaped bool
@@ -58,7 +65,7 @@ func TestCSVExportNeutralizesCommentsAndRoundTrips(t *testing.T) {
 		{"\tзаметка", true},
 		{"\r\n=1+2", true},
 		{"\u00a0\u200b＝1+2", true},
-		{"заметка\r\nсо строкой\x00", true},
+		{controlComment, true},
 		{"'' =1+2", true},
 		{"text: =1+2", false},
 		{"  заметка, «сервис»; \"АБВ\"\nпуть\\r  ", false},
@@ -283,10 +290,7 @@ func TestCSVConfirmationRollback(t *testing.T) {
 	p := previewCSV(t, api, cookie, body)
 	c := domain.CSVConfirmation{Token: p.Token, Decisions: map[int]string{}}
 	// Fail at the last write, after the readings and month revisions have changed.
-	if _, err := f.db.DB.Exec(`CREATE TRIGGER reject_receipt BEFORE INSERT ON csv_imports
-		BEGIN SELECT RAISE(ABORT, 'receipt unavailable'); END`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, f.db, "reject_receipt", "BEFORE INSERT", "csv_imports", "", "receipt unavailable")
 	requireStatus(t, confirmCSV(t, api, cookie, body, c), 500)
 	if again := previewCSV(t, api, cookie, body); again.Token != p.Token || again.Ready != 3 {
 		t.Fatalf("journal changed after failed commit: %+v", again)
@@ -295,9 +299,7 @@ func TestCSVConfirmationRollback(t *testing.T) {
 	if err := f.db.DB.QueryRow("SELECT count(*) FROM odometer_readings").Scan(&n); err != nil || n != 0 {
 		t.Fatalf("readings after rollback: %d %v", n, err)
 	}
-	if _, err := f.db.DB.Exec("DROP TRIGGER reject_receipt"); err != nil {
-		t.Fatal(err)
-	}
+	storetest.DropTrigger(t, f.db, "reject_receipt", "csv_imports")
 	requireStatus(t, confirmCSV(t, api, cookie, body, c), 200)
 }
 

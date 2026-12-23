@@ -31,12 +31,11 @@ func TestMCPActionCommitAndStaleReminder(t *testing.T) {
 		t.Fatalf("foreign item was visible: %v", err)
 	}
 	// A receipt conflict at the end of the transaction must also roll back the schedule change.
-	migrationExec(t, db, `CREATE TRIGGER reject_receipt BEFORE INSERT ON mcp_action_receipts
-		BEGIN SELECT RAISE(ABORT, 'receipt unavailable'); END`)
+	removeFault := installFaultTrigger(t, db, "reject_receipt", "mcp_action_receipts", "INSERT", "")
 	if _, _, err := car.MCPPostponeMaintenance(ctx, first.ID, input, key, today); err == nil {
 		t.Fatal("failed receipt should abort the action")
 	}
-	migrationExec(t, db, "DROP TRIGGER reject_receipt")
+	removeFault()
 	current, err := car.maintenanceForTest(ctx, first.ID)
 	if err != nil || current.UpdatedAt != first.UpdatedAt {
 		t.Fatalf("failed action changed item %+v, err=%v", current, err)

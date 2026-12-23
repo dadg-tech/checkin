@@ -63,7 +63,7 @@ func saveTelegramState(ctx context.Context, db interface {
 			last_attachment_id = excluded.last_attachment_id,
 			last_intake_batch_id = CASE
 				WHEN telegram_chat_state.active_car_id IS NOT NULL
-				 AND telegram_chat_state.active_car_id IS NOT excluded.active_car_id
+				 AND telegram_chat_state.active_car_id IS DISTINCT FROM excluded.active_car_id
 				THEN NULL
 				ELSE excluded.last_intake_batch_id
 			END,
@@ -284,7 +284,7 @@ func (s *CarStore) RecentExpenses(ctx context.Context, limit int) ([]domain.Expe
 	if limit <= 0 {
 		limit = 5
 	}
-	rows, err := s.DB.QueryContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? ORDER BY e.entry_date DESC, e.id DESC LIMIT ?", s.scope.CarID, limit)
+	rows, err := s.DB.QueryContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? ORDER BY e.entry_date DESC, e.id DESC LIMIT ?", s.scope.CarID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -304,7 +304,7 @@ func (s *CarStore) RecentServiceLogs(ctx context.Context, limit int) ([]domain.S
 	if limit <= 0 {
 		limit = 5
 	}
-	rows, err := s.DB.QueryContext(ctx, "SELECT "+logSelectColumns+" FROM service_logs sl WHERE sl.car_id = ? ORDER BY sl.done_date DESC, sl.id DESC LIMIT ?", s.scope.CarID, limit)
+	rows, err := s.DB.QueryContext(ctx, "SELECT "+logSelectCols(s.isPG())+" FROM service_logs sl WHERE sl.car_id = ? ORDER BY sl.done_date DESC, sl.id DESC LIMIT ?", s.scope.CarID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -321,11 +321,11 @@ func (s *CarStore) RecentServiceLogs(ctx context.Context, limit int) ([]domain.S
 }
 
 func (s *CarStore) ExpenseByID(ctx context.Context, id int64) (domain.Expense, error) {
-	return scanExpenseWithCount(s.DB.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
+	return scanExpenseWithCount(s.DB.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
 }
 
 func (s *CarStore) ServiceLogByID(ctx context.Context, id int64) (domain.ServiceLog, error) {
-	l, err := scanServiceLogWithCount(s.DB.QueryRowContext(ctx, "SELECT "+logSelectColumns+" FROM service_logs sl WHERE sl.car_id = ? AND sl.id = ?", s.scope.CarID, id))
+	l, err := scanServiceLogWithCount(s.DB.QueryRowContext(ctx, "SELECT "+logSelectCols(s.isPG())+" FROM service_logs sl WHERE sl.car_id = ? AND sl.id = ?", s.scope.CarID, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return l, ErrNotFound
 	}

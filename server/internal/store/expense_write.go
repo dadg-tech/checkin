@@ -81,7 +81,7 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 	}
 	if e.ExternalTransactionID != nil && *e.ExternalTransactionID != "" {
 		existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `
-			SELECT `+expenseSelectColumns+` FROM expenses e
+			SELECT `+expenseSelectCols(b.car.isPG())+` FROM expenses e
 			WHERE e.car_id = ? AND e.source = ? AND e.external_transaction_id = ?`,
 			carID, e.Source, *e.ExternalTransactionID))
 		if err == nil {
@@ -97,7 +97,7 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 
 	e, err := b.insertNormalized(ctx, e, key)
 	if errors.Is(err, sql.ErrNoRows) {
-		e, err = expenseByKey(ctx, tx, carID, key)
+		e, err = expenseByKey(ctx, tx, b.car.isPG(), carID, key)
 		return e, false, err
 	}
 	if err != nil {
@@ -154,7 +154,7 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 		ON CONFLICT (car_id, idempotency_key) DO NOTHING
 		RETURNING id`,
 		carID, e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
-		e.IsFullTank, e.TankStatus, e.MissedPrevious, e.DatePrecision, lineItems, refundOf, e.RefundReason,
+		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems, refundOf, e.RefundReason,
 		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt).Scan(&e.ID)
 	if err != nil {
 		return domain.Expense{}, err

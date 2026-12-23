@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"math/big"
@@ -23,6 +26,9 @@ var (
 
 func openStoreForCarTest(t *testing.T) *Store {
 	t.Helper()
+	if pgURL := os.Getenv("CHECKIN_TEST_POSTGRES_URL"); pgURL != "" {
+		return openPostgresForTest(t, pgURL)
+	}
 	storeTemplateOnce.Do(func() {
 		dir, err := os.MkdirTemp("", "checkin-store-template-*")
 		if err != nil {
@@ -74,6 +80,63 @@ func openStoreForCarTest(t *testing.T) *Store {
 	if _, err = s.DB.ExecContext(ctx, "PRAGMA synchronous = OFF; PRAGMA temp_store = MEMORY;"); err != nil {
 		t.Fatal(err)
 	}
+	return s
+}
+
+var (
+	pgAdminPoolsMu sync.Mutex
+	pgAdminPools   = map[string]*sql.DB{}
+)
+
+func sharedPostgresAdmin(t *testing.T, pgURL string) *sql.DB {
+	t.Helper()
+	pgAdminPoolsMu.Lock()
+	defer pgAdminPoolsMu.Unlock()
+	if admin, ok := pgAdminPools[pgURL]; ok {
+		return admin
+	}
+	admin, err := sql.Open(postgresDriverName, pgURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin.SetMaxOpenConns(4)
+	admin.SetMaxIdleConns(2)
+	pgAdminPools[pgURL] = admin
+	return admin
+}
+
+func openPostgresForTest(t *testing.T, pgURL string) *Store {
+	t.Helper()
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		t.Fatal(err)
+	}
+	schema := "t_" + hex.EncodeToString(buf[:])
+	admin := sharedPostgresAdmin(t, pgURL)
+	if _, err := admin.ExecContext(t.Context(), "CREATE SCHEMA "+schema); err != nil {
+		t.Fatalf("create test schema %s: %v", schema, err)
+	}
+	dsn, err := WithPostgresSearchPath(pgURL, schema)
+	if err != nil {
+		_, _ = admin.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+		t.Fatal(err)
+	}
+	s, err := Open(t.Context(), dsn)
+	if err != nil {
+		_, _ = admin.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+		t.Fatal(err)
+	}
+	s.DB.SetMaxOpenConns(4)
+	s.DB.SetMaxIdleConns(1)
+	if err := s.Migrate(t.Context()); err != nil {
+		_ = s.Close()
+		_, _ = admin.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+		t.Fatalf("migrate test schema %s: %v", schema, err)
+	}
+	t.Cleanup(func() {
+		_ = s.Close()
+		_, _ = admin.ExecContext(context.Background(), "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+	})
 	return s
 }
 

@@ -48,14 +48,28 @@ func discardCredentials(ctx context.Context, db *store.Store) error {
 			continue
 		}
 		var canRevoke bool
-		if err := db.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = 'revoked_at')`, table).Scan(&canRevoke); err != nil {
-			return err
+		if db.IsPostgres() {
+			if err := db.DB.QueryRowContext(ctx, `
+				SELECT EXISTS (
+					SELECT 1 FROM information_schema.columns
+					WHERE table_schema = current_schema() AND table_name = ? AND column_name = 'revoked_at'
+				)`, table).Scan(&canRevoke); err != nil {
+				return err
+			}
+		} else {
+			if err := db.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = 'revoked_at')`, table).Scan(&canRevoke); err != nil {
+				return err
+			}
+		}
+		idExpr := "rowid"
+		if db.IsPostgres() {
+			idExpr = "CAST(id AS TEXT)"
 		}
 		if canRevoke {
-			_, err = db.DB.ExecContext(ctx, "UPDATE "+table+" SET code = 'backup:' || rowid, revoked_at = CASE WHEN redeemed_at IS NULL THEN COALESCE(revoked_at, ?) END", domain.Timestamp())
+			_, err = db.DB.ExecContext(ctx, "UPDATE "+table+" SET code = 'backup:' || "+idExpr+", revoked_at = CASE WHEN redeemed_at IS NULL THEN COALESCE(revoked_at, ?) END", domain.Timestamp())
 		} else {
 			if _, err = db.DB.ExecContext(ctx, "DELETE FROM "+table+" WHERE redeemed_at IS NULL"); err == nil {
-				_, err = db.DB.ExecContext(ctx, "UPDATE "+table+" SET code = 'backup:' || rowid")
+				_, err = db.DB.ExecContext(ctx, "UPDATE "+table+" SET code = 'backup:' || "+idExpr)
 			}
 		}
 		if err != nil {

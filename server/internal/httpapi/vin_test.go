@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/storetest"
 )
 
 func TestCarCreationWithVIN(t *testing.T) {
@@ -90,10 +91,7 @@ func TestPassportProfileAndLegacyOnboarding(t *testing.T) {
 	save(`{"vin":"","items":[],"profile":{"name":" ","spec":"F10"}}`, 400)
 	save(`{"vin":"","items":[],"profile":{"name":"Other","spec":"`+strings.Repeat("x", 81)+`"}}`, 400)
 	save(`{"vin":"WBA3B11000A123456","items":[{"key":"Масло","value":"5W-30"}]}`, 200)
-	if _, err := garage.db.DB.Exec(`CREATE TRIGGER reject_item BEFORE INSERT ON car_passport_items
-		BEGIN SELECT RAISE(ABORT, 'write failed'); END`); err != nil {
-		t.Fatal(err)
-	}
+	storetest.InstallAbortTrigger(t, garage.db, "reject_item", "BEFORE INSERT", "car_passport_items", "", "write failed")
 	save(`{"vin":"","items":[{"key":"New","value":"1"}],"profile":{"name":"Other","spec":"F10"}}`, 500)
 	check := func(name string) {
 		t.Helper()

@@ -98,6 +98,6 @@ func (s *CarStore) consumeSupplies(ctx context.Context, tx *sql.Tx, log domain.S
 			return log, &domain.ValidationError{Field: "supplies", Message: "Проверьте остаток и укажите каждую партию только один раз."}
 		}
 	}
-	return scanServiceLogWithCount(tx.QueryRowContext(ctx, "SELECT "+logSelectColumns+
+	return scanServiceLogWithCount(tx.QueryRowContext(ctx, "SELECT "+logSelectCols(s.isPG())+
 		" FROM service_logs sl WHERE sl.car_id = ? AND sl.id = ?", carID, log.ID))
 }

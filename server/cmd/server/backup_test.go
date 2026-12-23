@@ -22,7 +22,7 @@ func TestBackupCLIEncryptsAndRemovesCredentials(t *testing.T) {
 	env := testEnv{}
 	ctx := t.Context()
 	source := t.TempDir()
-	db := storetest.Open(t, filepath.Join(source, "checkin.sqlite"))
+	db := storetest.OpenSQLite(t, filepath.Join(source, "checkin.sqlite"))
 	user, err := db.EnsureUserWithDefaultCar(ctx, 123456789, "Owner")
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestBackupCLIEncryptsAndRemovesCredentials(t *testing.T) {
 	if err := restore(archivePath); err != nil {
 		t.Fatal(err)
 	}
-	restored := storetest.Open(t, filepath.Join(target, "checkin.sqlite"))
+	restored := storetest.OpenSQLite(t, filepath.Join(target, "checkin.sqlite"))
 	if _, err := restored.AuthorizeCar(ctx, user.ID, scope.CarID, store.PermRead); err != nil {
 		t.Fatalf("owner lost access: %v", err)
 	}
@@ -175,7 +175,7 @@ func TestBackupCLIRejectsFileAboveRestoreLimit(t *testing.T) {
 	env := testEnv{}
 	ctx := t.Context()
 	source := t.TempDir()
-	storetest.Open(t, filepath.Join(source, "checkin.sqlite"))
+	storetest.OpenSQLite(t, filepath.Join(source, "checkin.sqlite"))
 	if err := accountdeletion.NewRegistry().Save(filepath.Join(source, accountdeletion.RegistryName)); err != nil {
 		t.Fatal(err)
 	}

@@ -248,8 +248,9 @@ type importExternalID struct {
 const importLookupChunk = 400 // Two parameters per input plus the car ID.
 
 // Match strings.TrimSpace for external IDs written before input normalization.
-const importTrimmedExternalID = `trim(e.external_transaction_id,
-	char(9,10,11,12,13,32,133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288))`
+// Use the same Unicode whitespace cutset as strings.TrimSpace.
+const importTrimmedExternalID = "TRIM(e.external_transaction_id, '\t\n\v\f\r \u0085\u00a0\u1680" +
+	"\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')"
 
 func (s *CarStore) loadImportExisting(ctx context.Context, tx *sql.Tx, carID domain.CarID, expenses []domain.Expense) (mcpImportMatchIndex, error) {
 	index := mcpImportMatchIndex{
@@ -280,7 +281,7 @@ func (s *CarStore) loadImportExisting(ctx context.Context, tx *sql.Tx, carID dom
 		for _, pair := range chunk {
 			args = append(args, pair.date, pair.amount)
 		}
-		if err := index.loadDateMatches(ctx, tx, args, len(chunk), signatures); err != nil {
+		if err := index.loadDateMatches(ctx, tx, s.isPG(), args, len(chunk), signatures); err != nil {
 			return index, err
 		}
 	}
@@ -296,20 +297,20 @@ func (s *CarStore) loadImportExisting(ctx context.Context, tx *sql.Tx, carID dom
 	return index, nil
 }
 
-func importLookupValues(n int) string {
-	return strings.Repeat("(?,?),", n-1) + "(?,?)"
+func importLookupValues(n int, pair string) string {
+	return strings.Repeat(pair+",", n-1) + pair
 }
 
-func importDateMatchQuery(count int) string {
+func importDateMatchQuery(pg bool, count int) string {
 	return `
-		WITH car(id) AS (VALUES (?1)), input(date, amount) AS (VALUES ` + importLookupValues(count) + `)
-		SELECT ` + expenseSignatureColumns + `
+		WITH car(id) AS (VALUES (CAST(?1 AS BIGINT))), input(date, amount) AS (VALUES ` + importLookupValues(count, "(?,CAST(? AS BIGINT))") + `)
+		SELECT ` + expenseSigCols(pg) + `
 		FROM car CROSS JOIN input CROSS JOIN expenses e
 		WHERE e.car_id = car.id AND e.entry_date = input.date AND e.amount_kopecks = input.amount`
 }
 
-func (index *mcpImportMatchIndex) loadDateMatches(ctx context.Context, tx *sql.Tx, args []any, count int, signatures map[string]bool) error {
-	rows, err := tx.QueryContext(ctx, importDateMatchQuery(count), args...)
+func (index *mcpImportMatchIndex) loadDateMatches(ctx context.Context, tx *sql.Tx, pg bool, args []any, count int, signatures map[string]bool) error {
+	rows, err := tx.QueryContext(ctx, importDateMatchQuery(pg, count), args...)
 	if err != nil {
 		return err
 	}
@@ -332,7 +333,7 @@ func (index *mcpImportMatchIndex) loadDateMatches(ctx context.Context, tx *sql.T
 
 func importExternalMatchQuery(count int) string {
 	return `
-		WITH car(id) AS (VALUES (?1)), input(source, external_id) AS (VALUES ` + importLookupValues(count) + `)
+		WITH car(id) AS (VALUES (CAST(?1 AS BIGINT))), input(source, external_id) AS (VALUES ` + importLookupValues(count, "(?,?)") + `)
 		SELECT e.id, e.entry_date, i.source, i.external_id
 		FROM car CROSS JOIN input i CROSS JOIN expenses e
 		WHERE e.car_id = car.id AND e.source = i.source AND e.external_transaction_id = i.external_id
@@ -683,7 +684,7 @@ type importStoredRow struct {
 
 func (s *CarStore) validateImportDuplicateMatch(ctx context.Context, tx *sql.Tx, row importStoredRow) error {
 	current, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
-		"SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.matchID))
+		"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.matchID))
 	if errors.Is(err, ErrNotFound) {
 		return importPreviewStaleError()
 	}
@@ -988,7 +989,7 @@ func (s *CarStore) rollbackImportTx(ctx context.Context, tx *sql.Tx, importID in
 			continue
 		}
 		current, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
-			"SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.expenseID.Int64))
+			"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.expenseID.Int64))
 		if errors.Is(err, ErrNotFound) {
 			blocked = append(blocked, fmt.Sprintf("%d (deleted)", row.row))
 			continue

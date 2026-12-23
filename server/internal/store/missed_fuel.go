@@ -157,6 +157,9 @@ func (s *CarStore) SaveMissedFuel(ctx context.Context, id int64, amount *domain.
 	var expense domain.Expense
 	var created bool
 	err := s.telegramCarWrite(ctx, chatID, messageID, func(tx *sql.Tx) error {
+		if err := s.lockCarForWrite(ctx, tx); err != nil {
+			return err
+		}
 		r, err := s.missedFuel(ctx, tx, id)
 		if err != nil {
 			return err
@@ -166,7 +169,7 @@ func (s *CarStore) SaveMissedFuel(ctx context.Context, id int64, amount *domain.
 		}
 		key := fmt.Sprintf("telegram:missed-fuel:%d:%d", s.scope.CarID, id)
 		if r.savedID != nil {
-			expense, err = expenseByKey(ctx, tx, s.scope.CarID, key)
+			expense, err = expenseByKey(ctx, tx, s.isPG(), s.scope.CarID, key)
 			if err == nil && expense.ID != *r.savedID {
 				return ErrStaleReminder
 			}

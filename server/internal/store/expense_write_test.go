@@ -15,9 +15,16 @@ func TestExpenseBatchOdometer(t *testing.T) {
 			db, car, ctx := setupIntakeTest(t)
 			ctx = WithActor(ctx, car.scope.UserID)
 			other := secondIntakeCar(t, db, car)
-			migrationExec(t, db, `CREATE TEMP TABLE updates(car_id INTEGER);
-				CREATE TEMP TRIGGER count_updates AFTER UPDATE OF odometer_km ON cars
-				BEGIN INSERT INTO updates VALUES (NEW.id); END`)
+			migrationExec(t, db, "CREATE TABLE updates(car_id BIGINT)")
+			if db.IsPostgres() {
+				migrationExec(t, db, `CREATE FUNCTION count_updates() RETURNS trigger LANGUAGE plpgsql AS $$
+					BEGIN INSERT INTO updates VALUES (NEW.id); RETURN NEW; END; $$`)
+				migrationExec(t, db, `CREATE TRIGGER count_updates AFTER UPDATE OF odometer_km ON cars
+					FOR EACH ROW EXECUTE FUNCTION count_updates()`)
+			} else {
+				migrationExec(t, db, `CREATE TRIGGER count_updates AFTER UPDATE OF odometer_km ON cars
+					BEGIN INSERT INTO updates VALUES (NEW.id); END`)
+			}
 			items := []domain.Expense{
 				importExpense("2025-01-03", "wash", 1000, "latest"),
 				importExpense("2025-01-03", "parking", 2000, "earlier"),
@@ -78,15 +85,14 @@ func TestExpenseReadingAuthorAndRollback(t *testing.T) {
 	actor := WithActor(ctx, scope.ActorID)
 	e := importExpense("2025-02-01", "wash", 1000, "")
 	e.OdometerKm = new(int64(12000))
-	migrationExec(t, db, `CREATE TEMP TRIGGER fail_summary BEFORE UPDATE OF odometer_km ON cars
-		BEGIN SELECT RAISE(ABORT,'odometer unavailable'); END`)
+	removeFault := installFaultTrigger(t, db, "fail_summary", "cars", "UPDATE OF odometer_km", "")
 	if _, _, err := editor.CreateExpenseWithTemplate(actor, e, "retry", nil); err == nil {
 		t.Fatal("expected reconciliation failure")
 	}
 	if n := migrationValue[int](t, db, "SELECT (SELECT count(*) FROM expenses)+(SELECT count(*) FROM odometer_readings)"); n != 0 {
 		t.Fatalf("partial write: %d rows", n)
 	}
-	migrationExec(t, db, "DROP TRIGGER fail_summary")
+	removeFault()
 	saved, created, err := editor.CreateExpenseWithTemplate(actor, e, "retry", nil)
 	if err != nil || !created {
 		t.Fatalf("retry: %v, %v", created, err)

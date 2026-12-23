@@ -321,7 +321,7 @@ func (s *CarStore) SaveParkingExpense(ctx context.Context, id int64, in domain.R
 		// belong to a separate API and must never resolve to an unrelated expense.
 		e, err = s.createCarExpense(WithActor(ctx, s.parkingActor()), tx, e, nil)
 	} else {
-		e, err = scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, *p.ExpenseID))
+		e, err = scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, *p.ExpenseID))
 	}
 	if err != nil {
 		return p, e, false, err
@@ -359,13 +359,17 @@ func (s *Store) ClaimDueParkingWarnings(ctx context.Context, now time.Time, limi
 		return nil, err
 	}
 	defer tx.Rollback()
+	dueExpr := `? >= unixepoch(p.expires_at) - p.warn_minutes * 60`
+	if s.IsPostgres() {
+		dueExpr = `? >= EXTRACT(EPOCH FROM p.expires_at::timestamptz)::BIGINT - p.warn_minutes * 60`
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT p.id FROM parking_sessions p JOIN cars c ON c.id = p.car_id
 		JOIN users owner ON owner.id = c.user_id
 		LEFT JOIN users author ON author.id = p.created_by
 		WHERE p.ended_at IS NULL AND p.expires_at IS NOT NULL AND p.warn_sent_at IS NULL AND c.archived_at IS NULL
 			AND (p.warn_claim_token IS NULL OR p.warn_claimed_at <= ?)
 			AND COALESCE(author.telegram_id, owner.telegram_id) > 0
-			AND ? >= unixepoch(p.expires_at) - p.warn_minutes * 60
+			AND `+dueExpr+`
 		ORDER BY p.expires_at, p.id LIMIT ?`, parkingTime(now.Add(-2*time.Minute)), now.Unix(), limit)
 	if err != nil {
 		return nil, err

@@ -19,6 +19,7 @@ import (
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 
+	"github.com/alexedwards/scs/postgresstore"
 	"github.com/alexedwards/scs/sqlite3store"
 	"github.com/alexedwards/scs/v2"
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -91,9 +92,14 @@ type Session struct {
 	BotUsername     string             `json:"botUsername,omitempty"`
 }
 
+type sessionCleanupStore interface {
+	scs.Store
+	StopCleanup()
+}
+
 type Service struct {
 	Sessions *scs.SessionManager
-	store    *sqlite3store.SQLite3Store
+	store    sessionCleanupStore
 	garage   *store.Store
 	config   Config
 	client   *http.Client
@@ -108,7 +114,12 @@ func New(db *store.Store, config Config) *Service {
 	if config.Issuer == "" {
 		config.Issuer = DefaultIssuer
 	}
-	sessionStore := sqlite3store.New(db.DB)
+	var sessionStore sessionCleanupStore
+	if db.IsPostgres() {
+		sessionStore = postgresstore.New(db.DB)
+	} else {
+		sessionStore = sqlite3store.New(db.DB)
+	}
 	sessions := scs.New()
 	sessions.Store = sessionStore
 	sessions.HashTokenInStore = true

@@ -82,15 +82,23 @@ func runAccountDeletion(ctx context.Context, db *store.Store, dataDir, action st
 	if err != nil {
 		return err
 	}
-	if _, err := db.DB.ExecContext(ctx, "VACUUM"); err != nil {
-		return err
-	}
-	var busy, pages, checkpointed int
-	if err := db.DB.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &pages, &checkpointed); err != nil {
-		return err
-	}
-	if busy != 0 {
-		return errors.New("SQLite WAL is busy, run account-deletion retry with the service stopped")
+	activeStoreMsg := "account data removed and SQLite compacted"
+	if db.IsPostgres() {
+		if _, err := db.DB.ExecContext(ctx, "VACUUM"); err != nil {
+			return err
+		}
+		activeStoreMsg = "account data removed and PostgreSQL vacuumed"
+	} else {
+		if _, err := db.DB.ExecContext(ctx, "VACUUM"); err != nil {
+			return err
+		}
+		var busy, pages, checkpointed int
+		if err := db.DB.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &pages, &checkpointed); err != nil {
+			return err
+		}
+		if busy != 0 {
+			return errors.New("SQLite WAL is busy, run account-deletion retry with the service stopped")
+		}
 	}
 	if err := json.NewEncoder(output).Encode(struct {
 		store.DeletionReport
@@ -105,7 +113,7 @@ func runAccountDeletion(ctx context.Context, db *store.Store, dataDir, action st
 		DeletionReport: report,
 		Operation:      digest,
 		ConfirmedAt:    registry.Entries[digest],
-		ActiveStore:    "account data removed and SQLite compacted",
+		ActiveStore:    activeStoreMsg,
 		Support:        "operator verification required",
 		External:       "operator verification required",
 		Retained:       "shared vehicle history, already transferred copies and operator exceptions require review",

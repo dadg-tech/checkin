@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -42,9 +43,10 @@ func (s *Store) AdmitTelegramUser(ctx context.Context, telegramID int64, name, c
 			return domain.User{}, ErrBetaClosed
 		}
 		var unused bool
+		cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 		if err := tx.QueryRowContext(ctx, `
 			SELECT EXISTS (SELECT 1 FROM beta_invites
-			               WHERE code = ? AND redeemed_by IS NULL AND revoked_at IS NULL AND julianday(created_at) > julianday('now','-7 days'))`, linkDigest(code)).Scan(&unused); err != nil {
+			               WHERE code = ? AND redeemed_by IS NULL AND revoked_at IS NULL AND created_at > ?)`, linkDigest(code), cutoff).Scan(&unused); err != nil {
 			return domain.User{}, err
 		}
 		if !unused {
@@ -166,9 +168,10 @@ func (s *Invitations) Create(ctx context.Context, id domain.UserID, key string) 
 	var inviteID int64
 	var stored, created string
 	var revoked bool
+	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, code, created_at, revoked_at IS NOT NULL OR julianday(created_at) <= julianday('now','-7 days')
-		FROM beta_invites WHERE creator_id = ? AND request_key = ?`, id, key).Scan(&inviteID, &stored, &created, &revoked)
+		SELECT id, code, created_at, revoked_at IS NOT NULL OR created_at <= ?
+		FROM beta_invites WHERE creator_id = ? AND request_key = ?`, cutoff, id, key).Scan(&inviteID, &stored, &created, &revoked)
 	if err == nil {
 		code := s.store.inviteCode(id, 0, key, created)
 		if revoked || linkDigest(code) != stored {

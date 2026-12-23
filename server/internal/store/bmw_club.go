@@ -36,7 +36,7 @@ func clubCohortPattern(variant string) string {
 	if key == variant {
 		return key
 	}
-	return strings.Replace(key, "/", "/*/", 1)
+	return strings.Replace(key, "/", "/%/", 1)
 }
 
 var clubCities = []string{
@@ -113,8 +113,8 @@ func (s *CarStore) JoinBMWClub(ctx context.Context, consent BMWClubConsent) erro
         INSERT INTO bmw_club_consent(car_id,variant,city,consented_at)
         SELECT id, ?, ?, ? FROM cars WHERE id=? AND user_id=? AND archived_at IS NULL
         ON CONFLICT(car_id) DO UPDATE SET variant=excluded.variant,city=excluded.city,
-            consented_at=CASE WHEN variant=excluded.variant AND city=excluded.city
-                THEN consented_at ELSE excluded.consented_at END`,
+            consented_at=CASE WHEN bmw_club_consent.variant=excluded.variant AND bmw_club_consent.city=excluded.city
+                THEN bmw_club_consent.consented_at ELSE excluded.consented_at END`,
 		consent.Variant, consent.City, domain.Timestamp(), s.scope.CarID, s.scope.UserID)
 	return checkDeleted(result, err)
 }
@@ -133,7 +133,7 @@ func (s *CarStore) LeaveBMWClub(ctx context.Context) error {
 const clubCohort = `WITH cohort AS (
     SELECT min(c.id) AS car_id
     FROM bmw_club_consent b JOIN cars c ON c.id=b.car_id
-    WHERE b.variant GLOB ?1 AND c.archived_at IS NULL GROUP BY c.user_id
+    WHERE b.variant LIKE ?1 AND c.archived_at IS NULL GROUP BY c.user_id
 ) `
 
 func (s *CarStore) BMWClub(ctx context.Context, now time.Time) (BMWClubReport, error) {
@@ -160,16 +160,24 @@ func (s *CarStore) BMWClub(ctx context.Context, now time.Time) (BMWClubReport, e
 	if err = tx.QueryRowContext(ctx, clubCohort+"SELECT count(*) FROM cohort", clubCohortPattern(report.Variant)).Scan(&n); err != nil {
 		return BMWClubReport{}, err
 	}
-	if err = report.forecast(ctx, tx, s.scope.CarID, n); err != nil {
+	pg := s.isPG()
+	if err = report.forecast(ctx, tx, pg, s.scope.CarID, n); err != nil {
 		return BMWClubReport{}, err
 	}
 	if n < clubMinOwners {
 		return report, nil
 	}
-	for _, load := range []func(context.Context, *sql.Tx) error{report.costs, report.zones, report.parts, report.prices} {
-		if err = load(ctx, tx); err != nil {
-			return BMWClubReport{}, err
-		}
+	if err = report.costs(ctx, tx); err != nil {
+		return BMWClubReport{}, err
+	}
+	if err = report.zones(ctx, tx, pg); err != nil {
+		return BMWClubReport{}, err
+	}
+	if err = report.parts(ctx, tx); err != nil {
+		return BMWClubReport{}, err
+	}
+	if err = report.prices(ctx, tx); err != nil {
+		return BMWClubReport{}, err
 	}
 	return report, nil
 }
@@ -293,15 +301,15 @@ func (r *BMWClubReport) costs(ctx context.Context, tx *sql.Tx) error {
 	return nil
 }
 
-func (r *BMWClubReport) zones(ctx context.Context, tx *sql.Tx) error {
+func (r *BMWClubReport) zones(ctx context.Context, tx *sql.Tx, pg bool) error {
 	rows, err := tx.QueryContext(ctx, clubCohort+`
         SELECT 'repair',z.value,count(DISTINCT c.car_id) AS n
-        FROM cohort c JOIN service_logs l ON l.car_id=c.car_id JOIN json_each(l.service_zones) z
-        WHERE l.kind='repair' AND l.done_date BETWEEN ?2 AND ?3 GROUP BY z.value HAVING n>=?4
+        FROM cohort c JOIN service_logs l ON l.car_id=c.car_id JOIN `+sqlJSONEachTexts(pg, "l.service_zones", "z")+` ON TRUE
+        WHERE l.kind='repair' AND l.done_date BETWEEN ?2 AND ?3 GROUP BY z.value HAVING count(DISTINCT c.car_id)>=?4
         UNION ALL
         SELECT 'issue',z.value,count(DISTINCT c.car_id) AS n
-        FROM cohort c JOIN car_issues i ON i.car_id=c.car_id JOIN json_each(i.service_zones) z
-        WHERE i.reported_date BETWEEN ?2 AND ?3 GROUP BY z.value HAVING n>=?4
+        FROM cohort c JOIN car_issues i ON i.car_id=c.car_id JOIN `+sqlJSONEachTexts(pg, "i.service_zones", "z")+` ON TRUE
+        WHERE i.reported_date BETWEEN ?2 AND ?3 GROUP BY z.value HAVING count(DISTINCT c.car_id)>=?4
         ORDER BY 3 DESC,2`, clubCohortPattern(r.Variant), r.From, r.To, clubMinOwners)
 	if err != nil {
 		return err

@@ -55,9 +55,9 @@ func (i ReminderIntent) key() string {
 // A new car lease fences off any previous sender. Its request may have reached
 // Telegram even when there was no opportunity to save the response.
 func (s *CarStore) RecoverReminderOutbox(ctx context.Context, lease string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_outbox SET state='uncertain', updated_at=unixepoch()
+	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_outbox SET state='uncertain', updated_at=?
 		WHERE car_id=? AND state='sending' AND EXISTS (
-		SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)`, s.scope.CarID, s.scope.CarID, lease)
+		SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)`, time.Now().Unix(), s.scope.CarID, s.scope.CarID, lease)
 	return err
 }
 
@@ -72,10 +72,11 @@ func (s *CarStore) UncertainMileage(ctx context.Context, date string) (bool, err
 // Only prune after a complete scan. An old pending event which wasn't
 // selected again is cancelled, deferred or no longer eligible.
 func (s *CarStore) PruneReminderOutbox(ctx context.Context, lease string) error {
+	cutoff := time.Now().Add(-30 * 24 * time.Hour).Unix()
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM reminder_outbox WHERE car_id=?
 		AND EXISTS (SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)
-		AND ((state='pending' AND attempt<>?) OR (state='sent' AND updated_at<unixepoch('now','-30 days')))`,
-		s.scope.CarID, s.scope.CarID, lease, lease)
+		AND ((state='pending' AND attempt<>?) OR (state='sent' AND updated_at<?))`,
+		s.scope.CarID, s.scope.CarID, lease, lease, cutoff)
 	return err
 }
 
@@ -141,15 +142,16 @@ func (s *CarStore) transitionReminderBatch(ctx context.Context, car domain.Car, 
 	defer tx.Rollback()
 	var settings domain.NotificationSettings
 	var prompted string
-	err = tx.QueryRowContext(ctx, `UPDATE reminder_checks SET lease_until=unixepoch()+60
-		WHERE car_id=? AND lease=? AND lease_until>unixepoch()
-		RETURNING coalesce(mileage_prompt_for,'')`, s.scope.CarID, lease).Scan(&prompted)
+	nowUnix := time.Now().Unix()
+	err = tx.QueryRowContext(ctx, `UPDATE reminder_checks SET lease_until=?
+		WHERE car_id=? AND lease=? AND lease_until>?
+		RETURNING coalesce(mileage_prompt_for,'')`, nowUnix+60, s.scope.CarID, lease, nowUnix).Scan(&prompted)
 	if err != nil {
 		return nil, err
 	}
 	err = tx.QueryRowContext(ctx, `SELECT u.notify_due_soon,u.notify_overdue FROM cars c JOIN users u ON u.id=c.user_id
 		WHERE c.id=? AND c.user_id=? AND c.archived_at IS NULL AND u.telegram_id=?
-		AND c.name=? AND c.odometer_km=? AND c.odometer_updated_at IS ?`, s.scope.CarID, s.scope.UserID, chatID, car.Name, car.OdometerKm, car.OdometerUpdatedAt).Scan(&settings.DueSoon, &settings.Overdue)
+		AND c.name=? AND c.odometer_km=? AND c.odometer_updated_at IS NOT DISTINCT FROM ?`, s.scope.CarID, s.scope.UserID, chatID, car.Name, car.OdometerKm, car.OdometerUpdatedAt).Scan(&settings.DueSoon, &settings.Overdue)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -172,14 +174,14 @@ func (s *CarStore) transitionReminderBatch(ctx context.Context, car domain.Car, 
 		}
 		var res sql.Result
 		if claim {
-			res, err = tx.ExecContext(ctx, `UPDATE reminder_outbox SET state='sending',updated_at=unixepoch()
-			WHERE car_id=? AND dedup_key=? AND state='pending' AND attempt=?`, s.scope.CarID, i.key(), a.token)
+			res, err = tx.ExecContext(ctx, `UPDATE reminder_outbox SET state='sending',updated_at=?
+			WHERE car_id=? AND dedup_key=? AND state='pending' AND attempt=?`, nowUnix, s.scope.CarID, i.key(), a.token)
 		} else {
 			// A domain row may explicitly rearm a previously acknowledged cycle.
-			res, err = tx.ExecContext(ctx, `INSERT INTO reminder_outbox(car_id,dedup_key,state,attempt,mileage_for) VALUES (?,?,'pending',?,NULLIF(?,''))
+			res, err = tx.ExecContext(ctx, `INSERT INTO reminder_outbox(car_id,dedup_key,state,attempt,mileage_for,updated_at) VALUES (?,?,'pending',?,NULLIF(?,''),?)
 			ON CONFLICT(car_id,dedup_key) DO UPDATE SET state='pending',attempt=excluded.attempt,
-			mileage_for=excluded.mileage_for,updated_at=unixepoch(),telegram_message_id=NULL
-			WHERE state='pending' OR (state='sent' AND ?)`, s.scope.CarID, i.key(), a.token, i.MileageFor, i.Warranty != nil || i.Recurring != nil)
+			mileage_for=excluded.mileage_for,updated_at=excluded.updated_at,telegram_message_id=NULL
+			WHERE reminder_outbox.state='pending' OR (reminder_outbox.state='sent' AND ?)`, s.scope.CarID, i.key(), a.token, i.MileageFor, nowUnix, i.Warranty != nil || i.Recurring != nil)
 		}
 		if err != nil {
 			return nil, err
@@ -218,16 +220,20 @@ func (s *CarStore) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.C
 		return s.weatherReminderCurrent(ctx, tx, *i.Weather, now)
 	case i.Scheduled != nil:
 		r := i.Scheduled
+		weatherFollowUp := 0
+		if r.WeatherFollowUp {
+			weatherFollowUp = 1
+		}
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM scheduled_reminders
 		WHERE car_id=? AND id=? AND title=? AND remind_on=? AND remind_on<=? AND sent_at IS NULL AND weather_follow_up=?
 		AND (weather_follow_up=0 OR EXISTS(SELECT 1 FROM users WHERE id=? AND notify_weather=1)))`,
-			s.scope.CarID, r.ID, r.Title, r.RemindOn, today, r.WeatherFollowUp, s.scope.UserID).Scan(&valid)
+			s.scope.CarID, r.ID, r.Title, r.RemindOn, today, weatherFollowUp, s.scope.UserID).Scan(&valid)
 		return valid, err
 	case i.Recurring != nil:
 		t := i.Recurring
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM expense_templates
-    WHERE car_id=? AND id=? AND name=? AND amount_kopecks IS ? AND next_due_date=? AND next_due_date<=?
-      AND recurrence_kind <> '' AND last_reminded_date IS NOT next_due_date)`,
+    WHERE car_id=? AND id=? AND name=? AND amount_kopecks IS NOT DISTINCT FROM ? AND next_due_date=? AND next_due_date<=?
+      AND recurrence_kind <> '' AND last_reminded_date IS DISTINCT FROM next_due_date)`,
 			s.scope.CarID, t.ID, t.Name, t.Amount, t.NextDueDate, today).Scan(&valid)
 		return valid, err
 	case i.Warranty != nil:
@@ -236,7 +242,7 @@ func (s *CarStore) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.C
 			return false, nil
 		}
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM warranties WHERE car_id=? AND id=? AND notified_at IS NULL
-		AND title=? AND expense_id IS ? AND service_log_id IS ? AND start_date=? AND months=? AND start_km IS ? AND distance_km IS ?)`,
+		AND title=? AND expense_id IS NOT DISTINCT FROM ? AND service_log_id IS NOT DISTINCT FROM ? AND start_date=? AND months=? AND start_km IS NOT DISTINCT FROM ? AND distance_km IS NOT DISTINCT FROM ?)`,
 			s.scope.CarID, w.ID, w.Title, w.ExpenseID, w.ServiceLogID, w.StartDate, w.Months, w.StartKm, w.DistanceKm).Scan(&valid)
 		if err != nil || !valid {
 			return false, err
@@ -312,12 +318,13 @@ func (s *CarStore) FinishReminderBatch(ctx context.Context, attempts []*Reminder
 	} else if retry {
 		state = "pending"
 	}
+	nowUnix := time.Now().Unix()
 	for _, a := range attempts {
 		i := a.intent
-		res, err := tx.ExecContext(ctx, `UPDATE reminder_outbox SET state=?,updated_at=unixepoch(),telegram_message_id=NULLIF(?,0)
+		res, err := tx.ExecContext(ctx, `UPDATE reminder_outbox SET state=?,updated_at=?,telegram_message_id=NULLIF(?,0)
 			WHERE car_id=? AND dedup_key=? AND attempt=? AND state IN ('sending','uncertain')
 			AND EXISTS (SELECT 1 FROM cars c JOIN users u ON u.id=c.user_id
-			WHERE c.id=? AND c.user_id=? AND u.telegram_id=?)`, state, messageID, s.scope.CarID, i.key(), a.token, s.scope.CarID, s.scope.UserID, a.chatID)
+			WHERE c.id=? AND c.user_id=? AND u.telegram_id=?)`, state, nowUnix, messageID, s.scope.CarID, i.key(), a.token, s.scope.CarID, s.scope.UserID, a.chatID)
 		if err != nil {
 			return err
 		}
@@ -344,12 +351,12 @@ func (s *CarStore) FinishReminderBatch(ctx context.Context, attempts []*Reminder
 		case i.Warranty != nil:
 			w := i.Warranty
 			_, err = tx.ExecContext(ctx, `UPDATE warranties SET notified_at=? WHERE car_id=? AND id=? AND notified_at IS NULL
-			AND expense_id IS ? AND service_log_id IS ? AND start_date=? AND months=? AND start_km IS ? AND distance_km IS ?`,
+			AND expense_id IS NOT DISTINCT FROM ? AND service_log_id IS NOT DISTINCT FROM ? AND start_date=? AND months=? AND start_km IS NOT DISTINCT FROM ? AND distance_km IS NOT DISTINCT FROM ?`,
 				sentAt, s.scope.CarID, w.ID, w.ExpenseID, w.ServiceLogID, w.StartDate, w.Months, w.StartKm, w.DistanceKm)
 		case i.Item != nil:
 			m := i.Item
 			_, err = tx.ExecContext(ctx, `INSERT INTO reminder_deliveries(car_id,maintenance_item_id,stage,dedup_key,due_date,due_odometer_km,telegram_message_id,sent_at)
-			SELECT car_id,id,?,?,?,?,?,? FROM maintenance_items WHERE car_id=? AND id=? AND due_date IS ? AND due_odometer_km IS ?
+			SELECT car_id,id,?,?,?,?,?,? FROM maintenance_items WHERE car_id=? AND id=? AND due_date IS NOT DISTINCT FROM ? AND due_odometer_km IS NOT DISTINCT FROM ?
 			ON CONFLICT(car_id,dedup_key) DO NOTHING`, i.Stage, i.MaintenanceKey, m.DueDate, m.DueOdometerKm, messageID, sentAt, s.scope.CarID, m.ID, m.DueDate, m.DueOdometerKm)
 		}
 		if err != nil {

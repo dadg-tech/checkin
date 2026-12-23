@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -42,11 +43,15 @@ func TestHistoryTransferSeparationAndGuestAccess(t *testing.T) {
 		INSERT INTO maintenance_items (id,car_id,kind,title,notes,interval_km,remind_days_before,remind_km_before,created_at,updated_at,expected_amount_kopecks,created_by_user_id) VALUES
 			(21,1,'service','ТО','private',12000,5,300,'2024-05-01','2024-05-01',100000,1),
 			(22,1,'document','ОСАГО','private',NULL,5,300,'2024-05-01','2024-05-01',100000,1);
+	`)
+	migrationExec(t, db, `
 		INSERT INTO service_logs (id,car_id,kind,title,done_date,amount_kopecks,comment,maintenance_item_id,expense_id,idempotency_key,idempotency_response,created_at,updated_at,created_by_user_id) VALUES
-			(31,1,'service','Замена масла 1HGCM82650A000000','2024-04-10',120000,'private',21,10,'k',X'AB','2024-05-01','2024-05-01',1),
+			(31,1,'service','Замена масла 1HGCM82650A000000','2024-04-10',120000,'private',21,10,'k',?,'2024-05-01','2024-05-01',1),
 			(32,1,'repair','Ремонт','2024-06-12',NULL,'private',NULL,NULL,NULL,NULL,'2024-06-12','2024-06-12',1),
 			(33,1,'document','ОСАГО','2024-01-01',NULL,'private',22,NULL,NULL,NULL,'2024-01-01','2024-01-01',1),
 			(34,1,'service','Мойка','2024-02-01',NULL,'private',NULL,11,NULL,NULL,'2024-02-01','2024-02-01',1);
+	`, []byte{0xab})
+	migrationExec(t, db, `
 		INSERT INTO attachments (car_id,service_log_id,file_path,original_name,content_type,size_bytes,created_at)
 			VALUES (1,31,'file.pdf','private.pdf','application/pdf',100,'2024-05-01');
 		INSERT INTO installed_parts (car_id,id,service_log_id,zone,name,name_key,sku,amount_kopecks,purchase_url)
@@ -194,7 +199,7 @@ func TestHistoryTransferLifecycle(t *testing.T) {
 		t.Fatalf("revoked token accepted: %v", err)
 	}
 	token = offerHistory(t, db, seller)
-	migrationExec(t, db, `UPDATE history_transfers SET expires_at = unixepoch() - 1`)
+	migrationExec(t, db, `UPDATE history_transfers SET expires_at = ?`, time.Now().Unix()-1)
 	if _, err := db.AcceptHistoryTransfer(ctx, buyer.ID, token); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expired token accepted: %v", err)
 	}
@@ -299,7 +304,7 @@ func TestHistoryTransferSingleUseAcrossConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := offerHistory(t, db, seller)
-	other, err := Open(ctx, migrationValue[string](t, db, "SELECT file FROM pragma_database_list WHERE name='main'"))
+	other, err := Open(ctx, db.Target())
 	if err != nil {
 		t.Fatal(err)
 	}

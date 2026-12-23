@@ -101,7 +101,7 @@ func (s *CarStore) MonthlyOverview(ctx context.Context, month string) (domain.Su
 	if err != nil {
 		return domain.Summary{}, nil, err
 	}
-	recent, err := queryExpenses(ctx, tx, s.scope.CarID, month, 5)
+	recent, err := queryExpenses(ctx, tx, s.isPG(), s.scope.CarID, month, 5)
 	return summary, recent, err
 }
 
@@ -153,7 +153,7 @@ func (s *CarStore) summaryInTx(ctx context.Context, tx *sql.Tx, month string, pe
 		}
 		summary.Forecast = &forecast
 		if month == today[:7] {
-			summary.MonthlyNorm, err = queryMonthlyNorm(ctx, tx, s.scope.CarID, start, summary)
+			summary.MonthlyNorm, err = queryMonthlyNorm(ctx, tx, s.isPG(), s.scope.CarID, start, summary)
 			if err != nil {
 				return summary, err
 			}
@@ -183,7 +183,7 @@ func (s *CarStore) summaryInTx(ctx context.Context, tx *sql.Tx, month string, pe
 				return summary, err
 			}
 		}
-		summary.OwnershipCost, err = queryOwnershipCost(ctx, tx, s.scope.CarID, tracked, days, distance)
+		summary.OwnershipCost, err = queryOwnershipCost(ctx, tx, s.isPG(), s.scope.CarID, tracked, days, distance)
 	}
 	return summary, err
 }

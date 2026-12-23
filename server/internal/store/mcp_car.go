@@ -126,7 +126,7 @@ func (s *Store) MCPCoverUpload(ctx context.Context, ticket []byte, now time.Time
 	err := s.DB.QueryRowContext(ctx, `SELECT t.user_id,p.car_id,p.file_hash FROM mcp_cover_uploads p
 	JOIN mcp_tokens t ON t.id=p.token_id JOIN cars c ON p.car_id=c.id AND c.user_id=t.user_id
 	WHERE p.digest=? AND p.expires_at>? AND t.expires_at>? AND (t.access_expires_at IS NULL OR t.access_expires_at>?)
-	AND t.scopes & ? != 0 AND c.archived_at IS NULL AND c.photo_path IS p.previous_path`,
+	AND t.scopes & ? != 0 AND c.archived_at IS NULL AND c.photo_path IS NOT DISTINCT FROM p.previous_path`,
 		ticket, now.Unix(), now.Unix(), now.Unix(), MCPEditCar).Scan(&u.UserID, &u.CarID, &u.FileHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return u, ErrNotFound
@@ -147,7 +147,7 @@ func (s *CarStore) ApplyMCPCover(ctx context.Context, ticket, hash []byte, path,
 	var key string
 	err = tx.QueryRowContext(ctx, `DELETE FROM mcp_cover_uploads WHERE digest=? AND file_hash=? AND car_id=? AND expires_at>?
 	AND token_id IN (SELECT t.id FROM mcp_tokens t JOIN cars c ON t.user_id=c.user_id
-	WHERE t.user_id=? AND c.id=? AND c.archived_at IS NULL AND c.photo_path IS mcp_cover_uploads.previous_path
+	WHERE t.user_id=? AND c.id=? AND c.archived_at IS NULL AND c.photo_path IS NOT DISTINCT FROM mcp_cover_uploads.previous_path
 	AND t.scopes & ? != 0 AND t.expires_at>? AND (t.access_expires_at IS NULL OR t.access_expires_at>?))
 	RETURNING previous_path,request_key`, ticket, hash, s.scope.CarID, now.Unix(), s.scope.UserID, s.scope.CarID, MCPEditCar, now.Unix(), now.Unix()).Scan(&previous, &key)
 	if errors.Is(err, sql.ErrNoRows) {

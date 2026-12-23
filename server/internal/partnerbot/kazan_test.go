@@ -88,7 +88,8 @@ func (a *kazanOwner) request(id int64) pilot.Request {
 func TestKazanPilotJourney(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	db := storetest.Open(t, filepath.Join(dir, "kazan.sqlite"))
+	// synctest.Test isolates timers in a fake-clock bubble, which forbids TCP socket timers from pgx.
+	db := storetest.OpenSQLite(t, filepath.Join(dir, "kazan.sqlite"))
 	identity := auth.New(db, auth.Config{DevBypass: true})
 	defer identity.Close()
 	first := pilot.Partner{ID: "one", TelegramID: 101, Kind: "service", Name: "СТО 1", Address: "Казань, бокс 1"}
@@ -268,10 +269,7 @@ func TestKazanPilotJourney(t *testing.T) {
 		owner.action(id, "confirm", input, 409)
 		input.AcceptChanges = true
 		// Fail the last write, after the log, payments, stock and warranty.
-		if _, err := db.DB.ExecContext(ctx, `CREATE TRIGGER fail_visit BEFORE UPDATE OF state ON pilot_requests
-			WHEN NEW.state='confirmed' BEGIN SELECT RAISE(ABORT, 'fail_visit'); END`); err != nil {
-			t.Fatal(err)
-		}
+		storetest.InstallAbortTrigger(t, db, "fail_visit", "BEFORE UPDATE OF state", "pilot_requests", "NEW.state='confirmed'", "fail_visit")
 		owner.action(id, "confirm", input, 500)
 		var changes int
 		err := db.DB.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM service_logs) + (SELECT count(*) FROM warranties)
@@ -281,9 +279,7 @@ func TestKazanPilotJourney(t *testing.T) {
 		if err != nil || changes != 0 || owner.request(id).State != "reported" {
 			t.Fatalf("partial confirmation: %d writes, %v", changes, err)
 		}
-		if _, err := db.DB.ExecContext(ctx, "DROP TRIGGER fail_visit"); err != nil {
-			t.Fatal(err)
-		}
+		storetest.DropTrigger(t, db, "fail_visit", "pilot_requests")
 		t.Log("Ошибка на последнем шаге откатила изменения. Наряд ожидает подтверждения.")
 
 		var logID int64

@@ -61,7 +61,7 @@ func (s *Store) ClubPoll(ctx context.Context, userID domain.UserID, vote *string
 		option := &poll.Options[i]
 		var selected bool
 		err := tx.QueryRowContext(ctx, `
-			SELECT COUNT(*), COALESCE(MAX(user_id = ?), 0)
+			SELECT COUNT(*), COALESCE(MAX(CASE WHEN user_id = ? THEN 1 ELSE 0 END), 0)
 			FROM club_votes WHERE poll_id = ? AND option_id = ?`,
 			userID, clubPollID, option.ID).Scan(&option.Votes, &selected)
 		if err != nil {

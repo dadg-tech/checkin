@@ -254,8 +254,9 @@ func TestDossierCountsOneReceiptPerOrder(t *testing.T) {
 		    (2,1,'repair','Диски','2025-01-01','2025-01-01','2025-01-01');
 		INSERT INTO telegram_intake_batches(car_id,chat_id,expense_id,service_log_ids,additional_expense_ids,created_at)
 		    VALUES (1,1001,1,'[1,2]','[2]','2025-01-01');
-		INSERT INTO receipt_expense_batches(car_id,request_key,request_digest,expense_ids)
-		    VALUES (1,'private',zeroblob(32),'[3,4]');`)
+	`)
+	migrationExec(t, db, `INSERT INTO receipt_expense_batches(car_id,request_key,request_digest,expense_ids)
+		    VALUES (1,'private',?,'[3,4]');`, make([]byte, 32))
 	d, err := db.Dossier(t.Context(), token, "2025-02-01")
 	if err != nil || d.ReceiptCount != 3 || len(d.Works) != 2 || d.Works[0].Evidence != "qr" || d.Works[1].Evidence != "qr" {
 		t.Fatalf("shared order, split receipt and standalone QR: %+v %v", d, err)

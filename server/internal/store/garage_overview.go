@@ -181,7 +181,7 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 			if err != nil {
 				return domain.GarageOverview{}, err
 			}
-			oc, err := queryOwnershipCost(ctx, tx, opt.ID, tracked, monthDays, dist)
+			oc, err := queryOwnershipCost(ctx, tx, s.IsPostgres(), opt.ID, tracked, monthDays, dist)
 			if err != nil {
 				return domain.GarageOverview{}, err
 			}
@@ -296,7 +296,7 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 		}
 
 		// Tires (seasonal changeover + lifespan wear)
-		currentSeason, tireUsages, err := queryTireUsageForCalendar(ctx, tx, opt.ID, today)
+		currentSeason, tireUsages, err := queryTireUsageForCalendar(ctx, tx, s.IsPostgres(), opt.ID, today)
 		if err != nil {
 			return domain.GarageOverview{}, err
 		}
@@ -378,7 +378,7 @@ func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q Gara
 	}
 
 	for _, meta := range metas {
-		bench, err := buildCarBenchmarkTx(ctx, tx, meta, q, today, currentMonth, monthDates, monthBaseline, targetDays, targetKm)
+		bench, err := buildCarBenchmarkTx(s.IsPostgres(), ctx, tx, meta, q, today, currentMonth, monthDates, monthBaseline, targetDays, targetKm)
 		if err != nil {
 			return domain.GarageOverview{}, err
 		}
@@ -514,7 +514,7 @@ func queryForecastWithPace(ctx context.Context, tx *sql.Tx, carID domain.CarID, 
 	return domain.BuildForecast(items, pace, today), pace, nil
 }
 
-func queryTireUsageForCalendar(ctx context.Context, tx *sql.Tx, carID domain.CarID, today string) (*domain.TireSeason, []domain.TireUsageSummary, error) {
+func queryTireUsageForCalendar(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, today string) (*domain.TireSeason, []domain.TireUsageSummary, error) {
 	var latestSeasonStr string
 	var currentSeason *domain.TireSeason
 	err := tx.QueryRowContext(ctx, `
@@ -544,11 +544,11 @@ func queryTireUsageForCalendar(ctx context.Context, tx *sql.Tx, carID domain.Car
 			FROM stretches WHERE date <= ?2
 		)
 		SELECT t.season, t.model, t.size, t.purchase_date, t.storage_location, t.purchase_expense_id, t.lifespan_km,
-			COALESCE(SUM(MAX(0, MIN(s.end_km, COALESCE(s.next_km, s.end_km)) - s.km)), 0)
+			COALESCE(SUM(`+sqlWearDistance(pg, "s.end_km")+`), 0)
 		FROM tire_sets t
 		LEFT JOIN usage s ON s.season = t.season AND (t.purchase_date IS NULL OR s.date >= t.purchase_date)
 		WHERE t.car_id = ?1
-		GROUP BY t.season
+		GROUP BY t.car_id, t.season
 		ORDER BY t.season`, carID, today)
 	if err != nil {
 		return nil, nil, err
@@ -571,6 +571,7 @@ func queryTireUsageForCalendar(ctx context.Context, tx *sql.Tx, carID domain.Car
 }
 
 func buildCarBenchmarkTx(
+	pg bool,
 	ctx context.Context,
 	tx *sql.Tx,
 	meta garageCarMeta,
@@ -663,7 +664,7 @@ func buildCarBenchmarkTx(
 			return domain.GarageCarTcoBenchmark{}, err
 		}
 	}
-	oc, err := queryOwnershipCost(ctx, tx, meta.option.ID, tracked, days, dist)
+	oc, err := queryOwnershipCost(ctx, tx, pg, meta.option.ID, tracked, days, dist)
 	if err != nil {
 		return domain.GarageCarTcoBenchmark{}, err
 	}

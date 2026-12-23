@@ -120,7 +120,10 @@ func (s *CarStore) TripSplit(ctx context.Context, id int64, input *TripSplitInpu
 			return report, err
 		}
 	}
-	row := tx.QueryRowContext(ctx, tripSelect+" AND t.id = ?", s.scope.CarID, id)
+	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
+	if err != nil {
+		return report, err
+	}
 	_, rows, err := s.tripExpenseRows(ctx, tx, row, time.Now(), "e.id, e.entry_date, e.category, e.amount_kopecks, e.comment, e.refund_of_expense_id", "e.entry_date DESC, e.id DESC")
 	if err != nil {
 		return report, err

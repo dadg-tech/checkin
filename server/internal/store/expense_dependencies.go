@@ -30,13 +30,16 @@ const expenseHasAttachments = `EXISTS (
 )`
 
 // Bank undo removes its own operations. MCP must leave any bank match intact.
-const mcpLinkedPayment = expenseHasDependents + ` OR EXISTS (
+func mcpLinkedPayment(pg bool) string {
+	return expenseHasDependents + ` OR EXISTS (
 	SELECT 1 FROM bank_operations WHERE car_id = expenses.car_id AND expense_id = expenses.id
 	UNION ALL SELECT 1 FROM telegram_intake_batches b
-	JOIN json_each(b.service_log_ids) ids
+	JOIN ` + sqlJSONEachInts(pg, "b.service_log_ids", "ids") + ` ON TRUE
 	JOIN service_logs sl ON sl.car_id = b.car_id AND sl.id = ids.value
 	WHERE b.car_id = expenses.car_id AND b.expense_id = expenses.id
 )`
+
+}
 
 var errExpenseAttachments = &domain.ValidationError{Field: "expenseId", Message: "delete expenses with attachments in the app"}
 
@@ -56,7 +59,7 @@ func (s *CarStore) requireStandaloneExpense(ctx context.Context, tx *sql.Tx, id 
 func (s *CarStore) checkExpenseLinks(ctx context.Context, tx *sql.Tx, id int64, archive bool) error {
 	var linked, attached bool
 	err := tx.QueryRowContext(ctx, `
-		SELECT (`+mcpLinkedPayment+`) OR (?3 AND (`+expenseHasOutgoingLinks+`)),
+		SELECT (`+mcpLinkedPayment(s.isPG())+`) OR (?3 AND (`+expenseHasOutgoingLinks+`)),
 		       ?3 AND (`+expenseHasAttachments+`)
 		FROM expenses WHERE car_id = ?1 AND id = ?2`, s.scope.CarID, id, archive).Scan(&linked, &attached)
 	if err == sql.ErrNoRows {

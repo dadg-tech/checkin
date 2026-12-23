@@ -97,12 +97,12 @@ func (s *Store) ChannelCache(ctx context.Context, telegramID int64) (ChannelCach
 }
 
 const saveChannelMemberSQL = `
-	UPDATE users SET channel_member = ?1, has_joined_channel = has_joined_channel OR ?1,
+	UPDATE users SET channel_member = ?1, has_joined_channel = CASE WHEN CAST(?1 AS BIGINT) = 1 THEN 1 ELSE has_joined_channel END,
 	                 channel_checked_at = ?2, updated_at = ?2
 	WHERE telegram_id = ?3`
 
 func (s *Store) SaveChannelMember(ctx context.Context, telegramID int64, member bool, checkedAt string) error {
-	_, err := s.DB.ExecContext(ctx, saveChannelMemberSQL, member, checkedAt, telegramID)
+	_, err := s.DB.ExecContext(ctx, saveChannelMemberSQL, flagInt(member), checkedAt, telegramID)
 	return err
 }
 
@@ -111,7 +111,7 @@ func (s *Store) SaveChannelMember(ctx context.Context, telegramID int64, member 
 func (s *Store) SaveChannelMemberIfUnchanged(ctx context.Context, telegramID int64, member bool, checkedAt string, previous ChannelCache) (bool, error) {
 	result, err := s.DB.ExecContext(ctx, saveChannelMemberSQL+`
 		AND channel_member = ?4 AND COALESCE(channel_checked_at, '') = ?5`,
-		member, checkedAt, telegramID, previous.Member, previous.CheckedAt)
+		flagInt(member), checkedAt, telegramID, flagInt(previous.Member), previous.CheckedAt)
 	if err != nil {
 		return false, err
 	}

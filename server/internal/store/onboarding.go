@@ -56,7 +56,7 @@ func (s *CarStore) FinishOnboarding(ctx context.Context, input domain.Onboarding
 		RETURNING odometer_km`, fingerprint, id, s.scope.UserID).Scan(&currentKm)
 	if errors.Is(err, sql.ErrNoRows) {
 		var replay bool
-		err = tx.QueryRowContext(ctx, "SELECT onboarding_state IS ? FROM cars WHERE id = ? AND user_id = ?", fingerprint, id, s.scope.UserID).Scan(&replay)
+		err = tx.QueryRowContext(ctx, "SELECT onboarding_state IS NOT DISTINCT FROM ? FROM cars WHERE id = ? AND user_id = ?", fingerprint, id, s.scope.UserID).Scan(&replay)
 		if err != nil {
 			return err
 		}

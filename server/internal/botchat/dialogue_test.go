@@ -3,6 +3,7 @@ package botchat
 import (
 	"context"
 	"math/big"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -121,7 +122,7 @@ func TestDialogueAmountThenQuestionThenCategory(t *testing.T) {
 		SELECT COUNT(*) FROM retention_events saved
 		JOIN retention_events draft USING (user_id, car_id, surface, flow_key)
 		WHERE saved.event = 'expense_saved' AND saved.target = ?
-		  AND draft.event = 'expense_draft_shown' AND saved.surface = 'telegram'`, items[0].ID).Scan(&flowCount); err != nil || flowCount != 1 {
+		  AND draft.event = 'expense_draft_shown' AND saved.surface = 'telegram'`, strconv.FormatInt(items[0].ID, 10)).Scan(&flowCount); err != nil || flowCount != 1 {
 		t.Fatalf("saved Telegram expense lost its draft correlation: count %d, err %v", flowCount, err)
 	}
 }

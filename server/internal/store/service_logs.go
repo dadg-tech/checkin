@@ -13,20 +13,24 @@ import (
 
 var ErrIdempotencyConflict = errors.New("idempotency key used for another operation")
 
-const logSuppliesJSON = `
-	(SELECT json_group_array(json_object('supplyId', u.supply_id, 'quantity', u.quantity,
-		'name', s.name, 'location', s.location, 'unit', s.unit) ORDER BY u.id)
+func logSuppliesSQL(pg bool) string {
+	obj := sqlJSONObj(pg, `'supplyId', u.supply_id, 'quantity', u.quantity, 'name', s.name, 'location', s.location, 'unit', s.unit`)
+	return `
+	(SELECT ` + sqlJSONAgg(pg, obj+` ORDER BY u.id`) + `
 	 FROM supply_uses u JOIN supplies s ON s.car_id = u.car_id AND s.id = u.supply_id
 	 WHERE u.car_id = sl.car_id AND u.service_log_id = sl.id)`
+}
 
 // A payment created by a log belongs to that log. Payments recorded before a
 // visit may cover several jobs, so their links live in service_log_payments.
 const linkedExpenseID = `COALESCE(sl.expense_id, (SELECT p.expense_id FROM service_log_payments p
 	WHERE p.car_id = sl.car_id AND p.service_log_id = sl.id))`
 
-const logSelectColumns = `sl.id, sl.kind, sl.title, sl.done_date, sl.odometer_km, sl.amount_kopecks, sl.comment,
+func logSelectCols(pg bool) string {
+	return `sl.id, sl.kind, sl.title, sl.done_date, sl.odometer_km, sl.amount_kopecks, sl.comment,
 	sl.maintenance_item_id, sl.issue_id, ` + linkedExpenseID + `,
-	(SELECT COUNT(*) FROM attachments a WHERE a.car_id = sl.car_id AND a.service_log_id = sl.id AND a.deleted_at IS NULL), sl.created_at, sl.updated_at,` + logSuppliesJSON + logAuthorColumn
+	(SELECT COUNT(*) FROM attachments a WHERE a.car_id = sl.car_id AND a.service_log_id = sl.id AND a.deleted_at IS NULL), sl.created_at, sl.updated_at,` + logSuppliesSQL(pg) + logAuthorColumn
+}
 
 type ServiceLogResult struct {
 	Log     domain.ServiceLog `json:"log"`
@@ -49,7 +53,7 @@ func scanServiceLogWithCount(row scanner, extra ...any) (domain.ServiceLog, erro
 }
 
 func (s *CarStore) ServiceLogs(ctx context.Context) ([]domain.ServiceLog, error) {
-	rows, err := s.DB.QueryContext(ctx, "SELECT "+logSelectColumns+" FROM service_logs sl WHERE sl.car_id = ? ORDER BY sl.done_date DESC, sl.id DESC LIMIT 100", s.scope.CarID)
+	rows, err := s.DB.QueryContext(ctx, "SELECT "+logSelectCols(s.isPG())+" FROM service_logs sl WHERE sl.car_id = ? ORDER BY sl.done_date DESC, sl.id DESC LIMIT 100", s.scope.CarID)
 	if err != nil {
 		return nil, err
 	}
@@ -110,14 +114,14 @@ func (s *CarStore) requireServiceLogDeletion(ctx context.Context, tx *sql.Tx, id
 		// Owner-only additions must survive deletion attempts on an editor's log.
 		var protected bool
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS (
-			SELECT 1 FROM attachments WHERE car_id = ?1 AND service_log_id = ?2 AND created_by_user_id IS NOT ?3
-			UNION ALL SELECT 1 FROM odometer_readings WHERE car_id = ?1 AND service_log_id = ?2 AND created_by_user_id IS NOT ?3
-			UNION ALL SELECT 1 FROM car_issues WHERE car_id = ?1 AND resolved_log_id = ?2 AND created_by_user_id IS NOT ?3
+			SELECT 1 FROM attachments WHERE car_id = ?1 AND service_log_id = ?2 AND created_by_user_id IS DISTINCT FROM ?3
+			UNION ALL SELECT 1 FROM odometer_readings WHERE car_id = ?1 AND service_log_id = ?2 AND created_by_user_id IS DISTINCT FROM ?3
+			UNION ALL SELECT 1 FROM car_issues WHERE car_id = ?1 AND resolved_log_id = ?2 AND created_by_user_id IS DISTINCT FROM ?3
 			UNION ALL SELECT 1 FROM installed_parts WHERE car_id = ?1 AND service_log_id = ?2
 			UNION ALL SELECT 1 FROM warranties WHERE car_id = ?1 AND service_log_id = ?2
 			UNION ALL SELECT 1 FROM service_log_payments p JOIN work_orders o
 				ON o.car_id = p.car_id AND o.expense_id = p.expense_id
-				WHERE p.car_id = ?1 AND p.service_log_id = ?2 AND o.created_by_user_id IS NOT ?3
+				WHERE p.car_id = ?1 AND p.service_log_id = ?2 AND o.created_by_user_id IS DISTINCT FROM ?3
 		)`, s.scope.CarID, id, s.scope.ActorID).Scan(&protected)
 		if err != nil {
 			return err
@@ -206,8 +210,8 @@ func (s *CarStore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domai
 	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil {
 		return domain.Expense{}, err
 	}
-	return scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectColumns+`
-		FROM expenses e WHERE e.car_id = ?1 AND e.id = ?2 AND `+availableServicePayment, s.scope.CarID, id))
+	return scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+`
+		FROM expenses e WHERE e.car_id = ?1 AND e.id = ?2 AND `+availableServicePaymentSQL(s.isPG()), s.scope.CarID, id))
 }
 
 // A single job uses the whole payment for its maintenance forecast. An itemized
@@ -279,7 +283,7 @@ func (s *CarStore) insertServiceLog(ctx context.Context, tx *sql.Tx, log domain.
 	if err != nil {
 		return result, err
 	}
-	if err = inheritServiceZones(ctx, tx, carID, log); err != nil {
+	if err = inheritServiceZones(ctx, tx, s.isPG(), carID, log); err != nil {
 		return result, err
 	}
 	if len(uses) > 0 {
@@ -303,7 +307,7 @@ func insertServiceReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, l
 	result, err := tx.ExecContext(ctx, `
 			INSERT INTO odometer_readings (car_id, odometer_km, recorded_date, source, service_log_id, created_by_user_id, created_at)
 			SELECT ?1, ?2, ?3, 'service', ?4, ?5, ?6
-			WHERE ?7 IS NULL OR NOT EXISTS (
+			WHERE CAST(?7 AS BIGINT) IS NULL OR NOT EXISTS (
 				SELECT 1 FROM odometer_readings r
 				LEFT JOIN service_log_payments p ON p.car_id = r.car_id AND p.service_log_id = r.service_log_id
 				WHERE r.car_id = ?1 AND r.odometer_km = ?2 AND r.recorded_date = ?3

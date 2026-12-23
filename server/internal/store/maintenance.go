@@ -330,6 +330,9 @@ func (s *CarStore) completeMaintenance(ctx context.Context, id int64, input doma
 		return result, false, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return result, false, err
+	}
 	if version != "" {
 		if err := s.requireActiveCarTx(ctx, tx); err != nil {
 			return result, false, err

@@ -241,7 +241,7 @@ func expenseAuditFields(e domain.Expense) []auditField {
 func (s *CarStore) recordStateTx(ctx context.Context, tx *sql.Tx, recordType string, id int64) ([]auditField, error) {
 	switch recordType {
 	case RecordTypeExpense:
-		e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectColumns+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
+		e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
 		if err != nil {
 			return nil, err
 		}
@@ -329,9 +329,9 @@ func (s *CarStore) requireStandaloneServiceLogTx(ctx context.Context, tx *sql.Tx
 			UNION ALL SELECT 1 FROM supply_uses WHERE car_id = ?1 AND service_log_id = ?2
 			UNION ALL SELECT 1 FROM warranties WHERE car_id = ?1 AND service_log_id = ?2
 			UNION ALL SELECT 1 FROM telegram_intake_batches b
-			    WHERE b.car_id = ?1 AND EXISTS (SELECT 1 FROM json_each(b.service_log_ids) j WHERE j.value = ?2)
+			    WHERE b.car_id = ?1 AND ?2 IN (`+sqlJSONInInts(s.isPG(), "b.service_log_ids")+`)
 			UNION ALL SELECT 1 FROM work_orders w
-			    WHERE w.car_id = ?1 AND EXISTS (SELECT 1 FROM json_each(w.log_ids) j WHERE j.value = ?2)
+			    WHERE w.car_id = ?1 AND ?2 IN (`+sqlJSONInInts(s.isPG(), "w.log_ids")+`)
 		)`, s.scope.CarID, id).Scan(&linked)
 	if err != nil {
 		return err
@@ -434,7 +434,7 @@ func (s *CarStore) MCPUpdateServiceLog(ctx context.Context, id int64, patch Serv
 func (s *CarStore) syncServiceReadingTx(ctx context.Context, tx *sql.Tx, logID int64, doneDate string, odometer sql.NullInt64, at string) error {
 	if s.scope.Role == string(domain.RoleEditor) {
 		var forbidden bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM odometer_readings WHERE car_id=? AND service_log_id=? AND created_by_user_id IS NOT ?)`, s.scope.CarID, logID, s.scope.ActorID).Scan(&forbidden); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM odometer_readings WHERE car_id=? AND service_log_id=? AND created_by_user_id IS DISTINCT FROM ?)`, s.scope.CarID, logID, s.scope.ActorID).Scan(&forbidden); err != nil {
 			return err
 		}
 		if forbidden {
@@ -610,7 +610,7 @@ func insertArchivedRowTx(ctx context.Context, tx *sql.Tx, table string, row arch
 	}
 	query := "INSERT INTO " + quoteIdent(table) + " (" + strings.Join(columns, ",") + ") VALUES (?" + strings.Repeat(",?", len(columns)-1) + ")"
 	_, err := tx.ExecContext(ctx, query, values...)
-	if err != nil && strings.Contains(strings.ToLower(err.Error()), "constraint") {
+	if IsConstraintError(err) {
 		return &domain.ValidationError{Field: "recordId", Message: "cannot restore because a conflicting record exists"}
 	}
 	return err

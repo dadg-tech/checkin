@@ -141,14 +141,14 @@ func TestPilotConfirmOnce(t *testing.T) {
 		t.Fatalf("changed price without explicit consent: %v", err)
 	}
 	confirm.AcceptChanges = true
-	migrationExec(t, db, `CREATE TRIGGER simulate_failure BEFORE INSERT ON warranties BEGIN SELECT RAISE(ABORT, 'failure'); END;`)
+	removeFault := installFaultTrigger(t, db, "simulate_failure", "warranties", "INSERT", "")
 	if _, err = car.Pilot(testPartners).Action(ctx, r.ID, "confirm", pilot.Option{}, confirm); err == nil {
 		t.Fatal("expected rollback")
 	}
 	if n := migrationValue[int](t, db, "SELECT (SELECT count(*) FROM expenses)+(SELECT count(*) FROM supply_uses)+(SELECT count(*) FROM service_logs)"); n != 0 {
 		t.Fatalf("partial confirmation: %d rows", n)
 	}
-	migrationExec(t, db, "DROP TRIGGER simulate_failure")
+	removeFault()
 	var logID int64
 	for range 2 {
 		saved, err := car.Pilot(testPartners).Action(ctx, r.ID, "confirm", pilot.Option{}, confirm)
@@ -282,7 +282,7 @@ func TestPilotResolveIssue(t *testing.T) {
 		t.Run(fmt.Sprintf("changed_linked_work=%t", stale), func(t *testing.T) {
 			ctx := t.Context()
 			car := openMigratedStore(t)
-			enablePartners(t, &Store{DB: car.DB})
+			enablePartners(t, car.account)
 			today := pilot.Now()[:10]
 			itemID := insertPlanItem(t, car, "Проверка ходовой", &today, nil, nil)
 			issue, err := car.CreateIssue(ctx, domain.CarIssue{Title: "Стук", Severity: domain.SeverityMedium, ReportedDate: today, MaintenanceItemID: &itemID})
@@ -382,7 +382,7 @@ func TestPilotConcurrentServiceBooking(t *testing.T) {
 	ctx := t.Context()
 	db := openStoreForCarTest(t)
 	enablePartners(t, db)
-	path := migrationValue[string](t, db, "SELECT file FROM pragma_database_list WHERE name='main'")
+	path := db.Target()
 	second, err := Open(ctx, path)
 	if err != nil {
 		t.Fatal(err)

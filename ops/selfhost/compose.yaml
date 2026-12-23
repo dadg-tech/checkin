@@ -47,6 +47,8 @@ services:
     cap_drop: [ALL]
     environment:
       ADDR: "127.0.0.1:8080"
+      DATABASE_URL: ${DATABASE_URL:-}
+      PGSSLROOTCERT: ${PGSSLROOTCERT:-}
       COOKIE_SECURE: "1"
       DEV_ALLOW_BYPASS: "0"
       LOG_FORMAT: ${LOG_FORMAT:-json}

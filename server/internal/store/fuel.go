@@ -91,25 +91,26 @@ func latestFuelConsumption(ctx context.Context, db rowsQuerier, carID domain.Car
 }
 
 func baseline90dFuelConsumption(ctx context.Context, db carQuerier, carID domain.CarID, latest *float64) (*float64, error) {
-	var cutoff sql.NullString
-	err := db.QueryRowContext(ctx, `SELECT date(MAX(entry_date), '-90 days')
-        FROM expenses WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL`, carID).Scan(&cutoff)
-	if err != nil || !cutoff.Valid {
+	var latestDate sql.NullString
+	err := db.QueryRowContext(ctx, `SELECT MAX(entry_date)
+        FROM expenses WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL`, carID).Scan(&latestDate)
+	if err != nil || !latestDate.Valid || len(latestDate.String) < 10 {
 		return nil, err
 	}
+	cutoff := domain.AddCalendarDays(latestDate.String[:10], -90)
 	rows, err := db.QueryContext(ctx, fuelFills+`
         AND entry_date >= COALESCE((
             SELECT entry_date FROM expenses WHERE car_id = ? AND category = 'fuel'
                 AND is_full_tank = 1 AND tank_status = 'full' AND refund_of_expense_id IS NULL AND entry_date < ?
             ORDER BY entry_date DESC, id DESC LIMIT 1
         ), ?)
-        ORDER BY entry_date, id`, carID, carID, cutoff.String, cutoff.String)
+        ORDER BY entry_date, id`, carID, carID, cutoff, cutoff)
 	if err != nil {
 		return nil, err
 	}
 	var rates []float64
 	err = scanFuelFills(rows, func(fill fuelFill, rate *float64, _ bool) {
-		if fill.date >= cutoff.String && rate != nil && *rate > 0 {
+		if fill.date >= cutoff && rate != nil && *rate > 0 {
 			rates = append(rates, *rate)
 		}
 	})
@@ -189,7 +190,7 @@ func (s *CarStore) fuelHistory(ctx context.Context, tx *sql.Tx, from, to string)
 	// A bank-created expense is identified by its bank operation link. A later
 	// link to a manual payment is different and can have a reconciliation to warn about.
 	var reconciled bool
-	expense, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectColumns+`,
+	expense, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+`,
 		EXISTS (SELECT 1 FROM bank_months m JOIN bank_imports i ON i.car_id = m.car_id AND i.id = m.batch_id
 		        WHERE m.car_id = e.car_id AND m.month = substr(e.entry_date, 1, 7) AND i.undone = 0)
 		FROM expenses e WHERE e.car_id = ? AND e.id = ? AND e.category = 'fuel'

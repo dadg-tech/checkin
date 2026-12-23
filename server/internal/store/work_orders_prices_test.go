@@ -167,14 +167,14 @@ func TestWorkOrderPricesMigrationDoesNotPublishHistory(t *testing.T) {
 	migrationExec(t, db, `INSERT INTO service_log_payments(car_id, service_log_id, expense_id)
 		VALUES (?, ?, ?)`, car.scope.CarID, logID, order.ExpenseID)
 	migrationExec(t, db, `INSERT INTO work_orders(car_id, expense_id, text, created_at, request_key, request_hash, log_ids)
-		VALUES (?, ?, '', ?, 'legacy', zeroblob(32), json_array(?))`, car.scope.CarID, order.ExpenseID, visitDay, logID)
+		VALUES (?, ?, '', ?, 'legacy', ?, ?)`, car.scope.CarID, order.ExpenseID, visitDay, make([]byte, 32), jsonIDList([]int64{logID}))
 	if _, err := provider.UpTo(ctx, 51); err != nil {
 		t.Fatal(err)
 	}
 	checkLegacyOrder := func() {
 		t.Helper()
-		if id := migrationValue[int64](t, db, `SELECT json_extract(log_ids, '$[0]') FROM work_orders
-			WHERE car_id = ? AND expense_id = ? AND json_array_length(log_ids) = 1`, car.scope.CarID, order.ExpenseID); id != logID {
+		if id := migrationValue[int64](t, db, `SELECT `+sqlJSONExtractFirstInt(db.IsPostgres(), "log_ids")+` FROM work_orders
+			WHERE car_id = ? AND expense_id = ? AND `+sqlJSONArrayLen(db.IsPostgres(), "log_ids")+` = 1`, car.scope.CarID, order.ExpenseID); id != logID {
 			t.Fatalf("legacy order log ID = %d", id)
 		}
 		if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM work_order_prices"); count != 0 {
@@ -185,12 +185,12 @@ func TestWorkOrderPricesMigrationDoesNotPublishHistory(t *testing.T) {
 	payment := migrationValue[int64](t, db, `INSERT INTO expenses(car_id, entry_date, category, amount_kopecks, created_at, updated_at)
 		VALUES (?, ?, 'service', 350000, '', '') RETURNING id`, car.scope.CarID, visitDay)
 	newLog := insertLinkedLog(t, car, nil, visitDay, new(domain.Kopecks(350000)))
-	migrationExec(t, db, `
-		INSERT INTO service_log_payments(car_id, service_log_id, expense_id) VALUES (?1, ?2, ?3);
-		INSERT INTO work_orders(car_id, expense_id, text, created_at, request_key, request_hash, log_ids)
-		VALUES (?1, ?3, '', ?4, 'new', zeroblob(32), json_array(?2));
-		INSERT INTO work_order_prices(car_id, service_log_id, operation, labor_kopecks, materials_kopecks, shared_car_id)
-		VALUES (?1, ?2, 'engine_oil', 100000, 250000, ?1)`, car.scope.CarID, newLog, payment, visitDay)
+	migrationExec(t, db, `INSERT INTO service_log_payments(car_id, service_log_id, expense_id) VALUES (?, ?, ?)`,
+		car.scope.CarID, newLog, payment)
+	migrationExec(t, db, `INSERT INTO work_orders(car_id, expense_id, text, created_at, request_key, request_hash, log_ids)
+		VALUES (?, ?, '', ?, 'new', ?, ?)`, car.scope.CarID, payment, visitDay, make([]byte, 32), jsonIDList([]int64{newLog}))
+	migrationExec(t, db, `INSERT INTO work_order_prices(car_id, service_log_id, operation, labor_kopecks, materials_kopecks, shared_car_id)
+		VALUES (?1, ?2, 'engine_oil', 100000, 250000, ?1)`, car.scope.CarID, newLog)
 	if _, err := provider.DownTo(ctx, 50); err != nil {
 		t.Fatal(err)
 	}

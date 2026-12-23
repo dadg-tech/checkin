@@ -27,7 +27,7 @@ type DeletionReport struct {
 // ApplyAccountDeletions runs with exclusive access to the database and uploads.
 func (s *Store) ApplyAccountDeletions(ctx context.Context, registry *accountdeletion.Registry, uploadDir string) (DeletionReport, error) {
 	var report DeletionReport
-	if registry != nil && len(registry.Entries) > 0 {
+	if registry != nil && len(registry.Entries) > 0 && !s.IsPostgres() {
 		if _, err := s.DB.ExecContext(ctx, "PRAGMA secure_delete=ON"); err != nil {
 			return report, err
 		}
@@ -156,7 +156,7 @@ func (s *Store) purgeAccounts(ctx context.Context, registry *accountdeletion.Reg
 		return 0, err
 	}
 	for digest := range registry.Entries {
-		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO account_deletion_applied VALUES (?)", digest); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO account_deletion_applied VALUES (?) ON CONFLICT DO NOTHING", digest); err != nil {
 			return 0, err
 		}
 	}
@@ -249,7 +249,7 @@ func removeTelegramChatState(ctx context.Context, tx *sql.Tx, uploads string, te
 	}
 	rows.Close()
 	for _, path := range files {
-		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO account_deletion_files VALUES (?)", path); err != nil {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO account_deletion_files VALUES (?) ON CONFLICT DO NOTHING", path); err != nil {
 			return err
 		}
 	}
@@ -307,7 +307,7 @@ func removeIntakeBatches(ctx context.Context, tx *sql.Tx, telegramID, keepUserID
 
 func removeAccount(ctx context.Context, tx *sql.Tx, uploads string, telegramID, userID int64) error {
 	_, err := tx.ExecContext(ctx, `
-		INSERT OR IGNORE INTO account_deletion_files
+		INSERT INTO account_deletion_files
 		SELECT path FROM (
 			SELECT photo_path AS path FROM cars WHERE user_id = ?1
 			UNION SELECT file_path FROM attachments WHERE car_id IN (SELECT id FROM cars WHERE user_id = ?1)
@@ -315,7 +315,8 @@ func removeAccount(ctx context.Context, tx *sql.Tx, uploads string, telegramID, 
 			UNION SELECT photo_path FROM parking_sessions WHERE car_id IN (SELECT id FROM cars WHERE user_id = ?1)
 			UNION SELECT pending_file_path FROM telegram_chat_state
 				WHERE chat_id = ?2 OR user_id = ?1 OR active_car_id IN (SELECT id FROM cars WHERE user_id = ?1)
-		) WHERE path IS NOT NULL AND path <> ''`, userID, telegramID)
+		) AS paths WHERE path IS NOT NULL AND path <> ''
+		ON CONFLICT DO NOTHING`, userID, telegramID)
 	if err != nil {
 		return err
 	}
@@ -359,7 +360,7 @@ func enqueueAccountNamespace(ctx context.Context, tx *sql.Tx, uploads string, us
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, "INSERT OR IGNORE INTO account_deletion_files VALUES (?)", filepath.ToSlash(rel))
+		_, err = tx.ExecContext(ctx, "INSERT INTO account_deletion_files VALUES (?) ON CONFLICT DO NOTHING", filepath.ToSlash(rel))
 		return err
 	})
 }
@@ -397,18 +398,23 @@ func purgeAccountSessions(ctx context.Context, tx *sql.Tx, registry *accountdele
 }
 
 func (s *Store) retryAccountFiles(ctx context.Context, files uploads.Store) (removed, pending int, err error) {
+	nowUnix := time.Now().Unix()
+	if _, err = s.DB.ExecContext(ctx, `DELETE FROM mcp_attachment_uploads WHERE expires_at <= ?`, nowUnix); err != nil {
+		return 0, 0, err
+	}
+	if _, err = s.DB.ExecContext(ctx, `DELETE FROM mcp_attachment_previews WHERE expires_at <= ?`, nowUnix); err != nil {
+		return 0, 0, err
+	}
 	if _, err = s.DB.ExecContext(ctx, `
-		DELETE FROM mcp_attachment_uploads WHERE expires_at <= unixepoch();
-		DELETE FROM mcp_attachment_previews WHERE expires_at <= unixepoch();
 		DELETE FROM account_deletion_files
 		WHERE path IN (
-			SELECT uploaded_path FROM mcp_attachment_uploads
+			SELECT uploaded_path FROM mcp_attachment_uploads WHERE uploaded_path IS NOT NULL
 			UNION
-			SELECT photo_path FROM cars
-			UNION SELECT file_path FROM attachments
-			UNION SELECT file_path FROM symptoms
-			UNION SELECT photo_path FROM parking_sessions
-			UNION SELECT pending_file_path FROM telegram_chat_state
+			SELECT photo_path FROM cars WHERE photo_path IS NOT NULL
+			UNION SELECT file_path FROM attachments WHERE file_path IS NOT NULL
+			UNION SELECT file_path FROM symptoms WHERE file_path IS NOT NULL
+			UNION SELECT photo_path FROM parking_sessions WHERE photo_path IS NOT NULL
+			UNION SELECT pending_file_path FROM telegram_chat_state WHERE pending_file_path IS NOT NULL
 		)`); err != nil {
 		return 0, 0, err
 	}

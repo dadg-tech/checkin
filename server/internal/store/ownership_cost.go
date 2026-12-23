@@ -11,14 +11,16 @@ import (
 
 // Accrue only payments which can be attributed to a single job. Shared
 // orders stay on the cash basis even if one of their jobs is later removed.
-const paidWork = `WITH paid_work AS (
+func paidWork(pg bool) string {
+	return `WITH paid_work AS (
 	SELECT p.expense_id, sl.kind, sl.maintenance_item_id, sl.odometer_km
 	FROM (
-		SELECT expense_id, MIN(log_id) AS log_id FROM (` + allServicePayments + `)
-		GROUP BY expense_id HAVING COUNT(*) = 1 AND COALESCE(MAX(shared), 0) = 0
+		SELECT expense_id, MIN(log_id) AS log_id FROM (` + allServicePaymentsSQL(pg) + `) AS payments
+		GROUP BY expense_id HAVING COUNT(*) = 1 AND MAX(CASE WHEN shared THEN 1 ELSE 0 END) = 0
 	) p
 	JOIN service_logs sl ON sl.car_id = ?1 AND sl.id = p.log_id
 )`
+}
 
 type ownershipRefund struct {
 	date   string
@@ -59,7 +61,7 @@ func ownershipLayer(cost *domain.OwnershipCost, category domain.Category, kind d
 
 // Accrue from the payment once, even when the service log and the expense
 // both contain a price. Use the editable expense, never a deleted receipt.
-func queryOwnershipCost(ctx context.Context, tx *sql.Tx, carID domain.CarID, dates summaryDates, days int64, distance *int64) (*domain.OwnershipCost, error) {
+func queryOwnershipCost(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, dates summaryDates, days int64, distance *int64) (*domain.OwnershipCost, error) {
 	cost := &domain.OwnershipCost{
 		From: dates.first, Through: dates.last, Days: days, DistanceKm: distance,
 		FuelWashKopecks: new(big.Int), ParkingKopecks: new(big.Int), OtherKopecks: new(big.Int), ServiceKopecks: new(big.Int),
@@ -75,7 +77,7 @@ func queryOwnershipCost(ctx context.Context, tx *sql.Tx, carID domain.CarID, dat
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, paidWork+`
+	rows, err := tx.QueryContext(ctx, paidWork(pg)+`
 		-- Seek to this period and include earlier accruals without scanning all
 		-- historical cash expenses. UNION counts a linked insurance bill once.
 		, candidates(id) AS (
@@ -87,7 +89,7 @@ func queryOwnershipCost(ctx context.Context, tx *sql.Tx, carID domain.CarID, dat
 		)
 		SELECT e.id, e.entry_date, e.amount_kopecks, e.category, COALESCE(sl.kind, ''),
 			COALESCE(m.interval_months, 0), COALESCE(m.interval_km, 0), COALESCE(sl.odometer_km, e.odometer_km, 0)
-		FROM candidates c CROSS JOIN expenses e ON e.id = c.id
+		FROM candidates c JOIN expenses e ON e.id = c.id
 		LEFT JOIN paid_work sl ON sl.expense_id = e.id
 		LEFT JOIN maintenance_items m ON m.car_id = e.car_id AND m.id = sl.maintenance_item_id
 		LEFT JOIN tire_sets t ON t.car_id = e.car_id AND t.purchase_expense_id = e.id
@@ -118,11 +120,11 @@ func queryOwnershipCost(ctx context.Context, tx *sql.Tx, carID domain.CarID, dat
 	// Accruing originals collect refunds by boundary date; cash originals
 	// book the refund in its own period.
 	refunds := make(map[int64][]ownershipRefund)
-	refundRows, err := tx.QueryContext(ctx, paidWork+`
+	refundRows, err := tx.QueryContext(ctx, paidWork(pg)+`
 		SELECT r.refund_of_expense_id, r.entry_date, r.amount_kopecks,
 			o.category, COALESCE(sl.kind, ''),
 			EXISTS (SELECT 1 FROM tire_sets t WHERE t.car_id = o.car_id AND t.purchase_expense_id = o.id)
-		FROM expenses r INDEXED BY expenses_refund_idx
+		FROM expenses r
 		JOIN expenses o ON o.car_id = r.car_id AND o.id = r.refund_of_expense_id
 		LEFT JOIN paid_work sl ON sl.expense_id = o.id
 		WHERE r.car_id = ?1 AND r.refund_of_expense_id IS NOT NULL AND r.entry_date <= ?2
@@ -201,7 +203,7 @@ func queryOwnershipCost(ctx context.Context, tx *sql.Tx, carID domain.CarID, dat
 		through := accrued(dates.last, endKm, amountAt(dates.last))
 		layer.Add(layer, through.Sub(through, accrued(before, startKm, amountAt(before))))
 	}
-	return cost, addTireWear(ctx, tx, carID, cost)
+	return cost, addTireWear(ctx, tx, pg, carID, cost)
 }
 
 func dateDelta(from, to string) int64 {
@@ -217,7 +219,7 @@ func accruedShare(amount, used, lifespan int64) *big.Int {
 	return domain.CostPerUnit(new(big.Int).Mul(big.NewInt(amount), big.NewInt(used)), lifespan)
 }
 
-func addTireWear(ctx context.Context, tx *sql.Tx, carID domain.CarID, cost *domain.OwnershipCost) error {
+func addTireWear(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, cost *domain.OwnershipCost) error {
 	before := domain.AddCalendarDays(cost.From, -1)
 	// Each installation lasts until the next changeover (either season), or
 	// the last known reading. Clip each stretch at both reporting boundaries.
@@ -240,8 +242,8 @@ func addTireWear(ctx context.Context, tx *sql.Tx, carID domain.CarID, cost *doma
 			FROM stretches WHERE date <= ?3
 		)
 		SELECT e.amount_kopecks, t.lifespan_km,
-			COALESCE(SUM(MAX(0, MIN(s.before_km, COALESCE(s.next_km, s.before_km)) - s.km)), 0),
-			COALESCE(SUM(MAX(0, MIN(s.end_km, COALESCE(s.next_km, s.end_km)) - s.km)), 0),
+			COALESCE(SUM(`+sqlWearDistance(pg, "s.before_km")+`), 0),
+			COALESCE(SUM(`+sqlWearDistance(pg, "s.end_km")+`), 0),
 			COALESCE((SELECT SUM(r.amount_kopecks) FROM expenses r
 				WHERE r.car_id = t.car_id AND r.refund_of_expense_id = e.id AND r.entry_date <= ?3), 0),
 			COALESCE((SELECT SUM(r.amount_kopecks) FROM expenses r
@@ -249,7 +251,7 @@ func addTireWear(ctx context.Context, tx *sql.Tx, carID domain.CarID, cost *doma
 		FROM tire_sets t
 		JOIN expenses e ON e.car_id = t.car_id AND e.id = t.purchase_expense_id
 		LEFT JOIN usage s ON s.season = t.season AND s.date >= t.purchase_date
-		WHERE t.car_id = ?1 AND t.purchase_date <= ?3 GROUP BY t.season`,
+		WHERE t.car_id = ?1 AND t.purchase_date <= ?3 GROUP BY t.car_id, t.season, t.lifespan_km, e.id, e.amount_kopecks`,
 		carID, cost.From, cost.Through, before)
 	if err != nil {
 		return err

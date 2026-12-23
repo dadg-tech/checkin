@@ -11,16 +11,13 @@ import (
 
 func insertRawErrorIssue(t *testing.T, db *Store, fingerprint, source, title, message, stack, route, meta string, status ErrorIssueStatus, occurrences int64, firstSeen, lastSeen string, lastAlerted any) int64 {
 	t.Helper()
-	res, err := db.DB.ExecContext(context.Background(), `
+	var id int64
+	err := db.DB.QueryRowContext(context.Background(), `
 		INSERT INTO error_issues (
 			fingerprint, source, level, title, sample_message, sample_stack, sample_route,
 			sample_meta_json, status, occurrences, first_seen_at, last_seen_at, last_alerted_at
-		) VALUES (?, 'server_http', 'error', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		fingerprint, title, message, stack, route, meta, status, occurrences, firstSeen, lastSeen, lastAlerted)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, err := res.LastInsertId()
+		) VALUES (?, 'server_http', 'error', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		fingerprint, title, message, stack, route, meta, status, occurrences, firstSeen, lastSeen, lastAlerted).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}

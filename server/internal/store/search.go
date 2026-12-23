@@ -63,7 +63,7 @@ func (s *CarStore) searchExpenses(ctx context.Context, needle string, category *
 		args = append(args, *category)
 	}
 
-	query := "SELECT " + expenseSelectColumns + " FROM expenses e"
+	query := "SELECT " + expenseSelectCols(s.isPG()) + " FROM expenses e"
 	query += " WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
 
@@ -107,7 +107,7 @@ func expenseMatchesQuery(e domain.Expense, needle string) bool {
 func (s *CarStore) searchServiceLogs(ctx context.Context, needle, from, to string, limit int) ([]domain.ServiceLog, error) {
 	where, args := carDatePredicate(s.scope.CarID, "sl.car_id", "sl.done_date", from, to)
 
-	query := "SELECT " + logSelectColumns + " FROM service_logs sl"
+	query := "SELECT " + logSelectCols(s.isPG()) + " FROM service_logs sl"
 	query += " WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY sl.done_date DESC, sl.id DESC"
 
@@ -306,7 +306,7 @@ func (s *CarStore) ExpensesForExport(ctx context.Context, month, from, to string
 		where = append(where, "category = ?")
 		args = append(args, *category)
 	}
-	query := "SELECT " + expenseSelectColumns + " FROM expenses e"
+	query := "SELECT " + expenseSelectCols(s.isPG()) + " FROM expenses e"
 	query += " WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
 

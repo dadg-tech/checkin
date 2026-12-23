@@ -44,7 +44,7 @@ func (s *CarStore) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigg
 		return false, nil
 	}
 	var enabled bool
-	err := tx.QueryRowContext(ctx, `SELECT notify_weather=1 AND city_code IS ? FROM users WHERE id=?`,
+	err := tx.QueryRowContext(ctx, `SELECT notify_weather=1 AND city_code IS NOT DISTINCT FROM ? FROM users WHERE id=?`,
 		trigger.CityCode, s.scope.UserID).Scan(&enabled)
 	if err != nil || !enabled {
 		return false, err
@@ -57,17 +57,19 @@ func (s *CarStore) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigg
 		err = tx.QueryRowContext(ctx, `SELECT
 			EXISTS(SELECT 1 FROM weather_trigger_deliveries WHERE user_id=? AND car_id=? AND trigger_kind=? AND season_key=?)
 			OR COALESCE((SELECT season='winter' FROM tire_changeovers WHERE car_id=? AND date BETWEEN ? AND ?
-				ORDER BY date DESC, odometer_km DESC LIMIT 1), 0)`,
+				ORDER BY date DESC, odometer_km DESC LIMIT 1), FALSE)`,
 			s.scope.UserID, s.scope.CarID, trigger.Kind, trigger.SeasonKey, s.scope.CarID, seasonStart, trigger.LocalDate).Scan(&blocked)
 	case domain.FrostBattery:
 		// An ambiguous request also consumes the cooldown. The outbox keeps its
 		// exact key fenced after this window for manual reconciliation.
+		cooldownTime := now.Add(-28 * 24 * time.Hour).UTC()
+		outboxCutoff := time.Now().Add(-28 * 24 * time.Hour).Unix()
 		err = tx.QueryRowContext(ctx, `SELECT
 			EXISTS(SELECT 1 FROM weather_trigger_deliveries WHERE user_id=? AND car_id=? AND trigger_kind=?
-				AND (season_key=? OR unixepoch(sent_at)>?))
-			OR EXISTS(SELECT 1 FROM reminder_outbox WHERE car_id=? AND dedup_key GLOB 'weather:frost_battery_15c:*'
-				AND state IN ('sending','uncertain') AND updated_at>unixepoch('now','-28 days'))`,
-			s.scope.UserID, s.scope.CarID, trigger.Kind, trigger.SeasonKey, now.Add(-28*24*time.Hour).Unix(), s.scope.CarID).Scan(&blocked)
+				AND (season_key=? OR sent_at>?))
+			OR EXISTS(SELECT 1 FROM reminder_outbox WHERE car_id=? AND dedup_key LIKE 'weather:frost_battery_15c:%'
+				AND state IN ('sending','uncertain') AND updated_at>?)`,
+			s.scope.UserID, s.scope.CarID, trigger.Kind, trigger.SeasonKey, cooldownTime.Format(time.RFC3339Nano), s.scope.CarID, outboxCutoff).Scan(&blocked)
 	default:
 		return false, nil
 	}
