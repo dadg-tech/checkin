@@ -4,6 +4,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## 0.7.2
 
+- Add Mini App DADG ID link handoff to external browser and two-way hub link confirmation (`POST /oauth2/link`).
 - Unify **Home** and **Car** into a single **Car** (`Авто`) primary tab with a 3-tab equal-height bottom dock (**Car**, **Service**, **Expenses**).
 - Remove the Check-in Club (`DriveInClub`) profile screen while keeping BMW Club features (moving the club repair-shop map into the BMW Club section).
 - Fix mobile Car hero top alignment so the car name and mileage pills align on the same level.
