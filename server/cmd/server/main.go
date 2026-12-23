@@ -612,7 +612,7 @@ func authConfig(getenv func(string) string) (auth.Config, error) {
 		RedirectURL:        getenv("TELEGRAM_OIDC_REDIRECT_URL"),
 		BotToken:           getenv("TELEGRAM_BOT_TOKEN"),
 		BotUsername:        strings.TrimPrefix(strings.TrimSpace(getenv("TELEGRAM_BOT_USERNAME")), "@"),
-		DADGIssuer:         cmp.Or(getenv("DADG_ID_ISSUER"), auth.DefaultDADGIssuer),
+		DADGIssuer:         getenv("DADG_ID_ISSUER"),
 		DADGClientID:       getenv("DADG_ID_CLIENT_ID"),
 		DADGRedirectURL:    getenv("DADG_ID_REDIRECT_URL"),
 		DADGRequirePasskey: getenv("DADG_ID_REQUIRE_PASSKEY") == "1" || strings.EqualFold(getenv("DADG_ID_REQUIRE_PASSKEY"), "true"),
