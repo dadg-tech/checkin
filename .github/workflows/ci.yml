@@ -27,21 +27,6 @@ jobs:
   backend:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: checkin
-          POSTGRES_PASSWORD: checkin
-          POSTGRES_DB: checkin_test
-        ports:
-          - 5432:5432
-        options: >-
-          --shm-size=512m
-          --health-cmd="pg_isready -U checkin -d checkin_test"
-          --health-interval=5s
-          --health-timeout=5s
-          --health-retries=10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -52,6 +37,23 @@ jobs:
           cache-dependency-path: server/go.sum
       - working-directory: server
         run: go vet ./... && go test ./...
+      - name: Start PostgreSQL 17
+        run: |
+          docker run -d --rm --name checkin-pg \
+            --shm-size=512m \
+            -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=checkin \
+            -e POSTGRES_PASSWORD=checkin \
+            -e POSTGRES_DB=checkin_test \
+            postgres:17-alpine \
+            -c max_locks_per_transaction=1024 \
+            -c max_connections=200 \
+            -c fsync=off \
+            -c synchronous_commit=off
+          for i in $(seq 1 30); do
+            docker exec checkin-pg pg_isready -U checkin -d checkin_test && break
+            sleep 1
+          done
       - working-directory: server
         env:
           CHECKIN_TEST_POSTGRES_URL: postgres://checkin:checkin@127.0.0.1:5432/checkin_test?sslmode=disable
