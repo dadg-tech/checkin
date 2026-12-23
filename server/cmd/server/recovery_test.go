@@ -36,6 +36,7 @@ func TestReleaseRecovery(t *testing.T) {
 		}
 	}
 	baseline("migrate")
+	baseline("account-deletion", "init")
 	const receipt = "%PDF-1.4\nreceipt-data"
 	const attachment = "users/1/cars/2/attachments/receipt.pdf"
 	file := filepath.Join(live, "uploads", attachment)

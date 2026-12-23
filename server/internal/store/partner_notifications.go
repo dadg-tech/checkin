@@ -74,7 +74,7 @@ func (s *Store) PilotNotices(ctx context.Context) ([]PilotNotice, error) {
 func (s *Store) FinishPilotNotice(ctx context.Context, id int64, retry bool) error {
 	if retry {
 		_, err := s.DB.ExecContext(ctx,
-			"UPDATE pilot_notifications SET retries=retries+1,due=?+CASE WHEN retries>=8 THEN 3600 ELSE 15 << retries END WHERE id=?",
+			"UPDATE pilot_notifications SET retries=retries+1,due=?+CASE WHEN retries>=8 THEN 3600 ELSE 15 << CAST(retries AS INTEGER) END WHERE id=?",
 			time.Now().Unix(), id)
 		return err
 	}

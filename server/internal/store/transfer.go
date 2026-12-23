@@ -351,9 +351,18 @@ func TransferDatabase(ctx context.Context, src, dst *Store, opts TransferOptions
 		}
 	}
 
+	watermarks, err := readSequenceWatermarks(ctx, srcTx, src.Dialect(), ordered)
+	if err != nil {
+		return report, fmt.Errorf("read source sequence watermarks: %w", err)
+	}
+
 	if dst.IsPostgres() {
-		if err := resetPostgresSequences(ctx, dstTx, ordered); err != nil {
+		if err := resetPostgresSequences(ctx, dstTx, ordered, watermarks); err != nil {
 			return report, fmt.Errorf("reset postgres sequences: %w", err)
+		}
+	} else {
+		if err := resetSQLiteSequences(ctx, dstTx, ordered, watermarks); err != nil {
+			return report, fmt.Errorf("reset sqlite sequences: %w", err)
 		}
 	}
 
@@ -447,7 +456,66 @@ func verifyTransferQuery(ctx context.Context, srcQ, dstQ rowQuerier, tables []st
 	return report, nil
 }
 
-func resetPostgresSequences(ctx context.Context, tx *sql.Tx, tables []string) error {
+func readSequenceWatermarks(ctx context.Context, tx *sql.Tx, dialect Dialect, tables []string) (map[string]int64, error) {
+	allowed := make(map[string]bool, len(tables))
+	for _, t := range tables {
+		allowed[t] = true
+	}
+	watermarks := make(map[string]int64)
+	if dialect == DialectPostgres {
+		rows, err := tx.QueryContext(ctx, `
+			SELECT c.table_name, s.last_value
+			FROM information_schema.columns c
+			JOIN pg_sequences s
+			  ON s.schemaname = c.table_schema
+			 AND to_regclass(quote_ident(s.schemaname) || '.' || quote_ident(s.sequencename))
+			   = to_regclass(pg_get_serial_sequence(quote_ident(c.table_schema) || '.' || quote_ident(c.table_name), c.column_name))
+			WHERE c.table_schema = current_schema()
+			  AND c.is_identity = 'YES'
+			  AND s.last_value IS NOT NULL`)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var table string
+			var seq int64
+			if err := rows.Scan(&table, &seq); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			if allowed[table] && seq > watermarks[table] {
+				watermarks[table] = seq
+			}
+		}
+		return watermarks, errors.Join(rows.Err(), rows.Close())
+	}
+
+	var hasSeqTable int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'sqlite_sequence'").Scan(&hasSeqTable); err != nil {
+		return nil, err
+	}
+	if hasSeqTable == 0 {
+		return watermarks, nil
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT name, seq FROM sqlite_sequence")
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var table string
+		var seq int64
+		if err := rows.Scan(&table, &seq); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if allowed[table] && seq > watermarks[table] {
+			watermarks[table] = seq
+		}
+	}
+	return watermarks, errors.Join(rows.Err(), rows.Close())
+}
+
+func resetPostgresSequences(ctx context.Context, tx *sql.Tx, tables []string, watermarks map[string]int64) error {
 	allowed := make(map[string]bool, len(tables))
 	for _, t := range tables {
 		allowed[t] = true
@@ -487,13 +555,60 @@ func resetPostgresSequences(ctx context.Context, tx *sql.Tx, tables []string) er
 		if err := tx.QueryRowContext(ctx, "SELECT MAX("+transferQuoteIdent(c.column)+") FROM "+transferQuoteIdent(c.table)).Scan(&maxID); err != nil {
 			return fmt.Errorf("max %s for %s: %w", c.column, c.table, err)
 		}
-		if maxID.Valid {
-			if _, err := tx.ExecContext(ctx, "SELECT setval(?, ?, true)", seq.String, maxID.Int64); err != nil {
+		target := watermarks[c.table]
+		if maxID.Valid && maxID.Int64 > target {
+			target = maxID.Int64
+		}
+		if target > 0 {
+			if _, err := tx.ExecContext(ctx, "SELECT setval(?, ?, true)", seq.String, target); err != nil {
 				return fmt.Errorf("setval %s: %w", seq.String, err)
 			}
 		} else {
 			if _, err := tx.ExecContext(ctx, "SELECT setval(?, 1, false)", seq.String); err != nil {
 				return fmt.Errorf("setval %s: %w", seq.String, err)
+			}
+		}
+	}
+	return nil
+}
+
+func resetSQLiteSequences(ctx context.Context, tx *sql.Tx, tables []string, watermarks map[string]int64) error {
+	if len(watermarks) == 0 {
+		return nil
+	}
+	var hasSeqTable int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'sqlite_sequence'").Scan(&hasSeqTable); err != nil {
+		return err
+	}
+	if hasSeqTable == 0 {
+		return nil
+	}
+	for _, table := range tables {
+		wm := watermarks[table]
+		if wm <= 0 {
+			continue
+		}
+		var ddl sql.NullString
+		if err := tx.QueryRowContext(ctx, "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = ?", table).Scan(&ddl); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			return fmt.Errorf("inspect sqlite table %s: %w", table, err)
+		}
+		if !ddl.Valid || !strings.Contains(strings.ToUpper(ddl.String), "AUTOINCREMENT") {
+			continue
+		}
+		res, err := tx.ExecContext(ctx, "UPDATE sqlite_sequence SET seq = CASE WHEN seq < ? THEN ? ELSE seq END WHERE name = ?", wm, wm, table)
+		if err != nil {
+			return fmt.Errorf("update sqlite_sequence for %s: %w", table, err)
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("sqlite_sequence rows affected for %s: %w", table, err)
+		}
+		if affected == 0 {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", table, wm); err != nil {
+				return fmt.Errorf("insert sqlite_sequence for %s: %w", table, err)
 			}
 		}
 	}
