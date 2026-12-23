@@ -133,6 +133,8 @@ interface GarageWorkspaceProps {
   onOpenAdmin?: () => void;
   profileRef: (button: HTMLButtonElement | null) => void;
   invitationsEnabled: boolean;
+  dadgIdEnabled: boolean;
+  dadgLinked: boolean;
   inMiniApp: boolean;
   startParam: string | null;
   installState: PwaInstallState;
@@ -177,6 +179,8 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
       onClose={onClose}
       isOnline={isOnline}
       invitationsEnabled={invitationsEnabled}
+      dadgIdEnabled={props.dadgIdEnabled}
+      dadgLinked={props.dadgLinked}
       activeCar={activeCar}
       cars={cars}
       onLoggedOut={onLoggedOut}
@@ -273,7 +277,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
   );
 }
 
-type CarWorkspaceProps = Omit<GarageWorkspaceProps, "startParam" | "onOpenAdmin" | "invitationsEnabled" | "onLoggedOut"> & {
+type CarWorkspaceProps = Omit<GarageWorkspaceProps, "startParam" | "onOpenAdmin" | "invitationsEnabled" | "dadgIdEnabled" | "dadgLinked" | "onLoggedOut"> & {
   cars: CarOption[];
   selectedCar: CarOption;
   renderProfile: (onClose: () => void) => ReactNode;

@@ -621,6 +621,7 @@ func authConfig(getenv func(string) string) (auth.Config, error) {
 		DADGClientID:       getenv("DADG_ID_CLIENT_ID"),
 		DADGRedirectURL:    getenv("DADG_ID_REDIRECT_URL"),
 		DADGRequirePasskey: getenv("DADG_ID_REQUIRE_PASSKEY") == "1" || strings.EqualFold(getenv("DADG_ID_REQUIRE_PASSKEY"), "true"),
+		AppEntryPath:       cmp.Or(getenv("APP_ENTRY_PATH"), "/"),
 	}
 	var err error
 	config.CookieSecure, err = strconv.ParseBool(cmp.Or(getenv("COOKIE_SECURE"), "1"))
