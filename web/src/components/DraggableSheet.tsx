@@ -15,6 +15,7 @@ import {
 import { createPortal } from "react-dom";
 import { SheetHost, SheetPresence } from "./SheetHost.ts";
 import { Icon } from "./Icons.tsx";
+import { prefersReducedMotion } from "../lib/motion.ts";
 
 type SheetAnimation = {
   finished: Promise<unknown>;
@@ -71,14 +72,6 @@ interface DraggableSheetProps {
   swipeToDismiss?: boolean;
   onClose: () => void;
   children: ReactNode;
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
 }
 
 function isDesktopModal(): boolean {

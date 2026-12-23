@@ -7,6 +7,7 @@ import type {
   ServiceZone,
 } from "@shared/types";
 import { isValidIsoDate } from "./date.ts";
+import { isNonNegInt, isPosInt } from "./runtime-guards.ts";
 
 export type OfflineExpenseKind = "fuel" | "expense";
 
@@ -71,12 +72,6 @@ function isStrictRecord(v: unknown, allowed: Set<string>): v is RecordObj {
 }
 function isSafeInt(v: unknown): v is number {
   return typeof v === "number" && Number.isSafeInteger(v);
-}
-function isPosInt(v: unknown): v is number {
-  return isSafeInt(v) && v > 0;
-}
-function isNonNegInt(v: unknown): v is number {
-  return isSafeInt(v) && v >= 0;
 }
 function isIsoDate(v: unknown): v is string {
   return typeof v === "string" && isValidIsoDate(v);

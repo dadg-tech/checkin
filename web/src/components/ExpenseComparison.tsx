@@ -5,10 +5,10 @@ import type { CompareAnalyticsResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
-import { formatWrappableKopecks } from "../lib/money.ts";
+import { formatSignedKopecks, formatSignedPercent, formatWrappableKopecks } from "../lib/money.ts";
 import { Icon } from "./Icons.tsx";
 import { useCompareAnalyticsQuery } from "../lib/queries.ts";
-import { computePresetRanges, formatSignedKopecks, formatSignedPercent, type ComparePreset } from "../lib/stage4.ts";
+import { computePresetRanges, type ComparePreset } from "../lib/date-ranges.ts";
 
 const PRESET_OPTIONS: ReadonlyArray<{ id: ComparePreset; label: string }> = [
   { id: "month_prev", label: t("ExpenseComparison.vsLastMonth") },

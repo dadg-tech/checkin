@@ -1,11 +1,8 @@
 import { resolveAxis, type GarageView } from "../../lib/garage-motion.ts";
+import { prefersReducedMotion } from "../../lib/motion.ts";
 
 const slots = [".garage-stage", ".garage-panel"] as const;
 const names = ["garage-stage", "garage-panel"] as const;
-
-export function prefersReducedMotion() {
-  return matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 export function transitionGarage(
   card: HTMLElement,

@@ -1,5 +1,3 @@
-import { formatKopecks, ledgerLabel } from "./money.ts";
-
 export type ComparePreset = "month_prev" | "month_yoy" | "quarter_prev" | "year_yoy" | "custom";
 
 interface DateRangePair {
@@ -85,32 +83,4 @@ export function computePresetRanges(preset: Exclude<ComparePreset, "custom">, mo
       };
     }
   }
-}
-
-export function formatSignedKopecks(deltaKopecks: number): string {
-  if (deltaKopecks === 0) {
-    return ledgerLabel("0 ₽");
-  }
-  const abs = Math.abs(deltaKopecks);
-  return `${deltaKopecks > 0 ? "+" : "−"}${formatKopecks(abs)}`;
-}
-
-export function formatSignedPercent(deltaPercent: number | null): string | null {
-  if (deltaPercent === null) {
-    return null;
-  }
-  if (deltaPercent === 0) {
-    return "0%";
-  }
-  return `${deltaPercent > 0 ? "+" : "−"}${Math.abs(deltaPercent)}%`;
-}
-
-export function formatFileSizeRu(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} Б`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${Math.round(bytes / 1024)} КБ`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} МБ`;
 }

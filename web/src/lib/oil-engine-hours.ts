@@ -1,4 +1,5 @@
 import type { MaintenanceItem, MaintenanceStatus } from "@shared/types";
+import { localStorageOrNull } from "./runtime-guards.ts";
 
 export interface OilEngineHoursConfig {
   avgSpeedKmh: number;
@@ -115,17 +116,6 @@ export function computeOilEngineHours(
 
 export function oilEngineHoursStorageKey(carId: number): string {
   return `${STORAGE_PREFIX}${carId}`;
-}
-
-function localStorageOrNull(): Storage | null {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return null;
-    }
-    return window.localStorage;
-  } catch {
-    return null;
-  }
 }
 
 export function loadOilEngineHoursConfig(carId: number): OilEngineHoursConfig {

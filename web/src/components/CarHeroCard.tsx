@@ -23,7 +23,8 @@ import {
   type VehicleHeroEvent,
 } from "../lib/vehicle-hub.ts";
 import { loadServiceMap, prewarmGarageMode } from "./bmw/loaders.ts";
-import { prefersReducedMotion, transitionGarage } from "./bmw/garage-transition.ts";
+import { transitionGarage } from "./bmw/garage-transition.ts";
+import { prefersReducedMotion } from "../lib/motion.ts";
 import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { GarageMapLoading } from "./bmw/GarageMapLoading.tsx";
 import { ZoneSymbol } from "./bmw/ZoneSymbol.tsx";
