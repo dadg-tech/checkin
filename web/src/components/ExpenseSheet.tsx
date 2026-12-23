@@ -1,17 +1,16 @@
 import { ledgerLabel } from "../lib/money.ts";
 import { exchangeLabel } from "../lib/exchange.ts";
-import { ReadingInput } from "./ReadingInput.tsx";
-import { fromMetric, regional } from "../lib/regional.ts";
+import { regional } from "../lib/regional.ts";
 import { ExchangeAmount } from "./ExchangeAmount.tsx";
 import { t } from "../lib/i18n.ts";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelCompletion, FuelStats, RetentionDraftEvent } from "@shared/types";
+import type { BankEntry, Expense, FuelStats, RetentionDraftEvent } from "@shared/types";
 import { ApiError, getErrorMessage, isConnectionError, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
-import { formatDateRu, formatFullDateRu, formatMonthRu, todayIso, yesterdayIso } from "../lib/date.ts";
+import { formatDateRu, formatFullDateRu, formatMonthRu, todayIso } from "../lib/date.ts";
 import {
   createEmptyDraft,
   draftFromExpense,
@@ -28,7 +27,6 @@ import type { OfflineOperation } from "../lib/offline-queue-model.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import {
   computePricePerLiterKopecks,
-  volumeUnit,
   formatKopecks,
   formatOdometerKm,
   parseLiters,
@@ -53,90 +51,31 @@ import type { ReceiptUpload } from "./ExpenseFeedback.ts";
 import { ReceiptExpensesSheet, type SplitDraft } from "./ReceiptExpensesSheet.tsx";
 import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile, type RecognizedReceiptFields, type ReceiptStatus } from "./ReceiptFilePicker.tsx";
 import { Warranties } from "./Warranties.tsx";
+import {
+  anomalySignature,
+  applyRecognizedDraft,
+  fieldIds,
+  matchesExpense,
+  type DraftField,
+  type ExpensePreset,
+  type ExpenseSheetState,
+  type PausedExpense,
+} from "../features/expenses/sheet/expenseSheetHelpers.ts";
+import {
+  ExpenseCommentField,
+  ExpenseDateField,
+  ExpenseFuelInsight,
+  ExpenseFuelPriceField,
+  ExpenseFullTankToggle,
+  ExpenseLitersField,
+  ExpenseMissedPreviousToggle,
+  ExpenseOdometerField,
+  type ExpenseFieldProps,
+} from "../features/expenses/sheet/ExpenseReadingsFields.tsx";
+import { ExpenseTemplatePanel } from "../features/expenses/sheet/ExpenseTemplatePanel.tsx";
+import { ExpenseAnomalyGuard, ExpenseDeleteConfirmation } from "../features/expenses/sheet/ExpenseAnomalyGuard.tsx";
 
-function applyRecognizedDraft(
-  current: ExpenseDraft,
-  baselineAmount: string,
-  baselineDate: string,
-  recognized: RecognizedReceiptFields,
-): ExpenseDraft {
-  if (current.source === "qr" && recognized.source !== "qr") {
-    return current;
-  }
-  const amount =
-    !current.exchange && !needsReceiptSplit(recognized) && !current.fuelPriceInput && current.amountInput === baselineAmount
-      ? recognized.amountKopecks
-      : null;
-  const date = current.date === baselineDate ? recognized.date : null;
-  if (amount === null && date === null) {
-    return current;
-  }
-  return {
-    ...current,
-    amountInput: amount === null ? current.amountInput : kopecksToInputString(amount),
-    date: date ?? current.date,
-    source: recognized.source === "qr" ? "qr" : current.source,
-  };
-}
-
-export type ExpensePreset = "fuel" | "wash" | "full";
-
-export type ExpenseSheetState =
-  | {
-      mode: "add";
-      category: ExpenseCategory;
-      preset?: ExpensePreset;
-      expandDetails: boolean;
-      idempotencyKey: string;
-      template?: ExpenseTemplate;
-      initialReceiptFile?: File;
-      repeat?: Expense;
-      resume?: {
-        draft: ExpenseDraft;
-        file: File | null;
-        status: ReceiptStatus;
-        split?: SplitDraft;
-        retryError?: string;
-        stored?: StoredExpenseDraft;
-      };
-    }
-  | {
-      mode: "edit";
-      expense: Expense;
-      fuelMonth?: never;
-    }
-  | {
-      mode: "edit";
-      expense: FuelCompletion;
-      fuelMonth: string;
-    };
-
-export type PausedExpense = Extract<ExpenseSheetState, { mode: "add" }> | null;
-
-type DraftField = Extract<ReturnType<typeof validateExpenseDraft>, { ok: false }>["field"];
-
-const fieldIds = {
-  amount: "expense-amount",
-  date: "expense-date",
-  liters: "expense-liters",
-  fuelPrice: "expense-fuel-price",
-  odometer: "expense-odometer",
-  comment: "expense-comment",
-} satisfies Record<DraftField, string>;
-
-function matchesExpense(draft: ExpenseDraft, expense: Expense) {
-  const original = draftFromExpense(expense);
-  return (Object.keys(original) as (keyof ExpenseDraft)[]).every(key => draft[key] === original[key]);
-}
-
-function anomalySignature(
-  category: ExpenseCategory,
-  amountKopecks: number,
-  date: string,
-  liters: number | null,
-) {
-  return `${category}|${amountKopecks}|${date}|${liters ?? ""}`;
-}
+export type { ExpensePreset, ExpenseSheetState, PausedExpense };
 
 interface ExpenseSheetProps {
   sheetState: ExpenseSheetState | null;
@@ -224,7 +163,6 @@ export function ExpenseSheet({
   const [templateError, setTemplateError] = useState<string | null>(null);
 
   const amountInputRef = useRef<HTMLInputElement | null>(null);
-  const templateNameRef = useRef<HTMLInputElement | null>(null);
   const submitting = useRef(false);
 
   const createMutation = useCreateExpenseMutation();
@@ -441,7 +379,7 @@ export function ExpenseSheet({
   }, [carApi, draftId, draftShown]);
   const issue = !validation.ok && checkedField === validation.field ? validation : null;
 
-  function fieldProps(field: DraftField, next?: DraftField) {
+  function fieldProps(field: DraftField, next?: DraftField): ExpenseFieldProps {
     const id = fieldIds[field];
     const invalid = issue?.field === field;
     return {
@@ -748,7 +686,6 @@ export function ExpenseSheet({
   const title = lockedRecord ? t("ExpenseSheet.viewExpense") : isEdit ? t("ExpenseSheet.editRecord") : t("ExpenseSheet.newExpense");
   const selectedCategory = getCategoryMeta(draft.category);
   const today = todayIso();
-  const yesterday = yesterdayIso();
 
   const recognized = receipt.status.kind === "review" ? receipt.status.fields : null;
   const amountRecognized = recognized?.amountKopecks != null && parsedAmount === recognized.amountKopecks &&
@@ -797,241 +734,143 @@ export function ExpenseSheet({
   const morePanelId = `${formId}-more`;
   const odometerNext = compact ? (showDetails ? "comment" : undefined) : "comment";
   const odometerField = (
-    <div className="form-cell">
-      <label htmlFor={fieldIds.odometer}>{regional.distance === "mi" ? t("ExpenseSheet.mileageMi") : t("ExpenseSheet.mileageKm")}</label>
-      <ReadingInput unit={regional.distance}
-        {...fieldProps("odometer", odometerNext)}
-        type="text"
-        inputMode="numeric"
-        enterKeyHint={odometerNext ? "next" : "done"}
-        autoComplete="off"
-        placeholder={completion ? (completion.missing === "liters" ? t("ExpenseSheet.optional") : t("ExpenseSheet.enterMileage"))
-          : carOdometerKm > 0 ? fromMetric(String(carOdometerKm), regional.distance) : t("ExpenseSheet.optional")}
-        value={draft.odometerInput}
-        onReading={(reading) => {
-          setDraft((prev) => ({ ...prev, odometerInput: reading }));
-          setErrorText(null);
-          setCanRetry(false);
-        }}
-      />
-      {fieldError("odometer")}
-    </div>
+    <ExpenseOdometerField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      completion={completion}
+      carOdometerKm={carOdometerKm}
+      next={odometerNext}
+      value={draft.odometerInput}
+      onReading={(reading) => {
+        setDraft((prev) => ({ ...prev, odometerInput: reading }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+    />
   );
 
   const litersNext: DraftField = compact ? "odometer" : completion ? "odometer" : "fuelPrice";
   const litersField = (
-    <div className="form-cell">
-      <label htmlFor={fieldIds.liters}>{volume === "l" ? t("ExpenseSheet.liters") : volume === "us" ? t("ExpenseSheet.usGallons") : t("ExpenseSheet.imperialGallons")}</label>
-      <ReadingInput unit={volume}
-        {...fieldProps("liters", litersNext)}
-        type="text"
-        inputMode="decimal"
-        enterKeyHint="next"
-        autoComplete="off"
-        placeholder={completion && completion.missing !== "odometer" ? t("ExpenseSheet.enterVolume") : t("ExpenseSheet.optional")}
-        value={draft.litersInput}
-        originalQuantity={draft.gallons?.quantity}
-        onReading={(reading, normalized) => {
-          const quantity = Number(normalized);
-          setDraft((prev) => ({ ...prev, litersInput: reading,
-            gallons: volume === "l" ? undefined : { unit: volume, quantity: Number.isFinite(quantity) ? quantity : undefined },
-          }));
-          setErrorText(null);
-          setCanRetry(false);
-        }}
-      />
-      {fieldError("liters")}
-    </div>
+    <ExpenseLitersField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      completion={completion}
+      volume={volume}
+      next={litersNext}
+      value={draft.litersInput}
+      gallonsQuantity={draft.gallons?.quantity}
+      onReading={(reading, normalized) => {
+        const quantity = Number(normalized);
+        setDraft((prev) => ({ ...prev, litersInput: reading,
+          gallons: volume === "l" ? undefined : { unit: volume, quantity: Number.isFinite(quantity) ? quantity : undefined },
+        }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+    />
   );
 
   const fuelPriceField = (
-    <div className="form-cell">
-      <label htmlFor={fieldIds.fuelPrice}>{t("ExpenseSheet.price").replace("₽", symbol)}/{volumeUnit(volume)}</label>
-      <input
-        {...fieldProps("fuelPrice", completion ? undefined : "odometer")}
-        tabIndex={completion ? -1 : undefined}
-        readOnly={lockedRecord || !!completion || !!draft.exchange}
-        type="text"
-        inputMode="decimal"
-        enterKeyHint="next"
-        autoComplete="off"
-        placeholder={completion ? "—" : t("ExpenseSheet.optional")}
-        value={priceInput}
-        onChange={(e) => {
-          const fuelPriceInput = e.target.value;
-          setDraft((prev) => ({ ...prev, gallons, fuelPriceInput, amountInput: amountInput || prev.amountInput }));
-          setErrorText(null);
-          setCanRetry(false);
-        }}
-      />
-      {fieldError("fuelPrice")}
-    </div>
+    <ExpenseFuelPriceField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      completion={completion}
+      symbol={symbol}
+      volume={volume}
+      priceInput={priceInput}
+      lockedRecord={lockedRecord}
+      exchange={!!draft.exchange}
+      onChange={(fuelPriceInput) => {
+        setDraft((prev) => ({ ...prev, gallons, fuelPriceInput, amountInput: amountInput || prev.amountInput }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+    />
   );
 
   const dateField = !completion ? (
-    <div className="form-cell date-cell">
-      <label htmlFor={fieldIds.date}>{t("ExpenseSheet.date")}</label>
-      <div className="date-cell-controls">
-        <div className="date-quick-chips" role="group" aria-label={t("ExpenseSheet.quickDateSelection")}>
-          {([[today, t("ExpenseSheet.today")], [yesterday, t("ExpenseSheet.yesterday")]] as const).map(([date, label]) => (
-            <button
-              key={label}
-              type="button"
-              className="date-chip"
-              disabled={lockedRecord}
-              aria-pressed={draft.date === date}
-              onMouseDown={keepAmountFocus}
-              onClick={() => {
-                setDraft((prev) => ({ ...prev, date }));
-                setErrorText(null);
-                setCanRetry(false);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <input
-          {...fieldProps("date")}
-          required
-          type="date"
-          value={draft.date}
-          aria-label={t("ExpenseSheet.expenseDate")}
-          onChange={(e) => {
-            setDraft((prev) => ({ ...prev, date: e.target.value }));
-            setErrorText(null);
-            setCanRetry(false);
-          }}
-        />
-      </div>
-      {fieldError("date")}
-    </div>
+    <ExpenseDateField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      lockedRecord={lockedRecord}
+      date={draft.date}
+      onChange={(date) => {
+        setDraft((prev) => ({ ...prev, date }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+      keepAmountFocus={keepAmountFocus}
+    />
   ) : null;
 
   const fullTankToggle = (
-    <label className="form-cell fuel-flag">
-      <span>{t("ExpenseSheet.fullTank")}</span>
-      <input
-        type="checkbox"
-        disabled={lockedRecord}
-        checked={draft.isFullTank}
-        onChange={(e) => setDraft((prev) => ({ ...prev, isFullTank: e.target.checked }))}
-      />
-    </label>
+    <ExpenseFullTankToggle
+      lockedRecord={lockedRecord}
+      checked={draft.isFullTank}
+      onChange={(isFullTank) => setDraft((prev) => ({ ...prev, isFullTank }))}
+    />
   );
 
   const missedPreviousToggle = (
-    <label className="form-cell fuel-flag">
-      <span>{t("ExpenseSheet.missedPreviousFillUp")}</span>
-      <input
-        type="checkbox"
-        disabled={lockedRecord}
-        checked={draft.missedPrevious}
-        onChange={(e) => setDraft((prev) => ({ ...prev, missedPrevious: e.target.checked }))}
-      />
-    </label>
+    <ExpenseMissedPreviousToggle
+      lockedRecord={lockedRecord}
+      checked={draft.missedPrevious}
+      onChange={(missedPrevious) => setDraft((prev) => ({ ...prev, missedPrevious }))}
+    />
   );
 
   const exchangeField = sheetState && !completion && !lockedRecord ? (
-    <ExchangeAmount key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
-      ledgerCurrency={currency} value={draft.exchange} apply={(amountInput, exchange) => {
-      setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));
-      setErrorText(null);
-      setCanRetry(false);
-    }} />
+    <ExchangeAmount
+      key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
+      ledgerCurrency={currency}
+      value={draft.exchange}
+      apply={(amountInput, exchange) => {
+        setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+    />
   ) : null;
 
   const commentField = (
-    <div className="form-cell">
-      <label htmlFor={fieldIds.comment}>{t("ExpenseSheet.note")}</label>
-      <input
-        {...fieldProps("comment")}
-        type="text"
-        enterKeyHint="done"
-        maxLength={500}
-        placeholder={selectedCategory.commentPlaceholder}
-        value={draft.comment}
-        onChange={(e) => {
-          setDraft((prev) => ({ ...prev, comment: e.target.value }));
-          setErrorText(null);
-          setCanRetry(false);
-        }}
-      />
-      {fieldError("comment")}
-    </div>
+    <ExpenseCommentField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      placeholder={selectedCategory.commentPlaceholder}
+      value={draft.comment}
+      onChange={(comment) => {
+        setDraft((prev) => ({ ...prev, comment }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+    />
   );
 
-  const templateAction = !readOnly && !completion && (templateKey ? (
-    <div className="form-group template-save-panel">
-      <div className="template-save-head">
-        <label htmlFor="expense-template-name" className="template-save-label">
-          {t("ExpenseSheet.saveAsTemplate")}
-        </label>
-        <button
-          type="button"
-          className="att-text-btn"
-          disabled={createTemplateMutation.isPending}
-          onClick={() => {
-            setTemplateKey(null);
-            setTemplateError(null);
-          }}
-        >
-          {t("ExpenseSheet.cancel")}
-        </button>
-      </div>
-      <div className="odo-inline-row">
-        <input
-          ref={templateNameRef}
-          id="expense-template-name"
-          type="text"
-          maxLength={60}
-          placeholder={`${t("ExpenseSheet.nameEG")} ${selectedCategory.templateNamePlaceholder}`}
-          value={templateName}
-          onChange={(e) => {
-            setTemplateName(e.target.value);
-            setTemplateError(null);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void handleSaveAsTemplate();
-            }
-          }}
-        />
-        <button
-          type="button"
-          className="odo-save-btn"
-          disabled={createTemplateMutation.isPending || templateName.trim() === ""}
-          onClick={() => void handleSaveAsTemplate()}
-        >
-          {createTemplateMutation.isPending ? "…" : t("ExpenseSheet.saveTemplate")}
-        </button>
-      </div>
-      {templateError ? (
-        <div className="template-inline-error" role="alert">
-          {templateError}
-        </div>
-      ) : null}
-    </div>
-  ) : (
-    <div>
-      <button
-        type="button"
-        className="template-save-toggle"
-        disabled={isBusy}
-        onClick={() => {
-          flushSync(() => {
-            setTemplateName(draft.comment.trim().slice(0, 60));
-            setTemplateError(null);
-            setTemplateKey(generateIdempotencyKey());
-          });
-          templateNameRef.current?.focus();
-        }}
-      >
-        <Icon name="bookmark" size={16} /> {t("ExpenseSheet.saveAsTemplate")}
-      </button>
-    </div>
-  ));
+  const templateAction = !readOnly && !completion && (
+    <ExpenseTemplatePanel
+      templateKey={templateKey}
+      templateName={templateName}
+      templateError={templateError}
+      templateNamePlaceholder={selectedCategory.templateNamePlaceholder}
+      isBusy={isBusy}
+      pending={createTemplateMutation.isPending}
+      draftComment={draft.comment}
+      onBegin={(initialName) => {
+        setTemplateName(initialName);
+        setTemplateError(null);
+        setTemplateKey(generateIdempotencyKey());
+      }}
+      onCancel={() => {
+        setTemplateKey(null);
+        setTemplateError(null);
+      }}
+      onNameChange={(name) => {
+        setTemplateName(name);
+        setTemplateError(null);
+      }}
+      onSave={() => void handleSaveAsTemplate()}
+    />
+  );
 
   const capturePanel = isAdd ? (
     <div className="expense-capture" data-expanded={captureExpanded || undefined}>
@@ -1226,22 +1065,7 @@ export function ExpenseSheet({
           )}
 
           {showFuelInsight && fuelInsight && (
-            <div className="expense-fuel-insight" role="status">
-              {fuelInsight.estimatedRangeKm !== null ? (
-                <p className="expense-fuel-insight__range">
-                  {t("ExpenseSheet.range")} {formatOdometerKm(fuelInsight.estimatedRangeKm)}
-                </p>
-              ) : fuelInsight.filledRangeKm !== null && parsedDraftLiters !== null ? (
-                <p className="expense-fuel-insight__range">
-                  {t("ExpenseSheet.with")} {String(parsedDraftLiters).replace(".", ",")} {t("ExpenseSheet.l")} {formatOdometerKm(fuelInsight.filledRangeKm)}
-                </p>
-              ) : null}
-              {fuelInsight.anomalyPercent !== null && (
-                <p className="expense-fuel-insight__anomaly">
-                  {t("ExpenseSheet.consumptionUp")}{fuelInsight.anomalyPercent}{t("ExpenseSheet.vs90DayAverage")}
-                </p>
-              )}
-            </div>
+            <ExpenseFuelInsight insight={fuelInsight} parsedDraftLiters={parsedDraftLiters} />
           )}
 
           {completion?.afterKm !== undefined && (
@@ -1410,51 +1234,25 @@ export function ExpenseSheet({
 
         </fieldset>
 
-        {anomalyWarnings && (
-          <div ref={anomalyBoxRef} className="expense-anomaly-guard" role="alert">
-            {anomalyWarnings.map((warning) => (
-              <div key={warning.kind} className="expense-anomaly-item">
-                <strong>{warning.title}</strong>
-                <p>{warning.detail}</p>
-              </div>
-            ))}
-            <div className="expense-anomaly-actions">
-              <button
-                type="button"
-                className="expense-anomaly-confirm"
-                disabled={isBusy}
-                onClick={confirmAnomalyAndSave}
-              >
-                {t("ExpenseSheet.confirmAndSave")}
-              </button>
-              <button
-                type="button"
-                className="expense-anomaly-fix"
-                disabled={isBusy}
-                onClick={dismissAnomaly}
-              >
-                {t("ExpenseSheet.correct")}
-              </button>
-            </div>
-          </div>
-        )}
+        <ExpenseAnomalyGuard
+          warnings={anomalyWarnings}
+          boxRef={anomalyBoxRef}
+          isBusy={isBusy}
+          onConfirm={confirmAnomalyAndSave}
+          onDismiss={dismissAnomaly}
+        />
 
-        {isEdit && !lockedRecord && !completion && (confirmDelete ? (
-          <div className="form-group maintenance-confirm">
-            <p>{t("ExpenseSheet.deleteRecordWarrantiesAndFilesCannotBeRestored")}
-              {sheetState?.mode === "edit" && sheetState.expense.category === "service" && t("ExpenseSheet.thisAlsoDeletesTheWorkOrderMatch")}</p>
-            <div className="maintenance-actions">
-              <button type="button" className="maintenance-action" disabled={isBusy} onClick={() => setConfirmDelete(false)}>{t("ExpenseSheet.cancel")}</button>
-              <button type="button" className="maintenance-action danger" disabled={isBusy} onClick={() => void handleDelete()}>
-                {deleteMutation.isPending ? t("ExpenseSheet.deleting") : t("ExpenseSheet.yesDelete")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button type="button" className="destructive-cell" disabled={isBusy} onClick={() => setConfirmDelete(true)}>
-            {t("ExpenseSheet.deleteRecord")}
-          </button>
-        ))}
+        {isEdit && !lockedRecord && !completion && (
+          <ExpenseDeleteConfirmation
+            confirming={confirmDelete}
+            isBusy={isBusy}
+            deleting={deleteMutation.isPending}
+            isService={sheetState?.mode === "edit" && sheetState.expense.category === "service"}
+            onAskConfirm={() => setConfirmDelete(true)}
+            onCancel={() => setConfirmDelete(false)}
+            onDelete={() => void handleDelete()}
+          />
+        )}
 
       </form>
     </DraggableSheet>
