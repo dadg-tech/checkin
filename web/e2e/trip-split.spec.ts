@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("участники делят чеки поровну, исключают личные траты и видят расчёт после финиша", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -45,6 +45,7 @@ test("участники делят чеки поровну, исключают 
     data: { odometerKm: 70300 },
   })).toBeOK();
   await page.reload();
+  await openCarTab(page);
   await open.click();
   await sheet.getByRole("button", { name: /Суздаль/ }).click();
   await split.click();

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
 
 test("прогноз и помощник показывают один план, проверка сметы сохраняет черновик", async ({ page }) => {
@@ -31,7 +31,7 @@ test("прогноз и помощник показывают один план,
   await expect(dialog).toContainText(/27\s000\s₽/);
   await expect(dialog.getByText(/Замена масла/)).toHaveCount(3);
   await dialog.getByRole("button", { name: "Закрыть" }).click();
-  await page.getByRole("tab", { name: "Гараж" }).click();
+  await openCarTab(page);
   await page.getByRole("button", { name: "Спросить о моей BMW" }).click();
   await dialog.getByRole("button", { name: "Сколько отложить на 3 месяца?" }).click();
   await expect(dialog).toContainText(/Резерв в месяц — 3\s000\s₽/);
@@ -52,6 +52,7 @@ test("прогноз и помощник показывают один план,
   await dialog.getByRole("button", { name: "Открыть смету" }).click();
   await expect(dialog.getByLabel("Строки сметы")).toHaveValue(draft);
   await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Главная", exact: true }).click();
   await page.getByRole("button", { name: "Чек / Наряд", exact: true }).click();
   await page.getByRole("button", { name: "Проверить смету СТО" }).click();
   await expect(dialog.getByLabel("Строки сметы")).toHaveValue("");

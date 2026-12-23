@@ -1137,7 +1137,6 @@
 .quick-actions .quick-action-odometer { --orb-tint: #67e8f9; --orb-ink: #0e697b; }
 .quick-actions .quick-action-symptom { --orb-tint: #fda4af; --orb-ink: #9c3954; }
 
-.quick-customize,
 .quick-chip-tray button {
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
@@ -1146,13 +1145,55 @@
   cursor: pointer;
 }
 
-.quick-customize {
-  display: block;
-  min-height: var(--tap-size);
-  margin-inline: auto;
-  padding-inline: var(--space-3);
+.quick-actions-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.quick-actions-row .quick-actions {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.quick-edit-btn {
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--label-2);
+  color: var(--label-3);
+  cursor: pointer;
+}
+
+.quick-edit-btn[aria-expanded="true"] {
+  background: var(--tint-soft);
+  color: var(--tint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quick-edit-btn:hover {
+    background: var(--fill);
+    color: var(--label);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quick-edit-btn {
+    transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
+  }
+
+  .quick-edit-btn:active {
+    transform: scale(.94);
+    opacity: .72;
+  }
 }
 
 .quick-chip-tray:not([hidden]) { display: flex; }
@@ -1418,3 +1459,263 @@ html[data-garage-vt="reduced"]::view-transition-new(garage-panel) { animation: g
 }
 .parking-entry[data-tone="expired"] { background: var(--red-soft); }
 .parking-entry[data-tone="expired"] small { color: var(--red); }
+
+/* Home keeps a calmer single-column rhythm below the compact hero. */
+.overview-grid.overview-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.car-hero[data-home] .hero-stats button {
+  background: var(--fill-2);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.hero-stats--home {
+  display: block;
+}
+
+.hero-stats button.hero-home-stat {
+  width: 100%;
+  min-height: var(--tap-size);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-group);
+  background: var(--fill-2);
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--label);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: normal;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-label {
+  min-width: 0;
+  flex: 1 1 0;
+  font-size: var(--text-caption);
+  font-weight: 550;
+  line-height: 1.2;
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line {
+  display: flex;
+  flex-direction: row;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-label);
+  font-weight: inherit;
+  line-height: 1.2;
+  color: var(--label-2);
+  white-space: nowrap;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line strong {
+  flex: none;
+  min-width: 0;
+  font-size: clamp(var(--text-title), 5.4cqi, var(--text-heading));
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.15;
+  color: var(--label);
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line strong.compact-value {
+  flex: 0 1 auto;
+  font-size: clamp(var(--text-body), 4.8cqi, var(--text-title));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.hero-stats button.hero-home-stat > svg {
+  flex: none;
+  color: var(--label-3);
+}
+
+.home-attention {
+  display: flex;
+  min-width: 0;
+}
+
+.home-attention-card {
+  width: 100%;
+  min-height: var(--tap-size);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--card-radius);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular), var(--card-shadow);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-attention-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--label-2);
+}
+
+.home-attention-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-attention-kicker {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--label-2);
+}
+
+.home-attention-copy strong {
+  font-size: var(--text-row);
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.home-attention-copy small {
+  font-size: var(--text-meta);
+  line-height: 1.35;
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.home-attention-single {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--label);
+  overflow-wrap: anywhere;
+}
+
+.home-attention-card > svg {
+  flex: none;
+  color: var(--label-3);
+}
+
+.home-attention-card[data-tone="overdue"] {
+  border-color: color-mix(in srgb, var(--red) 34%, var(--glass-border));
+  background: color-mix(in srgb, var(--red-soft) 70%, var(--glass-bg));
+}
+
+.home-attention-card[data-tone="overdue"] .home-attention-kicker,
+.home-attention-card[data-tone="overdue"] .home-attention-icon {
+  color: var(--red);
+}
+
+.home-attention-card[data-tone="overdue"] .home-attention-icon {
+  background: var(--red-soft);
+}
+
+.home-attention-card[data-tone="warn"] .home-attention-kicker,
+.home-attention-card[data-tone="warn"] .home-attention-icon {
+  color: var(--cat-service);
+}
+
+.home-attention-card[data-tone="warn"] .home-attention-icon {
+  background: color-mix(in srgb, var(--orange) 16%, transparent);
+}
+
+.home-attention-card[data-tone="calm"] .home-attention-icon {
+  color: var(--tint);
+  background: var(--tint-soft);
+}
+
+.home-attention-card[data-tone="good"] .home-attention-icon {
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+.car-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.supply-list-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.supply-list-embedded .section-head {
+  padding-inline: var(--space-1);
+}
+
+.supply-in-stock {
+  margin-left: var(--space-2);
+  font-size: var(--text-caption);
+  font-weight: 550;
+  color: var(--label-2);
+}
+
+.car-tab .maintenance-row-main .row-glyph {
+  color: var(--tint);
+  background: var(--tint-soft);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-attention-card {
+    transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
+  }
+
+  .home-attention-card:active {
+    transform: scale(.985);
+    opacity: .9;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .home-attention-card:hover {
+    box-shadow: var(--glass-specular), var(--glass-ring), var(--card-shadow);
+  }
+}
+
+@media (min-width: 768px) {
+  .overview-grid.overview-home {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .overview-grid.overview-home > .vehicle-panel,
+  .overview-grid.overview-home > .overview-col {
+    width: 100%;
+    max-width: 100%;
+  }
+}

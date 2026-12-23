@@ -66,7 +66,7 @@ import { useGarageSelection } from "./features/garage/useGarageSelection.ts";
 import type { ThemePreference } from "./lib/theme.ts";
 import { TabFiltersContext, useTabScroll, type TabFilters, type TabId } from "./lib/tab-memory.ts";
 import { GarageSheets } from "./features/garage/GarageSheets.tsx";
-import { useGarageSheets } from "./features/garage/useGarageSheets.ts";
+import { useGarageSheets, type ServiceBookOrigin } from "./features/garage/useGarageSheets.ts";
 import { useExpenseForms } from "./features/expenses/useExpenseForms.ts";
 import { useExpenseImports } from "./features/expenses/ImportSheets.tsx";
 import { useMaintenanceForms } from "./features/maintenance/useMaintenanceForms.ts";
@@ -74,6 +74,8 @@ import { useOnboardingActions } from "./features/onboarding/useOnboardingActions
 
 const loadMaintenance = () => import("./components/MaintenanceTab.tsx");
 const MaintenanceTab = lazy(() => loadMaintenance().then((m) => ({ default: m.MaintenanceTab })));
+const loadCar = () => import("./components/CarTab.tsx");
+const CarTab = lazy(() => loadCar().then((m) => ({ default: m.CarTab })));
 const loadJournal = () => import("./components/JournalTab.tsx");
 const JournalTab = lazy(() => loadJournal().then((m) => ({ default: m.JournalTab })));
 const ParkingSheet = lazy(() => import("./components/ParkingSheet.tsx"));
@@ -90,7 +92,8 @@ const GaragePortfolioView = lazy(() =>
 type PrimaryTabId = Exclude<TabId, "journal">;
 
 const TABS: ReadonlyArray<{ id: PrimaryTabId; label: string; pageTitle?: string }> = [
-  { id: "overview", label: t("App.garage") },
+  { id: "overview", label: t("App.home") },
+  { id: "car", label: t("App.carTab") },
   { id: "maintenance", label: t("App.service"), pageTitle: t("App.serviceMaintenance") },
   { id: "expenses", label: t("App.expenses"), pageTitle: t("App.expenses") },
 ];
@@ -99,6 +102,8 @@ function renderTabIcon(id: PrimaryTabId) {
   switch (id) {
     case "overview":
       return <OverviewIcon size={22} />;
+    case "car":
+      return <CarIcon size={22} />;
     case "maintenance":
       return <WrenchIcon size={22} />;
     case "expenses":
@@ -326,7 +331,7 @@ function CarWorkspace({
   const {
     setMaintenanceSheet, maintenanceQuery, serviceLogsQuery, remindersQuery,
     passport, bmw, pilotBoard, connectionIssue: maintenanceConnectionIssue,
-    overdueCount, openIssuesCount, maintenanceBadgeCount, maintenanceUrgency,
+    overdueCount, maintenanceBadgeCount, maintenanceUrgency,
   } = maintenance;
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const [openSheetCount, setOpenSheetCount] = useState(0);
@@ -339,13 +344,16 @@ function CarWorkspace({
 
   const sheets = useGarageSheets({ details, journal, maintenance, primaryTab, tabRefs, scrollRef, tgReadyTick, hasOpenSheet: anySheetOpen });
   const {
-    expenseSheet, serviceBookOpen, handleOpenServiceBook, handleCloseServiceBook,
+    expenseSheet, serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
     closeHistory, handleOpenProfile, handleOpenCarSheet, handleOpenServiceLog, setLinkedItemId,
-    setBankSession, setOnboarding, rememberSheetOpener, handleOpenCheatSheet,
+    setBankSession, setOnboarding, rememberSheetOpener,
   } = sheets;
-  const openServiceBook = useCallback((opener?: HTMLElement) => {
-    handleOpenServiceBook(opener ?? scrollRef.current ?? document.body);
+  const openServiceBook = useCallback((opener?: HTMLElement, origin: ServiceBookOrigin = "service") => {
+    handleOpenServiceBook(opener ?? scrollRef.current ?? document.body, origin);
   }, [handleOpenServiceBook, scrollRef]);
+  const serviceBookBackLabel = serviceBookOrigin === "car"
+    ? t("ServiceBook.backToCar")
+    : t("ServiceBook.backToService");
 
   // Warm lazy tab chunks when the main thread is idle so tab switches feel instantaneous.
   useEffect(() => {
@@ -353,6 +361,7 @@ function CarWorkspace({
       void loadJournal().catch(() => {});
       void loadMaintenance().catch(() => {});
       void loadExpenses().catch(() => {});
+      void loadCar().catch(() => {});
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
@@ -434,6 +443,12 @@ function CarWorkspace({
     scrollRef.current?.focus({ preventScroll: true });
   }
 
+  const openMaintenanceView = useCallback((view: "plan" | "issues") => {
+    filters.maintenanceView = view;
+    setAutoOpenMaintenancePlan(false);
+    handleTabChange("maintenance", false);
+  }, [filters, handleTabChange]);
+
   const imports = useExpenseImports({ sheets, journal, isArchived, closeCarSheet, handleTabChange });
   const { handleOpenBank } = imports;
 
@@ -514,7 +529,7 @@ function CarWorkspace({
         openCarSheet("passport");
         break;
       case "tires":
-        handleTabChange("overview", true);
+        handleTabChange("car", true);
         setPendingScrollTires(true);
         break;
       case "tour":
@@ -524,10 +539,8 @@ function CarWorkspace({
   }, [launchLink, handleTabChange, openCarSheet, isArchived, manageCar, readOnly, selectedCar.onboardingPending, selectedCar.currency]);
 
   useEffect(() => {
-    if (!pendingScrollTires || tab !== "overview" || !carQuery.data) return;
-    setPendingScrollTires(false);
-    document.getElementById("tires-heading")?.scrollIntoView({ block: "start" });
-  }, [pendingScrollTires, tab, carQuery.data]);
+    if (pendingScrollTires && tab !== "car") setPendingScrollTires(false);
+  }, [pendingScrollTires, tab]);
 
   useEffect(() => {
     if (!focusAfterSelection || selectionFocusedRef.current) return;
@@ -566,9 +579,11 @@ function CarWorkspace({
       loading: overviewSummaryQuery.isLoading || maintenanceQuery.isLoading,
     });
 
+  const clearPendingScrollTires = useCallback(() => setPendingScrollTires(false), []);
+
   const { handleOpenTour, handleOnboardingAction } = useOnboardingActions({
     sheets, selectedCar, handleOpenBank, handleOpenAddExpense, openMaintenanceSheet,
-    handleTabChange, setAutoOpenMaintenancePlan,
+    handleTabChange, setAutoOpenMaintenancePlan, setPendingScrollTires,
   });
 
   const activeTabMeta = TABS.find((item) => item.id === primaryTab) ?? TABS[0]!;
@@ -578,7 +593,7 @@ function CarWorkspace({
       className="chrome-add-btn"
       onClick={() => {
         telegramHaptic("light");
-        handleOpenAddExpense("fuel", false);
+        handleOpenAddExpense("fuel", false, undefined, undefined, "full");
       }}
       disabled={readOnly || !car}
       aria-label={t("App.addExpense")}
@@ -635,7 +650,7 @@ function CarWorkspace({
       className={useBottomNav ? "mini-app-tabs" : "ios-seg"}
       role="tablist"
       aria-label={t("App.garageSections")}
-      style={useBottomNav ? ({ "--tab-index": activeTabIndex } as CSSProperties) : undefined}
+      style={useBottomNav ? ({ "--tab-index": activeTabIndex, "--tab-count": TABS.length } as CSSProperties) : undefined}
     >
       {useBottomNav ? <span className="nav-tab-lens" aria-hidden="true" /> : null}
       {TABS.map((item, index) => {
@@ -679,13 +694,14 @@ function CarWorkspace({
             <main style={{ padding: "24px 16px", maxWidth: "820px", margin: "0 auto" }} aria-busy="true">
               <h1 style={{ margin: "0 0 12px" }}>{t("App.serviceBook")}</h1>
               <button type="button" onClick={handleCloseServiceBook}>
-                {t("App.backToService")}
+                {serviceBookBackLabel}
               </button>
               <p role="status">{t("App.loadingServiceBook")}</p>
             </main>
           }
         >
-          <ServiceBook isOffline={!isOnline} inMiniApp={inMiniApp} archived={isArchived} onBack={handleCloseServiceBook} />
+          <ServiceBook isOffline={!isOnline} inMiniApp={inMiniApp} archived={isArchived}
+            backLabel={serviceBookBackLabel} onBack={handleCloseServiceBook} />
         </Suspense>
       ) : null}
       <div
@@ -816,10 +832,6 @@ function CarWorkspace({
 
               {useDesktopSidebar && car ? (
                 <div className="sidebar-shortcuts" role="group" aria-label={t("App.shortcuts")}>
-                  <button type="button" aria-haspopup="dialog" onClick={() => handleOpenCarSheet("passport")}>
-                    <Icon name="document" size={18} />
-                    {t("App.vehicleDetails")}
-                  </button>
                   <button type="button" aria-haspopup="dialog" onClick={() => openMaintenanceSheet({ kind: "trips" })}>
                     <Icon name="route" size={18} />
                     {t("App.trips")}
@@ -914,12 +926,8 @@ function CarWorkspace({
                             onDismissTour={handleDismissTour}
                             onOpenBank={imports.allowed && (selectedCar.currency ?? "RUB") === "RUB" ? handleOpenBank : undefined}
                             onOwnership={openMaintenanceSheet}
-                            service={serviceControls}
                             isBmw={bmw}
                             showBmwVisuals={bmw || showStudioMap}
-                            onOpenIssue={serviceControls.onOpenIssue}
-                            onOpenServiceBook={openServiceBook}
-                            onOpenCheatSheet={handleOpenCheatSheet}
                             studioPending={studioCandidate && car.coverSource === "default" && passport.isLoading}
                             car={car}
                             onSetup={manageCar && selectedCar.onboardingPending && !isArchived ? () => {
@@ -933,13 +941,20 @@ function CarWorkspace({
                             month={overviewMonth}
                             referenceYear={referenceYear}
                             onOpenCarSheet={handleOpenCarSheet}
+                            onOpenCarTab={() => handleTabChange("car", true)}
+                            onOpenMaintenance={() => openMaintenanceView("plan")}
+                            onOpenIssues={() => openMaintenanceView("issues")}
                             onOpenExpenses={() => {
                               setMonth(overviewMonth);
                               handleTabChange("expenses", true);
                             }}
-                            onQuickWash={() => handleOpenAddExpense("wash", false)}
-                            onQuickRefuel={() => handleOpenAddExpense("fuel", true)}
-                            onAddExpense={() => handleOpenAddExpense("fuel", false)}
+                            onOpenJournal={() => {
+                              setMonth(overviewMonth);
+                              handleTabChange("journal", true);
+                            }}
+                            onQuickWash={() => handleOpenAddExpense("wash", false, undefined, undefined, "wash")}
+                            onQuickRefuel={() => handleOpenAddExpense("fuel", false, undefined, undefined, "fuel")}
+                            onAddExpense={() => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
                             onEditExpense={handleOpenEditExpense}
                             onManageTemplates={handleOpenTemplatesSheet}
                             templates={journal.templatesQuery.data?.items ?? []}
@@ -950,17 +965,8 @@ function CarWorkspace({
                               setParkingOpen(true);
                             }}
                             onOpenTrips={() => openMaintenanceSheet({ kind: "trips" })}
-                            onOpenHistory={openHistory}
                             maintenanceOverview={maintenanceQuery.data}
                             openIssues={maintenance.issuesQuery.data?.items}
-                            upcomingMaintenance={{
-                              items: maintenanceItems,
-                              openIssuesCount,
-                              onOpenItem: openMaintenanceItem,
-                              onComplete: openCompletion,
-                              onOpenOdometer: () => handleOpenCarSheet("odometer"),
-                              onOpenMaintenance: () => handleTabChange("maintenance", true),
-                            }}
                             onRetry={onRetryConnection}
                           />
                         ) : carQuery.isError ? (
@@ -986,12 +992,68 @@ function CarWorkspace({
                         ) : loadingShell
                       ) : (
                         <Suspense fallback={loadingShell}>
+                          {tab === "car" ? (
+                            car ? (
+                              <CarTab
+                                car={car}
+                                month={overviewMonth}
+                                summary={overviewSummaryQuery.data}
+                                summaryError={overviewSummaryQuery.error}
+                                isBmw={bmw}
+                                showBmwVisuals={bmw || showStudioMap}
+                                studioPending={studioCandidate && car.coverSource === "default" && passport.isLoading}
+                                maintenanceQuery={maintenanceQuery}
+                                issuesQuery={maintenance.issuesQuery}
+                                isOffline={!isOnline}
+                                service={serviceControls}
+                                onOpenCarSheet={handleOpenCarSheet}
+                                onOpenOdometer={() => handleOpenCarSheet("odometer")}
+                                onOpenExpenses={() => {
+                                  setMonth(overviewMonth);
+                                  handleTabChange("expenses", true);
+                                }}
+                                onSetup={manageCar && selectedCar.onboardingPending && !isArchived ? () => {
+                                  rememberSheetOpener();
+                                  setOnboarding("setup");
+                                } : undefined}
+                                onOpenServiceBook={(opener) => openServiceBook(opener, "car")}
+                                onOpenCheatSheet={sheets.handleOpenCheatSheet}
+                                onOpenHistory={openHistory}
+                                onOpenTrips={() => openMaintenanceSheet({ kind: "trips" })}
+                                onOwnership={openMaintenanceSheet}
+                                onOpenIssue={serviceControls.onOpenIssue}
+                                onOpenItem={openMaintenanceItem}
+                                onAddItem={(initialKind) => openMaintenanceSheet({ kind: "addItem", initialKind })}
+                                onAddSupply={openSupply}
+                                onOpenInspections={() => openMaintenanceSheet({ kind: "inspections" })}
+                                scrollToTires={pendingScrollTires}
+                                onScrollToTiresDone={clearPendingScrollTires}
+                              />
+                            ) : carQuery.isError ? (
+                              <div className="ios-group">
+                                <div className="empty-state">
+                                  <div className="empty-state-title">
+                                    {!isOnline ? t("App.garageUnavailableOffline") : t("App.couldNotLoadGarage")}
+                                  </div>
+                                  <div className="empty-state-sub">
+                                    {!isOnline
+                                      ? t("App.yourRecordsWillBeAvailableWhenYouReconnect")
+                                      : getErrorMessage(carQuery.error)}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="empty-cta"
+                                    onClick={() => void carQuery.refetch()}
+                                  >
+                                    {t("App.retry")}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : loadingShell
+                          ) : null}
                           {tab === "maintenance" ? (
                             <MaintenanceTab
                               car={car}
-                              bmw={bmw}
-                              isBmw={bmw}
-                              showBmwVisuals={bmw || showStudioMap}
                               {...serviceControls}
                               notifications={user.notifications}
                               logs={serviceLogsQuery}
@@ -1000,13 +1062,12 @@ function CarWorkspace({
                               onOrganize={() => openMaintenanceSheet({ kind: "pilot" })}
                               onOpenOdometer={() => handleOpenCarSheet("odometer")}
                               onAddItem={(initialKind) => openMaintenanceSheet({ kind: "addItem", initialKind })}
-                              onAddSupply={openSupply}
                               onComplete={openCompletion}
                               onPostpone={openPostpone}
                               onAddIssue={() => openMaintenanceSheet({ kind: "issue", issue: null })}
                               onOpenInspections={() => openMaintenanceSheet({ kind: "inspections" })}
                               onResolve={openResolve}
-                              onOpenServiceBook={openServiceBook}
+                              onOpenServiceBook={(opener) => openServiceBook(opener, "service")}
                               autoOpenPlan={autoOpenMaintenancePlan}
                               passport={passport.data}
                               passportLoaded={passport.isSuccess}
@@ -1023,7 +1084,7 @@ function CarWorkspace({
                               onEditExpense={handleOpenEditExpense}
                               onOpenServiceLog={handleOpenServiceLog}
                               onOpenIssue={serviceControls.onOpenIssue}
-                              onAddExpense={readOnly ? undefined : () => handleOpenAddExpense()}
+                              onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
                             />
                           ) : isJournalTabOpen ? (
                             <JournalTab
@@ -1050,7 +1111,7 @@ function CarWorkspace({
                               onChangeMonth={setMonth}
                               onEditExpense={handleOpenEditExpense}
                               onOpenServiceLog={handleOpenServiceLog}
-                              onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false)}
+                              onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
                               onRetry={onRetryConnection}
                             />
                           ) : null}
@@ -1062,7 +1123,7 @@ function CarWorkspace({
                               onOpenForecast={(forecast) => openMaintenanceSheet({ kind: "ownership", section: "forecast", forecast })}
                               onOpenMaintenanceItem={openMaintenanceItem}
                               onOpenReceipt={readOnly || (selectedCar.currency ?? "RUB") !== "RUB" ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "receipt" })}
-                              onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false)}
+                              onAddExpense={readOnly ? undefined : () => handleOpenAddExpense("fuel", false, undefined, undefined, "full")}
                               onOpenLastOrder={!manageCar || isArchived ? undefined : () => openMaintenanceSheet({ kind: "ownership", section: "lastOrder" })}
                               onOpenBank={imports.allowed && (selectedCar.currency ?? "RUB") === "RUB" ? handleOpenBank : undefined}
                               carName={displayCarName(car?.name ?? selectedCar.name)}
@@ -1120,6 +1181,7 @@ function CarWorkspace({
           selectedCar={selectedCar}
           multipleCars={activeCars.length > 1}
           isOnline={isOnline}
+          allowExpenseHistory={tab !== "overview"}
           renderProfile={renderProfile}
           botUsername={botUsername}
           tgReadyTick={tgReadyTick}

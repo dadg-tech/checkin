@@ -66,13 +66,13 @@ test("длинный журнал остаётся доступен с клав�
   await late.fulfill({ json: result("Масло") });
 
   await expenses.press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: "ТО", exact: true })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Сервис", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(expenses).toBeFocused();
   await expect(search).toHaveValue("Мойка");
   await expect(rows).toHaveText([/Результат «Мойка»/]);
   await page.getByRole("button", { name: "Очистить поиск" }).click();
   await expect(rows).toHaveCount(items.length + 1);
-  await page.getByRole("button", { name: "Работы и ТО" }).click();
+  await page.getByRole("button", { name: "Заказ-наряды" }).click();
   await expect(rows).toHaveText([/Замена фильтра/]);
 });

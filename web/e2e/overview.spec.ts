@@ -1,6 +1,6 @@
 import { expect, getActiveCar, test } from "./garage.ts";
 
-test("обзор получает только пять последних операций и показывает запись до повторной загрузки", { tag: "@smoke" }, async ({ page }) => {
+test("обзор получает только три последних операций и показывает запись до повторной загрузки", { tag: "@smoke" }, async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   const telegramId = 718657000 + page.viewportSize()!.width;
   const date = "2026-11-16";
@@ -20,12 +20,12 @@ test("обзор получает только пять последних оп�
   });
   await page.goto("/");
   const recent = page.getByRole("region", { name: "Последние операции" });
-  await expect(recent.getByRole("button", { name: /Парковка №/ })).toHaveCount(5);
+  await expect(recent.getByRole("button", { name: /Парковка №/ })).toHaveCount(3);
   await expect(recent).toContainText("Парковка №7");
   await expect(page.getByRole("button", { name: /ТО и состояние машины/ })).toHaveCount(0);
-  const history = page.getByRole("button", { name: /История автомобиля/ });
-  await expect(history).toBeVisible();
-  expect((await recent.boundingBox())!.y).toBeLessThan((await history.boundingBox())!.y);
+  await expect(page.getByRole("button", { name: /История автомобиля/ })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Вид автомобиля" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Индекс здоровья" })).toHaveCount(0);
   await expect(recent).not.toContainText("Парковка №2");
   expect(reads).not.toContain(`${path}/expenses`);
   expect(reads).not.toContain(`${path}/tires`);
@@ -44,7 +44,7 @@ test("обзор получает только пять последних оп�
     await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(recent.getByRole("button", { name: /Мойка/ })).toContainText(/850\s₽/);
-    await expect(recent.getByRole("button", { name: /Парковка №/ })).toHaveCount(4);
+    await expect(recent.getByRole("button", { name: /Парковка №/ })).toHaveCount(2);
     await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/920\s₽/);
     expect(reads).not.toContain(`${path}/expenses`);
   } finally {
@@ -66,6 +66,9 @@ test("обзор получает только пять последних оп�
   } finally {
     releaseMonth();
   }
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await expect(page.getByRole("button", { name: /История автомобиля/ })).toBeVisible();
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   await expect(journal.getByRole("button", { name: /Парковка №/ })).toHaveCount(7);
   await expect(journal.getByRole("button", { name: /Мойка/ })).toHaveCount(1);
   await page.getByRole("button", { name: "Аналитика", exact: true }).click();

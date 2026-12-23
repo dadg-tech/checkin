@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 const km = (value: number) => `${new Intl.NumberFormat("ru-RU").format(value)}\u00a0км`;
 
@@ -16,6 +16,7 @@ test("сезонные шины сохраняют комплекты, пере�
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
+  await openCarTab(page);
 
   const tires = page.getByRole("region", { name: "Сезонные шины" });
   await page.locator('[data-section="tires-heading"]').scrollIntoViewIfNeeded();
@@ -170,6 +171,7 @@ test("сезонные шины сохраняют комплекты, пере�
   });
   expect(reading.status()).toBe(201);
   await page.reload();
+  await openCarTab(page);
   await page.locator('[data-section="tires-heading"]').scrollIntoViewIfNeeded();
   await expect(winter).toContainText("Nokian Hakkapeliitta 10 · 205/55 R16");
   await expect(winter).toContainText("Покупка: 19 сен 2024");
@@ -193,8 +195,9 @@ test("сезонные шины сохраняют комплекты, пере�
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
+  await openCarTab(page);
   await page.locator('[data-section="tires-heading"]').scrollIntoViewIfNeeded();
-  await expect(tires.getByRole("heading")).toHaveCSS("color", "rgb(246, 248, 252)");
+  await expect(tires.getByRole("heading")).toHaveCSS("color", "rgb(243, 247, 251)");
   await tires.getByText("История переобувок").click();
   await expect(history).toBeVisible();
 });

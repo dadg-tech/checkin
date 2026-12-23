@@ -62,7 +62,7 @@ test("профиль сохраняет настройки аккаунта, п�
   expect((await disabled).status()).toBe(200);
   await expect(overdue).not.toBeChecked();
   await profile.getByRole("button", { name: "Готово" }).click();
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
   await expect(page.getByText(/Напоминания о сроках выключены/)).toBeVisible();
   await openProfile(page);
   await profile.getByRole("button", { name: "Выйти", exact: true }).click();

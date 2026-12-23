@@ -8,7 +8,7 @@ test("паспорт сохраняет VIN и расходники, копир�
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  await expect(page.getByRole("tab", { name: "Гараж" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Главная" })).toBeVisible();
 
   const openSettings = isMobile
     ? page.getByRole("button", { name: "Настройки гаража" })

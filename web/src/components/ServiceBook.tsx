@@ -30,6 +30,7 @@ interface ServiceBookProps {
   isOffline: boolean;
   archived: boolean;
   inMiniApp: boolean;
+  backLabel: string;
   onBack: () => void;
 }
 
@@ -65,7 +66,7 @@ function WorkEvidence({ work }: { work: ServiceBookResponse["works"][number] }) 
   );
 }
 
-export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceBookProps) {
+export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack }: ServiceBookProps) {
   const { editor } = useGarageAccess();
   const { api } = useCarScope();
   const aiStatus = useAssistantStatusQuery(!isOffline && !archived && !editor);
@@ -130,7 +131,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, onBack }: ServiceB
               {t("ServiceBook.serviceBook")}
             </h1>
             <button type="button" className="service-book-btn service-book-back" onClick={onBack}>
-              <Icon name="previous" size={16} />{t("ServiceBook.backToMaintenance")}
+              <Icon name="previous" size={16} />{backLabel}
             </button>
           </div>
           <p className="service-book-subtitle">{t("ServiceBook.digitalVehiclePassport")}</p>

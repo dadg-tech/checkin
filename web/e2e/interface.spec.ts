@@ -67,7 +67,7 @@ for (const size of [null, { width: 375, height: 812 }, { width: 430, height: 932
         }
       }
       const tab = (name: string) => page.getByRole("tab", { name, exact: true });
-      await tab("Гараж").click();
+      await tab("Главная").click();
       await expect(page.getByRole("button", { name: "Заправка" })).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/11\s030,50/);
       await capture("garage");
@@ -77,9 +77,10 @@ for (const size of [null, { width: 375, height: 812 }, { width: 430, height: 932
       await page.getByRole("button", { name: "Аналитика", exact: true }).click();
       await expect(page.getByRole("region", { name: "Итог за месяц" })).toContainText(/11\s030,50/);
       await capture("expenses");
-      await tab("ТО").click();
-      await expect(page.getByRole("heading", { name: "История ремонтов и ТО" })).toBeVisible();
+      await tab("Сервис").click();
       await expect(page.getByRole("region", { name: "Радар ближайших 10 000 км" })).toBeVisible();
+      await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "История", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "История ремонтов и ТО" })).toBeVisible();
       await capture("maintenance");
       await page.getByRole("button", { name: "Добавить расход", exact: true }).click();
       await page.getByLabel(/Сумма в рублях/).fill("2150,50");
@@ -99,7 +100,7 @@ test("крупный текст, длинная заметка и сумма н�
   await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/100\s004\s330,49/);
   await page.getByRole("link", { name: "К содержимому" }).press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  for (const name of ["Гараж", "Расходы", "ТО"]) {
+  for (const name of ["Главная", "Авто", "Сервис", "Расходы"]) {
     await page.getByRole("tab", { name, exact: true }).click();
     await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
     if (name === "Расходы") {
@@ -107,7 +108,7 @@ test("крупный текст, длинная заметка и сумма н�
       await checkWidth(page);
       await page.getByRole("button", { name: "Аналитика", exact: true }).click();
     }
-    if (name === "Расходы" || name === "ТО") {
+    if (name === "Расходы" || name === "Сервис") {
       const reading = name === "Расходы"
         ? page.locator(".expenses-metric-total")
         : page.locator(".maintenance-odometer .maintenance-row-title");

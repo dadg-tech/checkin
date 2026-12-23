@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Expense, ExpenseCategory, ExpenseTemplate, FuelCompletion } from "@shared/types";
-import type { PausedExpense } from "../../components/ExpenseSheet.tsx";
+import type { ExpensePreset, PausedExpense } from "../../components/ExpenseSheet.tsx";
 import { useExpenseFeedback, type ReceiptUpload } from "../../components/ExpenseFeedback.ts";
 import { getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -34,6 +34,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
       expandDetails = false,
       template?: ExpenseTemplate,
       initialReceiptFile?: File,
+      preset: ExpensePreset = "full",
     ) => {
       if (readOnly) return;
       rememberSheetOpener();
@@ -43,6 +44,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
         setExpenseSheet({
           mode: "add",
           category: template ? template.category : category,
+          preset: template ? "full" : preset,
           expandDetails,
           idempotencyKey: generateIdempotencyKey(),
           template,

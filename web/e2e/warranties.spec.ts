@@ -1,19 +1,20 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 import type { WarrantyListResponse } from "../../shared/types.ts";
 
 test("гарантии на работу и запчасть делят чек и сохраняются после перезагрузки", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  const maintenance = page.getByRole("tab", { name: "ТО", exact: true });
+  const maintenance = page.getByRole("tab", { name: "Сервис", exact: true });
   await expect(maintenance).toBeVisible();
+  await openServiceSection(page, "История");
   const { path } = await getActiveCar(page.request);
   const service = await page.request.post(`${path}/service-logs`, {
     data: { title: "Рулевая рейка", kind: "repair", doneDate: "2024-08-31", odometerKm: 42100 },
   });
   await expect(service).toBeOK();
   const { log } = await service.json();
-  await maintenance.click();
+  await openServiceSection(page, "История");
   const vault = page.getByRole("region", { name: "Гарантии", exact: true });
   await vault.getByRole("button", { name: "Добавить гарантию" }).click();
   await vault.getByRole("button", { name: /Рулевая рейка/ }).first().click();
@@ -41,7 +42,7 @@ test("гарантии на работу и запчасть делят чек �
   await sheet.getByRole("button", { name: "Готово" }).click();
   await expect(repair).toContainText("Гарантии · 2");
   await page.reload();
-  await maintenance.click();
+  await openServiceSection(page, "История");
   await vault.getByLabel("Поиск по гарантиям").fill("рейка");
   await expect(vault.getByText("Установка")).toHaveCount(0);
   await rack.click();
@@ -61,7 +62,7 @@ test("гарантия в расходе не дублируется при по
   await page.route("https://telegram.org/**", (route) => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  await expect(page.getByRole("tab", { name: "Гараж" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Главная" })).toBeVisible();
   const { car, path } = await getActiveCar(page.request);
   const created = await page.request.post(`${path}/expenses`, {
     data: { category: "service", amountKopecks: 500000, date: "2025-10-31", comment: "АКБ" },

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified TCO + LCCA reserve, and Digital Product Passport", async ({ page, request }) => {
   await page.clock.setFixedTime(new Date("2026-06-15T12:00:00Z"));
@@ -61,6 +61,10 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
 
   // Pillar 1: Car Hero Overview — stale odometer 1-tap refresh, next event, 8-subsystem summary with distinct no_data, zero extra overview requests
   await page.goto("/");
+  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  await expect(page.getByText(/Цифровая модель по вашим записям/)).toHaveCount(0);
+  expect(lazyRequests).toEqual([]);
+  await openCarTab(page);
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   await expect(card.getByText(/Цифровая модель по вашим записям/)).toBeVisible();
   await expect(card.getByRole("button", { name: "Обновить пробег", exact: true })).toBeVisible();
@@ -114,7 +118,7 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
   // Pillar 4: Unified Resale Screen (Digital Product Passport + server-side redaction)
-  await page.getByRole("tab", { name: "Гараж", exact: true }).click();
+  await openCarTab(page);
   await card.getByRole("button", { name: "Открыть паспорт автомобиля" }).click();
   await expect(page.getByRole("heading", { name: "Сервисная книжка" })).toBeVisible();
   await expect(page.getByText(/Серверная защита приватности/)).toBeVisible();

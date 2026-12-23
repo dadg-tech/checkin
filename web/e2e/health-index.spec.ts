@@ -7,13 +7,15 @@ test("индекс пересчитывается после изменения 
   await expect(await page.request.post(`${path}/issues`, {
     data: { title: "Стук спереди", severity: "high" },
   })).toBeOK();
-  await page.goto("/?tab=maintenance");
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   await expect(page.getByText("Для индекса здоровья нужен план ТО.")).toBeVisible();
 
   await expect(await page.request.post(`${path}/maintenance`, {
     data: { kind: "service", title: "Замена масла", dueDate: "2020-01-01" },
   })).toBeOK();
-  await page.goto("/?tab=maintenance");
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
   const index = page.getByRole("region", { name: "Индекс здоровья" });
   const button = index.getByRole("button", { name: /Индекс здоровья/ });
   await expect(button).toContainText("45 из 100");

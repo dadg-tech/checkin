@@ -130,6 +130,27 @@ export async function openProfile(page: Page) {
   return profile;
 }
 
+export async function openCarTab(page: Page) {
+  await page.getByRole("tab", { name: /^(Авто|Car)$/ }).click();
+  await expect(page.getByRole("tab", { name: /^(Авто|Car)$/ })).toHaveAttribute("aria-selected", "true");
+}
+
+export async function openServiceSection(page: Page, section: "План" | "Проблемы" | "История" | "Plan" | "Issues" | "History" = "План") {
+  await page.getByRole("tab", { name: /^(Сервис|Service)$/ }).click();
+  const group = page.getByRole("group", { name: /Разделы сервиса|Service sections/ });
+  await expect(group).toBeVisible();
+  if (section !== "План" && section !== "Plan") {
+    await group.getByRole("button", { name: section, exact: true }).click();
+  }
+}
+
+export async function openCompactMore(page: Page) {
+  const more = page.getByRole("dialog", { name: /Новый расход|New expense/ }).getByRole("button", { name: /^(Ещё|More)$/ });
+  if (await more.isVisible()) {
+    if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  }
+}
+
 export async function getActiveCar(request: APIRequestContext) {
   const response = await request.get("/api/v1/cars");
   await expect(response).toBeOK();

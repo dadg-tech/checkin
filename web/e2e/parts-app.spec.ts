@@ -1,6 +1,6 @@
 import type { SessionResponse } from "../../shared/types.ts";
 import { loginWithCar } from "./fixtures/seed-car.ts";
-import { expect, test } from "./garage.ts";
+import { expect, openCarTab, test } from "./garage.ts";
 
 test("fresh Telegram launch opens both tabs and imports a priced winter tire set", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -60,17 +60,17 @@ test("Garage stock and service zones link to Parts", async ({ page }) => {
       { id: 2, name: "Полный запас", location: "garage", unit: "pcs", quantity: 1, purchaseDate: "2026-01-01", expenseId: null },
     ],
   } }));
-  await page.goto("/?tab=maintenance");
-  await page.getByRole("button", { name: "В наличии", exact: true }).click();
+  await page.goto("/");
+  await openCarTab(page);
   const restock = page.getByRole("link", { name: "Докупить →" });
   await expect(restock).toHaveCount(1);
   await expect(restock).toHaveAttribute("href", `/parts/?car=${carId}&tab=parts`);
 
-  await page.getByRole("button", { name: "По узлам", exact: true }).click();
+  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Карта", exact: true }).click();
   await page.getByRole("button", { name: /^Колёса(?: |$)/ }).click();
   const zoneParts = page.getByRole("link", { name: "Открыть в Запчастях →" });
   await expect(zoneParts).toHaveAttribute("href", `/parts/?car=${carId}&tab=parts&zone=wheels`);
-  await expect(page.getByRole("button", { name: "Детали и артикулы" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Детали и артикулы", exact: true })).toBeVisible();
   await zoneParts.click();
   await expect(page.getByRole("heading", { name: "Пакет к ТО / Расходники" })).toBeVisible();
 });

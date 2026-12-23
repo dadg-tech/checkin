@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 import type { CreateServiceLogResponse } from "../../shared/types.ts";
 
 const filename = `Заказ-наряд-${"д".repeat(100)}.pdf`;
@@ -52,11 +52,11 @@ test("сервисная книжка показывает подтвержде�
   })).toBeOK();
 
   await page.goto("/");
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
-  const opener = page.getByRole("button", { name: reportTitle, exact: true });
+  await openServiceSection(page, "История");
+  const opener = page.getByRole("button", { name: /^Сервисная книжка/ });
   await opener.press("Enter");
   await expect(page.getByRole("heading", { name: reportTitle })).toBeFocused();
-  const back = page.getByRole("button", { name: "Назад к ТО" });
+  const back = page.getByRole("button", { name: "Назад к Сервису" });
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   await expect(back).toBeFocused();
   const report = page.getByRole("main");
@@ -131,13 +131,13 @@ test("Mini App повторяет загрузку после ошибки и д
   });
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await openServiceSection(page, "История");
   const { path } = await getActiveCar(page.request);
   await page.route(`**${path}/service-book`, (route) => route.fulfill({
     status: 503,
     json: { error: { code: "unavailable", message: "Отчёт временно недоступен." } },
   }));
-  await page.getByRole("button", { name: reportTitle, exact: true }).click();
+  await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
   const retry = page.getByRole("button", { name: "Повторить" });
   await expect(retry).toBeVisible();
   const share = page.getByRole("button", { name: shareTitle });
@@ -160,8 +160,8 @@ test("одноразовую ссылку можно создать отдель
   const { car, path } = await getActiveCar(page.request);
   await expect(await page.request.put(`${path}/onboarding`, { data: { name: "Volvo V60", odometerKm: 68000 } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
-  const opener = page.getByRole("button", { name: reportTitle, exact: true });
+  await openServiceSection(page, "История");
+  const opener = page.getByRole("button", { name: /^Сервисная книжка/ });
   await opener.click();
   const transfer = page.getByRole("button", { name: "Передать историю покупателю" });
   await transfer.click();
@@ -174,7 +174,7 @@ test("одноразовую ссылку можно создать отдель
   expect((await getActiveCar(page.request)).car.id).toBe(car.id);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-  await page.getByRole("button", { name: "Назад к ТО" }).click();
+  await page.getByRole("button", { name: "Назад к Сервису" }).click();
   await opener.click();
   await page.getByRole("button", { name: "Передача ожидает подтверждения" }).click();
   await expect(singleUse).toHaveCount(0);
@@ -228,8 +228,8 @@ test("отдельная ссылка для СТО собирает выбра�
   })).toBeOK();
 
   await page.goto("/");
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
-  await page.getByRole("button", { name: reportTitle, exact: true }).click();
+  await openServiceSection(page, "История");
+  await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
   await page.getByRole("button", { name: "Собрать ссылку", exact: true }).click();
   const builder = page.locator(".sto-link-builder");
   await expect(builder).toBeVisible();

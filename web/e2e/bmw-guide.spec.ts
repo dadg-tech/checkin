@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("справочник BMW подбирает G28 и создаёт реальный осмотр из выбранных материалов", async ({ page }, info) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -10,6 +10,7 @@ test("справочник BMW подбирает G28 и создаёт реал
     name: "BMW 320Li", spec: "G28 · B48 · 2022", odometerKm: 48320,
   } })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   const sheet = page.getByRole("dialog");
   const button = (name: string) => sheet.getByRole("button", { name, exact: true });
   const guide = page.getByRole("button", { name: /Справочник BMW/ });

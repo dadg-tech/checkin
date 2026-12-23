@@ -134,7 +134,7 @@ test("аналитика показывает динамику, сравнива
     await expect(summary).toContainText(formatKopecks(920050));
 
     // Overview stays anchored to the current month (Feb 2024) even while Analytics browses July 2023.
-    await page.getByRole("tab", { name: "Гараж", exact: true }).click();
+    await page.getByRole("tab", { name: "Главная", exact: true }).click();
     const heroCard = page.getByRole("region", { name: "Карточка автомобиля" });
     await expect(heroCard).toContainText("Февраль 2024");
     await expect(heroCard).toContainText(formatKopecks(280002));

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 import type { Locator, Page } from "@playwright/test";
 import type { CarOption, PilotBoard, PilotDraft, PilotOption, PilotPartner, PilotRequest } from "../../shared/types.ts";
 
@@ -33,6 +33,7 @@ test("без партнёров доступны личные дела и рем
   await expect(page.getByRole("button", { name: "Отметить выполненным" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Организовать ТО" })).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await openServiceSection(page, "Проблемы");
   await page.getByRole("button", { name: /^Шум в салоне/ }).click();
   await expect(page.getByRole("button", { name: "Закрыть с ремонтом" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Найти сервис" })).toHaveCount(0);
@@ -58,6 +59,7 @@ test("семейный редактор не получает заявки да�
   page.on("request", (req) => { if (req.url().includes(path + "/pilot")) requests.push(req.url()); });
   await page.goto("/?tab=maintenance");
   await expect(page.getByRole("button", { name: "Обновить пробег" })).toBeEnabled();
+  await openServiceSection(page, "Проблемы");
   await expect(page.getByRole("button", { name: /Организовать ТО|Мои заявки/ })).toHaveCount(0);
   expect(requests).toEqual([]);
 });
@@ -270,6 +272,7 @@ test("последняя студия приостановила приём во
     return route.fulfill({ status: 400, json: { code: "validation_error", message: "Студия на паузе" } });
   });
   await page.goto("/?tab=maintenance");
+  await openServiceSection(page, "Проблемы");
   await page.getByRole("button", { name: /Организовать ТО/ }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByLabel("Класс автомобиля").selectOption("Седан");

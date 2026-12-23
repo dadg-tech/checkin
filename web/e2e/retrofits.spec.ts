@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { RetrofitProject } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 async function openProjects(page: Page, account: number) {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -10,6 +10,7 @@ async function openProjects(page: Page, account: number) {
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320i", odometerKm: 84000 } })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   const button = page.getByRole("button", { name: "Проекты дооснащения" });
   await button.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Проекты дооснащения" });

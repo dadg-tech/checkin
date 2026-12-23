@@ -88,7 +88,76 @@ export function ActivationChecklist({
         </section>
       )}
 
-      {showChecklist && checklist.role !== "guest" && (
+      {showChecklist && checklist.role === "owner" && (() => {
+        const nextIndex = checklist.items.findIndex((item) => !item.done);
+        const nextItem = nextIndex >= 0 ? checklist.items[nextIndex] : null;
+        const stepIcon = (action: ChecklistAction) =>
+          action === "setup" ? "car" as const : action === "maintenance_plan" ? "calendar" as const : "receipt" as const;
+        return (
+          <section className="onboarding-card onboarding-checklist onboarding-setup-card" aria-labelledby={checklistHeadingId}>
+            <div className="onboarding-card-head">
+              <div className="onboarding-card-title-row">
+                <h2 id={checklistHeadingId} className="onboarding-card-title">
+                  {t("ProgressiveOnboarding.letsSetUpYourCar")}
+                </h2>
+                <span className="onboarding-progress-badge tnum">
+                  {checklist.completedCount} {t("ProgressiveOnboarding.of")} {checklist.totalCount}
+                </span>
+              </div>
+              <button type="button" className="onboarding-dismiss-btn" onClick={onDismissChecklist}>
+                {t("ProgressiveOnboarding.hide")}
+              </button>
+            </div>
+            {nextItem && (
+              <button
+                type="button"
+                className="onboarding-next-step"
+                onClick={() => onAction(nextItem.action)}
+              >
+                <span className="onboarding-next-step-kicker tnum">
+                  {t("ProgressiveOnboarding.stepOf", { current: nextIndex + 1, total: checklist.totalCount })}
+                </span>
+                <span className="onboarding-next-step-main">
+                  <span className="onboarding-next-step-icon" aria-hidden="true">
+                    <Icon name={stepIcon(nextItem.action)} size={20} />
+                  </span>
+                  <span className="onboarding-next-step-copy">
+                    <strong>{nextItem.title}</strong>
+                    <small>{nextItem.description}</small>
+                  </span>
+                </span>
+                <span className="onboarding-next-step-cta">
+                  {nextItem.actionLabel}
+                  <Icon name="next" size={16} />
+                </span>
+              </button>
+            )}
+            <ul className="onboarding-step-summary">
+              {checklist.items.map((item, index) => (
+                <li
+                  key={item.id}
+                  data-done={item.done || undefined}
+                  data-current={index === nextIndex || undefined}
+                >
+                  <span className="onboarding-step-mark" aria-hidden="true">
+                    {item.done && <Icon name="check" size={12} />}
+                  </span>
+                  <span>{item.title}</span>
+                </li>
+              ))}
+            </ul>
+            {botReceiptUrl && (
+              <TelegramLink href={botReceiptUrl} className="onboarding-bot-link">
+                <TelegramIcon />
+                <span>{t("ProgressiveOnboarding.quickEntryViaTelegramBot")}</span>
+                <Icon name="next" size={14} />
+              </TelegramLink>
+            )}
+          </section>
+        );
+      })()}
+
+      {showChecklist && checklist.role === "editor" && (
         <section className="onboarding-card onboarding-checklist" aria-labelledby={checklistHeadingId}>
           <div className="onboarding-card-head">
             <div className="onboarding-card-title-row">

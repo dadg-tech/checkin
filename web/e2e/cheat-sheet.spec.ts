@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -26,6 +26,7 @@ test("шпаргалка по машине сохраняется, копиру�
 
   await page.goto("/");
   await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openCarTab(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.waitForFunction(() => {
     const raw = localStorage.getItem("checkin:offline-envelope:v1");
@@ -95,6 +96,7 @@ test("шпаргалка по машине сохраняется, копиру�
   const shell = await page.goto("/");
   expect(shell?.ok()).toBe(true);
   await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openCarTab(page);
 
   const offlineCard = page.getByRole("region", { name: "Карточка автомобиля" });
   const offlineDialog = await openCheatSheet(offlineCard);
@@ -139,6 +141,7 @@ test("заполненная шпаргалка открывается офла�
 
   await page.goto("/");
   await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openCarTab(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.waitForFunction(() => {
     for (let i = 0; i < localStorage.length; i++) {
@@ -159,6 +162,7 @@ test("заполненная шпаргалка открывается офла�
   const shell = await page.goto("/");
   expect(shell?.ok()).toBe(true);
   await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openCarTab(page);
 
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   await card.getByRole("button", { name: "Шпаргалка", exact: true }).click();

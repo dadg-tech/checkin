@@ -15,11 +15,12 @@ interface OnboardingActions {
   openMaintenanceSheet: MaintenanceForms["openMaintenanceSheet"];
   handleTabChange: (tab: TabId, reset?: boolean) => void;
   setAutoOpenMaintenancePlan: (open: boolean) => void;
+  setPendingScrollTires: (pending: boolean) => void;
 }
 
 export function useOnboardingActions({
   sheets, selectedCar, handleOpenBank, handleOpenAddExpense, openMaintenanceSheet,
-  handleTabChange, setAutoOpenMaintenancePlan,
+  handleTabChange, setAutoOpenMaintenancePlan, setPendingScrollTires,
 }: OnboardingActions) {
   const { manageCar, readOnly, onRefresh } = useGarageAccess();
   const isArchived = selectedCar.archivedAt !== null;
@@ -60,7 +61,7 @@ export function useOnboardingActions({
       return;
     }
     if (action === "manual" || action === "expense") {
-      handleOpenAddExpense("fuel", false);
+      handleOpenAddExpense("fuel", false, undefined, undefined, "full");
       return;
     }
     if (action === "maintenance_plan") {
@@ -81,9 +82,9 @@ export function useOnboardingActions({
     if (action === "tires") {
       flushSync(() => {
         handleCloseSheets();
-        handleTabChange("overview", true);
+        handleTabChange("car", true);
       });
-      document.getElementById("tires-heading")?.scrollIntoView({ block: "start" });
+      setPendingScrollTires(true);
       return;
     }
     if (action === "refresh_access") {

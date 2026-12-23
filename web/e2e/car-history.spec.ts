@@ -1,4 +1,4 @@
-import { expect, getActiveCar, installTelegramBackButton, test } from "./garage.ts";
+import { expect, getActiveCar, installTelegramBackButton, openCarTab, test } from "./garage.ts";
 
 test("история загружается по запросу и объединяет ремонт, платёж и пробег", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -20,6 +20,7 @@ test("история загружается по запросу и объеди�
     if (new URL(req.url()).pathname === `${path}/history`) requested = true;
   });
   await page.goto("/");
+  await openCarTab(page);
   const open = page.getByRole("button", { name: /История автомобиля/ });
   await expect(open).toBeVisible();
   expect(requested).toBe(false);

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 
 test("сезонный осмотр учитывает комплект шин и повторно использует шаблон машины", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -9,7 +9,7 @@ test("сезонный осмотр учитывает комплект шин �
   })).toBeOK();
   await page.clock.setFixedTime(new Date("2026-03-05T12:00:00Z"));
   await page.goto("/");
-  await page.getByRole("tab", { name: "ТО", exact: true }).click();
+  await openServiceSection(page, "Проблемы");
   const open = page.getByRole("button", { name: /Чек-листы осмотра/ });
   const sheet = page.getByRole("dialog");
   const prep = sheet.getByRole("region", { name: "Сезонная подготовка" });

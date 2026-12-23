@@ -46,6 +46,10 @@
   padding-top: var(--space-2);
 }
 
+.ownership-links--compact {
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+}
+
 .ownership-links button {
   justify-content: center;
   flex-direction: column;

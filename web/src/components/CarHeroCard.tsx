@@ -48,6 +48,14 @@ const factorSeverityLabels: Record<CarIssue["severity"], string> = {
   high: t("CarHeroCard.high"),
 };
 
+function operationCountLabel(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} ${t("CarHeroCard.transactionOne")}`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} ${t("CarHeroCard.transactionFew")}`;
+  return `${count} ${t("CarHeroCard.transactionMany")}`;
+}
+
 interface CarHeroCardProps {
   car: CarResponse;
   summary: SummarySnapshot | undefined;
@@ -67,7 +75,10 @@ interface CarHeroCardProps {
   onSetup?: () => void;
   service?: Omit<ServiceMapProps, "car" | "garage">;
   studioPending: boolean;
-  children: ReactNode;
+  /** Home embeds only the compact hero; detailed modes and the hub live on the Car tab. */
+  homeMode?: boolean;
+  onOpenCarTab?: () => void;
+  children?: ReactNode;
 }
 
 // Both lighting layers share the supplied shot's coordinates and move with it.
@@ -374,8 +385,9 @@ function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspots, swi
 export function CarHeroCard({
   car, summary, summaryError, month, maintenance, issues, isBmw = false, showBmwVisuals = false,
   onOpenMaintenanceItem, onOpenIssue, onOpenOdometer, onOpenServiceBook, onOpenCheatSheet,
-  onOpenCarSheet, onOpenExpenses, onSetup, service, studioPending, children,
+  onOpenCarSheet, onOpenExpenses, onSetup, service, studioPending, homeMode = false, onOpenCarTab, children,
 }: CarHeroCardProps) {
+  const home = homeMode;
   const [mode, setMode] = useTabFilter("garageView", "overview");
   const [selected, onSelect] = useTabFilter("garageZone", null);
   const [pendingMode, setPendingMode] = useState<GarageView | null>(null);
@@ -387,7 +399,7 @@ export function CarHeroCard({
   const cancelMotion = useRef<(() => void) | null>(null);
   const { bmw } = useModuleFeatures();
   const bmwVisuals = bmw && Boolean(isBmw || showBmwVisuals);
-  const hasService = Boolean(service);
+  const hasService = Boolean(service) && !home;
   const view: GarageView = hasService
     ? bmwVisuals ? mode : mode === "overview" ? "overview" : "list"
     : "overview";
@@ -437,7 +449,7 @@ export function CarHeroCard({
   const price = lastPricePerLiterKopecks === null ? null : formatWrappableKopecks(Math.round(lastPricePerLiterKopecks * volumeFactor), { alwaysShowKopecks: true });
   const details = [car.spec.trim(), car.plate.trim()].filter(Boolean).join(" · ") ||
     (bmwVisuals && car.name === defaultCarName ? t("CarHeroCard.bmw5SeriesG30Diagram") : "");
-  const carAction = () => onOpenCarSheet("garage");
+  const carAction = () => home ? onOpenCarTab?.() : onOpenCarSheet("garage");
   const mapButton = useRef<HTMLButtonElement>(null);
   const customCover = car.coverSource === "custom";
   const customStudio = car.studioCover && car.photoStyle === "studio" ? car.photoPreviewUrl ?? car.photoUrl : null;
@@ -449,7 +461,8 @@ export function CarHeroCard({
     ? odometer
     : readOnly ? t("CarHeroCard.mileageUnknown") : t("CarHeroCard.setMileage");
   const canChooseBody = bmw && canManage && car.coverSource === "default";
-  const coverLabel = bmwVisuals ? t("CarHeroCard.openBMWPartsMap") : service ? t("CarHeroCard.openCarParts") : t("CarHeroCard.openCarSettings");
+  const coverLabel = home ? t("CarHeroCard.openCarTab")
+    : bmwVisuals ? t("CarHeroCard.openBMWPartsMap") : service ? t("CarHeroCard.openCarParts") : t("CarHeroCard.openCarSettings");
   const photoAction = customCover ? t("CarHeroCard.changePhoto") : t("CarHeroCard.addPhoto");
   const swipeStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const swipeCompleted = useRef(false);
@@ -461,7 +474,7 @@ export function CarHeroCard({
     if (!event.isPrimary || event.button !== 0) return;
     swipeCompleted.current = false;
     swipeStart.current = null;
-    if (!service || !(event.target instanceof Element) || !event.target.closest(".garage-stage") ||
+    if (home || !service || !(event.target instanceof Element) || !event.target.closest(".garage-stage") ||
       event.target.closest(".studio-hotspot, .studio-popover, .hero-camera, .hero-light, .car-cover-chip, canvas, input, select")) return;
     swipeStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
   }
@@ -503,7 +516,7 @@ export function CarHeroCard({
   }
 
   async function switchMode(next: GarageView) {
-    if (!service || (!bmwVisuals && (next === "xray" || next === "diagram")) || next === targetViewRef.current) return;
+    if (home || !service || (!bmwVisuals && (next === "xray" || next === "diagram")) || next === targetViewRef.current) return;
     targetViewRef.current = next;
     const token = ++switchToken.current;
     // A queued update may still run after skipTransition().
@@ -516,6 +529,10 @@ export function CarHeroCard({
   }
 
   function openCover() {
+    if (home) {
+      onOpenCarTab?.();
+      return;
+    }
     if (service) {
       switchMode(bmwVisuals ? "diagram" : "list");
       mapButton.current?.focus({ preventScroll: true });
@@ -525,6 +542,10 @@ export function CarHeroCard({
   }
 
   function openSubsystem(zone: ServiceZone) {
+    if (home) {
+      onOpenCarTab?.();
+      return;
+    }
     if (!service) return;
     onSelect(zone);
     void switchMode(bmwVisuals ? "diagram" : "list");
@@ -549,7 +570,8 @@ export function CarHeroCard({
       aria-label={t("CarHeroCard.carCard")}
       data-garage-mode={view}
       data-cover-transition={customCover ? "crossfade" : "morph"}
-      data-garage-shell={hasService || studioPending || undefined}
+      data-garage-shell={hasService || (!home && studioPending) || undefined}
+      data-home={home || undefined}
       onPointerDownCapture={startSwipe}
       onPointerUpCapture={finishSwipe}
       onPointerCancelCapture={event => {
@@ -565,7 +587,7 @@ export function CarHeroCard({
       <div className="hero-top">
         <div className="hero-identity">
           <h2 className="car-name">
-            <button type="button" onClick={carAction} aria-haspopup="dialog">
+            <button type="button" onClick={carAction} aria-haspopup={home ? undefined : "dialog"}>
               {displayCarName(car.name)}<ChevronRightIcon size={14} />
             </button>
           </h2>
@@ -581,8 +603,8 @@ export function CarHeroCard({
         </button>
         {onSetup && <button type="button" className="hero-setup" onClick={onSetup}>{t("CarHeroCard.setUpCar")} <Icon name="next" size={14} /></button>}
       </div>
-      {studioPending && <div className="garage-modes" aria-hidden="true" />}
-      {service && (
+      {studioPending && !home && <div className="garage-modes" aria-hidden="true" />}
+      {service && !home && (
         <div className="garage-modes" role="group" aria-label={t("CarHeroCard.carView")} data-mode={activeMode}
           data-pending={pendingMode !== null || undefined}>
           <div
@@ -674,6 +696,28 @@ export function CarHeroCard({
             )}
           </div>
           <div className="hero-summary garage-panel">
+            {home ? (
+              <div className="hero-stats hero-stats--home">
+                <button
+                  type="button"
+                  className="hero-home-stat"
+                  onClick={onOpenExpenses}
+                  aria-label={`${t("CarHeroCard.expenses")} ${monthLabel} ${spend}${summary ? ` · ${operationCountLabel(summary.entryCount)}` : ""}. ${t("CarHeroCard.monthlyExpenses")}. ${t("CarHeroCard.openAnalytics")}`}
+                >
+                  <span className="hero-home-stat-label">{t("CarHeroCard.expenses")} {monthLabel}</span>
+                  <span className="hero-home-stat-line tnum">
+                    <strong className={spend.length > 12 ? "compact-value" : undefined}>{spend}</strong>
+                    {summary && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{operationCountLabel(summary.entryCount)}</span>
+                      </>
+                    )}
+                  </span>
+                  <ChevronRightIcon size={14} />
+                </button>
+              </div>
+            ) : (
             <div className="hero-stats tnum">
               <button type="button" onClick={onOpenExpenses}
                 aria-label={`${t("CarHeroCard.expenses")} ${monthLabel} ${spend}. ${t("CarHeroCard.monthlyExpenses")}.${paceLabel} ${t("CarHeroCard.openAnalytics")}`}>
@@ -718,10 +762,12 @@ export function CarHeroCard({
                 )}
               </button>
             </div>
+            )}
             {children}
           </div>
         </>
       )}
+      {!home && (
       <div className="hero-hub">
             <div className="hero-health" data-kind={health.kind} data-tone={health.kind === "score" ? health.tone : undefined}>
               {health.kind === "score" && (
@@ -855,6 +901,7 @@ export function CarHeroCard({
               )}
             </div>
           </div>
+      )}
     </section>
   );
 }

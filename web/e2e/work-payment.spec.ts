@@ -1,5 +1,5 @@
 import type { Expense, ServiceMapResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("ТО и ремонт по узлу привязываются к записанным платежам без новых расходов", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -32,7 +32,8 @@ test("ТО и ремонт по узлу привязываются к запи�
   await work.getByRole("button", { name: "Записать" }).press("Enter");
   await expect(work).toBeHidden();
 
-  await page.getByRole("button", { name: "По узлам", exact: true }).click();
+  await openCarTab(page);
+  await page.getByRole("group", { name: "Вид автомобиля" }).getByRole("button", { name: "Карта", exact: true }).click();
   const map = page.getByRole("region", { name: "История по узлам" });
   await map.getByRole("group", { name: "Карта узлов BMW" }).getByRole("button", { name: "Тормоза" }).click();
   await map.getByRole("button", { name: "Записать ремонт" }).click();

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("износ шин заменяет покупку в TCO, а цены объявлений учитываются по выбору", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2025-04-28T12:00:00Z"));
@@ -29,6 +29,7 @@ test("износ шин заменяет покупку в TCO, а цены об
     } } });
   });
   await page.goto("/");
+  await openCarTab(page);
   await page.locator('[data-section="tires-heading"]').scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: /^Летние/ }).click();
   const editor = page.getByRole("dialog", { name: "Летние шины" });

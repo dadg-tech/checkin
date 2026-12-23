@@ -25,7 +25,7 @@ export function useExpenseJournal(tab: TabId, isOnline = true) {
   const expensesQuery = useExpensesQuery(month, needsFullMonth);
   const linkedExpenseQuery = useExpenseQuery(linkedExpenseId);
   const summaryQuery = useSummaryQuery(month, needsFullMonth);
-  const overviewSummaryQuery = useSummaryQuery(overviewMonth, tab === "overview");
+  const overviewSummaryQuery = useSummaryQuery(overviewMonth, tab === "overview" || tab === "car");
   // The home screen shows favorite presets as 1-tap chips, so warm them there too.
   const templatesQuery = useTemplatesQuery(templatesSheetOpen || (tab === "overview" && isOnline));
   const availableLatest = summaryQuery.data?.availableMonths[0];
@@ -37,6 +37,7 @@ export function useExpenseJournal(tab: TabId, isOnline = true) {
   const connectionIssue =
     (needsFullMonth && (isConnectionError(expensesQuery.error) || isConnectionError(summaryQuery.error))) ||
     (tab === "overview" && isConnectionError(overviewSummaryQuery.error)) ||
+    (tab === "car" && isConnectionError(overviewSummaryQuery.error)) ||
     (templatesSheetOpen && isConnectionError(templatesQuery.error));
 
   return {

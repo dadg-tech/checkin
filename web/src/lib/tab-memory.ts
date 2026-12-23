@@ -3,7 +3,7 @@ import type { ExpenseCategory, ExpenseSummaryPeriod, ServiceZone } from "@shared
 import type { ComparePreset, computePresetRanges } from "./stage4.ts";
 import type { HistoryFilter } from "./car-history.ts";
 
-export type TabId = "overview" | "maintenance" | "journal" | "expenses";
+export type TabId = "overview" | "car" | "maintenance" | "journal" | "expenses";
 
 export interface TabFilters {
   studioLights: boolean;
@@ -12,7 +12,7 @@ export interface TabFilters {
   search: string;
   jobsOnly: boolean;
   history: HistoryFilter;
-  maintenanceView: "schedule" | "map" | "stock";
+  maintenanceView: "plan" | "issues" | "history";
   period: ExpenseSummaryPeriod;
   costMode: "cash" | "ownership";
   includeMarket: boolean;

@@ -10,6 +10,7 @@ import type { WrappedCard } from "../../lib/wrapped.ts";
 import { syncTelegramBackButton } from "../../lib/telegram.ts";
 
 type PrimaryTab = Exclude<TabId, "journal">;
+export type ServiceBookOrigin = "car" | "service";
 
 interface GarageSheetOptions {
   details: ReturnType<typeof useCarDetails>;
@@ -43,6 +44,7 @@ export function useGarageSheets({
   const [profileOpen, setProfileOpen] = useState(false);
   const [wrapped, setWrapped] = useState<{ card: WrappedCard; photo: WrappedPhoto | null } | null>(null);
   const [serviceBookOpen, setServiceBookOpen] = useState(false);
+  const [serviceBookOrigin, setServiceBookOrigin] = useState<ServiceBookOrigin>("service");
   const [cheatSheetOpen, setCheatSheetOpen] = useState(false);
 
   const sheetOpenerRef = useRef<HTMLElement | null>(null);
@@ -167,10 +169,11 @@ export function useGarageSheets({
   }, [handleCloseSheets, rememberSheetOpener]);
 
   const handleOpenServiceBook = useCallback(
-    (opener: HTMLElement) => {
+    (opener: HTMLElement, origin: ServiceBookOrigin = "service") => {
       serviceBookOpenerRef.current = opener;
       serviceBookReturnScrollRef.current = scrollRef.current?.scrollTop ?? null;
       handleCloseSheets();
+      setServiceBookOrigin(origin);
       setServiceBookOpen(true);
     },
     [handleCloseSheets, scrollRef],
@@ -202,7 +205,7 @@ export function useGarageSheets({
     expenseBack, expenseSheet, setExpenseSheet, voiceBack, voiceSheetOpen, setVoiceSheetOpen, handleOpenVoice,
     linkedItemId, setLinkedItemId,
     serviceLogSheet, setServiceLogSheet, serviceLogEverOpened, handleOpenServiceLog,
-    serviceBookOpen, handleOpenServiceBook, handleCloseServiceBook,
+    serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
     cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
     onboarding, setOnboarding, bankSession, setBankSession, csvOpen, setCsvOpen,
     profileOpen, handleOpenProfile, queueOpen, setQueueOpen, handleOpenQueue,
