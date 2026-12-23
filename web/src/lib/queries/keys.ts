@@ -33,6 +33,8 @@ export const queryKeys = {
   warranties: ["warranties"] as const,
   workshops: ["workshops"] as const,
   retrofitProjects: ["retrofitProjects"] as const,
+  calendarFeed: ["calendarFeed"] as const,
+  inboundEmail: ["inboundEmail"] as const,
   expenses: (month?: string) => (month ? (["expenses", month] as const) : (["expenses"] as const)),
   expenseHistory: ["expenses", "history"] as const,
   expense: (id: number | null) => ["expenses", "detail", id] as const,

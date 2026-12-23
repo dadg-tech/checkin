@@ -1,0 +1,498 @@
+/* Narrow phone adjustments */
+@media (max-width: 374px) and (max-height: 700px) {
+  .app-chrome { padding-block: calc(4px + var(--safe-top)) 3px; }
+  .app-scroll { padding-top: 2px; }
+}
+
+/* Tablet layout (>= 768px): full-width canvas, unified horizontal topbar */
+@media (min-width: 768px) {
+  .app-stage {
+    background: var(--desktop-bg);
+  }
+
+  .app-viewport {
+    max-width: none;
+    background: var(--desktop-bg);
+    box-shadow: none;
+  }
+
+  .app-canvas {
+    background: var(--desktop-bg);
+  }
+
+  .app-viewport[data-recess="true"] .app-canvas {
+    transform: none;
+    border-radius: 0;
+  }
+
+  .app-chrome {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: 12px 24px;
+    border-bottom: 1px solid var(--chrome-border);
+  }
+
+  .chrome-brand-row {
+    display: contents;
+  }
+
+  .chrome-brand {
+    order: 1;
+  }
+
+  .ios-seg {
+    order: 2;
+    min-width: 300px;
+  }
+
+  .chrome-actions {
+    order: 3;
+  }
+
+  .chrome-add-btn {
+    width: auto;
+    padding: 0 14px;
+  }
+
+  .chrome-add-label {
+    display: inline;
+  }
+
+  .app-scroll {
+    padding: 24px 24px 48px;
+  }
+
+  .app-scroll-inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    gap: var(--space-5);
+  }
+
+  .desktop-page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .tab-panel {
+    gap: var(--space-6);
+  }
+
+  .toast-pill {
+    left: auto;
+    right: 24px;
+    top: auto;
+    bottom: 24px;
+    width: auto;
+    min-width: 260px;
+    max-width: 420px;
+  }
+
+  .loading-shell {
+    min-height: var(--loading-row);
+  }
+}
+
+/* Desktop layout (>= 1024px): persistent macOS-style left sidebar + spacious main canvas */
+@media (min-width: 1024px) {
+  .app-shell {
+    display: grid;
+    grid-template-columns: clamp(240px, 18vw, 276px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .app-chrome {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--space-5);
+    padding: 24px 18px 20px;
+    border-bottom: none;
+    border-right: 1px solid var(--chrome-border);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .app-shell:not([data-mini-app]) {
+    --sidebar-active-bg: rgba(56, 189, 248, 0.16);
+    --sidebar-active-border: rgba(14, 116, 170, 0.34);
+    --sidebar-active-ink: #075985;
+  }
+
+  :root[data-theme="dark"] .app-shell:not([data-mini-app]) {
+    --sidebar-active-bg: rgba(56, 189, 248, 0.12);
+    --sidebar-active-border: rgba(56, 189, 248, 0.44);
+    --sidebar-active-ink: #72dbff;
+    background: radial-gradient(ellipse at 22% 7%, rgba(25, 66, 120, 0.23), transparent 58%);
+  }
+
+  .app-shell:not([data-mini-app]) .app-chrome {
+    flex-shrink: 1;
+    gap: var(--space-3);
+    margin: 16px 0 16px 16px;
+    padding: 16px 12px 12px;
+    border: 1px solid var(--glass-border);
+    border-radius: 28px;
+    background: var(--glass-panel);
+    -webkit-backdrop-filter: blur(24px) saturate(145%);
+    backdrop-filter: blur(24px) saturate(145%);
+    box-shadow: var(--glass-specular), 0 16px 36px rgba(4, 13, 31, 0.24);
+  }
+
+  :root[data-theme="dark"] .app-shell:not([data-mini-app]) .app-chrome {
+    background: radial-gradient(ellipse at 0% 0%, rgba(41, 98, 167, 0.19), transparent 62%), var(--glass-panel);
+  }
+
+  .chrome-brand-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 18px 8px;
+  }
+
+  .chrome-brand {
+    container: brand / inline-size;
+    order: 0;
+    padding: 2px 6px;
+    gap: 11px;
+  }
+
+  .app-shell:not([data-mini-app]) .chrome-brand {
+    gap: 7px;
+    padding-inline: 0;
+  }
+
+  .app-shell:not([data-mini-app]) .chrome-brand-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .app-shell:not([data-mini-app]) .chrome-brand-icon > svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .app-shell:not([data-mini-app]) .chrome-title {
+    white-space: nowrap;
+    font-size: min(var(--text-title), 10cqi);
+  }
+
+  .sidebar-garage-count {
+    margin-inline-start: auto;
+    padding: 4px 7px;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-pill);
+    background: var(--fill);
+    color: var(--label-2);
+    font-size: min(var(--text-caption), 5.5cqi);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .chrome-subtitle {
+    display: block;
+  }
+
+  .chrome-actions {
+    display: contents;
+  }
+
+  .chrome-settings-btn {
+    display: none;
+  }
+
+  .chrome-add-btn {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 0 var(--space-3);
+    font-weight: var(--weight-semibold);
+  }
+
+  .chrome-primary-actions {
+    grid-column: 1 / -1;
+  }
+
+  .chrome-primary-actions > .chrome-add-btn {
+    padding-inline: 10px;
+  }
+
+  .ios-seg {
+    order: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: var(--space-1);
+  }
+
+  .ios-seg button {
+    justify-content: flex-start;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--control-radius);
+    font-size: var(--text-row);
+    gap: var(--space-3);
+  }
+
+  .tab-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ios-seg .tab-badge {
+    margin-left: auto;
+  }
+
+  .app-shell:not([data-mini-app]) .ios-seg button {
+    border: 1px solid transparent;
+    border-radius: 14px;
+  }
+
+  .app-shell:not([data-mini-app]) .ios-seg button[aria-selected="true"],
+  .chrome-desktop-footer .chrome-add-btn {
+    background: var(--sidebar-active-bg);
+    border-color: var(--sidebar-active-border);
+    color: var(--sidebar-active-ink);
+    box-shadow: var(--glass-specular);
+  }
+
+  .sidebar-shortcuts {
+    display: grid;
+    gap: 2px;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--chrome-border);
+  }
+
+  .sidebar-shortcuts button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 36px;
+    padding: 6px var(--space-3);
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--label-2);
+    font: inherit;
+    font-size: var(--text-label);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .chrome-desktop-footer .chrome-add-btn {
+    border-radius: 14px;
+    font-weight: var(--weight-bold);
+  }
+
+  .chrome-desktop-footer .chrome-add-label {
+    white-space: nowrap;
+    font-size: min(var(--text-label), 6.5cqi);
+  }
+
+  .chrome-desktop-footer .chrome-profile-btn {
+    width: 100%;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--glass-border);
+    border-radius: 14px;
+    background: var(--fill);
+    box-shadow: var(--glass-specular);
+    font-size: var(--text-label);
+    font-weight: var(--weight-semibold);
+  }
+
+  .chrome-desktop-footer .chrome-profile-btn > svg {
+    flex-shrink: 0;
+    color: var(--label-2);
+  }
+
+  .sidebar-profile-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start;
+  }
+
+  .chrome-desktop-footer {
+    container-type: inline-size;
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--chrome-border);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sidebar-car-btn {
+    appearance: none;
+    border: 1px solid var(--glass-border);
+    background: var(--fill);
+    box-shadow: var(--glass-specular);
+    color: var(--label);
+    width: 100%;
+    padding: var(--space-2);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  .sidebar-car-btn:active { background: var(--press); }
+
+  @media (hover: hover) and (pointer: fine) {
+    .sidebar-car-btn:hover,
+    .sidebar-shortcuts button:hover { background: var(--fill-2); }
+    .sidebar-theme-btn:hover { color: var(--label); }
+  }
+
+  .sidebar-car-thumb {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--fill-2);
+    color: var(--label-2);
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .sidebar-car-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .sidebar-car-meta {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .sidebar-car-name {
+    font-size: var(--text-label);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sidebar-car-odo {
+    overflow-wrap: anywhere;
+    font-size: var(--text-caption);
+    color: var(--label-2);
+  }
+
+  .sidebar-car-chevron {
+    color: var(--label-2);
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    transform: rotate(90deg);
+  }
+
+  .sidebar-theme-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    container: theme / inline-size;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--glass-border);
+    border-radius: 12px;
+    background: var(--fill);
+  }
+
+  .sidebar-theme-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--label-2);
+    font: inherit;
+    font-size: var(--text-caption);
+    font-weight: 500;
+    padding: 4px 2px;
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    border-radius: var(--radius-small);
+    cursor: pointer;
+  }
+
+  @container theme (width < 12rem) {
+    .sidebar-theme-btn { font-size: 6cqi; }
+  }
+
+  .sidebar-theme-btn[aria-pressed="true"] {
+    background: var(--fill);
+    color: var(--label);
+    font-weight: var(--weight-semibold);
+  }
+
+  .app-scroll {
+    padding: 32px clamp(28px, 3.2vw, 56px) 56px;
+  }
+
+  .app-scroll-inner {
+    max-width: var(--content-max);
+    gap: var(--space-6);
+  }
+
+  .toast-pill {
+    bottom: 28px;
+    right: 28px;
+  }
+}
+
+/* Keep floating notifications clear of the bottom dock on every viewport. */
+.app-canvas:has(.app-shell[data-bottom-nav]) .toast-pill {
+  top: auto;
+  bottom: calc(86px + var(--safe-bottom));
+  left: calc(var(--page-gutter) + var(--safe-left));
+  right: calc(var(--page-gutter) + var(--safe-right));
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+@media (min-width: 1280px) {
+  .app-shell:not([data-mini-app]) .app-scroll {
+    padding: 24px clamp(24px, 2.4vw, 48px) 56px;
+  }
+
+  .app-shell:not([data-mini-app]) .app-scroll-inner {
+    max-width: 1360px;
+  }
+
+  :root[data-theme="dark"] .app-shell:not([data-mini-app]) {
+    background:
+      radial-gradient(ellipse at 53% 5%, rgba(31, 66, 103, 0.22), transparent 52%),
+      radial-gradient(ellipse at 25% 76%, rgba(15, 67, 105, 0.11), transparent 46%);
+  }
+}
+
+@media (min-width: 1024px) and (prefers-reduced-transparency: reduce) {
+  .app-shell:not([data-mini-app]) .app-chrome {
+    background: var(--card-bg) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .app-shell:not([data-mini-app]) .overview-grid {
+    --overview-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    align-items: start;
+  }
+}

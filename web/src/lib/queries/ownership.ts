@@ -48,6 +48,17 @@ export function usePartsPlanQuery(enabled: boolean) {
   });
 }
 
+export function useRetrofitProjectsQuery(enabled = true) {
+  const { api, key } = useCarScope();
+  return useQuery({
+    queryKey: key(queryKeys.retrofitProjects),
+    queryFn: ({ signal }) => api.getRetrofitProjects(signal),
+    enabled,
+    gcTime: 0,
+    networkMode: "always",
+  });
+}
+
 export function usePartsQuery() {
   const { api, key } = useCarScope();
   return useQuery({

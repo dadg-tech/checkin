@@ -1,17 +1,23 @@
 import { language, locale, t } from '../lib/i18n.ts';
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
   CarOption,
   InboundEmailDraft,
-  InboundEmailStatusResponse,
 } from "@shared/types";
-import { createCarApi, getErrorMessage } from "../lib/api.ts";
+import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { formatKopecks, formatLiters } from "../lib/money.ts";
-import { queryKeys } from "../lib/queries.ts";
+import {
+  queryKeys,
+  useConfirmInboundEmailDraftMutation,
+  useCreateInboundEmailAddressMutation,
+  useDeleteInboundEmailAddressMutation,
+  useDismissInboundEmailDraftMutation,
+  useInboundEmailQuery,
+} from "../lib/queries.ts";
 import { ChevronRightIcon } from "./Icons.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
@@ -39,31 +45,22 @@ export function InboundEmailSection(props: Props) {
   const [expanded, setExpanded] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
   const { car, isOnline } = props;
-  const carApi = useMemo(() => createCarApi(car.id), [car.id]);
   const { key: carQueryKey } = useCarScope();
-  const [status, setStatus] = useState<InboundEmailStatusResponse | null>(null);
+  const statusQuery = useInboundEmailQuery(car.id, isOnline && car.accessRole === "owner");
+  const createAddressMutation = useCreateInboundEmailAddressMutation(car.id);
+  const deleteAddressMutation = useDeleteInboundEmailAddressMutation(car.id);
+  const confirmDraftMutation = useConfirmInboundEmailDraftMutation(car.id);
+  const dismissDraftMutation = useDismissInboundEmailDraftMutation(car.id);
   const [confirm, setConfirm] = useState<"rotate" | "delete" | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [refreshTick, setRefreshTick] = useState(0);
   const queryClient = useQueryClient();
+  const status = statusQuery.data ?? null;
 
   useEffect(() => {
-    if (!isOnline) return;
-    const controller = new AbortController();
-    void carApi.getInboundEmail(controller.signal).then(
-      (response) => {
-        if (!controller.signal.aborted) setStatus(response);
-      },
-      (err) => {
-        if (!controller.signal.aborted) {
-          setError(getErrorMessage(err));
-        }
-      },
-    );
-    return () => controller.abort();
-  }, [carApi, isOnline, refreshTick]);
+    if (statusQuery.error) setError(getErrorMessage(statusQuery.error));
+  }, [statusQuery.error]);
 
   useEffect(() => {
     if (expanded) sectionRef.current?.scrollIntoView({ block: "start" });
@@ -83,10 +80,7 @@ export function InboundEmailSection(props: Props) {
     clearFeedback();
     setBusy(rotate ? "rotate" : "create");
     try {
-      const created = await carApi.createInboundEmailAddress();
-      setStatus((current) => current
-        ? { ...current, address: created.address, lastReceivedAt: null }
-        : current);
+      await createAddressMutation.mutateAsync();
       setConfirm(null);
       setNotice(rotate
         ? t("InboundEmailSection.addressUpdatedMessagesSentToTheOldAddress")
@@ -103,10 +97,7 @@ export function InboundEmailSection(props: Props) {
     clearFeedback();
     setBusy("delete");
     try {
-      await carApi.deleteInboundEmailAddress();
-      setStatus((current) => current
-        ? { ...current, address: "", lastReceivedAt: null }
-        : current);
+      await deleteAddressMutation.mutateAsync();
       setConfirm(null);
       setNotice(t("InboundEmailSection.addressDisabledMessagesSentToItWillNo"));
     } catch (err) {
@@ -121,10 +112,7 @@ export function InboundEmailSection(props: Props) {
     clearFeedback();
     setBusy(`save-${draft.id}`);
     try {
-      await carApi.confirmInboundEmailDraft(draft.id);
-      setStatus((current) => current
-        ? { ...current, pendingDrafts: current.pendingDrafts.filter(({ id }) => id !== draft.id) }
-        : current);
+      await confirmDraftMutation.mutateAsync(draft.id);
       setNotice(t("InboundEmailSection.expenseOfFormatKopecksSavedToTheLogbook", { formatKopecks: formatKopecks(draft.amountKopecks) }));
       for (const suffix of [
         queryKeys.expenses(),
@@ -147,10 +135,7 @@ export function InboundEmailSection(props: Props) {
     clearFeedback();
     setBusy(`hide-${draft.id}`);
     try {
-      await carApi.dismissInboundEmailDraft(draft.id);
-      setStatus((current) => current
-        ? { ...current, pendingDrafts: current.pendingDrafts.filter(({ id }) => id !== draft.id) }
-        : current);
+      await dismissDraftMutation.mutateAsync(draft.id);
       setNotice(t("InboundEmailSection.draftHiddenTheExpenseWasDiscarded"));
     } catch (err) {
       setError(getErrorMessage(err));
@@ -168,7 +153,7 @@ export function InboundEmailSection(props: Props) {
         aria-controls={panelId} onClick={() => {
           const next = !expanded;
           setExpanded(next);
-          if (next) setRefreshTick((tick) => tick + 1);
+          if (next && isOnline) void statusQuery.refetch();
         }}>
         {t("InboundEmailSection.electronicReceiptsByEmail")}
         <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>

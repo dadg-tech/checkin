@@ -1,0 +1,298 @@
+/* Sibling scrim and sheet surfaces fade independently. */
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 12, 22, 0.36);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-sheet) var(--ease-out);
+  z-index: var(--layer-scrim);
+}
+
+.sheet-scrim[data-open="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    .sheet-scrim[data-open="true"]:not([data-handoff]) {
+      opacity: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-scrim {
+    transition: none;
+  }
+}
+
+.sheet-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-sheet);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.ios-sheet {
+  position: relative;
+  width: 100%;
+  background: var(--sheet-glass);
+  -webkit-backdrop-filter: blur(28px) saturate(200%);
+  backdrop-filter: blur(28px) saturate(200%);
+  color: var(--label);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: inset 0 0 0 1px var(--glass-border), var(--glass-specular), var(--shadow-sheet);
+  max-height: calc(100% - max(var(--safe-top), 12px));
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* Programmatic focus starts on the dialog. Tab stops retain their own rings. */
+.ios-sheet:focus { outline: none; }
+
+.sheet-notice {
+  flex: none;
+  margin: 0 var(--page-gutter) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--control-radius);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  max-height: 20%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.ios-sheet[data-open="true"] {
+  pointer-events: auto;
+}
+
+.sheet-header {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  padding-top: 10px;
+  border-bottom: 0.5px solid transparent;
+  container-type: inline-size;
+}
+
+.sheet-header[data-scrolled="true"] {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom-color: var(--chrome-border);
+  box-shadow: var(--glass-specular);
+}
+
+@media not all and (min-width: 768px) and (pointer: fine) {
+  .sheet-header[data-swipe] {
+    position: relative;
+    touch-action: pan-x;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .sheet-header[data-swipe]::before {
+    content: "";
+    position: absolute;
+    inset: 6px 0 auto;
+    margin-inline: auto;
+    width: 36px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--label-3);
+    opacity: .55;
+  }
+}
+
+/* Sticky sheet navbar keeps Save always reachable with mobile keyboard open */
+.sheet-nav {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+  column-gap: var(--space-2);
+  align-items: center;
+  padding: 6px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
+}
+
+.sheet-nav:not(:has(.sheet-nav-btn:not(.sheet-glass-btn))) {
+  grid-template-columns: var(--tap-size) minmax(0, 1fr) var(--tap-size);
+}
+
+.sheet-nav > div:first-child {
+  display: flex;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.sheet-nav > div:last-child {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* Give enlarged labels their own line, keeping the actions within thumb reach. */
+@container (max-width: 19rem) {
+  .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sheet-nav:has(.sheet-nav-btn:not(.sheet-glass-btn)) .sheet-nav-title {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+}
+
+.sheet-nav-title {
+  margin: 0;
+  text-align: center;
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.sheet-nav-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--tint);
+  font: inherit;
+  min-height: var(--tap-size);
+  font-size: var(--text-row);
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: opacity var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-spring);
+}
+
+/* Apple iOS 26 Circular & Capsule Liquid Glass Sheet Header Controls */
+.sheet-nav .sheet-nav-btn:not(.sheet-glass-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 12px -4px rgba(10, 22, 48, 0.14);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+}
+
+.sheet-nav .sheet-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  min-width: var(--tap-size);
+  min-height: var(--tap-size);
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--label);
+  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 14px -4px rgba(10, 22, 48, 0.16);
+}
+
+.sheet-nav .sheet-glass-btn.sheet-glass-primary {
+  background: var(--glass-tint-bg);
+  color: #ffffff;
+  border: 0.75px solid rgba(255, 255, 255, 0.3);
+  box-shadow: var(--glass-tint-specular), var(--glass-tint-shadow);
+}
+
+.sheet-nav .sheet-glass-btn > svg {
+  stroke-width: 2.1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sheet-nav-btn:not(:disabled):hover {
+    opacity: 0.72;
+  }
+
+  .disclosure-btn:hover,
+  .destructive-cell:not(:disabled):hover,
+  .pwa-install-row:hover {
+    background: var(--press);
+  }
+
+  .sheet-primary-btn:not(:disabled):hover,
+  .odo-save-btn:not(:disabled):hover {
+    background: var(--action-hover);
+  }
+
+  .upload-label-btn:hover {
+    opacity: 0.85;
+  }
+
+  .inline-danger-btn:not(:disabled):hover {
+    opacity: 0.72;
+  }
+}
+
+.sheet-nav-btn:active {
+  opacity: 0.65;
+  transform: scale(0.94);
+}
+
+.sheet-nav .sheet-glass-btn:not(:disabled):hover {
+  opacity: 1;
+  filter: brightness(1.06);
+}
+
+.sheet-nav-btn.left {
+  text-align: left;
+}
+
+.sheet-nav-btn.right {
+  text-align: right;
+  font-weight: var(--weight-semibold);
+}
+
+.sheet-nav-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px calc(16px + var(--safe-right)) calc(20px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sheet-body > * {
+  flex-shrink: 0;
+}
+
+.sheet-body:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: -2px;
+}
+
+.sheet-footer {
+  flex-shrink: 0;
+  padding: 10px calc(16px + var(--safe-right)) calc(10px + var(--sheet-safe-bottom)) calc(16px + var(--safe-left));
+  border-top: 0.5px solid var(--sep);
+}
+
+.sheet-footer .sheet-primary-btn {
+  min-height: var(--tap-size);
+}

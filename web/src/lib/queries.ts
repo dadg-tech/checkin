@@ -5,3 +5,4 @@ export * from "./queries/expenses.ts";
 export * from "./queries/maintenance.ts";
 export * from "./queries/ownership.ts";
 export * from "./queries/mobility.ts";
+export * from "./queries/integrations.ts";

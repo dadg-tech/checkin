@@ -7,7 +7,7 @@ import { formatDateRu } from "../../lib/date.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { formatWrappableKopecks as money } from "../../lib/money.ts";
-import { queryKeys } from "../../lib/queries.ts";
+import { queryKeys, useRetrofitProjectsQuery } from "../../lib/queries.ts";
 import { changeRetrofitStep, retrofitStatuses, retrofitTotals } from "../../lib/retrofits.ts";
 import { BeforeAfterSlider } from "../BeforeAfterSlider.tsx";
 import { Icon, PlusIcon } from "../Icons.tsx";
@@ -55,12 +55,7 @@ export default function RetrofitProjects({ carName, onBusy }: { carName: string;
   const client = useQueryClient();
   const { readOnly, canChangeRecord } = useGarageAccess();
   const queryKey = key(queryKeys.retrofitProjects);
-  const projects = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => api.getRetrofitProjects(signal),
-    networkMode: "always",
-    gcTime: 0,
-  });
+  const projects = useRetrofitProjectsQuery();
   const list = projects.data?.items ?? [];
   // Keep the version that was opened, even if a background refresh finds a newer plan.
   const [editor, setEditor] = useState<RetrofitProject | "new">();

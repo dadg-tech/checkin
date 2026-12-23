@@ -1,0 +1,168 @@
+/* Forgiving floating Liquid Glass Toast / Undo pill */
+.toast-pill {
+  position: absolute;
+  left: calc(var(--page-gutter) + var(--safe-left));
+  right: calc(var(--page-gutter) + var(--safe-right));
+  top: auto;
+  bottom: calc(86px + var(--safe-bottom));
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 0.75px solid var(--glass-border);
+  color: var(--label);
+  font-size: var(--text-label);
+  font-weight: var(--weight-medium);
+  padding: 4px 14px;
+  min-height: 48px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  z-index: var(--layer-toast);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--glass-shadow);
+  opacity: 0;
+  transform: translateY(10px) scale(0.95);
+  pointer-events: none;
+  transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-tab) var(--ease-spring);
+}
+
+.toast-pill[data-show="true"] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.toast-action-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--tint);
+  min-height: var(--tap-size);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+
+.toast-message {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.toast-dismiss {
+  border: 0;
+  background: transparent;
+  color: var(--label-2);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.saved-check {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.toast-dismiss:active,
+.toast-action-btn:active {
+  opacity: 0.6;
+}
+
+/* Structural shimmer skeletons (zero layout shift on lazy tab switch) */
+.loading-shell {
+  --loading-row: 210px;
+  min-height: calc(var(--loading-row) + var(--space-4) + 168px);
+  display: block;
+}
+
+.skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.skeleton-row-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.skeleton-card {
+  height: 88px;
+  border-radius: var(--card-radius);
+  background: linear-gradient(90deg, var(--shimmer-a) 25%, var(--shimmer-b) 50%, var(--shimmer-a) 75%);
+}
+
+.skeleton-hero {
+  height: var(--loading-row);
+}
+
+.skeleton-list {
+  height: 152px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-card {
+    animation: skeleton-pulse 1.35s infinite alternate var(--ease-out);
+  }
+
+  @keyframes skeleton-pulse {
+    from { opacity: 0.55; }
+    to { opacity: 1; }
+  }
+}
+
+.tab-panel:not([data-tab="overview"]) .loading-shell {
+  --loading-row: 168px;
+}
+
+/* Keep the title on one line when the user enlarges system text. */
+.app-shell[data-bottom-nav] .chrome-brand {
+  flex: 1;
+  container: brand / inline-size;
+}
+
+@container brand (width < 7.8rem) {
+  .chrome-brand-icon { display: none; }
+  .chrome-title { font-size: min(var(--text-title), 27cqi); }
+}
+
+.skip-content {
+  position: absolute;
+  top: calc(var(--safe-top) + var(--space-1));
+  left: var(--page-gutter);
+  z-index: var(--layer-update);
+  background: var(--card-bg);
+  color: var(--tint);
+  padding: var(--space-3);
+  border-radius: var(--control-radius);
+}
+
+.skip-content:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.skip-content:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.app-scroll:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: -2px;
+}
