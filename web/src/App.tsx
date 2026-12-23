@@ -950,6 +950,7 @@ function CarWorkspace({
                             }}
                             onOpenJournal={() => {
                               setMonth(overviewMonth);
+                              setJournalCategory(undefined);
                               handleTabChange("journal", true);
                             }}
                             onQuickWash={() => handleOpenAddExpense("wash", false, undefined, undefined, "wash")}
