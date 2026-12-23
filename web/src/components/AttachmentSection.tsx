@@ -11,10 +11,11 @@ import {
   useDeleteAttachmentMutation,
   useUploadAttachmentMutation,
 } from "../lib/queries.ts";
-import { formatFileSizeRu } from "../lib/stage4.ts";
+import { formatFileSizeRu } from "../lib/file-size.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { BeforeAfterSlider } from "./BeforeAfterSlider.tsx";
 import { DocumentIcon, PaperclipIcon } from "./Icons.tsx";
+import "./AttachmentSection.css";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);

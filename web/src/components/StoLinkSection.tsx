@@ -11,7 +11,7 @@ import { LOG_LABELS } from "../lib/maintenance-format.ts";
 import { buildMasterBrief } from "../lib/master-brief.ts";
 import { formatOdometerKm } from "../lib/money.ts";
 import { partPositionLabel } from "../lib/parts.ts";
-import { carOptions, queryKeys, useServiceMapQuery, useSymptomsQuery } from "../lib/queries.ts";
+import { carOptions, queryKeys, usePartsPlanQuery, useRetrofitProjectsQuery, useServiceMapQuery, useSymptomsQuery } from "../lib/queries.ts";
 import { findRecurrences } from "../lib/recurrence.ts";
 import { retrofitStatuses } from "../lib/retrofits.ts";
 import { shareLink } from "../lib/share-link.ts";
@@ -78,19 +78,11 @@ function StoLinkBuilder({
   onCancel: () => void;
   onCreated: (link: StoLink) => void;
 }) {
-  const { api, key } = useCarScope();
+  const { api } = useCarScope();
   const symptoms = useSymptomsQuery();
   const map = useServiceMapQuery();
-  const retrofits = useQuery({
-    queryKey: key(queryKeys.retrofitProjects),
-    queryFn: ({ signal }) => api.getRetrofitProjects(signal),
-    gcTime: 0, networkMode: "always",
-  });
-  const parts = useQuery({
-    queryKey: key(queryKeys.partsPlan),
-    queryFn: ({ signal }) => api.getPartsPlan(signal),
-    gcTime: 0, networkMode: "always",
-  });
+  const retrofits = useRetrofitProjectsQuery();
+  const parts = usePartsPlanQuery(true);
   const [selection, setSelection] = useState<Selection>(emptySelection);
   const [expiresInDays, setExpiresInDays] = useState(7);
   const create = useMutation({

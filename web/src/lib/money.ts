@@ -61,6 +61,26 @@ export function formatWrappableKopecks(kopecks: number, options?: MoneyOptions):
   return formatKopecks(kopecks, options).replace(/\u00A0(?=\d)/g, " ");
 }
 
+export function formatSignedKopecks(deltaKopecks: number): string {
+  if (deltaKopecks === 0) {
+    return ledgerLabel("0 ₽");
+  }
+  const abs = Math.abs(deltaKopecks);
+  return `${deltaKopecks > 0 ? "+" : "−"}${formatKopecks(abs)}`;
+}
+
+export function formatSignedPercent(deltaPercent: number): string;
+export function formatSignedPercent(deltaPercent: number | null): string | null;
+export function formatSignedPercent(deltaPercent: number | null): string | null {
+  if (deltaPercent === null) {
+    return null;
+  }
+  if (deltaPercent === 0 || !Number.isFinite(deltaPercent)) {
+    return "0%";
+  }
+  return `${deltaPercent > 0 ? "+" : "−"}${Math.abs(deltaPercent)}%`;
+}
+
 export function kopecksToInputString(kopecks: number): string {
   const abs = Math.abs(Math.trunc(kopecks));
   const rubles = Math.floor(abs / 100);

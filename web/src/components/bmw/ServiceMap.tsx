@@ -26,7 +26,7 @@ import {
   isBmwXrayReady, loadBmwXray, prewarmBmwXray,
 } from "./loaders.ts";
 import { resolveAxis, type MapView, type StageEntrySource } from "../../lib/garage-motion.ts";
-import { prefersReducedMotion } from "./garage-transition.ts";
+import { prefersReducedMotion } from "../../lib/motion.ts";
 import { GarageMapLoading } from "./GarageMapLoading.tsx";
 import { ZoneSymbol } from "./ZoneSymbol.tsx";
 import { BmwDiagram } from "./BmwDiagram.tsx";

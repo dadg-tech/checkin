@@ -1,0 +1,163 @@
+@media (max-width: 374px) and (max-height: 700px) {
+  .hero-cover { margin-block: var(--space-1) var(--space-2); }
+  .hero-summary { gap: var(--space-2); }
+  .quick-actions button { padding-block: var(--space-2); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-studio .hero-light:where([aria-pressed="false"]):hover,
+  .hero-cover:has(> :where(.hero-studio, .car-cover[data-state="empty"])) > button:hover,
+  .hero-stats button:hover > span, .hero-top button:hover, .garage-modes button:hover { color: var(--label); }
+  .quick-actions button:hover, .guide-entry:hover { background: var(--press); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-top button, .hero-light, .guide-entry {
+    transition: transform var(--duration-state) var(--ease-out);
+  }
+  .hero-health-row svg { transition: transform var(--duration-state) var(--ease-out); }
+  .quick-action-orb { transition: transform var(--duration-tab) var(--ease-spring); }
+  .quick-actions button:active .quick-action-orb { transform: scale(.89); }
+  .studio-camera-rig { transition: transform 360ms var(--ease-spring); }
+  .hero-top button:active, .hero-light:active, .guide-entry:active { transform: scale(.975); }
+  .garage-mode-pill { transition: transform 240ms cubic-bezier(0.22, 1.12, 0.36, 1); }
+  .garage-mode-label { transition: transform var(--duration-state) var(--ease-out); }
+  .garage-modes button:active .garage-mode-label { transform: scale(.975); }
+  .studio-lights { transition: opacity var(--duration-state) ease; }
+  .hero-studio-scene:has(.hero-stage:active) { transform: scale(.98); }
+  .hero-studio-scene { transition: transform var(--duration-tab) var(--ease-out); }
+
+  @supports (animation-timeline: scroll()) and (animation-range: 0px 280px) {
+    .hero-studio .hero-motion {
+      animation: studio-roll linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0px 280px;
+    }
+  }
+}
+
+@keyframes studio-roll {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-9%, 5%, 0) scale(.78); }
+}
+
+@media (min-width: 768px) {
+  .overview-grid { overflow-anchor: none; }
+
+  .car-hero[data-garage-shell] {
+    --garage-stage-h: 384px;
+    --garage-switch-h: 48px;
+    --garage-xray-controls-h: 104px;
+    --garage-body-h: calc(var(--garage-stage-h) + var(--garage-switch-h) + var(--space-2));
+    grid-template-columns: var(--overview-columns, minmax(0, 1.12fr) minmax(0, 1fr));
+    gap: var(--space-3) var(--overview-gap, var(--space-5));
+  }
+
+  .car-hero[data-garage-shell] > :is(.service-map, .garage-loading) { margin-top: 0; }
+
+  .car-hero[data-garage-shell] > .hero-cover {
+    margin: calc(var(--garage-switch-h) + var(--space-2)) 0 0;
+    align-self: center;
+  }
+
+  .car-hero[data-garage-shell] > .hero-summary {
+    align-self: start;
+    align-content: center;
+  }
+
+  .car-hero .garage-loading {
+    display: grid;
+    grid-template-columns: var(--overview-columns, minmax(0, 1.12fr) minmax(0, 1fr));
+    column-gap: var(--overview-gap, var(--space-5));
+    align-items: start;
+  }
+
+  .car-hero .garage-loading > .garage-stage {
+    margin-top: calc(var(--garage-switch-h) + var(--space-2));
+    min-height: var(--garage-stage-h);
+  }
+
+  .car-hero[data-garage-shell] .garage-panel { min-height: var(--garage-body-h); }
+}
+
+.car-hero .hero-cover { border-radius: var(--radius-group); }
+.car-hero .garage-panel { border-radius: var(--card-radius); }
+
+html[data-garage-vt] { view-transition-name: none; }
+html[data-garage-vt] .car-hero .garage-stage { view-transition-name: garage-stage; }
+html[data-garage-vt] .car-hero .garage-panel { view-transition-name: garage-panel; }
+html[data-garage-vt]::view-transition { pointer-events: none; }
+
+html[data-garage-vt]::view-transition-group(garage-stage),
+html[data-garage-vt]::view-transition-group(garage-panel) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-out);
+  overflow: clip;
+  border-radius: var(--card-radius);
+}
+
+html[data-garage-vt]::view-transition-old(garage-stage),
+html[data-garage-vt]::view-transition-new(garage-stage),
+html[data-garage-vt]::view-transition-old(garage-panel),
+html[data-garage-vt]::view-transition-new(garage-panel) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: top center;
+  mix-blend-mode: normal;
+}
+
+html[data-garage-vt]::view-transition-old(garage-stage),
+html[data-garage-vt]::view-transition-old(garage-panel) {
+  animation: garage-out 145ms var(--ease-out) both;
+}
+
+html[data-garage-vt]::view-transition-new(garage-stage),
+html[data-garage-vt]::view-transition-new(garage-panel) {
+  animation: garage-in 240ms var(--ease-out) both;
+}
+
+@keyframes garage-out {
+  to { opacity: 0; transform: translate3d(calc(var(--garage-travel) * -.5), 0, 0); }
+}
+
+@keyframes garage-in {
+  from { opacity: 0; transform: translate3d(var(--garage-travel), 0, 0); }
+}
+
+html:is([data-garage-vt="reduced"], [data-garage-vt="crossfade"])::view-transition-group(garage-stage),
+html:is([data-garage-vt="reduced"], [data-garage-vt="crossfade"])::view-transition-group(garage-panel) { animation: none; }
+
+html[data-garage-vt="reduced"]::view-transition-old(garage-stage),
+html[data-garage-vt="reduced"]::view-transition-old(garage-panel) { animation: garage-fade-out 120ms ease both; }
+
+html[data-garage-vt="reduced"]::view-transition-new(garage-stage),
+html[data-garage-vt="reduced"]::view-transition-new(garage-panel) { animation: garage-fade-in 120ms ease both; }
+
+@keyframes garage-fade-out { to { opacity: 0; } }
+@keyframes garage-fade-in { from { opacity: 0; } }
+
+.car-hero[data-garage-fade="out"] :is(.garage-stage, .garage-panel) {
+  animation: garage-out 80ms var(--ease-out) both;
+}
+
+.car-hero[data-garage-fade="in"] :is(.garage-stage, .garage-panel) {
+  animation: garage-in 240ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .car-hero[data-garage-fade="out"] :is(.garage-stage, .garage-panel) {
+    animation: garage-fade-out 45ms ease both;
+  }
+
+  .car-hero[data-garage-fade="in"] :is(.garage-stage, .garage-panel) {
+    animation: garage-fade-in 75ms ease both;
+  }
+}
+
+.parking-entry svg:first-child { color: var(--cat-parking); }
+.parking-entry[data-tone="warning"] {
+  background: color-mix(in srgb, var(--orange) 14%, transparent);
+}
+.parking-entry[data-tone="expired"] { background: var(--red-soft); }
+.parking-entry[data-tone="expired"] small { color: var(--red); }

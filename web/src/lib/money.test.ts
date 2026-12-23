@@ -6,6 +6,8 @@ import {
   formatKopecks,
   formatLiters,
   formatOdometerKm,
+  formatSignedKopecks,
+  formatSignedPercent,
   formatWrappableKopecks,
   kopecksToInputString,
   parseLiters,
@@ -83,4 +85,15 @@ test("liters, odometer, and display formatters handle edge cases", () => {
   assert.equal(formatLiters(48.5), "48,5\u00A0л");
   assert.equal(formatLiters(45), "45\u00A0л");
   assert.equal(formatConsumption(9.3), "9,3\u00A0л/100\u00A0км");
+});
+
+test("formatSignedKopecks and formatSignedPercent format cleanly", () => {
+  assert.equal(formatSignedKopecks(0), "0 ₽");
+  assert.match(formatSignedKopecks(320000), /^\+3[\s\u00A0]200\s₽$/);
+  assert.match(formatSignedKopecks(-15050), /^−150,50\s₽$/);
+
+  assert.equal(formatSignedPercent(null), null);
+  assert.equal(formatSignedPercent(0), "0%");
+  assert.equal(formatSignedPercent(29), "+29%");
+  assert.equal(formatSignedPercent(-12), "−12%");
 });

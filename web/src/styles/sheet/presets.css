@@ -1,0 +1,404 @@
+/* Compact quick-add presets: Fuel & Wash */
+.compact-preset-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.compact-category-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--tint-soft);
+  color: var(--tint);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.compact-preset-date {
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-medium);
+}
+
+.compact-change-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-size);
+  min-width: var(--tap-size);
+  margin-inline-start: auto;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--fill);
+  color: var(--tint);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.compact-change-btn:focus-visible,
+.compact-more-toggle:focus-visible {
+  outline: 2px solid var(--tint);
+  outline-offset: 2px;
+}
+
+.compact-change-btn:active {
+  opacity: .72;
+}
+
+.compact-more-toggle {
+  border-radius: var(--control-radius);
+  background: var(--fill-2);
+  color: var(--tint);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.compact-more-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.compact-more-panel[hidden] {
+  display: none;
+}
+
+.compact-more-panel > .expense-capture {
+  padding: var(--space-2);
+}
+
+.expense-readings--compact .form-cell {
+  min-height: var(--tap-size);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .compact-more-toggle .chevron {
+    transition: transform var(--duration-state) var(--ease-out);
+  }
+
+  .compact-change-btn {
+    transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
+  }
+
+  .compact-change-btn:active {
+    transform: scale(.96);
+  }
+}
+
+.expense-body :is(.date-chip, .cat-pill, input):disabled {
+  cursor: default;
+}
+
+@container (max-width: 22rem) {
+  .sheet-nav-title {
+    font-size: var(--text-row);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .expense-body .cat-pill[aria-pressed="true"] > svg {
+    transform: scale(1.09);
+  }
+}
+
+@container (max-width: 22rem) {
+  .date-cell > label {
+    display: none;
+  }
+
+  .expense-details .date-cell {
+    padding-inline: 8px;
+  }
+
+  .date-chip {
+    padding-inline: 4px;
+  }
+
+  .draft-resume button,
+  .expense-body .expense-photo-entry .upload-label-btn:not(:only-child) {
+    gap: 5px;
+    font-size: var(--text-meta);
+  }
+}
+
+@container (max-width: 17.75rem) {
+  .expense-body .cat-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .date-cell-controls {
+    flex-wrap: wrap;
+  }
+
+  .date-quick-chips {
+    width: 100%;
+  }
+
+  .date-chip {
+    flex: 1;
+  }
+
+  .expense-details .date-cell > label {
+    display: block;
+    flex-basis: 100%;
+    padding-block: var(--space-1);
+  }
+}
+
+@container (max-width: 15rem) {
+  .amount-hero {
+    flex-wrap: wrap;
+    padding-block-start: var(--space-2);
+    row-gap: 0;
+  }
+
+  .amount-hero-input {
+    flex: 1 0 75%;
+  }
+}
+
+:root[data-keyboard-open="true"] .sheet-header:has(+ .sheet-body > .expense-sheet-form) .sheet-nav {
+  padding-bottom: 0;
+}
+
+:root[data-keyboard-open="true"] .sheet-footer:has(.expense-save) {
+  padding-block: var(--space-1);
+}
+
+:root[data-keyboard-open="true"] .expense-save {
+  min-height: var(--tap-size);
+  padding-block: var(--space-2);
+}
+
+:root[data-keyboard-open="true"] .expense-sheet-form {
+  gap: 6px;
+}
+
+:root[data-keyboard-open="true"] .expense-readings .form-cell {
+  min-height: var(--tap-size);
+  padding-block: 0;
+}
+
+:root[data-keyboard-open="true"] .expense-body .cat-pills {
+  row-gap: var(--space-1);
+}
+
+@container (min-width: 18rem) {
+  /* Keep seven categories in two rows above the keyboard. The second row
+     gives longer labels such as Документы more room. */
+  :root[data-keyboard-open="true"] .expense-body .cat-pills {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--space-1);
+  }
+
+  :root[data-keyboard-open="true"] .expense-body .cat-pill {
+    grid-column: span 3;
+    font-size: var(--text-caption);
+  }
+
+  :root[data-keyboard-open="true"] .expense-body .cat-pill:nth-last-child(-n+3) {
+    grid-column: span 4;
+  }
+}
+
+.amount-hero-value {
+  display: contents;
+}
+
+.expense-body[data-add] .amount-hero {
+  --amount-size: clamp(2rem, 12cqi, 3.75rem);
+  position: relative;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2);
+  background: radial-gradient(ellipse at 50% 0%, var(--tint-soft), transparent 75%);
+  box-shadow: none;
+}
+
+.expense-body[data-add] .amount-hero:has([data-size="medium"]) {
+  --amount-size: clamp(1.5rem, 9.5cqi, 3rem);
+}
+
+.expense-body[data-add] .amount-hero:has([data-size="long"]) {
+  --amount-size: clamp(1.125rem, 7cqi, 2.25rem);
+}
+
+.expense-body[data-add] .amount-hero-value {
+  display: inline-grid;
+  grid-template-columns: minmax(0, auto) auto;
+  align-items: baseline;
+  gap: .2em;
+  max-width: 100%;
+  color: var(--label);
+  font-size: var(--amount-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+
+.expense-body[data-add] .amount-hero-input,
+.amount-hero-sizing {
+  grid-area: 1 / 1;
+  font: inherit;
+  font-variant-numeric: inherit;
+  letter-spacing: inherit;
+}
+
+.expense-body[data-add] .amount-hero-input {
+  width: 100%;
+  height: max(var(--tap-size), 1.2em);
+  text-align: center;
+}
+
+.amount-hero-sizing {
+  visibility: hidden;
+  padding-inline: .06em;
+  white-space: pre;
+}
+
+.expense-body[data-add] .amount-rub {
+  grid-area: 1 / 2;
+  font: inherit;
+}
+
+.expense-body[data-add] .recognized-check {
+  position: absolute;
+  inset-block-start: var(--space-3);
+  inset-inline-end: var(--space-2);
+}
+
+.expense-capture,
+.expense-capture .expense-photo-entry > .car-photo-actions:first-child {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.expense-capture {
+  align-items: stretch;
+}
+
+.expense-capture[data-expanded] {
+  flex-direction: column;
+}
+
+.expense-capture > .expense-photo-entry {
+  flex: 2;
+  min-width: 0;
+  background: transparent;
+}
+
+.expense-capture > .expense-photo-entry:not(:has(.qr-scan-btn)),
+.expense-capture > div:has(> .template-save-toggle) {
+  flex: 1;
+  min-width: 0;
+}
+
+.expense-capture .expense-photo-entry > .car-photo-actions:first-child {
+  padding: 0;
+}
+
+.expense-body .expense-capture .expense-photo-entry > .car-photo-actions:first-child > .upload-label-btn,
+.expense-capture .template-save-toggle {
+  --capture-color: var(--tint);
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: var(--capture-direction, column);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--capture-height, max(var(--tap-size), 3.875rem));
+  width: 100%;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid color-mix(in srgb, var(--capture-color) 24%, var(--card-border));
+  border-radius: var(--control-radius);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--capture-color) 12%, transparent), transparent),
+    var(--glass-bg, var(--card-bg));
+  box-shadow: var(--glass-specular, var(--card-specular));
+  color: var(--label);
+  font-size: var(--text-caption);
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.expense-body .expense-capture .expense-photo-entry .qr-scan-btn {
+  --capture-color: var(--cat-wash);
+}
+
+.expense-capture .template-save-toggle {
+  --capture-color: var(--cat-parking);
+}
+
+.expense-capture :is(.template-save-toggle, .upload-label-btn) svg {
+  color: var(--capture-color, currentColor);
+  flex: none;
+}
+
+:root[data-keyboard-open="true"] .expense-body[data-add] .amount-hero {
+  padding-block: var(--space-1);
+}
+
+:root[data-keyboard-open="true"] .expense-capture {
+  --capture-direction: row;
+  --capture-height: var(--tap-size);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expense-body[data-add] :is(.cat-pill, .cat-pill svg, .upload-label-btn, .template-save-toggle) {
+    animation: none;
+    transition: none;
+  }
+}
+
+:root[data-keyboard-open="true"] .expense-body .cat-pill {
+  min-height: var(--tap-size);
+  gap: 2px;
+  padding-block: 3px;
+}
+
+:root[data-keyboard-open="true"] .expense-body .cat-pill > svg {
+  width: 16px;
+  height: 16px;
+}
+
+:root[data-keyboard-open="true"] .expense-body .car-photo-actions,
+:root[data-keyboard-open="true"] .expense-details .date-cell {
+  padding-block: 0;
+}
+
+
+.mcp-setup .assistant-launch {
+  justify-content: center;
+  text-align: center;
+  background: var(--action);
+  color: var(--on-action, #fff);
+}
+
+.mcp-setup summary,
+.mcp-setup .assistant-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  cursor: pointer;
+  color: var(--action);
+}
+
+.mcp-setup summary::after {
+  content: "+";
+  margin-left: auto;
+}
+.mcp-setup details[open] summary::after { content: "−"; }
+.mcp-setup details > :not(summary) { margin-top: var(--space-2); }

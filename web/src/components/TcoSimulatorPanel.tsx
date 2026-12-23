@@ -3,7 +3,7 @@ import { distanceFactor } from "../lib/regional.ts";
 import { distanceLabel } from "../lib/money.ts";
 import { useId, useMemo, useState } from "react";
 import type { FuelStats, OwnershipCost } from "@shared/types";
-import { formatConsumption, formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
+import { formatConsumption, formatOdometerKm, formatSignedPercent, formatWrappableKopecks as money } from "../lib/money.ts";
 import {
   simulateTco,
   TCO_ANNUAL_KM_MAX,
@@ -31,12 +31,6 @@ function suggestedAnnualKm(cost: OwnershipCost): number {
     return Math.min(TCO_ANNUAL_KM_MAX, Math.max(TCO_ANNUAL_KM_MIN, snapped));
   }
   return 15_000;
-}
-
-function formatSignedPercent(value: number): string {
-  if (value > 0) return `+${value}%`;
-  if (value < 0) return `−${Math.abs(value)}%`;
-  return "0%";
 }
 
 function signedMoney(kopecks: number): string {

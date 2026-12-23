@@ -9,6 +9,8 @@ import type {
   TireSeason,
 } from "@shared/types";
 
+import { isNonNegInt, isPosInt, isRecord, isStr, localStorageOrNull } from "./runtime-guards.ts";
+
 export const CHEAT_SHEET_CACHE_PREFIX = "checkin:cheat-sheet:v1:";
 export const CHEAT_SHEET_CACHE_VERSION = 1;
 
@@ -45,21 +47,6 @@ const BATTERY_KEYS = ["capacityAh", "cca", "type", "polarity", "dimensions"] as 
 const BULBS_KEYS = ["lowBeam", "highBeam", "fog", "turnSignal"] as const;
 const CONTEXT_KEYS = new Set(["vin", "engine", "plate", "activeTireSize", "activeTireSeason"]);
 
-function isRecord(v: unknown): v is RecordObj {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-function isStr(v: unknown): v is string {
-  return typeof v === "string";
-}
-function isNum(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
-function isPosInt(v: unknown): v is number {
-  return isNum(v) && Number.isSafeInteger(v) && v > 0;
-}
-function isNonNegInt(v: unknown): v is number {
-  return isNum(v) && Number.isSafeInteger(v) && v >= 0;
-}
 function hasOnlyKeys(raw: RecordObj, keys: Set<string>): boolean {
   return Object.keys(raw).every((key) => keys.has(key));
 }
@@ -170,15 +157,6 @@ function validateEnvelope(raw: unknown): OfflineCheatSheet | null {
     sheet,
     context,
   };
-}
-
-function localStorageOrNull(): Storage | null {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) return null;
-    return window.localStorage;
-  } catch {
-    return null;
-  }
 }
 
 export function cheatSheetCacheKey(userId: number, carId: number): string {

@@ -5,9 +5,8 @@ import { ChartIcon } from "./Icons.tsx";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { formatMonthRu, todayIso } from "../lib/date.ts";
-import { formatKopecks, formatWrappableKopecks } from "../lib/money.ts";
+import { formatKopecks, formatSignedKopecks, formatSignedPercent, formatWrappableKopecks } from "../lib/money.ts";
 import { useMonthlyAnalyticsQuery } from "../lib/queries.ts";
-import { formatSignedKopecks, formatSignedPercent } from "../lib/stage4.ts";
 import { pairYoYMonths, shiftMonthYear } from "../lib/yoy-trend.ts";
 import "./ExpenseTrendYoY.css";
 

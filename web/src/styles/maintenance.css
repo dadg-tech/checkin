@@ -376,8 +376,7 @@
   }
 }
 
-.maintenance-row-main:focus-visible,
-.maintenance-entry:focus-visible {
+.maintenance-row-main:focus-visible {
   outline-offset: -3px;
 }
 
@@ -495,11 +494,6 @@
   padding: 0 var(--space-4) var(--space-4);
 }
 
-.maintenance-overview-actions {
-  padding: var(--space-3) var(--space-4);
-  border-top: 0.5px solid var(--sep);
-}
-
 .maintenance-action {
   appearance: none;
   min-height: var(--tap-size);
@@ -537,12 +531,6 @@
   cursor: not-allowed;
 }
 
-.maintenance-count-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .maintenance-action.primary {
   background: var(--tint-soft);
   color: color-mix(in srgb, var(--tint) 76%, var(--label));
@@ -551,12 +539,6 @@
 .maintenance-action.danger {
   background: var(--red-soft);
   color: color-mix(in srgb, var(--red) 73%, var(--label));
-}
-
-.maintenance-entry {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--card-radius);
 }
 
 @container maintenance (min-width: 46rem) {
@@ -760,8 +742,7 @@
     padding-inline: var(--space-3);
   }
 
-  .maintenance-row-actions,
-  .maintenance-overview-actions {
+  .maintenance-row-actions {
     padding-inline: var(--space-3);
   }
 

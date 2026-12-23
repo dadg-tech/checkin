@@ -10,7 +10,7 @@ import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, formatExpenseDateRu, formatMonthRu, todayIso } from "../lib/date.ts";
 import { downloadExpensesExport } from "../lib/expense-export-download.ts";
 import type { ExpenseExportFormat } from "../lib/expenses-export.ts";
-import { formatConsumption, formatLiters, formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
+import { formatConsumption, formatLiters, formatOdometerKm, formatSignedPercent, formatWrappableKopecks } from "../lib/money.ts";
 import type { OnboardingRole } from "../lib/onboarding.ts";
 import {
   useCarPassportQuery,
@@ -22,7 +22,7 @@ import {
   useSessionQuery,
   useSummaryQuery,
 } from "../lib/queries.ts";
-import { computePresetRanges, formatSignedPercent } from "../lib/stage4.ts";
+import { computePresetRanges } from "../lib/date-ranges.ts";
 import { AnnualReport } from "./AnnualReport.tsx";
 import { buildWrapped, type WrappedCard } from "../lib/wrapped.ts";
 import { AccountingGapBanner } from "./AccountingGapBanner.tsx";

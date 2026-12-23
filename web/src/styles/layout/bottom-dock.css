@@ -1,0 +1,397 @@
+.app-shell[data-mini-app] {
+  display: flex;
+}
+
+.app-shell[data-bottom-nav] .app-scroll {
+  padding-bottom: 16px;
+}
+
+/* Apple iOS 26 Floating Liquid Glass Bottom Dock */
+.mini-app-bar {
+  position: relative;
+  flex-shrink: 0;
+  z-index: var(--layer-nav);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px calc(var(--page-gutter) + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(var(--page-gutter) + var(--safe-left));
+  background: transparent;
+}
+
+.mini-app-tabs {
+  position: relative;
+  container-type: inline-size;
+  pointer-events: auto;
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  height: 54px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--glass-shadow);
+}
+
+.mini-app-tabs .nav-tab-lens {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / var(--tab-count, 3));
+  padding: 4px;
+  z-index: 0;
+  background: transparent;
+  pointer-events: none;
+  transform: translate3d(calc(var(--tab-index, 0) * 100%), 0, 0);
+  transition: transform var(--duration-tab) var(--ease-spring);
+}
+
+.mini-app-tabs .nav-tab-lens::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--glass-lens);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+:root[data-theme="dark"] .mini-app-tabs .nav-tab-lens::before {
+  background: linear-gradient(160deg, rgba(56, 189, 248, 0.24), rgba(56, 189, 248, 0.08));
+  box-shadow: var(--glass-specular), inset 0 0 0 1px rgba(86, 204, 255, 0.18), 0 2px 12px rgba(0, 0, 0, 0.28);
+}
+
+.mini-app-tabs button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--label-2);
+  font: inherit;
+  font-size: clamp(10.5px, 4.4cqi, var(--text-caption));
+  font-weight: 560;
+  letter-spacing: -.01em;
+  cursor: pointer;
+  transition: transform var(--duration-state) var(--ease-spring);
+}
+
+.mini-app-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.mini-app-tabs .tab-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: min(.6875rem, 13px);
+  line-height: 16px;
+  box-shadow: 0 0 0 1.5px var(--card-bg);
+}
+
+.mini-app-tabs button:active {
+  transform: scale(0.92);
+  transition-duration: var(--duration-press);
+}
+
+.mini-app-tabs .tab-icon {
+  display: inline-flex;
+}
+
+.mini-app-tabs .tab-label {
+  max-width: 100%;
+}
+
+.mini-app-bar .chrome-add-btn {
+  pointer-events: auto;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+:root[data-theme="dark"] .mini-app-bar .chrome-add-btn:enabled {
+  background: radial-gradient(circle at 35% 15%, #9ce4ff, var(--tint) 57%, #169bd9);
+  border-color: rgba(215, 244, 255, 0.7);
+  color: var(--bg);
+  box-shadow: var(--glass-tint-specular), 0 8px 24px -5px rgba(56, 189, 248, 0.54);
+}
+
+.mini-app-bar .chrome-add-btn:enabled:active {
+  transform: scale(0.92);
+}
+
+.mini-app-bar .chrome-add-btn > svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2;
+}
+
+.mini-app-bar .chrome-mic-btn {
+  pointer-events: auto;
+  flex: 0 0 54px;
+  width: 54px;
+  height: 54px;
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.mini-app-bar .chrome-mic-btn > svg {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 360px) {
+  .mini-app-bar {
+    gap: 6px;
+  }
+
+  .mini-app-bar .chrome-add-btn,
+  .mini-app-bar .chrome-mic-btn {
+    flex-basis: 48px;
+    width: 48px;
+    height: 48px;
+  }
+
+  .mini-app-tabs {
+    height: 48px;
+  }
+
+  .mini-app-tabs button {
+    padding-inline: 0;
+  }
+
+  .mini-app-tabs .tab-label {
+    font-size: 10px;
+    letter-spacing: -.02em;
+  }
+}
+
+.just-saved-icon {
+  display: inline-flex;
+}
+
+.mini-app-bar .chrome-add-label {
+  display: none;
+}
+
+:root[data-keyboard-open="true"] .app-shell:has(.app-scroll :is(input, textarea):focus) .mini-app-bar {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .app-shell[data-mini-app] .app-chrome {
+    padding-inline: calc(24px + var(--safe-left)) calc(24px + var(--safe-right));
+  }
+
+  .app-canvas:not([data-has-offline="true"]) .app-shell[data-mini-app] .app-chrome {
+    padding-top: calc(12px + var(--safe-top));
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell[data-mini-app] .app-chrome {
+    gap: 0;
+    padding-bottom: 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--chrome-border);
+  }
+
+  .app-shell[data-mini-app] .chrome-brand-row {
+    display: flex;
+  }
+
+  .app-shell[data-mini-app] .chrome-actions {
+    display: flex;
+  }
+
+  .app-shell[data-mini-app] .chrome-settings-btn {
+    display: inline-flex;
+  }
+
+  .app-shell[data-mini-app] .chrome-desktop-footer {
+    display: none;
+  }
+}
+
+.car-switcher {
+  min-width: 0;
+  min-height: var(--tap-size);
+  max-width: 100%;
+  text-overflow: ellipsis;
+  padding: 0 10px;
+  border: 1px solid var(--sep);
+  border-radius: var(--control-radius);
+  background: var(--card-bg);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
+@media (768px <= width < 1024px) {
+  .car-switcher {
+    order: 1;
+    flex: 0 1 150px;
+  }
+
+  .app-chrome:has(.car-switcher) .chrome-add-label {
+    display: none;
+  }
+}
+
+@media (768px <= width < 840px) {
+  .app-chrome:has(.car-switcher) {
+    gap: 10px;
+    padding-inline: var(--space-3);
+  }
+
+  .chrome-brand {
+    flex-shrink: 0;
+  }
+
+  .ios-seg button {
+    padding-inline: 6px;
+  }
+
+  .chrome-add-label {
+    display: none;
+  }
+}
+
+.garage-empty {
+  max-width: 540px;
+  padding: 24px 0;
+}
+
+.garage-notice {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ios-row[data-just-saved] {
+    animation: expense-saved var(--duration-state) var(--ease-out);
+  }
+
+  .just-saved-icon,
+  .saved-check {
+    animation: check-in var(--duration-state) var(--ease-out);
+  }
+
+  .recognized-check {
+    animation: check-in var(--duration-state) var(--ease-out);
+  }
+
+  .expense-details .date-cell ~ .form-cell {
+    animation: expense-detail var(--duration-state) var(--ease-out);
+  }
+
+  @keyframes expense-saved {
+    from { opacity: 0; transform: translateY(-6px); }
+  }
+
+  @keyframes expense-detail {
+    from { opacity: .35; transform: translateY(4px); }
+  }
+
+  @keyframes check-in {
+    from { opacity: 0; transform: scale(.8); }
+  }
+
+  .quick-actions > *,
+  .hero-camera,
+  .hero-stats button,
+  .cat-pill svg,
+  .section-action svg {
+    transition: transform var(--duration-state) var(--ease-out);
+  }
+
+  .quick-actions > *:active,
+  .hero-camera:active,
+  .hero-stats button:active {
+    transform: scale(.96);
+  }
+
+  .cat-pill[aria-pressed="true"]:not(:focus-visible) svg {
+    transform: translateY(-1px) scale(1.06);
+  }
+
+  .auth-cover > img,
+  .auth-body,
+  .expense-sheet-form .cat-pills {
+    transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-enter) var(--ease-out);
+  }
+
+  .auth-body {
+    transition-delay: 60ms;
+  }
+
+  @starting-style {
+    .auth-cover > img {
+      opacity: .4;
+      transform: scale(1.04);
+    }
+
+    .auth-body,
+    .expense-sheet-form .cat-pills {
+      opacity: .35;
+      transform: translateY(7px);
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .section-action:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+.setup-invite {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  background: var(--tint-soft);
+  color: var(--tint);
+  border: 0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.setup-invite span {
+  flex: 1;
+}
+
+.setup-invite small {
+  display: block;
+  color: var(--label-2);
+  font-size: var(--text-meta);
+  margin-top: 2px;
+}
+
+.setup-invite:active {
+  opacity: .8;
+}

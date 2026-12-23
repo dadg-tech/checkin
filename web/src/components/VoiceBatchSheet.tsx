@@ -1,22 +1,16 @@
 import { t } from "../lib/i18n.ts";
-import { ReadingInput } from "./ReadingInput.tsx";
-import { regional } from "../lib/regional.ts";
-import { ledgerLabel, distanceLabel, volumeLabel, volumeUnit } from "../lib/money.ts";
 import {
-  useEffect,
   useId,
   useLayoutEffect,
   useReducer,
   useRef,
-  useState,
   type RefObject,
 } from "react";
-import type { CarResponse, CreateReceiptExpensesRequest, Expense, ExpenseCategory } from "@shared/types";
+import type { CarResponse, CreateReceiptExpensesRequest, Expense } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
-import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
-import { todayIso, isValidIsoDate } from "../lib/date.ts";
+import { todayIso } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
-import { formatKopecks, parseOdometerKm, parseRublesToKopecks } from "../lib/money.ts";
+import { formatKopecks, parseRublesToKopecks } from "../lib/money.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useCreateReceiptExpensesMutation, useVoiceStatusQuery } from "../lib/queries.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
@@ -26,99 +20,25 @@ import {
   createInitialVoiceSheetState,
   formatVoiceDuration,
   hasVoiceConsent,
-  MAX_VOICE_RECORDING_MS,
   pickSupportedAudioMimeType,
   rememberVoiceConsent,
   voiceRecordsWord,
   voiceSheetReducer,
-  type VoiceDraftRow,
   type VoicePendingAudio,
   type VoiceRowPatch,
 } from "../lib/voice.ts";
 import { DraggableSheet } from "./DraggableSheet.tsx";
-import { Icon, MicIcon, PlusIcon, StopIcon } from "./Icons.tsx";
+import { MicIcon, PlusIcon, StopIcon } from "./Icons.tsx";
+import { VoiceRowEditor } from "../features/expenses/voice/VoiceRowEditor.tsx";
+import { METER_BARS, voiceErrorMessage, voiceWarning } from "../features/expenses/voice/voiceHelpers.ts";
+import { useVoiceRecorder } from "../features/expenses/voice/useVoiceRecorder.ts";
 import "./VoiceBatchSheet.css";
-
-const METER_BARS = [0, 1, 2, 3, 4, 5, 6] as const;
-const ODOMETER_CATEGORIES: ReadonlySet<ExpenseCategory> = new Set(["fuel", "service", "tires"]);
 
 interface VoiceBatchSheetProps {
   car: CarResponse;
   back?: RefObject<(() => void) | null>;
   onClose: () => void;
   onSaved: (items: Expense[], totalKopecks: number) => void;
-}
-
-function isPermissionDenied(error: unknown): boolean {
-  const name = typeof error === "object" && error !== null && "name" in error
-    ? String((error as { name: unknown }).name)
-    : "";
-  return name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError";
-}
-
-function audioExtension(mimeType: string, fallback: string): string {
-  const base = mimeType.toLowerCase();
-  if (base.includes("mp4")) return "mp4";
-  if (base.includes("ogg")) return "ogg";
-  if (base.includes("webm")) return "webm";
-  if (base.includes("mpeg") || base.includes("mp3")) return "mp3";
-  if (base.includes("wav")) return "wav";
-  return fallback;
-}
-
-function voiceErrorMessage(error: unknown): string {
-  if (error instanceof ApiError && (
-    error.code.startsWith("voice_") || error.status === 400 || error.status === 403 ||
-    error.status === 413 || error.status === 422 || error.status === 429
-  )) {
-    return error.message || getErrorMessage(error);
-  }
-  return getErrorMessage(error);
-}
-
-function voiceWarning(message: string): string {
-  switch (message) {
-    case "Укажите объём вручную или уточните вид галлона: США или британский.":
-      return t("VoiceBatchSheet.enterTheVolumeManuallyOrSpecifyUSOr");
-    case "Сумма не распознана — укажите вручную":
-      return t("VoiceBatchSheet.amountNotRecognizedEnterItManually");
-    case "Пробег меньше последнего записанного":
-      return t("VoiceBatchSheet.readingBelowTheLastRecordedMileage");
-    case "За один раз можно разобрать не более 8 расходов.":
-      return t("VoiceBatchSheet.youCanParseUpTo8ExpensesAt");
-    case "Часть фразы не распознана и пропущена.":
-      return t("VoiceBatchSheet.partOfThePhraseWasNotRecognizedAnd");
-    case "Не удалось распознать расходы. Скажите, например: «заправка 3400 52 литра и мойка 900».":
-      return t("VoiceBatchSheet.noExpensesRecognizedTryAgainOrEnterExpenses");
-    default:
-      return message;
-  }
-}
-
-function visibleRowWarnings(row: VoiceDraftRow, latestOdometerKm: number): string[] {
-  const amountValid = parseRublesToKopecks(row.amountInput) !== null;
-  const warnings = row.warnings.filter((warning) => {
-    if (warning.includes("Сумма не распознана") && amountValid) return false;
-    if (warning.includes("Пробег меньше последнего")) {
-      const odometer = parseOdometerKm(row.odometerInput);
-      if (odometer !== null && latestOdometerKm > 0 && odometer >= latestOdometerKm) return false;
-    }
-    return true;
-  });
-  if (!amountValid && !warnings.some((warning) => warning.toLowerCase().includes("сумм"))) {
-    warnings.unshift(t("VoiceBatchSheet.enterAnAmount"));
-  }
-  if (ODOMETER_CATEGORIES.has(row.category) && row.odometerInput.trim() !== "") {
-    const odometer = parseOdometerKm(row.odometerInput);
-    if (odometer === null) {
-      warnings.push(t("VoiceBatchSheet.checkTheOdometerReading"));
-    } else if (latestOdometerKm > 0 && odometer < latestOdometerKm &&
-      !warnings.some((warning) => warning.includes("Пробег меньше последнего"))) {
-      warnings.push(t("VoiceBatchSheet.readingBelowTheLastRecordedMileage"));
-    }
-  }
-  if (!isValidIsoDate(row.date)) warnings.push(t("VoiceBatchSheet.checkTheDate"));
-  return warnings;
 }
 
 export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheetProps) {
@@ -128,27 +48,35 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
   const create = useCreateReceiptExpensesMutation();
   const transcriptId = useId();
   const [state, dispatch] = useReducer(voiceSheetReducer, undefined, () => createInitialVoiceSheetState());
-  const [micBlocked, setMicBlocked] = useState(false);
-  const [requestingMic, setRequestingMic] = useState(false);
-  const [elapsedMs, setElapsedMs] = useState(0);
 
   const transcriptRef = useRef<HTMLTextAreaElement>(null);
-  const meterRef = useRef<HTMLDivElement>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const meterFrameRef = useRef<number | null>(null);
-  const timerRef = useRef<number | null>(null);
-  const startedAtRef = useRef(0);
-  const discardRef = useRef(false);
-  const mountedRef = useRef(true);
-  const captureSessionRef = useRef(0);
-  const recordingSessionRef = useRef<{ id: number } | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const statusRef = useRef(status);
   statusRef.current = status;
+
+  const {
+    micBlocked,
+    requestingMic,
+    elapsedMs,
+    meterRef,
+    mountedRef,
+    startRecording,
+    stopRecording,
+    cancelRecording,
+    invalidateCaptureSession,
+  } = useVoiceRecorder({
+    phase: state.phase,
+    canStart: () => {
+      const current = stateRef.current;
+      return !(current.phase === "recording" || current.phase === "transcribing" ||
+        current.phase === "saving" || current.phase === "consent_required" || current.pendingSubmission !== null);
+    },
+    dispatch,
+    onAudioReady: (audio) => {
+      void transcribeAudio(audio);
+    },
+  });
 
   const closeBlocked = state.phase === "recording" || state.phase === "transcribing" || state.phase === "saving";
   const busyPhase = state.phase === "transcribing" || state.phase === "saving";
@@ -182,38 +110,6 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
   const aiProvider = status?.aiProvider ?? t("VoiceBatchSheet.externalAIService");
   const showAiOptIn = aiAvailable && (state.transcript.trim() !== "" || state.phase === "review");
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      discardRef.current = true;
-      captureSessionRef.current += 1;
-      recordingSessionRef.current = null;
-      const recorder = recorderRef.current;
-      recorderRef.current = null;
-      chunksRef.current = [];
-      clearCaptureResources();
-      if (recorder && recorder.state !== "inactive") {
-        try {
-          recorder.stop();
-        } catch {
-          // The stream is already stopped below.
-        }
-      }
-    };
-    // Capture resources live only for this sheet session.
-  }, []);
-
-  useEffect(() => {
-    if (state.phase !== "recording") return;
-    const stream = streamRef.current;
-    if (!stream) return;
-    startMeter(stream);
-    return () => {
-      stopMeter();
-    };
-  }, [state.phase]);
-
   useLayoutEffect(() => {
     if (!back) return;
     back.current = () => {
@@ -224,242 +120,6 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
       back.current = null;
     };
   });
-
-  function stopMeter() {
-    if (meterFrameRef.current !== null) {
-      cancelAnimationFrame(meterFrameRef.current);
-      meterFrameRef.current = null;
-    }
-    const context = audioContextRef.current;
-    audioContextRef.current = null;
-    if (context) {
-      try {
-        void context.close().catch(() => {});
-      } catch {
-        // AudioContext teardown is best effort.
-      }
-    }
-    if (meterRef.current) {
-      for (const bar of Array.from(meterRef.current.children)) {
-        (bar as HTMLElement).style.transform = "";
-      }
-    }
-  }
-
-  function clearCaptureResources() {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    stopMeter();
-    const stream = streamRef.current;
-    streamRef.current = null;
-    if (stream) {
-      for (const track of stream.getTracks()) {
-        try {
-          track.stop();
-        } catch {
-          // Ignore tracks already stopped by the browser.
-        }
-      }
-    }
-  }
-
-  function startTimer() {
-    const tick = () => {
-      if (!mountedRef.current) return;
-      const elapsed = Date.now() - startedAtRef.current;
-      if (elapsed >= MAX_VOICE_RECORDING_MS) {
-        setElapsedMs(MAX_VOICE_RECORDING_MS);
-        stopRecording();
-        return;
-      }
-      setElapsedMs(elapsed);
-      timerRef.current = window.setTimeout(tick, 200);
-    };
-    timerRef.current = window.setTimeout(tick, 200);
-  }
-
-  function startMeter(stream: MediaStream) {
-    stopMeter();
-    try {
-      const audioWindow = window as unknown as {
-        AudioContext?: typeof AudioContext;
-        webkitAudioContext?: typeof AudioContext;
-      };
-      const AudioContextCtor = audioWindow.AudioContext ?? audioWindow.webkitAudioContext;
-      if (!AudioContextCtor) return;
-      const context = new AudioContextCtor();
-      audioContextRef.current = context;
-      const source = context.createMediaStreamSource(stream);
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 64;
-      analyser.smoothingTimeConstant = 0.7;
-      source.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-      void context.resume?.().catch(() => {});
-      const draw = () => {
-        if (!mountedRef.current || audioContextRef.current !== context) return;
-        analyser.getByteFrequencyData(data);
-        const bars = meterRef.current ? Array.from(meterRef.current.children) as HTMLElement[] : [];
-        if (bars.length) {
-          const step = Math.max(1, Math.floor(data.length / bars.length));
-          bars.forEach((bar, index) => {
-            const start = index * step;
-            const end = Math.min(data.length, start + step);
-            let sum = 0;
-            for (let i = start; i < end; i += 1) sum += data[i] ?? 0;
-            const level = end > start ? sum / (end - start) : 0;
-            const scale = Math.min(1, Math.max(0.16, level / 150));
-            bar.style.transform = `scaleY(${scale.toFixed(2)})`;
-          });
-        }
-        meterFrameRef.current = requestAnimationFrame(draw);
-      };
-      meterFrameRef.current = requestAnimationFrame(draw);
-    } catch {
-      // The level meter is optional; recording still works without AudioContext.
-    }
-  }
-
-  async function startRecording() {
-    const current = stateRef.current;
-    if (requestingMic || current.phase === "recording" || current.phase === "transcribing" ||
-      current.phase === "saving" || current.phase === "consent_required" || current.pendingSubmission !== null) {
-      return;
-    }
-    const picked = pickSupportedAudioMimeType();
-    const mediaDevices = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
-    if (!picked || typeof MediaRecorder === "undefined" || !mediaDevices?.getUserMedia) {
-      setMicBlocked(true);
-      return;
-    }
-    const session = { id: ++captureSessionRef.current };
-    setRequestingMic(true);
-    try {
-      const stream = await mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-      if (!mountedRef.current || captureSessionRef.current !== session.id) {
-        for (const track of stream.getTracks()) track.stop();
-        return;
-      }
-      streamRef.current = stream;
-      let recorder: MediaRecorder;
-      try {
-        recorder = new MediaRecorder(stream, { mimeType: picked.mimeType });
-      } catch {
-        recorder = new MediaRecorder(stream);
-      }
-      recorderRef.current = recorder;
-      recordingSessionRef.current = session;
-      chunksRef.current = [];
-      discardRef.current = false;
-      recorder.ondataavailable = (event) => {
-        if (captureSessionRef.current !== session.id || recorderRef.current !== recorder) return;
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onerror = () => {
-        if (captureSessionRef.current !== session.id || recorderRef.current !== recorder) return;
-        recorderRef.current = null;
-        recordingSessionRef.current = null;
-        discardRef.current = true;
-        chunksRef.current = [];
-        clearCaptureResources();
-        if (!mountedRef.current) return;
-        setMicBlocked(true);
-        dispatch({
-          type: "recording_failed",
-          error: t("VoiceBatchSheet.couldNotRecordAudioTryAgainOrType"),
-        });
-        telegramHaptic("error");
-      };
-      recorder.onstop = () => {
-        if (captureSessionRef.current !== session.id || recorderRef.current !== recorder) return;
-        recorderRef.current = null;
-        recordingSessionRef.current = null;
-        const mimeType = recorder.mimeType || picked.mimeType;
-        const extension = audioExtension(mimeType, picked.extension);
-        const blob = new Blob(chunksRef.current, { type: mimeType });
-        chunksRef.current = [];
-        clearCaptureResources();
-        if (discardRef.current || !mountedRef.current) return;
-        if (blob.size === 0) {
-          dispatch({ type: "parse_failed", error: t("VoiceBatchSheet.theRecordingIsEmptyTryAgainOrType") });
-          return;
-        }
-        void transcribeAudio({ blob, filename: `voice-${Date.now()}.${extension}` });
-      };
-      recorder.start();
-      startedAtRef.current = Date.now();
-      setElapsedMs(0);
-      dispatch({ type: "start_recording" });
-      telegramHaptic("light");
-      startTimer();
-    } catch (error) {
-      if (!mountedRef.current || captureSessionRef.current !== session.id) return;
-      clearCaptureResources();
-      recorderRef.current = null;
-      recordingSessionRef.current = null;
-      setMicBlocked(true);
-      dispatch({
-        type: "recording_failed",
-        error: isPermissionDenied(error)
-          ? t("VoiceBatchSheet.microphoneAccessIsBlockedAllowItInBrowser")
-          : t("VoiceBatchSheet.couldNotStartTheMicrophoneTypeYourExpenses"),
-      });
-      telegramHaptic("error");
-    } finally {
-      if (mountedRef.current) setRequestingMic(false);
-    }
-  }
-
-  function stopRecording() {
-    const sessionId = ++captureSessionRef.current;
-    const recorder = recorderRef.current;
-    if (!recorder || recorder.state === "inactive") {
-      recordingSessionRef.current = null;
-      clearCaptureResources();
-      return;
-    }
-    if (discardRef.current) return;
-    // The recorder being finished owns the new generation so its final callbacks still arrive.
-    if (recordingSessionRef.current) recordingSessionRef.current.id = sessionId;
-    discardRef.current = false;
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    stopMeter();
-    dispatch({ type: "stop_recording" });
-    try {
-      recorder.stop();
-    } catch {
-      recorderRef.current = null;
-      recordingSessionRef.current = null;
-      clearCaptureResources();
-      dispatch({ type: "parse_failed", error: t("VoiceBatchSheet.couldNotFinishRecordingTryAgain") });
-    }
-  }
-
-  function cancelRecording() {
-    captureSessionRef.current += 1;
-    recordingSessionRef.current = null;
-    discardRef.current = true;
-    const recorder = recorderRef.current;
-    recorderRef.current = null;
-    chunksRef.current = [];
-    clearCaptureResources();
-    if (recorder && recorder.state !== "inactive") {
-      try {
-        recorder.stop();
-      } catch {
-        // Resources are already released.
-      }
-    }
-    setElapsedMs(0);
-    dispatch({ type: "cancel_recording" });
-  }
 
   async function transcribeAudio(audio: VoicePendingAudio, consentKey?: string) {
     const currentStatus = statusRef.current;
@@ -519,7 +179,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
       current.pendingSubmission !== null || current.phase === "saving" ||
       current.phase === "recording" || current.phase === "transcribing"
     ) return;
-    captureSessionRef.current += 1;
+    invalidateCaptureSession();
     dispatch({ type: "parse_started" });
     try {
       const response = await carApi.parseVoiceText({ text, useAi });
@@ -535,6 +195,14 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
 
   function changeRow(id: string, patch: VoiceRowPatch) {
     dispatch({ type: "row_changed", id, patch, idempotencyKey: generateIdempotencyKey() });
+  }
+
+  function removeRow(id: string) {
+    dispatch({
+      type: "row_removed",
+      id,
+      idempotencyKey: generateIdempotencyKey(),
+    });
   }
 
   function addRow() {
@@ -819,151 +487,17 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
                 {t("VoiceBatchSheet.noExpensesFoundEditYourTextAndTap")}
               </p>
             )}
-            {state.rows.map((row, index) => {
-              const label = t("VoiceBatchSheet.entryValue", { value: index + 1 });
-              const warnings = visibleRowWarnings(row, car.odometerKm);
-              const showLiters = row.category === "fuel";
-              const showOdometer = ODOMETER_CATEGORIES.has(row.category);
-              return (
-                <article className="voice-row" key={row.id} aria-label={label}>
-                  <header className="voice-row-head">
-                    <strong>{label}</strong>
-                    <button
-                      type="button"
-                      className="voice-row-delete"
-                      aria-label={t("VoiceBatchSheet.removeValue", { value: label.toLowerCase() })}
-                      disabled={editingLocked}
-                      onClick={() => {
-                        telegramHaptic("selection");
-                        dispatch({
-                          type: "row_removed",
-                          id: row.id,
-                          idempotencyKey: generateIdempotencyKey(),
-                        });
-                      }}
-                    >
-                      <Icon name="close" size={13} />
-                      {t("VoiceBatchSheet.remove")}
-                    </button>
-                  </header>
-
-                  <div className="voice-row-fields">
-                    <label className="voice-cell voice-cell-category">
-                      <span>{t("VoiceBatchSheet.category")}</span>
-                      <select
-                        value={row.category}
-                        disabled={editingLocked}
-                        aria-label={t("VoiceBatchSheet.categoryLabel", { label: label })}
-                        onChange={(event) => {
-                          telegramHaptic("selection");
-                          changeRow(row.id, { category: event.target.value as ExpenseCategory });
-                        }}
-                      >
-                        {CATEGORIES.map(({ id, label: categoryLabel }) => (
-                          <option key={id} value={id}>{categoryLabel}</option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="voice-cell">
-                      <span>{t("VoiceBatchSheet.amount")}</span>
-                      <span className="voice-input-suffix">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="0"
-                          value={row.amountInput}
-                          disabled={editingLocked}
-                          aria-label={ledgerLabel(t("VoiceBatchSheet.amountInRublesLabel", { label: label }))}
-                          onChange={(event) => changeRow(row.id, { amountInput: event.target.value })}
-                        />
-                        <span>{ledgerLabel("₽")}</span>
-                      </span>
-                    </label>
-
-                    <label className="voice-cell">
-                      <span>{t("VoiceBatchSheet.date")}</span>
-                      <input
-                        type="date"
-                        value={row.date}
-                        disabled={editingLocked}
-                        aria-label={t("VoiceBatchSheet.dateLabel", { label: label })}
-                        onChange={(event) => changeRow(row.id, { date: event.target.value })}
-                      />
-                    </label>
-
-                    {showLiters && (
-                      <label className="voice-cell">
-                        <span>{volumeLabel()}</span>
-                        <span className="voice-input-suffix">
-                          <ReadingInput unit={regional.volume}
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="0"
-                            value={row.litersInput}
-                            disabled={editingLocked}
-                            aria-label={`${volumeLabel()}, ${label}`}
-                            onReading={reading => changeRow(row.id, { litersInput: reading })}
-                          />
-                          <span>{volumeUnit()}</span>
-                        </span>
-                      </label>
-                    )}
-
-                    {showOdometer && (
-                      <label className="voice-cell">
-                        <span>{distanceLabel(t("VoiceBatchSheet.odometerKm"))}</span>
-                        <span className="voice-input-suffix">
-                          <ReadingInput unit={regional.distance}
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="—"
-                            value={row.odometerInput}
-                            disabled={editingLocked}
-                            aria-label={t(`${regional.distance === "km" ? "Пробег в километрах" : "Пробег в милях"}, ${label}`, `${regional.distance === "km" ? "Odometer in kilometers" : "Odometer in miles"}, ${label}`)}
-                            onReading={reading => changeRow(row.id, { odometerInput: reading })}
-                          />
-                          <span>{distanceLabel(t("VoiceBatchSheet.km"))}</span>
-                        </span>
-                      </label>
-                    )}
-
-                    <label className="voice-cell voice-cell-comment">
-                      <span>{t("VoiceBatchSheet.comment")}</span>
-                      <input
-                        type="text"
-                        maxLength={500}
-                        placeholder={getCategoryMeta(row.category).commentPlaceholder}
-                        value={row.comment}
-                        disabled={editingLocked}
-                        aria-label={t("VoiceBatchSheet.commentLabel", { label: label })}
-                        onChange={(event) => changeRow(row.id, { comment: event.target.value })}
-                      />
-                    </label>
-
-                    {row.category === "fuel" && (
-                      <label className="voice-full-tank">
-                        <span>{t("VoiceBatchSheet.fullTank")}</span>
-                        <input
-                          type="checkbox"
-                          checked={row.fullTank}
-                          disabled={editingLocked}
-                          onChange={(event) => changeRow(row.id, { fullTank: event.target.checked })}
-                        />
-                      </label>
-                    )}
-                  </div>
-
-                  {warnings.length > 0 && (
-                    <div className="voice-row-warnings">
-                      {warnings.map((warning, warningIndex) => (
-                        <span className="voice-warning-pill" key={`${warning}-${warningIndex}`}>{voiceWarning(warning)}</span>
-                      ))}
-                    </div>
-                  )}
-                </article>
-              );
-            })}
+            {state.rows.map((row, index) => (
+              <VoiceRowEditor
+                key={row.id}
+                row={row}
+                index={index}
+                latestOdometerKm={car.odometerKm}
+                editingLocked={editingLocked}
+                onChange={changeRow}
+                onRemove={removeRow}
+              />
+            ))}
 
             {state.rows.length < 50 && (
               <button

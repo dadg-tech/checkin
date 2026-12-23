@@ -1,7 +1,7 @@
 import { language, t } from "../lib/i18n.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import type { CalendarFeedFilters, CalendarFeedState } from "@shared/types";
-import { ApiError, api, getErrorMessage } from "../lib/api.ts";
+import { ApiError, getErrorMessage } from "../lib/api.ts";
 import {
   applyCalendarFeedCreated,
   applyCalendarFeedRevoked,
@@ -11,6 +11,12 @@ import {
   toggleCalendarFeedDraft,
   type CalendarFeedDraftState,
 } from "../lib/calendar-feed.ts";
+import {
+  useCalendarFeedQuery,
+  useCreateCalendarFeedMutation,
+  useDeleteCalendarFeedMutation,
+  useUpdateCalendarFeedMutation,
+} from "../lib/queries.ts";
 import { ChevronRightIcon } from "./Icons.tsx";
 import { CopyField } from "./TokenControls.tsx";
 
@@ -73,34 +79,35 @@ function CalendarFeedPanel({
   const [confirm, setConfirm] = useState<"rotate" | "delete" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const feedQuery = useCalendarFeedQuery(expanded && isOnline);
+  const createFeed = useCreateCalendarFeedMutation();
+  const updateFeed = useUpdateCalendarFeedMutation();
+  const deleteFeed = useDeleteCalendarFeedMutation();
 
   useEffect(() => {
     if (!expanded || !isOnline) return;
-    const controller = new AbortController();
-    void api.getCalendarFeed(controller.signal).then(
-      (state) => {
-        if (controller.signal.aborted) return;
-        setFeed(state);
-        const keepIssued = state.active &&
-          issuedCreatedAtRef.current !== null &&
-          state.createdAt === issuedCreatedAtRef.current;
-        if (!keepIssued) {
-          issuedCreatedAtRef.current = null;
-        }
-        setDraft((current) => ({
-          active: state.active,
-          filters: { ...DEFAULT_CALENDAR_FEED_FILTERS, ...state.filters },
-          issuedPath: keepIssued ? current.issuedPath : "",
-        }));
-        setLoaded(true);
-        setError("");
-      },
-      (err) => {
-        if (!controller.signal.aborted) setError(calendarError(err));
-      },
-    );
-    return () => controller.abort();
-  }, [expanded, isOnline]);
+    const state = feedQuery.data;
+    if (!state) return;
+    setFeed(state);
+    const keepIssued = state.active &&
+      issuedCreatedAtRef.current !== null &&
+      state.createdAt === issuedCreatedAtRef.current;
+    if (!keepIssued) {
+      issuedCreatedAtRef.current = null;
+    }
+    setDraft((current) => ({
+      active: state.active,
+      filters: { ...DEFAULT_CALENDAR_FEED_FILTERS, ...state.filters },
+      issuedPath: keepIssued ? current.issuedPath : "",
+    }));
+    setLoaded(true);
+    setError("");
+  }, [expanded, isOnline, feedQuery.data, feedQuery.dataUpdatedAt]);
+
+  useEffect(() => {
+    if (!expanded || !isOnline) return;
+    if (feedQuery.error) setError(calendarError(feedQuery.error));
+  }, [expanded, isOnline, feedQuery.error]);
 
   function clearFeedback() {
     setError("");
@@ -123,7 +130,7 @@ function CalendarFeedPanel({
     const previousFilters = draft.filters;
     setDraft((current) => ({ ...current, filters: transition.state.filters }));
     try {
-      const updated = await api.updateCalendarFeed({
+      const updated = await updateFeed.mutateAsync({
         filters: { [key]: transition.state.filters[key] },
       });
       setFeed(updated);
@@ -156,9 +163,11 @@ function CalendarFeedPanel({
     clearFeedback();
     setBusy("create");
     try {
-      const response = await api.createCalendarFeed({ filters: draft.filters });
+      const response = await createFeed.mutateAsync(
+        { filters: draft.filters },
+        { onSuccess: (created) => { issuedCreatedAtRef.current = created.createdAt; } },
+      );
       setFeed(response);
-      issuedCreatedAtRef.current = response.createdAt;
       setDraft((current) => applyCalendarFeedCreated(current, response));
       setNotice(t("CalendarFeedSection.subscriptionCreatedAddTheLinkToYourCalendar"));
     } catch (err) {
@@ -173,9 +182,11 @@ function CalendarFeedPanel({
     clearFeedback();
     setBusy("rotate");
     try {
-      const response = await api.createCalendarFeed({ filters: draft.filters });
+      const response = await createFeed.mutateAsync(
+        { filters: draft.filters },
+        { onSuccess: (created) => { issuedCreatedAtRef.current = created.createdAt; } },
+      );
       setFeed(response);
-      issuedCreatedAtRef.current = response.createdAt;
       setDraft((current) => applyCalendarFeedCreated(current, response));
       setConfirm(null);
       setNotice(t("CalendarFeedSection.linkReplacedTheOldLinkNoLongerWorks"));
@@ -191,7 +202,7 @@ function CalendarFeedPanel({
     clearFeedback();
     setBusy("delete");
     try {
-      await api.deleteCalendarFeed();
+      await deleteFeed.mutateAsync();
       setFeed((current) => current
         ? { ...current, active: false, createdAt: null, updatedAt: null }
         : current);

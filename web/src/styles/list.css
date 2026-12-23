@@ -696,34 +696,6 @@
   color: var(--tint);
 }
 
-.service-dial {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  color: var(--label-2);
-}
-
-.service-dial .dial-track {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  transform: rotate(-90deg);
-}
-
-.service-dial:has(.dial-track) > svg:last-child {
-  width: 16px;
-  height: 16px;
-}
-
-.maintenance-entry strong {
-  font-size: var(--text-body);
-  letter-spacing: -.02em;
-  overflow-wrap: anywhere;
-}
-
 .overview-tools {
   gap: 0;
   overflow: hidden;

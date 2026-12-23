@@ -1,0 +1,553 @@
+.vehicle-panel {
+  grid-column: 1 / -1;
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.car-hero {
+  color: var(--label);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+
+.hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.hero-identity {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.car-name {
+  font-size: clamp(1.375rem, 6.8cqi, var(--text-heading));
+  letter-spacing: var(--tracking-title);
+  font-weight: 680;
+  line-height: var(--leading-tight);
+  margin: 0;
+}
+
+.hero-top button, .hero-studio button, .hero-cover > .hero-camera, .hero-stats button, .garage-modes button {
+  appearance: none;
+  background: none;
+  padding: 0;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.hero-top :is(.car-name button, .hero-odometer),
+.hero-stats button,
+.hero-health-row {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-ring);
+}
+
+.hero-top :is(.car-name button, .hero-odometer) {
+  padding-inline: clamp(10px, 3cqi, 16px);
+  border-radius: var(--radius-pill);
+}
+
+.car-name button {
+  display: flex;
+  max-width: 100%;
+  min-height: var(--tap-size);
+  align-items: center;
+  gap: var(--space-3);
+  text-align: left;
+  letter-spacing: inherit;
+  overflow-wrap: anywhere;
+}
+
+.car-name svg {
+  flex-shrink: 0;
+  transform: rotate(90deg);
+  color: var(--label-2);
+}
+
+.car-sub-line {
+  font-size: var(--text-label);
+  margin: 3px 0 4px 10px;
+  color: var(--label-2);
+}
+
+.hero-top .hero-setup, .hero-top .hero-odometer {
+  min-height: var(--tap-size);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin-left: auto;
+  font-size: clamp(var(--text-label), 4cqi, var(--text-body));
+  font-weight: var(--weight-medium);
+  letter-spacing: -.025em;
+}
+
+.hero-top .hero-odometer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.hero-odometer span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hero-odometer svg { color: var(--label-2); }
+.hero-odometer small {
+  display: block;
+  text-align: right;
+  font-size: var(--text-caption);
+  color: var(--cat-service);
+}
+
+.hero-top .hero-setup {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tint);
+  font-weight: 650;
+}
+
+/* On first use, give the two actions their own row with opposite edges. */
+.hero-top:has(.hero-setup) .hero-identity { flex-basis: 100%; }
+.hero-top:has(.hero-setup) .hero-odometer { margin-left: 0; }
+.hero-top:has(.hero-setup) :is(.hero-odometer, .hero-setup) {
+  font-size: clamp(var(--text-meta), 4cqi, var(--text-label));
+}
+
+.garage-modes {
+  width: min(100%, 360px);
+  margin: var(--space-1) auto 0;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  border: 0.75px solid var(--glass-border);
+  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 16px -4px rgba(10, 22, 48, 0.12);
+  backdrop-filter: var(--glass-blur);
+}
+
+.garage-modes-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--mode-count, 3), minmax(0, 1fr));
+  border-radius: inherit;
+}
+
+/* Reserve the default studio header while the initial passport is in flight. */
+.car-sub-line:empty { min-height: 1lh; }
+.garage-modes:empty { min-height: var(--tap-size); background: transparent; border-color: transparent; box-shadow: none; }
+
+.garage-modes button {
+  position: relative;
+  z-index: 1;
+  min-height: var(--tap-size);
+  border-radius: inherit;
+  font-size: min(var(--text-label), 5.8cqi);
+  letter-spacing: -.015em;
+  font-weight: 550;
+  color: var(--label-2);
+  outline-offset: -3px;
+}
+
+.garage-mode-pill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(100% / var(--mode-count, 3));
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--glass-lens);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 2px 8px rgba(10, 20, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  pointer-events: none;
+  transform: translate3d(calc(var(--mode-index, 0) * 100%), 0, 0);
+}
+
+:root[data-theme="dark"] .garage-mode-pill {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.garage-mode-label {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+}
+
+.garage-modes button[aria-pressed="true"] {
+  color: var(--label);
+  font-weight: var(--weight-semibold);
+}
+
+.garage-modes[data-mode="xray"] .garage-mode-pill {
+  background: linear-gradient(160deg, #38bdf855, #38bdf819), var(--glass-lens);
+  border-color: #38bdf88c;
+  box-shadow: var(--glass-specular), 0 0 16px #38bdf84d;
+}
+
+:root[data-theme="dark"] .garage-modes[data-mode="xray"] button[aria-pressed="true"] {
+  color: #b9edff;
+}
+
+.car-hero > :is(.service-map, .garage-loading) {
+  grid-column: 1 / -1;
+  margin-top: var(--space-4);
+}
+
+.garage-loading > .garage-stage {
+  min-height: min(105cqi, 420px);
+  display: grid;
+  place-content: center;
+  font-size: var(--text-label);
+  color: var(--label-2);
+}
+
+.hero-cover {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  margin-block: var(--space-2) var(--space-3);
+}
+
+.car-hero .garage-stage { touch-action: pan-y pinch-zoom; }
+
+.hero-cover > .car-cover { border-radius: var(--radius-group); }
+.hero-cover .car-cover .car-hero-img { mask-image: none; }
+.hero-cover .car-cover[data-state="loading"]::after { content: none; }
+
+/* Keep the same frame through loading and both network fallbacks. */
+.hero-cover > .car-cover[data-state="empty"] {
+  background: transparent url("../../assets/garage-veiled.webp") center 80% / contain no-repeat;
+}
+
+.hero-cover .car-cover-glyph,
+.hero-cover > .car-cover[data-state="empty"] ~ span.car-cover-chip { display: none; }
+.hero-cover .car-cover[data-state="empty"] .car-cover-open:focus-visible { outline-color: var(--tint); }
+
+/* Leave room above the roof for the photo controls. */
+.hero-studio {
+  position: relative;
+  padding-top: var(--space-6);
+}
+
+.hero-cover > .hero-studio {
+  --studio-led: #b0d8ff70;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse 60% 30% at 50% 87%, #38bdf82b, transparent),
+    linear-gradient(180deg, var(--fill-2), transparent 70%, var(--fill-2));
+  box-shadow: inset 0 0 0 1px var(--sep);
+}
+
+:root[data-theme="dark"] .hero-cover > .hero-studio {
+  --studio-led: #c8ebffb8;
+  background:
+    radial-gradient(ellipse 58% 34% at 50% 86%, #3266984d, transparent),
+    linear-gradient(180deg, #172639 0%, #101723 50%, #080d16 72%, #141e2b 100%);
+}
+
+.hero-cover > .hero-studio::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 12px 24% auto;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: repeating-linear-gradient(90deg, var(--studio-led) 0 30%, transparent 30% 35%);
+  filter: drop-shadow(0 2px 6px #38bdf880);
+  pointer-events: none;
+}
+
+.hero-cover > .hero-studio::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 6% 4% 6%;
+  height: 20%;
+  background: radial-gradient(ellipse at 50% 55%, var(--studio-led), transparent 68%);
+  opacity: .24;
+  pointer-events: none;
+}
+
+.hero-stage {
+  display: block;
+  width: 100%;
+  position: relative;
+  aspect-ratio: 1220 / 555;
+  border-radius: var(--radius-small);
+}
+
+.hero-cover .hero-stage {
+  touch-action: pan-y pinch-zoom;
+  outline-offset: -3px;
+}
+
+.hero-studio-scene { position: relative; }
+
+.studio-camera-rig {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hero-studio[data-zoom="true"] .studio-camera-rig {
+  transform: scale(1.28);
+}
+
+.hero-studio .studio-hotspot {
+  position: absolute;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.studio-hotspot[data-pin="service"] { left: 27%; top: 42%; }
+.studio-hotspot[data-pin="odometer"] { left: 50%; top: 72%; }
+
+.studio-hotspot::after {
+  content: "";
+  width: 13px;
+  height: 13px;
+  border: 1px solid #c6f4ff;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ddfaff 0 19%, #497f9ccc 30%, #172a3b99);
+  box-shadow: 0 0 0 4px #9eeaff38, 0 2px 12px #091827aa, inset 0 1px 2px #e3fbff80;
+}
+
+.studio-hotspot:is(:hover, [aria-expanded="true"])::after {
+  box-shadow: 0 0 0 5px #9eeaff66, 0 0 14px #b2efff80;
+}
+
+.studio-popover {
+  position: absolute;
+  inset: 4px 8px auto auto;
+  z-index: 1;
+  width: min(46%, 235px);
+  box-sizing: border-box;
+  padding: 4px 10px 9px;
+  color: var(--label);
+  background: linear-gradient(150deg, #a0e5ff29, transparent 65%),
+    color-mix(in srgb, var(--glass-bg) 80%, var(--label) 8%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-group);
+  box-shadow: var(--glass-specular), 0 8px 20px #07142330;
+  backdrop-filter: blur(18px) saturate(150%);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.studio-popover-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.studio-popover-heading > button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.studio-popover p {
+  max-height: 5.5em;
+  overflow: auto;
+  margin: 0;
+}
+
+.studio-popover small {
+  display: block;
+  margin-top: 3px;
+  color: var(--label-2);
+  font-size: inherit;
+}
+
+.hero-studio .hero-motion, .studio-frame {
+  display: block;
+  position: absolute;
+  inset: 0;
+  user-select: none;
+  pointer-events: none;
+}
+
+.studio-floor, .studio-lights, .hero-studio .studio-frame > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-floor { overflow: visible; }
+
+.hero-studio[data-lit="false"] .studio-lights { opacity: 0; }
+
+.studio-lights--custom { mix-blend-mode: screen; }
+
+.studio-lights-editor {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.studio-lights-editor .studio-lights-preview { padding-top: 0; }
+
+.studio-lights-stage {
+  border-radius: var(--radius-group);
+  background: radial-gradient(110% 85% at 50% 18%, rgba(120, 175, 240, 0.14), rgba(10, 14, 22, 0.92));
+}
+
+.studio-lights-stage .studio-frame {
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.studio-lights-handles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.studio-light-handle {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: #f4fdff;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.studio-light-handle::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(244, 253, 255, 0.88);
+  box-shadow: 0 0 0 1px rgba(8, 18, 36, 0.5), 0 0 10px rgba(140, 210, 255, 0.45);
+}
+
+.studio-light-handle::after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f6fdff;
+  box-shadow: 0 0 0 1px rgba(8, 18, 36, 0.55);
+}
+
+.studio-light-handle:active { cursor: grabbing; }
+.studio-light-handle:focus-visible { outline: 2px solid var(--tint); outline-offset: -4px; }
+
+.studio-lights-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.studio-lights-hint {
+  font-size: var(--text-meta);
+  color: var(--label-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-lights-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.studio-lights-actions button {
+  appearance: none;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--sep);
+  border-radius: var(--radius-pill);
+  background: var(--glass-bg);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-label);
+  cursor: pointer;
+}
+
+.studio-lights-actions button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.studio-lights-toggle[aria-pressed="true"] {
+  color: var(--tint);
+  border-color: color-mix(in srgb, var(--tint) 45%, var(--sep));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .studio-lights-actions button:not(:disabled):hover { background: var(--press); }
+}
+
+.hero-cover > .hero-camera, .hero-studio .hero-light, .hero-cover button.car-cover-chip {
+  position: absolute;
+  top: var(--space-2);
+  width: var(--tap-size);
+  height: var(--tap-size);
+  display: grid;
+  place-items: center;
+  color: white;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--card-dark) 72%, transparent);
+}
+
+.hero-cover > .hero-camera { right: var(--space-2); }
+.hero-cover button.car-cover-chip { left: var(--space-2); }
+.hero-cover:has(> :where(.hero-studio, .car-cover[data-state="empty"])) > button:is(.hero-camera, .car-cover-chip),
+.hero-studio .hero-light {
+  top: 0;
+  right: 0;
+  color: var(--label-2);
+  background: transparent;
+  outline-color: var(--tint);
+}
+
+.hero-studio .hero-light { left: 0; right: auto; }
+.hero-cover:has(> :where(.hero-studio, .car-cover[data-state="empty"])) button.car-cover-chip {
+  left: auto;
+  right: var(--tap-size);
+}
+
+.hero-studio .hero-light[aria-pressed="true"] { color: var(--tint); }
