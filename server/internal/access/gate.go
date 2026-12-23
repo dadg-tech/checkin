@@ -186,7 +186,7 @@ func (g *Gate) EnsureFresh(ctx context.Context, userID domain.UserID) error {
 	if err != nil {
 		return err
 	}
-	if g.Locked(user.TelegramID) || user.Whitelisted || user.Access.Status == domain.AccessInvitedGuest {
+	if user.TelegramID <= 0 || g.Locked(user.TelegramID) || user.Whitelisted || user.Access.Status == domain.AccessInvitedGuest {
 		return nil
 	}
 	_, err = g.sync(ctx, user.TelegramID, false)
@@ -207,7 +207,7 @@ func (g *Gate) Refresh(ctx context.Context, userID domain.UserID) error {
 	if err != nil {
 		return err
 	}
-	if g.Locked(user.TelegramID) || user.Whitelisted {
+	if user.TelegramID <= 0 || g.Locked(user.TelegramID) || user.Whitelisted {
 		return nil
 	}
 	result, err := g.sync(ctx, user.TelegramID, true)
