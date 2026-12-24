@@ -22,4 +22,4 @@ Close the private window to clear its session and local drafts. Run the startup 
 
 The demo publishes only on IPv4 loopback. It uses the development sign-in, so anyone able to reach that port can modify the same sample garage. Use fictional data only. Keep the port off public proxies and tunnels. A private window separates local cookies from other Check-in installations.
 
-The standalone configuration mounts no production database, uploads or environment file. Always pass only `-f deploy/compose.demo.yaml` for the demo. For real records, use the [normal deployment](../README.en.md#run-from-source) with Telegram authentication.
+The standalone configuration mounts no production database, uploads or environment file. Always pass only `-f deploy/compose.demo.yaml` for the demo. For real records, use the [normal deployment](../README.md) with Telegram authentication.
