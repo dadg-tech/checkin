@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -125,7 +126,7 @@ func maintenanceMileageForecast(ctx context.Context, tx *sql.Tx, carID domain.Ca
 }
 
 func (s *MaintenanceRepo) CreateMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error) {
-	if err := validateNewMaintenance(item, zones); err != nil {
+	if err := maintenance.ValidateNewMaintenance(item, zones); err != nil {
 		return item, err
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -143,49 +144,20 @@ func (s *MaintenanceRepo) CreateMaintenance(ctx context.Context, item domain.Mai
 	return item, tx.Commit()
 }
 
-func validateNewMaintenance(item domain.MaintenanceItem, zones []domain.ServiceZone) error {
-	if item.Kind != domain.MaintenanceService && len(zones) > 0 {
-		return &domain.ValidationError{Field: "zones", Message: "Узлы можно указывать только для обслуживания."}
-	}
-	return domain.ValidateMaintenance(item)
-}
-
 func (s *carCore) createMaintenanceTx(ctx context.Context, tx *sql.Tx, item domain.MaintenanceItem, today string, zones []domain.ServiceZone) (domain.MaintenanceItem, error) {
 	car, err := queryCar(ctx, tx, s.scope.CarID)
 	if err != nil {
 		return item, err
 	}
-	if item.DueDate == nil && item.IntervalMonths != nil {
-		base := today
-		if item.LastDoneDate != nil {
-			base = *item.LastDoneDate
+	return maintenance.CreateMaintenance(ctx, item, car.OdometerKm, today, func(ctx context.Context, item *domain.MaintenanceItem) error {
+		if err := insertMaintenance(ctx, tx, s.scope.CarID, item); err != nil {
+			return err
 		}
-		date := domain.AddCalendarMonths(base, *item.IntervalMonths)
-		item.DueDate = &date
-	}
-	if item.DueOdometerKm == nil && item.IntervalKm != nil {
-		base := car.OdometerKm
-		if item.LastDoneOdometerKm != nil {
-			base = *item.LastDoneOdometerKm
+		if len(zones) > 0 {
+			return s.setServiceZones(ctx, tx, "maintenance", item.ID, zones)
 		}
-		if base <= 0 {
-			return item, &domain.ValidationError{Field: "dueOdometerKm", Message: "Запишите пробег или укажите пробег следующего обслуживания."}
-		}
-		next := base + *item.IntervalKm
-		item.DueOdometerKm = &next
-	}
-	if err = domain.ValidateSchedule(item.DueDate, item.DueOdometerKm); err != nil {
-		return item, err
-	}
-	if err = insertMaintenance(ctx, tx, s.scope.CarID, &item); err != nil {
-		return item, err
-	}
-	if len(zones) > 0 {
-		if err = s.setServiceZones(ctx, tx, "maintenance", item.ID, zones); err != nil {
-			return item, err
-		}
-	}
-	return domain.EvaluateMaintenance(item, car.OdometerKm, today), nil
+		return nil
+	})
 }
 
 func insertMaintenance(ctx context.Context, tx *sql.Tx, carID domain.CarID, item *domain.MaintenanceItem) error {
@@ -240,34 +212,7 @@ func (s *MaintenanceRepo) PostponeMaintenance(ctx context.Context, id int64, inp
 	if err := domain.ValidatePostponeMaintenance(input); err != nil {
 		return domain.MaintenanceItem{}, err
 	}
-	return s.changeMaintenance(ctx, id, today, postponeSchedule(input, today))
-}
-
-func postponeSchedule(input domain.PostponeMaintenanceInput, today string) func(*domain.MaintenanceItem, int64) {
-	return func(item *domain.MaintenanceItem, odometerKm int64) {
-		switch {
-		case input.DueDate != nil:
-			item.DueDate = input.DueDate
-		case input.PostponeDays != nil:
-			base := today
-			if item.DueDate != nil {
-				base = max(base, *item.DueDate)
-			}
-			date := domain.AddCalendarDays(base, *input.PostponeDays)
-			item.DueDate = &date
-		}
-		switch {
-		case input.DueOdometerKm != nil:
-			item.DueOdometerKm = input.DueOdometerKm
-		case input.PostponeKm != nil:
-			base := odometerKm
-			if item.DueOdometerKm != nil {
-				base = max(base, *item.DueOdometerKm)
-			}
-			km := base + *input.PostponeKm
-			item.DueOdometerKm = &km
-		}
-	}
+	return s.changeMaintenance(ctx, id, today, maintenance.PostponeSchedule(input, today))
 }
 
 func (s *carCore) changeMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem, int64)) (domain.MaintenanceItem, error) {
@@ -292,24 +237,16 @@ func (s *carCore) changeMaintenanceTx(ctx context.Context, tx *sql.Tx, id int64,
 	if err != nil {
 		return item, err
 	}
-	apply(&item, car.OdometerKm)
-	if err = domain.ValidateMaintenance(item); err != nil {
-		return item, err
-	}
-	if err = s.writeMaintenance(ctx, tx, &item); err != nil {
-		return item, err
-	}
-	return domain.EvaluateMaintenance(item, car.OdometerKm, today), nil
+	return maintenance.ChangeMaintenance(ctx, item, car.OdometerKm, today, apply, func(ctx context.Context, item *domain.MaintenanceItem) error {
+		return s.writeMaintenance(ctx, tx, item)
+	})
 }
 
 func (s *MaintenanceRepo) DeleteMaintenance(ctx context.Context, id int64) error {
 	return s.deleteLinkedRecord(ctx, "maintenance_items", id)
 }
 
-type CompleteMaintenanceResult struct {
-	ServiceLogResult
-	Item domain.MaintenanceItem `json:"item"`
-}
+type CompleteMaintenanceResult = maintenance.CompleteMaintenanceResult
 
 func (s *MaintenanceRepo) CompleteMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (CompleteMaintenanceResult, bool, error) {
 	return s.completeMaintenance(ctx, id, input, key, today, attachment, "")
@@ -362,63 +299,23 @@ func (s *carCore) completeMaintenance(ctx context.Context, id int64, input domai
 }
 
 func (s *carCore) completeMaintenanceTx(ctx context.Context, tx *sql.Tx, item domain.MaintenanceItem, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (CompleteMaintenanceResult, error) {
-	var result CompleteMaintenanceResult
-	kind := domain.LogService
-	defaultCategory := domain.Service
-	if item.Kind == domain.MaintenanceDocument {
-		kind, defaultCategory = domain.LogDocument, domain.Insurance
-	}
-	if err := domain.ValidateCompleteMaintenance(input); err != nil {
-		return result, err
-	}
-
-	log := newServiceLog(kind, item.Title, input.WorkInput)
-	log.MaintenanceItemID = &item.ID
-	var err error
-	result.ServiceLogResult, err = s.insertWork(ctx, tx, log, input.Supplies, expenseCategory(input.ExpenseCategory, defaultCategory), key, logScope("maintenance", item.ID))
-	if err != nil {
-		return result, err
-	}
-	if err = reschedule(&item, input, result.Car.OdometerKm); err != nil {
-		return result, err
-	}
-	if err = s.writeMaintenance(ctx, tx, &item); err != nil {
-		return result, err
-	}
-	if attachment != nil {
-		att := *attachment
-		att.ExpenseID = nil
-		att.ServiceLogID = &result.Log.ID
-		if _, err = createAttachment(ctx, tx, s.scope.CarID, att); err != nil {
-			return result, err
-		}
-		result.Log.AttachmentCount++
-	}
-	item, err = maintenanceByID(ctx, tx, s.scope.CarID, item.ID)
-	if err != nil {
-		return result, err
-	}
-	result.Item = domain.EvaluateMaintenance(item, result.Car.OdometerKm, today)
-	err = s.recordRetentionWrite(ctx, tx, RetentionMaintenanceComplete, result.Log.ID, retentionRecordTarget(item.ID), result.Log.CreatedAt)
-	return result, err
+	store := workTx{s, tx, key, logScope("maintenance", item.ID)}
+	return maintenance.CompleteMaintenance(ctx, store, item, input, today, attachment)
 }
 
-func reschedule(item *domain.MaintenanceItem, input domain.CompleteMaintenanceInput, carKm int64) error {
-	item.LastDoneDate = &input.DoneDate
-	base := carKm
-	if input.OdometerKm != nil {
-		item.LastDoneOdometerKm = input.OdometerKm
-		base = *input.OdometerKm
-	}
-	item.DueDate = input.NextDueDate
-	if item.DueDate == nil && item.IntervalMonths != nil {
-		date := domain.AddCalendarMonths(input.DoneDate, *item.IntervalMonths)
-		item.DueDate = &date
-	}
-	item.DueOdometerKm = input.NextDueOdometerKm
-	if item.DueOdometerKm == nil && item.IntervalKm != nil && base > 0 {
-		km := base + *item.IntervalKm
-		item.DueOdometerKm = &km
-	}
-	return domain.ValidateSchedule(item.DueDate, item.DueOdometerKm)
+func (s workTx) WriteMaintenance(ctx context.Context, item *domain.MaintenanceItem) error {
+	return s.writeMaintenance(ctx, s.tx, item)
+}
+
+func (s workTx) Attach(ctx context.Context, att domain.Attachment) error {
+	_, err := createAttachment(ctx, s.tx, s.scope.CarID, att)
+	return err
+}
+
+func (s workTx) ReloadMaintenance(ctx context.Context, id int64) (domain.MaintenanceItem, error) {
+	return maintenanceByID(ctx, s.tx, s.scope.CarID, id)
+}
+
+func (s workTx) RecordCompletion(ctx context.Context, log domain.ServiceLog, itemID int64) error {
+	return s.recordRetentionWrite(ctx, s.tx, RetentionMaintenanceComplete, log.ID, retentionRecordTarget(itemID), log.CreatedAt)
 }

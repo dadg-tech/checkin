@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"checkin/server/internal/app/expenses"
 	"checkin/server/internal/domain"
 )
 
@@ -106,49 +107,8 @@ func (s *carCore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain
 			return err
 		}
 	}
-	if e.RefundOfExpenseID != nil {
-		var originalAmount domain.Kopecks
-		var originalRefund sql.NullInt64
-		err := tx.QueryRowContext(ctx, `
-			SELECT amount_kopecks, refund_of_expense_id FROM expenses WHERE car_id = ? AND id = ?`,
-			carID, *e.RefundOfExpenseID).Scan(&originalAmount, &originalRefund)
-		if errors.Is(err, sql.ErrNoRows) {
-			return &domain.ValidationError{Field: "refundOfExpenseId", Message: "Исходный расход не найден."}
-		}
-		if err != nil {
-			return err
-		}
-		if err := s.requireAuthor(ctx, tx, "expenses", *e.RefundOfExpenseID); err != nil {
-			return err
-		}
-		if originalRefund.Valid {
-			return &domain.ValidationError{Field: "refundOfExpenseId", Message: "Возврат нельзя привязать к другому возврату."}
-		}
-		if *e.RefundOfExpenseID == e.ID {
-			return &domain.ValidationError{Field: "refundOfExpenseId", Message: "Возврат не может ссылаться на себя."}
-		}
-		if e.Amount > originalAmount {
-			return &domain.ValidationError{Field: "amountKopecks", Message: "Сумма возврата не может превышать сумму исходного расхода."}
-		}
-		var already domain.Kopecks
-		if err := tx.QueryRowContext(ctx, `
-			SELECT COALESCE(SUM(amount_kopecks), 0) FROM expenses
-			WHERE car_id = ? AND refund_of_expense_id = ? AND id <> ?`,
-			carID, *e.RefundOfExpenseID, e.ID).Scan(&already); err != nil {
-			return err
-		}
-		if e.Amount > originalAmount-already {
-			return &domain.ValidationError{Field: "amountKopecks", Message: "Сумма возвратов превышает сумму исходного расхода."}
-		}
-	}
-	if e.ID != 0 {
-		var refunded domain.Kopecks
-		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_kopecks),0) FROM expenses WHERE car_id=? AND refund_of_expense_id=?`, carID, e.ID).Scan(&refunded); err != nil {
-			return err
-		}
-		if refunded > 0 && (refunded > e.Amount || e.RefundOfExpenseID != nil) {
-			return &domain.ValidationError{Field: "amountKopecks", Message: "Проверьте сумму и связанные возвраты."}
-		}
+	if err := expenses.ValidateRefund(ctx, expenseTx{s, tx}, *e); err != nil {
+		return err
 	}
 	for _, link := range e.Links {
 		var query string
@@ -247,4 +207,30 @@ func (s *carCore) requireIncomingLinkAuthors(ctx context.Context, tx *sql.Tx, ta
 		return ErrRecordForbidden
 	}
 	return nil
+}
+
+func (s expenseTx) RefundTarget(ctx context.Context, id int64) (domain.Kopecks, bool, error) {
+	var originalAmount domain.Kopecks
+	var originalRefund sql.NullInt64
+	err := s.tx.QueryRowContext(ctx, `
+			SELECT amount_kopecks, refund_of_expense_id FROM expenses WHERE car_id = ? AND id = ?`,
+		s.scope.CarID, id).Scan(&originalAmount, &originalRefund)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, &domain.ValidationError{Field: "refundOfExpenseId", Message: "Исходный расход не найден."}
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	if err := s.requireAuthor(ctx, s.tx, "expenses", id); err != nil {
+		return 0, false, err
+	}
+
+	return originalAmount, originalRefund.Valid, nil
+}
+
+func (s expenseTx) Refunded(ctx context.Context, id, exclude int64) (domain.Kopecks, error) {
+	var total domain.Kopecks
+	err := s.tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount_kopecks),0) FROM expenses
+		WHERE car_id = ? AND refund_of_expense_id = ? AND id <> ?`, s.scope.CarID, id, exclude).Scan(&total)
+	return total, err
 }

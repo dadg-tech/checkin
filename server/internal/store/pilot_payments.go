@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/pilot"
 )
@@ -79,7 +80,7 @@ func (s *carCore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot.
 		if p.ExpenseID == 0 {
 			e, err := s.createCarExpense(ctx, tx, domain.Expense{
 				Date: work.DoneDate, Category: domain.Service, Amount: domain.Kopecks(p.Amount),
-				Comment: expenseComment(r.Title, work.Comment), Source: domain.Manual, IsFullTank: true,
+				Comment: maintenance.ExpenseComment(r.Title, work.Comment), Source: domain.Manual, IsFullTank: true,
 			}, nil)
 			if err != nil {
 				return nil, err

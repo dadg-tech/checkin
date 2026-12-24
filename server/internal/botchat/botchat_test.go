@@ -529,6 +529,29 @@ func TestBotRedeliveredExpenseAndOpenRecord(t *testing.T) {
 	}
 }
 
+func TestTelegramDraftReceiptSourceAndTank(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		source  domain.EntrySource
+		receipt bool
+		want    domain.EntrySource
+	}{
+		{domain.QR, true, domain.QR},
+		{domain.QR, false, domain.QR},
+		{domain.Voice, true, domain.Photo},
+		{domain.Voice, false, domain.Voice},
+	} {
+		draft := ParsedExpense{Category: domain.Fuel, Amount: 300000, Source: tc.source, LitersML: new(int64(40000))}
+		e, err := telegramExpenseDraft("2026-12-11", draft, tc.receipt).Prepare()
+		if err != nil || e.Source != tc.want || e.Date != "2026-12-11" {
+			t.Fatalf("draft %+v: %+v, %v", tc, e, err)
+		}
+		if tc.source == domain.QR && (e.IsFullTank || e.TankStatus != domain.TankUnknown) {
+			t.Fatalf("QR without full-tank confirmation: %+v", e)
+		}
+	}
+}
+
 func TestBotReceiptRedeliveryAndStaleButtons(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -169,7 +170,7 @@ func (s *TelegramRepo) SaveTelegramIntake(ctx context.Context, chatID int64, mes
 			}
 			snapshots = append(snapshots, maintenanceSnapshot(item))
 			input := domain.CompleteMaintenanceInput{WorkInput: domain.WorkInput{DoneDate: data.Date, OdometerKm: data.OdometerKm}}
-			if err := reschedule(&item, input, car.OdometerKm); err != nil {
+			if err := maintenance.Reschedule(&item, input, car.OdometerKm); err != nil {
 				return err
 			}
 			if err := s.writeMaintenance(ctx, tx, &item); err != nil {

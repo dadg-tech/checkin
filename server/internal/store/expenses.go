@@ -278,39 +278,33 @@ func (s *carCore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, com
 	if err != nil {
 		return domain.Expense{}, err
 	}
-	original := e
-	if err = apply(&e); err != nil {
-		return domain.Expense{}, err
-	}
-	if err = domain.PrepareExpense(&e); err != nil {
-		return domain.Expense{}, err
-	}
-	e.ID = id
-	if err = s.validateExpenseRefs(ctx, tx, &e); err != nil {
-		return domain.Expense{}, err
-	}
-	if completion != nil {
-		// A retry after a lost response must not clear a later reconciliation.
-		if original.Category == domain.Fuel && domain.SameExpenseFields(original, e) {
-			return original, nil
-		}
-		if err = s.checkFuelCompletion(ctx, tx, *completion, e); err != nil {
-			return domain.Expense{}, err
-		}
-	}
-	if original.Category == domain.Service && e.Category != domain.Service {
-		var linked bool
-		err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+	return expenses.EditExpense(ctx, expenseTx{s, tx}, e, completion, apply)
+}
+
+type expenseTx struct {
+	*carCore
+	tx *sql.Tx
+}
+
+func (s expenseTx) ValidateReferences(ctx context.Context, e *domain.Expense) error {
+	return s.validateExpenseRefs(ctx, s.tx, e)
+}
+
+func (s expenseTx) CheckFuelCompletion(ctx context.Context, check domain.FuelCompletionCheck, e domain.Expense) error {
+	return s.checkFuelCompletion(ctx, s.tx, check, e)
+}
+
+func (s expenseTx) LinkedPayment(ctx context.Context, id int64) (bool, error) {
+	var linked bool
+	err := s.tx.QueryRowContext(ctx, `SELECT EXISTS (
 			SELECT 1 FROM work_orders WHERE car_id = ?1 AND expense_id = ?2
 			UNION ALL SELECT 1 FROM service_payment_links WHERE car_id = ?1 AND expense_id = ?2
 		)`, s.scope.CarID, id).Scan(&linked)
-		if err != nil {
-			return domain.Expense{}, err
-		}
-		if linked {
-			return domain.Expense{}, &domain.ValidationError{Field: "category", Message: "Этот платёж уже привязан к работам. Сохраните категорию «ТО и ремонт»."}
-		}
-	}
+	return linked, err
+}
+
+func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (domain.Expense, error) {
+	tx, id := s.tx, original.ID
 	lineItems, err := encodeExpenseLineItems(e.LineItems)
 	if err != nil {
 		return domain.Expense{}, err

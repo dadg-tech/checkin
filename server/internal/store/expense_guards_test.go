@@ -36,6 +36,44 @@ func TestExpenseLinkCarBoundaryAndHardDelete(t *testing.T) {
 	}
 }
 
+func TestEditRefundCountsOnlyOtherRefunds(t *testing.T) {
+	t.Parallel()
+	car := provisionTestCar(t, openStoreForCarTest(t), 504)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	e := domain.Expense{Category: domain.Wash, Amount: 1000, Date: "2024-04-10", Source: domain.Manual}
+	create := func() int64 {
+		t.Helper()
+		saved, _, err := car.CreateExpenseWithTemplate(ctx, e, "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved.ID
+	}
+	original := create()
+	e.RefundOfExpenseID, e.RefundReason, e.Amount = &original, "Возврат", 300
+	first := create()
+	create()
+	edit := func(id int64, amount domain.Kopecks) error {
+		_, err := car.UpdateExpenseChecked(ctx, id, nil, func(item *domain.Expense) error {
+			item.Amount = amount
+			return nil
+		})
+		return err
+	}
+	if err := edit(first, 700); err != nil {
+		t.Fatal(err)
+	}
+	for id, amount := range map[int64]domain.Kopecks{first: 701, original: 999} {
+		var validation *domain.ValidationError
+		if err := edit(id, amount); !errors.As(err, &validation) || validation.Field != "amountKopecks" {
+			t.Fatalf("edit %d: %v", id, err)
+		}
+		if got, err := car.ExpenseByID(ctx, id); err != nil || got.Amount == amount {
+			t.Fatalf("rejected edit %d: %+v, %v", id, got, err)
+		}
+	}
+}
+
 func TestRefundCannotOverflowRemainingBalance(t *testing.T) {
 	t.Parallel()
 	car := provisionTestCar(t, openStoreForCarTest(t), 503)

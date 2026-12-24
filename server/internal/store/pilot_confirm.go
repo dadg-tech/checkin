@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strings"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/pilot"
 )
@@ -94,7 +95,7 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 		if err = domain.ValidateCreateServiceLog(input); err != nil {
 			return err
 		}
-		result, err := s.insertServiceLog(ctx, tx, newServiceLog(input.Kind, r.Title, work), nil, domain.Wash, "", "pilot")
+		result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "pilot"}, maintenance.NewServiceLog(input.Kind, r.Title, work), nil, domain.Wash)
 		if err != nil {
 			return err
 		}

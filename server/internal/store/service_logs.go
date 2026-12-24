@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -32,11 +32,7 @@ func logSelectCols(pg bool) string {
 	(SELECT COUNT(*) FROM attachments a WHERE a.car_id = sl.car_id AND a.service_log_id = sl.id AND a.deleted_at IS NULL), sl.created_at, sl.updated_at,` + logSuppliesSQL(pg) + logAuthorColumn
 }
 
-type ServiceLogResult struct {
-	Log     domain.ServiceLog `json:"log"`
-	Expense *domain.Expense   `json:"expense"`
-	Car     domain.Car        `json:"car"`
-}
+type ServiceLogResult = maintenance.ServiceLogResult
 
 func scanServiceLogWithCount(row scanner, extra ...any) (domain.ServiceLog, error) {
 	var log domain.ServiceLog
@@ -84,23 +80,9 @@ func (s *MaintenanceRepo) CreateServiceLog(ctx context.Context, input domain.Cre
 	if replay || err != nil {
 		return result, false, err
 	}
-	input.Title = strings.TrimSpace(input.Title)
-	if err = domain.ValidateCreateServiceLog(input); err != nil {
-		return result, false, err
-	}
-	if err = s.checkMaintenanceLink(ctx, tx, input.MaintenanceItemID); err != nil {
-		return result, false, err
-	}
-	log := newServiceLog(input.Kind, input.Title, input.WorkInput)
-	log.MaintenanceItemID = input.MaintenanceItemID
-	result, err = s.insertWork(ctx, tx, log, input.Supplies, expenseCategory(input.ExpenseCategory, domain.Service), key, scope)
+	result, err = maintenance.CreateServiceLog(ctx, workTx{s.carCore, tx, key, scope}, input)
 	if err != nil {
 		return result, false, err
-	}
-	if input.Zones != nil && input.Kind != domain.LogDocument {
-		if err = s.setServiceZones(ctx, tx, "log", result.Log.ID, input.Zones); err != nil {
-			return result, false, err
-		}
 	}
 	err = commitServiceLog(ctx, tx, s.scope.CarID, key, result, result)
 	return result, err == nil, err
@@ -180,32 +162,6 @@ func checkDeleted(result sql.Result, err error) error {
 	return err
 }
 
-func expenseCategory(category *domain.Category, fallback domain.Category) domain.Category {
-	if category == nil {
-		return fallback
-	}
-	return *category
-}
-
-func expenseComment(title, comment string) string {
-	comment = strings.TrimSpace(comment)
-	if comment == "" {
-		return title
-	}
-	combined := title + " · " + comment
-	if runes := []rune(combined); len(runes) > 500 {
-		return string(runes[:500])
-	}
-	return combined
-}
-
-func newServiceLog(kind domain.ServiceLogKind, title string, input domain.WorkInput) domain.ServiceLog {
-	return domain.ServiceLog{
-		Kind: kind, Title: title, DoneDate: input.DoneDate, OdometerKm: input.OdometerKm,
-		Amount: input.Amount, ExpenseID: input.ExpenseID, Comment: input.Comment,
-	}
-}
-
 func (s *carCore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domain.Expense, error) {
 	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil {
 		return domain.Expense{}, err
@@ -214,23 +170,34 @@ func (s *carCore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domain
 		FROM expenses e WHERE e.car_id = ?1 AND e.id = ?2 AND `+availableServicePaymentSQL(s.isPG()), s.scope.CarID, id))
 }
 
-// A single job uses the whole payment for its maintenance forecast. An itemized
-// work order supplies its own line amounts directly to insertServiceLog.
-func (s *carCore) insertWork(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category, key, scope string) (ServiceLogResult, error) {
-	if log.ExpenseID != nil {
-		if log.Kind == domain.LogDocument {
-			return ServiceLogResult{}, &domain.ValidationError{Field: "expenseId", Message: "Платёж за обслуживание можно связать с ремонтом или ТО."}
-		}
-		expense, err := s.workExpense(ctx, tx, *log.ExpenseID)
-		if err != nil {
-			return ServiceLogResult{}, err
-		}
-		if err := s.protectTelegramVisit(ctx, tx, expense.ID); err != nil {
-			return ServiceLogResult{}, err
-		}
-		log.Amount = &expense.Amount
+// workTx binds service writes to the caller's transaction and replay scope.
+type workTx struct {
+	*carCore
+	tx            *sql.Tx
+	key, scopeKey string
+}
+
+func (s workTx) CheckMaintenanceLink(ctx context.Context, id *int64) error {
+	return s.checkMaintenanceLink(ctx, s.tx, id)
+}
+
+func (s workTx) SetLogZones(ctx context.Context, id int64, zones []domain.ServiceZone) error {
+	return s.setServiceZones(ctx, s.tx, "log", id, zones)
+}
+
+func (s workTx) ClaimPayment(ctx context.Context, id int64) (domain.Kopecks, error) {
+	expense, err := s.workExpense(ctx, s.tx, id)
+	if err != nil {
+		return 0, err
 	}
-	return s.insertServiceLog(ctx, tx, log, uses, category, key, scope)
+	if err := s.protectTelegramVisit(ctx, s.tx, expense.ID); err != nil {
+		return 0, err
+	}
+	return expense.Amount, nil
+}
+
+func (s workTx) CreatePayment(ctx context.Context, expense domain.Expense) (domain.Expense, error) {
+	return s.createCarExpense(ctx, s.tx, expense, nil)
 }
 
 func linkServicePayment(ctx context.Context, tx *sql.Tx, carID domain.CarID, logID, expenseID int64) error {
@@ -239,22 +206,13 @@ func linkServicePayment(ctx context.Context, tx *sql.Tx, carID domain.CarID, log
 	return err
 }
 
-func (s *carCore) insertServiceLog(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category, key, scope string) (ServiceLogResult, error) {
-	carID := s.scope.CarID
-	result := ServiceLogResult{}
+func (s workTx) SaveLog(ctx context.Context, log domain.ServiceLog, uses []domain.SupplyUse, payment *domain.Expense) (ServiceLogResult, error) {
+	tx, carID := s.tx, s.scope.CarID
+	result := ServiceLogResult{Expense: payment}
 	var createdExpenseID *int64
-	if log.ExpenseID == nil && log.Amount != nil {
-		expense, err := s.createCarExpense(ctx, tx, domain.Expense{
-			Date: log.DoneDate, Category: category, Amount: *log.Amount, OdometerKm: log.OdometerKm,
-			Comment: expenseComment(log.Title, log.Comment), Source: domain.Manual, IsFullTank: true,
-		}, nil)
-		if err != nil {
-			return result, err
-		}
-		createdExpenseID = &expense.ID
-		result.Expense = &expense
+	if payment != nil {
+		createdExpenseID = &payment.ID
 	}
-
 	log.CreatedAt = domain.Timestamp()
 	log.UpdatedAt = log.CreatedAt
 	err := tx.QueryRowContext(ctx, `
@@ -262,7 +220,7 @@ func (s *carCore) insertServiceLog(ctx context.Context, tx *sql.Tx, log domain.S
 		    maintenance_item_id, issue_id, expense_id, idempotency_key, idempotency_scope, created_by_user_id, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?) RETURNING id`,
 		carID, log.Kind, log.Title, log.DoneDate, log.OdometerKm, log.Amount, log.Comment, log.MaintenanceItemID,
-		log.IssueID, createdExpenseID, key, paymentScope(scope, log.ExpenseID), actorArg(ctx), log.CreatedAt, log.UpdatedAt).Scan(&log.ID)
+		log.IssueID, createdExpenseID, s.key, paymentScope(s.scopeKey, log.ExpenseID), actorArg(ctx), log.CreatedAt, log.UpdatedAt).Scan(&log.ID)
 	if err != nil {
 		return result, err
 	}
