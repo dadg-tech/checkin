@@ -570,7 +570,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	if !mode.http {
 		if sharedHealth {
 			workers.Go(func() {
-				processhealth.Publish(ctx, db.OpsRepo, command, func() processhealth.Snapshot {
+				processhealth.Publish(ctx, db.OpsRepo, command, env("CHECKIN_BUILD_VERSION", "dev"), func() processhealth.Snapshot {
 					return processhealth.Snapshot{
 						Poller: poller.Snapshot(), Reminders: reminderService.RuntimeHealth(), Workers: watchdog.Snapshot(),
 					}

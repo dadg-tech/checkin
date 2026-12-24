@@ -57,6 +57,11 @@ continues to check the API. Tribute requires fresh polling and a successful
 channel check. Manual reminder checks remain synchronous in API and share the
 database lease and delivery outbox with scheduled checks.
 
+Set `CHECKIN_BUILD_VERSION` to the deployed revision when reusing an image tag.
+Compose defaults to the image reference. Direct launches default to `dev`.
+Compare `workers[].version` in the protected deep health report across roles.
+Each restart generates a new `instanceId`. The ID stays stable across reports.
+
 To roll back the process layout, run `split down` and restart the same image
 with the default `serve` command using the original volume:
 

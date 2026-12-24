@@ -8,7 +8,8 @@ import (
 )
 
 func discardCredentials(ctx context.Context, db credentialStore) error {
-	for _, table := range []string{"sessions", "mcp_oauth_codes", "mcp_used_refresh", "mcp_tokens", "automation_tokens", "car_inbound_emails", "inbound_email_drafts", "mcp_cover_uploads", "dossier_shares", "calendar_feeds", "history_transfers", "sto_shares"} {
+	// A restored instance must wait for its own bot and worker to report.
+	for _, table := range []string{"process_health", "sessions", "mcp_oauth_codes", "mcp_used_refresh", "mcp_tokens", "automation_tokens", "car_inbound_emails", "inbound_email_drafts", "mcp_cover_uploads", "dossier_shares", "calendar_feeds", "history_transfers", "sto_shares"} {
 		exists, err := tableExists(ctx, db, table)
 		if err != nil {
 			return err
