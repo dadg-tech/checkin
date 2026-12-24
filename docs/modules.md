@@ -17,23 +17,13 @@
 - Внутри `server/internal` пакет `domain` не импортирует другие модули. В нём живут правила без доступа к БД.
 - `store` использует `domain` и вспомогательные пакеты. Транзакции и проверки, которым нужны другие записи, остаются в `store`.
 - Адаптеры `httpapi`, `garagemcp`, `botchat` и `partnerbot` могут использовать `domain` и `store`. Обратные импорты и прямые зависимости между адаптерами запрещены. Исключение — `httpapi` подключает endpoint `garagemcp`.
-- [TestBackendImportBoundaries](../server/internal/domain/boundaries_test.go) проверяет прямые импорты рабочих Go-файлов, включая подпакеты. Запуск из `server` — `go test ./internal/domain -run '^TestBackendImportBoundaries$'`.
+- [TestBackendImportBoundaries](../server/internal/domain/boundaries_test.go) и [architecture_guardrails_test.go](../server/internal/domain/architecture_guardrails_test.go) проверяют границы импортов и инварианты композиции (без прямых `*store.Store`/`*store.CarStore` в модулях `httpapi`, без новых бизнес-методов на `Store`/`CarStore` и без анонимного встраивания `Store`/`CarStore`). Запуск из `server` — `go test ./internal/domain`.
 
-## Устройство адаптера httpapi
+## Композиция store и портов
 
-- `API` — корень композиции: он только встраивает модульные обработчики и middleware, не хранит общие зависимости и не реализует хендлеры сам. Модули: `authAPI`, `garageAPI`, `financeAPI`, `maintenanceAPI`, `aiAPI`, `sharingAPI`, `integrationsAPI`, `opsAPI`. Описание каждого модуля — в его `*_module.go`, хендлеры остаются в профильных файлах.
-- Общие механизмы вынесены в небольшие компоненты: `accessGate` (допуск к записи и выбор машины), `aiAccess` (проверки клуба и слотов OCR/голоса), `media` + `fileInput` (файлы, фото, превью и multipart) и `carPresenter` (представление машины в ответах).
-- Модули не принимают `*store.Store` или `*store.CarStore` целиком. Каждый объявляет узкий порт нужных методов (`*Store` в `module_stores.go`); операции по выбранной машине получают свой порт из `carRequestScope` (`garage`, `finance`, `maintenance`, `aiCar`, `sharing`, `integrations`, `vehicle`). Маршрутизация и сборка портов из реального store остаются в `httpapi.New` и `accessGate`.
-- MCP OAuth использует собственный узкий `mcpOAuthStore`; отзыв согласия BMW Club передаёт в обработчик порт `clubWithdrawalRepo`.
-
-## Репозитории store и порты адаптеров
-
-- `Store` и `CarStore` больше не хранят методы напрямую: это композиция доменных репозиториев и общего ядра (`store_core_repos.go`, `store_car_repos.go`). Состояние и приватные помощники лежат в `storeCore` и `carCore`.
-- Доменные репозитории аккаунта: `AccountRepo`, `GarageRepo`, `SharingRepo`, `CalendarRepo`, `AIRepo`, `OpsRepo`, `IntegrationRepo`, `ReminderJobRepo`. Репозитории машины: `CarRepo`, `ExpenseRepo`, `AttachmentRepo`, `MaintenanceRepo`, `ReminderRepo`, `ParkingRepo`, `SymptomRepo`, `ClubRepo`, `AutomationRepo`, `TelegramRepo`, `DossierRepo`, `MCPRepo`.
-- Существующие вызовы `store.Method(...)` и `car.Method(...)` продолжают работать через встраивание репозиториев. У `Store` остались только явные nil-safe перенаправления (`Dialect`, `IsPostgres`, `Target`, `Database`, `SetOwnerTelegramID`, `SetCovers`, `HealthCheck`), у `CarStore` прямых методов нет.
-- `botchat` и `garagemcp` объявляют собственные узкие порты в `store_ports.go`: `botchatStore`/`botchatCar` и `garageStore`/`garageCarStore`; MCP-чтение в `garagemcp` принимает read-only `garageCarReadStore`. Конструкторы `New`, `NewWithFiles` и `NewHTTPHandler` принимают `*store.Store` только для сборки портов.
-- [architecture_guardrails_test.go](../server/internal/domain/architecture_guardrails_test.go) проверяет через AST, что модули `httpapi` не хранят `*store.Store`/`*store.CarStore`, у `Store`/`CarStore` нет новых бизнес-методов сверх списка nil-safe перенаправлений, а другие структуры `store` не встраивают их анонимно.
-- Остальные сервисы используют собственные порты: `access.StorePort`, `auth.GaragePort`, `ops.ErrorStore`, `reminders.StorePort`/`CarPort`, `backup` (`backupSource`, `referenceStore`, `credentialStore`/`databaseTableStore`). `partnerbot.Repository` уже был узким; `reminders.New` принимает `*store.Store` только для сборки `forCar`.
+- `store.Store` и `store.CarStore` — корни композиции доменных репозиториев (`store_core_repos.go`, `store_car_repos.go`); новые методы данных добавляются в профильные репозитории, а не напрямую на `Store`/`CarStore`.
+- `httpapi.API` — корень композиции модульных обработчиков (`*_module.go`); модули, адаптеры (`garagemcp`, `botchat`) и сервисы работают через узкие порты, а сборка портов из `*store.Store` остаётся на границе конструкторов.
+- Read-only обработчики `garagemcp` принимают read-only порт (`garageCarReadStore`) с явным allowlist в тестах.
 
 ## Граница записи расхода
 
