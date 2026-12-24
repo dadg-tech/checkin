@@ -6,8 +6,8 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) warranties(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).repo.Warranties(r.Context(), domain.Today())
+func (a *maintenanceAPI) warranties(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).maintenance.Warranties(r.Context(), domain.Today())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -15,20 +15,20 @@ func (a *API) warranties(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[domain.Warranty]{items})
 }
 
-func (a *API) saveWarranty(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) saveWarranty(w http.ResponseWriter, r *http.Request) {
 	var input domain.WarrantyInput
 	if !decodeJSON(w, r, &input, "startKm", "distanceKm") {
 		return
 	}
-	if err := carRequest(r).repo.SaveWarranty(r.Context(), r.PathValue("id"), input, domain.MaxClientToday()); err != nil {
+	if err := carRequest(r).maintenance.SaveWarranty(r.Context(), r.PathValue("id"), input, domain.MaxClientToday()); err != nil {
 		handleError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) deleteWarranty(w http.ResponseWriter, r *http.Request) {
-	if err := carRequest(r).repo.DeleteWarranty(r.Context(), r.PathValue("id")); err != nil {
+func (a *maintenanceAPI) deleteWarranty(w http.ResponseWriter, r *http.Request) {
+	if err := carRequest(r).maintenance.DeleteWarranty(r.Context(), r.PathValue("id")); err != nil {
 		handleError(w, r, err)
 		return
 	}

@@ -16,7 +16,7 @@ type receiptAIResponse struct {
 	AIMetricID int64  `json:"aiMetricId"`
 }
 
-func (a *API) recognizeReceiptAI(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) recognizeReceiptAI(w http.ResponseWriter, r *http.Request) {
 	if !requireRUBSource(w, r) {
 		return
 	}

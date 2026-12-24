@@ -7,14 +7,13 @@ import (
 	"unicode/utf8"
 
 	"checkin/server/internal/ai"
-	"checkin/server/internal/domain"
 )
 
-func (a *API) registerAssistant(registerCar func(string, ...route)) {
+func (a *aiAPI) registerAssistant(registerCar func(string, ...route)) {
 	registerCar("/assistant", route{"GET", a.assistantStatus}, route{"POST", a.askAssistant})
 }
 
-func (a *API) assistantStatus(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) assistantStatus(w http.ResponseWriter, r *http.Request) {
 	var status struct {
 		VisionAvailable        bool   `json:"visionAvailable,omitempty"`
 		Available              bool   `json:"available"`
@@ -43,7 +42,7 @@ func (a *API) assistantStatus(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, status)
 }
 
-func (a *API) askAssistant(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) askAssistant(w http.ResponseWriter, r *http.Request) {
 	if !a.requireAIClub(w, r) {
 		return
 	}
@@ -82,45 +81,6 @@ func (a *API) askAssistant(w http.ResponseWriter, r *http.Request) {
 func aiScope(r *http.Request) ai.Scope {
 	scope := carRequest(r)
 	return ai.Scope{UserID: scope.ActorID, CarID: scope.CarID}
-}
-
-func (a *API) aiClub(r *http.Request) (bool, error) {
-	user, err := a.store.User(r.Context(), carRequest(r).ActorID)
-	if err != nil {
-		return false, err
-	}
-	if user.Access.Tier == domain.TierClub {
-		return true, nil
-	}
-	if a.auth.DevEnabled() && user.Access.AllowsWrite() {
-		return a.store.HasDevGuestGrant(r.Context(), user.ID)
-	}
-	return false, nil
-}
-
-func (a *API) aiAvailable(r *http.Request, ownerOnly bool) bool {
-	scope := carRequest(r)
-	if !scope.WritesAllowed || (ownerOnly && scope.ActorID != scope.UserID) {
-		return false
-	}
-	allowed, err := a.aiClub(r)
-	return err == nil && allowed
-}
-
-func (a *API) requireAIClub(w http.ResponseWriter, r *http.Request) bool {
-	if !carRequest(r).WritesAllowed {
-		handleError(w, r, domain.ErrAccessReadOnly)
-		return false
-	}
-	allowed, err := a.aiClub(r)
-	if err != nil {
-		handleError(w, r, err)
-		return false
-	}
-	if !allowed {
-		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна участникам клуба.", "")
-	}
-	return allowed
 }
 
 func sendAIQuotaError(w http.ResponseWriter, err error) bool {

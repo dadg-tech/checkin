@@ -6,13 +6,13 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) trips(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) trips(w http.ResponseWriter, r *http.Request) {
 	active := r.URL.Query().Get("active")
 	if active != "" && active != "1" {
 		sendError(w, http.StatusBadRequest, "validation_error", "Для текущей поездки укажите active=1.", "active")
 		return
 	}
-	items, err := carRequest(r).repo.Trips(r.Context(), active == "1")
+	items, err := carRequest(r).garage.Trips(r.Context(), active == "1")
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -20,12 +20,12 @@ func (a *API) trips(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[store.Trip]{items})
 }
 
-func (a *API) tripExpenses(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) tripExpenses(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	items, err := carRequest(r).repo.TripExpenses(r.Context(), id)
+	items, err := carRequest(r).garage.TripExpenses(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -33,13 +33,13 @@ func (a *API) tripExpenses(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, expenseListJSON(items))
 }
 
-func (a *API) startTrip(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) startTrip(w http.ResponseWriter, r *http.Request) {
 	key, ok := requiredIdempotencyKey(w, r)
 	var input store.StartTripInput
 	if !ok || !decodeJSON(w, r, &input) {
 		return
 	}
-	trip, created, err := carRequest(r).repo.StartTrip(r.Context(), input, key)
+	trip, created, err := carRequest(r).garage.StartTrip(r.Context(), input, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -47,7 +47,7 @@ func (a *API) startTrip(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, creationStatus(created), trip)
 }
 
-func (a *API) finishTrip(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) finishTrip(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	var input struct {
 		OdometerKm       int64 `json:"odometerKm"`
@@ -56,7 +56,7 @@ func (a *API) finishTrip(w http.ResponseWriter, r *http.Request) {
 	if !ok || !decodeJSON(w, r, &input) {
 		return
 	}
-	trip, err := carRequest(r).repo.FinishTrip(r.Context(), id, input.OdometerKm, input.UTCOffsetMinutes)
+	trip, err := carRequest(r).garage.FinishTrip(r.Context(), id, input.OdometerKm, input.UTCOffsetMinutes)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -64,7 +64,7 @@ func (a *API) finishTrip(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, trip)
 }
 
-func (a *API) tripSplit(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) tripSplit(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -76,7 +76,7 @@ func (a *API) tripSplit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	report, err := carRequest(r).repo.TripSplit(r.Context(), id, input)
+	report, err := carRequest(r).garage.TripSplit(r.Context(), id, input)
 	if err != nil {
 		handleError(w, r, err)
 		return

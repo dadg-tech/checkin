@@ -10,23 +10,29 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) registerClub(mux *http.ServeMux) {
+// clubWithdrawalRepo is the narrow port used to withdraw BMW club consent.
+type clubWithdrawalRepo interface {
+	LeaveBMWClub(ctx context.Context) error
+	WithdrawClubIssueMileage(ctx context.Context) error
+}
+
+func (a *integrationsAPI) registerClub(mux *http.ServeMux) {
 	register(mux, prefix+"/cars/{carId}/bmw-club",
 		route{"GET", moduleRoute(a.features.BMW && a.features.Club, a.withCarScope(a.clubReport))},
 		route{"PUT", moduleRoute(a.features.BMW && a.features.Club, a.withCarScope(a.joinClub))},
-		route{"DELETE", a.clubWithdrawal((*store.CarStore).LeaveBMWClub)})
+		route{"DELETE", a.clubWithdrawal(clubWithdrawalRepo.LeaveBMWClub)})
 	register(mux, prefix+"/cars/{carId}/bmw-club/issue-mileage",
 		route{"PUT", moduleRoute(a.features.BMW && a.features.Club, a.withCarScope(a.shareIssueMileage))},
-		route{"DELETE", a.clubWithdrawal((*store.CarStore).WithdrawClubIssueMileage)})
+		route{"DELETE", a.clubWithdrawal(clubWithdrawalRepo.WithdrawClubIssueMileage)})
 }
 
-func (a *API) clubReport(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) clubReport(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if scope.ActorID != scope.UserID {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
-	report, err := scope.repo.BMWClub(r.Context(), time.Now())
+	report, err := scope.integrations.BMWClub(r.Context(), time.Now())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -34,7 +40,7 @@ func (a *API) clubReport(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, report)
 }
 
-func (a *API) joinClub(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) joinClub(w http.ResponseWriter, r *http.Request) {
 	if !requireRUBSource(w, r) {
 		return
 	}
@@ -42,19 +48,19 @@ func (a *API) joinClub(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if err := carRequest(r).repo.JoinBMWClub(r.Context(), input); err != nil {
+	if err := carRequest(r).integrations.JoinBMWClub(r.Context(), input); err != nil {
 		handleError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) shareIssueMileage(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) shareIssueMileage(w http.ResponseWriter, r *http.Request) {
 	var input store.BMWClubMileageConsent
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if err := carRequest(r).repo.ShareClubIssueMileage(r.Context(), input); err != nil {
+	if err := carRequest(r).integrations.ShareClubIssueMileage(r.Context(), input); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -63,7 +69,7 @@ func (a *API) shareIssueMileage(w http.ResponseWriter, r *http.Request) {
 
 // CarScope checks ownership, including for archived cars. Withdrawing
 // consent cannot require a paid subscription or allow a family editor.
-func (a *API) clubWithdrawal(withdraw func(*store.CarStore, context.Context) error) http.HandlerFunc {
+func (a *integrationsAPI) clubWithdrawal(withdraw func(clubWithdrawalRepo, context.Context) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseInt(r.PathValue("carId"), 10, 64)
 		if err != nil || id <= 0 {
@@ -76,7 +82,7 @@ func (a *API) clubWithdrawal(withdraw func(*store.CarStore, context.Context) err
 			handleError(w, r, err)
 			return
 		}
-		if err = withdraw(a.store.ForCar(scope), ctx); err != nil {
+		if err = withdraw(a.forCar(scope), ctx); err != nil {
 			handleError(w, r, err)
 			return
 		}

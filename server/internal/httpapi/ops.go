@@ -64,7 +64,7 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter {
 	return r.ResponseWriter
 }
 
-func (a *API) withObservability(next http.Handler) http.Handler {
+func (a *opsAPI) withObservability(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		reqID := ops.GenerateRequestID()
@@ -109,7 +109,7 @@ func (a *API) withObservability(next http.Handler) http.Handler {
 	})
 }
 
-func (a *API) logAccess(r *http.Request, reqID string, status int, bytes int64, duration time.Duration) {
+func (a *opsAPI) logAccess(r *http.Request, reqID string, status int, bytes int64, duration time.Duration) {
 	level := slog.LevelInfo
 	switch {
 	case status >= 500:
@@ -151,7 +151,7 @@ func clientIP(r *http.Request) string {
 	return addr.WithZone("").String()
 }
 
-func (a *API) protectOps(next http.Handler) http.Handler {
+func (a *opsAPI) protectOps(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("Origin")) != 0 {
 			sendError(w, http.StatusForbidden, "forbidden_origin", "Заголовок Origin не допускается для этого маршрута.", "")
@@ -221,7 +221,7 @@ type deepHealthResponse struct {
 	Goroutines      int                        `json:"goroutines"`
 }
 
-func (a *API) buildDeepHealth(ctx context.Context) (deepHealthResponse, bool) {
+func (a *opsAPI) buildDeepHealth(ctx context.Context) (deepHealthResponse, bool) {
 	now := time.Now().UTC()
 	dbCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -275,7 +275,7 @@ func (a *API) buildDeepHealth(ctx context.Context) (deepHealthResponse, bool) {
 
 	var golden *ops.GoldenSignalsSnapshot
 	if a.metrics != nil {
-		snap := a.metrics.Snapshot(a.store.DB)
+		snap := a.metrics.Snapshot(a.store.Database())
 		golden = &snap
 	}
 
@@ -297,7 +297,7 @@ func (a *API) buildDeepHealth(ctx context.Context) (deepHealthResponse, bool) {
 	}, healthy
 }
 
-func (a *API) deepHealth(w http.ResponseWriter, r *http.Request) {
+func (a *opsAPI) deepHealth(w http.ResponseWriter, r *http.Request) {
 	report, healthy := a.buildDeepHealth(r.Context())
 	code := http.StatusOK
 	if !healthy {
@@ -306,7 +306,7 @@ func (a *API) deepHealth(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, code, report)
 }
 
-func (a *API) metricsHandler(w http.ResponseWriter, r *http.Request) {
+func (a *opsAPI) metricsHandler(w http.ResponseWriter, r *http.Request) {
 	if a.metrics == nil {
 		sendError(w, http.StatusServiceUnavailable, "metrics_unavailable", "Метрики отключены.", "")
 		return
@@ -316,7 +316,7 @@ func (a *API) metricsHandler(w http.ResponseWriter, r *http.Request) {
 		sendJSON(w, http.StatusOK, struct {
 			ops.GoldenSignalsSnapshot
 			Operator operatorMetrics `json:"operator"`
-		}{a.metrics.Snapshot(a.store.DB), operator})
+		}{a.metrics.Snapshot(a.store.Database()), operator})
 		return
 	}
 	var workers []ops.WorkerStatus
@@ -325,7 +325,7 @@ func (a *API) metricsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	a.metrics.WritePrometheus(w, a.store.DB, workers)
+	a.metrics.WritePrometheus(w, a.store.Database(), workers)
 	operator.writePrometheus(w)
 }
 
@@ -374,7 +374,7 @@ func (l *requestWindowLimiter) allow(key string, now time.Time, limit int) bool 
 	return true
 }
 
-func (a *API) reportClientError(w http.ResponseWriter, r *http.Request) {
+func (a *opsAPI) reportClientError(w http.ResponseWriter, r *http.Request) {
 	if !a.clientErrLimit.allow(clientIP(r), time.Now(), clientErrorLimitPerMin) {
 		w.Header().Set("Retry-After", "60")
 		sendError(w, http.StatusTooManyRequests, "rate_limited", "Слишком много отчётов об ошибках.", "")
@@ -419,7 +419,7 @@ func (a *API) reportClientError(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a adminRoutes) opsOverview(w http.ResponseWriter, r *http.Request) {
-	report, _ := a.api.buildDeepHealth(r.Context())
+	report, _ := a.ops.buildDeepHealth(r.Context())
 	w.Header().Set("Cache-Control", "no-store")
 	sendJSON(w, http.StatusOK, struct {
 		deepHealthResponse

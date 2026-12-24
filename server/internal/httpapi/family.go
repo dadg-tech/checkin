@@ -10,7 +10,7 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) familyStatus(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) familyStatus(w http.ResponseWriter, r *http.Request) {
 	status, err := a.store.FamilyStatus(r.Context(), a.auth.UserID(r.Context()))
 	if err != nil {
 		handleError(w, r, err)
@@ -19,7 +19,7 @@ func (a *API) familyStatus(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, status)
 }
 
-func (a *API) createFamilyInvite(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) createFamilyInvite(w http.ResponseWriter, r *http.Request) {
 	if !a.familyLinksAvailable() {
 		handleError(w, r, store.ErrInvitesUnavailable)
 		return
@@ -42,7 +42,7 @@ func (a *API) createFamilyInvite(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusCreated, issued{a.linkInvite(invite), status.Remaining, status.Limit})
 }
 
-func (a *API) revokeFamilyInvite(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) revokeFamilyInvite(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -54,7 +54,7 @@ func (a *API) revokeFamilyInvite(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) removeFamilyMember(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) removeFamilyMember(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if scope.ActorID != scope.UserID {
 		handleError(w, r, store.ErrFamilyForbidden)
@@ -72,7 +72,7 @@ func (a *API) removeFamilyMember(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) redeemFamilyInvite(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) redeemFamilyInvite(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Code string `json:"code"`
 	}
@@ -120,11 +120,11 @@ func normalizeFamilyInviteCode(raw string) string {
 	return code
 }
 
-func (a *API) familyLinksAvailable() bool {
+func (a *authAPI) familyLinksAvailable() bool {
 	return a.invitations != nil && a.invitations.Available()
 }
 
-func (a *API) linkInvite(invite store.FamilyInvite) store.FamilyInvite {
+func (a *authAPI) linkInvite(invite store.FamilyInvite) store.FamilyInvite {
 	if a.invitations == nil {
 		return invite
 	}

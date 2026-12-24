@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -20,8 +21,20 @@ import (
 	"checkin/server/internal/store"
 )
 
+// mcpOAuthStore is the OAuth persistence port. It intentionally excludes
+// unrelated garage mutations.
+type mcpOAuthStore interface {
+	Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOption, error)
+	ExchangeMCPCode(ctx context.Context, code []byte, challenge, name string, next store.MCPCredentials, now time.Time) (store.MCPScopes, error)
+	RevokeMCPOAuth(ctx context.Context, client string, digest []byte) error
+	RotateMCPToken(ctx context.Context, previous []byte, next store.MCPCredentials, now time.Time) (store.MCPRotation, error)
+	SaveMCPCode(ctx context.Context, id domain.UserID, digest []byte, client, challenge string, scopes store.MCPScopes, cars []domain.CarID, now time.Time) error
+	User(ctx context.Context, userID domain.UserID) (domain.User, error)
+}
+
 type mcpOAuth struct {
-	*API
+	*authAPI
+	store         mcpOAuthStore
 	issuer        string
 	sitesRedirect string
 }

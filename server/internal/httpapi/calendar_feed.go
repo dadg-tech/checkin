@@ -82,7 +82,7 @@ func decodeCalendarFeedInput(w http.ResponseWriter, r *http.Request) (calendarFe
 	return input, true
 }
 
-func (a *API) calendarFeed(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) calendarFeed(w http.ResponseWriter, r *http.Request) {
 	state, err := a.store.CalendarFeed(r.Context(), a.auth.UserID(r.Context()))
 	if err != nil {
 		handleError(w, r, err)
@@ -91,7 +91,7 @@ func (a *API) calendarFeed(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, state)
 }
 
-func (a *API) createCalendarFeed(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) createCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	input, ok := decodeCalendarFeedInput(w, r)
 	if !ok {
 		return
@@ -107,7 +107,7 @@ func (a *API) createCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) updateCalendarFeed(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) updateCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	input, ok := decodeCalendarFeedInput(w, r)
 	if !ok {
 		return
@@ -120,7 +120,7 @@ func (a *API) updateCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, updated)
 }
 
-func (a *API) revokeCalendarFeed(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) revokeCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	if err := a.store.RevokeCalendarFeed(r.Context(), a.auth.UserID(r.Context())); err != nil {
 		handleError(w, r, err)
 		return
@@ -163,7 +163,7 @@ func etagMatches(headers []string, etag string) bool {
 	return false
 }
 
-func (a *API) publicCalendarFeed(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) publicCalendarFeed(w http.ResponseWriter, r *http.Request) {
 	if !a.calendarLimit.allow(clientIP(r), time.Now(), calendarFeedLimitPerMin) {
 		w.Header().Set("Retry-After", "60")
 		sendError(w, http.StatusTooManyRequests, "rate_limited", "Слишком много запросов. Попробуйте позже.", "")

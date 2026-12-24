@@ -6,8 +6,8 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) carPassport(w http.ResponseWriter, r *http.Request) {
-	passport, err := carRequest(r).repo.CarPassport(r.Context())
+func (a *garageAPI) carPassport(w http.ResponseWriter, r *http.Request) {
+	passport, err := carRequest(r).garage.CarPassport(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -15,7 +15,7 @@ func (a *API) carPassport(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, passport)
 }
 
-func (a *API) updateCarPassport(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) updateCarPassport(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		VIN            *string                  `json:"vin"`
 		Items          []domain.CarPassportItem `json:"items"`
@@ -72,11 +72,11 @@ func (a *API) updateCarPassport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := carRequest(r).repo.SaveCarPassportDocument(r.Context(), passport, patch, input.Ownership, input.Profile); err != nil {
+	if err := carRequest(r).garage.SaveCarPassportDocument(r.Context(), passport, patch, input.Ownership, input.Profile); err != nil {
 		handleError(w, r, err)
 		return
 	}
-	saved, err := carRequest(r).repo.CarPassport(r.Context())
+	saved, err := carRequest(r).garage.CarPassport(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -84,7 +84,7 @@ func (a *API) updateCarPassport(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, saved)
 }
 
-func (a *API) updateOwnership(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) updateOwnership(w http.ResponseWriter, r *http.Request) {
 	var input domain.CarOwnership
 	if !decodeJSON(w, r, &input, "purchasePriceKopecks", "initialOdometerKm") {
 		return
@@ -93,7 +93,7 @@ func (a *API) updateOwnership(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	if err := carRequest(r).repo.SaveOwnershipDetails(r.Context(), input); err != nil {
+	if err := carRequest(r).garage.SaveOwnershipDetails(r.Context(), input); err != nil {
 		handleError(w, r, err)
 		return
 	}

@@ -7,9 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 
@@ -36,30 +34,8 @@ type carResponse struct {
 	WritesAllowed    bool    `json:"writesAllowed"`
 }
 
-func (a *API) carJSON(ctx context.Context, car domain.Car) carResponse {
-	out := carResponse{Car: car, PilotEnabled: len(a.partners) > 0}
-	var photoURL string
-	if car.PhotoPath != nil && car.PhotoUpdatedAt != nil {
-		photoURL = carURL(domain.CarID(car.ID)) + "/photo?v=" + url.QueryEscape(*car.PhotoUpdatedAt)
-		out.StudioCover = isStudioPhoto(*car.PhotoPath)
-		out.PhotoURL = &photoURL
-		previewURL := photoURL + "&preview=1"
-		out.PhotoPreviewURL = &previewURL
-	}
-	out.BodyCode, out.CoverCatalogID, out.CoverSource, out.CoverURL, out.CoverShareURL = presentCover(car, photoURL, a.assetsBase)
-	if scope, ok := ctx.Value(carRequestKey{}).(carRequestScope); ok {
-		out.AccessRole = scope.Role
-		out.WritesAllowed = scope.WritesAllowed
-		if scope.Role == string(domain.RoleEditor) {
-			out.PilotEnabled = false
-			out.OwnerDisplayName = scope.OwnerName
-		}
-	}
-	return out
-}
-
-func (a *API) car(w http.ResponseWriter, r *http.Request) {
-	car, err := carRequest(r).repo.Car(r.Context())
+func (a *garageAPI) car(w http.ResponseWriter, r *http.Request) {
+	car, err := carRequest(r).garage.Car(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -67,7 +43,7 @@ func (a *API) car(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, a.carJSON(r.Context(), car))
 }
 
-func (a *API) updateCar(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) updateCar(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Name           *string               `json:"name"`
 		Spec           *string               `json:"spec"`
@@ -102,7 +78,7 @@ func (a *API) updateCar(w http.ResponseWriter, r *http.Request) {
 		}
 		lights = &sanitized
 	}
-	car, err := carRequest(r).repo.UpdateCarWithLights(r.Context(), explicit, lights, func(car *domain.Car) error {
+	car, err := carRequest(r).garage.UpdateCarWithLights(r.Context(), explicit, lights, func(car *domain.Car) error {
 		applyValue(&car.Name, input.Name)
 		applyValue(&car.Spec, input.Spec)
 		applyValue(&car.Plate, input.Plate)
@@ -119,8 +95,7 @@ func (a *API) updateCar(w http.ResponseWriter, r *http.Request) {
 
 const maxPhotoSize = 8 << 20
 
-func (a *API) uploadPhoto(w http.ResponseWriter, r *http.Request) {
-	// Limit the request as well as the file, leaving room for multipart headers.
+func (a *garageAPI) uploadPhoto(w http.ResponseWriter, r *http.Request) { // Limit the request as well as the file, leaving room for multipart headers.
 	r.Body = http.MaxBytesReader(w, r.Body, maxPhotoSize+(64<<10))
 	if err := r.ParseMultipartForm(maxPhotoSize); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -171,24 +146,19 @@ func (a *API) uploadPhoto(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	name := carUploadPath(carRequest(r).CarScope, "car-"+rand.Text())
-	if _, err = a.files.Put(name, reader, maxPhotoSize); err != nil {
+	scope := carRequest(r)
+	name := carUploadPath(scope.CarScope, "car-"+rand.Text())
+	if _, err = a.media.put(name, reader, maxPhotoSize); err != nil {
 		internalError(w, r, err)
 		return
 	}
 
-	a.photoMu.Lock()
-	car, previous, err := carRequest(r).repo.ReplacePhoto(r.Context(), &name, &contentType)
-	if err != nil {
-		a.removePhoto(carRequest(r).CarScope, &name)
-	} else {
-		a.removePhoto(carRequest(r).CarScope, previous)
-		if len(preview.data) <= maxCachedPreviewBytes {
-			// No reader can reserve the newly published path until photoMu is released.
-			a.previews.reserve(name).image = preview
-		}
-	}
-	a.photoMu.Unlock()
+	var car domain.Car
+	err = a.media.applyPhoto(scope.CarScope, &name, &preview, func() (*string, bool, error) {
+		updated, previous, err := scope.garage.ReplacePhoto(r.Context(), &name, &contentType)
+		car = updated
+		return previous, err == nil, err
+	})
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -200,22 +170,12 @@ func photoTooLarge(w http.ResponseWriter) {
 	sendError(w, http.StatusRequestEntityTooLarge, "photo_too_large", "Максимальный размер фотографии — 8 МБ.", "file")
 }
 
-func (a *API) photo(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) photo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	scope := carRequest(r)
 	download := r.URL.Query().Get("download") == "1"
-	a.photoMu.RLock()
-	storedPath, contentType, err := scope.repo.Photo(r.Context())
-	var file uploads.File
-	if err == nil && storedPath != nil {
-		file, err = a.openCarPhoto(scope.CarScope, *storedPath)
-	}
-	var preview *photoPreview
-	if file != nil && !download {
-		preview = a.previews.reserve(*storedPath)
-	}
-	a.photoMu.RUnlock()
-	if errors.Is(err, os.ErrInvalid) || errors.Is(err, os.ErrNotExist) || (err == nil && file == nil) {
+	snap, err := a.media.readCarPhoto(r.Context(), scope.CarScope, scope.garage, !download)
+	if errors.Is(err, os.ErrInvalid) || errors.Is(err, os.ErrNotExist) || (err == nil && snap.File == nil) {
 		sendError(w, http.StatusNotFound, "not_found", "Фотография автомобиля не добавлена.", "")
 		return
 	}
@@ -223,38 +183,27 @@ func (a *API) photo(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	defer file.Close()
+	defer snap.File.Close()
 	if download {
 		mediaType := ""
-		if contentType != nil {
-			mediaType = *contentType
+		if snap.ContentType != nil {
+			mediaType = *snap.ContentType
 		}
-		serveOriginal(w, r, file, *storedPath, "car"+uploads.ExtensionForContentType(mediaType), mediaType)
+		serveOriginal(w, r, snap.File, *snap.StoredPath, "car"+uploads.ExtensionForContentType(mediaType), mediaType)
 		return
 	}
-	image, err := preview.render(r.Context(), file)
-	serveImagePreview(w, r, *storedPath, image, err)
+	image, err := snap.Preview.render(r.Context(), snap.File)
+	serveImagePreview(w, r, *snap.StoredPath, image, err)
 }
 
-func (a *API) openCarPhoto(scope domain.CarScope, storedPath string) (uploads.File, error) {
-	dir, name := path.Split(storedPath)
-	switch {
-	case dir == carUploadPath(scope, "")+"/":
-		return a.files.Open(storedPath)
-	case dir == "" && (strings.HasPrefix(name, "car-") || name == "car.jpg"):
-		return a.files.Open(storedPath)
-	default:
-		return nil, os.ErrNotExist
-	}
-}
-
-func (a *API) deletePhoto(w http.ResponseWriter, r *http.Request) {
-	a.photoMu.Lock()
-	car, previous, err := carRequest(r).repo.ReplacePhoto(r.Context(), nil, nil)
-	if err == nil {
-		a.removePhoto(carRequest(r).CarScope, previous)
-	}
-	a.photoMu.Unlock()
+func (a *garageAPI) deletePhoto(w http.ResponseWriter, r *http.Request) {
+	scope := carRequest(r)
+	var car domain.Car
+	err := a.media.applyPhoto(scope.CarScope, nil, nil, func() (*string, bool, error) {
+		updated, previous, err := scope.garage.ReplacePhoto(r.Context(), nil, nil)
+		car = updated
+		return previous, err == nil, err
+	})
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -262,15 +211,8 @@ func (a *API) deletePhoto(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, a.carJSON(r.Context(), car))
 }
 
-func (a *API) removePhoto(scope domain.CarScope, name *string) {
-	if name != nil {
-		a.previews.forget(*name)
-		a.removeUploadFiles(scope, []string{*name})
-	}
-}
-
-func (a *API) readings(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).repo.Readings(r.Context())
+func (a *garageAPI) readings(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).garage.Readings(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -278,7 +220,7 @@ func (a *API) readings(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[domain.Reading]{items})
 }
 
-func (a *API) createReading(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) createReading(w http.ResponseWriter, r *http.Request) {
 	key, ok := requestIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -302,7 +244,7 @@ func (a *API) createReading(w http.ResponseWriter, r *http.Request) {
 		OdometerKm   int64   `json:"odometerKm"`
 		RecordedDate *string `json:"recordedDate"`
 	}{input.OdometerKm, input.RecordedDate})
-	repo := carRequest(r).repo
+	repo := carRequest(r).garage
 	reading, created, err := repo.CreateReadingIdempotent(r.Context(), input.OdometerKm, date, key, digest)
 	if err != nil {
 		handleError(w, r, err)

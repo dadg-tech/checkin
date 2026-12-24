@@ -47,8 +47,8 @@ func (p maintenancePatch) apply(item *domain.MaintenanceItem) {
 	p.ExpectedAmount.apply(&item.ExpectedAmountKopecks)
 }
 
-func (a *API) maintenance(w http.ResponseWriter, r *http.Request) {
-	repo := carRequest(r).repo
+func (a *maintenanceAPI) maintenance(w http.ResponseWriter, r *http.Request) {
+	repo := carRequest(r).maintenance
 	today := domain.Today()
 	car, items, err := repo.Maintenance(r.Context(), today)
 	if err != nil {
@@ -83,7 +83,7 @@ func (a *API) maintenance(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, out)
 }
 
-func (a *API) createMaintenance(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) createMaintenance(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		maintenancePatch
 		Zones []domain.ServiceZone `json:"zones"`
@@ -95,7 +95,7 @@ func (a *API) createMaintenance(w http.ResponseWriter, r *http.Request) {
 	applyValue(&kind, input.Kind)
 	item := domain.NewMaintenance(kind)
 	input.apply(&item)
-	item, err := carRequest(r).repo.CreateMaintenance(r.Context(), item, domain.Today(), input.Zones...)
+	item, err := carRequest(r).maintenance.CreateMaintenance(r.Context(), item, domain.Today(), input.Zones...)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -103,7 +103,7 @@ func (a *API) createMaintenance(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusCreated, item)
 }
 
-func (a *API) updateMaintenance(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) updateMaintenance(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -112,7 +112,7 @@ func (a *API) updateMaintenance(w http.ResponseWriter, r *http.Request) {
 	if !decodeMaintenance(w, r, &input) {
 		return
 	}
-	item, err := carRequest(r).repo.UpdateMaintenance(r.Context(), id, domain.Today(), input.apply)
+	item, err := carRequest(r).maintenance.UpdateMaintenance(r.Context(), id, domain.Today(), input.apply)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -120,19 +120,19 @@ func (a *API) updateMaintenance(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, item)
 }
 
-func (a *API) deleteMaintenance(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) deleteMaintenance(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	if err := carRequest(r).repo.DeleteMaintenance(r.Context(), id); err != nil {
+	if err := carRequest(r).maintenance.DeleteMaintenance(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) postponeMaintenance(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) postponeMaintenance(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -141,7 +141,7 @@ func (a *API) postponeMaintenance(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "dueDate", "dueOdometerKm") {
 		return
 	}
-	item, err := carRequest(r).repo.PostponeMaintenance(r.Context(), id, input, domain.Today())
+	item, err := carRequest(r).maintenance.PostponeMaintenance(r.Context(), id, input, domain.Today())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -155,7 +155,7 @@ type serviceLogResponse struct {
 	Car     carResponse       `json:"car"`
 }
 
-func (a *API) serviceLogJSON(ctx context.Context, result store.ServiceLogResult) serviceLogResponse {
+func (a *maintenanceAPI) serviceLogJSON(ctx context.Context, result store.ServiceLogResult) serviceLogResponse {
 	out := serviceLogResponse{Log: result.Log, Car: a.carJSON(ctx, result.Car)}
 	if result.Expense != nil {
 		expense := expenseJSON(*result.Expense)
@@ -164,7 +164,7 @@ func (a *API) serviceLogJSON(ctx context.Context, result store.ServiceLogResult)
 	return out
 }
 
-func (a *API) completeMaintenance(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) completeMaintenance(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -183,12 +183,12 @@ func (a *API) completeMaintenance(w http.ResponseWriter, r *http.Request) {
 	if staged != nil {
 		defer func() {
 			if !keepStaged {
-				a.removeUploadFiles(carRequest(r).CarScope, []string{staged.FilePath})
+				a.media.removeFiles(carRequest(r).CarScope, []string{staged.FilePath})
 			}
 		}()
 	}
 
-	result, created, err := carRequest(r).repo.CompleteMaintenance(r.Context(), id, input, key, today, staged)
+	result, created, err := carRequest(r).maintenance.CompleteMaintenance(r.Context(), id, input, key, today, staged)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -203,8 +203,8 @@ func (a *API) completeMaintenance(w http.ResponseWriter, r *http.Request) {
 	}{a.serviceLogJSON(r.Context(), result.ServiceLogResult), result.Item})
 }
 
-func (a *API) serviceLogs(w http.ResponseWriter, r *http.Request) {
-	logs, err := carRequest(r).repo.ServiceLogs(r.Context())
+func (a *maintenanceAPI) serviceLogs(w http.ResponseWriter, r *http.Request) {
+	logs, err := carRequest(r).maintenance.ServiceLogs(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -212,8 +212,8 @@ func (a *API) serviceLogs(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[domain.ServiceLog]{logs})
 }
 
-func (a *API) serviceBook(w http.ResponseWriter, r *http.Request) {
-	book, err := carRequest(r).repo.ServiceBook(r.Context())
+func (a *maintenanceAPI) serviceBook(w http.ResponseWriter, r *http.Request) {
+	book, err := carRequest(r).maintenance.ServiceBook(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -231,7 +231,7 @@ func (a *API) serviceBook(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, book)
 }
 
-func (a *API) createServiceLog(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) createServiceLog(w http.ResponseWriter, r *http.Request) {
 	key, ok := requestIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -240,7 +240,7 @@ func (a *API) createServiceLog(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "odometerKm", "amountKopecks", "maintenanceItemId") {
 		return
 	}
-	result, created, err := carRequest(r).repo.CreateServiceLog(r.Context(), input, key)
+	result, created, err := carRequest(r).maintenance.CreateServiceLog(r.Context(), input, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -248,17 +248,17 @@ func (a *API) createServiceLog(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, creationStatus(created), a.serviceLogJSON(r.Context(), result))
 }
 
-func (a *API) deleteServiceLog(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) deleteServiceLog(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	paths, err := carRequest(r).repo.DeleteServiceLogWithAttachments(r.Context(), id)
+	paths, err := carRequest(r).maintenance.DeleteServiceLogWithAttachments(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	a.removeUploadFiles(carRequest(r).CarScope, paths)
+	a.media.removeFiles(carRequest(r).CarScope, paths)
 	w.WriteHeader(http.StatusNoContent)
 }
 

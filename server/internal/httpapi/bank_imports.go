@@ -10,7 +10,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) bankHistory(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) bankHistory(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	from, to := q.Get("from"), q.Get("to")
 	if q.Has("from") || q.Has("to") {
@@ -28,7 +28,7 @@ func (a *API) bankHistory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	history, err := carRequest(r).repo.BankHistory(r.Context(), from, to)
+	history, err := carRequest(r).finance.BankHistory(r.Context(), from, to)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -36,7 +36,7 @@ func (a *API) bankHistory(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, history)
 }
 
-func (a *API) importBank(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) importBank(w http.ResponseWriter, r *http.Request) {
 	key, ok := requiredIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -58,7 +58,7 @@ func (a *API) importBank(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	result, err := carRequest(r).repo.ImportBankStatement(r.Context(), strings.TrimSpace(key), items, body.Reconciliation)
+	result, err := carRequest(r).finance.ImportBankStatement(r.Context(), strings.TrimSpace(key), items, body.Reconciliation)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -66,12 +66,12 @@ func (a *API) importBank(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, result)
 }
 
-func (a *API) undoBankImport(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) undoBankImport(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	if err := carRequest(r).repo.UndoBank(r.Context(), id); err != nil {
+	if err := carRequest(r).finance.UndoBank(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}

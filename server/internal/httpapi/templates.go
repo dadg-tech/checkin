@@ -54,8 +54,8 @@ func (p templatePatch) apply(t *domain.ExpenseTemplate) error {
 	return nil
 }
 
-func (a *API) templates(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).repo.Templates(r.Context())
+func (a *maintenanceAPI) templates(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).maintenance.Templates(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -67,14 +67,14 @@ func (a *API) templates(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[templateResponse]{response})
 }
 
-func (a *API) createTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) createTemplate(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get("Idempotency-Key")
 	if utf8.RuneCountInString(key) > 128 {
 		sendError(w, http.StatusBadRequest, "validation_error", "Ключ записи должен содержать до 128 символов.", "Idempotency-Key")
 		return
 	}
 	if key != "" {
-		t, err := carRequest(r).repo.TemplateByKey(r.Context(), key)
+		t, err := carRequest(r).maintenance.TemplateByKey(r.Context(), key)
 		switch {
 		case err == nil:
 			sendJSON(w, http.StatusOK, templateJSON(r, t))
@@ -93,7 +93,7 @@ func (a *API) createTemplate(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	created, inserted, err := carRequest(r).repo.CreateTemplateWithKey(r.Context(), t, key)
+	created, inserted, err := carRequest(r).maintenance.CreateTemplateWithKey(r.Context(), t, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -105,7 +105,7 @@ func (a *API) createTemplate(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, status, templateJSON(r, created))
 }
 
-func (a *API) updateTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) updateTemplate(w http.ResponseWriter, r *http.Request) {
 	id, ok := templateID(w, r)
 	if !ok {
 		return
@@ -114,7 +114,7 @@ func (a *API) updateTemplate(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "amountKopecks", "liters", "recurrenceDay", "recurrenceMonth") {
 		return
 	}
-	updated, err := carRequest(r).repo.UpdateTemplate(r.Context(), id, input.apply)
+	updated, err := carRequest(r).maintenance.UpdateTemplate(r.Context(), id, input.apply)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -122,12 +122,12 @@ func (a *API) updateTemplate(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, templateJSON(r, updated))
 }
 
-func (a *API) deleteTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) deleteTemplate(w http.ResponseWriter, r *http.Request) {
 	id, ok := templateID(w, r)
 	if !ok {
 		return
 	}
-	if err := carRequest(r).repo.DeleteTemplate(r.Context(), id); err != nil {
+	if err := carRequest(r).maintenance.DeleteTemplate(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -143,7 +143,7 @@ func templateID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-func (a *API) confirmRecurringTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) confirmRecurringTemplate(w http.ResponseWriter, r *http.Request) {
 	id, ok := templateID(w, r)
 	if !ok {
 		return
@@ -157,7 +157,7 @@ func (a *API) confirmRecurringTemplate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	expenseID, created, err := carRequest(r).repo.ConfirmRecurringTemplate(r.Context(), id, key, dueDate, "", time.Now())
+	expenseID, created, err := carRequest(r).maintenance.ConfirmRecurringTemplate(r.Context(), id, key, dueDate, "", time.Now())
 	if errors.Is(err, store.ErrIdempotencyConflict) {
 		sendError(w, http.StatusConflict, "idempotency_conflict", "Ключ уже использован для другой даты платежа.", "Idempotency-Key")
 		return
@@ -175,7 +175,7 @@ func (a *API) confirmRecurringTemplate(w http.ResponseWriter, r *http.Request) {
 	}{expenseID})
 }
 
-func (a *API) skipRecurringTemplate(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) skipRecurringTemplate(w http.ResponseWriter, r *http.Request) {
 	id, ok := templateID(w, r)
 	if !ok {
 		return
@@ -184,7 +184,7 @@ func (a *API) skipRecurringTemplate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	t, err := carRequest(r).repo.SkipRecurringTemplate(r.Context(), id, dueDate, "", time.Now())
+	t, err := carRequest(r).maintenance.SkipRecurringTemplate(r.Context(), id, dueDate, "", time.Now())
 	if err != nil {
 		handleError(w, r, err)
 		return
