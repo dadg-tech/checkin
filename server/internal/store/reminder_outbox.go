@@ -54,7 +54,7 @@ func (i ReminderIntent) key() string {
 
 // A new car lease fences off any previous sender. Its request may have reached
 // Telegram even when there was no opportunity to save the response.
-func (s *CarStore) RecoverReminderOutbox(ctx context.Context, lease string) error {
+func (s *ReminderRepo) RecoverReminderOutbox(ctx context.Context, lease string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_outbox SET state='uncertain', updated_at=?
 		WHERE car_id=? AND state='sending' AND EXISTS (
 		SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)`, time.Now().Unix(), s.scope.CarID, s.scope.CarID, lease)
@@ -62,7 +62,7 @@ func (s *CarStore) RecoverReminderOutbox(ctx context.Context, lease string) erro
 }
 
 // UncertainMileage also covers a prompt bundled with a maintenance message.
-func (s *CarStore) UncertainMileage(ctx context.Context, date string) (bool, error) {
+func (s *ReminderRepo) UncertainMileage(ctx context.Context, date string) (bool, error) {
 	var blocked bool
 	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM reminder_outbox
 		WHERE car_id=? AND mileage_for=? AND state='uncertain')`, s.scope.CarID, date).Scan(&blocked)
@@ -71,7 +71,7 @@ func (s *CarStore) UncertainMileage(ctx context.Context, date string) (bool, err
 
 // Only prune after a complete scan. An old pending event which wasn't
 // selected again is cancelled, deferred or no longer eligible.
-func (s *CarStore) PruneReminderOutbox(ctx context.Context, lease string) error {
+func (s *ReminderRepo) PruneReminderOutbox(ctx context.Context, lease string) error {
 	cutoff := time.Now().Add(-30 * 24 * time.Hour).Unix()
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM reminder_outbox WHERE car_id=?
 		AND EXISTS (SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)
@@ -106,7 +106,7 @@ func (a *ReminderAttempt) Key() string {
 
 // PrepareReminder commits a retryable decision first. The second commit is
 // the point after which a crash must be treated as an ambiguous delivery.
-func (s *CarStore) PrepareReminder(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, i ReminderIntent) (*ReminderAttempt, error) {
+func (s *ReminderRepo) PrepareReminder(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, i ReminderIntent) (*ReminderAttempt, error) {
 	attempts, err := s.PrepareReminderBatch(ctx, lease, car, chatID, now, []ReminderIntent{i})
 	if err != nil || len(attempts) == 0 {
 		return nil, err
@@ -116,7 +116,7 @@ func (s *CarStore) PrepareReminder(ctx context.Context, lease string, car domain
 
 // PrepareReminderBatch atomically claims all currently eligible intents in one
 // transaction per phase so a partial error never strands earlier rows in sending.
-func (s *CarStore) PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, intents []ReminderIntent) ([]*ReminderAttempt, error) {
+func (s *ReminderRepo) PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, intents []ReminderIntent) ([]*ReminderAttempt, error) {
 	if car.ID != int64(s.scope.CarID) || chatID == 0 {
 		return nil, ErrNotFound
 	}
@@ -134,7 +134,7 @@ func (s *CarStore) PrepareReminderBatch(ctx context.Context, lease string, car d
 	return s.transitionReminderBatch(ctx, car, now, lease, chatID, pending, true)
 }
 
-func (s *CarStore) transitionReminderBatch(ctx context.Context, car domain.Car, now time.Time, lease string, chatID int64, attempts []*ReminderAttempt, claim bool) ([]*ReminderAttempt, error) {
+func (s *carCore) transitionReminderBatch(ctx context.Context, car domain.Car, now time.Time, lease string, chatID int64, attempts []*ReminderAttempt, claim bool) ([]*ReminderAttempt, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func (s *CarStore) transitionReminderBatch(ctx context.Context, car domain.Car, 
 	return ready, nil
 }
 
-func (s *CarStore) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.Car, settings domain.NotificationSettings, now time.Time, today string, i ReminderIntent) (bool, error) {
+func (s *carCore) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.Car, settings domain.NotificationSettings, now time.Time, today string, i ReminderIntent) (bool, error) {
 	var valid bool
 	switch {
 	case i.Weather != nil:
@@ -292,13 +292,13 @@ func (s *CarStore) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.C
 
 // FinishReminder commits the Telegram outcome and all domain marks together.
 // An unsuccessful commit leaves sending fenced until recovery.
-func (s *CarStore) FinishReminder(ctx context.Context, a *ReminderAttempt, messageID int64, sentAt string, retry bool) error {
+func (s *ReminderRepo) FinishReminder(ctx context.Context, a *ReminderAttempt, messageID int64, sentAt string, retry bool) error {
 	return s.FinishReminderBatch(ctx, []*ReminderAttempt{a}, messageID, sentAt, retry)
 }
 
 // FinishReminderBatch commits the shared Telegram outcome for every attempt in
 // a digest inside one SQLite transaction.
-func (s *CarStore) FinishReminderBatch(ctx context.Context, attempts []*ReminderAttempt, messageID int64, sentAt string, retry bool) error {
+func (s *ReminderRepo) FinishReminderBatch(ctx context.Context, attempts []*ReminderAttempt, messageID int64, sentAt string, retry bool) error {
 	if len(attempts) == 0 {
 		return nil
 	}

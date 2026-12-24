@@ -11,11 +11,11 @@ import (
 
 var ErrStaleReminder = errors.New("maintenance item has changed")
 
-func (s *CarStore) CreateReminder(ctx context.Context, title, date, key string) (int64, bool, error) {
+func (s *ReminderRepo) CreateReminder(ctx context.Context, title, date, key string) (int64, bool, error) {
 	return s.CreateReminderOn(ctx, title, date, key, domain.Today())
 }
 
-func (s *CarStore) CreateReminderOn(ctx context.Context, title, date, key, today string) (int64, bool, error) {
+func (s *ReminderRepo) CreateReminderOn(ctx context.Context, title, date, key, today string) (int64, bool, error) {
 	if err := domain.ValidateIdempotencyKey(key); err != nil {
 		return 0, false, err
 	}
@@ -27,14 +27,14 @@ func (s *CarStore) CreateReminderOn(ctx context.Context, title, date, key, today
 	})
 }
 
-func (s *CarStore) CreateTelegramReminder(ctx context.Context, chatID int64, messageID int, title, date, today string) error {
+func (s *ReminderRepo) CreateTelegramReminder(ctx context.Context, chatID int64, messageID int, title, date, today string) error {
 	return s.telegramCarWrite(ctx, chatID, messageID, func(tx *sql.Tx) error {
 		_, err := s.insertReminder(ctx, tx, strings.TrimSpace(title), date, today)
 		return err
 	})
 }
 
-func (s *CarStore) insertReminder(ctx context.Context, tx *sql.Tx, title, date, today string) (int64, error) {
+func (s *carCore) insertReminder(ctx context.Context, tx *sql.Tx, title, date, today string) (int64, error) {
 	if err := validateReminderTitle(title); err != nil {
 		return 0, err
 	}
@@ -65,7 +65,7 @@ func validateReminderDate(date, today string) error {
 	return nil
 }
 
-func (s *CarStore) reminderForWrite(ctx context.Context, tx *sql.Tx, id int64) (ScheduledReminder, *string, error) {
+func (s *carCore) reminderForWrite(ctx context.Context, tx *sql.Tx, id int64) (ScheduledReminder, *string, error) {
 	if err := s.requireAuthor(ctx, tx, "scheduled_reminders", id); err != nil {
 		return ScheduledReminder{}, nil, err
 	}
@@ -80,7 +80,7 @@ func (s *CarStore) reminderForWrite(ctx context.Context, tx *sql.Tx, id int64) (
 	return reminder, sentAt, err
 }
 
-func (s *CarStore) SnoozeReminder(ctx context.Context, itemID int64, version, date string) error {
+func (s *ReminderRepo) SnoozeReminder(ctx context.Context, itemID int64, version, date string) error {
 	if err := domain.ValidateDate("date", date); err != nil {
 		return err
 	}
@@ -120,7 +120,7 @@ type ScheduledReminder struct {
 	WeatherFollowUp bool
 }
 
-func (s *CarStore) DueReminders(ctx context.Context, today string) ([]ScheduledReminder, error) {
+func (s *ReminderRepo) DueReminders(ctx context.Context, today string) ([]ScheduledReminder, error) {
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT id, title, remind_on, weather_follow_up FROM scheduled_reminders
 		WHERE car_id = ? AND remind_on <= ? AND sent_at IS NULL ORDER BY remind_on, id`, s.scope.CarID, today)
@@ -139,14 +139,14 @@ func (s *CarStore) DueReminders(ctx context.Context, today string) ([]ScheduledR
 	return reminders, rows.Err()
 }
 
-func (s *CarStore) MarkReminderSent(ctx context.Context, id int64, sentAt string) error {
+func (s *ReminderRepo) MarkReminderSent(ctx context.Context, id int64, sentAt string) error {
 	_, err := s.DB.ExecContext(ctx, `
 		UPDATE scheduled_reminders SET sent_at = ? WHERE car_id = ? AND id = ? AND sent_at IS NULL`,
 		sentAt, s.scope.CarID, id)
 	return err
 }
 
-func (s *CarStore) checkSnoozeAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) checkSnoozeAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
 	if s.scope.Role != string(domain.RoleEditor) {
 		return nil
 	}

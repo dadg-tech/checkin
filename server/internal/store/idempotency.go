@@ -22,7 +22,7 @@ type idempotencyReceipt struct {
 
 // lookupIdempotencyReceipt returns the original record for a repeated key.
 // Reusing a key with a different canonical request is always a conflict.
-func (s *CarStore) lookupIdempotencyReceipt(ctx context.Context, tx *sql.Tx, operation, key string, requestHash [32]byte) (idempotencyReceipt, bool, error) {
+func (s *carCore) lookupIdempotencyReceipt(ctx context.Context, tx *sql.Tx, operation, key string, requestHash [32]byte) (idempotencyReceipt, bool, error) {
 	var storedHash []byte
 	var receipt idempotencyReceipt
 	var created int
@@ -46,7 +46,7 @@ func (s *CarStore) lookupIdempotencyReceipt(ctx context.Context, tx *sql.Tx, ope
 // saveIdempotencyReceipt records the receipt in the same transaction as the
 // record. ON CONFLICT DO NOTHING plus a re-check keeps concurrent connections
 // from overwriting an existing receipt.
-func (s *CarStore) saveIdempotencyReceipt(ctx context.Context, tx *sql.Tx, operation, key string, requestHash [32]byte, recordID int64, created bool) error {
+func (s *carCore) saveIdempotencyReceipt(ctx context.Context, tx *sql.Tx, operation, key string, requestHash [32]byte, recordID int64, created bool) error {
 	createdFlag := 0
 	if created {
 		createdFlag = 1

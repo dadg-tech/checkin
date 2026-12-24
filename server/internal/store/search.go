@@ -12,7 +12,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (s *CarStore) Search(ctx context.Context, filter domain.SearchFilter) (domain.SearchResult, error) {
+func (s *ExpenseRepo) Search(ctx context.Context, filter domain.SearchFilter) (domain.SearchResult, error) {
 	limit := filter.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
@@ -56,7 +56,7 @@ func (s *CarStore) Search(ctx context.Context, filter domain.SearchFilter) (doma
 	return result, nil
 }
 
-func (s *CarStore) searchExpenses(ctx context.Context, needle string, category *domain.Category, from, to string, limit int) ([]domain.Expense, error) {
+func (s *carCore) searchExpenses(ctx context.Context, needle string, category *domain.Category, from, to string, limit int) ([]domain.Expense, error) {
 	where, args := carDatePredicate(s.scope.CarID, "e.car_id", "e.entry_date", from, to)
 	if category != nil {
 		where = append(where, "e.category = ?")
@@ -104,7 +104,7 @@ func expenseMatchesQuery(e domain.Expense, needle string) bool {
 	return false
 }
 
-func (s *CarStore) searchServiceLogs(ctx context.Context, needle, from, to string, limit int) ([]domain.ServiceLog, error) {
+func (s *carCore) searchServiceLogs(ctx context.Context, needle, from, to string, limit int) ([]domain.ServiceLog, error) {
 	where, args := carDatePredicate(s.scope.CarID, "sl.car_id", "sl.done_date", from, to)
 
 	query := "SELECT " + logSelectCols(s.isPG()) + " FROM service_logs sl"
@@ -158,7 +158,7 @@ type catAccum struct {
 	count int64
 }
 
-func (s *CarStore) CompareExpenses(ctx context.Context, from, to, compareFrom, compareTo string, categoryFilter *domain.Category) (domain.CompareResult, error) {
+func (s *ExpenseRepo) CompareExpenses(ctx context.Context, from, to, compareFrom, compareTo string, categoryFilter *domain.Category) (domain.CompareResult, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.CompareResult{}, err
@@ -293,7 +293,7 @@ func queryPeriodBucket(ctx context.Context, tx *sql.Tx, carID domain.CarID, from
 	return bucket, nil
 }
 
-func (s *CarStore) ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error) {
+func (s *ExpenseRepo) ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error) {
 	if month != "" {
 		from, to = "", ""
 	}

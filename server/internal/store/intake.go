@@ -10,7 +10,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (s *CarStore) SaveTelegramIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) (domain.IntakeCommitResult, error) {
+func (s *TelegramRepo) SaveTelegramIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) (domain.IntakeCommitResult, error) {
 	var result domain.IntakeCommitResult
 	data.Date = strings.TrimSpace(data.Date)
 	if data.Source == "" {
@@ -52,7 +52,7 @@ func (s *CarStore) SaveTelegramIntake(ctx context.Context, chatID int64, message
 		matched := domain.MatchMaintenanceItems(items, data)
 
 		additionalIDs := []int64{}
-		batch := expenseBatch{tx: tx, car: s}
+		batch := expenseBatch{tx: tx, car: s.owner}
 		for i, draft := range expenses {
 			expense, err := batch.insert(ctx, draft, "")
 			if err != nil {
@@ -314,7 +314,7 @@ func rememberTelegramIntake(ctx context.Context, tx *sql.Tx, scope domain.CarSco
 	})
 }
 
-func (s *CarStore) UndoTelegramIntake(ctx context.Context, chatID, batchID int64) (domain.UndoIntakeResult, error) {
+func (s *TelegramRepo) UndoTelegramIntake(ctx context.Context, chatID, batchID int64) (domain.UndoIntakeResult, error) {
 	var result domain.UndoIntakeResult
 	err := s.telegramCarWrite(ctx, chatID, 0, func(tx *sql.Tx) error {
 		undone, err := s.undoTelegramIntakeTx(ctx, tx, chatID, batchID)
@@ -324,7 +324,7 @@ func (s *CarStore) UndoTelegramIntake(ctx context.Context, chatID, batchID int64
 	return result, err
 }
 
-func (s *CarStore) undoTelegramIntakeTx(ctx context.Context, tx *sql.Tx, chatID, batchID int64) (domain.UndoIntakeResult, error) {
+func (s *carCore) undoTelegramIntakeTx(ctx context.Context, tx *sql.Tx, chatID, batchID int64) (domain.UndoIntakeResult, error) {
 	carID := s.scope.CarID
 	var result domain.UndoIntakeResult
 	var expenseID, readingID *int64
@@ -492,7 +492,7 @@ func laterIntakeSnapshotItems(ctx context.Context, tx *sql.Tx, carID domain.CarI
 
 // IDs stored in batch JSON can outlive rows deleted individually in the app.
 // telegramCarWrite has already verified access to the active car.
-func (s *CarStore) checkIntakeRow(ctx context.Context, tx *sql.Tx, query string, id int64, authorize func(context.Context, *sql.Tx, int64) error) error {
+func (s *carCore) checkIntakeRow(ctx context.Context, tx *sql.Tx, query string, id int64, authorize func(context.Context, *sql.Tx, int64) error) error {
 	var carID domain.CarID
 	err := tx.QueryRowContext(ctx, query, id).Scan(&carID)
 	if errors.Is(err, sql.ErrNoRows) {

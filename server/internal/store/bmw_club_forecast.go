@@ -12,7 +12,7 @@ type BMWClubMileageConsent struct {
 	Variant string `json:"variant"`
 }
 
-func (s *CarStore) ShareClubIssueMileage(ctx context.Context, input BMWClubMileageConsent) error {
+func (s *ClubRepo) ShareClubIssueMileage(ctx context.Context, input BMWClubMileageConsent) error {
 	if !s.clubOwner(ctx) {
 		return ErrCarForbidden
 	}
@@ -27,7 +27,7 @@ func (s *CarStore) ShareClubIssueMileage(ctx context.Context, input BMWClubMilea
 	return checkDeleted(result, err)
 }
 
-func (s *CarStore) WithdrawClubIssueMileage(ctx context.Context) error {
+func (s *ClubRepo) WithdrawClubIssueMileage(ctx context.Context) error {
 	if !s.clubOwner(ctx) {
 		return ErrCarForbidden
 	}

@@ -82,7 +82,7 @@ func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (do
 	return e, nil
 }
 
-func (s *CarStore) Expenses(ctx context.Context, month string) ([]domain.Expense, error) {
+func (s *ExpenseRepo) Expenses(ctx context.Context, month string) ([]domain.Expense, error) {
 	limit := 0
 	if month == "" {
 		limit = 100
@@ -126,25 +126,25 @@ func expenseByKey(ctx context.Context, db rowQuerier, pg bool, carID domain.CarI
 	return scanExpenseWithCount(db.QueryRowContext(ctx, "SELECT "+expenseSelectCols(pg)+" FROM expenses e WHERE e.car_id = ? AND e.idempotency_key = ?", carID, key))
 }
 
-func (s *CarStore) ExpenseByKey(ctx context.Context, key string) (domain.Expense, error) {
+func (s *ExpenseRepo) ExpenseByKey(ctx context.Context, key string) (domain.Expense, error) {
 	return expenseByKey(ctx, s.DB, s.isPG(), s.scope.CarID, key)
 }
 
-func (s *CarStore) CreateExpenseWithTemplate(ctx context.Context, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
+func (s *ExpenseRepo) CreateExpenseWithTemplate(ctx context.Context, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
 	return s.CreateExpenseWithAttachment(ctx, e, key, templateID, nil, nil)
 }
 
 var ErrServicePaymentsChanged = errors.New("matching service payments changed")
 
-func (s *CarStore) CreateExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int) (domain.Expense, bool, error) {
+func (s *ExpenseRepo) CreateExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int) (domain.Expense, bool, error) {
 	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, nil)
 }
 
-func (s *CarStore) CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte) (domain.Expense, bool, error) {
+func (s *ExpenseRepo) CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte) (domain.Expense, bool, error) {
 	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, &requestHash)
 }
 
-func (s *CarStore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte) (domain.Expense, bool, error) {
+func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte) (domain.Expense, bool, error) {
 	if expectedServicePayments != nil && (*expectedServicePayments < 0 || e.Category != domain.Service) {
 		return domain.Expense{}, false, &domain.ValidationError{Field: "expectedServicePayments", Message: "Для визита на сервис укажите число совпадающих платежей от нуля."}
 	}
@@ -220,7 +220,7 @@ func (s *CarStore) createExpenseWithAttachment(ctx context.Context, e domain.Exp
 
 // An owner may link a family editor's payment to a visit or a project.
 // Editing or deleting that payment would also change the owner's records.
-func (s *CarStore) requirePaymentAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) requirePaymentAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil || s.scope.Role != string(domain.RoleEditor) {
 		return err
 	}
@@ -252,11 +252,11 @@ func (s *CarStore) requirePaymentAuthor(ctx context.Context, tx *sql.Tx, id int6
 	return nil
 }
 
-func (s *CarStore) UpdateExpense(ctx context.Context, id int64, apply func(*domain.Expense) error) (domain.Expense, error) {
+func (s *ExpenseRepo) UpdateExpense(ctx context.Context, id int64, apply func(*domain.Expense) error) (domain.Expense, error) {
 	return s.UpdateExpenseChecked(ctx, id, nil, apply)
 }
 
-func (s *CarStore) UpdateExpenseChecked(ctx context.Context, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
+func (s *ExpenseRepo) UpdateExpenseChecked(ctx context.Context, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Expense{}, err
@@ -269,7 +269,7 @@ func (s *CarStore) UpdateExpenseChecked(ctx context.Context, id int64, completio
 	return e, tx.Commit()
 }
 
-func (s *CarStore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
+func (s *carCore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return domain.Expense{}, err
 	}
@@ -353,7 +353,7 @@ func (s *CarStore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, co
 	return e, nil
 }
 
-func (s *CarStore) DeleteExpenseWithAttachments(ctx context.Context, id int64) ([]string, error) {
+func (s *ExpenseRepo) DeleteExpenseWithAttachments(ctx context.Context, id int64) ([]string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -366,14 +366,14 @@ func (s *CarStore) DeleteExpenseWithAttachments(ctx context.Context, id int64) (
 	return paths, tx.Commit()
 }
 
-func (s *CarStore) requireExpenseDeletion(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) requireExpenseDeletion(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return err
 	}
 	return s.requireIncomingLinkAuthors(ctx, tx, "expense", id)
 }
 
-func (s *CarStore) deleteExpenseTx(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
+func (s *carCore) deleteExpenseTx(ctx context.Context, tx *sql.Tx, id int64) ([]string, error) {
 	if err := s.requireExpenseDeletion(ctx, tx, id); err != nil {
 		return nil, err
 	}

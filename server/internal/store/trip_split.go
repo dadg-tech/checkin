@@ -105,7 +105,7 @@ func (split TripSplit) validate(eligible map[int64]bool) error {
 
 // TripSplit reads the current split or replaces the trip's organisation details.
 // Journal entries are read-only references, even for an expense entered by another driver.
-func (s *CarStore) TripSplit(ctx context.Context, id int64, input *TripSplitInput) (TripSplitReport, error) {
+func (s *CarRepo) TripSplit(ctx context.Context, id int64, input *TripSplitInput) (TripSplitReport, error) {
 	var report TripSplitReport
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: input == nil})
 	if err != nil {

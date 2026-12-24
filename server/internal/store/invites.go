@@ -26,7 +26,7 @@ var (
 	telegramUsername      = regexp.MustCompile(`^[a-zA-Z0-9_]{5,32}$`)
 )
 
-func (s *Store) AdmitTelegramUser(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {
+func (s *AccountRepo) AdmitTelegramUser(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {
 	if telegramID <= 0 {
 		return domain.User{}, errInvalidTelegram
 	}

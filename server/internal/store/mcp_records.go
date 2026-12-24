@@ -124,7 +124,7 @@ func snapshotRecordRow(ctx context.Context, tx *sql.Tx, table string, carID doma
 	return rows[0], nil
 }
 
-func (s *CarStore) auditActorID(ctx context.Context) domain.UserID {
+func (s *carCore) auditActorID(ctx context.Context) domain.UserID {
 	if id, ok := actorID(ctx); ok {
 		return id
 	}
@@ -134,7 +134,7 @@ func (s *CarStore) auditActorID(ctx context.Context) domain.UserID {
 	return s.scope.UserID
 }
 
-func (s *CarStore) recordAuditTx(ctx context.Context, tx *sql.Tx, recordType string, id int64, action string, changes []RecordChange, at string) error {
+func (s *carCore) recordAuditTx(ctx context.Context, tx *sql.Tx, recordType string, id int64, action string, changes []RecordChange, at string) error {
 	actor := s.auditActorID(ctx)
 	name := ""
 	if actor > 0 {
@@ -154,7 +154,7 @@ func (s *CarStore) recordAuditTx(ctx context.Context, tx *sql.Tx, recordType str
 	return err
 }
 
-func (s *CarStore) archiveRecordTx(ctx context.Context, tx *sql.Tx, recordType string, id int64) error {
+func (s *carCore) archiveRecordTx(ctx context.Context, tx *sql.Tx, recordType string, id int64) error {
 	table, err := recordTable(recordType)
 	if err != nil {
 		return err
@@ -238,7 +238,7 @@ func expenseAuditFields(e domain.Expense) []auditField {
 	}
 }
 
-func (s *CarStore) recordStateTx(ctx context.Context, tx *sql.Tx, recordType string, id int64) ([]auditField, error) {
+func (s *carCore) recordStateTx(ctx context.Context, tx *sql.Tx, recordType string, id int64) ([]auditField, error) {
 	switch recordType {
 	case RecordTypeExpense:
 		e, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
@@ -315,7 +315,7 @@ func valuesToChanges(fields []auditField, oldToNil bool) []RecordChange {
 	return changes
 }
 
-func (s *CarStore) requireStandaloneServiceLogTx(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) requireStandaloneServiceLogTx(ctx context.Context, tx *sql.Tx, id int64) error {
 	var linked bool
 	err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS (
@@ -342,7 +342,7 @@ func (s *CarStore) requireStandaloneServiceLogTx(ctx context.Context, tx *sql.Tx
 	return nil
 }
 
-func (s *CarStore) MCPUpdateServiceLog(ctx context.Context, id int64, patch ServiceLogChanges, key, today string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateServiceLog(ctx context.Context, id int64, patch ServiceLogChanges, key, today string) (int64, bool, error) {
 	if patch == (ServiceLogChanges{}) {
 		return 0, false, &domain.ValidationError{Field: "serviceLogId", Message: "supply at least one field to change"}
 	}
@@ -431,7 +431,7 @@ func (s *CarStore) MCPUpdateServiceLog(ctx context.Context, id int64, patch Serv
 	})
 }
 
-func (s *CarStore) syncServiceReadingTx(ctx context.Context, tx *sql.Tx, logID int64, doneDate string, odometer sql.NullInt64, at string) error {
+func (s *carCore) syncServiceReadingTx(ctx context.Context, tx *sql.Tx, logID int64, doneDate string, odometer sql.NullInt64, at string) error {
 	if s.scope.Role == string(domain.RoleEditor) {
 		var forbidden bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM odometer_readings WHERE car_id=? AND service_log_id=? AND created_by_user_id IS DISTINCT FROM ?)`, s.scope.CarID, logID, s.scope.ActorID).Scan(&forbidden); err != nil {
@@ -465,7 +465,7 @@ func (s *CarStore) syncServiceReadingTx(ctx context.Context, tx *sql.Tx, logID i
 	return reconcileOdometer(ctx, tx, s.scope.CarID)
 }
 
-func (s *CarStore) MCPDeleteServiceLog(ctx context.Context, id int64, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPDeleteServiceLog(ctx context.Context, id int64, key string) (int64, bool, error) {
 	return s.mcpAction(ctx, key, id, s.scope.ActorID, func(tx *sql.Tx) (int64, error) {
 		if err := s.requireActiveCarTx(ctx, tx); err != nil {
 			return 0, err
@@ -489,7 +489,7 @@ func (s *CarStore) MCPDeleteServiceLog(ctx context.Context, id int64, key string
 	})
 }
 
-func (s *CarStore) MCPUpdateOdometerReading(ctx context.Context, id int64, patch ReadingChanges, key, today string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateOdometerReading(ctx context.Context, id int64, patch ReadingChanges, key, today string) (int64, bool, error) {
 	if patch == (ReadingChanges{}) {
 		return 0, false, &domain.ValidationError{Field: "readingId", Message: "supply at least one field to change"}
 	}
@@ -555,7 +555,7 @@ func (s *CarStore) MCPUpdateOdometerReading(ctx context.Context, id int64, patch
 }
 
 // Check the same relationships before archiving and before restoring any row.
-func (s *CarStore) checkArchivePayload(recordType string, id int64, payload recordArchivePayload) error {
+func (s *carCore) checkArchivePayload(recordType string, id int64, payload recordArchivePayload) error {
 	parentID := strconv.FormatInt(id, 10)
 	if string(payload.Row["id"]) != parentID {
 		return ErrNotFound
@@ -616,7 +616,7 @@ func insertArchivedRowTx(ctx context.Context, tx *sql.Tx, table string, row arch
 	return err
 }
 
-func (s *CarStore) MCPRestoreRecord(ctx context.Context, recordType string, id int64, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPRestoreRecord(ctx context.Context, recordType string, id int64, key string) (int64, bool, error) {
 	table, err := recordTable(recordType)
 	if err != nil {
 		return 0, false, err
@@ -700,7 +700,7 @@ func normalizeAuditValue(field string, value any) any {
 	return value
 }
 
-func (s *CarStore) MCPRecordHistory(ctx context.Context, recordType string, id int64) (RecordHistory, error) {
+func (s *MCPRepo) MCPRecordHistory(ctx context.Context, recordType string, id int64) (RecordHistory, error) {
 	table, err := recordTable(recordType)
 	if err != nil {
 		return RecordHistory{}, err
@@ -792,7 +792,7 @@ func (s *CarStore) MCPRecordHistory(ctx context.Context, recordType string, id i
 	return result, tx.Commit()
 }
 
-func (s *CarStore) recordAuthorByID(ctx context.Context, tx *sql.Tx, id domain.UserID, fallback string) *domain.RecordAuthor {
+func (s *carCore) recordAuthorByID(ctx context.Context, tx *sql.Tx, id domain.UserID, fallback string) *domain.RecordAuthor {
 	if id <= 0 {
 		if fallback == "" {
 			return nil

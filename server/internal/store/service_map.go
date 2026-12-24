@@ -97,11 +97,11 @@ func zoneTargetsFor(pg bool) []zoneTarget {
 	}
 }
 
-func (s *CarStore) SetServiceZones(ctx context.Context, target string, id int64, zones []domain.ServiceZone) error {
+func (s *MaintenanceRepo) SetServiceZones(ctx context.Context, target string, id int64, zones []domain.ServiceZone) error {
 	return s.setServiceZones(ctx, s.DB, target, id, zones)
 }
 
-func (s *CarStore) setServiceZones(ctx context.Context, db interface {
+func (s *carCore) setServiceZones(ctx context.Context, db interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, target string, id int64, zones []domain.ServiceZone) error {
 	if zones == nil {
@@ -148,7 +148,7 @@ func inheritServiceZones(ctx context.Context, tx *sql.Tx, pg bool, carID domain.
 	return err
 }
 
-func (s *CarStore) ServiceMap(ctx context.Context) (ServiceMap, error) {
+func (s *MaintenanceRepo) ServiceMap(ctx context.Context) (ServiceMap, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return ServiceMap{}, err
@@ -207,7 +207,7 @@ func (s *CarStore) ServiceMap(ctx context.Context) (ServiceMap, error) {
 	return result, tx.Commit()
 }
 
-func (s *CarStore) SubsystemSummary(ctx context.Context, items []domain.MaintenanceItem) (domain.VehicleSubsystemSummary, error) {
+func (s *MaintenanceRepo) SubsystemSummary(ctx context.Context, items []domain.MaintenanceItem) (domain.VehicleSubsystemSummary, error) {
 	tx, err := s.summaryDB().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.VehicleSubsystemSummary{}, err

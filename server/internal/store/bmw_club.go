@@ -92,11 +92,11 @@ type clubBrand struct {
 	Owners int    `json:"owners"`
 }
 
-func (s *CarStore) clubOwner(ctx context.Context) bool {
+func (s *carCore) clubOwner(ctx context.Context) bool {
 	return s.requireOwner(ctx) == nil
 }
 
-func (s *CarStore) JoinBMWClub(ctx context.Context, consent BMWClubConsent) error {
+func (s *ClubRepo) JoinBMWClub(ctx context.Context, consent BMWClubConsent) error {
 	if !s.clubOwner(ctx) {
 		return ErrCarForbidden
 	}
@@ -119,7 +119,7 @@ func (s *CarStore) JoinBMWClub(ctx context.Context, consent BMWClubConsent) erro
 	return checkDeleted(result, err)
 }
 
-func (s *CarStore) LeaveBMWClub(ctx context.Context) error {
+func (s *ClubRepo) LeaveBMWClub(ctx context.Context) error {
 	if !s.clubOwner(ctx) {
 		return ErrCarForbidden
 	}
@@ -136,7 +136,7 @@ const clubCohort = `WITH cohort AS (
     WHERE b.variant LIKE ?1 AND c.archived_at IS NULL GROUP BY c.user_id
 ) `
 
-func (s *CarStore) BMWClub(ctx context.Context, now time.Time) (BMWClubReport, error) {
+func (s *ClubRepo) BMWClub(ctx context.Context, now time.Time) (BMWClubReport, error) {
 	if !s.clubOwner(ctx) {
 		return BMWClubReport{}, ErrCarForbidden
 	}

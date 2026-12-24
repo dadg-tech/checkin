@@ -18,7 +18,7 @@ func newRecordUUID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", uuid[:4], uuid[4:6], uuid[6:8], uuid[8:10], uuid[10:])
 }
 
-func (s *CarStore) SaveWarranty(ctx context.Context, id string, w domain.WarrantyInput, today string) error {
+func (s *MaintenanceRepo) SaveWarranty(ctx context.Context, id string, w domain.WarrantyInput, today string) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -33,7 +33,7 @@ func (s *CarStore) SaveWarranty(ctx context.Context, id string, w domain.Warrant
 	return tx.Commit()
 }
 
-func (s *CarStore) saveWarrantyTx(ctx context.Context, tx *sql.Tx, id string, w domain.WarrantyInput, today string) error {
+func (s *carCore) saveWarrantyTx(ctx context.Context, tx *sql.Tx, id string, w domain.WarrantyInput, today string) error {
 	if err := w.Validate(id, today); err != nil {
 		return err
 	}
@@ -64,12 +64,12 @@ func (s *CarStore) saveWarrantyTx(ctx context.Context, tx *sql.Tx, id string, w 
 	return err
 }
 
-func (s *CarStore) DeleteWarranty(ctx context.Context, id string) error {
+func (s *MaintenanceRepo) DeleteWarranty(ctx context.Context, id string) error {
 	_, err := s.DB.ExecContext(ctx, "DELETE FROM warranties WHERE car_id = ? AND id = ?", s.scope.CarID, id)
 	return err
 }
 
-func (s *CarStore) Warranties(ctx context.Context, today string) ([]domain.Warranty, error) {
+func (s *MaintenanceRepo) Warranties(ctx context.Context, today string) ([]domain.Warranty, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -124,7 +124,7 @@ func queryWarranties(ctx context.Context, tx *sql.Tx, carID domain.CarID, today 
 }
 
 // A stale file button must stop working once its record has no warranties.
-func (s *CarStore) WarrantyAttachment(ctx context.Context, id int64) (domain.Attachment, error) {
+func (s *MaintenanceRepo) WarrantyAttachment(ctx context.Context, id int64) (domain.Attachment, error) {
 	return scanAttachment(s.DB.QueryRowContext(ctx, `SELECT `+attachmentColumns+`
 		FROM attachments a WHERE a.car_id = ? AND a.id = ? AND a.deleted_at IS NULL
 		AND EXISTS (SELECT 1 FROM warranties w WHERE w.car_id = a.car_id

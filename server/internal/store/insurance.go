@@ -23,7 +23,7 @@ func queryInsurancePolicies(ctx context.Context, db rowsQuerier, carID domain.Ca
 		WHERE car_id = ? ORDER BY end_date DESC, id DESC`, carID)
 }
 
-func (s *CarStore) InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error) {
+func (s *MaintenanceRepo) InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error) {
 	return queryInsurancePolicies(ctx, s.DB, s.scope.CarID)
 }
 
@@ -57,7 +57,7 @@ func updateInsurancePolicyTx(ctx context.Context, tx *sql.Tx, carID domain.CarID
 	return policy, err
 }
 
-func (s *CarStore) CreateInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error) {
+func (s *MaintenanceRepo) CreateInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.InsurancePolicy{}, err
 	}
@@ -79,7 +79,7 @@ func (s *CarStore) CreateInsurancePolicy(ctx context.Context, input domain.Insur
 	return policy, tx.Commit()
 }
 
-func (s *CarStore) UpdateInsurancePolicy(ctx context.Context, id int64, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error) {
+func (s *MaintenanceRepo) UpdateInsurancePolicy(ctx context.Context, id int64, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.InsurancePolicy{}, err
 	}
@@ -103,7 +103,7 @@ func (s *CarStore) UpdateInsurancePolicy(ctx context.Context, id int64, input do
 
 // RenewInsurancePolicy moves the end date forward one year when the caller
 // still sees the same expiry. Only the car owner of an active car can do this.
-func (s *CarStore) RenewInsurancePolicy(ctx context.Context, id int64, expectedEnd string) (domain.InsurancePolicy, error) {
+func (s *MaintenanceRepo) RenewInsurancePolicy(ctx context.Context, id int64, expectedEnd string) (domain.InsurancePolicy, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.InsurancePolicy{}, err
 	}
@@ -147,7 +147,7 @@ func (s *CarStore) RenewInsurancePolicy(ctx context.Context, id int64, expectedE
 	return policy, tx.Commit()
 }
 
-func (s *CarStore) MCPSetOwnershipDetails(ctx context.Context, ownership domain.CarOwnership, key string) (int64, bool, error) {
+func (s *MaintenanceRepo) MCPSetOwnershipDetails(ctx context.Context, ownership domain.CarOwnership, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -160,7 +160,7 @@ func (s *CarStore) MCPSetOwnershipDetails(ctx context.Context, ownership domain.
 	})
 }
 
-func (s *CarStore) SaveOwnershipDetails(ctx context.Context, ownership domain.CarOwnership) error {
+func (s *MaintenanceRepo) SaveOwnershipDetails(ctx context.Context, ownership domain.CarOwnership) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -181,7 +181,7 @@ func (s *CarStore) SaveOwnershipDetails(ctx context.Context, ownership domain.Ca
 	return tx.Commit()
 }
 
-func (s *CarStore) updateOwnershipDetailsTx(ctx context.Context, tx *sql.Tx, ownership domain.CarOwnership) error {
+func (s *carCore) updateOwnershipDetailsTx(ctx context.Context, tx *sql.Tx, ownership domain.CarOwnership) error {
 	_, err := tx.ExecContext(ctx, `
 			UPDATE cars
 			SET ownership_purchase_date = ?, ownership_purchase_price_kopecks = ?,
@@ -192,7 +192,7 @@ func (s *CarStore) updateOwnershipDetailsTx(ctx context.Context, tx *sql.Tx, own
 	return err
 }
 
-func (s *CarStore) MCPAddInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput, key string) (int64, bool, error) {
+func (s *MaintenanceRepo) MCPAddInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -206,7 +206,7 @@ func (s *CarStore) MCPAddInsurancePolicy(ctx context.Context, input domain.Insur
 	})
 }
 
-func (s *CarStore) MCPUpdateInsurancePolicy(ctx context.Context, id int64, patch domain.InsurancePolicyChanges, key string) (int64, bool, error) {
+func (s *MaintenanceRepo) MCPUpdateInsurancePolicy(ctx context.Context, id int64, patch domain.InsurancePolicyChanges, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}

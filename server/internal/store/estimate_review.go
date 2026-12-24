@@ -21,7 +21,7 @@ type EstimateReview struct {
 // ReviewEstimate does not create an agreed estimate or touch the expense draft.
 // Use the same car-scoped, private records as the Mini App. The group report
 // is optional, even when the owner has enabled participation.
-func (s *CarStore) ReviewEstimate(ctx context.Context, text string, now time.Time) (EstimateReview, error) {
+func (s *MaintenanceRepo) ReviewEstimate(ctx context.Context, text string, now time.Time) (EstimateReview, error) {
 	estimate := domain.ParseEstimate(text)
 	if len(estimate.Rows) == 0 {
 		return EstimateReview{Text: "Проверка сметы\n" + estimate.Warning + "\nПоставьте цену в конце строки."}, nil
@@ -39,7 +39,7 @@ func (s *CarStore) ReviewEstimate(ctx context.Context, text string, now time.Tim
 	if s.clubOwner(ctx) && slices.ContainsFunc(estimate.Rows, func(row domain.EstimateRow) bool {
 		return domain.SuggestOperation(row.Name) != ""
 	}) {
-		club, err = s.BMWClub(ctx, now)
+		club, err = s.owner.BMWClub(ctx, now)
 	}
 	answer := estimateAdvice(estimate, book, guarantees, today, club)
 	if err != nil {

@@ -27,19 +27,19 @@ func scanSymptom(row scanner) (domain.Symptom, error) {
 	return entry, err
 }
 
-func (s *CarStore) Symptoms(ctx context.Context) ([]domain.Symptom, error) {
+func (s *SymptomRepo) Symptoms(ctx context.Context) ([]domain.Symptom, error) {
 	return queryItems(ctx, s.DB, scanSymptom, "SELECT "+symptomColumns+" FROM symptoms WHERE car_id = ? ORDER BY recorded_date DESC, id DESC", s.scope.CarID)
 }
 
-func (s *CarStore) Symptom(ctx context.Context, id int64) (domain.Symptom, error) {
+func (s *SymptomRepo) Symptom(ctx context.Context, id int64) (domain.Symptom, error) {
 	return s.symptomByID(ctx, s.DB, id)
 }
 
-func (s *CarStore) symptomByID(ctx context.Context, db rowQuerier, id int64) (domain.Symptom, error) {
+func (s *carCore) symptomByID(ctx context.Context, db rowQuerier, id int64) (domain.Symptom, error) {
 	return scanSymptom(db.QueryRowContext(ctx, "SELECT "+symptomColumns+" FROM symptoms WHERE car_id = ? AND id = ?", s.scope.CarID, id))
 }
 
-func (s *CarStore) DeleteSymptom(ctx context.Context, id int64) (string, error) {
+func (s *SymptomRepo) DeleteSymptom(ctx context.Context, id int64) (string, error) {
 	var file string
 	err := s.DB.QueryRowContext(ctx, "DELETE FROM symptoms WHERE car_id = ? AND id = ? RETURNING COALESCE(file_path, '')", s.scope.CarID, id).Scan(&file)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -48,7 +48,7 @@ func (s *CarStore) DeleteSymptom(ctx context.Context, id int64) (string, error) 
 	return file, err
 }
 
-func (s *CarStore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.Symptom, key string) (domain.Symptom, bool, error) {
+func (s *carCore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.Symptom, key string) (domain.Symptom, bool, error) {
 	entry.Note = strings.TrimSpace(entry.Note)
 	if err := domain.ValidateSymptom(entry); err != nil {
 		return domain.Symptom{}, false, err
@@ -77,15 +77,15 @@ func (s *CarStore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.S
 	return saved, err == nil, err
 }
 
-func (s *CarStore) CreateSymptom(ctx context.Context, entry domain.Symptom, key string, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
+func (s *SymptomRepo) CreateSymptom(ctx context.Context, entry domain.Symptom, key string, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
 	return s.createSymptom(ctx, entry, key, nil, zones...)
 }
 
-func (s *CarStore) CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
+func (s *SymptomRepo) CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
 	return s.createSymptom(ctx, entry, key, &requestHash, zones...)
 }
 
-func (s *CarStore) createSymptom(ctx context.Context, entry domain.Symptom, key string, requestHash *[32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
+func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key string, requestHash *[32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Symptom{}, false, err
@@ -166,7 +166,7 @@ func sameSymptomMedia(a, b domain.Symptom) bool {
 	return a.ContentType == b.ContentType && bytes.Equal(a.FileDigest, b.FileDigest)
 }
 
-func (s *CarStore) SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom) (domain.Symptom, error) {
+func (s *SymptomRepo) SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom) (domain.Symptom, error) {
 	var saved domain.Symptom
 	if state.ActiveCarID != s.scope.CarID || state.UserID != s.scope.UserID {
 		return saved, ErrNotFound

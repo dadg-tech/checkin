@@ -15,7 +15,7 @@ import (
 
 var ErrOnboardingClosed = errors.New("onboarding closed")
 
-func (s *Store) SetInterfaceTourVersion(ctx context.Context, userID domain.UserID, version string) error {
+func (s *GarageRepo) SetInterfaceTourVersion(ctx context.Context, userID domain.UserID, version string) error {
 	if err := (domain.InterfaceTourInput{Version: version}).Validate(); err != nil {
 		return err
 	}
@@ -33,7 +33,7 @@ func (s *Store) SetInterfaceTourVersion(ctx context.Context, userID domain.UserI
 	return err
 }
 
-func (s *CarStore) FinishOnboarding(ctx context.Context, input domain.OnboardingInput, today, latestDate string) error {
+func (s *CarRepo) FinishOnboarding(ctx context.Context, input domain.OnboardingInput, today, latestDate string) error {
 	if err := input.Normalize(); err != nil {
 		return err
 	}

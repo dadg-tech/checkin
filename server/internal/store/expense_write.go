@@ -26,7 +26,7 @@ func (b *expenseBatch) reconcile(ctx context.Context) error {
 // createCarExpense is only for amounts already denominated in this car's ledger,
 // such as a recurring template or a service charge. Imports, hooks and direct
 // expense requests must supply their own currency and pass the normal checks.
-func (s *CarStore) createCarExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, templateID *int64) (domain.Expense, error) {
+func (s *carCore) createCarExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, templateID *int64) (domain.Expense, error) {
 	if e.LedgerCurrency != "" || e.Exchange != nil {
 		return domain.Expense{}, errors.New("generated car expense cannot override the ledger currency")
 	}
@@ -39,8 +39,8 @@ func (s *CarStore) createCarExpense(ctx context.Context, tx *sql.Tx, e domain.Ex
 	return saved, err
 }
 
-func (s *CarStore) createExpenseWithTemplate(ctx context.Context, tx *sql.Tx, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
-	batch := expenseBatch{tx: tx, car: s}
+func (s *carCore) createExpenseWithTemplate(ctx context.Context, tx *sql.Tx, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
+	batch := expenseBatch{tx: tx, car: s.owner}
 	carID := s.scope.CarID
 	e, created, err := batch.create(ctx, e, key)
 	if err != nil || !created {
@@ -106,8 +106,8 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 	return e, true, nil
 }
 
-func (s *CarStore) insertExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, key string) (domain.Expense, error) {
-	batch := expenseBatch{tx: tx, car: s}
+func (s *carCore) insertExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, key string) (domain.Expense, error) {
+	batch := expenseBatch{tx: tx, car: s.owner}
 	saved, err := batch.insert(ctx, e, key)
 	if err != nil {
 		return domain.Expense{}, err

@@ -49,7 +49,7 @@ type AdminInvite struct {
 	RevokedAt  *string        `json:"revokedAt"`
 }
 
-func (s *Store) AdminSummary(ctx context.Context) (AdminSummary, error) {
+func (s *OpsRepo) AdminSummary(ctx context.Context) (AdminSummary, error) {
 	var summary AdminSummary
 	clubIDs := make([]int64, 0, len(s.envWhitelist)+1)
 	clubIDs = append(clubIDs, s.ownerTelegramID)
@@ -87,7 +87,7 @@ func (s *Store) AdminSummary(ctx context.Context) (AdminSummary, error) {
 	return summary, err
 }
 
-func (s *Store) AdminUsers(ctx context.Context, search string, offset, limit int) ([]AdminUser, error) {
+func (s *OpsRepo) AdminUsers(ctx context.Context, search string, offset, limit int) ([]AdminUser, error) {
 	query := `
 		SELECT u.id, u.telegram_id, u.display_name, u.whitelisted, u.whitelist_note,
 		       u.channel_member, u.created_at,
@@ -138,7 +138,7 @@ func (s *Store) AdminUsers(ctx context.Context, search string, offset, limit int
 	return users, rows.Err()
 }
 
-func (s *Store) AdminInvites(ctx context.Context, offset, limit int) ([]AdminInvite, error) {
+func (s *OpsRepo) AdminInvites(ctx context.Context, offset, limit int) ([]AdminInvite, error) {
 	inviteCutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT i.id, i.created_at, i.redeemed_at, i.revoked_at,
@@ -171,7 +171,7 @@ func (s *Store) AdminInvites(ctx context.Context, offset, limit int) ([]AdminInv
 	return invites, rows.Err()
 }
 
-func (s *Store) RevokeInvite(ctx context.Context, id int64) error {
+func (s *OpsRepo) RevokeInvite(ctx context.Context, id int64) error {
 	var redeemed bool
 	err := s.DB.QueryRowContext(ctx, `
 		UPDATE beta_invites

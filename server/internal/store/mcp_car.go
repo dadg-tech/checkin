@@ -18,7 +18,7 @@ type MCPCarChanges struct {
 	Items                  []domain.CarPassportItem
 }
 
-func (s *CarStore) MCPUpdateCar(ctx context.Context, patch MCPCarChanges, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateCar(ctx context.Context, patch MCPCarChanges, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -93,7 +93,7 @@ func (s *CarStore) MCPUpdateCar(ctx context.Context, patch MCPCarChanges, key st
 
 // Each connection has at most one pending upload per car. Revocation cascades
 // to pending uploads. Never put the OAuth credential in an upload URL.
-func (s *CarStore) PrepareMCPCover(ctx context.Context, token, ticket, hash []byte, key string, now time.Time) error {
+func (s *MCPRepo) PrepareMCPCover(ctx context.Context, token, ticket, hash []byte, key string, now time.Time) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ type MCPCoverUpload struct {
 	FileHash []byte
 }
 
-func (s *Store) MCPCoverUpload(ctx context.Context, ticket []byte, now time.Time) (MCPCoverUpload, error) {
+func (s *IntegrationRepo) MCPCoverUpload(ctx context.Context, ticket []byte, now time.Time) (MCPCoverUpload, error) {
 	var u MCPCoverUpload
 	err := s.DB.QueryRowContext(ctx, `SELECT t.user_id,p.car_id,p.file_hash FROM mcp_cover_uploads p
 	JOIN mcp_tokens t ON t.id=p.token_id JOIN cars c ON p.car_id=c.id AND c.user_id=t.user_id
@@ -134,7 +134,7 @@ func (s *Store) MCPCoverUpload(ctx context.Context, ticket []byte, now time.Time
 	return u, err
 }
 
-func (s *CarStore) ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, now time.Time) (*string, bool, error) {
+func (s *MCPRepo) ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, now time.Time) (*string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return nil, false, err
 	}

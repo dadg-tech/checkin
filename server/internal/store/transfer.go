@@ -643,7 +643,7 @@ func clearDestinationTables(ctx context.Context, tx *sql.Tx, dialect Dialect, ta
 // exportToSQLiteSnapshot exports a PostgreSQL store into an atomic, consistent
 // SQLite snapshot at outPath so existing v2 encrypted backup archives stay
 // portable across SQLite and PostgreSQL instances.
-func (s *Store) exportToSQLiteSnapshot(ctx context.Context, outPath string) error {
+func (s *storeCore) exportToSQLiteSnapshot(ctx context.Context, outPath string) error {
 	dir, err := os.MkdirTemp(filepath.Dir(outPath), ".checkin-backup-*")
 	if err != nil {
 		return err
@@ -659,7 +659,7 @@ func (s *Store) exportToSQLiteSnapshot(ctx context.Context, outPath string) erro
 		_ = stage.Close()
 		return err
 	}
-	if _, err := TransferDatabase(ctx, s, stage, TransferOptions{}); err != nil {
+	if _, err := TransferDatabase(ctx, s.owner, stage, TransferOptions{}); err != nil {
 		_ = stage.Close()
 		return err
 	}

@@ -42,7 +42,7 @@ func analyticsSurface(ctx context.Context) string {
 
 // RecordAnalyticsActivity records one observed activity per account/channel/UTC
 // day. Useful events also imply activity, so recording a page read is optional.
-func (s *Store) RecordAnalyticsActivity(ctx context.Context, userID domain.UserID, now time.Time) error {
+func (s *OpsRepo) RecordAnalyticsActivity(ctx context.Context, userID domain.UserID, now time.Time) error {
 	if userID <= 0 {
 		return nil
 	}
@@ -72,7 +72,7 @@ func recordUsefulAction(ctx context.Context, tx *sql.Tx, carID domain.CarID, kin
 	return recordRetentionWrite(ctx, tx, userID, carID, kind+"_saved", id, retentionRecordTarget(id), occurredAt)
 }
 
-func (s *Store) RecordOnboardingEvent(ctx context.Context, userID domain.UserID, input domain.OnboardingEventInput, now time.Time) error {
+func (s *OpsRepo) RecordOnboardingEvent(ctx context.Context, userID domain.UserID, input domain.OnboardingEventInput, now time.Time) error {
 	if err := input.Validate(); err != nil {
 		return err
 	}

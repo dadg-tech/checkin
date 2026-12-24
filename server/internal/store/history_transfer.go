@@ -18,15 +18,15 @@ var (
 
 const historyTransferTTL = 7 * 24 * time.Hour
 
-func (s *Store) checkTransferOwner(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error {
+func (s *storeCore) checkTransferOwner(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error {
 	if actor, ok := actorID(ctx); ok && actor != ownerID {
 		return ErrCarForbidden
 	}
-	_, err := s.CarScope(ctx, ownerID, carID)
+	_, err := s.owner.CarScope(ctx, ownerID, carID)
 	return err
 }
 
-func (s *Store) HistoryTransferActive(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (bool, error) {
+func (s *SharingRepo) HistoryTransferActive(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (bool, error) {
 	if err := s.checkTransferOwner(ctx, ownerID, carID); err != nil {
 		return false, err
 	}
@@ -37,7 +37,7 @@ func (s *Store) HistoryTransferActive(ctx context.Context, ownerID domain.UserID
 	return active, err
 }
 
-func (s *Store) CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (string, error) {
+func (s *SharingRepo) CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (string, error) {
 	if err := s.checkTransferOwner(ctx, ownerID, carID); err != nil {
 		return "", err
 	}
@@ -75,7 +75,7 @@ func (s *Store) CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID
 	return token, tx.Commit()
 }
 
-func (s *Store) RevokeHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error {
+func (s *SharingRepo) RevokeHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error {
 	if err := s.checkTransferOwner(ctx, ownerID, carID); err != nil {
 		return err
 	}
@@ -118,33 +118,33 @@ func lookupHistoryTransfer(ctx context.Context, db rowQuerier, token string) (hi
 	return car, nil
 }
 
-func (s *Store) HistoryTransferName(ctx context.Context, token string) (string, error) {
+func (s *SharingRepo) HistoryTransferName(ctx context.Context, token string) (string, error) {
 	car, err := lookupHistoryTransfer(ctx, s.DB, token)
 	return car.name, err
 }
 
 // HistoryTransferOwnerID identifies the account whose membership must be
 // refreshed before the transaction can archive the original vehicle.
-func (s *Store) HistoryTransferOwnerID(ctx context.Context, token string) (domain.UserID, error) {
+func (s *SharingRepo) HistoryTransferOwnerID(ctx context.Context, token string) (domain.UserID, error) {
 	car, err := lookupHistoryTransfer(ctx, s.DB, token)
 	return car.owner, err
 }
 
-func (s *Store) AcceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error) {
+func (s *SharingRepo) AcceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error) {
 	_, car, err := s.acceptHistoryTransfer(ctx, buyerID, 0, "", token)
 	return car, err
 }
 
 // AcceptGuestHistoryTransfer takes a verified Telegram identity. Creating a new
 // account and granting access must roll back if the link cannot be redeemed.
-func (s *Store) AcceptGuestHistoryTransfer(ctx context.Context, telegramID int64, name, token string) (domain.UserID, domain.CarOption, error) {
+func (s *SharingRepo) AcceptGuestHistoryTransfer(ctx context.Context, telegramID int64, name, token string) (domain.UserID, domain.CarOption, error) {
 	if telegramID <= 0 {
 		return 0, domain.CarOption{}, errInvalidTelegram
 	}
 	return s.acceptHistoryTransfer(ctx, 0, telegramID, name, token)
 }
 
-func (s *Store) acceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, telegramID int64, name, token string) (domain.UserID, domain.CarOption, error) {
+func (s *storeCore) acceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, telegramID int64, name, token string) (domain.UserID, domain.CarOption, error) {
 	var car domain.CarOption
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {

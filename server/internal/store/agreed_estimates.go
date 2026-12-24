@@ -38,14 +38,14 @@ func scanEstimate(row scanner, extra ...any) (AgreedEstimate, error) {
 	return item, err
 }
 
-func (s *CarStore) Estimates(ctx context.Context) ([]AgreedEstimate, error) {
+func (s *MaintenanceRepo) Estimates(ctx context.Context) ([]AgreedEstimate, error) {
 	return queryItems(ctx, s.DB, func(row scanner) (AgreedEstimate, error) { return scanEstimate(row) }, "SELECT "+estimateColumns+" FROM agreed_estimates e WHERE e.car_id = ? ORDER BY e.id DESC", s.scope.CarID)
 }
 
 // RecentAgreedEstimate is the newest open quote for this car from the last
 // 180 days. A family editor only sees a quote they saved. A quote already
 // linked to a work order is closed.
-func (s *CarStore) RecentAgreedEstimate(ctx context.Context) (AgreedEstimate, bool, error) {
+func (s *MaintenanceRepo) RecentAgreedEstimate(ctx context.Context) (AgreedEstimate, bool, error) {
 	cutoff := time.Now().Add(-180 * 24 * time.Hour).UTC().Format(time.RFC3339Nano)
 	query := `SELECT ` + estimateColumns + ` FROM agreed_estimates e
 		WHERE e.car_id = ? AND e.created_at >= ?
@@ -71,7 +71,7 @@ func (s *CarStore) RecentAgreedEstimate(ctx context.Context) (AgreedEstimate, bo
 	return item, true, nil
 }
 
-func (s *CarStore) validateEstimateLinks(ctx context.Context, tx *sql.Tx, maintenanceID, issueID *int64, requireOpen bool) error {
+func (s *carCore) validateEstimateLinks(ctx context.Context, tx *sql.Tx, maintenanceID, issueID *int64, requireOpen bool) error {
 	if issueID != nil {
 		if maintenanceID != nil {
 			return &domain.ValidationError{Field: "issueId", Message: "Выберите одно дело или одну проблему."}
@@ -103,7 +103,7 @@ func (s *CarStore) validateEstimateLinks(ctx context.Context, tx *sql.Tx, mainte
 	return nil
 }
 
-func (s *CarStore) SaveEstimate(ctx context.Context, input SaveEstimateInput, key string) (AgreedEstimate, bool, error) {
+func (s *MaintenanceRepo) SaveEstimate(ctx context.Context, input SaveEstimateInput, key string) (AgreedEstimate, bool, error) {
 	var item AgreedEstimate
 	if strings.TrimSpace(key) == "" {
 		return item, false, &domain.ValidationError{Field: "Idempotency-Key", Message: "Укажите ключ записи."}
@@ -172,7 +172,7 @@ type WorkOrderRecord struct {
 	CreatedAt  string `json:"createdAt"`
 }
 
-func (s *CarStore) WorkOrder(ctx context.Context, expenseID int64) (WorkOrderRecord, error) {
+func (s *MaintenanceRepo) WorkOrder(ctx context.Context, expenseID int64) (WorkOrderRecord, error) {
 	var order WorkOrderRecord
 	var raw []byte
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})

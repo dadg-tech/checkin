@@ -89,7 +89,7 @@ func decodeExpenseExtras(e *domain.Expense, tankStatus, datePrecision, subcatego
 	return nil
 }
 
-func (s *CarStore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain.Expense) error {
+func (s *carCore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain.Expense) error {
 	if err := s.checkCurrency(ctx, tx, e.LedgerCurrency); err != nil {
 		return err
 	}
@@ -221,7 +221,7 @@ func replaceExpenseLinks(ctx context.Context, tx *sql.Tx, carID domain.CarID, ex
 	return nil
 }
 
-func (s *CarStore) requireIncomingLinkAuthors(ctx context.Context, tx *sql.Tx, target string, id int64) error {
+func (s *carCore) requireIncomingLinkAuthors(ctx context.Context, tx *sql.Tx, target string, id int64) error {
 	if s.scope.Role != string(domain.RoleEditor) {
 		return nil
 	}

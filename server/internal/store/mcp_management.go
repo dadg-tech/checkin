@@ -8,7 +8,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (s *CarStore) MCPUpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -35,7 +35,7 @@ type MCPReminderPatch struct {
 	Date  *string
 }
 
-func (s *CarStore) MCPUpdateReminder(ctx context.Context, id int64, patch MCPReminderPatch, key, today string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateReminder(ctx context.Context, id int64, patch MCPReminderPatch, key, today string) (int64, bool, error) {
 	if patch.Title == nil && patch.Date == nil {
 		return 0, false, &domain.ValidationError{Field: "reminder", Message: "Укажите новое название или дату напоминания."}
 	}
@@ -68,7 +68,7 @@ func (s *CarStore) MCPUpdateReminder(ctx context.Context, id int64, patch MCPRem
 	})
 }
 
-func (s *CarStore) MCPDeleteReminder(ctx context.Context, id int64, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPDeleteReminder(ctx context.Context, id int64, key string) (int64, bool, error) {
 	return s.mcpAction(ctx, key, id, struct{}{}, func(tx *sql.Tx) (int64, error) {
 		_, sentAt, err := s.reminderForWrite(ctx, tx, id)
 		if err != nil {
@@ -87,7 +87,7 @@ func (s *CarStore) MCPDeleteReminder(ctx context.Context, id int64, key string) 
 	})
 }
 
-func (s *CarStore) MCPAddMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones []domain.ServiceZone, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPAddMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones []domain.ServiceZone, key string) (int64, bool, error) {
 	if err := validateNewMaintenance(item, zones); err != nil {
 		return 0, false, err
 	}
@@ -106,7 +106,7 @@ func (s *CarStore) MCPAddMaintenance(ctx context.Context, item domain.Maintenanc
 
 type MCPMaintenancePatch = domain.MaintenanceChanges
 
-func (s *CarStore) MCPUpdateMaintenance(ctx context.Context, id int64, patch MCPMaintenancePatch, key, today string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateMaintenance(ctx context.Context, id int64, patch MCPMaintenancePatch, key, today string) (int64, bool, error) {
 	if patch.Empty() {
 		return 0, false, &domain.ValidationError{Field: "maintenance", Message: "Укажите хотя бы одно поле для изменения."}
 	}
@@ -122,7 +122,7 @@ func (s *CarStore) MCPUpdateMaintenance(ctx context.Context, id int64, patch MCP
 
 type MCPIssuePatch = domain.IssueChanges
 
-func (s *CarStore) MCPUpdateIssue(ctx context.Context, id int64, patch MCPIssuePatch, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateIssue(ctx context.Context, id int64, patch MCPIssuePatch, key string) (int64, bool, error) {
 	if patch.Empty() {
 		return 0, false, &domain.ValidationError{Field: "issue", Message: "Укажите хотя бы одно поле для изменения."}
 	}
@@ -142,7 +142,7 @@ func (s *CarStore) MCPUpdateIssue(ctx context.Context, id int64, patch MCPIssueP
 	})
 }
 
-func (s *CarStore) MCPReopenIssue(ctx context.Context, id int64, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPReopenIssue(ctx context.Context, id int64, key string) (int64, bool, error) {
 	return s.mcpAction(ctx, key, id, struct{}{}, func(tx *sql.Tx) (int64, error) {
 		if err := s.requireAuthor(ctx, tx, "car_issues", id); err != nil {
 			return 0, err

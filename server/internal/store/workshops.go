@@ -23,7 +23,7 @@ func scanWorkshop(row scanner) (domain.WorkshopRecord, error) {
 	return w, err
 }
 
-func (s *CarStore) Workshops(ctx context.Context, today string) ([]domain.WorkshopSummary, error) {
+func (s *MaintenanceRepo) Workshops(ctx context.Context, today string) ([]domain.WorkshopSummary, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func scanWorkshopLog(row scanner) (workshopLog, error) {
 	return entry, err
 }
 
-func (s *CarStore) CreateWorkshop(ctx context.Context, input domain.WorkshopInput) (domain.WorkshopSummary, error) {
+func (s *MaintenanceRepo) CreateWorkshop(ctx context.Context, input domain.WorkshopInput) (domain.WorkshopSummary, error) {
 	input.Name = strings.TrimSpace(input.Name)
 	if err := input.Validate(); err != nil {
 		return domain.WorkshopSummary{}, err
@@ -129,11 +129,11 @@ func (s *CarStore) CreateWorkshop(ctx context.Context, input domain.WorkshopInpu
 	return finishWorkshopWrite(ctx, tx, s.isPG(), s.scope.CarID, record)
 }
 
-func (s *CarStore) UpdateWorkshop(ctx context.Context, id int64, input domain.WorkshopInput) (domain.WorkshopSummary, error) {
+func (s *MaintenanceRepo) UpdateWorkshop(ctx context.Context, id int64, input domain.WorkshopInput) (domain.WorkshopSummary, error) {
 	return s.PatchWorkshop(ctx, id, func(w *domain.WorkshopInput) { *w = input })
 }
 
-func (s *CarStore) PatchWorkshop(ctx context.Context, id int64, apply func(*domain.WorkshopInput)) (domain.WorkshopSummary, error) {
+func (s *MaintenanceRepo) PatchWorkshop(ctx context.Context, id int64, apply func(*domain.WorkshopInput)) (domain.WorkshopSummary, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.WorkshopSummary{}, err
@@ -170,7 +170,7 @@ func finishWorkshopWrite(ctx context.Context, tx *sql.Tx, pg bool, carID domain.
 	return items[0], tx.Commit()
 }
 
-func (s *CarStore) DeleteWorkshop(ctx context.Context, id int64) error {
+func (s *MaintenanceRepo) DeleteWorkshop(ctx context.Context, id int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

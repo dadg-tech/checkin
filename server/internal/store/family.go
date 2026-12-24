@@ -55,7 +55,7 @@ type FamilyStatus struct {
 	Invites   []FamilyInvite `json:"invites"`
 }
 
-func (s *Store) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm CarPerm) (domain.CarScope, error) {
+func (s *AccountRepo) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm CarPerm) (domain.CarScope, error) {
 	var ownerID domain.UserID
 	var ownerName string
 	const authQuery = `
@@ -82,7 +82,7 @@ func (s *Store) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID d
 	if ownerID != actorID {
 		role = domain.RoleEditor
 	}
-	owner, err := s.User(ctx, ownerID)
+	owner, err := s.owner.User(ctx, ownerID)
 	if err != nil {
 		return domain.CarScope{}, err
 	}
@@ -105,7 +105,7 @@ func (s *Store) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID d
 	return scope, nil
 }
 
-func (s *Store) ClassifyInvite(ctx context.Context, code string) (string, error) {
+func (s *AccountRepo) ClassifyInvite(ctx context.Context, code string) (string, error) {
 	if code == "" {
 		return "", nil
 	}
@@ -126,7 +126,7 @@ func (s *Store) ClassifyInvite(ctx context.Context, code string) (string, error)
 	return "", nil
 }
 
-func (s *Store) familyUsed(ctx context.Context, db rowQuerier, ownerID domain.UserID) (int, error) {
+func (s *storeCore) familyUsed(ctx context.Context, db rowQuerier, ownerID domain.UserID) (int, error) {
 	var used int
 	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err := db.QueryRowContext(ctx, `
@@ -143,7 +143,7 @@ func familyStatusFrom(used int) FamilyStatus {
 	return FamilyStatus{Limit: domain.FamilyMemberLimit, Used: used, Remaining: remaining, Members: []FamilyMember{}, Invites: []FamilyInvite{}}
 }
 
-func (s *Store) FamilyStatus(ctx context.Context, ownerID domain.UserID) (FamilyStatus, error) {
+func (s *AccountRepo) FamilyStatus(ctx context.Context, ownerID domain.UserID) (FamilyStatus, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return FamilyStatus{}, err
@@ -195,7 +195,7 @@ func (s *Store) FamilyStatus(ctx context.Context, ownerID domain.UserID) (Family
 	return status, tx.Commit()
 }
 
-func (s *Store) CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (FamilyInvite, FamilyStatus, error) {
+func (s *AccountRepo) CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (FamilyInvite, FamilyStatus, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return FamilyInvite{}, FamilyStatus{}, err
@@ -270,7 +270,7 @@ func (inv FamilyInvite) WithLinks(username string) FamilyInvite {
 	return inv
 }
 
-func (s *Store) RevokeFamilyInvite(ctx context.Context, ownerID domain.UserID, id int64) error {
+func (s *AccountRepo) RevokeFamilyInvite(ctx context.Context, ownerID domain.UserID, id int64) error {
 	var redeemed bool
 	err := s.DB.QueryRowContext(ctx, `
 		UPDATE garage_member_invites
@@ -286,7 +286,7 @@ func (s *Store) RevokeFamilyInvite(ctx context.Context, ownerID domain.UserID, i
 	return err
 }
 
-func (s *Store) RemoveFamilyMember(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID) error {
+func (s *AccountRepo) RemoveFamilyMember(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID) error {
 	result, err := s.DB.ExecContext(ctx, `
 		UPDATE car_members SET revoked_at = COALESCE(revoked_at, ?)
 		WHERE owner_user_id = ? AND member_user_id = ? AND car_id = ?`, domain.Timestamp(), ownerID, memberID, carID)
@@ -300,7 +300,7 @@ func (s *Store) RemoveFamilyMember(ctx context.Context, ownerID, memberID domain
 	return err
 }
 
-func (s *Store) AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {
+func (s *AccountRepo) AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {
 	if telegramID <= 0 {
 		return domain.User{}, errInvalidTelegram
 	}

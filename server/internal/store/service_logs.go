@@ -52,7 +52,7 @@ func scanServiceLogWithCount(row scanner, extra ...any) (domain.ServiceLog, erro
 	return log, err
 }
 
-func (s *CarStore) ServiceLogs(ctx context.Context) ([]domain.ServiceLog, error) {
+func (s *MaintenanceRepo) ServiceLogs(ctx context.Context) ([]domain.ServiceLog, error) {
 	rows, err := s.DB.QueryContext(ctx, "SELECT "+logSelectCols(s.isPG())+" FROM service_logs sl WHERE sl.car_id = ? ORDER BY sl.done_date DESC, sl.id DESC LIMIT 100", s.scope.CarID)
 	if err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ func (s *CarStore) ServiceLogs(ctx context.Context) ([]domain.ServiceLog, error)
 	return logs, rows.Err()
 }
 
-func (s *CarStore) CreateServiceLog(ctx context.Context, input domain.CreateServiceLogInput, key string) (ServiceLogResult, bool, error) {
+func (s *MaintenanceRepo) CreateServiceLog(ctx context.Context, input domain.CreateServiceLogInput, key string) (ServiceLogResult, bool, error) {
 	var result ServiceLogResult
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -106,7 +106,7 @@ func (s *CarStore) CreateServiceLog(ctx context.Context, input domain.CreateServ
 	return result, err == nil, err
 }
 
-func (s *CarStore) requireServiceLogDeletion(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) requireServiceLogDeletion(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requireAuthor(ctx, tx, "service_logs", id); err != nil {
 		return err
 	}
@@ -133,7 +133,7 @@ func (s *CarStore) requireServiceLogDeletion(ctx context.Context, tx *sql.Tx, id
 	return s.requireIncomingLinkAuthors(ctx, tx, "service_log", id)
 }
 
-func (s *CarStore) DeleteServiceLogWithAttachments(ctx context.Context, id int64) ([]string, error) {
+func (s *MaintenanceRepo) DeleteServiceLogWithAttachments(ctx context.Context, id int64) ([]string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -206,7 +206,7 @@ func newServiceLog(kind domain.ServiceLogKind, title string, input domain.WorkIn
 	}
 }
 
-func (s *CarStore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domain.Expense, error) {
+func (s *carCore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domain.Expense, error) {
 	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil {
 		return domain.Expense{}, err
 	}
@@ -216,7 +216,7 @@ func (s *CarStore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domai
 
 // A single job uses the whole payment for its maintenance forecast. An itemized
 // work order supplies its own line amounts directly to insertServiceLog.
-func (s *CarStore) insertWork(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category, key, scope string) (ServiceLogResult, error) {
+func (s *carCore) insertWork(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category, key, scope string) (ServiceLogResult, error) {
 	if log.ExpenseID != nil {
 		if log.Kind == domain.LogDocument {
 			return ServiceLogResult{}, &domain.ValidationError{Field: "expenseId", Message: "Платёж за обслуживание можно связать с ремонтом или ТО."}
@@ -239,7 +239,7 @@ func linkServicePayment(ctx context.Context, tx *sql.Tx, carID domain.CarID, log
 	return err
 }
 
-func (s *CarStore) insertServiceLog(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category, key, scope string) (ServiceLogResult, error) {
+func (s *carCore) insertServiceLog(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category, key, scope string) (ServiceLogResult, error) {
 	carID := s.scope.CarID
 	result := ServiceLogResult{}
 	var createdExpenseID *int64
@@ -339,7 +339,7 @@ type serviceLogSnapshot struct {
 	PhotoUpdatedAt *string
 }
 
-func (s *CarStore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, expenseID *int64, result any, work *ServiceLogResult) (bool, error) {
+func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, expenseID *int64, result any, work *ServiceLogResult) (bool, error) {
 	if key == "" {
 		return false, nil
 	}

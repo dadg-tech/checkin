@@ -35,7 +35,7 @@ func pilotWork(r pilot.Request, c pilot.Confirm) (domain.WorkInput, error) {
 	return work, nil
 }
 
-func (s *CarStore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request, version string, c pilot.Confirm) error {
+func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request, version string, c pilot.Confirm) error {
 	today := pilot.Now()[:10]
 	if c.Report.Date > today {
 		return pilot.ErrConflict

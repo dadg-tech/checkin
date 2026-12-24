@@ -21,7 +21,7 @@ type ReminderSnooze struct {
 // SnoozeDeliveredReminders postpones every reminder bundled in one Telegram
 // message by seven days. Only the car owner can do this. A second tap keeps
 // the same date.
-func (s *CarStore) SnoozeDeliveredReminders(ctx context.Context, messageID int64, today string) (ReminderSnooze, error) {
+func (s *ReminderRepo) SnoozeDeliveredReminders(ctx context.Context, messageID int64, today string) (ReminderSnooze, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return ReminderSnooze{}, err
 	}
@@ -130,7 +130,7 @@ func maintenanceItemIDFromKey(key string) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-func (s *CarStore) snoozeMaintenanceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
+func (s *carCore) snoozeMaintenanceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
 	id, ok := maintenanceItemIDFromKey(key)
 	if !ok {
 		return "", false, false, nil
@@ -164,7 +164,7 @@ func (s *CarStore) snoozeMaintenanceKey(ctx context.Context, tx *sql.Tx, key, ta
 	return target, true, true, nil
 }
 
-func (s *CarStore) snoozeInsuranceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
+func (s *carCore) snoozeInsuranceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
 	policyID, _, end, ok := domain.ParseInsuranceReminderKey(key)
 	if !ok {
 		return "", false, false, nil
@@ -184,7 +184,7 @@ func (s *CarStore) snoozeInsuranceKey(ctx context.Context, tx *sql.Tx, key, targ
 	return date, wrote, err == nil, err
 }
 
-func (s *CarStore) ensureSnoozeFollowUp(ctx context.Context, tx *sql.Tx, title, target string, weatherFollowUp bool) (string, bool, error) {
+func (s *carCore) ensureSnoozeFollowUp(ctx context.Context, tx *sql.Tx, title, target string, weatherFollowUp bool) (string, bool, error) {
 	weatherFlag := 0
 	if weatherFollowUp {
 		weatherFlag = 1

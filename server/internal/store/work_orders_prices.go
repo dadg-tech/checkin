@@ -15,7 +15,7 @@ type PriceBreakdown struct {
 	Share            bool   `json:"share"`
 }
 
-func (s *CarStore) checkOrderPrices(ctx context.Context, tx *sql.Tx, input WorkOrderInput, recorded map[int64]domain.ServiceLog) error {
+func (s *carCore) checkOrderPrices(ctx context.Context, tx *sql.Tx, input WorkOrderInput, recorded map[int64]domain.ServiceLog) error {
 	shared := make(map[string]bool)
 	priced := false
 	for _, line := range input.Works {
@@ -83,7 +83,7 @@ func (s *CarStore) checkOrderPrices(ctx context.Context, tx *sql.Tx, input WorkO
 	return nil
 }
 
-func (s *CarStore) saveOrderPrice(ctx context.Context, tx *sql.Tx, logID int64, price PriceBreakdown) error {
+func (s *carCore) saveOrderPrice(ctx context.Context, tx *sql.Tx, logID int64, price PriceBreakdown) error {
 	var sharedCarID *domain.CarID
 	if price.Share {
 		sharedCarID = &s.scope.CarID
@@ -94,7 +94,7 @@ func (s *CarStore) saveOrderPrice(ctx context.Context, tx *sql.Tx, logID int64, 
 	return err
 }
 
-func (s *CarStore) readOrderPrices(ctx context.Context, db rowsQuerier, result *WorkOrderResult) error {
+func (s *carCore) readOrderPrices(ctx context.Context, db rowsQuerier, result *WorkOrderResult) error {
 	rows, err := db.QueryContext(ctx, `
 		SELECT p.service_log_id, p.operation, p.labor_kopecks, p.materials_kopecks, p.shared_car_id IS NOT NULL
 		FROM service_log_payments l JOIN work_order_prices p USING (car_id, service_log_id)

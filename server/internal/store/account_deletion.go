@@ -25,7 +25,7 @@ type DeletionReport struct {
 }
 
 // ApplyAccountDeletions runs with exclusive access to the database and uploads.
-func (s *Store) ApplyAccountDeletions(ctx context.Context, registry *accountdeletion.Registry, uploadDir string) (DeletionReport, error) {
+func (s *OpsRepo) ApplyAccountDeletions(ctx context.Context, registry *accountdeletion.Registry, uploadDir string) (DeletionReport, error) {
 	var report DeletionReport
 	if registry != nil && len(registry.Entries) > 0 && !s.IsPostgres() {
 		if _, err := s.DB.ExecContext(ctx, "PRAGMA secure_delete=ON"); err != nil {
@@ -41,7 +41,7 @@ func (s *Store) ApplyAccountDeletions(ctx context.Context, registry *accountdele
 	return report, err
 }
 
-func (s *Store) RequireDeletionRegistry(ctx context.Context, registry *accountdeletion.Registry) error {
+func (s *OpsRepo) RequireDeletionRegistry(ctx context.Context, registry *accountdeletion.Registry) error {
 	return requireDeletionRegistry(ctx, s.DB, registry)
 }
 
@@ -58,7 +58,7 @@ func requireDeletionRegistry(ctx context.Context, db rowsQuerier, registry *acco
 	return nil
 }
 
-func (s *Store) RequireClaimedLegacyGarage(ctx context.Context) error {
+func (s *OpsRepo) RequireClaimedLegacyGarage(ctx context.Context) error {
 	return requireClaimedLegacyGarage(ctx, s.DB)
 }
 
@@ -82,7 +82,7 @@ func requireClaimedLegacyGarage(ctx context.Context, db rowQuerier) error {
 	return nil
 }
 
-func (s *Store) purgeAccounts(ctx context.Context, registry *accountdeletion.Registry, uploads string) (int, error) {
+func (s *storeCore) purgeAccounts(ctx context.Context, registry *accountdeletion.Registry, uploads string) (int, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -397,7 +397,7 @@ func purgeAccountSessions(ctx context.Context, tx *sql.Tx, registry *accountdele
 	return nil
 }
 
-func (s *Store) retryAccountFiles(ctx context.Context, files uploads.Store) (removed, pending int, err error) {
+func (s *storeCore) retryAccountFiles(ctx context.Context, files uploads.Store) (removed, pending int, err error) {
 	nowUnix := time.Now().Unix()
 	if _, err = s.DB.ExecContext(ctx, `DELETE FROM mcp_attachment_uploads WHERE expires_at <= ?`, nowUnix); err != nil {
 		return 0, 0, err
