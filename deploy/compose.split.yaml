@@ -9,6 +9,7 @@ x-role: &role
     DATA_DIR: /state/garage
     DEV_ALLOW_BYPASS: "0"
     CHECKIN_SPLIT_HEALTH: "1"
+    CHECKIN_BUILD_VERSION: "${CHECKIN_BUILD_VERSION:-${CHECKIN_SPLIT_IMAGE:-checkin-split:local}}"
     TELEGRAM_BOT_POLLING: "1"
   volumes:
     - garage:/state

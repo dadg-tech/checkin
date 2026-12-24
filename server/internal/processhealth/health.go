@@ -4,6 +4,7 @@ package processhealth
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"log/slog"
 	"sync/atomic"
@@ -33,11 +34,16 @@ type Snapshot struct {
 	Workers   []ops.WorkerStatus
 }
 
-func Publish(ctx context.Context, db Publisher, role string, capture func() Snapshot) {
+func Publish(ctx context.Context, db Publisher, role, version string, capture func() Snapshot) {
+	instanceID := rand.Text()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
 		state := capture()
+		for i := range state.Workers {
+			state.Workers[i].InstanceID = instanceID
+			state.Workers[i].Version = version
+		}
 		state.At = time.Now().UTC()
 		if ctx.Err() != nil {
 			// Role locks are held until all goroutines exit.
@@ -76,14 +82,18 @@ func (r *Remote) Run(ctx context.Context) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
-		r.bot.Store(r.load(ctx, "bot"))
-		r.worker.Store(r.load(ctx, "worker"))
+		r.Refresh(ctx)
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
 	}
+}
+
+func (r *Remote) Refresh(ctx context.Context) {
+	r.bot.Store(r.load(ctx, "bot"))
+	r.worker.Store(r.load(ctx, "worker"))
 }
 
 func (r *Remote) load(ctx context.Context, role string) *Snapshot {

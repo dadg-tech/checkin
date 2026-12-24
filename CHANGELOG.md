@@ -5,6 +5,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 ## Unreleased
 
 - Add an optional split deployment for the API, Telegram bot and reminder worker with shared health reporting.
+- Show process IDs and build labels in protected split health reports and discard transient role reports when restoring backups.
 
 ## 0.7.2
 

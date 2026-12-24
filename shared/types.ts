@@ -2548,6 +2548,8 @@ export interface DeepHealthResponse {
   };
   workers: {
     name: string;
+    instanceId?: string;
+    version?: string;
     enabled: boolean;
     running: boolean;
     status: string;
