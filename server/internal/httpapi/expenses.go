@@ -2,13 +2,14 @@ package httpapi
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 
+	"checkin/server/internal/app/expenses"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 )
@@ -59,9 +60,7 @@ type createExpenseInput struct {
 }
 
 func (input createExpenseInput) expense(today string) (domain.Expense, error) {
-	e := domain.NewExpense(today)
-	err := input.apply(&e)
-	return e, err
+	return expenses.Draft{DefaultDate: today, Apply: input.apply}.Prepare()
 }
 
 func (p expensePatch) apply(e *domain.Expense) error {
@@ -159,24 +158,17 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 				a.media.removeFiles(carRequest(r).CarScope, []string{staged.FilePath})
 			}
 		}()
-		if strings.TrimSpace(key) == "" {
-			sendError(w, http.StatusBadRequest, "validation_error", "Для загрузки файла нужен ключ записи.", "Idempotency-Key")
-			return
-		}
 	}
-	if input.TemplateID != nil && *input.TemplateID <= 0 {
-		handleError(w, r, &domain.ValidationError{Field: "templateId", Message: "Укажите допустимый ID шаблона."})
-		return
+	cmd := expenses.Command{
+		Draft: expenses.Draft{DefaultDate: domain.Today(), Apply: input.apply},
+		Key:   key, TemplateID: input.TemplateID, Attachment: staged,
+		ExpectedServicePayments: input.ExpectedServicePayments,
 	}
-	e, err := input.expense(domain.Today())
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
-	digest := expenseRequestDigest(input, e, staged)
-
-	e, created, err := carRequest(r).finance.CreateExpenseWithReceipt(r.Context(), e, key, input.TemplateID, staged, input.ExpectedServicePayments, digest)
-	if errors.Is(err, store.ErrServicePaymentsChanged) {
+	e, created, err := expenses.CreateExpense(r.Context(), cmd, func(ctx context.Context, e domain.Expense) (domain.Expense, bool, error) {
+		digest := expenseRequestDigest(input, e, staged)
+		return carRequest(r).finance.CreateExpenseWithReceipt(ctx, e, cmd.Key, cmd.TemplateID, cmd.Attachment, cmd.ExpectedServicePayments, digest)
+	})
+	if errors.Is(err, expenses.ErrServicePaymentsChanged) {
 		sendError(w, http.StatusConflict, "service_payments_changed", "Платежи за этот день изменились. Проверьте совпадения ещё раз.", "expectedServicePayments")
 		return
 	}

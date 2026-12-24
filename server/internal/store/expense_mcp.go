@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 
+	"checkin/server/internal/app/expenses"
 	"checkin/server/internal/domain"
 )
 
@@ -84,22 +85,24 @@ func (p ExpenseChanges) apply(e *domain.Expense) error {
 	return patch.Apply(e)
 }
 
+func (p ExpenseChanges) draft() expenses.Draft {
+	return expenses.Draft{DefaultPrecision: domain.DateDay, Apply: p.apply}
+}
+
 func (p ExpenseChanges) Expense() (domain.Expense, error) {
-	e := domain.NewExpense("")
-	e.DatePrecision = domain.DateDay
-	if err := p.apply(&e); err != nil {
-		return domain.Expense{}, err
-	}
-	return e, nil
+	return p.draft().Prepare()
 }
 
 // Keep the addition receipt after deletion so a delayed retry cannot recreate
 // the expense. Older versions only stored the key on the expense itself.
 func (s *ExpenseRepo) MCPAddExpense(ctx context.Context, changes ExpenseChanges, key string) (int64, bool, error) {
-	e, err := changes.Expense()
-	if err != nil {
-		return 0, false, err
-	}
+	cmd := expenses.Command{Draft: changes.draft(), Key: key}
+	return expenses.CreateExpense(ctx, cmd, func(ctx context.Context, e domain.Expense) (int64, bool, error) {
+		return s.writeMCPExpense(ctx, e, key, changes.hasNewFields())
+	})
+}
+
+func (s *ExpenseRepo) writeMCPExpense(ctx context.Context, e domain.Expense, key string, extended bool) (int64, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, false, err
@@ -107,7 +110,7 @@ func (s *ExpenseRepo) MCPAddExpense(ctx context.Context, changes ExpenseChanges,
 	defer tx.Rollback()
 	inserted := false
 	var input any
-	if !changes.hasNewFields() {
+	if !extended {
 		input = []any{s.scope.ActorID, e.Date, e.Category, e.Amount, e.LitersML, e.OdometerKm, e.IsFullTank, e.Comment}
 	} else {
 		input = []any{"expense-v2", s.scope.ActorID, e.Date, e.DatePrecision, e.Category, e.Subcategory, e.Amount,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	app "checkin/server/internal/app/reminders"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 )
@@ -32,29 +33,21 @@ type StorePort interface {
 
 // CarPort is the car-scoped persistence port used by reminder flows.
 type CarPort interface {
-	BeginReminderCheck(ctx context.Context, lease string) (promptedFor string, acquired bool, err error)
+	app.CheckStore
 	Car(ctx context.Context) (domain.Car, error)
 	ClaimMissedFuel(ctx context.Context, now time.Time) (*store.MissedFuelReminder, error)
 	ClaimMonthlyReport(ctx context.Context, now time.Time) (*store.MonthlyReport, error)
 	ClaimWeeklyDigest(ctx context.Context, now time.Time) (*store.WeeklyDigest, error)
 	ClaimedParkingWarning(ctx context.Context, id int64, claimToken string) (domain.ParkingSession, error)
 	Currency(ctx context.Context) (string, error)
-	DueRecurringTemplates(ctx context.Context, today string) ([]domain.ExpenseTemplate, error)
-	DueReminders(ctx context.Context, today string) ([]store.ScheduledReminder, error)
-	EndReminderCheck(ctx context.Context, lease string) error
 	FinishMissedFuel(ctx context.Context, id int64, messageID *int64) error
 	FinishMonthlyReport(ctx context.Context, report *store.MonthlyReport, messageID *int64) error
 	FinishReminderBatch(ctx context.Context, attempts []*store.ReminderAttempt, messageID int64, sentAt string, retry bool) error
 	FinishWeeklyDigest(ctx context.Context, d *store.WeeklyDigest, messageID *int64) error
-	InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error)
-	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
 	MaintenanceReminderStates(ctx context.Context, items []domain.MaintenanceItem, today string) ([]store.MaintenanceReminderState, error)
 	PrepareReminder(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, i store.ReminderIntent) (*store.ReminderAttempt, error)
 	PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, intents []store.ReminderIntent) ([]*store.ReminderAttempt, error)
-	PruneReminderOutbox(ctx context.Context, lease string) error
-	RecoverReminderOutbox(ctx context.Context, lease string) error
 	ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error)
 	Supplies(ctx context.Context) ([]domain.Supply, error)
 	UncertainMileage(ctx context.Context, date string) (bool, error)
-	Warranties(ctx context.Context, today string) ([]domain.Warranty, error)
 }

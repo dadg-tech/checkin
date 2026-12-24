@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	app "checkin/server/internal/app/reminders"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"github.com/go-telegram/bot"
@@ -25,7 +26,7 @@ type maintenanceSender interface {
 
 func (s *Service) CheckAndSend(ctx context.Context, scope domain.CarScope) (domain.ReminderCheckResult, error) {
 	result, err := s.checkAndSend(ctx, scope, nil)
-	if errors.Is(err, errCheckBusy) {
+	if errors.Is(err, app.ErrBusy) {
 		return result, nil
 	}
 	return result, err
@@ -37,8 +38,6 @@ func (s *Service) dispatch(ctx context.Context, chatID int64, msg deliveryMessag
 	}
 	return s.sender.SendReminder(ctx, chatID, plainText(msg.Text), msg.LinkURL)
 }
-
-var errCheckBusy = errors.New("another worker is checking this car")
 
 type maintenanceCandidate struct {
 	item      domain.MaintenanceItem
@@ -55,63 +54,25 @@ func (s *Service) checkAndSend(ctx context.Context, scope domain.CarScope, weath
 	defer s.checkMu.Unlock()
 
 	repo := s.forCar(scope)
-	lease := rand.Text()
-	promptedFor, acquired, err := repo.BeginReminderCheck(ctx, lease)
-	if err != nil {
-		return result, err
-	}
-	if !acquired {
-		return result, errCheckBusy
-	}
-	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		if err := repo.EndReminderCheck(cleanup, lease); err != nil {
-			slog.Warn("release reminder check", "error", err)
-		}
-	}()
-
-	if err := repo.RecoverReminderOutbox(ctx, lease); err != nil {
-		return result, err
-	}
-	today := s.clock().Format(time.DateOnly)
-	car, items, err := repo.Maintenance(ctx, today)
-	if err != nil || car.ArchivedAt != nil {
-		return result, err
-	}
-	scheduled, err := repo.DueReminders(ctx, today)
-	if err != nil {
-		return result, err
-	}
-	warranties, err := repo.Warranties(ctx, today)
-	if err != nil {
-		return result, err
-	}
-	policies, err := repo.InsurancePolicies(ctx)
-	if err != nil {
-		return result, err
-	}
-	var duePolicies []domain.InsurancePolicy
-	for _, policy := range policies {
-		if _, _, due := domain.InsuranceReminderWindow(today, policy.EndDate); due {
-			duePolicies = append(duePolicies, policy)
-		}
-	}
-	canCheckWeather := weatherHours != nil && s.weather != nil && weatherHours.wait(s.clock()) == 0
 	sendHours := s.sendHours
 	if weatherHours != nil {
 		sendHours = *weatherHours
 	}
-	var recurring []domain.ExpenseTemplate
-	if sendHours.wait(s.clock()) == 0 {
-		recurring, err = repo.DueRecurringTemplates(ctx, today)
-		if err != nil {
-			return result, err
-		}
+	check := app.Check{
+		Clock:        s.clock,
+		InSendWindow: func(now time.Time) bool { return sendHours.wait(now) == 0 },
+		CheckWeather: weatherHours != nil && s.weather != nil,
 	}
-	if !canCheckWeather && len(items)+len(scheduled)+len(warranties)+len(duePolicies)+len(recurring) == 0 {
-		return result, repo.PruneReminderOutbox(ctx, lease)
-	}
+	return app.CheckReminders(ctx, repo, check, func(ctx context.Context, batch app.Candidates) (domain.ReminderCheckResult, error) {
+		return s.deliverCandidates(ctx, scope, repo, batch, sendHours, weatherHours)
+	})
+}
+
+func (s *Service) deliverCandidates(ctx context.Context, scope domain.CarScope, repo CarPort, batch app.Candidates, sendHours Hours, weatherHours *Hours) (domain.ReminderCheckResult, error) {
+	var result domain.ReminderCheckResult
+	lease, promptedFor, today := batch.Lease, batch.PromptedFor, batch.Today
+	car, items, scheduled := batch.Car, batch.Items, batch.Scheduled
+	warranties, duePolicies, recurring := batch.Warranties, batch.Policies, batch.Recurring
 	user, err := s.store.User(ctx, scope.UserID)
 	if err != nil {
 		return result, err
