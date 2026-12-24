@@ -13,6 +13,7 @@ import (
 
 	"checkin/server/internal/access"
 	"checkin/server/internal/ai"
+	app "checkin/server/internal/app/reminders"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"github.com/go-telegram/bot"
@@ -282,7 +283,7 @@ func (s *Service) checkJob(ctx context.Context, hours Hours, job store.ReminderJ
 		weatherHours = &hours
 	}
 	result, err = s.checkAndSend(ctx, scope, weatherHours)
-	if errors.Is(err, errCheckBusy) {
+	if errors.Is(err, app.ErrBusy) {
 		return result, nil, nil
 	}
 	if ctx.Err() != nil || (scheduled && hours.wait(s.clock()) > 0) {

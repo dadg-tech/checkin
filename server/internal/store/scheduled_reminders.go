@@ -113,12 +113,7 @@ func (s *ReminderRepo) SnoozeReminder(ctx context.Context, itemID int64, version
 	return tx.Commit()
 }
 
-type ScheduledReminder struct {
-	ID              int64
-	Title           string
-	RemindOn        string
-	WeatherFollowUp bool
-}
+type ScheduledReminder = domain.ScheduledReminder
 
 func (s *ReminderRepo) DueReminders(ctx context.Context, today string) ([]ScheduledReminder, error) {
 	rows, err := s.DB.QueryContext(ctx, `

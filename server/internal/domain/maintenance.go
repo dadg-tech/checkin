@@ -114,6 +114,13 @@ type CarIssue struct {
 	UpdatedAt          string        `json:"updatedAt"`
 }
 
+type ScheduledReminder struct {
+	ID              int64
+	Title           string
+	RemindOn        string
+	WeatherFollowUp bool
+}
+
 type ReminderDelivery struct {
 	ID                int64         `json:"id"`
 	MaintenanceItemID int64         `json:"maintenanceItemId"`

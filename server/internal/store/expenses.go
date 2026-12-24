@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 
+	"checkin/server/internal/app/expenses"
 	"checkin/server/internal/domain"
 )
 
@@ -134,7 +135,7 @@ func (s *ExpenseRepo) CreateExpenseWithTemplate(ctx context.Context, e domain.Ex
 	return s.CreateExpenseWithAttachment(ctx, e, key, templateID, nil, nil)
 }
 
-var ErrServicePaymentsChanged = errors.New("matching service payments changed")
+var ErrServicePaymentsChanged = expenses.ErrServicePaymentsChanged
 
 func (s *ExpenseRepo) CreateExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int) (domain.Expense, bool, error) {
 	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, nil)
@@ -145,8 +146,8 @@ func (s *ExpenseRepo) CreateExpenseWithReceipt(ctx context.Context, e domain.Exp
 }
 
 func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte) (domain.Expense, bool, error) {
-	if expectedServicePayments != nil && (*expectedServicePayments < 0 || e.Category != domain.Service) {
-		return domain.Expense{}, false, &domain.ValidationError{Field: "expectedServicePayments", Message: "Для визита на сервис укажите число совпадающих платежей от нуля."}
+	if err := expenses.ValidateExpectedPayments(e, expectedServicePayments); err != nil {
+		return domain.Expense{}, false, err
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
