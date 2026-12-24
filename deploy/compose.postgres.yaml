@@ -1,6 +1,6 @@
-# Optional PostgreSQL 17 overlay for docker-compose.yml.
+# Optional PostgreSQL 17 overlay for deploy/docker-compose.yml.
 # Usage:
-#   docker compose -f docker-compose.yml -f compose.postgres.yaml up -d
+#   docker compose -f deploy/docker-compose.yml -f deploy/compose.postgres.yaml up -d
 #
 # By default Check-in uses zero-configuration SQLite inside DATA_DIR.
 # Apply this overlay to run Check-in against PostgreSQL 17 instead.

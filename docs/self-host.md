@@ -2,7 +2,7 @@
 
 Use a release checkout on Linux AMD64 or ARM64 with Bash, Docker Engine 28+, Compose 2.24+, jq and OpenSSL. Keep this directory in place. Compose uses its name to find the data volume.
 
-For a new single-owner installation, the [NAS and HTTPS templates](../ops/templates/README.md) support local disk storage or an integrated Caddy proxy with personal key sign-in.
+For a new single-owner installation, the [NAS and HTTPS templates](../deploy/templates/README.md) support local disk storage or an integrated Caddy proxy with personal key sign-in.
 
 ## Start the garage
 
@@ -47,7 +47,7 @@ garage.example.org {
 }
 ```
 
-Set `APP_PUBLIC_URL=https://garage.example.org` in `.env` with your own hostname and rerun the installer. Check `https://garage.example.org/api/v1/health` and sign in over HTTPS. For remote MCP, the proxy must share the application's loopback interface. Use the [separate Caddy deployment](../ops/selfhost/compose.yaml) for that configuration. It requires Telegram settings and has its own storage configuration.
+Set `APP_PUBLIC_URL=https://garage.example.org` in `.env` with your own hostname and rerun the installer. Check `https://garage.example.org/api/v1/health` and sign in over HTTPS. For remote MCP, the proxy must share the application's loopback interface. Use the [separate Caddy deployment](../deploy/selfhost/compose.yaml) for that configuration. It requires Telegram settings and has its own storage configuration.
 
 ## Raspberry Pi
 

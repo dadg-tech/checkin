@@ -3,8 +3,8 @@ name: checkin-demo
 services:
   demo:
     build:
-      context: .
-      dockerfile: ops/selfhost/Dockerfile
+      context: ..
+      dockerfile: deploy/selfhost/Dockerfile
     environment:
       ADDR: ":8080"
       DATA_DIR: /state/garage
@@ -29,4 +29,4 @@ services:
 
 configs:
   demo_seed:
-    file: ./scripts/demo-seed.sh
+    file: ../scripts/demo-seed.sh

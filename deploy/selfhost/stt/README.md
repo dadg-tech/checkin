@@ -7,7 +7,7 @@ Audio stays on the server, so the app requires no external consent prompt.
 
 ## Enable
 
-In `ops/selfhost/.env`, set:
+In `deploy/selfhost/.env`, set:
 
 ```sh
 LOCAL_STT_URL=http://127.0.0.1:8081/v1/audio/transcriptions

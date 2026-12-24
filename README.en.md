@@ -31,11 +31,11 @@ Install Docker Engine 28+, Compose 2.24+, Bash, jq and OpenSSL. Once configured,
 
 ## Try it without Telegram
 
-Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker compose -f compose.demo.yaml up --build --wait`. In a private browser window, open [the demo garage](http://127.0.0.1:18080) and select **Локальный вход (dev)**. Use fictional data only. Run `docker compose -f compose.demo.yaml down` to discard the temporary garage.
+Use Docker Engine 28+ and Compose 2.24+. From the repository root run `docker compose -f deploy/compose.demo.yaml up --build --wait`. In a private browser window, open [the demo garage](http://127.0.0.1:18080) and select **Локальный вход (dev)**. Use fictional data only. Run `docker compose -f deploy/compose.demo.yaml down` to discard the temporary garage.
 
 ## Prebuilt image
 
-The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.7.2 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [docker-compose.yml](docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.7.2`. Run `docker compose up --wait` and configure a personal key or Telegram.
+The [container package](https://github.com/dadg-tech/checkin/pkgs/container/checkin) supports Linux on AMD64 and ARM64. To use the 0.7.2 image with the same ports, storage and login settings as the source build, replace the entire `build` block under `services.app` in [deploy/docker-compose.yml](deploy/docker-compose.yml) with `image: ghcr.io/dadg-tech/checkin:0.7.2`. Run `docker compose up --wait` and configure a personal key or Telegram.
 
 ## Run from source
 
@@ -49,7 +49,7 @@ docker compose ps
 
 Open [the local app](http://127.0.0.1:8080). The first build downloads dependencies. Check [the health endpoint](http://127.0.0.1:8080/api/v1/health) to verify startup. Configure a personal key or Telegram before signing in.
 
-By default, SQLite and attachments live in the `garage` volume (zero external DB setup). For production deployments, set `DATABASE_URL=postgres://...` to use PostgreSQL 17 (see `compose.postgres.yaml` for a local overlay and `checkin migrate-db --from <sqlite> --to "$DATABASE_URL"` to migrate existing data). Run `docker compose down` to stop the app and retain the volume. Back up the volume before upgrading, then run `docker compose up --build --wait` with the new source.
+By default, SQLite and attachments live in the `garage` volume (zero external DB setup). For production deployments, set `DATABASE_URL=postgres://...` to use PostgreSQL 17 (see `deploy/compose.postgres.yaml` for a local overlay and `checkin migrate-db --from <sqlite> --to "$DATABASE_URL"` to migrate existing data). Run `docker compose down` to stop the app and retain the volume. Back up the volume before upgrading, then run `docker compose up --build --wait` with the new source.
 
 ## Configure Telegram sign-in
 
@@ -69,7 +69,7 @@ Keep credentials out of Git, logs and issue reports.
 
 ## Connect an MCP client
 
-Open **Профиль → Помощники в чате** to choose permissions. The Streamable HTTP endpoint at `/api/v1/mcp` supports OAuth and manual bearer tokens. Remote access requires HTTPS. When a proxy terminates TLS, the application must receive the request over loopback in its own network namespace. See the [shared-network Caddy example](ops/selfhost/compose.yaml) and [MCP contract](shared/api-contract.md#mcp-endpoints).
+Open **Профиль → Помощники в чате** to choose permissions. The Streamable HTTP endpoint at `/api/v1/mcp` supports OAuth and manual bearer tokens. Remote access requires HTTPS. When a proxy terminates TLS, the application must receive the request over loopback in its own network namespace. See the [shared-network Caddy example](deploy/selfhost/compose.yaml) and [MCP contract](shared/api-contract.md#mcp-endpoints).
 
 ## Support and licensing
 

@@ -14,7 +14,7 @@ These templates use separate Compose projects. Switching between them or from th
 Use a published release checkout. Start in the repository root and choose **one** template. Keep the checkout intact so Compose can read the shared service and Caddyfile. The following Bash commands create a private configuration file and refuse to overwrite it.
 
 ```bash
-cd ops/templates
+cd deploy/templates
 (
   set -eC
   umask 077
@@ -54,7 +54,7 @@ Allow time for certificate issuance before checking the URL. Open your HTTPS dom
 
 ## Stop, back up and upgrade
 
-Run commands from `ops/templates` with the same file as before, replacing `nas.yaml` with `https.yaml` for Caddy.
+Run commands from `deploy/templates` with the same file as before, replacing `nas.yaml` with `https.yaml` for Caddy.
 
 1. Stop writes with `docker compose -f nas.yaml stop`. Back up the entire NAS state directory or the HTTPS project's `garage` volume. Preserve the private configuration and Caddy volumes securely. Check that the backup is readable.
 2. Check out the new release in the same directory. Set `CHECKIN_VERSION` in the existing `.env` to the published release number without the leading `v`. Preserve the key, project name and storage path.

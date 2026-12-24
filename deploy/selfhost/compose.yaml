@@ -29,7 +29,7 @@ services:
   app:
     build:
       context: ../..
-      dockerfile: ops/selfhost/Dockerfile
+      dockerfile: deploy/selfhost/Dockerfile
     # MCP trusts a plaintext hop only over loopback. Expose only Caddy's ports.
     network_mode: service:caddy
     depends_on:

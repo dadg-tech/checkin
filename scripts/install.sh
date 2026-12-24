@@ -60,7 +60,7 @@ TELEGRAM_OIDC_REDIRECT_URL=$callback"
 fi
 
 # Read Compose's effective values, including interpolation. Never print the environment.
-if ! docker compose -f docker-compose.yml config --format json 2>/dev/null | jq -er '
+if ! docker compose -f deploy/docker-compose.yml config --format json 2>/dev/null | jq -er '
   .services.app.environment as $e |
   ([$e.TELEGRAM_OIDC_CLIENT_ID, $e.TELEGRAM_OIDC_CLIENT_SECRET, $e.TELEGRAM_OIDC_REDIRECT_URL]
     | map(select(. != null and . != "")) | length) as $oidc |
@@ -89,9 +89,9 @@ if [[ ${1:-} == --check ]]; then
 fi
 
 if [[ ${1:-} == --source ]]; then
-  docker compose -f docker-compose.yml up --build --wait
+  docker compose -f deploy/docker-compose.yml up --build --wait
 else
-  docker compose -f docker-compose.yml -f - up --no-build --pull missing --wait <<YAML
+  docker compose -f deploy/docker-compose.yml -f - up --no-build --pull missing --wait <<YAML
 services:
   app:
     image: ghcr.io/dadg-tech/checkin:$version

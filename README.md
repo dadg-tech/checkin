@@ -29,7 +29,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 ## Демо без Telegram
 
-Для демо нужны Docker Engine 28+ и Compose 2.24+. Из корня репозитория запустите `docker compose -f compose.demo.yaml up --build --wait`. В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**. Используйте только вымышленные данные. Команда `docker compose -f compose.demo.yaml down` удалит временный гараж.
+Для демо нужны Docker Engine 28+ и Compose 2.24+. Из корня репозитория запустите `docker compose -f deploy/compose.demo.yaml up --build --wait`. В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**. Используйте только вымышленные данные. Команда `docker compose -f deploy/compose.demo.yaml down` удалит временный гараж.
 
 ## Self-host и Managed Cloud
 
@@ -40,7 +40,7 @@ Check-in — личный гараж для учёта расходов, обс�
 
 ## Готовый образ
 
-[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.7.2`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
+[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [deploy/docker-compose.yml](deploy/docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.7.2`. Запустите `docker compose up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
 
 ## Запуск из исходников
 
@@ -52,7 +52,7 @@ docker compose up --build --wait
 docker compose ps
 ```
 
-Интерфейс откроется на [http://127.0.0.1:8080](http://127.0.0.1:8080). По умолчанию используется встроенная SQLite: база и вложения сохраняются в томе `garage`. Для продакшена можно подключить PostgreSQL 17 через переменную `DATABASE_URL=postgres://...` (локальный пример — `docker compose -f docker-compose.yml -f compose.postgres.yaml up -d`, миграция данных из SQLite — `checkin migrate-db --from <sqlite> --to "$DATABASE_URL"`). При первом запуске Docker скачает зависимости и соберёт приложение. После обновления исходников повторите `docker compose up --build --wait`. Команда `docker compose down` останавливает приложение и сохраняет том.
+Интерфейс откроется на [http://127.0.0.1:8080](http://127.0.0.1:8080). По умолчанию используется встроенная SQLite: база и вложения сохраняются в томе `garage`. Для продакшена можно подключить PostgreSQL 17 через переменную `DATABASE_URL=postgres://...` (локальный пример — `docker compose -f deploy/docker-compose.yml -f deploy/compose.postgres.yaml up -d`, миграция данных из SQLite — `checkin migrate-db --from <sqlite> --to "$DATABASE_URL"`). При первом запуске Docker скачает зависимости и соберёт приложение. После обновления исходников повторите `docker compose up --build --wait`. Команда `docker compose down` останавливает приложение и сохраняет том.
 
 Для входа через Telegram настройте бота и веб-вход в BotFather, заполните `.env` и опубликуйте приложение по HTTPS через обратный прокси. Адрес перенаправления должен совпадать с зарегистрированным в BotFather. После правок примените настройки командой `docker compose up --wait`.
 
@@ -68,7 +68,7 @@ docker compose ps
 
 ## MCP
 
-Откройте **Профиль → Помощники в чате**, чтобы подключить клиент и выбрать права доступа. Endpoint `/api/v1/mcp` использует Streamable HTTP. Доступны OAuth и ручные Bearer-токены. Для удалённого доступа нужен HTTPS, а при завершении TLS на прокси приложение должно получать запрос с loopback в своём сетевом пространстве. Обычная публикация порта Docker этого не обеспечивает. Для этой схемы см. [пример Caddy с общей сетью](ops/selfhost/compose.yaml) и [контракт MCP](shared/api-contract.md#mcp-endpoints).
+Откройте **Профиль → Помощники в чате**, чтобы подключить клиент и выбрать права доступа. Endpoint `/api/v1/mcp` использует Streamable HTTP. Доступны OAuth и ручные Bearer-токены. Для удалённого доступа нужен HTTPS, а при завершении TLS на прокси приложение должно получать запрос с loopback в своём сетевом пространстве. Обычная публикация порта Docker этого не обеспечивает. Для этой схемы см. [пример Caddy с общей сетью](deploy/selfhost/compose.yaml) и [контракт MCP](shared/api-contract.md#mcp-endpoints).
 
 ## Участие в проекте
 

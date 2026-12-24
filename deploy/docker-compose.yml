@@ -1,11 +1,11 @@
 services:
   app:
     build:
-      context: .
-      dockerfile: ops/selfhost/Dockerfile
+      context: ..
+      dockerfile: deploy/selfhost/Dockerfile
     restart: unless-stopped
     env_file:
-      - path: .env
+      - path: ../.env
         required: false
     environment:
       ADDR: ":8080"
