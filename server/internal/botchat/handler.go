@@ -68,7 +68,8 @@ type Service struct {
 	supportURL     string
 	estimateAudits estimateAuditCache
 	ocrAI          ocrAICache
-	store          *store.Store
+	store          botchatStore
+	forCar         func(domain.CarScope) botchatCar
 	uploadDir      string
 	files          uploads.Store
 	publicURL      *url.URL
@@ -119,12 +120,15 @@ func NewWithFiles(db *store.Store, uploadDir string, publicURL string, messenger
 		ai:         settings.AI,
 		supportURL: supportURL,
 		store:      db,
-		uploadDir:  uploadDir,
-		files:      files,
-		publicURL:  base,
-		messenger:  messenger,
-		clock:      clock,
-		receipts:   recognizer,
+		forCar: func(scope domain.CarScope) botchatCar {
+			return db.ForCar(scope)
+		},
+		uploadDir: uploadDir,
+		files:     files,
+		publicURL: base,
+		messenger: messenger,
+		clock:     clock,
+		receipts:  recognizer,
 	}, nil
 }
 

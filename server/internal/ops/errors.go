@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
+	"reflect"
 	"regexp"
 	"strings"
 	"time"
@@ -27,18 +28,18 @@ const (
 
 type ErrorTracker struct {
 	wake    chan struct{}
-	store   *store.Store
+	store   ErrorStore
 	alerter *Alerter
 	metrics *Metrics
 	clock   func() time.Time
 }
 
-func NewErrorTracker(db *store.Store, alerter *Alerter, metrics *Metrics, clock func() time.Time) *ErrorTracker {
+func NewErrorTracker(db ErrorStore, alerter *Alerter, metrics *Metrics, clock func() time.Time) *ErrorTracker {
 	if clock == nil {
 		clock = time.Now
 	}
 	tracker := &ErrorTracker{
-		store:   db,
+		store:   normalizeErrorStore(db),
 		wake:    make(chan struct{}, 1),
 		alerter: alerter,
 		metrics: metrics,
@@ -47,6 +48,22 @@ func NewErrorTracker(db *store.Store, alerter *Alerter, metrics *Metrics, clock 
 	// Startup maintenance runs even when alert delivery is disabled.
 	tracker.RunMaintenance(context.Background())
 	return tracker
+}
+
+// normalizeErrorStore turns a typed-nil pointer into an untyped nil so the
+// storage-disabled path in Capture and RunMaintenance stays reachable.
+func normalizeErrorStore(db ErrorStore) ErrorStore {
+	if db == nil {
+		return nil
+	}
+	v := reflect.ValueOf(db)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Ptr, reflect.Slice:
+		if v.IsNil() {
+			return nil
+		}
+	}
+	return db
 }
 
 // Capture persists a grouped error issue in SQLite and sends a deduplicated symptom alert on new/regressed issues.
@@ -150,6 +167,9 @@ func (t *ErrorTracker) RunDelivery(ctx context.Context) {
 var diagnosticCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 func (t *ErrorTracker) deliverPending(ctx context.Context) {
+	if t == nil || t.store == nil {
+		return
+	}
 	issues, err := t.store.PendingErrorAlerts(ctx)
 	if err != nil {
 		slog.Warn("read pending alerts failed")

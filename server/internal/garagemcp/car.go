@@ -32,7 +32,7 @@ type carEdit struct {
 	Items []domain.CarPassportItem `json:"items,omitempty" jsonschema:"Only confirmed passport rows to add or update by key. At most 12 rows in total."`
 }
 
-func updateCar(ctx context.Context, car *store.CarStore, in carEdit, key string) (int64, bool, error) {
+func updateCar(ctx context.Context, car garageCarStore, in carEdit, key string) (int64, bool, error) {
 	if !carGrant(ctx).AllowsPassportEdit() && (in.Plate != nil || in.VIN != nil || len(in.Items) != 0) {
 		return 0, false, errors.New("passport consent required")
 	}

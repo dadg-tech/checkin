@@ -73,7 +73,7 @@ func (a *adapter) addCarResource(server *mcp.Server, path, title, description st
 			return nil, mcp.ResourceNotFoundError(uri)
 		}
 
-		car, err := a.carStore(ctx, new(domain.CarID(id)), name)
+		car, err := a.carReadStore(ctx, new(domain.CarID(id)), name)
 		if err != nil {
 			var invalid *domain.ValidationError
 			if errors.As(err, &invalid) && invalid.Field == "currency" {
@@ -128,7 +128,7 @@ type bookWork struct {
 	Supplies      []domain.UsedSupply `json:"supplies,omitempty"`
 }
 
-func readServiceBook(ctx context.Context, car *store.CarStore) (serviceBookResource, error) {
+func readServiceBook(ctx context.Context, car garageCarReadStore) (serviceBookResource, error) {
 	book, err := car.ServiceBook(ctx)
 	if err != nil {
 		return serviceBookResource{}, err

@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -58,7 +57,7 @@ func (a *adapter) garageOverview(ctx context.Context, _ *mcp.CallToolRequest, in
 	return nil, out, nil
 }
 
-func readBrief(ctx context.Context, car *store.CarStore, limit int) (carBrief, error) {
+func readBrief(ctx context.Context, car garageCarReadStore, limit int) (carBrief, error) {
 	c, items, err := car.Maintenance(ctx, domain.Today())
 	if err != nil {
 		return carBrief{}, err
@@ -102,7 +101,7 @@ type serviceVisit struct {
 	ServiceMap       serviceMap                `json:"serviceMap"`
 }
 
-func readServiceVisit(ctx context.Context, car *store.CarStore, in readListInput) (serviceVisit, error) {
+func readServiceVisit(ctx context.Context, car garageCarReadStore, in readListInput) (serviceVisit, error) {
 	var out serviceVisit
 	limit, err := in.limit()
 	if err != nil {

@@ -70,18 +70,18 @@ func (a *adapter) registerActionTools(server *mcp.Server) {
 	addAction(server, a, "resolve_issue", "Resolve issue", "Close an open issue, record a repair and update linked maintenance. Returns the new service log ID.", resolveIssue)
 }
 
-func createReminder(ctx context.Context, car *store.CarStore, in reminderInput, key string) (int64, bool, error) {
+func createReminder(ctx context.Context, car garageCarStore, in reminderInput, key string) (int64, bool, error) {
 	return car.CreateReminder(ctx, in.Title, strings.TrimSpace(in.Date), key)
 }
 
-func addAction[In interface{ request() actionRequest }](server *mcp.Server, a *adapter, name, title, description string, apply func(context.Context, *store.CarStore, In, string) (int64, bool, error)) {
+func addAction[In interface{ request() actionRequest }](server *mcp.Server, a *adapter, name, title, description string, apply func(context.Context, garageCarStore, In, string) (int64, bool, error)) {
 	registerAction(server, a, name, title, description, true, apply,
 		func(id int64, created bool) writeReceipt { return writeReceipt{ID: id, Created: created} })
 }
 
 func registerAction[In interface{ request() actionRequest }, ID, Receipt any](
 	server *mcp.Server, a *adapter, name, title, description string, requireCarID bool,
-	apply func(context.Context, *store.CarStore, In, string) (ID, bool, error),
+	apply func(context.Context, garageCarStore, In, string) (ID, bool, error),
 	makeReceipt func(ID, bool) Receipt,
 ) {
 	tool := writeTool(name, title, description)
@@ -118,7 +118,7 @@ func registerAction[In interface{ request() actionRequest }, ID, Receipt any](
 	})
 }
 
-func completeMaintenance(ctx context.Context, car *store.CarStore, in completeMaintenanceInput, key string) (int64, bool, error) {
+func completeMaintenance(ctx context.Context, car garageCarStore, in completeMaintenanceInput, key string) (int64, bool, error) {
 	work, err := in.work()
 	if err != nil {
 		return 0, false, err
@@ -128,13 +128,13 @@ func completeMaintenance(ctx context.Context, car *store.CarStore, in completeMa
 	}, key, domain.Today())
 }
 
-func postponeMaintenance(ctx context.Context, car *store.CarStore, in postponeMaintenanceInput, key string) (int64, bool, error) {
+func postponeMaintenance(ctx context.Context, car garageCarStore, in postponeMaintenanceInput, key string) (int64, bool, error) {
 	return car.MCPPostponeMaintenance(ctx, in.ItemID, domain.PostponeMaintenanceInput{
 		DueDate: in.DueDate, PostponeDays: in.PostponeDays, DueOdometerKm: in.DueOdometerKm, PostponeKm: in.PostponeKm,
 	}, key, domain.Today())
 }
 
-func resolveIssue(ctx context.Context, car *store.CarStore, in resolveIssueInput, key string) (int64, bool, error) {
+func resolveIssue(ctx context.Context, car garageCarStore, in resolveIssueInput, key string) (int64, bool, error) {
 	work, err := in.work()
 	if err != nil {
 		return 0, false, err

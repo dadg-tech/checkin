@@ -31,7 +31,12 @@ b{font-size:14px;color:#245497}p{white-space:pre-wrap;margin:6px 0 10px}
 video,audio,img{display:block;width:100%;max-width:360px;max-height:320px;object-fit:contain;border-radius:10px}
 </style><body><small>Дневник симптомов для СТО</small>`
 
-func Write(ctx context.Context, out io.Writer, files uploads.Store, carName string, entries []domain.Symptom) error {
+// FileStore is the read-only upload port report generation needs.
+type FileStore interface {
+	Open(key string) (uploads.File, error)
+}
+
+func Write(ctx context.Context, out io.Writer, files FileStore, carName string, entries []domain.Symptom) error {
 	w := bufio.NewWriter(out)
 	fmt.Fprintf(w, "%s<h1>%s</h1>", header, html.EscapeString(carName))
 	for _, entry := range entries {
@@ -54,7 +59,7 @@ func Write(ctx context.Context, out io.Writer, files uploads.Store, carName stri
 	return w.Flush()
 }
 
-func writeRecording(ctx context.Context, w io.Writer, files uploads.Store, entry domain.Symptom) error {
+func writeRecording(ctx context.Context, w io.Writer, files FileStore, entry domain.Symptom) error {
 	file, err := files.Open(entry.FilePath)
 	if err != nil {
 		return err

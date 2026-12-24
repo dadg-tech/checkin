@@ -172,7 +172,7 @@ func marketWatchView(watch *store.MarketWatch, stale bool) *marketWatch {
 	return out
 }
 
-func loadOwnershipSnapshot(ctx context.Context, car *store.CarStore, month string, period domain.SummaryPeriod, includeMarket bool) (ownershipSnapshot, error) {
+func loadOwnershipSnapshot(ctx context.Context, car garageCarReadStore, month string, period domain.SummaryPeriod, includeMarket bool) (ownershipSnapshot, error) {
 	summary, err := car.SummaryForPeriod(ctx, month, period)
 	if err != nil {
 		return ownershipSnapshot{}, err
@@ -246,7 +246,7 @@ type ownershipCostResult struct {
 	MarketIncluded    bool                   `json:"marketIncluded"`
 }
 
-func readOwnershipCost(ctx context.Context, car *store.CarStore, in ownershipCostInput) (ownershipCostResult, error) {
+func readOwnershipCost(ctx context.Context, car garageCarReadStore, in ownershipCostInput) (ownershipCostResult, error) {
 	month, period, err := in.resolve()
 	if err != nil {
 		return ownershipCostResult{}, err
@@ -280,7 +280,7 @@ type costPerKmResult struct {
 	MarketIncluded    bool                   `json:"marketIncluded"`
 }
 
-func readCostPerKm(ctx context.Context, car *store.CarStore, in ownershipCostInput) (costPerKmResult, error) {
+func readCostPerKm(ctx context.Context, car garageCarReadStore, in ownershipCostInput) (costPerKmResult, error) {
 	month, period, err := in.resolve()
 	if err != nil {
 		return costPerKmResult{}, err
@@ -403,7 +403,7 @@ type expenseForecastResult struct {
 	Months      []expenseForecastMonthView `json:"months"`
 }
 
-func readExpenseForecast(ctx context.Context, car *store.CarStore, _ readCarInput) (expenseForecastResult, error) {
+func readExpenseForecast(ctx context.Context, car garageCarReadStore, _ readCarInput) (expenseForecastResult, error) {
 	month := domain.CurrentMonth()
 	summary, err := car.SummaryForPeriod(ctx, month, domain.SummaryMonth)
 	if err != nil {
@@ -437,7 +437,7 @@ type maintenanceForecastResult struct {
 	Items             readPage[maintenanceEntry] `json:"items"`
 }
 
-func readMaintenanceForecast(ctx context.Context, car *store.CarStore, in readListInput) (maintenanceForecastResult, error) {
+func readMaintenanceForecast(ctx context.Context, car garageCarReadStore, in readListInput) (maintenanceForecastResult, error) {
 	limit, err := in.limit()
 	if err != nil {
 		return maintenanceForecastResult{}, err
@@ -494,7 +494,7 @@ type vehicleHealth struct {
 	ExpiredWarranties     int                        `json:"expiredWarranties"`
 }
 
-func readVehicleHealth(ctx context.Context, car *store.CarStore, in readListInput) (vehicleHealth, error) {
+func readVehicleHealth(ctx context.Context, car garageCarReadStore, in readListInput) (vehicleHealth, error) {
 	limit, err := in.limit()
 	if err != nil {
 		return vehicleHealth{}, err
@@ -623,7 +623,7 @@ type timelinePageView struct {
 	Items          []timelineEventView `json:"items"`
 }
 
-func readCarTimeline(ctx context.Context, car *store.CarStore, in timelineInput) (timelinePageView, error) {
+func readCarTimeline(ctx context.Context, car garageCarReadStore, in timelineInput) (timelinePageView, error) {
 	limit, err := in.validate()
 	if err != nil {
 		return timelinePageView{}, err
@@ -672,7 +672,7 @@ type ownershipReport struct {
 	RecentWorks        readPage[serviceEntry]     `json:"recentWorks"`
 }
 
-func readOwnershipReport(ctx context.Context, car *store.CarStore, in ownershipCostInput) (ownershipReport, error) {
+func readOwnershipReport(ctx context.Context, car garageCarReadStore, in ownershipCostInput) (ownershipReport, error) {
 	month, period, err := in.resolve()
 	if err != nil {
 		return ownershipReport{}, err
@@ -832,7 +832,7 @@ type depreciationResult struct {
 	Reason       string                 `json:"reason,omitempty"`
 }
 
-func readDepreciation(ctx context.Context, car *store.CarStore, in depreciationInput) (depreciationResult, error) {
+func readDepreciation(ctx context.Context, car garageCarReadStore, in depreciationInput) (depreciationResult, error) {
 	month, period, err := in.resolve()
 	if err != nil {
 		return depreciationResult{}, err

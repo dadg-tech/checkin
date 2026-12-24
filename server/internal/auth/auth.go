@@ -103,7 +103,7 @@ type sessionCleanupStore interface {
 type Service struct {
 	Sessions *scs.SessionManager
 	store    sessionCleanupStore
-	garage   *store.Store
+	garage   GaragePort
 	config   Config
 	client   *http.Client
 
@@ -113,15 +113,15 @@ type Service struct {
 	dadgProvider *oidc.Provider
 }
 
-func New(db *store.Store, config Config) *Service {
+func New(db GaragePort, config Config) *Service {
 	if config.Issuer == "" {
 		config.Issuer = DefaultIssuer
 	}
 	var sessionStore sessionCleanupStore
 	if db.IsPostgres() {
-		sessionStore = postgresstore.New(db.DB)
+		sessionStore = postgresstore.New(db.Database())
 	} else {
-		sessionStore = sqlite3store.New(db.DB)
+		sessionStore = sqlite3store.New(db.Database())
 	}
 	sessions := scs.New()
 	sessions.Store = sessionStore
@@ -507,10 +507,10 @@ func (s *Service) FinishMiniApp(ctx context.Context, rawInitData string, transfe
 	if !now.Before(expires) || data.AuthDate().After(now.Add(30*time.Second)) {
 		return ErrExpiredInitData
 	}
-	if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM miniapp_exchanges WHERE expires_at <= ?", now.Unix()); err != nil {
+	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM miniapp_exchanges WHERE expires_at <= ?", now.Unix()); err != nil {
 		return err
 	}
-	res, err := s.garage.DB.ExecContext(ctx, "INSERT INTO miniapp_exchanges VALUES (?, ?) ON CONFLICT DO NOTHING", digest[:], expires.Unix())
+	res, err := s.garage.Database().ExecContext(ctx, "INSERT INTO miniapp_exchanges VALUES (?, ?) ON CONFLICT DO NOTHING", digest[:], expires.Unix())
 	if err != nil {
 		return err
 	}
@@ -526,7 +526,7 @@ func (s *Service) FinishMiniApp(ctx context.Context, rawInitData string, transfe
 		displayName = strings.TrimSpace(data.User.Username)
 	}
 	if err := s.login(ctx, data.User.ID, displayName, data.User.PhotoURL, transfer); err != nil {
-		_, cleanupErr := s.garage.DB.ExecContext(context.WithoutCancel(ctx), "DELETE FROM miniapp_exchanges WHERE digest = ?", digest[:])
+		_, cleanupErr := s.garage.Database().ExecContext(context.WithoutCancel(ctx), "DELETE FROM miniapp_exchanges WHERE digest = ?", digest[:])
 		return errors.Join(err, cleanupErr)
 	}
 	s.Sessions.Put(ctx, "auth.exchange", string(digest[:]))

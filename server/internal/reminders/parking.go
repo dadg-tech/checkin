@@ -73,14 +73,14 @@ func (s *Service) sendParkingWarning(ctx context.Context, w store.DueParkingWarn
 	if err != nil {
 		return release(err)
 	}
-	active, err := s.store.ForCar(scope).ClaimedParkingWarning(ctx, w.Session.ID, w.ClaimToken)
+	active, err := s.forCar(scope).ClaimedParkingWarning(ctx, w.Session.ID, w.ClaimToken)
 	if errors.Is(err, store.ErrNotFound) {
 		return false, nil
 	}
 	if err != nil {
 		return release(err)
 	}
-	currency, err := s.store.ForCar(scope).Currency(ctx)
+	currency, err := s.forCar(scope).Currency(ctx)
 	if err != nil {
 		return release(err)
 	}

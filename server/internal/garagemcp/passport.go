@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -70,7 +69,7 @@ func (a *adapter) registerPassportEdits(server *mcp.Server) {
 		"Change only supplied fields of an existing insurance policy on an active car. Confirm the car, policy ID and changes with the owner first. Set clearPremium to true to clear the premium.", updateInsurancePolicy)
 }
 
-func updateCarPassport(ctx context.Context, car *store.CarStore, in updateCarPassportInput, key string) (int64, bool, error) {
+func updateCarPassport(ctx context.Context, car garageCarStore, in updateCarPassportInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}
@@ -80,7 +79,7 @@ func updateCarPassport(ctx context.Context, car *store.CarStore, in updateCarPas
 	}, key)
 }
 
-func setOwnershipDetails(ctx context.Context, car *store.CarStore, in setOwnershipDetailsInput, key string) (int64, bool, error) {
+func setOwnershipDetails(ctx context.Context, car garageCarStore, in setOwnershipDetailsInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}
@@ -90,7 +89,7 @@ func setOwnershipDetails(ctx context.Context, car *store.CarStore, in setOwnersh
 	}, key)
 }
 
-func addInsurancePolicy(ctx context.Context, car *store.CarStore, in addInsurancePolicyInput, key string) (int64, bool, error) {
+func addInsurancePolicy(ctx context.Context, car garageCarStore, in addInsurancePolicyInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}
@@ -100,7 +99,7 @@ func addInsurancePolicy(ctx context.Context, car *store.CarStore, in addInsuranc
 	}, key)
 }
 
-func updateInsurancePolicy(ctx context.Context, car *store.CarStore, in updateInsurancePolicyInput, key string) (int64, bool, error) {
+func updateInsurancePolicy(ctx context.Context, car garageCarStore, in updateInsurancePolicyInput, key string) (int64, bool, error) {
 	if err := passportConsent(ctx); err != nil {
 		return 0, false, err
 	}

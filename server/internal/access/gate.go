@@ -35,7 +35,7 @@ type MemberChecker interface {
 }
 
 type Gate struct {
-	store         *store.Store
+	store         StorePort
 	channels      map[int64]MemberChecker
 	ownerID       int64
 	tributeURL    string
@@ -60,7 +60,7 @@ type Config struct {
 	Now             func() time.Time
 }
 
-func NewGate(db *store.Store, config Config) *Gate {
+func NewGate(db StorePort, config Config) *Gate {
 	if config.TTL <= 0 {
 		config.TTL = DefaultTTL
 	}

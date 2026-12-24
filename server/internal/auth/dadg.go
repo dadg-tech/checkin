@@ -153,10 +153,10 @@ func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID i
 	startedAt := now.Unix()
 	expiresAt := now.Add(10 * time.Minute).Unix()
 
-	if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM dadg_oidc_transactions WHERE expires_at <= ?", startedAt); err != nil {
+	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_oidc_transactions WHERE expires_at <= ?", startedAt); err != nil {
 		return "", err
 	}
-	if _, err := s.garage.DB.ExecContext(ctx, `
+	if _, err := s.garage.Database().ExecContext(ctx, `
 		INSERT INTO dadg_oidc_transactions
 			(state, browser_key, nonce, verifier, started_at, expires_at, intent, link_user_id, return_to, local_auth_time, session_epoch)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -216,7 +216,7 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 	// Atomically consume the browser-bound transaction before any token exchange.
 	var nonce, verifier, intent, returnTo string
 	var startedAt, expiresAt, linkUserID, localAuthTime, sessionEpoch int64
-	err := s.garage.DB.QueryRowContext(ctx, `
+	err := s.garage.Database().QueryRowContext(ctx, `
 		DELETE FROM dadg_oidc_transactions
 		WHERE state = ? AND browser_key = ?
 		RETURNING nonce, verifier, started_at, expires_at, intent, link_user_id, return_to, local_auth_time, session_epoch`,
@@ -355,10 +355,10 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 		if intent == "link_handoff" {
 			fromHandoff = 1
 		}
-		if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM dadg_link_confirmations WHERE expires_at <= ?", now); err != nil {
+		if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_link_confirmations WHERE expires_at <= ?", now); err != nil {
 			return result, err
 		}
-		if _, err := s.garage.DB.ExecContext(ctx, `
+		if _, err := s.garage.Database().ExecContext(ctx, `
 			INSERT INTO dadg_link_confirmations
 				(state, browser_key, user_id, issuer, subject, return_to, from_handoff, expires_at, session_epoch)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

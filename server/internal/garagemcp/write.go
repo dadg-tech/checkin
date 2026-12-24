@@ -83,7 +83,19 @@ func toolPermission(tool string) store.CarPerm {
 	}
 }
 
-func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string) (*store.CarStore, error) {
+func (a *adapter) carReadStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarReadStore, error) {
+	car, err := a.resolveCarStore(ctx, carID, tool)
+	if err != nil {
+		return nil, err
+	}
+	return car, nil
+}
+
+func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarStore, error) {
+	return a.resolveCarStore(ctx, carID, tool)
+}
+
+func (a *adapter) resolveCarStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarStore, error) {
 	perm := toolPermission(tool)
 	userID, ok := ctx.Value(authenticatedUserKey{}).(domain.UserID)
 	if !ok {
@@ -127,7 +139,7 @@ func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string
 	if err != nil {
 		return nil, mapWriteError(tool, err)
 	}
-	car := a.store.ForCar(scope)
+	car := a.forCar(scope)
 	switch tool {
 	case "add_expense", "preview_import_expenses", "commit_import_expenses", "get_import_status", "rollback_import",
 		"compare_ownership", "summary", "service-book", "passport":
