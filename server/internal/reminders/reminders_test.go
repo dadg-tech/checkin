@@ -239,6 +239,45 @@ func TestConcurrentChecksSendOnce(t *testing.T) {
 	}
 }
 
+func TestScheduledAndManualChecksShareLease(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := reminderStore(t)
+	scope, car := activeCar(t, db, 1234)
+	due := "2026-12-01"
+	if _, err := car.CreateMaintenance(ctx, domain.MaintenanceItem{
+		Kind: domain.MaintenanceDocument, Title: "ОСАГО", DueDate: &due,
+	}, due); err != nil {
+		t.Fatal(err)
+	}
+	sender := &fakeSender{}
+	clock := func() time.Time { return time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC) }
+	// Separate services cannot rely on a shared in-process checkMu.
+	api, err := New(db, sender, "", clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker, err := New(db, sender, "", clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var group sync.WaitGroup
+	group.Go(func() {
+		if _, err := api.CheckAndSend(ctx, scope); err != nil {
+			t.Error(err)
+		}
+	})
+	group.Go(func() {
+		if _, err := worker.CheckDue(ctx, Hours{end: 24}); err != nil {
+			t.Error(err)
+		}
+	})
+	group.Wait()
+	if len(sender.sends) != 1 {
+		t.Fatalf("sends = %+v", sender.sends)
+	}
+}
+
 func TestCheckAllIsolatesDelivery(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

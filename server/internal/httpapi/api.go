@@ -59,6 +59,7 @@ type Config struct {
 	Watchdog             *ops.Watchdog
 	ErrorTracker         *ops.ErrorTracker
 	Poller               *ops.PollerMonitor
+	ProcessHealth        ProcessHealth
 	OpsToken             string
 	InboundEmailDomain   string
 	InboundEmailSecret   string
@@ -195,7 +196,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		opsAPI: &opsAPI{
 			store: db, auth: authService, reminders: config.Reminders,
 			metrics: metrics, watchdog: config.Watchdog, errorTracker: errorTracker,
-			poller: config.Poller, receipts: config.ReceiptRecognizer,
+			poller: config.Poller, processHealth: config.ProcessHealth, receipts: config.ReceiptRecognizer,
 			opsToken: strings.TrimSpace(config.OpsToken),
 		},
 		authAPI: &authAPI{

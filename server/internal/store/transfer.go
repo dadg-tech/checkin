@@ -694,7 +694,7 @@ func orderTablesForTransfer(srcTables []string, dstSet map[string]bool, includeS
 		if seen[t] || !dstSet[t] {
 			continue
 		}
-		if t == "sessions" && !includeSessions {
+		if t == "process_health" || (t == "sessions" && !includeSessions) {
 			continue
 		}
 		ordered = append(ordered, t)
