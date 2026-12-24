@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 
+	"checkin/server/internal/app/garage"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/weather"
 )
@@ -15,7 +16,7 @@ import (
 const defaultCarName = "Мой автомобиль"
 
 var (
-	ErrCarLimit        = errors.New("active car limit reached")
+	ErrCarLimit        = garage.ErrCarLimit
 	ErrCarNotArchived  = errors.New("car must be archived before deletion")
 	errBootstrapOwner  = errors.New("OWNER_TELEGRAM_ID is required to claim the legacy garage")
 	errInvalidTelegram = errors.New("Telegram ID must be positive")
@@ -301,12 +302,10 @@ func (s *GarageRepo) CreateCar(ctx context.Context, userID domain.UserID, name s
 }
 
 func (s *GarageRepo) CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
-	if err := input.Normalize(); err != nil {
-		return domain.CarOption{}, err
-	}
-	if err := input.Validate(); err != nil {
-		return domain.CarOption{}, err
-	}
+	return garage.CreateCar(ctx, userID, input, s.insertCar)
+}
+
+func (s *GarageRepo) insertCar(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.CarOption{}, err
@@ -324,10 +323,8 @@ func (s *GarageRepo) MCPCreateCar(ctx context.Context, userID domain.UserID, inp
 	if key == "" {
 		return 0, false, &domain.ValidationError{Field: "idempotencyKey", Message: "Укажите ключ запроса."}
 	}
-	if err := input.Normalize(); err != nil {
-		return 0, false, err
-	}
-	if err := input.Validate(); err != nil {
+	input, err := garage.PrepareCar(input)
+	if err != nil {
 		return 0, false, err
 	}
 	raw, err := json.Marshal(input)
@@ -392,8 +389,8 @@ func (s *storeCore) createCarTx(ctx context.Context, tx *sql.Tx, userID domain.U
 	if err != nil {
 		return domain.CarOption{}, err
 	}
-	if !user.AllowsCarCount(user.ActiveCarCount + 1) {
-		return domain.CarOption{}, ErrCarLimit
+	if err := garage.CheckActivation(user); err != nil {
+		return domain.CarOption{}, err
 	}
 	now := domain.Timestamp()
 	car := domain.CarOption{Name: input.Name, Currency: domain.LedgerCurrency(input.Currency)}
@@ -461,8 +458,8 @@ func (s *GarageRepo) UnarchiveCar(ctx context.Context, userID domain.UserID, car
 	if err != nil {
 		return err
 	}
-	if !user.AllowsCarCount(user.ActiveCarCount + 1) {
-		return ErrCarLimit
+	if err := garage.CheckActivation(user); err != nil {
+		return err
 	}
 	if _, err = tx.ExecContext(ctx, `
 		UPDATE cars SET archived_at = NULL, updated_at = ? WHERE id = ? AND user_id = ?`,

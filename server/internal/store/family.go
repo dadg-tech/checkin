@@ -10,22 +10,24 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/caraccess"
+	"checkin/server/internal/app/invitations"
 	"checkin/server/internal/domain"
 )
 
 var (
-	ErrCarForbidden    = errors.New("car action forbidden")
+	ErrCarForbidden    = caraccess.ErrCarForbidden
 	ErrRecordForbidden = errors.New("record belongs to another participant")
 	ErrFamilyLimit     = errors.New("family member limit reached")
-	ErrFamilyForbidden = errors.New("family access is managed by the garage owner")
+	ErrFamilyForbidden = invitations.ErrFamilyForbidden
 )
 
-type CarPerm string
+type CarPerm = caraccess.Permission
 
 const (
-	PermRead   CarPerm = "read"
-	PermRecord CarPerm = "record"
-	PermManage CarPerm = "manage"
+	PermRead   = caraccess.Read
+	PermRecord = caraccess.Record
+	PermManage = caraccess.Manage
 )
 
 type FamilyMember struct {
@@ -90,19 +92,7 @@ func (s *AccountRepo) AuthorizeCar(ctx context.Context, actorID domain.UserID, c
 		UserID: ownerID, CarID: carID, ActorID: actorID, Role: string(role),
 		OwnerName: ownerName, WritesAllowed: owner.Access.AllowsWrite(),
 	}
-	if perm == PermRead {
-		return scope, nil
-	}
-	if !scope.WritesAllowed {
-		return domain.CarScope{}, domain.ErrAccessReadOnly
-	}
-	if perm == PermManage && role != domain.RoleOwner {
-		return domain.CarScope{}, ErrCarForbidden
-	}
-	if perm != PermRecord && perm != PermManage {
-		return domain.CarScope{}, ErrCarForbidden
-	}
-	return scope, nil
+	return caraccess.CheckScope(scope, perm)
 }
 
 func (s *AccountRepo) ClassifyInvite(ctx context.Context, code string) (string, error) {
