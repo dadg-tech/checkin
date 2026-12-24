@@ -64,7 +64,7 @@ export function privateFile(path, data) {
     return archives.get(path) === digest(data) ? undefined : "unreviewed archive";
   }
   let text = data.toString("utf8");
-  if (["README.md", "README.en.md", "ROADMAP.md", "CHANGELOG.md"].includes(path)) {
+  if (["README.md", "README.en.md", "CHANGELOG.md"].includes(path)) {
     // Only the two public Markdown destinations are approved for publication.
     text = text.replace(/\]\(https:\/\/drivein\.dadg\.ru\/(?:demo)?\)/g, "]()");
   }
