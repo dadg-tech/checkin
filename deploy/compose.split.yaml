@@ -1,0 +1,36 @@
+# Overlay for docker-compose.yml. Build app once before starting the roles.
+x-role: &role
+  image: ${CHECKIN_SPLIT_IMAGE:-checkin-split:local}
+  pull_policy: never
+  env_file:
+    - path: ../.env
+      required: false
+  environment:
+    DATA_DIR: /state/garage
+    DEV_ALLOW_BYPASS: "0"
+    CHECKIN_SPLIT_HEALTH: "1"
+    TELEGRAM_BOT_POLLING: "1"
+  volumes:
+    - garage:/state
+
+x-running: &running
+  <<: *role
+  restart: unless-stopped
+  stop_grace_period: 60s
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  migrate:
+    <<: *role
+    command: ["migrate"]
+  app:
+    <<: *running
+    command: ["api"]
+  bot:
+    <<: *running
+    command: ["bot"]
+  worker:
+    <<: *running
+    command: ["worker"]

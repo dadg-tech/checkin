@@ -2,6 +2,10 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## Unreleased
+
+- Add an optional split deployment for the API, Telegram bot and reminder worker with shared health reporting.
+
 ## 0.7.2
 
 - Add Mini App DADG ID link handoff to external browser and two-way hub link confirmation (`POST /oauth2/link`).

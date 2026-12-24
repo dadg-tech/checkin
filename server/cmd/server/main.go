@@ -28,6 +28,7 @@ import (
 	"checkin/server/internal/httpapi"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/ops"
+	"checkin/server/internal/processhealth"
 	"checkin/server/internal/receipts"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
@@ -287,6 +288,18 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		},
 	})
 	poller := ops.NewPollerMonitor(botPolling, 4*time.Minute, watchdog, metrics, errorTracker, nil)
+	sharedHealth, err := strconv.ParseBool(env("CHECKIN_SPLIT_HEALTH", "0"))
+	if err != nil {
+		return errors.New("CHECKIN_SPLIT_HEALTH must be a boolean (1 or 0)")
+	}
+	var checkoutPoller pollingStatus = poller
+	var remoteHealth httpapi.ProcessHealth
+	if command == "api" && sharedHealth {
+		remote := processhealth.New(db.OpsRepo)
+		workers.Go(func() { remote.Run(ctx) })
+		checkoutPoller = remote
+		remoteHealth = remote
+	}
 
 	var receiptRecognizer *receipts.Scanner
 	var intakeEngine *intake.Engine
@@ -434,7 +447,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		config.Access = access.NewGate(db, access.Config{
 			Channels: channels, OwnerTelegramID: config.OwnerTelegramID,
 			TributeURL: club.tributeURL, TTL: club.ttl,
-			CheckoutReady: monitorCheckout(ctx, tgBot, club, poller, &workers),
+			CheckoutReady: monitorCheckout(ctx, tgBot, club, checkoutPoller, &workers),
 		})
 		if chatService != nil {
 			chatService.SetAccess(config.Access)
@@ -555,6 +568,15 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	}
 	slog.Info("process started", "mode", command, "telegramPolling", botPolling, "reminderLoop", runReminders)
 	if !mode.http {
+		if sharedHealth {
+			workers.Go(func() {
+				processhealth.Publish(ctx, db.OpsRepo, command, func() processhealth.Snapshot {
+					return processhealth.Snapshot{
+						Poller: poller.Snapshot(), Reminders: reminderService.RuntimeHealth(), Workers: watchdog.Snapshot(),
+					}
+				})
+			})
+		}
 		<-ctx.Done()
 		return nil
 	}
@@ -574,7 +596,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			PublicURL:         os.Getenv("APP_PUBLIC_URL"),
 			ShopLinks:         shopLinks,
 			ReceiptRecognizer: receiptRecognizer, Intake: intakeEngine, Invitations: config.Invitations,
-			Metrics: metrics, Watchdog: watchdog, ErrorTracker: errorTracker, Poller: poller,
+			Metrics: metrics, Watchdog: watchdog, ErrorTracker: errorTracker, Poller: poller, ProcessHealth: remoteHealth,
 			OpsToken:             os.Getenv("OPS_HEALTH_TOKEN"),
 			InboundEmailDomain:   os.Getenv("INBOUND_EMAIL_DOMAIN"),
 			InboundEmailSecret:   os.Getenv("INBOUND_EMAIL_WEBHOOK_SECRET"),

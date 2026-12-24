@@ -221,6 +221,13 @@ type deepHealthResponse struct {
 	Goroutines      int                        `json:"goroutines"`
 }
 
+func (a *opsAPI) backgroundHealth() (reminders.RuntimeHealth, ops.PollerHealth, []ops.WorkerStatus) {
+	if a.processHealth != nil {
+		return a.processHealth.Health()
+	}
+	return a.reminders.RuntimeHealth(), a.poller.Snapshot(), a.watchdog.Snapshot()
+}
+
 func (a *opsAPI) buildDeepHealth(ctx context.Context) (deepHealthResponse, bool) {
 	now := time.Now().UTC()
 	dbCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -242,26 +249,15 @@ func (a *opsAPI) buildDeepHealth(ctx context.Context) (deepHealthResponse, bool)
 		healthy = false
 	}
 
-	var remHealth reminders.RuntimeHealth
-	if a.reminders != nil {
-		remHealth = a.reminders.RuntimeHealth()
-		if remHealth.Enabled && (remHealth.Stale || remHealth.ConsecutiveErrors >= 3) {
-			healthy = false
-		}
+	remHealth, pollHealth, workers := a.backgroundHealth()
+	if remHealth.Enabled && (remHealth.Stale || remHealth.ConsecutiveErrors >= 3) {
+		healthy = false
 	}
-
-	var pollHealth ops.PollerHealth
-	if a.poller != nil {
-		pollHealth = a.poller.Snapshot()
-		if pollHealth.Enabled && (pollHealth.Stale || pollHealth.ConsecutiveErrors >= 3) {
-			healthy = false
-		}
+	if pollHealth.Enabled && (pollHealth.Stale || pollHealth.ConsecutiveErrors >= 3) {
+		healthy = false
 	}
-
-	var workers []ops.WorkerStatus
-	if a.watchdog != nil {
-		workers = a.watchdog.Snapshot()
-		if !a.watchdog.Healthy() {
+	for _, worker := range workers {
+		if worker.Status != "ok" && worker.Status != "disabled" {
 			healthy = false
 		}
 	}
@@ -319,10 +315,7 @@ func (a *opsAPI) metricsHandler(w http.ResponseWriter, r *http.Request) {
 		}{a.metrics.Snapshot(a.store.Database()), operator})
 		return
 	}
-	var workers []ops.WorkerStatus
-	if a.watchdog != nil {
-		workers = a.watchdog.Snapshot()
-	}
+	_, _, workers := a.backgroundHealth()
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	a.metrics.WritePrometheus(w, a.store.Database(), workers)
