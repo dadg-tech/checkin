@@ -41,6 +41,14 @@ func TestSplitHealth(t *testing.T) {
 	}
 	write("bot", bot)
 	write("worker", Snapshot{
+		At:      now,
+		Workers: []ops.WorkerStatus{{Name: "reminder_loop", Enabled: true, Status: "ok"}},
+	})
+	read()
+	if rem, _, workers := remote.Health(); !rem.Enabled || !rem.Stale || workers[0].Status != "stale" {
+		t.Fatal("uninitialized reminder loop reported healthy")
+	}
+	write("worker", Snapshot{
 		At:        now,
 		Reminders: reminders.RuntimeHealth{Enabled: true, Running: true, LastSuccessAt: beat},
 		Workers:   []ops.WorkerStatus{{Name: "reminder_loop", Enabled: true, Status: "ok", LastBeatAt: beat}},

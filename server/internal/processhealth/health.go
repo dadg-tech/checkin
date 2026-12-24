@@ -138,12 +138,20 @@ func (s *Snapshot) status(name string, now time.Time) ops.WorkerStatus {
 func (r *Remote) Health() (reminders.RuntimeHealth, ops.PollerHealth, []ops.WorkerStatus) {
 	now := time.Now()
 	worker := r.worker.Load()
+	loop := worker.status("reminder_loop", now)
 	rem := reminders.RuntimeHealth{Enabled: true, Stale: true}
 	if worker.fresh(now) {
 		rem = worker.Reminders
+		// The first report can race the loop's startup. The watchdog
+		// already knows whether this role was configured to run it.
+		if loop.Enabled && !rem.Enabled {
+			rem.Enabled = true
+			rem.Stale = true
+			loop.Status = "stale"
+		}
 	}
 	return rem, r.Snapshot(), []ops.WorkerStatus{
-		worker.status("reminder_loop", now),
+		loop,
 		r.bot.Load().status("telegram_poller", now),
 	}
 }
