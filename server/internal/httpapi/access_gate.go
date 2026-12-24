@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"checkin/server/internal/app/caraccess"
 	"checkin/server/internal/auth"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
@@ -13,8 +14,8 @@ import (
 
 // accessStore is the authorization port used by request middleware.
 type accessStore interface {
-	User(ctx context.Context, id domain.UserID) (domain.User, error)
-	AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm store.CarPerm) (domain.CarScope, error)
+	caraccess.UserReader
+	caraccess.Authorizer
 }
 
 // accessGate owns write admission and per-car authorization for HTTP
@@ -43,22 +44,7 @@ func (a *accessGate) withCarScope(next http.HandlerFunc) http.HandlerFunc {
 
 func (a *accessGate) withAuthorizedCar(w http.ResponseWriter, r *http.Request, carID domain.CarID, perm store.CarPerm, next http.HandlerFunc) {
 	actorID := a.auth.UserID(r.Context())
-	if perm != store.PermRead {
-		if gate := a.auth.Gate(); gate != nil {
-			readScope, err := a.store.AuthorizeCar(r.Context(), actorID, carID, store.PermRead)
-			if err != nil {
-				handleError(w, r, err)
-				return
-			}
-			if readScope.UserID != readScope.ActorID {
-				if err := gate.EnsureFresh(r.Context(), readScope.UserID); err != nil {
-					handleError(w, r, err)
-					return
-				}
-			}
-		}
-	}
-	scope, err := a.store.AuthorizeCar(r.Context(), actorID, carID, perm)
+	scope, err := caraccess.Authorize(r.Context(), a.store, a.refresh(), actorID, carID, perm)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -69,17 +55,12 @@ func (a *accessGate) withAuthorizedCar(w http.ResponseWriter, r *http.Request, c
 }
 
 func (a *accessGate) ensureWritable(ctx context.Context, userID domain.UserID) error {
+	return caraccess.EnsureWritable(ctx, a.store, a.refresh(), userID)
+}
+
+func (a *accessGate) refresh() caraccess.Refresh {
 	if gate := a.auth.Gate(); gate != nil {
-		if err := gate.EnsureFresh(ctx, userID); err != nil {
-			return err
-		}
-	}
-	user, err := a.store.User(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if !user.Access.AllowsWrite() {
-		return domain.ErrAccessReadOnly
+		return gate.EnsureFresh
 	}
 	return nil
 }

@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"checkin/server/internal/app/mileage"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -262,12 +263,12 @@ func (a *adapter) addOdometerReading(ctx context.Context, _ *mcp.CallToolRequest
 	if err != nil {
 		return nil, writeReceipt{}, err
 	}
-	reading, created, err := car.CreateReadingWithKey(ctx, in.OdometerKm, recordedDate, key)
+	reading, created, err := mileage.RecordWithKey(ctx, car, in.OdometerKm, recordedDate, key)
+	if errors.Is(err, mileage.ErrReplayMismatch) {
+		err = store.ErrIdempotencyConflict
+	}
 	if err != nil {
 		return nil, writeReceipt{}, mapWriteError(tool, err)
-	}
-	if !created && (reading.RecordedDate != recordedDate || reading.OdometerKm != in.OdometerKm) {
-		return nil, writeReceipt{}, mapWriteError(tool, store.ErrIdempotencyConflict)
 	}
 	return nil, writeReceipt{ID: reading.ID, Created: created}, nil
 }

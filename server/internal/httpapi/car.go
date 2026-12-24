@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"checkin/server/internal/app/garage"
+	"checkin/server/internal/app/mileage"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/uploads"
 )
@@ -56,18 +58,9 @@ func (a *garageAPI) updateCar(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "coverCatalogId") {
 		return
 	}
-	if input.Name != nil {
-		*input.Name = strings.TrimSpace(*input.Name)
-	}
-	var explicit *string
-	if input.CoverCatalogID.Set {
-		if input.CoverCatalogID.Value == nil {
-			empty := ""
-			explicit = &empty
-		} else {
-			trimmed := strings.TrimSpace(*input.CoverCatalogID.Value)
-			explicit = &trimmed
-		}
+	explicit := input.CoverCatalogID.Value
+	if input.CoverCatalogID.Set && explicit == nil {
+		explicit = new(string)
 	}
 	var lights *[]domain.StudioLight
 	if input.StudioLights != nil {
@@ -78,13 +71,9 @@ func (a *garageAPI) updateCar(w http.ResponseWriter, r *http.Request) {
 		}
 		lights = &sanitized
 	}
-	car, err := carRequest(r).garage.UpdateCarWithLights(r.Context(), explicit, lights, func(car *domain.Car) error {
-		applyValue(&car.Name, input.Name)
-		applyValue(&car.Spec, input.Spec)
-		applyValue(&car.Plate, input.Plate)
-		applyValue(&car.PhotoFocalY, input.PhotoFocalY)
-		applyValue(&car.PhotoStyle, input.PhotoStyle)
-		return domain.ValidateCar(*car)
+	car, err := garage.UpdateCar(r.Context(), carRequest(r).garage, garage.ProfilePatch{
+		Name: input.Name, Spec: input.Spec, Plate: input.Plate, PhotoFocalY: input.PhotoFocalY,
+		PhotoStyle: input.PhotoStyle, CoverCatalogID: explicit, StudioLights: lights,
 	})
 	if err != nil {
 		handleError(w, r, err)
@@ -232,31 +221,13 @@ func (a *garageAPI) createReading(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	date := domain.Today()
-	if input.RecordedDate != nil {
-		date = *input.RecordedDate
-	}
-	if err := domain.ValidateReading(input.OdometerKm, date); err != nil {
-		handleError(w, r, err)
-		return
-	}
-	digest := requestDigest(struct {
-		OdometerKm   int64   `json:"odometerKm"`
-		RecordedDate *string `json:"recordedDate"`
-	}{input.OdometerKm, input.RecordedDate})
-	repo := carRequest(r).garage
-	reading, created, err := repo.CreateReadingIdempotent(r.Context(), input.OdometerKm, date, key, digest)
+	result, err := mileage.Record(r.Context(), carRequest(r).garage, input.OdometerKm, input.RecordedDate, key, requestDigest(input))
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	car, err := repo.Car(r.Context())
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
-	sendJSON(w, creationStatus(created), struct {
+	sendJSON(w, creationStatus(result.Created), struct {
 		Reading domain.Reading `json:"reading"`
 		Car     carResponse    `json:"car"`
-	}{reading, a.carJSON(r.Context(), car)})
+	}{result.Reading, a.carJSON(r.Context(), result.Car)})
 }

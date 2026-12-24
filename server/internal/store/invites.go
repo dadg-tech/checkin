@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/invitations"
 	"checkin/server/internal/domain"
 )
 
@@ -18,7 +19,7 @@ const BetaClosedMessage = "Закрытая бета. Для доступа от
 
 var (
 	ErrBetaClosed         = errors.New("Telegram account has not joined the beta")
-	ErrInviteInvalid      = errors.New("invitation is invalid or already used")
+	ErrInviteInvalid      = invitations.ErrInviteInvalid
 	ErrInviteRedeemed     = errors.New("invitation already redeemed")
 	ErrInviteRevoked      = errors.New("invitation revoked")
 	ErrInviteQuota        = errors.New("invitation quota exhausted")
@@ -83,24 +84,9 @@ func (s *AccountRepo) AdmitTelegramUser(ctx context.Context, telegramID int64, n
 	return user, tx.Commit()
 }
 
-type InviteStatus struct {
-	Remaining *int `json:"remaining"`
-	Quota     *int `json:"quota"`
-}
-
-type FriendInvite struct {
-	ID         int64   `json:"id"`
-	CreatedAt  string  `json:"createdAt"`
-	RedeemedAt *string `json:"redeemedAt"`
-	RevokedAt  *string `json:"revokedAt"`
-}
-
-type IssuedInvite struct {
-	ID       int64  `json:"id"`
-	URL      string `json:"url"`
-	ShareURL string `json:"shareUrl"`
-	InviteStatus
-}
+type InviteStatus = invitations.InviteStatus
+type FriendInvite = invitations.FriendInvite
+type IssuedInvite = invitations.IssuedInvite
 
 type Invitations struct {
 	store           *Store

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"checkin/server/internal/app/invitations"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"golang.org/x/sync/singleflight"
@@ -24,7 +25,7 @@ const (
 
 var (
 	ErrMembershipUnavailable = errors.New("telegram membership unavailable")
-	ErrAccessRequired        = errors.New("club access required")
+	ErrAccessRequired        = invitations.ErrAccessRequired
 	ErrRefreshLimited        = errors.New("access refresh limited")
 )
 
@@ -145,22 +146,9 @@ func (g *Gate) admit(ctx context.Context, telegramID int64, name, code string, l
 			return domain.User{}, err
 		}
 	}
-	var user domain.User
-	switch {
-	case localGrant || result.Member:
-		user, err = g.store.EnsureUserWithDefaultCar(ctx, telegramID, name)
-		if err == nil && kind == "family" {
-			user, err = g.store.AdmitGarageMember(ctx, telegramID, name, code)
-		}
-	case kind == "family":
-		user, err = g.store.AdmitGarageMember(ctx, telegramID, name, code)
-	case code != "":
-		user, err = g.store.AdmitTelegramUser(ctx, telegramID, name, code)
-	case exists:
-		user, err = g.store.EnsureUserWithDefaultCar(ctx, telegramID, name)
-	default:
-		return domain.User{}, ErrAccessRequired
-	}
+	user, err := invitations.Admit(ctx, g.store, invitations.Admission{
+		TelegramID: telegramID, Name: name, Code: code, Kind: kind, Granted: localGrant || result.Member, Existing: exists,
+	})
 	if err != nil {
 		return domain.User{}, err
 	}

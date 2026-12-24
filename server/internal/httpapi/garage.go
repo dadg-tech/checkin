@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/garage"
 	"checkin/server/internal/domain"
 )
 
@@ -169,7 +170,7 @@ func (a *garageAPI) saveInterfaceTour(w http.ResponseWriter, r *http.Request) {
 
 func (a *garageAPI) archiveCar(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if err := a.store.ArchiveCar(r.Context(), scope.UserID, scope.CarID); err != nil {
+	if err := garage.SetArchived(r.Context(), a.store, scope.UserID, scope.CarID, true); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -178,7 +179,7 @@ func (a *garageAPI) archiveCar(w http.ResponseWriter, r *http.Request) {
 
 func (a *garageAPI) unarchiveCar(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	if err := a.store.UnarchiveCar(r.Context(), scope.UserID, scope.CarID); err != nil {
+	if err := garage.SetArchived(r.Context(), a.store, scope.UserID, scope.CarID, false); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -187,9 +188,7 @@ func (a *garageAPI) unarchiveCar(w http.ResponseWriter, r *http.Request) {
 
 func (a *garageAPI) deleteCar(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	err := a.media.applyCarDeletion(scope.CarScope, func() ([]string, error) {
-		return a.store.DeleteCar(r.Context(), scope.UserID, scope.CarID)
-	})
+	err := garage.DeleteCar(r.Context(), scope.CarScope, a.store.DeleteCar, a.media.applyCarDeletion)
 	if err != nil {
 		handleError(w, r, err)
 		return
