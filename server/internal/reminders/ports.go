@@ -34,6 +34,7 @@ type StorePort interface {
 // CarPort is the car-scoped persistence port used by reminder flows.
 type CarPort interface {
 	app.CheckStore
+	app.DeliveryStore[*store.ReminderAttempt]
 	Car(ctx context.Context) (domain.Car, error)
 	ClaimMissedFuel(ctx context.Context, now time.Time) (*store.MissedFuelReminder, error)
 	ClaimMonthlyReport(ctx context.Context, now time.Time) (*store.MonthlyReport, error)
@@ -42,12 +43,6 @@ type CarPort interface {
 	Currency(ctx context.Context) (string, error)
 	FinishMissedFuel(ctx context.Context, id int64, messageID *int64) error
 	FinishMonthlyReport(ctx context.Context, report *store.MonthlyReport, messageID *int64) error
-	FinishReminderBatch(ctx context.Context, attempts []*store.ReminderAttempt, messageID int64, sentAt string, retry bool) error
 	FinishWeeklyDigest(ctx context.Context, d *store.WeeklyDigest, messageID *int64) error
-	MaintenanceReminderStates(ctx context.Context, items []domain.MaintenanceItem, today string) ([]store.MaintenanceReminderState, error)
-	PrepareReminder(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, i store.ReminderIntent) (*store.ReminderAttempt, error)
-	PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, intents []store.ReminderIntent) ([]*store.ReminderAttempt, error)
 	ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error)
-	Supplies(ctx context.Context) ([]domain.Supply, error)
-	UncertainMileage(ctx context.Context, date string) (bool, error)
 }

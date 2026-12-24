@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/reminders"
 	"checkin/server/internal/domain"
 )
 
@@ -44,10 +45,7 @@ func (s *ReminderRepo) RecordReminderDelivery(ctx context.Context, delivery doma
 	return err
 }
 
-type MaintenanceReminderState struct {
-	Key     string
-	Snoozed bool
-}
+type MaintenanceReminderState = reminders.MaintenanceReminderState
 
 // MaintenanceReminderStates prefilters a car's items in one read snapshot.
 // The outbox still rechecks each candidate against current data before send.

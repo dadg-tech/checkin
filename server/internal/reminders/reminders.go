@@ -469,13 +469,6 @@ func (s *Service) readOnly(ctx context.Context, userID domain.UserID) (bool, err
 	return !ok, err
 }
 
-func reminderStage(status domain.MaintenanceStatus) domain.ReminderStage {
-	if status == domain.MaintenanceOverdue {
-		return domain.ReminderOverdue
-	}
-	return domain.ReminderDueSoon
-}
-
 func (s *Service) link(carID domain.CarID, itemID int64, notification string) string {
 	if s.publicURL == nil {
 		return ""

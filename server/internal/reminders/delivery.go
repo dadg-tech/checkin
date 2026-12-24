@@ -2,13 +2,9 @@ package reminders
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
-	"fmt"
 	"io"
-	"log/slog"
 	"net"
-	"slices"
 	"strconv"
 	"time"
 
@@ -39,12 +35,6 @@ func (s *Service) dispatch(ctx context.Context, chatID int64, msg deliveryMessag
 	return s.sender.SendReminder(ctx, chatID, plainText(msg.Text), msg.LinkURL)
 }
 
-type maintenanceCandidate struct {
-	item      domain.MaintenanceItem
-	key       string
-	byMileage bool
-}
-
 func (s *Service) checkAndSend(ctx context.Context, scope domain.CarScope, weatherHours *Hours) (domain.ReminderCheckResult, error) {
 	var result domain.ReminderCheckResult
 	if !s.Available() {
@@ -63,105 +53,46 @@ func (s *Service) checkAndSend(ctx context.Context, scope domain.CarScope, weath
 		InSendWindow: func(now time.Time) bool { return sendHours.wait(now) == 0 },
 		CheckWeather: weatherHours != nil && s.weather != nil,
 	}
+	_, legacy := s.sender.(maintenanceSender)
+	_, rich := s.sender.(richSender)
+	sender := &deliverySender{Service: s, carID: scope.CarID}
+	delivery := app.Delivery{
+		Check: check, Scope: scope, Recipients: deliveryRecipients{s.store}, Sender: sender,
+		PerItem: legacy && !rich, WeatherTriggers: s.weatherTriggers, PilotAvailable: s.pilotAvailable,
+	}
 	return app.CheckReminders(ctx, repo, check, func(ctx context.Context, batch app.Candidates) (domain.ReminderCheckResult, error) {
-		return s.deliverCandidates(ctx, scope, repo, batch, sendHours, weatherHours)
+		return app.DeliverCandidates(ctx, repo, delivery, batch)
 	})
 }
 
-func (s *Service) deliverCandidates(ctx context.Context, scope domain.CarScope, repo CarPort, batch app.Candidates, sendHours Hours, weatherHours *Hours) (domain.ReminderCheckResult, error) {
-	var result domain.ReminderCheckResult
-	lease, promptedFor, today := batch.Lease, batch.PromptedFor, batch.Today
-	car, items, scheduled := batch.Car, batch.Items, batch.Scheduled
-	warranties, duePolicies, recurring := batch.Warranties, batch.Policies, batch.Recurring
-	user, err := s.store.User(ctx, scope.UserID)
-	if err != nil {
-		return result, err
-	}
-	var sendErrors error
-	runDelivery := func(attempts []*store.ReminderAttempt, ref string, targetItemID int64, dispatch func(context.Context) (int64, error)) error {
-		if sendHours.wait(s.clock()) > 0 &&
-			slices.ContainsFunc(attempts, (*store.ReminderAttempt).RequiresSendHours) {
-			// A check can cross the end of the window while sending other notices.
-			// No request was made, so the batch can be claimed again.
-			saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			defer cancel()
-			return repo.FinishReminderBatch(saveCtx, attempts, 0, "", true)
-		}
-		sendCtx, cancelSend := context.WithTimeout(ctx, 10*time.Second)
-		messageID, sendErr := dispatch(sendCtx)
-		cancelSend()
-		// A canceled HTTP check must still persist Telegram's acknowledgment.
-		saveCtx, cancelSave := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancelSave()
-		now := s.clock()
-		sentAt := ""
-		if sendErr == nil && messageID <= 0 {
-			sendErr = errMissingMessageID
-		}
-		if sendErr != nil {
-			sendErrors = errors.Join(sendErrors, fmt.Errorf("send reminder: %w", sendErr))
-		} else {
-			sentAt = now.UTC().Format(time.RFC3339Nano)
-		}
-		retry := sendErr != nil && messageID == 0 && rejectedReminder(s.sender, sendErr)
-		if err := repo.FinishReminderBatch(saveCtx, attempts, messageID, sentAt, retry); err != nil {
-			return errors.Join(sendErrors, err)
-		}
-		if sendErr == nil {
-			result.Sent += len(attempts)
-			if ref != "" {
-				s.store.RecordRetentionNotificationSent(saveCtx, scope.UserID, scope.CarID, store.RetentionMaintenance,
-					ref, strconv.FormatInt(targetItemID, 10), messageID, now)
-			}
-		}
-		return nil
-	}
-	prepare := func(intent store.ReminderIntent) (*store.ReminderAttempt, error) {
-		attempt, err := repo.PrepareReminder(ctx, lease, car, user.TelegramID, s.clock(), intent)
-		if err != nil {
-			return nil, errors.Join(sendErrors, err)
-		}
-		if attempt == nil {
-			result.Skipped++
-			return nil, nil
-		}
-		return attempt, nil
-	}
-	send := func(intent store.ReminderIntent, dispatch func(context.Context) (int64, error), ref string) error {
-		attempt, err := prepare(intent)
-		if err != nil || attempt == nil {
-			return err
-		}
-		var itemID int64
-		if intent.Item != nil {
-			itemID = intent.Item.ID
-		}
-		return runDelivery([]*store.ReminderAttempt{attempt}, ref, itemID, dispatch)
-	}
+type deliveryRecipients struct{ StorePort }
 
-	for _, template := range recurring {
-		if !user.Access.AllowsWrite() || user.TelegramID == 0 || sendHours.wait(s.clock()) > 0 {
-			break
-		}
-		result.Checked++
-		msg := recurringTemplateMessage(car, template, s.pollingEnabled())
-		dispatch := func(ctx context.Context) (int64, error) {
-			return s.dispatch(ctx, user.TelegramID, msg)
-		}
-		if err := send(store.ReminderIntent{Recurring: &template}, dispatch, ""); err != nil {
-			return result, err
-		}
-	}
+func (r deliveryRecipients) RecordMaintenanceSent(ctx context.Context, scope domain.CarScope, ref, target string, messageID int64, now time.Time) {
+	r.RecordRetentionNotificationSent(ctx, scope.UserID, scope.CarID, store.RetentionMaintenance, ref, target, messageID, now)
+}
 
-	for _, w := range warranties {
-		result.Checked++
-		if !user.Notifications.DueSoon || !w.DueSoon || w.NotifiedAt != nil {
-			result.Skipped++
-			continue
-		}
-		msg := deliveryMessage{Text: warrantyText(car, w), HTML: true, Silent: true}
+type deliverySender struct {
+	*Service
+	carID domain.CarID
+}
+
+func (s *deliverySender) Rejected(err error) bool { return rejectedReminder(s.sender, err) }
+
+func (s *deliverySender) Dispatch(ctx context.Context, m app.Message) (int64, error) {
+	if len(m.Intents) > 1 {
+		return s.dispatch(ctx, m.User.TelegramID, s.digest(m))
+	}
+	n := m.Intents[0]
+	car, user := m.Car, m.User
+	var msg deliveryMessage
+	switch {
+	case n.Recurring != nil:
+		msg = recurringTemplateMessage(car, *n.Recurring, s.pollingEnabled())
+	case n.Warranty != nil:
+		w := *n.Warranty
+		msg = deliveryMessage{Text: warrantyText(car, w), HTML: true, Silent: true}
 		if sender, ok := s.sender.(*TelegramSender); ok && !sender.pollingDisabled {
-			prefix := "c" + strconv.FormatInt(int64(scope.CarID), 36) + ":"
+			prefix := "c" + strconv.FormatInt(int64(s.carID), 36) + ":"
 			msg.Buttons = [][]models.InlineKeyboardButton{{
 				{Text: "Всё ок", CallbackData: prefix + "warranty_ok:" + w.ID},
 				{Text: "Записать симптом", CallbackData: prefix + "warranty_sym:" + w.ID},
@@ -170,245 +101,76 @@ func (s *Service) deliverCandidates(ctx context.Context, scope domain.CarScope, 
 				msg.Buttons = append(msg.Buttons, []models.InlineKeyboardButton{{Text: "Получить чек", CallbackData: prefix + "warranty:" + w.ID}})
 			}
 		}
-		dispatch := func(ctx context.Context) (int64, error) {
-			return s.dispatch(ctx, user.TelegramID, msg)
+	case n.Scheduled != nil:
+		msg = deliveryMessage{Text: scheduledReminderText(car.Name, n.Scheduled.Title), HTML: true}
+	case n.Weather != nil:
+		msg = deliveryMessage{Text: combinedDigestText(car, []digestLine{weatherDigestLine(*n.Weather)}, false, ""), HTML: true, Silent: true}
+		if s.pollingEnabled() {
+			msg.Buttons = [][]models.InlineKeyboardButton{{weekSnoozeButton(s.carID)}}
 		}
-		if err := send(store.ReminderIntent{Warranty: &w}, dispatch, ""); err != nil {
-			return result, err
+	case n.Item != nil:
+		return s.maintenance(ctx, m, *n.Item)
+	case n.Insurance != nil:
+		daysLeft, _, _ := domain.InsuranceReminderWindow(m.Today, n.Insurance.EndDate)
+		msg = deliveryMessage{Text: insuranceReminderText(car, *n.Insurance, daysLeft), HTML: true, Silent: daysLeft > 3}
+		if s.pollingEnabled() {
+			data := "c" + strconv.FormatInt(int64(s.carID), 36) + ":insurance:" + strconv.FormatInt(n.Insurance.ID, 10) + ":" + n.Insurance.EndDate
+			msg.Buttons = [][]models.InlineKeyboardButton{
+				{{Text: "Продлил", CallbackData: data}},
+				{weekSnoozeButton(s.carID)},
+			}
 		}
-	}
-	for _, reminder := range scheduled {
-		result.Checked++
-		if reminder.WeatherFollowUp && (!user.Notifications.WeatherAlerts || sendHours.wait(s.clock()) > 0) {
-			result.Skipped++
-			continue
-		}
-		msg := deliveryMessage{Text: scheduledReminderText(car.Name, reminder.Title), HTML: true, Silent: false}
-		dispatch := func(ctx context.Context) (int64, error) {
-			return s.dispatch(ctx, user.TelegramID, msg)
-		}
-		if err := send(store.ReminderIntent{Scheduled: &reminder}, dispatch, ""); err != nil {
-			return result, err
-		}
-	}
-	prompt := domain.StaleMileage(car, today) && promptedFor != *car.OdometerUpdatedAt
-	if prompt {
-		blocked, err := repo.UncertainMileage(ctx, *car.OdometerUpdatedAt)
-		if err != nil {
-			return result, errors.Join(sendErrors, err)
-		}
-		prompt = !blocked
-	}
-
-	pilotAvailable := s.pilotAvailable != nil && s.pilotAvailable(ctx)
-	notifyMileage := user.Notifications.DueSoon || user.Notifications.Overdue
-	var supplies []domain.Supply
-	suppliesLoaded := false
-	loadSupplies := func() []domain.Supply {
-		if suppliesLoaded {
-			return supplies
-		}
-		suppliesLoaded = true
-		loaded, err := repo.Supplies(ctx)
-		if err != nil {
-			slog.Warn("load stock for maintenance reminder", "error", err)
-			supplies = []domain.Supply{}
-			return supplies
-		}
-		supplies = loaded
-		return supplies
-	}
-	deliverCandidate := func(cand maintenanceCandidate, attempt *store.ReminderAttempt, ref string, askMileage bool) error {
-		item := cand.item
-		if askMileage {
-			prompt = false
-		}
-		organize := pilotAvailable && item.Kind == domain.MaintenanceService
-		supply := ""
-		if organize {
-			supply = supplyHintHTML(loadSupplies())
-		}
-		mileageNote := ""
-		if askMileage {
-			mileageNote = s.mileagePrompt(car, user.ActiveCarCount)
-		}
-		link := s.link(scope.CarID, item.ID, ref)
-		msg := deliveryMessage{
-			Text:    maintenanceItemText(item, car, today, supply, mileageNote),
-			HTML:    true,
-			Silent:  !isUrgentMaintenance(item),
-			LinkURL: link,
-		}
-		if organize {
-			msg.LinkLabel = "Организовать ТО"
+	default:
+		msg = deliveryMessage{
+			Text:   staleMileageText(car.Name, s.mileagePrompt(car, user.ActiveCarCount)),
+			HTML:   true,
+			Silent: true,
 		}
 		if s.pollingEnabled() {
-			prefix := "c" + strconv.FormatInt(int64(scope.CarID), 36) + ":"
-			msg.Buttons = [][]models.InlineKeyboardButton{
-				{
-					{Text: "Выполнено", CallbackData: prefix + domain.TaskCallback("done", item)},
-					{Text: "Напомнить позже", CallbackData: prefix + domain.TaskCallback("later", item)},
-				},
-				{weekSnoozeButton(scope.CarID)},
-			}
-		}
-		dispatch := func(ctx context.Context) (int64, error) {
-			if sender, ok := s.sender.(maintenanceSender); ok {
-				if _, rich := s.sender.(richSender); !rich {
-					return sender.SendMaintenanceReminder(ctx, user.TelegramID, plainText(msg.Text), link, scope.CarID, item, organize)
-				}
-			}
-			return s.dispatch(ctx, user.TelegramID, msg)
-		}
-		return runDelivery([]*store.ReminderAttempt{attempt}, ref, item.ID, dispatch)
-	}
-
-	states, err := repo.MaintenanceReminderStates(ctx, items, today)
-	if err != nil {
-		return result, errors.Join(sendErrors, err)
-	}
-	needsMileage := false
-	notices := make([]dueNotice, 0, len(items)+len(duePolicies)+1)
-	for i, item := range items {
-		result.Checked++
-		key := states[i].Key
-		byMileage := notifyMileage && item.Kind == domain.MaintenanceService && item.DueOdometerKm != nil && !states[i].Snoozed
-		needsMileage = needsMileage || byMileage
-		status := item.Status
-		if status == domain.MaintenanceOK {
-			// A snoozed reminder that is no longer urgent still belongs to due soon.
-			status = domain.MaintenanceDueSoon
-		}
-		if key == "" || !user.Notifications.Allows(status) {
-			result.Skipped++
-			continue
-		}
-		item.Status = status
-		notices = append(notices, dueNotice{
-			kind: "item",
-			cand: maintenanceCandidate{item: item, key: key, byMileage: byMileage},
-		})
-	}
-	for _, policy := range duePolicies {
-		result.Checked++
-		daysLeft, lead, due := domain.InsuranceReminderWindow(today, policy.EndDate)
-		if !user.Notifications.DueSoon || !due {
-			result.Skipped++
-			continue
-		}
-		notices = append(notices, dueNotice{kind: "insurance", policy: policy, lead: lead, daysLeft: daysLeft})
-	}
-	if prompt {
-		for i := range notices {
-			if notices[i].kind == "item" && notices[i].cand.byMileage {
-				notices[i].mileageFor = *car.OdometerUpdatedAt
-				break
-			}
+			msg.Buttons = [][]models.InlineKeyboardButton{{weekSnoozeButton(s.carID)}}
 		}
 	}
-	mileageFolded := false
-	for _, n := range notices {
-		if n.kind == "item" && n.mileageFor != "" {
-			mileageFolded = true
-			break
-		}
-	}
-	if prompt && needsMileage && !mileageFolded {
-		result.Checked++
-		notices = append(notices, dueNotice{kind: "mileage", mileageFor: *car.OdometerUpdatedAt})
-	}
-	for i := range notices {
-		n := &notices[i]
-		switch n.kind {
-		case "item":
-			n.intent = store.ReminderIntent{
-				Item: &n.cand.item, MaintenanceKey: n.cand.key,
-				Stage: reminderStage(n.cand.item.Status), MileageFor: n.mileageFor,
-			}
-		case "insurance":
-			n.intent = store.ReminderIntent{Insurance: &n.policy, InsuranceLead: n.lead}
-		default:
-			n.intent = store.ReminderIntent{MileageFor: n.mileageFor}
-		}
-	}
-	if weatherHours != nil && weatherHours.wait(s.clock()) == 0 {
-		for _, trigger := range s.weatherTriggers(user, s.clock()) {
-			result.Checked++
-			notices = append(notices, dueNotice{kind: "weather", intent: store.ReminderIntent{Weather: &trigger}})
-		}
-	}
-	_, isLegacyMaintenanceSender := s.sender.(maintenanceSender)
-	_, isRichSender := s.sender.(richSender)
-	legacyPerItem := isLegacyMaintenanceSender && !isRichSender
-
-	deliverOne := func(n dueNotice, attempt *store.ReminderAttempt) error {
-		switch n.kind {
-		case "weather":
-			msg := deliveryMessage{Text: combinedDigestText(car, []digestLine{weatherDigestLine(*n.intent.Weather)}, false, ""), HTML: true, Silent: true}
-			if s.pollingEnabled() {
-				msg.Buttons = [][]models.InlineKeyboardButton{{weekSnoozeButton(scope.CarID)}}
-			}
-			return runDelivery([]*store.ReminderAttempt{attempt}, "", 0, func(ctx context.Context) (int64, error) {
-				return s.dispatch(ctx, user.TelegramID, msg)
-			})
-		case "item":
-			return deliverCandidate(n.cand, attempt, rand.Text(), n.mileageFor != "")
-		case "insurance":
-			msg := deliveryMessage{Text: insuranceReminderText(car, n.policy, n.daysLeft), HTML: true, Silent: n.daysLeft > 3}
-			if s.pollingEnabled() {
-				data := "c" + strconv.FormatInt(int64(scope.CarID), 36) + ":insurance:" + strconv.FormatInt(n.policy.ID, 10) + ":" + n.policy.EndDate
-				msg.Buttons = [][]models.InlineKeyboardButton{
-					{{Text: "Продлил", CallbackData: data}},
-					{weekSnoozeButton(scope.CarID)},
-				}
-			}
-			return runDelivery([]*store.ReminderAttempt{attempt}, "", 0, func(ctx context.Context) (int64, error) {
-				return s.dispatch(ctx, user.TelegramID, msg)
-			})
-		default:
-			prompt = false
-			msg := deliveryMessage{
-				Text:   staleMileageText(car.Name, s.mileagePrompt(car, user.ActiveCarCount)),
-				HTML:   true,
-				Silent: true,
-			}
-			if s.pollingEnabled() {
-				msg.Buttons = [][]models.InlineKeyboardButton{{weekSnoozeButton(scope.CarID)}}
-			}
-			return runDelivery([]*store.ReminderAttempt{attempt}, "", 0, func(ctx context.Context) (int64, error) {
-				return s.dispatch(ctx, user.TelegramID, msg)
-			})
-		}
-	}
-	if err := s.deliverNotices(noticeDelivery{
-		ctx: ctx, repo: repo, lease: lease, car: car, chatID: user.TelegramID, carID: scope.CarID,
-		notices: notices, legacyPerItem: legacyPerItem, today: today,
-		prompt: &prompt, result: &result, sendErrors: &sendErrors,
-		prepare: prepare, deliverOne: deliverOne,
-		mileagePrompt: func() string { return s.mileagePrompt(car, user.ActiveCarCount) },
-		listLink:      func(ref string) string { return s.maintenanceListLink(scope.CarID, ref) },
-		runDelivery: func(attempts []*store.ReminderAttempt, ref string, itemID int64, msg deliveryMessage) error {
-			return runDelivery(attempts, ref, itemID, func(ctx context.Context) (int64, error) {
-				return s.dispatch(ctx, user.TelegramID, msg)
-			})
-		},
-	}); err != nil {
-		return result, err
-	}
-	if ctx.Err() != nil {
-		return result, sendErrors
-	}
-	return result, errors.Join(sendErrors, repo.PruneReminderOutbox(ctx, lease))
+	return s.dispatch(ctx, user.TelegramID, msg)
 }
 
-type dueNotice struct {
-	kind       string
-	cand       maintenanceCandidate
-	policy     domain.InsurancePolicy
-	lead       int
-	daysLeft   int
-	mileageFor string
-	intent     store.ReminderIntent
+func (s *deliverySender) maintenance(ctx context.Context, m app.Message, item domain.MaintenanceItem) (int64, error) {
+	car, user, today, ref := m.Car, m.User, m.Today, m.Reference
+	askMileage := m.Intents[0].MileageFor != ""
+	organize := m.Organize
+	supply := ""
+	if organize {
+		supply = supplyHintHTML(m.Supplies)
+	}
+	mileageNote := ""
+	if askMileage {
+		mileageNote = s.mileagePrompt(car, user.ActiveCarCount)
+	}
+	link := s.link(s.carID, item.ID, ref)
+	msg := deliveryMessage{
+		Text:    maintenanceItemText(item, car, today, supply, mileageNote),
+		HTML:    true,
+		Silent:  !isUrgentMaintenance(item),
+		LinkURL: link,
+	}
+	if organize {
+		msg.LinkLabel = "Организовать ТО"
+	}
+	if s.pollingEnabled() {
+		prefix := "c" + strconv.FormatInt(int64(s.carID), 36) + ":"
+		msg.Buttons = [][]models.InlineKeyboardButton{
+			{
+				{Text: "Выполнено", CallbackData: prefix + domain.TaskCallback("done", item)},
+				{Text: "Напомнить позже", CallbackData: prefix + domain.TaskCallback("later", item)},
+			},
+			{weekSnoozeButton(s.carID)},
+		}
+	}
+	if sender, ok := s.sender.(maintenanceSender); ok {
+		if _, rich := s.sender.(richSender); !rich {
+			return sender.SendMaintenanceReminder(ctx, user.TelegramID, plainText(msg.Text), link, s.carID, item, organize)
+		}
+	}
+	return s.dispatch(ctx, user.TelegramID, msg)
 }
 
 func weekSnoozeButton(carID domain.CarID) models.InlineKeyboardButton {
@@ -418,139 +180,55 @@ func weekSnoozeButton(carID domain.CarID) models.InlineKeyboardButton {
 	}
 }
 
-type noticeDelivery struct {
-	ctx           context.Context
-	repo          CarPort
-	lease         string
-	car           domain.Car
-	chatID        int64
-	carID         domain.CarID
-	notices       []dueNotice
-	legacyPerItem bool
-	today         string
-	prompt        *bool
-	result        *domain.ReminderCheckResult
-	sendErrors    *error
-	prepare       func(store.ReminderIntent) (*store.ReminderAttempt, error)
-	deliverOne    func(dueNotice, *store.ReminderAttempt) error
-	mileagePrompt func() string
-	listLink      func(ref string) string
-	runDelivery   func(attempts []*store.ReminderAttempt, ref string, itemID int64, msg deliveryMessage) error
-}
-
-func (s *Service) deliverNotices(d noticeDelivery) error {
-	if len(d.notices) == 0 {
-		return nil
-	}
-	if d.legacyPerItem || len(d.notices) == 1 {
-		for _, n := range d.notices {
-			attempt, err := d.prepare(n.intent)
-			if err != nil {
-				return err
-			}
-			if attempt == nil {
-				continue
-			}
-			if err := d.deliverOne(n, attempt); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	for start := 0; start < len(d.notices); start += maxDigestItems {
-		chunk := d.notices[start:min(start+maxDigestItems, len(d.notices))]
-		intents := make([]store.ReminderIntent, len(chunk))
-		byKey := make(map[string]dueNotice, len(chunk))
-		for i, n := range chunk {
-			intents[i] = n.intent
-			byKey[n.intent.Key()] = n
-		}
-		attempts, err := d.repo.PrepareReminderBatch(d.ctx, d.lease, d.car, d.chatID, s.clock(), intents)
-		if err != nil {
-			return errors.Join(*d.sendErrors, err)
-		}
-		d.result.Skipped += len(chunk) - len(attempts)
-		switch len(attempts) {
-		case 0:
-		case 1:
-			n := byKey[attempts[0].Key()]
-			if err := d.deliverOne(n, attempts[0]); err != nil {
-				return err
-			}
-		default:
-			if err := s.deliverDigest(d, attempts, byKey); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func (s *Service) deliverDigest(d noticeDelivery, attempts []*store.ReminderAttempt, byKey map[string]dueNotice) error {
+func (s *deliverySender) digest(m app.Message) deliveryMessage {
 	maintenanceOnly := true
 	var itemList []domain.MaintenanceItem
-	lines := make([]digestLine, 0, len(attempts))
+	var lines []digestLine
 	anyUrgent := false
 	mileageNote := ""
-	var firstItemID int64
-	for _, attempt := range attempts {
-		n, ok := byKey[attempt.Key()]
-		if !ok {
-			return errors.New("digest attempt has no notice")
-		}
-		switch n.kind {
-		case "weather":
+	for _, n := range m.Intents {
+		switch {
+		case n.Weather != nil:
 			maintenanceOnly = false
-			lines = append(lines, weatherDigestLine(*n.intent.Weather))
-		case "item":
-			itemList = append(itemList, n.cand.item)
-			if firstItemID == 0 {
-				firstItemID = n.cand.item.ID
+			lines = append(lines, weatherDigestLine(*n.Weather))
+		case n.Item != nil:
+			itemList = append(itemList, *n.Item)
+			anyUrgent = anyUrgent || isUrgentMaintenance(*n.Item)
+			if n.MileageFor != "" {
+				mileageNote = s.mileagePrompt(m.Car, m.User.ActiveCarCount)
 			}
-			if isUrgentMaintenance(n.cand.item) {
-				anyUrgent = true
-			}
-			if n.mileageFor != "" && mileageNote == "" {
-				mileageNote = d.mileagePrompt()
-				*d.prompt = false
-			}
-			lines = append(lines, maintenanceDigestLine(n.cand.item, d.car, d.today))
-		case "insurance":
+			lines = append(lines, maintenanceDigestLine(*n.Item, m.Car, m.Today))
+		case n.Insurance != nil:
 			maintenanceOnly = false
-			if n.daysLeft <= 3 {
-				anyUrgent = true
-			}
-			lines = append(lines, insuranceDigestLine(n.policy, n.daysLeft))
+			daysLeft, _, _ := domain.InsuranceReminderWindow(m.Today, n.Insurance.EndDate)
+			anyUrgent = anyUrgent || daysLeft <= 3
+			lines = append(lines, insuranceDigestLine(*n.Insurance, daysLeft))
 		default:
 			maintenanceOnly = false
-			note := d.mileagePrompt()
-			lines = append(lines, mileageDigestLine(note))
-			*d.prompt = false
+			lines = append(lines, mileageDigestLine(s.mileagePrompt(m.Car, m.User.ActiveCarCount)))
 		}
 	}
-	digestRef := rand.Text()
 	msg := deliveryMessage{HTML: true, Silent: !anyUrgent}
 	if maintenanceOnly {
-		msg.Text = maintenanceDigestText(d.car, itemList, d.today, mileageNote)
+		msg.Text = maintenanceDigestText(m.Car, itemList, m.Today, mileageNote)
 	} else {
-		msg.Text = combinedDigestText(d.car, lines, anyUrgent, mileageNote)
+		msg.Text = combinedDigestText(m.Car, lines, anyUrgent, mileageNote)
 	}
 	if len(itemList) > 0 {
-		msg.LinkURL = d.listLink(digestRef)
+		msg.LinkURL = s.maintenanceListLink(s.carID, m.Reference)
 		msg.LinkLabel = "Все дела"
-	} else {
-		digestRef = ""
 	}
 	if s.pollingEnabled() {
 		msg.Buttons = [][]models.InlineKeyboardButton{
-			{weekSnoozeButton(d.carID)},
+			{weekSnoozeButton(s.carID)},
 			{{Text: "Уведомления", CallbackData: "notif:menu"}},
 		}
 	}
-	return d.runDelivery(attempts, digestRef, firstItemID, msg)
+
+	return msg
 }
 
-var errMissingMessageID = errors.New("missing Telegram message ID")
+var errMissingMessageID = app.ErrMissingMessageID
 
 // Only explicit Bot API refusals prove non-delivery. Other Sender
 // implementations signal refusal with a plain error and zero ID.
