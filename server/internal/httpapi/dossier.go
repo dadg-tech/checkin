@@ -41,7 +41,7 @@ type dossierPage struct {
 	Graph                                       *mileageGraph
 }
 
-func (a *API) publicDossier(publicURL string) http.HandlerFunc {
+func (a *sharingAPI) publicDossier(publicURL string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		today := domain.Today()
 		token := ""

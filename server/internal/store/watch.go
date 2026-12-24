@@ -30,7 +30,7 @@ type WatchReceipt struct {
 	Created bool
 }
 
-func (s *CarStore) WatchCarName(ctx context.Context, tokenID int64, now time.Time) (string, error) {
+func (s *AutomationRepo) WatchCarName(ctx context.Context, tokenID int64, now time.Time) (string, error) {
 	if tokenID <= 0 || (s.scope.ActorID != 0 && s.scope.ActorID != s.scope.UserID) {
 		return "", ErrTokenUnauthorized
 	}
@@ -49,7 +49,7 @@ func (s *CarStore) WatchCarName(ctx context.Context, tokenID int64, now time.Tim
 	return name, err
 }
 
-func (s *CarStore) PendingWatchEntry(ctx context.Context, tokenID int64, now time.Time) (*WatchPending, error) {
+func (s *AutomationRepo) PendingWatchEntry(ctx context.Context, tokenID int64, now time.Time) (*WatchPending, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func (s *CarStore) PendingWatchEntry(ctx context.Context, tokenID int64, now tim
 	return &item, nil
 }
 
-func (s *CarStore) PrepareWatchEntry(ctx context.Context, tokenID int64, key string, payload domain.WatchPayload, now time.Time) (WatchPending, error) {
+func (s *AutomationRepo) PrepareWatchEntry(ctx context.Context, tokenID int64, key string, payload domain.WatchPayload, now time.Time) (WatchPending, error) {
 	canonical, err := payload.CanonicalJSON()
 	if err != nil {
 		return WatchPending{}, err
@@ -152,7 +152,7 @@ func (s *CarStore) PrepareWatchEntry(ctx context.Context, tokenID int64, key str
 	}, nil
 }
 
-func (s *CarStore) ConfirmWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) (WatchReceipt, error) {
+func (s *AutomationRepo) ConfirmWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) (WatchReceipt, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return WatchReceipt{}, err
@@ -274,7 +274,7 @@ func (s *CarStore) ConfirmWatchEntry(ctx context.Context, tokenID int64, key str
 	return WatchReceipt{ID: recordID, Created: created}, nil
 }
 
-func (s *CarStore) CloseWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) error {
+func (s *AutomationRepo) CloseWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

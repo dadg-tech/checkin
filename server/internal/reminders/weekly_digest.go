@@ -16,7 +16,7 @@ import (
 
 func (s *Service) sendWeeklyDigest(ctx context.Context, scope domain.CarScope) error {
 	now := s.clock()
-	car := s.store.ForCar(scope)
+	car := s.forCar(scope)
 	currency, err := car.Currency(ctx)
 	if err != nil {
 		return err

@@ -11,7 +11,7 @@ import (
 )
 
 // Reusing an old ID for a new Telegram recipient would expose earlier requests.
-func (s *Store) BindPartners(ctx context.Context, partners []pilot.Partner, botID int64) error {
+func (s *IntegrationRepo) BindPartners(ctx context.Context, partners []pilot.Partner, botID int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -51,7 +51,7 @@ type PilotNotice struct {
 	Partner, Event, State string
 }
 
-func (s *Store) PilotNotices(ctx context.Context) ([]PilotNotice, error) {
+func (s *IntegrationRepo) PilotNotices(ctx context.Context) ([]PilotNotice, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT n.id,r.id,coalesce(u.telegram_id,0),coalesce(n.partner_id,''),n.event,r.state
  FROM pilot_notifications n JOIN pilot_requests r ON r.id=n.request_id
  JOIN cars c ON c.id=r.car_id JOIN users u ON u.id=c.user_id
@@ -71,7 +71,7 @@ func (s *Store) PilotNotices(ctx context.Context) ([]PilotNotice, error) {
 	return notices, rows.Err()
 }
 
-func (s *Store) FinishPilotNotice(ctx context.Context, id int64, retry bool) error {
+func (s *IntegrationRepo) FinishPilotNotice(ctx context.Context, id int64, retry bool) error {
 	if retry {
 		_, err := s.DB.ExecContext(ctx,
 			"UPDATE pilot_notifications SET retries=retries+1,due=?+CASE WHEN retries>=8 THEN 3600 ELSE 15 << CAST(retries AS INTEGER) END WHERE id=?",

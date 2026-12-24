@@ -75,7 +75,7 @@ func loadActor(ctx context.Context, db rowQuerier) *domain.RecordAuthor {
 	return &domain.RecordAuthor{ID: id, DisplayName: name}
 }
 
-func (s *CarStore) requireOwner(ctx context.Context) error {
+func (s *carCore) requireOwner(ctx context.Context) error {
 	actor, ok := actorID(ctx)
 	if s.scope.Role == string(domain.RoleEditor) ||
 		s.scope.ActorID != 0 && s.scope.ActorID != s.scope.UserID ||
@@ -85,7 +85,7 @@ func (s *CarStore) requireOwner(ctx context.Context) error {
 	return nil
 }
 
-func (s *CarStore) requireAuthor(ctx context.Context, db *sql.Tx, table string, id int64) error {
+func (s *carCore) requireAuthor(ctx context.Context, db *sql.Tx, table string, id int64) error {
 	if err := s.requireActiveCarTx(ctx, db); err != nil {
 		return err
 	}
@@ -114,7 +114,7 @@ func recordAuthorColumn(ctx context.Context, tx *sql.Tx, table string, carID dom
 }
 
 // Records created before family sharing belong to the car owner.
-func (s *CarStore) requireRecordAuthor(author sql.NullInt64) error {
+func (s *carCore) requireRecordAuthor(author sql.NullInt64) error {
 	owner := s.scope.UserID
 	if author.Valid {
 		owner = domain.UserID(author.Int64)
@@ -128,7 +128,7 @@ func (s *CarStore) requireRecordAuthor(author sql.NullInt64) error {
 // Serialize writes that inspect a car's current state before making changes.
 // Uses the same transaction-scoped advisory lock everywhere so concurrent
 // writes to one car never deadlock against row locks on cars.
-func (s *CarStore) lockCarForWrite(ctx context.Context, tx *sql.Tx) error {
+func (s *carCore) lockCarForWrite(ctx context.Context, tx *sql.Tx) error {
 	if !s.isPG() || s.scope.CarID <= 0 {
 		return nil
 	}
@@ -136,7 +136,7 @@ func (s *CarStore) lockCarForWrite(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-func (s *CarStore) requireActiveOwnerTx(ctx context.Context, tx *sql.Tx) error {
+func (s *carCore) requireActiveOwnerTx(ctx context.Context, tx *sql.Tx) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -147,14 +147,14 @@ func (s *CarStore) requireActiveOwnerTx(ctx context.Context, tx *sql.Tx) error {
 	return err
 }
 
-func (s *CarStore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
+func (s *carCore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
 	if err := s.lockCarForWrite(ctx, tx); err != nil {
 		return err
 	}
 	return s.requireCarTx(ctx, tx, true)
 }
 
-func (s *CarStore) requireCarTx(ctx context.Context, tx *sql.Tx, activeOnly bool) error {
+func (s *carCore) requireCarTx(ctx context.Context, tx *sql.Tx, activeOnly bool) error {
 	if s.scope.Role != string(domain.RoleEditor) {
 		if activeOnly {
 			return s.requireActiveOwnerTx(ctx, tx)
@@ -182,7 +182,7 @@ func (s *CarStore) requireCarTx(ctx context.Context, tx *sql.Tx, activeOnly bool
 	return nil
 }
 
-func (s *CarStore) deleteLinkedRecord(ctx context.Context, table string, id int64) error {
+func (s *carCore) deleteLinkedRecord(ctx context.Context, table string, id int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

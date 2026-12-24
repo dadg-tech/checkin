@@ -7,10 +7,9 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const contextFiles = [
   "AGENTS.md",
   "README.md",
-  "ROADMAP.md",
   "shared/api-contract.md",
   "shared/types.ts",
-  "ops/selfhost/README.md",
+  "deploy/selfhost/README.md",
 ];
 
 console.log("context-bytes");

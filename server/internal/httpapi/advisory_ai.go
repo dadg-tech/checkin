@@ -8,7 +8,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) repairVsSellAI(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) repairVsSellAI(w http.ResponseWriter, r *http.Request) {
 	if !a.requireDocumentAI(w, r, true) {
 		return
 	}
@@ -46,7 +46,7 @@ func (a *API) repairVsSellAI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	car, err := carRequest(r).repo.Car(ctx)
+	car, err := carRequest(r).aiCar.Car(ctx)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -62,7 +62,7 @@ func (a *API) repairVsSellAI(w http.ResponseWriter, r *http.Request) {
 	sendWave2AIResult(w, r, result, err, "")
 }
 
-func (a *API) comparePartsAI(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) comparePartsAI(w http.ResponseWriter, r *http.Request) {
 	if !a.requireDocumentAI(w, r, true) {
 		return
 	}
@@ -89,7 +89,7 @@ func (a *API) comparePartsAI(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	ctx, repo := r.Context(), carRequest(r).repo
+	ctx, repo := r.Context(), carRequest(r).aiCar
 	saved, err := repo.PartsPlan(ctx)
 	if err != nil {
 		handleError(w, r, err)

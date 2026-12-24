@@ -8,7 +8,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (s *CarStore) CarPassport(ctx context.Context) (domain.CarPassport, error) {
+func (s *CarRepo) CarPassport(ctx context.Context) (domain.CarPassport, error) {
 	return queryCarPassport(ctx, s.DB, s.scope.CarID)
 }
 
@@ -51,15 +51,15 @@ func queryCarPassport(ctx context.Context, db carQuerier, id domain.CarID) (doma
 	return passport, nil
 }
 
-func (s *CarStore) SaveCarPassport(ctx context.Context, passport domain.CarPassport) error {
+func (s *CarRepo) SaveCarPassport(ctx context.Context, passport domain.CarPassport) error {
 	return s.SaveCarPassportWithProfile(ctx, passport, nil)
 }
 
-func (s *CarStore) SaveCarPassportWithProfile(ctx context.Context, passport domain.CarPassport, profile *domain.CarProfileInput) error {
+func (s *CarRepo) SaveCarPassportWithProfile(ctx context.Context, passport domain.CarPassport, profile *domain.CarProfileInput) error {
 	return s.SaveCarPassportDocument(ctx, passport, domain.CarPassportDetailsChanges{}, nil, profile)
 }
 
-func (s *CarStore) SaveCarPassportDocument(ctx context.Context, passport domain.CarPassport, patch domain.CarPassportDetailsChanges, ownership *domain.CarOwnership, profile *domain.CarProfileInput) error {
+func (s *CarRepo) SaveCarPassportDocument(ctx context.Context, passport domain.CarPassport, patch domain.CarPassportDetailsChanges, ownership *domain.CarOwnership, profile *domain.CarProfileInput) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -166,7 +166,7 @@ func updatePassportTx(ctx context.Context, tx *sql.Tx, carID domain.CarID, patch
 	return nil
 }
 
-func (s *CarStore) MCPUpdateCarPassport(ctx context.Context, patch domain.CarPassportDetailsChanges, key string) (int64, bool, error) {
+func (s *CarRepo) MCPUpdateCarPassport(ctx context.Context, patch domain.CarPassportDetailsChanges, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}

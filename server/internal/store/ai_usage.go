@@ -8,7 +8,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (s *Store) ReserveAIQuota(ctx context.Context, user domain.UserID, car domain.CarID, bucket domain.AIQuotaBucket, month string, limit int, now string) (bool, error) {
+func (s *AIRepo) ReserveAIQuota(ctx context.Context, user domain.UserID, car domain.CarID, bucket domain.AIQuotaBucket, month string, limit int, now string) (bool, error) {
 	result, err := s.DB.ExecContext(ctx, `
 		INSERT INTO ai_usage_monthly (user_id, car_id, bucket, month, used_count, updated_at)
 		SELECT ?, ?, ?, ?, 1, ? WHERE ? > 0
@@ -22,7 +22,7 @@ func (s *Store) ReserveAIQuota(ctx context.Context, user domain.UserID, car doma
 	return affected == 1, err
 }
 
-func (s *Store) RefundAIQuota(ctx context.Context, user domain.UserID, car domain.CarID, bucket domain.AIQuotaBucket, month, now string) error {
+func (s *AIRepo) RefundAIQuota(ctx context.Context, user domain.UserID, car domain.CarID, bucket domain.AIQuotaBucket, month, now string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE ai_usage_monthly
 		SET used_count = used_count - 1, updated_at = ?
 		WHERE user_id = ? AND car_id = ? AND bucket = ? AND month = ? AND used_count > 0`,
@@ -30,7 +30,7 @@ func (s *Store) RefundAIQuota(ctx context.Context, user domain.UserID, car domai
 	return err
 }
 
-func (s *Store) AIQuotaStatus(ctx context.Context, user domain.UserID, car domain.CarID, bucket domain.AIQuotaBucket, month string, limit int) (domain.AIQuotaState, error) {
+func (s *AIRepo) AIQuotaStatus(ctx context.Context, user domain.UserID, car domain.CarID, bucket domain.AIQuotaBucket, month string, limit int) (domain.AIQuotaState, error) {
 	state := domain.AIQuotaState{Bucket: bucket, Month: month, Limit: limit}
 	err := s.DB.QueryRowContext(ctx, `SELECT used_count FROM ai_usage_monthly
 		WHERE user_id = ? AND car_id = ? AND bucket = ? AND month = ?`, user, car, bucket, month).Scan(&state.Used)
@@ -41,7 +41,7 @@ func (s *Store) AIQuotaStatus(ctx context.Context, user domain.UserID, car domai
 	return state, err
 }
 
-func (s *Store) RecordAICallMetric(ctx context.Context, metric domain.AICallMetric) (int64, error) {
+func (s *AIRepo) RecordAICallMetric(ctx context.Context, metric domain.AICallMetric) (int64, error) {
 	var id int64
 	err := s.DB.QueryRowContext(ctx, `INSERT INTO ai_call_metrics
 		(created_at, feature, model, provider_host, status, latency_ms, prompt_tokens, completion_tokens, confirmation_user_id, confirmation_car_id)
@@ -51,12 +51,12 @@ func (s *Store) RecordAICallMetric(ctx context.Context, metric domain.AICallMetr
 	return id, err
 }
 
-func (s *Store) ConfirmAICallMetric(ctx context.Context, id int64) error {
+func (s *AIRepo) ConfirmAICallMetric(ctx context.Context, id int64) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE ai_call_metrics SET confirmed = 1 WHERE id = ? AND status = 'ok' AND feature NOT IN ('estimate_parse', 'estimate_vision')`, id)
 	return err
 }
 
-func (s *Store) ConfirmEstimateAICallMetric(ctx context.Context, id int64, user domain.UserID, car domain.CarID) error {
+func (s *AIRepo) ConfirmEstimateAICallMetric(ctx context.Context, id int64, user domain.UserID, car domain.CarID) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE ai_call_metrics
 		SET confirmed = 1, confirmation_user_id = NULL, confirmation_car_id = NULL
 		WHERE id = ? AND feature IN ('estimate_parse', 'estimate_vision') AND status = 'ok'
@@ -64,7 +64,7 @@ func (s *Store) ConfirmEstimateAICallMetric(ctx context.Context, id int64, user 
 	return err
 }
 
-func (s *Store) AIModelMetrics(ctx context.Context, fromISO, toISO string) ([]domain.AIModelMetricRow, error) {
+func (s *AIRepo) AIModelMetrics(ctx context.Context, fromISO, toISO string) ([]domain.AIModelMetricRow, error) {
 	return aiModelMetrics(ctx, s.DB, fromISO, toISO)
 }
 

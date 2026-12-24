@@ -33,7 +33,7 @@ func scanParking(row scanner) (domain.ParkingSession, error) {
 	return p, err
 }
 
-func (s *CarStore) activeParking(ctx context.Context, db rowQuerier) (*domain.ParkingSession, error) {
+func (s *carCore) activeParking(ctx context.Context, db rowQuerier) (*domain.ParkingSession, error) {
 	p, err := scanParking(db.QueryRowContext(ctx, "SELECT "+parkingColumns+" FROM parking_sessions WHERE car_id = ? AND ended_at IS NULL", s.scope.CarID))
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
@@ -41,33 +41,33 @@ func (s *CarStore) activeParking(ctx context.Context, db rowQuerier) (*domain.Pa
 	return &p, err
 }
 
-func (s *CarStore) ActiveParking(ctx context.Context) (*domain.ParkingSession, error) {
+func (s *ParkingRepo) ActiveParking(ctx context.Context) (*domain.ParkingSession, error) {
 	return s.activeParking(ctx, s.DB)
 }
 
-func (s *CarStore) parkingByID(ctx context.Context, db rowQuerier, id int64) (domain.ParkingSession, error) {
+func (s *carCore) parkingByID(ctx context.Context, db rowQuerier, id int64) (domain.ParkingSession, error) {
 	return scanParking(db.QueryRowContext(ctx, "SELECT "+parkingColumns+" FROM parking_sessions WHERE car_id = ? AND id = ?", s.scope.CarID, id))
 }
 
-func (s *CarStore) ParkingByID(ctx context.Context, id int64) (domain.ParkingSession, error) {
+func (s *ParkingRepo) ParkingByID(ctx context.Context, id int64) (domain.ParkingSession, error) {
 	return s.parkingByID(ctx, s.DB, id)
 }
 
-func (s *CarStore) parkingActor() domain.UserID {
+func (s *carCore) parkingActor() domain.UserID {
 	if s.scope.ActorID != 0 {
 		return s.scope.ActorID
 	}
 	return s.scope.UserID
 }
 
-func (s *CarStore) parkingAuthor(p domain.ParkingSession) error {
+func (s *carCore) parkingAuthor(p domain.ParkingSession) error {
 	if s.scope.Role == string(domain.RoleEditor) && (p.CreatedBy == nil || p.CreatedBy.ID != s.parkingActor()) {
 		return ErrRecordForbidden
 	}
 	return nil
 }
 
-func (s *CarStore) writableParking(ctx context.Context, tx *sql.Tx, id int64) (domain.ParkingSession, error) {
+func (s *carCore) writableParking(ctx context.Context, tx *sql.Tx, id int64) (domain.ParkingSession, error) {
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return domain.ParkingSession{}, err
 	}
@@ -82,7 +82,7 @@ func parkingTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-func (s *CarStore) StartParking(ctx context.Context, in domain.StartParkingInput, photo *ParkingPhotoFile, now time.Time) (domain.ParkingSession, string, error) {
+func (s *ParkingRepo) StartParking(ctx context.Context, in domain.StartParkingInput, photo *ParkingPhotoFile, now time.Time) (domain.ParkingSession, string, error) {
 	var p domain.ParkingSession
 	if err := in.Validate(); err != nil {
 		return p, "", err
@@ -132,7 +132,7 @@ func (s *CarStore) StartParking(ctx context.Context, in domain.StartParkingInput
 	return p, "", tx.Commit()
 }
 
-func (s *CarStore) UpdateParking(ctx context.Context, id int64, in domain.UpdateParkingInput, now time.Time) (domain.ParkingSession, error) {
+func (s *ParkingRepo) UpdateParking(ctx context.Context, id int64, in domain.UpdateParkingInput, now time.Time) (domain.ParkingSession, error) {
 	var p domain.ParkingSession
 	if err := domain.ValidateParkingMinutes("extendMinutes", in.ExtendMinutes); err != nil {
 		return p, err
@@ -218,7 +218,7 @@ func setParkingExpiry(p *domain.ParkingSession, now, expires time.Time) {
 	p.ExpiresAt = &stamp
 }
 
-func (s *CarStore) ParkingPhotoFile(ctx context.Context, id int64) (ParkingPhotoFile, error) {
+func (s *ParkingRepo) ParkingPhotoFile(ctx context.Context, id int64) (ParkingPhotoFile, error) {
 	var p ParkingPhotoFile
 	err := s.DB.QueryRowContext(ctx, `SELECT photo_path, photo_mime, photo_size
 		FROM parking_sessions WHERE car_id = ? AND id = ? AND photo_path <> ''`, s.scope.CarID, id).Scan(&p.Path, &p.MIME, &p.Size)
@@ -228,11 +228,11 @@ func (s *CarStore) ParkingPhotoFile(ctx context.Context, id int64) (ParkingPhoto
 	return p, err
 }
 
-func (s *CarStore) SetParkingPhoto(ctx context.Context, id int64, photo ParkingPhotoFile, now time.Time) (domain.ParkingSession, string, error) {
+func (s *ParkingRepo) SetParkingPhoto(ctx context.Context, id int64, photo ParkingPhotoFile, now time.Time) (domain.ParkingSession, string, error) {
 	return s.setParkingPhoto(ctx, id, photo, nil, now)
 }
 
-func (s *CarStore) SetParkingPhotoWithNote(ctx context.Context, id int64, photo ParkingPhotoFile, note string, now time.Time) (domain.ParkingSession, string, error) {
+func (s *ParkingRepo) SetParkingPhotoWithNote(ctx context.Context, id int64, photo ParkingPhotoFile, note string, now time.Time) (domain.ParkingSession, string, error) {
 	in := domain.StartParkingInput{SpotNote: note}
 	if err := in.Validate(); err != nil {
 		return domain.ParkingSession{}, "", err
@@ -240,7 +240,7 @@ func (s *CarStore) SetParkingPhotoWithNote(ctx context.Context, id int64, photo 
 	return s.setParkingPhoto(ctx, id, photo, &in.SpotNote, now)
 }
 
-func (s *CarStore) setParkingPhoto(ctx context.Context, id int64, photo ParkingPhotoFile, note *string, now time.Time) (domain.ParkingSession, string, error) {
+func (s *carCore) setParkingPhoto(ctx context.Context, id int64, photo ParkingPhotoFile, note *string, now time.Time) (domain.ParkingSession, string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.ParkingSession{}, "", err
@@ -263,7 +263,7 @@ func (s *CarStore) setParkingPhoto(ctx context.Context, id int64, photo ParkingP
 	return p, old, tx.Commit()
 }
 
-func (s *CarStore) FinishParking(ctx context.Context, id int64, now time.Time) (domain.ParkingSession, error) {
+func (s *ParkingRepo) FinishParking(ctx context.Context, id int64, now time.Time) (domain.ParkingSession, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.ParkingSession{}, err
@@ -282,13 +282,13 @@ func (s *CarStore) FinishParking(ctx context.Context, id int64, now time.Time) (
 	return p, tx.Commit()
 }
 
-func (s *CarStore) RecordParkingExpense(ctx context.Context, id, amountKopecks int64, date, comment, key string, now time.Time) (domain.ParkingSession, domain.Expense, bool, error) {
+func (s *ParkingRepo) RecordParkingExpense(ctx context.Context, id, amountKopecks int64, date, comment, key string, now time.Time) (domain.ParkingSession, domain.Expense, bool, error) {
 	return s.SaveParkingExpense(ctx, id, domain.RecordParkingExpenseInput{
 		AmountKopecks: amountKopecks, Date: date, Comment: comment,
 	}, key, now)
 }
 
-func (s *CarStore) SaveParkingExpense(ctx context.Context, id int64, in domain.RecordParkingExpenseInput, key string, now time.Time) (domain.ParkingSession, domain.Expense, bool, error) {
+func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domain.RecordParkingExpenseInput, key string, now time.Time) (domain.ParkingSession, domain.Expense, bool, error) {
 	var e domain.Expense
 	if err := domain.ValidateIdempotencyKey(key); err != nil {
 		return domain.ParkingSession{}, e, false, err
@@ -350,7 +350,7 @@ type DueParkingWarning struct {
 	TelegramID int64
 }
 
-func (s *Store) ClaimDueParkingWarnings(ctx context.Context, now time.Time, limit int) ([]DueParkingWarning, error) {
+func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.Time, limit int) ([]DueParkingWarning, error) {
 	if limit <= 0 {
 		return nil, nil
 	}
@@ -416,20 +416,20 @@ func parkingAuthorID(p domain.ParkingSession) any {
 	return p.CreatedBy.ID
 }
 
-func (s *CarStore) ClaimedParkingWarning(ctx context.Context, id int64, claimToken string) (domain.ParkingSession, error) {
+func (s *ParkingRepo) ClaimedParkingWarning(ctx context.Context, id int64, claimToken string) (domain.ParkingSession, error) {
 	return scanParking(s.DB.QueryRowContext(ctx, `SELECT `+parkingColumns+` FROM parking_sessions
 		WHERE car_id = ? AND id = ? AND warn_claim_token = ? AND ended_at IS NULL
 			AND expires_at IS NOT NULL AND warn_sent_at IS NULL`, s.scope.CarID, id, claimToken))
 }
 
-func (s *Store) ConfirmParkingWarningSent(ctx context.Context, id int64, claimToken string, sentAt time.Time) error {
+func (s *ReminderJobRepo) ConfirmParkingWarningSent(ctx context.Context, id int64, claimToken string, sentAt time.Time) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE parking_sessions
 		SET warn_sent_at = ?, warn_claim_token = NULL, warn_claimed_at = NULL
 		WHERE id = ? AND warn_claim_token = ?`, parkingTime(sentAt), id, claimToken)
 	return err
 }
 
-func (s *Store) ReleaseParkingWarning(ctx context.Context, id int64, claimToken string) error {
+func (s *ReminderJobRepo) ReleaseParkingWarning(ctx context.Context, id int64, claimToken string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE parking_sessions
 		SET warn_claim_token = NULL, warn_claimed_at = NULL WHERE id = ? AND warn_claim_token = ?`, id, claimToken)
 	return err

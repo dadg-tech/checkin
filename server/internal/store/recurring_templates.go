@@ -14,7 +14,7 @@ var (
 	ErrTemplateRevisionChanged       = errors.New("recurring template revision changed")
 )
 
-func (s *CarStore) ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time) (expenseID int64, created bool, err error) {
+func (s *ReminderRepo) ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time) (expenseID int64, created bool, err error) {
 	if key == "" {
 		return 0, false, &domain.ValidationError{Field: "Idempotency-Key", Message: "Укажите ключ записи."}
 	}
@@ -67,7 +67,7 @@ func (s *CarStore) ConfirmRecurringTemplate(ctx context.Context, id int64, key, 
 	return expense.ID, true, tx.Commit()
 }
 
-func (s *CarStore) SkipRecurringTemplate(ctx context.Context, id int64, expectedDueDate, expectedRevision string, now time.Time) (domain.ExpenseTemplate, error) {
+func (s *ReminderRepo) SkipRecurringTemplate(ctx context.Context, id int64, expectedDueDate, expectedRevision string, now time.Time) (domain.ExpenseTemplate, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.ExpenseTemplate{}, err
@@ -113,7 +113,7 @@ func templateOccurrence(t domain.ExpenseTemplate, expectedDueDate, expectedRevis
 	return time.Parse(time.DateOnly, *t.NextDueDate)
 }
 
-func (s *CarStore) advanceTemplate(ctx context.Context, tx *sql.Tx, t *domain.ExpenseTemplate, due time.Time) error {
+func (s *carCore) advanceTemplate(ctx context.Context, tx *sql.Tx, t *domain.ExpenseTemplate, due time.Time) error {
 	next := t.RecurrenceOnOrAfter(due.AddDate(0, 0, 1))
 	t.NextDueDate = &next
 	t.LastProcessedDueDate = new(due.Format(time.DateOnly))
@@ -130,7 +130,7 @@ const unremindedRecurringTemplate = `recurrence_kind <> '' AND last_reminded_dat
    WHERE car_id = expense_templates.car_id AND state = 'uncertain'
      AND dedup_key = 'recurring:' || expense_templates.id || ':' || expense_templates.next_due_date)`
 
-func (s *CarStore) DueRecurringTemplates(ctx context.Context, today string) ([]domain.ExpenseTemplate, error) {
+func (s *ReminderRepo) DueRecurringTemplates(ctx context.Context, today string) ([]domain.ExpenseTemplate, error) {
 	return queryItems(ctx, s.DB, scanTemplate, `
   SELECT `+templateColumns+` FROM expense_templates
   WHERE car_id = ? AND next_due_date <= ? AND `+unremindedRecurringTemplate+`

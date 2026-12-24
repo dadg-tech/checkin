@@ -9,7 +9,7 @@ type PendingReminder struct {
 }
 
 // PendingReminders includes future reminders that aren't due for delivery yet.
-func (s *CarStore) PendingReminders(ctx context.Context, limit int) ([]PendingReminder, error) {
+func (s *ReminderRepo) PendingReminders(ctx context.Context, limit int) ([]PendingReminder, error) {
 	return queryItems(ctx, s.DB, func(row scanner) (PendingReminder, error) {
 		var r PendingReminder
 		err := row.Scan(&r.ID, &r.Title, &r.Date)

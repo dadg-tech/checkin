@@ -17,7 +17,7 @@ type searchResponse struct {
 	TotalExpenseKopecks *big.Int            `json:"totalExpenseKopecks"`
 }
 
-func (a *API) search(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) search(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	filter := domain.SearchFilter{
 		Query: q.Get("q"),
@@ -69,7 +69,7 @@ func (a *API) search(w http.ResponseWriter, r *http.Request) {
 		filter.Limit = limit
 	}
 
-	result, err := carRequest(r).repo.Search(r.Context(), filter)
+	result, err := carRequest(r).finance.Search(r.Context(), filter)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -87,7 +87,7 @@ func (a *API) search(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) monthlyAnalytics(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) monthlyAnalytics(w http.ResponseWriter, r *http.Request) {
 	month, err := domain.ParseMonth(r.URL.Query().Get("month"))
 	if err != nil {
 		handleError(w, r, err)
@@ -98,7 +98,7 @@ func (a *API) monthlyAnalytics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	months, err := carRequest(r).repo.MonthlyExpenses(r.Context(), month)
+	months, err := carRequest(r).finance.MonthlyExpenses(r.Context(), month)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -108,14 +108,14 @@ func (a *API) monthlyAnalytics(w http.ResponseWriter, r *http.Request) {
 	}{months})
 }
 
-func (a *API) fuelHistory(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) fuelHistory(w http.ResponseWriter, r *http.Request) {
 	month, err := domain.ParseMonth(r.URL.Query().Get("month"))
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
 	from, to := store.FuelHistoryRange(month)
-	history, err := carRequest(r).repo.FuelHistory(r.Context(), from, to)
+	history, err := carRequest(r).finance.FuelHistory(r.Context(), from, to)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -123,7 +123,7 @@ func (a *API) fuelHistory(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, history)
 }
 
-func (a *API) compareAnalytics(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) compareAnalytics(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	from := strings.TrimSpace(q.Get("from"))
 	to := strings.TrimSpace(q.Get("to"))
@@ -178,7 +178,7 @@ func (a *API) compareAnalytics(w http.ResponseWriter, r *http.Request) {
 		categoryFilter = &cat
 	}
 
-	result, err := carRequest(r).repo.CompareExpenses(r.Context(), from, to, compareFrom, compareTo, categoryFilter)
+	result, err := carRequest(r).finance.CompareExpenses(r.Context(), from, to, compareFrom, compareTo, categoryFilter)
 	if err != nil {
 		handleError(w, r, err)
 		return

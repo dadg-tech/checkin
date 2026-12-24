@@ -47,9 +47,10 @@ func TestInsuranceReminderScheduleAndRenewal(t *testing.T) {
 		t.Fatalf("next run = %s, want %s", next, want)
 	}
 
-	editor := *car
-	editor.scope.Role = string(domain.RoleEditor)
-	editor.scope.ActorID = 999
+	editorScope := car.scope
+	editorScope.Role = string(domain.RoleEditor)
+	editorScope.ActorID = 999
+	editor := newCarStore(car.account, editorScope)
 	if _, err = editor.RenewInsurancePolicy(ctx, policy.ID, policy.EndDate); !errors.Is(err, ErrCarForbidden) {
 		t.Fatalf("editor renew = %v", err)
 	}

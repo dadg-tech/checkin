@@ -1,0 +1,112 @@
+package httpapi
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"checkin/server/internal/calendar"
+	"checkin/server/internal/domain"
+	"checkin/server/internal/pilot"
+	"checkin/server/internal/store"
+)
+
+// authStore is the auth persistence port consumed by its handlers.
+type authStore interface {
+	AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error)
+	CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (store.FamilyInvite, store.FamilyStatus, error)
+	FamilyStatus(ctx context.Context, ownerID domain.UserID) (store.FamilyStatus, error)
+	RecordAnalyticsActivity(ctx context.Context, userID domain.UserID, now time.Time) error
+	RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time)
+	RemoveFamilyMember(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID) error
+	RevokeFamilyInvite(ctx context.Context, ownerID domain.UserID, id int64) error
+	User(ctx context.Context, userID domain.UserID) (domain.User, error)
+}
+
+// garageStore is the garage persistence port consumed by its handlers.
+type garageStore interface {
+	ArchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error
+	Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOption, error)
+	CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error)
+	DeleteCar(ctx context.Context, userID domain.UserID, carID domain.CarID) ([]string, error)
+	GarageOverview(ctx context.Context, userID domain.UserID, q store.GarageOverviewQuery) (domain.GarageOverview, error)
+	LatestTelemetry(ctx context.Context, scope domain.CarScope) (*domain.StoredTelemetryEvent, error)
+	RecordOnboardingEvent(ctx context.Context, userID domain.UserID, input domain.OnboardingEventInput, now time.Time) error
+	SetInterfaceTourVersion(ctx context.Context, userID domain.UserID, version string) error
+	UnarchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error
+}
+
+// financeStore is the finance persistence port consumed by its handlers.
+type financeStore interface {
+	User(ctx context.Context, userID domain.UserID) (domain.User, error)
+}
+
+// maintenanceStore is the maintenance persistence port consumed by its handlers.
+type maintenanceStore interface {
+	UpdateNotifications(ctx context.Context, userID domain.UserID, patch domain.NotificationSettingsPatch) (domain.NotificationSettings, error)
+}
+
+// sharingStore is the sharing persistence port consumed by its handlers.
+type sharingStore interface {
+	AcceptGuestHistoryTransfer(ctx context.Context, telegramID int64, name, token string) (domain.UserID, domain.CarOption, error)
+	AcceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error)
+	CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (string, error)
+	Dossier(ctx context.Context, token, today string) (store.Dossier, error)
+	HistoryTransferActive(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (bool, error)
+	HistoryTransferName(ctx context.Context, token string) (string, error)
+	HistoryTransferOwnerID(ctx context.Context, token string) (domain.UserID, error)
+	RevokeHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error
+	StoDossier(ctx context.Context, token string) (store.StoDossier, error)
+	StoMedia(ctx context.Context, token string, symptomID int64) (string, string, error)
+}
+
+// integrationsStore is the integrations persistence port consumed by its handlers.
+type integrationsStore interface {
+	AuthenticateAutomationToken(ctx context.Context, digest []byte, now time.Time) (store.AutomationTokenAuth, error)
+	AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm store.CarPerm) (domain.CarScope, error)
+	AutomationTokens(ctx context.Context, scope domain.CarScope, now time.Time) ([]store.AutomationToken, error)
+	AvailablePartners(ctx context.Context, partners []pilot.Partner) ([]pilot.Partner, error)
+	CalendarFeed(ctx context.Context, userID domain.UserID) (store.CalendarFeedState, error)
+	CalendarFeedByTokenLanguage(ctx context.Context, rawToken string, now time.Time, language string) (calendar.Feed, error)
+	CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error)
+	ClubPoll(ctx context.Context, userID domain.UserID, vote *string) (store.ClubPoll, error)
+	ClubServices(ctx context.Context, userID domain.UserID, directory []store.ClubService, serviceID string, review *store.ServiceReview) ([]store.RatedService, error)
+	CreateInboundEmailDraft(ctx context.Context, input store.InboundEmailDraftInput, now time.Time) (store.InboundEmailDraft, bool, error)
+	InboundEmailAlias(ctx context.Context, scope domain.CarScope) (store.InboundEmailAlias, error)
+	InboundEmailAliasByLocalPart(ctx context.Context, localPart string) (store.InboundEmailAliasTarget, error)
+	IssueAutomationToken(ctx context.Context, scope domain.CarScope, name string, tokenScope domain.AutomationScope, digest []byte, now time.Time) (store.AutomationToken, error)
+	IssueInboundEmailAlias(ctx context.Context, scope domain.CarScope, localPart string, now time.Time) (store.InboundEmailAlias, error)
+	IssueMCPToken(ctx context.Context, userID domain.UserID, name string, digest []byte, now time.Time, scopes store.MCPScopes) (store.MCPToken, error)
+	MCPAttachmentPreview(ctx context.Context, digest []byte, now time.Time) (store.MCPAttachmentPreviewFile, error)
+	MCPAttachmentUploadGrant(ctx context.Context, ticketDigest []byte, now time.Time) (store.MCPAttachmentUploadGrant, error)
+	MCPCoverUpload(ctx context.Context, ticket []byte, now time.Time) (store.MCPCoverUpload, error)
+	MCPTokens(ctx context.Context, userID domain.UserID, now time.Time) ([]store.MCPToken, error)
+	RevokeAutomationToken(ctx context.Context, scope domain.CarScope, id int64) error
+	RevokeCalendarFeed(ctx context.Context, userID domain.UserID) error
+	RevokeInboundEmailAlias(ctx context.Context, scope domain.CarScope) error
+	RevokeMCPToken(ctx context.Context, userID domain.UserID, id int64) error
+	UpdateCalendarFeedFilters(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedState, error)
+	UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedCreated, error)
+}
+
+// opsStore is the operations persistence port consumed by its handlers.
+type opsStore interface {
+	AdminInvites(ctx context.Context, offset, limit int) ([]store.AdminInvite, error)
+	AdminSummary(ctx context.Context) (store.AdminSummary, error)
+	AdminUsers(ctx context.Context, search string, offset, limit int) ([]store.AdminUser, error)
+	Database() *sql.DB
+	HealthCheck(ctx context.Context) (journalMode string, err error)
+	IsWhitelistLocked(telegramID int64) bool
+	ListErrorIssues(ctx context.Context, status string, limit int) ([]store.ErrorIssue, error)
+	OpenErrorIssueCount(ctx context.Context) (int64, error)
+	ProductAnalytics(ctx context.Context, filters store.ProductAnalyticsFilters, now time.Time) (store.ProductAnalyticsResponse, error)
+	Ready(ctx context.Context) error
+	RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time)
+	RecordRetentionNotificationOpened(ctx context.Context, userID domain.UserID, carID domain.CarID, ref string, messageID int64, now time.Time) context.Context
+	ReminderQueueMetrics(ctx context.Context) (*store.ReminderQueueMetrics, error)
+	RevokeInvite(ctx context.Context, id int64) error
+	SetWhitelist(ctx context.Context, id domain.UserID, on bool, note *string) error
+	UpdateErrorIssueStatus(ctx context.Context, id int64, status store.ErrorIssueStatus) (store.ErrorIssue, error)
+	User(ctx context.Context, userID domain.UserID) (domain.User, error)
+	WALBytes() (int64, error)
+}

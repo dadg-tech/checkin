@@ -35,19 +35,6 @@ const (
 
 var ErrNotFound = errors.New("record not found")
 
-type Store struct {
-	dialect         Dialect
-	target          string
-	summaryReaders  *sql.DB
-	analyticsReader *sql.DB
-	readDSN         string
-	inviteKey       string
-	DB              *sql.DB
-	ownerTelegramID int64
-	envWhitelist    map[int64]bool
-	covers          bmwcover.Manifest
-}
-
 // IsPostgresDSN reports whether target is a PostgreSQL connection URL.
 func IsPostgresDSN(target string) bool {
 	trimmed := strings.TrimSpace(target)
@@ -64,26 +51,40 @@ func ResolveTarget(dataDir, databaseURL string) string {
 	return filepath.Join(dataDir, "checkin.sqlite")
 }
 
-func (s *Store) Dialect() Dialect {
+func (s *storeCore) Dialect() Dialect {
 	if s == nil || s.dialect == "" {
 		return DialectSQLite
 	}
 	return s.dialect
 }
 
-func (s *Store) IsPostgres() bool {
+func (s *storeCore) IsPostgres() bool {
 	return s.Dialect() == DialectPostgres
 }
 
 // Target returns the original path or PostgreSQL DSN used to open this store.
-func (s *Store) Target() string {
+func (s *storeCore) Target() string {
 	if s == nil {
 		return ""
 	}
 	return s.target
 }
 
-func (s *Store) SetOwnerTelegramID(id int64) {
+// Database exposes the underlying handle to metrics adapters.
+func (s *storeCore) Database() *sql.DB {
+	if s == nil {
+		return nil
+	}
+	return s.DB
+}
+
+// Ready checks that the garage schema can be queried without exposing data.
+func (s *storeCore) Ready(ctx context.Context) error {
+	var exists bool
+	return s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM cars LIMIT 1)").Scan(&exists)
+}
+
+func (s *storeCore) SetOwnerTelegramID(id int64) {
 	if s != nil {
 		s.ownerTelegramID = id
 	}
@@ -91,7 +92,7 @@ func (s *Store) SetOwnerTelegramID(id int64) {
 
 // SetWhitelistTelegramIDs sets process-only grants before serving any requests.
 // The database flag belongs to manual grants and survives configuration changes.
-func (s *Store) SetWhitelistTelegramIDs(ids []int64) {
+func (s *storeCore) SetWhitelistTelegramIDs(ids []int64) {
 	s.envWhitelist = make(map[int64]bool, len(ids))
 	for _, id := range ids {
 		if id > 0 {
@@ -100,7 +101,7 @@ func (s *Store) SetWhitelistTelegramIDs(ids []int64) {
 	}
 }
 
-func (s *Store) IsWhitelistLocked(telegramID int64) bool {
+func (s *storeCore) IsWhitelistLocked(telegramID int64) bool {
 	return telegramID > 0 && (telegramID == s.ownerTelegramID || s.envWhitelist[telegramID])
 }
 
@@ -142,7 +143,7 @@ func openSQLite(ctx context.Context, path string, readOnly bool) (*Store, error)
 	// Serialize short repository transactions and session writes inside this process.
 	db.SetMaxOpenConns(1)
 	if readOnly {
-		return &Store{dialect: DialectSQLite, target: absolute, DB: db}, nil
+		return newStoreFromCore(&storeCore{dialect: DialectSQLite, target: absolute, DB: db}), nil
 	}
 	var mode string
 	if err = db.QueryRowContext(ctx, "PRAGMA journal_mode = WAL").Scan(&mode); err != nil {
@@ -154,14 +155,14 @@ func openSQLite(ctx context.Context, path string, readOnly bool) (*Store, error)
 		return nil, fmt.Errorf("SQLite journal mode is %q, expected wal", mode)
 	}
 	dsn.RawQuery = "mode=ro&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
-	return &Store{
+	return newStoreFromCore(&storeCore{
 		dialect:   DialectSQLite,
 		target:    absolute,
 		DB:        db,
 		readDSN:   dsn.String(),
 		inviteKey: rand.Text(),
 		covers:    bmwcover.Pilot(),
-	}, nil
+	}), nil
 }
 
 func openPostgres(ctx context.Context, dsn string, readOnly bool) (*Store, error) {
@@ -191,21 +192,21 @@ func openPostgres(ctx context.Context, dsn string, readOnly bool) (*Store, error
 		return nil, err
 	}
 	if readOnly {
-		return &Store{dialect: DialectPostgres, target: dsn, DB: db}, nil
+		return newStoreFromCore(&storeCore{dialect: DialectPostgres, target: dsn, DB: db}), nil
 	}
 	readDSN, err := WithPostgresReadOnly(dsn)
 	if err != nil {
 		_ = db.Close()
 		return nil, err
 	}
-	return &Store{
+	return newStoreFromCore(&storeCore{
 		dialect:   DialectPostgres,
 		target:    dsn,
 		DB:        db,
 		readDSN:   readDSN,
 		inviteKey: rand.Text(),
 		covers:    bmwcover.Pilot(),
-	}, nil
+	}), nil
 }
 
 // WithPostgresReadOnly returns a PostgreSQL DSN configured with
@@ -233,18 +234,18 @@ func withPostgresParameter(dsn, key, value string) (string, error) {
 
 // EnableSummaryReaders is called once after migration, before serving requests.
 // Keep CLI operations and backups on their original connection.
-func (s *Store) EnableSummaryReaders(ctx context.Context) error {
+func (s *storeCore) EnableSummaryReaders(ctx context.Context) error {
 	return s.enableReaders(ctx, &s.summaryReaders, 2)
 }
 
 // EnableAnalyticsReader gives cross-account reports one dedicated read-only pool.
 // Concurrent reports wait for it under their request context without occupying
 // the writer or either of the interactive summary connections.
-func (s *Store) EnableAnalyticsReader(ctx context.Context) error {
+func (s *storeCore) EnableAnalyticsReader(ctx context.Context) error {
 	return s.enableReaders(ctx, &s.analyticsReader, 1)
 }
 
-func (s *Store) enableReaders(ctx context.Context, pool **sql.DB, limit int) error {
+func (s *storeCore) enableReaders(ctx context.Context, pool **sql.DB, limit int) error {
 	if *pool != nil {
 		return nil
 	}
@@ -278,7 +279,7 @@ func (s *Store) enableReaders(ctx context.Context, pool **sql.DB, limit int) err
 	return nil
 }
 
-func (s *Store) Close() error {
+func (s *storeCore) Close() error {
 	var err error
 	if s.summaryReaders != nil {
 		err = s.summaryReaders.Close()
@@ -289,7 +290,7 @@ func (s *Store) Close() error {
 	return errors.Join(err, s.DB.Close())
 }
 
-func (s *Store) migrationFSAndDialect() (fs.FS, goose.Dialect, error) {
+func (s *storeCore) migrationFSAndDialect() (fs.FS, goose.Dialect, error) {
 	if s.IsPostgres() {
 		files, err := fs.Sub(migrations, "migrations/postgres")
 		return files, goose.DialectPostgres, err
@@ -298,7 +299,7 @@ func (s *Store) migrationFSAndDialect() (fs.FS, goose.Dialect, error) {
 	return files, goose.DialectSQLite3, err
 }
 
-func (s *Store) Migrate(ctx context.Context) error {
+func (s *storeCore) Migrate(ctx context.Context) error {
 	if !s.IsPostgres() {
 		if err := s.checkLegacySQLiteBaseline(ctx); err != nil {
 			return err
@@ -316,7 +317,7 @@ func (s *Store) Migrate(ctx context.Context) error {
 	return err
 }
 
-func (s *Store) checkLegacySQLiteBaseline(ctx context.Context) error {
+func (s *storeCore) checkLegacySQLiteBaseline(ctx context.Context) error {
 	exists, err := s.TableExists(ctx, "goose_db_version")
 	if err != nil || !exists {
 		return err
@@ -332,7 +333,7 @@ func (s *Store) checkLegacySQLiteBaseline(ctx context.Context) error {
 }
 
 // TableExists reports whether table name exists in the active schema.
-func (s *Store) TableExists(ctx context.Context, name string) (bool, error) {
+func (s *storeCore) TableExists(ctx context.Context, name string) (bool, error) {
 	return tableExistsQuery(ctx, s.DB, s.Dialect(), name)
 }
 
@@ -356,7 +357,7 @@ func tableExistsQuery(ctx context.Context, q queryRower, dialect Dialect, name s
 	return exists, err
 }
 
-func (s *Store) Backup(ctx context.Context, outPath string) error {
+func (s *storeCore) Backup(ctx context.Context, outPath string) error {
 	if s.IsPostgres() {
 		return s.exportToSQLiteSnapshot(ctx, outPath)
 	}
@@ -379,7 +380,7 @@ func (s *Store) Backup(ctx context.Context, outPath string) error {
 
 // CheckForeignKeys verifies referential integrity. SQLite runs PRAGMA
 // foreign_key_check; PostgreSQL enforces foreign keys transactionally at write time.
-func (s *Store) CheckForeignKeys(ctx context.Context) error {
+func (s *storeCore) CheckForeignKeys(ctx context.Context) error {
 	if s.IsPostgres() {
 		return s.DB.PingContext(ctx)
 	}

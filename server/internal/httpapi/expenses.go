@@ -105,12 +105,12 @@ func (p expensePatch) apply(e *domain.Expense) error {
 	return patch.Apply(e)
 }
 
-func (a *API) expenses(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) expenses(w http.ResponseWriter, r *http.Request) {
 	month, ok := requestMonth(w, r)
 	if !ok {
 		return
 	}
-	items, err := carRequest(r).repo.Expenses(r.Context(), month)
+	items, err := carRequest(r).finance.Expenses(r.Context(), month)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -118,8 +118,8 @@ func (a *API) expenses(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, expenseListJSON(items))
 }
 
-func (a *API) exportExpenses(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).repo.ExpensesForExport(r.Context(), "", "", "", nil)
+func (a *financeAPI) exportExpenses(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).finance.ExpensesForExport(r.Context(), "", "", "", nil)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -127,12 +127,12 @@ func (a *API) exportExpenses(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, expenseListJSON(items))
 }
 
-func (a *API) expense(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) expense(w http.ResponseWriter, r *http.Request) {
 	id, ok := expenseID(w, r)
 	if !ok {
 		return
 	}
-	expense, err := carRequest(r).repo.ExpenseByID(r.Context(), id)
+	expense, err := carRequest(r).finance.ExpenseByID(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -140,7 +140,7 @@ func (a *API) expense(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, expenseJSON(expense))
 }
 
-func (a *API) createExpense(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get("Idempotency-Key")
 	if utf8.RuneCountInString(key) > 128 {
 		sendError(w, http.StatusBadRequest, "validation_error", "Ключ записи должен содержать до 128 символов.", "Idempotency-Key")
@@ -156,7 +156,7 @@ func (a *API) createExpense(w http.ResponseWriter, r *http.Request) {
 	if staged != nil {
 		defer func() {
 			if !keepFile {
-				a.removeUploadFiles(carRequest(r).CarScope, []string{staged.FilePath})
+				a.media.removeFiles(carRequest(r).CarScope, []string{staged.FilePath})
 			}
 		}()
 		if strings.TrimSpace(key) == "" {
@@ -175,7 +175,7 @@ func (a *API) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 	digest := expenseRequestDigest(input, e, staged)
 
-	e, created, err := carRequest(r).repo.CreateExpenseWithReceipt(r.Context(), e, key, input.TemplateID, staged, input.ExpectedServicePayments, digest)
+	e, created, err := carRequest(r).finance.CreateExpenseWithReceipt(r.Context(), e, key, input.TemplateID, staged, input.ExpectedServicePayments, digest)
 	if errors.Is(err, store.ErrServicePaymentsChanged) {
 		sendError(w, http.StatusConflict, "service_payments_changed", "Платежи за этот день изменились. Проверьте совпадения ещё раз.", "expectedServicePayments")
 		return
@@ -257,7 +257,7 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 	return requestDigest(fingerprint)
 }
 
-func (a *API) updateExpense(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) updateExpense(w http.ResponseWriter, r *http.Request) {
 	id, ok := expenseID(w, r)
 	if !ok {
 		return
@@ -269,7 +269,7 @@ func (a *API) updateExpense(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "liters", "odometerKm", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange") {
 		return
 	}
-	e, err := carRequest(r).repo.UpdateExpenseChecked(r.Context(), id, input.FuelCompletion, input.apply)
+	e, err := carRequest(r).finance.UpdateExpenseChecked(r.Context(), id, input.FuelCompletion, input.apply)
 	if errors.Is(err, store.ErrFuelCompletionChanged) {
 		sendError(w, http.StatusConflict, "fuel_completion_changed", "Данные заправки или сверка изменились. Закройте редактор и проверьте динамику топлива.", "fuelCompletion")
 		return
@@ -281,17 +281,17 @@ func (a *API) updateExpense(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, expenseJSON(e))
 }
 
-func (a *API) deleteExpense(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) deleteExpense(w http.ResponseWriter, r *http.Request) {
 	id, ok := expenseID(w, r)
 	if !ok {
 		return
 	}
-	paths, err := carRequest(r).repo.DeleteExpenseWithAttachments(r.Context(), id)
+	paths, err := carRequest(r).finance.DeleteExpenseWithAttachments(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	a.removeUploadFiles(carRequest(r).CarScope, paths)
+	a.media.removeFiles(carRequest(r).CarScope, paths)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -315,7 +315,7 @@ func requestMonth(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return month, true
 }
 
-func (a *API) summary(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) summary(w http.ResponseWriter, r *http.Request) {
 	month, ok := requestMonth(w, r)
 	if !ok {
 		return
@@ -334,7 +334,7 @@ func (a *API) summary(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if period == domain.SummaryMonth {
-		summary, recent, err := carRequest(r).repo.MonthlyOverview(r.Context(), month)
+		summary, recent, err := carRequest(r).finance.MonthlyOverview(r.Context(), month)
 		if err != nil {
 			handleError(w, r, err)
 			return
@@ -345,7 +345,7 @@ func (a *API) summary(w http.ResponseWriter, r *http.Request) {
 		}{summary, expenseListJSON(recent).Items})
 		return
 	}
-	summary, err := carRequest(r).repo.SummaryForPeriod(r.Context(), month, period)
+	summary, err := carRequest(r).finance.SummaryForPeriod(r.Context(), month, period)
 	if err != nil {
 		handleError(w, r, err)
 		return

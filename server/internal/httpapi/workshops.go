@@ -6,8 +6,8 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) workshops(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).repo.Workshops(r.Context(), domain.Today())
+func (a *maintenanceAPI) workshops(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).maintenance.Workshops(r.Context(), domain.Today())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -15,12 +15,12 @@ func (a *API) workshops(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[domain.WorkshopSummary]{items})
 }
 
-func (a *API) createWorkshop(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) createWorkshop(w http.ResponseWriter, r *http.Request) {
 	var input domain.WorkshopInput
 	if !decodeJSON(w, r, &input, "rating") {
 		return
 	}
-	item, err := carRequest(r).repo.CreateWorkshop(r.Context(), input)
+	item, err := carRequest(r).maintenance.CreateWorkshop(r.Context(), input)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -28,7 +28,7 @@ func (a *API) createWorkshop(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusCreated, item)
 }
 
-func (a *API) updateWorkshop(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) updateWorkshop(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -44,7 +44,7 @@ func (a *API) updateWorkshop(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &patch, "rating") {
 		return
 	}
-	item, err := carRequest(r).repo.PatchWorkshop(r.Context(), id, func(input *domain.WorkshopInput) {
+	item, err := carRequest(r).maintenance.PatchWorkshop(r.Context(), id, func(input *domain.WorkshopInput) {
 		for _, field := range []struct{ value, dest *string }{
 			{patch.Name, &input.Name}, {patch.MasterName, &input.MasterName},
 			{patch.Phone, &input.Phone}, {patch.Address, &input.Address}, {patch.Notes, &input.Notes},
@@ -62,12 +62,12 @@ func (a *API) updateWorkshop(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, item)
 }
 
-func (a *API) deleteWorkshop(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) deleteWorkshop(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	if err := carRequest(r).repo.DeleteWorkshop(r.Context(), id); err != nil {
+	if err := carRequest(r).maintenance.DeleteWorkshop(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}

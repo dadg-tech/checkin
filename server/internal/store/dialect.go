@@ -2,7 +2,7 @@ package store
 
 import "fmt"
 
-func (s *CarStore) isPG() bool {
+func (s *carCore) isPG() bool {
 	return s != nil && s.account != nil && s.account.IsPostgres()
 }
 

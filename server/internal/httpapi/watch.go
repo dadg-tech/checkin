@@ -54,7 +54,7 @@ func decodeEmptyHookJSON(w http.ResponseWriter, r *http.Request) bool {
 	return decodeJSONReader(w, bytes.NewReader(data), &input)
 }
 
-func (a *API) hookWatchParse(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) hookWatchParse(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Text string `json:"text"`
 	}
@@ -71,7 +71,7 @@ func (a *API) hookWatchParse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	carName, err := carRequest(r).repo.WatchCarName(r.Context(), automationTokenID(r), now)
+	carName, err := carRequest(r).integrations.WatchCarName(r.Context(), automationTokenID(r), now)
 	if err != nil {
 		handleHookError(w, r, err)
 		return
@@ -86,8 +86,8 @@ func (a *API) hookWatchParse(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) hookWatchPending(w http.ResponseWriter, r *http.Request) {
-	pending, err := carRequest(r).repo.PendingWatchEntry(r.Context(), automationTokenID(r), time.Now())
+func (a *integrationsAPI) hookWatchPending(w http.ResponseWriter, r *http.Request) {
+	pending, err := carRequest(r).integrations.PendingWatchEntry(r.Context(), automationTokenID(r), time.Now())
 	if err != nil {
 		handleHookError(w, r, err)
 		return
@@ -95,7 +95,7 @@ func (a *API) hookWatchPending(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, watchPendingResponse{Pending: pending})
 }
 
-func (a *API) hookWatchPrepare(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) hookWatchPrepare(w http.ResponseWriter, r *http.Request) {
 	key, ok := rawHookIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -114,7 +114,7 @@ func (a *API) hookWatchPrepare(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	pending, err := carRequest(r).repo.PrepareWatchEntry(r.Context(), automationTokenID(r), key, payload, now)
+	pending, err := carRequest(r).integrations.PrepareWatchEntry(r.Context(), automationTokenID(r), key, payload, now)
 	if err != nil {
 		handleHookError(w, r, err)
 		return
@@ -122,7 +122,7 @@ func (a *API) hookWatchPrepare(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, watchPendingResponse{Pending: &pending})
 }
 
-func (a *API) hookWatchConfirm(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) hookWatchConfirm(w http.ResponseWriter, r *http.Request) {
 	key, ok := rawHookIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -130,7 +130,7 @@ func (a *API) hookWatchConfirm(w http.ResponseWriter, r *http.Request) {
 	if !decodeEmptyHookJSON(w, r) {
 		return
 	}
-	receipt, err := carRequest(r).repo.ConfirmWatchEntry(r.Context(), automationTokenID(r), key, time.Now())
+	receipt, err := carRequest(r).integrations.ConfirmWatchEntry(r.Context(), automationTokenID(r), key, time.Now())
 	if err != nil {
 		handleHookError(w, r, err)
 		return
@@ -142,7 +142,7 @@ func (a *API) hookWatchConfirm(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) hookWatchClose(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) hookWatchClose(w http.ResponseWriter, r *http.Request) {
 	key, ok := rawHookIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -150,7 +150,7 @@ func (a *API) hookWatchClose(w http.ResponseWriter, r *http.Request) {
 	if !decodeEmptyHookJSON(w, r) {
 		return
 	}
-	if err := carRequest(r).repo.CloseWatchEntry(r.Context(), automationTokenID(r), key, time.Now()); err != nil {
+	if err := carRequest(r).integrations.CloseWatchEntry(r.Context(), automationTokenID(r), key, time.Now()); err != nil {
 		handleHookError(w, r, err)
 		return
 	}

@@ -50,7 +50,7 @@ type RestoreReport struct {
 	AttachmentsVerified int
 }
 
-func writeArchive(ctx context.Context, snapshot *store.Store, snapshotPath, dataDir string, w io.Writer) error {
+func writeArchive(ctx context.Context, snapshot referenceStore, snapshotPath, dataDir string, w io.Writer) error {
 	uploadsRoot := filepath.Join(dataDir, "uploads")
 	uploadFiles, err := collectUploadFiles(uploadsRoot)
 	if err != nil {
@@ -263,26 +263,26 @@ func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, o
 		return report, fmt.Errorf("open restored database: %w", err)
 	}
 	var integrity string
-	if err := stagedStore.DB.QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity); err != nil {
-		stagedStore.DB.Close()
+	if err := stagedStore.Database().QueryRowContext(ctx, "PRAGMA integrity_check").Scan(&integrity); err != nil {
+		stagedStore.Database().Close()
 		return report, fmt.Errorf("verify restored database: %w", err)
 	}
 	if integrity != "ok" {
-		stagedStore.DB.Close()
+		stagedStore.Database().Close()
 		return report, fmt.Errorf("restored database integrity check failed: %s", integrity)
 	}
 
 	if options.NewInstance {
 		if err := stagedStore.RequireSupportedBackupSchema(ctx); err != nil {
-			stagedStore.DB.Close()
+			stagedStore.Database().Close()
 			return report, err
 		}
 	}
 	if err := discardCredentials(ctx, stagedStore); err != nil {
-		stagedStore.DB.Close()
+		stagedStore.Database().Close()
 		return report, fmt.Errorf("discard restored sessions and tokens: %w", err)
 	}
-	defer stagedStore.DB.Close()
+	defer stagedStore.Database().Close()
 	appliedTable, err := tableExists(ctx, stagedStore, "account_deletion_applied")
 	if err != nil {
 		return report, err
@@ -325,7 +325,7 @@ func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, o
 			return report, fmt.Errorf("open target postgres database: %w", err)
 		}
 		defer pgStore.Close()
-		if err := pgStore.DB.PingContext(ctx); err != nil {
+		if err := pgStore.Database().PingContext(ctx); err != nil {
 			return report, fmt.Errorf("connect target postgres database: %w", err)
 		}
 
@@ -416,7 +416,7 @@ func restoreInto(ctx context.Context, archive io.Reader, targetDataDir string, o
 
 	compactPath := filepath.Join(stageDir, "restored.sqlite")
 	compactErr := stagedStore.Backup(ctx, compactPath)
-	if err := errors.Join(compactErr, stagedStore.DB.Close()); err != nil {
+	if err := errors.Join(compactErr, stagedStore.Database().Close()); err != nil {
 		return report, err
 	}
 
@@ -453,7 +453,7 @@ func verifyCurrentRegistry(ctx context.Context, path string, registry *accountde
 	if err != nil {
 		return err
 	}
-	defer db.DB.Close()
+	defer db.Database().Close()
 	exists, err := tableExists(ctx, db, "account_deletion_applied")
 	if err != nil || !exists {
 		return err
@@ -461,7 +461,7 @@ func verifyCurrentRegistry(ctx context.Context, path string, registry *accountde
 	return db.RequireDeletionRegistry(ctx, registry)
 }
 
-func verifyReferences(ctx context.Context, db *store.Store, uploadFiles []string) (int, error) {
+func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []string) (int, error) {
 	if err := db.CheckForeignKeys(ctx); err != nil {
 		return 0, err
 	}
@@ -512,16 +512,16 @@ func verifyReferences(ctx context.Context, db *store.Store, uploadFiles []string
 	return len(attachments), nil
 }
 
-func tableExists(ctx context.Context, db *store.Store, name string) (bool, error) {
+func tableExists(ctx context.Context, db databaseTableStore, name string) (bool, error) {
 	return db.TableExists(ctx, name)
 }
 
-func optionalFilePaths(ctx context.Context, db *store.Store, table, query string) ([]string, error) {
+func optionalFilePaths(ctx context.Context, db databaseTableStore, table, query string) ([]string, error) {
 	exists, err := tableExists(ctx, db, table)
 	if err != nil || !exists {
 		return nil, err
 	}
-	rows, err := db.DB.QueryContext(ctx, query)
+	rows, err := db.Database().QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}

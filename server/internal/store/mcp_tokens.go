@@ -68,7 +68,7 @@ type MCPToken struct {
 	ExpiresAt  time.Time  `json:"expiresAt"`
 }
 
-func (s *Store) IssueMCPToken(ctx context.Context, userID domain.UserID, name string, digest []byte, now time.Time, scopes MCPScopes) (MCPToken, error) {
+func (s *IntegrationRepo) IssueMCPToken(ctx context.Context, userID domain.UserID, name string, digest []byte, now time.Time, scopes MCPScopes) (MCPToken, error) {
 	item := MCPToken{Name: name, Scopes: scopes.Names(), CreatedAt: now.UTC().Truncate(time.Second)}
 	item.ExpiresAt = item.CreatedAt.Add(90 * 24 * time.Hour)
 	err := s.DB.QueryRowContext(ctx, `
@@ -77,7 +77,7 @@ func (s *Store) IssueMCPToken(ctx context.Context, userID domain.UserID, name st
 	return item, err
 }
 
-func (s *Store) MCPTokens(ctx context.Context, userID domain.UserID, now time.Time) ([]MCPToken, error) {
+func (s *IntegrationRepo) MCPTokens(ctx context.Context, userID domain.UserID, now time.Time) ([]MCPToken, error) {
 	return queryItems(ctx, s.DB, func(row scanner) (MCPToken, error) {
 		var item MCPToken
 		var scopes MCPScopes
@@ -98,12 +98,12 @@ func (s *Store) MCPTokens(ctx context.Context, userID domain.UserID, now time.Ti
 		WHERE user_id = ? AND expires_at > ? ORDER BY id DESC`, userID, now.Unix())
 }
 
-func (s *Store) RevokeMCPToken(ctx context.Context, userID domain.UserID, id int64) error {
+func (s *IntegrationRepo) RevokeMCPToken(ctx context.Context, userID domain.UserID, id int64) error {
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM mcp_tokens WHERE user_id = ? AND id = ?`, userID, id)
 	return err
 }
 
-func (s *Store) MCPTokenAccess(ctx context.Context, digest []byte, now time.Time) (domain.UserID, MCPScopes, error) {
+func (s *IntegrationRepo) MCPTokenAccess(ctx context.Context, digest []byte, now time.Time) (domain.UserID, MCPScopes, error) {
 	var userID domain.UserID
 	var scopes MCPScopes
 	var last *int64

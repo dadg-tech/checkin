@@ -14,7 +14,7 @@ import (
 func newPassportTestSession(t *testing.T, db *store.Store, userID domain.UserID, grant store.MCPCarGrant, register func(*mcp.Server)) *mcp.ClientSession {
 	t.Helper()
 	ctx := t.Context()
-	a := &adapter{store: db}
+	a := newAdapter(db, "")
 	server := mcp.NewServer(&mcp.Implementation{Name: "passport-test", Version: "1"}, nil)
 	server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
@@ -68,7 +68,7 @@ func TestMCPPassportToolsDiscoveryAndCalls(t *testing.T) {
 	ctx := t.Context()
 	db, owner, other := newTestGarage(t)
 	session := newPassportTestSession(t, db, owner.UserID, store.MCPCarGrant{}, func(s *mcp.Server) {
-		a := &adapter{store: db}
+		a := newAdapter(db, "")
 		a.registerPassportTool(s)
 		a.registerPassportEdits(s)
 	})
@@ -231,7 +231,7 @@ func TestMCPPassportOAuthSelectionAndConsent(t *testing.T) {
 	selected := store.MCPCarGrant{TokenID: 1, Cars: []domain.CarID{owner.CarID}, Active: owner.CarID}
 	newSession := func(grant store.MCPCarGrant) *mcp.ClientSession {
 		return newPassportTestSession(t, db, owner.UserID, grant, func(s *mcp.Server) {
-			a := &adapter{store: db}
+			a := newAdapter(db, "")
 			a.registerPassportTool(s)
 			a.registerPassportEdits(s)
 		})
@@ -271,7 +271,7 @@ func TestMCPPassportOAuthSelectionAndConsent(t *testing.T) {
 		"carId": owner.CarID, "policyId": added.ID, "idempotencyKey": "selected-update", "notes": "ок",
 	}, false)
 	otherSession := newPassportTestSession(t, db, other.UserID, store.MCPCarGrant{TokenID: 2, Cars: []domain.CarID{owner.CarID}, Active: owner.CarID, Passport: true}, func(s *mcp.Server) {
-		a := &adapter{store: db}
+		a := newAdapter(db, "")
 		a.registerPassportEdits(s)
 	})
 	passportCall(t, otherSession, "update_car_passport", map[string]any{"carId": owner.CarID, "idempotencyKey": "other-account", "color": "Белый"}, true)

@@ -7,7 +7,7 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) clubPoll(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) clubPoll(w http.ResponseWriter, r *http.Request) {
 	var vote *string
 	if r.Method == http.MethodPost {
 		var input struct {

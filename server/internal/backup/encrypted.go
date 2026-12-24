@@ -14,7 +14,7 @@ import (
 	"filippo.io/age"
 )
 
-func Create(ctx context.Context, db *store.Store, dataDir, outPath string, stdout io.Writer, recipients []age.Recipient) error {
+func Create(ctx context.Context, db backupSource, dataDir, outPath string, stdout io.Writer, recipients []age.Recipient) error {
 	databaseOnly := strings.HasSuffix(outPath, ".sqlite.age") || strings.HasSuffix(outPath, ".db.age")
 	if outPath != "-" && !databaseOnly && !strings.HasSuffix(outPath, ".tar.gz.age") {
 		return errors.New("backup output must be .tar.gz.age, .sqlite.age, .db.age, or -")
@@ -45,7 +45,7 @@ func Create(ctx context.Context, db *store.Store, dataDir, outPath string, stdou
 	return os.Link(stagedArchive, outPath)
 }
 
-func writeEncrypted(ctx context.Context, db *store.Store, dataDir string, output io.Writer, recipients []age.Recipient, databaseOnly bool) error {
+func writeEncrypted(ctx context.Context, db backupSource, dataDir string, output io.Writer, recipients []age.Recipient, databaseOnly bool) error {
 	encrypted, err := age.Encrypt(output, recipients...)
 	if err != nil {
 		return fmt.Errorf("encrypt backup: %w", err)
@@ -64,7 +64,7 @@ func writeEncrypted(ctx context.Context, db *store.Store, dataDir string, output
 	if err != nil {
 		return fmt.Errorf("open database snapshot: %w", err)
 	}
-	defer snapshot.DB.Close()
+	defer snapshot.Database().Close()
 	if err := discardCredentials(ctx, snapshot); err != nil {
 		return fmt.Errorf("discard snapshot credentials: %w", err)
 	}

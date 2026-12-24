@@ -14,23 +14,23 @@ import (
 )
 
 type PilotStore struct {
-	*CarStore
+	car      *CarStore
 	partners []pilot.Partner
 }
 
-func (s *CarStore) Pilot(partners []pilot.Partner) PilotStore {
-	return PilotStore{s, partners}
+func (s *ClubRepo) Pilot(partners []pilot.Partner) PilotStore {
+	return PilotStore{s.owner, partners}
 }
 
 // Family members can read the garage, but only its owner talks to partners.
 func (s PilotStore) requireOwner(ctx context.Context, tx *sql.Tx) error {
-	if s.scope.Role == string(domain.RoleEditor) || s.scope.ActorID != 0 && s.scope.ActorID != s.scope.UserID {
+	if s.car.scope.Role == string(domain.RoleEditor) || s.car.scope.ActorID != 0 && s.car.scope.ActorID != s.car.scope.UserID {
 		return ErrCarForbidden
 	}
-	if actor, ok := actorID(ctx); ok && actor != s.scope.UserID {
+	if actor, ok := actorID(ctx); ok && actor != s.car.scope.UserID {
 		return ErrCarForbidden
 	}
-	return s.requireActiveCarTx(ctx, tx)
+	return s.car.requireActiveCarTx(ctx, tx)
 }
 
 func (s PilotStore) activeOffers(r pilot.Request) []pilot.Offer {
@@ -91,7 +91,7 @@ func loadPilot(ctx context.Context, tx *sql.Tx, pg bool, id int64) (pilot.Reques
 }
 
 func (s PilotStore) Requests(ctx context.Context) ([]pilot.Request, error) {
-	tx, err := s.DB.BeginTx(ctx, nil)
+	tx, err := s.car.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +99,7 @@ func (s PilotStore) Requests(ctx context.Context) ([]pilot.Request, error) {
 	if err = s.requireOwner(ctx, tx); err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM pilot_requests WHERE car_id=? ORDER BY id DESC`, s.scope.CarID)
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM pilot_requests WHERE car_id=? ORDER BY id DESC`, s.car.scope.CarID)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ func (s PilotStore) Requests(ctx context.Context) ([]pilot.Request, error) {
 	items := make([]pilot.Request, 0, len(ids))
 	now := pilot.Now()
 	for _, id := range ids {
-		r, err := loadPilot(ctx, tx, s.isPG(), id)
+		r, err := loadPilot(ctx, tx, s.car.isPG(), id)
 		if err != nil {
 			return nil, err
 		}
@@ -189,7 +189,7 @@ func validatePilotDraft(d pilot.Draft, key string) error {
 	return nil
 }
 
-func (s *CarStore) pilotStock(ctx context.Context, tx *sql.Tx, needs []pilot.Need) error {
+func (s *carCore) pilotStock(ctx context.Context, tx *sql.Tx, needs []pilot.Need) error {
 	for _, n := range needs {
 		if n.FromStock == 0 {
 			continue
@@ -207,7 +207,7 @@ func (s *CarStore) pilotStock(ctx context.Context, tx *sql.Tx, needs []pilot.Nee
 	return nil
 }
 
-func (s *CarStore) pilotSource(ctx context.Context, tx *sql.Tx, d pilot.Draft) (title, version string, err error) {
+func (s *carCore) pilotSource(ctx context.Context, tx *sql.Tx, d pilot.Draft) (title, version string, err error) {
 	switch d.Kind {
 	case "maintenance":
 		item, err := maintenanceByID(ctx, tx, s.scope.CarID, d.SourceID)
@@ -228,7 +228,7 @@ func (s *CarStore) pilotSource(ctx context.Context, tx *sql.Tx, d pilot.Draft) (
 	}
 }
 
-func (s *CarStore) pilotIssueWithVersion(ctx context.Context, tx *sql.Tx, id int64) (domain.CarIssue, string, error) {
+func (s *carCore) pilotIssueWithVersion(ctx context.Context, tx *sql.Tx, id int64) (domain.CarIssue, string, error) {
 	issue, err := issueByID(ctx, tx, s.scope.CarID, id)
 	if err != nil {
 		return issue, "", err
@@ -265,7 +265,7 @@ func (s PilotStore) Create(ctx context.Context, d pilot.Draft, key string) (pilo
 	if err != nil {
 		return r, false, err
 	}
-	tx, err := s.DB.BeginTx(ctx, nil)
+	tx, err := s.car.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return r, false, err
 	}
@@ -274,12 +274,12 @@ func (s PilotStore) Create(ctx context.Context, d pilot.Draft, key string) (pilo
 		return r, false, err
 	}
 	var saved string
-	err = tx.QueryRowContext(ctx, `SELECT id,draft FROM pilot_requests WHERE car_id=? AND idempotency_key=?`, s.scope.CarID, key).Scan(&r.ID, &saved)
+	err = tx.QueryRowContext(ctx, `SELECT id,draft FROM pilot_requests WHERE car_id=? AND idempotency_key=?`, s.car.scope.CarID, key).Scan(&r.ID, &saved)
 	if err == nil {
 		if saved != string(raw) {
 			return r, false, ErrIdempotencyConflict
 		}
-		r, err = loadPilot(ctx, tx, s.isPG(), r.ID)
+		r, err = loadPilot(ctx, tx, s.car.isPG(), r.ID)
 		if err == nil && r.State == "open" {
 			err = s.availablePilotOptions(ctx, tx, &r, pilot.Now())
 		}
@@ -296,19 +296,19 @@ func (s PilotStore) Create(ctx context.Context, d pilot.Draft, key string) (pilo
 	if !pilot.ValidRecipients(d, ready) {
 		return r, false, &domain.ValidationError{Field: "partners", Message: "Партнёр приостановил приём заявок. Обновите список и выберите исполнителей заново."}
 	}
-	title, version, err := s.pilotSource(ctx, tx, d)
+	title, version, err := s.car.pilotSource(ctx, tx, d)
 	if err != nil {
 		return r, false, err
 	}
-	if err = s.pilotStock(ctx, tx, d.Needs); err != nil {
+	if err = s.car.pilotStock(ctx, tx, d.Needs); err != nil {
 		return r, false, err
 	}
 	if d.PassID > 0 {
-		if _, err = s.pilotPassEnd(ctx, tx, d, true); err != nil {
+		if _, err = s.car.pilotPassEnd(ctx, tx, d, true); err != nil {
 			return r, false, err
 		}
 	}
-	car, err := queryCar(ctx, tx, s.scope.CarID)
+	car, err := queryCar(ctx, tx, s.car.scope.CarID)
 	if err != nil {
 		return r, false, err
 	}
@@ -320,14 +320,14 @@ func (s PilotStore) Create(ctx context.Context, d pilot.Draft, key string) (pilo
 	err = tx.QueryRowContext(ctx, `INSERT INTO pilot_requests
         (car_id,kind,source_id,source_version,idempotency_key,draft,title,vehicle,state,pass_id)
         VALUES(?,?,?,?,?,?,?,?,'open',NULLIF(?,0)) ON CONFLICT DO NOTHING RETURNING id`,
-		s.scope.CarID, d.Kind, d.SourceID, version, key, string(raw), title, vehicle, d.PassID).Scan(&r.ID)
+		s.car.scope.CarID, d.Kind, d.SourceID, version, key, string(raw), title, vehicle, d.PassID).Scan(&r.ID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, false, pilot.ErrConflict
 	}
 	if err != nil {
 		return r, false, err
 	}
-	r, err = loadPilot(ctx, tx, s.isPG(), r.ID)
+	r, err = loadPilot(ctx, tx, s.car.isPG(), r.ID)
 	if err != nil {
 		return r, false, err
 	}

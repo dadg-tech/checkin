@@ -101,7 +101,7 @@ func (a *adapter) registerRecordEdits(server *mcp.Server) {
 		"Read field-level change history for an expense, service log or odometer reading, including who changed it and when. Owners see every record; family editors only see their own records."), a.getRecordHistory)
 }
 
-func updateServiceLog(ctx context.Context, car *store.CarStore, in updateServiceLogInput, key string) (int64, bool, error) {
+func updateServiceLog(ctx context.Context, car garageCarStore, in updateServiceLogInput, key string) (int64, bool, error) {
 	patch := store.ServiceLogChanges{}
 	if in.Kind != nil {
 		kind := domain.ServiceLogKind(strings.TrimSpace(*in.Kind))
@@ -132,11 +132,11 @@ func updateServiceLog(ctx context.Context, car *store.CarStore, in updateService
 	return car.MCPUpdateServiceLog(ctx, in.ServiceLogID, patch, key, domain.Today())
 }
 
-func deleteServiceLog(ctx context.Context, car *store.CarStore, in serviceLogEditTarget, key string) (int64, bool, error) {
+func deleteServiceLog(ctx context.Context, car garageCarStore, in serviceLogEditTarget, key string) (int64, bool, error) {
 	return car.MCPDeleteServiceLog(ctx, in.ServiceLogID, key)
 }
 
-func updateOdometerReading(ctx context.Context, car *store.CarStore, in updateOdometerReadingInput, key string) (int64, bool, error) {
+func updateOdometerReading(ctx context.Context, car garageCarStore, in updateOdometerReadingInput, key string) (int64, bool, error) {
 	patch := store.ReadingChanges{OdometerKm: in.OdometerKm}
 	if in.RecordedDate != nil {
 		date := strings.TrimSpace(*in.RecordedDate)
@@ -148,7 +148,7 @@ func updateOdometerReading(ctx context.Context, car *store.CarStore, in updateOd
 	return car.MCPUpdateOdometerReading(ctx, in.ReadingID, patch, key, domain.Today())
 }
 
-func restoreRecord(ctx context.Context, car *store.CarStore, in restoreRecordInput, key string) (int64, bool, error) {
+func restoreRecord(ctx context.Context, car garageCarStore, in restoreRecordInput, key string) (int64, bool, error) {
 	recordType, id, err := in.resolve()
 	if err != nil {
 		return 0, false, err
@@ -161,7 +161,7 @@ func (a *adapter) getRecordHistory(ctx context.Context, _ *mcp.CallToolRequest, 
 	if err != nil {
 		return nil, store.RecordHistory{}, err
 	}
-	car, err := a.carStore(ctx, &in.CarID, "get_record_history")
+	car, err := a.carReadStore(ctx, &in.CarID, "get_record_history")
 	if err != nil {
 		return nil, store.RecordHistory{}, err
 	}

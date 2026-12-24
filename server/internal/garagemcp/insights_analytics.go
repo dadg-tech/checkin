@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/store"
 )
 
 type analyticsInput struct {
@@ -92,7 +91,7 @@ func (in *analyticsInput) validate() (time.Time, error) {
 	return month, nil
 }
 
-func readPeriodAnalytics(ctx context.Context, car *store.CarStore, in analyticsInput) (periodAnalytics, error) {
+func readPeriodAnalytics(ctx context.Context, car garageCarReadStore, in analyticsInput) (periodAnalytics, error) {
 	var out periodAnalytics
 	month, err := in.validate()
 	if err != nil {

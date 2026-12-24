@@ -6,8 +6,8 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) recallChecks(w http.ResponseWriter, r *http.Request) {
-	checks, err := carRequest(r).repo.RecallChecks(r.Context())
+func (a *garageAPI) recallChecks(w http.ResponseWriter, r *http.Request) {
+	checks, err := carRequest(r).garage.RecallChecks(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -17,14 +17,14 @@ func (a *API) recallChecks(w http.ResponseWriter, r *http.Request) {
 	}{checks})
 }
 
-func (a *API) saveRecallCheck(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) saveRecallCheck(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Status domain.RecallCheckStatus `json:"status"`
 	}
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	check, err := carRequest(r).repo.SaveRecallCheck(r.Context(), r.PathValue("campaignId"), input.Status)
+	check, err := carRequest(r).garage.SaveRecallCheck(r.Context(), r.PathValue("campaignId"), input.Status)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -32,8 +32,8 @@ func (a *API) saveRecallCheck(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, check)
 }
 
-func (a *API) deleteRecallCheck(w http.ResponseWriter, r *http.Request) {
-	if err := carRequest(r).repo.DeleteRecallCheck(r.Context(), r.PathValue("campaignId")); err != nil {
+func (a *garageAPI) deleteRecallCheck(w http.ResponseWriter, r *http.Request) {
+	if err := carRequest(r).garage.DeleteRecallCheck(r.Context(), r.PathValue("campaignId")); err != nil {
 		handleError(w, r, err)
 		return
 	}

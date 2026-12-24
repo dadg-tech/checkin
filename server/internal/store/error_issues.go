@@ -64,7 +64,7 @@ var diagnosticCodePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 // RecordErrorIssue groups an error occurrence by fingerprint.
 // A previously resolved issue automatically reopens as a regression; ignored issues stay ignored.
-func (s *Store) RecordErrorIssue(ctx context.Context, input RecordErrorIssueInput) (RecordErrorIssueResult, error) {
+func (s *OpsRepo) RecordErrorIssue(ctx context.Context, input RecordErrorIssueInput) (RecordErrorIssueResult, error) {
 	now := input.ObservedAt.UTC()
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -225,7 +225,7 @@ func legacyErrorIssueNeedsScrub(issue ErrorIssue) bool {
 
 // ScrubLegacyErrorIssues rewrites historical free-form diagnostics into bounded
 // codes without changing issue identity used by alert links and deduplication.
-func (s *Store) ScrubLegacyErrorIssues(ctx context.Context) (int64, error) {
+func (s *OpsRepo) ScrubLegacyErrorIssues(ctx context.Context) (int64, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -295,7 +295,7 @@ func parseErrorIssueTime(raw string) (time.Time, bool) {
 
 // PruneErrorIssues deletes diagnostic issues older than the retention window.
 // Non-positive durations use the production defaults of 30 and 90 days.
-func (s *Store) PruneErrorIssues(ctx context.Context, now time.Time, resolvedRetention, openRetention time.Duration) (int64, error) {
+func (s *OpsRepo) PruneErrorIssues(ctx context.Context, now time.Time, resolvedRetention, openRetention time.Duration) (int64, error) {
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
@@ -368,13 +368,13 @@ func (s *Store) PruneErrorIssues(ctx context.Context, now time.Time, resolvedRet
 	return deleted, nil
 }
 
-func (s *Store) MarkErrorIssueAlerted(ctx context.Context, id int64, at time.Time) error {
+func (s *OpsRepo) MarkErrorIssueAlerted(ctx context.Context, id int64, at time.Time) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE error_issues SET last_alerted_at = ? WHERE id = ?`,
 		at.UTC().Format(time.RFC3339Nano), id)
 	return err
 }
 
-func (s *Store) ListErrorIssues(ctx context.Context, status string, limit int) ([]ErrorIssue, error) {
+func (s *OpsRepo) ListErrorIssues(ctx context.Context, status string, limit int) ([]ErrorIssue, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
@@ -422,7 +422,7 @@ func (s *Store) ListErrorIssues(ctx context.Context, status string, limit int) (
 	return issues, rows.Err()
 }
 
-func (s *Store) UpdateErrorIssueStatus(ctx context.Context, id int64, status ErrorIssueStatus) (ErrorIssue, error) {
+func (s *OpsRepo) UpdateErrorIssueStatus(ctx context.Context, id int64, status ErrorIssueStatus) (ErrorIssue, error) {
 	res, err := s.DB.ExecContext(ctx, `UPDATE error_issues SET status = ? WHERE id = ?`, status, id)
 	if err != nil {
 		return ErrorIssue{}, err
@@ -457,15 +457,15 @@ func (s *Store) UpdateErrorIssueStatus(ctx context.Context, id int64, status Err
 	return item, nil
 }
 
-func (s *Store) OpenErrorIssueCount(ctx context.Context) (int64, error) {
+func (s *OpsRepo) OpenErrorIssueCount(ctx context.Context) (int64, error) {
 	var count int64
 	err := s.DB.QueryRowContext(ctx, `SELECT count(*) FROM error_issues WHERE status = 'open'`).Scan(&count)
 	return count, err
 }
 
 // HealthCheck verifies SQLite connectivity, WAL mode, and schema readability.
-func (s *Store) HealthCheck(ctx context.Context) (journalMode string, err error) {
-	if s == nil || s.DB == nil {
+func (s *OpsRepo) HealthCheck(ctx context.Context) (journalMode string, err error) {
+	if s == nil || s.storeCore == nil || s.DB == nil {
 		return "", errors.New("database handle is nil")
 	}
 	var ping int
@@ -483,7 +483,7 @@ func (s *Store) HealthCheck(ctx context.Context) (journalMode string, err error)
 
 // PendingErrorAlerts uses the bounded issue table as a durable, coalesced retry queue.
 // Never export historical free-form messages as diagnostic codes.
-func (s *Store) PendingErrorAlerts(ctx context.Context) ([]ErrorIssue, error) {
+func (s *OpsRepo) PendingErrorAlerts(ctx context.Context) ([]ErrorIssue, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id,fingerprint,source,level,sample_message,sample_route,occurrences
  FROM error_issues WHERE status='open' AND last_alerted_at IS NULL ORDER BY id LIMIT 500`)
 	if err != nil {

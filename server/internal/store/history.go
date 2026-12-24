@@ -28,7 +28,7 @@ const historyYears = `
 	ORDER BY year DESC`
 
 // Keep the year picker, payments, works and their readings on the same snapshot.
-func (s *CarStore) History(ctx context.Context, year string) (CarHistory, error) {
+func (s *CarRepo) History(ctx context.Context, year string) (CarHistory, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return CarHistory{}, err

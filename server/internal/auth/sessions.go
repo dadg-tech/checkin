@@ -11,7 +11,7 @@ import (
 
 func (s *Service) sessionAccount(ctx context.Context, id domain.UserID) (int64, bool, error) {
 	var epoch, telegramID int64
-	err := s.garage.DB.QueryRowContext(ctx, "SELECT session_epoch, COALESCE(telegram_id, 0) FROM users WHERE id = ?", id).Scan(&epoch, &telegramID)
+	err := s.garage.Database().QueryRowContext(ctx, "SELECT session_epoch, COALESCE(telegram_id, 0) FROM users WHERE id = ?", id).Scan(&epoch, &telegramID)
 	return epoch, telegramID > 0 && telegramID == s.config.OwnerTelegramID, err
 }
 
@@ -79,7 +79,7 @@ func (s *Service) LogoutAll(ctx context.Context) error {
 	if id == 0 {
 		return ErrInvalidLogin
 	}
-	if _, err := s.garage.DB.ExecContext(ctx, "UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?", id); err != nil {
+	if _, err := s.garage.Database().ExecContext(ctx, "UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?", id); err != nil {
 		return err
 	}
 	return s.Sessions.Destroy(ctx)

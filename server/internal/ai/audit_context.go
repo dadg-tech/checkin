@@ -8,7 +8,16 @@ import (
 	"checkin/server/internal/store"
 )
 
-func LoadEstimateAuditInput(ctx context.Context, repo *store.CarStore, text, today string, now time.Time) (EstimateAuditInput, error) {
+// AuditStore is the read-only persistence port required to build an estimate
+// audit context.
+type AuditStore interface {
+	Car(ctx context.Context) (domain.Car, error)
+	RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error)
+	Warranties(ctx context.Context, today string) ([]domain.Warranty, error)
+	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
+}
+
+func LoadEstimateAuditInput(ctx context.Context, repo AuditStore, text, today string, now time.Time) (EstimateAuditInput, error) {
 	car, err := repo.Car(ctx)
 	if err != nil {
 		return EstimateAuditInput{}, err

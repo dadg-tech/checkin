@@ -23,7 +23,7 @@ type MissedFuelReminder struct {
 	savedID     *int64
 }
 
-func (s *CarStore) ClaimMissedFuel(ctx context.Context, now time.Time) (*MissedFuelReminder, error) {
+func (s *ExpenseRepo) ClaimMissedFuel(ctx context.Context, now time.Time) (*MissedFuelReminder, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -61,7 +61,7 @@ func (s *CarStore) ClaimMissedFuel(ctx context.Context, now time.Time) (*MissedF
 	return r, tx.Commit()
 }
 
-func (s *CarStore) FinishMissedFuel(ctx context.Context, id int64, messageID *int64) error {
+func (s *ExpenseRepo) FinishMissedFuel(ctx context.Context, id int64, messageID *int64) error {
 	const claim = " WHERE car_id = ? AND user_id = ? AND id = ? AND telegram_message_id IS NULL"
 	if messageID == nil {
 		_, err := s.DB.ExecContext(ctx, "DELETE FROM missed_fuel_reminders"+claim, s.scope.CarID, s.scope.UserID, id)
@@ -74,7 +74,7 @@ func (s *CarStore) FinishMissedFuel(ctx context.Context, id int64, messageID *in
 
 // Only the owner who received this alert may act on it. A newer fuel entry,
 // an edited anchor or a superseding notification makes the suggestion stale.
-func (s *CarStore) missedFuel(ctx context.Context, db rowQuerier, id int64) (MissedFuelReminder, error) {
+func (s *carCore) missedFuel(ctx context.Context, db rowQuerier, id int64) (MissedFuelReminder, error) {
 	var r MissedFuelReminder
 	actor, ok := actorID(ctx)
 	if !ok || actor != s.scope.UserID || s.scope.Role == string(domain.RoleEditor) {
@@ -102,7 +102,7 @@ func (s *CarStore) missedFuel(ctx context.Context, db rowQuerier, id int64) (Mis
 	return r, err
 }
 
-func (s *CarStore) MissedFuel(ctx context.Context, id int64) (MissedFuelReminder, error) {
+func (s *ExpenseRepo) MissedFuel(ctx context.Context, id int64) (MissedFuelReminder, error) {
 	r, err := s.missedFuel(ctx, s.DB, id)
 	if err == nil && r.savedID != nil {
 		return r, ErrStaleReminder
@@ -110,7 +110,7 @@ func (s *CarStore) MissedFuel(ctx context.Context, id int64) (MissedFuelReminder
 	return r, err
 }
 
-func (s *CarStore) DismissMissedFuel(ctx context.Context, id int64, now time.Time) error {
+func (s *ExpenseRepo) DismissMissedFuel(ctx context.Context, id int64, now time.Time) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -136,7 +136,7 @@ func (s *CarStore) DismissMissedFuel(ctx context.Context, id int64, now time.Tim
 }
 
 // A one-tap save must leave drafts and undo history for other cars intact.
-func (s *CarStore) finishFuelDraft(ctx context.Context, tx *sql.Tx, r MissedFuelReminder, expenseID *int64) error {
+func (s *carCore) finishFuelDraft(ctx context.Context, tx *sql.Tx, r MissedFuelReminder, expenseID *int64) error {
 	state, err := telegramState(ctx, tx, r.TelegramID)
 	if err != nil {
 		return err
@@ -153,7 +153,7 @@ func (s *CarStore) finishFuelDraft(ctx context.Context, tx *sql.Tx, r MissedFuel
 	return saveTelegramState(ctx, tx, state)
 }
 
-func (s *CarStore) SaveMissedFuel(ctx context.Context, id int64, amount *domain.Kopecks, chatID int64, messageID int) (domain.Expense, bool, error) {
+func (s *ExpenseRepo) SaveMissedFuel(ctx context.Context, id int64, amount *domain.Kopecks, chatID int64, messageID int) (domain.Expense, bool, error) {
 	var expense domain.Expense
 	var created bool
 	err := s.telegramCarWrite(ctx, chatID, messageID, func(tx *sql.Tx) error {

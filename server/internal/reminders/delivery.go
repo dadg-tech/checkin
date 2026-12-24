@@ -54,7 +54,7 @@ func (s *Service) checkAndSend(ctx context.Context, scope domain.CarScope, weath
 	s.checkMu.Lock()
 	defer s.checkMu.Unlock()
 
-	repo := s.store.ForCar(scope)
+	repo := s.forCar(scope)
 	lease := rand.Text()
 	promptedFor, acquired, err := repo.BeginReminderCheck(ctx, lease)
 	if err != nil {
@@ -459,7 +459,7 @@ func weekSnoozeButton(carID domain.CarID) models.InlineKeyboardButton {
 
 type noticeDelivery struct {
 	ctx           context.Context
-	repo          *store.CarStore
+	repo          CarPort
 	lease         string
 	car           domain.Car
 	chatID        int64

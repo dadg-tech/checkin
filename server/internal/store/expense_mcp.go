@@ -95,7 +95,7 @@ func (p ExpenseChanges) Expense() (domain.Expense, error) {
 
 // Keep the addition receipt after deletion so a delayed retry cannot recreate
 // the expense. Older versions only stored the key on the expense itself.
-func (s *CarStore) MCPAddExpense(ctx context.Context, changes ExpenseChanges, key string) (int64, bool, error) {
+func (s *ExpenseRepo) MCPAddExpense(ctx context.Context, changes ExpenseChanges, key string) (int64, bool, error) {
 	e, err := changes.Expense()
 	if err != nil {
 		return 0, false, err
@@ -138,7 +138,7 @@ func (s *CarStore) MCPAddExpense(ctx context.Context, changes ExpenseChanges, ke
 	return id, inserted, tx.Commit()
 }
 
-func (s *CarStore) MCPUpdateExpense(ctx context.Context, id int64, patch ExpenseChanges, key string) (int64, bool, error) {
+func (s *ExpenseRepo) MCPUpdateExpense(ctx context.Context, id int64, patch ExpenseChanges, key string) (int64, bool, error) {
 	if patch.empty() {
 		return 0, false, &domain.ValidationError{Field: "expense", Message: "supply at least one field to change"}
 	}
@@ -153,7 +153,7 @@ func (s *CarStore) MCPUpdateExpense(ctx context.Context, id int64, patch Expense
 	})
 }
 
-func (s *CarStore) MCPDeleteExpense(ctx context.Context, id int64, key string) (int64, bool, error) {
+func (s *ExpenseRepo) MCPDeleteExpense(ctx context.Context, id int64, key string) (int64, bool, error) {
 	return s.mcpAction(ctx, key, id, s.scope.ActorID, func(tx *sql.Tx) (int64, error) {
 		if err := s.requireArchivableExpense(ctx, tx, id); err != nil {
 			return 0, err

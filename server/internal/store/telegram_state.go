@@ -11,7 +11,7 @@ import (
 var ErrTelegramMessageProcessed = errors.New("telegram message already processed")
 var ErrTelegramProjectLinked = errors.New("telegram expense linked to a retrofit project")
 
-func (s *Store) TelegramState(ctx context.Context, chatID int64) (domain.TelegramChatState, error) {
+func (s *IntegrationRepo) TelegramState(ctx context.Context, chatID int64) (domain.TelegramChatState, error) {
 	return telegramState(ctx, s.DB, chatID)
 }
 
@@ -32,7 +32,7 @@ func telegramState(ctx context.Context, db rowQuerier, chatID int64) (domain.Tel
 	return st, err
 }
 
-func (s *Store) SaveTelegramState(ctx context.Context, st domain.TelegramChatState) error {
+func (s *IntegrationRepo) SaveTelegramState(ctx context.Context, st domain.TelegramChatState) error {
 	return saveTelegramState(ctx, s.DB, st)
 }
 
@@ -81,7 +81,7 @@ func saveTelegramState(ctx context.Context, db interface {
 // their Telegram slash-command menu once when core commands change.
 const TelegramMenuVersion = "v3:"
 
-func (s *Store) MarkTelegramMenuConfigured(ctx context.Context, chatID int64, userID domain.UserID, showPicker bool) error {
+func (s *IntegrationRepo) MarkTelegramMenuConfigured(ctx context.Context, chatID int64, userID domain.UserID, showPicker bool) error {
 	_, err := s.DB.ExecContext(ctx, `
 		UPDATE telegram_chat_state SET menu_configured_at = ?1
 		WHERE chat_id = ?2 AND (
@@ -92,7 +92,7 @@ func (s *Store) MarkTelegramMenuConfigured(ctx context.Context, chatID int64, us
 	return err
 }
 
-func (s *Store) TelegramMessageProcessed(ctx context.Context, chatID int64, messageID int) (bool, error) {
+func (s *IntegrationRepo) TelegramMessageProcessed(ctx context.Context, chatID int64, messageID int) (bool, error) {
 	var processed bool
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT EXISTS (
@@ -101,12 +101,12 @@ func (s *Store) TelegramMessageProcessed(ctx context.Context, chatID int64, mess
 	return processed, err
 }
 
-func (s *Store) SkipTelegramMessage(ctx context.Context, chatID int64, messageID int) error {
+func (s *IntegrationRepo) SkipTelegramMessage(ctx context.Context, chatID int64, messageID int) error {
 	_, err := s.ClaimTelegramMessage(ctx, chatID, messageID)
 	return err
 }
 
-func (s *Store) ClaimTelegramMessage(ctx context.Context, chatID int64, messageID int) (bool, error) {
+func (s *IntegrationRepo) ClaimTelegramMessage(ctx context.Context, chatID int64, messageID int) (bool, error) {
 	if messageID <= 0 {
 		return false, nil
 	}
@@ -120,7 +120,7 @@ func (s *Store) ClaimTelegramMessage(ctx context.Context, chatID int64, messageI
 	return count == 1, err
 }
 
-func (s *CarStore) SaveTelegramDraft(ctx context.Context, state domain.TelegramChatState, messageID int) error {
+func (s *TelegramRepo) SaveTelegramDraft(ctx context.Context, state domain.TelegramChatState, messageID int) error {
 	if state.ActiveCarID != s.scope.CarID || state.UserID != s.scope.UserID {
 		return ErrNotFound
 	}
@@ -129,7 +129,7 @@ func (s *CarStore) SaveTelegramDraft(ctx context.Context, state domain.TelegramC
 	})
 }
 
-func (s *CarStore) SaveTelegramExpense(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, error) {
+func (s *TelegramRepo) SaveTelegramExpense(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, error) {
 	var saved domain.Expense
 	if state.UserID != s.scope.UserID || (receipt != nil && state.ActiveCarID != s.scope.CarID) {
 		return saved, ErrNotFound
@@ -168,7 +168,7 @@ func (s *CarStore) SaveTelegramExpense(ctx context.Context, state domain.Telegra
 	return saved, err
 }
 
-func (s *CarStore) SaveTelegramReading(ctx context.Context, chatID int64, messageID int, km int64, date string) (domain.Reading, domain.Car, error) {
+func (s *TelegramRepo) SaveTelegramReading(ctx context.Context, chatID int64, messageID int, km int64, date string) (domain.Reading, domain.Car, error) {
 	if err := domain.ValidateReading(km, date); err != nil {
 		return domain.Reading{}, domain.Car{}, err
 	}
@@ -182,7 +182,7 @@ func (s *CarStore) SaveTelegramReading(ctx context.Context, chatID int64, messag
 	return reading, car, err
 }
 
-func (s *CarStore) AttachTelegramFile(ctx context.Context, state domain.TelegramChatState, attachment domain.Attachment) (domain.Attachment, error) {
+func (s *TelegramRepo) AttachTelegramFile(ctx context.Context, state domain.TelegramChatState, attachment domain.Attachment) (domain.Attachment, error) {
 	var saved domain.Attachment
 	if state.ActiveCarID != s.scope.CarID || state.UserID != s.scope.UserID {
 		return saved, ErrNotFound
@@ -204,7 +204,7 @@ func (s *CarStore) AttachTelegramFile(ctx context.Context, state domain.Telegram
 	return saved, err
 }
 
-func (s *CarStore) DeleteTelegramExpense(ctx context.Context, chatID, id int64) ([]string, error) {
+func (s *TelegramRepo) DeleteTelegramExpense(ctx context.Context, chatID, id int64) ([]string, error) {
 	var paths []string
 	err := s.telegramCarWrite(ctx, chatID, 0, func(tx *sql.Tx) error {
 		if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil {
@@ -231,7 +231,7 @@ func (s *CarStore) DeleteTelegramExpense(ctx context.Context, chatID, id int64) 
 	return paths, err
 }
 
-func (s *CarStore) DeleteTelegramAttachment(ctx context.Context, chatID, id int64) (string, error) {
+func (s *TelegramRepo) DeleteTelegramAttachment(ctx context.Context, chatID, id int64) (string, error) {
 	var path string
 	err := s.telegramCarWrite(ctx, chatID, 0, func(tx *sql.Tx) error {
 		var err error
@@ -241,7 +241,7 @@ func (s *CarStore) DeleteTelegramAttachment(ctx context.Context, chatID, id int6
 	return path, err
 }
 
-func (s *CarStore) telegramCarWrite(ctx context.Context, chatID int64, messageID int, write func(*sql.Tx) error) error {
+func (s *carCore) telegramCarWrite(ctx context.Context, chatID int64, messageID int, write func(*sql.Tx) error) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -280,7 +280,7 @@ func (s *CarStore) telegramCarWrite(ctx context.Context, chatID int64, messageID
 	return tx.Commit()
 }
 
-func (s *CarStore) RecentExpenses(ctx context.Context, limit int) ([]domain.Expense, error) {
+func (s *TelegramRepo) RecentExpenses(ctx context.Context, limit int) ([]domain.Expense, error) {
 	if limit <= 0 {
 		limit = 5
 	}
@@ -300,7 +300,7 @@ func (s *CarStore) RecentExpenses(ctx context.Context, limit int) ([]domain.Expe
 	return items, rows.Err()
 }
 
-func (s *CarStore) RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error) {
+func (s *TelegramRepo) RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error) {
 	if limit <= 0 {
 		limit = 5
 	}
@@ -320,11 +320,11 @@ func (s *CarStore) RecentServiceLogs(ctx context.Context, limit int) ([]domain.S
 	return items, rows.Err()
 }
 
-func (s *CarStore) ExpenseByID(ctx context.Context, id int64) (domain.Expense, error) {
+func (s *TelegramRepo) ExpenseByID(ctx context.Context, id int64) (domain.Expense, error) {
 	return scanExpenseWithCount(s.DB.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, id))
 }
 
-func (s *CarStore) ServiceLogByID(ctx context.Context, id int64) (domain.ServiceLog, error) {
+func (s *TelegramRepo) ServiceLogByID(ctx context.Context, id int64) (domain.ServiceLog, error) {
 	l, err := scanServiceLogWithCount(s.DB.QueryRowContext(ctx, "SELECT "+logSelectCols(s.isPG())+" FROM service_logs sl WHERE sl.car_id = ? AND sl.id = ?", s.scope.CarID, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return l, ErrNotFound

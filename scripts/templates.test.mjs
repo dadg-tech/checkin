@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const cwd = fileURLToPath(new URL("../ops/templates/", import.meta.url));
+const cwd = fileURLToPath(new URL("../deploy/templates/", import.meta.url));
 const values = {
   CHECKIN_VERSION: "1.2.3",
   LOCAL_LOGIN_KEY: randomBytes(32).toString("hex"),
@@ -74,5 +74,5 @@ test("only Caddy publishes ports and it never receives the sign-in key", () => {
   const proxy = readFileSync(file.source, "utf8");
   assert.match(proxy, /reverse_proxy 127\.0\.0\.1:8080/);
   assert.match(proxy, /respond @internal 404/);
-  assert.ok(readFileSync(new URL("../ops/selfhost/compose.yaml", import.meta.url), "utf8").includes("image: " + caddy.image));
+  assert.ok(readFileSync(new URL("../deploy/selfhost/compose.yaml", import.meta.url), "utf8").includes("image: " + caddy.image));
 });

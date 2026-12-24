@@ -155,7 +155,7 @@ func analyticsPercent(numerator, denominator int) *float64 {
 
 // ProductAnalytics reads one consistent snapshot; report requests neither create
 // activity nor change collection coverage. All calendar boundaries are UTC.
-func (s *Store) ProductAnalytics(ctx context.Context, filters ProductAnalyticsFilters, now time.Time) (ProductAnalyticsResponse, error) {
+func (s *OpsRepo) ProductAnalytics(ctx context.Context, filters ProductAnalyticsFilters, now time.Time) (ProductAnalyticsResponse, error) {
 	result := ProductAnalyticsResponse{
 		ProductAnalyticsFilters: filters, Timezone: "UTC",
 		Daily: []ProductAnalyticsDay{}, Funnel: []ProductAnalyticsFunnelStep{},

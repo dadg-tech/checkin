@@ -18,7 +18,7 @@ import (
 	"checkin/server/internal/uploads"
 )
 
-func (a *API) uploadMCPAttachment(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) uploadMCPAttachment(w http.ResponseWriter, r *http.Request) {
 	ticket, ok := mcpUploadTicket(w, r, 5)
 	if !ok {
 		return
@@ -64,7 +64,7 @@ func (a *API) uploadMCPAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := carUploadPath(scope, "attachments/att-"+rand.Text()+uploads.ExtensionForContentType(contentType))
-	if _, err := a.files.Put(name, bytes.NewReader(data), domain.MaxAttachmentBytes); err != nil {
+	if _, err := a.media.put(name, bytes.NewReader(data), domain.MaxAttachmentBytes); err != nil {
 		if errors.Is(err, uploads.ErrTooLarge) {
 			attachmentTooLarge(w)
 		} else {
@@ -72,9 +72,9 @@ func (a *API) uploadMCPAttachment(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	stored, err := a.store.ForCar(scope).FinishMCPAttachmentUpload(ctx, ticket[:], hash[:], name, contentType, int64(len(data)), time.Now())
+	stored, err := a.forCar(scope).FinishMCPAttachmentUpload(ctx, ticket[:], hash[:], name, contentType, int64(len(data)), time.Now())
 	if err != nil || !stored {
-		a.removeUploadFiles(scope, []string{name})
+		a.media.removeFiles(scope, []string{name})
 	}
 	if errors.Is(err, store.ErrNotFound) {
 		http.Error(w, "Upload expired or invalid", http.StatusUnauthorized)
@@ -103,7 +103,7 @@ func readMCPAttachmentBody(w http.ResponseWriter, r *http.Request) ([]byte, erro
 	return buf.Bytes(), nil
 }
 
-func (a *API) previewMCPAttachment(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) previewMCPAttachment(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -131,7 +131,7 @@ func (a *API) previewMCPAttachment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := domain.CarScope{UserID: file.OwnerID, CarID: file.CarID}
-	stored, err := a.openAttachment(scope, file.FilePath)
+	stored, err := a.media.openAttachment(scope, file.FilePath)
 	if err != nil {
 		http.NotFound(w, r)
 		return

@@ -12,13 +12,13 @@ type bookLink struct {
 	Path string `json:"path"`
 }
 
-func (a *API) bookLinks(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) bookLinks(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if scope.UserID != scope.ActorID {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
-	shared, err := scope.repo.DossierActive(r.Context())
+	shared, err := scope.sharing.DossierActive(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -34,14 +34,14 @@ func (a *API) bookLinks(w http.ResponseWriter, r *http.Request) {
 	}{shared, active})
 }
 
-func (a *API) shareDossier(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) shareDossier(w http.ResponseWriter, r *http.Request) {
 	input := struct {
 		HideAmounts bool `json:"hideAmounts"`
 	}{HideAmounts: true}
 	if r.ContentLength != 0 && !decodeJSON(w, r, &input) {
 		return
 	}
-	token, err := carRequest(r).repo.ShareDossierWithAmounts(r.Context(), !input.HideAmounts)
+	token, err := carRequest(r).sharing.ShareDossierWithAmounts(r.Context(), !input.HideAmounts)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -49,20 +49,20 @@ func (a *API) shareDossier(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, bookLink{"/v/#" + token})
 }
 
-func (a *API) revokeDossier(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) revokeDossier(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if scope.UserID != scope.ActorID {
 		handleError(w, r, store.ErrCarForbidden)
 		return
 	}
-	if err := scope.repo.RevokeDossier(r.Context()); err != nil {
+	if err := scope.sharing.RevokeDossier(r.Context()); err != nil {
 		handleError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) createHistoryTransfer(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) createHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	token, err := a.store.CreateHistoryTransfer(r.Context(), scope.UserID, scope.CarID)
 	if err != nil {
@@ -73,7 +73,7 @@ func (a *API) createHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusCreated, bookLink{"/#transfer=" + token})
 }
 
-func (a *API) revokeHistoryTransfer(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) revokeHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if scope.UserID != scope.ActorID {
 		handleError(w, r, store.ErrCarForbidden)
@@ -90,7 +90,7 @@ type transferRequest struct {
 	Token string `json:"token"`
 }
 
-func (a *API) previewHistoryTransfer(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) previewHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	var input transferRequest
 	if !decodeJSON(w, r, &input) {
 		return
@@ -105,7 +105,7 @@ func (a *API) previewHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	}{name})
 }
 
-func (a *API) acceptHistoryTransfer(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) acceptHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	var input transferRequest
 	if !decodeJSON(w, r, &input) {
 		return

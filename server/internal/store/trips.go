@@ -114,7 +114,7 @@ func scanTrip(row scanner) (tripRow, error) {
 	return r, err
 }
 
-func (s *CarStore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
+func (s *carCore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
 	trip := row.trip
 	trip.CreatedBy = decodeAuthor(row.author)
 	trip.DistanceKm = max(0, row.km-trip.StartOdometerKm)
@@ -135,7 +135,7 @@ func (s *CarStore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow,
 	return trip, rows, err
 }
 
-func (s *CarStore) TripExpenses(ctx context.Context, id int64) ([]domain.Expense, error) {
+func (s *CarRepo) TripExpenses(ctx context.Context, id int64) ([]domain.Expense, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -153,8 +153,7 @@ func (s *CarStore) TripExpenses(ctx context.Context, id int64) ([]domain.Expense
 	return scanExpenseList(rows)
 }
 
-func (s *CarStore) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time) (Trip, error) {
-	// Recompute after journal edits. ID order favors the (car_id, id) index
+func (s *carCore) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time) (Trip, error) { // Recompute after journal edits. ID order favors the (car_id, id) index
 	// so trips on the same day read disjoint ranges of expenses.
 	trip, rows, err := s.tripExpenseRows(ctx, tx, row, now, "category, amount_kopecks, liters_ml, 0 AS future, refund_of_expense_id IS NOT NULL", "e.id")
 	if err != nil {
@@ -172,7 +171,7 @@ func (s *CarStore) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now ti
 	return trip, nil
 }
 
-func (s *CarStore) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
+func (s *CarRepo) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -198,7 +197,7 @@ func (s *CarStore) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
 	return items, nil
 }
 
-func (s *CarStore) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
+func (s *carCore) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
 	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
 	if err != nil {
 		return Trip{}, err
@@ -210,7 +209,7 @@ func (s *CarStore) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now tim
 	return trip, tx.Commit()
 }
 
-func (s *CarStore) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64, now time.Time) error {
+func (s *carCore) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64, now time.Time) error {
 	var current int64
 	var lastDate string
 	if err := tx.QueryRowContext(ctx, "SELECT odometer_km, COALESCE(odometer_updated_at, '') FROM cars WHERE id = ?", s.scope.CarID).Scan(&current, &lastDate); err != nil {
@@ -227,7 +226,7 @@ func (s *CarStore) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64,
 	return err
 }
 
-func (s *CarStore) StartTrip(ctx context.Context, input StartTripInput, key string) (Trip, bool, error) {
+func (s *CarRepo) StartTrip(ctx context.Context, input StartTripInput, key string) (Trip, bool, error) {
 	if strings.TrimSpace(key) == "" {
 		return Trip{}, false, &domain.ValidationError{Field: "Idempotency-Key", Message: "Укажите ключ записи."}
 	}
@@ -295,7 +294,7 @@ func (s *CarStore) StartTrip(ctx context.Context, input StartTripInput, key stri
 	return trip, err == nil, err
 }
 
-func (s *CarStore) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *int) (Trip, error) {
+func (s *CarRepo) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *int) (Trip, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Trip{}, err

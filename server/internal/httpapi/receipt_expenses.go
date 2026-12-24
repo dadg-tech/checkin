@@ -11,7 +11,7 @@ import (
 	"checkin/server/internal/receipts"
 )
 
-func (a *API) createReceiptExpenses(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) createReceiptExpenses(w http.ResponseWriter, r *http.Request) {
 	key, ok := requestIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -55,7 +55,7 @@ func (a *API) createReceiptExpenses(w http.ResponseWriter, r *http.Request) {
 		internalError(w, r, err)
 		return
 	}
-	items, created, err := carRequest(r).repo.CreateReceiptExpenses(r.Context(), key, sha256.Sum256(data), expenses)
+	items, created, err := carRequest(r).finance.CreateReceiptExpenses(r.Context(), key, sha256.Sum256(data), expenses)
 	if err != nil {
 		handleError(w, r, err)
 		return

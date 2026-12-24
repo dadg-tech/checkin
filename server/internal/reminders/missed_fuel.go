@@ -22,7 +22,7 @@ func (s *Service) sendMissedFuel(ctx context.Context, scope domain.CarScope, hou
 	if hours.wait(now) > 0 {
 		return nil
 	}
-	car := s.store.ForCar(scope)
+	car := s.forCar(scope)
 	currency, err := car.Currency(ctx)
 	if err != nil || currency != "RUB" {
 		return err

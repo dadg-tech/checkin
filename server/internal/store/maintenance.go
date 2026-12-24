@@ -32,7 +32,7 @@ func maintenanceByID(ctx context.Context, db rowQuerier, carID domain.CarID, id 
 	return scanMaintenance(db.QueryRowContext(ctx, "SELECT "+maintenanceColumns+" FROM maintenance_items WHERE car_id = ? AND id = ?", carID, id))
 }
 
-func (s *CarStore) Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error) {
+func (s *MaintenanceRepo) Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error) {
 	tx, err := s.summaryDB().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.Car{}, nil, err
@@ -68,7 +68,7 @@ func (s *CarStore) Maintenance(ctx context.Context, today string) (domain.Car, [
 	return car, items, tx.Commit()
 }
 
-func (s *CarStore) MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error) {
+func (s *MaintenanceRepo) MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error) {
 	rows, err := s.summaryDB().QueryContext(ctx, `
 		WITH completion_days AS (
 			SELECT sl.maintenance_item_id, sl.done_date, MAX(sl.odometer_km) AS odometer_km,
@@ -124,7 +124,7 @@ func maintenanceMileageForecast(ctx context.Context, tx *sql.Tx, carID domain.Ca
 	return domain.NewMileageForecast(today, earliestDate, latestDate, car.OdometerKm-earliestKm), nil
 }
 
-func (s *CarStore) CreateMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error) {
+func (s *MaintenanceRepo) CreateMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error) {
 	if err := validateNewMaintenance(item, zones); err != nil {
 		return item, err
 	}
@@ -150,7 +150,7 @@ func validateNewMaintenance(item domain.MaintenanceItem, zones []domain.ServiceZ
 	return domain.ValidateMaintenance(item)
 }
 
-func (s *CarStore) createMaintenanceTx(ctx context.Context, tx *sql.Tx, item domain.MaintenanceItem, today string, zones []domain.ServiceZone) (domain.MaintenanceItem, error) {
+func (s *carCore) createMaintenanceTx(ctx context.Context, tx *sql.Tx, item domain.MaintenanceItem, today string, zones []domain.ServiceZone) (domain.MaintenanceItem, error) {
 	car, err := queryCar(ctx, tx, s.scope.CarID)
 	if err != nil {
 		return item, err
@@ -207,14 +207,14 @@ func insertMaintenance(ctx context.Context, tx *sql.Tx, carID domain.CarID, item
 	return err
 }
 
-func (s *CarStore) requireMaintenanceWrite(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) requireMaintenanceWrite(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requireAuthor(ctx, tx, "maintenance_items", id); err != nil {
 		return err
 	}
 	return s.checkSnoozeAuthor(ctx, tx, id)
 }
 
-func (s *CarStore) writeMaintenance(ctx context.Context, tx *sql.Tx, item *domain.MaintenanceItem) error {
+func (s *carCore) writeMaintenance(ctx context.Context, tx *sql.Tx, item *domain.MaintenanceItem) error {
 	if err := s.requireMaintenanceWrite(ctx, tx, item.ID); err != nil {
 		return err
 	}
@@ -230,13 +230,13 @@ func (s *CarStore) writeMaintenance(ctx context.Context, tx *sql.Tx, item *domai
 	return err
 }
 
-func (s *CarStore) UpdateMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem)) (domain.MaintenanceItem, error) {
+func (s *MaintenanceRepo) UpdateMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem)) (domain.MaintenanceItem, error) {
 	return s.changeMaintenance(ctx, id, today, func(item *domain.MaintenanceItem, _ int64) {
 		apply(item)
 	})
 }
 
-func (s *CarStore) PostponeMaintenance(ctx context.Context, id int64, input domain.PostponeMaintenanceInput, today string) (domain.MaintenanceItem, error) {
+func (s *MaintenanceRepo) PostponeMaintenance(ctx context.Context, id int64, input domain.PostponeMaintenanceInput, today string) (domain.MaintenanceItem, error) {
 	if err := domain.ValidatePostponeMaintenance(input); err != nil {
 		return domain.MaintenanceItem{}, err
 	}
@@ -270,7 +270,7 @@ func postponeSchedule(input domain.PostponeMaintenanceInput, today string) func(
 	}
 }
 
-func (s *CarStore) changeMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem, int64)) (domain.MaintenanceItem, error) {
+func (s *carCore) changeMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem, int64)) (domain.MaintenanceItem, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.MaintenanceItem{}, err
@@ -283,7 +283,7 @@ func (s *CarStore) changeMaintenance(ctx context.Context, id int64, today string
 	return item, tx.Commit()
 }
 
-func (s *CarStore) changeMaintenanceTx(ctx context.Context, tx *sql.Tx, id int64, today string, apply func(*domain.MaintenanceItem, int64)) (domain.MaintenanceItem, error) {
+func (s *carCore) changeMaintenanceTx(ctx context.Context, tx *sql.Tx, id int64, today string, apply func(*domain.MaintenanceItem, int64)) (domain.MaintenanceItem, error) {
 	item, err := maintenanceByID(ctx, tx, s.scope.CarID, id)
 	if err != nil {
 		return item, err
@@ -302,7 +302,7 @@ func (s *CarStore) changeMaintenanceTx(ctx context.Context, tx *sql.Tx, id int64
 	return domain.EvaluateMaintenance(item, car.OdometerKm, today), nil
 }
 
-func (s *CarStore) DeleteMaintenance(ctx context.Context, id int64) error {
+func (s *MaintenanceRepo) DeleteMaintenance(ctx context.Context, id int64) error {
 	return s.deleteLinkedRecord(ctx, "maintenance_items", id)
 }
 
@@ -311,19 +311,19 @@ type CompleteMaintenanceResult struct {
 	Item domain.MaintenanceItem `json:"item"`
 }
 
-func (s *CarStore) CompleteMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (CompleteMaintenanceResult, bool, error) {
+func (s *MaintenanceRepo) CompleteMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (CompleteMaintenanceResult, bool, error) {
 	return s.completeMaintenance(ctx, id, input, key, today, attachment, "")
 }
 
 // CompleteMaintenanceVersion only applies a Telegram button to the schedule it was sent for.
-func (s *CarStore) CompleteMaintenanceVersion(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, version string) (CompleteMaintenanceResult, bool, error) {
+func (s *MaintenanceRepo) CompleteMaintenanceVersion(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, version string) (CompleteMaintenanceResult, bool, error) {
 	if version == "" {
 		return CompleteMaintenanceResult{}, false, ErrStaleReminder
 	}
 	return s.completeMaintenance(ctx, id, input, key, input.DoneDate, nil, version)
 }
 
-func (s *CarStore) completeMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment, version string) (CompleteMaintenanceResult, bool, error) {
+func (s *carCore) completeMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment, version string) (CompleteMaintenanceResult, bool, error) {
 	var result CompleteMaintenanceResult
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -361,7 +361,7 @@ func (s *CarStore) completeMaintenance(ctx context.Context, id int64, input doma
 	return result, err == nil, err
 }
 
-func (s *CarStore) completeMaintenanceTx(ctx context.Context, tx *sql.Tx, item domain.MaintenanceItem, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (CompleteMaintenanceResult, error) {
+func (s *carCore) completeMaintenanceTx(ctx context.Context, tx *sql.Tx, item domain.MaintenanceItem, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (CompleteMaintenanceResult, error) {
 	var result CompleteMaintenanceResult
 	kind := domain.LogService
 	defaultCategory := domain.Service

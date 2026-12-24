@@ -18,8 +18,7 @@ type ReminderJob struct {
 	token    string
 }
 
-func (s *Store) DueReminderJobs(ctx context.Context, now time.Time) ([]ReminderJob, error) {
-	// Convert coalesced wake-ups to deadlines before taking the snapshot.
+func (s *ReminderJobRepo) DueReminderJobs(ctx context.Context, now time.Time) ([]ReminderJob, error) { // Convert coalesced wake-ups to deadlines before taking the snapshot.
 	// Later writes set the deadline back to zero and advance the revision.
 	// A crash between statements leaves the promoted jobs due.
 	_, err := s.DB.ExecContext(ctx, `
@@ -56,7 +55,7 @@ const ReminderJobLease = time.Minute
 
 var errReminderLeaseLost = errors.New("reminder job lease lost")
 
-func (s *Store) ClaimReminderJob(ctx context.Context, job ReminderJob, now time.Time) (ReminderJob, bool, error) {
+func (s *ReminderJobRepo) ClaimReminderJob(ctx context.Context, job ReminderJob, now time.Time) (ReminderJob, bool, error) {
 	job.token = rand.Text()
 	leaseNow := time.Now().Unix()
 	res, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_token = ?, lease_until = ?
@@ -74,20 +73,20 @@ func (s *Store) ClaimReminderJob(ctx context.Context, job ReminderJob, now time.
 
 // Writes can invalidate the plan while delivery is in progress. Keep exclusive
 // ownership until delivery ends, even if the revision has already changed.
-func (s *Store) RenewReminderJob(ctx context.Context, job ReminderJob) error {
+func (s *ReminderJobRepo) RenewReminderJob(ctx context.Context, job ReminderJob) error {
 	leaseNow := time.Now().Unix()
 	return checkReminderLease(s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_until = ?
 		WHERE car_id = ? AND lease_token = ? AND lease_until > ?`, leaseNow+int64(ReminderJobLease/time.Second), job.Scope.CarID, job.token, leaseNow))
 }
 
-func (s *Store) ReleaseReminderJob(ctx context.Context, job ReminderJob) error {
+func (s *ReminderJobRepo) ReleaseReminderJob(ctx context.Context, job ReminderJob) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET lease_token = NULL, lease_until = 0
 		WHERE car_id = ? AND lease_token = ?`, job.Scope.CarID, job.token)
 	return err
 }
 
 // Drop the lease but preserve any wake-up that arrived during Telegram I/O.
-func (s *Store) FinishReminderJob(ctx context.Context, job ReminderJob, next time.Time) error {
+func (s *ReminderJobRepo) FinishReminderJob(ctx context.Context, job ReminderJob, next time.Time) error {
 	var at any
 	if !next.IsZero() {
 		at = next.Unix()
@@ -111,7 +110,7 @@ func checkReminderLease(res sql.Result, err error) error {
 
 // The scheduler only needs the next possible change. Delivery still evaluates
 // the complete domain rules, snoozes, user preferences and deduplication keys.
-func (s *Store) NextReminderRun(ctx context.Context, job ReminderJob, now, reportAt time.Time) (time.Time, error) {
+func (s *ReminderJobRepo) NextReminderRun(ctx context.Context, job ReminderJob, now, reportAt time.Time) (time.Time, error) {
 	var day sql.NullString
 	var pendingWarranty, monthly, weekly bool
 	digestAt := WeeklyDigestTime(now)

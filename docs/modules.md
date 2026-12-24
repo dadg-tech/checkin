@@ -17,7 +17,13 @@
 - Внутри `server/internal` пакет `domain` не импортирует другие модули. В нём живут правила без доступа к БД.
 - `store` использует `domain` и вспомогательные пакеты. Транзакции и проверки, которым нужны другие записи, остаются в `store`.
 - Адаптеры `httpapi`, `garagemcp`, `botchat` и `partnerbot` могут использовать `domain` и `store`. Обратные импорты и прямые зависимости между адаптерами запрещены. Исключение — `httpapi` подключает endpoint `garagemcp`.
-- [TestBackendImportBoundaries](../server/internal/domain/boundaries_test.go) проверяет прямые импорты рабочих Go-файлов, включая подпакеты. Запуск из `server` — `go test ./internal/domain -run '^TestBackendImportBoundaries$'`.
+- [TestBackendImportBoundaries](../server/internal/domain/boundaries_test.go) и [architecture_guardrails_test.go](../server/internal/domain/architecture_guardrails_test.go) проверяют границы импортов и инварианты композиции (без прямых `*store.Store`/`*store.CarStore` в модулях `httpapi`, без новых бизнес-методов на `Store`/`CarStore` и без анонимного встраивания `Store`/`CarStore`). Запуск из `server` — `go test ./internal/domain`.
+
+## Композиция store и портов
+
+- `store.Store` и `store.CarStore` — корни композиции доменных репозиториев (`store_core_repos.go`, `store_car_repos.go`); новые методы данных добавляются в профильные репозитории, а не напрямую на `Store`/`CarStore`.
+- `httpapi.API` — корень композиции модульных обработчиков (`*_module.go`); модули, адаптеры (`garagemcp`, `botchat`) и сервисы работают через узкие порты, а сборка портов из `*store.Store` остаётся на границе конструкторов.
+- Read-only обработчики `garagemcp` принимают read-only порт (`garageCarReadStore`) с явным allowlist в тестах.
 
 ## Граница записи расхода
 

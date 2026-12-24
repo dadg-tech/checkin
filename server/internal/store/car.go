@@ -6,24 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 
-	"checkin/server/internal/bmwcover"
 	"checkin/server/internal/domain"
 )
 
-// CarStore operates on a car selected through an account lookup.
-type CarStore struct {
-	account        *Store
-	summaryReaders *sql.DB
-	DB             *sql.DB
-	scope          domain.CarScope
-	covers         bmwcover.Manifest
+func (s *GarageRepo) ForCar(scope domain.CarScope) *CarStore {
+	return newCarStore(s.owner, scope)
 }
 
-func (s *Store) ForCar(scope domain.CarScope) *CarStore {
-	return &CarStore{account: s, DB: s.DB, summaryReaders: s.summaryReaders, scope: scope, covers: s.covers}
-}
-
-func (s *CarStore) Car(ctx context.Context) (domain.Car, error) {
+func (s *CarRepo) Car(ctx context.Context) (domain.Car, error) {
 	return queryCar(ctx, s.DB, s.scope.CarID)
 }
 
@@ -119,14 +109,14 @@ func queryCar(ctx context.Context, db carQuerier, carID domain.CarID) (domain.Ca
 	return car, nil
 }
 
-func (s *CarStore) UpdateCar(ctx context.Context, explicit *string, apply func(*domain.Car) error) (domain.Car, error) {
+func (s *CarRepo) UpdateCar(ctx context.Context, explicit *string, apply func(*domain.Car) error) (domain.Car, error) {
 	return s.UpdateCarWithLights(ctx, explicit, nil, apply)
 }
 
 // UpdateCarWithLights updates the car profile and, when lights is non-nil,
 // replaces studio_lights_json (an empty slice clears it to NULL). A nil lights
 // pointer leaves the stored headlight coordinates untouched.
-func (s *CarStore) UpdateCarWithLights(ctx context.Context, explicit *string, lights *[]domain.StudioLight, apply func(*domain.Car) error) (domain.Car, error) {
+func (s *CarRepo) UpdateCarWithLights(ctx context.Context, explicit *string, lights *[]domain.StudioLight, apply func(*domain.Car) error) (domain.Car, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Car{}, err
@@ -164,7 +154,7 @@ func (s *CarStore) UpdateCarWithLights(ctx context.Context, explicit *string, li
 	return car, tx.Commit()
 }
 
-func (s *CarStore) writeCarProfile(ctx context.Context, tx *sql.Tx, car domain.Car, explicitCover, vin *string) error {
+func (s *carCore) writeCarProfile(ctx context.Context, tx *sql.Tx, car domain.Car, explicitCover, vin *string) error {
 	const update = "UPDATE cars SET name = ?, spec = ?, plate = ?, updated_at = ?, "
 	args := []any{car.Name, car.Spec, car.Plate, domain.Timestamp()}
 	var err error
@@ -181,7 +171,7 @@ func (s *CarStore) writeCarProfile(ctx context.Context, tx *sql.Tx, car domain.C
 	return syncCover(ctx, tx, s.covers, s.scope.CarID, explicitCover)
 }
 
-func (s *CarStore) Photo(ctx context.Context) (path, contentType *string, err error) {
+func (s *CarRepo) Photo(ctx context.Context) (path, contentType *string, err error) {
 	err = s.DB.QueryRowContext(ctx, "SELECT photo_path, photo_content_type FROM cars WHERE id = ?", s.scope.CarID).Scan(&path, &contentType)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -189,7 +179,7 @@ func (s *CarStore) Photo(ctx context.Context) (path, contentType *string, err er
 	return
 }
 
-func (s *CarStore) ReplacePhoto(ctx context.Context, path, contentType *string) (domain.Car, *string, error) {
+func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string) (domain.Car, *string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Car{}, nil, err
@@ -226,7 +216,7 @@ func (s *CarStore) ReplacePhoto(ctx context.Context, path, contentType *string) 
 	return car, previous, nil
 }
 
-func (s *CarStore) ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight) (domain.Car, *string, error) {
+func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight) (domain.Car, *string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Car{}, nil, err
@@ -280,13 +270,13 @@ func scanReading(row scanner) (domain.Reading, error) {
 	return r, err
 }
 
-func (s *CarStore) Readings(ctx context.Context) ([]domain.Reading, error) {
+func (s *CarRepo) Readings(ctx context.Context) ([]domain.Reading, error) {
 	return queryItems(ctx, s.DB, scanReading, `
 		SELECT `+readingColumns+` FROM odometer_readings
 		WHERE car_id = ? ORDER BY recorded_date DESC, odometer_km DESC, id DESC`, s.scope.CarID)
 }
 
-func (s *CarStore) CreateReading(ctx context.Context, km int64, date string) (domain.Reading, domain.Car, error) {
+func (s *CarRepo) CreateReading(ctx context.Context, km int64, date string) (domain.Reading, domain.Car, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Reading{}, domain.Car{}, err
@@ -309,7 +299,7 @@ func createReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, km int64
 	return reading, car, err
 }
 
-func (s *CarStore) CreateReadingWithKey(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error) {
+func (s *CarRepo) CreateReadingWithKey(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Reading{}, false, err
@@ -329,7 +319,7 @@ func (s *CarStore) CreateReadingWithKey(ctx context.Context, km int64, date, key
 // CreateReadingIdempotent stores an HTTP odometer reading together with a
 // per-car receipt and a key on the reading itself, so retries and concurrent
 // requests return the original reading instead of adding a duplicate.
-func (s *CarStore) CreateReadingIdempotent(ctx context.Context, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error) {
+func (s *CarRepo) CreateReadingIdempotent(ctx context.Context, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Reading{}, false, err
@@ -375,7 +365,7 @@ func httpReadingByKey(ctx context.Context, tx *sql.Tx, carID domain.CarID, key s
 	return scanReading(tx.QueryRowContext(ctx, "SELECT "+readingColumns+" FROM odometer_readings WHERE car_id = ? AND idempotency_key = ?", carID, key))
 }
 
-func (s *CarStore) finishHTTPReading(ctx context.Context, tx *sql.Tx, reading domain.Reading, created bool, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error) {
+func (s *carCore) finishHTTPReading(ctx context.Context, tx *sql.Tx, reading domain.Reading, created bool, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error) {
 	if !created && (reading.OdometerKm != km || reading.RecordedDate != date) {
 		return domain.Reading{}, false, ErrIdempotencyConflict
 	}
@@ -454,7 +444,7 @@ func reconcileOdometer(ctx context.Context, tx *sql.Tx, carID domain.CarID) erro
 }
 
 // AllCarPhotoPaths enumerates photos for local backup verification.
-func (s *Store) AllCarPhotoPaths(ctx context.Context) ([]string, error) {
+func (s *GarageRepo) AllCarPhotoPaths(ctx context.Context) ([]string, error) {
 	rows, err := s.DB.QueryContext(ctx, "SELECT photo_path FROM cars WHERE photo_path IS NOT NULL AND photo_path <> ''")
 	if err != nil {
 		return nil, err

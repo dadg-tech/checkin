@@ -11,7 +11,7 @@ import (
 
 var recallCampaignID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,95}$`)
 
-func (s *CarStore) RecallChecks(ctx context.Context) ([]domain.CarRecallCheck, error) {
+func (s *CarRepo) RecallChecks(ctx context.Context) ([]domain.CarRecallCheck, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -40,7 +40,7 @@ func (s *CarStore) RecallChecks(ctx context.Context) ([]domain.CarRecallCheck, e
 	return checks, rows.Err()
 }
 
-func (s *CarStore) SaveRecallCheck(ctx context.Context, campaignID string, status domain.RecallCheckStatus) (domain.CarRecallCheck, error) {
+func (s *CarRepo) SaveRecallCheck(ctx context.Context, campaignID string, status domain.RecallCheckStatus) (domain.CarRecallCheck, error) {
 	if !status.Valid() {
 		return domain.CarRecallCheck{}, &domain.ValidationError{Field: "status", Message: "Выберите статус проверки."}
 	}
@@ -70,7 +70,7 @@ func (s *CarStore) SaveRecallCheck(ctx context.Context, campaignID string, statu
 	return check, tx.Commit()
 }
 
-func (s *CarStore) DeleteRecallCheck(ctx context.Context, campaignID string) error {
+func (s *CarRepo) DeleteRecallCheck(ctx context.Context, campaignID string) error {
 	tx, err := s.beginRecallCheckWrite(ctx, campaignID)
 	if err != nil {
 		return err
@@ -82,7 +82,7 @@ func (s *CarStore) DeleteRecallCheck(ctx context.Context, campaignID string) err
 	return tx.Commit()
 }
 
-func (s *CarStore) beginRecallCheckWrite(ctx context.Context, campaignID string) (*sql.Tx, error) {
+func (s *carCore) beginRecallCheckWrite(ctx context.Context, campaignID string) (*sql.Tx, error) {
 	if !recallCampaignID.MatchString(campaignID) {
 		return nil, &domain.ValidationError{Field: "campaignId", Message: "Некорректный идентификатор кампании."}
 	}

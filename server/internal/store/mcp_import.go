@@ -252,7 +252,7 @@ const importLookupChunk = 400 // Two parameters per input plus the car ID.
 const importTrimmedExternalID = "TRIM(e.external_transaction_id, '\t\n\v\f\r \u0085\u00a0\u1680" +
 	"\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')"
 
-func (s *CarStore) loadImportExisting(ctx context.Context, tx *sql.Tx, carID domain.CarID, expenses []domain.Expense) (mcpImportMatchIndex, error) {
+func (s *carCore) loadImportExisting(ctx context.Context, tx *sql.Tx, carID domain.CarID, expenses []domain.Expense) (mcpImportMatchIndex, error) {
 	index := mcpImportMatchIndex{
 		exact: make(map[string]int64), external: make(map[string]int64), possible: make(map[string]int64),
 	}
@@ -369,7 +369,7 @@ func (index *mcpImportMatchIndex) loadExternalMatches(ctx context.Context, tx *s
 	return rows.Err()
 }
 
-func (s *CarStore) MCPPreviewImport(ctx context.Context, rows []MCPImportInputRow) (MCPImportStatus, error) {
+func (s *MCPRepo) MCPPreviewImport(ctx context.Context, rows []MCPImportInputRow) (MCPImportStatus, error) {
 	var result MCPImportStatus
 	if len(rows) == 0 || len(rows) > MaxMCPImportRows {
 		return result, &domain.ValidationError{Field: "rows", Message: fmt.Sprintf("Укажите от 1 до %d расходов.", MaxMCPImportRows)}
@@ -570,7 +570,7 @@ func (s *CarStore) MCPPreviewImport(ctx context.Context, rows []MCPImportInputRo
 	return preview, nil
 }
 
-func (s *CarStore) MCPImportStatus(ctx context.Context, importID int64) (MCPImportStatus, error) {
+func (s *MCPRepo) MCPImportStatus(ctx context.Context, importID int64) (MCPImportStatus, error) {
 	if importID <= 0 {
 		return MCPImportStatus{}, &domain.ValidationError{Field: "importId", Message: "must be a positive integer"}
 	}
@@ -582,7 +582,7 @@ type importQuerier interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func (s *CarStore) loadMCPImportStatus(ctx context.Context, db importQuerier, importID int64, deriveExpiry bool) (MCPImportStatus, error) {
+func (s *carCore) loadMCPImportStatus(ctx context.Context, db importQuerier, importID int64, deriveExpiry bool) (MCPImportStatus, error) {
 	var result MCPImportStatus
 	actor := importActor(s.scope)
 	var rolledBackAt sql.NullString
@@ -682,7 +682,7 @@ type importStoredRow struct {
 	err           *MCPImportRowError
 }
 
-func (s *CarStore) validateImportDuplicateMatch(ctx context.Context, tx *sql.Tx, row importStoredRow) error {
+func (s *carCore) validateImportDuplicateMatch(ctx context.Context, tx *sql.Tx, row importStoredRow) error {
 	current, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
 		"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.matchID))
 	if errors.Is(err, ErrNotFound) {
@@ -709,7 +709,7 @@ func (s *CarStore) validateImportDuplicateMatch(ctx context.Context, tx *sql.Tx,
 	return nil
 }
 
-func (s *CarStore) MCPCommitImport(ctx context.Context, importID int64, skipRows []int, key string) (MCPImportStatus, bool, error) {
+func (s *MCPRepo) MCPCommitImport(ctx context.Context, importID int64, skipRows []int, key string) (MCPImportStatus, bool, error) {
 	if importID <= 0 {
 		return MCPImportStatus{}, false, &domain.ValidationError{Field: "importId", Message: "must be a positive integer"}
 	}
@@ -737,7 +737,7 @@ func (s *CarStore) MCPCommitImport(ctx context.Context, importID int64, skipRows
 	return status, created, err
 }
 
-func (s *CarStore) commitImportTx(ctx context.Context, tx *sql.Tx, importID int64, skipRows []int) error {
+func (s *carCore) commitImportTx(ctx context.Context, tx *sql.Tx, importID int64, skipRows []int) error {
 	actor := importActor(s.scope)
 	var status, expiresAt string
 	err := tx.QueryRowContext(ctx, `SELECT status, expires_at FROM mcp_imports WHERE car_id = ? AND id = ? AND actor_id = ?`,
@@ -822,7 +822,7 @@ func (s *CarStore) commitImportTx(ctx context.Context, tx *sql.Tx, importID int6
 		id      *int64
 		saved   *domain.Expense
 	}
-	batch := expenseBatch{tx: tx, car: s}
+	batch := expenseBatch{tx: tx, car: s.owner}
 	evaluate := func(e domain.Expense, rowKey string) (importCommitOutcome, error) {
 		if err := domain.ValidateExpense(e); err != nil {
 			rowErr := importRowError(err)
@@ -917,7 +917,7 @@ func (s *CarStore) commitImportTx(ctx context.Context, tx *sql.Tx, importID int6
 	return err
 }
 
-func (s *CarStore) MCPRollbackImport(ctx context.Context, importID int64, key string) (MCPImportStatus, bool, error) {
+func (s *MCPRepo) MCPRollbackImport(ctx context.Context, importID int64, key string) (MCPImportStatus, bool, error) {
 	if importID <= 0 {
 		return MCPImportStatus{}, false, &domain.ValidationError{Field: "importId", Message: "must be a positive integer"}
 	}
@@ -931,7 +931,7 @@ func (s *CarStore) MCPRollbackImport(ctx context.Context, importID int64, key st
 	return status, created, err
 }
 
-func (s *CarStore) rollbackImportTx(ctx context.Context, tx *sql.Tx, importID int64) error {
+func (s *carCore) rollbackImportTx(ctx context.Context, tx *sql.Tx, importID int64) error {
 	actor := importActor(s.scope)
 	var status string
 	err := tx.QueryRowContext(ctx, `SELECT status FROM mcp_imports WHERE car_id = ? AND id = ? AND actor_id = ?`,

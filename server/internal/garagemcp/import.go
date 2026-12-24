@@ -147,7 +147,7 @@ func (a *adapter) commitImportExpenses(ctx context.Context, _ *mcp.CallToolReque
 
 func (a *adapter) getImportStatus(ctx context.Context, _ *mcp.CallToolRequest, in importStatusInput) (*mcp.CallToolResult, store.MCPImportStatus, error) {
 	const tool = "get_import_status"
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.carReadStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, store.MCPImportStatus{}, mapImportError(tool, err)
 	}

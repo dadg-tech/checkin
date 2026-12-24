@@ -14,7 +14,7 @@ func scanChangeover(row scanner) (domain.TireChangeover, error) {
 	return change, err
 }
 
-func (s *CarStore) Tires(ctx context.Context) (domain.Tires, error) {
+func (s *MaintenanceRepo) Tires(ctx context.Context) (domain.Tires, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.Tires{}, err
@@ -50,15 +50,14 @@ func (s *CarStore) Tires(ctx context.Context) (domain.Tires, error) {
 	return tires, tx.Commit()
 }
 
-func (s *CarStore) UpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails) error {
+func (s *MaintenanceRepo) UpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails) error {
 	if s.scope.Role == string(domain.RoleEditor) {
 		return ErrCarForbidden
 	}
 	return s.updateTireSet(ctx, s.DB, season, details)
 }
 
-func (s *CarStore) updateTireSet(ctx context.Context, db rowQuerier, season domain.TireSeason, details domain.TireSetDetails) error {
-	// Validate the purchase in the same statement as the write. Linked work
+func (s *carCore) updateTireSet(ctx context.Context, db rowQuerier, season domain.TireSeason, details domain.TireSetDetails) error { // Validate the purchase in the same statement as the write. Linked work
 	// (including shared Telegram receipts) and supplies already have a purpose.
 	err := db.QueryRowContext(ctx, `
 		UPDATE tire_sets
@@ -89,7 +88,7 @@ func (s *CarStore) updateTireSet(ctx context.Context, db rowQuerier, season doma
 	return err
 }
 
-func (s *CarStore) SaveTireChangeover(ctx context.Context, id int64, change domain.TireChangeoverInput) error {
+func (s *MaintenanceRepo) SaveTireChangeover(ctx context.Context, id int64, change domain.TireChangeoverInput) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -101,7 +100,7 @@ func (s *CarStore) SaveTireChangeover(ctx context.Context, id int64, change doma
 	return tx.Commit()
 }
 
-func (s *CarStore) MCPAddTireChangeover(ctx context.Context, change domain.TireChangeoverInput, key string) (int64, bool, error) {
+func (s *MaintenanceRepo) MCPAddTireChangeover(ctx context.Context, change domain.TireChangeoverInput, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -117,7 +116,7 @@ func (s *CarStore) MCPAddTireChangeover(ctx context.Context, change domain.TireC
 	return id, applied && inserted, err
 }
 
-func (s *CarStore) saveTireChangeoverTx(ctx context.Context, tx *sql.Tx, id int64, change domain.TireChangeoverInput) (int64, bool, error) {
+func (s *carCore) saveTireChangeoverTx(ctx context.Context, tx *sql.Tx, id int64, change domain.TireChangeoverInput) (int64, bool, error) {
 	if id != 0 {
 		var owned int64
 		err := tx.QueryRowContext(ctx, `SELECT id FROM tire_changeovers WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&owned)

@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"checkin/server/internal/access"
@@ -66,41 +65,18 @@ type Config struct {
 	InboundEmailNotifier InboundEmailNotifier
 }
 
+// API is the composition root: it embeds feature modules and route-level
+// middleware so the HTTP mux can address handlers as a single value.
 type API struct {
-	features                  ModuleFeatures
-	directory                 []store.ClubService
-	partners                  []pilot.Partner
-	washDay                   func() string
-	market                    MarketSource
-	store                     *store.Store
-	auth                      *auth.Service
-	shopLinks                 ShopLinksConfig
-	reminders                 *reminders.Service
-	receipts                  receipts.Recognizer
-	intake                    *intake.Engine
-	ai                        *ai.Service
-	invitations               *store.Invitations
-	metrics                   *ops.Metrics
-	watchdog                  *ops.Watchdog
-	errorTracker              *ops.ErrorTracker
-	poller                    *ops.PollerMonitor
-	opsToken                  string
-	inboundEmailDomain        string
-	inboundEmailWebhookSecret string
-	inboundEmailNotifier      InboundEmailNotifier
-	clientErrLimit            requestWindowLimiter
-	retentionLimit            requestWindowLimiter
-	voiceLimit                requestWindowLimiter
-	calendarLimit             requestWindowLimiter
-	files                     uploads.Store
-	coversDir                 string
-	assetsBase                string
-	manifest                  bmwcover.Manifest
-	photoMu                   sync.RWMutex
-	previews                  photoPreviews
-
-	recognitionSlots chan struct{}
-	voiceSlots       chan struct{}
+	*accessGate
+	*opsAPI
+	*sharingAPI
+	*aiAPI
+	*financeAPI
+	*maintenanceAPI
+	*integrationsAPI
+	*garageAPI
+	*authAPI
 }
 
 type route struct {
@@ -158,31 +134,78 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	if errorTracker == nil {
 		errorTracker = ops.NewErrorTracker(db, nil, metrics, nil)
 	}
+	recognitionSlots := make(chan struct{}, maxDocumentRecognitions)
+	mediaService := newMedia(config.Files)
+	fileInputService := &fileInput{media: mediaService}
+	aiAccessService := &aiAccess{ai: config.AI, auth: authService, store: db, recognitionSlots: recognitionSlots}
+	accessGateService := &accessGate{
+		auth:  authService,
+		store: db,
+		forCar: func(scope domain.CarScope) carRepositories {
+			return db.ForCar(scope)
+		},
+	}
+	presenter := carPresenter{partners: config.Partners, assetsBase: config.AssetsBaseURL}
 	a := &API{
-		features:  features,
-		directory: config.ClubDirectory,
-		partners:  config.Partners, washDay: config.WashDay,
-		market: config.Market,
-		store:  db, auth: authService, reminders: config.Reminders, receipts: config.ReceiptRecognizer,
-		shopLinks:                 config.ShopLinks,
-		intake:                    config.Intake,
-		ai:                        config.AI,
-		metrics:                   metrics,
-		watchdog:                  config.Watchdog,
-		errorTracker:              errorTracker,
-		poller:                    config.Poller,
-		opsToken:                  strings.TrimSpace(config.OpsToken),
-		inboundEmailDomain:        strings.ToLower(strings.TrimPrefix(strings.TrimSpace(config.InboundEmailDomain), "@")),
-		inboundEmailWebhookSecret: strings.TrimSpace(config.InboundEmailSecret),
-		inboundEmailNotifier:      config.InboundEmailNotifier,
-		files:                     config.Files,
-		coversDir:                 coversDir,
-		assetsBase:                config.AssetsBaseURL,
-		manifest:                  manifest,
-		invitations:               config.Invitations,
-
-		recognitionSlots: make(chan struct{}, maxDocumentRecognitions),
-		voiceSlots:       make(chan struct{}, maxVoiceConcurrency),
+		accessGate: accessGateService,
+		aiAPI: &aiAPI{
+			aiAccess:   aiAccessService,
+			intake:     config.Intake,
+			voiceSlots: make(chan struct{}, maxVoiceConcurrency),
+		},
+		sharingAPI: &sharingAPI{store: db, auth: authService, fileInput: fileInputService},
+		financeAPI: &financeAPI{
+			aiAccess:  aiAccessService,
+			fileInput: fileInputService,
+			store:     db,
+			receipts:  config.ReceiptRecognizer,
+			metrics:   metrics,
+		},
+		maintenanceAPI: &maintenanceAPI{
+			carPresenter: presenter,
+			fileInput:    fileInputService,
+			aiAccess:     aiAccessService,
+			store:        db,
+			reminders:    config.Reminders,
+		},
+		garageAPI: &garageAPI{
+			carPresenter: presenter,
+			fileInput:    fileInputService,
+			aiAccess:     aiAccessService,
+			accessGate:   accessGateService,
+			store:        db,
+			auth:         authService,
+			coversDir:    coversDir,
+			manifest:     manifest,
+		},
+		integrationsAPI: &integrationsAPI{
+			accessGate:                accessGateService,
+			fileInput:                 fileInputService,
+			store:                     db,
+			auth:                      authService,
+			features:                  features,
+			directory:                 config.ClubDirectory,
+			partners:                  config.Partners,
+			washDay:                   config.WashDay,
+			market:                    config.Market,
+			inboundEmailDomain:        strings.ToLower(strings.TrimPrefix(strings.TrimSpace(config.InboundEmailDomain), "@")),
+			inboundEmailWebhookSecret: strings.TrimSpace(config.InboundEmailSecret),
+			inboundEmailNotifier:      config.InboundEmailNotifier,
+		},
+		opsAPI: &opsAPI{
+			store: db, auth: authService, reminders: config.Reminders,
+			metrics: metrics, watchdog: config.Watchdog, errorTracker: errorTracker,
+			poller: config.Poller, receipts: config.ReceiptRecognizer,
+			opsToken: strings.TrimSpace(config.OpsToken),
+		},
+		authAPI: &authAPI{
+			accessGate:  accessGateService,
+			store:       db,
+			ai:          config.AI,
+			features:    features,
+			shopLinks:   config.ShopLinks,
+			invitations: config.Invitations,
+		},
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})
@@ -205,7 +228,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/calendar/feed", route{"GET", a.calendarFeed}, route{"POST", a.createCalendarFeed}, route{"PATCH", a.updateCalendarFeed}, route{"DELETE", a.revokeCalendarFeed})
 	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken})
 	register(mux, prefix+"/settings/mcp-tokens/{id}", route{"DELETE", a.revokeMCPToken})
-	oauth := mcpOAuth{a, issuer, sitesRedirect}
+	oauth := mcpOAuth{authAPI: a.authAPI, store: db, issuer: issuer, sitesRedirect: sitesRedirect}
 	oauthPublic := oauth.publicEndpoints()
 	register(mux, prefix+"/auth/mcp/authorize", route{"GET", oauth.authorize}, route{"POST", oauth.authorize})
 	mcpHandler := garagemcp.NewHTTPHandler(db, oauth.issuer, func(ctx context.Context, userID domain.UserID) error {
@@ -507,11 +530,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 }
 
 // Keep liveness independent of SQLite. Readiness reads a real table without exposing data.
-func (a *API) ready(w http.ResponseWriter, r *http.Request) {
+func (a *opsAPI) ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), time.Second)
 	defer cancel()
-	var exists bool
-	if err := a.store.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM cars LIMIT 1)").Scan(&exists); err != nil {
+	if err := a.store.Ready(ctx); err != nil {
 		sendJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return
 	}
@@ -528,7 +550,7 @@ func health(w http.ResponseWriter, r *http.Request) {
 
 // Recheck the live checkout switch for previously opened pages. Never use a
 // redirect destination from a request or forward login/invitation parameters.
-func (a *API) subscribe(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) subscribe(w http.ResponseWriter, r *http.Request) {
 	target := a.auth.Gate().TributeURL()
 	if target == "" {
 		target = "/?auth=access_unavailable"
@@ -550,7 +572,7 @@ type SessionResponse struct {
 	AIInsightsAvailable bool             `json:"aiInsightsAvailable,omitempty"`
 }
 
-func (a *API) session(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
 	session, err := a.auth.Session(r.Context())
 	if err != nil {
 		internalError(w, r, err)
@@ -576,7 +598,7 @@ func (a *API) session(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, response)
 }
 
-func (a *API) localLogin(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) localLogin(w http.ResponseWriter, r *http.Request) {
 	if !a.auth.LocalEnabled() {
 		sendError(w, http.StatusNotFound, "not_found", "Маршрут не найден.", "")
 		return
@@ -599,7 +621,7 @@ func (a *API) localLogin(w http.ResponseWriter, r *http.Request) {
 	a.session(w, r)
 }
 
-func (a *API) devLogin(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) devLogin(w http.ResponseWriter, r *http.Request) {
 	if !a.auth.DevEnabled() {
 		sendError(w, http.StatusNotFound, "not_found", "Маршрут не найден.", "")
 		return
@@ -644,7 +666,7 @@ func skipsActorWriteGate(r *http.Request) bool {
 	return false
 }
 
-func (a *API) allowRequest(w http.ResponseWriter, r *http.Request) bool {
+func (a *authAPI) allowRequest(w http.ResponseWriter, r *http.Request) bool {
 	userID := a.auth.UserID(r.Context())
 	if userID == 0 {
 		return true
@@ -676,23 +698,7 @@ func (a *API) allowRequest(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (a *API) ensureWritable(ctx context.Context, userID domain.UserID) error {
-	if gate := a.auth.Gate(); gate != nil {
-		if err := gate.EnsureFresh(ctx, userID); err != nil {
-			return err
-		}
-	}
-	user, err := a.store.User(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if !user.Access.AllowsWrite() {
-		return domain.ErrAccessReadOnly
-	}
-	return nil
-}
-
-func (a *API) refreshAccess(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) refreshAccess(w http.ResponseWriter, r *http.Request) {
 	userID := a.auth.UserID(r.Context())
 	if userID == 0 {
 		sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите, чтобы проверить доступ.", "")
@@ -740,7 +746,7 @@ func needsFreshLogin(r *http.Request) bool {
 		strings.HasSuffix(path, "/automation-tokens") || strings.HasSuffix(path, "/inbound-email")
 }
 
-func (a *API) logoutAll(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) logoutAll(w http.ResponseWriter, r *http.Request) {
 	if err := a.auth.LogoutAll(r.Context()); err != nil {
 		if errors.Is(err, auth.ErrInvalidLogin) {
 			sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите в аккаунт.", "")
@@ -752,7 +758,7 @@ func (a *API) logoutAll(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) logout(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) logout(w http.ResponseWriter, r *http.Request) {
 	if err := a.auth.Sessions.Destroy(r.Context()); err != nil {
 		internalError(w, r, err)
 		return
@@ -776,7 +782,7 @@ func sanitizeLaunchQuery(values url.Values) url.Values {
 	return launch
 }
 
-func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) telegramLogin(w http.ResponseWriter, r *http.Request) {
 	location, err := a.auth.StartTelegram(r.Context(), r.URL.Query().Get("return_to"))
 	if err != nil {
 		a.authError(w, r, err)
@@ -794,7 +800,7 @@ func (a *API) telegramLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, location, http.StatusFound)
 }
 
-func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) telegramCallback(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	basePath := a.auth.Sessions.GetString(r.Context(), "oidc.returnTo")
 	if basePath == "" {
@@ -839,7 +845,7 @@ func (a *API) telegramCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, launch.String(), http.StatusFound)
 }
 
-func (a *API) dadgLogin(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) dadgLogin(w http.ResponseWriter, r *http.Request) {
 	values := r.URL.Query()
 	launch := sanitizeLaunchQuery(values)
 	location, err := a.auth.StartDADG(r.Context(), values.Get("return_to"), launch.Encode(), values.Get("reauth") == "1")
@@ -850,7 +856,7 @@ func (a *API) dadgLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, location, http.StatusFound)
 }
 
-func (a *API) dadgLink(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) dadgLink(w http.ResponseWriter, r *http.Request) {
 	if a.auth.UserID(r.Context()) <= 0 {
 		sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите, чтобы привязать DADG ID.", "")
 		return
@@ -913,7 +919,7 @@ func (a *API) dadgLink(w http.ResponseWriter, r *http.Request) {
 	}{URL: location})
 }
 
-func (a *API) dadgLinkHandoff(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) dadgLinkHandoff(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		w.Header().Set("Allow", http.MethodGet)
 		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
@@ -947,7 +953,7 @@ func dadgAuthRedirect(returnTo, result string) string {
 	return u.String()
 }
 
-func (a *API) dadgCallback(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) dadgCallback(w http.ResponseWriter, r *http.Request) {
 	var result auth.DADGResult
 	var err error
 	if r.URL.Query().Has("link_proof") {
@@ -985,7 +991,7 @@ func (a *API) dadgCallback(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *API) telegramMiniApp(w http.ResponseWriter, r *http.Request) {
+func (a *authAPI) telegramMiniApp(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		InitData string `json:"initData"`
 		Transfer bool   `json:"transfer"`
@@ -1004,7 +1010,7 @@ func (a *API) telegramMiniApp(w http.ResponseWriter, r *http.Request) {
 	a.session(w, r)
 }
 
-func (a *API) authError(w http.ResponseWriter, r *http.Request, err error) {
+func (a *authAPI) authError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, auth.ErrUnavailable):
 		sendError(w, http.StatusServiceUnavailable, "oidc_unavailable", "Вход через Telegram сейчас недоступен. Попробуйте ещё раз через минуту.", "")

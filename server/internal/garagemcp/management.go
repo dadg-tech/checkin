@@ -20,7 +20,7 @@ type updateTireSetInput struct {
 	StorageLocation   string  `json:"storageLocation,omitempty" jsonschema:"Where the set is stored, up to 160 characters."`
 }
 
-func updateTireSet(ctx context.Context, car *store.CarStore, in updateTireSetInput, key string) (int64, bool, error) {
+func updateTireSet(ctx context.Context, car garageCarStore, in updateTireSetInput, key string) (int64, bool, error) {
 	return car.MCPUpdateTireSet(ctx, domain.TireSeason(strings.TrimSpace(in.Season)), domain.TireSetDetails{
 		Model: strings.TrimSpace(in.Model), Size: strings.TrimSpace(in.Size), PurchaseDate: in.PurchaseDate,
 		PurchaseExpenseID: in.PurchaseExpenseID, LifespanKm: in.LifespanKm,
@@ -34,7 +34,7 @@ type addReminderInput struct {
 	Date  string `json:"date" jsonschema:"Calendar date in the garage server's timezone, YYYY-MM-DD."`
 }
 
-func addReminder(ctx context.Context, car *store.CarStore, in addReminderInput, key string) (int64, bool, error) {
+func addReminder(ctx context.Context, car garageCarStore, in addReminderInput, key string) (int64, bool, error) {
 	return car.CreateReminder(ctx, in.Title, strings.TrimSpace(in.Date), key)
 }
 
@@ -45,7 +45,7 @@ type updateReminderInput struct {
 	Date       *string `json:"date,omitempty" jsonschema:"New date in YYYY-MM-DD format, today or later."`
 }
 
-func updateReminder(ctx context.Context, car *store.CarStore, in updateReminderInput, key string) (int64, bool, error) {
+func updateReminder(ctx context.Context, car garageCarStore, in updateReminderInput, key string) (int64, bool, error) {
 	title := in.Title
 	if title != nil {
 		title = trimStringPtr(title)
@@ -59,7 +59,7 @@ type deleteReminderInput struct {
 	ReminderID int64 `json:"reminderId" jsonschema:"ID of the pending reminder to delete."`
 }
 
-func deleteReminder(ctx context.Context, car *store.CarStore, in deleteReminderInput, key string) (int64, bool, error) {
+func deleteReminder(ctx context.Context, car garageCarStore, in deleteReminderInput, key string) (int64, bool, error) {
 	return car.MCPDeleteReminder(ctx, in.ReminderID, key)
 }
 
@@ -80,7 +80,7 @@ type addMaintenanceInput struct {
 	Zones                 []domain.ServiceZone `json:"zones,omitempty" jsonschema:"Optional vehicle zones for a service item."`
 }
 
-func addMaintenance(ctx context.Context, car *store.CarStore, in addMaintenanceInput, key string) (int64, bool, error) {
+func addMaintenance(ctx context.Context, car garageCarStore, in addMaintenanceInput, key string) (int64, bool, error) {
 	kind := domain.MaintenanceKind(strings.TrimSpace(in.Kind))
 	item := domain.NewMaintenance(kind)
 	item.Title = strings.TrimSpace(in.Title)
@@ -118,7 +118,7 @@ type updateMaintenanceInput struct {
 	RemindKmBefore        *int64          `json:"remindKmBefore,omitempty" jsonschema:"Remind this many kilometers before the due mileage (0–50000)."`
 }
 
-func updateMaintenance(ctx context.Context, car *store.CarStore, in updateMaintenanceInput, key string) (int64, bool, error) {
+func updateMaintenance(ctx context.Context, car garageCarStore, in updateMaintenanceInput, key string) (int64, bool, error) {
 	var kind *domain.MaintenanceKind
 	if in.Kind != nil {
 		value := domain.MaintenanceKind(strings.TrimSpace(*in.Kind))
@@ -144,7 +144,7 @@ type updateIssueInput struct {
 	MaintenanceItemID  *int64  `json:"maintenanceItemId,omitempty" jsonschema:"Optional linked maintenance item ID."`
 }
 
-func updateIssue(ctx context.Context, car *store.CarStore, in updateIssueInput, key string) (int64, bool, error) {
+func updateIssue(ctx context.Context, car garageCarStore, in updateIssueInput, key string) (int64, bool, error) {
 	var severity *domain.IssueSeverity
 	if in.Severity != nil {
 		value := domain.IssueSeverity(strings.TrimSpace(*in.Severity))
@@ -162,7 +162,7 @@ type reopenIssueInput struct {
 	IssueID int64 `json:"issueId" jsonschema:"ID of the resolved vehicle issue to reopen."`
 }
 
-func reopenIssue(ctx context.Context, car *store.CarStore, in reopenIssueInput, key string) (int64, bool, error) {
+func reopenIssue(ctx context.Context, car garageCarStore, in reopenIssueInput, key string) (int64, bool, error) {
 	return car.MCPReopenIssue(ctx, in.IssueID, key)
 }
 
@@ -179,7 +179,7 @@ type addPartInput struct {
 	AmountKopecks *domain.Kopecks `json:"amountKopecks,omitempty" jsonschema:"Optional informational part price in kopecks; requires serviceLogId."`
 }
 
-func addPart(ctx context.Context, car *store.CarStore, in addPartInput, key string) (string, bool, error) {
+func addPart(ctx context.Context, car garageCarStore, in addPartInput, key string) (string, bool, error) {
 	candidate := store.PartCandidateInput{
 		Zone: domain.ServiceZone(strings.TrimSpace(in.Zone)), Name: in.Name, SKU: in.SKU,
 		PurchaseURL: in.PurchaseURL, Manufacturer: in.Manufacturer, Side: in.Side, Axle: in.Axle,
@@ -211,7 +211,7 @@ type updatePartInput struct {
 	AmountKopecks *domain.Kopecks `json:"amountKopecks,omitempty" jsonschema:"Informational part price in kopecks."`
 }
 
-func updatePart(ctx context.Context, car *store.CarStore, in updatePartInput, key string) (string, bool, error) {
+func updatePart(ctx context.Context, car garageCarStore, in updatePartInput, key string) (string, bool, error) {
 	var zone *domain.ServiceZone
 	if in.Zone != nil {
 		value := domain.ServiceZone(strings.TrimSpace(*in.Zone))
@@ -230,7 +230,7 @@ type markPartPurchasedInput struct {
 	AmountKopecks *domain.Kopecks `json:"amountKopecks,omitempty" jsonschema:"Optional informational price in kopecks; requires serviceLogId."`
 }
 
-func markPartPurchased(ctx context.Context, car *store.CarStore, in markPartPurchasedInput, key string) (string, bool, error) {
+func markPartPurchased(ctx context.Context, car garageCarStore, in markPartPurchasedInput, key string) (string, bool, error) {
 	return car.MCPMarkPartPurchased(ctx, in.PartID, in.ServiceLogID, in.AmountKopecks, key)
 }
 
@@ -245,7 +245,7 @@ type addWarrantyInput struct {
 	DistanceKm   *int64 `json:"distanceKm,omitempty" jsonschema:"Optional covered mileage together with startKm."`
 }
 
-func addWarranty(ctx context.Context, car *store.CarStore, in addWarrantyInput, key string) (string, bool, error) {
+func addWarranty(ctx context.Context, car garageCarStore, in addWarrantyInput, key string) (string, bool, error) {
 	return car.MCPAddWarranty(ctx, domain.WarrantyInput{
 		ExpenseID: in.ExpenseID, ServiceLogID: in.ServiceLogID, Title: in.Title,
 		StartDate: strings.TrimSpace(in.StartDate), Months: in.Months, StartKm: in.StartKm, DistanceKm: in.DistanceKm,
@@ -264,7 +264,7 @@ type updateWarrantyInput struct {
 	DistanceKm   *int64  `json:"distanceKm,omitempty" jsonschema:"New covered mileage together with startKm."`
 }
 
-func updateWarranty(ctx context.Context, car *store.CarStore, in updateWarrantyInput, key string) (string, bool, error) {
+func updateWarranty(ctx context.Context, car garageCarStore, in updateWarrantyInput, key string) (string, bool, error) {
 	return car.MCPUpdateWarranty(ctx, in.WarrantyID, store.MCPWarrantyPatch{
 		ExpenseID: in.ExpenseID, ServiceLogID: in.ServiceLogID, Title: in.Title,
 		StartDate: trimStringPtr(in.StartDate), Months: in.Months, StartKm: in.StartKm, DistanceKm: in.DistanceKm,
@@ -277,7 +277,7 @@ type createInspectionInput struct {
 	Items []string `json:"items" jsonschema:"1–50 unique checklist items, each up to 120 characters."`
 }
 
-func createInspection(ctx context.Context, car *store.CarStore, in createInspectionInput, key string) (int64, bool, error) {
+func createInspection(ctx context.Context, car garageCarStore, in createInspectionInput, key string) (int64, bool, error) {
 	return car.MCPCreateInspectionChecklist(ctx, domain.Checklist{Name: in.Name, Items: in.Items}, key)
 }
 
@@ -287,7 +287,7 @@ type completeInspectionInput struct {
 	FailedIndexes []int `json:"failedIndexes" jsonschema:"Zero-based checklist item indexes marked not OK. Pass [] when everything is OK."`
 }
 
-func completeInspection(ctx context.Context, car *store.CarStore, in completeInspectionInput, key string) (int64, bool, error) {
+func completeInspection(ctx context.Context, car garageCarStore, in completeInspectionInput, key string) (int64, bool, error) {
 	return car.MCPCompleteInspection(ctx, in.TemplateID, in.FailedIndexes, key, domain.Today())
 }
 
@@ -298,7 +298,7 @@ type addSymptomInput struct {
 	Zones []domain.ServiceZone `json:"zones,omitempty" jsonschema:"Optional vehicle zones."`
 }
 
-func addSymptom(ctx context.Context, car *store.CarStore, in addSymptomInput, key string) (int64, bool, error) {
+func addSymptom(ctx context.Context, car garageCarStore, in addSymptomInput, key string) (int64, bool, error) {
 	return car.MCPAddSymptom(ctx, domain.Symptom{Note: in.Note, Date: strings.TrimSpace(in.Date)}, key, in.Zones)
 }
 
@@ -311,7 +311,7 @@ type updateSymptomInput struct {
 	Zones      *[]domain.ServiceZone `json:"zones,omitempty" jsonschema:"Replacement vehicle zones; [] clears them."`
 }
 
-func updateSymptom(ctx context.Context, car *store.CarStore, in updateSymptomInput, key string) (int64, bool, error) {
+func updateSymptom(ctx context.Context, car garageCarStore, in updateSymptomInput, key string) (int64, bool, error) {
 	return car.MCPUpdateSymptom(ctx, in.SymptomID, store.MCPSymptomPatch{
 		Note: in.Note, Date: trimStringPtr(in.Date), OdometerKm: in.OdometerKm, Zones: in.Zones,
 	}, key)
@@ -367,7 +367,7 @@ func (a *adapter) registerManagement(server *mcp.Server) {
 		"Change supplied fields of a symptom diary entry. Omitted fields stay unchanged. Returns the symptom ID.", updateSymptom)
 }
 
-func addStringAction[In interface{ request() actionRequest }](server *mcp.Server, a *adapter, name, title, description string, apply func(context.Context, *store.CarStore, In, string) (string, bool, error)) {
+func addStringAction[In interface{ request() actionRequest }](server *mcp.Server, a *adapter, name, title, description string, apply func(context.Context, garageCarStore, In, string) (string, bool, error)) {
 	registerAction(server, a, name, title, description, false, apply,
 		func(id string, created bool) stringReceipt { return stringReceipt{ID: id, Created: created} })
 }
@@ -376,7 +376,7 @@ type odometerHistoryInput struct {
 	readDatesInput
 }
 
-func readOdometerHistory(ctx context.Context, car *store.CarStore, in odometerHistoryInput) (readPage[domain.Reading], error) {
+func readOdometerHistory(ctx context.Context, car garageCarReadStore, in odometerHistoryInput) (readPage[domain.Reading], error) {
 	var out readPage[domain.Reading]
 	limit, err := in.validate()
 	if err != nil {

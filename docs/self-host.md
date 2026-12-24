@@ -2,7 +2,7 @@
 
 Use a release checkout on Linux AMD64 or ARM64 with Bash, Docker Engine 28+, Compose 2.24+, jq and OpenSSL. Keep this directory in place. Compose uses its name to find the data volume.
 
-For a new single-owner installation, the [NAS and HTTPS templates](../ops/templates/README.md) support local disk storage or an integrated Caddy proxy with personal key sign-in.
+For a new single-owner installation, the [NAS and HTTPS templates](../deploy/templates/README.md) support local disk storage or an integrated Caddy proxy with personal key sign-in.
 
 ## Start the garage
 
@@ -17,7 +17,7 @@ The wizard starts the versioned GHCR image and waits for the health check. Choos
 - **Personal key** is the default for one owner. Open the new `.env` privately and store the value of `LOCAL_LOGIN_KEY` in a password manager. Paste the key into the sign-in form at [localhost](http://localhost:8080). Anyone with this key can access your garage. Never put it in a URL.
 - **Telegram** requires a public HTTPS hostname. Register the callback shown by the wizard in BotFather. Have your numeric user ID, bot token and OIDC client credentials ready. Open your HTTPS address after setting up the proxy below.
 
-The wizard creates `.env` with owner-only permissions. It preserves an existing file and skips the questions. If you copied the example, configure [a personal key](auth.md) or [Telegram](../README.en.md#configure-telegram-sign-in) before starting. The installer stops if neither sign-in method is configured. Edit the file privately and rerun the script to apply changes. Keep `DEV_ALLOW_BYPASS=0` and `COOKIE_SECURE=1`. To build from the current checkout instead, use `./scripts/install.sh --source`.
+The wizard creates `.env` with owner-only permissions. It preserves an existing file and skips the questions. If you copied the example, configure [a personal key](auth.md) or [Telegram](../README.md) before starting. The installer stops if neither sign-in method is configured. Edit the file privately and rerun the script to apply changes. Keep `DEV_ALLOW_BYPASS=0` and `COOKIE_SECURE=1`. To build from the current checkout instead, use `./scripts/install.sh --source`.
 
 For a remote machine without a public domain, forward the loopback port over SSH with `ssh -N -L 8080:127.0.0.1:8080 user@host`. Use [localhost](http://localhost:8080) on your own machine with personal key sign-in.
 
@@ -47,7 +47,7 @@ garage.example.org {
 }
 ```
 
-Set `APP_PUBLIC_URL=https://garage.example.org` in `.env` with your own hostname and rerun the installer. Check `https://garage.example.org/api/v1/health` and sign in over HTTPS. For remote MCP, the proxy must share the application's loopback interface. Use the [separate Caddy deployment](../ops/selfhost/compose.yaml) for that configuration. It requires Telegram settings and has its own storage configuration.
+Set `APP_PUBLIC_URL=https://garage.example.org` in `.env` with your own hostname and rerun the installer. Check `https://garage.example.org/api/v1/health` and sign in over HTTPS. For remote MCP, the proxy must share the application's loopback interface. Use the [separate Caddy deployment](../deploy/selfhost/compose.yaml) for that configuration. It requires Telegram settings and has its own storage configuration.
 
 ## Raspberry Pi
 

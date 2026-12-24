@@ -20,18 +20,9 @@ import (
 // recognition can acquire subprocess slots while an upload holds this slot.
 const maxDocumentRecognitions = 2
 
-func (a *API) takeRecognitionSlot() bool {
-	select {
-	case a.recognitionSlots <- struct{}{}:
-		return true
-	default:
-		return false
-	}
-}
-
 var errBankStatement = errors.New("bank statement in receipt upload")
 
-func (a *API) readReceipt(ctx context.Context, filename string, data []byte) (receipts.Draft, error) {
+func (a *financeAPI) readReceipt(ctx context.Context, filename string, data []byte) (receipts.Draft, error) {
 	if http.DetectContentType(data) == "application/pdf" {
 		if banknotice.IsStatement(filename) {
 			return receipts.Draft{}, errBankStatement
@@ -90,7 +81,7 @@ func readDocumentUpload(w http.ResponseWriter, r *http.Request) (string, []byte,
 	return header.Filename, data, true
 }
 
-func (a *API) recognizeReceipt(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) recognizeReceipt(w http.ResponseWriter, r *http.Request) {
 	if !a.takeRecognitionSlot() {
 		receiptRecognitionBusy(w)
 		return
@@ -136,7 +127,7 @@ func (a *API) recognizeReceipt(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *API) parseReceiptQR(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) parseReceiptQR(w http.ResponseWriter, r *http.Request) {
 	if !requireRUBSource(w, r) {
 		return
 	}

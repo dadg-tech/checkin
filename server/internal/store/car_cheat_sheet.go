@@ -12,7 +12,7 @@ import (
 
 var ErrCheatSheetConflict = errors.New("cheat sheet conflict")
 
-func (s *CarStore) CarCheatSheet(ctx context.Context) (domain.CarCheatSheet, error) {
+func (s *CarRepo) CarCheatSheet(ctx context.Context) (domain.CarCheatSheet, error) {
 	return queryCarCheatSheet(ctx, s.DB, s.scope.CarID)
 }
 
@@ -40,7 +40,7 @@ func queryCarCheatSheet(ctx context.Context, db carQuerier, carID domain.CarID) 
 	return sheet, nil
 }
 
-func (s *CarStore) SaveCarCheatSheet(ctx context.Context, sheet domain.CarCheatSheet) (domain.CarCheatSheet, error) {
+func (s *CarRepo) SaveCarCheatSheet(ctx context.Context, sheet domain.CarCheatSheet) (domain.CarCheatSheet, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.CarCheatSheet{}, err
 	}

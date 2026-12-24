@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -10,76 +9,32 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/store"
 )
 
 type carRequestKey struct{}
 
 type carRequestScope struct {
 	domain.CarScope
-	repo *store.CarStore
+	vehicle      carVehicleRepo
+	garage       garageCarRepo
+	finance      financeCarRepo
+	maintenance  maintenanceCarRepo
+	aiCar        aiCarRepo
+	sharing      sharingCarRepo
+	integrations integrationsCarRepo
 }
 
-func (a *API) withCarScope(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id, err := strconv.ParseInt(r.PathValue("carId"), 10, 64)
-		if err != nil || id <= 0 {
-			handleError(w, r, store.ErrNotFound)
-			return
-		}
-		a.withAuthorizedCar(w, r, domain.CarID(id), carPerm(r), next)
+func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestScope {
+	return carRequestScope{
+		CarScope:     scope,
+		vehicle:      repo,
+		garage:       repo,
+		finance:      repo,
+		maintenance:  repo,
+		aiCar:        repo,
+		sharing:      repo,
+		integrations: repo,
 	}
-}
-
-func (a *API) withAuthorizedCar(w http.ResponseWriter, r *http.Request, carID domain.CarID, perm store.CarPerm, next http.HandlerFunc) {
-	actorID := a.auth.UserID(r.Context())
-	if perm != store.PermRead {
-		if gate := a.auth.Gate(); gate != nil {
-			readScope, err := a.store.AuthorizeCar(r.Context(), actorID, carID, store.PermRead)
-			if err != nil {
-				handleError(w, r, err)
-				return
-			}
-			if readScope.UserID != readScope.ActorID {
-				if err := gate.EnsureFresh(r.Context(), readScope.UserID); err != nil {
-					handleError(w, r, err)
-					return
-				}
-			}
-		}
-	}
-	scope, err := a.store.AuthorizeCar(r.Context(), actorID, carID, perm)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
-	ctx := store.WithActor(r.Context(), scope.ActorID)
-	ctx = context.WithValue(ctx, carRequestKey{}, carRequestScope{scope, a.store.ForCar(scope)})
-	next(w, r.WithContext(ctx))
-}
-
-func carPerm(r *http.Request) store.CarPerm {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead ||
-		(r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/analytics/events")) {
-		return store.PermRead
-	}
-	rest := strings.TrimPrefix(r.URL.Path, prefix+"/cars/")
-	_, rest, ok := strings.Cut(rest, "/")
-	if !ok {
-		return store.PermManage
-	}
-	rest = "/" + rest
-	// Owners can still revoke external access after their subscription ends.
-	// The handlers also check ownership, as PermRead includes family editors.
-	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || rest == "/sto-link" ||
-		rest == "/inbound-email" ||
-		strings.HasPrefix(rest, "/family/members/") || strings.HasPrefix(rest, "/automation-tokens/")) {
-		return store.PermRead
-	}
-	if isRecordPath(r.Method, rest) {
-		return store.PermRecord
-	}
-	return store.PermManage
 }
 
 func isRecordPath(method, rest string) bool {
@@ -149,7 +104,7 @@ func carUploadPath(scope domain.CarScope, name string) string {
 	return filepath.ToSlash(filepath.Join(fmt.Sprintf("users/%d/cars/%d", scope.UserID, scope.CarID), name))
 }
 
-func (a *API) cars(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) cars(w http.ResponseWriter, r *http.Request) {
 	cars, err := a.store.Cars(r.Context(), a.auth.UserID(r.Context()))
 	if err != nil {
 		handleError(w, r, err)
@@ -160,7 +115,7 @@ func (a *API) cars(w http.ResponseWriter, r *http.Request) {
 	}{cars})
 }
 
-func (a *API) createCar(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) createCar(w http.ResponseWriter, r *http.Request) {
 	var input domain.CarSetup
 	if !decodeJSON(w, r, &input) {
 		return
@@ -176,19 +131,19 @@ func (a *API) createCar(w http.ResponseWriter, r *http.Request) {
 	}{car})
 }
 
-func (a *API) onboarding(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) onboarding(w http.ResponseWriter, r *http.Request) {
 	var input domain.OnboardingInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if err := carRequest(r).repo.FinishOnboarding(r.Context(), input, domain.Today(), domain.MaxClientToday()); err != nil {
+	if err := carRequest(r).garage.FinishOnboarding(r.Context(), input, domain.Today(), domain.MaxClientToday()); err != nil {
 		handleError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) recordOnboardingEvent(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) recordOnboardingEvent(w http.ResponseWriter, r *http.Request) {
 	var input domain.OnboardingEventInput
 	if !decodeJSON(w, r, &input) {
 		return
@@ -200,7 +155,7 @@ func (a *API) recordOnboardingEvent(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) saveInterfaceTour(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) saveInterfaceTour(w http.ResponseWriter, r *http.Request) {
 	var input domain.InterfaceTourInput
 	if !decodeJSON(w, r, &input) {
 		return
@@ -212,7 +167,7 @@ func (a *API) saveInterfaceTour(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) archiveCar(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) archiveCar(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if err := a.store.ArchiveCar(r.Context(), scope.UserID, scope.CarID); err != nil {
 		handleError(w, r, err)
@@ -221,7 +176,7 @@ func (a *API) archiveCar(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) unarchiveCar(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) unarchiveCar(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if err := a.store.UnarchiveCar(r.Context(), scope.UserID, scope.CarID); err != nil {
 		handleError(w, r, err)
@@ -230,18 +185,14 @@ func (a *API) unarchiveCar(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) deleteCar(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) deleteCar(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	a.photoMu.Lock()
-	defer a.photoMu.Unlock()
-	paths, err := a.store.DeleteCar(r.Context(), scope.UserID, scope.CarID)
+	err := a.media.applyCarDeletion(scope.CarScope, func() ([]string, error) {
+		return a.store.DeleteCar(r.Context(), scope.UserID, scope.CarID)
+	})
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	for _, name := range paths {
-		a.previews.forget(name)
-	}
-	a.removeUploadFiles(carRequest(r).CarScope, paths)
 	w.WriteHeader(http.StatusNoContent)
 }

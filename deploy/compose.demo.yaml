@@ -1,0 +1,32 @@
+# Standalone demo. Never merge this with the production Compose file.
+name: checkin-demo
+services:
+  demo:
+    build:
+      context: ..
+      dockerfile: deploy/selfhost/Dockerfile
+    environment:
+      ADDR: ":8080"
+      DATA_DIR: /state/garage
+      DEV_ALLOW_BYPASS: "1"
+      COOKIE_SECURE: "0"
+      TELEGRAM_BOT_POLLING: "0"
+      REMINDER_CHECK_INTERVAL: "0"
+    ports:
+      - "127.0.0.1:18080:8080"
+    tmpfs:
+      - /state/garage:uid=10001,gid=10001,mode=0700,size=128m
+    configs:
+      - source: demo_seed
+        target: /demo-seed.sh
+    healthcheck:
+      test: ["CMD", "sh", "/demo-seed.sh"]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+
+configs:
+  demo_seed:
+    file: ../scripts/demo-seed.sh

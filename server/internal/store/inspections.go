@@ -24,14 +24,14 @@ func scanInspectionTemplate(row scanner) (domain.InspectionTemplate, error) {
 	return t, err
 }
 
-func (s *CarStore) InspectionTemplates(ctx context.Context) ([]domain.InspectionTemplate, error) {
+func (s *MaintenanceRepo) InspectionTemplates(ctx context.Context) ([]domain.InspectionTemplate, error) {
 	return queryItems(ctx, s.DB, scanInspectionTemplate, `
 		SELECT id, checklist FROM inspection_templates WHERE car_id = ? ORDER BY id DESC`, s.scope.CarID)
 }
 
 const insertInspectionTemplateSQL = `INSERT INTO inspection_templates(car_id, checklist, idempotency_key) VALUES (?, ?, ?)`
 
-func (s *CarStore) CreateInspectionTemplate(ctx context.Context, checklist domain.Checklist, key string) (domain.InspectionTemplate, bool, error) {
+func (s *MaintenanceRepo) CreateInspectionTemplate(ctx context.Context, checklist domain.Checklist, key string) (domain.InspectionTemplate, bool, error) {
 	t := domain.InspectionTemplate{Checklist: checklist}
 	if err := t.Validate(); err != nil {
 		return t, false, err
@@ -61,7 +61,7 @@ func (s *CarStore) CreateInspectionTemplate(ctx context.Context, checklist domai
 	return t, true, tx.Commit()
 }
 
-func (s *CarStore) UpdateInspectionTemplate(ctx context.Context, t domain.InspectionTemplate) (domain.InspectionTemplate, error) {
+func (s *MaintenanceRepo) UpdateInspectionTemplate(ctx context.Context, t domain.InspectionTemplate) (domain.InspectionTemplate, error) {
 	if err := t.Validate(); err != nil {
 		return t, err
 	}
@@ -78,7 +78,7 @@ func (s *CarStore) UpdateInspectionTemplate(ctx context.Context, t domain.Inspec
 	return t, err
 }
 
-func (s *CarStore) DeleteInspectionTemplate(ctx context.Context, id int64) error {
+func (s *MaintenanceRepo) DeleteInspectionTemplate(ctx context.Context, id int64) error {
 	result, err := s.DB.ExecContext(ctx, "DELETE FROM inspection_templates WHERE car_id = ? AND id = ?", s.scope.CarID, id)
 	return checkDeleted(result, err)
 }
@@ -96,14 +96,14 @@ func scanInspection(row scanner) (domain.Inspection, int64, error) {
 	return item, templateID, err
 }
 
-func (s *CarStore) Inspections(ctx context.Context) ([]domain.Inspection, error) {
+func (s *MaintenanceRepo) Inspections(ctx context.Context) ([]domain.Inspection, error) {
 	return queryItems(ctx, s.DB, func(row scanner) (domain.Inspection, error) {
 		item, _, err := scanInspection(row)
 		return item, err
 	}, "SELECT "+inspectionColumns+" FROM inspections WHERE car_id = ? ORDER BY id DESC", s.scope.CarID)
 }
 
-func (s *CarStore) CreateInspection(ctx context.Context, t domain.InspectionTemplate, failed []int, key string) (domain.Inspection, bool, error) {
+func (s *MaintenanceRepo) CreateInspection(ctx context.Context, t domain.InspectionTemplate, failed []int, key string) (domain.Inspection, bool, error) {
 	var result domain.Inspection
 	failed = slices.Clone(failed)
 	if err := t.ValidateInspection(failed); err != nil {

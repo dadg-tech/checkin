@@ -20,7 +20,7 @@ var (
 )
 
 // HasDADGIdentity reports whether the account already linked a DADG identity for the issuer.
-func (s *Store) HasDADGIdentity(ctx context.Context, userID domain.UserID, issuer string) (bool, error) {
+func (s *AccountRepo) HasDADGIdentity(ctx context.Context, userID domain.UserID, issuer string) (bool, error) {
 	var one int
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT 1 FROM dadg_identities WHERE user_id = ? AND issuer = ? LIMIT 1`,
@@ -39,7 +39,7 @@ func (s *Store) HasDADGIdentity(ctx context.Context, userID domain.UserID, issue
 
 // CheckDADGLinkAllowed reports whether linking (issuer, subject) to userID
 // would conflict with an existing link, without mutating any state.
-func (s *Store) CheckDADGLinkAllowed(ctx context.Context, userID domain.UserID, issuer, subject string) error {
+func (s *AccountRepo) CheckDADGLinkAllowed(ctx context.Context, userID domain.UserID, issuer, subject string) error {
 	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
 		return errInvalidDADGIdentity
 	}
@@ -74,14 +74,14 @@ func (s *Store) CheckDADGLinkAllowed(ctx context.Context, userID domain.UserID, 
 
 // LinkDADGIdentity links a DADG identity to an existing account. Relinking the
 // same (issuer, subject) to the same account is idempotent.
-func (s *Store) LinkDADGIdentity(ctx context.Context, userID domain.UserID, issuer, subject string) error {
+func (s *AccountRepo) LinkDADGIdentity(ctx context.Context, userID domain.UserID, issuer, subject string) error {
 	return s.LinkDADGIdentityWithLink(ctx, userID, issuer, subject, "", 0)
 }
 
 // LinkDADGIdentityWithLink links a DADG identity and records the DADG ID
 // app_links metadata returned by the hub. Relinking the same (issuer, subject)
 // to the same account is idempotent.
-func (s *Store) LinkDADGIdentityWithLink(ctx context.Context, userID domain.UserID, issuer, subject, linkID string, linkGeneration int64) error {
+func (s *AccountRepo) LinkDADGIdentityWithLink(ctx context.Context, userID domain.UserID, issuer, subject, linkID string, linkGeneration int64) error {
 	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
 		return errInvalidDADGIdentity
 	}
@@ -149,7 +149,7 @@ func (s *Store) LinkDADGIdentityWithLink(ctx context.Context, userID domain.User
 
 // UpdateDADGLinkMetadata opportunistically stores app_links metadata from a
 // DADG ID token without changing the linked identity.
-func (s *Store) UpdateDADGLinkMetadata(ctx context.Context, issuer, subject, linkID string, linkGeneration int64) error {
+func (s *AccountRepo) UpdateDADGLinkMetadata(ctx context.Context, issuer, subject, linkID string, linkGeneration int64) error {
 	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
 		return errInvalidDADGIdentity
 	}
@@ -167,7 +167,7 @@ func (s *Store) UpdateDADGLinkMetadata(ctx context.Context, issuer, subject, lin
 
 // DADGIdentityLink returns the stored app_links link_id and generation for an
 // identity, or empty values when not recorded.
-func (s *Store) DADGIdentityLink(ctx context.Context, issuer, subject string) (string, int64, error) {
+func (s *AccountRepo) DADGIdentityLink(ctx context.Context, issuer, subject string) (string, int64, error) {
 	var linkID string
 	var linkGeneration int64
 	err := s.DB.QueryRowContext(ctx, `
@@ -180,7 +180,7 @@ func (s *Store) DADGIdentityLink(ctx context.Context, issuer, subject string) (s
 }
 
 // FindDADGUser returns an existing account keyed strictly on exact (issuer, subject).
-func (s *Store) FindDADGUser(ctx context.Context, issuer, subject string) (domain.User, error) {
+func (s *AccountRepo) FindDADGUser(ctx context.Context, issuer, subject string) (domain.User, error) {
 	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
 		return domain.User{}, errInvalidDADGIdentity
 	}
@@ -194,11 +194,11 @@ func (s *Store) FindDADGUser(ctx context.Context, issuer, subject string) (domai
 	if err != nil {
 		return domain.User{}, err
 	}
-	return s.User(ctx, userID)
+	return s.owner.User(ctx, userID)
 }
 
 // EnsureDADGUserWithDefaultCar looks up or creates a local account keyed strictly on exact (issuer, subject).
-func (s *Store) EnsureDADGUserWithDefaultCar(ctx context.Context, issuer, subject, displayName string) (domain.User, error) {
+func (s *AccountRepo) EnsureDADGUserWithDefaultCar(ctx context.Context, issuer, subject, displayName string) (domain.User, error) {
 	displayName = strings.TrimSpace(displayName)
 	if strings.TrimSpace(issuer) == "" || strings.TrimSpace(subject) == "" {
 		return domain.User{}, errInvalidDADGIdentity

@@ -8,7 +8,7 @@ fi
 archive=${1:-}
 key=${2:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
-container=$(docker compose -f "$root/docker-compose.yml" ps -q app)
+container=$(docker compose -f "$root/deploy/docker-compose.yml" ps -q app)
 [[ -n $container ]] || { echo 'App: not running' >&2; exit 1; }
 image=$(docker inspect --format '{{.Image}}' "$container")
 docker inspect --format 'App: {{.Config.Image}} ({{.State.Status}}), restarts: {{.RestartCount}}' "$container"

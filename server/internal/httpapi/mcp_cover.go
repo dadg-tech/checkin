@@ -19,7 +19,7 @@ import (
 
 // Upload binary output directly, without exposing a garage token to the
 // image generator or putting megabytes of base64 in the MCP conversation.
-func (a *API) uploadMCPCover(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) uploadMCPCover(w http.ResponseWriter, r *http.Request) {
 	ticket, ok := mcpUploadTicket(w, r, 4)
 	if !ok {
 		return
@@ -58,18 +58,13 @@ func (a *API) uploadMCPCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := carUploadPath(scope, studioPhotoPrefix+rand.Text())
-	if _, err := a.files.Put(name, bytes.NewReader(data), maxPhotoSize); err != nil {
+	if _, err := a.media.put(name, bytes.NewReader(data), maxPhotoSize); err != nil {
 		internalError(w, r, err)
 		return
 	}
-	a.photoMu.Lock()
-	previous, changed, err := a.store.ForCar(scope).ApplyMCPCover(ctx, ticket[:], hash[:], name, mime, time.Now())
-	if err != nil || !changed {
-		a.removePhoto(scope, &name)
-	} else {
-		a.removePhoto(scope, previous)
-	}
-	a.photoMu.Unlock()
+	err = a.media.applyPhoto(scope, &name, nil, func() (*string, bool, error) {
+		return a.forCar(scope).ApplyMCPCover(ctx, ticket[:], hash[:], name, mime, time.Now())
+	})
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -102,7 +97,7 @@ func checkMCPUploadGrant(w http.ResponseWriter, r *http.Request, err error) bool
 	return false
 }
 
-func (a *API) authorizeMCPUpload(w http.ResponseWriter, r *http.Request, userID domain.UserID, carID domain.CarID, permission store.CarPerm) (domain.CarScope, bool) {
+func (a *integrationsAPI) authorizeMCPUpload(w http.ResponseWriter, r *http.Request, userID domain.UserID, carID domain.CarID, permission store.CarPerm) (domain.CarScope, bool) {
 	ctx := r.Context()
 	var scope domain.CarScope
 	err := a.ensureWritable(ctx, userID)

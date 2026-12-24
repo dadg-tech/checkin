@@ -59,12 +59,12 @@ func bankRules(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID)
 	return rules, rows.Err()
 }
 
-func (s *CarStore) BankRules(ctx context.Context) (map[string]domain.Category, error) {
+func (s *ExpenseRepo) BankRules(ctx context.Context) (map[string]domain.Category, error) {
 	history, err := s.BankHistory(ctx, "", "")
 	return history.Rules, err
 }
 
-func (s *CarStore) BankHistory(ctx context.Context, from, to string) (domain.BankHistory, error) {
+func (s *ExpenseRepo) BankHistory(ctx context.Context, from, to string) (domain.BankHistory, error) {
 	history := domain.BankHistory{Entries: []domain.BankEntry{}}
 	if from != "" || to != "" {
 		if err := domain.ValidateDate("from", from); err != nil {
@@ -145,11 +145,11 @@ func bankMonthRevisions(ctx context.Context, tx *sql.Tx, carID domain.CarID, fro
 	return revisions, rows.Err()
 }
 
-func (s *CarStore) ImportBank(ctx context.Context, key string, items []domain.BankItem) (domain.BankResult, error) {
+func (s *ExpenseRepo) ImportBank(ctx context.Context, key string, items []domain.BankItem) (domain.BankResult, error) {
 	return s.ImportBankStatement(ctx, key, items, nil)
 }
 
-func (s *CarStore) ImportBankStatement(ctx context.Context, key string, items []domain.BankItem, review *domain.BankReconciliation) (domain.BankResult, error) {
+func (s *ExpenseRepo) ImportBankStatement(ctx context.Context, key string, items []domain.BankItem, review *domain.BankReconciliation) (domain.BankResult, error) {
 	var result domain.BankResult
 	if key == "" || key != strings.TrimSpace(key) {
 		return result, &domain.ValidationError{Field: "Idempotency-Key", Message: "Некорректный ключ импорта."}
@@ -317,7 +317,7 @@ func reconcileBankMonth(ctx context.Context, tx *sql.Tx, pg bool, carID domain.C
 	return err
 }
 
-func (s *CarStore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64, item domain.BankItem) (skipped bool, err error) {
+func (s *carCore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64, item domain.BankItem) (skipped bool, err error) {
 	carID := s.scope.CarID
 	// Compare against the original purchase, even if its expense was later edited.
 	var matches bool
@@ -383,7 +383,7 @@ func (s *CarStore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64
 	return false, err
 }
 
-func (s *CarStore) UndoBank(ctx context.Context, id int64) error {
+func (s *ExpenseRepo) UndoBank(ctx context.Context, id int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

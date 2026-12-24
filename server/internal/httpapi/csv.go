@@ -90,7 +90,7 @@ func expensesCSVExample(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(sample)
 }
 
-func (a *API) exportExpensesCSV(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) exportExpensesCSV(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	month, ok := requestMonth(w, r)
 	if !ok {
@@ -120,13 +120,13 @@ func (a *API) exportExpensesCSV(w http.ResponseWriter, r *http.Request) {
 		category = &c
 	}
 
-	items, err := carRequest(r).repo.ExpensesForExport(r.Context(), month, from, to, category)
+	items, err := carRequest(r).finance.ExpensesForExport(r.Context(), month, from, to, category)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
 
-	code, err := carRequest(r).repo.Currency(r.Context())
+	code, err := carRequest(r).finance.Currency(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -281,15 +281,15 @@ func readCSVFile(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	return raw, true
 }
 
-func (a *API) previewExpensesCSV(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) previewExpensesCSV(w http.ResponseWriter, r *http.Request) {
 	a.reviewExpensesCSV(w, r, false)
 }
 
-func (a *API) confirmExpensesCSV(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) confirmExpensesCSV(w http.ResponseWriter, r *http.Request) {
 	a.reviewExpensesCSV(w, r, true)
 }
 
-func (a *API) reviewExpensesCSV(w http.ResponseWriter, r *http.Request, confirm bool) {
+func (a *financeAPI) reviewExpensesCSV(w http.ResponseWriter, r *http.Request, confirm bool) {
 	raw, ok := readCSVFile(w, r)
 	if !ok {
 		return
@@ -313,7 +313,7 @@ func (a *API) reviewExpensesCSV(w http.ResponseWriter, r *http.Request, confirm 
 	file.JournalTransfer = r.URL.Query().Get("mode") == "journal-transfer"
 	w.Header().Set("Cache-Control", "no-store")
 	if confirm {
-		report, err := car.repo.ConfirmCSV(r.Context(), file, choice)
+		report, err := car.finance.ConfirmCSV(r.Context(), file, choice)
 		if err != nil {
 			handleError(w, r, err)
 			return
@@ -321,7 +321,7 @@ func (a *API) reviewExpensesCSV(w http.ResponseWriter, r *http.Request, confirm 
 		sendJSON(w, http.StatusOK, report)
 		return
 	}
-	preview, err := car.repo.PreviewCSV(r.Context(), file)
+	preview, err := car.finance.PreviewCSV(r.Context(), file)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -329,7 +329,7 @@ func (a *API) reviewExpensesCSV(w http.ResponseWriter, r *http.Request, confirm 
 	sendJSON(w, http.StatusOK, preview)
 }
 
-func (a *API) importExpensesCSV(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) importExpensesCSV(w http.ResponseWriter, r *http.Request) {
 	raw, ok := readCSVFile(w, r)
 	if !ok {
 		return
@@ -359,7 +359,7 @@ func (a *API) importExpensesCSV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := carRequest(r).repo.ImportExpenses(r.Context(), expenses, skipDuplicates)
+	result, err := carRequest(r).finance.ImportExpenses(r.Context(), expenses, skipDuplicates)
 	if err != nil {
 		handleError(w, r, err)
 		return

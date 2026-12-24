@@ -171,7 +171,7 @@ export function InboundEmailSection(props: Props) {
                   <summary>{t("InboundEmailSection.instructionsForYandexMailGmailAndCloudflare")}</summary>
                   <p><strong>{t("InboundEmailSection.yandexMail")}</strong> {t("InboundEmailSection.settingsMessageFiltersCreateFilterEnterTheSender")}</p>
                   <p><strong>Gmail:</strong> {t("InboundEmailSection.goToSettingsForwardingAndPOPIMAPAdd")}</p>
-                  <p><strong>Cloudflare Email Routing:</strong> {t("InboundEmailSection.toForwardGmailWithoutVerificationRouteYourDomain")} <code>ops/selfhost/cloudflare-inbound-worker.js</code>.</p>
+                  <p><strong>Cloudflare Email Routing:</strong> {t("InboundEmailSection.toForwardGmailWithoutVerificationRouteYourDomain")} <code>deploy/selfhost/cloudflare-inbound-worker.js</code>.</p>
                 </details>
                 {status.lastReceivedAt && (
                   <p>{t("InboundEmailSection.lastEmail")} <time dateTime={status.lastReceivedAt}>{formatTokenDate(status.lastReceivedAt)}</time></p>

@@ -21,7 +21,7 @@ var (
 	errInvalidTelegram = errors.New("Telegram ID must be positive")
 )
 
-func (s *Store) EnsureUserWithDefaultCar(ctx context.Context, telegramID int64, displayName string) (domain.User, error) {
+func (s *GarageRepo) EnsureUserWithDefaultCar(ctx context.Context, telegramID int64, displayName string) (domain.User, error) {
 	if telegramID <= 0 {
 		return domain.User{}, errInvalidTelegram
 	}
@@ -42,7 +42,7 @@ func (s *Store) EnsureUserWithDefaultCar(ctx context.Context, telegramID int64, 
 	return user, tx.Commit()
 }
 
-func (s *Store) ensureUser(ctx context.Context, tx *sql.Tx, telegramID int64, displayName string) (domain.UserID, error) {
+func (s *storeCore) ensureUser(ctx context.Context, tx *sql.Tx, telegramID int64, displayName string) (domain.UserID, error) {
 	id, created, err := s.ensureUserRecord(ctx, tx, telegramID, displayName)
 	if err != nil || !created {
 		return id, err
@@ -56,7 +56,7 @@ func (s *Store) ensureUser(ctx context.Context, tx *sql.Tx, telegramID int64, di
 
 // ensureUserRecord inserts an account without a default car.
 // created is true only for the insert that won the telegram id.
-func (s *Store) ensureUserRecord(ctx context.Context, tx *sql.Tx, telegramID int64, displayName string) (domain.UserID, bool, error) {
+func (s *storeCore) ensureUserRecord(ctx context.Context, tx *sql.Tx, telegramID int64, displayName string) (domain.UserID, bool, error) {
 	now := domain.Timestamp()
 	var id domain.UserID
 	err := tx.QueryRowContext(ctx, `
@@ -81,7 +81,7 @@ func (s *Store) ensureUserRecord(ctx context.Context, tx *sql.Tx, telegramID int
 	return id, false, err
 }
 
-func (s *Store) ClaimBootstrapOwner(ctx context.Context, telegramID int64) error {
+func (s *GarageRepo) ClaimBootstrapOwner(ctx context.Context, telegramID int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -137,11 +137,11 @@ func (s *Store) ClaimBootstrapOwner(ctx context.Context, telegramID int64) error
 	return tx.Commit()
 }
 
-func (s *Store) User(ctx context.Context, userID domain.UserID) (domain.User, error) {
+func (s *GarageRepo) User(ctx context.Context, userID domain.UserID) (domain.User, error) {
 	return s.queryUser(ctx, s.DB, userID)
 }
 
-func (s *Store) queryUser(ctx context.Context, db rowQuerier, userID domain.UserID) (domain.User, error) {
+func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.UserID) (domain.User, error) {
 	var user domain.User
 	var invited bool
 	var issued int
@@ -215,7 +215,7 @@ func (s *Store) queryUser(ctx context.Context, db rowQuerier, userID domain.User
 	return user, nil
 }
 
-func (s *Store) UpdateNotifications(ctx context.Context, userID domain.UserID, patch domain.NotificationSettingsPatch) (domain.NotificationSettings, error) {
+func (s *GarageRepo) UpdateNotifications(ctx context.Context, userID domain.UserID, patch domain.NotificationSettingsPatch) (domain.NotificationSettings, error) {
 	var settings domain.NotificationSettings
 	err := s.DB.QueryRowContext(ctx, `
 		UPDATE users SET notify_due_soon = COALESCE(?, notify_due_soon),
@@ -237,7 +237,7 @@ func (s *Store) UpdateNotifications(ctx context.Context, userID domain.UserID, p
 	return settings, err
 }
 
-func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOption, error) {
+func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOption, error) {
 	actor, err := s.queryUser(ctx, s.DB, userID)
 	if err != nil {
 		return nil, err
@@ -296,11 +296,11 @@ func (s *Store) Cars(ctx context.Context, userID domain.UserID) ([]domain.CarOpt
 	return cars, rows.Err()
 }
 
-func (s *Store) CreateCar(ctx context.Context, userID domain.UserID, name string) (domain.CarOption, error) {
+func (s *GarageRepo) CreateCar(ctx context.Context, userID domain.UserID, name string) (domain.CarOption, error) {
 	return s.CreateCarWithDetails(ctx, userID, domain.CarSetup{CarProfileInput: domain.CarProfileInput{Name: name}})
 }
 
-func (s *Store) CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
+func (s *GarageRepo) CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
 	if err := input.Normalize(); err != nil {
 		return domain.CarOption{}, err
 	}
@@ -320,7 +320,7 @@ func (s *Store) CreateCarWithDetails(ctx context.Context, userID domain.UserID, 
 	return car, tx.Commit()
 }
 
-func (s *Store) MCPCreateCar(ctx context.Context, userID domain.UserID, input domain.CarSetup, key string, grant MCPCarGrant) (domain.CarID, bool, error) {
+func (s *GarageRepo) MCPCreateCar(ctx context.Context, userID domain.UserID, input domain.CarSetup, key string, grant MCPCarGrant) (domain.CarID, bool, error) {
 	if key == "" {
 		return 0, false, &domain.ValidationError{Field: "idempotencyKey", Message: "Укажите ключ запроса."}
 	}
@@ -384,7 +384,7 @@ func (s *Store) MCPCreateCar(ctx context.Context, userID domain.UserID, input do
 	return car.ID, true, nil
 }
 
-func (s *Store) createCarTx(ctx context.Context, tx *sql.Tx, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
+func (s *storeCore) createCarTx(ctx context.Context, tx *sql.Tx, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
 	if err := s.lockGarageOwner(ctx, tx, userID); err != nil {
 		return domain.CarOption{}, err
 	}
@@ -412,7 +412,7 @@ func (s *Store) createCarTx(ctx context.Context, tx *sql.Tx, userID domain.UserI
 	return car, nil
 }
 
-func (s *Store) ArchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error {
+func (s *GarageRepo) ArchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -443,7 +443,7 @@ func (s *Store) ArchiveCar(ctx context.Context, userID domain.UserID, carID doma
 	return tx.Commit()
 }
 
-func (s *Store) UnarchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error {
+func (s *GarageRepo) UnarchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -473,7 +473,7 @@ func (s *Store) UnarchiveCar(ctx context.Context, userID domain.UserID, carID do
 }
 
 // Serialize car quota checks for the same owner across PostgreSQL connections.
-func (s *Store) lockGarageOwner(ctx context.Context, tx *sql.Tx, userID domain.UserID) error {
+func (s *storeCore) lockGarageOwner(ctx context.Context, tx *sql.Tx, userID domain.UserID) error {
 	if !s.IsPostgres() {
 		return nil
 	}
@@ -500,7 +500,7 @@ func carArchiveTime(ctx context.Context, db rowQuerier, userID domain.UserID, ca
 	return archivedAt, err
 }
 
-func (s *Store) DeleteCar(ctx context.Context, userID domain.UserID, carID domain.CarID) ([]string, error) {
+func (s *GarageRepo) DeleteCar(ctx context.Context, userID domain.UserID, carID domain.CarID) ([]string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -594,7 +594,7 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
 	return paths, rows.Err()
 }
 
-func (s *Store) CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error) {
+func (s *GarageRepo) CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error) {
 	var scope domain.CarScope
 	const q = `
 		SELECT c.user_id, c.id FROM cars c JOIN users u ON u.id = c.user_id
@@ -609,7 +609,7 @@ func (s *Store) CarScope(ctx context.Context, userID domain.UserID, carID domain
 	return scope, err
 }
 
-func (s *Store) ActiveCarScope(ctx context.Context, userID domain.UserID) (domain.CarScope, error) {
+func (s *GarageRepo) ActiveCarScope(ctx context.Context, userID domain.UserID) (domain.CarScope, error) {
 	cars, err := s.Cars(ctx, userID)
 	if err != nil {
 		return domain.CarScope{}, err
@@ -626,8 +626,7 @@ func (s *Store) ActiveCarScope(ctx context.Context, userID domain.UserID) (domai
 	return domain.CarScope{}, ErrNotFound
 }
 
-func (s *Store) ActiveCarScopes(ctx context.Context) ([]domain.CarScope, error) {
-	// Rotate cars after each fuel alert so a still-open gap in the first
+func (s *GarageRepo) ActiveCarScopes(ctx context.Context) ([]domain.CarScope, error) { // Rotate cars after each fuel alert so a still-open gap in the first
 	// car doesn't monopolize the owner's three-day delivery allowance.
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT c.user_id, c.id FROM cars c JOIN users u ON u.id = c.user_id

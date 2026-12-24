@@ -24,7 +24,7 @@ func scanTemplate(row scanner) (domain.ExpenseTemplate, error) {
 	return t, err
 }
 
-func (s *CarStore) Templates(ctx context.Context) ([]domain.ExpenseTemplate, error) {
+func (s *MaintenanceRepo) Templates(ctx context.Context) ([]domain.ExpenseTemplate, error) {
 	return queryItems(ctx, s.DB, scanTemplate, `
 		SELECT `+templateColumns+`
 		FROM expense_templates
@@ -32,11 +32,11 @@ func (s *CarStore) Templates(ctx context.Context) ([]domain.ExpenseTemplate, err
 		ORDER BY use_count DESC, COALESCE(last_used_at, created_at) DESC, id ASC`, s.scope.CarID)
 }
 
-func (s *CarStore) TemplateByID(ctx context.Context, id int64) (domain.ExpenseTemplate, error) {
+func (s *MaintenanceRepo) TemplateByID(ctx context.Context, id int64) (domain.ExpenseTemplate, error) {
 	return scanTemplate(s.DB.QueryRowContext(ctx, "SELECT "+templateColumns+" FROM expense_templates WHERE car_id = ? AND id = ?", s.scope.CarID, id))
 }
 
-func (s *CarStore) TemplateByKey(ctx context.Context, key string) (domain.ExpenseTemplate, error) {
+func (s *MaintenanceRepo) TemplateByKey(ctx context.Context, key string) (domain.ExpenseTemplate, error) {
 	return templateByKey(ctx, s.DB, s.scope.CarID, key)
 }
 
@@ -44,7 +44,7 @@ func templateByKey(ctx context.Context, db rowQuerier, carID domain.CarID, key s
 	return scanTemplate(db.QueryRowContext(ctx, "SELECT "+templateColumns+" FROM expense_templates WHERE car_id = ? AND idempotency_key = ?", carID, key))
 }
 
-func (s *CarStore) CreateTemplateWithKey(ctx context.Context, t domain.ExpenseTemplate, key string) (domain.ExpenseTemplate, bool, error) {
+func (s *MaintenanceRepo) CreateTemplateWithKey(ctx context.Context, t domain.ExpenseTemplate, key string) (domain.ExpenseTemplate, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.ExpenseTemplate{}, false, err
@@ -87,7 +87,7 @@ func (s *CarStore) CreateTemplateWithKey(ctx context.Context, t domain.ExpenseTe
 	return t, true, tx.Commit()
 }
 
-func (s *CarStore) UpdateTemplate(ctx context.Context, id int64, apply func(*domain.ExpenseTemplate) error) (domain.ExpenseTemplate, error) {
+func (s *MaintenanceRepo) UpdateTemplate(ctx context.Context, id int64, apply func(*domain.ExpenseTemplate) error) (domain.ExpenseTemplate, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.ExpenseTemplate{}, err
@@ -121,14 +121,14 @@ func (s *CarStore) UpdateTemplate(ctx context.Context, id int64, apply func(*dom
 	return t, tx.Commit()
 }
 
-func (s *CarStore) writableTemplate(ctx context.Context, tx *sql.Tx, id int64) (domain.ExpenseTemplate, error) {
+func (s *carCore) writableTemplate(ctx context.Context, tx *sql.Tx, id int64) (domain.ExpenseTemplate, error) {
 	if err := s.requireAuthor(ctx, tx, "expense_templates", id); err != nil {
 		return domain.ExpenseTemplate{}, err
 	}
 	return scanTemplate(tx.QueryRowContext(ctx, "SELECT "+templateColumns+" FROM expense_templates WHERE car_id = ? AND id = ?", s.scope.CarID, id))
 }
 
-func (s *CarStore) DeleteTemplate(ctx context.Context, id int64) error {
+func (s *MaintenanceRepo) DeleteTemplate(ctx context.Context, id int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

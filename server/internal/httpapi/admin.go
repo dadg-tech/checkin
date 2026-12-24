@@ -14,12 +14,12 @@ import (
 const adminPageSize = 20
 
 type adminRoutes struct {
-	api   *API
-	store *store.Store
+	ops   *opsAPI
+	store opsStore
 }
 
-func (a *API) adminHandler() http.Handler {
-	admin := adminRoutes{api: a, store: a.store}
+func (a *opsAPI) adminHandler() http.Handler {
+	admin := adminRoutes{ops: a, store: a.store}
 
 	mux := http.NewServeMux()
 	register(mux, prefix+"/admin/summary", route{"GET", admin.summary})

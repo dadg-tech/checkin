@@ -191,7 +191,7 @@ func validateStoSelection(ctx context.Context, tx *sql.Tx, pg bool, carID domain
 	return nil
 }
 
-func (s *CarStore) StoLinkState(ctx context.Context) (StoLinkState, error) {
+func (s *DossierRepo) StoLinkState(ctx context.Context) (StoLinkState, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return StoLinkState{}, err
 	}
@@ -212,7 +212,7 @@ func (s *CarStore) StoLinkState(ctx context.Context) (StoLinkState, error) {
 	return StoLinkState{Active: true, ExpiresAt: &iso}, nil
 }
 
-func (s *CarStore) CreateStoLink(ctx context.Context, input StoLinkInput) (StoLink, error) {
+func (s *DossierRepo) CreateStoLink(ctx context.Context, input StoLinkInput) (StoLink, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return StoLink{}, err
 	}
@@ -262,7 +262,7 @@ func (s *CarStore) CreateStoLink(ctx context.Context, input StoLinkInput) (StoLi
 	return StoLink{Token: token, ExpiresAt: expiresAt.UTC().Format(time.RFC3339)}, nil
 }
 
-func (s *CarStore) RevokeStoLink(ctx context.Context) error {
+func (s *DossierRepo) RevokeStoLink(ctx context.Context) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -280,7 +280,7 @@ func stoShareDigest(token string) ([]byte, error) {
 	return digest[:], nil
 }
 
-func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error) {
+func (s *SharingRepo) StoDossier(ctx context.Context, token string) (StoDossier, error) {
 	digest, err := stoShareDigest(token)
 	if err != nil {
 		return StoDossier{}, err
@@ -466,7 +466,7 @@ func (s *Store) StoDossier(ctx context.Context, token string) (StoDossier, error
 	return d, tx.Commit()
 }
 
-func (s *Store) StoMedia(ctx context.Context, token string, symptomID int64) (string, string, error) {
+func (s *SharingRepo) StoMedia(ctx context.Context, token string, symptomID int64) (string, string, error) {
 	digest, err := stoShareDigest(token)
 	if err != nil {
 		return "", "", err

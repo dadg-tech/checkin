@@ -18,7 +18,7 @@ const recentReminderDeliveries = `
 	WHERE d.car_id = ?
 	ORDER BY d.id DESC LIMIT 30`
 
-func (s *CarStore) ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error) {
+func (s *ReminderRepo) ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error) {
 	return queryItems(ctx, s.DB, func(row scanner) (domain.ReminderDelivery, error) {
 		var delivery domain.ReminderDelivery
 		err := row.Scan(&delivery.ID, &delivery.MaintenanceItemID, &delivery.MaintenanceTitle, &delivery.Stage,
@@ -28,13 +28,13 @@ func (s *CarStore) ReminderDeliveries(ctx context.Context) ([]domain.ReminderDel
 	}, recentReminderDeliveries, s.scope.CarID)
 }
 
-func (s *CarStore) ReminderDelivered(ctx context.Context, key string) (bool, error) {
+func (s *ReminderRepo) ReminderDelivered(ctx context.Context, key string) (bool, error) {
 	var exists bool
 	err := s.DB.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM reminder_deliveries WHERE car_id = ? AND dedup_key = ?)", s.scope.CarID, key).Scan(&exists)
 	return exists, err
 }
 
-func (s *CarStore) RecordReminderDelivery(ctx context.Context, delivery domain.ReminderDelivery) error {
+func (s *ReminderRepo) RecordReminderDelivery(ctx context.Context, delivery domain.ReminderDelivery) error {
 	_, err := s.DB.ExecContext(ctx, `
 		INSERT INTO reminder_deliveries (car_id, maintenance_item_id, stage, dedup_key, due_date,
 		    due_odometer_km, telegram_message_id, sent_at)
@@ -51,7 +51,7 @@ type MaintenanceReminderState struct {
 
 // MaintenanceReminderStates prefilters a car's items in one read snapshot.
 // The outbox still rechecks each candidate against current data before send.
-func (s *CarStore) MaintenanceReminderStates(ctx context.Context, items []domain.MaintenanceItem, today string) ([]MaintenanceReminderState, error) {
+func (s *ReminderRepo) MaintenanceReminderStates(ctx context.Context, items []domain.MaintenanceItem, today string) ([]MaintenanceReminderState, error) {
 	states := make([]MaintenanceReminderState, len(items))
 	if len(items) == 0 {
 		return states, nil
@@ -125,7 +125,7 @@ func (s *CarStore) MaintenanceReminderStates(ctx context.Context, items []domain
 	return states, tx.Commit()
 }
 
-func (s *CarStore) maintenanceReminderKey(ctx context.Context, db rowQuerier, item domain.MaintenanceItem, today string) (string, bool, error) {
+func (s *carCore) maintenanceReminderKey(ctx context.Context, db rowQuerier, item domain.MaintenanceItem, today string) (string, bool, error) {
 	var snooze string
 	err := db.QueryRowContext(ctx, `
 		SELECT COALESCE(r.remind_on, '') FROM maintenance_items m
@@ -164,7 +164,7 @@ func maintenanceKeyForSnooze(item domain.MaintenanceItem, snooze, today string) 
 
 // BeginReminderCheck serializes senders across processes without holding SQLite
 // open during a network call. Renew the lease before each bounded send.
-func (s *CarStore) BeginReminderCheck(ctx context.Context, lease string) (promptedFor string, acquired bool, err error) {
+func (s *ReminderRepo) BeginReminderCheck(ctx context.Context, lease string) (promptedFor string, acquired bool, err error) {
 	nowUnix := time.Now().Unix()
 	err = s.DB.QueryRowContext(ctx, `
 		INSERT INTO reminder_checks (car_id, lease, lease_until)
@@ -178,7 +178,7 @@ func (s *CarStore) BeginReminderCheck(ctx context.Context, lease string) (prompt
 	return promptedFor, err == nil, err
 }
 
-func (s *CarStore) EndReminderCheck(ctx context.Context, lease string) error {
+func (s *ReminderRepo) EndReminderCheck(ctx context.Context, lease string) error {
 	_, err := s.DB.ExecContext(ctx, `
 		UPDATE reminder_checks SET lease = NULL, lease_until = 0 WHERE car_id = ? AND lease = ?`,
 		s.scope.CarID, lease)
