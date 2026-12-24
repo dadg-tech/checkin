@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
 import babel from "@babel/traverse";
 
+const traverse = typeof babel === "function" ? babel : babel.default;
+
 const root = fileURLToPath(new URL("../src/", import.meta.url));
 const [mode, auditPath] = process.argv.slice(2);
 if (!["--audit", "--check", "--write"].includes(mode) || (auditPath && mode !== "--audit")) {
@@ -76,7 +78,7 @@ for (const file of files) {
   });
   let count = 0;
   const edits = [];
-  babel.default(ast, {
+  traverse(ast, {
     CallExpression(call) {
       const { callee, arguments: args } = call.node;
       if (callee.type !== "Identifier") return;
