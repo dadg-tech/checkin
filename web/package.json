@@ -29,7 +29,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@babel/parser": "7.29.18",
-    "@babel/traverse": "7.29.18",
+    "@babel/traverse": "8.1.8",
     "@playwright/test": "1.66.0",
     "@types/node": "^22.0.0",
     "@types/react": "19.3.4",
