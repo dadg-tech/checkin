@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strings"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -88,7 +89,7 @@ func (s *MCPRepo) MCPDeleteReminder(ctx context.Context, id int64, key string) (
 }
 
 func (s *MCPRepo) MCPAddMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones []domain.ServiceZone, key string) (int64, bool, error) {
-	if err := validateNewMaintenance(item, zones); err != nil {
+	if err := maintenance.ValidateNewMaintenance(item, zones); err != nil {
 		return 0, false, err
 	}
 	input := struct {

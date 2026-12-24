@@ -130,16 +130,23 @@ func (s *TelegramRepo) SaveTelegramDraft(ctx context.Context, state domain.Teleg
 }
 
 func (s *TelegramRepo) SaveTelegramExpense(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, error) {
+	saved, _, err := s.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, key, templateID, receipt)
+	return saved, err
+}
+
+// SaveTelegramExpenseWithStatus reports template replays separately from a new expense.
+func (s *TelegramRepo) SaveTelegramExpenseWithStatus(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, bool, error) {
 	var saved domain.Expense
+	var inserted bool
 	if state.UserID != s.scope.UserID || (receipt != nil && state.ActiveCarID != s.scope.CarID) {
-		return saved, ErrNotFound
+		return saved, false, ErrNotFound
 	}
 	err := s.telegramCarWrite(ctx, state.ChatID, messageID, func(tx *sql.Tx) error {
-		created, _, err := s.createExpenseWithTemplate(ctx, tx, expense, key, templateID)
+		created, fresh, err := s.createExpenseWithTemplate(ctx, tx, expense, key, templateID)
 		if err != nil {
 			return err
 		}
-		saved = created
+		saved, inserted = created, fresh
 		if receipt != nil {
 			file := *receipt
 			file.ExpenseID = &created.ID
@@ -165,7 +172,7 @@ func (s *TelegramRepo) SaveTelegramExpense(ctx context.Context, state domain.Tel
 		idle.LastIntakeBatchID = nil
 		return saveTelegramState(ctx, tx, idle)
 	})
-	return saved, err
+	return saved, inserted && err == nil, err
 }
 
 func (s *TelegramRepo) SaveTelegramReading(ctx context.Context, chatID int64, messageID int, km int64, date string) (domain.Reading, domain.Car, error) {

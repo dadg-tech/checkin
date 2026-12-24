@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -113,7 +114,7 @@ func (s *CarRepo) FinishOnboarding(ctx context.Context, input domain.OnboardingI
 			Kind: domain.LogService, Title: domain.ScheduledService,
 			DoneDate: last.Date, OdometerKm: last.OdometerKm, MaintenanceItemID: itemID,
 		}
-		if _, err = s.insertServiceLog(ctx, tx, log, nil, domain.Service, "", "onboarding"); err != nil {
+		if _, err = maintenance.AppendLog(ctx, workTx{s.carCore, tx, "", "onboarding"}, log, nil, domain.Service); err != nil {
 			return err
 		}
 	}

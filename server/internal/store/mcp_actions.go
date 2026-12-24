@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -99,7 +100,7 @@ func (s *MCPRepo) MCPPostponeMaintenance(ctx context.Context, id int64, input do
 		return 0, false, err
 	}
 	return s.mcpAction(ctx, key, id, input, func(tx *sql.Tx) (int64, error) {
-		item, err := s.changeMaintenanceTx(ctx, tx, id, today, postponeSchedule(input, today))
+		item, err := s.changeMaintenanceTx(ctx, tx, id, today, maintenance.PostponeSchedule(input, today))
 		return item.ID, err
 	})
 }

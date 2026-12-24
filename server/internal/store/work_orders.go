@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -342,15 +343,15 @@ func (s *carCore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int6
 	}
 	// Amount is the line price for maintenance forecasts. Only the existing
 	// expense represents money spent; no new payment may be created here.
-	log := newServiceLog(job.Kind, job.Title, job.WorkInput)
+	log := maintenance.NewServiceLog(job.Kind, job.Title, job.WorkInput)
 	log.ExpenseID, log.IssueID, log.MaintenanceItemID = &expenseID, issueID, job.MaintenanceItemID
-	result, err := s.insertServiceLog(ctx, tx, log, job.Supplies, domain.Service, "", "work-orders")
+	result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "work-orders"}, log, job.Supplies, domain.Service)
 	if err != nil {
 		return 0, err
 	}
 	id := result.Log.ID
 	if job.MaintenanceItemID != nil {
-		if err := reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: job.WorkInput}, result.Car.OdometerKm); err != nil {
+		if err := maintenance.Reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: job.WorkInput}, result.Car.OdometerKm); err != nil {
 			return 0, err
 		}
 		if err := s.writeMaintenance(ctx, tx, &item); err != nil {

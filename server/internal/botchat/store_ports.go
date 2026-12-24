@@ -72,7 +72,7 @@ type botchatCar interface {
 	SaveImportedPartCandidate(ctx context.Context, id string, p store.PartCandidateInput) error
 	SaveMissedFuel(ctx context.Context, id int64, amount *domain.Kopecks, chatID int64, messageID int) (domain.Expense, bool, error)
 	SaveTelegramDraft(ctx context.Context, state domain.TelegramChatState, messageID int) error
-	SaveTelegramExpense(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, error)
+	SaveTelegramExpenseWithStatus(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, bool, error)
 	SaveTelegramIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) (domain.IntakeCommitResult, error)
 	SaveTelegramPhotoReading(ctx context.Context, chatID int64, messageID int, km int64, date string, followUp bool) (domain.Reading, domain.Car, error)
 	SaveTelegramReading(ctx context.Context, chatID int64, messageID int, km int64, date string) (domain.Reading, domain.Car, error)

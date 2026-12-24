@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -230,7 +231,7 @@ func (s *carCore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.C
 	if err != nil {
 		return result, err
 	}
-	log := newServiceLog(domain.LogRepair, issue.Title, input.WorkInput)
+	log := maintenance.NewServiceLog(domain.LogRepair, issue.Title, input.WorkInput)
 	log.IssueID = &issue.ID
 	if item != nil {
 		if link == nil {
@@ -245,7 +246,7 @@ func (s *carCore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.C
 		issue.MaintenanceItemID = &item.ID
 	}
 
-	result.ServiceLogResult, err = s.insertWork(ctx, tx, log, input.Supplies, expenseCategory(input.ExpenseCategory, domain.Service), key, logScope("issues", issue.ID))
+	result.ServiceLogResult, err = maintenance.RecordWork(ctx, workTx{s, tx, key, logScope("issues", issue.ID)}, log, input.Supplies, maintenance.ExpenseCategory(input.ExpenseCategory, domain.Service))
 	if err != nil {
 		return result, err
 	}
@@ -298,7 +299,7 @@ func (s *carCore) resolveMaintenance(ctx context.Context, tx *sql.Tx, title stri
 	if err := tx.QueryRowContext(ctx, "SELECT odometer_km FROM cars WHERE id = ?", carID).Scan(&carKm); err != nil {
 		return nil, err
 	}
-	if err := reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: input.WorkInput}, carKm); err != nil {
+	if err := maintenance.Reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: input.WorkInput}, carKm); err != nil {
 		return nil, err
 	}
 	if link == nil {
