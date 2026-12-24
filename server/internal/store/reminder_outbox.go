@@ -2,55 +2,15 @@ package store
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"time"
 
+	"checkin/server/internal/app/reminders"
 	"checkin/server/internal/domain"
 )
 
-// ReminderIntent is an in-memory snapshot. Only the event key and delivery
-// metadata cross the SQLite boundary. Retries rebuild content from live rows.
-type ReminderIntent struct {
-	Weather        *domain.WeatherTrigger
-	Scheduled      *ScheduledReminder
-	Recurring      *domain.ExpenseTemplate
-	Warranty       *domain.Warranty
-	Insurance      *domain.InsurancePolicy
-	InsuranceLead  int
-	Item           *domain.MaintenanceItem
-	MaintenanceKey string
-	Stage          domain.ReminderStage
-	MileageFor     string
-}
-
-// Key is the outbox dedup identity. Retries and digests use the same value.
-func (i ReminderIntent) Key() string { return i.key() }
-
-func (i ReminderIntent) key() string {
-	switch {
-	case i.Weather != nil:
-		return i.Weather.Key()
-	case i.Scheduled != nil:
-		r := i.Scheduled
-		return fmt.Sprintf("scheduled:%d:%s:%x", r.ID, r.RemindOn, sha256.Sum256([]byte(r.Title)))
-	case i.Recurring != nil:
-		return fmt.Sprintf("recurring:%d:%s", i.Recurring.ID, *i.Recurring.NextDueDate)
-	case i.Warranty != nil:
-		w := i.Warranty
-		cycle, _ := json.Marshal([]any{w.ExpenseID, w.ServiceLogID, w.StartDate, w.Months, w.StartKm, w.DistanceKm})
-		return fmt.Sprintf("warranty:%s:%x", w.ID, sha256.Sum256(cycle))
-	case i.Insurance != nil:
-		return domain.InsuranceReminderKey(i.Insurance.ID, i.InsuranceLead, i.Insurance.EndDate)
-	case i.Item != nil:
-		return i.MaintenanceKey
-	default:
-		return "mileage:" + i.MileageFor
-	}
-}
+type ReminderIntent = reminders.ReminderIntent
 
 // A new car lease fences off any previous sender. Its request may have reached
 // Telegram even when there was no opportunity to save the response.
@@ -87,8 +47,10 @@ type ReminderAttempt struct {
 	chatID int64
 }
 
+func (a *ReminderAttempt) Intent() ReminderIntent { return a.intent }
+
 func (a *ReminderAttempt) RequiresSendHours() bool {
-	return a.intent.Recurring != nil || a.intent.Weather != nil || (a.intent.Scheduled != nil && a.intent.Scheduled.WeatherFollowUp)
+	return a.intent.RequiresSendHours()
 }
 
 func (a *ReminderAttempt) MaintenanceKey() string {
@@ -101,7 +63,7 @@ func (a *ReminderAttempt) Key() string {
 	if a == nil {
 		return ""
 	}
-	return a.intent.key()
+	return a.intent.Key()
 }
 
 // PrepareReminder commits a retryable decision first. The second commit is
@@ -175,13 +137,13 @@ func (s *carCore) transitionReminderBatch(ctx context.Context, car domain.Car, n
 		var res sql.Result
 		if claim {
 			res, err = tx.ExecContext(ctx, `UPDATE reminder_outbox SET state='sending',updated_at=?
-			WHERE car_id=? AND dedup_key=? AND state='pending' AND attempt=?`, nowUnix, s.scope.CarID, i.key(), a.token)
+			WHERE car_id=? AND dedup_key=? AND state='pending' AND attempt=?`, nowUnix, s.scope.CarID, i.Key(), a.token)
 		} else {
 			// A domain row may explicitly rearm a previously acknowledged cycle.
 			res, err = tx.ExecContext(ctx, `INSERT INTO reminder_outbox(car_id,dedup_key,state,attempt,mileage_for,updated_at) VALUES (?,?,'pending',?,NULLIF(?,''),?)
 			ON CONFLICT(car_id,dedup_key) DO UPDATE SET state='pending',attempt=excluded.attempt,
 			mileage_for=excluded.mileage_for,updated_at=excluded.updated_at,telegram_message_id=NULL
-			WHERE reminder_outbox.state='pending' OR (reminder_outbox.state='sent' AND ?)`, s.scope.CarID, i.key(), a.token, i.MileageFor, nowUnix, i.Warranty != nil || i.Recurring != nil)
+			WHERE reminder_outbox.state='pending' OR (reminder_outbox.state='sent' AND ?)`, s.scope.CarID, i.Key(), a.token, i.MileageFor, nowUnix, i.Warranty != nil || i.Recurring != nil)
 		}
 		if err != nil {
 			return nil, err
@@ -269,7 +231,7 @@ func (s *carCore) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.Ca
 			return false, err
 		}
 		_, lead, due := domain.InsuranceReminderWindow(today, end)
-		return due && lead == i.InsuranceLead && domain.InsuranceReminderKey(p.ID, lead, end) == i.key(), nil
+		return due && lead == i.InsuranceLead && domain.InsuranceReminderKey(p.ID, lead, end) == i.Key(), nil
 	case i.Item != nil:
 		item := domain.EvaluateMaintenance(*i.Item, car.OdometerKm, today)
 		status := item.Status
@@ -324,7 +286,7 @@ func (s *ReminderRepo) FinishReminderBatch(ctx context.Context, attempts []*Remi
 		res, err := tx.ExecContext(ctx, `UPDATE reminder_outbox SET state=?,updated_at=?,telegram_message_id=NULLIF(?,0)
 			WHERE car_id=? AND dedup_key=? AND attempt=? AND state IN ('sending','uncertain')
 			AND EXISTS (SELECT 1 FROM cars c JOIN users u ON u.id=c.user_id
-			WHERE c.id=? AND c.user_id=? AND u.telegram_id=?)`, state, nowUnix, messageID, s.scope.CarID, i.key(), a.token, s.scope.CarID, s.scope.UserID, a.chatID)
+			WHERE c.id=? AND c.user_id=? AND u.telegram_id=?)`, state, nowUnix, messageID, s.scope.CarID, i.Key(), a.token, s.scope.CarID, s.scope.UserID, a.chatID)
 		if err != nil {
 			return err
 		}

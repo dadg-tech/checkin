@@ -87,8 +87,6 @@ func maintenanceDetails(item domain.MaintenanceItem, car domain.Car, today strin
 	return lines
 }
 
-const maxDigestItems = 5
-
 func maintenanceItemText(item domain.MaintenanceItem, car domain.Car, today, supply, mileageNote string) string {
 	icon := "🔔"
 	if isUrgentMaintenance(item) {

@@ -222,7 +222,7 @@ func resolveOutboxDomain(ctx context.Context, tx *sql.Tx, e OutboxEntry, d Outbo
 		if err != nil {
 			return err
 		}
-		if (ReminderIntent{Scheduled: &r}).key() != e.Key {
+		if (ReminderIntent{Scheduled: &r}).Key() != e.Key {
 			return errOutboxConflict
 		}
 		if delivered {
@@ -242,7 +242,7 @@ func resolveOutboxDomain(ctx context.Context, tx *sql.Tx, e OutboxEntry, d Outbo
 		if err != nil {
 			return err
 		}
-		if (ReminderIntent{Warranty: &w}).key() != e.Key {
+		if (ReminderIntent{Warranty: &w}).Key() != e.Key {
 			return errOutboxConflict
 		}
 		if delivered {
