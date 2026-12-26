@@ -3,7 +3,7 @@ x-role: &role
   image: ${CHECKIN_SPLIT_IMAGE:-checkin-split:local}
   pull_policy: never
   env_file:
-    - path: ../.env
+    - path: .env
       required: false
   environment:
     DATA_DIR: /state/garage

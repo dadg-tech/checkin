@@ -39,7 +39,7 @@ not be combined with this overlay.
 From the repository root, take a backup, then run:
 
 ```sh
-split() { docker compose -f deploy/docker-compose.yml -f deploy/compose.split.yaml "$@"; }
+split() { docker compose -f docker-compose.yml -f deploy/compose.split.yaml "$@"; }
 split build app
 split down
 split up -d --no-build
@@ -66,7 +66,7 @@ To roll back the process layout, run `split down` and restart the same image
 with the default `serve` command using the original volume:
 
 ```sh
-docker compose -f deploy/docker-compose.yml up -d --build
+docker compose -f docker-compose.yml up -d --build
 ```
 
 Use the same source revision for that rebuild. Review uncertain deliveries

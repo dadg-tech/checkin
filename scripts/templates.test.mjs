@@ -1,7 +1,9 @@
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -30,6 +32,30 @@ function config(name, missing = "") {
   assert.equal(result.status, 0, result.stderr);
   return JSON.parse(result.stdout);
 }
+
+test("upgrades reuse the original Compose project and data volumes", t => {
+  const parent = mkdtempSync(join(tmpdir(), "checkin-upgrade-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = join(parent, "garage-home");
+  mkdirSync(join(root, "deploy"), { recursive: true });
+  writeFileSync(join(root, ".env"), "CHECKIN_TEST_MARKER=from-root\n");
+  for (const file of ["docker-compose.yml", "deploy/compose.postgres.yaml", "deploy/compose.split.yaml"]) {
+    copyFileSync(new URL("../" + file, import.meta.url), join(root, file));
+  }
+  for (const overlay of ["postgres", "split"]) {
+    const result = spawnSync("docker", [
+      "compose", "-f", "docker-compose.yml", "-f", `deploy/compose.${overlay}.yaml`, "config", "--format", "json",
+    ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH, HOME: process.env.HOME, POSTGRES_PASSWORD: "fixture" } });
+    assert.equal(result.status, 0, result.stderr);
+    const { name, volumes, services } = JSON.parse(result.stdout);
+    assert.equal(name, "garage-home");
+    assert.equal(volumes.garage.name, "garage-home_garage");
+    if (overlay === "postgres") assert.equal(volumes.postgres_data.name, "garage-home_postgres_data");
+    for (const role of overlay === "split" ? ["app", "worker", "bot", "migrate"] : ["app"]) {
+      assert.equal(services[role].environment.CHECKIN_TEST_MARKER, "from-root");
+    }
+  }
+});
 
 for (const name of ["nas", "https"]) {
   test(`${name} template requires a personal key, a pinned version and deployment settings`, () => {
