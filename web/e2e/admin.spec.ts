@@ -521,6 +521,45 @@ test("участнику клуба недоступны кнопка профи
   expect((await denied.json()).error.code).toBe("admin_required");
 });
 
+test("an unattended admin page locks on the server deadline without a new request", async ({ page }) => {
+  await page.route("**/api/v1/admin/**", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "x-checkin-admin-seconds": "2" } });
+  });
+  const panel = await openAdmin(page);
+  await expect(panel.getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Подтвердите вход в раздел управления" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "В гараж" }).click();
+  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeVisible();
+});
+
+test("admin expiry hides private data and keeps the garage open", async ({ page }) => {
+  await page.route("**/api/v1/auth/session", async (route) => {
+    const response = await route.fetch();
+    const session: SessionResponse = await response.json();
+    await route.fulfill({ response, json: {
+      ...session, dadgLinked: true, authModes: { ...session.authModes, dadgId: true },
+    } });
+  });
+  const panel = await openAdmin(page);
+  await expect(panel.getByRole("listitem").first()).toBeVisible();
+  await page.route("**/api/v1/admin/**", (route) => route.fulfill({
+    status: 403, json: { error: { code: "reauth_required", message: "Sign in again" } },
+  }));
+  await panel.getByRole("button", { name: "Обновить" }).click();
+  const signIn = page.getByRole("link", { name: /DADG ID/ });
+  await expect(signIn).toBeVisible();
+  const url = new URL(await signIn.getAttribute("href") ?? "", page.url());
+  expect(url.pathname).toBe("/api/v1/auth/dadg/login");
+  expect(url.searchParams.get("reauth")).toBe("1");
+  expect(url.searchParams.get("return_to")).toBe("/admin");
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "В гараж" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeVisible();
+});
+
 test("после смены аккаунта ответ 403 закрывает админку и убирает данные из профиля", async ({ page }) => {
   const panel = await openAdmin(page);
   await expect(panel.getByRole("listitem").first()).toBeVisible();
