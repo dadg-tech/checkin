@@ -297,11 +297,7 @@ export function StudioCar({ onOpen, label, custom, lights, driveProgress, hotspo
             cancelStageTap();
             setLit(value => !value);
           }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 5c-1.6 1-1.6 13 0 14 5.3.2 9.5-2.6 9.5-7S17.3 4.8 12 5Z" />
-            <path d="m7.5 6-5 2m4.7 2-5 2m5.3 2-5 2m5.5 2-5 2" />
-          </svg>
+          <Icon name="headlight" size={22} />
         </button>
       )}
     </div>

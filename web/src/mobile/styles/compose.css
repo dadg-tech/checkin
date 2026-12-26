@@ -68,7 +68,7 @@
 [data-platform] .compose-text::placeholder { color: var(--ink-3); }
 [data-platform] .compose-tools { flex: none; border-top: 1px solid var(--line); padding-top: 6px; margin: 12px -4px 0; color: var(--ink-2); gap: 4px; }
 [data-platform] .compose-tools :is(button, label), [data-platform] .compose-file button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
-[data-platform] .compose-tools .ic { width: 25px; height: 25px; stroke-width: 1.65; }
+[data-platform] .compose-tools .ic { width: 24px; height: 24px; }
 [data-platform] .compose-tools label { position: relative; font-size: var(--fs-15); font-weight: var(--weight-medium); padding-inline: 6px; }
 [data-platform] .compose-tools label:focus-within { outline: 2px solid var(--accent); border-radius: var(--radius-sm); }
 [data-platform] .compose-tools select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }

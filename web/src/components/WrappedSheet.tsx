@@ -4,7 +4,7 @@ import { DURATION, drawFrame, drawScene, preparePoster, reveal, type Poster, typ
 import type { WrappedCard } from "../lib/wrapped.ts";
 import { recordWrapped, videoFormat } from "../lib/wrapped-video.ts";
 import { DraggableSheet } from "./DraggableSheet.tsx";
-import { DownloadIcon, TelegramIcon, UploadIcon } from "./Icons.tsx";
+import { DownloadIcon, Icon, TelegramIcon, UploadIcon } from "./Icons.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 import "./WrappedSheet.css";
 
@@ -143,9 +143,7 @@ function ReadyPreview({ preview, text, card, photo }: {
       <div className="wrapped-actions">
         <button type="button" className="wrapped-link wrapped-play" onClick={() => setPlaying(!playing)}
           aria-label={playing ? t("WrappedSheet.stopAnimation") : t("WrappedSheet.playAnimation")}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path d={playing ? "M5 5h10v10H5z" : "M6 3l11 7-11 7z"} />
-          </svg>
+          <Icon name={playing ? "stop" : "play"} />
         </button>
         {canShare && (
           <button className="sheet-primary-btn" type="button" onClick={share} disabled={video === "recording"}>

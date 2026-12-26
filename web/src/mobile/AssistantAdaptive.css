@@ -112,8 +112,6 @@
   margin: auto;
   width: min(96px, 75%);
   height: min(96px, 75%);
-  color: var(--ink-1);
-  opacity: .12;
   stroke-width: 1.6;
   pointer-events: none;
 }
@@ -189,8 +187,8 @@
   gap: 8px;
   min-height: 48px;
   padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
+  border-radius: var(--r-card);
+  background: var(--surface-2);
   font-size: var(--fs-13);
   font-weight: var(--weight-medium);
 }
@@ -199,7 +197,6 @@
   flex: none;
   width: 20px;
   height: 20px;
-  color: var(--ink-2);
 }
 
 [data-layout="wide"] :is(.ask-head, .ask-ideas, .ask-conversation) :is(button:not(:disabled), a):hover {
@@ -246,10 +243,6 @@
   padding: 0 3px 0 16px;
 }
 
-[data-layout="wide"] .ask-field:focus-within {
-  border-color: var(--ink-1);
-}
-
 [data-layout="wide"] .ask-field input {
   flex: 1;
   width: 0;
@@ -268,17 +261,16 @@
   color: var(--ink-2);
 }
 
-[data-layout="wide"] .ask-form :is([data-chat-add], [data-chat-voice]):hover:not(:disabled) {
+[data-layout="wide"] .ask-form [data-chat-add]:hover:not(:disabled) {
   background: var(--surface-3);
 }
 
 [data-layout="wide"] .ask-form .send-btn {
-  width: 40px;
-  height: 40px;
-  margin-inline-end: 2px;
+  width: var(--tap-size);
+  height: var(--tap-size);
   min-height: 0;
-  background: var(--ink-1);
-  color: var(--surface-1);
+  background: var(--brand);
+  color: var(--on-accent);
 }
 
 [data-layout="wide"] .ask-form .send-btn:disabled {

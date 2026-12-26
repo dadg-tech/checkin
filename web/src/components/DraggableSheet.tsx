@@ -175,6 +175,7 @@ export function DraggableSheet({
   const drag = useRef<{
     pointerId: number;
     start: number;
+    startX: number;
     offset: number;
     distance: number;
     previousY: number;
@@ -256,7 +257,7 @@ export function DraggableSheet({
     animation.current = null;
     if (offset) el.style.transform = `translateY(${offset}px)`;
     drag.current = {
-      pointerId: event.pointerId, start: event.clientY, offset, distance: 0,
+      pointerId: event.pointerId, start: event.clientY, startX: event.clientX, offset, distance: 0,
       previousY: event.clientY, time: event.timeStamp, velocity: 0,
     };
   }
@@ -264,6 +265,12 @@ export function DraggableSheet({
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
     const gesture = drag.current;
     if (!gesture || gesture.pointerId !== event.pointerId || !swipe) return;
+    if (event.currentTarget.classList.contains("panel-body") &&
+        Math.abs(event.clientX - gesture.startX) > Math.max(8, Math.abs(event.clientY - gesture.start))) {
+      drag.current = null;
+      if (sheetRef.current) returnToRest(sheetRef.current, 0);
+      return;
+    }
     const elapsed = event.timeStamp - gesture.time;
     if (elapsed > 0) {
       gesture.velocity = (event.clientY - gesture.previousY) / elapsed;
@@ -286,6 +293,10 @@ export function DraggableSheet({
     const el = sheetRef.current;
     if (!gesture || !el || gesture.pointerId !== event.pointerId) return;
     drag.current = null;
+    if (event.type === "pointerup" && event.currentTarget.classList.contains("panel-body")) {
+      gesture.distance = event.clientY - gesture.start;
+      if (gesture.distance < Math.abs(event.clientX - gesture.startX) * 1.25) gesture.distance = 0;
+    }
     const velocity = event.timeStamp - gesture.time < 80 ? gesture.velocity : 0;
     const flick = gesture.distance > 48 && velocity > 0.65;
     const crossed = gesture.distance >= Math.min(96, el.offsetHeight * 0.3) && velocity > -0.5;
@@ -389,7 +400,18 @@ export function DraggableSheet({
           {rightAction}
         </div>
         {notice && open && <div className="sheet-notice" role="status">{notice}</div>}
-        <div className="panel-body">{children}</div>
+        <div className="panel-body" onPointerDown={event => {
+          if (!event.isPrimary && drag.current) {
+            drag.current = null;
+            if (sheetRef.current) returnToRest(sheetRef.current, 0);
+            return;
+          }
+          if (!(event.target as Element).closest("[data-sheet-drag]") || event.currentTarget.scrollTop > 0 ||
+              event.clientX < 24 || event.clientX > window.innerWidth - 24 || (window.visualViewport?.scale ?? 1) > 1) return;
+          startDrag(event);
+        }} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}>
+          {children}
+        </div>
         {bottomAction && <div className={"panel-foot " + mobilePanel.footerClassName}>{bottomAction}</div>}
       </div>
     </div>

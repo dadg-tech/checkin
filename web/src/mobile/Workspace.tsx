@@ -59,21 +59,23 @@ function Pencil({ disabled }: { disabled: boolean }) {
 }
 
 // Keep unrelated garage updates out of Motion's layout measurements.
-const RailTabFace = memo(function RailTabFace({ icon, selected }: {
-  icon: typeof tabs[number]["icon"]; selected: boolean;
+const TabFace = memo(function TabFace({ icon, selected, dockPill }: {
+  icon: typeof tabs[number]["icon"];
+  selected: boolean;
+  dockPill?: RefObject<HTMLSpanElement | null>;
 }) {
   const m = useMotion();
-  return m ? <m.Layer>
-    {selected && <m.span className="tab-pill" aria-hidden="true"
+  const glyph = <Glyph name={icon} />;
+  const indicator = selected && <span ref={dockPill} className="tab-pill" aria-hidden="true" />;
+  if (!m) return <>{indicator}<span className="tab-glyph">{glyph}</span></>;
+  return <m.Layer>
+    {dockPill ? indicator : selected && <m.span className="tab-pill" aria-hidden="true"
       layoutId="rail-pill" transition={spring.snappy} />}
-    <m.span className="tab-glyph" initial={false}
-      animate={selected ? { scale: [.86, 1] } : { scale: 1 }} transition={spring.bouncy}>
-      <Glyph name={icon} />
+    <m.span className="tab-glyph" initial={false} transition={spring.bouncy}
+      whileHover={{ y: -1 }} whileTap={{ scale: .9 }}>
+      {glyph}
     </m.span>
-  </m.Layer> : <>
-    {selected && <span className="tab-pill" aria-hidden="true" />}
-    <span className="tab-glyph"><Glyph name={icon} /></span>
-  </>;
+  </m.Layer>;
 });
 
 function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
@@ -92,7 +94,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
     // Compact tabs use the panel animation below. Capturing the scroll surface
     // for a View Transition stalls the dock for several frames on mobile.
     if (!wide || tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
-        root.hasAttribute("data-garage-vt") || root.hasAttribute("data-theme-vt") || root.hasAttribute("data-page-vt")) {
+        root.hasAttribute("data-garage-vt") || root.hasAttribute("data-page-vt")) {
       navigate(tab.page);
       return;
     }
@@ -129,10 +131,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
           aria-describedby={id === "maintenance" && maintenance.maintenanceUrgency ? "tab-maintenance-urgency" : undefined}
           data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
           onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
-          {wide ? <RailTabFace icon={icon} selected={selected} /> : <>
-            {selected && <span ref={pill} className="tab-pill" aria-hidden="true" />}
-            <span className="tab-glyph"><Glyph name={icon} /></span>
-          </>}
+          <TabFace icon={icon} selected={selected} dockPill={wide ? undefined : pill} />
           {wide && <span>{name}</span>}
         </button>;
       })}
@@ -159,10 +158,10 @@ interface WorkspaceProps {
   showHistory: boolean;
 }
 
-function Page({ renderProfile, botUsername, canInvite, onImportCsv }: WorkspaceProps) {
+function Page({ renderProfile, botUsername, canInvite, onImportCsv, cars, onSelectCar }: WorkspaceProps) {
   const { page } = useMobile();
   switch (page) {
-    case "garage": return <Home />;
+    case "garage": return <Home cars={cars} onSelectCar={onSelectCar} />;
     case "service": return <Service />;
     case "assistant": return <Assistant />;
     case "expenses": return <Expenses />;

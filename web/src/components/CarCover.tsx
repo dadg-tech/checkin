@@ -1,3 +1,4 @@
+import { CarIcon } from "./Icons.tsx";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { useEffect, useState, type ReactNode } from "react";
 import type { CarResponse } from "@shared/types";
@@ -91,17 +92,5 @@ export function CarCover({ src, alt, photo, eager = false, label, onOpen, chip, 
 }
 
 function CarGlyph() {
-  return (
-    <svg viewBox="0 0 64 32" width="64" height="32">
-      <path
-        d="M8 22h4l3-6h22l4 4h9a4 4 0 0 1 4 4v2H8v-4z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <circle cx="18" cy="24" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
-      <circle cx="46" cy="24" r="3" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
+  return <CarIcon size={32} />;
 }

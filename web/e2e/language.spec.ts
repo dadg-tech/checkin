@@ -4,10 +4,13 @@ test("language persists through login, expense entry and switching back from pro
   await page.route("https://telegram.org/**", route => route.abort());
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Личный гараж" })).toBeVisible();
-  await page.getByRole("button", { name: "English (beta)" }).click();
+  const languageButton = page.getByRole("button", { name: "English (beta)" });
+  await expect(languageButton).toHaveText("EN");
+  await languageButton.click();
   await expect(page.getByRole("heading", { name: "My garage" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Local sign-in (dev)" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("button", { name: "Русский" })).toHaveText("RU");
   await expect(page).toHaveTitle("Check-in — My garage");
 
   await expect(await page.request.post("/api/v1/auth/dev-login", {

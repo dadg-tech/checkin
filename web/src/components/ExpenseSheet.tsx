@@ -88,13 +88,11 @@ import {
 import { ExpenseTemplatePanel } from "../features/expenses/sheet/ExpenseTemplatePanel.tsx";
 import { ExpenseAnomalyGuard, ExpenseDeleteConfirmation } from "../features/expenses/sheet/ExpenseAnomalyGuard.tsx";
 
-import { ExpenseNumberPad, numberPadEdit } from "../features/expenses/sheet/ExpenseNumberPad.tsx";
 import { MobileExpenseTemplates, type ExpenseTemplateValues } from "../features/expenses/sheet/MobileExpenseTemplates.tsx";
 import "../features/expenses/sheet/ExpenseMobileEntry.css";
 
 export type { ExpensePreset, ExpenseSheetState, PausedExpense };
 
-type PadField = "amount" | "liters" | "fuelPrice";
 const fuelReadingFormat = readingFormat(locale);
 const mobileFieldIds = { ...fieldIds, amount: "rec-amount", liters: "rec-liters", fuelPrice: "rec-price", date: "rec-day", comment: "rec-note" };
 const recordCategories = [
@@ -223,8 +221,6 @@ export function ExpenseSheet({
 
   const amountInputRef = useRef<HTMLInputElement | null>(null);
   const discardDialog = useRef<HTMLDialogElement>(null);
-  const [padField, setPadField] = useState<PadField>("amount");
-  const [nativeKeyboard, setNativeKeyboard] = useState(false);
   const [litersEdit, setLitersEdit] = useState<{ raw: string; metric: string; unit: typeof regional.volume }>();
   const submitting = useRef(false);
 
@@ -324,8 +320,6 @@ export function ExpenseSheet({
     setDictating(false);
     setVoiceError("");
     templateNote.current = sheetState?.mode === "add" ? sheetState.template?.comment : undefined;
-    setPadField("amount");
-    setNativeKeyboard(false);
     setLitersEdit(undefined);
     if (!sheetState) {
       // An old alert must not take focus when the next expense opens.
@@ -438,8 +432,6 @@ export function ExpenseSheet({
   }, [amountInput, mobileEntry, motion]);
   const categoryPill = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, 3, 2);
   const mobileFuel = mobileEntry && draft.category === "fuel";
-  const targetField = !mobileFuel ? "amount" : draft.exchange ? "liters" : padField;
-  const inputMode = mobileEntry && !nativeKeyboard ? "none" : "decimal";
   const inferredPrice = draft.category === "fuel" && (showDetails || mobileFuel) && draft.fuelPriceInput === null && parsedAmount !== null
     ? computePricePerLiterKopecks(parsedAmount, draft.litersInput, gallons)
     : null;
@@ -829,7 +821,6 @@ export function ExpenseSheet({
       }));
     }
     if (mobileEntry) {
-      setPadField("amount");
       amountInputRef.current?.focus({ preventScroll: true });
     }
     setErrorText(null);
@@ -842,7 +833,6 @@ export function ExpenseSheet({
     local.session.current?.setTemplateId(template?.id ?? null);
     flushSync(() => {
       setLitersEdit(undefined);
-      setPadField("amount");
       setRecordPanel(null);
       setDraft((prev) => ({
         ...prev, category: next.category, amountInput: next.amountInput, litersInput: next.litersInput,
@@ -862,34 +852,6 @@ export function ExpenseSheet({
     if (validation.ok) return true;
     revealValidationError(validation.field);
     return false;
-  }
-
-  function padTarget() {
-    const target = document.getElementById(entryFieldId(targetField));
-    return target instanceof HTMLInputElement ? target : null;
-  }
-
-  function enterPadKey(key: string) {
-    const input = padTarget();
-    if (!input || input.readOnly || input.disabled) return;
-    const precision = targetField === "liters" ? volume === "l" ? 3 : 4 : 2;
-    input.focus({ preventScroll: true });
-    const edit = numberPadEdit(input.value, input.selectionStart ?? input.value.length,
-      input.selectionEnd ?? input.value.length, key, precision);
-    if (!edit) return;
-    flushSync(() => {
-      if (targetField === "amount") changeAmount(edit.value);
-      else if (targetField === "liters") changeMobileLiters(edit.value);
-      else changePrice(edit.value);
-    });
-    input.setSelectionRange(edit.caret, edit.caret);
-  }
-
-  function toggleKeyboard() {
-    const input = padTarget();
-    if (!nativeKeyboard && input === document.activeElement) input?.blur();
-    flushSync(() => setNativeKeyboard((native) => !native));
-    if (!nativeKeyboard) input?.focus();
   }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
@@ -962,7 +924,6 @@ export function ExpenseSheet({
 
   const morePanelId = `${formId}-more`;
   const odometerNext = compact ? (showDetails ? "comment" : undefined) : "comment";
-  const keypadVisible = mobileEntry && (!draft.exchange || mobileFuel);
   const odometerField = (
     <ExpenseOdometerField
       fieldProps={fieldProps}
@@ -1190,10 +1151,10 @@ export function ExpenseSheet({
             </div>
             <div className="amount-input">
               <input ref={amountInputRef} {...fieldProps("amount")} name="amount"
-                className={`input${!nativeKeyboard && targetField === "amount" ? " record-current" : ""}`}
-                value={amountInput} data-long={amountInput.length > 10 || undefined} type="text" inputMode={inputMode} placeholder="0" required
+                className="input"
+                value={amountInput} data-long={amountInput.length > 10 || undefined} type="text" inputMode="decimal" enterKeyHint="done" placeholder="0" required
                 readOnly={!!draft.exchange} onChange={(e) => changeAmount(e.target.value)}
-                onFocus={(e) => { setPadField("amount"); if (priceDriven) e.currentTarget.select(); }} />
+                onFocus={(e) => { if (priceDriven) e.currentTarget.select(); }} />
               <span aria-hidden="true">{symbol}</span>
             </div>
             {amountRecognized && <span className="record-template-feedback" role="status">{t("ExpenseSheet.receiptTotal")}</span>}
@@ -1273,9 +1234,6 @@ export function ExpenseSheet({
                   onClick={() => { changeCategory("tires"); setRecordPanel(null); }}>{getCategoryMeta("tires").label}</button>}
                 {mobileFuel && <>{fullTankToggle}{missedPreviousToggle}</>}
                 {exchangeField}
-                {keypadVisible && <button type="button" className="record-template-link" onClick={toggleKeyboard}>
-                  {t(nativeKeyboard ? "ExpenseSheet.showNumberPad" : "ExpenseSheet.deviceKeyboard")}
-                </button>}
                 {editingExpense && detailsOpen && <Warranties key={editingExpense.id} source={{
                   target: { expenseId: editingExpense.id }, title: draft.comment, date: draft.date, km: parsedDraftOdometer,
                 }} onNotify={onNotify} />}
@@ -1297,15 +1255,15 @@ export function ExpenseSheet({
               <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
                 <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder="0"
                   aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                  className={`input${!nativeKeyboard && targetField === "liters" ? " record-current" : ""}`}
-                  inputMode={inputMode} onFocus={() => setPadField("liters")} onChange={(e) => changeMobileLiters(e.target.value)} />
+                  className="input"
+                  inputMode="decimal" enterKeyHint="next" onChange={(e) => changeMobileLiters(e.target.value)} />
               </div>
               <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
                 <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder="0"
                   aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                  className={`input${!nativeKeyboard && targetField === "fuelPrice" ? " record-current" : ""}`}
-                  readOnly={!!draft.exchange} inputMode={inputMode} onChange={(e) => changePrice(e.target.value)}
-                  onFocus={(e) => { setPadField("fuelPrice"); if (!priceDriven) e.currentTarget.select(); }} />
+                  className="input"
+                  readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => changePrice(e.target.value)}
+                  onFocus={(e) => { if (!priceDriven) e.currentTarget.select(); }} />
               </div>
             </div>
             <p id="rec-fuel-hint">{priceDriven
@@ -1314,7 +1272,6 @@ export function ExpenseSheet({
               : priceInput ? t("ExpenseSheet.priceCalculatedFromTotalAndVolume")
                 : t("ExpenseSheet.youCanEnterJustTheTotal")}</p>
           </div>}
-          {keypadVisible && !nativeKeyboard && <ExpenseNumberPad onKey={enterPadKey} />}
           {showFuelInsight && fuelInsight && <ExpenseFuelInsight insight={fuelInsight} parsedDraftLiters={parsedDraftLiters} />}
           {fresh && local.offers.length > 0 && <ExpenseDraftOffer key={sheetState.idempotencyKey} offers={local.offers}
             cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={resumeStored} onDelete={(entry) => {
@@ -1461,7 +1418,7 @@ export function ExpenseSheet({
                     className="amount-hero-input"
                     data-size={amountInput.length >= 10 ? "long" : amountInput.length >= 8 ? "medium" : undefined}
                     type="text"
-                    inputMode={inputMode}
+                    inputMode="decimal"
                     enterKeyHint="done"
                     autoComplete="off"
                     placeholder="0"

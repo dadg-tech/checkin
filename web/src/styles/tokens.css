@@ -22,6 +22,7 @@
   --page-gutter: var(--space-4);
   --content-max: 1180px;
 
+  --font: Manrope, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
   --text-caption: .75rem;
   --text-meta: .8125rem;
   --text-label: .875rem;
@@ -35,8 +36,8 @@
   --weight-bold: 700;
   --leading-tight: 1.16;
   --leading-body: 1.4;
-  --tracking-title: -.032em;
-  --icon-stroke: 1.75;
+  --tracking-title: -.024em;
+  --icon-stroke: 2;
 
   --radius-small: 12px;
   --control-radius: 16px;
@@ -113,20 +114,32 @@
   --stage-shadow: rgba(0, 0, 0, .65);
   --stage-shadow-mid: rgba(0, 0, 0, .44);
   --bg: var(--n-0);
-  --surface-1: var(--n-0);
-  --surface-2: var(--n-100);
-  --surface-3: var(--n-150);
+  --surface-1: #fafbfd;
+  --surface-2: #eff3f7;
+  --surface-3: #e5ebf2;
   --surface-sheet: var(--n-0);
   --ink-1: var(--n-950);
-  --ink-2: var(--n-600);
-  --ink-3: var(--n-500);
-  --line: rgb(0 0 0 / .08);
-  --line-strong: rgb(0 0 0 / .14);
+  --ink-2: #49596a;
+  --ink-3: #5b6773;
+  --line: rgb(38 59 82 / .12);
+  --line-strong: rgb(38 59 82 / .21);
   --accent: var(--n-950);
   --on-accent: var(--n-0);
-  --accent-soft: var(--n-100);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink-1);
-  --brand: #ff5a1a;
+  --accent-soft: var(--surface-2);
+  --brand: #225783;
+  --brand-hover: #163d60;
+  --brand-soft: #e0efff;
+  --panel-soft: #edf4fb;
+  --panel-ink: #172333;
+  --sky: #a2d4ff;
+  --graphite: #111b29;
+  --primary-action: var(--graphite);
+  --porcelain: #f4f8fd;
+  --showroom-label: #bfd0e1;
+  --showroom-light: rgb(134 193 255 / .22);
+  --showroom-line: rgb(195 221 253 / .19);
+  --showroom-alert: #ffc783;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand);
   --danger: #c8231b;
   --danger-soft: #fdecea;
   --success: #14783a;
@@ -142,6 +155,7 @@
   --elev-1: 0 1px 2px rgb(0 0 0 / .04), 0 4px 16px -8px rgb(0 0 0 / .08);
   --elev-2: 0 2px 6px rgb(0 0 0 / .05), 0 12px 32px -12px rgb(0 0 0 / .14);
   --elev-3: 0 -8px 40px -8px rgb(0 0 0 / .18);
+  --elev-cover: 0 20px 58px -24px rgb(26 48 76 / .31), 0 2px 5px rgb(26 48 76 / .05);
 
   --backdrop: rgb(0 0 0 / .4);
   --glass-hi: rgb(255 255 255 / .9);
@@ -150,9 +164,10 @@
   --action-hover: var(--n-800);
   --money-ink-2: var(--n-300);
   --money-ink-3: var(--n-400);
-  --cat-insurance: var(--n-800);
-  --cat-wash: var(--n-700);
-  --cat-parking: #606060;
+  --cat-insurance: #595f36;
+  --cat-wash: #266a61;
+  --cat-parking: #965023;
+  --cat-tires: #923b55;
 
   --glass-bg: linear-gradient(var(--glass-fill), var(--glass-fill));
   --glass-ring: 0 0 0 1px var(--line);
@@ -162,9 +177,9 @@
 
   /* Domain aliases retained for charts, category swatches and inverted totals.
      Use surface, ink and accent tokens directly for other UI. */
-  --cat-service: var(--ink-2);
+  --cat-service: #69558f;
   --cat-other: var(--ink-3);
-  --cat-fuel: var(--accent);
+  --cat-fuel: var(--brand);
   --money-bg: var(--accent);
   --money-ink: var(--on-accent);
   --chart-grid: var(--line);
@@ -173,18 +188,23 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: var(--n-1000);
-  --surface-1: var(--n-950);
-  --surface-2: var(--n-850);
-  --surface-3: var(--n-800);
-  --surface-sheet: var(--n-900);
+  --surface-1: #13171d;
+  --surface-2: #1c222a;
+  --surface-3: #282f38;
+  --surface-sheet: #161b21;
   --ink-1: var(--n-50);
-  --ink-2: var(--n-400);
-  --ink-3: #8a8a8a;
-  --line: rgb(255 255 255 / .08);
-  --line-strong: rgb(255 255 255 / .14);
+  --ink-2: #b6bfcb;
+  --ink-3: #98a4b4;
+  --line: rgb(200 222 255 / .115);
+  --line-strong: rgb(200 222 255 / .22);
   --accent: var(--n-50);
   --on-accent: var(--n-950);
-  --accent-soft: var(--n-850);
+  --brand: var(--sky);
+  --primary-action: var(--brand);
+  --brand-hover: #c3e5ff;
+  --brand-soft: #1b334b;
+  --panel-soft: #172432;
+  --panel-ink: #edf4fa;
   --danger: #ff6b63;
   --success: #4ade80;
   --warning: var(--warning-on-dark);
@@ -194,6 +214,7 @@
   --elev-1: 0 0 0 1px var(--line);
   --elev-2: 0 0 0 1px var(--line), 0 16px 40px -12px rgb(0 0 0 / .8);
   --elev-3: 0 0 0 1px var(--line);
+  --elev-cover: 0 0 0 1px var(--line);
   --danger-soft: #381816;
   --success-soft: #10321d;
   --warning-soft: #35260d;
@@ -205,9 +226,11 @@
   --action-hover: var(--n-200);
   --money-ink-2: var(--n-600);
   --money-ink-3: var(--n-500);
-  --cat-insurance: var(--n-200);
-  --cat-wash: var(--n-300);
-  --cat-parking: #969696;
+  --cat-insurance: #c1c48d;
+  --cat-wash: #87c8bd;
+  --cat-parking: #e8b287;
+  --cat-tires: #e599ac;
+  --cat-service: #c1b2e9;
 }
 
 :root[data-keyboard-open="true"] {
@@ -237,6 +260,11 @@
 [data-category="insurance"] {
   --cat-color: var(--cat-insurance);
   --cat-soft: color-mix(in srgb, var(--cat-insurance) 14%, transparent);
+}
+
+[data-category="tires"] {
+  --cat-color: var(--cat-tires);
+  --cat-soft: color-mix(in srgb, var(--cat-tires) 14%, transparent);
 }
 
 [data-category="other"] {

@@ -55,10 +55,7 @@ export function ProfileAvatar({ user }: { user: User }) {
   return (
     <span className="profile-avatar" aria-hidden="true">
       {initials || (
-        <svg width="60%" height="60%" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none">
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21a8 7 0 0 1 16 0" strokeLinecap="round" />
-        </svg>
+        <Icon name="person" size="60%" />
       )}
       {user.avatarUrl && (
         <img

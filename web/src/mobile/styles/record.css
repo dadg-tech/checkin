@@ -1,5 +1,5 @@
 .app-viewport[data-platform] .mobile-record-sheet {
-  --record-inset: 18px;
+  --record-inset: var(--space-4);
   max-height: calc(var(--app-height, 100dvh) - 48px);
 }
 [data-platform] .mobile-record-sheet .panel-head {
@@ -22,7 +22,7 @@
 [data-platform] .mobile-record-sheet .record-mic:active { background: var(--surface-2); }
 .app-viewport[data-platform] .mobile-record-sheet .panel-close { width: 44px; height: 44px; }
 .app-viewport[data-platform] .mobile-record-sheet .panel-body {
-  padding: 4px var(--record-inset) 6px;
+  padding: var(--space-1) var(--record-inset) var(--space-2);
   scroll-padding-block: 8px;
   overscroll-behavior-y: contain;
 }
@@ -46,10 +46,9 @@
   text-transform: none;
   color: var(--ink-2);
 }
-[data-platform] .mobile-record-sheet .input { min-width: 0; min-height: 44px; font-size: var(--fs-15); }
+[data-platform] .mobile-record-sheet .input { min-width: 0; min-height: 44px; font-size: max(16px, var(--text-body)); }
 [data-platform] .mobile-record-sheet .input:is(.invalid, [aria-invalid="true"]) { border-color: var(--danger); }
 [data-platform] .mobile-record-sheet #rec-error { font-size: var(--fs-13); color: var(--ink-1); margin-bottom: 8px; }
-[data-platform] .mobile-record-sheet .input.record-current:not(:focus, .invalid, [aria-invalid="true"]) { border-color: var(--line-strong); }
 [data-platform] .mobile-record-sheet .record-amount-head {
   display: flex;
   justify-content: space-between;
@@ -72,11 +71,11 @@
 [data-platform] .mobile-record-sheet .record-amount-head .chat-context b { overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
 [data-platform] .mobile-record-sheet .record-amount-head .chat-context .ci { flex: none; background: none; color: var(--ink-2); }
 .app-viewport[data-platform] .mobile-record-sheet #rec-amount {
-  height: 64px;
+  height: 56px;
   background: var(--surface-2);
   caret-color: var(--ink-1);
   padding-inline: 14px 46px;
-  border-radius: var(--radius-md);
+  border-radius: var(--r-control);
   font-size: var(--fs-32);
   font-weight: var(--weight-bold);
 }
@@ -87,8 +86,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   background: var(--surface-2);
-  padding: 3px;
-  border-radius: var(--radius-md);
+  padding: var(--space-1);
+  border-radius: var(--r-card);
 }
 [data-platform] .mobile-record-sheet .cat-pick {
   justify-content: center;
@@ -149,20 +148,6 @@
 [data-platform] .mobile-record-sheet .record-fuel-fields .input { font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-record-sheet #rec-fuel-hint { color: var(--ink-2); font-size: var(--fs-11); line-height: 1.35; }
 
-[data-platform] .mobile-record-sheet .record-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-[data-platform] .mobile-record-sheet .record-pad button {
-  min-height: 44px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-20);
-  font-weight: var(--weight-medium);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  touch-action: manipulation;
-}
-[data-platform] .mobile-record-sheet .record-pad button:last-child { font-size: var(--fs-20); }
-[data-platform] .mobile-record-sheet .record-pad button:active { background: var(--surface-3); }
 [data-platform] .mobile-record-sheet .record-template-use:active { background: var(--accent-soft); }
 
 [data-platform] .mobile-record-sheet :is(.record-presets, .record-details) {
@@ -262,7 +247,6 @@
 }
 @media (max-height: 665px) {
   [data-platform] .mobile-record-sheet #record-form { gap: 5px; }
-  [data-platform] .mobile-record-sheet .record-pad { gap: 4px; }
   [data-platform] .mobile-record-sheet .panel-head { padding-block: 0; }
   .app-viewport[data-platform] .mobile-record-sheet #rec-amount { height: 48px; }
   .app-viewport[data-platform] .mobile-record-sheet .panel-foot.stack { padding-block: 5px max(8px, var(--safe-bottom)); }
@@ -301,7 +285,9 @@
 .app-viewport[data-platform] .operation-receipt img { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); }
 
 [data-platform] .mobile-record-sheet .cat-pick .selection-pill,
-[data-platform] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)),
-[data-platform] .mobile-record-sheet #rec-submit { background: var(--accent); color: var(--on-accent); }
+[data-platform] .mobile-record-sheet .cat-pick.on:not(:has(.selection-pill)) { background: var(--brand); color: var(--on-accent); }
 [data-platform] .mobile-record-sheet #rec-submit { gap: var(--space-1); }
-.app-viewport[data-platform] .mobile-record-sheet #rec-amount:focus { border-color: var(--ink-1); box-shadow: var(--focus-ring); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .mobile-record-sheet .cat-pick.on .ic { animation: category-select .28s var(--ease-spring); }
+  @keyframes category-select { from { opacity: .4; transform: scale(.7) rotate(-12deg); } }
+}

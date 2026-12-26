@@ -53,7 +53,7 @@
 :where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation)) :is(input, textarea, select) { font: inherit; color: inherit; }
 :where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation)) :is(img,svg) { display: block; }
 :where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay)) a { text-decoration: none; color: inherit; }
-[data-platform] ::selection { background: var(--accent-soft); }
+[data-platform] ::selection { background: var(--brand-soft); }
 [data-platform] .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 [data-platform] .avatar { overflow: hidden; }
 [data-platform] .m-view:focus-visible, [data-platform] .mobile-scroll:focus-visible { outline: none; }
@@ -147,7 +147,7 @@
   width: 100%;
   bottom: 0;
   max-height: calc(100% - max(12px, var(--safe-top)));
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
   box-shadow: var(--elev-3);
 }
 [data-platform] .panel-sheet.panel-phone-full { inset: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; }

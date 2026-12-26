@@ -244,10 +244,7 @@ export default function CarHistory({ car, carName, onBack, onAddExpense, ...acti
                 {Object.entries(historyKinds).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
               <button type="button" className="section-action" onClick={() => update({ oldestFirst: !filter.oldestFirst })}>
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
-                  strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4.5 2v12l-3-3m3 3 3-3M11.5 14V2l-3 3m3-3 3 3" />
-                </svg>
+                <Icon name="sort" size={16} />
                 {filter.oldestFirst ? t("CarHistory.oldestFirst") : t("CarHistory.newestFirst")}
               </button>
             </div>

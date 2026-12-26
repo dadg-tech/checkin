@@ -1,5 +1,3 @@
-import { flushSync } from "react-dom";
-import { prefersReducedMotion } from "./motion.ts";
 import {
   getTelegramWebApp,
   isTelegramMiniApp,
@@ -85,23 +83,4 @@ export function applyThemePreference(pref: ThemePreference): void {
   }
 
   syncTelegramChromeColors(color);
-}
-
-export function switchThemeAnimated(button: HTMLElement, change: () => void) {
-  const root = document.documentElement;
-  if (!document.startViewTransition || prefersReducedMotion() || root.hasAttribute("data-garage-vt")) {
-    change();
-    return;
-  }
-  const rect = button.getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  root.dataset.themeVt = "";
-  const transition = document.startViewTransition(() => flushSync(change));
-  void transition.ready.then(() => {
-    root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-      { duration: 520, easing: "cubic-bezier(.22,1,.36,1)", pseudoElement: "::view-transition-new(root)" });
-  }).catch(() => transition.skipTransition());
-  void transition.finished.finally(() => delete root.dataset.themeVt);
 }

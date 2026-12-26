@@ -30,7 +30,7 @@
 [data-layout="wide"] .view .service-tabs button {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 42px;
+  min-height: var(--tap-size);
   padding: 6px clamp(8px, 2.5cqi, 28px);
   overflow-wrap: anywhere;
 }
@@ -57,7 +57,7 @@
   min-height: 64px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--r-card);
   background: var(--surface-1);
 }
 
@@ -94,7 +94,7 @@
 [data-layout="wide"] .view #m-svc-diag > :is(.service-obd, .service-remarks) {
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--r-card);
   background: var(--surface-1);
 }
 

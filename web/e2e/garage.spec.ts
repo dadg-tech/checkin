@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expenseAmount, expenseSave, expect, getActiveCar, isMobileGarage, openAnalytics, openCompactMore, openExpense, openJournal, openQuickActions, openTools, openVehicleView, test } from "./garage.ts";
+import { expenseAmount, expenseSave, expect, getActiveCar, isMobileGarage, openAnalytics, openExpense, openJournal, openQuickActions, openTools, openVehicleView, test } from "./garage.ts";
 import type { AttachmentListResponse, CompleteMaintenanceResponse, Expense, MaintenanceItem, MonthlySummaryResponse } from "../../shared/types.ts";
 import { formatKopecks } from "../src/lib/money.ts";
 
@@ -609,11 +609,7 @@ test("форма расхода прокручивается целыми сек
   const heading = dialog.getByRole("heading");
   const amount = expenseAmount(page);
   await expect(amount).toBeFocused();
-  await openCompactMore(page);
-  await dialog.getByRole("button", { name: "Клавиатура устройства" }).click();
-  await expect(amount).toBeFocused();
-  await dialog.getByRole("button", { name: /Комментарий и чек/ }).click();
-  await amount.focus();
+  await expect(amount).toHaveAttribute("inputmode", "decimal");
 
   const viewport = page.viewportSize()!;
   const resizeForKeyboard = async (height: number) => {

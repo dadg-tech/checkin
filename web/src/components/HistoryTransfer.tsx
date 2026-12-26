@@ -95,7 +95,9 @@ export function HistoryTransfer({
             <div className="auth-card auth-garage">
               <div className="auth-cover">
                 <img src={garageCover} alt="" />
-                <div className="auth-wordmark"><BrandMark />{t("HistoryTransfer.checkIn")}</div>
+                <div className="auth-cover-header">
+                  <div className="auth-wordmark"><BrandMark />{t("HistoryTransfer.checkIn")}</div>
+                </div>
               </div>
               <div className="auth-body">
                 <div className="auth-brand">

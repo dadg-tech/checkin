@@ -71,7 +71,7 @@
   border-radius: 4px;
   background: var(--ink-2);
   transform: scaleY(.17);
-  transition: transform .15s ease, background-color .15s ease;
+  transition: transform .15s ease;
 }
 [data-platform] .ci-dictation[data-speaking="true"] .ci-dictation__wave span {
   background: var(--ink-1);
