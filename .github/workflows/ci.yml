@@ -60,6 +60,14 @@ jobs:
         run: go test -p 2 -parallel 4 ./...
 
   web:
+    if: always() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    needs: [web-checks, browser]
+    steps:
+      - name: Require web checks and every browser shard
+        run: test "${{ needs.web-checks.result }}" = success && test "${{ needs.browser.result }}" = success
+
+  web-checks:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
@@ -73,13 +81,38 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: node --test scripts/*.test.mjs
       - working-directory: web
-        run: npm ci && node scripts/i18n.mjs --check && npm run typecheck && npm test && npm run build
+        run: npm ci && node scripts/i18n.mjs --check && npm run typecheck && npm test
+
+  browser:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: npm ci && npm run build
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - working-directory: web
+        env:
+          CHECKIN_E2E_BINARY: ${{ runner.temp }}/checkin-server
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: |
-          npx playwright install --with-deps chromium
-          npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec annual-report.spec health-index.spec service-predictions.spec ownership-comparison.spec journal-transfer.spec migration.spec passport-print.spec offline-queue.spec --project chromium-320 --workers=2
-          npx playwright test cheat-sheet.spec mcp.spec --project desktop-1280 --workers=2
+          (cd ../server && CGO_ENABLED=0 go build -o "$CHECKIN_E2E_BINARY" ./cmd/server) &
+          build_pid=$!
+          npx playwright install --with-deps --only-shell chromium
+          wait "$build_pid"
+          npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec annual-report.spec health-index.spec service-predictions.spec ownership-comparison.spec journal-transfer.spec migration.spec passport-print.spec offline-queue.spec --project chromium-320 --workers=2 --shard="$SHARD"
+          npx playwright test cheat-sheet.spec mcp.spec --project desktop-1280 --workers=2 --shard="$SHARD"
