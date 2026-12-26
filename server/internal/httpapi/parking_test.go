@@ -48,6 +48,35 @@ func TestParkingTripPaymentAndFinishAreAtomic(t *testing.T) {
 	}
 }
 
+func TestParkingConflictingReplayKeepsSessionActive(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := devLogin(t, api)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	trip := response[testTrip](t, request(api, "POST", car+"/trips", `{"name":"Drive","odometerKm":10}`, owner, "Idempotency-Key", "trip"), 201)
+	path := car + "/parking"
+	p := response[domain.ParkingSession](t, request(api, "POST", path, `{"spotNote":"P2"}`, owner), 201)
+	pay := func(body string) *httptest.ResponseRecorder {
+		return request(api, "POST", fmt.Sprintf("%s/%d/expense", path, p.ID), body, owner, "Idempotency-Key", "payment")
+	}
+	body := fmt.Sprintf(`{"amountKopecks":800,"tripId":%d}`, trip.ID)
+	requireStatus(t, pay(body), 201)
+	for _, changed := range []string{
+		`{"amountKopecks":800,"tripId":0,"finish":true}`,
+		`{"amountKopecks":800}`,
+		fmt.Sprintf(`{"amountKopecks":800,"tripId":%d,"finish":true}`, trip.ID),
+	} {
+		requireErrorCode(t, pay(changed), 400, "validation_error", "Idempotency-Key")
+	}
+	requireStatus(t, pay(body), 200)
+	unkeyed := request(api, "POST", fmt.Sprintf("%s/%d/expense", path, p.ID), `{"amountKopecks":800,"tripId":0,"finish":true}`, owner)
+	requireErrorCode(t, unkeyed, 400, "validation_error", "tripId")
+	state := response[struct{ Active *domain.ParkingSession }](t, request(api, "GET", path, "", owner), 200)
+	if state.Active == nil || state.Active.ID != p.ID || state.Active.ExpenseID == nil {
+		t.Fatalf("conflicting replay changed the active session: %+v", state.Active)
+	}
+}
+
 func TestParkingHTTPPhotoAndExpense(t *testing.T) {
 	t.Parallel()
 	api := openGarage(t, t.TempDir(), devConfig(), "").handler

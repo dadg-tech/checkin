@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -302,6 +304,24 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 	if err != nil {
 		return p, e, false, err
 	}
+	var digest [sha256.Size]byte
+	var replay bool
+	if key != "" {
+		// Hash the submitted date before applying the default so a retry can cross midnight.
+		payload, err := json.Marshal([]any{id, in})
+		if err != nil {
+			return p, e, false, err
+		}
+		digest = sha256.Sum256(payload)
+		receipt, found, err := s.lookupIdempotencyReceipt(ctx, tx, IdempotencyParkingExpense, key, digest)
+		if err != nil {
+			return p, e, false, err
+		}
+		if found && (p.ExpenseID == nil || *p.ExpenseID != receipt.RecordID) {
+			return p, e, false, ErrIdempotencyConflict
+		}
+		replay = found
+	}
 	created := p.ExpenseID == nil
 	if created {
 		if in.Date == "" {
@@ -317,8 +337,7 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 		if err = domain.PrepareExpense(&e); err != nil {
 			return p, e, false, err
 		}
-		// The session's expense link is the idempotency record. Expense keys
-		// belong to a separate API and must never resolve to an unrelated expense.
+		// The session owns the payment, independently of journal creation keys.
 		e, err = s.createCarExpense(WithActor(ctx, s.parkingActor()), tx, e, nil)
 	} else {
 		e, err = scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, *p.ExpenseID))
@@ -326,7 +345,18 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 	if err != nil {
 		return p, e, false, err
 	}
-	if p.ExpenseID == nil || in.Finish && p.EndedAt == nil {
+	if replay {
+		return p, e, false, nil
+	}
+	if !created && !sameTripAssignment(in.TripID, e.TripID) {
+		return p, e, false, &domain.ValidationError{Field: "tripId", Message: "Расход за парковку уже записан с другой привязкой к поездке."}
+	}
+	if key != "" {
+		if err := s.saveIdempotencyReceipt(ctx, tx, IdempotencyParkingExpense, key, digest, e.ID, created); err != nil {
+			return p, e, false, err
+		}
+	}
+	if created || in.Finish && p.EndedAt == nil {
 		stamp := parkingTime(now)
 		p, err = scanParking(tx.QueryRowContext(ctx, `UPDATE parking_sessions SET expense_id = ?, updated_at = ?,
 			ended_at = CASE WHEN ? THEN COALESCE(ended_at, ?) ELSE ended_at END

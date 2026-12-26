@@ -11,6 +11,7 @@ import (
 
 const (
 	IdempotencyExpenseCreate  = "expense.create"
+	IdempotencyParkingExpense = "parking.expense"
 	IdempotencySymptomCreate  = "symptom.create"
 	IdempotencyOdometerCreate = "odometer.create"
 )
