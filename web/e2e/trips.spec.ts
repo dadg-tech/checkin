@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test.use({ timezoneId: "Pacific/Kiritimati" });
 
@@ -21,6 +21,7 @@ test("поездка переживает повтор старта и счит�
   const start = button("Начать поездку");
   const name = "Москва — Тула";
   await open.press("Enter");
+  await start.click();
   await expect(sheet.getByLabel("Пробег на старте, км")).toHaveValue(/80\s?500/);
   await sheet.getByLabel("Название поездки").fill(name);
   const budget = sheet.getByLabel("Бюджет, ₽");
@@ -38,17 +39,19 @@ test("поездка переживает повтор старта и счит�
   }, { times: 1 });
   await start.click();
   await expect(sheet.getByRole("alert")).toBeVisible();
-  await start.click();
+  await expect(sheet.getByLabel("Название поездки")).toBeDisabled();
+  await button("Повторить").click();
   await expect(sheet).toContainText(name);
   await button("Добавить расход").click();
   const expense = page.getByRole("dialog", { name: "Новый расход" });
   await expense.getByRole("button", { name: "Мойка" }).click();
-  await expense.getByLabel(/Сумма в рублях/).fill("1200,50");
-  await expense.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await expense.getByRole("combobox", { name: "Поездка" }).selectOption({ label: name + " · активная" });
+  await expenseAmount(page).fill("1200,50");
+  await expenseSave(page).click();
   await expect(open).toContainText(/1\s200,50\s₽/);
 
   await page.reload();
+  await openCarTab(page);
   await expect(open).toContainText(name);
   await open.press("Space");
   await expect(sheet).toContainText(/1\s000,25\s₽/);
@@ -81,8 +84,8 @@ test("поездка переживает повтор старта и счит�
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Мойка");
   await rows.first().click();
-  await expect(page.getByRole("dialog", { name: "Редактировать запись" })
-    .getByLabel(/Сумма в рублях/)).toHaveValue(/1200[.,]50/);
+  await expect(page.getByRole("dialog", { name: "Изменить расход" })).toBeVisible();
+  await expect(expenseAmount(page)).toHaveValue(/1200[.,]50/);
 
   const response = await page.request.get(`${path}/trips`);
   await expect(response).toBeOK();
@@ -107,6 +110,7 @@ test("после финиша на другом устройстве гараж 
     data: { category: "fuel", amountKopecks: 250001, liters: 42, odometerKm: 80625 },
   })).toBeOK();
   await page.goto("/");
+  await openCarTab(page);
   const open = page.getByRole("button", { name: /Режим путешествия/ });
   await expect(open).toContainText(/125\sкм/);
   await open.click();
@@ -119,7 +123,9 @@ test("после финиша на другом устройстве гараж 
   })).toBeOK();
   await open.click();
   await expect(sheet.getByRole("button", { name: /К озеру/ })).toContainText(/250\sкм/);
+  await sheet.getByRole("button", { name: "Начать поездку", exact: true }).click();
   await expect(sheet.getByLabel("Пробег на старте, км")).toHaveValue("80750");
+  await sheet.getByRole("button", { name: "Назад", exact: true }).click();
   await sheet.getByRole("button", { name: "Закрыть" }).click();
   await expect(page.locator(".trip-entry")).toHaveCount(0);
   await expect(open).not.toContainText(name);

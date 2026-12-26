@@ -1,5 +1,8 @@
-import { jsonRequest, request, UPLOAD_TIMEOUT_MS } from "./http.ts";
+import { jsonRequest, postWithAttachment, request, UPLOAD_TIMEOUT_MS } from "./http.ts";
 import type {
+  CarNote,
+  CreateCarNoteRequest,
+  MobileRecords,
   CarRecallCheck,
   RecallCheckListResponse,
   SaveRecallCheckRequest,
@@ -47,6 +50,26 @@ export function createCarCoreApi(path: string) {
 
     getCar(signal: AbortSignal): Promise<CarResponse> {
       return request<CarResponse>(path, { signal });
+    },
+
+    getMobileRecords(signal?: AbortSignal): Promise<MobileRecords> {
+      return request<MobileRecords>(`${path}/mobile-records`, { signal });
+    },
+
+    createCarNote(body: CreateCarNoteRequest, idempotencyKey: string, file?: File | null): Promise<CarNote> {
+      return postWithAttachment<CarNote>(`${path}/mobile-records/notes`, body, idempotencyKey, file);
+    },
+
+    noteFileUrl(id: number): string {
+      return `${path}/mobile-records/notes/${id}/file`;
+    },
+
+    saveDocumentExpiry(kind: "license" | "osago", expiry: string | null): Promise<void> {
+      return jsonRequest<void>(`${path}/mobile-records/expiry/${kind}`, "PUT", { expiry });
+    },
+
+    markEventsRead(keys: string[]): Promise<void> {
+      return jsonRequest<void>(`${path}/mobile-records/events/read`, "POST", { keys });
     },
 
     createFamilyInvite(key: string): Promise<IssuedFamilyInvite> {

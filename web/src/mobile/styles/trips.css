@@ -1,0 +1,14 @@
+/* Mobile trip sheets and expense lists. */
+[data-platform] .trip-form.home-form { gap: 12px; }
+[data-platform] .trip-form .trip-form-error { color: var(--accent-deep); font-weight: 600; }
+[data-platform] .trip-form-error:empty { display: none; }
+[data-platform] .trip-form .input[aria-invalid="true"] { border-color: var(--accent-deep); }
+[data-platform] .trip-form .input { min-width: 0; }
+
+[data-platform] .trip-list :is(.r-row, .op-row) { min-height: 44px; column-gap: 8px; }
+[data-platform] .trip-list :is(.r-val, .op-amt) { max-width: 42%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+[data-platform] .trip-list :is(.r-row .chev, .op-meta) { color: var(--ink-2); }
+[data-platform] .trip-past-detail > .mobile-trip-meta { margin-top: 0; }
+[data-platform] .trip-past-expenses { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+[data-platform] .trip-past-expenses h3 { font-size: 16px; font-weight: 680; letter-spacing: -.015em; }
+[data-platform] .trip-past-expenses .mobile-empty { padding-bottom: 0; }

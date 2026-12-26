@@ -1,19 +1,15 @@
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { expect, expenseAmount, getActiveCar, test } from "./garage.ts";
 
 // Use the bundled typeface for the pixel comparisons on both macOS and Linux.
 // The full size matrix below also runs with unmodified platform fonts.
 const visualStyle = fileURLToPath(new URL("./visual/fonts.css", import.meta.url));
 const referenceScreens = new Set([
   "320-dark-garage", "320-light-journal", "375-light-garage", "375-dark-expense",
-  "430-dark-expenses", "430-light-maintenance", "430-light-profile", "1280-dark-garage",
+  "390-light-assistant", "430-dark-expenses", "430-light-maintenance", "430-light-profile",
+  "767-dark-more", "768-light-garage", "1024-dark-expenses", "1280-dark-garage", "1440-light-garage",
 ]);
-
-const platformReferenceScreens: Partial<Record<NodeJS.Platform, Set<string>>> = {
-  darwin: new Set(["430-light-profile", "320-light-journal"]),
-  linux: new Set(["320-dark-garage", "375-light-garage", "430-light-maintenance"]),
-};
 
 async function seedGarage(page: Page, telegramId: number, long = false) {
   await page.addInitScript(() => localStorage.setItem("checkin_theme_pref", "system"));
@@ -32,64 +28,88 @@ async function seedGarage(page: Page, telegramId: number, long = false) {
       comment: long ? "ДлинноеНазваниеБезПробелов".repeat(10) : "Замена масла", date: "2026-12-08" },
   ]) await expect(await page.request.post(`${path}/expenses`, { data })).toBeOK();
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("АИ-95");
-  await page.locator(".car-hero-img").evaluate((image: HTMLImageElement) => image.decode());
+  await expect(page.locator(".last-refuel")).toContainText(/44,2/);
+  await expect(page.locator(".auto-id button")).toContainText("BMW 530i");
+  await page.locator(".auto-photo").evaluate(async frame => { await frame.querySelector("img")?.decode(); });
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 async function checkWidth(page: Page) {
-  const overflow = await page.locator(".app-chrome, .app-scroll, .mini-app-bar, .sheet-body, .sheet-nav, .tab-label, .hero-stats strong")
+  const overflow = await page.locator(".workspace-rail,.workspace-toolbar,.view-scroll,.mobile-scroll,.tabbar,.overlay-panel,.panel-body,.panel-head,.m-view,.auto-head,.mobile-month-total,.mobile-category-list,.service-tabs,.more-grid,.settings-group,.ask-form,.record-form")
     .evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1)
       .map(el => [el.className, el.scrollWidth, el.clientWidth]));
   expect(overflow).toEqual([]);
 }
 
-for (const size of [null, { width: 375, height: 812 }, { width: 430, height: 932 }]) {
+const sizes = [null, { width: 375, height: 812 }, { width: 430, height: 932 }, { width: 767, height: 900 },
+  { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }];
+for (const size of sizes) {
   for (const colorScheme of ["light", "dark"] as const) {
-    test(`гараж и разделы: ${size?.width ?? "размер проекта"}, ${colorScheme}`, async ({ page }) => {
-      const viewport = page.viewportSize()!;
-      test.skip(size !== null && viewport.width !== 320, "Дополнительные размеры проверяются в chromium-320");
+    test('гараж и разделы: ' + (size?.width ?? "размер проекта") + ', ' + colorScheme, async ({ page }, info) => {
+      test.skip(size !== null && info.project.name !== (size.width < 768 ? "chromium-320" : "desktop-1280"), "One project per extra size");
       if (size) await page.setViewportSize(size);
-      const width = size?.width ?? viewport.width;
-      const prefix = `${width}-${colorScheme}`;
+      const width = page.viewportSize()!.width;
+      const prefix = width + "-" + colorScheme;
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       await seedGarage(page, 749210000 + width * 2 + Number(colorScheme === "dark"));
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      const root = page.locator(".app-viewport");
+      await expect(root).toHaveAttribute("data-layout", width < 768 ? "compact" : "wide");
+      const tokens = await root.evaluate(el => ["--canvas-bg", "--accent", "--ink", "--accent-deep"].map(key => getComputedStyle(el).getPropertyValue(key).trim().toLowerCase()));
+      expect(tokens).toEqual(colorScheme === "light" ? ["#f5f5f3", "#ff5a1a", "#15161b", "#ad3807"] : ["#101113", "#ff5a1a", "#f6f3ec", "#ff9060"]);
       async function capture(name: string) {
         await checkWidth(page);
-        const screen = `${prefix}-${name}`;
-        if (referenceScreens.has(screen)) {
-          const snapshot = platformReferenceScreens[process.platform]?.has(screen)
-            ? `${screen}-${process.platform}` : screen;
-          await expect(page).toHaveScreenshot(`${snapshot}.png`, {
-            stylePath: visualStyle, maxDiffPixelRatio: 0.015,
-          });
-        }
+        const screen = prefix + "-" + name;
+        if (referenceScreens.has(screen)) await expect(page).toHaveScreenshot(["mvp", screen + ".png"], {
+          stylePath: visualStyle, maxDiffPixelRatio: 0.015,
+        });
       }
-      const tab = (name: string) => page.getByRole("tab", { name, exact: true });
-      await expect(page.getByRole("tab")).toHaveText(["Авто", /^Сервис/, "Расходы"]);
-      await expect(page.getByRole("button", { name: "Заправка" })).toBeInViewport({ ratio: 1 });
-      await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/11\s030,50/);
+      const tabs = page.getByRole("tablist", { name: "Разделы гаража" });
+      const tab = (name: string) => tabs.getByRole("tab", { name, exact: true });
+      await expect(tabs.getByRole("tab")).toHaveCount(5);
+      await expect(tabs).toHaveAttribute("aria-orientation", width < 768 ? "horizontal" : "vertical");
+      for (const label of ["Авто", "Сервис", "Помощник", "Расходы", "Ещё"]) await expect(tab(label)).toBeInViewport({ ratio: 1 });
+      const pencil = page.getByRole("button", { name: "Новая запись", exact: true });
+      await expect(pencil).toBeInViewport({ ratio: 1 });
+      expect((await pencil.boundingBox())!.width).toBe(52);
       await capture("garage");
       await tab("Расходы").click();
-      await expect(page.getByRole("button", { name: /АИ-95/ })).toBeVisible();
-      await capture("journal");
-      await page.getByRole("button", { name: "Аналитика", exact: true }).click();
-      await expect(page.getByRole("region", { name: "Итог за месяц" })).toContainText(/11\s030,50/);
+      await expect(page.locator(".mobile-month-total")).toContainText(/11\s030,50/);
+      await expect(page.locator(".chart-col")).toHaveCount(7);
       await capture("expenses");
-      await tab("Сервис").click();
-      await expect(page.getByRole("region", { name: "Радар ближайших 10 000 км" })).toBeVisible();
-      await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "История", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "История ремонтов и ТО" })).toBeVisible();
-      await capture("maintenance");
-      await page.getByRole("button", { name: "Добавить расход", exact: true }).click();
-      await page.getByLabel(/Сумма в рублях/).fill("2150,50");
+      await page.getByRole("button", { name: "Журнал операций" }).click();
+      await expect(page.getByRole("button", { name: /АИ-95/ })).toBeVisible();
+      expect((await page.locator("[data-journal-period]").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await capture("journal");
+      await page.getByRole("button", { name: "Новый расход", exact: true }).click();
+      await expenseAmount(page).fill("2150,50");
       await capture("expense");
+      await expenseAmount(page).fill("");
       await page.keyboard.press("Escape");
-      const profile = await openProfile(page);
-      await expect(profile.getByRole("button", { name: /Семейный доступ/ })).toBeVisible();
-      await capture("profile");
-      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await tab("Сервис").click();
+      await expect(page.getByRole("heading", { name: "План обслуживания" })).toBeVisible();
+      await capture("maintenance");
+      for (const section of ["История", "Диагностика"]) {
+        const button = page.getByRole("tab", { name: section, exact: true });
+        await button.click();
+        await expect(page.getByRole("tabpanel", { name: section, exact: true })).toBeVisible();
+        await checkWidth(page);
+      }
+      await tab("Помощник").click();
+      await expect(page.getByRole("textbox", { name: "Сообщение помощнику" })).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".tab-plus")).toHaveCount(0);
+      await capture("assistant");
+      await tab("Ещё").click();
+      await expect(page.locator(".more-grid button")).toHaveCount(5);
+      await capture("more");
+      for (const name of ["В пути", "Маркетплейс", "Настройки"]) {
+        await page.locator(".more-grid").getByRole("button", { name: new RegExp("^" + name) }).click();
+        await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+        if (name === "Настройки") await expect(page.locator(".settings-groups")).toBeVisible();
+        await capture(name === "Настройки" ? "profile" : name);
+        await page.getByRole("button", { name: "Назад", exact: true }).click();
+      }
     });
   }
 }
@@ -97,32 +117,55 @@ for (const size of [null, { width: 375, height: 812 }, { width: 430, height: 932
 test("крупный текст, длинная заметка и сумма не обрезают навигацию и поля", async ({ page }) => {
   await seedGarage(page, 749300000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
-  await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/100\s004\s330,49/);
   await page.getByRole("link", { name: "К содержимому" }).press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  for (const name of ["Авто", "Сервис", "Расходы"]) {
+  await expect(page.locator(".auto-mileage")).toContainText(/84\s312\s*км/);
+  for (const name of ["Авто", "Сервис", "Помощник", "Ещё", "Расходы"]) {
     await page.getByRole("tab", { name, exact: true }).click();
     await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
-    if (name === "Расходы") {
-      await expect(page.getByRole("button", { name: /ДлинноеНазвание/ })).toBeVisible();
-      await checkWidth(page);
-      await page.getByRole("button", { name: "Аналитика", exact: true }).click();
-    }
-    if (name === "Расходы" || name === "Сервис") {
-      const reading = name === "Расходы"
-        ? page.locator(".expenses-metric-total")
-        : page.locator(".maintenance-odometer .maintenance-row-title");
-      await expect(reading).toHaveText(name === "Расходы" ? /100\s004\s330,49\s₽/ : /84\s312\sкм/);
-      const fitsOneLine = await reading.evaluate(el =>
-        el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1);
-      expect(fitsOneLine, name).toBe(true);
-    }
     await checkWidth(page);
   }
-  await page.getByRole("button", { name: "Добавить расход", exact: true }).press("Enter");
-  await page.getByLabel(/Сумма в рублях/).fill("99 999 999,99");
+  const reading = page.locator(".mobile-month-total strong");
+  await expect(reading).toHaveText(/100\s004\s330,49\s₽/);
+  expect(await reading.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  await expect(page.getByRole("button", { name: /ДлинноеНазвание/ })).toBeVisible();
+  await checkWidth(page);
+  await page.getByRole("button", { name: "Новый расход", exact: true }).press("Enter");
+  await expenseAmount(page).fill("99 999 999,99");
   await checkWidth(page);
 });
+
+for (const mac of [true, false]) {
+  test.describe(mac ? "macOS" : "Windows", () => {
+    const system = mac ? "Macintosh; Intel Mac OS X 10_15_7" : "Windows NT 10.0; Win64; x64";
+    test.use({ userAgent: "Mozilla/5.0 (" + system + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36" });
+    test("широкая веб-версия: быстрый поиск, смена компоновки и сохранение черновика", async ({ page }, info) => {
+      test.skip(info.project.name !== "desktop-1280", "Desktop keyboard");
+      await seedGarage(page, mac ? 749311100 : 749311200);
+      await expect(page.locator(".app-viewport")).toHaveAttribute("data-platform", mac ? "mac" : "desktop");
+      await page.keyboard.press(mac ? "Meta+k" : "Control+k");
+      const finder = page.getByRole("combobox", { name: "Раздел или действие" });
+      await finder.fill("Журнал операций");
+      await finder.press("Enter");
+      await expect(page.getByRole("button", { name: /АИ-95/ })).toBeVisible();
+      await page.getByRole("button", { name: "Новый расход", exact: true }).click();
+      await expenseAmount(page).fill("752,25");
+      const panel = page.locator(".mobile-record-sheet");
+      await panel.evaluate(async el => { await Promise.all(el.getAnimations().map(animation => animation.finished)); });
+      const box = (await panel.boundingBox())!;
+      if (mac) expect(box.y).toBe(0);
+      else expect(box.x + box.width).toBeCloseTo(1280, 0);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.locator(".app-viewport")).toHaveAttribute("data-layout", "compact");
+      await expect(expenseAmount(page)).toHaveValue("752,25");
+      await expect.poll(() => panel.evaluate(el => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return [Math.round(left), Math.round(right), Math.round(top) >= 0, Math.round(bottom)];
+      })).toEqual([0, 390, true, 844]);
+    });
+  });
+}
 
 test("контраст основных текстовых токенов на поверхностях обеих тем", async ({ page }, info) => {
   test.skip(info.project.name !== "chromium-320", "Theme tokens do not vary by viewport");

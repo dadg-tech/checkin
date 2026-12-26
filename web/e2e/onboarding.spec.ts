@@ -1,11 +1,23 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, installTelegramBackButton, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, installTelegramBackButton, openServiceSection, openTools, test } from "./garage.ts";
+
+async function openActivationOverview(page: Page) {
+  await openTools(page, "overview");
+  return page.getByRole("main");
+}
+
+async function openCalendarSettings(page: Page) {
+  await openServiceSection(page);
+  return page.getByRole("main");
+}
 
 async function startSetup(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   await page.goto("/");
-  const start = page.getByRole("button", { name: /Настроить профиль авто/ });
+  const overview = await openActivationOverview(page);
+  const start = overview.getByRole("button", { name: /Настроить профиль авто/ });
+  await start.scrollIntoViewIfNeeded();
   await expect(start).toBeInViewport({ ratio: 1 });
   await start.press("Enter");
   const dialog = page.getByRole("dialog");
@@ -40,7 +52,7 @@ test("первый вход сохраняет машину один раз пр
   await expect(setup).toBeHidden();
 
   await page.reload();
-  const hero = page.getByRole("region", { name: "Карточка автомобиля" });
+  const hero = page.getByRole("tabpanel", { name: "Авто", exact: true });
   await expect(hero).toContainText("Kia Rio");
   await expect(hero).toContainText("65 200");
   await expect(page.getByRole("button", { name: /Настроить машину/ })).toHaveCount(0);
@@ -65,8 +77,7 @@ test("прогрессивный календарь ТО рассчитывае�
   await setup.getByRole("button", { name: "Перейти в гараж" }).click();
   await expect(setup).toBeHidden();
 
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
-  const panel = page.getByRole("tabpanel", { name: "Сервис", exact: true });
+  const panel = await openCalendarSettings(page);
   await panel.getByRole("button", { name: "Настроить план ТО" }).click();
   await expect(panel.getByRole("button", { name: "От последнего ТО" })).toHaveAttribute("aria-pressed", "true");
 
@@ -105,11 +116,16 @@ test("пропуск настройки сохраняется, а календ�
   await expect(setup).toBeHidden();
 
   await page.reload();
-  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  const overview = await openActivationOverview(page);
+  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
   await expect(start).toHaveCount(0);
+  await page.getByRole("button", { name: /Добавить первый расход/ }).click();
+  const expense = page.getByRole("dialog", { name: "Новый расход" });
+  await expect(expenseAmount(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(expense).toBeHidden();
 
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
-  const panel = page.getByRole("tabpanel", { name: "Сервис", exact: true });
+  const panel = await openCalendarSettings(page);
   await panel.getByRole("button", { name: "Настроить план ТО" }).click();
   await panel.getByRole("button", { name: "Не помню / ТО ещё не было" }).click();
 
@@ -133,6 +149,7 @@ test("чек-лист активации обновляется по реаль�
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804004 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await page.goto("/");
+  await openActivationOverview(page);
 
   const checklist = page.getByRole("region", { name: "Давайте настроим ваш автомобиль" });
   await expect(checklist).toBeVisible();
@@ -152,13 +169,15 @@ test("чек-лист активации обновляется по реаль�
     data: { date: today, amountKopecks: 250000, category: "fuel" },
   })).toBeOK();
   await page.reload();
+  await openActivationOverview(page);
   await expect(checklist).toContainText("2 из 3");
 
   await expect(await page.request.post(path + "/maintenance", {
     data: { kind: "service", title: "Плановое ТО", intervalMonths: 12, dueDate: "2027-06-15" },
   })).toBeOK();
   await page.reload();
-  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  const overview = await openActivationOverview(page);
+  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
   await expect(checklist).toHaveCount(0);
 });
 
@@ -166,6 +185,7 @@ test("скрытие чек-листа активации сохраняется
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804010 } })).toBeOK();
   await page.goto("/");
+  await openActivationOverview(page);
 
   const checklist = page.getByRole("region", { name: "Давайте настроим ваш автомобиль" });
   await expect(checklist).toBeVisible();
@@ -173,7 +193,8 @@ test("скрытие чек-листа активации сохраняется
   await expect(checklist).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  const overview = await openActivationOverview(page);
+  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
   await expect(checklist).toHaveCount(0);
 });
 
@@ -186,6 +207,7 @@ test("существующий пользователь видит баннер 
   })).toBeOK();
 
   await page.goto("/");
+  await openActivationOverview(page);
   const banner = page.getByRole("region", { name: "Обновлённый интерфейс" });
   await expect(banner).toBeVisible();
 
@@ -202,7 +224,8 @@ test("существующий пользователь видит баннер 
   await expect(banner).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  const overview = await openActivationOverview(page);
+  await expect(overview.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
   await expect(banner).toHaveCount(0);
 });
 
@@ -214,7 +237,7 @@ test("deep links открывают план ТО, паспорт автомоб
 
   await page.goto("/?action=maintenance_plan");
   await expect(page.getByRole("tab", { name: "Сервис", exact: true })).toHaveAttribute("aria-selected", "true");
-  const maintenancePanel = page.getByRole("tabpanel", { name: "Сервис", exact: true });
+  const maintenancePanel = page.getByRole("main");
   await expect(maintenancePanel.getByLabel("Дата последнего ТО")).toBeVisible();
   await expect(maintenancePanel.getByRole("button", { name: "Сохранить календарь" })).toBeVisible();
 
@@ -373,7 +396,7 @@ test("кнопка «Назад» в Telegram закрывает настрой�
   await expect(page.getByRole("button", { name: /Настроить профиль авто/ })).toBeVisible();
 });
 
-test("first expense without documents or mileage is visible on mobile and survives reload", { tag: "@smoke" }, async ({ page }) => {
+test("first expense without documents or mileage is visible in Expenses and survives reload", { tag: "@smoke" }, async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
   const setup = await startSetup(page, 804017);
   const name = setup.getByLabel("Марка и модель");
@@ -385,11 +408,13 @@ test("first expense without documents or mileage is visible on mobile and surviv
   await manual.click();
   const expense = page.getByRole("dialog", { name: "Новый расход" });
   await expense.getByRole("button", { name: "Мойка" }).click();
-  await expense.getByLabel(/Сумма в рублях/).fill("855,75");
-  await expense.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expenseAmount(page).fill("855,75");
+  await expenseSave(page).click();
   await expect(expense).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText("855,75");
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
+  const expenses = page.getByRole("tabpanel", { name: "Расходы", exact: true });
+  await expect(expenses.getByRole("button", { name: /^Мойка/ })).toContainText("855,75");
   const { path } = await getActiveCar(page.request);
   const records = await page.request.get(path + "/expenses?month=2026-12");
   expect((await records.json()).items).toMatchObject([{ amountKopecks: 85575 }]);

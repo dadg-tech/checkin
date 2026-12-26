@@ -129,6 +129,17 @@ func (s *MaintenanceRepo) CreateMaintenance(ctx context.Context, item domain.Mai
 	if err := maintenance.ValidateNewMaintenance(item, zones); err != nil {
 		return item, err
 	}
+	return s.createMaintenance(ctx, item, today, zones)
+}
+
+func (s *MaintenanceRepo) CreateUnscheduledMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error) {
+	if err := domain.ValidateUnscheduledMaintenance(item); err != nil {
+		return item, err
+	}
+	return s.createMaintenance(ctx, item, today, zones)
+}
+
+func (s *MaintenanceRepo) createMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones []domain.ServiceZone) (domain.MaintenanceItem, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return item, err
@@ -276,7 +287,7 @@ func (s *carCore) completeMaintenance(ctx context.Context, id int64, input domai
 		}
 	}
 	scope := logScope("maintenance", id)
-	replay, replayErr := s.replayServiceLog(ctx, tx, scope, key, input.ExpenseID, &result, &result.ServiceLogResult)
+	replay, replayErr := s.replayServiceLog(ctx, tx, scope, key, input.WorkInput, &result, &result.ServiceLogResult)
 	if replay || (replayErr != nil && !errors.Is(replayErr, ErrIdempotencyConflict)) {
 		return result, false, replayErr
 	}

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, getActiveCar, openAnalytics, openCarTab, test } from "./garage.ts";
 
 test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified TCO + LCCA reserve, and Digital Product Passport", async ({ page, request }) => {
   await page.clock.setFixedTime(new Date("2026-06-15T12:00:00Z"));
@@ -61,7 +61,8 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
 
   // Pillar 1: Car Hero Overview — stale odometer 1-tap refresh, next event, 8-subsystem summary with distinct no_data, zero extra overview requests
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  const home = page.getByRole("tabpanel", { name: "Авто", exact: true });
+  await expect(home.getByRole("button", { name: /^Пробег/ })).toBeVisible();
   expect(lazyRequests).toEqual([]);
   await openCarTab(page);
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
@@ -105,8 +106,7 @@ test("OOUX vehicle hub: hero overview, non-BMW adaptive subsystem hub, unified T
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
 
   // Pillar 3: Unified Cost Screen (Realized TCO + 3/6/12-month LCCA Reserve)
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   await page.getByRole("button", { name: /Стоимость владения/ }).click();
   await expect(page.getByText(/Фактический TCO/)).toBeVisible();
   await expect(page.getByText(/Резерв на плановое ТО/)).toBeVisible();

@@ -22,6 +22,7 @@ export interface SplitDraft {
   details: Parameters<typeof receiptExpenses>[1];
   confirmed: boolean;
   retry: boolean;
+  tripId?: number;
 }
 
 interface ReceiptExpensesSheetProps {
@@ -31,15 +32,16 @@ interface ReceiptExpensesSheetProps {
   fields?: RecognizedReceiptFields;
   file: File | null;
   idempotencyKey: string;
+  tripId?: number;
   onClose: (review: SplitDraft) => void;
   onBack: () => void;
-  onSubmitting: () => void;
+  onSubmitting: (tripId?: number) => void;
   onSaveFailed: () => void;
   onSaved: (expense: Expense, isNew: boolean, message?: string, receipt?: ReceiptUpload) => void;
 }
 
 export function ReceiptExpensesSheet({
-  draft, fields, file, idempotencyKey, onClose, onBack, onSubmitting, onSaveFailed, onSaved, resume, back,
+  draft, fields, file, idempotencyKey, tripId: initialTripId, onClose, onBack, onSubmitting, onSaveFailed, onSaved, resume, back,
 }: ReceiptExpensesSheetProps) {
   const formId = useId();
   const [rows, setRows] = useState(() => {
@@ -54,6 +56,7 @@ export function ReceiptExpensesSheet({
     isFullTank: draft.isFullTank,
     missedPrevious: draft.missedPrevious,
   });
+  const [tripId] = useState(() => resume ? resume.tripId : initialTripId);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(resume?.retry ?? false);
   const [confirmed, setConfirmed] = useState(resume?.confirmed ?? false);
@@ -61,7 +64,7 @@ export function ReceiptExpensesSheet({
   const create = useCreateReceiptExpensesMutation();
   const busy = create.isPending;
   function close() {
-    if (!busy && !submitting.current) onClose({ rows, details, confirmed, retry });
+    if (!busy && !submitting.current) onClose({ rows, details, confirmed, retry, tripId });
   }
   useLayoutEffect(() => {
     back.current = close;
@@ -94,8 +97,9 @@ export function ReceiptExpensesSheet({
     submitting.current = true;
     setError("");
     try {
-      onSubmitting();
-      const { items } = await create.mutateAsync({ body: result.body, idempotencyKey });
+      onSubmitting(tripId);
+      const body = tripId === undefined ? result.body : { items: result.body.items.map(item => ({ ...item, tripId })) };
+      const { items } = await create.mutateAsync({ body, idempotencyKey });
       const first = items[0];
       if (!first) throw new Error();
       onSaved(first, true, t("ReceiptExpensesSheet.recordedForVehicleFormatKopecks", { formatKopecks: formatKopecks(included) }),

@@ -1,0 +1,356 @@
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
+import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
+import { SheetHost } from "../components/SheetHost.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { todayIso } from "../lib/date.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { locale, t } from "../lib/i18n.ts";
+import { formatKopecks } from "../lib/money.ts";
+import { useAttachmentsQuery, useExpenseQuery, useServiceMapQuery } from "../lib/queries.ts";
+import { syncTelegramBackButton } from "../lib/telegram.ts";
+import { useMobile } from "./context.ts";
+import { isPlanTask, serviceDay, serviceKm, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
+import { ServicePlanSheet } from "./ServicePlan.tsx";
+import { ServiceWorkSheet } from "./ServiceWork.tsx";
+import { useLatestTelemetry } from "./telemetry.ts";
+import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import "./Service.css";
+
+export { ServiceWorkSheet } from "./ServiceWork.tsx";
+
+const tabs = [
+  ["plan", t("Service.plan")],
+  ["history", t("Service.history")],
+  ["diag", t("Service.diagnostics")],
+] as const;
+type Tab = typeof tabs[number][0];
+type OpenSheet = { kind: "work" | "edit"; task: MaintenanceItem } | { kind: "history"; log: ServiceMapLog } | null;
+const serviceResult = "checkin:mobile-service-result";
+
+function showResult(tab: Tab) {
+  window.dispatchEvent(new CustomEvent<Tab>(serviceResult, { detail: tab }));
+}
+
+export function selectServiceHistory() {
+  showResult("history");
+}
+
+export function selectServicePlan() {
+  showResult("plan");
+}
+
+function Status({ pending, error, retry, empty }: { pending: boolean; error: boolean; retry: () => void; empty?: string }) {
+  if (error) return <p className="mobile-empty" role="status">
+    {t("Service.couldNotLoadData")} {" "}
+    <button type="button" className="link" onClick={retry}>{t("Service.retry")}</button>
+  </p>;
+  if (pending) return <p className="mobile-empty" role="status">{t("Service.loading")}</p>;
+  return empty ? <p className="mobile-empty">{empty}</p> : null;
+}
+
+function Row({ title, meta, right, warn, soft, tint, icon, onOpen }: {
+  title: string;
+  meta: ReactNode;
+  right: ReactNode;
+  warn?: boolean;
+  soft?: boolean;
+  tint: string;
+  icon: string;
+  onOpen?: () => void;
+}) {
+  const content = <>
+    <span className={`op-ico tint-${tint}`}><Glyph name={icon} /></span>
+    <div className="r-main"><div className="r-title">{title}</div><div className="r-meta">{meta}</div></div>
+    <span className={`r-val${warn ? " warn" : soft ? " soft" : ""}`}>{right}</span>
+    {onOpen && <Glyph name="chevron-right" className="sm chev" />}
+  </>;
+  return onOpen ? <button className="r-row" type="button" onClick={onOpen}>{content}</button>
+    : <div className="r-row">{content}</div>;
+}
+
+function WorkHistory({ onOpen }: { onOpen: (log: ServiceMapLog) => void }) {
+  const { currency } = useCarScope();
+  const logs = useServiceMapQuery();
+  const rows = logs.data?.logs ?? [];
+  return <section className="auto-section">
+    <div className="auto-section-title"><h2>{t("Service.workHistory")}</h2></div>
+    {rows.length ? <div className="r-list mobile-flat-list service-rows">{rows.map(log => {
+      const paid = !!log.amountKopecks;
+      const hasDetails = paid || log.comment || log.attachmentCount > 0 || log.expenseId || log.receipt || log.sharedAttachmentId;
+      return <Row key={log.id} title={log.title} tint={log.kind === "repair" ? "amber" : "teal"} icon="wrench"
+        meta={[serviceDay(log.doneDate), log.odometerKm ? serviceKm(log.odometerKm) : ""].filter(Boolean).join(" · ")}
+        right={paid ? <span className="mobile-service-money">{formatKopecks(log.amountKopecks!, { currency })}</span> : t("Service.noExpense")}
+        soft={!paid} onOpen={hasDetails ? () => onOpen(log) : undefined} />;
+    })}</div> : <Status pending={logs.isPending} error={logs.isError} retry={() => void logs.refetch()}
+      empty={t("Service.noCompletedWorkYet")} />}
+  </section>;
+}
+
+function Media({ name, mime, url }: { name: string; mime: string; url: string }) {
+  return mime.startsWith("image/") ? <figure className="operation-receipt"><img src={url} alt={name} /></figure>
+    : <a className="compose-document" href={url} download={name}>{t("Service.download")} · {name}</a>;
+}
+
+function WorkDetail({ log, onClose }: { log: ServiceMapLog; onClose: () => void }) {
+  const { api, currency } = useCarScope();
+  const { forms } = useMobile();
+  const expenseId = log.expenseId ?? log.receipt?.expenseId ?? null;
+  const expense = useExpenseQuery(expenseId);
+  const workFiles = useAttachmentsQuery({ serviceLogId: log.id }, log.attachmentCount > 0);
+  const paymentFiles = useAttachmentsQuery(expenseId ? { expenseId } : null, (expense.data?.attachmentCount ?? 0) > 0);
+  const files = [...(workFiles.data?.items ?? []), ...(paymentFiles.data?.items ?? [])];
+  const paymentText = expense.data?.comment;
+  const otherText = paymentText && paymentText !== log.title && paymentText !== log.comment && paymentText !== `${log.title} · ${log.comment}`;
+  return <MobileSheet title={log.title} sub={serviceDay(log.doneDate)} onClose={onClose}
+    footer={expenseId && expense.data ? <button className="btn-ghost" type="button" onClick={() => {
+      onClose();
+      forms.serviceControls.onOpenReceipt(expenseId);
+    }}>{t("Service.openExpense")}</button> : undefined}>
+    {log.amountKopecks != null && <div className="info-amount">{formatKopecks(log.amountKopecks, { currency })}</div>}
+    {log.odometerKm ? <p className="expense-link">{t("Service.odometer")} · {serviceKm(log.odometerKm)}</p> : null}
+    {log.comment && <p className="compose-details">{log.comment}</p>}
+    {otherText && <p className="compose-details">{paymentText}</p>}
+    {files.map(file => <Media key={file.id} name={file.originalName} mime={file.contentType} url={file.fileUrl} />)}
+    {log.sharedAttachmentId != null && <a className="compose-document" href={api.attachmentDownloadUrl(log.sharedAttachmentId)} download>
+      {t("Service.downloadTheCombinedWorkOrder")}
+    </a>}
+    {(workFiles.isError || paymentFiles.isError || expense.isError) && <Status pending={false} error retry={() => {
+      if (workFiles.isError) void workFiles.refetch();
+      if (paymentFiles.isError) void paymentFiles.refetch();
+      if (expense.isError) void expense.refetch();
+    }} />}
+  </MobileSheet>;
+}
+
+const telemetryNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+function Diagnostics() {
+  const { api, key } = useCarScope();
+  const access = useGarageAccess();
+  const { forms, isOnline, openTools, maintenance } = useMobile();
+  const [note, setNote] = useState<CarNote>();
+  const telemetry = useLatestTelemetry();
+  const records = useQuery({ queryKey: key(["mobile-records"]), queryFn: ({ signal }) => api.getMobileRecords(signal) });
+  const issues = maintenance.issuesQuery.data?.items ?? [];
+  const remarks = records.data?.notes.filter(note => note.kind === "issue") ?? [];
+  const reading = telemetry.data;
+  const hasSample = reading && (reading.batteryV != null || reading.odometerKm != null || reading.fuelPct != null || !!reading.dtcCodes?.length);
+  const canReport = !access.readOnly && isOnline;
+  const reportIssue = () => forms.openMaintenanceSheet({ kind: "issue", issue: null });
+  const remarkDate = (createdAt: string) => {
+    const date = new Date(createdAt);
+    return `${serviceDay(todayIso(date))}, ${serviceTime.format(date)}`;
+  };
+  return <>
+    <section className="auto-section service-obd">
+      <div className="auto-section-title">
+        <h2>{t("Service.obdDiagnostics")}</h2>
+        {hasSample && <span>{t("Service.readingAtValue", { value: serviceTime.format(new Date(reading.observedAt)) })}</span>}
+      </div>
+      {hasSample ? <dl className="mobile-metrics">
+        {reading.batteryV != null && <div><dt>{t("Service.battery")}</dt><dd>{telemetryNumber.format(reading.batteryV)} {t("Service.v")}</dd></div>}
+        {reading.odometerKm != null && <div><dt>{t("Service.odometer")}</dt><dd>{serviceKm(reading.odometerKm)}</dd></div>}
+        {reading.fuelPct != null && <div><dt>{t("Service.fuel")}</dt><dd>{telemetryNumber.format(reading.fuelPct)}%</dd></div>}
+        {!!reading.dtcCodes?.length && <div><dt>{t("Service.faultCodes")}</dt><dd>{reading.dtcCodes.join(", ")}</dd></div>}
+      </dl> : <Status pending={telemetry.isPending} error={telemetry.isError} retry={() => void telemetry.refetch()}
+        empty={t("Service.noVehicleDataConnectAnOBDAdapterTo")} />}
+    </section>
+    {(remarks.length > 0 || issues.length > 0 || records.isError || maintenance.issuesQuery.isError) && <section className="auto-section service-remarks">
+      <div className="auto-section-title"><h2>{t("Service.remarks")}</h2></div>
+      {remarks.map(note => <button className="auto-row" type="button" key={note.id} onClick={() => setNote(note)}>
+        <Glyph name="alert" />
+        <span className="note-excerpt">{note.text || note.fileName}
+          <small>{t("Service.remark")} · {remarkDate(note.createdAt)}{note.fileName ? ` · ${t("Service.attachment")}` : ""}</small>
+        </span><Glyph name="chevron-right" className="sm" />
+      </button>)}
+      {issues.map(issue => <button className="auto-row" type="button" key={issue.id} onClick={() => forms.serviceControls.onOpenIssue(issue)}>
+        <Glyph name="alert" />
+        <span className="note-excerpt">{issue.title}<small>{t("Service.remark")} · {serviceDay(issue.reportedDate)}</small></span>
+        <Glyph name="chevron-right" className="sm" />
+      </button>)}
+      {(records.isError || maintenance.issuesQuery.isError) && <Status pending={false} error retry={() => {
+        if (records.isError) void records.refetch();
+        if (maintenance.issuesQuery.isError) void maintenance.issuesQuery.refetch();
+      }} />}
+    </section>}
+    <div className="service-task-tools">
+      {canReport && <button type="button" className="btn-ghost" onClick={reportIssue}>{t("Service.reportAnIssue")}</button>}
+      <button type="button" className="btn-ghost" onClick={() => openTools("maintenance")}>{t("Service.serviceTools")}</button>
+    </div>
+    {note && <MobileSheet title={t("Service.remark")} sub={remarkDate(note.createdAt)} onClose={() => setNote(undefined)}>
+      {note.text && <p className="compose-details">{note.text}</p>}
+      {note.fileName && <Media name={note.fileName} mime={note.mimeType} url={api.noteFileUrl(note.id)} />}
+    </MobileSheet>}
+  </>;
+}
+
+export default function Service() {
+  const { maintenance, forms, scrollRef, notify, platform } = useMobile();
+  const { currency } = useCarScope();
+  const [tab, setTab] = useState<Tab>("plan");
+  const [sheet, setSheet] = useState<OpenSheet>(null);
+  const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const query = maintenance.maintenanceQuery;
+  const tasks = tab !== "plan" ? [] : (query.data?.items ?? []).filter(isPlanTask)
+    .map(task => ({ task, ...taskLabels(task, currency) }))
+    .sort((a, b) => Number(b.warn) - Number(a.warn));
+
+  useEffect(() => {
+    function onResult(event: Event) {
+      setTab((event as CustomEvent<Tab>).detail);
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }
+    window.addEventListener(serviceResult, onResult);
+    return () => window.removeEventListener(serviceResult, onResult);
+  }, [scrollRef]);
+
+  function select(index: number) {
+    const selected = tabs[index];
+    if (!selected) return;
+    setTab(selected[0]);
+    tabButtons.current[index]?.focus({ preventScroll: true });
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }
+
+  function close() { setSheet(null); }
+  function saved(message: string, result: Tab) {
+    close();
+    showResult(result);
+    if (platform !== "mobile" && result !== tab) {
+      requestAnimationFrame(() => tabButtons.current[tabs.findIndex(([key]) => key === result)]?.focus({ preventScroll: true }));
+    }
+    notify(message);
+  }
+
+  return <>
+    <MobileHead title={t("Service.service")} />
+    <div className="service-sections">
+      <div className="service-tabs" role="tablist" aria-label={t("Service.serviceSections")}>
+        {tabs.map(([key, title], index) => <button key={key} type="button" role="tab" id={`svc-tab-${key}`} data-service-tab={key}
+          ref={button => { tabButtons.current[index] = button; }} aria-controls={`m-svc-${key}`} aria-selected={key === tab}
+          tabIndex={key === tab ? 0 : -1} onClick={() => select(index)} onKeyDown={event => {
+            const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+              : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
+              : event.key === "ArrowRight" ? (index + 1) % tabs.length : null;
+            if (next !== null) { event.preventDefault(); select(next); }
+          }}>{title}</button>)}
+      </div>
+      {tabs.map(([key]) => <div key={key} className="service-panel" role="tabpanel" id={`m-svc-${key}`}
+        aria-labelledby={`svc-tab-${key}`} tabIndex={0} hidden={key !== tab}>
+        {key === tab && (key === "plan" ? <section className="auto-section">
+          <div className="auto-section-title"><h2>{t("Service.maintenancePlan")}</h2></div>
+          {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <Row key={task.id}
+            title={task.title} meta={<>{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}</>}
+            warn={warn} soft tint={warn ? "amber" : "teal"} icon={warn ? "alert" : "wrench"} right={right}
+            onOpen={() => setSheet({ kind: "work", task })} />)}</div>
+            : <Status pending={query.isPending} error={query.isError} retry={() => void query.refetch()}
+              empty={t("Service.noPlannedWorkYet")} />}
+        </section> : key === "history" ? <WorkHistory onOpen={log => setSheet({ kind: "history", log })} /> : <Diagnostics />)}
+      </div>)}
+    </div>
+    {sheet?.kind === "work" && <ServiceWorkSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "history")}
+      onEdit={() => {
+        if (unscheduledTask(sheet.task)) setSheet({ kind: "edit", task: sheet.task });
+        else { close(); forms.openMaintenanceItem(sheet.task); }
+      }} onPostpone={() => { close(); forms.openPostpone(sheet.task); }} />}
+    {sheet?.kind === "edit" && <ServicePlanSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "plan")} />}
+    {sheet?.kind === "history" && <WorkDetail log={sheet.log} onClose={close} />}
+  </>;
+}
+
+function ServicePopover({ onClose, choose }: { onClose: () => void; choose: (kind: "plan" | "work") => void }) {
+  const host = useContext(SheetHost);
+  const layer = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const choosing = useRef(false);
+  const viewport = host?.viewport;
+  const register = host?.registerOpenSheet;
+  const wide = useMobile().platform !== "mobile";
+  useLayoutEffect(() => {
+    const anchor = viewport?.querySelector<HTMLElement>("[data-service-pencil]");
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const origin = anchor ?? previous;
+    function position() {
+      const outer = layer.current?.getBoundingClientRect();
+      const target = origin?.getBoundingClientRect();
+      const menu = panel.current;
+      if (!outer || !target || !menu) return;
+      const gap = 8;
+      const right = Math.max(gap, outer.right - target.right);
+      if (wide) {
+        const height = menu.offsetHeight;
+        const below = target.bottom - outer.top + gap;
+        const above = target.top - outer.top - height - gap;
+        const limit = outer.height - height - gap;
+        const top = below > limit && above >= gap ? above : below;
+        menu.style.right = `${Math.max(gap, Math.min(right, outer.width - menu.offsetWidth - gap))}px`;
+        menu.style.top = `${Math.max(gap, Math.min(top, limit))}px`;
+        menu.style.bottom = "";
+      } else {
+        menu.style.right = `${right}px`;
+        menu.style.top = "";
+        menu.style.bottom = `${Math.max(gap, outer.bottom - target.top + gap)}px`;
+      }
+    }
+    position();
+    const unregister = register?.();
+    panel.current?.querySelector("button")?.focus({ preventScroll: true });
+    window.addEventListener("resize", position);
+    window.visualViewport?.addEventListener("resize", position);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.visualViewport?.removeEventListener("resize", position);
+      unregister?.();
+      if (!choosing.current) requestAnimationFrame(() => {
+        if (!layer.current) origin?.focus({ preventScroll: true });
+      });
+    };
+  }, [viewport, register, wide]);
+  useEffect(() => syncTelegramBackButton(true, onClose, 1), [onClose]);
+
+  if (!viewport) return null;
+  return createPortal(<div className="overlay service-menu-layer" ref={layer}>
+    <div className="overlay-backdrop" aria-hidden="true" onClick={onClose} />
+    <section className="overlay-panel service-menu" ref={panel} role="dialog" aria-modal="true" data-open="true" aria-label={t("Service.serviceEntry")}
+      onKeyDown={event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        } else if (["Tab", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+          event.preventDefault();
+          const buttons = panel.current?.querySelectorAll("button");
+          const next = event.key === "Home" ? 0 : event.key === "End" || document.activeElement === buttons?.[0] ? 1 : 0;
+          buttons?.[next]?.focus({ preventScroll: true });
+        }
+      }}>
+      <button type="button" data-action="add-service" onClick={() => { choosing.current = true; choose("work"); }}>
+        <Glyph name="wrench" />{t("Service.recordWork")}
+      </button>
+      <button type="button" data-action="add-plan" onClick={() => { choosing.current = true; choose("plan"); }}>
+        <Glyph name="calendar" />{t("Service.addTask")}
+      </button>
+    </section>
+  </div>, viewport);
+}
+
+export function ServiceMenu({ onClose }: { onClose: () => void }) {
+  const { notify } = useMobile();
+  const { readOnly } = useGarageAccess();
+  const [action, setAction] = useState<"plan" | "work">();
+  const host = useContext(SheetHost);
+  function close() {
+    onClose();
+    requestAnimationFrame(() => host?.viewport?.querySelector<HTMLElement>("[data-service-pencil]")?.focus({ preventScroll: true }));
+  }
+  function saved(message: string) {
+    close();
+    showResult(action === "plan" ? "plan" : "history");
+    notify(message);
+  }
+  if (readOnly) return null;
+  if (action === "plan") return <ServicePlanSheet onClose={close} onSaved={saved} />;
+  if (action === "work") return <ServiceWorkSheet onClose={close} onSaved={saved} />;
+  return <ServicePopover onClose={onClose} choose={setAction} />;
+}

@@ -11,6 +11,7 @@ type WorkInput struct {
 	OdometerKm      *int64      `json:"odometerKm"`
 	Amount          *Kopecks    `json:"amountKopecks"`
 	ExpenseID       *int64      `json:"expenseId,omitempty"`
+	TripID          *int64      `json:"tripId,omitempty"`
 	ExpenseCategory *Category   `json:"expenseCategory"`
 	Comment         string      `json:"comment"`
 }
@@ -47,7 +48,22 @@ type CreateServiceLogInput struct {
 
 const MaxExpectedAmountKopecks Kopecks = 10_000_000_000
 
+func (item MaintenanceItem) HasSchedule() bool {
+	return item.DueDate != nil || item.DueOdometerKm != nil || item.IntervalMonths != nil || item.IntervalKm != nil
+}
+
 func ValidateMaintenance(item MaintenanceItem) error {
+	return validateMaintenance(item, false)
+}
+
+func ValidateUnscheduledMaintenance(item MaintenanceItem) error {
+	if item.Kind != MaintenanceService || item.HasSchedule() || item.LastDoneDate != nil || item.LastDoneOdometerKm != nil {
+		return &ValidationError{"unscheduled", "Бессрочная задача должна быть работой без срока, интервала и предыдущего выполнения."}
+	}
+	return validateMaintenance(item, true)
+}
+
+func validateMaintenance(item MaintenanceItem, allowUnscheduled bool) error {
 	if item.Kind != MaintenanceService && item.Kind != MaintenanceDocument {
 		return &ValidationError{"kind", "Выберите обслуживание или документ."}
 	}
@@ -57,7 +73,7 @@ func ValidateMaintenance(item MaintenanceItem) error {
 	if err := ValidateLength("notes", item.Notes, 500); err != nil {
 		return err
 	}
-	if item.DueDate == nil && item.DueOdometerKm == nil && item.IntervalMonths == nil && item.IntervalKm == nil {
+	if !allowUnscheduled && !item.HasSchedule() {
 		return &ValidationError{"dueDate", "Укажите срок или интервал обслуживания."}
 	}
 	if err := ValidateSchedule(item.DueDate, item.DueOdometerKm); err != nil {
@@ -188,6 +204,9 @@ func validateWork(input WorkInput) error {
 		if input.Amount != nil || input.ExpenseCategory != nil {
 			return &ValidationError{"expenseId", "Сумма и категория уже указаны в выбранном платеже."}
 		}
+	}
+	if input.TripID != nil && (input.Amount == nil || *input.TripID < 0) {
+		return &ValidationError{"tripId", "Укажите поездку или 0 только при записи нового платежа."}
 	}
 	if input.Amount != nil && *input.Amount <= 0 {
 		return &ValidationError{"amountKopecks", "Сумма в копейках должна быть целым числом больше нуля."}

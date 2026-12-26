@@ -1,0 +1,126 @@
+/* The voice layer sits above the sheet without replacing it. */
+[data-platform] .ci-dictation {
+  --dictation-bezel: calc(11px * var(--phone-scale, 1));
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: none;
+  max-width: none;
+  max-height: none;
+  top: calc(0px + var(--dictation-bezel));
+  left: calc(0px + var(--dictation-bezel));
+  width: calc(100vw - 2 * var(--dictation-bezel));
+  height: calc(var(--app-height, 100dvh) - 2 * var(--dictation-bezel));
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  border-radius: calc(44px * var(--phone-scale, 1));
+  overflow: hidden;
+  background: var(--backdrop);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+
+[data-platform] .ci-dictation[open] { display: flex; }
+[data-platform] .ci-dictation::backdrop { background: transparent; }
+
+[data-platform] .ci-dictation__panel {
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 25px;
+  background: var(--panel-bg);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+
+[data-platform] .ci-dictation__head { display: flex; align-items: center; gap: 10px; }
+[data-platform] .ci-dictation__heading { flex: 1; min-width: 0; }
+[data-platform] .ci-dictation__heading h2 { font-size: 21px; line-height: 1.2; letter-spacing: -.025em; }
+[data-platform] .ci-dictation__status { margin-top: 2px; color: var(--ink-2); font-size: 12px; }
+[data-platform] .ci-dictation__mic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+[data-platform] .ci-dictation__mic .ic { width: 21px; height: 21px; }
+[data-platform] .ci-dictation__timer {
+  align-self: flex-start;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One visual state per speech event, not a generated audio waveform. */
+[data-platform] .ci-dictation__wave { height: 38px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+[data-platform] .ci-dictation__wave span {
+  width: 4px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--ink-2);
+  transform: scaleY(.17);
+  transition: transform .15s ease, background-color .15s ease;
+}
+[data-platform] .ci-dictation[data-speaking="true"] .ci-dictation__wave span {
+  background: var(--accent-deep);
+  transform: scaleY(var(--level, 1));
+}
+
+[data-platform] .ci-dictation__wave span:nth-child(odd) { --level: .48; }
+[data-platform] .ci-dictation__wave span:nth-child(3n) { --level: .78; }
+[data-platform] .ci-dictation__transcript {
+  min-height: 76px;
+  max-height: 132px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--cell);
+  font-size: 15px;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+[data-platform] .ci-dictation__placeholder, [data-platform] .ci-dictation__interim { color: var(--ink-2); }
+[data-platform] .ci-dictation__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+[data-platform] .ci-dictation__actions button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 700;
+}
+[data-platform] .ci-dictation__cancel { background: var(--cell); border: 1px solid var(--cell-brd); color: var(--ink); }
+[data-platform] .ci-dictation__cancel:hover { background: var(--cell-hover); }
+[data-platform] .ci-dictation__done { background: var(--accent); color: var(--accent-ink); }
+[data-platform] .ci-dictation__done:disabled { opacity: .55; cursor: default; }
+
+[data-platform] .ci-dictation {
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100dvh;
+    padding-bottom: max(12px, var(--safe-bottom));
+    border-radius: 0;
+  }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-platform] .ci-dictation__wave span { transition: none; }
+}

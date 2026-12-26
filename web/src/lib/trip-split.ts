@@ -15,16 +15,20 @@ export function settleTrip({ participants, payments, expenses }: TripSplitReport
   const people = participants.map((name) => ({ name, paid: 0, share: 0 }));
   const amounts = new Map(expenses.map((e) => [e.id, e.amountKopecks]));
   let total = 0;
+  let gross = 0;
   for (const { expenseId, payer, shares } of payments) {
     const amount = amounts.get(expenseId);
     if (amount === undefined) continue;
+    // A small net total can hide unsafe intermediate balances when credits cancel charges.
+    gross += Math.abs(amount);
+    if (!Number.isSafeInteger(gross)) return null;
     total += amount;
-    if (!Number.isSafeInteger(total)) return null;
     people[payer - 1]!.paid += amount;
-    const base = Math.floor(amount / shares.length);
-    const remainder = amount % shares.length;
+    const base = Math.trunc(amount / shares.length);
+    const remainder = Math.abs(amount % shares.length);
+    const sign = Math.sign(amount);
     shares.toSorted((a, b) => a - b).forEach((id, i) => {
-      people[id - 1]!.share += base + (i < remainder ? 1 : 0);
+      people[id - 1]!.share += base + (i < remainder ? sign : 0);
     });
   }
 

@@ -68,7 +68,8 @@ function TrendPlot({
     else if (selected.right > bounds.right) list.scrollLeft += selected.right - bounds.right;
   }, [point?.month, maximum]);
 
-  if (maximum === 0) {
+  if (maximum === 0 && !months.some((item) => item.entryCount > 0) &&
+    !summary?.months.some((item) => item.previousEntryCount > 0)) {
     return <p className="expenses-status" role="status">{t("ExpenseTrend.noExpensesThisPeriodChooseADifferentMonth")}</p>;
   }
 
@@ -96,9 +97,11 @@ function TrendPlot({
           ) : null}
         </div>
       ) : null}
-      <p className="expenses-meta expenses-trend-scale">
-        {t("ExpenseTrend.scale")}{hasNegative ? t("ExpenseTrend.absolute") : ""}: 0 · {formatKopecks(maximum / 2)} · {formatKopecks(maximum)}
-      </p>
+      {maximum > 0 && (
+        <p className="expenses-meta expenses-trend-scale">
+          {t("ExpenseTrend.scale")}{hasNegative ? t("ExpenseTrend.absolute") : ""}: 0 · {formatKopecks(maximum / 2)} · {formatKopecks(maximum)}
+        </p>
+      )}
       <ol ref={plot} className="expenses-list expenses-trend-plot" data-months={months.length}>
         {months.map((item, index) => {
           const fullMonth = formatMonthRu(item.month);
@@ -108,7 +111,7 @@ function TrendPlot({
             <li key={item.month}>
               <button
                 type="button"
-                aria-label={`${fullMonth}: ${formatKopecks(item.totalKopecks)}${pair ? `, год назад ${formatKopecks(pair.previousKopecks)}` : ""}${pair?.inProgress ? t("ExpenseTrend.partialMonth2") : ""}`}
+                aria-label={`${fullMonth}: ${formatKopecks(item.totalKopecks)}${pair ? `, ${t("ExpenseTrend.lastYear")} ${formatKopecks(pair.previousKopecks)}` : ""}${pair?.inProgress ? t("ExpenseTrend.partialMonth2") : ""}`}
                 aria-pressed={item.month === point?.month}
                 aria-current={current ? "date" : undefined}
                 onClick={() => setInspectedMonth(item.month)}
@@ -118,13 +121,13 @@ function TrendPlot({
                     className="expenses-trend-bar"
                     data-negative={item.totalKopecks < 0 ? "true" : undefined}
                     data-partial={pair?.inProgress ? "true" : undefined}
-                    style={{ height: `${Math.abs(item.totalKopecks) / maximum * 100}%` }}
+                    style={{ height: `${maximum ? Math.abs(item.totalKopecks) / maximum * 100 : 0}%` }}
                   />
                   {pair ? (
                     <span
                       className="expenses-yoy-previous"
                       data-negative={pair.previousKopecks < 0 ? "true" : undefined}
-                      style={{ height: `${Math.abs(pair.previousKopecks) / maximum * 100}%` }}
+                      style={{ height: `${maximum ? Math.abs(pair.previousKopecks) / maximum * 100 : 0}%` }}
                     />
                   ) : null}
                 </span>
@@ -185,7 +188,7 @@ export function ExpenseTrend({
   onOpenMonth: (month: string) => void;
 }) {
   const [length, setLength] = useTabFilter("trend", 6);
-  const [showYoY, setShowYoY] = useState(false);
+  const [showYoY, setShowYoY] = useTabFilter("trendYoY", false);
   const query = useMonthlyAnalyticsQuery(month);
   const previousMonth = shiftMonthYear(month, -1);
   const previousQuery = useMonthlyAnalyticsQuery(previousMonth, showYoY);
@@ -212,11 +215,12 @@ export function ExpenseTrend({
         >
           {t("ExpenseTrend.yearOverYear")}
         </button>
-        {showYoY && !previousQuery.data ? (
+        {showYoY && (!previousQuery.data || previousQuery.isError || isOffline) ? (
           previousQuery.isError || isOffline ? (
             <span className="expenses-yoy-hint expenses-meta" role="status">
-              {isOffline ? t("ExpenseTrend.previousYearUnavailableOffline") : t("ExpenseTrend.couldNotLoadPreviousYear")}
-              {previousQuery.isError && !isOffline ? (
+              {previousQuery.data ? t("ExpenseTrend.showingSavedPreviousYear") : isOffline
+                ? t("ExpenseTrend.previousYearUnavailableOffline") : t("ExpenseTrend.couldNotLoadPreviousYear")}
+              {previousQuery.isError ? (
                 <button
                   type="button"
                   className="expenses-control expenses-yoy-retry"
@@ -231,6 +235,12 @@ export function ExpenseTrend({
           )
         ) : null}
       </div>
+      {query.data && (query.isError || isOffline) && (
+        <div className="expenses-notice" role="status">
+          <p>{t("ExpenseTrend.showingSavedHistory")}</p>
+          {query.isError && <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("ExpenseTrend.retry")}</button>}
+        </div>
+      )}
       {query.data ? (
         <TrendPlot
           key={`${month}:${length}`}

@@ -49,12 +49,12 @@ async function openAdmin(page: Page) {
 async function openAdminFromProfile(page: Page) {
   await login(page.request, 987654321, "Владелец");
   await page.goto("/");
-  await page.getByRole("button", { name: "Профиль", exact: true }).click();
-  await page.getByRole("button", { name: "Управление бетой" }).click();
+  const profile = await openProfile(page, "security");
+  await profile.getByRole("button", { name: "Управление бетой" }).click();
   const panel = page.getByRole("region", { name: "Управление бетой" });
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("dialog", { name: "Профиль" })).toHaveCount(0);
+  await expect(profile).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Авто" })).toHaveCount(0);
   return panel;
 }
@@ -83,10 +83,12 @@ test("админка из встроенного гаража открывает
   }));
   await page.goto("/embedded-garage");
   const garage = page.frameLocator('iframe[title="Garage"]');
-  await garage.getByRole("button", { name: "Профиль", exact: true }).press("Enter");
-  await expect(garage.getByText("Администратор", { exact: true })).toBeVisible();
+  await garage.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
+  await garage.getByRole("button", { name: "Вход и сессии", exact: true }).press("Enter");
+  const profile = garage.getByRole("dialog", { name: "Вход и сессии", exact: true });
+  await expect(profile.getByText("Администратор", { exact: true })).toBeVisible();
   const opened = context.waitForEvent("page");
-  await garage.getByRole("button", { name: "Управление бетой" }).press("Enter");
+  await profile.getByRole("button", { name: "Управление бетой" }).press("Enter");
   const admin = await opened;
   await expect(admin).toHaveURL(/\/admin$/);
   await expect(admin.getByRole("region", { name: "Управление бетой" })).toBeVisible();
@@ -276,7 +278,7 @@ test("семейный доступ: ссылка открывает тольк�
   await expect(created).toBeOK();
   const { car }: CreateCarResponse = await created.json();
   await page.goto("/");
-  const profile = await openProfile(page);
+  const profile = await openProfile(page, "family");
   await profile.getByRole("button", { name: /Семейный доступ/ }).click();
   const picker = profile.getByLabel("Машина для приглашения");
   await expect(picker).toHaveValue(String(first.car.id));
@@ -309,20 +311,21 @@ test("семейный доступ: ссылка открывает тольк�
   await spousePage.route("https://telegram.org/**", (route) => route.abort());
   const spouse = await login(spousePage.request, 700000099, "Супруга Редактор");
   await spousePage.goto("/");
-  const spouseProfile = await openProfile(spousePage);
+  const spouseProfile = await openProfile(spousePage, "family");
   await spouseProfile.getByRole("button", { name: /Семейный доступ/ }).click();
   await spouseProfile.getByLabel("Ссылка или код семейного приглашения").fill(fullInviteUrl);
   await spouseProfile.getByRole("button", { name: "Принять", exact: true }).click();
   await expect(spouseProfile.getByLabel("Ссылка или код семейного приглашения")).toHaveValue("");
-  const active = spouseProfile.getByRole("list", { name: "Активные машины" });
-  await expect(active.getByRole("listitem")).toHaveCount(2);
-  await expect(active).toContainText(car.name);
   await expect(spouseProfile.getByLabel("Машина для приглашения").locator("option"))
     .toHaveText(spouse.cars!.map((own) => own.name));
+  const spouseGarage = await openProfile(spousePage, "garage");
+  const active = spouseGarage.getByRole("list", { name: "Активные машины" });
+  await expect(active.getByRole("listitem")).toHaveCount(2);
+  await expect(active).toContainText(car.name);
   expect((await spousePage.request.get(first.path)).status()).toBe(404);
 
   await page.reload();
-  const reloadedProfile = await openProfile(page);
+  const reloadedProfile = await openProfile(page, "family");
   await reloadedProfile.getByRole("button", { name: /Семейный доступ/ }).click();
   const memberItem = reloadedProfile.getByRole("list", { name: "Участники семьи" }).getByRole("listitem").filter({ hasText: "Супруга Редактор" });
   await expect(memberItem).toContainText(car.name);
@@ -481,7 +484,7 @@ test("у разделов свои адреса, история сохраняе
   await expect(panel.getByText("Полезные действия")).toBeVisible();
   await panel.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeFocused();
 });
 
 test("прямой вход в аналитику после авторизации не загружает список участников", async ({ page }) => {
@@ -496,7 +499,7 @@ test("прямой вход в аналитику после авторизац�
   expect([...new Set(requests)]).toEqual(["/api/v1/admin/analytics"]);
   await page.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeFocused();
 });
 
 test("участнику клуба недоступны кнопка профиля, прямые ссылки и административные запросы", async ({ page }) => {

@@ -10,7 +10,10 @@ import { SEVERITY_LABELS } from "../../../components/MaintenanceRows.tsx";
 import type { MaintenanceTabProps } from "../../../components/MaintenanceTab.tsx";
 import { QueryContent, VISIT_STEPS } from "./MaintenanceTabShared.tsx";
 
+const severityOrder = { high: 0, medium: 1, low: 2 };
+
 export function MaintenanceIssuesView({
+  car,
   maintenance,
   issues,
   logs,
@@ -26,6 +29,7 @@ export function MaintenanceIssuesView({
   onOpenServiceBook,
 }: MaintenanceTabProps) {
   const { canChangeRecord, readOnly } = useGarageAccess();
+  const writable = !readOnly && !car?.archivedAt;
   const referenceYear = Number(todayIso().slice(0, 4));
   const items = maintenance.data?.items ?? [];
   const active = pilotBoard?.requests.filter(isActive) ?? [];
@@ -35,7 +39,8 @@ export function MaintenanceIssuesView({
   const upcoming = items.filter((item) => item.status === "due_soon");
   const serviceOverdue = overdueItems.filter((item) => item.kind === "service");
   const serviceUpcoming = upcoming.filter((item) => item.kind === "service");
-  const openIssues = issues.data?.items.filter((issue) => issue.status === "open") ?? [];
+  const openIssues = issues.data?.items.filter((issue) => issue.status === "open")
+    .sort((a, b) => severityOrder[a.severity] - severityOrder[b.severity]) ?? [];
   const symptoms = useSymptomsQuery();
   const symptomCount = symptoms.data?.items.length ?? 0;
   const logItems = logs.data?.items ?? [];
@@ -49,41 +54,12 @@ export function MaintenanceIssuesView({
 
   return (
     <div className="maintenance-view maintenance-issues-view">
-      {hasVisit && (
-        <section className="ios-group maintenance-visit" aria-labelledby="maintenance-visit-heading">
-          <h2 id="maintenance-visit-heading">{t("MaintenanceTab.activeVisit")}</h2>
-          <ol className="maintenance-visit-steps" role="list" aria-label={t("MaintenanceTab.visitSteps")}>
-            {VISIT_STEPS.map((step, i) => (
-              <li key={step} aria-current={i === visitStep ? "step" : undefined}
-                data-state={i < visitStep || recordedVisit ? "done" : i === visitStep ? "current" : "pending"}>
-                <span className="maintenance-visit-dot" aria-hidden="true" />
-                {step}
-                {(i < visitStep || recordedVisit) && <span className="sr-only"> {t("MaintenanceTab.completed")}</span>}
-              </li>
-            ))}
-          </ol>
-          <div className="maintenance-actions maintenance-visit-actions">
-            <button type="button" className="maintenance-action" onClick={onOpenSymptoms}>{t("MaintenanceTab.symptoms")}</button>
-            {pilotBoard && (activeService.length > 0 || hasServicePartner) ? (
-              <button type="button" className="maintenance-action" onClick={onOrganize}>
-                {activeService.length > 0 ? t("MaintenanceTab.requests") : t("MaintenanceTab.bookService")}
-              </button>
-            ) : onOpenLastOrder && (
-              <button type="button" className="maintenance-action" onClick={onOpenLastOrder}>{t("MaintenanceTab.workOrder")}</button>
-            )}
-            <button type="button" className="maintenance-action" onClick={(event) => onOpenServiceBook(event.currentTarget)}>
-              {t("MaintenanceTab.openServiceBook")}
-            </button>
-          </div>
-        </section>
-      )}
-
       <div className="maintenance-grid">
         <div className="maintenance-col">
           <section className="section-block" aria-labelledby="maintenance-issues-heading">
             <div className="section-head">
               <h2 className="section-title" id="maintenance-issues-heading"><Icon name="alert" />{t("MaintenanceTab.openIssues")}</h2>
-              <button type="button" className="section-action" disabled={readOnly} onClick={onAddIssue}>{t("MaintenanceTab.issue")}</button>
+              {writable && <button type="button" className="section-action" disabled={isOffline} onClick={onAddIssue}>{t("MaintenanceTab.issue")}</button>}
             </div>
             <div className="ios-group">
               <QueryContent query={issues} isOffline={isOffline}>
@@ -101,7 +77,7 @@ export function MaintenanceIssuesView({
                       <span className="maintenance-badge" data-level={issue.severity}>{SEVERITY_LABELS[issue.severity]}</span>
                       <span className="chevron"><ChevronRightIcon /></span>
                     </button>
-                    {canChangeRecord(issue.createdBy) ? (
+                    {writable && !isOffline && canChangeRecord(issue.createdBy) ? (
                       <div className="maintenance-actions maintenance-row-actions">
                         <button type="button" className="maintenance-action" aria-label={t("MaintenanceTab.closeTitle", { title: issue.title })} onClick={() => onResolve(issue)}>{t("MaintenanceTab.close")}</button>
                       </div>
@@ -114,6 +90,34 @@ export function MaintenanceIssuesView({
         </div>
 
         <div className="maintenance-col">
+          {hasVisit && (
+            <section className="ios-group maintenance-visit" aria-labelledby="maintenance-visit-heading">
+              <h2 id="maintenance-visit-heading">{t("MaintenanceTab.activeVisit")}</h2>
+              <ol className="maintenance-visit-steps" role="list" aria-label={t("MaintenanceTab.visitSteps")}>
+                {VISIT_STEPS.map((step, i) => (
+                  <li key={step} aria-current={i === visitStep ? "step" : undefined}
+                    data-state={i < visitStep || recordedVisit ? "done" : i === visitStep ? "current" : "pending"}>
+                    <span className="maintenance-visit-dot" aria-hidden="true" />
+                    {step}
+                    {(i < visitStep || recordedVisit) && <span className="sr-only"> {t("MaintenanceTab.completed")}</span>}
+                  </li>
+                ))}
+              </ol>
+              <div className="maintenance-actions maintenance-visit-actions">
+                <button type="button" className="maintenance-action" onClick={onOpenSymptoms}>{t("MaintenanceTab.symptoms")}</button>
+                {pilotBoard && (activeService.length > 0 || hasServicePartner) ? (
+                  <button type="button" className="maintenance-action" onClick={onOrganize}>
+                    {activeService.length > 0 ? t("MaintenanceTab.requests") : t("MaintenanceTab.bookService")}
+                  </button>
+                ) : onOpenLastOrder && (
+                  <button type="button" className="maintenance-action" onClick={onOpenLastOrder}>{t("MaintenanceTab.workOrder")}</button>
+                )}
+                <button type="button" className="maintenance-action" onClick={(event) => onOpenServiceBook(event.currentTarget)}>
+                  {t("MaintenanceTab.openServiceBook")}
+                </button>
+              </div>
+            </section>
+          )}
           <div className="ios-group maintenance-tools">
             <button type="button" className="ios-row maintenance-row-main" onClick={onOpenInspections}>
               <span className="row-glyph"><Icon name="checklist" /></span>

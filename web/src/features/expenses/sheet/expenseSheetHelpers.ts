@@ -16,6 +16,7 @@ export type ExpenseSheetState =
       idempotencyKey: string;
       template?: ExpenseTemplate;
       initialReceiptFile?: File;
+      tripId?: number;
       repeat?: Expense;
       resume?: {
         draft: ExpenseDraft;
@@ -24,6 +25,7 @@ export type ExpenseSheetState =
         split?: SplitDraft;
         retryError?: string;
         stored?: StoredExpenseDraft;
+        templateId?: number | null;
       };
     }
   | {

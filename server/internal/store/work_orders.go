@@ -345,7 +345,7 @@ func (s *carCore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int6
 	// expense represents money spent; no new payment may be created here.
 	log := maintenance.NewServiceLog(job.Kind, job.Title, job.WorkInput)
 	log.ExpenseID, log.IssueID, log.MaintenanceItemID = &expenseID, issueID, job.MaintenanceItemID
-	result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "work-orders"}, log, job.Supplies, domain.Service)
+	result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "work-orders"}, log, job.Supplies, domain.Service, nil)
 	if err != nil {
 		return 0, err
 	}

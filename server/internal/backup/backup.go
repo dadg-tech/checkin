@@ -474,6 +474,10 @@ func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []stri
 	if err != nil {
 		return 0, err
 	}
+	noteFiles, err := optionalFilePaths(ctx, db, "car_notes", "SELECT file_path FROM car_notes WHERE file_path IS NOT NULL")
+	if err != nil {
+		return 0, err
+	}
 	pendingPhotos, err := optionalFilePaths(ctx, db, "telegram_chat_state", "SELECT pending_file_path FROM telegram_chat_state WHERE pending_file_path IS NOT NULL")
 	if err != nil {
 		return 0, err
@@ -496,6 +500,7 @@ func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []stri
 	}{
 		{"car photo", photos},
 		{"attachment", attachments},
+		{"car note file", noteFiles},
 		{"pending Telegram photo", pendingPhotos},
 		{"symptom recording", recordings},
 		{"parking photo", parkingPhotos},

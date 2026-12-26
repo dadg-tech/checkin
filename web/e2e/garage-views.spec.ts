@@ -59,14 +59,16 @@ test("в гараже BMW связаны обзор, схема, список и
   page.on("request", r => { if (/service-map|BmwXray-.*\.js/.test(r.url())) requests.push(r.url()); });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("Мойка");
+  const recent = page.getByRole("region", { name: "Последние операции" });
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Вид автомобиля" })).toHaveCount(0);
   await openCarTab(page);
+  await expect(recent).toContainText("Мойка");
   const modes = page.getByRole("group", { name: "Вид автомобиля" });
   const diagram = page.getByRole("group", { name: "Карта узлов BMW" });
   const hero = page.getByRole("button", { name: "Открыть карту узлов BMW" });
   await expect(modes.getByRole("button", { name: "Обзор" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: /Замена масла/ })).toContainText(/Осталось 1\s200\sкм/);
+  await expect(page.getByRole("region", { name: "Карточка автомобиля" }).getByRole("button", { name: /Замена масла/ })).toContainText(/Осталось 1\s200\sкм/);
   await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toContainText(/71,32\s₽\/л/);
   expect(requests).toEqual([]);
 
@@ -147,8 +149,6 @@ test("переходы режимов сохраняют состояние па
     return { top: measure(".hero-top"), modes: measure(".garage-modes") };
   });
   const initialHeader = await headerGeometry();
-  const initialModesBox = await modes.boundingBox();
-  expect(initialModesBox).not.toBeNull();
   const summaryBox = await card.locator(".hero-summary").boundingBox();
   expect(summaryBox).not.toBeNull();
 
@@ -161,7 +161,9 @@ test("переходы режимов сохраняют состояние па
     await expect.poll(() => page.evaluate(() => Reflect.get(window, "garageWarmContexts"))).toBe(1);
   }
 
-  // Open Map, activate "Перед СТО" filter in .map-detail, and tag the DOM node.
+  // WebKit scrolls the focused button into view. Compare viewport positions across the switch, not the focus.
+  const initialModesBox = await modes.boundingBox();
+  expect(initialModesBox).not.toBeNull();
   await mapBtn.click();
   const history = page.getByRole("region", { name: "История по узлам" });
   await expect(history.getByRole("group", { name: "Карта узлов BMW" })).toBeVisible();
@@ -224,6 +226,7 @@ test("нажатие у края кнопки открывает карту", as
   const card = page.getByRole("region", { name: "Карточка автомобиля" });
   const map = card.getByRole("button", { name: "Карта", exact: true });
   await expect(map).toBeVisible();
+  await map.scrollIntoViewIfNeeded();
   const bounds = (await map.boundingBox())!;
 
   await page.mouse.move(Math.floor(bounds.x) + 1, Math.round(bounds.y + bounds.height / 2));
@@ -322,6 +325,8 @@ for (const width of [768, 1024, 1280]) {
       await route.continue();
     });
     await page.goto("/");
+    await expect(page.locator(".app-viewport")).toHaveAttribute("data-layout", "wide");
+    await expect(page.getByRole("tablist", { name: "Разделы гаража" })).toHaveAttribute("aria-orientation", "vertical");
     await openCarTab(page);
 
     const card = page.getByRole("region", { name: "Карточка автомобиля" });
@@ -338,16 +343,19 @@ for (const width of [768, 1024, 1280]) {
       await new Promise(requestAnimationFrame);
       await Promise.allSettled([...grid.children].flatMap(node =>
         node.getAnimations().map(animation => animation.finished)));
-      return Array.from(grid.querySelectorAll(
-        ".vehicle-panel, :scope > .overview-col, [data-section='tires-heading'], .garage-panel",
-      ), node => {
-        const { x, y, width } = node.getBoundingClientRect();
-        return { x, y, width };
-      });
+      // Scrolling long repair histories into view moves the entire grid, not the panels inside it.
+      const top = grid.getBoundingClientRect().top;
+      function box(selector: string) {
+        const { x, y, width } = grid.querySelector(selector)!.getBoundingClientRect();
+        return { x, y: y - top, width };
+      }
+      return {
+        car: box(".vehicle-panel"), detail: box(".garage-panel"),
+        content: box(":scope > .overview-col"), tires: box("[data-section='tires-heading']"),
+      };
     });
     const settled = () => expect(page.locator("html")).not.toHaveAttribute("data-garage-vt", /.+/);
     const baseline = await layout();
-    expect(baseline).toHaveLength(4);
     const shifts = await page.evaluateHandle(() => {
       const values: number[] = [];
       const observer = new PerformanceObserver(list => {
@@ -400,11 +408,12 @@ for (const width of [768, 1024, 1280]) {
     })).toEqual([]);
 
     const toggle = card.getByRole("button", { name: "Все узлы списком" });
+    await toggle.scrollIntoViewIfNeeded();
     const toggleY = (await toggle.boundingBox())!.y;
     await toggle.click();
     await expect(card.getByRole("group", { name: "Список узлов" })).toBeVisible();
     await settled();
-    await expect.poll(async () => (await layout()).at(-3)!.y).toBeGreaterThan(baseline.at(-3)!.y);
+    await expect.poll(async () => (await layout()).content.y).toBeGreaterThan(baseline.content.y);
     expect((await card.getByRole("button", { name: "К карте узлов" }).boundingBox())!.y).toBe(toggleY);
 
     await overview.click();

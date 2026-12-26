@@ -105,6 +105,41 @@ func TestReceiptExpensesValidationAndRollback(t *testing.T) {
 	requireStatus(t, post("split", receiptExpenses), http.StatusCreated)
 }
 
+func TestReceiptExpenseTripAssignmentsAreAtomic(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := devLogin(t, api)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	trip := response[testTrip](t, request(api, "POST", car+"/trips", `{"name":"Drive","odometerKm":10}`, owner, "Idempotency-Key", "trip"), 201)
+	const batch = `{"items":[{"category":"other","date":"2020-01-01","amountKopecks":200,"tripId":%d},{"category":"wash","amountKopecks":300,"tripId":%d}]}`
+	post := func(body string) *httptest.ResponseRecorder {
+		return request(api, "POST", car+"/receipts/expenses", body, owner, "Idempotency-Key", "receipt")
+	}
+	requireErrorCode(t, post(fmt.Sprintf(batch, trip.ID, trip.ID+1)), 400, "validation_error", "tripId")
+	if all := response[itemsResponse[domain.Expense]](t, request(api, "GET", car+"/expenses", "", owner), 200).Items; len(all) != 0 {
+		t.Fatalf("partial receipt was saved: %+v", all)
+	}
+	body := fmt.Sprintf(batch, trip.ID, 0)
+	saved := response[itemsResponse[domain.Expense]](t, post(body), 201).Items
+	if len(saved) != 2 || saved[0].TripID == nil || *saved[0].TripID != trip.ID || saved[1].TripID == nil || *saved[1].TripID != 0 {
+		t.Fatalf("receipt assignments = %+v", saved)
+	}
+	requireErrorCode(t, post(fmt.Sprintf(batch, trip.ID, trip.ID)), 400, "validation_error", "Idempotency-Key")
+	done := response[testTrip](t, request(api, "POST", fmt.Sprintf("%s/trips/%d/finish", car, trip.ID), `{"odometerKm":20}`, owner), 200)
+	if done.EntryCount != 1 || done.TotalKopecks != 200 {
+		t.Fatalf("trip after split receipt = %+v", done)
+	}
+	again := response[itemsResponse[domain.Expense]](t, post(body), 200).Items
+	if len(again) != 2 || again[0].ID != saved[0].ID || again[1].ID != saved[1].ID {
+		t.Fatalf("receipt replay = %+v", again)
+	}
+	requireStatus(t, request(api, "POST", car+"/receipts/expenses", body, owner, "Idempotency-Key", "late-receipt"), 201)
+	trips := response[itemsResponse[testTrip]](t, request(api, "GET", car+"/trips", "", owner), 200).Items
+	if len(trips) != 1 || trips[0].EntryCount != 2 || trips[0].TotalKopecks != 400 {
+		t.Fatalf("late receipt in finished trip: %+v", trips)
+	}
+}
+
 func TestReceiptExpensesCannotReuseSingleExpenseKey(t *testing.T) {
 	t.Parallel()
 	garage := openGarage(t, t.TempDir(), devConfig(), "")

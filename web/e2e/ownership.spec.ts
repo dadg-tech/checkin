@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, getActiveCar, openAnalytics, openCarTab, openQuickActions, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
 
 test("прогноз и помощник показывают один план, проверка сметы сохраняет черновик", async ({ page }) => {
@@ -21,8 +21,7 @@ test("прогноз и помощник показывают один план,
   await page.goto("/");
   const forecast = page.getByRole("button", { name: /Прогноз расходов/ });
   await expect(forecast).toHaveCount(0);
-  await page.getByRole("tab", { name: "Расходы" }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   await expect(page.getByRole("region", { name: "Копилка авто" })).toContainText(/3\s000\s₽/);
   await forecast.click();
   const dialog = page.getByRole("dialog");
@@ -52,8 +51,7 @@ test("прогноз и помощник показывают один план,
   await dialog.getByRole("button", { name: "Открыть смету" }).click();
   await expect(dialog.getByLabel("Строки сметы")).toHaveValue(draft);
   await page.keyboard.press("Escape");
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
-  await page.getByRole("button", { name: "Чек / Наряд", exact: true }).click();
+  await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
   await page.getByRole("button", { name: "Проверить смету СТО" }).click();
   await expect(dialog.getByLabel("Строки сметы")).toHaveValue("");
   const agreed = "Замена масла 9 500";

@@ -19,14 +19,14 @@ func expenseLinksSQL(pg bool, alias string) string {
 func expenseCols(pg bool) string {
 	return `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
 	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
-	` + expenseLinksSQL(pg, "expenses") + `,
+	trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
 	created_at, updated_at` + authorColumn
 }
 
 func expenseSigCols(pg bool) string {
 	return `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
 	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
-	` + expenseLinksSQL(pg, "e")
+	e.trip_id, ` + expenseLinksSQL(pg, "e")
 }
 
 func expenseSelectCols(pg bool) string {
@@ -55,9 +55,9 @@ func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (do
 	var author, refundReason, external, exchange sql.NullString
 	var tankStatus, datePrecision, subcategory, lineItems, links string
 	var refundOf sql.NullInt64
-	columns := make([]any, 0, 22+len(extra))
+	columns := make([]any, 0, 25+len(extra))
 	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.LedgerCurrency, &exchange, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
-		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &links)
+		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.TripID, &links)
 	if withCount {
 		columns = append(columns, &e.AttachmentCount)
 	}
@@ -158,18 +158,26 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return domain.Expense{}, false, err
 	}
-	if requestHash != nil && key != "" {
-		receipt, found, err := s.lookupIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash)
-		if err != nil {
-			return domain.Expense{}, false, err
-		}
-		if found {
-			existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, receipt.RecordID))
-			return existing, false, err
+	if key != "" && (requestHash != nil || e.TripID != nil) {
+		if requestHash != nil {
+			receipt, found, err := s.lookupIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash)
+			if err != nil {
+				return domain.Expense{}, false, err
+			}
+			if found {
+				existing, err := scanExpenseWithCount(tx.QueryRowContext(ctx, "SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, receipt.RecordID))
+				return existing, false, err
+			}
 		}
 		// Old rows recorded only the unique key on the record itself.
 		existing, err := expenseByKey(ctx, tx, s.isPG(), s.scope.CarID, key)
 		if err == nil {
+			if e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID) {
+				return domain.Expense{}, false, ErrIdempotencyConflict
+			}
+			if requestHash == nil {
+				return existing, false, nil
+			}
 			if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash, existing.ID, false); err != nil {
 				return domain.Expense{}, false, err
 			}
@@ -263,6 +271,9 @@ func (s *ExpenseRepo) UpdateExpenseChecked(ctx context.Context, id int64, comple
 		return domain.Expense{}, err
 	}
 	defer tx.Rollback()
+	if err = s.lockCarForWrite(ctx, tx); err != nil {
+		return domain.Expense{}, err
+	}
 	e, err := s.updateExpenseTx(ctx, tx, id, completion, apply)
 	if err != nil {
 		return domain.Expense{}, err
@@ -305,6 +316,11 @@ func (s expenseTx) LinkedPayment(ctx context.Context, id int64) (bool, error) {
 
 func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (domain.Expense, error) {
 	tx, id := s.tx, original.ID
+	if !sameTripAssignment(e.TripID, original.TripID) {
+		if err := s.validateTripAssignment(ctx, tx, e.TripID, false); err != nil {
+			return domain.Expense{}, err
+		}
+	}
 	lineItems, err := encodeExpenseLineItems(e.LineItems)
 	if err != nil {
 		return domain.Expense{}, err
@@ -323,12 +339,12 @@ func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (do
 		SET entry_date = ?, category = ?, subcategory = ?, exchange_json = ?, amount_kopecks = ?, liters_ml = ?, odometer_km = ?,
 		    is_full_tank = ?, tank_status = ?, missed_previous = ?, date_precision = ?, line_items = ?,
 		    refund_of_expense_id = ?, refund_reason = ?, external_transaction_id = NULLIF(?, ''), comment = ?, source = ?,
-		    updated_at = ?
+		    trip_id = ?, updated_at = ?
 		WHERE car_id = ? AND id = ?`,
 		e.Date, e.Category, e.Subcategory, encodeExchange(e.Exchange), e.Amount, e.LitersML, e.OdometerKm,
 		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems,
 		refundOf, e.RefundReason, external, e.Comment, e.Source,
-		e.UpdatedAt, s.scope.CarID, id)
+		e.TripID, e.UpdatedAt, s.scope.CarID, id)
 	if err != nil {
 		return domain.Expense{}, err
 	}

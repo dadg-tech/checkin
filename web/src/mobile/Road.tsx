@@ -1,0 +1,122 @@
+import { useState } from "react";
+import type { Expense } from "@shared/types";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import { formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
+import { useParkingQuery, useTripsQuery } from "../lib/queries.ts";
+import { tripDates } from "../lib/trips.ts";
+import { useMobile } from "./context.ts";
+import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
+import { RoadStatus, RoadTripDetails, RoadTripExpenses, RoadTripSplit, tripCostLabel, tripCostPerDistance } from "./RoadTripDetails.tsx";
+import { RoadTripForm, TripStart } from "./RoadTripForm.tsx";
+import { Glyph, MobileHead } from "./ui.tsx";
+import { MobileParkingClock } from "./ParkingTools.tsx";
+
+export { RoadTripDetails, TripStart };
+
+type Overlay = { kind: "start" } | { kind: "trip" | "finish" | "split"; id: number } | { kind: "expense"; id: number; expense: Expense };
+
+export default function Road() {
+  const { back, car, isArchived, isOnline, notify, openExpense, openParking, platform, sheets } = useMobile();
+  const { readOnly, canChangeRecord } = useGarageAccess();
+  const trips = useTripsQuery(false);
+  const { data: parking } = useParkingQuery(car.id);
+  const parked = parking?.active;
+  const [overlay, setOverlay] = useState<Overlay>();
+  const [returnFocus, setReturnFocus] = useState<number>();
+  const active = trips.data?.items.find(trip => !trip.endDate);
+  const past = trips.data?.items.filter(trip => trip.endDate);
+  const writable = !readOnly && !isArchived;
+  const canFinish = writable && active && canChangeRecord(active.createdBy);
+  const offline = !isOnline || trips.isPaused;
+  const disabled = offline || trips.isError;
+  const close = () => setOverlay(undefined);
+  const selected = overlay && "id" in overlay ? trips.data?.items.find(trip => trip.id === overlay.id) : undefined;
+  const returnToExpenseList = (expense: Expense) => {
+    setReturnFocus(expense.id);
+    close();
+  };
+  const budget = active?.budgetKopecks;
+  const balance = active && budget != null ? budget - active.totalKopecks : null;
+
+  return <>
+    <MobileHead title={t("Road.onTheRoad")} onBack={back} action={null} />
+    <div className="road-overview">
+      <div className="road-primary">
+        {(writable || parked) && <button type="button" className="auto-row road-trip road-parking-action" data-action="parking" aria-haspopup="dialog" onClick={openParking}>
+          <Glyph name="parking" />
+          <span>{parked ? <>{t("Road.manageParking")}<small>{t("Road.extendTheTimerOrFinish")}</small></>
+            : <>{t("Road.iParked")}<small>{t("Road.saveYourSpotAndSetATimer")}</small></>}</span>
+          {platform !== "mobile" && parked && <MobileParkingClock session={parked} />}
+          <Glyph name="chevron-right" className="sm" />
+        </button>}
+        <RoadStatus offline={offline} loading={trips.isLoading} error={trips.error} fetching={trips.isFetching}
+          onRetry={() => void trips.refetch()} loadingText={t("TripsSheet.loadingTrips")} />
+        {active ? <>
+          <section className="mobile-trip-current">
+            <p className="mobile-trip-status">{t("Road.currentTrip")}</p>
+            <h2>{active.name}</h2>
+            <p className="mobile-trip-meta">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
+            <div className="mobile-trip-budget">
+              <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> {t("Road.of")} {money(budget)}</>}</span>
+              {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
+                aria-label={t("Road.budgetUsed")} />}
+            </div>
+            <dl className="mobile-metrics">
+              {balance !== null && <div><dt>{balance < 0 ? t("Road.overBudget") : t("Road.remaining")}</dt><dd>{money(Math.abs(balance))}</dd></div>}
+              <div><dt>{tripCostLabel()}</dt><dd>{tripCostPerDistance(active)}</dd></div>
+            </dl>
+            {writable && <div className="mobile-trip-actions">
+              <button className="btn-primary" type="button" data-action="add-expense" disabled={disabled}
+                onClick={() => openExpense(active.id)}>{t("Road.addExpense")}</button>
+              {canFinish && <button className="mobile-text-button" type="button" data-action="end-trip" aria-haspopup="dialog" disabled={disabled}
+                onClick={() => setOverlay({ kind: "finish", id: active.id })}>{t("Road.finish")}</button>}
+            </div>}
+            {writable && !canFinish && <p className="mobile-trip-meta">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>}
+          </section>
+          <section className="auto-section road-expenses" aria-labelledby="active-trip-expenses-title">
+            <div className="auto-section-title"><h2 id="active-trip-expenses-title">{t("Road.tripExpenses")}</h2></div>
+            <RoadTripExpenses tripId={active.id} returnFocus={sheets.expenseSheet ? undefined : returnFocus} onExpense={expense => {
+              setReturnFocus(undefined);
+              setOverlay({ kind: "expense", expense, id: active.id });
+            }}
+              empty={writable ? t("Road.noExpensesYetAddTheFirstOneTo") : t("TripsSheet.noExpensesForThisTrip")} />
+            <button className="mobile-text-button" type="button" onClick={() => setOverlay({ kind: "split", id: active.id })}>
+              {t("TripsSheet.sharedExpensesAndTransfers")}
+            </button>
+          </section>
+        </> : trips.data && writable && <section className="mobile-trip-current">
+          <button type="button" className="road-new" data-trip-new="" aria-haspopup="dialog" disabled={disabled}
+            onClick={() => setOverlay({ kind: "start" })}>
+            <span><Glyph name="map" /> {t("Road.newTrip")}</span>
+            <b>{t("Road.whereAreWeGoing")}</b><small>{t("Road.enterARouteAndBudget")}</small>
+            <Glyph name="plus" />
+          </button>
+        </section>}
+        {!writable && <p className="mobile-empty">{t("TripsSheet.tripsAreReadOnly")}</p>}
+      </div>
+      {past && <section className="auto-section road-history" aria-labelledby="past-trips-title">
+        <div className="auto-section-title"><h2 id="past-trips-title">{t("Road.pastTrips")}</h2></div>
+        <div className="r-list mobile-flat-list trip-list">
+          {past.length > 0 ? past.map(trip => <button key={trip.id} type="button" className="r-row" data-action="trip-past" aria-haspopup="dialog"
+            onClick={() => setOverlay({ kind: "trip", id: trip.id })}>
+            <span className="op-ico tint-teal"><Glyph name="map" /></span>
+            <span className="r-main"><span className="r-title">{trip.name}</span><span className="r-meta">{tripDates(trip)} · {formatOdometerKm(trip.distanceKm)}</span></span>
+            <span className="r-val">{money(trip.totalKopecks)}</span>
+            <Glyph name="chevron-right" className="sm chev" />
+          </button>) : <p className="mobile-empty">{t("Road.completedTripsAppearHere")}</p>}
+        </div>
+      </section>}
+    </div>
+    {overlay?.kind === "start" && <TripStart onClose={close} />}
+    {overlay?.kind === "finish" && canFinish && overlay.id === active.id && <RoadTripForm key={active.id} trip={active} offline={offline} onClose={close}
+      onSaved={trip => {
+        close();
+        notify(t("Road.tripFinishedFormatOdometerKm", { formatOdometerKm: formatOdometerKm(trip.distanceKm) }));
+      }} />}
+    {overlay?.kind === "trip" && <RoadTripDetails tripId={overlay.id} onClose={close} />}
+    {overlay?.kind === "split" && selected && <RoadTripSplit trip={selected} onClose={close} />}
+    {overlay?.kind === "expense" && <MoneyExpenseDetails expense={overlay.expense} trip={selected} onClose={close}
+      onBack={() => returnToExpenseList(overlay.expense)} onEdit={() => returnToExpenseList(overlay.expense)} />}
+  </>;
+}

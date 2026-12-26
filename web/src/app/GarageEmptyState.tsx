@@ -41,30 +41,36 @@ export function GarageEmptyState({
 }: GarageEmptyStateProps) {
   return (
     <GarageAccessProvider value={accessValue}>
-    <div className="app-stage">
-      <div className="app-viewport">
-        <div className="app-canvas" data-has-offline={connectionIssue}>
-          <OfflineBanner visible={connectionIssue} isOffline={!isOnline} onRetry={onRetryConnection} />
-          <AccessBanner />
-          <main className="app-scroll">
-            <div className="app-scroll-inner garage-empty">
-              <h1 className="chrome-title">{t("App.checkIn")}</h1>
-              {showLinkError ? <p role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p> : null}
-              {!carsQuery.data && carsQuery.isError ? (
-                <div className="empty-state">
-                  <div className="empty-state-title">{t("App.couldNotLoadCars")}</div>
-                  <div className="empty-state-sub">{getErrorMessage(carsQuery.error)}</div>
-                  <button type="button" className="empty-cta" onClick={() => void carsQuery.refetch()}>
-                    {t("App.retry")}
-                  </button>
-                </div>
-              ) : null}
-              {carsQuery.isLoading ? loadingShell : renderProfile()}
-            </div>
-          </main>
+      <div className="app-stage">
+        <div className="app-viewport">
+          <div className="app-canvas" data-has-offline={connectionIssue}>
+            <OfflineBanner visible={connectionIssue} isOffline={!isOnline} onRetry={onRetryConnection} />
+            <AccessBanner />
+            <main className="app-scroll">
+              <div className="app-scroll-inner garage-empty">
+                <h1 className="chrome-title">{t("App.garage")}</h1>
+                {showLinkError && <p role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p>}
+                {!carsQuery.data && (!isOnline || carsQuery.isError) ? (
+                  <section className="empty-state" aria-labelledby="garage-unavailable">
+                    <h2 className="empty-state-title" id="garage-unavailable">
+                      {t(isOnline ? "App.couldNotLoadCars" : "App.garageUnavailableOffline")}
+                    </h2>
+                    <p className="empty-state-sub" role="status">
+                      {isOnline ? getErrorMessage(carsQuery.error) : t("App.yourRecordsWillBeAvailableWhenYouReconnect")}
+                    </p>
+                    {isOnline && (
+                      <button type="button" className="empty-cta" disabled={carsQuery.isFetching} onClick={() => void carsQuery.refetch()}>
+                        {t("App.retry")}
+                      </button>
+                    )}
+                  </section>
+                ) : null}
+                {isOnline && carsQuery.isLoading ? loadingShell : renderProfile()}
+              </div>
+            </main>
+          </div>
         </div>
       </div>
-    </div>
     </GarageAccessProvider>
   );
 }

@@ -1,11 +1,10 @@
-import { ledgerLabel } from "../lib/money.ts";
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import type { CompareAnalyticsResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
-import { formatSignedKopecks, formatSignedPercent, formatWrappableKopecks } from "../lib/money.ts";
+import { formatSignedKopecks, formatSignedPercent, formatWrappableKopecks, ledgerLabel } from "../lib/money.ts";
 import { Icon } from "./Icons.tsx";
 import { useCompareAnalyticsQuery } from "../lib/queries.ts";
 import { computePresetRanges, type ComparePreset } from "../lib/date-ranges.ts";
@@ -33,14 +32,14 @@ function PeriodBar({ label, amount, max, baseline, caption }: {
   caption?: string;
 }) {
   return (
-    <div className="expenses-period" data-baseline={baseline}>
+    <div className="expenses-period" data-baseline={baseline} data-negative={amount < 0 || undefined}>
       <div className="expenses-ledger-line">
         <span>{label}</span>
         <strong className="tnum">{formatWrappableKopecks(amount)}</strong>
       </div>
       {caption ? <p className="expenses-meta">{caption}</p> : null}
       <div className="expenses-track" aria-hidden="true">
-        <span style={{ width: `${max === 0 ? 0 : amount / max * 100}%` }} />
+        <span style={{ width: `${max === 0 ? 0 : Math.abs(amount) / max * 100}%` }} />
       </div>
     </div>
   );
@@ -62,15 +61,18 @@ function PeriodDelta({ amount, percent }: { amount: number; percent: number | nu
 
 function ComparisonResults({ comparison }: { comparison: CompareAnalyticsResponse }) {
   const { current, previous, deltaKopecks, deltaPercent, byCategory, categoryFilter } = comparison;
-  const referenceYear = Number(todayIso().slice(0, 4));
-  const maxTotal = Math.max(current.totalKopecks, previous.totalKopecks);
+  const today = todayIso();
+  const referenceYear = Number(today.slice(0, 4));
+  const unfinished = current.to >= today || previous.to >= today;
+  const maxTotal = Math.max(Math.abs(current.totalKopecks), Math.abs(previous.totalKopecks));
   const showBreakdown = categoryFilter === null && byCategory.length > 0;
   const maxCategory = showBreakdown
-    ? byCategory.reduce((max, item) => Math.max(max, item.currentKopecks, item.previousKopecks), 0)
+    ? byCategory.reduce((max, item) => Math.max(max, Math.abs(item.currentKopecks), Math.abs(item.previousKopecks)), 0)
     : 0;
 
   return (
     <div className="expenses-comparison-results">
+      {unfinished && <p className="expenses-meta expenses-comparison-note">{t("ExpenseComparison.unfinishedPeriods")}</p>}
       <div className="expenses-period-totals">
         <PeriodBar
           label={t("ExpenseComparison.currentPeriod")}
@@ -85,7 +87,7 @@ function ComparisonResults({ comparison }: { comparison: CompareAnalyticsRespons
           caption={`${formatDateRu(previous.from, referenceYear)} – ${formatDateRu(previous.to, referenceYear)} · ${t("ExpenseComparison.transactions")} ${previous.entryCount}`}
           baseline
         />
-        <PeriodDelta amount={deltaKopecks} percent={deltaPercent} />
+        {(current.entryCount > 0 || previous.entryCount > 0) && <PeriodDelta amount={deltaKopecks} percent={deltaPercent} />}
       </div>
 
       {current.entryCount === 0 && previous.entryCount === 0 ? (
@@ -133,20 +135,24 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
   return (
     <section className="expenses-panel" aria-labelledby="compare-heading">
       <h3 id="compare-heading" className="section-title"><Icon name="layers" size={20} />{t("ExpenseComparison.comparePeriods")}</h3>
-      <div className="expenses-preset-bar" role="group" aria-label={t("ExpenseComparison.comparisonPeriod")}>
-        {PRESET_OPTIONS.map(({ id, label }) => (
-          <button key={id} type="button" className="expenses-control" aria-pressed={preset === id} onClick={() => selectPreset(id)}>
-            {label}
-          </button>
-        ))}
+      <div className="expenses-compare-filters">
+        <label className="expenses-field">
+          {t("ExpenseComparison.comparisonPeriod")}
+          <select value={preset} onChange={(event) => {
+            const option = PRESET_OPTIONS.find(({ id }) => id === event.target.value);
+            if (option) selectPreset(option.id);
+          }}>
+            {PRESET_OPTIONS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <label className="expenses-field">
+          {t("ExpenseComparison.comparisonCategory")}
+          <select value={category} onChange={(event) => setCategory(CATEGORIES.find(({ id }) => id === event.target.value)?.id ?? "")}>
+            <option value="">{t("ExpenseComparison.allCategories")}</option>
+            {CATEGORIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
       </div>
-      <label className="expenses-field expenses-category-filter">
-        {t("ExpenseComparison.comparisonCategory")}
-        <select value={category} onChange={(event) => setCategory(CATEGORIES.find(({ id }) => id === event.target.value)?.id ?? "")}>
-          <option value="">{t("ExpenseComparison.allCategories")}</option>
-          {CATEGORIES.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
       {preset === "custom" ? (
         <div className="expenses-date-fields">
           {DATE_FIELDS.map(([key, label]) => (
@@ -169,7 +175,15 @@ export function ExpenseComparison({ month, isOffline }: { month: string; isOffli
           {t("ExpenseComparison.enterAllDatesAndCheckThatEachPeriod")}
         </p>
       ) : query.data ? (
-        <ComparisonResults comparison={query.data} />
+        <>
+          {(query.isError || isOffline) && (
+            <div className="expenses-notice" role="status">
+              <p>{t("ExpenseComparison.showingSavedComparison")}</p>
+              {query.isError && <button type="button" className="expenses-control" onClick={() => void query.refetch()}>{t("ExpenseComparison.retry")}</button>}
+            </div>
+          )}
+          <ComparisonResults comparison={query.data} />
+        </>
       ) : query.isError || isOffline ? (
         <div className="expenses-status" role="status">
           <p>{isOffline ? t("ExpenseComparison.comparisonUnavailableOffline") : t("ExpenseComparison.couldNotComparePeriods")}</p>

@@ -20,18 +20,20 @@ export function QueryContent({
   isOffline: boolean;
   children: ReactNode;
 }) {
-  if (query.data !== undefined) {
-    return children;
-  }
-  if (isOffline || query.isError) {
+  const hasData = query.data !== undefined;
+  const offline = isOffline || query.isPaused;
+  if (offline ? !hasData : query.error) {
     return (
-      <div className="maintenance-query-state" role="status">
-        <span>{isOffline ? t("MaintenanceTab.recordsUnavailableOffline") : getErrorMessage(query.error)}</span>
-        {isOffline ? null : <button className="section-action" type="button" onClick={() => void query.refetch()}>{t("MaintenanceTab.retry")}</button>}
-      </div>
+      <>
+        <div className="maintenance-query-state">
+          <span role="status">{offline ? t("MaintenanceTab.recordsUnavailableOffline") : getErrorMessage(query.error)}</span>
+          {!offline && <button className="section-action" type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("MaintenanceTab.retry")}</button>}
+        </div>
+        {hasData && children}
+      </>
     );
   }
-  return <p className="maintenance-empty" role="status">{t("MaintenanceTab.loading")}</p>;
+  return hasData ? children : <p className="maintenance-empty" role="status">{t("MaintenanceTab.loading")}</p>;
 }
 
 export function countLabel(count: number) {

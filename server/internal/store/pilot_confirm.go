@@ -95,7 +95,7 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 		if err = domain.ValidateCreateServiceLog(input); err != nil {
 			return err
 		}
-		result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "pilot"}, maintenance.NewServiceLog(input.Kind, r.Title, work), nil, domain.Wash)
+		result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "pilot"}, maintenance.NewServiceLog(input.Kind, r.Title, work), nil, domain.Wash, nil)
 		if err != nil {
 			return err
 		}

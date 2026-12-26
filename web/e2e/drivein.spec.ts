@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { SessionResponse } from "../../shared/types.ts";
-import { expect, openProfile, test } from "./garage.ts";
+import { closeProfile, expect, openProfile, openServiceSection, test } from "./garage.ts";
 
 const tribute = "https://t.me/tribute/app?startapp=test_garage";
 const checkout = "/api/v1/access/subscribe";
@@ -123,7 +123,7 @@ test("Mini App повторно проверяет подписанный зап
   expect(requests).toEqual(["hash=signed", "hash=signed"]);
 });
 
-test("режим просмотра сохраняет все машины и экспорт, проверка подписки возвращает запись", async ({ page, isMobile }) => {
+test("режим просмотра сохраняет все машины и экспорт, проверка подписки возвращает запись", async ({ page }) => {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 987654323 } })).toBeOK();
   await expect(await page.request.post("/api/v1/cars", { data: { name: "Второй автомобиль" } })).toBeOK();
   const session: SessionResponse = await (await page.request.get("/api/v1/auth/session")).json();
@@ -148,33 +148,42 @@ test("режим просмотра сохраняет все машины и э
   await expect(page.getByRole("link", { name: "Продлить подписку" })).toHaveAttribute("href", checkout);
   await expect(page.locator(".access-banner")).toContainText("DADG Garage");
   await expect(page.locator(".access-banner")).toContainText("149 ₽ в месяц плюс сбор Tribute");
-  const add = page.getByRole("button", { name: "Добавить расход", exact: true });
-  await expect(add).toBeDisabled();
-  await page.getByRole("button", { name: /История пробега/ }).click();
+  const add = page.getByRole("button", { name: "Новый расход", exact: true });
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
+  await expect(add).toHaveCount(0);
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await page.getByRole("button", { name: /^Пробег/ }).click();
   const readings = page.getByRole("dialog", { name: "Автомобиль" });
   await expect(readings.getByLabel("Текущий пробег в километрах")).toBeDisabled();
   await readings.getByRole("button", { name: "Готово" }).click();
-  const switcher = page.getByLabel("Выбрать машину");
-  await expect(switcher.locator("option")).toHaveCount(session.cars!.length);
-  await switcher.selectOption({ label: "Второй автомобиль" });
-  const profile = await openProfile(page);
-  await expect(profile.getByRole("button", { name: "Архивировать «Второй автомобиль»" })).toBeDisabled();
-  await expect(profile.getByRole("region", { name: "Пригласить друга" })).toHaveCount(0);
-  await profile.getByRole("button", { name: "Готово" }).click();
-  const openSettings = isMobile
-    ? page.getByRole("button", { name: "Настройки гаража" })
-    : page.locator(".sidebar-car-btn");
-  await openSettings.click();
-  const settings = page.getByRole("dialog", { name: "Автомобиль" });
+  await page.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await page.getByRole("button", { name: /^Мои авто/ }).click();
+  const picker = page.getByRole("dialog", { name: "Автомобили", exact: true });
+  for (const car of session.cars!) await expect(picker.getByRole("button").filter({ hasText: car.name })).toBeVisible();
+  await picker.getByRole("button", { name: /^Второй автомобиль/ }).click();
+  await expect(page.getByRole("heading", { name: "Второй автомобиль", exact: true })).toBeVisible();
+  const garage = await openProfile(page, "garage");
+  const secondCar = garage.getByRole("listitem").filter({ hasText: "Второй автомобиль" });
+  await expect(secondCar.getByText("Только просмотр", { exact: true })).toBeVisible();
+  await expect(secondCar.getByRole("button", { name: "Архивировать «Второй автомобиль»" })).toHaveCount(0);
+  const invite = await openProfile(page, "invite");
+  await expect(invite.getByText(/Приглашения в приложение недоступны/)).toBeVisible();
+  await expect(invite.getByRole("region", { name: "Пригласить друга" })).toHaveCount(0);
+  await closeProfile(page);
+  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).click();
+  await page.getByRole("button", { name: /^Экспорт/ }).click();
+  const settings = page.getByRole("dialog", { name: "Экспорт", exact: true });
   await expect(settings.getByRole("link", { name: /Скачать расходы таблицей/ })).toHaveAttribute("href", /\/expenses\/csv\/export$/);
-  await settings.getByRole("button", { name: "Для продвинутых" }).click();
-  await expect(settings.getByRole("button", { name: /Загрузить расходы из таблицы/ })).toBeDisabled();
-  await settings.getByRole("button", { name: "Готово" }).click();
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Добавить · Регламент ТО" })).toBeDisabled();
-  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "Проблемы", exact: true }).click();
-  await expect(page.getByRole("button", { name: "+ Проблема" })).toBeDisabled();
-  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "История", exact: true }).click();
+  await expect(settings.getByRole("button", { name: /Загрузить расходы из таблицы/ })).toHaveCount(0);
+  await closeProfile(page);
+  await openServiceSection(page);
+  const addService = page.getByRole("button", { name: "Добавить · Регламент ТО" });
+  const addIssue = page.getByRole("button", { name: "+ Проблема" });
+  const serviceSections = page.getByRole("group", { name: "Разделы сервиса" });
+  await expect(addService).toHaveCount(0);
+  await serviceSections.getByRole("button", { name: "Проблемы", exact: true }).click();
+  await expect(addIssue).toHaveCount(0);
+  await serviceSections.getByRole("button", { name: "История", exact: true }).click();
   await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
   const popup = page.waitForEvent("popup");
   await page.getByRole("button", { name: "Паспорт для покупателя" }).click();
@@ -186,11 +195,15 @@ test("режим просмотра сохраняет все машины и э
   await page.getByRole("button", { name: "Назад к Сервису" }).click();
   await page.getByRole("button", { name: "Проверить доступ" }).click();
   await expect(page.getByRole("link", { name: "Продлить подписку" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   await expect(add).toBeEnabled();
-  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "План", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Добавить · Регламент ТО" })).toBeEnabled();
+  await openServiceSection(page);
+  await serviceSections.getByRole("button", { name: "План", exact: true }).click();
+  await expect(addService).toBeEnabled();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
   await page.route("**/api/v1/invites", route => route.fulfill({ json: { quota: 2, remaining: 0 } }));
-  const renewed = await openProfile(page);
+  const renewed = await openProfile(page, "garage");
   await expect(renewed.getByText(/из 5 активных/)).toBeVisible();
-  await expect(renewed.getByRole("region", { name: "Пригласить друга" })).toContainText("Осталось приглашений: 0 из 2");
+  const invitations = await openProfile(page, "invite");
+  await expect(invitations.getByRole("region", { name: "Пригласить друга" })).toContainText("Осталось приглашений: 0 из 2");
 });

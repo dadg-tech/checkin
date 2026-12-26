@@ -2,9 +2,10 @@ import { t } from "../lib/i18n.ts";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
 import type { SummarySnapshot } from "../lib/queries.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { Expense, ExpenseCategory, ServiceLog } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import type { OfflineOperation } from "../lib/offline-queue-model.ts";
@@ -17,11 +18,12 @@ import { ExpenseRow, ServiceLogRow } from "./ExpenseRow.tsx";
 import { CategoryIcon, Icon, SearchIcon, TelegramIcon } from "./Icons.tsx";
 import { MonthPicker } from "./MonthPicker.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
+import "./JournalTab.css";
 
 const FILTERS = [
-  { id: "all", label: t("JournalTab.all"), icon: "layers" },
-  { id: "jobs", label: t("JournalTab.workOrders"), icon: "checklist" },
-  ...CATEGORIES.map(({ id, label }) => ({ id, label, icon: id })),
+  { id: "all", label: t("JournalTab.all") },
+  { id: "jobs", label: t("JournalTab.workOrders") },
+  ...CATEGORIES,
 ] as const;
 
 interface JournalTabProps extends EmptyExpenseActionsProps {
@@ -29,8 +31,8 @@ interface JournalTabProps extends EmptyExpenseActionsProps {
   month: string;
   maxMonth: string;
   referenceYear: number;
-  expenses: Expense[];
-  serviceLogs: ServiceLog[];
+  expenses: Expense[] | undefined;
+  serviceLogs: ServiceLog[] | undefined;
   summary: SummarySnapshot | undefined;
   isLoading: boolean;
   expensesError: unknown;
@@ -146,6 +148,12 @@ function LocalExpenseRow({ operation, referenceYear }: { operation: OfflineOpera
   );
 }
 
+function ExpenseOperationRow(props: Parameters<typeof ExpenseRow>[0]) {
+  const { canChangeRecord } = useGarageAccess();
+  const action = canChangeRecord(props.expense.createdBy) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense";
+  return <ExpenseRow {...props} actionLabel={t(action)} />;
+}
+
 const JournalDays = memo(function JournalDays({
   groupedDays, referenceYear, onEditExpense, onOpenServiceLog,
 }: Pick<JournalTabProps, "referenceYear" | "onEditExpense" | "onOpenServiceLog"> & {
@@ -173,7 +181,7 @@ const JournalDays = memo(function JournalDays({
       <div className="ios-group">
         {group.entries.map((entry) =>
           entry.kind === "expense" ? (
-            <ExpenseRow
+            <ExpenseOperationRow
               key={`expense-${entry.id}`}
               expense={entry.expense}
               referenceYear={referenceYear}
@@ -227,10 +235,10 @@ export function JournalTab({
   const [searchInput, setSearchInput] = useTabFilter("search", "");
   const term = searchInput.trim();
   const [debouncedQuery, setDebouncedQuery] = useState(term);
-  const [showServiceLogsOnly, setShowServiceLogsOnly] = useTabFilter("jobsOnly", false);
+  const [jobsOnly, setJobsOnly] = useTabFilter("jobsOnly", false);
   const queue = useOfflineQueue();
-  const filters = useRef<HTMLDivElement>(null);
-  const activeFilter = showServiceLogsOnly ? "jobs" : selectedCategory ?? "all";
+  const activeFilter = selectedCategory ?? (jobsOnly ? "jobs" : "all");
+  const showServiceLogsOnly = activeFilter === "jobs";
   const search = useRef<HTMLInputElement>(null);
 
   function clearSearch() {
@@ -240,47 +248,9 @@ export function JournalTab({
   }
 
   function selectFilter(id: typeof FILTERS[number]["id"]) {
-    const next = id === activeFilter ? "all" : id;
-    setShowServiceLogsOnly(next === "jobs");
-    onSelectCategory(next === "all" || next === "jobs" ? undefined : next);
+    setJobsOnly(id === "jobs");
+    onSelectCategory(id === "all" || id === "jobs" ? undefined : id);
   }
-
-  function revealActiveFilter() {
-    const track = filters.current;
-    const active = track?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-    if (!track || !active || track.scrollWidth <= track.clientWidth) return;
-    const bounds = track.getBoundingClientRect();
-    const pill = active.getBoundingClientRect();
-    if (pill.left >= bounds.left && pill.right <= bounds.right) return;
-    // Align to a snap point; a partial reveal would be undone by scroll-snap.
-    track.scrollLeft += pill.left - bounds.left;
-  }
-
-  function syncFilterOverflow() {
-    const track = filters.current;
-    if (!track) return;
-    const overflow = track.scrollWidth > track.clientWidth + 1;
-    track.toggleAttribute("data-more-left", overflow && track.scrollLeft > 1);
-    track.toggleAttribute("data-more-right", overflow && track.scrollLeft + track.clientWidth < track.scrollWidth - 1);
-  }
-
-  // Reveal the chosen category after returning to a narrow journal without
-  // moving its vertical scroll position or taking focus away from search.
-  useLayoutEffect(() => {
-    revealActiveFilter();
-    syncFilterOverflow();
-  }, [activeFilter]);
-
-  useEffect(() => {
-    const track = filters.current;
-    if (!track || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      revealActiveFilter();
-      syncFilterOverflow();
-    });
-    observer.observe(track);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     if (term === debouncedQuery) return;
@@ -290,9 +260,9 @@ export function JournalTab({
 
   useEffect(() => {
     if (selectedCategory !== undefined) {
-      setShowServiceLogsOnly(false);
+      setJobsOnly(false);
     }
-  }, [selectedCategory]);
+  }, [selectedCategory, setJobsOnly]);
 
   const isSearching = term !== "";
   // Unsubscribe from the old result immediately, including during the debounce.
@@ -327,14 +297,15 @@ export function JournalTab({
     if (isSearching) return { groupedDays: [], categoryTotal: 0 };
     // The same car/month summary already includes confirmed writes. Never
     // use this partial list for search, category totals or the query cache.
-    const recent = isLoading && summary?.recentExpenses;
+    const recent = summary?.month === month ? summary.recentExpenses : undefined;
+    const monthExpenses = expenses ?? recent ?? [];
     const filteredExpenses = showServiceLogsOnly
       ? []
       : selectedCategory !== undefined
-        ? expenses.filter((expense) => expense.category === selectedCategory)
-        : recent ? recent.filter(row => row.date.startsWith(month)) : expenses;
+        ? monthExpenses.filter((expense) => expense.category === selectedCategory)
+        : monthExpenses;
     const filteredLogs = selectedCategory === undefined
-      ? serviceLogs.filter((log) => log.doneDate.startsWith(month))
+      ? serviceLogs?.filter((log) => log.doneDate.startsWith(month)) ?? []
       : [];
     return {
       groupedDays: groupJournalEntriesByDate(filteredExpenses, filteredLogs, localExpenses),
@@ -342,20 +313,23 @@ export function JournalTab({
         ? 0
         : filteredExpenses.reduce((sum, item) => sum + item.amountKopecks, 0),
     };
-  }, [expenses, serviceLogs, month, selectedCategory, showServiceLogsOnly, isSearching, isLoading, summary?.recentExpenses, localExpenses]);
+  }, [expenses, serviceLogs, month, selectedCategory, showServiceLogsOnly, isSearching, summary, localExpenses]);
 
   const loading = (!showServiceLogsOnly && isLoading) || (!selectedCategory && serviceLogsLoading);
-  const expensesFailed = !showServiceLogsOnly && Boolean(expensesError);
-  const jobsFailed = !selectedCategory && Boolean(serviceLogsError);
+  const expensesFailed = !showServiceLogsOnly && (Boolean(expensesError) || (isOffline && !expenses));
+  const jobsFailed = !selectedCategory && (Boolean(serviceLogsError) || (isOffline && !serviceLogs));
   const unavailable = expensesFailed && jobsFailed ? t("JournalTab.entries") : jobsFailed ? t("JournalTab.repairsAndService2") : t("JournalTab.expenses2");
-  const loadError = expensesFailed || jobsFailed || (isOffline && expenses.length === 0 && serviceLogs.length === 0);
+  const loadError = expensesFailed || jobsFailed;
+  const monthSummary = summary?.month === month ? summary : undefined;
   const monthRightText = showServiceLogsOnly
     ? undefined
     : selectedCategory === undefined
-      ? (summary ? formatKopecks(summary.overviewTotalKopecks ?? summary.totalKopecks) : undefined)
-      : ((isLoading || expensesFailed || isOffline) && expenses.length === 0
-        ? undefined
-        : formatKopecks(categoryTotal));
+      ? (monthSummary ? formatKopecks(monthSummary.overviewTotalKopecks ?? monthSummary.totalKopecks) : undefined)
+      : expenses ? formatKopecks(categoryTotal) : monthSummary
+        ? formatKopecks(monthSummary.byCategory.find(({ category }) => category === selectedCategory)?.totalKopecks ?? 0)
+        : undefined;
+  const searchUnavailable = ready && (isOffline || searchQuery.isError || searchQuery.isPaused);
+  const searchHasData = searchQuery.data !== undefined;
 
   return (
     <div className="journal-layout">
@@ -394,53 +368,36 @@ export function JournalTab({
           </button>
         </div>
 
-        <div className="journal-filter-row">
-          <div
-            id="journal-filters"
-            ref={filters}
-            className="filter-pills"
-            onScroll={syncFilterOverflow}
-            role="group"
-            aria-label={t("JournalTab.filterByCategory")}
-          >
-            {FILTERS.map(({ id, icon, label }) => (
-              <button
-                key={id}
-                type="button"
-                className="filter-pill"
-                aria-pressed={activeFilter === id}
-                onClick={() => selectFilter(id)}
-              >
-                <Icon name={activeFilter === id ? "check" : icon} size={17} />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <label className="journal-filter">
+          <span>{t("JournalTab.filterByCategory")}</span>
+          <select value={activeFilter} onChange={(event) => {
+            const option = FILTERS.find(({ id }) => id === event.target.value);
+            if (option) selectFilter(option.id);
+          }}>
+            {FILTERS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
       </div>
 
       <div className="journal-main">
         {isSearching ? (
           <>
-            {ready && (searchQuery.isError || (searchQuery.isPaused && !searchQuery.data)) ? (
-              <div className="ios-group">
-                <div className="empty-state" role="alert">
-                  <div className="empty-state-title">
-                    {isOffline || searchQuery.isPaused ? t("JournalTab.searchUnavailableOffline") : t("JournalTab.searchFailed")}
-                  </div>
-                  {searchQuery.isPaused ? (
-                    <div className="empty-state-sub">{t("JournalTab.searchWillResumeWhenYouReconnect")}</div>
-                  ) : (
-                    <>
-                      <div className="empty-state-sub">{getErrorMessage(searchQuery.error)}</div>
-                      <button type="button" className="empty-cta" onClick={() => void searchQuery.refetch()}>
-                        {t("JournalTab.retry")}
-                      </button>
-                    </>
-                  )}
+            {searchUnavailable && (
+              <div className="journal-notice" role="status">
+                <div>
+                  <strong>{isOffline || searchQuery.isPaused ? t("JournalTab.searchUnavailableOffline") : t("JournalTab.searchFailed")}</strong>
+                  <p>{searchHasData ? t("JournalTab.showingSavedSearch") : isOffline || searchQuery.isPaused
+                    ? t("JournalTab.searchWillResumeWhenYouReconnect")
+                    : getErrorMessage(searchQuery.error)}</p>
                 </div>
+                {!isOffline && !searchQuery.isPaused && (
+                  <button type="button" className="empty-cta" onClick={() => void searchQuery.refetch()}>
+                    {t("JournalTab.retry")}
+                  </button>
+                )}
               </div>
-            ) : !ready || searchQuery.isLoading ? (
+            )}
+            {searchUnavailable && !searchHasData ? null : !ready || searchQuery.isLoading ? (
               <div className="search-summary-row" role="status">{t("JournalTab.searchingAllDates")}</div>
             ) : !foundExpenses.length && !foundLogs.length ? (
               <div className="ios-group">
@@ -482,7 +439,7 @@ export function JournalTab({
                     </div>
                     <div className="ios-group">
                       {foundExpenses.map((expense) => (
-                        <ExpenseRow
+                        <ExpenseOperationRow
                           key={expense.id}
                           expense={expense}
                           referenceYear={referenceYear}
@@ -522,25 +479,21 @@ export function JournalTab({
               rightText={monthRightText}
             />
 
-            {loadError && (
-              <div className="ios-group">
-                <div className="empty-state" role="alert">
-                  <div className="empty-state-title">
-                    {isOffline
-                      ? localExpenses.length > 0 ? t("JournalTab.offlineLocalEntries") : t("JournalTab.entriesUnavailableOffline")
-                      : `${t("JournalTab.couldNotRefresh")} ${unavailable}`}
-                  </div>
-                  <div className="empty-state-sub">
-                    {isOffline
-                      ? localExpenses.length > 0
-                        ? t("JournalTab.entriesOnThisDeviceWillSyncWhenYou")
-                        : t("JournalTab.entriesWillRefreshWhenYouReconnect")
-                      : getErrorMessage(expensesFailed ? expensesError : serviceLogsError)}
-                  </div>
-                  <button type="button" className="empty-cta" onClick={onRetry}>{t("JournalTab.retry")}</button>
+            {loadError ? (
+              <div className="journal-notice" role="status">
+                <div>
+                  <strong>{isOffline
+                    ? t("JournalTab.unavailableOffline", { entries: unavailable })
+                    : `${t("JournalTab.couldNotRefresh")} ${unavailable}`}</strong>
+                  <p>{isOffline
+                    ? localExpenses.length > 0
+                      ? t("JournalTab.entriesOnThisDeviceWillSyncWhenYou")
+                      : t("JournalTab.entriesWillRefreshWhenYouReconnect")
+                    : getErrorMessage(expensesFailed ? expensesError : serviceLogsError)}</p>
                 </div>
+                <button type="button" className="empty-cta" onClick={onRetry}>{t("JournalTab.retry")}</button>
               </div>
-            )}
+            ) : isOffline ? <p className="journal-notice" role="status">{t("JournalTab.showingSavedEntries")}</p> : null}
 
             {groupedDays.length > 0 ? (
               <JournalDays
@@ -565,7 +518,7 @@ export function JournalTab({
                     <button
                       type="button"
                       className="empty-cta"
-                      onClick={() => setShowServiceLogsOnly(false)}
+                      onClick={() => selectFilter("all")}
                     >
                       {t("JournalTab.showAll")}
                     </button>
@@ -580,7 +533,7 @@ export function JournalTab({
                     <button
                       type="button"
                       className="empty-cta"
-                      onClick={() => onSelectCategory(undefined)}
+                      onClick={() => selectFilter("all")}
                     >
                       {t("JournalTab.showAll")}
                     </button>

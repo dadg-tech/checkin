@@ -45,7 +45,6 @@ export function CarProfileSection({ form }: CarProfileSectionProps) {
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <p className="sheet-section-note">{t("CarSheet.accountingCurrency")} · {currency}</p>
           {!name.trim() && <p id="car-name-error" className="car-field-error" role="alert">{t("CarSheet.enterACarName")}</p>}
           <div className="form-cell">
             <label htmlFor="car-spec">{t("CarSheet.version")}</label>
@@ -72,10 +71,11 @@ export function CarProfileSection({ form }: CarProfileSectionProps) {
             />
           </div>
         </div>
+        <p className="sheet-section-note">{t("CarSheet.accountingCurrency")} · {currency}</p>
       </div>
 
       {error && <div className="sheet-error-box" role="alert">{error}</div>}
-      {dirty ? (
+      {dirty && !locked ? (
         <button
           type="submit"
           className="sheet-primary-btn"

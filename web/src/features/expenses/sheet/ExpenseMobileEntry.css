@@ -1,0 +1,21 @@
+[data-platform] .mobile-record-sheet .record-fields {
+  display: contents;
+}
+
+[data-platform] .mobile-record-sheet .record-extra summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+[data-platform] .mobile-record-sheet .record-extra[open] {
+  display: grid;
+  gap: 6px;
+}
+
+[data-platform] .mobile-record-sheet button:focus-visible {
+  outline: 2px solid var(--accent-deep);
+  outline-offset: -2px;
+}

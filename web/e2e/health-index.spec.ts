@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
 
 test("индекс пересчитывается после изменения проблемы и ведёт к исходной записи", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -8,14 +8,14 @@ test("индекс пересчитывается после изменения 
     data: { title: "Стук спереди", severity: "high" },
   })).toBeOK();
   await page.goto("/");
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await openCarTab(page);
   await expect(page.getByText("Для индекса здоровья нужен план ТО.")).toBeVisible();
 
   await expect(await page.request.post(`${path}/maintenance`, {
     data: { kind: "service", title: "Замена масла", dueDate: "2020-01-01" },
   })).toBeOK();
   await page.goto("/");
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await openCarTab(page);
   const index = page.getByRole("region", { name: "Индекс здоровья" });
   const button = index.getByRole("button", { name: /Индекс здоровья/ });
   await expect(button).toContainText("45 из 100");

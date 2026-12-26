@@ -1,5 +1,5 @@
 import type { ServiceBookResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 
 for (const lang of ["ru", "en"] as const) {
   test(`vehicle passport isolates resale and private print documents (${lang})`, async ({ page, browserName }, testInfo) => {
@@ -37,8 +37,7 @@ for (const lang of ["ru", "en"] as const) {
       await route.fulfill({ response, json: book });
     });
     await page.goto("/");
-    await page.getByRole("tab", { name: en ? "Service" : "Сервис", exact: true }).click();
-    await page.getByRole("group", { name: en ? "Service sections" : "Разделы сервиса" }).getByRole("button", { name: en ? "History" : "История", exact: true }).click();
+    await openServiceSection(page, en ? "History" : "История");
     await page.getByRole("button", { name: en ? /^Service book/ : /^Сервисная книжка/ }).click();
     const buyer = page.getByRole("button", { name: en ? "Buyer vehicle passport" : "Паспорт для покупателя" });
     const optIn = page.getByRole("checkbox", { name: en ? /Include vehicle details/ : /Включить в личную копию/ });

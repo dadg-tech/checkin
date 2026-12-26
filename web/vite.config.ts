@@ -128,6 +128,14 @@ const collectShell: Plugin = {
     const offlineModules = [
       "/src/SessionGate.tsx",
       "/src/App.tsx",
+      "/src/mobile/Workspace.tsx",
+      "/src/mobile/Expenses.tsx",
+      "/src/mobile/Journal.tsx",
+      "/src/mobile/Service.tsx",
+      "/src/mobile/Assistant.tsx",
+      "/src/mobile/More.tsx",
+      "/src/mobile/Road.tsx",
+      "/src/mobile/Parking.tsx",
       "/src/components/ExpenseSheet.tsx",
       "/src/components/CarSheet.tsx",
       "/src/components/CarCheatSheet.tsx",
@@ -166,8 +174,8 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         orientation: "portrait",
-        background_color: "#0B0E13",
-        theme_color: "#0B0E13",
+        background_color: "#F5F5F3",
+        theme_color: "#F5F5F3",
         icons: [
           {
             src: "/icons/icon-192.png",

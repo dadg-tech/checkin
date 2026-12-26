@@ -234,7 +234,7 @@ func expenseAuditFields(e domain.Expense) []auditField {
 		{"tankStatus", e.TankStatus}, {"missedPrevious", e.MissedPrevious},
 		{"comment", e.Comment}, {"datePrecision", e.DatePrecision}, {"lineItems", e.LineItems},
 		{"refundOfExpenseId", e.RefundOfExpenseID}, {"refundReason", e.RefundReason},
-		{"externalTransactionId", e.ExternalTransactionID}, {"source", e.Source}, {"links", e.Links},
+		{"externalTransactionId", e.ExternalTransactionID}, {"source", e.Source}, {"links", e.Links}, {"tripId", e.TripID},
 	}
 }
 

@@ -1,7 +1,7 @@
 import { EventEmitter, once } from "node:events";
 import type { Page } from "@playwright/test";
 import type { InviteStatus, IssuedInvite, SessionResponse } from "../../shared/types.ts";
-import { expect, openProfile, test } from "./garage.ts";
+import { closeProfile, expect, openProfile, test } from "./garage.ts";
 
 const inviteURL = "https://t.me/checkin_test_bot?start=inv_Abcde12345";
 const shareURL = `https://t.me/share/url?url=${encodeURIComponent(inviteURL)}`;
@@ -139,14 +139,14 @@ test("повторяет выдачу той же ссылки и делится
 
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  const settings = await openProfile(page);
+  const settings = await openProfile(page, "invite");
   const invitations = settings.getByRole("region", { name: "Пригласить друга" });
   await expect(invitations.getByRole("status")).toHaveText("Осталось приглашений: 1 из 2");
   await invitations.getByRole("button", { name: "Создать приглашение" }).press("Enter");
   await expect(invitations.getByRole("alert")).toContainText("Приглашения временно недоступны");
-  await settings.getByRole("button", { name: "Готово" }).click();
+  await closeProfile(page);
   await expect(settings).toBeHidden();
-  await openProfile(page);
+  await openProfile(page, "invite");
   await expect(invitations.getByRole("status")).toHaveText("Осталось приглашений: 0 из 2");
   await invitations.getByRole("button", { name: "Повторить создание" }).click();
 
@@ -180,7 +180,7 @@ test("в браузере показывает приглашения без о�
 
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  const settings = await openProfile(page);
+  const settings = await openProfile(page, "invite");
   const invitations = settings.getByRole("region", { name: "Пригласить друга" });
   const create = invitations.getByRole("button", { name: "Создать приглашение" });
   await expect(invitations.getByRole("alert")).toContainText("Приглашения временно недоступны");

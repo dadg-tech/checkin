@@ -1,161 +1,68 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { t } from "../../../lib/i18n.ts";
-import type { CarResponse, Expense } from "@shared/types";
-import type { OnboardingRole } from "../../../lib/onboarding.ts";
+import type { CarResponse, Expense, Trip } from "@shared/types";
 import { formatOdometerKm, formatWrappableKopecks } from "../../../lib/money.ts";
 import { getErrorMessage } from "../../../lib/api.ts";
 import type { OwnershipAction } from "../../../components/ownership/OwnershipEntry.tsx";
 import { ExpenseRow } from "../../../components/ExpenseRow.tsx";
-import { ChevronRightIcon, Icon, PlusIcon } from "../../../components/Icons.tsx";
+import { CategoryIcon, ChevronRightIcon, Icon } from "../../../components/Icons.tsx";
 import { SupplyList } from "../../../components/SupplyList.tsx";
 
 const TireSets = lazy(() => import("../../../components/TireSets.tsx").then((m) => ({ default: m.TireSets })));
 
-export function TripEntryButton({
-  trip, onOpenTrips,
-}: {
-  trip: { name: string; distanceKm: number; totalKopecks: number } | undefined;
-  onOpenTrips: () => void;
-}) {
+export function TripEntryButton({ trip, onOpenTrips }: { trip: Trip; onOpenTrips: () => void }) {
+  const spent = formatWrappableKopecks(trip.totalKopecks);
+  const budget = trip.budgetKopecks === null ? null : formatWrappableKopecks(trip.budgetKopecks);
   return (
-    <button type="button" className="guide-entry trip-entry" data-active={!!trip}
-      aria-haspopup="dialog" onClick={onOpenTrips}>
-      <Icon name="route" />
+    <button type="button" className="guide-entry trip-entry" data-active="true" aria-haspopup="dialog" onClick={onOpenTrips}>
+      <Icon name="route" size={22} />
       <span>
-        {t("OverviewTab.tripMode")}
-        <small className="tnum">{trip
-          ? `${t("OverviewTab.onTheRoad")} · ${trip.name} · ${formatOdometerKm(trip.distanceKm)} · ${formatWrappableKopecks(trip.totalKopecks)}`
-          : t("OverviewTab.mileageAndTripExpenses")}</small>
+        {t("OverviewTab.tripMode")} · <bdi>{trip.name}</bdi>
+        <small className="tnum">{t("OverviewTab.onTheRoad")} · {formatOdometerKm(trip.distanceKm)} · {spent}</small>
+        {budget && <small className="tnum">{t("TripsSheet.budget")} · {budget}</small>}
       </span>
-      <Icon name="next" size={16} />
+      <ChevronRightIcon size={16} />
     </button>
   );
 }
 
-export function RecentTransactionsSection({
-  recent,
-  referenceYear,
-  role,
-  isLoading,
-  listError,
-  isOffline,
-  onOpenJournal,
-  onEditExpense,
-  onRetry,
-  onOwnership,
-  onOpenBank,
-  onAddExpense,
-}: {
+export function RecentTransactionsSection({ recent, referenceYear, isLoading, listError, isOffline, onOpenJournal, onEditExpense, onRetry }: {
   recent: Expense[];
   referenceYear: number;
-  role: OnboardingRole;
   isLoading: boolean;
   listError: unknown;
   isOffline: boolean;
   onOpenJournal: () => void;
   onEditExpense: (expense: Expense) => void;
   onRetry: () => void;
-  onOwnership: (action: OwnershipAction) => void;
-  onOpenBank?: () => void;
-  onAddExpense: () => void;
 }) {
   return (
     <section className="section-block recent-ops" aria-labelledby="recent-ops-heading">
       <div className="section-head">
-        <h2 id="recent-ops-heading" className="section-title">
-          {t("OverviewTab.recentTransactions")}
-        </h2>
-        {recent.length > 0 && (
-          <button type="button" className="section-action" onClick={onOpenJournal}>
-            {t("OverviewTab.allTransactions")}
-          </button>
-        )}
+        <h2 id="recent-ops-heading" className="section-title">{t("OverviewTab.recentTransactions")}</h2>
+        <button type="button" className="section-action" onClick={onOpenJournal}>{t("OverviewTab.allTransactions")}</button>
       </div>
-
       <div className="ios-group">
-        {recent.length > 0 ? (
-          recent.slice(0, 3).map((expense) => (
-            <ExpenseRow
-              key={expense.id}
-              expense={expense}
-              referenceYear={referenceYear}
-              onSelect={onEditExpense}
-            />
-          ))
-        ) : isLoading ? (
-          <div className="empty-state">
-            <div className="empty-state-sub" role="status">{t("OverviewTab.loadingTransactions")}</div>
-          </div>
-        ) : listError ? (
-          <div className="empty-state">
+        {recent.slice(0, 3).map(expense => (
+          <ExpenseRow key={expense.id} expense={expense} referenceYear={referenceYear} onSelect={onEditExpense} />
+        ))}
+        {Boolean(listError) || (isOffline && recent.length === 0 && isLoading) ? (
+          <div className="empty-state" role="status">
             <div className="empty-state-title">
               {isOffline ? t("OverviewTab.recordsUnavailableOffline") : t("OverviewTab.couldNotLoadTransactions")}
             </div>
             <div className="empty-state-sub">
-              {isOffline
-                ? t("OverviewTab.yourRecordsWillAppearWhenYouReconnect")
-                : getErrorMessage(listError)}
+              {isOffline ? t("OverviewTab.yourRecordsWillAppearWhenYouReconnect") : getErrorMessage(listError)}
             </div>
-            <button type="button" className="empty-cta" onClick={onRetry}>
-              {t("OverviewTab.retry")}
-            </button>
+            <button type="button" className="empty-cta" onClick={onRetry}>{t("OverviewTab.retry")}</button>
           </div>
-        ) : role === "owner" ? (
+        ) : recent.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-title">{t("OverviewTab.addYourFirstRecord")}</div>
-            <div className="empty-state-sub">
-              {t("OverviewTab.takeAReceiptPhotoOrUploadAWork")}
-            </div>
-            <div className="empty-actions">
-              <button
-                type="button"
-                className="empty-cta"
-                onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}
-              >
-                {t("OverviewTab.receiptPhoto")}
-              </button>
-              <button
-                type="button"
-                className="empty-cta secondary"
-                onClick={() => onOwnership({ kind: "ownership", section: "lastOrder" })}
-              >
-                {t("OverviewTab.workOrder")}
-              </button>
-              {onOpenBank && (
-                <button type="button" className="empty-cta secondary" onClick={onOpenBank}>
-                  {t("OverviewTab.statement")}
-                </button>
-              )}
-              <button type="button" className="empty-cta secondary" onClick={onAddExpense}>
-                <PlusIcon size={14} /> {t("OverviewTab.manual")}
-              </button>
+            <div className="empty-state-sub" role={isLoading ? "status" : undefined}>
+              {isLoading ? t("OverviewTab.loadingTransactions") : t("OverviewTab.noRecordsThisMonth")}
             </div>
           </div>
-        ) : role === "editor" ? (
-          <div className="empty-state">
-            <div className="empty-state-title">{t("OverviewTab.noRecordsYetThisMonth")}</div>
-            <div className="empty-state-sub">{t("OverviewTab.youCanOnlyEditYourOwnRecords")}</div>
-            <div className="empty-actions">
-              <button
-                type="button"
-                className="empty-cta"
-                onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}
-              >
-                {t("OverviewTab.receiptPhoto")}
-              </button>
-              <button type="button" className="empty-cta secondary" onClick={onAddExpense}>
-                <PlusIcon size={14} /> {t("OverviewTab.manual")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="empty-state">
-            <div className="empty-state-title">{t("OverviewTab.noRecordsThisMonth")}</div>
-            <div className="empty-state-sub">
-              {t("OverviewTab.viewHistoryServiceBookAndMaintenancePlanIn")}
-            </div>
-          </div>
-        )}
+        ) : null}
       </div>
     </section>
   );
@@ -168,6 +75,7 @@ export function VehicleInfoSection({
   onOpenServiceBook,
   onOpenGuide,
   onOpenTrips,
+  onOpenParking,
   onOwnership,
 }: {
   bmwVisuals: boolean;
@@ -176,6 +84,7 @@ export function VehicleInfoSection({
   onOpenServiceBook: (opener?: HTMLElement) => void;
   onOpenGuide: () => void;
   onOpenTrips: () => void;
+  onOpenParking?: () => void;
   onOwnership: (action: OwnershipAction) => void;
 }) {
   return (
@@ -232,6 +141,13 @@ export function VehicleInfoSection({
               <span className="maintenance-row-title">{t("OverviewTab.tripMode")}</span>
               <span className="maintenance-meta">{t("OverviewTab.mileageAndTripExpenses")}</span>
             </span>
+            <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
+          </button>
+        )}
+        {onOpenParking && (
+          <button type="button" className="ios-row maintenance-row-main" aria-haspopup="dialog" onClick={onOpenParking}>
+            <span className="row-glyph"><CategoryIcon category="parking" size={21} /></span>
+            <span className="maintenance-row-text"><span className="maintenance-row-title">{t("OverviewTab.parking")}</span></span>
             <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
           </button>
         )}

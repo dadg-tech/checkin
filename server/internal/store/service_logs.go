@@ -76,7 +76,7 @@ func (s *MaintenanceRepo) CreateServiceLog(ctx context.Context, input domain.Cre
 		return result, false, err
 	}
 	const scope = "service-logs"
-	replay, err := s.replayServiceLog(ctx, tx, scope, key, input.ExpenseID, &result, &result)
+	replay, err := s.replayServiceLog(ctx, tx, scope, key, input.WorkInput, &result, &result)
 	if replay || err != nil {
 		return result, false, err
 	}
@@ -297,7 +297,7 @@ type serviceLogSnapshot struct {
 	PhotoUpdatedAt *string
 }
 
-func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, expenseID *int64, result any, work *ServiceLogResult) (bool, error) {
+func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, input domain.WorkInput, result any, work *ServiceLogResult) (bool, error) {
 	if key == "" {
 		return false, nil
 	}
@@ -312,7 +312,7 @@ func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key s
 	if err != nil {
 		return false, err
 	}
-	if savedScope != paymentScope(scope, expenseID) {
+	if savedScope != paymentScope(scope, input.ExpenseID) {
 		return false, ErrIdempotencyConflict
 	}
 	var snapshot serviceLogSnapshot
@@ -334,6 +334,14 @@ func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key s
 				return false, err
 			}
 		}
+	}
+	// Compare against the original response, not an expense that may have been edited since.
+	var tripID *int64
+	if work.Expense != nil {
+		tripID = work.Expense.TripID
+	}
+	if !sameTripAssignment(input.TripID, tripID) {
+		return false, ErrIdempotencyConflict
 	}
 	work.Car.PhotoPath, work.Car.PhotoUpdatedAt = snapshot.PhotoPath, snapshot.PhotoUpdatedAt
 	return true, nil

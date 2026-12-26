@@ -35,7 +35,7 @@ func CompleteMaintenance(ctx context.Context, store CompletionStore, item domain
 	log := NewServiceLog(kind, item.Title, input.WorkInput)
 	log.MaintenanceItemID = &item.ID
 	var err error
-	result.ServiceLogResult, err = RecordWork(ctx, store, log, input.Supplies, ExpenseCategory(input.ExpenseCategory, defaultCategory))
+	result.ServiceLogResult, err = RecordWork(ctx, store, log, input.WorkInput, defaultCategory)
 	if err != nil {
 		return result, err
 	}

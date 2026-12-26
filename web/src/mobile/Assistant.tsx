@@ -1,0 +1,340 @@
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import type { AssistantActionDraft, AssistantTurn } from "@shared/types";
+import {
+  AssistantConsentFields, assistantRequestError, useAssistantProvider, type AssistantReview,
+} from "../components/ownership/Assistant.tsx";
+import "../components/ownership/OwnershipSheet.css";
+import { garageAnswer, type GarageAnswer } from "../lib/assistant.ts";
+import { displayCarName } from "../lib/car-name.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { todayIso } from "../lib/date.ts";
+import { generateIdempotencyKey } from "../lib/draft.ts";
+import { copyText } from "../lib/host-bridge.ts";
+import { t } from "../lib/i18n.ts";
+import { useModuleFeatures } from "../lib/module-features.ts";
+import { zoneNames } from "../lib/service-map.ts";
+import { useAssistantSession, type ChatTurn } from "./AssistantSession.ts";
+import { useMobile } from "./context.ts";
+import { Dictation } from "./Dictation.tsx";
+import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
+import "./AssistantAdaptive.css";
+
+const starters = [
+  ["wrench", "Когда следующее ТО?", "When is my next service?"],
+  ["chart", "Расходы за месяц", "Monthly expenses"],
+  ["gauge", "Какой пробег?", "What's my mileage?"],
+  ["receipt", "Расходы за год", "Yearly expenses"],
+] as const;
+
+function followUps(answer: GarageAnswer) {
+  if (answer.estimateText != null) return [];
+  const maintenance = t("Assistant.whatMaintenanceIsDue");
+  const annual = t("Assistant.yearlyExpenses");
+  if (answer.source.startsWith(t("assistant.expenses"))) return [maintenance, t("Assistant.whatSMyMileage")];
+  if (answer.source === t("assistant.maintenanceAndDocumentSchedule") || answer.source.startsWith(t("assistant.nextItemsDueBy"))) {
+    return [annual];
+  }
+  return [maintenance, annual];
+}
+
+const recordOptions = [
+  ["text", "compose", "Новая запись", "New entry"],
+  ["camera", "camera", "Сфотографировать чек", "Photograph a receipt"],
+  ["file", "clip", "Выбрать файл", "Choose a file"],
+] as const;
+
+const draftLabels = {
+  reminder: t("Assistant.reminder"), symptom: t("Assistant.observation"), part_plan: t("Assistant.partsPurchasePlan"),
+};
+const historyTitle = t("Assistant.chatHistory");
+const maxQuestionLength = 1200;
+const pending = (turn?: ChatTurn) => !!turn && (!!turn.explaining || (!turn.answer && !turn.error));
+
+type Review = AssistantReview & { turnId: string };
+
+export default function Assistant() {
+  const { userId, carId } = useCarScope();
+  return <Chat key={`${userId}/${carId}`} />;
+}
+
+function Chat() {
+  const mobile = useMobile();
+  const wide = mobile.platform !== "mobile";
+  const { api } = useCarScope();
+  const { bmw } = useModuleFeatures();
+  const provider = useAssistantProvider();
+  const { session, read, update, updateTurn, run } = useAssistantSession();
+  const { current, history } = session;
+  const [question, setQuestion] = useState(session.draft);
+  const [panel, setPanel] = useState<"history" | "record" | "voice" | null>(null);
+  const [reviewDraft, setReview] = useState<Review>();
+  const [reviewError, setReviewError] = useState("");
+  const [action, setAction] = useState<AssistantActionDraft>();
+  const [copyStatus, setCopyStatus] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  const last = current.at(-1);
+  const busy = pending(last);
+  const review = provider && reviewDraft?.provider === provider && reviewDraft.turnId === last?.id ? reviewDraft : undefined;
+  const carName = displayCarName(mobile.car.name);
+
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (scroll && (!wide || following.current)) scroll.scrollTop = scroll.scrollHeight;
+  }, [current, wide]);
+
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    if (!wide || !scroll) return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) scroll.scrollTop = scroll.scrollHeight;
+    });
+    observer.observe(scroll);
+    return () => observer.disconnect();
+  }, [wide]);
+
+  function focusInput() {
+    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  }
+
+  function changeQuestion(draft: string) {
+    setQuestion(draft);
+    update(previous => ({ ...previous, draft }));
+  }
+
+  function switchThread(index?: number) {
+    const state = read();
+    if (!state) return;
+    const next = index === undefined ? [] : state.history[index];
+    if (!next) return;
+    if (index !== undefined || state.current.length) {
+      following.current = true;
+      const history = index === undefined ? state.history : state.history.filter((_, i) => i !== index);
+      setQuestion("");
+      update(previous => ({
+        current: next, draft: "", history: previous.current.length ? [previous.current, ...history] : history,
+      }));
+    }
+    setPanel(null);
+    if (index === undefined) inputRef.current?.focus({ preventScroll: true });
+    else focusInput();
+  }
+
+  async function answerTurn({ id, question }: ChatTurn) {
+    try {
+      const answer = await run(signal => garageAnswer(question, api, todayIso(), signal, undefined, bmw));
+      updateTurn(id, previous => ({ ...previous, answer }));
+    } catch (reason) {
+      updateTurn(id, previous => ({ ...previous, error: assistantRequestError(reason) }));
+    }
+  }
+
+  function ask(value: string) {
+    const prompt = value.trim();
+    const state = read();
+    if (!prompt || !state || pending(state.current.at(-1))) return;
+    const turn = { id: generateIdempotencyKey(), question: prompt };
+    following.current = true;
+    if (wide) focusInput();
+    setQuestion("");
+    update(previous => ({ ...previous, current: [...previous.current, turn], draft: "" }));
+    void answerTurn(turn);
+  }
+
+  function retry(turn: ChatTurn) {
+    const latest = read()?.current.at(-1);
+    if (latest?.id !== turn.id || !latest.error) return;
+    updateTurn(turn.id, previous => ({ ...previous, error: undefined }));
+    void answerTurn(turn);
+  }
+
+  const historyToSend: AssistantTurn[] = [];
+  if (review) {
+    for (let i = current.length - 2; i >= 0 && historyToSend.length < 4; i--) {
+      const prior = current[i]?.explanation;
+      if (prior) historyToSend.push({ question: prior.question, answer: Array.from(prior.answer).slice(0, 1200).join("") });
+    }
+    historyToSend.reverse();
+  }
+
+  function startReview(turn: ChatTurn) {
+    if (!provider || !turn.answer) return;
+    setReviewError("");
+    setReview({
+      turnId: turn.id,
+      provider,
+      includeHistory: true,
+      question: turn.answer.estimateText ? t("Assistant.whatShouldIClarifyAboutTheEstimate") : turn.question,
+      facts: turn.answer.source === t("assistant.assistant") ? "" : turn.answer.text.slice(0, 3200),
+    });
+  }
+
+  async function explain() {
+    const latest = read()?.current.at(-1);
+    if (!review || !provider || !mobile.isOnline || !latest || latest.id !== review.turnId || pending(latest) || !review.question.trim()) return;
+    setReviewError("");
+    updateTurn(review.turnId, previous => ({ ...previous, explaining: true }));
+    try {
+      const explanation = await run(signal => api.askAssistant({
+        consent: true, question: review.question, facts: review.facts,
+        ...(review.includeHistory && historyToSend.length ? { history: historyToSend } : {}),
+      }, signal));
+      updateTurn(review.turnId, previous => ({ ...previous, explanation: { ...explanation, question: review.question } }));
+      setReview(undefined);
+    } catch (reason) {
+      setReviewError(assistantRequestError(reason));
+    } finally {
+      updateTurn(review.turnId, previous => ({ ...previous, explaining: false }));
+    }
+  }
+
+  function finishVoice(text: string) {
+    changeQuestion([question.trim(), text.trim()].filter(Boolean).join(" ").slice(0, maxQuestionLength));
+    setPanel(null);
+    focusInput();
+  }
+
+  const draftText = action && [action.title, action.zone && zoneNames[action.zone], action.note].filter(Boolean).join("\n");
+  const newChatTitle = t("Assistant.newChat");
+  const carPicker = <button type="button" data-action="garage-list" aria-haspopup="dialog" onClick={mobile.openGarage}
+    aria-label={t("Assistant.carsCarNameSelected", { carName: carName })}>
+    <span>{carName}</span> <Glyph name="chevron-right" />
+  </button>;
+
+  return <>
+    <header className="ask-head">
+      {!wide && <MobileAvatar />}
+      {wide ? carPicker : <h1>{carPicker}</h1>}
+      <div>
+        <button type="button" data-chat-new aria-label={newChatTitle} title={wide ? newChatTitle : undefined} onClick={() => switchThread()}>
+          <Glyph name="compose" />
+          {wide && <span>{newChatTitle}</span>}
+        </button>
+        <button type="button" data-chat-history aria-label={historyTitle} title={wide ? historyTitle : undefined}
+          aria-haspopup="dialog" onClick={() => setPanel("history")}>
+          <svg className="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3.5 10a8.5 8.5 0 1 1 .6 6M3.5 4.5V10H9M12 7.5V12l3.2 2.2" />
+          </svg>
+          {wide && <span>{historyTitle}</span>}
+        </button>
+      </div>
+    </header>
+    <div className="ask-conversation">
+      <Glyph name="sparkles" className="ask-mark" />
+      <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={wide && current.length ? 0 : undefined}
+        aria-label={t("Assistant.assistantChat")} onScroll={wide ? ({ currentTarget }) => {
+          following.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 32;
+        } : undefined}>
+        {current.map(turn => {
+          const { answer } = turn;
+          const latest = turn === last;
+          const suggest = latest && answer ? followUps(answer) : [];
+          const canExplain = latest && provider && !turn.explanation;
+          return <Fragment key={turn.id}>
+            <div className="bubble user">{turn.question}</div>
+            {turn.error && <div className="bubble bot">
+              <span role="alert">{turn.error}</span>
+              {latest && <div className="bubble-chips">
+                <button className="bubble-chip" type="button" onClick={() => retry(turn)}>{t("App.retry")}</button>
+              </div>}
+            </div>}
+            {answer && <div className="bubble bot">
+              <span className="who">{answer.source}</span>{answer.text}
+              {(answer.links?.length || canExplain || answer.estimateText != null || suggest.length) ? <div className="bubble-chips">
+                {answer.links?.map(link => <a key={link.url + link.title} className="bubble-chip" href={link.url} target="_blank" rel="noreferrer">{link.title}</a>)}
+                {canExplain && <button type="button" className="bubble-chip" disabled={busy || !mobile.isOnline}
+                  onClick={() => startReview(turn)}>{t("Assistant.discussWithAI")}</button>}
+                {answer.estimateText != null && <button type="button" className="bubble-chip" onClick={() => mobile.forms.openMaintenanceSheet({
+                  kind: "ownership", section: "estimate", estimateText: answer.estimateText,
+                })}>
+                  {t("Assistant.openEstimate")}
+                </button>}
+                {suggest.map(prompt => <button type="button" className="bubble-chip" key={prompt} data-prompt={prompt} disabled={busy}
+                  onClick={() => ask(prompt)}>{prompt}</button>)}
+              </div> : null}
+            </div>}
+            {turn.explanation && <div className="bubble bot">
+              <strong>{t("Assistant.aiResponse")}</strong>{"\n"}{turn.explanation.answer}{"\n"}
+              <span className="own-note">{t("Assistant.verifyTheRecommendationsAgainstYourRecordsAndWith")}</span>
+              {!!turn.explanation.actions?.length && <div className="bubble-chips" aria-label={t("Assistant.draftsFromTheAIResponse")}>
+                {turn.explanation.actions.map((draft, index) => <button type="button" className="bubble-chip" key={index}
+                  onClick={() => { setAction(draft); setCopyStatus(""); }}>{draft.label}</button>)}
+              </div>}
+            </div>}
+            {pending(turn) && <div className="bubble bot" role="status">
+              <span className="sr-only">{t(turn.explaining ? "Assistant.waitingForTheAIResponse" : "Assistant.checkingYourRecords")}</span>
+              <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
+            </div>}
+          </Fragment>;
+        })}
+      </div>
+    </div>
+    <div className="ask-ideas" aria-label={t("Assistant.quickQuestions")}>
+      {starters.map(([icon, russian, english]) => {
+        const prompt = t(russian, english);
+        return <button type="button" key={icon} data-prompt={prompt} disabled={busy} onClick={() => ask(prompt)}><Glyph name={icon} />{prompt}</button>;
+      })}
+    </div>
+    <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question); }}>
+      <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"
+        disabled={mobile.readOnly} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
+      <div className="ask-field">
+        <input id="chat-input" ref={inputRef} type="text" enterKeyHint="send" maxLength={maxQuestionLength}
+          placeholder={t("Assistant.askAboutYourCar")} aria-label={t("Assistant.messageForTheAssistant")}
+          value={question} onChange={event => changeQuestion(event.target.value)} />
+        <button type="button" data-chat-voice aria-label={t("Assistant.dictateAQuestion")} aria-haspopup="dialog" onClick={() => setPanel("voice")}>
+          <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round">
+            <path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4" />
+          </svg>
+        </button>
+        <button type="submit" className="send-btn" aria-label={t("Assistant.send")} disabled={busy || !question.trim()}><Glyph name="send" /></button>
+      </div>
+    </form>
+
+    {panel === "history" && <MobileSheet className="assistant-history-sheet" title={historyTitle} sub={t("Assistant.inThisSession")}
+      onClose={() => setPanel(null)}>
+      {current[0] && <div className="ask-current">{t("Assistant.current")} · {current[0].question}</div>}
+      {history.map((thread, index) => <button type="button" className="auto-row" data-thread={index} key={thread[0]?.id} onClick={() => switchThread(index)}>
+        <Glyph name="clock" /><span>{thread[0]?.question}</span><Glyph name="chevron-right" />
+      </button>)}
+      {!current.length && !history.length && <p className="mobile-empty">{t("Assistant.yourChatsWillAppearHere")}</p>}
+    </MobileSheet>}
+    {panel === "record" && <MobileSheet title={t("Assistant.addToJournal")} onClose={() => setPanel(null)}>
+      {recordOptions.map(([source, icon, russian, english]) => <button type="button" className="auto-row" data-entry={source} key={source} onClick={() => {
+        setPanel(null);
+        mobile.openComposer(source);
+      }}><Glyph name={icon} /><span>{t(russian, english)}</span></button>)}
+    </MobileSheet>}
+    {panel === "voice" && <Dictation onText={finishVoice} onCancel={() => setPanel(null)} onError={(message, partial) => {
+      if (partial.trim()) finishVoice(partial);
+      else setPanel(null);
+      mobile.notify(message);
+    }} />}
+    {review && <MobileSheet title={t("Assistant.reviewBeforeSending")} busy={busy} onClose={() => setReview(undefined)}>
+      <div className="ownership">
+        <form className="own-stack" onSubmit={event => { event.preventDefault(); void explain(); }}>
+          <AssistantConsentFields review={review} history={historyToSend} busy={busy} truncated={(last?.answer?.text.length ?? 0) > 3200}
+            showTitle={false} onChange={next => setReview({ ...next, turnId: review.turnId })} />
+          {busy && <div className="own-note" role="status">{t("Assistant.waitingForTheAIResponse")}</div>}
+          {reviewError && <div className="own-error" role="alert">{reviewError}</div>}
+          {!mobile.isOnline && !reviewError && <div className="own-note" role="status">{t("api.youReOfflineCheckYourConnectionAndTry")}</div>}
+          <div className="own-row">
+            <button type="button" disabled={busy} onClick={() => setReview(undefined)}>{t("Assistant.cancel")}</button>
+            <button type="submit" className="own-primary" disabled={busy || !mobile.isOnline || !review.question.trim()}>{t("Assistant.sendToAI")}</button>
+          </div>
+        </form>
+      </div>
+    </MobileSheet>}
+    {action && draftText && <MobileSheet title={`${t("Assistant.draft")} ${draftLabels[action.kind]}`} onClose={() => setAction(undefined)}>
+      <div className="ownership own-stack">
+        <p style={{ whiteSpace: "pre-wrap" }}>{draftText}</p>
+        <div className="own-actions"><button type="button" onClick={async () => {
+          const copied = await copyText(draftText).catch(() => false);
+          setCopyStatus(copied ? t("Assistant.draftCopied") : t("Assistant.selectAndCopyTheTextManually"));
+        }}>{t("Assistant.copyDraft")}</button></div>
+        <span className="own-note" role="status">{copyStatus}</span>
+      </div>
+    </MobileSheet>}
+  </>;
+}

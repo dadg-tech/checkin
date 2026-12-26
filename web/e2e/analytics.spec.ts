@@ -1,6 +1,6 @@
 import type { CreateExpenseRequest, Expense } from "../../shared/types.ts";
 import { formatKopecks } from "../src/lib/money.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openVehicleView, test } from "./garage.ts";
 
 test("аналитика показывает динамику, сравнивает периоды и обновляется после правки", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2024-02-22T12:00:00Z"));
@@ -29,10 +29,10 @@ test("аналитика показывает динамику, сравнива
     const trendRoute = `**${path}/analytics/monthly?*`;
     await page.route(trendRoute, (route) => route.fulfill({ status: 503 }));
     await page.goto("/");
-    await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-    await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+    await openAnalytics(page);
     const summary = page.getByRole("region", { name: "Итог за месяц" });
     await expect(summary).toContainText(formatKopecks(220001));
+    await expect(summary).toContainText("+175% к тем же дням прошлого месяца");
     await expect(summary).toContainText(`${formatKopecks(1100, { alwaysShowKopecks: true })}/км`);
     await expect(summary).toContainText("200 км");
     const kopecks = { alwaysShowKopecks: true };
@@ -82,8 +82,6 @@ test("аналитика показывает динамику, сравнива
     await expect(gap).toHaveAttribute("aria-pressed", "true");
 
     const categories = page.getByRole("region", { name: "Категории", exact: true });
-    const categoryChart = categories.getByRole("img", { name: "Круговая диаграмма расходов по категориям" });
-    await expect(categoryChart).toBeVisible();
     await expect(categories.getByRole("listitem").filter({ hasText: "ТО и ремонт" })).toContainText("82%");
     await expect(categories.getByRole("listitem").filter({ hasText: "Топливо" })).toContainText("18%");
     const compare = page.getByRole("region", { name: "Сравнение периодов" });
@@ -94,20 +92,21 @@ test("аналитика показывает динамику, сравнива
     const category = compare.getByLabel("Категория сравнения");
     await category.selectOption("fuel");
     await expect(compare).toContainText("−50%");
-    await compare.getByRole("button", { name: "Свой период" }).click();
+    const comparisonPeriod = compare.getByRole("combobox", { name: "Период сравнения" });
+    await comparisonPeriod.selectOption("custom");
     await compare.getByLabel("Начало периода сравнения", { exact: true }).fill("2024-02-01");
     await expect(compare).toContainText("Укажите корректные границы периодов");
     await compare.getByLabel("Конец периода сравнения", { exact: true }).fill("2024-02-04");
     await expect(compare).toContainText("Процент не определён: база 0 ₽");
     await expect(compare).toContainText(`+${formatKopecks(40000)}`);
-    await compare.getByRole("button", { name: "К прошлому мес.", exact: true }).click();
+    await comparisonPeriod.selectOption("month_prev");
     await category.selectOption("");
 
     const largest = page.getByRole("region", { name: "Крупнейшие расходы" });
     await largest.getByRole("button", { name: /Замена колодок/ }).click();
-    const editor = page.getByRole("dialog", { name: "Редактировать запись" });
-    await editor.getByLabel(/Сумма в рублях/).fill("2400,02");
-    await editor.getByRole("button", { name: "Сохранить", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Изменить расход" });
+    await expenseAmount(page).fill("2400,02");
+    await expenseSave(page).click();
     await expect(editor).toBeHidden();
     await expect(summary).toContainText(formatKopecks(280002));
     await expect(summary).toContainText(`${formatKopecks(1400, { alwaysShowKopecks: true })}/км`);
@@ -120,10 +119,12 @@ test("аналитика показывает динамику, сравнива
 
     await categories.getByRole("button", { name: /ТО и ремонт/ }).click();
     await expect(page.getByRole("tab", { name: "Расходы" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("button", { name: "Операции", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("tabpanel").getByRole("button", { name: /Замена колодок/ })).toBeVisible();
-    await expect(page.getByRole("tabpanel").locator(".journal-main").getByRole("button", { name: /Топливо/ })).toHaveCount(0);
-    await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+    await expect(page.getByRole("group", { name: "Категория операций" })
+      .getByRole("button", { name: "Сервис", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const operations = page.getByRole("region", { name: "Список операций" });
+    await expect(operations.getByRole("button", { name: /Замена колодок/ })).toBeVisible();
+    await expect(operations.getByRole("button", { name: /Топливо/ })).toHaveCount(0);
+    await openAnalytics(page);
 
     // Inspecting another month in the trend chart offers a one-tap jump without switching prematurely.
     await history.getByRole("button", { name: "12 месяцев", exact: true }).click();
@@ -135,14 +136,14 @@ test("аналитика показывает динамику, сравнива
 
     // Overview stays anchored to the current month (Feb 2024) even while Analytics browses July 2023.
     await page.getByRole("tab", { name: "Авто", exact: true }).click();
-    const heroCard = page.getByRole("region", { name: "Карточка автомобиля" });
+    const heroCard = await openVehicleView(page);
     await expect(heroCard).toContainText("Февраль 2024");
     await expect(heroCard).toContainText(formatKopecks(280002));
 
-    await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-    await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+    await openAnalytics(page);
     const monthPicker = page.getByRole("group", { name: "Выбор месяца" });
-    // Jump back to Feb 2024 via trend chart, then step back to Jan 2024 and Dec 2023.
+    await expect(monthPicker).toContainText("Июль 2023");
+    // Step forward to Feb 2024, then back to Jan 2024 and Dec 2023.
     await monthPicker.getByRole("button", { name: "Следующий месяц" }).click();
     for (let i = 0; i < 6; i += 1) {
       await monthPicker.getByRole("button", { name: "Следующий месяц" }).click();
@@ -150,12 +151,12 @@ test("аналитика показывает динамику, сравнива
     await expect(summary).toContainText(formatKopecks(280002));
     await monthPicker.getByRole("button", { name: "Предыдущий месяц" }).click();
     await expect(summary).toContainText(formatKopecks(80000));
-    await expect(categoryChart).toBeVisible();
+    await expect(summary).not.toContainText("к предыдущему месяцу");
     await expect(categories.getByRole("listitem").filter({ hasText: "Топливо" })).toContainText("100%");
     await monthPicker.getByRole("button", { name: "Предыдущий месяц" }).click();
     await expect(summary.getByText(formatKopecks(0), { exact: true })).toBeVisible();
     await expect(summary).toContainText("Стоимость км—");
-    await expect(categoryChart).toHaveCount(0);
+    await expect(categories).toContainText("За месяц нет расходов");
     await expect(largest).toContainText("Нет расходов за выбранный месяц");
     await expect.poll(() => page.getByRole("main").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   } finally {

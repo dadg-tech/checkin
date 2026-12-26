@@ -548,6 +548,7 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
 		    SELECT photo_path FROM cars WHERE id = ?1 AND user_id = ?2
 		    UNION
 		    SELECT file_path FROM attachments WHERE car_id = ?1
+		    UNION SELECT file_path FROM car_notes WHERE car_id = ?1
             UNION SELECT uploaded_path FROM mcp_attachment_uploads WHERE car_id = ?1
 		    UNION
 		    SELECT file_path FROM symptoms WHERE car_id = ?1

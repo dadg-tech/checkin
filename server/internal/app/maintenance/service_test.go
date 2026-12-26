@@ -36,12 +36,12 @@ func TestSingleJobClaimsWholePaymentAndOrderKeepsAllocation(t *testing.T) {
 	t.Parallel()
 	store := &existingPayment{t: t}
 	log := domain.ServiceLog{Kind: domain.LogRepair, ExpenseID: new(int64(42))}
-	single, err := RecordWork(t.Context(), store, log, nil, domain.Service)
+	single, err := RecordWork(t.Context(), store, log, domain.WorkInput{}, domain.Service)
 	if err != nil || single.Log.Amount == nil || *single.Log.Amount != 9000 || store.claims != 1 {
 		t.Fatalf("single job: %+v, %v", single, err)
 	}
 	log.Amount = new(domain.Kopecks(3000))
-	line, err := AppendLog(t.Context(), store, log, nil, domain.Service)
+	line, err := AppendLog(t.Context(), store, log, nil, domain.Service, nil)
 	if err != nil || line.Log.Amount == nil || *line.Log.Amount != 3000 || store.claims != 1 {
 		t.Fatalf("order line: %+v, %v", line, err)
 	}

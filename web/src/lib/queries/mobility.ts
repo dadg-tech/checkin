@@ -73,11 +73,12 @@ export function useParkingMutation() {
   });
 }
 
-export function useTripsQuery(activeOnly: boolean) {
+export function useTripsQuery(activeOnly: boolean, enabled = true) {
   const { api, key, userId } = useCarScope();
   const qc = useQueryClient();
   return useQuery({
     queryKey: key([...queryKeys.trips, activeOnly ? "active" : "all"]),
+    enabled,
     queryFn: async ({ signal }) => {
       const list = await api.getTrips(activeOnly, signal);
       // The garage stays mounted behind the sheet. Reflect changes by other drivers there too.

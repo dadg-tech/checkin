@@ -10,7 +10,7 @@ import {
   saveOilEngineHoursConfig,
   type OilEngineHoursConfig,
 } from "../../../lib/oil-engine-hours.ts";
-import { BellIcon, DocumentIcon, Icon, WrenchIcon } from "../../../components/Icons.tsx";
+import { BellIcon, ChevronRightIcon, DocumentIcon, Icon, WrenchIcon } from "../../../components/Icons.tsx";
 import { MaintenanceItemRow, MaintenanceOdometer, MaintenanceStatusPill } from "../../../components/MaintenanceRows.tsx";
 import { MaintenanceQuickSetupCard, ProgressiveVinCard } from "../../../components/ProgressiveOnboarding.tsx";
 import { OilEngineHoursCard } from "../../../components/OilEngineHoursCard.tsx";
@@ -43,8 +43,11 @@ export function MaintenancePlanView({
   onOpenLastOrder,
   onOpenPassport,
   onNotify,
-}: MaintenanceTabProps) {
+  highIssueCount,
+  onShowIssues,
+}: MaintenanceTabProps & { highIssueCount: number; onShowIssues: () => void }) {
   const { manageCar, readOnly } = useGarageAccess();
+  const writable = !readOnly && !car?.archivedAt;
   const { dueSoon = true, overdue = true } = notifications ?? {};
   const referenceYear = Number(todayIso().slice(0, 4));
   const items = maintenance.data?.items ?? [];
@@ -71,25 +74,69 @@ export function MaintenancePlanView({
   }
 
   return (
-    <>
-      <section className="maintenance-agenda" aria-label={t("MaintenanceTab.upcomingAndOverdue")}>
-        <div className="ios-group maintenance-summary">
-          <div className="maintenance-odometer">
-            <span className="row-glyph"><Icon name="gauge" size={23} /></span>
-            <MaintenanceOdometer
-              odometerKm={car?.odometerKm ?? maintenance.data?.odometerKm}
-              odometerUpdatedAt={car ? car.odometerUpdatedAt : maintenance.data?.odometerUpdatedAt}
-            />
-            <button type="button" className="maintenance-action primary" disabled={!car || readOnly} onClick={onOpenOdometer}>
-              {t("MaintenanceTab.updateMileage")}
-            </button>
-          </div>
-          {car && hasOilItems ? (
-            <OilEngineHoursCard config={oilHoursConfig} onChange={updateOilHoursConfig} />
-          ) : null}
-          <QueryContent query={maintenance} isOffline={isOffline}>
-            {!items.length && (
-              !readOnly && car ? (
+    <div className="maintenance-view">
+      <div className="maintenance-grid">
+        <div className="maintenance-col">
+          <section className="section-block" aria-labelledby="maintenance-priority-heading">
+            <div className="section-head">
+              <h2 className="section-title" id="maintenance-priority-heading">{t("MaintenanceTab.upcomingAndOverdue")}</h2>
+            </div>
+            {highIssueCount > 0 && (
+              <div className="ios-group">
+                <button type="button" className="ios-row maintenance-row-main maintenance-priority-issue" onClick={onShowIssues}>
+                  <span className="row-glyph"><Icon name="alert" /></span>
+                  <span className="maintenance-row-text">
+                    <span className="maintenance-row-title">{t("MaintenanceTab.urgentIssues", { count: highIssueCount })}</span>
+                  </span>
+                  <span className="chevron"><ChevronRightIcon /></span>
+                </button>
+              </div>
+            )}
+            <QueryContent query={maintenance} isOffline={isOffline}>
+              {overdueItems.length === 0 && upcoming.length === 0 && highIssueCount === 0 && maintenance.data && (
+                <p className="maintenance-empty maintenance-priority-empty">{t("MaintenanceTab.noUpcomingWork")}</p>
+              )}
+            </QueryContent>
+            {[overdueItems, upcoming].map((group) => {
+              const first = group[0];
+              if (!first) return null;
+              return (
+                <div key={first.status} className="maintenance-deadlines">
+                  <h3 className="maintenance-deadline tnum">
+                    <MaintenanceStatusPill status={first.status} count={group.length} />
+                  </h3>
+                  <div className="maintenance-next ios-group">
+                    {group.map((item) => (
+                      <MaintenanceItemRow
+                        key={item.id}
+                        item={item}
+                        grouped
+                        oilHoursConfig={oilHoursConfig}
+                        carOdometerKm={carOdometerKm}
+                        onOpen={onOpenItem}
+                        onComplete={writable && !isOffline ? onComplete : undefined}
+                        onPostpone={writable && !isOffline ? onPostpone : undefined}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+
+          <div className="ios-group maintenance-summary">
+            <div className="maintenance-odometer">
+              <span className="row-glyph"><Icon name="gauge" size={23} /></span>
+              <MaintenanceOdometer
+                odometerKm={car?.odometerKm ?? maintenance.data?.odometerKm}
+                odometerUpdatedAt={car ? car.odometerUpdatedAt : maintenance.data?.odometerUpdatedAt}
+              />
+              {writable && <button type="button" className="maintenance-action primary" disabled={!car} onClick={onOpenOdometer}>
+                {t("MaintenanceTab.updateMileage")}
+              </button>}
+            </div>
+            {maintenance.data && !items.length && (
+              writable && !isOffline && car ? (
                 <MaintenanceQuickSetupCard
                   car={car}
                   autoOpen={autoOpenPlan}
@@ -98,76 +145,20 @@ export function MaintenancePlanView({
                 />
               ) : (
                 <p className="maintenance-empty">
-                  {t("MaintenanceTab.theOwnerHasNotSetUpAService")}
+                  {t(isOffline ? "MaintenanceTab.noRecordsYet" : "MaintenanceTab.theOwnerHasNotSetUpAService")}
                 </p>
               )
             )}
-          </QueryContent>
-        </div>
-        {manageCar && car && !car.archivedAt && passportLoaded && !passport?.vin && onOpenPassport && (
-          <ProgressiveVinCard carId={car.id} onOpenPassport={onOpenPassport} />
-        )}
-        {maintenance.data && !maintenance.isError && !isOffline && (
-          <ServicePredictions maintenance={maintenance.data} onOpenItem={onOpenItem} />
-        )}
-        {car && (
-          <RecallCampaigns
-            key={car.id}
-            car={car}
-            passport={passport}
-            issues={issues.data?.items}
-            isOffline={isOffline}
-            onNotify={onNotify}
-          />
-        )}
-        {car && (
-          <Suspense fallback={null}>
-            <MileageRadar
-              car={car}
-              vin={passport?.vin}
-              maintenance={maintenance}
-              issues={issues}
-              logs={logs}
-              isOffline={isOffline}
-              onNotify={onNotify}
-            />
-          </Suspense>
-        )}
-        {[overdueItems, upcoming].map((group) => {
-          const first = group[0];
-          if (!first) return null;
-          return (
-            <div key={first.status} className="maintenance-next ios-group">
-              <h2 className="maintenance-deadline tnum">
-                <MaintenanceStatusPill status={first.status} count={group.length} />
-              </h2>
-              {group.map((item) => (
-                <MaintenanceItemRow
-                  key={item.id}
-                  item={item}
-                  grouped
-                  oilHoursConfig={oilHoursConfig}
-                  carOdometerKm={carOdometerKm}
-                  onOpen={onOpenItem}
-                  onComplete={onComplete}
-                  onPostpone={onPostpone}
-                />
-              ))}
-            </div>
-          );
-        })}
-      </section>
-
-      <div className="maintenance-grid">
-        <div className="maintenance-col">
+          </div>
           {SERVICE_SECTIONS.map(({ kind, title, empty }) => {
             const entries = items.filter((item) => item.kind === kind && item.status === "ok");
             const showHint = maintenance.data && !items.some((item) => item.kind === kind);
+            if (!writable && !entries.length && !showHint) return null;
             return (
               <section key={kind} className="section-block" aria-labelledby={`maintenance-${kind}-heading`}>
                 <div className="section-head">
                   <h2 className="section-title" id={`maintenance-${kind}-heading`}>{kind === "service" ? <WrenchIcon size={21} /> : <DocumentIcon size={21} />}{title}</h2>
-                  <button type="button" className="section-action" aria-label={t("MaintenanceTab.addTitle", { title: title })} disabled={readOnly} onClick={() => onAddItem(kind)}>{t("MaintenanceTab.add")}</button>
+                  {writable && <button type="button" className="section-action" aria-label={t("MaintenanceTab.addTitle", { title: title })} disabled={isOffline} onClick={() => onAddItem(kind)}>{t("MaintenanceTab.add")}</button>}
                 </div>
                 {(entries.length > 0 || showHint) && (
                   <div className="ios-group">
@@ -180,7 +171,7 @@ export function MaintenancePlanView({
                         onOpen={onOpenItem}
                       />
                     ))}
-                    {showHint && <p className="maintenance-empty">{readOnly ? t("MaintenanceTab.noRecordsYet") : empty}</p>}
+                    {showHint && <p className="maintenance-empty">{writable && !isOffline ? empty : t("MaintenanceTab.noRecordsYet")}</p>}
                   </div>
                 )}
               </section>
@@ -189,6 +180,36 @@ export function MaintenancePlanView({
         </div>
 
         <div className="maintenance-col">
+          {car && hasOilItems && <OilEngineHoursCard config={oilHoursConfig} onChange={updateOilHoursConfig} />}
+          {manageCar && car && !car.archivedAt && passportLoaded && !passport?.vin && onOpenPassport && (
+            <ProgressiveVinCard carId={car.id} onOpenPassport={onOpenPassport} />
+          )}
+          {maintenance.data && !maintenance.isError && !isOffline && (
+            <ServicePredictions maintenance={maintenance.data} onOpenItem={onOpenItem} />
+          )}
+          {car && (
+            <RecallCampaigns
+              key={car.id}
+              car={car}
+              passport={passport}
+              issues={issues.data?.items}
+              isOffline={isOffline}
+              onNotify={onNotify}
+            />
+          )}
+          {car && (
+            <Suspense fallback={null}>
+              <MileageRadar
+                car={car}
+                vin={passport?.vin}
+                maintenance={maintenance}
+                issues={issues}
+                logs={logs}
+                isOffline={isOffline}
+                onNotify={onNotify}
+              />
+            </Suspense>
+          )}
           {reminders ? (
             <section className="section-block" aria-labelledby="maintenance-reminders-heading">
               <div className="section-head">
@@ -246,6 +267,6 @@ export function MaintenancePlanView({
           ) : null}
         </div>
       </div>
-    </>
+    </div>
   );
 }

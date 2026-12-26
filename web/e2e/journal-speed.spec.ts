@@ -1,6 +1,6 @@
 import type { Route } from "@playwright/test";
 import type { Expense, SearchResponse, ServiceLog } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openJournal, test } from "./garage.ts";
 
 function expense(id: number): Expense {
   const date = `2026-11-${String(Math.ceil(id / 16)).padStart(2, "0")}`;
@@ -41,13 +41,15 @@ test("длинный журнал остаётся доступен с клав�
   });
 
   await page.goto("/");
-  const expenses = page.getByRole("tab", { name: "Расходы" });
-  await expenses.click();
+  const navigation = page.getByRole("tablist", { name: "Разделы гаража" });
+  const expenses = navigation.getByRole("tab", { name: "Расходы", exact: true });
+  await openJournal(page);
   const rows = page.locator(".journal-main .ios-row");
   await expect(rows).toHaveCount(items.length + 1);
   await rows.nth(1).press("Enter");
-  const edit = page.getByRole("dialog", { name: "Редактировать запись" });
-  await expect(edit.getByLabel("Заметка")).toHaveValue("Операция №478");
+  const edit = page.getByRole("dialog", { name: "Изменить расход" });
+  await edit.getByRole("button", { name: "Комментарий и чек" }).click();
+  await expect(edit.getByLabel("Комментарий", { exact: true })).toHaveValue("Операция №478");
   await page.keyboard.press("Escape");
   await expect(edit).toBeHidden();
   await expect(rows.nth(1)).toBeFocused();
@@ -65,14 +67,18 @@ test("длинный журнал остаётся доступен с клав�
   await expect(rows).toHaveText([/Результат «Мойка»/]);
   await late.fulfill({ json: result("Масло") });
 
-  await expenses.press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: "Сервис", exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
+  const wide = page.viewportSize()!.width >= 768;
+  await expect(page.locator(".app-viewport")).toHaveAttribute("data-layout", wide ? "wide" : "compact");
+  if (wide) await expect(navigation).toHaveAttribute("aria-orientation", "vertical");
+  await expenses.press(wide ? "ArrowUp" : "ArrowLeft");
+  await expect(navigation.getByRole("tab", { name: "Помощник", exact: true })).toBeFocused();
+  await page.keyboard.press(wide ? "ArrowDown" : "ArrowRight");
   await expect(expenses).toBeFocused();
+  await openJournal(page);
   await expect(search).toHaveValue("Мойка");
   await expect(rows).toHaveText([/Результат «Мойка»/]);
   await page.getByRole("button", { name: "Очистить поиск" }).click();
   await expect(rows).toHaveCount(items.length + 1);
-  await page.getByRole("button", { name: "Заказ-наряды" }).click();
+  await page.getByRole("combobox", { name: "Фильтр по категории" }).selectOption("jobs");
   await expect(rows).toHaveText([/Замена фильтра/]);
 });

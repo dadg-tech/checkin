@@ -36,13 +36,14 @@ const receiptSources: Record<string, string> = {
 
 interface Props {
   car: CarOption;
+  initiallyOpen?: boolean;
   isOnline: boolean;
   readOnly: boolean;
 }
 
 export function InboundEmailSection(props: Props) {
   const panelId = useId();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
   const sectionRef = useRef<HTMLElement>(null);
   const { car, isOnline } = props;
   const { key: carQueryKey } = useCarScope();

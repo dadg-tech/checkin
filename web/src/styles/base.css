@@ -125,9 +125,8 @@ textarea:focus-visible {
   .sheet-header[data-scrolled="true"],
   .sheet-nav .sheet-nav-btn,
   .sheet-nav .sheet-glass-btn,
-  .mini-app-tabs,
-  .mini-app-bar .chrome-add-btn,
-  .mini-app-bar .chrome-mic-btn,
+  [data-platform="mobile"] .tabs,
+  .record-scrim,
   .garage-modes,
   .toast-pill,
   .sheet-scrim {
@@ -139,17 +138,12 @@ textarea:focus-visible {
   .sheet-header[data-scrolled="true"],
   .sheet-nav .sheet-nav-btn,
   .sheet-nav .sheet-glass-btn,
-  .mini-app-tabs {
+  [data-platform="mobile"] .tabs {
     background: var(--card-bg) !important;
   }
 
-  .mini-app-bar .chrome-add-btn,
   .sheet-nav .sheet-glass-btn.sheet-glass-primary {
     background: var(--action) !important;
-  }
-
-  .mini-app-bar .chrome-mic-btn {
-    background: var(--card-bg) !important;
   }
 
   .toast-pill {

@@ -1,0 +1,182 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import type { Expense, ServiceLog, Trip } from "@shared/types";
+import { RecordByline } from "../components/RecordByline.tsx";
+import { getErrorMessage } from "../lib/api.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { todayIso } from "../lib/date.ts";
+import { exchangeLabel } from "../lib/exchange.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
+import { useAttachmentsQuery, useDeleteExpenseMutation, useExpenseQuery, useServiceLogsQuery } from "../lib/queries.ts";
+import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
+import { useMobile } from "./context.ts";
+import { isMoneyRefund, moneyCategories, moneyDay, signedMoneyAmount } from "./MoneyData.ts";
+import { Glyph, MobileSheet } from "./ui.tsx";
+import "./Money.css";
+
+interface Props {
+  expense: Expense;
+  onClose: () => void;
+  onBack?: () => void;
+  onEdit?: (expense: Expense) => void;
+  trip?: Trip;
+  onOpenTrip?: (trip: Trip) => void;
+}
+
+function LinkedTripButton({ trip, onOpen }: { trip: Trip; onOpen?: (trip: Trip) => void }) {
+  const label = `${t("MoneyExpenseDetails.trip")} · ${trip.name}`;
+  return onOpen ? <button className="expense-link money-operation-dest" type="button" aria-haspopup="dialog" onClick={() => onOpen(trip)}>
+    {label} <Glyph name="chevron-right" className="sm" />
+  </button> : <p className="expense-link">{label}</p>;
+}
+
+function MoneyTripLinks({ expense, onOpen }: { expense: Expense; onOpen: (trip: Trip) => void }) {
+  const { linked } = useExpenseTrips(expense);
+  return linked.map(trip => <LinkedTripButton key={trip.id} trip={trip} onOpen={onOpen} />);
+}
+
+function MoneyAttachments({ expense }: { expense: Expense }) {
+  const { api } = useCarScope();
+  const files = useAttachmentsQuery({ expenseId: expense.id }, true);
+  return <>
+    {files.isError || files.isPaused ? <div className="mobile-empty">
+      <p role="alert">{files.error ? getErrorMessage(files.error) : t("MoneyExpenseDetails.attachmentsAreUnavailableOffline")}</p>
+      <button type="button" className="mobile-text-button" onClick={() => void files.refetch()}>{t("MoneyExpenseDetails.retry")}</button>
+    </div> : files.isPending && <p className="mobile-empty" role="status">{t("MoneyExpenseDetails.loadingAttachments")}</p>}
+    {files.data?.items.map(file => file.contentType.startsWith("image/")
+      ? <figure className="operation-receipt" key={file.id}><a href={api.attachmentDownloadUrl(file.id)} download>
+        <img src={file.fileUrl} alt={file.originalName} loading="lazy" />
+      </a></figure>
+      : <a key={file.id} className="compose-document" href={api.attachmentDownloadUrl(file.id)} download>{t("MoneyExpenseDetails.download")} · {file.originalName}</a>)}
+  </>;
+}
+
+function ExpenseDetail({ expense, onClose, onBack, onEdit, backLabel, opener, trip, onOpenTrip, onOpenExpense }: Props & {
+  backLabel: string; opener: HTMLElement | null; onOpenExpense: (id: number) => void;
+}) {
+  const { isOnline, expenses, sheets, openServiceBook } = useMobile();
+  const { canChangeRecord } = useGarageAccess();
+  const scope = useCarScope();
+  const currency = expense.ledgerCurrency ?? scope.currency;
+  const deleteExpense = useDeleteExpenseMutation();
+  const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState("");
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const workLinkIds = new Set<number>();
+  for (const link of expense.links ?? []) if (link.targetType === "service_log" || link.targetType === "document") workLinkIds.add(link.targetId);
+  const logs = useServiceLogsQuery(expense.category === "service" || workLinkIds.size > 0);
+  const works = logs.data?.items.filter(log => log.expenseId === expense.id || workLinkIds.has(log.id)) ?? [];
+  const hasWorks = Boolean(works.length || workLinkIds.size || expense.links?.some(link => link.targetType === "work_order"));
+  const linkedExpenses = new Set<number>();
+  if (expense.refundOfExpenseId) linkedExpenses.add(expense.refundOfExpenseId);
+  for (const link of expense.links ?? []) if (link.targetType === "expense" && link.targetId !== expense.id) linkedExpenses.add(link.targetId);
+  const writable = canChangeRecord(expense.createdBy);
+  const busy = deleteExpense.isPending;
+  const money = (amount: number) => formatKopecks(amount, { currency });
+  const amount = money(signedMoneyAmount(expense));
+  const title = works[0]?.title || moneyCategories[expense.category].label;
+  const subtitle = [moneyDay(expense.date, todayIso(), expense.datePrecision),
+    isMoneyRefund(expense) && t("ExpenseRow.refund"), expense.liters != null && formatLiters(expense.liters),
+    expense.odometerKm != null && formatOdometerKm(expense.odometerKm)].filter(Boolean).join(" · ");
+
+  useLayoutEffect(() => {
+    if (confirming) keepRef.current?.focus({ preventScroll: true });
+  }, [confirming]);
+
+  function cancelDelete() {
+    setConfirming(false);
+    setError("");
+    requestAnimationFrame(() => deleteRef.current?.focus({ preventScroll: true }));
+  }
+
+  function showWork(log: ServiceLog) {
+    onClose();
+    sheets.handleOpenServiceLog(log);
+    sheets.rememberSheetOpener(opener);
+  }
+
+  async function remove() {
+    setError("");
+    try {
+      await deleteExpense.mutateAsync(expense.id);
+      if (onBack) onBack();
+      else onClose();
+      // Legacy trip membership may rely on the old expense ID. Recreating it
+      // after deletion needs an explicit link to the originating trip.
+      expenses.handleExpenseDeleted(expense.tripId == null && trip ? { ...expense, tripId: trip.id } : expense);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  }
+
+  return <MobileSheet title={title} sub={subtitle} footerClassName="stack" onClose={confirming ? cancelDelete : onClose} busy={busy} footer={
+    (writable || onBack) && <div className="money-operation-foot">
+      {confirming ? <div className="money-operation-confirm" data-confirm-delete="">
+        <strong>{t("MoneyExpenseDetails.deleteTheExpenseForAmount", { amount: amount })}</strong>
+        {hasWorks && <p>{t("MoneyExpenseDetails.theWorkEntryWillStayInHistory")}</p>}
+        {expense.attachmentCount > 0 && <p>{t("MoneyExpenseDetails.attachmentsWillBePermanentlyDeleted")}</p>}
+        {error && <p role="alert">{error}</p>}
+        {!isOnline && <p role="status">{t("MoneyExpenseDetails.anInternetConnectionIsNeededToDeleteAn")}</p>}
+        <div>
+          <button type="button" ref={keepRef} className="btn-ghost" disabled={busy} onClick={cancelDelete}>{t("MoneyExpenseDetails.keep")}</button>
+          <button type="button" className="btn-ghost" data-delete-expense="" disabled={busy || !isOnline} onClick={() => void remove()}>{busy ? t("MoneyExpenseDetails.deleting") : t("MoneyExpenseDetails.delete")}</button>
+        </div>
+      </div> : <>
+        {writable && <button type="button" className="btn-primary wide" data-edit-expense="" onClick={() => {
+          if (onEdit) onEdit(expense);
+          else onClose();
+          expenses.handleOpenEditExpense(expense, opener ?? undefined);
+        }}>{t("MoneyExpenseDetails.editExpense")}</button>}
+        {onBack && <button type="button" className="btn-ghost wide" data-trip-back="" onClick={onBack}>{backLabel}</button>}
+        {writable && <button type="button" className="btn-ghost wide" ref={deleteRef} data-delete-expense="" onClick={() => setConfirming(true)}>{t("MoneyExpenseDetails.deleteExpense")}</button>}
+      </>}
+    </div>
+  }>
+    <div className="info-amount">{amount}</div>
+    {trip ? <LinkedTripButton trip={trip} onOpen={onOpenTrip} /> : onOpenTrip && expense.tripId !== 0 && <MoneyTripLinks expense={expense} onOpen={onOpenTrip} />}
+    {works.map(log => <button type="button" key={log.id} className="expense-link money-operation-dest" aria-haspopup="dialog" onClick={() => showWork(log)}>
+      {t("MoneyExpenseDetails.work")} · {log.title} <Glyph name="chevron-right" className="sm" />
+    </button>)}
+    {hasWorks && !works.length && <button type="button" className="expense-link money-operation-dest" onClick={() => {
+      onClose();
+      openServiceBook();
+    }}>{t("MoneyExpenseDetails.workInTheServiceBook")} <Glyph name="chevron-right" className="sm" /></button>}
+    {[...linkedExpenses].map(id => <button key={id} type="button" className="expense-link money-operation-dest" onClick={() => onOpenExpense(id)}>
+      {id === expense.refundOfExpenseId ? t("MoneyExpenseDetails.originalExpense") : t("MoneyExpenseDetails.linkedExpense")} №{id} <Glyph name="chevron-right" className="sm" />
+    </button>)}
+    <RecordByline author={expense.createdBy} />
+    {expense.exchange && <p className="expense-link">{exchangeLabel(expense.exchange, currency)}</p>}
+    {expense.comment.trim() && <p className="compose-details">{expense.comment}</p>}
+    {expense.refundReason?.trim() && <p className="compose-details">{expense.refundReason}</p>}
+    {!!expense.lineItems?.length && <ul className="money-items">{expense.lineItems.map((item, index) => <li key={index}>
+      <span>{item.name}{item.quantity !== 1 ? ` × ${item.quantity}` : ""}</span><b>{money(item.amountKopecks)}</b>
+    </li>)}</ul>}
+    {expense.attachmentCount > 0 && <MoneyAttachments expense={expense} />}
+  </MobileSheet>;
+}
+
+export function MoneyExpenseDetails({ expense, onClose, onBack, onEdit, trip, onOpenTrip }: Props) {
+  const [path, setPath] = useState<number[]>([]);
+  const [opener] = useState(() => document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const id = path.at(-1) ?? null;
+  const linked = useExpenseQuery(id);
+  const goUp = () => setPath(current => current.slice(0, -1));
+  const backLabel = id == null ? t("MoneyExpenseDetails.backToTrip") : t("MoneyExpenseDetails.backToExpense");
+  const operation = id == null ? expense : linked.data;
+  if (!operation) return <MobileSheet title={t("MoneyExpenseDetails.linkedExpense")} onClose={goUp}
+    footer={<button type="button" className="btn-ghost wide" onClick={goUp}>{backLabel}</button>}>
+    {linked.isError || linked.isPaused ? <div className="mobile-empty">
+      <p role="alert">{linked.error ? getErrorMessage(linked.error) : t("MoneyExpenseDetails.thisExpenseIsUnavailableOffline")}</p>
+      <button type="button" className="mobile-text-button" onClick={() => void linked.refetch()}>{t("MoneyExpenseDetails.retry")}</button>
+    </div> : <p className="mobile-empty" role="status">{t("MoneyExpenseDetails.loadingExpense")}</p>}
+  </MobileSheet>;
+
+  return <ExpenseDetail key={operation.id} expense={operation} opener={opener} onClose={id == null ? onClose : goUp} onEdit={onEdit ?? onClose}
+    onBack={id == null ? onBack : goUp} backLabel={backLabel} trip={id == null ? trip : undefined} onOpenTrip={onOpenTrip}
+    onOpenExpense={target => {
+      if (target === expense.id) setPath([]);
+      else setPath(current => current.includes(target) ? current.slice(0, current.indexOf(target) + 1) : [...current, target]);
+    }} />;
+}

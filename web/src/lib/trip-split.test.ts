@@ -32,6 +32,23 @@ test("mixed payers, unequal groups and deterministic remainder in kopecks", () =
   assert.doesNotMatch(text, /Личный комментарий/);
 });
 
+test("a standalone refund splits signed kopecks and reverses the transfer", () => {
+  const expense = { ...trip.expenses[0]!, amountKopecks: -101 };
+  const result = settleTrip({
+    ...trip,
+    participants: ["Миша", "Даша"],
+    expenses: [expense],
+    payments: [{ expenseId: expense.id, payer: 1, shares: [2, 1] }],
+  })!;
+  assert.equal(result.total, -101);
+  assert.deepEqual(result.people, [
+    { name: "Миша", paid: -101, share: -51 },
+    { name: "Даша", paid: 0, share: -50 },
+  ]);
+  assert.deepEqual(result.transfers, [{ from: "Миша", to: "Даша", amount: 50 }]);
+  assert.match(settlementText("Суздаль", result), /−1,01\s₽/);
+});
+
 test("dropping a guest removes their payments and reindexes the others", () => {
   assert.deepEqual(withoutParticipant(trip.payments, 1), [{ expenseId: 2, payer: 1, shares: [2] }]);
   assert.deepEqual(withoutParticipant(trip.payments, 3), [

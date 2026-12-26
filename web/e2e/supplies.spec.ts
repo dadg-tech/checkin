@@ -12,6 +12,7 @@ test("склад учитывает покупку один раз и возвр
     data: { name: "Масляный фильтр", location: "garage", unit: "pcs", quantity: 1 },
   })).toBeOK();
   await page.goto("/?tab=maintenance");
+  await openServiceSection(page);
   await expect(page.getByText("Замена масла", { exact: true })).toHaveCount(1);
   await openCarTab(page);
   const list = page.locator(".supply-list-embedded");
@@ -36,7 +37,7 @@ test("склад учитывает покупку один раз и возвр
   const summary = async () => (await page.request.get(`${path}/summary?period=all`)).json();
   expect(await summary()).toMatchObject({ totalKopecks: 320005, entryCount: 1, serviceVisitCount: 0 });
 
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  await openServiceSection(page);
   await page.getByRole("button", { name: "Выполнено: Замена масла" }).click();
   const work = page.getByRole("dialog", { name: "Отметить работу" });
   const picker = work.getByLabel("Списать расходник");

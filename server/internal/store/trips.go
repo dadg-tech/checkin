@@ -13,6 +13,32 @@ import (
 
 var ErrTripConflict = errors.New("trip state changed")
 
+func sameTripAssignment(a, b *int64) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
+func (s *carCore) validateTripAssignment(ctx context.Context, tx *sql.Tx, id *int64, activeOnly bool) error {
+	if id == nil || *id == 0 {
+		return nil
+	}
+	if *id > 0 {
+		var found bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+			SELECT 1 FROM trips WHERE car_id = ? AND id = ? AND (NOT ? OR finished_at IS NULL)
+		)`, s.scope.CarID, *id, activeOnly).Scan(&found); err != nil {
+			return err
+		}
+		if found {
+			return nil
+		}
+	}
+	message := "Выберите поездку этого автомобиля или укажите 0."
+	if activeOnly {
+		message = "Выберите активную поездку этого автомобиля или укажите 0."
+	}
+	return &domain.ValidationError{Field: "tripId", Message: message}
+}
+
 type StartTripInput struct {
 	Name             string          `json:"name"`
 	OdometerKm       int64           `json:"odometerKm"`
@@ -122,16 +148,22 @@ func (s *carCore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow, 
 	if err != nil {
 		return Trip{}, nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT `+columns+`
-		FROM expenses e WHERE e.car_id = ? AND (
-			(e.refund_of_expense_id IS NULL AND e.id > ? AND e.id <= ? AND e.entry_date BETWEEN ? AND ?)
-			OR (e.refund_of_expense_id IS NOT NULL AND EXISTS (
-				SELECT 1 FROM expenses p
-				WHERE p.car_id = e.car_id AND p.id = e.refund_of_expense_id
-				AND p.id > ? AND p.id <= ? AND p.entry_date BETWEEN ? AND ?
-			))
+	// A refund without its own assignment follows the original payment,
+	// including refunds posted after the trip ends.
+	rows, err := tx.QueryContext(ctx, `
+		WITH trip_entries AS (
+			SELECT id FROM expenses WHERE car_id = ?1 AND trip_id = ?2
+			UNION ALL
+			SELECT id FROM expenses WHERE car_id = ?1 AND trip_id IS NULL AND refund_of_expense_id IS NULL
+				AND id > ?3 AND id <= ?4 AND entry_date BETWEEN ?5 AND ?6
 		)
-		ORDER BY `+order, s.scope.CarID, row.after, row.through, dates.first, dates.last, row.after, row.through, dates.first, dates.last)
+		SELECT `+columns+` FROM expenses e WHERE e.car_id = ?1 AND e.id IN (
+			SELECT id FROM trip_entries
+			UNION ALL
+			SELECT r.id FROM trip_entries p JOIN expenses r ON r.car_id = ?1 AND r.refund_of_expense_id = p.id
+			WHERE r.trip_id IS NULL
+		)
+		ORDER BY `+order, s.scope.CarID, trip.ID, row.after, row.through, dates.first, dates.last)
 	return trip, rows, err
 }
 
@@ -153,8 +185,8 @@ func (s *CarRepo) TripExpenses(ctx context.Context, id int64) ([]domain.Expense,
 	return scanExpenseList(rows)
 }
 
-func (s *carCore) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time) (Trip, error) { // Recompute after journal edits. ID order favors the (car_id, id) index
-	// so trips on the same day read disjoint ranges of expenses.
+func (s *carCore) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time) (Trip, error) {
+	// Recompute after journal edits, including edits to finished trips.
 	trip, rows, err := s.tripExpenseRows(ctx, tx, row, now, "category, amount_kopecks, liters_ml, 0 AS future, refund_of_expense_id IS NOT NULL", "e.id")
 	if err != nil {
 		return Trip{}, err

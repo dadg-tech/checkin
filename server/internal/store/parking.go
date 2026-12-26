@@ -312,7 +312,7 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 		}
 		e = domain.Expense{
 			Category: domain.Parking, Amount: domain.Kopecks(in.AmountKopecks), Date: in.Date,
-			DatePrecision: domain.DateDay, Comment: in.Comment, Source: domain.Manual,
+			DatePrecision: domain.DateDay, Comment: in.Comment, Source: domain.Manual, TripID: in.TripID,
 		}
 		if err = domain.PrepareExpense(&e); err != nil {
 			return p, e, false, err

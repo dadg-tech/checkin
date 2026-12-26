@@ -29,6 +29,7 @@ test("без партнёров доступны личные дела и рем
   })).toBeOK();
   await expect(await page.request.post(path + "/issues", { data: { title: "Шум в салоне" } })).toBeOK();
   await page.goto("/?tab=maintenance");
+  await openServiceSection(page);
   await page.getByRole("button", { name: /^Замена масла/ }).click();
   await expect(page.getByRole("button", { name: "Отметить выполненным" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Организовать ТО" })).toHaveCount(0);
@@ -58,6 +59,7 @@ test("семейный редактор не получает заявки да�
   const requests: string[] = [];
   page.on("request", (req) => { if (req.url().includes(path + "/pilot")) requests.push(req.url()); });
   await page.goto("/?tab=maintenance");
+  await openServiceSection(page);
   await expect(page.getByRole("button", { name: "Обновить пробег" })).toBeEnabled();
   await openServiceSection(page, "Проблемы");
   await expect(page.getByRole("button", { name: /Организовать ТО|Мои заявки/ })).toHaveCount(0);

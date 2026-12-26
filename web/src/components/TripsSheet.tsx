@@ -1,19 +1,17 @@
-import { displayCarName } from "../lib/car-name.ts";
-import { ledgerLabel } from "../lib/money.ts";
-import { distanceLabel } from "../lib/money.ts";
-import { distanceFactor } from "../lib/regional.ts";
-import { t } from "../lib/i18n.ts";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import type { CarResponse, Expense, Trip } from "@shared/types";
-import { getErrorMessage } from "../lib/api.ts";
+import type { CarResponse, Expense, StartTripRequest, Trip } from "@shared/types";
+import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
+import { displayCarName } from "../lib/car-name.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { formatLiters, formatOdometerKm, formatWrappableKopecks as money, parseOdometerKm } from "../lib/money.ts";
+import { t } from "../lib/i18n.ts";
+import { distanceLabel, formatLiters, formatOdometerKm, formatWrappableKopecks as money, ledgerLabel, parseOdometerKm } from "../lib/money.ts";
 import { useSaveTripMutation, useTripExpensesQuery, useTripsQuery } from "../lib/queries.ts";
+import { distanceFactor } from "../lib/regional.ts";
 import { tripFormSchema } from "../lib/trips.ts";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 import { ExpenseRow } from "./ExpenseRow.tsx";
@@ -32,115 +30,143 @@ interface Props {
   onEditExpense: (expense: Expense) => void;
 }
 
+type View = { kind: "list" | "start" } | { kind: "summary" | "finish" | "split"; id: number };
+
 function tripDates({ startDate, endDate }: Trip) {
   const year = new Date().getFullYear();
   const start = formatDateRu(startDate, year);
-  if (!endDate) return t("TripsSheet.sinceStart", { start: start });
+  if (!endDate) return t("TripsSheet.sinceStart", { start });
   return startDate === endDate ? start : `${start} — ${formatDateRu(endDate, year)}`;
 }
 
 function TripHistory({ items, onSelect }: { items: Trip[]; onSelect: (id: number) => void }) {
-  if (!items.length) return null;
   return (
-    <section className="section-block" aria-label={t("TripsSheet.tripHistory")}>
-      <h3 className="section-title">{t("TripsSheet.tripHistory")}</h3>
-      <div className="form-group">
-        {items.map((trip) => (
-          <button key={trip.id} type="button" className="ios-row plain-sep trip-history-row" onClick={() => onSelect(trip.id)}>
-            <span className="maintenance-row-text">
-              <span className="maintenance-row-title">{trip.name}</span>
-              <span className="maintenance-meta">{tripDates(trip)} · {formatOdometerKm(trip.distanceKm)}</span>
-            </span>
-            <span className="row-right">
+    <section className="section-block" aria-labelledby="trip-history-heading">
+      <h3 className="section-title" id="trip-history-heading">{t("TripsSheet.tripHistory")}</h3>
+      {items.length ? (
+        <div className="form-group">
+          {items.map((trip) => (
+            <button key={trip.id} type="button" className="ios-row plain-sep trip-history-row" onClick={() => onSelect(trip.id)}>
+              <span className="maintenance-row-text">
+                <span className="maintenance-row-title">{trip.name}</span>
+                <span className="maintenance-meta">{tripDates(trip)} · {formatOdometerKm(trip.distanceKm)}</span>
+              </span>
               <span className="row-amount tnum">{money(trip.totalKopecks)}</span>
-              <ChevronRightIcon />
-            </span>
-          </button>
-        ))}
-      </div>
+              <span className="chevron"><ChevronRightIcon /></span>
+            </button>
+          ))}
+        </div>
+      ) : <p className="maintenance-meta">{t("TripsSheet.noPastTrips")}</p>}
     </section>
+  );
+}
+
+function TripQueryNotice({ offline, offlineText, error, fetching, onRetry }: {
+  offline: boolean;
+  offlineText: string;
+  error: unknown;
+  fetching: boolean;
+  onRetry: () => void;
+}) {
+  if (!offline && !error) return null;
+  return (
+    <div className="maintenance-query-state trip-query-state">
+      <span role="status">{offline ? offlineText : getErrorMessage(error)}</span>
+      {!offline && <button type="button" className="section-action" onClick={onRetry} disabled={fetching}>{t("TripsSheet.retry")}</button>}
+    </div>
   );
 }
 
 function TripExpenses({ id, onEdit }: { id: number; onEdit: Props["onEditExpense"] }) {
   const expenses = useTripExpensesQuery(id);
-  if (expenses.error || expenses.isPaused) {
-    return (
-      <div role="status" className="maintenance-query-state">
-        {expenses.isPaused ? t("TripsSheet.connectToLoadExpenses") : getErrorMessage(expenses.error)}
-        <button type="button" className="section-action" onClick={() => void expenses.refetch()}>{t("TripsSheet.retry")}</button>
-      </div>
-    );
-  }
-  if (!expenses.data) return <p role="status">{t("TripsSheet.loadingExpenses")}</p>;
   const year = new Date().getFullYear();
   return (
-    <div className="form-group">
-      {expenses.data.items.map((expense) => (
-        <ExpenseRow key={expense.id} expense={expense} referenceYear={year} onSelect={onEdit} />
-      ))}
-    </div>
+    <>
+      <TripQueryNotice offline={expenses.isPaused} offlineText={t("TripsSheet.connectToLoadExpenses")}
+        error={expenses.error} fetching={expenses.isFetching} onRetry={() => void expenses.refetch()} />
+      {expenses.data ? (expenses.data.items.length ? (
+        <div className="form-group trip-operations">
+          {expenses.data.items.map((expense) => (
+            <ExpenseRow key={expense.id} expense={expense} referenceYear={year} onSelect={onEdit} />
+          ))}
+        </div>
+      ) : <p className="maintenance-meta">{t("TripsSheet.noExpensesForThisTrip")}</p>) : (
+        expenses.isLoading && <p className="maintenance-meta" role="status">{t("TripsSheet.loadingExpenses")}</p>
+      )}
+    </>
   );
 }
 
-function TripSummary({ trip, writable, onEdit }: { trip: Trip; writable: boolean; onEdit: Props["onEditExpense"] }) {
+function TripSummary({ trip, writable, onEdit, onSplit }: {
+  trip: Trip;
+  writable: boolean;
+  onEdit: Props["onEditExpense"];
+  onSplit: () => void;
+}) {
   const [showEntries, setShowEntries] = useState(false);
-  const remaining = trip.budgetKopecks === null ? null : trip.budgetKopecks - trip.totalKopecks;
+  const expenseGroup = useId();
+  const { budgetKopecks: budget } = trip;
+  const remaining = budget === null ? null : budget - trip.totalKopecks;
   const lastKm = trip.endOdometerKm ?? trip.startOdometerKm + trip.distanceKm;
   return (
     <>
-      <section className="form-group trip-summary tnum" aria-label={t("TripsSheet.tripSummary")}>
+      <section className="form-group trip-summary tnum" aria-labelledby="trip-summary-heading">
         <div className="trip-title">
-          <Icon name="route" size={26} />
+          <Icon name="route" size={24} />
           <div>
-            <h3>{trip.name}</h3>
+            {!trip.endDate && <span className="trip-active-status">{t("TripsSheet.activeTrip")}</span>}
+            <h3 id="trip-summary-heading">{trip.name}</h3>
             <span className="maintenance-meta">{tripDates(trip)}</span>
             <RecordByline author={trip.createdBy} />
           </div>
         </div>
         <div>
-          <div className="maintenance-meta">{t("TripsSheet.spent")}</div>
+          <div className="trip-caption">{t("TripsSheet.spent")}</div>
           <strong className="trip-total">{money(trip.totalKopecks)}</strong>
-          {remaining !== null && trip.budgetKopecks !== null && (
+          {budget !== null && remaining !== null ? (
             <div className="trip-budget" data-over={remaining < 0}>
-              <progress aria-label={t("TripsSheet.budgetSpent")} value={Math.min(trip.totalKopecks, trip.budgetKopecks)}
-                max={trip.budgetKopecks} />
-              <div className="trip-line">
-                <strong>{remaining < 0 ? t("TripsSheet.overBudget") : t("TripsSheet.remaining")} {money(Math.abs(remaining))}</strong>
-                <span>{t("TripsSheet.budget")} {money(trip.budgetKopecks)}</span>
-              </div>
+              <progress aria-label={t("TripsSheet.budgetSpent")} value={Math.min(Math.max(trip.totalKopecks, 0), budget)} max={budget} />
+              <dl className="trip-metrics">
+                <div><dt>{t("TripsSheet.budget")}</dt><dd>{money(budget)}</dd></div>
+                <div><dt>{remaining < 0 ? t("TripsSheet.overBudget") : t("TripsSheet.remaining")}{" "}</dt><dd>{money(Math.abs(remaining))}</dd></div>
+              </dl>
             </div>
-          )}
+          ) : <p className="maintenance-meta">{t("TripsSheet.noBudget")}</p>}
         </div>
         <div className="trip-distance">
           <div className="trip-line">
             <span>{t("TripsSheet.distanceTraveled")}</span>
             <strong>{formatOdometerKm(trip.distanceKm)}</strong>
           </div>
-          <div className="trip-readings">
-            <span>{t("TripsSheet.start")}<strong>{formatOdometerKm(trip.startOdometerKm)}</strong></span>
-            <span>{trip.endDate ? t("TripsSheet.finish") : t("TripsSheet.now")}<strong>{formatOdometerKm(lastKm)}</strong></span>
-          </div>
+          <dl className="trip-metrics">
+            <div><dt>{t("TripsSheet.start")}</dt><dd>{formatOdometerKm(trip.startOdometerKm)}</dd></div>
+            <div><dt>{trip.endDate ? t("TripsSheet.finish") : t("TripsSheet.now")}</dt><dd>{formatOdometerKm(lastKm)}</dd></div>
+          </dl>
         </div>
-        {trip.costPerKmKopecks !== null && (
-          <div className="trip-line"><span>{distanceLabel(t("TripsSheet.costPerKm"))}</span><strong>{money(Math.round(trip.costPerKmKopecks * distanceFactor))}</strong></div>
-        )}
-        {trip.fuelCount > 0 && (
-          <div className="trip-line">
-            <span>{t("TripsSheet.fillUpsOnTrip")} {trip.fuelCount}</span>
-            <strong>{trip.totalLiters > 0 ? formatLiters(trip.totalLiters) : t("TripsSheet.volumeUnknown")}</strong>
+        {(trip.costPerKmKopecks !== null || trip.fuelCount > 0) && (
+          <div className="trip-stats">
+            {trip.costPerKmKopecks !== null && (
+              <div className="trip-line"><span>{distanceLabel(t("TripsSheet.costPerKm"))}</span><strong>{money(Math.round(trip.costPerKmKopecks * distanceFactor))}</strong></div>
+            )}
+            {trip.fuelCount > 0 && (
+              <div className="trip-line">
+                <span>{t("TripsSheet.fillUpsOnTrip")} {trip.fuelCount}</span>
+                <strong>{trip.totalLiters > 0 ? formatLiters(trip.totalLiters) : t("TripsSheet.volumeUnknown")}</strong>
+              </div>
+            )}
           </div>
         )}
       </section>
-      {trip.entryCount > 0 ? (
-        <section className="section-block">
-          <div className="section-head">
-            <h3 className="section-title">{t("TripsSheet.expenses")} {trip.entryCount}</h3>
-            <button type="button" className="section-action" onClick={() => setShowEntries(!showEntries)}>
-              {showEntries ? t("TripsSheet.byCategory") : t("TripsSheet.allRecords")}
-            </button>
-          </div>
-          {showEntries ? <TripExpenses id={trip.id} onEdit={onEdit} /> : (
+      <section className="section-block">
+        <div className="section-head">
+          <h3 className="section-title">{t("TripsSheet.expenses")}{trip.entryCount > 0 ? ` · ${trip.entryCount}` : ""}</h3>
+          {trip.entryCount > 0 && <button type="button" className="section-action" aria-controls={expenseGroup}
+            aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}>
+            {showEntries ? t("TripsSheet.byCategory") : t("TripsSheet.allRecords")}
+          </button>}
+        </div>
+        <div id={expenseGroup}>
+          {trip.entryCount > 0 ? (showEntries ? <TripExpenses id={trip.id} onEdit={onEdit} /> : (
             <ul className="form-group trip-categories" aria-label={t("TripsSheet.expensesByCategory")}>
               {trip.byCategory.map((row) => (
                 <li key={row.category} className="ios-row static operation-row" data-category={row.category}>
@@ -148,30 +174,40 @@ function TripSummary({ trip, writable, onEdit }: { trip: Trip; writable: boolean
                     <span className="row-glyph"><CategoryIcon category={row.category} size={19} /></span>
                     <span>{getCategoryMeta(row.category).label} <span className="maintenance-meta">× {row.count}</span></span>
                   </span>
-                  <strong className="row-right row-amount tnum">{money(row.totalKopecks)}</strong>
+                  <strong className="row-amount tnum">{money(row.totalKopecks)}</strong>
                 </li>
               ))}
             </ul>
+          )) : (
+            <p className="maintenance-meta">{trip.endDate || !writable ? t("TripsSheet.noExpensesForThisTrip") : t("TripsSheet.noExpensesYetAddOneHereOrSend")}</p>
           )}
-        </section>
-      ) : (
-        <p className="maintenance-meta">{trip.endDate || !writable ? t("TripsSheet.noExpensesForThisTrip") :
-          t("TripsSheet.noExpensesYetAddOneHereOrSend")}</p>
-      )}
+        </div>
+        <div className="form-group">
+          <button className="ios-row trip-split-link" type="button" onClick={onSplit}>
+            <span className="maintenance-row-title">{t("TripsSheet.sharedExpensesAndTransfers")}</span>
+            <span className="chevron"><ChevronRightIcon /></span>
+          </button>
+        </div>
+      </section>
     </>
   );
 }
 
-function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
+function TripForm({ car, finishing, offline, disabled, error, fetching, onRetry, onBack, onSaved }: {
   car: CarResponse;
   finishing?: Trip;
+  offline: boolean;
   disabled: boolean;
-  onClose: () => void;
+  error: unknown;
+  fetching: boolean;
+  onRetry: () => void;
+  onBack: () => void;
   onSaved: (trip: Trip) => void;
-  children: ReactNode;
 }) {
   const formId = useId();
   const [idempotencyKey] = useState(generateIdempotencyKey);
+  const [retryStart, setRetryStart] = useState<StartTripRequest | null>(null);
+  const submitting = useRef(false);
   const save = useSaveTripMutation();
   const currentKm = Math.max(car.odometerKm, finishing ? finishing.startOdometerKm + finishing.distanceKm : 0);
   const { control, register, handleSubmit, watch, formState: { errors } } = useForm({
@@ -179,30 +215,46 @@ function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
     resetOptions: { keepDirtyValues: true },
     resolver: zodResolver(tripFormSchema(currentKm)),
   });
-  const finishKm = finishing && parseOdometerKm(watch("odometerKm"));
+  const finishKm = finishing ? parseOdometerKm(watch("odometerKm")) : null;
+  const send = async (input: Parameters<typeof save.mutateAsync>[0]) => {
+    if (submitting.current || disabled) return;
+    submitting.current = true;
+    try {
+      onSaved(await save.mutateAsync(input));
+    } catch (err) {
+      // A request without a definitive response might already have created the trip.
+      if (!("id" in input)) setRetryStart(isRetryableWriteError(err) ? input.body : null);
+    } finally {
+      submitting.current = false;
+    }
+  };
   const submit = handleSubmit((body) => {
-    if (save.isPending || disabled) return;
     const utcOffsetMinutes = -new Date().getTimezoneOffset();
-    save.mutate(finishing
+    return send(finishing
       ? { id: finishing.id, body: { odometerKm: body.odometerKm, utcOffsetMinutes } }
-      : { body: { ...body, utcOffsetMinutes }, idempotencyKey }, { onSuccess: onSaved });
+      : { body: { ...body, utcOffsetMinutes }, idempotencyKey });
   });
   return (
-    <DraggableSheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finish") : t("TripsSheet.trips")} onClose={onClose}
+    <DraggableSheet open formLayout focusOnOpen title={finishing ? t("TripsSheet.finishTrip") : t("TripsSheet.startTrip")} onClose={onBack}
       dismissDisabled={save.isPending}
-      leftAction={<button type="button" className="sheet-nav-btn left" disabled={save.isPending}
-        onClick={onClose}>{finishing ? t("TripsSheet.back") : t("TripsSheet.close")}</button>}
+      leftAction={<button type="button" className="sheet-nav-btn left" disabled={save.isPending} onClick={onBack}>{t("TripsSheet.back")}</button>}
       bottomAction={
         <>
-          {save.error && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}</div>}
-          <button type="submit" form={formId} className="sheet-primary-btn" disabled={save.isPending || disabled}>
-            {save.isPending ? t("TripsSheet.saving") : finishing ? t("TripsSheet.confirmFinish") : t("TripsSheet.startTrip")}
+          {save.error && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}{retryStart && <p>{t("TripsSheet.startNotConfirmed")}</p>}</div>}
+          <button type="submit" form={formId} className="sheet-primary-btn trip-primary-action" disabled={save.isPending || disabled}>
+            {save.isPending ? t("TripsSheet.saving") : retryStart ? t("TripsSheet.retry") : finishing ? t("TripsSheet.confirmFinish") : t("TripsSheet.startTrip")}
           </button>
         </>
       }>
-      <form className="maintenance-form" id={formId} onSubmit={submit} noValidate aria-busy={save.isPending}>
+      <TripQueryNotice offline={offline} offlineText={t("TripsSheet.connectToUpdateTrips")} error={error} fetching={fetching} onRetry={onRetry} />
+      <form className="maintenance-form trip-sheet-content" id={formId} onSubmit={(event) => {
+        if (retryStart) {
+          event.preventDefault();
+          void send({ body: retryStart, idempotencyKey });
+        } else void submit(event);
+      }} noValidate aria-busy={save.isPending}>
         <div className="trip-title">
-          <Icon name="route" size={26} />
+          <Icon name="route" size={24} />
           <div>
             <h3>{finishing?.name ?? displayCarName(car.name)}</h3>
             <p className="maintenance-meta">{finishing
@@ -210,7 +262,7 @@ function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
               : t("TripsSheet.newExpensesForThisCarDuringYourTrip")}</p>
           </div>
         </div>
-        <fieldset className="form-group maintenance-fields" disabled={save.isPending}>
+        <fieldset className="form-group maintenance-fields" disabled={save.isPending || !!retryStart}>
           {!finishing && <MaintenanceInput label={t("TripsSheet.tripName")} registration={register("name")}
             error={errors.name?.message} placeholder={t("TripsSheet.moscowToKazan")} />}
           <DistanceInput label={finishing ? t("TripsSheet.finalReadingKm") : t("TripsSheet.startingReadingKm")} control={control} name="odometerKm"
@@ -221,12 +273,11 @@ function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
         {finishing && (
           <div className="trip-line tnum" role="status">
             <span>{t("TripsSheet.thisTrip")}</span>
-            <strong>{finishKm && finishKm >= currentKm ? formatOdometerKm(finishKm - finishing.startOdometerKm) : "—"}</strong>
+            <strong>{finishKm !== null && finishKm >= currentKm ? formatOdometerKm(finishKm - finishing.startOdometerKm) : "—"}</strong>
           </div>
         )}
         <p className="maintenance-meta">{t("TripsSheet.theNewReadingWillBeSavedToThe")}</p>
       </form>
-      {children}
     </DraggableSheet>
   );
 }
@@ -234,51 +285,34 @@ function TripForm({ car, finishing, disabled, onClose, onSaved, children }: {
 export default function TripsSheet({ car, archived, offline, onClose, onAddExpense, onEditExpense }: Props) {
   const { readOnly, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
-  const [selectedId, select] = useState<number | null>(null);
-  const [finishingId, finish] = useState<number | null>(null);
-  const [splitId, split] = useState<number | null>(null);
+  const [view, setView] = useState<View>({ kind: "list" });
   const active = trips.data?.items.find((trip) => !trip.endDate);
-  const history = trips.data?.items.filter((trip) => trip.endDate) ?? [];
-  const selected = history.find((trip) => trip.id === selectedId);
+  const requested = "id" in view ? trips.data?.items.find((item) => item.id === view.id) : undefined;
+  const selected = requested?.endDate && (view.kind === "summary" || view.kind === "finish") ? requested : undefined;
   const writable = !readOnly && !archived;
-  const canFinish = active && writable && canChangeRecord(active.createdBy);
-  const disabled = offline || trips.isPaused || trips.isError;
-  const notice = disabled && (
-    <div role="status" className="maintenance-query-state">
-      {offline || trips.isPaused ? t("TripsSheet.connectToUpdateTrips") : getErrorMessage(trips.error)}
-      <button type="button" className="section-action" onClick={() => void trips.refetch()}>{t("TripsSheet.retry")}</button>
-    </div>
-  );
-  const list = <TripHistory items={history} onSelect={select} />;
-  const finishing = canFinish && active.id === finishingId ? active : undefined;
+  const canFinish = !!active && writable && canChangeRecord(active.createdBy);
+  const disconnected = offline || trips.isPaused;
+  const disabled = disconnected || !trips.data || trips.isError;
+  const back = () => setView({ kind: "list" });
+  const select = (id: number) => setView({ kind: "summary", id });
+  const retry = () => void trips.refetch();
 
-  const splitTrip = trips.data?.items.find((item) => item.id === splitId);
-  if (splitTrip) {
-    return <TripSplitSheet key={splitTrip.id} trip={splitTrip} writable={writable && canChangeRecord(splitTrip.createdBy)}
-      onClose={() => {
-        if (splitTrip.endDate) select(splitTrip.id);
-        split(null);
-      }} />;
+  if (view.kind === "split" && requested) {
+    return <TripSplitSheet key={requested.id} trip={requested} writable={writable && canChangeRecord(requested.createdBy)} offline={disconnected}
+      onClose={() => requested.endDate ? select(requested.id) : back()} />;
   }
 
-  if (trips.data && !selected && writable && (!active || finishing)) {
-    return (
-      <TripForm key={finishing?.id ?? "start"} car={car} finishing={finishing} disabled={disabled}
-        onClose={finishing ? () => finish(null) : onClose}
-        onSaved={(trip) => {
-          finish(null);
-          if (trip.endDate) select(trip.id);
-        }}>
-        {notice}
-        {!finishing && list}
-      </TripForm>
-    );
+  const finishing = view.kind === "finish" && canFinish && active.id === view.id ? active : undefined;
+  if (writable && (finishing || view.kind === "start" && !active && trips.data)) {
+    return <TripForm key={finishing?.id ?? "start"} car={car} finishing={finishing} offline={disconnected} disabled={disabled}
+      error={trips.error} fetching={trips.isFetching} onRetry={retry} onBack={back}
+      onSaved={(trip) => trip.endDate ? select(trip.id) : back()} />;
   }
 
   const trip = selected ?? active;
-  const back = () => select(null);
   return (
-    <DraggableSheet key={trip?.id} open formLayout focusOnOpen focusableBody title={selected ? t("TripsSheet.summary") : active ? t("TripsSheet.onTheRoad") : t("TripsSheet.trips")}
+    <DraggableSheet key={selected?.id ?? (active ? "active" : "list")} open formLayout focusOnOpen focusableBody
+      title={selected ? t("TripsSheet.summary") : active ? t("TripsSheet.onTheRoad") : t("TripsSheet.trips")}
       onClose={selected ? back : onClose}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={onClose}>{t("TripsSheet.close")}</button>}
       rightAction={selected && <button className="sheet-nav-btn right" type="button" onClick={back}>{t("TripsSheet.backToList")}</button>}
@@ -286,20 +320,34 @@ export default function TripsSheet({ car, archived, offline, onClose, onAddExpen
         <div className="trip-actions">
           <button type="button" className="sheet-primary-btn" disabled={disabled} onClick={onAddExpense}>{t("TripsSheet.addExpense")}</button>
           {canFinish && <button type="button" className="maintenance-action" disabled={disabled}
-            onClick={() => finish(active.id)}>{t("TripsSheet.finishTrip")}</button>}
+            onClick={() => setView({ kind: "finish", id: active.id })}>{t("TripsSheet.finishTrip")}</button>}
         </div>
       )}>
-      {notice}
-      {trips.isLoading && <p role="status">{t("TripsSheet.loadingTrips")}</p>}
-      {trip && <TripSummary trip={trip} writable={writable} onEdit={onEditExpense} />}
-      {trip && <button className="maintenance-action" type="button" onClick={() => split(trip.id)} disabled={disabled}>
-        {t("TripsSheet.sharedExpensesAndTransfers")}
-      </button>}
-      {!selected && active && writable && !canFinish && (
-        <p className="maintenance-meta">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>
-      )}
-      {!selected && !writable && <p className="maintenance-meta">{t("TripsSheet.tripsAreReadOnly")}</p>}
-      {!selected && list}
+      <div className="trip-sheet-content">
+        <TripQueryNotice offline={disconnected} offlineText={t("TripsSheet.connectToUpdateTrips")}
+          error={trips.error} fetching={trips.isFetching} onRetry={retry} />
+        {trips.isLoading && !disconnected && <p className="maintenance-meta" role="status">{t("TripsSheet.loadingTrips")}</p>}
+        {trip && <TripSummary key={trip.id} trip={trip} writable={writable} onEdit={onEditExpense}
+          onSplit={() => setView({ kind: "split", id: trip.id })} />}
+        {!selected && active && writable && !canFinish && (
+          <p className="maintenance-meta">{t("TripsSheet.onlyTheTripCreatorOrCarOwnerCan")}</p>
+        )}
+        {!writable && <p className="maintenance-meta">{t("TripsSheet.tripsAreReadOnly")}</p>}
+        {trips.data && !trip && (
+          <section className="trip-intro section-block">
+            <div className="trip-title">
+              <Icon name="route" size={24} />
+              <div>
+                <h3>{displayCarName(car.name)}</h3>
+                <p className="maintenance-meta">{t("TripsSheet.noActiveTrip")}</p>
+              </div>
+            </div>
+            {writable && <button className="sheet-primary-btn trip-primary-action" type="button" disabled={disabled || trips.isFetching}
+              onClick={() => setView({ kind: "start" })}>{t("TripsSheet.startTrip")}</button>}
+          </section>
+        )}
+        {trips.data && !selected && <TripHistory items={trips.data.items.filter((item) => item.endDate)} onSelect={select} />}
+      </div>
     </DraggableSheet>
   );
 }

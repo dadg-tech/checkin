@@ -10,10 +10,12 @@ import (
 
 // An expenseBatch belongs to one car and one caller-owned transaction.
 // Write readings alongside their expenses, then reconcile once before commit.
+// Parking and service actions require an active trip; journal entries can also be recorded after the trip.
 type expenseBatch struct {
-	tx          *sql.Tx
-	car         *CarStore
-	hasReadings bool
+	tx             *sql.Tx
+	car            *CarStore
+	hasReadings    bool
+	activeTripOnly bool
 }
 
 func (b *expenseBatch) reconcile(ctx context.Context) error {
@@ -35,18 +37,23 @@ func (s *carCore) createCarExpense(ctx context.Context, tx *sql.Tx, e domain.Exp
 		return domain.Expense{}, err
 	}
 	e.LedgerCurrency = code
-	saved, _, err := s.createExpenseWithTemplate(ctx, tx, e, "", templateID)
+	batch := expenseBatch{tx: tx, car: s.owner, activeTripOnly: true}
+	saved, _, err := batch.createWithTemplate(ctx, e, "", templateID)
 	return saved, err
 }
 
 func (s *carCore) createExpenseWithTemplate(ctx context.Context, tx *sql.Tx, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
 	batch := expenseBatch{tx: tx, car: s.owner}
-	carID := s.scope.CarID
-	e, created, err := batch.create(ctx, e, key)
+	return batch.createWithTemplate(ctx, e, key, templateID)
+}
+
+func (b *expenseBatch) createWithTemplate(ctx context.Context, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
+	tx, carID := b.tx, b.car.scope.CarID
+	e, created, err := b.create(ctx, e, key)
 	if err != nil || !created {
 		return e, created, err
 	}
-	if err = batch.reconcile(ctx); err != nil {
+	if err = b.reconcile(ctx); err != nil {
 		return domain.Expense{}, false, err
 	}
 	if templateID != nil && *templateID > 0 {
@@ -85,7 +92,7 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 			WHERE e.car_id = ? AND e.source = ? AND e.external_transaction_id = ?`,
 			carID, e.Source, *e.ExternalTransactionID))
 		if err == nil {
-			if !domain.SameExpenseFields(existing, e) {
+			if (e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID)) || !domain.SameExpenseFields(existing, e) {
 				return domain.Expense{}, false, ErrIdempotencyConflict
 			}
 			return existing, false, nil
@@ -128,6 +135,9 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	if err := domain.ValidateExpense(e); err != nil {
 		return domain.Expense{}, err
 	}
+	if err := b.car.validateTripAssignment(ctx, tx, e.TripID, b.activeTripOnly); err != nil {
+		return domain.Expense{}, err
+	}
 	if err := b.car.validateExpenseRefs(ctx, tx, &e); err != nil {
 		return domain.Expense{}, err
 	}
@@ -149,13 +159,13 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO expenses (car_id, entry_date, category, subcategory, amount_kopecks, liters_ml, odometer_km,
 		    is_full_tank, tank_status, missed_previous, date_precision, line_items, refund_of_expense_id, refund_reason,
-		    ledger_currency, exchange_json, external_transaction_id, comment, source, idempotency_key, created_by_user_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
+		    ledger_currency, exchange_json, external_transaction_id, comment, source, idempotency_key, created_by_user_id, created_at, updated_at, trip_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
 		ON CONFLICT (car_id, idempotency_key) DO NOTHING
 		RETURNING id`,
 		carID, e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
 		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems, refundOf, e.RefundReason,
-		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt).Scan(&e.ID)
+		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt, e.TripID).Scan(&e.ID)
 	if err != nil {
 		return domain.Expense{}, err
 	}

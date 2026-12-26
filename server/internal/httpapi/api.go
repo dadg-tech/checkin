@@ -286,6 +286,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	a.registerAssistant(registerCar)
 	a.registerVisionAI(registerCar)
 	a.registerVoice(registerCar)
+	a.registerMobileRecords(registerCar)
 	a.registerClub(mux)
 	registerCar("/estimates/recognize", route{"POST", a.recognizeEstimate})
 	registerCar("/estimates", route{"GET", a.estimates}, route{"POST", a.saveEstimate})

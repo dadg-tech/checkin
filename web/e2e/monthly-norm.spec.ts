@@ -1,5 +1,5 @@
 import { shiftMonth } from "../src/lib/date.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, openExpense, openQuickActions, openVehicleView, test } from "./garage.ts";
 
 test("норма месяца показывает регулярные, резерв и разовые траты и не считает разовое ТО перерасходом", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -24,26 +24,28 @@ test("норма месяца показывает регулярные, рез�
   })).toBeOK();
 
   await page.goto("/");
-  const hero = page.getByRole("button", { name: /Расходы за месяц/ });
+  const card = await openVehicleView(page);
+  const hero = card.getByRole("button", { name: /Расходы за месяц/ });
   await expect(hero).toContainText("Норма ~21 000 ₽");
   await expect(hero).toContainText("Регулярные 20 000 ₽");
   await expect(hero).toContainText("Резерв 1 000 ₽");
   await expect(hero).toContainText("Разовые 0 ₽");
   await expect(hero.getByText("сегодня")).toBeVisible();
   const form = page.getByRole("dialog", { name: "Новый расход" });
-  const save = form.getByRole("button", { name: "Сохранить", exact: true });
+  const save = expenseSave(page);
   const toast = page.locator(".toast-pill");
   let release!: () => void;
   const hold = new Promise<void>((resolve) => { release = resolve; });
   let refreshes = 0;
   await page.route(`**${path}/summary?*`, async (route) => {
+    if (new URL(route.request().url()).searchParams.get("month") !== month) return route.continue();
     refreshes++;
     await hold;
     await route.continue();
   });
   try {
-    await page.getByRole("group", { name: "Быстрые действия" }).getByRole("button", { name: "Мойка" }).click();
-    await form.getByLabel(/Сумма в рублях/).fill("2400");
+    await (await openQuickActions(page)).getByRole("button", { name: "Мойка" }).click();
+    await expenseAmount(page).fill("2400");
     await save.click();
     await expect(form).toBeHidden();
     await expect(toast).toContainText("18 400 из ~21 000 ₽");
@@ -57,11 +59,12 @@ test("норма месяца показывает регулярные, рез�
     release();
   }
 
-  await page.getByRole("button", { name: "Добавить расход", exact: true }).first().click();
-  await form.getByRole("button", { name: "ТО и ремонт", exact: true }).click();
-  await form.getByLabel(/Сумма в рублях/).fill("14000");
+  await openExpense(page);
+  await form.getByRole("button", { name: "Сервис", exact: true }).click();
+  await expenseAmount(page).fill("14000");
   await save.click();
   await expect(toast).toContainText("32 400 из ~21 000 ₽");
+  await openVehicleView(page);
   await expect(hero).toContainText("32 400 ₽");
   await expect(hero).toContainText("Разовые 14 000 ₽");
   await expect(hero).toHaveAccessibleName(

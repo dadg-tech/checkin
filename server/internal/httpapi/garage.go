@@ -16,30 +16,36 @@ type carRequestKey struct{}
 
 type carRequestScope struct {
 	domain.CarScope
-	vehicle      carVehicleRepo
-	garage       garageCarRepo
-	finance      financeCarRepo
-	maintenance  maintenanceCarRepo
-	aiCar        aiCarRepo
-	sharing      sharingCarRepo
-	integrations integrationsCarRepo
+	vehicle       carVehicleRepo
+	garage        garageCarRepo
+	finance       financeCarRepo
+	maintenance   maintenanceCarRepo
+	aiCar         aiCarRepo
+	sharing       sharingCarRepo
+	integrations  integrationsCarRepo
+	mobileRecords mobileRecordsRepo
 }
 
 func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestScope {
 	return carRequestScope{
-		CarScope:     scope,
-		vehicle:      repo,
-		garage:       repo,
-		finance:      repo,
-		maintenance:  repo,
-		aiCar:        repo,
-		sharing:      repo,
-		integrations: repo,
+		CarScope:      scope,
+		vehicle:       repo,
+		garage:        repo,
+		finance:       repo,
+		maintenance:   repo,
+		aiCar:         repo,
+		sharing:       repo,
+		integrations:  repo,
+		mobileRecords: repo,
 	}
 }
 
 func isRecordPath(method, rest string) bool {
 	switch {
+	case method == http.MethodPost && (rest == "/mobile-records/notes" || rest == "/mobile-records/events/read"):
+		return true
+	case method == http.MethodPut && rest == "/mobile-records/expiry/license":
+		return true
 	case rest == "/templates" || strings.HasPrefix(rest, "/templates/"):
 		return true
 	case rest == "/parking" || strings.HasPrefix(rest, "/parking/"):

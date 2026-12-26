@@ -1,0 +1,132 @@
+[data-platform] .events-trigger {
+  --events-grip: color-mix(in srgb, var(--ink) 34%, transparent);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: min(100%, 246px);
+  margin-bottom: 8px;
+  min-height: 50px;
+  padding: 5px 15px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 0%, var(--glass-hi), transparent 72%), var(--glass-strong);
+  box-shadow: 0 8px 18px -11px #0007, 0 1px 4px -2px #0004, inset 0 1px 0 var(--glass-hi);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  color: var(--ink);
+  text-align: center;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  translate: 0 var(--events-pull, 0px);
+}
+[data-platform] .events-trigger::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 5px;
+  width: 34px;
+  height: 4px;
+  margin: auto;
+  border-radius: 999px;
+  background: var(--events-grip);
+}
+[data-platform] .events-trigger:is(:hover, [data-pulling]) { --events-grip: var(--accent); }
+[data-platform] .events-trigger[data-pulling] { cursor: grabbing; }
+[data-platform] .events-trigger-summary { display: grid; gap: 1px; min-width: 0; line-height: 1.15; }
+[data-platform] .events-trigger-label { font-size: 13px; font-weight: 730; }
+[data-platform] .events-trigger-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); font-size: 11px; }
+[data-platform] .events-trigger-count {
+  flex: none;
+  min-width: 18px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+}
+.app-viewport[data-platform] .events-layer {
+  --events-inset: calc(100vw * .0282);
+}
+.app-viewport[data-platform] .events-layer > .events-panel {
+  position: absolute;
+  inset: var(--events-inset) var(--events-inset) auto;
+  width: auto;
+  max-height: min(620px, calc(100% - var(--events-inset) - 40px));
+  padding-top: 0;
+  border-radius: 32px 32px 28px 28px;
+  box-shadow: var(--shadow-pop), inset 0 1px 0 var(--glass-hi);
+  translate: 0 var(--events-drag, 0px);
+}
+[data-platform] .events-layer .overlay-backdrop {
+  -webkit-backdrop-filter: blur(4px) saturate(105%);
+  backdrop-filter: blur(4px) saturate(105%);
+}
+[data-platform] .events-layer[data-events-dismissing] { pointer-events: none; }
+[data-platform] .events-panel.panel-sheet .panel-head { align-items: center; padding: 14px 16px 10px; }
+[data-platform] .events-panel .panel-close { width: 44px; height: 44px; }
+[data-platform] .events-panel.panel-sheet .panel-body { padding: 2px 16px 10px; }
+[data-platform] .events-panel.panel-sheet .panel-foot { padding: 10px 16px 0; background: none; }
+[data-platform] .events-panel.panel-sheet .panel-grab {
+  order: 1;
+  display: grid;
+  place-items: center;
+  width: min(150px, 100%);
+  height: 32px;
+  margin: 0 auto;
+  background: none;
+}
+[data-platform] .events-panel.panel-sheet .panel-grab::before {
+  position: static;
+  width: 38px;
+  height: 4px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--ink) 34%, transparent);
+}
+[data-platform] .events-panel[data-events-dragging] .panel-grab { cursor: grabbing; }
+[data-platform] .events-panel .notif-list { gap: 8px; }
+[data-platform] .events-panel .notif-item {
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  padding: 10px 9px;
+  border: 1px solid var(--line);
+  background: var(--cell);
+}
+[data-platform] .events-panel .notif-item:is(:hover, :active) { background: var(--cell-hover); }
+[data-platform] .events-panel .notif-item .unread { margin: 0; }
+[data-platform] .events-panel .notif-item .t { font-size: 14px; overflow-wrap: anywhere; }
+[data-platform] .events-panel .notif-item .m { font-size: 12px; overflow-wrap: anywhere; }
+[data-platform] .events-panel .notif-item .when { align-self: start; color: var(--ink-2); }
+[data-platform] .events-row-chevron { flex: none; color: var(--ink-2); }
+[data-platform] .events-empty { display: grid; justify-items: center; gap: 8px; padding: 18px 10px 20px; text-align: center; }
+[data-platform] .events-empty > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--cell); color: var(--ink-2); }
+[data-platform] .events-empty p { max-width: 29ch; color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+[data-platform] .events-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.app-viewport[data-platform] .events-layer { --events-inset: 0px; }
+
+.app-viewport[data-platform] .events-layer > .events-panel {
+    padding-top: var(--safe-top);
+    border-radius: 0 0 28px 28px;
+  }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .events-trigger, [data-platform] .events-panel { transition: translate .18s var(--ease); }
+  [data-platform] .events-trigger[data-pulling], [data-platform] .events-panel[data-events-dragging] { transition: none; }
+  [data-platform] .events-panel { animation: events-slide-in .22s var(--ease) both; }
+  [data-platform] .events-layer .overlay-backdrop { animation: events-fade-in .18s ease-out both; }
+  @keyframes events-slide-in { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes events-fade-in { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-platform] .events-panel :is(.panel-close, .notif-item, .notif-item .unread) { transition: none; }
+  [data-platform] .events-panel .panel-close:hover { transform: none; }
+}

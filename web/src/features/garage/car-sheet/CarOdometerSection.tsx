@@ -58,7 +58,7 @@ export function CarOdometerSection({
 
   const parsedOdo = parseOdometerKm(odometerInput);
   const invalidOdometer = odometerInput.trim() !== "" && parsedOdo === null;
-  const readings = odometerQuery.data?.items ?? [];
+  const readings = odometerQuery.data?.items;
   const currentYear = Number(todayIso().slice(0, 4));
 
   async function handleOdometerSubmit(event: FormEvent<HTMLFormElement>) {
@@ -119,7 +119,7 @@ export function CarOdometerSection({
             type="text"
             inputMode="numeric"
             enterKeyHint="done"
-            placeholder={regional.distance === "mi" ? "52 320" : "84 200"}
+            placeholder={readOnly ? "—" : regional.distance === "mi" ? "52 320" : "84 200"}
             disabled={readOnly}
             readOnly={odometerSaving}
             aria-invalid={invalidOdometer || undefined}
@@ -130,13 +130,11 @@ export function CarOdometerSection({
               setOdometerError(null);
             }}
           />
-          <button
-            type="submit"
-            className="odo-save-btn"
-            disabled={readOnly || parsedOdo === null || odometerSaving}
-          >
-            {odometerSaving ? "…" : t("CarSheet.update")}
-          </button>
+          {!readOnly && (
+            <button type="submit" className="odo-save-btn" disabled={parsedOdo === null || odometerSaving}>
+              {odometerSaving ? t("CarSheet.saving") : t("CarSheet.update")}
+            </button>
+          )}
         </form>
 
         {(invalidOdometer || odometerError) && (
@@ -162,7 +160,13 @@ export function CarOdometerSection({
           </p>
         ))}
 
-        {readings.slice(0, 5).map((reading) => (
+        {!odometerQuery.isError && (!readings || !readings.length) && (
+          <p className="pwa-hint-cell" role="status">
+            {t(readings ? "CarSheet.noMileageReadings"
+              : queue.isOnline ? "CarSheet.loadingMileageHistory" : "CarSheet.mileageHistoryOffline")}
+          </p>
+        )}
+        {readings?.slice(0, 5).map((reading) => (
           <div key={reading.id} className="odo-history-row">
             <span className="tnum" style={{ fontWeight: 600 }}>
               {formatOdometerKm(reading.odometerKm)}

@@ -1,0 +1,46 @@
+[data-platform] .mobile-parking-content:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+
+[data-platform] .mobile-parking-content > form > fieldset {
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  border: 0;
+}
+
+[data-platform] .mobile-parking-content .parking-sheet {
+  padding-block: 0;
+}
+
+[data-platform] .mobile-parking-content .parking-sheet[open] > :last-child {
+  margin-top: 12px;
+}
+
+[data-layout="wide"] .panel-sheet.mobile-parking-sheet {
+  width: min(100%, 640px);
+}
+
+[data-layout="wide"] .mobile-parking-content #parking-start > fieldset {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+[data-layout="wide"] .mobile-parking-content #parking-start > fieldset > :not(label),
+[data-layout="wide"] .mobile-parking-content > details > .parking-layout > :not(.parking-card) {
+  grid-column: 1 / -1;
+}
+
+[data-layout="wide"] .mobile-parking-content > details > .parking-layout {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+}
+
+[data-layout="wide"] .mobile-parking-content .home-form :is(.btn-primary, .btn-ghost) {
+  width: auto;
+  justify-self: start;
+}
+
+[data-layout="wide"] .mobile-parking-content #parking-end > .road-time {
+  font-size: 32px;
+}

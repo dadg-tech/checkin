@@ -1,6 +1,15 @@
-import { t } from "./i18n.ts";
+import type { Trip } from "@shared/types";
+import { locale, t } from "./i18n.ts";
 import { z } from "zod";
 import { formatOdometerKm, parseOdometerKm, parseRublesToKopecks } from "./money.ts";
+
+const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+export function tripDates(trip: Trip) {
+  return !trip.endDate || trip.startDate === trip.endDate
+    ? dateFormat.format(new Date(trip.startDate))
+    : dateFormat.formatRange(new Date(trip.startDate), new Date(trip.endDate));
+}
 
 export function tripFormSchema(currentKm: number) {
   return z.object({

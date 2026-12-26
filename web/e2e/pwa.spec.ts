@@ -1,25 +1,24 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, openCarSettings, openQuickActions, test } from "./garage.ts";
 
-async function openSettings(page: Page, isMobile: boolean) {
+async function openSettings(page: Page) {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.goto("/");
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  await (isMobile ? page.getByRole("button", { name: "Настройки гаража" }) : page.locator(".sidebar-car-btn")).click();
-  return page.getByRole("dialog", { name: "Автомобиль" }).getByRole("region", { name: "Приложение", exact: true });
+  return (await openCarSettings(page)).getByRole("region", { name: "Приложение", exact: true });
 }
 
-test("synthetic iOS guidance covers browsers without an install prompt", async ({ page, isMobile }) => {
+test("synthetic iOS guidance covers browsers without an install prompt", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { value: "iPhone CriOS" }));
-  const panel = await openSettings(page, isMobile);
+  const panel = await openSettings(page);
   await expect(panel).toContainText("Safari");
   await expect(panel).toContainText("Данные машины и очередь сохраняются на этом устройстве");
   expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
-test("synthetic Android prompt can be dismissed without claiming installation", async ({ page, isMobile }) => {
+test("synthetic Android prompt can be dismissed without claiming installation", async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "userAgent", { value: "Android" }));
-  const panel = await openSettings(page, isMobile);
+  const panel = await openSettings(page);
   await expect(panel).toContainText("Добавить на главный экран");
   await page.evaluate(() => {
     window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
@@ -49,9 +48,9 @@ async function fakeWorker(page: Page) {
   });
 }
 
-test("synthetic worker updates never reload an open sheet or expose details in the notice", async ({ page, isMobile }) => {
+test("synthetic worker updates never reload an open sheet or expose details in the notice", async ({ page }) => {
   await fakeWorker(page);
-  const panel = await openSettings(page, isMobile);
+  const panel = await openSettings(page);
   await panel.getByRole("button", { name: "Проверить обновления" }).click();
   await expect(panel.getByRole("status")).toContainText("Проверка завершена");
   const notice = page.locator(".update-notice");
@@ -62,18 +61,17 @@ test("synthetic worker updates never reload an open sheet or expose details in t
   await expect(notice).toHaveCount(0);
 });
 
-test("a pending offline expense delays the synthetic update until sync succeeds", async ({ page, context, isMobile }) => {
+test("a pending offline expense delays the synthetic update until sync succeeds", async ({ page, context }) => {
   await fakeWorker(page);
-  const panel = await openSettings(page, isMobile);
+  const panel = await openSettings(page);
   await expect(panel).toBeVisible();
   await page.keyboard.press("Escape");
   await context.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   await expect(page.locator(".app-canvas")).toHaveAttribute("data-has-offline", "true");
-  await page.getByRole("group", { name: "Быстрые действия" }).getByRole("button", { name: "Мойка" }).click();
-  const form = page.getByRole("dialog", { name: "Новый расход" });
-  await form.getByLabel(/Сумма в рублях/).fill("801");
-  await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await (await openQuickActions(page)).getByRole("button", { name: "Мойка" }).click();
+  await expenseAmount(page).fill("801");
+  await expenseSave(page).click();
   await expect(page.locator(".offline-banner")).toContainText("Ждёт отправки · 1");
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
   const notice = page.locator(".update-notice");

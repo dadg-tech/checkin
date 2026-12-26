@@ -38,6 +38,7 @@ type expensePatch struct {
 	Subcategory           *string                                 `json:"subcategory"`
 	Amount                *domain.Kopecks                         `json:"amountKopecks"`
 	Date                  *string                                 `json:"date"`
+	TripID                *int64                                  `json:"tripId,omitempty"`
 	DatePrecision         *domain.DatePrecision                   `json:"datePrecision"`
 	Liters                nullableField[float64]                  `json:"liters"`
 	OdometerKm            nullableField[int64]                    `json:"odometerKm"`
@@ -70,7 +71,7 @@ func (p expensePatch) apply(e *domain.Expense) error {
 	}
 	patch := domain.ExpensePatch{
 		Category: p.Category, Subcategory: p.Subcategory, Amount: p.Amount,
-		Date: p.Date, DatePrecision: p.DatePrecision, Comment: p.Comment, Source: p.Source,
+		Date: p.Date, TripID: p.TripID, DatePrecision: p.DatePrecision, Comment: p.Comment, Source: p.Source,
 		IsFullTank: p.IsFullTank, TankStatus: p.TankStatus, MissedPrevious: p.MissedPrevious,
 		OdometerKm:            domain.ExpenseField[int64](p.OdometerKm),
 		ExternalTransactionID: domain.ExpenseField[string](p.ExternalTransactionID),
@@ -204,6 +205,7 @@ type expenseRequestFingerprint struct {
 	TemplateID              *int64             `json:"templateId"`
 	ExpectedServicePayments *int               `json:"expectedServicePayments"`
 	FileDigest              []byte             `json:"fileDigest"`
+	TripID                  *int64             `json:"tripId,omitempty"`
 }
 
 func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, staged *domain.Attachment) [32]byte {
@@ -235,6 +237,7 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 		Source:                  normalized.Source,
 		TemplateID:              input.TemplateID,
 		ExpectedServicePayments: input.ExpectedServicePayments,
+		TripID:                  normalized.TripID,
 	}
 	// Omitted dates must replay even after midnight.
 	if input.Date != nil {

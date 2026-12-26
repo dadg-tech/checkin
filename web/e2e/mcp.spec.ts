@@ -3,11 +3,10 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { unzipSync } from "fflate";
 import type { CreateMcpTokenResponse, SessionResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { closeProfile, expect, getActiveCar, openProfile, openVehicleView, test } from "./garage.ts";
 
 async function openMcpSettings(page: Page) {
-  const settings = await openProfile(page);
-  await settings.getByRole("button", { name: "Для продвинутых" }).click();
+  const settings = await openProfile(page, "mcp");
   await settings.getByRole("button", { name: "Помощники в чате" }).click();
   return settings;
 }
@@ -173,7 +172,7 @@ test("владелец выпускает токен, пишет через MCP 
   const readings = await page.request.get(`${path}/odometer`);
   expect((await readings.json()).items).toMatchObject([{ id: receipt.id, odometerKm: 85031 }]);
 
-  await settings.getByRole("button", { name: "Готово" }).click();
+  await closeProfile(page);
   await expect(settings).toBeHidden();
   const reopened = await openMcpSettings(page);
   await expect(reopened.getByText(clientName, { exact: true })).toBeVisible();
@@ -282,7 +281,7 @@ test("Помощник заполняет карточку и ставит со�
   expect((await original.body()).equals(file), "Скачанный оригинал совпадает с загруженным WebP").toBe(true);
 
   await page.goto("/");
-  const hero = page.getByRole("region", { name: "Карточка автомобиля" });
+  const hero = await openVehicleView(page);
   await expect(hero.locator(".studio-frame img")).toHaveAttribute("src", saved.photoPreviewUrl);
   await expect(hero.locator(".studio-frame img")).toHaveJSProperty("naturalWidth", 1080);
   await expect(hero.locator(".studio-floor")).toBeVisible();
@@ -298,6 +297,7 @@ test("Помощник заполняет карточку и ставит со�
     },
   })).toBeOK();
   await page.reload();
+  await openVehicleView(page);
   await expect(hero.locator(".studio-lights")).toBeVisible();
   await expect(hero.getByRole("button", { name: "Подсветка фар на изображении" })).toBeVisible();
 });

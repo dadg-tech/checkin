@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { CreateServiceLogResponse, ServiceMapResponse } from "../../shared/types.ts";
 import { loginWithCar } from "./fixtures/seed-car.ts";
-import { expect, openCarTab, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, openCarTab, test } from "./garage.ts";
 
 async function garage(page: Page, telegramId: number, name = "BMW 530i") {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -140,7 +140,7 @@ test("карта, подготовка к СТО, заказ-наряд и на�
   await expect(list).not.toContainText(/24\s?000|32\s?400/);
   await expect(list).toContainText(/8\s?400/);
   await shared.getByRole("button", { name: "Открыть расход" }).click();
-  await expect(page.getByRole("dialog", { name: "Редактировать запись" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Изменить расход" })).toBeVisible();
 });
 
 test("повтор после потери ответа сохраняет один ремонт в выбранном узле", async ({ page }) => {
@@ -166,12 +166,14 @@ test("повтор после потери ответа сохраняет од�
   expect(result.logs[0]?.amountKopecks).toBe(1234567);
   expect(result.assignments).toEqual([{ target: "log", id: result.logs[0]?.id, zones: ["rear"] }]);
   await entry.getByRole("button", { name: "Чек расхода" }).click();
-  const receipt = page.getByRole("dialog", { name: "Редактировать запись" });
-  await receipt.getByLabel(/Сумма в рублях/).fill("10500");
-  await receipt.getByRole("button", { name: "Сохранить", exact: true }).click();
+  const receipt = page.getByRole("dialog", { name: "Изменить расход" });
+  await expect(receipt).toBeVisible();
+  await expenseAmount(page).fill("10500");
+  await expenseSave(page).click();
   await expect(entry).toContainText(/10\s?500\s?₽/);
   await entry.getByRole("button", { name: "Чек расхода" }).click();
-  await expect(receipt.getByLabel(/Сумма в рублях/)).toHaveValue("10500");
+  await expect(receipt).toBeVisible();
+  await expect(expenseAmount(page)).toHaveValue("10500");
 });
 
 test("новый симптом из открытой карты сразу виден у выбранного узла", async ({ page }) => {
