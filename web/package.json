@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "lint:colors": "node scripts/color-literals.mjs && node scripts/migrate-tokens.mjs --check",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-isolation=none src/lib/*.test.ts src/mobile/*.test.ts ../scripts/api-contract.test.mjs",
+    "test": "npm run test:unit -- ../scripts/api-contract.test.mjs",
+    "test:unit": "node --test --test-isolation=none src/lib/*.test.ts src/mobile/*.test.ts",
     "test:e2e": "npm run build && playwright test",
     "test:e2e:smoke": "npm run build && playwright test --project=chromium-320 --grep @smoke"
   },

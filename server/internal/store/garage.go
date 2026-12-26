@@ -485,7 +485,7 @@ func (s *GarageRepo) UnarchiveCar(ctx context.Context, userID domain.UserID, car
 	return tx.Commit()
 }
 
-// Serialize car quota checks for the same owner across PostgreSQL connections.
+// Serialize quota checks for the same owner across PostgreSQL connections.
 func (s *storeCore) lockGarageOwner(ctx context.Context, tx *sql.Tx, userID domain.UserID) error {
 	if !s.IsPostgres() {
 		return nil

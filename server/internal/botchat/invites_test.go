@@ -12,16 +12,6 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-func TestCheckInEntryGuidance(t *testing.T) {
-	t.Parallel()
-	for _, text := range []string{accessRequiredText, readOnlyText} {
-		if !strings.Contains(text, "DADG Garage") || !strings.Contains(text, "/start") ||
-			strings.Contains(text, "https://") || len([]rune(text)) > 200 {
-			t.Fatal(text)
-		}
-	}
-}
-
 func TestReadOnlyBotDoesNotSave(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

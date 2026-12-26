@@ -37,10 +37,12 @@ test("после потери ответа простая запись уход�
   const endpoint = `${path}/expenses`;
   const keys: string[] = [];
   const statuses: number[] = [];
+  const bodies: unknown[] = [];
   await page.route(endpoint, async (route) => {
     const request = route.request();
     if (request.method() !== "POST") return route.continue();
     keys.push(request.headers()["idempotency-key"] ?? "");
+    bodies.push(request.postDataJSON());
     if (keys.length > 1) {
       const response = await route.fetch();
       statuses.push(response.status());
@@ -65,6 +67,8 @@ test("после потери ответа простая запись уход�
   expect(statuses).toEqual([200]);
   expect(keys[0]).toBeTruthy();
   expect(keys).toEqual([keys[0], keys[0]]);
+  expect(bodies[1]).toEqual(bodies[0]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("checkin:expense:add:")))).toEqual([]);
   await expect.poll(records).toMatchObject([{ amountKopecks: 79025, category: "wash" }]);
   await queue.getByRole("button", { name: "Закрыть" }).click();
   await expect(queue).toBeHidden();

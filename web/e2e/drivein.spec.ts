@@ -68,7 +68,10 @@ test("после отказа Telegram можно вступить в канал
   await expect(notice).toContainText("149 ₽ в месяц плюс сбор Tribute");
   await expect(notice.getByRole("link", { name: "Оформить подписку" })).toHaveAttribute("href", checkout);
   await notice.getByRole("button", { name: "Проверить доступ" }).click();
-  await expect(page).toHaveURL(/\/api\/v1\/auth\/telegram\/login\?tab=journal$/);
+  await expect(page).toHaveURL(url => url.pathname === "/api/v1/auth/telegram/login"
+    && url.searchParams.get("tab") === "journal"
+    && url.searchParams.get("return_to") === "/"
+    && !url.searchParams.has("auth"));
 });
 
 test("отказ Mini App отменяет устаревшую ссылку на оплату из сессии", async ({ page }) => {

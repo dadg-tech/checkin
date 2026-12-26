@@ -150,29 +150,6 @@ test("другая покупка на 1 800 ₽ не наследует дан�
   expect(await drafts(page)).toEqual([]);
 });
 
-test("потерянный после записи ответ простой формы уходит в очередь без черновика", async ({ page }) => {
-  const { path, form, fuel, save, records } = await setup(page, 752014000);
-  const attempts: { key: string | undefined; body: string | null }[] = [];
-  await page.route(`${path}/expenses`, async route => {
-    const request = route.request();
-    if (request.method() !== "POST") return route.continue();
-    attempts.push({ key: request.headers()["idempotency-key"], body: request.postData() });
-    if (attempts.length > 1) return route.continue();
-    expect((await route.fetch()).status()).toBe(201);
-    await route.abort("connectionreset");
-  });
-  await fuel();
-  await save.click();
-  await expect(form).toBeHidden();
-  await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
-  await expect.poll(() => attempts.length).toBe(2);
-  expect(attempts[0]?.key).toBeTruthy();
-  expect(attempts.map(item => item.key)).toEqual([attempts[0]?.key, attempts[0]?.key]);
-  expect(JSON.parse(attempts[1]!.body!)).toEqual(JSON.parse(attempts[0]!.body!));
-  await expect.poll(records).toHaveLength(1);
-  expect(await drafts(page)).toEqual([]);
-});
-
 test("скрытие страницы сбрасывает debounce, заметки и вложения остаются вне хранилища", async ({ page }) => {
   const { form, add, note, amount, resume, offer, records } = await setup(page, 752018000);
   await add();

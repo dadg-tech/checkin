@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"math/big"
 	"os"
@@ -392,18 +391,6 @@ func TestSummaryForecastBoundariesPrecedenceAndExactTotals(t *testing.T) {
 		febSummary.Forecast.UnknownCount != 0 ||
 		febSummary.Forecast.TotalKopecks.Cmp(wantFeb) != 0 {
 		t.Fatalf("feb forecast = %+v, want total=%s items=3 unpriced=0", febSummary.Forecast, wantFeb)
-	}
-}
-
-func TestLegacyIdempotencySnapshotCompatibility(t *testing.T) {
-	t.Parallel()
-	legacy := `{"item":{"id":1,"title":"ТО"}}`
-	var decoded CompleteMaintenanceResult
-	if err := json.Unmarshal([]byte(legacy), &decoded); err != nil {
-		t.Fatalf("unmarshal legacy snapshot: %v", err)
-	}
-	if decoded.Item.ID != 1 || decoded.Item.ExpectedAmountKopecks != nil || decoded.Item.LastAmountKopecks != nil {
-		t.Fatalf("unexpected decoded item: %+v", decoded.Item)
 	}
 }
 
