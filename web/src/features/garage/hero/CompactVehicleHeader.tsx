@@ -74,4 +74,3 @@ function VehicleThumbnail({ car, photo, label, onOpen }: {
     </button>
   );
 }
-

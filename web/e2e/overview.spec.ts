@@ -244,4 +244,3 @@ test("сравнение показывает полный прошлый мес
   await period.selectOption("2026-10");
   await expect(page.getByRole("region", { name: "Список операций" }).getByRole("button", { name: /Мойка/ })).toContainText(/1\s050\s₽/);
 });
-

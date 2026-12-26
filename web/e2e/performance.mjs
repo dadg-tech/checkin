@@ -21,9 +21,15 @@ mkdirSync(out, { recursive: true });
 
 // Include requests made by the worker, which page CDP throttling misses.
 // Fixed RTT plus transfer time per response. Only static text is compressed.
-function proxy(baseURL) {
+function proxy() {
   return createServer((req, res) => {
-    const upstream = request(baseURL + req.url, { method: req.method, headers: req.headers }, async (response) => {
+    if (!req.url?.startsWith("/") || req.url.startsWith("//")) {
+      res.writeHead(400).end();
+      return;
+    }
+    const upstream = request({
+      hostname: "127.0.0.1", port, path: req.url, method: req.method, headers: req.headers,
+    }, async (response) => {
       const chunks = [];
       for await (const chunk of response) chunks.push(chunk);
       let data = Buffer.concat(chunks);
@@ -249,7 +255,7 @@ globalSetup();
 for (let run = 1; run <= runs; run++) {
   for (const mode of (process.env.MODES ?? "browser,pwa,telegram").split(",")) {
     await withGarageServer(port, "performance", async ({ baseURL }) => {
-      const server = proxy(baseURL).listen(port + 1, "127.0.0.1");
+      const server = proxy().listen(port + 1, "127.0.0.1");
       const context = await chromium.launchPersistentContext("", {
         channel: "chromium", headless: true, isMobile: true, hasTouch: true, timezoneId: "UTC",
         reducedMotion: process.env.REDUCE ? "reduce" : "no-preference",
