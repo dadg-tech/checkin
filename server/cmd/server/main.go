@@ -168,6 +168,11 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	if err != nil {
 		return err
 	}
+	dadgPay, err := httpapi.DADGPayFromEnv(getenv)
+	if err != nil {
+		return err
+	}
+	dadgPay.ConfigureStore(db)
 	shopLinks := shopLinksConfig(getenv)
 	features, err := moduleFeatures(getenv)
 	if err != nil {
@@ -583,6 +588,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	server := &http.Server{
 		Addr: env("ADDR", ":8080"),
 		Handler: httpapi.New(db, authService, httpapi.Config{
+			DADGPay:             dadgPay,
 			Features:            &features,
 			AI:                  assistantAI,
 			SupportBotURL:       os.Getenv("SUPPORT_BOT_URL"),

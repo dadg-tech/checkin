@@ -87,6 +87,7 @@ interface GarageWorkspaceProps {
   invitationsEnabled: boolean;
   dadgIdEnabled: boolean;
   dadgLinked: boolean;
+  billingEnabled: boolean;
   inMiniApp: boolean;
   startParam: string | null;
   installState: PwaInstallState;
@@ -135,6 +136,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
       invitationsEnabled={invitationsEnabled}
       dadgIdEnabled={props.dadgIdEnabled}
       dadgLinked={props.dadgLinked}
+      billingEnabled={props.billingEnabled}
       activeCar={activeCar}
       cars={cars}
       onLoggedOut={onLoggedOut}
@@ -216,7 +218,7 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
   );
 }
 
-type CarWorkspaceProps = Omit<GarageWorkspaceProps, "startParam" | "onOpenAdmin" | "invitationsEnabled" | "dadgIdEnabled" | "dadgLinked" | "onLoggedOut"> & {
+type CarWorkspaceProps = Omit<GarageWorkspaceProps, "startParam" | "onOpenAdmin" | "invitationsEnabled" | "dadgIdEnabled" | "dadgLinked" | "billingEnabled" | "onLoggedOut"> & {
   cars: CarOption[];
   selectedCar: CarOption;
   sessionDrafts: ReturnType<typeof useSessionDrafts>;

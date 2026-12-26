@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"checkin/server/internal/bmwcover"
+	"checkin/server/internal/domain"
 )
 
 // storeCore holds process-wide database handles and configuration shared by
@@ -20,6 +21,8 @@ type storeCore struct {
 	inviteKey       string
 	DB              *sql.DB
 	ownerTelegramID int64
+	billingIssuer   string
+	renewBilling    func(context.Context, domain.UserID)
 	envWhitelist    map[int64]bool
 	covers          bmwcover.Manifest
 	owner           *Store

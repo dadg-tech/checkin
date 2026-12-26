@@ -32,6 +32,7 @@ import (
 const prefix = "/api/v1"
 
 type Config struct {
+	DADGPay  *DADGPay
 	Features *ModuleFeatures
 	// OpenAIEnv looks up OpenAI settings. It defaults to os.Getenv.
 	OpenAIEnv func(string) string
@@ -69,6 +70,8 @@ type Config struct {
 // API is the composition root: it embeds feature modules and route-level
 // middleware so the HTTP mux can address handlers as a single value.
 type API struct {
+	billingStore billingStore
+	dadgPay      *DADGPay
 	*accessGate
 	*opsAPI
 	*sharingAPI
@@ -148,7 +151,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	}
 	presenter := carPresenter{partners: config.Partners, assetsBase: config.AssetsBaseURL}
 	a := &API{
-		accessGate: accessGateService,
+		billingStore: db,
+		dadgPay:      config.DADGPay,
+		accessGate:   accessGateService,
 		aiAPI: &aiAPI{
 			aiAccess:   aiAccessService,
 			intake:     config.Intake,
@@ -200,12 +205,13 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			opsToken: strings.TrimSpace(config.OpsToken),
 		},
 		authAPI: &authAPI{
-			accessGate:  accessGateService,
-			store:       db,
-			ai:          config.AI,
-			features:    features,
-			shopLinks:   config.ShopLinks,
-			invitations: config.Invitations,
+			accessGate:     accessGateService,
+			store:          db,
+			ai:             config.AI,
+			features:       features,
+			shopLinks:      config.ShopLinks,
+			invitations:    config.Invitations,
+			billingEnabled: config.DADGPay != nil,
 		},
 	}
 	mux := http.NewServeMux()
@@ -237,6 +243,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	})
 	register(mux, prefix+"/auth/session", route{"GET", a.session})
 	register(mux, prefix+"/me", route{"GET", a.session})
+	register(mux, prefix+"/billing", route{"GET", a.billing}, route{"POST", a.billing})
 	register(mux, prefix+"/access/subscribe", route{"GET", a.subscribe})
 	register(mux, prefix+"/access/recheck", route{"POST", a.refreshAccess})
 	register(mux, prefix+"/auth/telegram/login", route{"GET", a.telegramLogin})
@@ -569,12 +576,14 @@ type ShopLinksConfig struct {
 
 type SessionResponse struct {
 	auth.Session
+	BillingEnabled      bool             `json:"billingEnabled,omitempty"`
 	Features            ModuleFeatures   `json:"features"`
 	ShopLinks           *ShopLinksConfig `json:"shopLinks,omitempty"`
 	AIInsightsAvailable bool             `json:"aiInsightsAvailable,omitempty"`
 }
 
 func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
+	a.store.RenewDADGPay(r.Context(), a.auth.UserID(r.Context()))
 	session, err := a.auth.Session(r.Context())
 	if err != nil {
 		internalError(w, r, err)
@@ -582,7 +591,8 @@ func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
 	}
 	response := SessionResponse{Session: session, Features: a.features}
 	if session.Authenticated && session.User != nil {
-		response.AIInsightsAvailable = session.User.Access.Tier == domain.TierClub && a.ai.HasAssistant()
+		response.BillingEnabled = a.billingEnabled
+		response.AIInsightsAvailable = session.User.AllowsAnalyticsInsights() && a.ai.HasAssistant()
 		if a.shopLinks != (ShopLinksConfig{}) {
 			response.ShopLinks = &a.shopLinks
 		}
@@ -655,7 +665,7 @@ func skipsActorWriteGate(r *http.Request) bool {
 	if strings.HasPrefix(path, prefix+"/cars/") {
 		return true
 	}
-	if r.Method == http.MethodPost && (path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events") {
+	if r.Method == http.MethodPost && (path == prefix+"/billing" || path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events") {
 		return true
 	}
 	if r.Method == http.MethodPut && path == prefix+"/onboarding/tour" {

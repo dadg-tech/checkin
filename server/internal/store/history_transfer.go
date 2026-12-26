@@ -131,6 +131,7 @@ func (s *SharingRepo) HistoryTransferOwnerID(ctx context.Context, token string) 
 }
 
 func (s *SharingRepo) AcceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error) {
+	s.RenewDADGPay(ctx, buyerID)
 	_, car, err := s.acceptHistoryTransfer(ctx, buyerID, 0, "", token)
 	return car, err
 }

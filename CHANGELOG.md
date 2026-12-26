@@ -4,6 +4,8 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Add opt-in Check-in Plus through DADG Pay, with verified browser checkout, trials and time-bounded account benefits.
+
 - Bring the mobile garage to the browser, desktop, tablets and Telegram Mini App with the same five sections, light and dark themes, and context-aware record button. Hold the pencil for camera, dictation or a file. On a wide screen use Ctrl K or ⌘K to find an action.
 - Add vehicle notes and files, read status for events, document expiry dates, and support for service tasks without a schedule. Expenses can be included in or excluded from a trip explicitly.
 - Add an optional split deployment for the API, Telegram bot and reminder worker with shared health reporting.

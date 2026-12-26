@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"checkin/server/internal/app/garage"
 	"checkin/server/internal/domain"
@@ -210,6 +211,18 @@ func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.
 		HasActiveInvite: invited, CheckedAt: checkedAt,
 	})
 	user.CarLimit = user.Access.CarLimit()
+	if s.billingIssuer != "" && user.Access.AllowsWrite() {
+		link, err := queryBillingLink(ctx, db, user.ID, s.billingIssuer)
+		if err != nil {
+			return domain.User{}, err
+		}
+		if time.Now().Before(link.ValidUntil) {
+			if user.CarLimit != domain.UnlimitedCarLimit {
+				user.CarLimit = max(user.CarLimit, link.MaxCars)
+			}
+			user.PayAnalytics = link.Analytics
+		}
+	}
 	if quota := user.Access.InviteQuota(); quota != nil {
 		user.InvitesLeft = new(max(0, *quota-issued))
 	}
@@ -302,6 +315,7 @@ func (s *GarageRepo) CreateCar(ctx context.Context, userID domain.UserID, name s
 }
 
 func (s *GarageRepo) CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
+	s.RenewDADGPay(ctx, userID)
 	return garage.CreateCar(ctx, userID, input, s.insertCar)
 }
 
@@ -327,6 +341,7 @@ func (s *GarageRepo) MCPCreateCar(ctx context.Context, userID domain.UserID, inp
 	if err != nil {
 		return 0, false, err
 	}
+	s.RenewDADGPay(ctx, userID)
 	raw, err := json.Marshal(input)
 	if err != nil {
 		return 0, false, err
@@ -441,6 +456,7 @@ func (s *GarageRepo) ArchiveCar(ctx context.Context, userID domain.UserID, carID
 }
 
 func (s *GarageRepo) UnarchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error {
+	s.RenewDADGPay(ctx, userID)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
