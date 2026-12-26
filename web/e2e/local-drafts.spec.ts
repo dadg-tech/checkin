@@ -150,27 +150,51 @@ test("другая покупка на 1 800 ₽ не наследует дан�
   expect(await drafts(page)).toEqual([]);
 });
 
-test("потерянный после записи ответ простой формы уходит в очередь без черновика", async ({ page }) => {
-  const { path, form, fuel, save, records } = await setup(page, 752014000);
-  const attempts: { key: string | undefined; body: string | null }[] = [];
-  await page.route(`${path}/expenses`, async route => {
+test("после потери ответа простая запись уходит в очередь и повторяется с тем же ключом", async ({ page }) => {
+  const { path, add, form, amount, save, offer, records } = await setup(page, 742310000);
+  const endpoint = `${path}/expenses`;
+  const keys: string[] = [];
+  const statuses: number[] = [];
+  const bodies: unknown[] = [];
+  await page.route(endpoint, async (route) => {
     const request = route.request();
     if (request.method() !== "POST") return route.continue();
-    attempts.push({ key: request.headers()["idempotency-key"], body: request.postData() });
-    if (attempts.length > 1) return route.continue();
-    expect((await route.fetch()).status()).toBe(201);
+    keys.push(request.headers()["idempotency-key"] ?? "");
+    bodies.push(request.postDataJSON());
+    if (keys.length > 1) {
+      const response = await route.fetch();
+      statuses.push(response.status());
+      return route.fulfill({ response });
+    }
+    const committed = await route.fetch();
+    expect(committed.status()).toBe(201);
     await route.abort("connectionreset");
   });
-  await fuel();
+  await add();
+  await amount.fill("790,25");
+  await form.getByRole("button", { name: "Мойка" }).click();
+  await expect.poll(() => drafts(page)).toHaveLength(1);
   await save.click();
   await expect(form).toBeHidden();
   await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
-  await expect.poll(() => attempts.length).toBe(2);
-  expect(attempts[0]?.key).toBeTruthy();
-  expect(attempts.map(item => item.key)).toEqual([attempts[0]?.key, attempts[0]?.key]);
-  expect(JSON.parse(attempts[1]!.body!)).toEqual(JSON.parse(attempts[0]!.body!));
-  await expect.poll(records).toHaveLength(1);
   expect(await drafts(page)).toEqual([]);
+  await page.locator(".offline-banner").getByRole("button", { name: "Очередь" }).click();
+  const queue = page.getByRole("dialog", { name: "Очередь отправки" });
+  const sendNow = queue.getByRole("button", { name: "Отправить сейчас" });
+  if (await sendNow.isVisible().catch(() => false)) await sendNow.click();
+  await expect.poll(() => keys.length).toBe(2);
+  await expect.poll(() => statuses.length).toBe(1);
+  expect(statuses).toEqual([200]);
+  expect(keys[0]).toBeTruthy();
+  expect(keys).toEqual([keys[0], keys[0]]);
+  expect(bodies[1]).toEqual(bodies[0]);
+  expect(await drafts(page)).toEqual([]);
+  await expect.poll(records).toMatchObject([{ amountKopecks: 79025, category: "wash" }]);
+  await queue.getByRole("button", { name: "Закрыть" }).click();
+  await expect(queue).toBeHidden();
+  await add();
+  await expect(offer).toHaveCount(0);
+  await expect(form.getByRole("button", { name: /Вернуть черновик/ })).toHaveCount(0);
 });
 
 test("скрытие страницы сбрасывает debounce, заметки и вложения остаются вне хранилища", async ({ page }) => {

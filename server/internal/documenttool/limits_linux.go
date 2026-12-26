@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -46,7 +47,20 @@ func runLimited(binary string, args []string) error {
 	}
 	filter = append(filter, unix.SockFilter{Code: unix.BPF_RET | unix.BPF_K, K: unix.SECCOMP_RET_ALLOW})
 	program := unix.SockFprog{Len: uint16(len(filter)), Filter: &filter[0]}
-	env := os.Environ()
+	// Prepare execve arguments before limiting address space. The Go runtime
+	// can already have more virtual memory reserved than the parser may use.
+	path, err := unix.BytePtrFromString(binary)
+	if err != nil {
+		return err
+	}
+	argv, err := syscall.SlicePtrFromStrings(args)
+	if err != nil {
+		return err
+	}
+	env, err := syscall.SlicePtrFromStrings(os.Environ())
+	if err != nil {
+		return err
+	}
 
 	// Seccomp applies to the calling thread and survives execve.
 	runtime.LockOSThread()
@@ -54,7 +68,6 @@ func runLimited(binary string, args []string) error {
 		resource int
 		max      uint64
 	}{
-		{unix.RLIMIT_AS, 512 << 20},
 		{unix.RLIMIT_CPU, 12},
 		{unix.RLIMIT_FSIZE, 16 << 20},
 		{unix.RLIMIT_CORE, 0},
@@ -70,5 +83,15 @@ func runLimited(binary string, args []string) error {
 		return err
 	}
 	runtime.KeepAlive(filter)
-	return unix.Exec(binary, args, env)
+	// Apply the address limit last and avoid allocating between it and exec.
+	const maxAS = 512 << 20
+	if err := unix.Setrlimit(unix.RLIMIT_AS, &unix.Rlimit{Cur: maxAS, Max: maxAS}); err != nil {
+		return err
+	}
+	_, _, errno := unix.RawSyscall(unix.SYS_EXECVE, uintptr(unsafe.Pointer(path)),
+		uintptr(unsafe.Pointer(&argv[0])), uintptr(unsafe.Pointer(&env[0])))
+	runtime.KeepAlive(path)
+	runtime.KeepAlive(argv)
+	runtime.KeepAlive(env)
+	return errno
 }

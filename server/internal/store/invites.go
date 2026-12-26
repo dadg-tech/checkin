@@ -154,6 +154,10 @@ func (s *Invitations) Create(ctx context.Context, id domain.UserID, key string) 
 		return IssuedInvite{}, err
 	}
 	defer tx.Rollback()
+	// Serialize the quota read and insert for concurrent requests by one issuer.
+	if err := s.store.lockGarageOwner(ctx, tx, id); err != nil {
+		return IssuedInvite{}, err
+	}
 	status, err := s.quota(ctx, tx, id)
 	if err != nil {
 		return IssuedInvite{}, err
