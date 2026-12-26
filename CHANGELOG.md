@@ -4,6 +4,16 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+## 0.8.0
+
+### Upgrade notes
+
+- Back up the database and attachments before upgrading. Startup applies migrations 114–118 to SQLite or PostgreSQL. For split deployments, stop all roles and run the migration job before restarting.
+- Keep using the same Compose project name. The base file stays at the repository root. Optional overlays and self-hosting resources have moved to `deploy/`.
+- DADG Pay and split deployment are optional. Existing installations can continue running the combined service.
+
+### Changes
+
 - Keep the base Compose file at the repository root so upgrades reuse existing garage and PostgreSQL volumes.
 - Preserve finished-trip totals when undoing expense deletion. Reject conflicting parking payment retries before they can close the session.
 
