@@ -12,12 +12,9 @@
   margin-bottom: 8px;
   min-height: var(--tap-size);
   padding: 5px 15px 14px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-pill);
-  background: var(--glass-fill);
-  box-shadow: var(--glass-specular), var(--elev-1);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
   color: var(--ink-1);
   text-align: center;
   cursor: grab;
@@ -52,16 +49,13 @@
   line-height: 1.2;
   text-align: center;
 }
-.app-viewport[data-platform] .events-layer {
-  --events-inset: calc(100vw * .0282);
-}
 .app-viewport[data-platform] .events-layer > .events-panel {
   position: absolute;
-  inset: var(--events-inset) var(--events-inset) auto;
+  inset: 0 0 auto;
   width: auto;
-  max-height: min(620px, calc(100% - var(--events-inset) - 40px));
-  padding-top: 0;
-  border-radius: 32px 32px 28px 28px;
+  max-height: min(620px, calc(100% - 40px));
+  padding-top: var(--safe-top);
+  border-radius: 0 0 var(--r-sheet) var(--r-sheet);
   box-shadow: var(--elev-2), inset 0 1px 0 var(--glass-hi);
   translate: 0 var(--events-drag, 0px);
 }
@@ -110,13 +104,6 @@
 [data-platform] .events-empty > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--surface-1); color: var(--ink-2); }
 [data-platform] .events-empty p { max-width: 29ch; color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; }
 [data-platform] .events-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-.app-viewport[data-platform] .events-layer { --events-inset: 0px; }
-
-.app-viewport[data-platform] .events-layer > .events-panel {
-    padding-top: var(--safe-top);
-    border-radius: 0 0 28px 28px;
-  }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .events-trigger, [data-platform] .events-panel { transition: translate .18s var(--ease); }

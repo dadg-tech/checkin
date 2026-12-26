@@ -13,7 +13,7 @@ type DateKind = "osago" | "license";
 export type DocumentsRequest = { kind: DateKind };
 const kinds = {
   osago: { title: t("Documents.osago"), short: t("Documents.osago"), icon: "shield", tint: "teal" },
-  license: { title: t("Documents.driverSLicense"), short: t("Documents.license"), icon: "person", tint: "violet" },
+  license: { title: t("Documents.driverSLicense"), short: t("Documents.license"), icon: "license", tint: "violet" },
 } as const;
 const statuses = { expired: t("Documents.expired"), today: t("Documents.today"), soon: t("Documents.soon") };
 const dateFormat = new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });

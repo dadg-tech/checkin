@@ -22,7 +22,7 @@
 [data-layout="wide"] .view .mobile-profile-id {
   padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--r-card);
   background: var(--surface-1);
 }
 [data-layout="wide"] .view .settings-groups {
@@ -42,7 +42,7 @@
   margin-top: 4px;
   padding: clamp(16px, 2.5vw, 28px);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--r-card);
   background: var(--surface-1);
   overflow-wrap: anywhere;
 }
@@ -82,7 +82,7 @@
 @media (hover: hover) {
   [data-layout="wide"] .view .more-grid button:not(.more-road):hover,
   [data-layout="wide"] .view .market-picks button:hover { background: var(--surface-3); }
-  [data-layout="wide"] .view .more-road:hover { border-color: var(--accent); }
+  [data-layout="wide"] .view .more-road:hover { border-color: var(--brand); }
   [data-layout="wide"] .more-car-picker .auto-row:hover { color: var(--ink-1); }
 }
 
@@ -95,10 +95,15 @@
   [data-layout="wide"] .view .more-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-[data-platform] .appearance { display: flex; gap: 2px; padding: 3px; background: var(--surface-2); border-radius: var(--radius-md); }
-[data-platform] .appearance button { min-width: 0; flex: 1; text-align: center; overflow-wrap: anywhere; min-height: var(--tap-size); font-size: var(--fs-13); border-radius: var(--radius-sm); }
-[data-platform] .appearance [aria-pressed="true"] { font-weight: var(--weight-bold); }
 [data-platform] .settings-group .r-row + .r-row::before { background: var(--line); }
 @media (prefers-reduced-motion: no-preference) {
+  [data-platform] .more-road::before { animation: map-in .55s var(--ease-out); }
+  [data-platform] .more-grid button { animation: tool-in .3s var(--ease-out) backwards; }
+  [data-platform] .more-grid button:nth-child(2) { animation-delay: 35ms; }
+  [data-platform] .more-grid button:nth-child(3) { animation-delay: 70ms; }
+  [data-platform] .more-grid button:nth-child(4) { animation-delay: 105ms; }
+  [data-platform] .more-grid button:nth-child(5) { animation-delay: 140ms; }
+  @keyframes tool-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+  @keyframes map-in { from { opacity: 0; transform: translateX(5%) scale(1.08); } }
   [data-platform] .profile-switch > span::before { transition: transform .28s var(--ease-spring); }
 }

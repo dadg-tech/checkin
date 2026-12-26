@@ -62,8 +62,8 @@ export function VehicleViewer({ onClose, initialNode }: { onClose: () => void; i
       </div>
       <span className="meta home-viewer-hint">{t("VehicleViewer.tapAComponent")}</span>
     </div>
-    <div className={"viewer-stage" + (isMap ? " stage-map" : "")}>
-      {isMap ? <><div className="map-grid-bg" />{bmw && <img className="viewer-top" src={top} alt={t("VehicleViewer.vehicleComponentMap")} />}</> : <><div className="viewer-glow" />{photo && <img className="viewer-car" src={photo} alt={name} />}</>}
+    <div className={"viewer-stage" + (isMap ? " stage-map" : "")} data-sheet-drag={!isMap || undefined}>
+      {isMap ? <><div className="map-grid-bg" />{bmw && <img className="viewer-top" src={top} alt={t("VehicleViewer.vehicleComponentMap")} />}</> : <><div className="viewer-glow" />{photo && <img className="viewer-car" draggable={false} src={photo} alt={name} />}</>}
       {nodes.map((part, index) => {
         const pos = isMap ? part.map : part.photo;
         return <button key={part.id} className={"map-node" + (selected === index ? " on" : "")} type="button" data-node={part.id} aria-pressed={selected === index} onClick={() => setSelected(index)} style={{ left: pos[0] + "%", top: pos[1] + "%" }}><i>{index + 1}</i><span>{part.label}</span></button>;

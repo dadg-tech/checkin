@@ -77,6 +77,24 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", false);
     await expect(trigger).toBeFocused();
     if (compact) {
+      await page.locator("#tab-overview").click();
+      await page.locator(".auto-photo").click();
+      const viewer = page.locator(".home-vehicle-viewer");
+      await expect(viewer).toBeVisible();
+      await viewer.locator('[data-node="battery"]').click();
+      await expect(viewer.locator('[data-node="battery"]')).toHaveAttribute("aria-pressed", "true");
+      for (const distance of [24, 100]) {
+        await expect(viewer).toHaveCSS("transform", "none");
+        const photo = (await viewer.locator(".viewer-stage").boundingBox())!;
+        const x = photo.x + photo.width * .8;
+        const y = photo.y + photo.height * .2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + distance, { steps: 5 });
+        await page.mouse.up();
+        if (distance < 64) await expect(viewer).toBeVisible();
+      }
+      await expect(viewer).toBeHidden();
       await page.locator("#tab-more").click();
       await page.locator('.more-grid [data-route="profile"]').click();
     }
@@ -86,7 +104,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     for (const meta of await chrome.all()) await expect(meta).toHaveAttribute("content", /^#ffffff$/i);
     await toggle.click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(page.locator("html")).not.toHaveAttribute("data-theme-vt");
+    await expect(page.locator(".app-viewport .screen")).toHaveCSS("background-color", "rgb(0, 0, 0)");
     for (const meta of await chrome.all()) await expect(meta).toHaveAttribute("content", "#000000");
     expect(requests).toHaveLength(reduced ? 0 : 1);
     await page.reload();

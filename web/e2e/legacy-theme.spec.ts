@@ -14,7 +14,10 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.goto("/");
     await expect(page.locator(".auth-screen")).toHaveCSS("background-color", canvas);
-    await expect(page.locator(".auth-primary-btn").first()).toHaveCSS("background-color", accent);
+    await expect(page.locator(".auth-wordmark img")).toHaveJSProperty("naturalWidth", 192);
+    await expect(page.getByRole("button", { name: "English (beta)" })).toBeInViewport();
+    await expect(page.locator(".auth-primary-btn").first()).toHaveCSS("background-color",
+      theme === "dark" ? "rgb(162, 212, 255)" : "rgb(17, 27, 41)");
     await expect(page.locator(".auth-card")).toHaveCSS("animation-name", theme === "dark" ? "sign-in-enter" : "none");
     const path = await loginWithCar(page.request, 749510000 + page.viewportSize()!.width * 2 + Number(theme === "dark"));
     await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();

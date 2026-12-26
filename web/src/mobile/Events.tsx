@@ -180,10 +180,11 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
   const unread = new Set(events.filter(event => records && !read.has(event.key) && !marking.has(event.key)).map(event => event.key));
   const title = events.find(event => unread.has(event.key))?.title ?? (recordsFailed ? t("Events.couldnTLoad") : recordsPending ? isOnline ? t("Events.loading") : t("Events.offline") : t("Events.noNewEvents"));
   const trigger = <button type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
-    aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
+    title={title} aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
     onClick={event => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } setOpen(true); }}>
-    {toolbar ? <Glyph name="bell" /> : !open && <SelectionPill id="events" />}
-    <span className={toolbar ? "sr-only" : "events-trigger-summary"}><span className="events-trigger-label">{t("Events.events")}</span>{" "}<span className="events-trigger-title">{title}</span></span>
+    {!toolbar && !open && <SelectionPill id="events" />}
+    <Glyph name="bell" />
+    <span className={toolbar || (!unread.size && !recordsFailed && isOnline) ? "sr-only" : "events-trigger-summary"}><span className="events-trigger-label">{t("Events.events")}</span>{" "}<span className="events-trigger-title">{title}</span></span>
     {unread.size > 0 && <span className="events-trigger-count"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
   </button>;
   return <>{toolbar ? createPortal(trigger, toolbar) : trigger}

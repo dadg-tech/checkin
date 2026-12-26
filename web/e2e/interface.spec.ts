@@ -59,8 +59,8 @@ for (const size of sizes) {
       const light = colorScheme === "light";
       await expect(root.locator(".screen")).toHaveCSS("background-color", light ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
       const record = root.locator(".tab-plus:visible");
-      await expect(record).toHaveCSS("background-color", light ? "rgb(10, 10, 10)" : "rgb(250, 250, 250)");
-      await expect(record).toHaveCSS("color", light ? "rgb(255, 255, 255)" : "rgb(10, 10, 10)");
+      await expect(record).toHaveCSS("background-color", light ? "rgb(17, 27, 41)" : "rgb(162, 212, 255)");
+      await expect(record).toHaveCSS("color", light ? "rgb(162, 212, 255)" : "rgb(10, 10, 10)");
       async function capture(name: string) {
         await checkWidth(page);
         const screen = prefix + "-" + name;
@@ -105,6 +105,9 @@ for (const size of sizes) {
       await tab("Помощник").click();
       await expect(page.getByRole("textbox", { name: "Сообщение помощнику" })).toBeInViewport({ ratio: 1 });
       await expect(page.locator(".tab-plus")).toHaveCount(0);
+      const questions = page.locator(".ask-ideas button");
+      await expect(questions).toHaveCount(4);
+      for (const question of await questions.all()) await expect(question).toBeInViewport({ ratio: 1 });
       await capture("assistant");
       await tab("Ещё").click();
       await expect(page.locator(".more-grid button")).toHaveCount(5);
@@ -201,9 +204,16 @@ test("контраст основных текстовых токенов на �
       }
       for (const surface of ["bg", "surface-1", "surface-2", "surface-sheet"]) {
         for (const color of ["ink-1", "ink-2", "ink-3", "accent", "danger", "success", "warning",
-          "cat-fuel", "cat-service", "cat-insurance", "cat-wash", "cat-parking", "cat-other"]) check(color, surface);
+          "brand", "cat-fuel", "cat-service", "cat-insurance", "cat-wash", "cat-parking", "cat-tires", "cat-other"]) check(color, surface);
       }
       check("on-accent", "accent");
+      check("on-accent", "brand");
+      check("on-accent", "brand-hover");
+      check("brand", "brand-soft");
+      check("panel-ink", "panel-soft");
+      check("warning", "panel-soft");
+      check("ink-2", "panel-soft");
+      for (const color of ["porcelain", "sky", "showroom-label", "showroom-alert"]) check(color, "graphite");
       check("on-accent", "ink-3");
       check("ink-1", "accent-soft");
       return belowAA;
@@ -240,7 +250,8 @@ test("dock clearance, events, empty plan and appearance controls", async ({ page
   for (const index of [2, 1, 0]) {
     await themes.nth(index).click();
     await expect(themes.nth(index)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("html")).not.toHaveAttribute("data-theme-vt");
+    const dark = index === 2 || (index === 0 && await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches));
+    await expect(page.locator(".app-viewport .screen")).toHaveCSS("background-color", dark ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
     expect(await page.evaluate(() => localStorage.getItem("checkin_theme_pref"))).toBe(["system", "light", "dark"][index]);
   }
 });
@@ -278,13 +289,34 @@ test("month switching keeps totals and category links in sync", async ({ page })
   })).toBeOK();
   await page.reload();
   await page.locator("#tab-expenses").click();
+  const ruble = await page.evaluate(async () => (await document.fonts.load("620 17px Manrope", "₽")).length);
+  expect(ruble).toBeGreaterThan(0);
   const picker = page.locator(".expense-month");
   await picker.selectOption("2026-11");
   await expect(page.locator(".mobile-month-total")).toContainText("987");
   await expect(page.locator(".mobile-category-list button")).toHaveCount(1);
   await page.locator(".chart-col.cur").click();
-  await expect(page.locator(".chart-col.cur .tip")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".chart-readout")).toContainText("987");
+  await page.locator(".chart-col.cur").press("ArrowLeft");
+  await expect(page.locator(".chart-readout")).toContainText("Октябрь 2026");
+  await expect(picker).toHaveValue("2026-11");
+  await page.locator(".chart-col.cur").press("End");
+  await expect(page.locator(".chart-readout")).toContainText("987");
   await picker.selectOption("2026-12");
   await expect(page.locator(".mobile-month-total")).toContainText(/11\s030,50/);
   await expect(page.locator(".mobile-category-list button")).toHaveCount(4);
+  const plot = page.locator(".chart-plot");
+  await plot.scrollIntoViewIfNeeded();
+  await expect(page.locator(".chart-readout")).toContainText(/11\s030,50/);
+  const box = (await plot.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 6.5 / 7, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 5.5 / 7, y, { steps: 4 });
+  await expect(page.locator(".chart-readout")).toContainText("987");
+  await page.mouse.up();
+  await page.mouse.move(4, 4);
+  await expect(page.locator(".chart-readout")).toContainText("987");
+  await expect(page.locator(".mobile-month-total")).toContainText(/11\s030,50/);
+  await expect(picker).toHaveValue("2026-12");
 });

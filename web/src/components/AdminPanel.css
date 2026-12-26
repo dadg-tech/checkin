@@ -429,7 +429,6 @@
     font-weight: var(--weight-bold);
     font-size: var(--text-body);
   }
-  .admin-brand svg { border-radius: var(--radius-small); }
   .admin-brand span { display: block; font-size: var(--text-meta); font-weight: var(--fw-medium); color: var(--ink-2); }
   .admin-mobile-title { display: none; }
   .admin-title { font-size: var(--fs-24); padding-left: 4px; }

@@ -8,8 +8,8 @@ export const moneyCategories = {
   wash: { key: "wash", label: t("MoneyData.carWash"), glyph: "drop", color: "var(--cat-wash)" },
   parking: { key: "parking", label: t("MoneyData.parking"), glyph: "parking", color: "var(--cat-parking)" },
   insurance: { key: "insurance", label: t("MoneyData.insurance"), glyph: "shield", color: "var(--cat-insurance)" },
-  tires: { key: "tires", label: t("MoneyData.tires"), glyph: "gauge", color: "var(--ink-2)" },
-  other: { key: "expense", label: t("MoneyData.other"), glyph: "tag", color: "var(--ink-2)" },
+  tires: { key: "tires", label: t("MoneyData.tires"), glyph: "tires", color: "var(--cat-tires)" },
+  other: { key: "expense", label: t("MoneyData.other"), glyph: "tag", color: "var(--cat-other)" },
 } as const satisfies Record<ExpenseCategory, { key: string; label: string; glyph: string; color: string }>;
 
 const monthFormat = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });

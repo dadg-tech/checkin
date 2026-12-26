@@ -1,6 +1,4 @@
-[data-platform] .service-tabs { display: flex; background: var(--surface-2); border-radius: var(--radius-sm); padding: 3px; margin-bottom: 10px; }
-[data-platform] .service-tabs button { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; min-height: var(--tap-size); padding: 0 5px; text-align: center; font-size: var(--fs-13); font-weight: var(--weight-medium); letter-spacing: -.02em; color: var(--ink-2); border-radius: var(--radius-xs); }
-[data-platform] .service-tabs [aria-selected="true"] { color: var(--ink-1); background: transparent; }
+[data-platform] .service-tabs { margin-bottom: var(--space-4); }
 [data-platform] .service-tabs button:active { opacity: .65; }
 [data-platform] .service-panel > .auto-section:first-child { border: none; padding-top: 0; }
 [data-platform] .service-panel .r-row { min-height: 44px; }
@@ -32,28 +30,41 @@
   justify-items: center;
   text-align: center;
   gap: var(--space-4);
-  padding: clamp(36px, 10dvh, 96px) var(--space-3);
+  padding: clamp(32px, 7dvh, 52px) var(--space-4);
+  background: var(--panel-soft);
+  border-radius: var(--r-card);
+  margin-top: var(--space-3);
   color: var(--ink-2);
 }
-[data-platform] .plan-empty > div { position: relative; color: var(--ink-1); }
+[data-platform] .plan-empty > div { position: relative; color: var(--panel-ink); }
 [data-platform] .plan-empty .ic { width: 68px; height: 68px; stroke-width: 1.2; }
 [data-platform] .plan-empty .ic + .ic {
   position: absolute;
   bottom: -4px;
   right: -12px;
-  width: 38px;
-  height: 38px;
+  color: var(--cat-service);
+  width: 40px;
+  height: 40px;
   padding: 4px;
-  background: var(--bg);
+  stroke-width: 1.75;
+  background: var(--panel-soft);
   border-radius: 50%;
 }
-[data-platform] .plan-empty .btn-primary { padding-inline: var(--space-6); min-height: var(--tap-size); background: var(--accent); color: var(--on-accent); border-radius: var(--radius-pill); }
+[data-platform] .plan-empty .btn-primary { padding-inline: var(--space-6); }
 [data-platform] .plan-progress:not(:empty) { display: block; width: min(100%, 140px); height: 3px; background: var(--surface-3); margin-block: 5px; }
-[data-platform] .plan-progress i { display: block; height: 100%; transform-origin: left; background: var(--ink-1); }
+[data-platform] .plan-progress i { display: block; height: 100%; transform-origin: left; background: var(--brand); }
 [data-platform] .plan-progress:is([data-status="due_soon"],[data-status="overdue"])::before { content: ""; float: right; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
 [data-platform] .plan-progress[data-status="overdue"]::before { background: var(--danger); }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .service-panel { overflow-x: clip; }
+  [data-platform] .plan-empty .ic + .ic {
+    transform-origin: 30% 75%;
+    animation: adjust-wrench .52s var(--ease-out) .14s backwards;
+  }
+  @keyframes adjust-wrench {
+    from { opacity: 0; transform: rotate(-32deg) scale(.8); }
+    55% { transform: rotate(9deg); }
+  }
   [data-platform] .service-panel:not([hidden]) > * { animation: segment-in .22s var(--ease-out); }
   [data-platform] .service-panel[data-back] { --segment-x: -16px; }
   @keyframes segment-in { from { opacity: 0; transform: translateX(var(--segment-x,16px)); } }

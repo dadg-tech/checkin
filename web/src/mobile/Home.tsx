@@ -1,8 +1,10 @@
+import { BrandMark } from "../components/Icons.tsx";
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import { telegramHaptic } from "../lib/telegram.ts";
 import { useQuery } from "@tanstack/react-query";
-import type { CarNote, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
+import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
 import { displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { daysSinceIsoDate, todayIso } from "../lib/date.ts";
@@ -58,10 +60,75 @@ function homeTaskStatus(task: MaintenanceItem, hasMileage: boolean, staleMileage
   return km === 0 || (days != null && days <= task.remindDaysBefore) ? "due_soon" : "ok";
 }
 
-export default function Home() {
+function useCarSwipe(enabled: boolean, select: (step: number) => void) {
+  const start = useRef<{ id: number; x: number; y: number; locked: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  function reset(event: PointerEvent<HTMLElement>) {
+    start.current = null;
+    event.currentTarget.removeAttribute("data-dragging");
+    event.currentTarget.style.removeProperty("--car-shift");
+  }
+
+  return {
+    onPointerDown(event: PointerEvent<HTMLElement>) {
+      if (!event.isPrimary) { reset(event); return; }
+      suppressClick.current = false;
+      if (!enabled || event.button !== 0 || (window.visualViewport?.scale ?? 1) > 1 || event.clientX < 24 || event.clientX > window.innerWidth - 24) return;
+      start.current = { id: event.pointerId, x: event.clientX, y: event.clientY, locked: false };
+    },
+    onPointerMove(event: PointerEvent<HTMLElement>) {
+      const drag = start.current;
+      if (!drag || drag.id !== event.pointerId) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.locked) {
+        if (Math.hypot(dx, dy) < 8) return;
+        suppressClick.current = true;
+        if (Math.abs(dx) < Math.abs(dy) * 1.5) { reset(event); return; }
+        drag.locked = true;
+        event.currentTarget.setPointerCapture(drag.id);
+        event.currentTarget.setAttribute("data-dragging", "");
+      }
+      event.currentTarget.style.setProperty("--car-shift", Math.max(-28, Math.min(28, dx / 3)) + "px");
+    },
+    onPointerUp(event: PointerEvent<HTMLElement>) {
+      const drag = start.current;
+      if (!drag || drag.id !== event.pointerId) return;
+      reset(event);
+      const dx = event.clientX - drag.x;
+      if (enabled && drag.locked && Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(event.clientY - drag.y) * 1.5) {
+        select(dx < 0 ? 1 : -1);
+      }
+    },
+    onPointerLeave(event: PointerEvent<HTMLElement>) {
+      if (start.current && !start.current.locked) reset(event);
+    },
+    onPointerCancel: reset,
+    onLostPointerCapture(event: PointerEvent<HTMLElement>) {
+      if (event.target === event.currentTarget) reset(event);
+    },
+    onClickCapture(event: MouseEvent<HTMLElement>) {
+      if (!suppressClick.current || !event.detail) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+  };
+}
+
+export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelectCar: (id: number) => void }) {
   const mobile = useMobile();
   const { car, journal, maintenance, forms, sheets, isArchived, isOnline, readOnly } = mobile;
   const { api, key, carId, currency } = useCarScope();
+  const activeCars = cars.filter(option => !option.archivedAt && !option.onboardingPending);
+  const position = activeCars.findIndex(option => option.id === carId);
+  const canSwipe = mobile.platform === "mobile" && activeCars.length > 1 && position >= 0;
+  const swipe = useCarSwipe(canSwipe, step => {
+    const next = activeCars[(position + step + activeCars.length) % activeCars.length];
+    if (!next) return;
+    telegramHaptic("selection");
+    onSelectCar(next.id);
+  });
   const [viewer, setViewer] = useState<"photo" | "obd" | null>(null);
   const [documentRequest, setDocumentRequest] = useState<DocumentsRequest | null>(null);
   const [note, setNote] = useState<CarNote | null>(null);
@@ -145,22 +212,28 @@ export default function Home() {
   }
 
   return <div className="home-dashboard">
-    <Events records={records.data} recordsFailed={records.isError && !records.data} recordsPending={records.isPending} retryRecords={() => void records.refetch()} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={kind => setDocumentRequest({ kind })} />
-    <header className="auto-head">
+    <div className="garage-bar">
+      {mobile.platform === "mobile" && <div className="garage-brand"><BrandMark /><span>{t("App.checkIn")}</span></div>}
+      <Events records={records.data} recordsFailed={records.isError && !records.data} recordsPending={records.isPending} retryRecords={() => void records.refetch()} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={kind => setDocumentRequest({ kind })} />
+      {mobile.platform === "mobile" && <div className="m-actions"><MobileAvatar /></div>}
+    </div>
+    <header className="auto-head" data-swipe={canSwipe || undefined} {...swipe}>
       <div className="auto-id"><h1><button ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}>{name}</button></h1>
         <p className="auto-fact">{[car.spec || car.bodyCode, car.plate].filter(Boolean).join(" · ") || (defaultStudio ? "BMW 5 Series · G30" : "")}</p>
         {access && <p className="home-access" role="status">{access}</p>}
       </div>
-      <div className="m-actions"><MobileAvatar /></div>
       <button className="auto-mileage" type="button" aria-haspopup="dialog" aria-description={canWrite ? t("CarHeroCard.updateMileage") : t("CarHeroCard.mileageHistory")} onClick={() => sheets.handleOpenCarSheet("odometer")}>
-        <span>{t("Home.mileage")}</span>
+        <span className="mileage-label"><Glyph name="gauge" className="sm" />{t("Home.mileage")}</span>
         <strong data-long={car.odometerKm > 99999 ? "" : undefined}>{hasMileage ? <><AnimatedNumber value={car.odometerKm} format={value => formatOdometerKm(value).slice(0, unitStart - reading.length)} /> <small>{reading.slice(unitStart + 1)}</small></> : !canWrite ? t("Home.noData") : t("Home.setMileage")} <Glyph name="chevron-right" className="sm" /></strong>
-        {hasMileage && monthKm > 0 && <span>+{formatOdometerKm(monthKm)} {t("Home.thisMonth")}</span>}
+        {hasMileage && monthKm > 0 && <span className="mileage-month">+{formatOdometerKm(monthKm)} {t("Home.thisMonth")}</span>}
         {hasMileage && staleMileage && <span className="home-stale-mileage">{t("Home.mileageIsOutOfDate")}</span>}
       </button>
       <button className="auto-photo" type="button" aria-haspopup="dialog" onClick={() => setViewer("photo")} aria-label={t("Home.aboutTheCar") + " " + name}>
-        {cover ? <img src={cover} alt="" /> : <Glyph name="car" />}
+        {cover ? <img src={cover} draggable={false} data-custom={car.coverSource === "custom" || car.photoUrl ? "" : undefined} alt="" /> : <Glyph name="car" />}
       </button>
+      {canSwipe && <div className="car-position" aria-hidden="true">
+        {activeCars.map(option => <i key={option.id} data-current={option.id === carId || undefined} />)}
+      </div>}
     </header>
     {offline && missing.length > 0 ? <section className="auto-start home-data-status"><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></section>
       : retry.length > 0 ? <section className="auto-start home-data-status"><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>

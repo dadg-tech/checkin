@@ -213,9 +213,7 @@ function Chat() {
         </button>
         <button type="button" data-chat-history aria-label={historyTitle} title={wide ? historyTitle : undefined}
           aria-haspopup="dialog" onClick={() => setPanel("history")}>
-          <svg className="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3.5 10a8.5 8.5 0 1 1 .6 6M3.5 4.5V10H9M12 7.5V12l3.2 2.2" />
-          </svg>
+          <Glyph name="history" />
           {wide && <span>{historyTitle}</span>}
         </button>
       </div>
@@ -284,9 +282,7 @@ function Chat() {
           placeholder={t("Assistant.askAboutYourCar")} aria-label={t("Assistant.messageForTheAssistant")}
           value={question} onChange={event => changeQuestion(event.target.value)} />
         <button type="button" data-chat-voice aria-label={t("Assistant.dictateAQuestion")} aria-haspopup="dialog" onClick={() => setPanel("voice")}>
-          <svg className="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round">
-            <path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4" />
-          </svg>
+          <Glyph name="waveform" />
         </button>
         <button type={busy ? "button" : "submit"} className="send-btn"
           aria-label={busy ? t("Assistant.stopResponse") : t("Assistant.send")} disabled={!busy && !question.trim()}

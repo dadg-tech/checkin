@@ -4,6 +4,8 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Use the device keyboard for amounts, fuel volume and unit prices. Show a compact vehicle preview alongside mileage. Swipe the card to switch active cars, pull the full photo down to close it and explore monthly expenses by touch, mouse or keyboard. Highlight controls in deep blue and sky blue. Refresh the sign-in card, language switch, icons and navigation animations. Switch themes instantly and align cards, fields and controls across the web garage. Show all four assistant shortcuts together and keep related costs aligned for easier comparison.
+
 - Add opt-in Check-in Plus through DADG Pay, with verified browser checkout, trials and time-bounded account benefits.
 
 - Bring the mobile garage to the browser, desktop, tablets and Telegram Mini App with the same five sections, light and dark themes, and context-aware record button. Hold the pencil for camera, dictation or a file. On a wide screen use Ctrl K or ⌘K to find an action.

@@ -156,31 +156,23 @@ test("операции сохраняют поиск, фильтры и пози
   await expect(page.getByRole("button", { name: "Мойка", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
-test("встроенная клавиатура редактирует сумму, объём и цену заправки", async ({ page }) => {
+test("system decimal input handles amounts, volume and unit price", async ({ page }) => {
   const path = await openGarage(page, 742309000);
   const form = await openExpense(page);
   const amount = expenseAmount(page);
   const liters = form.getByLabel("Объём, л", { exact: true });
   const price = form.getByLabel("Цена, ₽/л");
-  const keypad = form.getByRole("group", { name: "Цифровая клавиатура" });
-  const key = (name: string) => keypad.getByRole("button", { name, exact: true });
+  for (const field of [amount, liters, price]) await expect(field).toHaveAttribute("inputmode", "decimal");
+  await expect(form.locator(".record-pad")).toHaveCount(0);
   await expect(amount).toBeFocused();
-  for (const digit of ["2", "0", "0", "Десятичный разделитель", "5", "0", "Стереть цифру"]) await key(digit).click();
+  await amount.pressSequentially("200,50");
+  await amount.press("Backspace");
   await expect(amount).toHaveValue("200,5");
-  await expect(amount).toBeFocused();
-  await liters.click();
-  await key("4").click();
-  await expect(liters).toHaveValue("4");
+  await liters.fill("4.0");
   await expect(price).toHaveValue("50.13");
-
-  await price.selectText();
-  await key("6").click();
-  await key("0").click();
+  await price.fill("60");
   await expect(amount).toHaveValue("240");
-  await openCompactMore(page);
-  await form.getByRole("button", { name: "Клавиатура устройства", exact: true }).click();
   await expect(price).toBeFocused();
-  await expect(keypad).toHaveCount(0);
   await price.press("End");
   await price.press("Backspace");
   await price.press("1");

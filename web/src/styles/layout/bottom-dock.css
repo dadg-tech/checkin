@@ -57,23 +57,11 @@
     transform: translateY(-1px) scale(1.06);
   }
 
-  .auth-cover > img,
-  .auth-body,
   .expense-sheet-form .cat-pills {
     transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-enter) var(--ease-out);
   }
 
-  .auth-body {
-    transition-delay: 60ms;
-  }
-
   @starting-style {
-    .auth-cover > img {
-      opacity: .4;
-      transform: scale(1.04);
-    }
-
-    .auth-body,
     .expense-sheet-form .cat-pills {
       opacity: .35;
       transform: translateY(7px);

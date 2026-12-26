@@ -1,8 +1,8 @@
 [data-platform="mobile"][data-route="assistant"] .mobile-scroll { overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
 [data-platform="mobile"][data-route="assistant"] .m-view { flex: 1; min-height: 0; gap: 9px; margin-inline: -16px; padding-inline: 16px; }
-[data-platform] .ask-head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 0 -5px; }
+[data-platform] .ask-head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin: 0; }
 [data-platform] .ask-head button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
-[data-platform] .ask-head .avatar { justify-self: start; background: var(--accent-soft); color: var(--ink-1); border: 5px solid transparent; background-clip: padding-box; border-radius: 50%; font-size: var(--fs-15); box-shadow: none; }
+[data-platform] .ask-head .avatar { justify-self: start; background: var(--accent-soft); color: var(--ink-1); border: 0; border-radius: 50%; font-size: var(--fs-15); box-shadow: none; }
 [data-platform] .ask-head h1 { font-size: var(--fs-17); line-height: 1.25; letter-spacing: -.025em; font-weight: var(--weight-bold); }
 [data-platform] .ask-head h1 button { gap: 4px; }
 [data-platform] .ask-head h1 .ic { width: 16px; height: 16px; transform: rotate(90deg); stroke-width: 2.6; }
@@ -10,27 +10,65 @@
 [data-platform] .ask-head .ic { width: 24px; height: 24px; stroke-width: 2; }
 [data-platform] .ask-conversation { flex: 1; min-height: 0; position: relative; display: flex; }
 [data-platform] .ask-conversation .chat-scroll { margin: 0; padding: 6px 0 12px; gap: 15px; scrollbar-width: none; overscroll-behavior: contain; }
-[data-platform] .ask-mark { position: absolute; inset: 0; margin: auto; width: 92px; height: 92px; color: var(--ink-1); opacity: .115; stroke-width: 1.6; pointer-events: none; }
+[data-platform] .ask-mark { position: absolute; inset: 0; margin: auto; width: 92px; height: 92px; color: var(--brand); opacity: .38; stroke-width: 1.6; pointer-events: none; }
 [data-platform] .ask-conversation:has(.bubble) .ask-mark, [data-platform] .ask-conversation:has(.bubble) + .ask-ideas { display: none; }
 [data-platform] .ask-conversation .bubble { flex: none; overflow-wrap: anywhere; white-space: pre-wrap; font-size: var(--fs-15); line-height: 1.48; font-weight: 400; }
-[data-platform] .ask-conversation .bubble.user { padding: 10px 15px; max-width: 86%; color: var(--ink-1); background: color-mix(in srgb, var(--ink-1) 7%, transparent); border: 0; border-radius: var(--radius-lg); }
+[data-platform] .ask-conversation .bubble.user { padding: 10px 15px; max-width: 86%; color: var(--ink-1); background: var(--brand-soft); border: 0; border-radius: var(--radius-lg); }
 [data-platform] .ask-conversation .bubble.bot { max-width: 100%; padding: 2px 3px; border: none; background: none; }
 [data-platform] .ask-conversation .who { display: none; }
 [data-platform] .ask-conversation .bubble-chip { font-size: var(--fs-13); height: auto; padding: 8px 12px; white-space: normal; }
-[data-platform] .ask-ideas { flex: none; display: flex; gap: 8px; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 16px; mask-image: linear-gradient(to right, var(--n-1000) 95%, transparent); }
-[data-platform] .ask-ideas button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 16px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--ink-1) 6%, transparent); font-weight: var(--weight-medium); font-size: var(--fs-15); letter-spacing: -.01em; scroll-snap-align: start; }
-[data-platform] .ask-ideas .ic { width: 23px; height: 23px; color: var(--ink-2); }
+[data-layout="compact"] .ask-ideas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  max-height: 42%;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+[data-layout="compact"] .ask-ideas button {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+  padding: var(--space-3);
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-13);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+[data-platform] .ask-ideas .ic { color: var(--brand); }
+[data-platform] .ask-ideas button:first-child .ic { color: var(--cat-service); }
+[data-platform] .ask-ideas button:nth-child(3) .ic { color: var(--cat-wash); }
+[data-platform] .ask-ideas button:active { opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .ask-mark { animation: spark-in .48s var(--ease-spring) backwards; }
+  [data-platform] .ask-mark .ic-glint {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: glint .5s var(--ease-spring) .2s backwards;
+  }
+  @keyframes spark-in { from { opacity: 0; transform: rotate(-12deg) scale(.78); } }
+  [data-platform] .ask-ideas button { animation: prompt-in .3s var(--ease-out) backwards; }
+  [data-platform] .ask-ideas button:nth-child(2) { animation-delay: 40ms; }
+  [data-platform] .ask-ideas button:nth-child(3) { animation-delay: 80ms; }
+  [data-platform] .ask-ideas button:nth-child(4) { animation-delay: 120ms; }
+  @keyframes prompt-in { from { transform: translateY(8px); opacity: 0; } }
+}
 [data-platform] .ask-form { display: flex; flex: none; gap: 8px; align-items: center; height: 50px; margin-bottom: 3px; }
 [data-platform] .ask-form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { height: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); box-shadow: var(--elev-1); }
+[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { height: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface-1); }
 [data-platform] .ask-form [data-chat-add] { width: 50px; }
 [data-platform] .ask-form [data-chat-add] .ic { width: 29px; height: 29px; }
-[data-platform] .ask-field { flex: 1; display: flex; min-width: 0; align-items: center; padding: 0 3px 0 17px; }
-[data-platform] .ask-field:focus-within { border-color: var(--ink-3); }
-[data-platform] .ask-field input { flex: 1; min-width: 0; height: 100%; background: transparent; font-size: var(--fs-15); border: 0; color: var(--ink-1); }
-[data-platform] .ask-field input:focus { outline: none; box-shadow: none; }
+[data-platform] .ask-field { flex: 1; display: flex; min-width: 0; align-items: center; padding: 0 2px 0 var(--space-4); }
+[data-platform] .ask-field:focus-within { border-color: var(--brand); }
+[data-platform] .ask-field input { flex: 1; min-width: 0; height: 100%; background: transparent; font-size: max(16px, var(--fs-15)); border: 0; color: var(--ink-1); }
+.app-viewport[data-platform] .screen .ask-field input:focus { outline: none; box-shadow: none; }
+.app-viewport[data-platform] .screen .ask-field:has(input:focus-visible) { box-shadow: var(--focus-ring); }
 [data-platform] .ask-field input::placeholder { color: var(--ink-2); }
-[data-platform] .ask-field button { color: var(--on-accent); background: radial-gradient(circle closest-side, var(--accent) 80%, transparent 83%); box-shadow: none; }
+[data-platform] .ask-field button { color: var(--on-accent); background: var(--brand); box-shadow: none; }
 [data-platform] .ask-field .ic { width: 22px; height: 22px; stroke-width: 2; }
 [data-platform] .ask-field input:placeholder-shown ~ .send-btn, [data-platform] .ask-field input:not(:placeholder-shown) ~ [data-chat-voice] { display: none; }
 [data-platform] .ask-current { color: var(--ink-2); overflow-wrap: anywhere; padding-block: 10px; font-size: var(--fs-15); }
@@ -40,4 +78,4 @@
   [data-platform] .ask-field { padding-left: 11px; }
   [data-platform] .ask-ideas button { min-height: 46px; font-size: var(--fs-13); }
 }
-@media (max-height: 480px) { [data-platform] .ask-ideas { display: none; } [data-platform] .ask-mark { max-height: 65%; } }
+@media (max-height: 480px) { [data-layout="compact"] .ask-ideas { display: none; } [data-platform] .ask-mark { max-height: 65%; } }
