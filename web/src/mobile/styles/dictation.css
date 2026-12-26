@@ -31,7 +31,7 @@
   overscroll-behavior: contain;
   padding: 16px;
   border: 1px solid var(--glass-border);
-  border-radius: 25px;
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
   box-shadow: var(--shadow-pop);
   color: var(--ink);
@@ -39,15 +39,15 @@
 
 [data-platform] .ci-dictation__head { display: flex; align-items: center; gap: 10px; }
 [data-platform] .ci-dictation__heading { flex: 1; min-width: 0; }
-[data-platform] .ci-dictation__heading h2 { font-size: 21px; line-height: 1.2; letter-spacing: -.025em; }
-[data-platform] .ci-dictation__status { margin-top: 2px; color: var(--ink-2); font-size: 12px; }
+[data-platform] .ci-dictation__heading h2 { font-size: var(--fs-20); line-height: 1.2; letter-spacing: -.025em; }
+[data-platform] .ci-dictation__status { margin-top: 2px; color: var(--ink-2); font-size: var(--fs-11); }
 [data-platform] .ci-dictation__mic {
   flex: none;
   display: grid;
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent-deep);
 }
@@ -56,10 +56,10 @@
   align-self: flex-start;
   padding: 5px 8px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 680;
+  font-size: var(--fs-11);
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -87,9 +87,9 @@
   overscroll-behavior: contain;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   background: var(--cell);
-  font-size: 15px;
+  font-size: var(--fs-15);
   line-height: 1.42;
   overflow-wrap: anywhere;
 }
@@ -103,9 +103,9 @@
 [data-platform] .ci-dictation__actions button {
   min-height: 44px;
   padding: 6px 8px;
-  border-radius: 13px;
-  font-size: 14px;
-  font-weight: 700;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-bold);
 }
 [data-platform] .ci-dictation__cancel { background: var(--cell); border: 1px solid var(--cell-brd); color: var(--ink); }
 [data-platform] .ci-dictation__cancel:hover { background: var(--cell-hover); }
@@ -123,4 +123,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-platform] .ci-dictation__wave span { transition: none; }
+}
+
+[data-platform] .ci-dictation[data-listening] .ci-dictation__mic { position: relative; color: var(--danger); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .ci-dictation[data-listening] .ci-dictation__mic::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    animation: mic-ring 1.2s ease-out infinite;
+  }
+  @keyframes mic-ring { to { transform: scale(1.45); opacity: 0; } }
 }

@@ -317,7 +317,7 @@ export function Dictation(props: Props) {
     ? t("Dictation.finishingTranscription") : listening
     ? t("Dictation.listening") : t("Dictation.connectingToTheMicrophone");
   return <dialog ref={dialog} className="ci-dictation" aria-labelledby={heading}
-    data-speaking={mode === "local" ? speaking : listening} onCancel={(event) => {
+    data-listening={listening || undefined} data-speaking={mode === "local" ? speaking : listening} onCancel={(event) => {
       event.preventDefault();
       event.stopPropagation();
       requestCancel();

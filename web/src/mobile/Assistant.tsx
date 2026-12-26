@@ -13,7 +13,7 @@ import { copyText } from "../lib/host-bridge.ts";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { zoneNames } from "../lib/service-map.ts";
-import { useAssistantSession, type ChatTurn } from "./AssistantSession.ts";
+import { stopResponse, useAssistantSession, type ChatTurn } from "./AssistantSession.ts";
 import { useMobile } from "./context.ts";
 import { Dictation } from "./Dictation.tsx";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
@@ -123,10 +123,10 @@ function Chat() {
 
   async function answerTurn({ id, question }: ChatTurn) {
     try {
-      const answer = await run(signal => garageAnswer(question, api, todayIso(), signal, undefined, bmw));
+      const answer = await run(id, signal => garageAnswer(question, api, todayIso(), signal, undefined, bmw));
       updateTurn(id, previous => ({ ...previous, answer }));
     } catch (reason) {
-      updateTurn(id, previous => ({ ...previous, error: assistantRequestError(reason) }));
+      updateTurn(id, previous => ({ ...previous, error: reason instanceof DOMException && reason.name === "AbortError" ? t("Assistant.responseStopped") : assistantRequestError(reason) }));
     }
   }
 
@@ -176,14 +176,14 @@ function Chat() {
     setReviewError("");
     updateTurn(review.turnId, previous => ({ ...previous, explaining: true }));
     try {
-      const explanation = await run(signal => api.askAssistant({
+      const explanation = await run(review.turnId, signal => api.askAssistant({
         consent: true, question: review.question, facts: review.facts,
         ...(review.includeHistory && historyToSend.length ? { history: historyToSend } : {}),
       }, signal));
       updateTurn(review.turnId, previous => ({ ...previous, explanation: { ...explanation, question: review.question } }));
       setReview(undefined);
     } catch (reason) {
-      setReviewError(assistantRequestError(reason));
+      setReviewError(reason instanceof DOMException && reason.name === "AbortError" ? t("Assistant.responseStopped") : assistantRequestError(reason));
     } finally {
       updateTurn(review.turnId, previous => ({ ...previous, explaining: false }));
     }
@@ -279,7 +279,7 @@ function Chat() {
     <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question); }}>
       <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"
         disabled={mobile.readOnly} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
-      <div className="ask-field">
+      <div className="ask-field" data-pending={busy || undefined}>
         <input id="chat-input" ref={inputRef} type="text" enterKeyHint="send" maxLength={maxQuestionLength}
           placeholder={t("Assistant.askAboutYourCar")} aria-label={t("Assistant.messageForTheAssistant")}
           value={question} onChange={event => changeQuestion(event.target.value)} />
@@ -288,7 +288,11 @@ function Chat() {
             <path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4" />
           </svg>
         </button>
-        <button type="submit" className="send-btn" aria-label={t("Assistant.send")} disabled={busy || !question.trim()}><Glyph name="send" /></button>
+        <button type={busy ? "button" : "submit"} className="send-btn"
+          aria-label={busy ? t("Assistant.stopResponse") : t("Assistant.send")} disabled={!busy && !question.trim()}
+          onClick={busy && last ? () => stopResponse(last.id) : undefined}>
+          {busy ? <span className="stop-response" aria-hidden="true" /> : <Glyph name="send" />}
+        </button>
       </div>
     </form>
 
@@ -316,7 +320,8 @@ function Chat() {
         <form className="own-stack" onSubmit={event => { event.preventDefault(); void explain(); }}>
           <AssistantConsentFields review={review} history={historyToSend} busy={busy} truncated={(last?.answer?.text.length ?? 0) > 3200}
             showTitle={false} onChange={next => setReview({ ...next, turnId: review.turnId })} />
-          {busy && <div className="own-note" role="status">{t("Assistant.waitingForTheAIResponse")}</div>}
+          {busy && <><div className="own-note" role="status">{t("Assistant.waitingForTheAIResponse")}</div>
+            <button type="button" onClick={() => stopResponse(review.turnId)}>{t("Assistant.stopResponse")}</button></>}
           {reviewError && <div className="own-error" role="alert">{reviewError}</div>}
           {!mobile.isOnline && !reviewError && <div className="own-note" role="status">{t("api.youReOfflineCheckYourConnectionAndTry")}</div>}
           <div className="own-row">

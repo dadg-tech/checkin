@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ComponentProps } from "react";
 import { prefersReducedMotion } from "../motion.ts";
 
-export function StaggerList({ className, children }: { className: string; children: ReactNode }) {
+export function StaggerList({ children, ...props }: ComponentProps<"div">) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!ref.current || prefersReducedMotion()) return;
@@ -10,5 +10,5 @@ export function StaggerList({ className, children }: { className: string; childr
         { duration: 220, delay: index * 35, fill: "backwards", easing: "cubic-bezier(.22,1,.36,1)" }));
     return () => animations.forEach(animation => animation.cancel());
   }, []);
-  return <div className={className} ref={ref}>{children}</div>;
+  return <div {...props} ref={ref}>{children}</div>;
 }

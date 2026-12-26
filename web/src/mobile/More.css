@@ -1,7 +1,7 @@
 [data-platform] .mobile-profile-id > div:last-child { min-width: 0; overflow-wrap: anywhere; }
 [data-platform] .mobile-profile-sheet .profile-content { line-height: 1.4; }
 [data-platform] .mobile-profile-sheet .profile-group > .form-group-label { display: none; }
-[data-platform] .mobile-profile-sheet .profile-content .garage-panel-heading h2 { font-size: 16px; }
+[data-platform] .mobile-profile-sheet .profile-content .garage-panel-heading h2 { font-size: var(--fs-15); }
 [data-platform] .mobile-profile-sheet .mobile-info + :is(.profile-content,.car-data) { margin-top: 14px; }
 [data-platform] .mobile-profile-sheet .form-group { background: var(--cell); border: 1px solid var(--line); }
 [data-platform] .mobile-profile-sheet .panel-body { padding-bottom: max(18px, var(--safe-bottom)); }
@@ -22,7 +22,7 @@
 [data-layout="wide"] .view .mobile-profile-id {
   padding: 16px 18px;
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--cell);
 }
 [data-layout="wide"] .view .settings-groups {
@@ -42,7 +42,7 @@
   margin-top: 4px;
   padding: clamp(16px, 2.5vw, 28px);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--cell);
   overflow-wrap: anywhere;
 }
@@ -64,7 +64,7 @@
   min-width: 0;
   padding-inline: 12px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   background: var(--cell);
 }
 [data-layout="wide"] .more-car-picker .auto-row + .auto-row,
@@ -93,4 +93,12 @@
 }
 @media (min-width: 1200px) {
   [data-layout="wide"] .view .more-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+[data-platform] .appearance { display: flex; gap: 2px; padding: 3px; background: var(--surface-2); border-radius: var(--radius-md); }
+[data-platform] .appearance button { min-width: 0; flex: 1; text-align: center; overflow-wrap: anywhere; min-height: var(--tap-size); font-size: var(--fs-13); border-radius: var(--radius-sm); }
+[data-platform] .appearance [aria-pressed="true"] { font-weight: var(--weight-bold); }
+[data-platform] .settings-group .r-row + .r-row::before { background: var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .profile-switch > span::before { transition: transform .28s var(--ease-spring); }
 }

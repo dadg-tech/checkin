@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords, ParkingSession, Trip } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -15,13 +17,13 @@ const numberFormat = new Intl.NumberFormat(locale);
 // Use both touch and mouse: passive touchstart preserves normal scrolling; only a
 // downward gesture from the very top consumes touchmove.
 function usePull(open: boolean, onOpen: () => void) {
-  const { scrollRef, sheets } = useMobile();
+  const { scrollRef, sheets, platform } = useMobile();
   const ref = useRef<HTMLButtonElement>(null);
   const suppressClick = useRef(false);
   useEffect(() => {
     const button = ref.current;
     const scroller = scrollRef.current;
-    if (!button || !scroller || open || sheets.anySheetOpen) return;
+    if (platform !== "mobile" || !button || !scroller || open || sheets.anySheetOpen) return;
     let drag: { x: number; y: number; id: number; touch: boolean; active: boolean } | null = null;
     const canPull = () => scroller.scrollTop <= 1 && !button.closest("[inert]");
     function reset() {
@@ -95,7 +97,7 @@ function usePull(open: boolean, onOpen: () => void) {
       scroller.removeEventListener("touchend", touchEnd);
       scroller.removeEventListener("touchcancel", reset);
     };
-  }, [open, onOpen, scrollRef, sheets.anySheetOpen]);
+  }, [open, onOpen, platform, scrollRef, sheets.anySheetOpen]);
   return { ref, suppressClick };
 }
 
@@ -103,9 +105,11 @@ function EventPanel({ events, unread, failed, pending, busy, error, canMark, clo
   events: EventRow[]; unread: Set<string>; failed: boolean; pending: boolean; busy: boolean; error: boolean; canMark: boolean;
   close: () => void; mark: (keys: string[]) => void; retry: () => void;
 }) {
+  const { platform } = useMobile();
   return <MobileSheet title={t("Events.events")} className="events-panel" onClose={close} sub={events.length ? unread.size ? t("Events.unread") + unread.size : t("Events.allEventsRead") : undefined}
     footer={unread.size > 0 && canMark ? <button className="btn-primary wide" type="button" disabled={busy} onClick={() => mark([...unread])}>{t("Events.markAllAsRead")}</button> : undefined}>
     <div>
+      {platform === "mobile" && <SelectionPill id="events" />}
       {pending && <p role="status">{t("Events.loadingEvents")}</p>}
       {failed && <p role="status">{t("Events.couldnTLoadEvents")} <button className="btn-ghost" type="button" onClick={retry}>{t("Events.tryAgain")}</button></p>}
       {error && <p role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
@@ -126,9 +130,13 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
   records?: MobileRecords; recordsFailed: boolean; recordsPending: boolean; retryRecords: () => void;
   parking?: ParkingSession | null; trip?: Trip | null; policies?: InsurancePolicy[]; items?: MaintenanceItem[]; onOpenDocument: (kind: "osago" | "license") => void;
 }) {
-  const { navigate, openParking, forms, maintenance, isOnline, isArchived, readOnly, notify } = useMobile();
+  const { platform, navigate, openParking, forms, maintenance, isOnline, isArchived, readOnly, notify } = useMobile();
   const { api, key } = useCarScope();
   const client = useQueryClient();
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setToolbar(platform === "mobile" ? null : document.getElementById("toolbar-events"));
+  }, [platform]);
   const [open, setOpen] = useState(false);
   const show = useCallback(() => setOpen(true), []);
   const { ref, suppressClick } = usePull(open, show);
@@ -171,12 +179,14 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
   const marking = new Set(mutation.isPending ? mutation.variables : []);
   const unread = new Set(events.filter(event => records && !read.has(event.key) && !marking.has(event.key)).map(event => event.key));
   const title = events.find(event => unread.has(event.key))?.title ?? (recordsFailed ? t("Events.couldnTLoad") : recordsPending ? isOnline ? t("Events.loading") : t("Events.offline") : t("Events.noNewEvents"));
-  return <><button type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
-    aria-description={t("Events.pullDownOrTapToOpen")}
+  const trigger = <button type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
+    aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
     onClick={event => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } setOpen(true); }}>
-    <span className="events-trigger-summary"><span className="events-trigger-label">{t("Events.events")}</span>{" "}<span className="events-trigger-title">{title}</span></span>
+    {toolbar ? <Glyph name="bell" /> : !open && <SelectionPill id="events" />}
+    <span className={toolbar ? "sr-only" : "events-trigger-summary"}><span className="events-trigger-label">{t("Events.events")}</span>{" "}<span className="events-trigger-title">{title}</span></span>
     {unread.size > 0 && <span className="events-trigger-count"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}
-  </button>
+  </button>;
+  return <>{toolbar ? createPortal(trigger, toolbar) : trigger}
   {open && <EventPanel events={events} unread={unread} failed={recordsFailed} pending={recordsPending && isOnline} busy={mutation.isPending} error={mutation.isError} canMark={Boolean(records && isOnline && !isArchived && !readOnly && !mutation.isPending)}
     retry={retryRecords} close={() => setOpen(false)} mark={keys => mutation.mutate(keys)} />}</>;
 }

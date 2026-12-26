@@ -16,8 +16,8 @@
 [data-platform] .ic.md { width: 18px; height: 18px; }
 [data-platform] .ic.lg { width: 24px; height: 24px; }
 [data-platform] .eyebrow {
-  font-size: 10.5px;
-  font-weight: 750;
+  font-size: var(--fs-11);
+  font-weight: var(--weight-bold);
   letter-spacing: .095em;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -25,8 +25,8 @@
 [data-platform] .muted { color: var(--ink-2); }
 [data-platform] .link {
   color: var(--accent-deep);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--fs-11);
+  font-weight: var(--weight-bold);
   display: inline-flex;
   align-items: center;
   gap: 3px;

@@ -18,6 +18,13 @@ interface ChatSession {
   draft: string;
 }
 
+// Requests survive screen changes. Each turn can only stop its own request.
+const activeRequests = new Map<string, AbortController>();
+
+export function stopResponse(id: string) {
+  activeRequests.get(id)?.abort();
+}
+
 const emptySession: ChatSession = { current: [], history: [], draft: "" };
 
 export function useAssistantSession() {
@@ -42,18 +49,25 @@ export function useAssistantSession() {
     });
   }
 
-  async function run<T>(request: (signal: AbortSignal) => Promise<T>) {
+  async function run<T>(id: string, request: (signal: AbortSignal) => Promise<T>) {
     const cache = client.getQueryCache();
     const owner = cache.find({ queryKey, exact: true });
     const controller = new AbortController();
+    activeRequests.set(id, controller);
     // Changing screens doesn't cancel a sent message. Ending the account session does.
     const unsubscribe = cache.subscribe(event => {
       if (event.type === "removed" && event.query === owner) controller.abort();
     });
     try {
       if (!owner) controller.abort();
-      return await request(controller.signal);
+      const result = await request(controller.signal);
+      controller.signal.throwIfAborted();
+      return result;
+    } catch (error) {
+      controller.signal.throwIfAborted();
+      throw error;
     } finally {
+      activeRequests.delete(id);
       unsubscribe();
     }
   }

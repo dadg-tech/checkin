@@ -8,26 +8,26 @@
   min-width: 0;
   padding: 9px 10px 10px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   background: var(--cell);
   text-align: start;
 }
 [data-platform] .mobile-doc-card:is(:hover, :active) { background: var(--cell-hover); }
 [data-platform] .mobile-doc-card-top { display: flex; align-items: center; gap: 4px; min-width: 0; }
-[data-platform] .m-view .mobile-doc-card-top .op-ico { width: 26px; height: 26px; border-radius: 8px; }
+[data-platform] .m-view .mobile-doc-card-top .op-ico { width: 26px; height: 26px; border-radius: var(--radius-xs); }
 [data-platform] .m-view .mobile-doc-card-top .tint-teal { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
 [data-platform] .m-view .mobile-doc-card-top .tint-violet { background: var(--accent-soft); color: var(--accent-deep); }
 [data-platform] .mobile-doc-card-top .op-ico .ic { width: 16px; height: 16px; }
 [data-platform] .mobile-doc-arrow { flex: none; width: 14px; height: 14px; margin-inline-start: auto; color: var(--ink-2); }
-[data-platform] .mobile-doc-card strong { font-size: 14px; font-weight: 680; line-height: 1.25; }
-[data-platform] .mobile-doc-card-date { color: var(--ink-2); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+[data-platform] .mobile-doc-card strong { font-size: var(--fs-13); font-weight: var(--weight-bold); line-height: 1.25; }
+[data-platform] .mobile-doc-card-date { color: var(--ink-2); font-size: var(--fs-11); line-height: 1.25; overflow-wrap: anywhere; }
 [data-platform] .mobile-doc-status {
   flex: 0 1 auto;
   min-width: 0;
   margin-inline-start: auto;
   color: var(--accent-deep);
-  font-size: 11px;
-  font-weight: 650;
+  font-size: var(--fs-11);
+  font-weight: var(--weight-semibold);
   line-height: 1.2;
   text-align: end;
   white-space: normal;
@@ -42,12 +42,12 @@
 [data-platform] .mobile-documents-sheet .panel-foot { padding: 8px 18px max(12px, var(--safe-bottom)); background: none; }
 [data-platform] .mobile-documents-sheet .panel-foot .btn-primary { flex: 1; }
 [data-platform] .mobile-documents-list section + section { margin-block-start: 12px; }
-[data-platform] .mobile-documents-list h3 { color: var(--ink-2); font-size: 13px; font-weight: 650; }
+[data-platform] .mobile-documents-list h3 { color: var(--ink-2); font-size: var(--fs-13); font-weight: var(--weight-semibold); }
 [data-platform] .mobile-documents-list .r-row { min-height: 52px; }
-[data-platform] .mobile-documents-list .r-title { font-size: 14px; }
+[data-platform] .mobile-documents-list .r-title { font-size: var(--fs-13); }
 [data-platform] .mobile-documents-list .r-val { white-space: normal; }
 [data-platform] .mobile-documents-list .mobile-doc-status { max-width: 35%; }
 [data-platform] .mobile-document-date { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-[data-platform] .mobile-document-date :is(label, p) { color: var(--ink-2); font-size: 13px; line-height: 1.4; }
-[data-platform] .mobile-document-date label { font-weight: 620; }
-[data-platform] .mobile-document-date .input { display: block; min-width: 0; min-height: 46px; font-size: 16px; }
+[data-platform] .mobile-document-date :is(label, p) { color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; }
+[data-platform] .mobile-document-date label { font-weight: var(--weight-semibold); }
+[data-platform] .mobile-document-date .input { display: block; min-width: 0; min-height: 46px; font-size: var(--fs-15); }

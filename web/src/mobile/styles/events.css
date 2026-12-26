@@ -10,12 +10,12 @@
   gap: 8px;
   width: min(100%, 246px);
   margin-bottom: 8px;
-  min-height: 50px;
+  min-height: var(--tap-size);
   padding: 5px 15px 14px;
   border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: radial-gradient(ellipse at 50% 0%, var(--glass-hi), transparent 72%), var(--glass-strong);
-  box-shadow: 0 8px 18px -11px color-mix(in srgb, var(--n-1000) 47%, transparent), 0 1px 4px -2px color-mix(in srgb, var(--n-1000) 27%, transparent), inset 0 1px 0 var(--glass-hi);
+  border-radius: var(--radius-pill);
+  background: var(--glass-fill);
+  box-shadow: var(--glass-specular), var(--elev-1);
   -webkit-backdrop-filter: blur(20px) saturate(150%);
   backdrop-filter: blur(20px) saturate(150%);
   color: var(--ink);
@@ -32,22 +32,22 @@
   width: 34px;
   height: 4px;
   margin: auto;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--events-grip);
 }
 [data-platform] .events-trigger:is(:hover, [data-pulling]) { --events-grip: var(--accent); }
 [data-platform] .events-trigger[data-pulling] { cursor: grabbing; }
 [data-platform] .events-trigger-summary { display: grid; gap: 1px; min-width: 0; line-height: 1.15; }
-[data-platform] .events-trigger-label { font-size: 13px; font-weight: 730; }
-[data-platform] .events-trigger-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); font-size: 11px; }
+[data-platform] .events-trigger-label { font-size: var(--fs-13); font-weight: var(--weight-bold); }
+[data-platform] .events-trigger-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); font-size: var(--fs-11); }
 [data-platform] .events-trigger-count {
   flex: none;
   min-width: 18px;
   padding: 2px 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--accent-deep);
-  font-size: 11px;
+  font-size: var(--fs-11);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   text-align: center;
@@ -87,7 +87,7 @@
   position: static;
   width: 38px;
   height: 4px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--ink) 34%, transparent);
 }
 [data-platform] .events-panel[data-events-dragging] .panel-grab { cursor: grabbing; }
@@ -102,13 +102,13 @@
 }
 [data-platform] .events-panel .notif-item:is(:hover, :active) { background: var(--cell-hover); }
 [data-platform] .events-panel .notif-item .unread { margin: 0; }
-[data-platform] .events-panel .notif-item .t { font-size: 14px; overflow-wrap: anywhere; }
-[data-platform] .events-panel .notif-item .m { font-size: 12px; overflow-wrap: anywhere; }
+[data-platform] .events-panel .notif-item .t { font-size: var(--fs-13); overflow-wrap: anywhere; }
+[data-platform] .events-panel .notif-item .m { font-size: var(--fs-11); overflow-wrap: anywhere; }
 [data-platform] .events-panel .notif-item .when { align-self: start; color: var(--ink-2); }
 [data-platform] .events-row-chevron { flex: none; color: var(--ink-2); }
 [data-platform] .events-empty { display: grid; justify-items: center; gap: 8px; padding: 18px 10px 20px; text-align: center; }
-[data-platform] .events-empty > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--cell); color: var(--ink-2); }
-[data-platform] .events-empty p { max-width: 29ch; color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+[data-platform] .events-empty > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-sm); background: var(--cell); color: var(--ink-2); }
+[data-platform] .events-empty p { max-width: 29ch; color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; }
 [data-platform] .events-sr { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .app-viewport[data-platform] .events-layer { --events-inset: 0px; }
@@ -130,3 +130,6 @@
   [data-platform] .events-panel :is(.panel-close, .notif-item, .notif-item .unread) { transition: none; }
   [data-platform] .events-panel .panel-close:hover { transform: none; }
 }
+
+[data-platform] .events-trigger > .selection-pill,
+[data-platform] .events-panel .selection-pill { background: var(--glass-fill); box-shadow: var(--glass-specular); }

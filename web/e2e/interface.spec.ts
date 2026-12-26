@@ -208,3 +208,80 @@ test("контраст основных текстовых токенов на �
     expect(failures, colorScheme).toEqual([]);
   }
 });
+
+test("dock clearance, events, empty plan and appearance controls", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  await seedGarage(page, 749400000 + width);
+  if (width < 768) {
+    const scroll = page.locator(".mobile-scroll");
+    await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const tile = page.locator('[data-document-expiry="license"]');
+    await expect(tile).toBeInViewport({ ratio: 1 });
+    const bounds = (await tile.boundingBox())!;
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual((await page.locator(".tabbar").boundingBox())!.y);
+  } else {
+    await expect(page.locator(".workspace-toolbar .events-trigger")).toBeVisible();
+  }
+  await page.locator(".events-trigger").click();
+  await expect(page.locator(".events-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("#tab-maintenance").click();
+  const add = page.locator("[data-plan-add]");
+  await add.click();
+  await expect(page.locator('.service-menu [data-action="add-plan"]')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await page.locator("#tab-more").click();
+  await page.locator('.more-grid [data-route="profile"]').click();
+  const themes = page.locator(".appearance button");
+  for (const index of [2, 1, 0]) {
+    await themes.nth(index).click();
+    await expect(themes.nth(index)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme-vt");
+    expect(await page.evaluate(() => localStorage.getItem("checkin_theme_pref"))).toBe(["system", "light", "dark"][index]);
+  }
+});
+
+test("stop a pending assistant response and retry the question", async ({ page }) => {
+  await seedGarage(page, 749410000 + page.viewportSize()!.width);
+  await page.locator("#tab-assistant").click();
+  const field = page.locator("#chat-input");
+  await field.fill("Сколько потратил за месяц?");
+  let resume!: () => void;
+  const blocked = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/summary?*", async route => {
+    await blocked;
+    await route.abort();
+  }, { times: 1 });
+  const request = page.waitForRequest("**/summary?*");
+  await field.press("Enter");
+  await request;
+  try {
+    await page.locator(".send-btn:has(.stop-response)").click();
+    await expect(page.locator(".bubble.bot")).toContainText("Ответ остановлен");
+  } finally {
+    resume();
+  }
+  await page.locator(".bubble-chip").first().click();
+  await expect(page.locator(".bubble.bot")).toContainText(/11\s030,50/);
+  await expect(page.locator(".bubble.user")).toHaveCount(1);
+});
+
+test("month switching keeps totals and category links in sync", async ({ page }) => {
+  await seedGarage(page, 749420000 + page.viewportSize()!.width);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "wash", amountKopecks: 98700, date: "2026-11-15", comment: "November wash" },
+  })).toBeOK();
+  await page.reload();
+  await page.locator("#tab-expenses").click();
+  const picker = page.locator(".expense-month");
+  await picker.selectOption("2026-11");
+  await expect(page.locator(".mobile-month-total")).toContainText("987");
+  await expect(page.locator(".mobile-category-list button")).toHaveCount(1);
+  await page.locator(".chart-col.cur").click();
+  await expect(page.locator(".chart-col.cur .tip")).toHaveCSS("opacity", "1");
+  await picker.selectOption("2026-12");
+  await expect(page.locator(".mobile-month-total")).toContainText(/11\s030,50/);
+  await expect(page.locator(".mobile-category-list button")).toHaveCount(4);
+});

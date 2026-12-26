@@ -99,7 +99,7 @@ export function Documents({ records, policies, documents, passportPending, passp
       <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={() => setPanel({ kind: "list" })}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
       <div className="mobile-doc-cards">{(["osago", "license"] as const).map(kind => {
         const info = expiry(dates[kind], !canEdit(kind));
-        return <button className="mobile-doc-card" type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
+        return <button className="mobile-doc-card" data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
           <span className="mobile-doc-card-top"><span className={"op-ico tint-" + kinds[kind].tint}><Glyph name={kinds[kind].icon} /></span>{status(info.status)}<Glyph name={!dates[kind] && canEdit(kind) ? "plus" : "chevron-right"} className="sm mobile-doc-arrow" /></span>
           <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date">{info.text}</span>
         </button>;

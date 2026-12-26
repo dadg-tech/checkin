@@ -1,3 +1,7 @@
+import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
+import { useMotion } from "../lib/motion/MotionProvider.tsx";
+import { spring } from "../lib/motion/presets.ts";
+import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { ledgerLabel } from "../lib/money.ts";
 import { exchangeLabel } from "../lib/exchange.ts";
 import { fromMetric, readingFormat, regional, toMetric } from "../lib/regional.ts";
@@ -416,6 +420,15 @@ export function ExpenseSheet({
   const amountInput = priceDriven
     ? parsedAmount === null || draft.fuelPriceInput === "" ? "" : kopecksToInputString(parsedAmount)
     : draft.amountInput;
+  const motion = useMotion();
+  const previousAmount = useRef(amountInput);
+  useLayoutEffect(() => {
+    const grew = amountInput.length > previousAmount.current.length;
+    previousAmount.current = amountInput;
+    if (!motion || !mobileEntry || !grew || !amountInputRef.current) return;
+    const pulse = motion.animate(amountInputRef.current, { scale: [.96, 1] }, spring.bouncy);
+    return () => pulse.stop();
+  }, [amountInput, mobileEntry, motion]);
   const mobileFuel = mobileEntry && draft.category === "fuel";
   const targetField = !mobileFuel ? "amount" : draft.exchange ? "liters" : padField;
   const inputMode = mobileEntry && !nativeKeyboard ? "none" : "decimal";
@@ -1149,7 +1162,7 @@ export function ExpenseSheet({
         disabled={isBusy || canRetry} onClick={startDictating}><Glyph name="mic" className="sm" /></button>}
       footer={<>{feedback}<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
         disabled={!canSubmit} aria-busy={saving} onMouseDown={keepFocusUntilValidation}>
-        {saving ? t("ExpenseSheet.saving") : `${action}${parsedAmount !== null && amountInput ? ` ${formatKopecks(parsedAmount)}` : ""}`}
+        {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> <AnimatedNumber value={parsedAmount} format={formatKopecks} /></>}</>}
       </button></>}>
       <form id={formId} className="record-form" autoComplete="off" onSubmit={handleFormSubmit} noValidate>
         <fieldset className="record-fields" disabled={isBusy || (canRetry && isAdd)}>
@@ -1258,6 +1271,7 @@ export function ExpenseSheet({
             {recordCategories.map(({ id, icon, label }) => (
               <button key={id} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
                 data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
+                {draft.category === id && <SelectionPill id="record-category" />}
                 <Glyph name={icon} className="xs" />{label}
               </button>
             ))}

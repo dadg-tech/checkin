@@ -1,3 +1,5 @@
+import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
+import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CarNote, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
@@ -131,8 +133,8 @@ export default function Home() {
   const oil = !isArchived && serviceTasks?.find(item => item.dueOdometerKm != null && /масл.*двиг|двиг.*масл|моторн.*масл|engine oil|^(замена масла|oil change)$/iu.test(item.title.trim()));
   const oilTarget = oil && oil.id !== task?.id && (!issue || oil.id !== issue.maintenanceItemId) && hasMileage && !staleMileage ? oil.dueOdometerKm : null;
   const oilProgress = oil && oil.kmRemaining != null && oil.intervalKm ? Math.min(100, Math.max(0, 100 * (1 - oil.kmRemaining / oil.intervalKm))) : 0;
-  const lastFuelPrice = lastFuel && formatKopecks(liters > 0 ? Math.round(lastFuel.amountKopecks * volumeFactor / liters) : lastFuel.amountKopecks,
-    { currency: lastFuel.ledgerCurrency ?? currency, alwaysShowKopecks: liters > 0 });
+  const lastFuelPrice = lastFuel && <AnimatedNumber value={liters > 0 ? Math.round(lastFuel.amountKopecks * volumeFactor / liters) : lastFuel.amountKopecks}
+    format={value => formatKopecks(value, { currency: lastFuel.ledgerCurrency ?? currency, alwaysShowKopecks: liters > 0 })} />;
 
   function closeRefuel(restoreFocus: boolean) {
     setRefuel(null);
@@ -152,7 +154,7 @@ export default function Home() {
       <div className="m-actions"><MobileAvatar /></div>
       <button className="auto-mileage" type="button" aria-haspopup="dialog" aria-description={canWrite ? t("CarHeroCard.updateMileage") : t("CarHeroCard.mileageHistory")} onClick={() => sheets.handleOpenCarSheet("odometer")}>
         <span>{t("Home.mileage")}</span>
-        <strong data-long={car.odometerKm > 99999 ? "" : undefined}>{hasMileage ? <>{reading.slice(0, unitStart)} <small>{reading.slice(unitStart + 1)}</small></> : !canWrite ? t("Home.noData") : t("Home.setMileage")} <Glyph name="chevron-right" className="sm" /></strong>
+        <strong data-long={car.odometerKm > 99999 ? "" : undefined}>{hasMileage ? <><AnimatedNumber value={car.odometerKm} format={value => formatOdometerKm(value).slice(0, unitStart - reading.length)} /> <small>{reading.slice(unitStart + 1)}</small></> : !canWrite ? t("Home.noData") : t("Home.setMileage")} <Glyph name="chevron-right" className="sm" /></strong>
         {hasMileage && monthKm > 0 && <span>+{formatOdometerKm(monthKm)} {t("Home.thisMonth")}</span>}
         {hasMileage && staleMileage && <span className="home-stale-mileage">{t("Home.mileageIsOutOfDate")}</span>}
       </button>
@@ -178,18 +180,18 @@ export default function Home() {
       {dueTask && <button type="button" className="auto-row home-attention-row" data-tone={taskStatus === "overdue" ? "urgent" : "soon"} onClick={() => forms.openMaintenanceItem(dueTask)}><Glyph name="wrench" /><span><b>{dueTask.title}</b><small>{taskStatus === "overdue" ? t("Home.serviceOverdue") : t("Home.serviceDueSoon")}{taskDeadline && " · " + taskDeadline}</small></span><Glyph name="chevron-right" className="sm" /></button>}
       {noPlan && <button type="button" className="auto-row home-attention-row" onClick={() => mobile.navigate("service")}><Glyph name="wrench" /><span><b>{t("Home.noMaintenancePlan")}</b><small>{t("Home.openService")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
     </section>}
-    {(oilTarget != null || spending !== 0 || lastFuel || emptyMonth || (!isArchived && sample)) && <section className="auto-highlights" aria-label={t("Home.aboutTheCar2")}>
+    {(oilTarget != null || spending !== 0 || lastFuel || emptyMonth || (!isArchived && sample)) && <StaggerList className="auto-highlights" aria-label={t("Home.aboutTheCar2")}>
       {oilTarget != null && <button type="button" onClick={() => mobile.navigate("service")}>
         <span><i className="task-gauge" aria-hidden="true"><Glyph name="wrench" /><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><circle cx="20" cy="20" r="18" pathLength="100" strokeDasharray={oilProgress + " 100"} /></svg></i>{t("Home.oilChange")}</span>
         <strong>{formatOdometerKm(oilTarget)}</strong><small>{t("Home.odometerAtService")}</small></button>}
-      {spending !== 0 && <button type="button" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}><span><Glyph name="chart" /> {t("Home.perDay")}</span><strong>{formatKopecks(Math.round(spending / days), { currency })}</strong><small>{t("Home.thisMonth2")}</small></button>}
+      {spending !== 0 && <button type="button" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}><span><Glyph name="chart" /> {t("Home.perDay")}</span><strong><AnimatedNumber value={Math.round(spending / days)} format={value => formatKopecks(value, { currency })} /></strong><small>{t("Home.thisMonth2")}</small></button>}
       {emptyMonth && <button type="button" className="home-empty-month" onClick={() => mobile.openJournal()}><span><Glyph name="receipt" /> {t("Home.noEntriesThisMonth")}</span><small>{t("Home.operationsJournal")}</small></button>}
       {lastFuel && <button ref={refuelOpener} className="last-refuel" type="button" aria-haspopup="dialog" onClick={() => setRefuel(lastFuel)}>
         <span><Glyph name="fuel" /> {t("Home.lastRefuel")}</span><strong>{lastFuelPrice}{liters > 0 && "/" + volumeUnit()}</strong><small>{[moneyDay(lastFuel.date, today, lastFuel.datePrecision), liters > 0 && formatLiters(liters), lastFuel.comment].filter(Boolean).join(" · ")}</small></button>}
       {!isArchived && sample && <button className="home-telemetry" type="button" aria-haspopup="dialog" onClick={() => setViewer("obd")}>
         <span><Glyph name="gauge" /> {t("Home.latestReading")}</span><HomeTelemetryReadings reading={sample} />
       </button>}
-    </section>}
+    </StaggerList>}
     <Documents records={records.data} policies={passport.data?.insurancePolicies} documents={docItems} passportPending={passport.isPending} passportFailed={passport.isError} request={documentRequest} clearRequest={() => setDocumentRequest(null)} />
     {(["note", "issue"] as const).map(kind => {
       const rows = notes.filter(record => record.kind === kind);

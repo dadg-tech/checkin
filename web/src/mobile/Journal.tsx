@@ -1,3 +1,6 @@
+import { useMotion } from "../lib/motion/MotionProvider.tsx";
+import { StaggerList } from "../lib/motion/StaggerList.tsx";
+import type { ReactElement } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import type { Expense, ExpenseCategory } from "@shared/types";
@@ -75,6 +78,19 @@ function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category
     search: [t("Journal.nothingFound"), t("Journal.changeYourSearchOrResetTheFilters")],
   }[type];
   return <div className="mobile-empty"><strong>{copy[0]}</strong>{(type !== "first" || !readOnly) && <p>{copy[1]}</p>}</div>;
+}
+
+function JournalRows({ children, freshId }: { children: ReactElement[]; freshId?: number | null }) {
+  const m = useMotion();
+  if (!m) return children;
+  return <m.Layer><m.AnimatePresence initial={false} mode="popLayout">
+    {children.map(row => <m.div key={row.key} layout="position" className="journal-item"
+      data-fresh={freshId != null && row.key === String(freshId) || undefined}
+      initial={{ opacity: 0, scaleY: .7 }} animate={{ opacity: 1, scaleY: 1 }}
+      exit={{ opacity: 0, scaleY: 0 }} transition={{ duration: .18 }}>
+      {row}
+    </m.div>)}
+  </m.AnimatePresence></m.Layer>;
 }
 
 export default function Journal() {
@@ -248,17 +264,17 @@ export default function Journal() {
             }}>{t("Journal.retry")}</button>
           </div>}
           {!count && !incomplete && <JournalEmpty type={!hasRecords ? "first" : !hasPeriodOps ? "period" : !hasCategoryOps ? "category" : "search"} readOnly={readOnly} />}
-          {[...days].sort(([left], [right]) => right.localeCompare(left)).map(([day, entries]) => <section className="money-day-group" key={day} aria-labelledby={`money-day-${day}`}>
+          <JournalRows>{[...days].sort(([left], [right]) => right.localeCompare(left)).map(([day, entries]) => <section className="money-day-group" key={day} aria-labelledby={`money-day-${day}`}>
             <h2 className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></h2>
-            <div className="money-day-operations">{entries.sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id).map(entry =>
+            <StaggerList className="money-day-operations"><JournalRows freshId={expenses.freshId}>{entries.sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id).map(entry =>
               <JournalOperation key={entry.id} entry={entry} today={today} currency={currency} work={works.get(entry.id)} onSelect={opener => {
                 if ("queuedStatus" in entry) sheets.handleOpenQueue();
                 else {
                   operationOpener.current = opener;
                   setSelected(entry);
                 }
-              }} />)}</div>
-          </section>)}
+              }} />)}</JournalRows></StaggerList>
+          </section>)}</JournalRows>
         </div>
       </section>
       <button type="button" className="mobile-text-button money-tools" onClick={() => {

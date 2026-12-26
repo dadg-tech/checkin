@@ -1,3 +1,4 @@
+import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { switchThemeAnimated } from "../lib/theme.ts";
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -193,6 +194,15 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
     <div className="mobile-profile-id">
       <div className="avatar" aria-hidden="true"><AvatarImage /></div>
       <div><strong dir="auto">{user.displayName.trim() || t("UserProfile.telegramAccount")}</strong><p>{user.telegramId ? "Telegram ID · " + user.telegramId : t("UserProfile.account")}</p></div>
+    </div>
+    <div className="appearance" role="group" aria-label={t("More.appearance")}>
+      {(["system", "light", "dark"] as const).map(pref => <button key={pref} type="button"
+        aria-pressed={themePref === pref} onClick={event => {
+          if (themePref !== pref) switchThemeAnimated(event.currentTarget, () => onChangeTheme(pref));
+        }}>
+        {themePref === pref && <SelectionPill id="appearance" />}
+        {pref === "system" ? t("More.system") : pref === "light" ? t("App.light") : t("App.dark")}
+      </button>)}
     </div>
     <div className="settings-groups">
       {groups.map(([name, rows]) => <section key={name} className="settings-group">

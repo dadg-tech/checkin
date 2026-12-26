@@ -66,7 +66,6 @@
 [data-platform] .mobile-tools .m-back { cursor: pointer; }
 [data-layout="compact"] .app-canvas:has(.offline-banner,.access-banner) .mobile-scroll { padding-top: 12px; }
 [data-platform] .tabbar:has(.record-scrim) { z-index: var(--layer-toast); }
-[data-platform]:not([data-route="assistant"]):not(:has(.tab-plus)) { --dock-extra: 0px; }
 [data-platform] .record-trigger { display: contents; }
 [data-platform] .record-trigger svg { pointer-events: none; }
 [data-platform] .record-scrim {
@@ -92,10 +91,10 @@
   width: min(17rem, 100% - var(--dock-compose-size) - 10px);
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   box-shadow: var(--glass-shadow);
   background: var(--panel-solid);
-  font-size: 14px;
+  font-size: var(--fs-13);
 }
 [data-platform] .app-canvas:has(.record-scrim) .toast-pill { visibility: hidden; }
 [data-platform] .app-canvas .toast-pill {
@@ -109,12 +108,12 @@
   border: 1px solid var(--money-border);
   box-shadow: var(--elev-2);
   min-height: 0;
-  font-size: 12px;
-  font-weight: 620;
+  font-size: var(--fs-11);
+  font-weight: var(--weight-semibold);
   text-align: center;
   padding: 9px 14px;
 }
-[data-platform] .toast-pill:has(.toast-action-btn) { padding-block: 1px; font-size: 14px; }
+[data-platform] .toast-pill:has(.toast-action-btn) { padding-block: 1px; font-size: var(--fs-13); }
 [data-platform] .toast-pill :is(.toast-action-btn,.toast-dismiss) { color: inherit; }
 [data-platform] .toast-pill .toast-action-btn { text-decoration: underline; text-underline-offset: 3px; }
 [data-platform] .overlay {

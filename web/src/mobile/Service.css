@@ -57,7 +57,7 @@
   min-height: 64px;
   padding: 12px 14px;
   border: 1px solid var(--cell-brd);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   background: var(--cell);
 }
 
@@ -76,7 +76,7 @@
 }
 
 [data-layout="wide"] .view .service-rows .r-title {
-  font-size: 15px;
+  font-size: var(--fs-15);
 }
 
 [data-layout="wide"] .view .service-rows .r-val {
@@ -94,7 +94,7 @@
 [data-layout="wide"] .view #m-svc-diag > :is(.service-obd, .service-remarks) {
   padding: 16px;
   border: 1px solid var(--cell-brd);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   background: var(--cell);
 }
 
@@ -108,7 +108,7 @@
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
 }
 
@@ -164,7 +164,7 @@
 }
 
 [data-layout="wide"] .service-menu button {
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   text-align: start;
 }
 
