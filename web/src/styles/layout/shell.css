@@ -12,7 +12,7 @@
   gap: var(--space-1);
   border-radius: var(--radius-group);
   background: var(--surface-elevated);
-  box-shadow: inset 0 0 0 1px var(--chrome-border), 0 8px 36px #0003;
+  box-shadow: inset 0 0 0 1px var(--chrome-border), 0 8px 36px color-mix(in srgb, var(--n-1000) 20%, transparent);
   color: var(--label);
   font-size: var(--text-meta);
 }
@@ -79,12 +79,6 @@
   transform-origin: center top;
   transition: transform var(--duration-state) var(--ease-drawer);
   overflow: hidden;
-}
-
-:root[data-theme="dark"] .app-canvas {
-  background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(34, 105, 210, 0.16), transparent 52%),
-    radial-gradient(ellipse at 55% 100%, rgba(30, 128, 214, 0.12), transparent 46%);
 }
 
 .app-viewport[data-recess="true"] .app-canvas {
@@ -154,7 +148,7 @@
   background: var(--surface);
   color: var(--label);
   border: 0.5px solid var(--sep);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--n-1000) 12%, transparent);
   font-size: var(--text-meta);
   line-height: 1.35;
 }

@@ -31,7 +31,7 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--control-radius);
-  background: #101722;
+  background: var(--card-dark);
 }
 
 .before-after-photos:focus-within { outline: 2px solid var(--tint); outline-offset: 3px; }
@@ -51,8 +51,8 @@
   left: var(--space-2);
   padding: var(--space-1) var(--space-2);
   border-radius: 999px;
-  background: #101722e6;
-  color: #fff;
+  background: color-mix(in srgb, var(--n-1000) 90%, transparent);
+  color: var(--n-0);
   font-weight: var(--weight-semibold);
   font-size: var(--text-meta);
 }
@@ -66,7 +66,7 @@
   display: grid;
   width: 2px;
   place-content: center;
-  background: #fff;
+  background: var(--n-0);
   pointer-events: none;
 }
 
@@ -75,10 +75,10 @@
   place-content: center;
   width: 2.5rem;
   height: 2.5rem;
-  border: 2px solid #fff;
+  border: 2px solid var(--n-0);
   border-radius: 50%;
-  background: #101722;
-  color: #fff;
+  background: var(--card-dark);
+  color: var(--n-0);
   font-weight: 700;
   white-space: nowrap;
 }

@@ -560,8 +560,8 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px #0003;
+    background: var(--on-accent);
+    box-shadow: 0 1px 3px color-mix(in srgb, var(--n-1000) 20%, transparent);
     transition: transform var(--duration-tab) var(--ease-out);
   }
 
@@ -653,7 +653,7 @@
 }
 
 .date-chip[aria-pressed="true"] {
-  background-color: color-mix(in srgb, var(--seg-active) 83%, white);
+  background-color: color-mix(in srgb, var(--seg-active) 83%, var(--n-0));
   color: var(--label);
   font-weight: var(--weight-bold);
   box-shadow: inset 0 0 0 1px var(--sep);

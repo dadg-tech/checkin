@@ -623,7 +623,6 @@
 }
 
 .maintenance-field :is(input, select, textarea) {
-  color-scheme: light dark;
   border: 0;
   background: var(--fill-2);
   color: var(--label);
@@ -633,14 +632,6 @@
   scroll-margin-block: var(--space-4);
   padding: var(--space-2) var(--space-3);
   border-radius: calc(var(--control-radius) - var(--space-1));
-}
-
-:root[data-theme="light"] .maintenance-field :is(input, select, textarea) {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] .maintenance-field :is(input, select, textarea) {
-  color-scheme: dark;
 }
 
 .maintenance-field input[type="date"] {

@@ -14,7 +14,7 @@
 [data-platform] .home-dashboard .auto-fact { min-height: 18px; overflow: hidden; text-overflow: ellipsis; }
 [data-platform] .home-dashboard .home-access { line-height: 1.35; margin-top: 3px; }
 [data-platform] .auto-photo > .ic { width: 66px; height: 66px; color: var(--ink-2); }
-[data-platform] .auto-mileage > .home-stale-mileage { color: var(--accent-deep); }
+[data-platform] .auto-mileage > .home-stale-mileage { color: var(--warning); }
 [data-platform] .home-start-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
 [data-platform] .home-dashboard .home-setup { padding-inline: 10px; }
 [data-platform] .road-parking .home-parking-cached { font-size: 14px; }
@@ -48,14 +48,6 @@
   color: var(--ink);
 }
 [data-platform] .home-viewer-actions button:is(:hover, :active) { background: var(--cell-brd); }
-[data-platform] .panel-viewer.home-vehicle-viewer {
-  --ink: #fbf9f4;
-  --ink-2: #c7c7ce;
-  --cell: #ffffff12;
-  --cell-brd: #ffffff20;
-  --glass-strong: #292a31;
-  --glass-border: #ffffff20;
-}
 .app-viewport[data-platform] .panel-viewer.home-vehicle-viewer.panel-phone-full {
   position: absolute;
   inset: 0;
@@ -65,12 +57,6 @@
   border-radius: 0;
 }
 [data-platform] .home-vehicle-viewer.panel-phone-full .panel-grab { display: none; }
-[data-platform] .home-vehicle-viewer .viewer-stage {
-  background: radial-gradient(60% 80% at 50% 38%, #ffffff14, transparent 70%), linear-gradient(145deg, #26272f, #17181e 55%, #1c2430);
-}
-[data-platform] .home-vehicle-viewer .stage-map {
-  background: radial-gradient(65% 90% at 50% 45%, #ffffff12, transparent 72%), linear-gradient(145deg, #23252d, #17181d);
-}
 [data-platform] .home-vehicle-viewer .viewer-car { max-height: 94%; object-fit: contain; }
 [data-platform] .home-vehicle-viewer.panel-phone-full .panel-head { padding-top: max(16px, var(--safe-top)); }
 
@@ -120,7 +106,7 @@
 [data-layout="wide"] .panel-viewer.home-vehicle-viewer {
   width: min(810px, calc(100% - 32px));
   max-height: min(820px, calc(100dvh - 32px));
-  background: radial-gradient(80% 60% at 50% 34%, #60626c57, transparent 68%), linear-gradient(170deg, #15161b, #07080b 74%);
+  background: var(--bg);
   color: var(--ink);
 }
 [data-layout="wide"] .home-vehicle-viewer .panel-body { display: grid; gap: 12px; }

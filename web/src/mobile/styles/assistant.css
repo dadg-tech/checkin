@@ -17,12 +17,12 @@
 [data-platform] .ask-conversation .bubble.bot { max-width: 100%; padding: 2px 3px; border: none; background: none; }
 [data-platform] .ask-conversation .who { display: none; }
 [data-platform] .ask-conversation .bubble-chip { font-size: 14px; height: auto; padding: 8px 12px; white-space: normal; }
-[data-platform] .ask-ideas { flex: none; display: flex; gap: 8px; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 16px; mask-image: linear-gradient(to right, black 95%, transparent); }
+[data-platform] .ask-ideas { flex: none; display: flex; gap: 8px; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: 16px; mask-image: linear-gradient(to right, var(--n-1000) 95%, transparent); }
 [data-platform] .ask-ideas button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 16px; border-radius: 21px; background: color-mix(in srgb, var(--ink) 6%, transparent); font-weight: 560; font-size: 15px; letter-spacing: -.01em; scroll-snap-align: start; }
 [data-platform] .ask-ideas .ic { width: 23px; height: 23px; color: var(--ink-2); }
 [data-platform] .ask-form { display: flex; flex: none; gap: 8px; align-items: center; height: 50px; margin-bottom: 3px; }
 [data-platform] .ask-form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { height: 100%; border: 1px solid var(--line-strong); border-radius: 99px; box-shadow: 0 2px 6px #00000004; }
+[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { height: 100%; border: 1px solid var(--line-strong); border-radius: 99px; box-shadow: 0 2px 6px color-mix(in srgb, var(--n-1000) 2%, transparent); }
 [data-platform] .ask-form [data-chat-add] { width: 50px; }
 [data-platform] .ask-form [data-chat-add] .ic { width: 29px; height: 29px; }
 [data-platform] .ask-field { flex: 1; display: flex; min-width: 0; align-items: center; padding: 0 3px 0 17px; }

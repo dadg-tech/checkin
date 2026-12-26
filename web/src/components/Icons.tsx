@@ -285,9 +285,9 @@ export function BrandMark() {
     <svg width="40" height="40" viewBox="0 0 512 512" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <image href="/icons/icon-192.png" width="512" height="512" />
       {/* Reinforce the thin roofline and check at toolbar sizes. */}
-      <path d="m69 246 44-5c45-19 60-31 114-31 55 0 68 17 106 37 53 2 94 11 112 26" stroke="#e2f2ff" strokeWidth="13" />
-      <path d="M155 245c-9-5-7-10 0-13 30-17 84-23 120-10l48 28-168-5Z" stroke="#bcd5eb" strokeWidth="7" />
-      <path d="m230 314 18 18 36-36" stroke="#9cd8ff" strokeWidth="18" />
+      <path d="m69 246 44-5c45-19 60-31 114-31 55 0 68 17 106 37 53 2 94 11 112 26" stroke="var(--n-50)" strokeWidth="13" />
+      <path d="M155 245c-9-5-7-10 0-13 30-17 84-23 120-10l48 28-168-5Z" stroke="var(--n-300)" strokeWidth="7" />
+      <path d="m230 314 18 18 36-36" stroke="var(--brand)" strokeWidth="18" />
     </svg>
   );
 }

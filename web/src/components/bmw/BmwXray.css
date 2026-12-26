@@ -11,12 +11,7 @@
   isolation: isolate;
   overflow: clip;
   border-radius: var(--radius-group);
-  background: radial-gradient(ellipse at 50% 62%, #bccde377 0%, transparent 72%);
-}
-
-:root[data-theme="dark"] .bmw-xray-view {
-  background: radial-gradient(ellipse at 51% 58%, #1a4563, #101d2e 54%, #0b111c);
-  box-shadow: inset 0 0 0 1px #38bdf830;
+  background: var(--studio-floor);
 }
 
 .bmw-xray-canvas-host {
@@ -101,7 +96,7 @@
   scrollbar-width: none;
   scroll-snap-type: x proximity;
   padding-inline-end: 14px;
-  mask-image: linear-gradient(to left, transparent, black 14px);
+  mask-image: linear-gradient(to left, transparent, var(--n-1000) 14px);
 }
 
 .bmw-xray-zones button,
@@ -128,8 +123,8 @@
 
 .bmw-xray-zones button[aria-pressed="true"] {
   color: var(--label);
-  background: linear-gradient(155deg, #38bdf84d, #38bdf81a), var(--glass-bg);
-  border-color: #38bdf88c;
+  background: linear-gradient(155deg, var(--accent-glow), var(--accent-glow)), var(--glass-bg);
+  border-color: var(--ink-3);
 }
 
 .bmw-xray-zones button:not([data-status="none"])::after {
@@ -139,7 +134,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #f59e0b;
+  background: var(--warning);
   box-shadow: 0 0 0 1px var(--bg);
 }
 
@@ -158,7 +153,7 @@
     inset: 8px 0;
     z-index: 1;
     pointer-events: none;
-    background: linear-gradient(90deg, transparent 39%, #38bdf861 49%, #dff7ff 50%, #38bdf826 51%, transparent 52%);
+    background: linear-gradient(90deg, transparent 39%, var(--ink-3) 49%, var(--ink-1) 50%, var(--line-strong) 51%, transparent 52%);
     animation: bmw-xray-scan 780ms var(--ease-out) both;
   }
   .bmw-xray button { transition: transform 160ms var(--ease-out); }

@@ -32,8 +32,7 @@
   text-align: end;
   white-space: normal;
 }
-[data-platform] .mobile-doc-status.expired { color: #a3342b; }
-[data-theme="dark"] [data-platform] .mobile-doc-status.expired { color: var(--red); }
+[data-platform] .mobile-doc-status.expired { color: var(--danger); }
 [data-platform] .mobile-doc-status + .mobile-doc-arrow { margin-inline-start: 0; }
 
 .app-viewport[data-platform] .mobile-documents-sheet { max-height: calc(var(--app-height, 100dvh) - 40px); }
@@ -51,5 +50,4 @@
 [data-platform] .mobile-document-date { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 [data-platform] .mobile-document-date :is(label, p) { color: var(--ink-2); font-size: 13px; line-height: 1.4; }
 [data-platform] .mobile-document-date label { font-weight: 620; }
-[data-platform] .mobile-document-date .input { display: block; min-width: 0; min-height: 46px; font-size: 16px; color-scheme: light; }
-[data-theme="dark"] [data-platform] .mobile-document-date .input { color-scheme: dark; }
+[data-platform] .mobile-document-date .input { display: block; min-width: 0; min-height: 46px; font-size: 16px; }

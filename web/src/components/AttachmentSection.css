@@ -121,7 +121,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--layer-preview);
-  background: rgba(0, 0, 0, 0.9);
+  background: color-mix(in srgb, var(--n-1000) 90%, transparent);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -137,7 +137,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  color: #ffffff;
+  color: var(--n-0);
 }
 
 .att-lightbox-title {
@@ -154,8 +154,8 @@
   min-height: var(--tap-size);
   appearance: none;
   border: none;
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: color-mix(in srgb, var(--n-0) 16%, transparent);
+  color: var(--n-0);
   font: inherit;
   font-size: var(--text-label);
   font-weight: 600;
@@ -168,7 +168,7 @@
 }
 
 .att-lightbox-status {
-  color: #ffffff;
+  color: var(--n-0);
 }
 
 .att-lightbox-img {

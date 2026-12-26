@@ -94,7 +94,6 @@ body:has(.service-book-page) {
   justify-self: start;
 }
 
-
 .sto-link-section {
   display: grid;
   gap: var(--space-2);
@@ -265,9 +264,9 @@ body:has(.service-book-page) {
 }
 
 .service-book-btn.primary {
-  background: linear-gradient(160deg, #0058c4 0%, #00449e 100%);
+  background: var(--accent);
   box-shadow: var(--glass-tint-specular, var(--card-specular));
-  color: #fff;
+  color: var(--on-accent);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -630,7 +629,7 @@ body:has(.service-book-page) {
   }
 
   .service-book-hero .car-hero-img {
-    mask-image: linear-gradient(to right, transparent, #000 18%);
+    mask-image: linear-gradient(to right, transparent, var(--n-1000) 18%);
   }
 
   .service-book-hero-copy {
@@ -1020,8 +1019,8 @@ body:has(.service-book-page) {
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
-    background: #ffffff !important;
-    color: #000000 !important;
+    background: var(--n-0) !important;
+    color: var(--n-1000) !important;
   }
 
   .service-book-toolbar,
@@ -1035,11 +1034,11 @@ body:has(.service-book-page) {
   .service-book-readiness,
   .service-book-privacy {
     background: transparent;
-    border-color: #999999;
+    border-color: var(--print-rule);
   }
 
   .service-book-readiness-list li {
-    border-color: #c8c8cc;
+    border-color: var(--print-divider);
     background: transparent;
   }
 
@@ -1053,7 +1052,7 @@ body:has(.service-book-page) {
   .service-book-privacy-title,
   .service-book-privacy-list strong,
   .service-book-privacy-vin .tnum {
-    color: #000000;
+    color: var(--n-1000);
   }
 
   .service-book-readiness-eyebrow,
@@ -1062,7 +1061,7 @@ body:has(.service-book-page) {
   .service-book-privacy-list li,
   .service-book-privacy-vin,
   .service-book-privacy-tag {
-    color: #3f3f46;
+    color: var(--print-muted);
   }
 
   .service-book-page {
@@ -1070,8 +1069,8 @@ body:has(.service-book-page) {
     min-height: 0;
     padding: 0;
     margin: 0;
-    background: #ffffff;
-    color: #000000;
+    background: var(--n-0);
+    color: var(--n-1000);
   }
 
   .service-book-sheet {
@@ -1082,13 +1081,13 @@ body:has(.service-book-page) {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    background: #ffffff;
-    color: #000000;
+    background: var(--n-0);
+    color: var(--n-1000);
   }
 
   .service-book-hero,
   .service-book-meta-item {
-    color: #000;
+    color: var(--n-1000);
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -1106,11 +1105,11 @@ body:has(.service-book-page) {
 
   .service-book-hero-meta,
   .service-book-meta-item .service-book-reading-date {
-    color: #3f3f46;
+    color: var(--print-muted);
   }
 
   .service-book-masthead {
-    border-bottom-color: #222222;
+    border-bottom-color: var(--print-heading);
   }
 
   .service-book-title,
@@ -1121,7 +1120,7 @@ body:has(.service-book-page) {
   .service-book-work-title,
   .service-book-parts,
   .service-book-readings-table td {
-    color: #000000;
+    color: var(--n-1000);
   }
 
   .service-book-meta-item dt,
@@ -1133,17 +1132,17 @@ body:has(.service-book-page) {
   .service-book-proof [data-evidence],
   .service-book-archive,
   .service-book-readings-table th {
-    color: #3f3f46;
+    color: var(--print-muted);
   }
 
   .service-book-section,
   .service-book-readings-table th {
-    border-color: #999999;
+    border-color: var(--print-rule);
   }
 
   .service-book-work-item,
   .service-book-readings-table td {
-    border-color: #c8c8cc;
+    border-color: var(--print-divider);
   }
 
   .service-book-title,

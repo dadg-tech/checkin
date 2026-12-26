@@ -105,6 +105,13 @@
   --n-900: #141414;
   --n-950: #0a0a0a;
   --n-1000: #000000;
+  --print-rule: #999999;
+  --print-divider: #c8c8cc;
+  --print-muted: #3f3f46;
+  --print-heading: #222222;
+  --studio-floor: radial-gradient(ellipse at 50% 60%, var(--surface-2), var(--bg) 80%);
+  --stage-shadow: rgba(0, 0, 0, .65);
+  --stage-shadow-mid: rgba(0, 0, 0, .44);
   --bg: var(--n-0);
   --surface-1: var(--n-0);
   --surface-2: var(--n-100);
@@ -125,6 +132,7 @@
   --success: #14783a;
   --success-soft: #e7f6ec;
   --warning: #a35200;
+  --warning-on-dark: #fbbf24;
   --warning-soft: #fff3e0;
   --glass-fill: rgb(255 255 255 / .72);
   --glass-blur: blur(24px) saturate(180%);
@@ -142,9 +150,9 @@
   --action-hover: var(--n-800);
   --money-ink-2: var(--n-300);
   --money-ink-3: var(--n-400);
-  --cat-insurance: var(--n-700);
-  --cat-wash: var(--n-400);
-  --cat-parking: var(--n-300);
+  --cat-insurance: var(--n-800);
+  --cat-wash: var(--n-700);
+  --cat-parking: #606060;
 
   --glass-bg: linear-gradient(var(--glass-fill), var(--glass-fill));
   --glass-ring: 0 0 0 1px var(--line);
@@ -250,7 +258,7 @@
   --accent-soft: var(--n-850);
   --danger: #ff6b63;
   --success: #4ade80;
-  --warning: #fbbf24;
+  --warning: var(--warning-on-dark);
   --glass-fill: rgb(20 20 20 / .72);
   --glass-border: rgb(255 255 255 / .08);
   --glass-specular: inset 0 1px 0 rgb(255 255 255 / .06);
@@ -262,14 +270,15 @@
   --warning-soft: #35260d;
   --backdrop: rgb(0 0 0 / .6);
   --glass-hi: rgb(255 255 255 / .12);
-  --bar: var(--n-700);
+  --bar: var(--ink-3);
+  --chart-grid: var(--line-strong);
   --bar-hi: var(--n-600);
   --action-hover: var(--n-200);
   --money-ink-2: var(--n-600);
   --money-ink-3: var(--n-500);
-  --cat-insurance: var(--n-300);
-  --cat-wash: var(--n-500);
-  --cat-parking: var(--n-700);
+  --cat-insurance: var(--n-200);
+  --cat-wash: var(--n-300);
+  --cat-parking: #969696;
 }
 
 :root[data-keyboard-open="true"] {

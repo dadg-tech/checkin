@@ -198,8 +198,8 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: white;
-  box-shadow: 0 1px 4px #0003;
+  background: var(--on-accent);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--n-1000) 20%, transparent);
 }
 
 .profile-switch[aria-checked="true"] > span {

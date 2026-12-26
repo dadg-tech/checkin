@@ -54,7 +54,7 @@
   width: 29%;
   transform-origin: left center;
   border-radius: inherit;
-  box-shadow: 0 2px 6px #0000000e;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--n-1000) 5%, transparent);
   background: var(--seg-active);
 }
 

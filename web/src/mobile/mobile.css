@@ -74,7 +74,7 @@
   inset: 0;
   z-index: 1;
   touch-action: none;
-  background: rgb(0 0 0 / .19);
+  background: color-mix(in srgb, var(--n-1000) 19%, transparent);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }

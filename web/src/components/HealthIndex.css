@@ -9,12 +9,7 @@
 .garage-health-card[data-tone="warn"] {
   --health-accent: var(--orange);
   --health-soft: color-mix(in srgb, var(--orange) 15%, transparent);
-  --health-text: #8c4800;
-}
-
-:root[data-theme="dark"] .health-index[data-tone="warn"],
-:root[data-theme="dark"] .garage-health-card[data-tone="warn"] {
-  --health-text: #ffbf5e;
+  --health-text: var(--warning);
 }
 
 .health-index[data-tone="bad"],
@@ -153,10 +148,6 @@
 .health-gauge-arc {
   stroke: var(--health-accent);
   stroke-linecap: round;
-}
-
-:root[data-theme="dark"] .health-gauge-arc {
-  filter: drop-shadow(0 0 2.5px var(--health-accent));
 }
 
 .health-index .health-index-hero {

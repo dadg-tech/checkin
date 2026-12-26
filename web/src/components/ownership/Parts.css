@@ -10,8 +10,8 @@
   gap: var(--space-1);
   --part-wear-color: var(--tint);
 }
-.part-wear[data-status="approaching"] { --part-wear-color: #a96c16; }
-.part-wear[data-status="overdue"] { --part-wear-color: #be4b44; }
+.part-wear[data-status="approaching"] { --part-wear-color: var(--warning); }
+.part-wear[data-status="overdue"] { --part-wear-color: var(--danger); }
 .part-wear-status {
   justify-self: start;
   padding: var(--space-1) var(--space-2);

@@ -31,7 +31,7 @@ const cutaways = {
 function Highlight({ zone }: { zone: ServiceZone }) {
   if (zone === "body") {
     return (
-      <path stroke="#b5eaff" strokeWidth="1.8" fill="#1683ff" fillOpacity=".1"
+      <path stroke="var(--ink-1)" strokeWidth="1.8" fill="var(--ink-1)" fillOpacity=".1"
         d="M180 20Q153 20 135 35Q117 46 119 82L120 178L118 261Q118 298 128 326Q133 341 180 341Q227 341 232 326Q242 298 242 261L240 178L241 82Q243 46 225 35Q207 20 180 20Z" />
     );
   }
@@ -57,7 +57,7 @@ export function BmwDiagram({ selected, onSelect, stats }: ZoneViewProps) {
                   <Highlight zone={zone} />
                   <path d={line} className="bmw-leader" />
                   <circle cx={x} cy={y} r="11" fill="currentColor" opacity=".24" />
-                  <circle cx={x} cy={y} r="5" fill="currentColor" stroke="white" strokeWidth="2.2" />
+                  <circle cx={x} cy={y} r="5" fill="currentColor" stroke="var(--on-accent)" strokeWidth="2.2" />
                 </g>
               )}
               <path d={hit} fill="transparent" />
@@ -84,7 +84,7 @@ export function BmwDiagram({ selected, onSelect, stats }: ZoneViewProps) {
                   <svg viewBox="0 0 16 16" width="16" height="16" data-status={status} aria-hidden="true">
                     <circle cx="8" cy="8" r="8" fill="currentColor" />
                     <path d={status === "urgent" ? "M8 4.4V8.6M8 11.4V11.5" : "M8 4V8L11 10"}
-                      stroke="white" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+                      stroke="var(--on-accent)" strokeWidth="1.8" strokeLinecap="round" fill="none" />
                   </svg>
                 )}
               </span>

@@ -128,7 +128,7 @@
 }
 
 .date-picker::backdrop {
-  background: rgb(0 0 0 / 38%);
+  background: color-mix(in srgb, var(--n-1000) 38%, transparent);
 }
 
 .date-picker-body {

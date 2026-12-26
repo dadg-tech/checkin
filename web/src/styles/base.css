@@ -152,9 +152,8 @@ textarea:focus-visible {
 }
 
 @media (prefers-contrast: more) {
-  :root,
-  :root[data-theme="dark"] {
-    --sep: light-dark(#969da8, #858994);
+  :root {
+    --sep: var(--ink-3);
     --label-2: var(--label);
     --label-3: var(--label);
     --card-border: var(--sep);

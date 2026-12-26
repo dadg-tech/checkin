@@ -189,10 +189,6 @@
   letter-spacing: normal;
 }
 
-:root[data-theme="dark"] .expenses-summary-hero .expenses-category-ring circle {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--cat-color) 75%, transparent));
-}
-
 .expenses-month-delta {
   --delta-ink: var(--ink-secondary);
   width: fit-content;
@@ -365,10 +361,6 @@
 .expenses-category-ring {
   width: 100%;
   min-width: 0;
-}
-
-:root[data-theme="dark"] .expenses-category-ring circle {
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--cat-color) 44%, transparent));
 }
 
 .expenses-donut-key {

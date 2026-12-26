@@ -1,6 +1,6 @@
 [data-platform] .service-tabs { display: flex; background: var(--track); border-radius: 13px; padding: 3px; margin-bottom: 10px; }
 [data-platform] .service-tabs button { flex: 1 0 auto; min-height: 38px; padding: 0 5px; text-align: center; font-size: 14px; font-weight: 580; letter-spacing: -.02em; color: var(--ink-2); border-radius: 10px; }
-[data-platform] .service-tabs [aria-selected="true"] { color: var(--ink); background: var(--panel-bg); box-shadow: 0 1px 4px #0002; }
+[data-platform] .service-tabs [aria-selected="true"] { color: var(--ink); background: var(--panel-bg); box-shadow: 0 1px 4px color-mix(in srgb, var(--n-1000) 13%, transparent); }
 [data-platform] .service-tabs button:active { opacity: .65; }
 [data-platform] .service-panel > .auto-section:first-child { border: none; padding-top: 0; }
 [data-platform] .service-panel .r-row { min-height: 44px; }

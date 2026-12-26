@@ -29,7 +29,7 @@
 @media (min-width: 768px) and (pointer: fine) {
   .sheet-scrim {
     position: fixed;
-    background: rgba(0, 0, 0, 0.44);
+    background: color-mix(in srgb, var(--n-1000) 44%, transparent);
   }
 
   .sheet-layer {

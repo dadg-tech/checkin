@@ -371,7 +371,7 @@ export function initTelegramWebApp(onSdkReady?: () => void): () => void {
   });
 }
 
-export function syncTelegramChromeColors(isDark: boolean, color = isDark ? "#000000" : "#FFFFFF"): void {
+export function syncTelegramChromeColors(color: string): void {
   if (!isTelegramMiniApp()) {
     return;
   }

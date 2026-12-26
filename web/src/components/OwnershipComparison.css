@@ -50,7 +50,7 @@
 }
 
 .ownership-fields input[aria-invalid="true"] {
-  border-color: var(--red, #cc3333);
+  border-color: var(--red, var(--danger));
 }
 
 .ownership-fields .ownership-loan {

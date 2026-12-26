@@ -1,17 +1,11 @@
 .service-map {
   --map-ice: var(--tint);
   --map-emerald: var(--green);
-  --map-amber: var(--cat-service);
+  --map-amber: var(--warning);
   font-family: inherit;
   font-optical-sizing: auto;
   container-type: inline-size;
   min-width: 0;
-}
-
-:root[data-theme="dark"] .service-map {
-  --map-ice: #38bdf8;
-  --map-emerald: #34d399;
-  --map-amber: #f59e0b;
 }
 
 .map-layout,
@@ -451,7 +445,7 @@
     linear-gradient(90deg, var(--sep) 1px, transparent 1px);
   background-size: 24px 24px;
   background-position: center;
-  mask-image: radial-gradient(ellipse closest-side, black 50%, transparent);
+  mask-image: radial-gradient(ellipse closest-side, var(--n-1000) 50%, transparent);
 }
 
 [data-garage-view] .map-viewer :is(.bmw-xray, .map-list, .map-loading) {

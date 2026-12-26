@@ -508,18 +508,18 @@
 }
 
 .filter-pills[data-more-left] {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px);
-  mask-image: linear-gradient(to right, transparent 0, #000 24px);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, var(--n-1000) 24px);
+  mask-image: linear-gradient(to right, transparent 0, var(--n-1000) 24px);
 }
 
 .filter-pills[data-more-right] {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, var(--n-1000) calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, var(--n-1000) calc(100% - 24px), transparent 100%);
 }
 
 .filter-pills[data-more-left][data-more-right] {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, var(--n-1000) 24px, var(--n-1000) calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, var(--n-1000) 24px, var(--n-1000) calc(100% - 24px), transparent 100%);
 }
 
 .filter-pill {

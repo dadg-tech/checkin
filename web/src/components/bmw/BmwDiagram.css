@@ -1,19 +1,11 @@
 .bmw-diagram {
-  --bmw-blue: #087aff;
+  --bmw-highlight: var(--ink-1);
   --bmw-selected: var(--tint-soft);
-  --bmw-symbol: #29323e;
+  --bmw-symbol: var(--ink-2);
   --bmw-backdrop: var(--card-bg);
-  --bmw-core: #e9edf4;
+  --bmw-core: var(--surface-2);
   container-type: inline-size;
   background: radial-gradient(ellipse closest-side, var(--bmw-core) 20%, transparent), var(--bmw-backdrop);
-}
-
-:root[data-theme="dark"] .bmw-diagram {
-  --bmw-blue: #38bdf8;
-  --bmw-selected: #123049;
-  --bmw-symbol: #d9dce2;
-  --bmw-core: #273e54;
-  --bmw-backdrop: #0d1522;
 }
 
 .bmw-diagram-stage {
@@ -41,14 +33,14 @@
 .bmw-car {
   width: calc(var(--size) * .425);
   height: calc(var(--size) * .9);
-  filter: drop-shadow(0 8px 9px #121c3040) drop-shadow(0 2px 2px #0a142435);
+  filter: drop-shadow(0 8px 9px color-mix(in srgb, var(--n-1000) 25%, transparent)) drop-shadow(0 2px 2px color-mix(in srgb, var(--n-1000) 21%, transparent));
 }
 
 .bmw-overhead {
   width: var(--size);
   height: var(--size);
-  color: var(--bmw-blue);
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--bmw-blue) 68%, transparent));
+  color: var(--bmw-highlight);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--bmw-highlight) 68%, transparent));
 }
 
 .bmw-target > path {
@@ -61,7 +53,7 @@
   stroke-width: 1.75;
 }
 
-.bmw-active > circle:last-child { stroke: #dff7ff; }
+.bmw-active > circle:last-child { stroke: var(--on-accent); }
 
 .bmw-callout {
   position: relative;
@@ -106,13 +98,12 @@
   position: absolute;
   top: 0;
   right: -14px;
-  color: #d57300;
+  color: var(--warning);
   border-radius: 50%;
   box-shadow: 0 0 0 1.5px var(--bmw-backdrop);
 }
 
-.bmw-symbol [data-status="urgent"] { color: #f33e37; }
-:root[data-theme="dark"] .bmw-symbol [data-status="soon"] { color: #f59e0b; }
+.bmw-symbol [data-status="urgent"] { color: var(--danger); }
 
 .bmw-count {
   font-size: clamp(.75rem, 3.4cqi, .8125rem);
@@ -125,12 +116,7 @@
 .bmw-callout[aria-pressed="true"] {
   background: var(--bmw-selected);
   color: var(--tint);
-  border-color: color-mix(in srgb, var(--bmw-blue) 50%, var(--glass-border));
-}
-
-:root[data-theme="dark"] .bmw-callout[aria-pressed="true"] {
-  color: #b9edff;
-  background: linear-gradient(160deg, var(--bmw-selected), #10284488), var(--glass-bg);
+  border-color: color-mix(in srgb, var(--bmw-highlight) 50%, var(--glass-border));
 }
 
 .bmw-callout[aria-pressed="true"] :is(.bmw-symbol, .bmw-count) { color: inherit; }

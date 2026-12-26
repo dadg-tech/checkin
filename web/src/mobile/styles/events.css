@@ -15,7 +15,7 @@
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: radial-gradient(ellipse at 50% 0%, var(--glass-hi), transparent 72%), var(--glass-strong);
-  box-shadow: 0 8px 18px -11px #0007, 0 1px 4px -2px #0004, inset 0 1px 0 var(--glass-hi);
+  box-shadow: 0 8px 18px -11px color-mix(in srgb, var(--n-1000) 47%, transparent), 0 1px 4px -2px color-mix(in srgb, var(--n-1000) 27%, transparent), inset 0 1px 0 var(--glass-hi);
   -webkit-backdrop-filter: blur(20px) saturate(150%);
   backdrop-filter: blur(20px) saturate(150%);
   color: var(--ink);

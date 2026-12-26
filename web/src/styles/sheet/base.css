@@ -2,7 +2,7 @@
 .sheet-scrim {
   position: absolute;
   inset: 0;
-  background: rgba(8, 12, 22, 0.36);
+  background: var(--backdrop);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
   opacity: 0;
@@ -186,7 +186,7 @@
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 12px -4px rgba(10, 22, 48, 0.14);
+  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 12px -4px color-mix(in srgb, var(--n-1000) 14%, transparent);
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
 }
@@ -205,13 +205,13 @@
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   color: var(--label);
-  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 14px -4px rgba(10, 22, 48, 0.16);
+  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 14px -4px color-mix(in srgb, var(--n-1000) 16%, transparent);
 }
 
 .sheet-nav .sheet-glass-btn.sheet-glass-primary {
   background: var(--glass-tint-bg);
   color: var(--on-accent);
-  border: 0.75px solid rgba(255, 255, 255, 0.3);
+  border: 0.75px solid color-mix(in srgb, var(--n-0) 30%, transparent);
   box-shadow: var(--glass-tint-specular), var(--glass-tint-shadow);
 }
 

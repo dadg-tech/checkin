@@ -17,8 +17,8 @@
   overflow: hidden;
   position: relative;
   container-type: inline-size;
-  background: #060a13;
-  color: white;
+  background: var(--card-dark);
+  color: var(--n-0);
 }
 
 .wrapped-poster canvas {

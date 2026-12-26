@@ -51,14 +51,22 @@ function resolveDarkTheme(pref: ThemePreference): boolean {
   );
 }
 
+export function chromeColors() {
+  const style = getComputedStyle(document.documentElement);
+  function hex(token: string) {
+    const value = style.getPropertyValue(token).trim().toUpperCase();
+    return value.length === 4 ? value.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3") : value;
+  }
+  return { light: hex("--n-0"), dark: hex("--n-1000") };
+}
+
 export function applyThemePreference(pref: ThemePreference): void {
   const root = document.documentElement;
   const tgScheme = isTelegramMiniApp() ? getTelegramWebApp()?.colorScheme : undefined;
 
   const isDark = resolveDarkTheme(pref);
   root.setAttribute("data-theme", isDark ? "dark" : "light");
-  const light = "#FFFFFF";
-  const dark = "#000000";
+  const { light, dark } = chromeColors();
   const color = isDark ? dark : light;
   const metas = document.querySelectorAll('meta[name="theme-color"]');
 
@@ -74,5 +82,5 @@ export function applyThemePreference(pref: ThemePreference): void {
     });
   }
 
-  syncTelegramChromeColors(isDark, color);
+  syncTelegramChromeColors(color);
 }

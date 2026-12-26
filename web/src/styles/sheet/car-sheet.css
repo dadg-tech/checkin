@@ -165,7 +165,7 @@
 .car-photo-preview {
   position: relative;
   height: 150px;
-  background: #1C1C1E;
+  background: var(--card-dark);
   overflow: hidden;
 }
 
@@ -285,7 +285,7 @@
   background: var(--seg-active);
   color: var(--label);
   font-weight: var(--weight-semibold);
-  box-shadow: var(--card-specular), 0 1px 4px rgba(10, 20, 42, 0.12);
+  box-shadow: var(--card-specular), 0 1px 4px color-mix(in srgb, var(--n-1000) 12%, transparent);
 }
 
 .odo-inline-row {

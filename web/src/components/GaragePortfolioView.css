@@ -222,13 +222,13 @@
 
 .gp-pill-warn,
 .gp-badge-warn {
-  background: rgba(217, 119, 6, 0.14);
-  color: #b45309;
-  border-color: rgba(217, 119, 6, 0.28);
+  background: var(--warning-soft);
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 28%, transparent);
 }
 
 .gp-warn-text {
-  color: #b45309;
+  color: var(--warning);
   font-weight: var(--weight-medium);
 }
 
@@ -309,8 +309,8 @@
 }
 
 .gp-cal-row[data-trigger="overdue"] {
-  border-color: rgba(220, 38, 38, 0.35);
-  background: rgba(220, 38, 38, 0.05);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  background: var(--danger-soft);
 }
 
 .gp-cal-main {
@@ -352,17 +352,17 @@
 }
 
 .gp-badge[data-trigger="overdue"] {
-  background: rgba(220, 38, 38, 0.14);
-  color: #b91c1c;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .gp-badge[data-trigger="mileage"] {
-  background: rgba(0, 98, 214, 0.12);
+  background: var(--accent-soft);
   color: var(--tint);
 }
 
 .gp-badge-censored {
-  background: rgba(0, 98, 214, 0.12);
+  background: var(--accent-soft);
   color: var(--tint);
 }
 
@@ -411,15 +411,15 @@
   margin-top: var(--space-4);
   padding: var(--space-4);
   border-radius: var(--control-radius);
-  border: 1px dashed rgba(217, 119, 6, 0.45);
-  background: rgba(217, 119, 6, 0.05);
+  border: 1px dashed color-mix(in srgb, var(--warning) 45%, transparent);
+  background: var(--warning-soft);
 }
 
 .gp-incomplete-title {
   margin: 0 0 var(--space-3);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
-  color: #b45309;
+  color: var(--warning);
 }
 
 .gp-incomplete-row {
@@ -476,8 +476,8 @@
   margin-bottom: var(--space-3);
   padding: 10px 14px;
   border-radius: var(--radius-small);
-  background: rgba(217, 119, 6, 0.08);
-  border: 1px solid rgba(217, 119, 6, 0.25);
+  background: var(--warning-soft);
+  border: 1px solid color-mix(in srgb, var(--warning) 25%, transparent);
   font-size: var(--text-caption);
   color: var(--label);
   line-height: 1.45;

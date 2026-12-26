@@ -20,6 +20,7 @@ import { zoneIds } from "../../lib/service-map.ts";
 import {
   AUTODOC_VIN_CATALOG_URL, buildAutodocPartUrl, buildKolesaDaromServiceUrl, parsePartsStartParam, type PartsTab,
 } from "../../lib/shop-links.ts";
+import { chromeColors } from "../../lib/theme.ts";
 import {
   getMiniAppInitData, getMiniAppStartParam, initTelegramWebApp, isTelegramMiniApp, syncTelegramChromeColors,
 } from "../../lib/telegram.ts";
@@ -52,7 +53,7 @@ export function PartsApp() {
   const verified = Boolean(launchData && login.variables === launchData && loginUserId === user?.id && loginUserId !== undefined);
 
   useEffect(() => initTelegramWebApp(() => {
-    syncTelegramChromeColors(true);
+    syncTelegramChromeColors(chromeColors().dark);
     setSdkReady(tick => tick + 1);
     setSelection(readSelection());
   }), []);

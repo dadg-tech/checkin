@@ -91,11 +91,11 @@
   place-items: center;
   min-width: 26px;
   min-height: 23px;
-  border: 1px solid #70d7ff80;
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   color: var(--label);
-  background: linear-gradient(145deg, #bdefff66, #0ea5e926 58%, #10b9812e);
-  box-shadow: inset 0 1px 0 #ffffff66, 0 2px 8px #38bdf82b;
+  background: var(--surface-2);
+  box-shadow: var(--elev-1);
   font-size: var(--text-label);
   font-weight: var(--weight-bold);
   font-style: italic;
@@ -103,9 +103,8 @@
 }
 
 .hero-readiness-grade[data-grade="S"] {
-  border-color: #39dbb090;
-  background: linear-gradient(145deg, #9be9ff80, #34d39955 62%, #10b98124);
-  box-shadow: inset 0 1px 0 #ffffff80, 0 2px 10px #34d3993b;
+  color: var(--success);
+  background: var(--success-soft);
 }
 
 .hero-health-score span {

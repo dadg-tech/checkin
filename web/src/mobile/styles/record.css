@@ -236,7 +236,6 @@
 }
 [data-platform] .mobile-record-sheet .record-template-link:active { background: var(--accent-soft); }
 [data-platform] .mobile-record-sheet .record-template-link[data-template-delete] { color: var(--red); }
-[data-theme="light"] [data-platform] .mobile-record-sheet .record-template-link[data-template-delete] { color: #b42a22; }
 [data-platform] .mobile-record-sheet .record-receipt-actions button {
   min-height: 44px;
   padding: 6px 8px;
@@ -282,7 +281,7 @@
   background: var(--panel-bg);
   text-align: center;
 }
-[data-platform] .record-discard::backdrop { background: rgb(0 0 0 / .38); }
+[data-platform] .record-discard::backdrop { background: color-mix(in srgb, var(--n-1000) 38%, transparent); }
 [data-platform] .record-discard h2 { font-size: 17px; padding: 22px 14px; }
 [data-platform] .record-discard button {
   width: 100%;
@@ -293,7 +292,6 @@
   font-weight: 600;
 }
 [data-platform] .record-discard [data-discard] { color: var(--red); font-weight: 500; }
-[data-theme="light"] [data-platform] .record-discard [data-discard] { color: #b42a22; }
 [data-platform] .record-discard button:active { background: var(--track); }
 
 .app-viewport[data-platform] .operation-receipt { margin: 16px 0 0; }

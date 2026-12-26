@@ -1,5 +1,5 @@
 [data-platform] .tab-plus { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-[data-platform] .record-menu-layer .overlay-backdrop { background: rgb(0 0 0 / .19); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+[data-platform] .record-menu-layer .overlay-backdrop { background: color-mix(in srgb, var(--n-1000) 19%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 [data-platform] .record-menu {
   --radius: calc(var(--key) * 1.85);
   --diagonal: calc(var(--radius) * .70710678);
@@ -23,7 +23,7 @@
   border-radius: 50%;
   background: var(--panel-bg);
   color: var(--ink);
-  box-shadow: 0 5px 16px #0002, inset 0 0 0 1px var(--glass-border);
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--n-1000) 13%, transparent), inset 0 0 0 1px var(--glass-border);
 }
 [data-platform] .record-menu .ic { width: 50%; height: 50%; stroke-width: 1.7; }
 [data-platform] .record-menu .record-origin { background: var(--dock-compose-fill); color: var(--dock-compose-ink); }
