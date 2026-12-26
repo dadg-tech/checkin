@@ -210,3 +210,20 @@ textarea:focus-visible {
     outline-offset: -3px !important;
   }
 }
+
+html[data-theme-vt]::view-transition-old(root),
+html[data-theme-vt]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])) {
+    transition: scale var(--duration-press) var(--ease-out);
+  }
+  :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])):active {
+    scale: .97;
+  }
+  :is(.theme-toggle, .workspace-theme) svg { animation: theme-glyph .24s var(--ease-out); }
+  @keyframes theme-glyph { from { transform: rotate(-90deg) scale(.6); opacity: 0; } }
+}

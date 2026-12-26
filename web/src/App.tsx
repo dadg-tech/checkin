@@ -32,6 +32,7 @@ import { GaragePanel } from "./components/GaragePanel.tsx";
 import { OfflineQueueBanner } from "./components/OfflineBanner.tsx";
 import { getErrorMessage, isConnectionError } from "./lib/api.ts";
 import { OverviewTab } from "./components/OverviewTab.tsx";
+import { MotionProvider } from "./lib/motion/MotionProvider.tsx";
 import { ToastPill } from "./components/ToastPill.tsx";
 import { UserProfile, type ProfileSection } from "./components/UserProfile.tsx";
 import {
@@ -675,6 +676,7 @@ function CarWorkspace({
             backLabel={serviceBookBackLabel} onBack={handleCloseServiceBook} />
         </Suspense>
       ) : null}
+      <MotionProvider>
       <div
         className="app-stage"
         hidden={serviceBookOpen}
@@ -745,6 +747,7 @@ function CarWorkspace({
       </SheetNotice.Provider>
       </SheetHost.Provider>
     </div>
+    </MotionProvider>
     </>
   );
 }

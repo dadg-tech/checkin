@@ -162,8 +162,6 @@
 :root[data-keyboard-open="true"] [data-platform] .screen:has(.mobile-scroll :is(input,textarea):focus) .tabbar { display: none; }
 :root[data-keyboard-open="true"] [data-platform] { --safe-bottom: 0px; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-platform] .m-view { animation: mobile-enter .24s var(--ease); }
-  @keyframes mobile-enter { from { opacity: .65; transform: translateY(5px); } }
   @starting-style {
     [data-platform] .overlay .overlay-backdrop { opacity: 0; }
   }
@@ -173,4 +171,21 @@
 }
 @media (prefers-contrast: more) {
   [data-platform] { --ink-2: var(--ink); --ink-3: var(--ink); --line: var(--ink); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-page-vt] {
+    view-transition-name: none;
+    --page-enter: translateX(16px);
+    --page-exit: translateX(-8px);
+  }
+  html[data-page-vt="back"] { --page-enter: translateX(-16px); --page-exit: translateX(8px); }
+  html[data-page-vt="wide"] { --page-enter: translateY(6px); --page-exit: none; }
+  html[data-page-vt] #garage-content { view-transition-name: workspace-page; }
+  html[data-page-vt]::view-transition { pointer-events: none; }
+  html[data-page-vt]::view-transition-group(workspace-page) { animation: none; }
+  html[data-page-vt]::view-transition-old(workspace-page) { animation: page-out .16s ease-out both; }
+  html[data-page-vt]::view-transition-new(workspace-page) { animation: page-in .22s var(--ease-out) both; }
+  @keyframes page-out { to { opacity: 0; transform: var(--page-exit); } }
+  @keyframes page-in { from { opacity: 0; transform: var(--page-enter); } }
 }

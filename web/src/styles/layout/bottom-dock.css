@@ -15,8 +15,7 @@
     animation: expense-saved var(--duration-state) var(--ease-out);
   }
 
-  .just-saved-icon,
-  .saved-check {
+  .just-saved-icon {
     animation: check-in var(--duration-state) var(--ease-out);
   }
 

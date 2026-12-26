@@ -1,3 +1,5 @@
+import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
+import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { useState, type CSSProperties } from "react";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -82,7 +84,7 @@ function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePo
 }
 
 export default function Expenses() {
-  const { journal, openJournal, openTools, readOnly } = useMobile();
+  const { selectedCar, journal, openJournal, openTools, readOnly } = useMobile();
   const { currency } = useCarScope();
   const month = journal.month;
   const query = useSummaryQuery(month);
@@ -128,7 +130,7 @@ export default function Expenses() {
             ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />
             : <p className="mobile-empty" role="status">{loading}</p>
             : summary.entryCount > 0 || summary.recentExpenses?.length ? <div className="mobile-month-total">
-              <strong>{money(total)}</strong>
+              <strong><AnimatedNumber value={total} format={money} /></strong>
               {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
             </div> : <div className="mobile-empty">
               <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
@@ -148,12 +150,12 @@ export default function Expenses() {
         {positives.length > 1 && <div className="stackbar" role="img" aria-label={t("Expenses.spendingBreakdown")}>
           {positives.map(bucket => <i key={bucket.category} data-grow="" style={{ width: `${bucket.totalKopecks / positiveTotal * 100}%`, background: moneyCategories[bucket.category].color }} />)}
         </div>}
-        <div className="mobile-category-list">{categories.map(bucket => {
+        <StaggerList className="mobile-category-list" key={selectedCar.id + ":" + month}>{categories.map(bucket => {
           const category = moneyCategories[bucket.category];
           return <button type="button" key={bucket.category} data-route="journal" data-category={category.key} onClick={() => openJournal(bucket.category)}>
             <i className="legend-dot" style={{ background: category.color }} /><span>{category.label}</span><b>{money(bucket.totalKopecks)}</b><span>{summary.totalKopecks > 0 && bucket.totalKopecks >= 0 ? `${bucket.sharePercent}%` : "—"}</span><Glyph name="chevron-right" className="sm" />
           </button>;
-        })}</div>
+        })}</StaggerList>
         {(distanceCost != null || liters > 0) && <dl className="mobile-metrics">
           <div><dt>{perDistance}</dt><dd>{distanceCost != null ? money(distanceCost, true) : "—"}</dd></div>
           <div><dt>{t("Expenses.fuelAdded")}</dt><dd>{liters > 0 ? formatLiters(liters) : "—"}</dd></div>

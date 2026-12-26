@@ -16,45 +16,8 @@ import { createPortal } from "react-dom";
 import { SheetHost, SheetPresence } from "./SheetHost.ts";
 import { Icon } from "./Icons.tsx";
 import { prefersReducedMotion } from "../lib/motion.ts";
-
-type SheetAnimation = {
-  finished: Promise<unknown>;
-  stop: () => void;
-};
-
-function animateTransform(
-  el: HTMLElement,
-  keyframes: string[],
-  durationSec: number,
-  ease: readonly [number, number, number, number],
-): SheetAnimation {
-  const anim = el.animate(
-    keyframes.map((transform) => ({ transform })),
-    {
-      duration: durationSec * 1000,
-      easing: `cubic-bezier(${ease.join(", ")})`,
-      fill: "forwards",
-    },
-  );
-  const stop = () => {
-    try {
-      anim.commitStyles();
-    } catch {
-      const transform = getComputedStyle(el).transform;
-      if (transform !== "none") el.style.transform = transform;
-    }
-    anim.cancel();
-  };
-  const target = keyframes.at(-1) ?? "";
-  const finished = anim.finished.then(
-    () => {
-      el.style.transform = target === "translateY(0)" ? "" : target;
-      anim.cancel();
-    },
-    () => undefined,
-  );
-  return { finished, stop };
-}
+import { useMotion } from "../lib/motion/MotionProvider.tsx";
+import { animateSheet } from "../lib/motion/sheet.ts";
 
 export const SheetNotice = createContext<string | undefined>(undefined);
 
@@ -203,7 +166,11 @@ export function DraggableSheet({
   if (!open && bodyScrolled) {
     setBodyScrolled(false);
   }
-  const animation = useRef<SheetAnimation | null>(null);
+  const animation = useRef<ReturnType<typeof animateSheet> | null>(null);
+  const releaseVelocity = useRef<number | null>(null);
+  const motion = useMotion();
+  const generator = useRef(motion?.generateSpring);
+  useLayoutEffect(() => { generator.current = motion?.generateSpring; }, [motion]);
   const drag = useRef<{
     pointerId: number;
     start: number;
@@ -224,6 +191,13 @@ export function DraggableSheet({
     const el = sheetRef.current;
     if (!el) return;
     drag.current = null;
+    const scrim = scrimRef.current;
+    if (scrim) {
+      scrim.style.transition = "";
+      scrim.style.opacity = "";
+    }
+    const velocity = releaseVelocity.current ?? 0;
+    releaseVelocity.current = null;
     const desktop = !mobile && isDesktopModal();
     const stop = () => {
       animation.current?.stop();
@@ -244,31 +218,14 @@ export function DraggableSheet({
       return stop;
     }
     if (open) setRendered(true);
-    if (mobile) {
-      const record = wide && el.classList.contains("mobile-record-sheet");
-      const slide = record ? viewport?.dataset.platform === "mac" ? "translateY(-40px)" : "translateX(72px)"
-        : fromTop ? "translateY(-24px)" : wide ? "translateY(10px) scale(.985)" : "translateY(50px)";
-      const anim = el.animate([
-        { opacity: open ? 0.5 : 1, transform: open ? slide : "none" },
-        { opacity: open ? 1 : 0, transform: open ? "none" : slide },
-      ], { duration: fromTop ? 220 : open ? 420 : 240, easing: open ? "cubic-bezier(.22,1,.36,1)" : "ease-in" });
-      anim.onfinish = () => {
-        if (!open) {
-          setRendered(false);
-          onExited.current?.();
-        }
-      };
-      return () => anim.cancel();
-    }
-    const lift = desktop ? "12px" : "100%";
-    const rest = "translateY(0)";
-    const away = `translateY(${lift})`;
-    const controls = animateTransform(
-      el,
-      [el.style.transform || (open ? away : rest), open ? rest : away],
-      open && !desktop ? 0.32 : 0.16,
-      open ? [0.2, 0.85, 0.25, 1] : [0.4, 0, 0.9, 0.7],
-    );
+    const record = mobile && wide && el.classList.contains("mobile-record-sheet");
+    const horizontal = record && viewport?.dataset.platform !== "mac";
+    const matrix = el.style.transform ? new DOMMatrixReadOnly(getComputedStyle(el).transform) : null;
+    const position = matrix ? (horizontal ? matrix.m41 : matrix.m42) : 0;
+    const away = record ? horizontal ? 72 : -40 : fromTop ? -24 : wide || desktop ? 12 : mobile ? 50 : el.offsetHeight;
+    const exit = velocity || Math.abs(position) > Math.abs(away)
+      ? Math.sign(away) * el.offsetHeight : away;
+    const controls = animateSheet(el, matrix ? position : open ? away : 0, open ? 0 : exit, velocity, generator.current, horizontal, mobile);
     animation.current = controls;
     if (open && loadingFallback && loadingEnter) loadingEnter.current = controls.finished;
     void controls.finished.then(() => {
@@ -312,7 +269,12 @@ export function DraggableSheet({
     }
     gesture.distance = event.clientY - gesture.start;
     if (prefersReducedMotion() || !sheetRef.current) return;
-    const offset = fromTop ? Math.min(0, gesture.distance) : Math.max(0, gesture.offset + gesture.distance);
+    const offset = fromTop ? Math.min(0, gesture.offset + gesture.distance) : Math.max(0, gesture.offset + gesture.distance);
+    const scrim = scrimRef.current;
+    if (scrim) {
+      scrim.style.transition = "none";
+      scrim.style.opacity = String(Math.max(0, 1 - Math.abs(offset) / Math.max(sheetRef.current.offsetHeight, 1)));
+    }
     sheetRef.current.style.transform = `translateY(${offset}px)`;
   }
 
@@ -326,19 +288,29 @@ export function DraggableSheet({
     const crossed = gesture.distance >= Math.min(96, el.offsetHeight * 0.3) && velocity > -0.5;
     const dismiss = mobile ? (fromTop ? -gesture.distance : gesture.distance) > 64 : crossed || flick;
     if (swipe && event.type === "pointerup" && dismiss) {
-      if (mobile) el.style.transform = "";
+      releaseVelocity.current = velocity;
       onClose();
+      // A dirty form can keep the sheet open while it asks for confirmation.
+      requestAnimationFrame(() => {
+        if (releaseVelocity.current === null || sheetRef.current !== el || drag.current) return;
+        releaseVelocity.current = null;
+        returnToRest(el, 0);
+      });
       return;
     }
-    if (!gesture.distance && !el.style.transform) return;
+    returnToRest(el, velocity);
+  }
+
+  function returnToRest(el: HTMLElement, velocity: number) {
+    if (scrimRef.current) {
+      scrimRef.current.style.transition = "";
+      scrimRef.current.style.opacity = "";
+    }
+    if (!el.style.transform) return;
     if (prefersReducedMotion() || !el.animate) el.style.transform = "";
     else {
-      animation.current = animateTransform(
-        el,
-        [el.style.transform || "translateY(0)", "translateY(0)"],
-        0.16,
-        [0.2, 0.85, 0.25, 1],
-      );
+      const offset = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+      animation.current = animateSheet(el, offset, 0, velocity, generator.current);
     }
   }
 

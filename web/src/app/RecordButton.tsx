@@ -1,3 +1,5 @@
+import { useMotion } from "../lib/motion/MotionProvider.tsx";
+import { spring } from "../lib/motion/presets.ts";
 import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Glyph } from "../mobile/Glyph.tsx";
 import { t } from "../lib/i18n.ts";
@@ -30,6 +32,7 @@ interface RecordButtonProps {
 }
 
 export function RecordButton({ disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, label, service }: RecordButtonProps) {
+  const m = useMotion();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -161,7 +164,8 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
     }}>
       {showHint && <button type="button" className="record-hint" onClick={reveal}>{t("App.recordHint")}</button>}
       {open && <div aria-hidden="true" className="record-scrim" onClick={closeMenu} />}
-      <button type="button" className="tab-plus" ref={button} data-service-pencil={service || undefined}
+      <button
+        type="button" className="tab-plus" ref={button} data-service-pencil={service || undefined}
         title={allowSources ? label + t("RecordButton.holdToChoose") : label} disabled={disabled}
         aria-label={label} aria-haspopup={allowSources ? "menu" : undefined}
         aria-expanded={allowSources ? open : undefined} aria-controls={open ? id : undefined}
@@ -190,7 +194,22 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
             onAdd();
           }
         }}>
-        <Glyph name={freshId === null ? "compose" : "check"} />
+        {m ? <m.Layer>
+          <m.span className="record-face" whileTap={disabled ? undefined : { scale: .92 }}
+            whileHover={disabled ? undefined : { scale: 1.04 }} transition={spring.bouncy}>
+            <m.AnimatePresence mode="wait">
+              <m.span key={freshId ?? label} aria-hidden="true"
+                initial={{ opacity: 0, rotate: -90, scale: .7 }}
+                animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                exit={{ opacity: 0, rotate: 90, transition: { duration: .09 } }}
+                transition={spring.bouncy}>
+                <Glyph name={freshId === null ? "compose" : "check"} />
+              </m.span>
+            </m.AnimatePresence>
+          </m.span>
+          {freshId !== null && <m.span className="saved-ring" aria-hidden="true" key={freshId}
+            initial={{ opacity: .6, scale: 1 }} animate={{ opacity: 0, scale: 1.45 }} transition={{ duration: .32 }} />}
+        </m.Layer> : <Glyph name={freshId === null ? "compose" : "check"} />}
       </button>
       {open && <div className="record-menu" role="menu" ref={menu} id={id} aria-label={label}>
         {sources.map(source => (

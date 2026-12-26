@@ -1,3 +1,4 @@
+import { switchThemeAnimated } from "../lib/theme.ts";
 import { lazy, Suspense, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CarOption } from "@shared/types";
@@ -177,16 +178,16 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
       {id === "language" && <p className="mobile-info">{t("More.currentLanguageEnglishSwitchTo")}</p>}
       {id === "invite" && !canInvite && <p className="mobile-info">{t("More.appInvitationsAreUnavailableForThisAccountYou")}</p>}
       {renderProfile(close, id === "invite" && !canInvite ? "family" : id)}
-      {id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
+      {id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={event => switchThemeAnimated(event.currentTarget, () => onChangeTheme("system"))}>
         <Glyph name="sliders" /><span>{t("More.useSystemAppearance")}</span>{themePref === "system" && <Glyph name="check" />}
       </button>}
     </>;
   }
   return <>
     <MobileHead title={t("More.settings")} onBack={back} action={<div className="m-actions">
-      <button className="m-icon theme-toggle" type="button" onClick={() => onChangeTheme(dark ? "light" : "dark")}
+      <button className="m-icon theme-toggle" type="button" onClick={event => switchThemeAnimated(event.currentTarget, () => onChangeTheme(dark ? "light" : "dark"))}
         aria-label={dark ? t("More.switchToLightTheme") : t("More.switchToDarkTheme")}>
-        <Glyph name={dark ? "sun" : "moon"} />
+        <Glyph key={String(dark)} name={dark ? "sun" : "moon"} />
       </button>
     </div>} />
     <div className="mobile-profile-id">

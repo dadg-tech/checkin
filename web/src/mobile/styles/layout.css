@@ -340,3 +340,30 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] :is(.auto-row, .auto-highlights button, .op-row, .r-row, .road-parking, .auto-mileage, .auto-photo) { transition: opacity .12s; }
 }
+
+[data-platform] .tab-item { position: relative; isolation: isolate; }
+[data-platform] .tab-pill {
+  position: absolute;
+  inset: 3px 0;
+  border-radius: inherit;
+  background: var(--track);
+  pointer-events: none;
+  z-index: -1;
+}
+[data-platform] .tab-glyph { display: inline-flex; }
+[data-platform] .tab-plus .record-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: inherit;
+}
+[data-platform] .record-face > span { display: flex; }
+[data-platform] .tab-plus .saved-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+}

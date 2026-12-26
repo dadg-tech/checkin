@@ -128,6 +128,7 @@ const collectShell: Plugin = {
     const offlineModules = [
       "/src/SessionGate.tsx",
       "/src/App.tsx",
+      "/src/lib/motion/features.tsx",
       "/src/mobile/Workspace.tsx",
       "/src/mobile/Expenses.tsx",
       "/src/mobile/Journal.tsx",

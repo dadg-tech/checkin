@@ -1,3 +1,4 @@
+import { switchThemeAnimated } from "../lib/theme.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { displayCarName } from "../lib/car-name.ts";
 import { t } from "../lib/i18n.ts";
@@ -123,7 +124,7 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
       <Glyph name="search" /><span>{t("WorkspaceChrome.search")}</span><kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
     <button type="button" className="workspace-theme" aria-label={t("WorkspaceChrome.switchTheme")}
-      onClick={() => onChangeTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}>
+      onClick={event => switchThemeAnimated(event.currentTarget, () => onChangeTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"))}>
       <Glyph name="moon" /><Glyph name="sun" />
     </button>
     {children}

@@ -21,16 +21,6 @@
   gap: var(--space-2);
   z-index: var(--layer-toast);
   box-shadow: var(--glass-specular), var(--glass-ring), var(--glass-shadow);
-  opacity: 0;
-  transform: translateY(10px) scale(0.95);
-  pointer-events: none;
-  transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-tab) var(--ease-spring);
-}
-
-.toast-pill[data-show="true"] {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
 }
 
 .toast-action-btn {
