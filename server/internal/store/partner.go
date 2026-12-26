@@ -11,7 +11,7 @@ import (
 	"checkin/server/internal/pilot"
 )
 
-func (s *Store) PartnerRequests(ctx context.Context, p pilot.Partner) ([]pilot.Request, error) {
+func (s *IntegrationRepo) PartnerRequests(ctx context.Context, p pilot.Partner) ([]pilot.Request, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -102,7 +102,7 @@ func filterRequestForPartner(r *pilot.Request, p pilot.Partner) bool {
 	return true
 }
 
-func (s *Store) partnerUpdate(ctx context.Context, p pilot.Partner, id, update int64, apply func(*sql.Tx, pilot.Request) error) error {
+func (s *storeCore) partnerUpdate(ctx context.Context, p pilot.Partner, id, update int64, apply func(*sql.Tx, pilot.Request) error) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -135,7 +135,7 @@ func (s *Store) partnerUpdate(ctx context.Context, p pilot.Partner, id, update i
 	return tx.Commit()
 }
 
-func (s *Store) PartnerOffer(ctx context.Context, p pilot.Partner, id int64, o pilot.Offer, update int64) error {
+func (s *IntegrationRepo) PartnerOffer(ctx context.Context, p pilot.Partner, id int64, o pilot.Offer, update int64) error {
 	return s.partnerUpdate(ctx, p, id, update, func(tx *sql.Tx, r pilot.Request) error {
 		if r.State != "open" {
 			return pilot.ErrConflict
@@ -168,7 +168,7 @@ func (s *Store) PartnerOffer(ctx context.Context, p pilot.Partner, id int64, o p
 	})
 }
 
-func (s *Store) PartnerReport(ctx context.Context, p pilot.Partner, id int64, report pilot.Report, update int64) error {
+func (s *IntegrationRepo) PartnerReport(ctx context.Context, p pilot.Partner, id int64, report pilot.Report, update int64) error {
 	return s.partnerUpdate(ctx, p, id, update, func(tx *sql.Tx, r pilot.Request) error {
 		if r.State != "booked" || p.Kind == "shop" || r.Revision != nil {
 			return pilot.ErrConflict
@@ -207,7 +207,7 @@ func validatePartnerAmount(r pilot.Request, amount int64) error {
 	return nil
 }
 
-func (s *Store) PartnerRevise(ctx context.Context, p pilot.Partner, id int64, change pilot.Revision, update int64) error {
+func (s *IntegrationRepo) PartnerRevise(ctx context.Context, p pilot.Partner, id int64, change pilot.Revision, update int64) error {
 	return s.partnerUpdate(ctx, p, id, update, func(tx *sql.Tx, r pilot.Request) error {
 		if r.State != "booked" || r.Revision != nil || p.Kind != "service" || !bookedPartner(r, p) {
 			return pilot.ErrConflict
@@ -235,7 +235,7 @@ func (s *Store) PartnerRevise(ctx context.Context, p pilot.Partner, id int64, ch
 	})
 }
 
-func (s *Store) PartnerDecline(ctx context.Context, p pilot.Partner, id, update int64) error {
+func (s *IntegrationRepo) PartnerDecline(ctx context.Context, p pilot.Partner, id, update int64) error {
 	return s.partnerUpdate(ctx, p, id, update, func(tx *sql.Tx, r pilot.Request) error {
 		event := "declined"
 		switch r.State {

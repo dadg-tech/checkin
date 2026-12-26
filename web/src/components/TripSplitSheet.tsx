@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n.ts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Trip, TripPayment, TripSplitInput, TripSplitReport } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
@@ -27,7 +27,7 @@ function Entry({ expense, people, payment, onChange }: {
           {expense.comment && ` · ${expense.comment}`}</span>
       </div>
       <label className="trip-line">
-        {t("TripSplitSheet.paidBy")}
+        {expense.amountKopecks < 0 ? t("TripSplitSheet.whoReceivedTheRefund") : t("TripSplitSheet.paidBy")}
         <select value={payment?.payer ?? 0} onChange={(e) => {
           const payer = Number(e.target.value);
           onChange(payer ? {
@@ -60,10 +60,10 @@ function Entry({ expense, people, payment, onChange }: {
   );
 }
 
-interface Confirmation {
-  message: string;
-  proceed: () => void;
-}
+type Confirmation = { message: string } & (
+  | { action: "delete" | "leave" | "refresh" }
+  | { action: "removeTraveler"; proceed: () => void }
+);
 
 function Editor({ data, onChange, ask }: {
   ask: (confirmation: Confirmation) => void;
@@ -77,7 +77,7 @@ function Editor({ data, onChange, ask }: {
     const next = withoutParticipant(payments, i + 1);
     const proceed = () => onChange({ ...data, participants: participants.filter((_, n) => n !== i), payments: next });
     if (payments.length !== next.length) {
-      ask({ message: t("TripSplitSheet.removeThisPersonExpensesWithNoPayerOr"), proceed });
+      ask({ action: "removeTraveler", message: t("TripSplitSheet.removeThisPersonExpensesWithNoPayerOr"), proceed });
     } else {
       proceed();
     }
@@ -107,6 +107,7 @@ function Editor({ data, onChange, ask }: {
         <p className="maintenance-meta">{expenses.length
           ? t("TripSplitSheet.chooseWhoPaidAndWhoSharesEachCost")
           : t("TripSplitSheet.addTripExpensesToSplitThemBetweenTravelers")}</p>
+        {expenses.length > 0 && <p className="maintenance-meta">{t("TripSplitSheet.noNewExpenses")}</p>}
         {expenses.map((expense) => (
           <Entry key={expense.id} expense={expense} people={people} payment={byId.get(expense.id)} onChange={(next) => {
             const others = payments.filter((p) => p.expenseId !== expense.id);
@@ -123,6 +124,7 @@ function Result({ name, data }: { name: string; data: TripSplitReport }) {
   if (!data.participants.length) return <p className="maintenance-meta">{t("TripSplitSheet.addTravelersAndChooseSharedExpensesToCreate")}</p>;
   const result = settleTrip(data);
   if (!result) return <p role="alert">{t("TripSplitSheet.thisAmountIsTooLargeToSplitAccurately")}</p>;
+  const hasSharedExpenses = data.payments.length > 0;
   const message = settlementText(name, result);
   const send = async () => {
     try {
@@ -151,11 +153,11 @@ function Result({ name, data }: { name: string; data: TripSplitReport }) {
         <h3 className="section-title">{t("TripSplitSheet.whoPaysWhom")}</h3>
         <div className="form-group trip-split-group">
           {result.transfers.map(({ from, to, amount }, i) => (
-            <div className="trip-line" key={i}><span>{from} → {to}</span><strong>{money(amount)}</strong></div>
+            <div className="trip-line trip-split-result-row" key={i}><span>{from} → {to}</span><strong>{money(amount)}</strong></div>
           ))}
-          {!result.transfers.length && (result.total ? t("TripSplitSheet.everyoneIsSettled") : t("TripSplitSheet.noSharedExpenses"))}
+          {!result.transfers.length && (hasSharedExpenses ? t("TripSplitSheet.everyoneIsSettled") : t("TripSplitSheet.noSharedExpenses"))}
         </div>
-        {result.total > 0 && <button type="button" className="maintenance-action" onClick={() => void send()}>
+        {hasSharedExpenses && <button type="button" className="maintenance-action" onClick={() => void send()}>
           {typeof navigator.share === "function" ? t("TripSplitSheet.shareSplit") : t("TripSplitSheet.copySplit")}
         </button>}
         {copy === "done" && <span role="status">{t("TripSplitSheet.splitCopied")}</span>}
@@ -166,7 +168,7 @@ function Result({ name, data }: { name: string; data: TripSplitReport }) {
         <h3 className="section-title">{t("TripSplitSheet.travelers")}</h3>
         <div className="form-group trip-split-group">
           {result.people.map((person) => (
-            <div key={person.name}>
+            <div className="trip-split-result-row" key={person.name}>
               <strong>{person.name}</strong>
               <div className="maintenance-meta">{t("TripSplitSheet.paid")} {money(person.paid)} {t("TripSplitSheet.share")} {money(person.share)}</div>
             </div>
@@ -177,17 +179,18 @@ function Result({ name, data }: { name: string; data: TripSplitReport }) {
   );
 }
 
-export function TripSplitSheet({ trip, writable, onClose }: {
-  trip: Trip; writable: boolean; onClose: () => void;
+export function TripSplitSheet({ trip, writable, offline, onClose }: {
+  trip: Trip; writable: boolean; offline: boolean; onClose: () => void;
 }) {
   const { api, key } = useCarScope();
   const client = useQueryClient();
   const queryKey = key([...queryKeys.trips, trip.id, "split"]);
   const query = useQuery({
-    queryKey, queryFn: ({ signal }) => api.getTripSplit(trip.id, signal), gcTime: 0, retry: false,
+    queryKey, queryFn: ({ signal }) => api.getTripSplit(trip.id, signal), gcTime: 0, retry: false, enabled: !offline,
   });
   const [confirm, ask] = useState<Confirmation | null>(null);
   const [draft, setDraft] = useState<TripSplitReport | null>(null);
+  const submitting = useRef(false);
   const save = useMutation({
     networkMode: "always",
     mutationFn: (input: TripSplitInput) => api.saveTripSplit(trip.id, input),
@@ -202,7 +205,7 @@ export function TripSplitSheet({ trip, writable, onClose }: {
   const close = () => {
     if (save.isPending) return;
     if (confirm) ask(null);
-    else if (draft && writable) ask({ message: t("TripSplitSheet.leaveWithoutSavingTheSplit"), proceed: onClose });
+    else if (draft && writable) ask({ action: "leave", message: t("TripSplitSheet.leaveWithoutSavingTheSplit") });
     else onClose();
   };
   const names = draft?.participants.map((name) => name.trim().toLowerCase()) ?? [];
@@ -210,61 +213,79 @@ export function TripSplitSheet({ trip, writable, onClose }: {
     ? t("TripSplitSheet.giveEachTravelerADifferentName") : draft.payments.some((p) => !p.shares.length)
       ? t("TripSplitSheet.selectTravelersForEachExpense") : "");
   const stale = draft && (draft.revision !== report?.revision || (save.error instanceof ApiError && save.error.status === 409));
-  const refresh = async () => {
-    const updated = await query.refetch();
-    if (updated.isSuccess) {
-      setDraft(null);
-      save.reset();
+  const disconnected = offline || query.isPaused;
+  const busy = save.isPending || query.isFetching || query.isError || disconnected;
+  const saveSplit = async (input: TripSplitInput) => {
+    if (!writable || busy || stale || submitting.current) return;
+    submitting.current = true;
+    try {
+      await save.mutateAsync(input);
+    } catch {
+      // Keep the draft and show the mutation error or revision conflict below.
+    } finally {
+      submitting.current = false;
     }
   };
-  const busy = save.isPending || query.isFetching || query.isPaused || query.isError;
   const submit = () => {
-    if (busy || !current || !writable) return;
+    if (busy || !current || !writable || stale || invalid) return;
     if (!draft) {
       setDraft(current.participants.length ? current : { ...current, participants: ["", ""] });
       return;
     }
-    save.mutate({ revision: draft.revision, participants: draft.participants, payments: draft.payments });
+    void saveSplit({ revision: draft.revision, participants: draft.participants, payments: draft.payments });
+  };
+  const confirmAction = async (confirmation: Confirmation) => {
+    ask(null);
+    if (confirmation.action === "leave") onClose();
+    else if (confirmation.action === "removeTraveler") confirmation.proceed();
+    else if (confirmation.action === "delete" && draft) {
+      await saveSplit({ revision: draft.revision, participants: [], payments: [] });
+    } else if (confirmation.action === "refresh" && !disconnected && !query.isFetching) {
+      const updated = await query.refetch();
+      if (updated.isSuccess) {
+        setDraft(null);
+        save.reset();
+      }
+    }
   };
   return (
     <DraggableSheet key={draft ? "edit" : "result"} open formLayout focusOnOpen focusableBody
       title={t("TripSplitSheet.sharedExpenses2")} onClose={close} dismissDisabled={save.isPending}
       leftAction={<button className="sheet-nav-btn left" type="button" onClick={close} disabled={save.isPending}>{t("TripSplitSheet.back")}</button>}
       bottomAction={current && writable && (confirm ? <>
-        <div role="alert">{confirm.message}</div>
+        <div role="alert" className="sheet-error-box">{confirm.message}</div>
         <div className="trip-actions">
           <button type="button" className="maintenance-action" onClick={() => ask(null)}>{t("TripSplitSheet.cancel")}</button>
-          <button type="button" className="maintenance-action danger" onClick={() => {
-            ask(null);
-            confirm.proceed();
-          }}>{t("TripSplitSheet.confirm")}</button>
+          <button type="button" className="maintenance-action danger"
+            disabled={confirm.action === "delete" ? busy || !!stale : confirm.action === "refresh" ? disconnected || query.isFetching : false}
+            onClick={() => void confirmAction(confirm)}>{t("TripSplitSheet.confirm")}</button>
         </div>
       </> : <>
-        {stale && <div role="alert" className="sheet-error-box">{t("TripSplitSheet.theDataHasChanged")} <button className="section-action"
-          type="button" onClick={() => ask({ message: t("TripSplitSheet.replaceYourEditsWithTheSavedData"), proceed: refresh })}>{t("TripSplitSheet.refreshSplit")}</button></div>}
+        {stale && <div className="sheet-error-box">
+          <span role="alert">{t("TripSplitSheet.theDataHasChanged")}</span>{" "}
+          <button className="section-action" type="button" disabled={disconnected || query.isFetching}
+            onClick={() => ask({ action: "refresh", message: t("TripSplitSheet.replaceYourEditsWithTheSavedData") })}>{t("TripSplitSheet.refreshSplit")}</button>
+        </div>}
         {save.error && !stale && <div role="alert" className="sheet-error-box">{getErrorMessage(save.error)}</div>}
         {invalid && <div className="maintenance-meta">{invalid}</div>}
-        <button className="sheet-primary-btn" type="button" disabled={busy || !!stale || !!invalid} onClick={submit}>
+        <button className="sheet-primary-btn trip-primary-action" type="button" disabled={busy || !!stale || !!invalid} onClick={submit}>
           {save.isPending ? t("TripSplitSheet.saving") : draft ? t("TripSplitSheet.saveSplit") : current.participants.length ? t("TripSplitSheet.editSplit") : t("TripSplitSheet.splitExpenses")}
         </button>
       </>)}>
-      {(query.error || query.isPaused) && <div role="status" className="maintenance-query-state">
-        {query.isPaused ? t("TripSplitSheet.connectToCalculateShares") : getErrorMessage(query.error)}
-        <button className="section-action" type="button" onClick={() => void query.refetch()}>{t("TripSplitSheet.retry")}</button>
-      </div>}
-      {query.isLoading && <p role="status">{t("TripSplitSheet.loadingExpenses")}</p>}
       <div className="trip-split">
-        <h3>{trip.name}</h3>
-        {draft && writable
-          ? <fieldset disabled={save.isPending || !!confirm}>
-              <Editor data={draft} ask={ask} onChange={(next) => { setDraft(next); save.reset(); }} />
-              {!!report?.participants.length && <button className="maintenance-action danger" type="button" disabled={busy || !!stale}
-                onClick={() => ask({
-                  message: t("TripSplitSheet.deleteTravelersAndTheSplitExpensesWillRemain"),
-                  proceed: () => save.mutate({ revision: draft.revision, participants: [], payments: [] }),
-                })}>{t("TripSplitSheet.deleteSplit")}</button>}
-            </fieldset>
-          : report && <Result key={report.revision} data={report} name={trip.name} />}
+        <div className="trip-title"><h3>{trip.name}</h3></div>
+        {(query.error || disconnected) && <div className="maintenance-query-state trip-query-state">
+          <span role="status">{disconnected ? t("TripSplitSheet.connectToCalculateShares") : getErrorMessage(query.error)}</span>
+          {!disconnected && <button className="section-action" type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("TripSplitSheet.retry")}</button>}
+        </div>}
+        {query.isLoading && !disconnected && <p className="maintenance-meta" role="status">{t("TripSplitSheet.loadingExpenses")}</p>}
+        {draft && writable ? (
+          <fieldset disabled={save.isPending || !!confirm || !!stale}>
+            <Editor data={draft} ask={ask} onChange={(next) => { setDraft(next); if (save.error) save.reset(); }} />
+            {!!report?.participants.length && <button className="maintenance-action danger trip-split-delete" type="button" disabled={busy || !!stale}
+              onClick={() => ask({ action: "delete", message: t("TripSplitSheet.deleteTravelersAndTheSplitExpensesWillRemain") })}>{t("TripSplitSheet.deleteSplit")}</button>}
+          </fieldset>
+        ) : report && <Result key={report.revision} data={report} name={trip.name} />}
         {!writable && <p className="maintenance-meta">{t("TripSplitSheet.thisSplitIsReadOnly")}</p>}
       </div>
     </DraggableSheet>

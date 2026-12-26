@@ -41,8 +41,12 @@ test("recognizes STS locally and sends only confirmed car fields", async ({ page
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 806101 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await page.goto("/");
-  await page.getByRole("button", { name: /Настроить профиль авто/ }).click();
+  await page.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await page.getByRole("button", { name: /^Мои авто/ }).click();
+  await page.getByRole("dialog", { name: "Автомобили", exact: true })
+    .getByRole("button", { name: "Завершить настройку", exact: true }).click();
   const setup = page.getByRole("dialog");
+  await setup.getByText("VIN и регистрация · необязательно", { exact: true }).click();
   const startScan = setup.getByRole("button", { name: "Заполнить по фото СТС" });
   await expect(startScan).toHaveAccessibleDescription(/никуда не отправляется/);
   const requests: Request[] = [];
@@ -85,8 +89,9 @@ test("garage keeps manual entry available after a failed file and allows retry",
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 987654321 } })).toBeOK();
   await page.goto("/");
-  const garage = await openProfile(page);
+  const garage = await openProfile(page, "garage");
   await garage.getByLabel("Название новой машины").fill("Мой автомобиль");
+  await garage.getByText("VIN и регистрация · необязательно", { exact: true }).click();
   await garage.getByLabel("Фото СТС", { exact: true }).setInputFiles({ name: "broken.png", mimeType: "image/png", buffer: Buffer.from("broken") });
   await expect(garage.getByRole("alert")).toContainText("Не удалось обработать фото");
   await expect(garage.getByRole("button", { name: "Добавить машину" })).toBeEnabled();
@@ -105,7 +110,9 @@ test("garage keeps manual entry available after a failed file and allows retry",
   const path = `/api/v1/cars/${(await response.json()).car.id}`;
   try {
     expect((await (await page.request.get(path)).json()).plate).toBe(plate);
-    await expect((await openProfile(page)).getByRole("button", { name: "Заполнить по фото СТС" })).toBeVisible();
+    const reopened = await openProfile(page, "garage");
+    await reopened.getByText("VIN и регистрация · необязательно", { exact: true }).click();
+    await expect(reopened.getByRole("button", { name: "Заполнить по фото СТС" })).toBeVisible();
   } finally {
     await expect(await page.request.post(path + "/archive")).toBeOK();
     await expect(await page.request.delete(path)).toBeOK();

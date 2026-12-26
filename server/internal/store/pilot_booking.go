@@ -21,7 +21,7 @@ func pilotOfferByID(r pilot.Request, id int64) pilot.Offer {
 	return pilot.Offer{}
 }
 
-func (s *CarStore) pilotPassEnd(ctx context.Context, tx *sql.Tx, d pilot.Draft, creating bool) (string, error) {
+func (s *carCore) pilotPassEnd(ctx context.Context, tx *sql.Tx, d pilot.Draft, creating bool) (string, error) {
 	var used int
 	err := tx.QueryRowContext(ctx, `SELECT
         (SELECT count(*) FROM pilot_requests WHERE car_id=p.car_id AND pass_id=p.id AND state<>'cancelled')
@@ -49,7 +49,7 @@ func (s *CarStore) pilotPassEnd(ctx context.Context, tx *sql.Tx, d pilot.Draft, 
 }
 
 func (s PilotStore) availablePilotOptions(ctx context.Context, tx *sql.Tx, r *pilot.Request, now string) error {
-	if err := s.pilotStock(ctx, tx, r.Needs); err != nil {
+	if err := s.car.pilotStock(ctx, tx, r.Needs); err != nil {
 		var invalid *domain.ValidationError
 		if !errors.As(err, &invalid) {
 			return err
@@ -61,13 +61,13 @@ func (s PilotStore) availablePilotOptions(ctx context.Context, tx *sql.Tx, r *pi
 	end := ""
 	if r.PassID > 0 {
 		var err error
-		end, err = s.pilotPassEnd(ctx, tx, r.Draft, false)
+		end, err = s.car.pilotPassEnd(ctx, tx, r.Draft, false)
 		if err != nil {
 			return err
 		}
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT o.id FROM pilot_offers o
-        JOIN pilot_slots s ON s.partner_id=o.partner_id AND s.slot=`+sqlJSONExtractText(s.isPG(), "o.payload", "slot")+`
+        JOIN pilot_slots s ON s.partner_id=o.partner_id AND s.slot=`+sqlJSONExtractText(s.car.isPG(), "o.payload", "slot")+`
         WHERE o.request_id=?`, r.ID)
 	if err != nil {
 		return err
@@ -121,7 +121,7 @@ func changedPilotReport(r pilot.Request) bool {
 }
 
 func (s PilotStore) checkPilotSource(ctx context.Context, tx *sql.Tx, r pilot.Request, version string) error {
-	_, current, err := s.pilotSource(ctx, tx, r.Draft)
+	_, current, err := s.car.pilotSource(ctx, tx, r.Draft)
 	if err != nil {
 		return err
 	}
@@ -158,7 +158,7 @@ func (s PilotStore) bookPilot(ctx context.Context, tx *sql.Tx, r pilot.Request, 
 
 func (s PilotStore) Action(ctx context.Context, id int64, action string, choice pilot.Option, confirm pilot.Confirm) (pilot.Request, error) {
 	var r pilot.Request
-	tx, err := s.DB.BeginTx(ctx, nil)
+	tx, err := s.car.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return r, err
 	}
@@ -167,14 +167,14 @@ func (s PilotStore) Action(ctx context.Context, id int64, action string, choice 
 		return r, err
 	}
 	var version string
-	err = tx.QueryRowContext(ctx, "SELECT source_version FROM pilot_requests WHERE car_id=? AND id=?", s.scope.CarID, id).Scan(&version)
+	err = tx.QueryRowContext(ctx, "SELECT source_version FROM pilot_requests WHERE car_id=? AND id=?", s.car.scope.CarID, id).Scan(&version)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
 	}
 	if err != nil {
 		return r, err
 	}
-	r, err = loadPilot(ctx, tx, s.isPG(), id)
+	r, err = loadPilot(ctx, tx, s.car.isPG(), id)
 	if err != nil {
 		return r, err
 	}
@@ -240,14 +240,14 @@ func (s PilotStore) Action(ctx context.Context, id int64, action string, choice 
 		if r.State != "reported" || !confirm.AcceptChanges && changedPilotReport(r) {
 			return r, pilot.ErrConflict
 		}
-		err = s.confirmPilot(ctx, tx, r, version, confirm)
+		err = s.car.confirmPilot(ctx, tx, r, version, confirm)
 	default:
 		return r, pilot.ErrConflict
 	}
 	if err != nil {
 		return r, err
 	}
-	r, err = loadPilot(ctx, tx, s.isPG(), id)
+	r, err = loadPilot(ctx, tx, s.car.isPG(), id)
 	if err != nil {
 		return r, err
 	}

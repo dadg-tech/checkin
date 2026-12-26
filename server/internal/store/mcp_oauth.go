@@ -13,7 +13,7 @@ import (
 const MCPAccessLifetime = time.Hour
 const MCPGrantLifetime = 90 * 24 * time.Hour
 
-func (s *Store) SaveMCPCode(ctx context.Context, id domain.UserID, digest []byte, client, challenge string, scopes MCPScopes, cars []domain.CarID, now time.Time) error {
+func (s *IntegrationRepo) SaveMCPCode(ctx context.Context, id domain.UserID, digest []byte, client, challenge string, scopes MCPScopes, cars []domain.CarID, now time.Time) error {
 	if len(cars) == 0 {
 		return ErrNotFound
 	}
@@ -50,7 +50,7 @@ type MCPCredentials struct {
 	Access, Refresh []byte
 }
 
-func (s *Store) ExchangeMCPCode(ctx context.Context, code []byte, challenge, name string, next MCPCredentials, now time.Time) (MCPScopes, error) {
+func (s *IntegrationRepo) ExchangeMCPCode(ctx context.Context, code []byte, challenge, name string, next MCPCredentials, now time.Time) (MCPScopes, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
@@ -93,7 +93,7 @@ type MCPRotation struct {
 	ExpiresIn int64
 }
 
-func (s *Store) RotateMCPToken(ctx context.Context, previous []byte, next MCPCredentials, now time.Time) (MCPRotation, error) {
+func (s *IntegrationRepo) RotateMCPToken(ctx context.Context, previous []byte, next MCPCredentials, now time.Time) (MCPRotation, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return MCPRotation{}, err
@@ -122,7 +122,7 @@ func (s *Store) RotateMCPToken(ctx context.Context, previous []byte, next MCPCre
 	return rotation, tx.Commit()
 }
 
-func (s *Store) RevokeMCPOAuth(ctx context.Context, client string, digest []byte) error {
+func (s *IntegrationRepo) RevokeMCPOAuth(ctx context.Context, client string, digest []byte) error {
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM mcp_tokens WHERE oauth_client=? AND
 		(digest=? OR refresh_digest=? OR id=(SELECT token_id FROM mcp_used_refresh WHERE digest=?))`, client, digest, digest, digest)
 	return err
@@ -143,7 +143,7 @@ func (g MCPCarGrant) Allows(id domain.CarID) bool {
 	return g.TokenID == 0 || slices.Contains(g.Cars, id)
 }
 
-func (s *Store) MCPOAuthCars(ctx context.Context, digest []byte) (MCPCarGrant, error) {
+func (s *IntegrationRepo) MCPOAuthCars(ctx context.Context, digest []byte) (MCPCarGrant, error) {
 	var grant MCPCarGrant
 	rows, err := s.DB.QueryContext(ctx, `SELECT t.id, c.id, c.archived_at IS NULL, t.scopes & ? != 0
 		FROM mcp_tokens t JOIN mcp_oauth_codes o ON o.token_id=t.id

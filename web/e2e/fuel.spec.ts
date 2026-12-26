@@ -1,5 +1,5 @@
 import type { CreateExpenseRequest, Expense } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openCompactMore, openExpense, test } from "./garage.ts";
 
 test("расход учитывает дозаправку, а цена литра пересчитывает сумму", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2024-02-22T12:00:00Z"));
@@ -7,8 +7,7 @@ test("расход учитывает дозаправку, а цена литр
   await expect(await page.request.post("/api/v1/auth/dev-login")).toBeOK();
   const { path } = await getActiveCar(page.request);
   await page.goto("/");
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   const trend = page.getByRole("region", { name: "Динамика топлива" });
   await expect(trend).toContainText("Добавьте объём хотя бы одной заправки.");
 
@@ -24,14 +23,12 @@ test("расход учитывает дозаправку, а цена литр
     ids.push((await response.json() as Expense).id);
   }
   await page.reload();
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
-  await page.getByRole("button", { name: "Добавить расход", exact: true }).first().click();
-  const dialog = page.getByRole("dialog", { name: "Новый расход" });
-  await dialog.getByRole("button", { name: "Литры, пробег и заметка" }).click();
+  const dialog = await openExpense(page);
+  await openCompactMore(page);
   const price = dialog.getByLabel("Цена, ₽/л");
-  const liters = dialog.getByLabel("Литры", { exact: true });
-  const amount = dialog.getByLabel(/Сумма в рублях/);
-  const save = dialog.getByRole("button", { name: "Сохранить", exact: true });
+  const liters = dialog.getByLabel("Объём, л", { exact: true });
+  const amount = expenseAmount(page);
+  const save = expenseSave(page);
   await expect(dialog.getByRole("checkbox", { name: "Полный бак" })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "Предыдущая заправка пропущена" })).not.toBeChecked();
   await price.fill("63,55");
@@ -54,8 +51,7 @@ test("расход учитывает дозаправку, а цена литр
   ids.push(expense.id);
   expect(expense).toMatchObject({ amountKopecks: 225603, liters: 35.5, isFullTank: true, missedPrevious: false });
 
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   const consumption = trend.getByRole("region", { name: "Расход топлива" });
   await expect(consumption.getByRole("img", { name: "Расход топлива, график" })).toBeVisible();
   await expect(trend.getByRole("img", { name: "Цена за литр, график" })).toBeVisible();
@@ -66,19 +62,21 @@ test("расход учитывает дозаправку, а цена литр
 
   const largest = page.getByRole("region", { name: "Крупнейшие расходы" });
   await largest.getByRole("button", { name: /Топливо/ }).click();
-  const editor = page.getByRole("dialog", { name: "Редактировать запись" });
+  const editor = page.getByRole("dialog", { name: "Изменить расход" });
+  await openCompactMore(page);
   const missed = editor.getByRole("checkbox", { name: "Предыдущая заправка пропущена" });
   await missed.check();
-  await editor.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expenseSave(page).click();
   await expect(editor).toBeHidden();
   await expect(consumption.getByRole("img")).toHaveCount(0);
   await expect(consumption).toContainText(/10,0\sл\/100\sкм/);
   await expect(trend.getByRole("img", { name: "Цена за литр, график" })).toBeVisible();
 
   await largest.getByRole("button", { name: /Топливо/ }).click();
+  await openCompactMore(page);
   await expect(missed).toBeChecked();
   await missed.uncheck();
-  await editor.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expenseSave(page).click();
   await expect(editor).toBeHidden();
   await expect(consumption.getByRole("img", { name: "Расход топлива, график" })).toBeVisible();
   await trend.scrollIntoViewIfNeeded();

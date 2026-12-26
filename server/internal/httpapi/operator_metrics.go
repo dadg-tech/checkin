@@ -17,7 +17,7 @@ type operatorMetrics struct {
 	OCRCapacity   int                         `json:"ocrCapacity"`
 }
 
-func (a *API) operatorMetrics(ctx context.Context) operatorMetrics {
+func (a *opsAPI) operatorMetrics(ctx context.Context) operatorMetrics {
 	ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
 	defer cancel()
 	var m operatorMetrics

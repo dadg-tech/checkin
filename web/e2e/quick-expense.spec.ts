@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, isMobileGarage, openCompactMore, openExpense, test } from "./garage.ts";
 
 async function openGarage(page: Page, account: number) {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -9,7 +9,7 @@ async function openGarage(page: Page, account: number) {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
   return path;
 }
 
@@ -28,34 +28,38 @@ test("назад в Telegram сохраняет черновик, повтор �
     } };
   });
   const path = await openGarage(page, 742301000);
-  const add = page.getByRole("button", { name: "Добавить расход", exact: true });
-  const form = page.getByRole("dialog", { name: "Новый расход" });
-  const save = form.getByRole("button", { name: "Сохранить", exact: true });
+  const form = await openExpense(page);
+  const save = expenseSave(page);
+  const amount = expenseAmount(page);
+  const note = form.getByLabel("Комментарий", { exact: true });
+  const mileage = form.getByLabel("Пробег, км");
   const reduced = info.project.use.reducedMotion === "reduce";
-  await add.click();
   await form.getByRole("button", { name: "Мойка" }).click();
   expect(await page.locator("body").getAttribute("data-feedback")).toBe(reduced ? null : "selection");
-  await form.getByLabel(/Сумма в рублях/).fill("855,75");
-  await form.getByRole("button", { name: "Вчера" }).click();
-  await form.getByText("Пробег и заметка").click();
-  await form.getByLabel("Заметка").fill("Мойка кузова");
-  await form.getByLabel("Пробег, км").fill("42500");
+  await amount.fill("855,75");
+  await form.getByLabel("Дата расхода").fill("2026-12-11");
+  await openCompactMore(page);
+  await note.fill("Мойка кузова");
+  await mileage.fill("42500");
   await page.evaluate(() => window.dispatchEvent(new Event("tg-back")));
   await expect(form).toBeHidden();
-  await add.click();
+  await openExpense(page);
   await expect(form.getByRole("button", { name: /Вернуть черновик/ })).toBeVisible();
   await form.getByRole("button", { name: /Вернуть черновик/ }).click();
-  await expect(form.getByLabel(/Сумма в рублях/)).toHaveValue("855,75");
-  await expect(form.getByLabel("Пробег, км")).toHaveValue("42500");
+  await openCompactMore(page);
+  await expect(amount).toHaveValue("855,75");
+  await expect(mileage).toHaveValue("42500");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-11");
   await save.click();
   await page.getByRole("button", { name: "Изменить", exact: true }).click();
   expect(await page.locator("body").getAttribute("data-feedback")).toBe(reduced ? null : "success");
+  await page.getByRole("dialog", { name: "Изменить расход" }).getByText("Действия с расходом", { exact: true }).click();
   await page.getByRole("button", { name: "Повторить расход" }).click();
-  await expect(form.getByLabel(/Сумма в рублях/)).toHaveValue("855.75");
+  await openCompactMore(page);
+  await expect(amount).toHaveValue("855.75");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-12");
-  await expect(form.getByLabel("Пробег, км")).toHaveValue("");
-  await expect(form.getByLabel("Заметка")).toHaveValue("Мойка кузова");
+  await expect(mileage).toHaveValue("");
+  await expect(note).toHaveValue("Мойка кузова");
   await save.click();
   await expect(form).toBeHidden();
   const records = await page.request.get(`${path}/expenses?month=2026-12`);
@@ -63,7 +67,7 @@ test("назад в Telegram сохраняет черновик, повтор �
     { category: "wash", amountKopecks: 85575, odometerKm: null, date: "2026-12-12" },
     { category: "wash", amountKopecks: 85575, odometerKm: 42500, date: "2026-12-11" },
   ]);
-  await add.click();
+  await openExpense(page);
   await expect(form.getByRole("button", { name: /Вернуть черновик/ })).toHaveCount(0);
 });
 
@@ -85,12 +89,14 @@ test("после потери ответа повторяется только �
       return response;
     };
   }, `${path}/attachments`);
-  await page.getByLabel("Чек", { exact: true }).setInputFiles(
+  await openExpense(page);
+  await openCompactMore(page);
+  await page.getByLabel("Выбрать файл", { exact: true }).setInputFiles(
     fileURLToPath(new URL("../../server/internal/receipts/testdata/qr_receipt.jpg", import.meta.url)),
   );
   const form = page.getByRole("dialog", { name: "Новый расход" });
-  await expect(form.getByRole("img", { name: "Сумма из чека" })).toBeVisible();
-  await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(form.getByText("Сумма из чека", { exact: true })).toBeVisible();
+  await expenseSave(page).click();
   await expect(form).toBeHidden();
   const toast = page.locator(".toast-pill");
   await expect(toast).toContainText("Чек не прикрепился");
@@ -102,7 +108,8 @@ test("после потери ответа повторяется только �
   expect((await records.json()).items).toMatchObject([{ amountKopecks: 123456, attachmentCount: 1 }]);
 
   await toast.getByRole("button", { name: "Изменить" }).click();
-  const edit = page.getByRole("dialog", { name: "Редактировать запись" });
+  const edit = page.getByRole("dialog", { name: "Изменить расход" });
+  await openCompactMore(page);
   const attachment = edit.getByRole("button", { name: /Открыть qr_receipt/ });
   await attachment.press("Enter");
   const close = page.getByRole("dialog", { name: /qr_receipt/ }).getByRole("button", { name: "Закрыть" });
@@ -126,22 +133,90 @@ test("операции сохраняют поиск, фильтры и пози
   const expenses = page.getByRole("tab", { name: "Расходы" });
   const overview = page.getByRole("tab", { name: "Авто" });
   const main = page.getByRole("main");
-  await expenses.click();
+  async function openOperations() {
+    await expenses.click();
+    await page.getByRole("button", { name: "Журнал операций" }).click();
+  }
+  await openOperations();
   await page.getByRole("button", { name: "Мойка", exact: true }).click();
   const search = page.getByRole("searchbox");
   await search.fill("Бокс");
-  await expect(page.getByText(/Найдено: расходов 20/)).toBeVisible();
+  await expect(page.getByText("20 операций", { exact: true })).toBeVisible();
   await main.evaluate((element) => { element.scrollTop = 340; });
   await overview.click();
-  await expenses.click();
+  await openOperations();
   await expect(search).toHaveValue("Бокс");
   await expect(page.getByRole("button", { name: "Мойка", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(340);
   await expenses.click();
   await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Итог за месяц" })).toBeVisible();
-  await page.getByRole("button", { name: "Операции", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Расходы", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Журнал операций" }).click();
   await expect(search).toHaveValue("Бокс");
   await expect(page.getByRole("button", { name: "Мойка", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("system decimal input handles amounts, volume and unit price", async ({ page }) => {
+  const path = await openGarage(page, 742309000);
+  const form = await openExpense(page);
+  const amount = expenseAmount(page);
+  const liters = form.getByLabel("Объём, л", { exact: true });
+  const price = form.getByLabel("Цена, ₽/л");
+  for (const field of [amount, liters, price]) await expect(field).toHaveAttribute("inputmode", "decimal");
+  await expect(form.locator(".record-pad")).toHaveCount(0);
+  await expect(amount).toBeFocused();
+  await amount.pressSequentially("200,50");
+  await amount.press("Backspace");
+  await expect(amount).toHaveValue("200,5");
+  await liters.fill("4.0");
+  await expect(price).toHaveValue("50.13");
+  await price.fill("60");
+  await expect(amount).toHaveValue("240");
+  await expect(price).toBeFocused();
+  await price.press("End");
+  await price.press("Backspace");
+  await price.press("1");
+  await expect(amount).toHaveValue("244");
+
+  const response = page.waitForResponse((entry) => entry.url().endsWith(`${path}/expenses`) && entry.request().method() === "POST");
+  await expenseSave(page).click();
+  expect(await (await response).json()).toMatchObject({ amountKopecks: 24400, liters: 4 });
+});
+
+test("шаблон из формы подставляет поля, но не создаёт расход до подтверждения", async ({ page }) => {
+  const path = await openGarage(page, 742325000);
+  const template = await page.request.post(`${path}/templates`, { data: {
+    name: "Парковка у дома", category: "parking", amountKopecks: 14500, comment: "Северный въезд",
+  } });
+  await expect(template).toBeOK();
+  const { id: templateId } = await template.json();
+  await page.reload();
+  if (!(await isMobileGarage(page))) {
+    await expect(page.getByRole("tablist", { name: "Разделы гаража" })).toHaveAttribute("aria-orientation", "vertical");
+  }
+  const form = await openExpense(page);
+  const categories = form.getByRole("group", { name: "Категория", exact: true });
+  const amount = expenseAmount(page);
+  await form.getByLabel("Дата расхода").fill("2026-12-11");
+  await form.getByRole("button", { name: "Шаблоны", exact: true }).click();
+  await form.getByRole("region", { name: "Мои шаблоны", exact: true }).getByRole("button", { name: /^Парковка у дома/ }).click();
+  await expect(amount).toHaveValue("145");
+  await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-11");
+  const parking = categories.getByRole("button", { name: "Парковка", exact: true });
+  await expect(parking).toHaveAttribute("aria-pressed", "true");
+  await expect(parking).toBeInViewport();
+  expect(await categories.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  await openCompactMore(page);
+  const comment = form.getByLabel("Комментарий", { exact: true });
+  await expect(comment).toBeVisible();
+  await expect(comment).toHaveValue("Северный въезд");
+  expect(await form.locator(".panel-body").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect((await (await page.request.get(`${path}/expenses?month=2026-12`)).json()).items).toEqual([]);
+
+  const response = page.waitForResponse((entry) => entry.url().endsWith(`${path}/expenses`) && entry.request().method() === "POST");
+  await amount.fill("146");
+  await expenseSave(page).click();
+  const saved = await response;
+  expect(saved.request().postDataJSON()).toMatchObject({ amountKopecks: 14600, templateId });
+  expect(await saved.json()).toMatchObject({ category: "parking", amountKopecks: 14600, comment: "Северный въезд" });
 });

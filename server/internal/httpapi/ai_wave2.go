@@ -36,7 +36,7 @@ func sendWave2AIResult(w http.ResponseWriter, r *http.Request, result any, err e
 	}
 }
 
-func (a *API) draftSymptomAI(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) draftSymptomAI(w http.ResponseWriter, r *http.Request) {
 	if !a.requireDocumentAI(w, r, false) {
 		return
 	}
@@ -51,7 +51,7 @@ func (a *API) draftSymptomAI(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	car, err := carRequest(r).repo.Car(r.Context())
+	car, err := carRequest(r).aiCar.Car(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -68,7 +68,7 @@ func (a *API) draftSymptomAI(w http.ResponseWriter, r *http.Request) {
 	sendWave2AIResult(w, r, result, err, "text")
 }
 
-func (a *API) workshopBriefAI(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) workshopBriefAI(w http.ResponseWriter, r *http.Request) {
 	if !a.requireDocumentAI(w, r, true) {
 		return
 	}
@@ -86,7 +86,7 @@ func (a *API) workshopBriefAI(w http.ResponseWriter, r *http.Request) {
 }
 
 func workshopBriefContext(r *http.Request) (ai.WorkshopBriefInput, error) {
-	ctx, repo := r.Context(), carRequest(r).repo
+	ctx, repo := r.Context(), carRequest(r).aiCar
 	car, err := repo.Car(ctx)
 	if err != nil {
 		return ai.WorkshopBriefInput{}, err
@@ -148,7 +148,7 @@ func workshopBriefContext(r *http.Request) (ai.WorkshopBriefInput, error) {
 	return input, nil
 }
 
-func (a *API) categorizeBankAI(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) categorizeBankAI(w http.ResponseWriter, r *http.Request) {
 	if !requireRUBSource(w, r) {
 		return
 	}
@@ -166,7 +166,7 @@ func (a *API) categorizeBankAI(w http.ResponseWriter, r *http.Request) {
 	sendWave2AIResult(w, r, result, err, "items")
 }
 
-func (a *API) saleListingAI(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) saleListingAI(w http.ResponseWriter, r *http.Request) {
 	if !a.requireDocumentAI(w, r, true) {
 		return
 	}
@@ -174,7 +174,7 @@ func (a *API) saleListingAI(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) || !requireWave2Consent(w, request.Consent) {
 		return
 	}
-	ctx, repo := r.Context(), carRequest(r).repo
+	ctx, repo := r.Context(), carRequest(r).aiCar
 	book, err := repo.ServiceBook(ctx)
 	if err != nil {
 		handleError(w, r, err)

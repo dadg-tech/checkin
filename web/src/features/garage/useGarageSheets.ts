@@ -32,7 +32,7 @@ export function useGarageSheets({
   const expenseBack = useRef<(() => void) | null>(null);
   const voiceBack = useRef<(() => void) | null>(null);
   const [expenseSheet, setExpenseSheet] = useState<ExpenseSheetState | null>(null);
-  const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
+  const [voiceSheetOpen, setVoiceSheetOpen] = useState<false | "manual" | "capture">(false);
   const [serviceLogSheet, setServiceLogSheet] = useState<ServiceLog | null>(null);
   const [serviceLogEverOpened, setServiceLogEverOpened] = useState(false);
   const [linkedItemId, setLinkedItemId] = useState<number | null>(null);
@@ -54,7 +54,7 @@ export function useGarageSheets({
   const anySheetOpen =
     onboarding !== null ||
     expenseSheet !== null ||
-    voiceSheetOpen ||
+    !!voiceSheetOpen ||
     carSheetOpen ||
     queueOpen ||
     csvOpen ||
@@ -185,10 +185,10 @@ export function useGarageSheets({
     setQueueOpen(true);
   }
 
-  const handleOpenVoice = useCallback(() => {
+  const handleOpenVoice = useCallback((mode: "capture" | "manual" = "manual") => {
     rememberSheetOpener();
     handleCloseSheets();
-    setVoiceSheetOpen(true);
+    setVoiceSheetOpen(mode);
   }, [handleCloseSheets, rememberSheetOpener]);
 
   function handleOpenWrapped(card: WrappedCard) {

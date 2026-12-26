@@ -1,0 +1,105 @@
+.garage-empty {
+  max-width: 540px;
+  padding: 24px 0;
+}
+
+.garage-notice {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ios-row[data-just-saved] {
+    animation: expense-saved var(--duration-state) var(--ease-out);
+  }
+
+  .just-saved-icon {
+    animation: check-in var(--duration-state) var(--ease-out);
+  }
+
+  .recognized-check {
+    animation: check-in var(--duration-state) var(--ease-out);
+  }
+
+  .expense-details .date-cell ~ .form-cell {
+    animation: expense-detail var(--duration-state) var(--ease-out);
+  }
+
+  @keyframes expense-saved {
+    from { opacity: 0; transform: translateY(-6px); }
+  }
+
+  @keyframes expense-detail {
+    from { opacity: .35; transform: translateY(4px); }
+  }
+
+  @keyframes check-in {
+    from { opacity: 0; transform: scale(.8); }
+  }
+
+  .quick-actions > *,
+  .hero-camera,
+  .hero-stats button,
+  .cat-pill svg,
+  .section-action svg {
+    transition: transform var(--duration-state) var(--ease-out);
+  }
+
+  .quick-actions > *:active,
+  .hero-camera:active,
+  .hero-stats button:active {
+    transform: scale(.96);
+  }
+
+  .cat-pill[aria-pressed="true"]:not(:focus-visible) svg {
+    transform: translateY(-1px) scale(1.06);
+  }
+
+  .expense-sheet-form .cat-pills {
+    transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-enter) var(--ease-out);
+  }
+
+  @starting-style {
+    .expense-sheet-form .cat-pills {
+      opacity: .35;
+      transform: translateY(7px);
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .section-action:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+.setup-invite {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  background: var(--accent-soft);
+  color: var(--ink-1);
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.setup-invite span {
+  flex: 1;
+}
+
+.setup-invite small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+  margin-top: 2px;
+}
+
+.setup-invite:active {
+  opacity: .8;
+}

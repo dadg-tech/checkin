@@ -8,17 +8,17 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (s *CarStore) Currency(ctx context.Context) (string, error) {
+func (s *ExpenseRepo) Currency(ctx context.Context) (string, error) {
 	return s.currency(ctx, s.DB)
 }
 
-func (s *CarStore) currency(ctx context.Context, db rowQuerier) (string, error) {
+func (s *carCore) currency(ctx context.Context, db rowQuerier) (string, error) {
 	var code string
 	err := db.QueryRowContext(ctx, "SELECT currency FROM cars WHERE id = ? AND user_id = ?", s.scope.CarID, s.scope.UserID).Scan(&code)
 	return code, err
 }
 
-func (s *CarStore) checkCurrency(ctx context.Context, tx *sql.Tx, code string) error {
+func (s *carCore) checkCurrency(ctx context.Context, tx *sql.Tx, code string) error {
 	base, err := s.currency(ctx, tx)
 	if err != nil {
 		return err

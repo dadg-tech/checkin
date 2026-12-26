@@ -36,6 +36,7 @@ type User struct {
 	DisplayName          string               `json:"displayName"`
 	AvatarURL            string               `json:"avatarUrl,omitempty"`
 	InterfaceTourVersion string               `json:"interfaceTourVersion"`
+	PayAnalytics         bool                 `json:"-"`
 	CarLimit             int                  `json:"carLimit"`
 	ActiveCarCount       int                  `json:"activeCarCount"`
 	CityCode             string               `json:"cityCode,omitempty"`
@@ -46,6 +47,10 @@ type User struct {
 	Whitelisted          bool                 `json:"-"`
 	ChannelMember        bool                 `json:"-"`
 	WhitelistNote        string               `json:"-"`
+}
+
+func (u User) AllowsAnalyticsInsights() bool {
+	return u.Access.Tier == TierClub || (u.PayAnalytics && u.Access.AllowsWrite())
 }
 
 func (u User) AllowsCarCount(active int) bool {

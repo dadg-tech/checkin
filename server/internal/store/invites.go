@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/invitations"
 	"checkin/server/internal/domain"
 )
 
@@ -18,7 +19,7 @@ const BetaClosedMessage = "Закрытая бета. Для доступа от
 
 var (
 	ErrBetaClosed         = errors.New("Telegram account has not joined the beta")
-	ErrInviteInvalid      = errors.New("invitation is invalid or already used")
+	ErrInviteInvalid      = invitations.ErrInviteInvalid
 	ErrInviteRedeemed     = errors.New("invitation already redeemed")
 	ErrInviteRevoked      = errors.New("invitation revoked")
 	ErrInviteQuota        = errors.New("invitation quota exhausted")
@@ -26,7 +27,7 @@ var (
 	telegramUsername      = regexp.MustCompile(`^[a-zA-Z0-9_]{5,32}$`)
 )
 
-func (s *Store) AdmitTelegramUser(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {
+func (s *AccountRepo) AdmitTelegramUser(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {
 	if telegramID <= 0 {
 		return domain.User{}, errInvalidTelegram
 	}
@@ -83,24 +84,9 @@ func (s *Store) AdmitTelegramUser(ctx context.Context, telegramID int64, name, c
 	return user, tx.Commit()
 }
 
-type InviteStatus struct {
-	Remaining *int `json:"remaining"`
-	Quota     *int `json:"quota"`
-}
-
-type FriendInvite struct {
-	ID         int64   `json:"id"`
-	CreatedAt  string  `json:"createdAt"`
-	RedeemedAt *string `json:"redeemedAt"`
-	RevokedAt  *string `json:"revokedAt"`
-}
-
-type IssuedInvite struct {
-	ID       int64  `json:"id"`
-	URL      string `json:"url"`
-	ShareURL string `json:"shareUrl"`
-	InviteStatus
-}
+type InviteStatus = invitations.InviteStatus
+type FriendInvite = invitations.FriendInvite
+type IssuedInvite = invitations.IssuedInvite
 
 type Invitations struct {
 	store           *Store
@@ -168,6 +154,10 @@ func (s *Invitations) Create(ctx context.Context, id domain.UserID, key string) 
 		return IssuedInvite{}, err
 	}
 	defer tx.Rollback()
+	// Serialize the quota read and insert for concurrent requests by one issuer.
+	if err := s.store.lockGarageOwner(ctx, tx, id); err != nil {
+		return IssuedInvite{}, err
+	}
 	status, err := s.quota(ctx, tx, id)
 	if err != nil {
 		return IssuedInvite{}, err

@@ -1,6 +1,7 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, openCompactMore, openExpense, openJournal, test } from "./garage.ts";
 
 test("в режиме просмотра расход можно прочитать без случайных правок", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-01-15T12:00:00Z"));
   await page.route("https://telegram.org/**", (route) => route.abort());
   const login = await page.request.post("/api/v1/auth/dev-login", {
     data: { telegramId: 745620000 + page.viewportSize()!.width },
@@ -24,6 +25,10 @@ test("в режиме просмотра расход можно прочита�
   await expect(form.getByRole("button", { name: /Добавить гарантию|Прикрепить чек/ })).toHaveCount(0);
   await form.getByRole("button", { name: "Закрыть" }).click();
   await expect(form).toBeHidden();
+  await openJournal(page);
+  await page.getByRole("button", { name: /Мойка кузова.*Просмотр расхода/ }).click();
+  await expect(form.getByLabel("Заметка")).toHaveValue("Мойка кузова");
+  await expect(form.getByRole("button", { name: "Сохранить", exact: true })).toHaveCount(0);
 });
 
 test("форма расхода связывает ошибку с полем и сохраняет только исправленную запись", async ({ page }) => {
@@ -45,12 +50,9 @@ test("форма расхода связывает ошибку с полем и
     }
   });
   await page.goto("/");
-  const add = page.getByRole("button", { name: "Добавить расход", exact: true });
-  await expect(add).toBeEnabled();
-  await add.press("Enter");
-  const form = page.getByRole("dialog", { name: "Новый расход" });
-  const amount = form.getByLabel(/Сумма в рублях/);
-  const save = form.getByRole("button", { name: "Сохранить", exact: true });
+  const form = await openExpense(page);
+  const amount = expenseAmount(page);
+  const save = expenseSave(page);
   const alert = form.getByRole("alert");
   await expect(amount).toBeFocused();
   await expect(alert).toHaveCount(0);
@@ -63,15 +65,15 @@ test("форма расхода связывает ошибку с полем и
   await expect(alert).toHaveCount(0);
 
   const date = form.getByLabel("Дата расхода");
+  const originalDate = await date.inputValue();
   await date.fill("");
   await save.click();
   await expect(date).toBeFocused();
   await expect(date).toHaveAccessibleDescription(/Проверьте дату/);
-  const today = form.getByRole("button", { name: "Сегодня" });
-  for (const control of [date, today, save]) {
+  for (const control of [date, save]) {
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
-  await today.click();
+  await date.fill(originalDate);
   await expect(alert).toHaveCount(0);
 
   await page.evaluate(() => { document.documentElement.style.fontSize = "125%"; });
@@ -79,9 +81,9 @@ test("форма расхода связывает ошибку с полем и
     await amount.fill(value);
     expect(await amount.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   }
-  await form.getByRole("button", { name: "Литры, пробег и заметка" }).press("Enter");
-  const liters = form.getByLabel("Литры", { exact: true });
-  await expect(liters).toBeFocused();
+  const liters = form.getByLabel("Объём, л", { exact: true });
+  await expect(form.getByRole("button", { name: "Комментарий и чек", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(liters).toBeVisible();
   await liters.fill("0");
   await save.click();
   await expect(liters).toHaveAttribute("aria-invalid", "true");
@@ -95,7 +97,15 @@ test("форма расхода связывает ошибку с полем и
   const price = form.getByLabel("Цена, ₽/л");
   await expect(price).toBeFocused();
   await price.press("Enter");
-  await expect(odometer).toBeFocused();
+  await expect(amount).toBeFocused();
+  await openCompactMore(page);
+  const comment = form.getByLabel("Комментарий", { exact: true });
+  await comment.fill("АИ-95");
+  const details = form.locator("#rec-details-toggle");
+  await details.click();
+  await expect(comment).toBeHidden();
+  await details.click();
+  await expect(comment).toHaveValue("АИ-95");
   await odometer.fill("1,5");
   await save.click();
   await expect(odometer).toBeFocused();
@@ -103,7 +113,8 @@ test("форма расхода связывает ошибку с полем и
   await expect(odometer).toBeInViewport({ ratio: 1 });
   await expect(alert).toBeInViewport({ ratio: 1 });
   await expect(save).toBeInViewport({ ratio: 1 });
-  expect(await form.locator(".sheet-body").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const body = form.locator(".panel-body");
+  expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   expect(posted).toHaveLength(0);
   await odometer.fill("84 200");
   await expect(alert).toHaveCount(0);
@@ -141,6 +152,7 @@ test("отмена удаления сохраняет возврат и дет�
   const refund = await page.request.post(url, { data });
   await expect(refund).toBeOK();
   await page.goto(`/?car=${car.id}&expense=${(await refund.json()).id}&tab=journal`);
+  await page.getByRole("dialog", { name: "Изменить расход" }).getByText("Действия с расходом", { exact: true }).click();
   await page.getByRole("button", { name: "Удалить запись", exact: true }).click();
   await page.getByRole("button", { name: "Да, удалить" }).click();
   await page.getByRole("button", { name: "Отменить", exact: true }).click();

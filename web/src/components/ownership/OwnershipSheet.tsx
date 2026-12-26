@@ -42,7 +42,7 @@ type Props = {
 
 export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpenServiceLog }: Props) {
   const [section, select] = useState(action.section);
-  const [draft, setDraft] = useState<string | undefined>(section === "estimate" ? "" : undefined);
+  const [draft, setDraft] = useState<string | undefined>(section === "estimate" ? action.estimateText ?? "" : undefined);
   const [busy, setBusy] = useState(false);
   const [payment, setPayment] = useState<VisitPayment | undefined>(action.expense && { expense: action.expense });
   const [estimate, setEstimate] = useState<AgreedEstimate>();

@@ -6,8 +6,8 @@ body:has(.service-book-page),
 }
 
 body:has(.service-book-page) {
-  background: var(--desktop-bg);
-  color: var(--label);
+  background: var(--bg);
+  color: var(--ink-1);
 }
 
 .service-book-page {
@@ -22,8 +22,8 @@ body:has(.service-book-page) {
     calc(12px + var(--safe-right))
     calc(32px + var(--safe-bottom))
     calc(12px + var(--safe-left));
-  background: var(--desktop-bg);
-  color: var(--label);
+  background: var(--bg);
+  color: var(--ink-1);
 }
 
 .service-book-toolbar:not(:empty) {
@@ -75,7 +75,7 @@ body:has(.service-book-page) {
   min-width: 0;
   gap: var(--space-1);
   font-size: var(--text-label);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .service-book-link input {
@@ -86,7 +86,7 @@ body:has(.service-book-page) {
   padding: 8px 10px;
   border: 0;
   border-radius: var(--radius-small);
-  background: var(--fill);
+  background: var(--surface-2);
 }
 
 .service-book-link .inline-danger-btn {
@@ -94,12 +94,11 @@ body:has(.service-book-page) {
   justify-self: start;
 }
 
-
 .sto-link-section {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) 0;
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   min-width: 0;
 }
 
@@ -114,7 +113,7 @@ body:has(.service-book-page) {
   margin: 0;
   font-size: var(--text-row);
   line-height: 1.25;
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .sto-link-builder {
@@ -129,15 +128,15 @@ body:has(.service-book-page) {
   margin: 0;
   padding: var(--space-1) 0 0;
   border: 0;
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   min-width: 0;
 }
 
 .sto-link-group legend {
   padding: 0;
   font-size: var(--text-label);
-  font-weight: 700;
-  color: var(--label);
+  font-weight: var(--weight-bold);
+  color: var(--ink-1);
 }
 
 .sto-link-options {
@@ -155,7 +154,7 @@ body:has(.service-book-page) {
   min-width: 0;
   padding: 8px 10px;
   border-radius: var(--radius-small);
-  background: var(--fill);
+  background: var(--surface-2);
   cursor: pointer;
 }
 
@@ -164,7 +163,7 @@ body:has(.service-book-page) {
   width: 20px;
   height: 20px;
   margin: 1px 0 0;
-  accent-color: var(--action);
+  accent-color: var(--accent);
 }
 
 .sto-link-option span {
@@ -175,16 +174,16 @@ body:has(.service-book-page) {
 
 .sto-link-option strong {
   font-size: var(--text-label);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.35;
-  color: var(--label);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
 .sto-link-option small {
   font-size: var(--text-meta);
   line-height: 1.35;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
@@ -199,8 +198,8 @@ body:has(.service-book-page) {
   display: grid;
   gap: var(--space-1);
   font-size: var(--text-label);
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
 }
 
 .sto-link-expiry select {
@@ -208,8 +207,8 @@ body:has(.service-book-page) {
   padding: 8px 10px;
   border: 0;
   border-radius: var(--radius-small);
-  background: var(--fill);
-  color: var(--label);
+  background: var(--surface-2);
+  color: var(--ink-1);
   font: inherit;
 }
 
@@ -218,7 +217,7 @@ body:has(.service-book-page) {
 }
 
 .service-book-transfer {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .service-book-disclosure {
@@ -230,7 +229,7 @@ body:has(.service-book-page) {
   padding: var(--space-2) 0;
   border: none;
   background: none;
-  color: var(--tint);
+  color: var(--ink-1);
   text-align: left;
   font: inherit;
   font-size: var(--text-label);
@@ -253,11 +252,11 @@ body:has(.service-book-page) {
   padding: 10px 14px;
   border-radius: var(--control-radius);
   border: 0;
-  background: var(--fill);
-  color: var(--tint);
+  background: var(--surface-2);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
@@ -265,9 +264,9 @@ body:has(.service-book-page) {
 }
 
 .service-book-btn.primary {
-  background: linear-gradient(160deg, #0058c4 0%, #00449e 100%);
-  box-shadow: var(--glass-tint-specular, var(--card-specular));
-  color: #fff;
+  background: var(--accent);
+  box-shadow: var(--glass-specular);
+  color: var(--on-accent);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -292,9 +291,9 @@ body:has(.service-book-page) {
   align-items: center;
   gap: 10px;
   min-height: var(--tap-size);
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-label);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: 1.2;
   cursor: pointer;
   user-select: none;
@@ -306,7 +305,7 @@ body:has(.service-book-page) {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  accent-color: var(--action);
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -314,44 +313,44 @@ body:has(.service-book-page) {
   margin: 0;
   font-size: var(--text-meta);
   line-height: 1.45;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
 .service-book-toolbar [role="alert"] {
-  color: var(--red);
+  color: var(--danger);
 }
 
 .service-book-toolbar [role="status"] {
-  color: var(--green);
+  color: var(--success);
 }
 
 .service-book-sheet {
   width: 100%;
   max-width: 820px;
   min-width: 0;
-  background: var(--card-bg);
-  color: var(--label);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  border: 1px solid var(--line);
   border-radius: var(--card-radius);
   padding: var(--space-5) var(--space-4);
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--elev-1);
   overflow-wrap: anywhere;
 }
 
 .service-book-masthead {
   padding-bottom: 16px;
-  border-bottom: 1.5px solid color-mix(in srgb, var(--label) 24%, transparent);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--ink-1) 24%, transparent);
   min-width: 0;
 }
 
 .service-book-title {
   margin: 0;
   font-size: clamp(var(--text-title), 6.4vw, var(--text-heading));
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   line-height: 1.15;
   letter-spacing: -0.025em;
-  color: var(--label);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
@@ -363,8 +362,8 @@ body:has(.service-book-page) {
   margin: 2px 0 0;
   font-size: var(--text-label);
   line-height: 1.35;
-  font-weight: 500;
-  color: var(--ink-secondary);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
@@ -374,7 +373,7 @@ body:has(.service-book-page) {
   margin-top: var(--space-4);
   padding: var(--space-4);
   border-radius: var(--control-radius);
-  background: var(--fill);
+  background: var(--surface-2);
   min-width: 0;
 }
 
@@ -397,9 +396,9 @@ body:has(.service-book-page) {
   margin: 0;
   font-size: var(--text-caption);
   line-height: 1.3;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.03em;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
@@ -408,7 +407,7 @@ body:has(.service-book-page) {
   font-size: var(--text-body);
   line-height: 1.3;
   font-weight: var(--weight-bold);
-  color: var(--label);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
@@ -417,20 +416,20 @@ body:has(.service-book-page) {
   font-size: var(--text-title);
   line-height: 1;
   font-weight: var(--weight-bold);
-  color: var(--label);
+  color: var(--ink-1);
   white-space: nowrap;
 }
 
 .service-book-readiness-score span {
   font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--ink-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-2);
 }
 
 .service-book-readiness-meter {
   height: 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--label) 12%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink-1) 12%, transparent);
   overflow: hidden;
 }
 
@@ -438,7 +437,7 @@ body:has(.service-book-page) {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--green);
+  background: var(--success);
 }
 
 .service-book-readiness-list {
@@ -457,10 +456,10 @@ body:has(.service-book-page) {
   gap: var(--space-2);
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--sep);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-small);
-  background: var(--card-bg);
-  color: var(--ink-secondary);
+  background: var(--surface-1);
+  color: var(--ink-2);
 }
 
 .service-book-readiness-list li svg {
@@ -469,7 +468,7 @@ body:has(.service-book-page) {
 }
 
 .service-book-readiness-list li[data-ready="true"] svg {
-  color: var(--green);
+  color: var(--success);
 }
 
 .service-book-readiness-badge-copy {
@@ -483,8 +482,8 @@ body:has(.service-book-page) {
 
 .service-book-readiness-badge-copy strong {
   font-size: var(--text-label);
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
 }
 
 .service-book-privacy {
@@ -492,9 +491,9 @@ body:has(.service-book-page) {
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--sep);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-small);
-  background: var(--fill);
+  background: var(--surface-2);
   min-width: 0;
 }
 
@@ -512,19 +511,19 @@ body:has(.service-book-page) {
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
-  color: var(--label);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
 .service-book-privacy-tag {
   padding: 2px 8px;
-  border: 1px solid var(--sep);
-  border-radius: 999px;
-  background: var(--card-bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: var(--text-caption);
   line-height: 1.4;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   white-space: nowrap;
 }
 
@@ -548,29 +547,29 @@ body:has(.service-book-page) {
   min-width: 0;
   font-size: var(--text-meta);
   line-height: 1.35;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
 .service-book-privacy-list strong {
   font-size: var(--text-label);
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
 }
 
 .service-book-privacy-vin {
   margin: 0;
   padding-top: var(--space-2);
-  border-top: 0.5px solid var(--sep);
+  border-top: 0.5px solid var(--line-strong);
   font-size: var(--text-meta);
   line-height: 1.4;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
 .service-book-privacy-vin .tnum {
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
@@ -579,11 +578,11 @@ body:has(.service-book-page) {
   display: flex;
   flex-direction: column;
   margin-top: var(--space-4);
-  border: 1px solid var(--glass-border, var(--card-border));
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-group);
-  background: var(--glass-bg, var(--card-bg));
-  box-shadow: var(--glass-specular, var(--card-specular));
-  color: var(--label);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
+  color: var(--ink-1);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
   overflow: hidden;
@@ -610,7 +609,7 @@ body:has(.service-book-page) {
 }
 
 .service-book-hero-meta {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -630,7 +629,7 @@ body:has(.service-book-page) {
   }
 
   .service-book-hero .car-hero-img {
-    mask-image: linear-gradient(to right, transparent, #000 18%);
+    mask-image: linear-gradient(to right, transparent, var(--n-1000) 18%);
   }
 
   .service-book-hero-copy {
@@ -650,9 +649,9 @@ body:has(.service-book-page) {
 
 .service-book-meta-item .service-book-reading-date {
   display: block;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   font-size: var(--text-caption);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
 }
 
 .service-book-meta-item {
@@ -661,26 +660,26 @@ body:has(.service-book-page) {
   align-content: start;
   gap: var(--space-1);
   padding: var(--space-3);
-  background: var(--glass-bg, var(--card-bg));
-  border: 1px solid var(--card-border);
+  background: var(--glass-bg);
+  border: 1px solid var(--line);
   border-radius: var(--radius-small);
-  box-shadow: var(--glass-specular, var(--card-specular));
+  box-shadow: var(--glass-specular);
   font-variant-numeric: tabular-nums;
 }
 
 .service-book-meta-item dt {
   font-size: var(--text-caption);
   line-height: 1.3;
-  font-weight: 600;
-  color: var(--ink-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-2);
 }
 
 .service-book-meta-item dd {
   margin: 0;
   font-size: var(--text-row);
   line-height: 1.35;
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
@@ -696,8 +695,8 @@ body:has(.service-book-page) {
 .service-book-state-title {
   margin: 0;
   font-size: var(--text-body);
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
@@ -705,7 +704,7 @@ body:has(.service-book-page) {
   margin: 0;
   font-size: var(--text-label);
   line-height: 1.45;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
@@ -716,7 +715,7 @@ body:has(.service-book-page) {
 
 .service-book-section + .service-book-section {
   padding-top: 18px;
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .service-book-section-head {
@@ -731,15 +730,15 @@ body:has(.service-book-page) {
 .service-book-section-title {
   margin: 0;
   font-size: var(--text-title);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   line-height: 1.25;
   letter-spacing: -0.015em;
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .service-book-section-count {
   font-size: var(--text-meta);
-  color: var(--ink-secondary);
+  color: var(--ink-2);
 }
 
 .service-book-subhead {
@@ -757,7 +756,7 @@ body:has(.service-book-page) {
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
-  color: var(--label);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
@@ -768,7 +767,7 @@ body:has(.service-book-page) {
 .service-book-history-block + .service-book-history-block {
   margin-top: var(--space-5);
   padding-top: var(--space-4);
-  border-top: 0.5px solid var(--sep);
+  border-top: 0.5px solid var(--line-strong);
 }
 
 .service-book-passport-section .car-passport {
@@ -780,7 +779,7 @@ body:has(.service-book-page) {
 }
 
 .service-book-passport-section .car-passport .form-group {
-  border: 1px solid var(--sep);
+  border: 1px solid var(--line-strong);
 }
 
 .service-book-passport-section .car-passport .passport-form,
@@ -814,7 +813,7 @@ body:has(.service-book-page) {
   padding: var(--space-2) 0 2px;
   font-size: var(--text-label);
   line-height: 1.45;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
 }
 
 .service-book-works {
@@ -826,7 +825,7 @@ body:has(.service-book-page) {
 
 .service-book-work-item {
   padding: 13px 0;
-  border-top: 0.5px solid var(--sep);
+  border-top: 0.5px solid var(--line-strong);
   min-width: 0;
 }
 
@@ -851,20 +850,20 @@ body:has(.service-book-page) {
   gap: 2px var(--space-2);
   font-size: var(--text-meta);
   line-height: 1.4;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .service-book-work-kind {
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
 }
 
 .service-book-work-amount {
   font-size: var(--text-row);
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
@@ -872,8 +871,8 @@ body:has(.service-book-page) {
   margin: var(--space-1) 0 0;
   font-size: var(--text-body);
   line-height: 1.35;
-  font-weight: 600;
-  color: var(--label);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-1);
   overflow-wrap: anywhere;
 }
 
@@ -881,7 +880,7 @@ body:has(.service-book-page) {
   margin: 6px 0 0;
   font-size: var(--text-label);
   line-height: 1.45;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -899,7 +898,7 @@ body:has(.service-book-page) {
   gap: var(--space-1) var(--space-4);
   margin-top: var(--space-2);
   font-size: var(--text-meta);
-  color: var(--ink-secondary);
+  color: var(--ink-2);
 }
 
 .service-book-proof [data-evidence] {
@@ -909,12 +908,12 @@ body:has(.service-book-page) {
 }
 
 .service-book-proof :is([data-evidence="qr"], [data-evidence="receipt"]) {
-  color: var(--green);
+  color: var(--success);
 }
 
 .service-book-archive {
   display: block;
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   font-size: var(--text-caption);
 }
 
@@ -928,15 +927,15 @@ body:has(.service-book-page) {
 .service-book-readings-table th {
   text-align: left;
   font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--ink-secondary);
+  font-weight: var(--fw-semibold);
+  color: var(--ink-2);
   padding: 6px var(--space-2) var(--space-2) 0;
-  border-bottom: 1px solid var(--sep);
+  border-bottom: 1px solid var(--line-strong);
 }
 
 .service-book-readings-table td {
   padding: 9px var(--space-2) 9px 0;
-  border-bottom: 0.5px solid var(--sep);
+  border-bottom: 0.5px solid var(--line-strong);
   vertical-align: top;
   overflow-wrap: anywhere;
 }
@@ -1020,8 +1019,8 @@ body:has(.service-book-page) {
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
-    background: #ffffff !important;
-    color: #000000 !important;
+    background: var(--n-0) !important;
+    color: var(--n-1000) !important;
   }
 
   .service-book-toolbar,
@@ -1035,11 +1034,11 @@ body:has(.service-book-page) {
   .service-book-readiness,
   .service-book-privacy {
     background: transparent;
-    border-color: #999999;
+    border-color: var(--print-rule);
   }
 
   .service-book-readiness-list li {
-    border-color: #c8c8cc;
+    border-color: var(--print-divider);
     background: transparent;
   }
 
@@ -1053,7 +1052,7 @@ body:has(.service-book-page) {
   .service-book-privacy-title,
   .service-book-privacy-list strong,
   .service-book-privacy-vin .tnum {
-    color: #000000;
+    color: var(--n-1000);
   }
 
   .service-book-readiness-eyebrow,
@@ -1062,7 +1061,7 @@ body:has(.service-book-page) {
   .service-book-privacy-list li,
   .service-book-privacy-vin,
   .service-book-privacy-tag {
-    color: #3f3f46;
+    color: var(--print-muted);
   }
 
   .service-book-page {
@@ -1070,8 +1069,8 @@ body:has(.service-book-page) {
     min-height: 0;
     padding: 0;
     margin: 0;
-    background: #ffffff;
-    color: #000000;
+    background: var(--n-0);
+    color: var(--n-1000);
   }
 
   .service-book-sheet {
@@ -1082,13 +1081,13 @@ body:has(.service-book-page) {
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    background: #ffffff;
-    color: #000000;
+    background: var(--n-0);
+    color: var(--n-1000);
   }
 
   .service-book-hero,
   .service-book-meta-item {
-    color: #000;
+    color: var(--n-1000);
     background: transparent;
     border: 0;
     box-shadow: none;
@@ -1106,11 +1105,11 @@ body:has(.service-book-page) {
 
   .service-book-hero-meta,
   .service-book-meta-item .service-book-reading-date {
-    color: #3f3f46;
+    color: var(--print-muted);
   }
 
   .service-book-masthead {
-    border-bottom-color: #222222;
+    border-bottom-color: var(--print-heading);
   }
 
   .service-book-title,
@@ -1121,7 +1120,7 @@ body:has(.service-book-page) {
   .service-book-work-title,
   .service-book-parts,
   .service-book-readings-table td {
-    color: #000000;
+    color: var(--n-1000);
   }
 
   .service-book-meta-item dt,
@@ -1133,17 +1132,17 @@ body:has(.service-book-page) {
   .service-book-proof [data-evidence],
   .service-book-archive,
   .service-book-readings-table th {
-    color: #3f3f46;
+    color: var(--print-muted);
   }
 
   .service-book-section,
   .service-book-readings-table th {
-    border-color: #999999;
+    border-color: var(--print-rule);
   }
 
   .service-book-work-item,
   .service-book-readings-table td {
-    border-color: #c8c8cc;
+    border-color: var(--print-divider);
   }
 
   .service-book-title,

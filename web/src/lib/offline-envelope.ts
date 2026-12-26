@@ -1,6 +1,7 @@
 import { isCurrency } from "./exchange.ts";
 import type { CarOption, CarResponse, ModuleFeatures, SessionAccess, SessionResponse, User } from "@shared/types";
 import { clearOfflineCheatSheets } from "./cheat-sheet-cache.ts";
+import { isNonNegInt, isNum, isPosInt, isRecord, isStr, localStorageOrNull } from "./runtime-guards.ts";
 
 export const OFFLINE_ENVELOPE_KEY = "checkin:offline-envelope:v1";
 export const OFFLINE_ENVELOPE_VERSION = 1;
@@ -16,8 +17,6 @@ export interface OfflineEnvelope {
   car: CarResponse | null;
 }
 
-type RecordObj = Record<string, unknown>;
-
 const ACCESS_STATUS = new Set(["club_member", "invited_guest", "read_only"]);
 const ACCESS_TIER = new Set(["club", "guest", "read_only"]);
 const ACCESS_SOURCE = new Set(["owner", "whitelist", "channel", "invite", "none"]);
@@ -27,21 +26,6 @@ const PHOTO_STYLE = new Set(["cover", "studio"]);
 const COVER_SOURCE = new Set(["catalog", "custom", "default"]);
 const ENVELOPE_KEYS = new Set(["version", "savedAt", "userId", "user", "access", "features", "cars", "car"]);
 
-function isRecord(v: unknown): v is RecordObj {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
-}
-function isNum(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
-function isPosInt(v: unknown): v is number {
-  return isNum(v) && Number.isSafeInteger(v) && v > 0;
-}
-function isNonNegInt(v: unknown): v is number {
-  return isNum(v) && Number.isSafeInteger(v) && v >= 0;
-}
-function isStr(v: unknown): v is string {
-  return typeof v === "string";
-}
 function isBool(v: unknown): v is boolean {
   return typeof v === "boolean";
 }
@@ -251,15 +235,6 @@ function validateEnvelope(raw: unknown): OfflineEnvelope | null {
     cars,
     car,
   };
-}
-
-function localStorageOrNull(): Storage | null {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) return null;
-    return window.localStorage;
-  } catch {
-    return null;
-  }
 }
 
 export function parseOfflineEnvelope(raw: string | null): OfflineEnvelope | null {

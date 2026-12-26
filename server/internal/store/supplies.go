@@ -18,11 +18,11 @@ func scanSupply(row scanner) (domain.Supply, error) {
 	return item, err
 }
 
-func (s *CarStore) Supplies(ctx context.Context) ([]domain.Supply, error) {
+func (s *MaintenanceRepo) Supplies(ctx context.Context) ([]domain.Supply, error) {
 	return queryItems(ctx, s.DB, scanSupply, supplyQuery+" AND remaining > 0 ORDER BY purchase_date DESC, id DESC", s.scope.CarID)
 }
 
-func (s *CarStore) CreateSupply(ctx context.Context, input domain.CreateSupplyInput, key string) (domain.Supply, bool, error) {
+func (s *MaintenanceRepo) CreateSupply(ctx context.Context, input domain.CreateSupplyInput, key string) (domain.Supply, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Supply{}, false, err
@@ -61,7 +61,7 @@ func (s *CarStore) CreateSupply(ctx context.Context, input domain.CreateSupplyIn
 	return item, err == nil, err
 }
 
-func (s *CarStore) consumeSupplies(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse) (domain.ServiceLog, error) {
+func (s *carCore) consumeSupplies(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse) (domain.ServiceLog, error) {
 	if len(uses) == 0 {
 		return log, nil
 	}

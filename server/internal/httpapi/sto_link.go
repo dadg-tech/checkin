@@ -101,8 +101,8 @@ func stoEntry(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *API) stoLinkState(w http.ResponseWriter, r *http.Request) {
-	state, err := carRequest(r).repo.StoLinkState(r.Context())
+func (a *sharingAPI) stoLinkState(w http.ResponseWriter, r *http.Request) {
+	state, err := carRequest(r).sharing.StoLinkState(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -110,12 +110,12 @@ func (a *API) stoLinkState(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, state)
 }
 
-func (a *API) createStoLink(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) createStoLink(w http.ResponseWriter, r *http.Request) {
 	var input store.StoLinkInput
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	link, err := carRequest(r).repo.CreateStoLink(r.Context(), input)
+	link, err := carRequest(r).sharing.CreateStoLink(r.Context(), input)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -126,8 +126,8 @@ func (a *API) createStoLink(w http.ResponseWriter, r *http.Request) {
 	}{Path: "/sto/#" + link.Token, ExpiresAt: link.ExpiresAt})
 }
 
-func (a *API) revokeStoLink(w http.ResponseWriter, r *http.Request) {
-	if err := carRequest(r).repo.RevokeStoLink(r.Context()); err != nil {
+func (a *sharingAPI) revokeStoLink(w http.ResponseWriter, r *http.Request) {
+	if err := carRequest(r).sharing.RevokeStoLink(r.Context()); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -139,7 +139,7 @@ type stoPage struct {
 	Nonce, Origin, Today string
 }
 
-func (a *API) publicStoLink(publicURL string) http.HandlerFunc {
+func (a *sharingAPI) publicStoLink(publicURL string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := ""
 		if values := r.Header.Values("X-Sto-Token"); len(values) == 1 {
@@ -193,7 +193,7 @@ func (a *API) publicStoLink(publicURL string) http.HandlerFunc {
 	}
 }
 
-func (a *API) publicStoMedia(w http.ResponseWriter, r *http.Request) {
+func (a *sharingAPI) publicStoMedia(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	cookie, err := r.Cookie("checkin_sto_link")
 	if err != nil || cookie.Value == "" {
@@ -215,7 +215,7 @@ func (a *API) publicStoMedia(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Не удалось открыть файл.", http.StatusInternalServerError)
 		return
 	}
-	file, err := a.files.Open(filePath)
+	file, err := a.media.Open(filePath)
 	if err != nil {
 		http.Error(w, "Файл недоступен.", http.StatusNotFound)
 		return

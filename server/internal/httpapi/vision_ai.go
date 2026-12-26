@@ -10,12 +10,12 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) registerVisionAI(registerCar func(string, ...route)) {
+func (a *aiAPI) registerVisionAI(registerCar func(string, ...route)) {
 	registerCar("/estimates/recognize-vision", route{"POST", a.recognizeEstimateVision})
 	registerCar("/odometer/recognize-vision", route{"POST", a.recognizeOdometerVision})
 }
 
-func (a *API) recognizeEstimateVision(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) recognizeEstimateVision(w http.ResponseWriter, r *http.Request) {
 	a.withVisionPhoto(w, r, true, func(photo multipart.File) {
 		result, id, err := a.ai.ParseEstimateImage(r.Context(), aiScope(r), ai.EstimateImageInput{
 			Photo: photo, Operations: domain.Operations(),
@@ -31,14 +31,14 @@ func (a *API) recognizeEstimateVision(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) recognizeOdometerVision(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) recognizeOdometerVision(w http.ResponseWriter, r *http.Request) {
 	a.withVisionPhoto(w, r, false, func(photo multipart.File) {
 		result, _, err := a.ai.ParseOdometerImage(r.Context(), aiScope(r), ai.OdometerImageInput{Photo: photo})
 		if err != nil {
 			sendVisionAIError(w, err)
 			return
 		}
-		car, err := carRequest(r).repo.Car(r.Context())
+		car, err := carRequest(r).aiCar.Car(r.Context())
 		if err != nil {
 			handleError(w, r, err)
 			return
@@ -50,7 +50,7 @@ func (a *API) recognizeOdometerVision(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) withVisionPhoto(w http.ResponseWriter, r *http.Request, ownerOnly bool, recognize func(multipart.File)) {
+func (a *aiAPI) withVisionPhoto(w http.ResponseWriter, r *http.Request, ownerOnly bool, recognize func(multipart.File)) {
 	if !a.requireDocumentAIClub(w, r, ownerOnly) {
 		return
 	}

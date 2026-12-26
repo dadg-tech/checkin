@@ -1,0 +1,33 @@
+[data-platform] {
+  --spring: var(--ease-spring);
+  --ease: var(--ease-out);
+  --dur: var(--duration-enter);
+  --r-card: var(--radius-md);
+  --r-control: var(--radius-sm);
+  --r-sheet: var(--radius-xl);
+}
+[data-platform] .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+[data-platform] .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[data-platform] .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
+[data-platform] .ic.xs { width: 14px; height: 14px; }
+[data-platform] .ic.sm { width: 16px; height: 16px; }
+[data-platform] .ic.md { width: 18px; height: 18px; }
+[data-platform] .ic.lg { width: 24px; height: 24px; }
+[data-platform] .eyebrow {
+  font-size: var(--fs-11);
+  font-weight: var(--weight-bold);
+  letter-spacing: .095em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+[data-platform] .muted { color: var(--ink-2); }
+[data-platform] .link {
+  color: var(--ink-1);
+  font-size: var(--fs-11);
+  font-weight: var(--weight-bold);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: opacity .18s var(--ease);
+}
+[data-platform] .link:hover { opacity: .72; }

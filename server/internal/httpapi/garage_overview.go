@@ -8,7 +8,7 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) garageOverview(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) garageOverview(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	query := store.GarageOverviewQuery{
 		Month:      strings.TrimSpace(q.Get("month")),

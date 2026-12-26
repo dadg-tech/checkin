@@ -167,7 +167,7 @@ func (a *adapter) registerExpenseEdits(server *mcp.Server) {
 	addAction(server, a, "delete_expense", "Delete expense", "Archive a standalone expense without attachments. Restore it with restore_record. Confirm the car and expense ID with the user first.", deleteExpense)
 }
 
-func updateExpense(ctx context.Context, car *store.CarStore, in updateExpenseInput, key string) (int64, bool, error) {
+func updateExpense(ctx context.Context, car garageCarStore, in updateExpenseInput, key string) (int64, bool, error) {
 	patch, err := in.changes(in.Date, in.Category)
 	if err != nil {
 		return 0, false, err
@@ -175,6 +175,6 @@ func updateExpense(ctx context.Context, car *store.CarStore, in updateExpenseInp
 	return car.MCPUpdateExpense(ctx, in.ExpenseID, patch, key)
 }
 
-func deleteExpense(ctx context.Context, car *store.CarStore, in expenseTarget, key string) (int64, bool, error) {
+func deleteExpense(ctx context.Context, car garageCarStore, in expenseTarget, key string) (int64, bool, error) {
 	return car.MCPDeleteExpense(ctx, in.ExpenseID, key)
 }

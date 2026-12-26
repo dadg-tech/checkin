@@ -37,7 +37,7 @@ func scanTelemetry(row scanner) (*domain.StoredTelemetryEvent, error) {
 }
 
 // IngestTelemetry inserts the event and its garage reading in the same transaction.
-func (s *CarStore) IngestTelemetry(ctx context.Context, event domain.TelemetryEvent) (*domain.StoredTelemetryEvent, bool, error) {
+func (s *CarRepo) IngestTelemetry(ctx context.Context, event domain.TelemetryEvent) (*domain.StoredTelemetryEvent, bool, error) {
 	if err := event.NormalizeAndValidate(); err != nil {
 		return nil, false, err
 	}
@@ -92,7 +92,7 @@ func (s *CarStore) IngestTelemetry(ctx context.Context, event domain.TelemetryEv
 	return stored, true, nil
 }
 
-func (s *Store) LatestTelemetry(ctx context.Context, scope domain.CarScope) (*domain.StoredTelemetryEvent, error) {
+func (s *GarageRepo) LatestTelemetry(ctx context.Context, scope domain.CarScope) (*domain.StoredTelemetryEvent, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err

@@ -93,6 +93,19 @@ async function enqueuePayload(
   });
 }
 
+test("queued expenses retain explicit trip membership and exclusion", () => {
+  for (const tripId of [24, 0]) {
+    const restored = parseOfflineOperation(JSON.parse(JSON.stringify(baseOperation({
+      payload: { kind: "fuel", body: { ...fuelBody, tripId } },
+    }))));
+    assert.equal(restored.payload.kind, "fuel");
+    assert.equal(restored.payload.body.tripId, tripId);
+  }
+  assert.equal(safeParseOfflineOperation(baseOperation({
+    payload: { kind: "fuel", body: { ...fuelBody, tripId: -1 } },
+  })).success, false);
+});
+
 test("operation schema parses valid kinds and rejects corrupt records", () => {
   const fuel = parseOfflineOperation(baseOperation());
   assert.equal(fuel.payload.kind, "fuel");

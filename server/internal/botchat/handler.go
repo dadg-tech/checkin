@@ -18,6 +18,7 @@ import (
 
 	"checkin/server/internal/access"
 	"checkin/server/internal/ai"
+	"checkin/server/internal/app/expenses"
 	"checkin/server/internal/banknotice"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/intake"
@@ -68,7 +69,8 @@ type Service struct {
 	supportURL     string
 	estimateAudits estimateAuditCache
 	ocrAI          ocrAICache
-	store          *store.Store
+	store          botchatStore
+	forCar         func(domain.CarScope) botchatCar
 	uploadDir      string
 	files          uploads.Store
 	publicURL      *url.URL
@@ -119,12 +121,15 @@ func NewWithFiles(db *store.Store, uploadDir string, publicURL string, messenger
 		ai:         settings.AI,
 		supportURL: supportURL,
 		store:      db,
-		uploadDir:  uploadDir,
-		files:      files,
-		publicURL:  base,
-		messenger:  messenger,
-		clock:      clock,
-		receipts:   recognizer,
+		forCar: func(scope domain.CarScope) botchatCar {
+			return db.ForCar(scope)
+		},
+		uploadDir: uploadDir,
+		files:     files,
+		publicURL: base,
+		messenger: messenger,
+		clock:     clock,
+		receipts:  recognizer,
 	}, nil
 }
 
@@ -1433,44 +1438,31 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 			return s.publishExpensePreview(ctx, state, draft, "", messageID)
 		}
 	}
-	expense := domain.NewExpense(date)
-	expense.Category, expense.Amount, expense.Comment = draft.Category, draft.Amount, draft.Comment
-	expense.LitersML, expense.OdometerKm = draft.LitersML, draft.OdometerKm
-	if draft.BankNotice {
-		expense.IsFullTank = draft.FullTank
-		expense.Source = domain.Notice
-	}
-	if draft.Source == domain.QR && draft.Category == domain.Fuel {
-		if draft.FullTank {
-			expense.IsFullTank, expense.TankStatus = true, domain.TankFull
-		} else {
-			expense.IsFullTank, expense.TankStatus = false, domain.TankUnknown
-		}
-	}
-	if draft.Source == domain.Voice {
-		expense.Source = domain.Voice
-	}
 	var receipt *domain.Attachment
 	if state.PendingFilePath != nil {
 		file := pendingAttachment(state)
 		receipt = &file
-		if draft.Source == domain.QR {
-			expense.Source = domain.QR
-		} else {
-			expense.Source = domain.Photo
-		}
-	} else if draft.Source == domain.QR {
-		expense.Source = domain.QR
 	}
 	flow := expenseFlow(draft, messageID)
 	ctx = s.startExpenseTracking(ctx, flow)
-	if err := domain.PrepareExpense(&expense); err != nil {
-		s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
-		s.reply(ctx, state.ChatID, OutgoingMessage{Text: "Проверьте данные. " + err.Error()})
-		return false
+	cmd := expenses.Command{
+		Draft:      telegramExpenseDraft(date, draft, receipt != nil),
+		Key:        draft.TemplateKey,
+		TemplateID: draft.TemplateID,
 	}
-	created, err := s.car.SaveTelegramExpense(ctx, state, messageID, expense, draft.TemplateKey, draft.TemplateID, receipt)
+	// Telegram attaches the pending file in the message/state transaction,
+	// including button confirmations that have no template key.
+	attempted := false
+	created, _, err := expenses.CreateExpense(ctx, cmd, func(ctx context.Context, expense domain.Expense) (domain.Expense, bool, error) {
+		attempted = true
+		return s.car.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, cmd.Key, cmd.TemplateID, receipt)
+	})
 	if err != nil {
+		if !attempted {
+			s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
+			s.reply(ctx, state.ChatID, OutgoingMessage{Text: "Проверьте данные. " + err.Error()})
+			return false
+		}
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
 			slog.Error("create expense from telegram", "error", err)
@@ -1481,6 +1473,34 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 
 	s.publish(ctx, state.ChatID, draft.PromptMessageID, s.expenseSaved(ctx, created))
 	return true
+}
+
+func telegramExpenseDraft(date string, draft ParsedExpense, hasReceipt bool) expenses.Draft {
+	return expenses.Draft{DefaultDate: date, Apply: func(expense *domain.Expense) error {
+		expense.Category, expense.Amount, expense.Comment = draft.Category, draft.Amount, draft.Comment
+		expense.LitersML, expense.OdometerKm = draft.LitersML, draft.OdometerKm
+		if draft.BankNotice {
+			expense.IsFullTank = draft.FullTank
+			expense.Source = domain.Notice
+		}
+		if draft.Source == domain.QR && draft.Category == domain.Fuel {
+			if draft.FullTank {
+				expense.IsFullTank, expense.TankStatus = true, domain.TankFull
+			} else {
+				expense.IsFullTank, expense.TankStatus = false, domain.TankUnknown
+			}
+		}
+		if draft.Source == domain.Voice {
+			expense.Source = domain.Voice
+		}
+
+		if draft.Source == domain.QR {
+			expense.Source = domain.QR
+		} else if hasReceipt {
+			expense.Source = domain.Photo
+		}
+		return domain.PrepareExpense(expense)
+	}}
 }
 
 func pendingAttachment(state domain.TelegramChatState) domain.Attachment {

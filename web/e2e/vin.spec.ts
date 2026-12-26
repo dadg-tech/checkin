@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { expect, getActiveCar, openProfile, openServiceSection, test } from "./garage.ts";
 
 const f30 = "WBA3A9C070VA00000";
 const g20 = "WBA5R11000A123456";
@@ -13,7 +13,10 @@ async function signIn(page: Page, telegramId: number) {
 test("при прогрессивной настройке BMW поиск по VIN остаётся локальным до сохранения паспорта", async ({ page }) => {
   const { path } = await signIn(page, 806001);
   await page.goto("/");
-  await page.getByRole("button", { name: /Настроить профиль авто/ }).click();
+  await page.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await page.getByRole("button", { name: /^Мои авто/ }).click();
+  await page.getByRole("dialog", { name: "Автомобили", exact: true })
+    .getByRole("button", { name: "Завершить настройку", exact: true }).click();
   const setup = page.getByRole("dialog");
   await setup.getByRole("button", { name: "Пропустить настройку" }).click();
   await expect(setup).toBeHidden();
@@ -25,7 +28,7 @@ test("при прогрессивной настройке BMW поиск по V
     }
   });
 
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  await openServiceSection(page);
   await page.getByRole("button", { name: "Указать VIN" }).click();
   const carSheet = page.getByRole("dialog", { name: "Автомобиль" });
   await expect(carSheet).toBeVisible();
@@ -48,7 +51,7 @@ test("при прогрессивной настройке BMW поиск по V
   expect(sent).toEqual(["PUT " + new URL(path + "/passport", page.url()).href]);
 
   await page.reload();
-  const hero = page.getByRole("region", { name: "Карточка автомобиля" });
+  const hero = page.getByRole("tabpanel", { name: "Авто", exact: true });
   await expect(hero).toContainText("BMW 335i");
   await expect(hero).toContainText("F30 · N55");
   expect(await (await page.request.get(path + "/passport")).json()).toMatchObject({ vin: f30, items: [] });
@@ -59,7 +62,8 @@ test("в гараже Pro добавление по VIN не меняет пер
   const profile = await (await page.request.get(first.path)).json();
   const passport = await (await page.request.get(first.path + "/passport")).json();
   await page.goto("/");
-  const garage = await openProfile(page);
+  const garage = await openProfile(page, "garage");
+  await garage.getByText("VIN и регистрация · необязательно", { exact: true }).click();
   await garage.getByRole("button", { name: "Найти BMW по VIN" }).click();
   await garage.getByLabel("VIN", { exact: true }).fill(g20);
   await garage.getByRole("button", { name: "Подставить данные" }).click();
@@ -71,7 +75,7 @@ test("в гараже Pro добавление по VIN не меняет пер
   const path = `/api/v1/cars/${(await response.json()).car.id}`;
   expect(path).not.toBe(first.path);
   try {
-    await expect(page.getByRole("region", { name: "Карточка автомобиля" })).toContainText("G20 · B48");
+    await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toContainText("G20 · B48");
     expect(await (await page.request.get(path + "/passport")).json()).toMatchObject({ vin: g20, items: [] });
     expect(await (await page.request.get(first.path)).json()).toEqual(profile);
     expect(await (await page.request.get(first.path + "/passport")).json()).toEqual(passport);

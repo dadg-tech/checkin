@@ -146,6 +146,52 @@ func TestTripRefundsNetSummaryAndSplit(t *testing.T) {
 	}
 }
 
+func TestTripSplitAssignedRefundWithoutOriginal(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := devLogin(t, api)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	trips, expenses := car+"/trips", car+"/expenses"
+	trip := response[testTrip](t, request(api, "POST", trips, `{"name":"Тула","odometerKm":81000}`, owner,
+		"Idempotency-Key", "standalone-refund"), 201)
+	original := response[domain.Expense](t, request(api, "POST", expenses,
+		`{"category":"parking","amountKopecks":500,"tripId":0}`, owner), 201)
+	split := fmt.Sprintf("%s/%d/split", trips, trip.ID)
+	read := func() store.TripSplitReport {
+		t.Helper()
+		return response[store.TripSplitReport](t, request(api, "GET", split, "", owner), 200)
+	}
+	before := read()
+	body := fmt.Sprintf(`{"category":"parking","amountKopecks":101,"refundOfExpenseId":%d,"refundReason":"Отмена","tripId":%d}`,
+		original.ID, trip.ID)
+	credit := response[domain.Expense](t, request(api, "POST", expenses, body, owner), 201)
+	write := func(revision string) *httptest.ResponseRecorder {
+		body := fmt.Sprintf(`{"revision":%q,"participants":["Аня","Ира"],"payments":[{"expenseId":%d,"payer":1,"shares":[1,2]}]}`,
+			revision, credit.ID)
+		return request(api, "PUT", split, body, owner)
+	}
+	requireErrorCode(t, write(before.Revision), 409, "trip_split_conflict", "revision")
+	report := read()
+	list := response[itemsResponse[testTrip]](t, request(api, "GET", trips, "", owner), 200).Items
+	if len(list) != 1 || list[0].TotalKopecks != -101 || len(report.Expenses) != 1 ||
+		report.Expenses[0].ID != credit.ID || report.Expenses[0].Amount != -101 {
+		t.Fatalf("standalone refund split = %+v, trips = %+v", report, list)
+	}
+	saved := response[store.TripSplitReport](t, write(report.Revision), 200)
+	if len(saved.Payments) != 1 || saved.Payments[0].ExpenseID != credit.ID || !reflect.DeepEqual(saved, read()) {
+		t.Fatalf("saved refund split = %+v", saved)
+	}
+
+	// When the original joins the trip, the refund becomes part of that expense.
+	body = fmt.Sprintf(`{"tripId":%d}`, trip.ID)
+	requireStatus(t, request(api, "PATCH", fmt.Sprintf("%s/%d", expenses, original.ID), body, owner), 200)
+	requireErrorCode(t, write(saved.Revision), 409, "trip_split_conflict", "revision")
+	net := read()
+	if len(net.Expenses) != 1 || net.Expenses[0].ID != original.ID || net.Expenses[0].Amount != 399 || len(net.Payments) != 0 {
+		t.Fatalf("matched refund split = %+v", net)
+	}
+}
+
 func TestTripRefundAfterFinishNetsTripAndSplit(t *testing.T) {
 	t.Parallel()
 	api := openGarage(t, t.TempDir(), devConfig(), "").handler

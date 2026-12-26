@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openQuickActions, openTools, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
 
 test("оплата PDF и сверка после перезагрузки сохраняют один визит даже при потере обоих ответов", async ({ page }) => {
@@ -35,7 +35,7 @@ test("оплата PDF и сверка после перезагрузки со�
   }, path + url);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Чек / Наряд" }).click();
+  await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд" }).click();
   const dialog = page.getByRole("dialog");
   const document = "%PDF-1.4\n1 0 obj\nstream\nBT (Замена масла 11000) Tj (Масляный фильтр MANN W712 3000) Tj (Диагностика 1300) Tj (Итого 15300) Tj ET\nendstream\nendobj\n%%EOF";
   const pdf = {
@@ -58,7 +58,9 @@ test("оплата PDF и сверка после перезагрузки со�
 
   async function reopen() {
     await page.reload();
+    await openTools(page, "overview");
     await page.getByRole("button", { name: /Визит на СТО/ }).click();
+    await dialog.getByText("Действия с расходом", { exact: true }).click();
     await dialog.getByRole("button", { name: "Заказ-наряд и работы" }).click();
   }
   await reopen();
@@ -120,7 +122,7 @@ test("сохранённая смета открывает существующ�
   const dialog = page.getByRole("dialog");
   async function openEstimate() {
     await page.goto("/");
-    await page.getByRole("button", { name: "Чек / Наряд" }).click();
+    await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд" }).click();
     await dialog.getByRole("button", { name: "Проверить смету СТО" }).click();
   }
   await openEstimate();

@@ -2,17 +2,12 @@ import { t } from "../lib/i18n.ts";
 import { useState } from "react";
 import { todayIso } from "../lib/date.ts";
 import { healthIndex, issuePoints, servicePoints } from "../lib/health-index.ts";
+import { healthTone } from "../lib/vehicle-hub.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { ChevronRightIcon } from "./Icons.tsx";
 import type { MaintenanceTabProps } from "./MaintenanceTab.tsx";
 import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
 import "./HealthIndex.css";
-
-function healthTone(score: number): { tone: "good" | "warn" | "bad"; label: string } {
-  if (score >= 80) return { tone: "good", label: t("HealthIndex.excellent") };
-  if (score >= 55) return { tone: "warn", label: t("HealthIndex.needsAttention") };
-  return { tone: "bad", label: t("HealthIndex.serviceNeeded") };
-}
 
 type Props = Pick<MaintenanceTabProps, "maintenance" | "issues" | "isOffline" | "onOpenIssue" |
   "onOpenItem" | "onAddItem" | "onOpenOdometer" | "onOpenInspections">;
@@ -43,7 +38,10 @@ export function HealthIndex({
       </div>
     );
   }
-  const { tone, label } = healthTone(index.score);
+  const tone = healthTone(index.score);
+  const label = tone === "good" ? t("HealthIndex.excellent")
+    : tone === "warn" ? t("HealthIndex.needsAttention")
+      : t("HealthIndex.serviceNeeded");
   const healthClass = index.score >= 90 ? "S" : index.score >= 80 ? "A" : index.score >= 60 ? "B" : "C";
   return (
     <section className="ios-group health-index" data-tone={tone} aria-label={t("HealthIndex.healthScore")}>

@@ -5,10 +5,9 @@ import (
 	"fmt"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/store"
 )
 
-func requireRubleLedger(ctx context.Context, car *store.CarStore) error {
+func requireRubleLedger(ctx context.Context, car garageCarReadStore) error {
 	currency, err := car.Currency(ctx)
 	if err != nil {
 		return err

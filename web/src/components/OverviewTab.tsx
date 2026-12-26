@@ -1,8 +1,4 @@
-import { t } from "../lib/i18n.ts";
-import {
-  Fragment, lazy, Suspense, useEffect, useId, useRef, useState,
-  type ComponentProps, type ReactNode,
-} from "react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type {
   CarIssue,
@@ -14,175 +10,32 @@ import type {
   MaintenanceKind,
   MaintenanceOverviewResponse,
   MonthlySummaryResponse,
-  ParkingSession,
 } from "@shared/types";
+import { useWorkspaceViewport } from "../app/useWorkspaceViewport.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import { useModuleFeatures } from "../lib/module-features.ts";
+import { isTelegramMiniApp } from "../lib/telegram.ts";
 import type { ActivationChecklistModel, ChecklistAction, OnboardingRole } from "../lib/onboarding.ts";
 import { useExpensesQuery, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
-import { formatOdometerKm, formatWrappableKopecks } from "../lib/money.ts";
-import { getErrorMessage } from "../lib/api.ts";
-import { formatMaintenanceRemaining } from "../lib/maintenance-format.ts";
-import { formatParkingCountdown, formatParkingElapsed } from "../lib/parking-sms.ts";
-import { useParkingClock } from "../lib/use-parking-clock.ts";
 import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { CarHeroCard } from "./CarHeroCard.tsx";
-import { ExpenseRow } from "./ExpenseRow.tsx";
 import { HealthIndex } from "./HealthIndex.tsx";
-import { CategoryIcon, ChevronRightIcon, Icon, PlusIcon, SlidersIcon } from "./Icons.tsx";
+import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import { OwnershipEntry, type OwnershipAction } from "./ownership/OwnershipEntry.tsx";
 import { ActivationChecklist } from "./ProgressiveOnboarding.tsx";
-import { QuickTemplateChips } from "./QuickTemplateChips.tsx";
-import { SupplyList } from "./SupplyList.tsx";
-import { SEVERITY_LABELS } from "./MaintenanceRows.tsx";
-
-const TireSets = lazy(() => import("./TireSets.tsx").then((m) => ({ default: m.TireSets })));
-
-const quickControls = {
-  fuel: t("OverviewTab.fillUp"),
-  receipt: t("OverviewTab.receiptJob"),
-  parking: t("OverviewTab.parking"),
-  wash: t("OverviewTab.carWash"),
-  templates: t("OverviewTab.templates"),
-  odometer: t("OverviewTab.mileage"),
-  symptom: t("OverviewTab.assistant"),
-} as const;
-type QuickControl = keyof typeof quickControls;
-const quickControlIds = Object.keys(quickControls) as QuickControl[];
-const defaultQuickControls: QuickControl[] = ["fuel", "receipt", "parking", "wash", "templates"];
-const quickControlsKey = "checkin.quick-controls.v1";
-
-function readQuickControls(): QuickControl[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(quickControlsKey) ?? "null");
-    if (Array.isArray(saved)) {
-      const selection = quickControlIds.filter(id => saved.includes(id));
-      if (selection.length >= 3 && selection.length <= 5) return selection;
-    }
-  } catch {
-    // Storage may be unavailable in the WebView.
-  }
-  return defaultQuickControls;
-}
-
-function ActiveParkingBanner({ active, onOpen }: { active: ParkingSession; onOpen: () => void }) {
-  const now = useParkingClock();
-  const timer = active.expiresAt ? formatParkingCountdown(active.expiresAt, now) : null;
-  const timeLabel = timer ? timer.isExpired ? t("OverviewTab.timerExpired") : t("OverviewTab.timeLeftLabel", { label: timer.label })
-    : t("OverviewTab.parkedForFormatParkingElapsed", { formatParkingElapsed: formatParkingElapsed(active.startedAt, now) });
-  const spot = active.spotNote || (active.zoneCode && t("OverviewTab.zoneZoneCode", { zoneCode: active.zoneCode }));
-  return <div className="overview-tools">
-    <button type="button" className="guide-entry parking-entry" aria-haspopup="dialog" onClick={onOpen}
-      data-tone={timer?.isExpired ? "expired" : timer?.isWarning ? "warning" : undefined}>
-      <CategoryIcon category="parking" size={24} />
-      <span>{t("OverviewTab.parking")}<small className="tnum">{[spot, timeLabel].filter(Boolean).join(" · ")}</small></span>
-      <Icon name="next" size={16} />
-    </button>
-  </div>;
-}
-
-function HomeAttentionStrip({ maintenance, issues, onOpenService, onOpenIssues }: {
-  maintenance: MaintenanceOverviewResponse | undefined;
-  issues: CarIssue[] | undefined;
-  onOpenService: () => void;
-  onOpenIssues: () => void;
-}) {
-  if (!maintenance) return null;
-  const items = maintenance.items;
-  const openIssue = issues?.find((issue) => issue.status === "open");
-  const overdue = items.find((item) => item.status === "overdue");
-  const dueSoon = items.find((item) => item.status === "due_soon");
-  const next = items.find((item) => item.status === "ok" && (item.kmRemaining !== null || item.daysRemaining !== null))
-    ?? items.find((item) => item.kmRemaining !== null || item.daysRemaining !== null);
-
-  if (!overdue && !openIssue && !dueSoon && !next) {
-    return (
-      <section className="home-attention" aria-label={t("OverviewTab.attentionLabel")}>
-        <button type="button" className="home-attention-card" data-tone="good" onClick={onOpenService}>
-          <span className="home-attention-icon" aria-hidden="true"><Icon name="check" size={18} /></span>
-          <span className="home-attention-single">{t("OverviewTab.allGoodLine")}</span>
-          <ChevronRightIcon size={15} />
-        </button>
-      </section>
-    );
-  }
-
-  let tone: "overdue" | "warn" | "calm" = "calm";
-  let kicker = "";
-  let title = "";
-  let meta = "";
-  let icon: "alert" | "gauge" = "gauge";
-  let onOpen = onOpenService;
-  if (overdue) {
-    tone = "overdue";
-    kicker = t("OverviewTab.attentionOverdue");
-    title = overdue.title;
-    meta = formatMaintenanceRemaining(overdue);
-    icon = "alert";
-  } else if (openIssue) {
-    tone = "warn";
-    kicker = t("OverviewTab.attentionIssue");
-    title = openIssue.title;
-    meta = SEVERITY_LABELS[openIssue.severity];
-    icon = "alert";
-    onOpen = onOpenIssues;
-  } else if (dueSoon) {
-    tone = "warn";
-    kicker = t("OverviewTab.attentionSoon");
-    title = dueSoon.title;
-    meta = formatMaintenanceRemaining(dueSoon);
-  } else if (next) {
-    kicker = t("OverviewTab.attentionNext");
-    title = next.title;
-    meta = formatMaintenanceRemaining(next);
-  }
-
-  return (
-    <section className="home-attention" aria-label={t("OverviewTab.attentionLabel")}>
-      <button type="button" className="home-attention-card" data-tone={tone} onClick={onOpen}>
-        <span className="home-attention-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
-        <span className="home-attention-copy">
-          <span className="home-attention-kicker">{kicker}</span>
-          <strong>{title}</strong>
-          {meta && <small>{meta}</small>}
-        </span>
-        <ChevronRightIcon size={15} />
-      </button>
-    </section>
-  );
-}
-
-function DeferredSection({ headingId, title, height, children }: {
-  headingId: string;
-  title: string;
-  height: number;
-  children: ReactNode;
-}) {
-  const anchor = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(() => typeof IntersectionObserver === "undefined");
-
-  useEffect(() => {
-    const element = anchor.current;
-    if (ready || !element) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) setReady(true);
-    }, { root: element.closest(".app-scroll"), rootMargin: "160px 0px" });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ready]);
-
-  // Keep the deep-link scroll target mounted before the lazy chunk loads.
-  const placeholder = (
-    <section className="section-block deferred-section" aria-labelledby={headingId} aria-busy="true" style={{ minHeight: height }}>
-      <h2 className="section-title" id={headingId}>{title}</h2>
-      <div className="deferred-content" aria-hidden="true"><span /><span /><span /></div>
-    </section>
-  );
-  return (
-    <div ref={anchor} data-section={headingId} tabIndex={ready ? undefined : 0} onFocus={() => setReady(true)}>
-      {ready ? <Suspense fallback={placeholder}>{children}</Suspense> : placeholder}
-    </div>
-  );
-}
+import {
+  ActiveParkingBanner, HomeAttentionStrip, nextQuickControls, QuickControlsSection,
+  readQuickControls, saveQuickControls, selectHomeAttention, type QuickControl,
+} from "../features/garage/overview/OverviewWidgets.tsx";
+import {
+  RecentTransactionsSection, SuppliesSection, TiresDeferredSection,
+  TripEntryButton, VehicleInfoSection,
+} from "../features/garage/overview/OverviewRecentSection.tsx";
+import { CompactVehicleHeader } from "../features/garage/hero/CompactVehicleHeader.tsx";
+import { OverviewMonth } from "../features/garage/overview/OverviewMonth.tsx";
+import { OverviewOrderControl, useOverviewOrder } from "../features/garage/overview/OverviewOrder.tsx";
+import "../features/garage/overview/OverviewHome.css";
 
 interface OverviewTabProps {
   car: CarResponse;
@@ -198,6 +51,7 @@ interface OverviewTabProps {
   onOwnership: (action: OwnershipAction) => void;
   isBmw?: boolean;
   showBmwVisuals?: boolean;
+  vehicleFirst?: boolean;
   studioPending: boolean;
   summary: MonthlySummaryResponse | undefined;
   summaryError: unknown;
@@ -254,6 +108,7 @@ export function OverviewTab({
   onOwnership,
   isBmw = false,
   showBmwVisuals = false,
+  vehicleFirst = false,
   studioPending,
   summary,
   summaryError,
@@ -273,7 +128,6 @@ export function OverviewTab({
   onOpenCheatSheet,
   onOpenHistory,
   onQuickRefuel,
-  onAddExpense,
   onEditExpense,
   onManageTemplates,
   templates,
@@ -295,11 +149,22 @@ export function OverviewTab({
   onScrollToTiresDone,
   onRetry,
 }: OverviewTabProps) {
-  const { readOnly } = useGarageAccess();
-  const [quickSelection, setQuickSelection] = useState(readQuickControls);
+  const { readOnly: accessReadOnly, userId } = useGarageAccess();
+  const { bmw } = useModuleFeatures();
+  const { useBottomNav: compact } = useWorkspaceViewport(isTelegramMiniApp());
+  const archived = car.archivedAt !== null;
+  const readOnly = accessReadOnly || archived;
+  const bmwVisuals = bmw && Boolean(isBmw || showBmwVisuals);
+  const [quickSelection, setQuickSelection] = useState<QuickControl[]>(readQuickControls);
   const [customizingQuick, setCustomizingQuick] = useState(false);
-  const quickTrayId = useId();
-  const bmwVisuals = Boolean(isBmw || showBmwVisuals);
+  const [order, changeOrder] = useOverviewOrder(userId, car.id);
+
+  function toggleQuickControl(id: QuickControl) {
+    const next = nextQuickControls(quickSelection, id);
+    if (!next) return;
+    setQuickSelection(next);
+    saveQuickControls(next);
+  }
 
   useEffect(() => {
     if (!scrollToTires) return;
@@ -309,76 +174,30 @@ export function OverviewTab({
     onScrollToTiresDone?.();
   }, [scrollToTires, onScrollToTiresDone]);
 
-  function toggleQuickControl(id: QuickControl) {
-    const selected = quickSelection.includes(id);
-    if (selected ? quickSelection.length === 3 : quickSelection.length === 5) return;
-    const next = quickControlIds.filter(control => control === id ? !selected : quickSelection.includes(control));
-    setQuickSelection(next);
-    try {
-      localStorage.setItem(quickControlsKey, JSON.stringify(next));
-    } catch {
-      // Keep the selection in memory even when storage is unavailable.
-    }
-  }
-
-  const quickButtons: Record<QuickControl, ReactNode> = {
-    fuel: <button type="button" onClick={onQuickRefuel} data-category="fuel">
-      <span className="quick-action-orb"><CategoryIcon category="fuel" size={24} /></span>
-      {quickControls.fuel}
-    </button>,
-    receipt: <button type="button" data-category="service" aria-haspopup="dialog"
-      onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}>
-      <span className="quick-action-orb"><Icon name="receipt" size={24} /></span>
-      <span>{quickControls.receipt}</span>
-    </button>,
-    parking: <button type="button" onClick={onOpenParking} data-category="parking" aria-haspopup="dialog">
-      <span className="quick-action-orb"><CategoryIcon category="parking" size={24} /></span>
-      {quickControls.parking}
-    </button>,
-    wash: <button type="button" onClick={onQuickWash} data-category="wash">
-      <span className="quick-action-orb"><CategoryIcon category="wash" size={24} /></span>
-      {quickControls.wash}
-    </button>,
-    templates: <button type="button" className="quick-action-templates" onClick={event => onManageTemplates(event.currentTarget)}>
-      <span className="quick-action-orb"><Icon name="bookmark" size={24} /></span>
-      {quickControls.templates}
-    </button>,
-    odometer: <button type="button" className="quick-action-odometer" onClick={() => onOpenCarSheet("odometer")}>
-      <span className="quick-action-orb"><Icon name="gauge" size={24} /></span>
-      {quickControls.odometer}
-    </button>,
-    symptom: <button type="button" className="quick-action-symptom" aria-haspopup="dialog"
-      onClick={() => onOwnership({ kind: "ownership", section: "assistant" })}>
-      <span className="quick-action-orb"><Icon name="conversation" size={24} /></span>
-      {quickControls.symptom}
-    </button>,
-  };
+  const monthSummary = summary?.month === month ? summary : undefined;
   // The site and API deploy independently. Older servers return just the total.
-  const legacy = Boolean(summary && !summary.recentExpenses && summary.entryCount > 0);
+  const legacy = Boolean(monthSummary && !monthSummary.recentExpenses && monthSummary.entryCount > 0);
   const fallback = useExpensesQuery(month, legacy);
-  const recent = summary?.recentExpenses ?? (legacy ? fallback.data?.items.slice(0, 5) : undefined) ?? [];
+  const recent = monthSummary?.recentExpenses ?? (legacy && !fallback.isPlaceholderData ? fallback.data?.items : undefined) ?? [];
   const listError = legacy ? fallback.error : summaryError;
-  const firstLaunchOnboarding = checklist.visible && checklist.role === "owner" && recent.length === 0;
-  const activeParking = useParkingQuery(car.id).data?.active;
-  const trip = useTripsQuery(true).data?.items[0];
-  const tripsButton = (
-    <button key="trips" type="button" className="guide-entry trip-entry" data-active={!!trip}
-      aria-haspopup="dialog" onClick={onOpenTrips}>
-      <Icon name="route" />
-      <span>
-        {t("OverviewTab.tripMode")}
-        <small className="tnum">{trip
-          ? `${t("OverviewTab.onTheRoad")} · ${trip.name} · ${formatOdometerKm(trip.distanceKm)} · ${formatWrappableKopecks(trip.totalKopecks)}`
-          : t("OverviewTab.mileageAndTripExpenses")}</small>
-      </span>
-      <Icon name="next" size={16} />
-    </button>
-  );
+  const listLoading = legacy ? fallback.isPending : isSummaryLoading || (!monthSummary && !summaryError);
+  const needsSetup = checklist.items.some(item => !item.done && item.action === "setup");
+  const needsFirstExpense = checklist.items.some(item => !item.done && item.id === "first_expense");
+  const hasNoExpenseHistory = monthSummary && monthSummary.entryCount === 0 &&
+    monthSummary.availableMonths.length === 0 && monthSummary.trackingStartedOn === null;
+  const firstLaunch = checklist.visible && !readOnly && !isOffline && !summaryError &&
+    (needsSetup || (needsFirstExpense && Boolean(hasNoExpenseHistory)));
+  const showChecklist = firstLaunch || (checklist.visible &&
+    (role === "guest" || (Boolean(monthSummary?.entryCount) && !summaryError)));
+  const { data: parking } = useParkingQuery(car.id);
+  const { data: trips } = useTripsQuery(true);
+  const activeParking = archived ? undefined : parking?.active;
+  const trip = archived ? undefined : trips?.items[0];
 
   const checklistCard = (
     <ActivationChecklist
       carId={car.id}
-      checklist={checklist}
+      checklist={{ ...checklist, visible: showChecklist }}
       showTourPrompt={showTourPrompt}
       botUsername={botUsername}
       onAction={onChecklistAction}
@@ -388,292 +207,174 @@ export function OverviewTab({
     />
   );
 
+  const setup = readOnly || (firstLaunch && !showTourPrompt) ? undefined : onSetup;
+  const quickControls = !readOnly && (
+    <QuickControlsSection
+      showTemplates={compact || !firstLaunch}
+      compact={compact}
+      templates={templates}
+      pendingQuickTemplateId={pendingQuickTemplateId}
+      isOffline={isOffline}
+      onQuickTemplateTap={onQuickTemplateTap}
+      onManageTemplates={onManageTemplates}
+      onQuickRefuel={onQuickRefuel}
+      onOwnership={onOwnership}
+      onOpenParking={onOpenParking}
+      onQuickWash={onQuickWash}
+      onOpenCarSheet={onOpenCarSheet}
+      quickSelection={quickSelection}
+      customizingQuick={customizingQuick}
+      onToggleQuickControl={toggleQuickControl}
+      onToggleCustomizingQuick={() => setCustomizingQuick(open => !open)}
+    />
+  );
+  const hero = (
+    <div className="vehicle-panel">
+      <CarHeroCard
+        car={car}
+        summary={monthSummary}
+        summaryError={summaryError}
+        month={month}
+        maintenance={maintenanceOverview}
+        issues={openIssues}
+        isBmw={isBmw}
+        showBmwVisuals={showBmwVisuals}
+        onOpenMaintenanceItem={onOpenItem}
+        onOpenIssue={onOpenIssue}
+        onOpenOdometer={onOpenOdometer}
+        onOpenServiceBook={onOpenServiceBook}
+        onOpenCheatSheet={onOpenCheatSheet}
+        onOpenCarSheet={onOpenCarSheet}
+        onOpenExpenses={onOpenExpenses}
+        onSetup={compact ? undefined : setup}
+        service={service}
+        studioPending={studioPending}
+      >
+        {!compact && quickControls}
+      </CarHeroCard>
+    </div>
+  );
+  const health = (
+    <HealthIndex
+      maintenance={maintenanceQuery}
+      issues={issuesQuery}
+      isOffline={isOffline}
+      onOpenIssue={onOpenIssue}
+      onOpenItem={onOpenItem}
+      onAddItem={onAddItem}
+      onOpenOdometer={onOpenOdometer}
+      onOpenInspections={onOpenInspections}
+    />
+  );
+  const earlyChecklist = firstLaunch && !showTourPrompt;
+  const attention = selectHomeAttention(car, maintenanceOverview, openIssues);
+  const showTasksFirst = !compact || order === "tasks" || Boolean(attention.highIssue || attention.overdue);
+  const attentionSection = (
+    <HomeAttentionStrip selection={attention} maintenance={maintenanceOverview}
+      isLoading={!isOffline && maintenanceQuery.isLoading} readOnly={readOnly}
+      onOpenService={onOpenMaintenance} onOpenIssues={onOpenIssues} onOpenIssue={onOpenIssue} onOpenItem={onOpenItem}
+      onAddItem={() => onAddItem("service")} />
+  );
+  const orderControl = <OverviewOrderControl value={order} onChange={changeOrder} />;
+
   return (
-    <div className="overview-grid overview-home car-tab">
-      {firstLaunchOnboarding && checklistCard}
-      <div className="vehicle-panel">
-        <CarHeroCard
-          car={car}
-          summary={summary}
-          summaryError={summaryError}
-          month={month}
-          maintenance={maintenanceOverview}
-          issues={openIssues}
-          isBmw={isBmw}
-          showBmwVisuals={showBmwVisuals}
-          onOpenMaintenanceItem={onOpenItem}
-          onOpenIssue={onOpenIssue}
-          onOpenOdometer={onOpenOdometer}
-          onOpenServiceBook={onOpenServiceBook}
-          onOpenCheatSheet={onOpenCheatSheet}
-          onOpenCarSheet={onOpenCarSheet}
-          onOpenExpenses={onOpenExpenses}
-          onSetup={checklist.visible ? undefined : onSetup}
-          service={service}
-          studioPending={studioPending}
-          homeMode={false}
-        >
-          {!readOnly && <>
-            <div className="quick-actions-row">
-              <div className="quick-actions" role="group" aria-label={t("OverviewTab.quickActions")}
-                style={{ gridTemplateColumns: `repeat(${quickSelection.length}, minmax(0, 1fr))` }}>
-                {quickSelection.map(id => <Fragment key={id}>{quickButtons[id]}</Fragment>)}
-              </div>
-              {!firstLaunchOnboarding && (
-                <button type="button" className="quick-edit-btn" aria-label={t("OverviewTab.customize")}
-                  title={t("OverviewTab.customize")} aria-expanded={customizingQuick} aria-controls={quickTrayId}
-                  onClick={() => setCustomizingQuick(open => !open)}>
-                  <SlidersIcon size={16} />
-                </button>
-              )}
-            </div>
-            {!firstLaunchOnboarding && (
-              <>
-                <QuickTemplateChips
-                  templates={templates}
-                  pendingTemplateId={pendingQuickTemplateId}
-                  disabled={isOffline}
-                  onQuickSave={onQuickTemplateTap}
-                  onOpenTemplates={onManageTemplates}
-                />
-                <div className="quick-chip-tray" id={quickTrayId} hidden={!customizingQuick}
-                  role="group" aria-label={t("OverviewTab.choose3To5QuickActions")}>
-                  <p>{t("OverviewTab.choose3To5Actions")}</p>
-                  {quickControlIds.map(id => {
-                    const selected = quickSelection.includes(id);
-                    return (
-                      <button key={id} type="button" aria-pressed={selected}
-                        aria-disabled={selected ? quickSelection.length === 3 : quickSelection.length === 5}
-                        onClick={() => toggleQuickControl(id)}>
-                        {quickControls[id]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </>}
-        </CarHeroCard>
-      </div>
+    <div className="overview-grid overview-home car-tab" data-compact={compact || undefined}>
+      {!compact && earlyChecklist && checklistCard}
+      {compact && !vehicleFirst ? (
+        <CompactVehicleHeader car={car} readOnly={readOnly} onOpenGarage={() => onOpenCarSheet("garage")}
+          onOpenOdometer={onOpenOdometer} onOpenServiceBook={onOpenServiceBook} onSetup={setup} />
+      ) : hero}
 
       <div className="overview-col">
-        {!firstLaunchOnboarding && checklistCard}
-        {!firstLaunchOnboarding && (
-          <HomeAttentionStrip maintenance={maintenanceOverview} issues={openIssues}
-            onOpenService={onOpenMaintenance} onOpenIssues={onOpenIssues} />
+        {!compact && !earlyChecklist && checklistCard}
+        {(activeParking || trip) && (
+          <section className="overview-tools overview-road" aria-label={t("OverviewTab.activeEvents")}>
+            {activeParking && <ActiveParkingBanner active={activeParking} onOpen={onOpenParking} />}
+            {trip && <TripEntryButton trip={trip} onOpenTrips={onOpenTrips} />}
+          </section>
         )}
-        {activeParking && <ActiveParkingBanner active={activeParking} onOpen={onOpenParking} />}
-        {trip && <div className="overview-tools">{tripsButton}</div>}
-        {!firstLaunchOnboarding && (
-          <section className="section-block recent-ops" aria-labelledby="recent-ops-heading">
-          <div className="section-head">
-            <h2 id="recent-ops-heading" className="section-title">
-              {t("OverviewTab.recentTransactions")}
-            </h2>
-            {recent.length > 0 && (
-              <button type="button" className="section-action" onClick={onOpenJournal}>
-                {t("OverviewTab.allTransactions")}
-              </button>
-            )}
-          </div>
-
-          <div className="ios-group">
-            {recent.length > 0 ? (
-              recent.slice(0, 3).map((expense) => (
-                <ExpenseRow
-                  key={expense.id}
-                  expense={expense}
-                  referenceYear={referenceYear}
-                  onSelect={onEditExpense}
-                />
-              ))
-            ) : isSummaryLoading || (legacy && fallback.isLoading) ? (
-              <div className="empty-state">
-                <div className="empty-state-sub" role="status">{t("OverviewTab.loadingTransactions")}</div>
-              </div>
-            ) : listError ? (
-              <div className="empty-state">
-                <div className="empty-state-title">
-                  {isOffline ? t("OverviewTab.recordsUnavailableOffline") : t("OverviewTab.couldNotLoadTransactions")}
-                </div>
-                <div className="empty-state-sub">
-                  {isOffline
-                    ? t("OverviewTab.yourRecordsWillAppearWhenYouReconnect")
-                    : getErrorMessage(listError)}
-                </div>
-                <button type="button" className="empty-cta" onClick={onRetry}>
-                  {t("OverviewTab.retry")}
-                </button>
-              </div>
-            ) : role === "owner" ? (
-              <div className="empty-state">
-                <div className="empty-state-title">{t("OverviewTab.addYourFirstRecord")}</div>
-                <div className="empty-state-sub">
-                  {t("OverviewTab.takeAReceiptPhotoOrUploadAWork")}
-                </div>
-                <div className="empty-actions">
-                  <button
-                    type="button"
-                    className="empty-cta"
-                    onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}
-                  >
-                    {t("OverviewTab.receiptPhoto")}
-                  </button>
-                  <button
-                    type="button"
-                    className="empty-cta secondary"
-                    onClick={() => onOwnership({ kind: "ownership", section: "lastOrder" })}
-                  >
-                    {t("OverviewTab.workOrder")}
-                  </button>
-                  {onOpenBank && (
-                    <button type="button" className="empty-cta secondary" onClick={onOpenBank}>
-                      {t("OverviewTab.statement")}
-                    </button>
-                  )}
-                  <button type="button" className="empty-cta secondary" onClick={onAddExpense}>
-                    <PlusIcon size={14} /> {t("OverviewTab.manual")}
-                  </button>
-                </div>
-              </div>
-            ) : role === "editor" ? (
-              <div className="empty-state">
-                <div className="empty-state-title">{t("OverviewTab.noRecordsYetThisMonth")}</div>
-                <div className="empty-state-sub">{t("OverviewTab.youCanOnlyEditYourOwnRecords")}</div>
-                <div className="empty-actions">
-                  <button
-                    type="button"
-                    className="empty-cta"
-                    onClick={() => onOwnership({ kind: "ownership", section: "receipt" })}
-                  >
-                    {t("OverviewTab.receiptPhoto")}
-                  </button>
-                  <button type="button" className="empty-cta secondary" onClick={onAddExpense}>
-                    <PlusIcon size={14} /> {t("OverviewTab.manual")}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="empty-state">
-                <div className="empty-state-title">{t("OverviewTab.noRecordsThisMonth")}</div>
-                <div className="empty-state-sub">
-                  {t("OverviewTab.viewHistoryServiceBookAndMaintenancePlanIn")}
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
+        {showTasksFirst && attentionSection}
+        {compact && earlyChecklist && checklistCard}
+        {compact && (
+          <OverviewMonth month={month} summary={monthSummary} error={summaryError} isOffline={isOffline}
+            onOpenExpenses={onOpenExpenses} onOpenJournal={onOpenJournal} onRetry={onRetry} />
         )}
-
-        <HealthIndex
-          maintenance={maintenanceQuery}
-          issues={issuesQuery}
-          isOffline={isOffline}
-          onOpenIssue={onOpenIssue}
-          onOpenItem={onOpenItem}
-          onAddItem={onAddItem}
-          onOpenOdometer={onOpenOdometer}
-          onOpenInspections={onOpenInspections}
+        {!showTasksFirst && attentionSection}
+        {(!compact || recent.length > 0 || legacy) && (
+          <RecentTransactionsSection
+            recent={recent}
+            referenceYear={referenceYear}
+            isLoading={listLoading}
+            listError={compact && !legacy ? null : listError}
+            isOffline={isOffline}
+            onOpenJournal={onOpenJournal}
+            onEditExpense={onEditExpense}
+            onRetry={legacy && !isOffline ? () => void fallback.refetch() : onRetry}
+          />
+        )}
+        {compact && !earlyChecklist && checklistCard}
+        {!compact && health}
+        <VehicleInfoSection
+          bmwVisuals={bmwVisuals}
+          hasTrip={Boolean(trip)}
+          onOpenHistory={onOpenHistory}
+          onOpenServiceBook={onOpenServiceBook}
+          onOpenGuide={service.onGuide}
+          onOpenTrips={onOpenTrips}
+          onOpenParking={compact && !activeParking && !readOnly ? onOpenParking : undefined}
+          onOwnership={onOwnership}
         />
-        <section className="section-block" aria-labelledby="car-info-heading">
-          <div className="section-head">
-            <h2 className="section-title" id="car-info-heading">{t("CarTab.vehicleSection")}</h2>
-          </div>
-          <div className="ios-group">
-            <button type="button" className="ios-row maintenance-row-main" onClick={onOpenHistory}>
-              <span className="row-glyph"><Icon name="history" size={21} /></span>
-              <span className="maintenance-row-text">
-                <span className="maintenance-row-title">{t("OverviewTab.vehicleHistory")}</span>
-                <span className="maintenance-meta">{t("OverviewTab.mileageServiceAndExpensesByYear")}</span>
-              </span>
-              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
-            </button>
-            <button
-              type="button"
-              className="ios-row maintenance-row-main"
-              aria-haspopup="dialog"
-              onClick={(event) => onOpenServiceBook(event.currentTarget)}
-            >
-              <span className="row-glyph"><Icon name="document" size={21} /></span>
-              <span className="maintenance-row-text">
-                <span className="maintenance-row-title">{t("OverviewTab.vehicleDetailsAndSale")}</span>
-                <span className="maintenance-meta">{t("OverviewTab.vehicleDetailsAndServiceBook")}</span>
-              </span>
-              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
-            </button>
-            {bmwVisuals && (
-              <button
-                type="button"
-                className="ios-row maintenance-row-main"
-                aria-haspopup="dialog"
-                onClick={() => service.onGuide()}
-              >
-                <span className="row-glyph"><Icon name="bookmark" size={21} /></span>
-                <span className="maintenance-row-text">
-                  <span className="maintenance-row-title">{t("OverviewTab.bmwGuide")}</span>
-                  <span className="maintenance-meta">{t("OverviewTab.componentsAndCommonIssues")}</span>
-                </span>
-                <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
-              </button>
+        {compact && !readOnly && (
+          <button type="button" className="overview-row" aria-haspopup="dialog"
+            onClick={event => onManageTemplates(event.currentTarget)}>
+            <Icon name="bookmark" size={20} /><strong className="overview-row-copy">{t("OverviewTab.templates")}</strong>
+            <ChevronRightIcon size={16} />
+          </button>
+        )}
+        {compact && !readOnly && (
+          <OverviewDisclosure label={t("OverviewTab.quickActions")} icon="checklist">
+            {quickControls}
+            {orderControl}
+            {role === "owner" && (
+              <div className="overview-section-links">
+                <button type="button" className="section-action" aria-haspopup="dialog"
+                  onClick={() => onOwnership({ kind: "ownership", section: "lastOrder" })}>{t("OverviewTab.workOrder")}</button>
+                {onOpenBank && <button type="button" className="section-action" aria-haspopup="dialog"
+                  onClick={onOpenBank}>{t("OverviewTab.statement")}</button>}
+              </div>
             )}
-            {!trip && (
-              <button
-                type="button"
-                className="ios-row maintenance-row-main"
-                aria-haspopup="dialog"
-                onClick={onOpenTrips}
-              >
-                <span className="row-glyph"><Icon name="route" size={21} /></span>
-                <span className="maintenance-row-text">
-                  <span className="maintenance-row-title">{t("OverviewTab.tripMode")}</span>
-                  <span className="maintenance-meta">{t("OverviewTab.mileageAndTripExpenses")}</span>
-                </span>
-                <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="ios-row maintenance-row-main"
-              aria-haspopup="dialog"
-              onClick={() => onOwnership({ kind: "ownership", section: "retrofits" })}
-            >
-              <span className="row-glyph"><Icon name="checklist" size={21} /></span>
-              <span className="maintenance-row-text">
-                <span className="maintenance-row-title">{t("OwnershipEntry.retrofitProjects")}</span>
-                <span className="maintenance-meta">{t("CarTab.retrofitsHint")}</span>
-              </span>
-              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
-            </button>
-          </div>
-        </section>
-
-        <section className="section-block car-details" aria-labelledby="car-details-heading">
-          <div className="section-head">
-            <h2 className="section-title" id="car-details-heading">{t("CarTab.partsAndSupplies")}</h2>
-          </div>
-          <div className="ios-group">
-            <button
-              type="button"
-              className="ios-row maintenance-row-main"
-              aria-haspopup="dialog"
-              onClick={() => onOwnership({ kind: "ownership", section: "parts" })}
-            >
-              <span className="row-glyph"><Icon name="layers" size={21} /></span>
-              <span className="maintenance-row-text">
-                <span className="maintenance-row-title">{t("OwnershipEntry.partsAndPartNumbers")}</span>
-                <span className="maintenance-meta">{t("CarTab.partsCatalogHint")}</span>
-              </span>
-              <span className="chevron" aria-hidden="true"><ChevronRightIcon size={16} /></span>
-            </button>
-          </div>
-          <SupplyList embedded isOffline={isOffline} onAddSupply={onAddSupply} />
-        </section>
+          </OverviewDisclosure>
+        )}
+        {compact && readOnly && (
+          <OverviewDisclosure label={t("OverviewTab.homeOrder")} icon="checklist">{orderControl}</OverviewDisclosure>
+        )}
         <OwnershipEntry bmw={bmwVisuals} showCatalogLinks={false} onOpen={onOwnership} />
+        {compact && (vehicleFirst ? health :
+          <OverviewDisclosure label={t("CarHeroCard.carView")} icon="car">
+            {hero}
+            {health}
+          </OverviewDisclosure>
+        )}
+        <SuppliesSection isOffline={isOffline} onAddSupply={onAddSupply} onOwnership={onOwnership} />
       </div>
 
-      <DeferredSection headingId="tires-heading" title={t("OverviewTab.seasonalTires")} height={230}>
-        <TireSets car={car} isOffline={isOffline} />
-      </DeferredSection>
+      <TiresDeferredSection car={car} isOffline={isOffline} />
+    </div>
+  );
+}
+
+function OverviewDisclosure({ label, icon, children }: { label: string; icon: "checklist" | "car"; children: ReactNode }) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="overview-disclosure">
+      <button className="overview-row" type="button" aria-expanded={expanded} aria-controls={id}
+        onClick={() => setExpanded(open => !open)}>
+        <Icon name={icon} size={20} /><strong className="overview-row-copy">{label}</strong><ChevronRightIcon size={16} />
+      </button>
+      <div id={id} hidden={!expanded} className="overview-disclosure-body">
+        {expanded && children}
+      </div>
     </div>
   );
 }

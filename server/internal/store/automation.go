@@ -8,7 +8,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (s *CarStore) CreateAutomationFuel(ctx context.Context, e domain.Expense, key string) (domain.Expense, bool, error) {
+func (s *AutomationRepo) CreateAutomationFuel(ctx context.Context, e domain.Expense, key string) (domain.Expense, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Expense{}, false, err
@@ -43,7 +43,7 @@ func (s *CarStore) CreateAutomationFuel(ctx context.Context, e domain.Expense, k
 	return saved, created, tx.Commit()
 }
 
-func (s *CarStore) CreateAutomationReading(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error) {
+func (s *AutomationRepo) CreateAutomationReading(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Reading{}, false, err

@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { test, expect, getActiveCar } from "./garage.ts";
+import { test, expect, getActiveCar, openCarSettings } from "./garage.ts";
 
 async function settings(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -7,9 +7,8 @@ async function settings(page: Page, telegramId: number) {
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.patch(path, { data: { name: "Migration car" } })).toBeOK();
   await page.goto("/");
-  await (page.viewportSize()!.width > 768 ? page.locator(".sidebar-car-btn")
-    : page.getByRole("button", { name: /Настройки гаража|Garage settings/i })).click();
-  const guide = page.locator(".recovery-guide");
+  const car = await openCarSettings(page);
+  const guide = car.locator(".recovery-guide");
   await guide.locator("summary").click();
   return { guide, path };
 }

@@ -6,7 +6,7 @@ import garageCover from "../assets/garage.webp";
 import type { SessionResponse } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { currentAdminSection } from "../lib/admin-navigation.ts";
-import { BrandMark, TelegramIcon } from "./Icons.tsx";
+import { BrandMark, Icon, TelegramIcon } from "./Icons.tsx";
 import { AccessRequiredNotice } from "./AccessRequiredNotice.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 
@@ -64,7 +64,10 @@ export function AuthScreen({
       <div className="auth-card auth-garage">
         <div className="auth-cover">
           <img src={garageCover} alt="" />
-          <div className="auth-wordmark"><BrandMark />{t("AuthScreen.checkIn")}</div>
+          <div className="auth-cover-header">
+            <div className="auth-wordmark"><BrandMark />{t("AuthScreen.checkIn")}</div>
+            <LanguageSwitch className="auth-language" compact />
+          </div>
         </div>
         <div className="auth-body">
           <div className="auth-brand">
@@ -132,6 +135,7 @@ export function AuthScreen({
                   disabled={isDevLoggingIn}
                 >
                   {t("AuthScreen.signInWithDadgId")}
+                  <Icon name="forward" size={19} />
                 </button>
               )}
 
@@ -145,13 +149,15 @@ export function AuthScreen({
                   disabled={isDevLoggingIn || isMiniAppLoggingIn}
                 >
                   {isDevLoggingIn ? t("AuthScreen.signingIn") : t("AuthScreen.localSignInDev")}
+                  <Icon name="forward" size={19} />
                 </button>
               ) : null}
             </div>
           ) : null}
-          {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>{t("AuthScreen.checkInChannel")}</TelegramLink>}
-          <SupportLink source="login" />
-          <LanguageSwitch className="support-link" />
+          <div className="auth-links">
+            {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>{t("AuthScreen.checkInChannel")}</TelegramLink>}
+            <SupportLink source="login" />
+          </div>
         </div>
       </div>
     </main>

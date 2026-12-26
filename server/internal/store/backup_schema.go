@@ -9,7 +9,7 @@ import (
 
 // RequireSupportedBackupSchema rejects a down-level destination before it can
 // publish an archive containing newer tables and unknown credential formats.
-func (s *Store) RequireSupportedBackupSchema(ctx context.Context) error {
+func (s *OpsRepo) RequireSupportedBackupSchema(ctx context.Context) error {
 	files, dialect, err := s.migrationFSAndDialect()
 	if err != nil {
 		return err

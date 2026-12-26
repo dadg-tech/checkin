@@ -1,8 +1,8 @@
 .ownership-entry {
   border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  box-shadow: var(--elev-1);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
   padding: var(--space-3);
   min-width: 0;
   container-type: inline-size;
@@ -26,12 +26,12 @@
   transition: background var(--duration-press);
 }
 
-.ownership-entry svg { color: var(--tint); flex: none; }
-.ownership-entry button:active { background: var(--press); }
+.ownership-entry svg { color: var(--ink-1); flex: none; }
+.ownership-entry button:active { background: var(--surface-3); }
 
 .ownership-entry .ownership-ask {
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   width: 100%;
   padding: var(--space-3);
   font-size: var(--text-row);
@@ -65,5 +65,5 @@
 }
 
 @media (hover: hover) {
-  .ownership-entry button:hover { background: var(--fill); }
+  .ownership-entry button:hover { background: var(--surface-2); }
 }

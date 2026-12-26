@@ -4,7 +4,7 @@
 
 .market p {
   margin: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
@@ -23,12 +23,12 @@
 
 .market-price {
   font-size: clamp(24px, 6vw, 30px);
-  font-weight: 750;
+  font-weight: var(--weight-bold);
   letter-spacing: -0.035em;
 }
 
 .market-change {
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   font-size: var(--text-label);
 }
 
@@ -40,14 +40,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: var(--space-2);
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-caption);
 }
 
 .market-plot svg {
   display: block;
   width: 100%;
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .market-scale {
@@ -67,17 +67,17 @@
 
 .market-summary a,
 .market-summary summary {
-  color: var(--tint-hover);
+  color: var(--action-hover);
 }
 
 .market-summary summary {
   margin-top: 7px;
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   align-content: center;
   min-height: var(--tap-size);
   cursor: pointer;
   font-size: var(--text-label);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .market-summary table {
@@ -90,13 +90,13 @@
 
 .market-summary :is(th, td) {
   padding-block: 7px;
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .market-summary th {
   text-align: inherit;
-  font-weight: 500;
-  color: var(--label-2);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
 }
 
 .market-summary th:first-child {
@@ -104,7 +104,7 @@
 }
 
 .market-summary td:first-of-type {
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 @media (max-width: 374px) {

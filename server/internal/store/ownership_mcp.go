@@ -49,7 +49,7 @@ type TimelinePage struct {
 	HasMore        bool
 }
 
-func (s *CarStore) TimelinePage(ctx context.Context, year string, limit, offset int) (TimelinePage, error) {
+func (s *CarRepo) TimelinePage(ctx context.Context, year string, limit, offset int) (TimelinePage, error) {
 	history, err := s.History(ctx, year)
 	if err != nil {
 		return TimelinePage{}, err
@@ -126,7 +126,7 @@ func (s *CarStore) TimelinePage(ctx context.Context, year string, limit, offset 
 	return page, nil
 }
 
-func (s *CarStore) ForecastAt(ctx context.Context, today string) (domain.Forecast, error) {
+func (s *CarRepo) ForecastAt(ctx context.Context, today string) (domain.Forecast, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.Forecast{}, err

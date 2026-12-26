@@ -42,7 +42,7 @@ func marketUnavailable(w http.ResponseWriter) {
 	sendError(w, http.StatusServiceUnavailable, "market_unavailable", "ЦенаМашин.ру временно недоступен. Попробуйте позже.", "")
 }
 
-func (a *API) marketModels(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) marketModels(w http.ResponseWriter, r *http.Request) {
 	models, err := a.market.Models(r.Context())
 	if err != nil {
 		marketUnavailable(w)
@@ -51,8 +51,8 @@ func (a *API) marketModels(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[market.Model]{Items: models})
 }
 
-func (a *API) marketWatch(w http.ResponseWriter, r *http.Request) {
-	ctx, repo := r.Context(), carRequest(r).repo
+func (a *integrationsAPI) marketWatch(w http.ResponseWriter, r *http.Request) {
+	ctx, repo := r.Context(), carRequest(r).integrations
 	watch, err := repo.MarketWatch(ctx)
 	if err != nil {
 		handleError(w, r, err)
@@ -75,7 +75,7 @@ func (a *API) marketWatch(w http.ResponseWriter, r *http.Request) {
 	sendMarketWatch(w, watch)
 }
 
-func (a *API) saveMarketWatch(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) saveMarketWatch(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		ModelID string `json:"modelId"`
 		Year    int    `json:"year"`
@@ -87,7 +87,7 @@ func (a *API) saveMarketWatch(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusBadRequest, "validation_error", "Укажите год выпуска до текущего года.", "year")
 		return
 	}
-	ctx, repo := r.Context(), carRequest(r).repo
+	ctx, repo := r.Context(), carRequest(r).integrations
 	current, err := repo.MarketWatch(ctx)
 	if err != nil {
 		handleError(w, r, err)
@@ -124,8 +124,8 @@ func (a *API) saveMarketWatch(w http.ResponseWriter, r *http.Request) {
 	sendMarketWatch(w, &watch)
 }
 
-func (a *API) deleteMarketWatch(w http.ResponseWriter, r *http.Request) {
-	if err := carRequest(r).repo.DeleteMarketWatch(r.Context()); err != nil {
+func (a *integrationsAPI) deleteMarketWatch(w http.ResponseWriter, r *http.Request) {
+	if err := carRequest(r).integrations.DeleteMarketWatch(r.Context()); err != nil {
 		handleError(w, r, err)
 		return
 	}

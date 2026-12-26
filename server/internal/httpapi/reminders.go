@@ -8,7 +8,7 @@ import (
 	"checkin/server/internal/weather"
 )
 
-func (a *API) updateNotifications(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) updateNotifications(w http.ResponseWriter, r *http.Request) {
 	var fields map[string]json.RawMessage
 	if !decodeJSON(w, r, &fields) {
 		return
@@ -53,12 +53,12 @@ func (a *API) updateNotifications(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, settings)
 }
 
-func (a *API) reminderStatus(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) reminderStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var status domain.RemindersStatus
 	var err error
 	if a.reminders == nil {
-		status.RecentDeliveries, err = carRequest(r).repo.ReminderDeliveries(ctx)
+		status.RecentDeliveries, err = carRequest(r).maintenance.ReminderDeliveries(ctx)
 	} else {
 		status, err = a.reminders.Status(ctx, carRequest(r).CarScope)
 	}
@@ -69,7 +69,7 @@ func (a *API) reminderStatus(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, status)
 }
 
-func (a *API) checkReminders(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) checkReminders(w http.ResponseWriter, r *http.Request) {
 	result, err := a.reminders.CheckAndSend(r.Context(), carRequest(r).CarScope)
 	if err != nil {
 		handleError(w, r, err)

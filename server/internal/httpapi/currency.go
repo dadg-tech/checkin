@@ -4,7 +4,7 @@ import "net/http"
 
 // Receipt and statement parsers currently return ruble amounts without a rate.
 func requireRUBSource(w http.ResponseWriter, r *http.Request) bool {
-	code, err := carRequest(r).repo.Currency(r.Context())
+	code, err := carRequest(r).finance.Currency(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return false

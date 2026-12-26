@@ -56,7 +56,7 @@ type ServiceBookReading struct {
 	createdDate  string
 }
 
-func (s *CarStore) ServiceBook(ctx context.Context) (ServiceBook, error) {
+func (s *MaintenanceRepo) ServiceBook(ctx context.Context) (ServiceBook, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return ServiceBook{}, err

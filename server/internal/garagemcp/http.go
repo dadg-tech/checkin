@@ -49,7 +49,8 @@ func GenerateOAuthToken(resource string) (string, [sha256.Size]byte) {
 }
 
 type adapter struct {
-	store  *store.Store
+	store  garageStore
+	forCar func(domain.CarScope) garageCarStore
 	issuer string
 }
 
@@ -127,6 +128,16 @@ func SecureTransport(r *http.Request) bool {
 	return r.TLS != nil || (err == nil && peer.Addr().Unmap().IsLoopback())
 }
 
+func newAdapter(db *store.Store, issuer string) *adapter {
+	return &adapter{
+		store: db,
+		forCar: func(scope domain.CarScope) garageCarStore {
+			return db.ForCar(scope)
+		},
+		issuer: issuer,
+	}
+}
+
 func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Context, domain.UserID) error) http.Handler {
 	if writable == nil {
 		writable = func(ctx context.Context, id domain.UserID) error {
@@ -139,7 +150,7 @@ func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Contex
 	}
 	// Reuse immutable tool sets, never credentials or account data. The same
 	// registration controls both tools/list and direct tools/call requests.
-	a := &adapter{store: db, issuer: issuer}
+	a := newAdapter(db, issuer)
 	var transports sync.Map
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("Origin")) != 0 {
@@ -222,7 +233,7 @@ func NewHTTPHandler(db *store.Store, issuer string, writable func(context.Contex
 	})
 }
 
-func checkMCPWrites(r *http.Request, db *store.Store, userID domain.UserID, readOnly bool, writable func(context.Context, domain.UserID) error) error {
+func checkMCPWrites(r *http.Request, db garageStore, userID domain.UserID, readOnly bool, writable func(context.Context, domain.UserID) error) error {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxRequestBytes+1))
 	if err != nil {
 		return err

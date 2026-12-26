@@ -117,7 +117,7 @@ func (p *PartCandidateInput) validate(id string) error {
 
 // Installations inherit mileage and date from the log. Their price is informational,
 // never a second payment for a visit that already exists in the garage.
-func (s *CarStore) Parts(ctx context.Context) ([]InstalledPart, error) {
+func (s *MaintenanceRepo) Parts(ctx context.Context) ([]InstalledPart, error) {
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT p.id, p.service_log_id, p.zone, p.name, p.sku, p.amount_kopecks, p.purchase_url,
 		       p.manufacturer, p.side, p.axle, `+linkedExpenseID+`, sl.done_date, sl.odometer_km
@@ -140,7 +140,7 @@ func (s *CarStore) Parts(ctx context.Context) ([]InstalledPart, error) {
 	return items, rows.Err()
 }
 
-func (s *CarStore) writePart(ctx context.Context, write func(*sql.Tx) error) error {
+func (s *carCore) writePart(ctx context.Context, write func(*sql.Tx) error) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -158,13 +158,13 @@ func (s *CarStore) writePart(ctx context.Context, write func(*sql.Tx) error) err
 	return tx.Commit()
 }
 
-func (s *CarStore) SavePart(ctx context.Context, id string, p PartInput) error {
+func (s *MaintenanceRepo) SavePart(ctx context.Context, id string, p PartInput) error {
 	return s.writePart(ctx, func(tx *sql.Tx) error {
 		return s.savePartTx(ctx, tx, id, p)
 	})
 }
 
-func (s *CarStore) savePartTx(ctx context.Context, tx *sql.Tx, id string, input PartInput) error {
+func (s *carCore) savePartTx(ctx context.Context, tx *sql.Tx, id string, input PartInput) error {
 	if input.ServiceLogID <= 0 {
 		return &domain.ValidationError{Field: "serviceLogId", Message: "Выберите выполненную работу."}
 	}
@@ -205,7 +205,7 @@ func (s *CarStore) savePartTx(ctx context.Context, tx *sql.Tx, id string, input 
 	return err
 }
 
-func (s *CarStore) DeletePart(ctx context.Context, id string) error {
+func (s *MaintenanceRepo) DeletePart(ctx context.Context, id string) error {
 	return s.writePart(ctx, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, "DELETE FROM installed_parts WHERE car_id=? AND id=?", s.scope.CarID, id)
 		return err

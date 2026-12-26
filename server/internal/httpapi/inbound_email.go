@@ -58,11 +58,11 @@ type inboundEmailIngestResponse struct {
 	Ignored string                     `json:"ignored,omitempty"`
 }
 
-func (a *API) inboundEmailAvailable() bool {
+func (a *integrationsAPI) inboundEmailAvailable() bool {
 	return a.inboundEmailDomain != "" && a.inboundEmailWebhookSecret != ""
 }
 
-func (a *API) inboundAddress(localPart string) string {
+func (a *integrationsAPI) inboundAddress(localPart string) string {
 	return localPart + "@" + a.inboundEmailDomain
 }
 
@@ -81,13 +81,13 @@ func generateInboundLocalPart() (string, error) {
 	return "chk-" + hex.EncodeToString(random[:]), nil
 }
 
-func (a *API) inboundEmailStatus(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) inboundEmailStatus(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if err := requireInboundOwner(scope.CarScope); err != nil {
 		handleError(w, r, err)
 		return
 	}
-	currency, err := scope.repo.Currency(r.Context())
+	currency, err := scope.integrations.Currency(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -106,7 +106,7 @@ func (a *API) inboundEmailStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	drafts, err := scope.repo.InboundEmailDrafts(r.Context())
+	drafts, err := scope.integrations.InboundEmailDrafts(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -118,7 +118,7 @@ func (a *API) inboundEmailStatus(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, response)
 }
 
-func (a *API) issueInboundEmailAddress(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) issueInboundEmailAddress(w http.ResponseWriter, r *http.Request) {
 	if !requireRUBSource(w, r) {
 		return
 	}
@@ -148,7 +148,7 @@ func (a *API) issueInboundEmailAddress(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) revokeInboundEmailAddress(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) revokeInboundEmailAddress(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if err := requireInboundOwner(scope.CarScope); err != nil {
 		handleError(w, r, err)
@@ -161,7 +161,7 @@ func (a *API) revokeInboundEmailAddress(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) confirmInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) confirmInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if err := requireInboundOwner(scope.CarScope); err != nil {
 		handleError(w, r, err)
@@ -171,7 +171,7 @@ func (a *API) confirmInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	expense, created, err := scope.repo.ConfirmInboundDraft(r.Context(), id)
+	expense, created, err := scope.integrations.ConfirmInboundDraft(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -179,7 +179,7 @@ func (a *API) confirmInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, creationStatus(created), expenseJSON(expense))
 }
 
-func (a *API) dismissInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) dismissInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if err := requireInboundOwner(scope.CarScope); err != nil {
 		handleError(w, r, err)
@@ -189,7 +189,7 @@ func (a *API) dismissInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := scope.repo.DismissInboundDraft(r.Context(), id); err != nil {
+	if err := scope.integrations.DismissInboundDraft(r.Context(), id); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -281,7 +281,7 @@ func inboundFingerprint(msg inboundemail.Message, receipt inboundemail.Receipt, 
 	return hex.EncodeToString(sum[:])
 }
 
-func (a *API) hookInboundEmail(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) hookInboundEmail(w http.ResponseWriter, r *http.Request) {
 	if !a.inboundEmailAvailable() {
 		sendError(w, http.StatusServiceUnavailable, "inbound_email_disabled", "Приём чеков по почте не настроен.", "")
 		return

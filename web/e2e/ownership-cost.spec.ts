@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, getActiveCar, openAnalytics, openCarTab, test } from "./garage.ts";
 
 test("износ шин заменяет покупку в TCO, а цены объявлений учитываются по выбору", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2025-04-28T12:00:00Z"));
@@ -38,8 +38,7 @@ test("износ шин заменяет покупку в TCO, а цены об
   await expect(editor.getByLabel("Ресурс комплекта, км")).toHaveValue("40000");
   await editor.getByRole("button", { name: "Сохранить" }).click();
   await expect(editor).toBeHidden();
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   const summary = page.getByRole("region", { name: "Итог за месяц" });
   await expect(summary).toContainText("45 500 ₽");
   await summary.getByRole("button", { name: /Стоимость владения/ }).click();

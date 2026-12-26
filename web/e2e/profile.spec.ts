@@ -1,4 +1,4 @@
-import { expect, installTelegramBackButton, openProfile, test } from "./garage.ts";
+import { closeProfile, expect, installTelegramBackButton, openProfile, openServiceSection, test } from "./garage.ts";
 
 test.beforeEach(async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -9,17 +9,34 @@ test("профиль сохраняет настройки аккаунта, п�
   const login = await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 743210001, displayName } });
   await expect(login).toBeOK();
   await page.goto("/");
-  const opener = page.getByRole("button", { name: "Профиль", exact: true });
-  await expect(opener).toContainText("АВ");
+  const wide = (page.viewportSize()?.width ?? 0) >= 768;
+  await expect(page.locator(".app-viewport")).toHaveAttribute("data-layout", wide ? "wide" : "compact");
+  if (wide) {
+    await expect(page.getByRole("tablist", { name: "Разделы гаража" })).toHaveAttribute("aria-orientation", "vertical");
+  }
+  const opener = page.getByRole("button", { name: "Профиль и настройки", exact: true });
+  await expect(opener).toContainText("А");
   await opener.press("Enter");
-  const profile = page.getByRole("dialog", { name: "Профиль", exact: true });
+  const profile = page.getByRole("dialog", { name: "Напоминания", exact: true });
+  const reminders = page.getByRole("button", { name: "Напоминания", exact: true });
+  const security = page.getByRole("dialog", { name: "Вход и сессии", exact: true });
+  await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^MCP и API/ })).toBeVisible();
+  await page.getByRole("button", { name: "Вход и сессии", exact: true }).press("Enter");
+  await expect(security).toBeFocused();
+  await expect(security).toContainText(displayName);
+  await expect(security).toContainText("Telegram ID 743210001");
+  await expect(security).toContainText("По приглашению");
+  expect(await security.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const invitation = await openProfile(page, "invite");
+  await expect(invitation.getByText(/Приглашения в приложение недоступны/)).toBeVisible();
+  await expect(invitation.getByRole("button", { name: "Создать приглашение" })).toHaveCount(0);
+  const garage = await openProfile(page, "garage");
+  await expect(garage.getByRole("region", { name: "Машины в гараже" })).toBeVisible();
+  await closeProfile(page);
+  await opener.press("Enter");
+  await reminders.press("Enter");
   await expect(profile).toBeFocused();
-  await expect(profile).toContainText(displayName);
-  await expect(profile).toContainText("Telegram ID 743210001");
-  await expect(profile).toContainText("По приглашению");
-  await expect(profile.getByRole("button", { name: "Для продвинутых" })).toBeVisible();
-  await expect(profile.getByRole("button", { name: "Создать приглашение" })).toHaveCount(0);
-  await expect(profile.getByRole("region", { name: "Машины в гараже" })).toBeVisible();
   expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   const soon = profile.getByRole("switch", { name: "Ближайшие сроки" });
@@ -50,9 +67,12 @@ test("профиль сохраняет настройки аккаунта, п�
   await missedFuel.press("Space");
   await expect(missedFuel).not.toBeChecked();
   await page.keyboard.press("Escape");
-  await expect(opener).toBeFocused();
+  await expect(reminders).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
   await page.reload();
-  await openProfile(page);
+  await openProfile(page, "reminders");
   await expect(monthly).not.toBeChecked();
   await expect(missedFuel).not.toBeChecked();
   await expect(soon).not.toBeChecked();
@@ -61,14 +81,16 @@ test("профиль сохраняет настройки аккаунта, п�
   await overdue.click();
   expect((await disabled).status()).toBe(200);
   await expect(overdue).not.toBeChecked();
-  await profile.getByRole("button", { name: "Готово" }).click();
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
+  await closeProfile(page);
+  await openServiceSection(page);
   await expect(page.getByText(/Напоминания о сроках выключены/)).toBeVisible();
-  await openProfile(page);
-  await profile.getByRole("button", { name: "Выйти", exact: true }).click();
+  await page.getByRole("button", { name: "Назад", exact: true }).click();
+  await openProfile(page, "security");
+  await security.getByRole("button", { name: "Выйти", exact: true }).click();
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
-  await openProfile(page);
-  await expect(profile).not.toContainText(displayName);
+  await openProfile(page, "security");
+  await expect(security).not.toContainText(displayName);
+  await openProfile(page, "reminders");
   await expect(soon).toBeChecked();
   await expect(overdue).toBeChecked();
   await expect(missedFuel).toBeChecked();
@@ -81,10 +103,12 @@ test("в Mini App без сети переключатели недоступн�
     data: { telegramId: 743210003, displayName: "Александр Константинопольский" },
   })).toBeOK();
   await page.goto("/");
-  const profile = await openProfile(page);
+  await page.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: /^MCP и API/ })).toBeVisible();
+  await page.getByRole("button", { name: "Напоминания", exact: true }).press("Enter");
+  const profile = page.getByRole("dialog", { name: "Напоминания", exact: true });
   const soon = profile.getByRole("switch", { name: "Ближайшие сроки" });
   await expect(soon).toBeChecked();
-  await expect(profile.getByRole("button", { name: "Для продвинутых" })).toBeVisible();
   await page.context().setOffline(true);
   await expect(soon).toBeDisabled();
   await expect(profile.getByRole("switch", { name: "Пропущенные заправки" })).toBeDisabled();
@@ -92,9 +116,13 @@ test("в Mini App без сети переключатели недоступн�
   await page.context().setOffline(false);
   await expect(soon).toBeEnabled();
   expect(await page.evaluate(() => window.Telegram?.WebApp?.BackButton?.isVisible)).toBe(true);
-  await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  const telegramBack = () => page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
+  await telegramBack();
   await expect(profile).toBeHidden();
-  await expect(page.getByRole("button", { name: "Добавить расход" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
+  await telegramBack();
+  await expect(page.getByRole("tab", { name: "Авто", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Новая запись", exact: true })).toBeEnabled();
 });
 
 test("выход на всех устройствах завершает обе сессии", async ({ page, request }) => {

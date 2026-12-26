@@ -1,41 +1,50 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openCompactMore, openQuickActions, test } from "./garage.ts";
 
 test("EUR car stores original USD payment and historical rate on reload", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804031 } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("button", { name: /Настроить профиль авто/ }).click();
+  await page.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await page.getByRole("button", { name: /^Мои авто/ }).click();
+  await page.getByRole("button", { name: "Завершить настройку", exact: true }).click();
   const setup = page.getByRole("dialog");
   await setup.getByLabel("Марка и модель").fill("Kia Rio");
   await setup.getByLabel("Валюта учёта").selectOption("EUR");
   await setup.getByRole("button", { name: "Сохранить и продолжить" }).click();
   await setup.getByRole("button", { name: /Ввести расход вручную/ }).click();
   const form = page.getByRole("dialog", { name: "Новый расход" });
-  await form.getByRole("button", { name: /робег и заметка/ }).click();
+  await openCompactMore(page);
   await form.getByText("Другая валюта", { exact: true }).click();
   await form.getByLabel("Сумма (USD)").fill("10");
   await form.getByLabel("EUR / USD").fill("0.95");
   await form.getByRole("button", { name: /Применить.*9,50.*EUR/ }).click();
-  await expect(form.locator("#expense-amount")).toBeEditable({ editable: false });
-  await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(expenseAmount(page)).toBeEditable({ editable: false });
+  await expenseSave(page).click();
   await expect(form).toBeHidden();
   await page.reload();
-  await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/9,50.*EUR/);
-  await page.locator(".operation-row").filter({ hasText: "EUR/USD" }).first().click();
-  const edit = page.getByRole("dialog", { name: "Редактировать запись" });
-  await edit.getByLabel("Заметка", { exact: true }).fill("Receipt retained");
-  await edit.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
+  await expect(page.locator(".mobile-month-total")).toContainText(/9,50.*EUR/);
+  await page.getByRole("button", { name: "Журнал операций", exact: true }).click();
+  async function openPayment() {
+    await page.getByRole("button", { name: /EUR\/USD/ }).click();
+    await page.getByRole("button", { name: "Изменить расход", exact: true }).click();
+    await openCompactMore(page);
+  }
+  await openPayment();
+  const edit = page.getByRole("dialog", { name: "Изменить расход" });
+  await edit.getByLabel("Комментарий", { exact: true }).fill("Receipt retained");
+  await expenseSave(page).click();
   await expect(edit).toBeHidden();
   const { path } = await getActiveCar(page.request);
   const records = await page.request.get(path + "/expenses?month=2026-12");
   expect((await records.json()).items).toMatchObject([{ comment: "Receipt retained", amountKopecks: 950, ledgerCurrency: "EUR",
     exchange: { currency: "USD", amountMinor: 1000, rateMicros: 950000 } }]);
 
-  await page.locator(".operation-row").filter({ hasText: "EUR/USD" }).first().click();
+  await openPayment();
   await edit.getByRole("button", { name: "Убрать конвертацию" }).click();
-  await edit.locator("#expense-amount").fill("15");
-  await edit.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expenseAmount(page).fill("15");
+  await expenseSave(page).click();
   await expect(edit).toBeHidden();
   const corrected = await page.request.get(path + "/expenses?month=2026-12");
   const [item] = (await corrected.json()).items;
@@ -78,6 +87,7 @@ test("quick templates and undo preserve the ledger and original foreign amount",
   const purchase = await page.request.post(path + "/expenses", { data });
   await expect(purchase).toBeOK();
   await page.goto("/?car=" + car.id + "&expense=" + (await purchase.json()).id + "&tab=journal");
+  await page.getByRole("dialog", { name: "Изменить расход" }).getByText("Действия с расходом", { exact: true }).click();
   await page.getByRole("button", { name: "Удалить запись", exact: true }).click();
   await page.getByRole("button", { name: "Да, удалить" }).click();
   await page.getByRole("button", { name: "Отменить", exact: true }).click();
@@ -85,7 +95,8 @@ test("quick templates and undo preserve the ledger and original foreign amount",
   const list = async () => (await (await page.request.get(path + "/expenses?month=2026-12")).json()).items;
   expect(await list()).toMatchObject([data]);
   await page.goto("/");
-  await page.locator(".quick-template-chip").filter({ hasText: "Quick wash" }).click();
+  await openQuickActions(page);
+  await page.getByRole("button", { name: /^Quick wash/ }).click();
   await expect.poll(list).toEqual(expect.arrayContaining([expect.objectContaining({
     category: "wash", amountKopecks: 1800, ledgerCurrency: "EUR",
   })]));
@@ -102,8 +113,7 @@ test("English recurring payments show both actions and the ledger currency", asy
     nextDueDate: "2024-01-01", amountKopecks: 1200, canManage: true,
   }] } }));
   await page.goto("/");
-  await page.getByRole("tab", { name: "Expenses", exact: true }).click();
-  await page.getByRole("button", { name: "Analytics", exact: true }).click();
+  await openAnalytics(page);
   const banner = page.getByRole("region", { name: "Recurring payments due" });
   await expect(banner).toContainText(/12\sEUR/);
   await expect(banner.getByRole("button", { name: "Record payment" })).toBeEnabled();

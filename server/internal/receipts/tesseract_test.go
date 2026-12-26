@@ -90,11 +90,10 @@ if [ "$1" = "--list-langs" ]; then
   exit 0
 fi
 exit 1`)
-		r, err := NewTesseract(context.Background())
+		_, err := NewTesseract(context.Background())
 		if err != nil {
 			t.Fatalf("NewTesseract() unexpected error: %v", err)
 		}
-		var _ Recognizer = r
 	})
 }
 

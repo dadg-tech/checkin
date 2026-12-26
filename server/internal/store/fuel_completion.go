@@ -103,7 +103,7 @@ func (p fuelProgress) suggestion() (fuelCandidate, string) {
 
 var ErrFuelCompletionChanged = errors.New("fuel completion changed")
 
-func (s *CarStore) checkFuelCompletion(ctx context.Context, tx *sql.Tx, expected domain.FuelCompletionCheck, e domain.Expense) error {
+func (s *carCore) checkFuelCompletion(ctx context.Context, tx *sql.Tx, expected domain.FuelCompletionCheck, e domain.Expense) error {
 	month, err := domain.ParseMonth(expected.Month)
 	if err != nil {
 		return err

@@ -1,5 +1,5 @@
 import type { Expense, ServiceMapResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, openServiceSection, test } from "./garage.ts";
 
 test("ТО и ремонт по узлу привязываются к записанным платежам без новых расходов", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -21,6 +21,7 @@ test("ТО и ремонт по узлу привязываются к запи�
   const oil = await pay("Оплата ТО", 1245050, "2026-03-07", 42000);
   const brakes = await pay("Ремонт", 4350000, "2026-06-17", 44321);
   await page.goto("/?tab=maintenance");
+  await openServiceSection(page);
   await page.getByRole("button", { name: "Выполнено: Замена масла" }).click();
   const work = page.getByRole("dialog", { name: "Отметить работу" });
   await work.getByLabel("Стоимость, ₽").fill("12450,50");

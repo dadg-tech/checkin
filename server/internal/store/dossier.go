@@ -115,7 +115,7 @@ func (d *Dossier) observe(createdDate string, archived bool) {
 	d.LiveUntil = max(d.LiveUntil, createdDate)
 }
 
-func (s *Store) Dossier(ctx context.Context, token, today string) (Dossier, error) {
+func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier, error) {
 	showAmounts := len(token) == len(pricedDossierPrefix)+43 && strings.HasPrefix(token, pricedDossierPrefix)
 	if len(token) != 43 && !showAmounts {
 		return Dossier{}, ErrNotFound

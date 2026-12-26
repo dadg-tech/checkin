@@ -66,7 +66,7 @@ func (p PartCandidateInput) installed(serviceLogID int64, amount *domain.Kopecks
 	}
 }
 
-func (s *CarStore) MCPAddInstalledPart(ctx context.Context, input PartInput, key string) (string, bool, error) {
+func (s *MCPRepo) MCPAddInstalledPart(ctx context.Context, input PartInput, key string) (string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return "", false, err
 	}
@@ -83,7 +83,7 @@ func (s *CarStore) MCPAddInstalledPart(ctx context.Context, input PartInput, key
 	return id, applied, err
 }
 
-func (s *CarStore) MCPAddPartCandidate(ctx context.Context, input PartCandidateInput, key string) (string, bool, error) {
+func (s *MCPRepo) MCPAddPartCandidate(ctx context.Context, input PartCandidateInput, key string) (string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return "", false, err
 	}
@@ -110,7 +110,7 @@ func (s *CarStore) MCPAddPartCandidate(ctx context.Context, input PartCandidateI
 	return id, applied, err
 }
 
-func (s *CarStore) MCPUpdatePart(ctx context.Context, id string, patch MCPPartPatch, key string) (string, bool, error) {
+func (s *MCPRepo) MCPUpdatePart(ctx context.Context, id string, patch MCPPartPatch, key string) (string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return "", false, err
 	}
@@ -183,7 +183,7 @@ func (s *CarStore) MCPUpdatePart(ctx context.Context, id string, patch MCPPartPa
 	return id, applied, nil
 }
 
-func (s *CarStore) MCPMarkPartPurchased(ctx context.Context, id string, serviceLogID *int64, amount *domain.Kopecks, key string) (string, bool, error) {
+func (s *MCPRepo) MCPMarkPartPurchased(ctx context.Context, id string, serviceLogID *int64, amount *domain.Kopecks, key string) (string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return "", false, err
 	}
@@ -242,7 +242,7 @@ func (p MCPWarrantyPatch) empty() bool {
 		p.Months == nil && p.StartKm == nil && p.DistanceKm == nil
 }
 
-func (s *CarStore) MCPAddWarranty(ctx context.Context, input domain.WarrantyInput, key, today string) (string, bool, error) {
+func (s *MCPRepo) MCPAddWarranty(ctx context.Context, input domain.WarrantyInput, key, today string) (string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return "", false, err
 	}
@@ -256,7 +256,7 @@ func (s *CarStore) MCPAddWarranty(ctx context.Context, input domain.WarrantyInpu
 	return id, applied, err
 }
 
-func (s *CarStore) MCPUpdateWarranty(ctx context.Context, id string, patch MCPWarrantyPatch, key, today string) (string, bool, error) {
+func (s *MCPRepo) MCPUpdateWarranty(ctx context.Context, id string, patch MCPWarrantyPatch, key, today string) (string, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return "", false, err
 	}
@@ -314,7 +314,7 @@ func (s *CarStore) MCPUpdateWarranty(ctx context.Context, id string, patch MCPWa
 	return id, applied, nil
 }
 
-func (s *CarStore) MCPCreateInspectionChecklist(ctx context.Context, checklist domain.Checklist, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPCreateInspectionChecklist(ctx context.Context, checklist domain.Checklist, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -337,7 +337,7 @@ func (s *CarStore) MCPCreateInspectionChecklist(ctx context.Context, checklist d
 	})
 }
 
-func (s *CarStore) MCPCompleteInspection(ctx context.Context, templateID int64, failed []int, key, today string) (int64, bool, error) {
+func (s *MCPRepo) MCPCompleteInspection(ctx context.Context, templateID int64, failed []int, key, today string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -382,7 +382,7 @@ func (s *CarStore) MCPCompleteInspection(ctx context.Context, templateID int64, 
 	})
 }
 
-func (s *CarStore) MCPAddSymptom(ctx context.Context, entry domain.Symptom, key string, zones []domain.ServiceZone) (int64, bool, error) {
+func (s *MCPRepo) MCPAddSymptom(ctx context.Context, entry domain.Symptom, key string, zones []domain.ServiceZone) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
@@ -435,7 +435,7 @@ func (p MCPSymptomPatch) empty() bool {
 	return p.Note == nil && p.Date == nil && p.OdometerKm == nil && p.Zones == nil
 }
 
-func (s *CarStore) MCPUpdateSymptom(ctx context.Context, id int64, patch MCPSymptomPatch, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPUpdateSymptom(ctx context.Context, id int64, patch MCPSymptomPatch, key string) (int64, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}

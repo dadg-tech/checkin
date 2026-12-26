@@ -50,6 +50,7 @@ type Expense struct {
 	Exchange              *ExpenseExchange  `json:"exchange,omitempty"`
 	ID                    int64             `json:"id"`
 	Date                  string            `json:"date"`
+	TripID                *int64            `json:"tripId,omitempty"`
 	DatePrecision         DatePrecision     `json:"datePrecision"`
 	Category              Category          `json:"category"`
 	Subcategory           string            `json:"subcategory,omitempty"`

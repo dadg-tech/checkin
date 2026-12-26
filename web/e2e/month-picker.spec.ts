@@ -1,5 +1,5 @@
 import type { Expense } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openAnalytics, openJournal, test } from "./garage.ts";
 
 test("выбор месяца показывает расходы, доступен с клавиатуры и возвращает к текущему месяцу", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2025-03-15T12:00:00Z"));
@@ -14,7 +14,7 @@ test("выбор месяца показывает расходы, доступ�
 
   try {
     await page.goto("/");
-    await page.getByRole("tab", { name: "Расходы" }).click();
+    await openJournal(page);
     const picker = page.getByRole("group", { name: "Выбор месяца" });
     const current = picker.getByRole("button", { name: "Март 2025" });
     await current.press("Enter");
@@ -41,8 +41,7 @@ test("выбор месяца показывает расходы, доступ�
     await expect(picker).toContainText("Сентябрь 2024");
     await expect(page.getByText(/Осенняя мойка/)).toBeVisible();
 
-    await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-    await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+    await openAnalytics(page);
     await picker.getByRole("button", { name: "Сентябрь 2024" }).click();
     await expect(september).toHaveAttribute("aria-pressed", "true");
     await calendar.getByRole("button", { name: "Этот месяц" }).click();

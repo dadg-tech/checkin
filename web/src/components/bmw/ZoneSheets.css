@@ -2,7 +2,7 @@
   margin: 0;
   padding: 12px 14px 0;
   overflow-wrap: anywhere;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .zone-picker {
@@ -13,10 +13,10 @@
 }
 
 .zone-picker legend {
-  color: var(--label-2);
+  color: var(--ink-2);
   padding: 0 4px 8px;
   font-size: var(--text-label);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .zone-picker-options {
@@ -32,10 +32,10 @@
   padding: 8px 10px;
   min-height: 46px;
   font-size: var(--text-meta);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.25;
   overflow-wrap: anywhere;
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   border: 1px solid transparent;
   border-radius: var(--control-radius);
   cursor: pointer;
@@ -46,36 +46,36 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--action);
+  accent-color: var(--accent);
 }
 
 .zone-picker-options label:has(:checked) {
-  color: var(--tint);
-  border-color: var(--tint);
-  background: var(--tint-soft);
+  color: var(--ink-1);
+  border-color: var(--ink-1);
+  background: var(--accent-soft);
 }
 
 .zone-picker-options label:has(:focus-visible) {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 1px;
 }
 
 .zone-optional summary {
   padding: 13px 14px;
   min-height: 46px;
-  color: var(--tint);
+  color: var(--ink-1);
   font-size: var(--text-label);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
 .zone-optional summary span {
-  color: var(--label-2);
-  font-weight: 500;
+  color: var(--ink-2);
+  font-weight: var(--fw-medium);
 }
 
 .zone-optional summary:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: -3px;
   border-radius: var(--control-radius);
 }
@@ -85,5 +85,5 @@
 }
 
 .zone-optional .zone-picker-options label:not(:has(:checked)) {
-  background: var(--fill-2);
+  background: var(--surface-3);
 }

@@ -1,14 +1,19 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"checkin/server/internal/access"
 	"checkin/server/internal/ops"
+	"checkin/server/internal/processhealth"
 	"github.com/go-telegram/bot"
 )
 
@@ -68,7 +73,52 @@ func TestCheckoutRequiresPrivateChannelAndWorkingBots(t *testing.T) {
 			if got := checkoutAvailable(t.Context(), client, -101); got != tc.ready {
 				t.Fatalf("available=%v", got)
 			}
+			if tc.ready {
+				checkSplitCheckout(t, client)
+			}
 		})
+	}
+}
+
+type checkoutReports struct {
+	bot string
+}
+
+func (r checkoutReports) ProcessHealth(ctx context.Context, role string) (string, error) {
+	if role != "bot" {
+		return "", nil
+	}
+	return r.bot, nil
+}
+
+func checkSplitCheckout(t *testing.T, client *bot.Bot) {
+	t.Helper()
+	reports := &checkoutReports{}
+	remote := processhealth.New(reports)
+	var workers sync.WaitGroup
+	ctx, cancel := context.WithCancel(t.Context())
+	defer workers.Wait()
+	defer cancel()
+	ready := monitorCheckout(ctx, client, clubSettings{tributeURL: "https://web.tribute.tg/s/test", chatIDs: []int64{-101}}, remote, &workers)
+	for _, running := range []bool{true, false, true} {
+		state := processhealth.Snapshot{}
+		if running {
+			state.At = time.Now().UTC()
+			state.Poller = ops.PollerHealth{Enabled: true, Running: true, LastPollAt: state.At.Format(time.RFC3339)}
+		}
+		data, err := json.Marshal(state)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reports.bot = string(data)
+		remote.Refresh(ctx)
+		deadline := time.Now().Add(3 * time.Second)
+		for ready() != running {
+			if time.Now().After(deadline) {
+				t.Fatalf("checkout did not follow bot running=%v", running)
+			}
+			time.Sleep(time.Millisecond)
+		}
 	}
 }
 

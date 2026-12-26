@@ -21,9 +21,15 @@ mkdirSync(out, { recursive: true });
 
 // Include requests made by the worker, which page CDP throttling misses.
 // Fixed RTT plus transfer time per response. Only static text is compressed.
-function proxy(baseURL) {
+function proxy() {
   return createServer((req, res) => {
-    const upstream = request(baseURL + req.url, { method: req.method, headers: req.headers }, async (response) => {
+    if (!req.url?.startsWith("/") || req.url.startsWith("//")) {
+      res.writeHead(400).end();
+      return;
+    }
+    const upstream = request({
+      hostname: "127.0.0.1", port, path: req.url, method: req.method, headers: req.headers,
+    }, async (response) => {
       const chunks = [];
       for await (const chunk of response) chunks.push(chunk);
       let data = Buffer.concat(chunks);
@@ -88,9 +94,10 @@ function observe({ mode, theme }) {
     }
   }).observe({ type: "event", durationThreshold: 16, buffered: true });
   addEventListener("pointerdown", e => {
-    if (e.target.closest("#tab-expenses")) marks.tab = e.timeStamp;
-    if (e.target.closest(".quick-actions [data-category=fuel]")) marks.tap = e.timeStamp;
-    if (e.target.closest('[aria-label="Сохранить"]')) marks.save = e.timeStamp;
+    if (e.target.closest("#tab-expenses")) marks.expenses = e.timeStamp;
+    if (e.target.closest(".mobile-journal-link")) marks.tab = e.timeStamp;
+    if (e.target.closest(".tab-plus")) marks.tap = e.timeStamp;
+    if (e.target.closest("#rec-submit")) marks.save = e.timeStamp;
   }, true);
   function visible(el) {
     if (!el || el.disabled || !el.checkVisibility({ opacityProperty: true })) return false;
@@ -101,20 +108,17 @@ function observe({ mode, theme }) {
   }
   function tick(time) {
     marks.frames.push(time);
-    if (!marks.ready && visible(document.querySelector(".quick-actions [data-category=fuel]"))) {
+    if (!marks.ready && visible(document.querySelector("#tab-expenses"))) {
       marks.ready = performance.now();
     }
     if (marks.tap && !marks.form) {
-      const input = document.querySelector(".amount-hero-input");
-      if (visible(input) && !input.readOnly && document.activeElement === input) marks.form = performance.now() - marks.tap;
+      const input = document.querySelector("#rec-amount");
+      if (visible(input) && !input.readOnly) marks.form = performance.now() - marks.tap;
     }
     if (marks.save && !marks.journal) {
-      for (const [selector, key] of [[".recent-ops", "recent"], [".journal-main", "journal"]]) {
-        const row = document.querySelector(selector + " .operation-row");
-        if (!marks[key] && row?.textContent.replace(/\s/g, "").includes("4321₽") && (key === "journal" ? visible(row) : row.checkVisibility())) {
-          marks[key] = performance.now();
-        }
-      }
+      if (!marks.recent && document.querySelector(".toast-pill .saved-check")) marks.recent = performance.now();
+      const row = document.querySelector("[data-journal-list] .op-row");
+      if (visible(row) && row.textContent.replace(/\s/g, "").includes("1234₽")) marks.journal = performance.now();
     }
     requestAnimationFrame(tick);
   }
@@ -158,20 +162,24 @@ async function measure(context, mode, state, car, baseURL, run) {
     await page.waitForFunction(() => window.marks.ready);
     await page.waitForTimeout(450);
     await shot("garage");
-    await page.locator(".quick-actions [data-category=fuel]").tap();
+    await page.locator("#tab-expenses").tap();
+    await page.locator(".mobile-month-total").waitFor();
+    // Keep the tab transition sample independent of the amount sheet.
+    await page.waitForTimeout(350);
+    await page.locator(".tab-plus").tap();
     await page.waitForFunction(() => window.marks.form);
     await page.waitForTimeout(350);
     await shot("form");
-    await page.keyboard.type("4321");
+    await page.locator("#rec-amount").fill("1234");
     const saved = page.waitForResponse(r => r.url().endsWith(car + "/expenses") && r.request().method() === "POST");
-    await page.getByRole("button", { name: "Сохранить", exact: true }).tap();
+    await page.locator("#rec-submit").tap();
     const response = await saved;
     assert(response.ok());
     const expense = await response.json();
-    assert.equal(expense.amountKopecks, 432100);
+    assert.equal(expense.amountKopecks, 123400);
     await page.waitForFunction(() => window.marks.recent);
     const point = await page.waitForFunction(() => {
-      const tab = document.querySelector("#tab-expenses");
+      const tab = document.querySelector(".mobile-journal-link");
       const rect = tab.getBoundingClientRect();
       const x = rect.left + rect.width / 2;
       const y = rect.top + rect.height / 2;
@@ -195,12 +203,16 @@ async function measure(context, mode, state, car, baseURL, run) {
       const resources = performance.getEntriesByType("resource");
       const end = resources.find(r => r.name.endsWith("/expenses") && r.startTime >= save)?.responseEnd;
       const gaps = frames.slice(1).map((t, i) => t - frames[i]);
+      const start = window.marks.expenses;
+      const tabGaps = gaps.filter((_, i) => frames[i + 1] > start && frames[i] < start + 350);
+      if (!tabGaps.length) throw new Error("Missing expenses tab frames");
       return {
         fcp: performance.getEntriesByName("first-contentful-paint")[0].startTime, ready, lcp, form,
         recent: recent - end, journal: journal - end,
         interaction: Math.max(0, ...events.map(e => e[3])),
         frameP95: [...gaps].sort((a,b) => a-b)[Math.ceil(gaps.length * .95) - 1],
         slowFrames: gaps.filter(gap => gap > 25).length, frames: frames.length,
+        tabSlowFrames: tabGaps.filter(gap => gap > 25).length, tabGaps,
         events, tap, save, end, gaps, tab: journal - window.marks.tab,
         resources: resources.map(r => [new URL(r.name).pathname, r.startTime, r.responseEnd, r.encodedBodySize]),
       };
@@ -215,7 +227,7 @@ async function measure(context, mode, state, car, baseURL, run) {
       sample.controlled = await page.evaluate(() => performance.now());
     }
     results.push({ run, mode, state, ...sample });
-    const { resources, events, gaps, ...summary } = results.at(-1);
+    const { resources, events, gaps, tabGaps, ...summary } = results.at(-1);
     console.log(JSON.stringify(summary, (_, v) => typeof v === "number" ? Math.round(v) : v));
     writeFileSync(out + "/samples.json", JSON.stringify(results));
   } catch (error) {
@@ -243,7 +255,7 @@ globalSetup();
 for (let run = 1; run <= runs; run++) {
   for (const mode of (process.env.MODES ?? "browser,pwa,telegram").split(",")) {
     await withGarageServer(port, "performance", async ({ baseURL }) => {
-      const server = proxy(baseURL).listen(port + 1, "127.0.0.1");
+      const server = proxy().listen(port + 1, "127.0.0.1");
       const context = await chromium.launchPersistentContext("", {
         channel: "chromium", headless: true, isMobile: true, hasTouch: true, timezoneId: "UTC",
         reducedMotion: process.env.REDUCE ? "reduce" : "no-preference",

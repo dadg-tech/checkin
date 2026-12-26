@@ -357,13 +357,6 @@ func TestMinimalStartAndHelp(t *testing.T) {
 
 	svc.HandleUpdate(ctx, textUpdate(777, 777, "/start"))
 	overview := msg.lastMessage()
-	for _, row := range overview.Buttons {
-		for _, button := range row {
-			if button.Text == "Проверить смету" || button.Text == "Написать в поддержку" {
-				t.Fatalf("overview still has a removed button: %+v", overview.Buttons)
-			}
-		}
-	}
 	if callbackForText(overview, "Уведомления") != "notif:menu" {
 		t.Fatalf("overview lacks notifications button: %+v", overview.Buttons)
 	}

@@ -14,8 +14,8 @@ function afterExistingReading(current: string | null, readingDate: string) {
 
 test("сезонные шины сохраняют комплекты, переобувки и пробег", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 752014000 } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
   await openCarTab(page);
 
   const tires = page.getByRole("region", { name: "Сезонные шины" });
@@ -193,11 +193,13 @@ test("сезонные шины сохраняют комплекты, пере�
   const bounds = (await tires.boundingBox())!;
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.addInitScript(() => localStorage.setItem("checkin_theme_pref", "system"));
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
   await openCarTab(page);
   await page.locator('[data-section="tires-heading"]').scrollIntoViewIfNeeded();
-  await expect(tires.getByRole("heading")).toHaveCSS("color", "rgb(243, 247, 251)");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(tires.getByRole("heading")).toHaveCSS("color", "rgb(250, 250, 250)");
   await tires.getByText("История переобувок").click();
   await expect(history).toBeVisible();
 });

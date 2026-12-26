@@ -86,10 +86,10 @@ func readError(tool string, err error) error {
 
 func addCarRead[In interface{ requestedCar() *domain.CarID }, Out any](
 	server *mcp.Server, a *adapter, tool *mcp.Tool,
-	load func(context.Context, *store.CarStore, In) (Out, error),
+	load func(context.Context, garageCarReadStore, In) (Out, error),
 ) {
 	mcp.AddTool(server, tool, func(ctx context.Context, _ *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
-		car, err := a.carStore(ctx, in.requestedCar(), tool.Name)
+		car, err := a.carReadStore(ctx, in.requestedCar(), tool.Name)
 		if err != nil {
 			var zero Out
 			return nil, zero, err
@@ -118,7 +118,7 @@ func (a *adapter) registerReadTools(server *mcp.Server) {
 
 func (a *adapter) registerPassportTool(server *mcp.Server) {
 	addCarRead(server, a, readTool("get_car_passport", "Get vehicle passport", "Read the full structured passport: VIN, plate, engine, trim, color, production date, country, ownership details, insurance policies and custom rows. Requires passport scope."),
-		func(ctx context.Context, car *store.CarStore, _ readCarInput) (mcpCarPassport, error) {
+		func(ctx context.Context, car garageCarReadStore, _ readCarInput) (mcpCarPassport, error) {
 			passport, err := car.CarPassport(ctx)
 			return passportForMCP(passport), err
 		})
@@ -179,7 +179,7 @@ type carDetails struct {
 	Currency          string  `json:"currency"`
 }
 
-func readCar(ctx context.Context, car *store.CarStore, _ readCarInput) (carDetails, error) {
+func readCar(ctx context.Context, car garageCarReadStore, _ readCarInput) (carDetails, error) {
 	c, err := car.Car(ctx)
 	if err != nil {
 		return carDetails{}, err
@@ -231,7 +231,7 @@ type costSummary struct {
 	MonthlyNormOneOffKopecks  *string              `json:"monthlyNormOneOffKopecks,omitempty"`
 }
 
-func readSummary(ctx context.Context, car *store.CarStore, in summaryInput) (costSummary, error) {
+func readSummary(ctx context.Context, car garageCarReadStore, in summaryInput) (costSummary, error) {
 	if in.Month == "" {
 		in.Month = domain.CurrentMonth()
 	}
@@ -318,7 +318,7 @@ func projectExpenseLineItems(items []domain.ExpenseLineItem) []expenseLineItem {
 	return out
 }
 
-func readExpenses(ctx context.Context, car *store.CarStore, in expensesInput) (readPage[expenseEntry], error) {
+func readExpenses(ctx context.Context, car garageCarReadStore, in expensesInput) (readPage[expenseEntry], error) {
 	var out readPage[expenseEntry]
 	f, err := in.filter(domain.SearchExpenses)
 	if err != nil {
@@ -348,7 +348,7 @@ type serviceEntry struct {
 	Amount *string `json:"amountKopecks"`
 }
 
-func readServiceHistory(ctx context.Context, car *store.CarStore, in historyInput) (readPage[serviceEntry], error) {
+func readServiceHistory(ctx context.Context, car garageCarReadStore, in historyInput) (readPage[serviceEntry], error) {
 	var out readPage[serviceEntry]
 	f, err := in.filter(domain.SearchServiceLogs)
 	if err != nil {
@@ -380,7 +380,7 @@ type maintenanceList struct {
 	OdometerUpdatedAt *string `json:"odometerUpdatedAt"`
 }
 
-func readMaintenance(ctx context.Context, car *store.CarStore, in readListInput) (maintenanceList, error) {
+func readMaintenance(ctx context.Context, car garageCarReadStore, in readListInput) (maintenanceList, error) {
 	var out maintenanceList
 	limit, err := in.limit()
 	if err != nil {
@@ -417,7 +417,7 @@ type fuelStatistics struct {
 	HasMore                  bool                          `json:"hasMore"`
 }
 
-func readFuelStats(ctx context.Context, car *store.CarStore, in readDatesInput) (fuelStatistics, error) {
+func readFuelStats(ctx context.Context, car garageCarReadStore, in readDatesInput) (fuelStatistics, error) {
 	var out fuelStatistics
 	if in.To == "" {
 		in.To = domain.Today()
@@ -454,7 +454,7 @@ type issuesInput struct {
 	Status string `json:"status,omitempty" jsonschema:"open, resolved or all (default)."`
 }
 
-func readIssues(ctx context.Context, car *store.CarStore, in issuesInput) (readPage[domain.CarIssue], error) {
+func readIssues(ctx context.Context, car garageCarReadStore, in issuesInput) (readPage[domain.CarIssue], error) {
 	var out readPage[domain.CarIssue]
 	limit, err := in.limit()
 	if err != nil {

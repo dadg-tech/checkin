@@ -33,7 +33,7 @@ type garageCarMeta struct {
 	marketWatch     *MarketWatch
 }
 
-func (s *Store) GarageOverview(ctx context.Context, userID domain.UserID, q GarageOverviewQuery) (domain.GarageOverview, error) {
+func (s *GarageRepo) GarageOverview(ctx context.Context, userID domain.UserID, q GarageOverviewQuery) (domain.GarageOverview, error) {
 	if q.Now.IsZero() {
 		q.Now = time.Now()
 	}

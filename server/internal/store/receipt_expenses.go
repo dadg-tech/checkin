@@ -12,7 +12,7 @@ import (
 
 // CreateReceiptExpenses keeps one idempotency key for the whole receipt. Deleting
 // an individual expense must not allow a retry to re-create it or its siblings.
-func (s *CarStore) CreateReceiptExpenses(ctx context.Context, key string, digest [sha256.Size]byte, expenses []domain.Expense) ([]domain.Expense, bool, error) {
+func (s *ExpenseRepo) CreateReceiptExpenses(ctx context.Context, key string, digest [sha256.Size]byte, expenses []domain.Expense) ([]domain.Expense, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, false, err
@@ -57,7 +57,7 @@ func (s *CarStore) CreateReceiptExpenses(ctx context.Context, key string, digest
 	ids := make([]int64, len(expenses))
 	items := make([]domain.Expense, len(expenses))
 	ctx = WithRetentionFlow(ctx, key)
-	batch := expenseBatch{tx: tx, car: s}
+	batch := expenseBatch{tx: tx, car: s.owner}
 	for i, expense := range expenses {
 		saved, _, err := batch.create(ctx, expense, "")
 		if err != nil {

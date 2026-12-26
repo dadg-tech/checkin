@@ -9,11 +9,11 @@
   padding: var(--space-3);
   margin: 0;
   border-radius: var(--control-radius);
-  background: var(--fill);
+  background: var(--surface-2);
 }
 
 .workshop-stats dt {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
@@ -28,14 +28,14 @@
   justify-self: start;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--control-radius);
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
 }
 
 .workshop-recurrence-warning {
   border: 1px solid currentColor;
-  background: var(--fill);
+  background: var(--surface-2);
   color: var(--cat-service);
 }
 

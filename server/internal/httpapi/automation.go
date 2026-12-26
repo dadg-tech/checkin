@@ -71,7 +71,7 @@ func automationBearerToken(headers []string) string {
 	return token
 }
 
-func (a *API) automationTokens(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) automationTokens(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if scope.ActorID != scope.UserID {
 		handleError(w, r, store.ErrCarForbidden)
@@ -85,7 +85,7 @@ func (a *API) automationTokens(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[store.AutomationToken]{items})
 }
 
-func (a *API) issueAutomationToken(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) issueAutomationToken(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Name  string                 `json:"name"`
 		Scope domain.AutomationScope `json:"scope"`
@@ -118,7 +118,7 @@ func (a *API) issueAutomationToken(w http.ResponseWriter, r *http.Request) {
 	}{token, item})
 }
 
-func (a *API) revokeAutomationToken(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) revokeAutomationToken(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if scope.ActorID != scope.UserID {
 		handleError(w, r, store.ErrCarForbidden)
@@ -150,7 +150,7 @@ func protectAutomationHook(next http.Handler) http.Handler {
 	})
 }
 
-func (a *API) withAutomationScope(required domain.AutomationScope, next http.HandlerFunc) http.HandlerFunc {
+func (a *integrationsAPI) withAutomationScope(required domain.AutomationScope, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := automationBearerToken(r.Header.Values("Authorization"))
 		if token == "" {
@@ -186,12 +186,12 @@ func (a *API) withAutomationScope(required domain.AutomationScope, next http.Han
 		ctx := store.WithActor(r.Context(), scope.ActorID)
 		ctx = store.WithAnalyticsSource(ctx, "automation")
 		ctx = context.WithValue(ctx, automationTokenIDKey{}, auth.TokenID)
-		ctx = context.WithValue(ctx, carRequestKey{}, carRequestScope{scope, a.store.ForCar(scope)})
+		ctx = context.WithValue(ctx, carRequestKey{}, a.requestScope(scope))
 		next(w, r.WithContext(ctx))
 	}
 }
 
-func (a *API) hookFuel(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) hookFuel(w http.ResponseWriter, r *http.Request) {
 	key, ok := hookIdempotencyKey(w, r, "fuel")
 	if !ok {
 		return
@@ -242,7 +242,7 @@ func (a *API) hookFuel(w http.ResponseWriter, r *http.Request) {
 		IsFullTank:     input.Tank == "full",
 		Source:         domain.Manual,
 	}
-	saved, created, err := carRequest(r).repo.CreateAutomationFuel(r.Context(), expense, key)
+	saved, created, err := carRequest(r).integrations.CreateAutomationFuel(r.Context(), expense, key)
 	if err != nil {
 		handleHookError(w, r, err)
 		return
@@ -258,7 +258,7 @@ func (a *API) hookFuel(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) hookOdometer(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) hookOdometer(w http.ResponseWriter, r *http.Request) {
 	key, ok := hookIdempotencyKey(w, r, "odometer")
 	if !ok {
 		return
@@ -280,7 +280,7 @@ func (a *API) hookOdometer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reading, created, err := carRequest(r).repo.CreateAutomationReading(r.Context(), odometerKm, date, key)
+	reading, created, err := carRequest(r).integrations.CreateAutomationReading(r.Context(), odometerKm, date, key)
 	if err != nil {
 		handleHookError(w, r, err)
 		return

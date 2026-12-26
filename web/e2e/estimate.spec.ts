@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openQuickActions, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
 
 test("согласованная смета из PDF сохраняется к проблеме один раз без расхода и работ", async ({ page }) => {
@@ -20,7 +20,7 @@ test("согласованная смета из PDF сохраняется к �
   const before = await journal();
   await page.goto("/");
   const open = async () => {
-    await page.getByRole("button", { name: "Чек / Наряд", exact: true }).click();
+    await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
     await page.getByRole("button", { name: "Проверить смету СТО", exact: true }).click();
   };
   await open();

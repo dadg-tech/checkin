@@ -16,7 +16,7 @@ import (
 
 var ErrCSVChanged = errors.New("CSV preview changed")
 
-func (s *CarStore) ImportExpenses(ctx context.Context, items []domain.Expense, skipDuplicates bool) (domain.CSVImportResult, error) {
+func (s *ExpenseRepo) ImportExpenses(ctx context.Context, items []domain.Expense, skipDuplicates bool) (domain.CSVImportResult, error) {
 	var result domain.CSVImportResult
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -61,8 +61,8 @@ func (s *CarStore) ImportExpenses(ctx context.Context, items []domain.Expense, s
 	return result, tx.Commit()
 }
 
-func (s *CarStore) insertCSVExpenses(ctx context.Context, tx *sql.Tx, items []domain.Expense) error {
-	batch := expenseBatch{tx: tx, car: s}
+func (s *carCore) insertCSVExpenses(ctx context.Context, tx *sql.Tx, items []domain.Expense) error {
+	batch := expenseBatch{tx: tx, car: s.owner}
 	for _, e := range items {
 		if _, err := batch.insert(ctx, e, ""); err != nil {
 			return err
@@ -296,7 +296,7 @@ func csvMonths(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []do
 
 // bank_months revisions cover all journal writers, including Telegram,
 // family edits and deletes. The batch also changes for a mark-only review.
-func (s *CarStore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFile) (domain.CSVPreview, error) {
+func (s *carCore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFile) (domain.CSVPreview, error) {
 	p := domain.CSVPreview{CarID: s.scope.CarID, Columns: file.Columns, HeaderErrors: file.HeaderErrors, NeedsUnits: file.NeedsUnits,
 		Total: len(file.Rows), Reconciled: []string{}, Rows: []domain.CSVPreviewRow{}}
 	if len(p.HeaderErrors) != 0 {
@@ -367,7 +367,7 @@ func (s *CarStore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFil
 	return p, nil
 }
 
-func (s *CarStore) PreviewCSV(ctx context.Context, file domain.CSVFile) (domain.CSVPreview, error) {
+func (s *ExpenseRepo) PreviewCSV(ctx context.Context, file domain.CSVFile) (domain.CSVPreview, error) {
 	if file.JournalTransfer {
 		if err := s.requireOwner(ctx); err != nil {
 			return domain.CSVPreview{}, err
@@ -396,7 +396,7 @@ func (s *CarStore) PreviewCSV(ctx context.Context, file domain.CSVFile) (domain.
 	return p, nil
 }
 
-func (s *CarStore) ConfirmCSV(ctx context.Context, file domain.CSVFile, choice domain.CSVConfirmation) (domain.CSVReport, error) {
+func (s *ExpenseRepo) ConfirmCSV(ctx context.Context, file domain.CSVFile, choice domain.CSVConfirmation) (domain.CSVReport, error) {
 	var report domain.CSVReport
 	if file.JournalTransfer {
 		if err := s.requireOwner(ctx); err != nil {

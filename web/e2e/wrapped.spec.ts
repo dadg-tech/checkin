@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { loginWithCar } from "./fixtures/seed-car.ts";
-import { expect, test } from "./garage.ts";
+import { expect, openAnalytics, openVehicleView, test } from "./garage.ts";
 
 test("итоги машины за месяц и год можно скачать и отправить без личных полей", async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date("2024-02-22T12:00:00Z"));
@@ -30,8 +30,7 @@ test("итоги машины за месяц и год можно скачат�
     await expect(await page.request.post(`${path}/expenses`, { data })).toBeOK();
   }
   await page.goto("/?campaign=private#secret");
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   const open = page.getByRole("button", { name: /Карточка итогов/ });
   const sheet = page.getByRole("dialog", { name: "Итоги" });
   const image = sheet.getByRole("img");
@@ -87,8 +86,7 @@ test("при недоступном PNG остаётся текст, пусто�
     data: { kind: "repair", title: "Работа по гарантии", doneDate: "2024-02-10" },
   })).toBeOK();
   await page.goto("/");
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   const open = page.getByRole("button", { name: /Карточка итогов/ });
   await open.click();
   const sheet = page.getByRole("dialog", { name: "Итоги" });
@@ -121,11 +119,11 @@ test("экспорт использует фото машины, а скрыти
   await expect(await page.request.patch(path, { data: { photoFocalY: 0 } })).toBeOK();
   await expect(await page.request.post(`${path}/expenses`, { data: { category: "wash", amountKopecks: 25000 } })).toBeOK();
   await page.goto("/");
+  await openVehicleView(page);
   const photo = page.locator(".hero-cover img.car-hero-img");
   await expect(photo).toHaveCSS("object-fit", "cover");
   await expect(photo).toHaveCSS("object-position", "50% 0%");
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   await page.getByRole("button", { name: /Карточка итогов/ }).click();
   const sheet = page.getByRole("dialog", { name: "Итоги" });
   const exportedPixel = () => sheet.getByRole("link", { name: "Скачать PNG" }).evaluate(async (link: HTMLAnchorElement) => {

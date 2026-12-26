@@ -23,7 +23,7 @@ type AutomationTokenAuth struct {
 	TokenScope domain.AutomationScope
 }
 
-func (s *Store) IssueAutomationToken(ctx context.Context, scope domain.CarScope, name string, tokenScope domain.AutomationScope, digest []byte, now time.Time) (AutomationToken, error) {
+func (s *IntegrationRepo) IssueAutomationToken(ctx context.Context, scope domain.CarScope, name string, tokenScope domain.AutomationScope, digest []byte, now time.Time) (AutomationToken, error) {
 	item := AutomationToken{
 		Name:      name,
 		Scope:     tokenScope,
@@ -41,7 +41,7 @@ func (s *Store) IssueAutomationToken(ctx context.Context, scope domain.CarScope,
 	return item, err
 }
 
-func (s *Store) AutomationTokens(ctx context.Context, scope domain.CarScope, now time.Time) ([]AutomationToken, error) {
+func (s *IntegrationRepo) AutomationTokens(ctx context.Context, scope domain.CarScope, now time.Time) ([]AutomationToken, error) {
 	return queryItems(ctx, s.DB, func(row scanner) (AutomationToken, error) {
 		var item AutomationToken
 		var created, expires int64
@@ -58,14 +58,14 @@ func (s *Store) AutomationTokens(ctx context.Context, scope domain.CarScope, now
 		ORDER BY id DESC`, scope.UserID, scope.CarID, now.Unix())
 }
 
-func (s *Store) RevokeAutomationToken(ctx context.Context, scope domain.CarScope, id int64) error {
+func (s *IntegrationRepo) RevokeAutomationToken(ctx context.Context, scope domain.CarScope, id int64) error {
 	_, err := s.DB.ExecContext(ctx, `
 		DELETE FROM automation_tokens WHERE user_id = ? AND car_id = ? AND id = ?`,
 		scope.UserID, scope.CarID, id)
 	return err
 }
 
-func (s *Store) AuthenticateAutomationToken(ctx context.Context, digest []byte, now time.Time) (AutomationTokenAuth, error) {
+func (s *IntegrationRepo) AuthenticateAutomationToken(ctx context.Context, digest []byte, now time.Time) (AutomationTokenAuth, error) {
 	var auth AutomationTokenAuth
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT t.id, t.user_id, t.car_id, t.scope

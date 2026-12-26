@@ -28,7 +28,7 @@ func TestBackendImportBoundaries(t *testing.T) {
 			return err
 		}
 		from, _, _ := strings.Cut(filepath.ToSlash(rel), "/")
-		if from != "domain" && from != "store" && !adapters[from] {
+		if from != "domain" && from != "app" && from != "store" && !adapters[from] {
 			return nil
 		}
 		file, err := parser.ParseFile(files, path, nil, parser.ImportsOnly)
@@ -41,6 +41,15 @@ func TestBackendImportBoundaries(t *testing.T) {
 				return err
 			}
 			local, ok := strings.CutPrefix(name, "checkin/server/internal/")
+			if from == "app" {
+				// Application scenarios may depend on domain and each other,
+				// but not persistence, transport packages or external SDKs.
+				first, _, _ := strings.Cut(name, "/")
+				if strings.HasPrefix(name, "database/sql") || strings.HasPrefix(name, "net/http") ||
+					(!ok && (strings.Contains(first, ".") || first == "checkin")) {
+					t.Errorf("%s: forbidden application dependency %s", files.Position(spec.Pos()), name)
+				}
+			}
 			if !ok {
 				continue
 			}
@@ -48,7 +57,7 @@ func TestBackendImportBoundaries(t *testing.T) {
 			if from == to || (from == "httpapi" && to == "garagemcp") {
 				continue
 			}
-			if from == "domain" || adapters[to] {
+			if from == "domain" || (from == "app" && to != "domain") || adapters[to] {
 				t.Errorf("%s: forbidden backend dependency %s -> %s", files.Position(spec.Pos()), from, to)
 			}
 		}

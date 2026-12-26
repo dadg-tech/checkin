@@ -20,7 +20,7 @@ func (a *adapter) registerInsights(server *mcp.Server) {
 	addCarRead(server, a, readTool("get_period_analytics", "Compare spending",
 		"Compare a calendar month or inclusive date range with the preceding or specified period. Months always cover all categories for 12 months through the end month. Money is in kopeck strings."), readPeriodAnalytics)
 	addCarRead(server, a, readTool("get_symptoms", "Symptom diary",
-		"Read the latest notes and recording types, without media files."), readItems((*store.CarStore).Symptoms))
+		"Read the latest notes and recording types, without media files."), readItems(garageCarReadStore.Symptoms))
 	addCarRead(server, a, readTool("get_service_map", "Service map",
 		"Read vehicle zone assignments, recent work and standalone service expenses. Limit applies separately to logs, standalone expenses and each assignment type. Do not count work and linked payments twice."), readServiceMap)
 	addCarRead(server, a, readTool("get_tires", "Tires",
@@ -28,9 +28,9 @@ func (a *adapter) registerInsights(server *mcp.Server) {
 	addCarRead(server, a, readTool("get_warranties", "Warranties",
 		"Read active and expired warranties, newest first, with date and mileage limits."), readWarranties)
 	addCarRead(server, a, readTool("get_parts_plan", "Planned parts",
-		"Read the owner's saved parts candidates, newest first. These are not confirmed purchases or verified fitments."), readItems((*store.CarStore).PartsPlan))
+		"Read the owner's saved parts candidates, newest first. These are not confirmed purchases or verified fitments."), readItems(garageCarReadStore.PartsPlan))
 	addCarRead(server, a, readTool("get_inspections", "Inspection history",
-		"Read completed checklists and failed item indexes, newest first."), readItems((*store.CarStore).Inspections))
+		"Read completed checklists and failed item indexes, newest first."), readItems(garageCarReadStore.Inspections))
 	addCarRead(server, a, readTool("get_reminders", "Pending reminders",
 		"Read unsent one-time reminders including future dates, earliest first."), readReminders)
 	addCarRead(server, a, readTool("get_market_valuation", "Saved market valuation",
@@ -41,8 +41,8 @@ func page[T any](items []T, limit int) readPage[T] {
 	return readPage[T]{Items: items[:min(limit, len(items))], HasMore: len(items) > limit}
 }
 
-func readItems[T any](load func(*store.CarStore, context.Context) ([]T, error)) func(context.Context, *store.CarStore, readListInput) (readPage[T], error) {
-	return func(ctx context.Context, car *store.CarStore, in readListInput) (readPage[T], error) {
+func readItems[T any](load func(garageCarReadStore, context.Context) ([]T, error)) func(context.Context, garageCarReadStore, readListInput) (readPage[T], error) {
+	return func(ctx context.Context, car garageCarReadStore, in readListInput) (readPage[T], error) {
 		limit, err := in.limit()
 		if err != nil {
 			return readPage[T]{}, err
@@ -52,7 +52,7 @@ func readItems[T any](load func(*store.CarStore, context.Context) ([]T, error)) 
 	}
 }
 
-func readReminders(ctx context.Context, car *store.CarStore, in readListInput) (readPage[store.PendingReminder], error) {
+func readReminders(ctx context.Context, car garageCarReadStore, in readListInput) (readPage[store.PendingReminder], error) {
 	limit, err := in.limit()
 	if err != nil {
 		return readPage[store.PendingReminder]{}, err
@@ -61,7 +61,7 @@ func readReminders(ctx context.Context, car *store.CarStore, in readListInput) (
 	return page(items, limit), err
 }
 
-func readWarranties(ctx context.Context, car *store.CarStore, in readListInput) (readPage[domain.Warranty], error) {
+func readWarranties(ctx context.Context, car garageCarReadStore, in readListInput) (readPage[domain.Warranty], error) {
 	limit, err := in.limit()
 	if err != nil {
 		return readPage[domain.Warranty]{}, err
@@ -75,7 +75,7 @@ type tireList struct {
 	HasMore bool `json:"hasMore"`
 }
 
-func readTires(ctx context.Context, car *store.CarStore, in readListInput) (tireList, error) {
+func readTires(ctx context.Context, car garageCarReadStore, in readListInput) (tireList, error) {
 	limit, err := in.limit()
 	if err != nil {
 		return tireList{}, err
@@ -110,7 +110,7 @@ type marketValuation struct {
 	Watch *marketWatch `json:"watch"`
 }
 
-func readMarketValuation(ctx context.Context, car *store.CarStore, _ readCarInput) (marketValuation, error) {
+func readMarketValuation(ctx context.Context, car garageCarReadStore, _ readCarInput) (marketValuation, error) {
 	w, err := car.MarketWatch(ctx)
 	if err != nil || w == nil {
 		return marketValuation{}, err
@@ -144,7 +144,7 @@ type serviceMap struct {
 	HasMore     bool                   `json:"hasMore"`
 }
 
-func readServiceMap(ctx context.Context, car *store.CarStore, in readListInput) (serviceMap, error) {
+func readServiceMap(ctx context.Context, car garageCarReadStore, in readListInput) (serviceMap, error) {
 	limit, err := in.limit()
 	if err != nil {
 		return serviceMap{}, err

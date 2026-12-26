@@ -62,7 +62,7 @@ type chatSession struct {
 	allCars  []domain.CarOption
 	cars     []domain.CarOption // active cars available to the verified sender
 	active   domain.CarOption
-	car      *store.CarStore
+	car      botchatCar
 }
 
 func (s *Service) HandleUpdate(ctx context.Context, update *models.Update) {
@@ -261,7 +261,7 @@ func (s *chatSession) useCar(car domain.CarOption) {
 		scope.OwnerName = car.OwnerDisplayName
 		scope.WritesAllowed = car.WritesAllowed
 	}
-	s.car = s.store.ForCar(scope)
+	s.car = s.forCar(scope)
 }
 
 func (s *chatSession) changeCar(ctx context.Context, id domain.CarID) error {

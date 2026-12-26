@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { tripFormSchema } from "./trips.ts";
+import { tripFormSchema, tripMayIncludeDate } from "./trips.ts";
+
+test("legacy trip lookup includes server dates across the date line", () => {
+  const trip = { startDate: "2026-01-01", endDate: "2026-01-02" };
+  assert.equal(tripMayIncludeDate(trip, "2025-12-30"), true);
+  assert.equal(tripMayIncludeDate(trip, "2026-01-04"), true);
+  assert.equal(tripMayIncludeDate(trip, "2026-01-05"), false);
+});
 
 const form = tripFormSchema(81200);
 const start = { name: "  До Суздаля ", odometerKm: "81 200", budget: "1 001,05" };

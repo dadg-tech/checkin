@@ -54,7 +54,7 @@ func validateMCPAttachmentFile(file MCPAttachmentUploadFile) error {
 	return nil
 }
 
-func (s *CarStore) PrepareMCPAttachment(ctx context.Context, tokenDigest, ticketDigest []byte, key string, file MCPAttachmentUploadFile, now time.Time) (time.Time, error) {
+func (s *MCPRepo) PrepareMCPAttachment(ctx context.Context, tokenDigest, ticketDigest []byte, key string, file MCPAttachmentUploadFile, now time.Time) (time.Time, error) {
 	if key == "" {
 		return time.Time{}, &domain.ValidationError{Field: "idempotencyKey", Message: "Укажите ключ запроса."}
 	}
@@ -129,7 +129,7 @@ func (s *CarStore) PrepareMCPAttachment(ctx context.Context, tokenDigest, ticket
 	return expires, nil
 }
 
-func (s *Store) MCPAttachmentUploadGrant(ctx context.Context, ticketDigest []byte, now time.Time) (MCPAttachmentUploadGrant, error) {
+func (s *IntegrationRepo) MCPAttachmentUploadGrant(ctx context.Context, ticketDigest []byte, now time.Time) (MCPAttachmentUploadGrant, error) {
 	var g MCPAttachmentUploadGrant
 	if len(ticketDigest) != sha256.Size {
 		return g, ErrNotFound
@@ -152,7 +152,7 @@ func (s *Store) MCPAttachmentUploadGrant(ctx context.Context, ticketDigest []byt
 	return g, err
 }
 
-func (s *CarStore) FinishMCPAttachmentUpload(ctx context.Context, ticketDigest, fileHash []byte, path, contentType string, sizeBytes int64, now time.Time) (bool, error) {
+func (s *MCPRepo) FinishMCPAttachmentUpload(ctx context.Context, ticketDigest, fileHash []byte, path, contentType string, sizeBytes int64, now time.Time) (bool, error) {
 	if len(ticketDigest) != sha256.Size || len(fileHash) != sha256.Size ||
 		!domain.ValidAttachmentContentType(contentType) || sizeBytes <= 0 || sizeBytes > domain.MaxAttachmentBytes ||
 		!strings.HasPrefix(path, "users/") {
@@ -204,7 +204,7 @@ func (s *CarStore) FinishMCPAttachmentUpload(ctx context.Context, ticketDigest, 
 	return false, nil
 }
 
-func (s *CarStore) MCPAttachUploaded(ctx context.Context, ticketDigest, fileHash []byte, targetType string, targetID int64, key string, now time.Time) (int64, bool, error) {
+func (s *MCPRepo) MCPAttachUploaded(ctx context.Context, ticketDigest, fileHash []byte, targetType string, targetID int64, key string, now time.Time) (int64, bool, error) {
 	targetType = strings.ToLower(strings.TrimSpace(targetType))
 	if key == "" {
 		return 0, false, &domain.ValidationError{Field: "idempotencyKey", Message: "Укажите ключ запроса."}
@@ -325,15 +325,15 @@ func (s *CarStore) MCPAttachUploaded(ctx context.Context, ticketDigest, fileHash
 	return id, true, nil
 }
 
-func (s *CarStore) MCPDeleteAttachment(ctx context.Context, id int64, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPDeleteAttachment(ctx context.Context, id int64, key string) (int64, bool, error) {
 	return s.mcpAttachmentDeleteState(ctx, id, key, true)
 }
 
-func (s *CarStore) MCPRestoreAttachment(ctx context.Context, id int64, key string) (int64, bool, error) {
+func (s *MCPRepo) MCPRestoreAttachment(ctx context.Context, id int64, key string) (int64, bool, error) {
 	return s.mcpAttachmentDeleteState(ctx, id, key, false)
 }
 
-func (s *CarStore) mcpAttachmentDeleteState(ctx context.Context, id int64, key string, deleting bool) (int64, bool, error) {
+func (s *carCore) mcpAttachmentDeleteState(ctx context.Context, id int64, key string, deleting bool) (int64, bool, error) {
 	if key == "" {
 		return 0, false, &domain.ValidationError{Field: "idempotencyKey", Message: "Укажите ключ запроса."}
 	}
@@ -446,7 +446,7 @@ type MCPAttachmentRow struct {
 	DeletedAt    *string
 }
 
-func (s *CarStore) MCPAttachmentList(ctx context.Context, f MCPAttachmentFilter) ([]MCPAttachmentRow, bool, error) {
+func (s *MCPRepo) MCPAttachmentList(ctx context.Context, f MCPAttachmentFilter) ([]MCPAttachmentRow, bool, error) {
 	limit := f.Limit
 	if limit == 0 {
 		limit = 50
@@ -573,7 +573,7 @@ type MCPAttachmentPreviewTicket struct {
 	Digest       []byte
 }
 
-func (s *CarStore) MCPCreateAttachmentPreviews(ctx context.Context, tokenDigest []byte, items []MCPAttachmentPreviewTicket, now time.Time) error {
+func (s *MCPRepo) MCPCreateAttachmentPreviews(ctx context.Context, tokenDigest []byte, items []MCPAttachmentPreviewTicket, now time.Time) error {
 	if len(tokenDigest) != sha256.Size || len(items) == 0 || len(items) > 100 {
 		return &domain.ValidationError{Field: "attachments", Message: "не удалось подготовить просмотр"}
 	}
@@ -630,7 +630,7 @@ type MCPAttachmentPreviewFile struct {
 	ContentType  string
 }
 
-func (s *Store) MCPAttachmentPreview(ctx context.Context, digest []byte, now time.Time) (MCPAttachmentPreviewFile, error) {
+func (s *IntegrationRepo) MCPAttachmentPreview(ctx context.Context, digest []byte, now time.Time) (MCPAttachmentPreviewFile, error) {
 	var f MCPAttachmentPreviewFile
 	if len(digest) != sha256.Size {
 		return f, ErrNotFound

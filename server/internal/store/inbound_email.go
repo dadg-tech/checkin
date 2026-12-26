@@ -58,7 +58,7 @@ type InboundEmailDraftInput struct {
 	SourceLabel   string
 }
 
-func (s *Store) InboundEmailAlias(ctx context.Context, scope domain.CarScope) (InboundEmailAlias, error) {
+func (s *IntegrationRepo) InboundEmailAlias(ctx context.Context, scope domain.CarScope) (InboundEmailAlias, error) {
 	var alias InboundEmailAlias
 	var created int64
 	var last sql.NullInt64
@@ -81,7 +81,7 @@ func (s *Store) InboundEmailAlias(ctx context.Context, scope domain.CarScope) (I
 	return alias, nil
 }
 
-func (s *Store) IssueInboundEmailAlias(ctx context.Context, scope domain.CarScope, localPart string, now time.Time) (InboundEmailAlias, error) {
+func (s *IntegrationRepo) IssueInboundEmailAlias(ctx context.Context, scope domain.CarScope, localPart string, now time.Time) (InboundEmailAlias, error) {
 	var created int64
 	err := s.DB.QueryRowContext(ctx, `
 		INSERT INTO car_inbound_emails (car_id, local_part, created_at, last_received_at)
@@ -105,7 +105,7 @@ func (s *Store) IssueInboundEmailAlias(ctx context.Context, scope domain.CarScop
 	}, nil
 }
 
-func (s *Store) RevokeInboundEmailAlias(ctx context.Context, scope domain.CarScope) error {
+func (s *IntegrationRepo) RevokeInboundEmailAlias(ctx context.Context, scope domain.CarScope) error {
 	_, err := s.DB.ExecContext(ctx, `
 		DELETE FROM car_inbound_emails
 		WHERE car_id = ? AND car_id IN (SELECT id FROM cars WHERE id = ? AND user_id = ?)`,
@@ -113,7 +113,7 @@ func (s *Store) RevokeInboundEmailAlias(ctx context.Context, scope domain.CarSco
 	return err
 }
 
-func (s *Store) InboundEmailAliasByLocalPart(ctx context.Context, localPart string) (InboundEmailAliasTarget, error) {
+func (s *IntegrationRepo) InboundEmailAliasByLocalPart(ctx context.Context, localPart string) (InboundEmailAliasTarget, error) {
 	var target InboundEmailAliasTarget
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT a.car_id, c.user_id, c.name, u.telegram_id
@@ -155,7 +155,7 @@ func scanInboundEmailDraft(row scanner) (InboundEmailDraft, error) {
 	return draft, nil
 }
 
-func (s *Store) CreateInboundEmailDraft(ctx context.Context, input InboundEmailDraftInput, now time.Time) (InboundEmailDraft, bool, error) {
+func (s *IntegrationRepo) CreateInboundEmailDraft(ctx context.Context, input InboundEmailDraftInput, now time.Time) (InboundEmailDraft, bool, error) {
 	callbackToken, err := newInboundCallbackToken()
 	if err != nil {
 		return InboundEmailDraft{}, false, err
@@ -227,7 +227,7 @@ func (s *Store) CreateInboundEmailDraft(ctx context.Context, input InboundEmailD
 	return draft, true, nil
 }
 
-func (s *CarStore) InboundEmailDrafts(ctx context.Context) ([]InboundEmailDraft, error) {
+func (s *AutomationRepo) InboundEmailDrafts(ctx context.Context) ([]InboundEmailDraft, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return nil, err
 	}
@@ -236,15 +236,15 @@ func (s *CarStore) InboundEmailDrafts(ctx context.Context) ([]InboundEmailDraft,
 		WHERE car_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 100`, s.scope.CarID)
 }
 
-func (s *CarStore) DismissInboundDraft(ctx context.Context, id int64) error {
+func (s *AutomationRepo) DismissInboundDraft(ctx context.Context, id int64) error {
 	return s.dismissInboundDraft(ctx, "id = ?", id)
 }
 
-func (s *CarStore) DismissInboundDraftByToken(ctx context.Context, token string) error {
+func (s *AutomationRepo) DismissInboundDraftByToken(ctx context.Context, token string) error {
 	return s.dismissInboundDraft(ctx, "callback_token = ?", token)
 }
 
-func (s *CarStore) dismissInboundDraft(ctx context.Context, selector string, key any) error {
+func (s *carCore) dismissInboundDraft(ctx context.Context, selector string, key any) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -277,15 +277,15 @@ func (s *CarStore) dismissInboundDraft(ctx context.Context, selector string, key
 
 // ConfirmInboundDraft saves a pending draft as an expense in the same
 // transaction. Repeating the call returns the original expense.
-func (s *CarStore) ConfirmInboundDraft(ctx context.Context, id int64) (domain.Expense, bool, error) {
+func (s *AutomationRepo) ConfirmInboundDraft(ctx context.Context, id int64) (domain.Expense, bool, error) {
 	return s.confirmInboundDraft(ctx, "id = ?", id)
 }
 
-func (s *CarStore) ConfirmInboundDraftByToken(ctx context.Context, token string) (domain.Expense, bool, error) {
+func (s *AutomationRepo) ConfirmInboundDraftByToken(ctx context.Context, token string) (domain.Expense, bool, error) {
 	return s.confirmInboundDraft(ctx, "callback_token = ?", token)
 }
 
-func (s *CarStore) confirmInboundDraft(ctx context.Context, selector string, key any) (domain.Expense, bool, error) {
+func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key any) (domain.Expense, bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return domain.Expense{}, false, err
 	}

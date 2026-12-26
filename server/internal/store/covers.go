@@ -20,7 +20,7 @@ func explicitCover(id *string) *string {
 	return &trimmed
 }
 
-func (s *Store) SetCovers(manifest bmwcover.Manifest) {
+func (s *GarageRepo) SetCovers(manifest bmwcover.Manifest) {
 	if s == nil {
 		return
 	}

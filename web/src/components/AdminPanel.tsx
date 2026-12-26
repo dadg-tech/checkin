@@ -2,9 +2,10 @@ import { locale, t } from '../lib/i18n.ts';
 import "../styles/garage.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useInfiniteQuery, useIsFetching, useMutation, useQuery, useQueryClient, type UseInfiniteQueryResult } from "@tanstack/react-query";
-import type { AdminIdentity, AdminInvite, AdminSummary, AdminUser } from "@shared/types";
+import type { AdminIdentity, AdminInvite, AdminSummary, AdminUser, SessionResponse } from "@shared/types";
 import { api, getErrorMessage } from "../lib/api.ts";
-import { queryKeys } from "../lib/queries.ts";
+import { onAdminSession } from "../lib/api/http.ts";
+import { queryKeys, useDevLoginMutation } from "../lib/queries.ts";
 import { adminSections, type AdminSection } from "../lib/admin-navigation.ts";
 import { BrandMark, Icon, SearchIcon } from "./Icons.tsx";
 import { forgetIssuedInvite, inviteKey, InviteSection } from "./InviteSection.tsx";
@@ -57,7 +58,65 @@ function RowError({ message, onDismiss }: { message?: string; onDismiss: () => v
   );
 }
 
-export default function AdminPanel({ userId, isOnline, invitationsEnabled, section, onNavigate, onExit }: PanelProps) {
+export default function AdminPanel({ authModes, dadgLinked, inMiniApp, ...panel }: PanelProps & {
+  authModes: SessionResponse["authModes"];
+  dadgLinked: boolean;
+  inMiniApp: boolean;
+}) {
+  const [locked, setLocked] = useState(false);
+  const client = useQueryClient();
+  const devLogin = useDevLoginMutation();
+  useEffect(() => {
+    if (locked) {
+      client.removeQueries({ queryKey: queryKeys.admin(panel.userId) });
+      return;
+    }
+    let timer: number | undefined;
+    const unsubscribe = onAdminSession((seconds) => {
+      window.clearTimeout(timer);
+      if (seconds <= 0) setLocked(true);
+      else timer = window.setTimeout(() => setLocked(true), seconds * 1000);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [client, locked, panel.userId]);
+
+  if (!locked) return <AdminContent {...panel} />;
+  return (
+    <main className="auth-screen">
+      <div className="auth-card">
+        <h1 className="auth-title">{t("AdminPanel.confirmSignIn")}</h1>
+        <p className="auth-subtitle" role="status">
+          {inMiniApp ? t("AdminPanel.reopenMiniApp") : t("AdminPanel.garageStillOpen")}
+        </p>
+        <div className="auth-actions">
+          {!inMiniApp && authModes.dadgId && dadgLinked && (
+            <a className="auth-primary-btn" href={`/api/v1/auth/dadg/login?reauth=1&return_to=${encodeURIComponent(panel.section.path)}`}>
+              {t("AuthScreen.signInWithDadgId")}
+            </a>
+          )}
+          {!inMiniApp && authModes.telegramOidc && (
+            <a className="auth-secondary-btn" href={`/api/v1/auth/telegram/login?admin=${panel.section.id}`}>
+              {t("AuthScreen.signInWithTelegram")}
+            </a>
+          )}
+          {authModes.devBypass && (
+            <button type="button" className="auth-secondary-btn" disabled={devLogin.isPending}
+              onClick={() => devLogin.mutate(undefined, { onSuccess: () => setLocked(false) })}>
+              {t("AuthScreen.localSignInDev")}
+            </button>
+          )}
+          {devLogin.error && <p role="alert">{getErrorMessage(devLogin.error)}</p>}
+          <button type="button" className="auth-secondary-btn" onClick={panel.onExit}>{t("AdminPanel.backToGarage")}</button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+function AdminContent({ userId, isOnline, invitationsEnabled, section, onNavigate, onExit }: PanelProps) {
   const view = section.id;
   const client = useQueryClient();
   const heading = useRef<HTMLHeadingElement>(null);

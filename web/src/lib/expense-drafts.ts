@@ -33,6 +33,7 @@ const schema = z.strictObject({
   initialCategory: category,
   updatedAt: z.int().nonnegative(),
   templateId: id.nullable(),
+  tripId: z.int().nonnegative().optional(),
   status: z.enum(["editing", "retry", "check"]),
   fields: z.strictObject({
     category,

@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"checkin/server/internal/app/mileage"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -83,7 +84,19 @@ func toolPermission(tool string) store.CarPerm {
 	}
 }
 
-func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string) (*store.CarStore, error) {
+func (a *adapter) carReadStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarReadStore, error) {
+	car, err := a.resolveCarStore(ctx, carID, tool)
+	if err != nil {
+		return nil, err
+	}
+	return car, nil
+}
+
+func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarStore, error) {
+	return a.resolveCarStore(ctx, carID, tool)
+}
+
+func (a *adapter) resolveCarStore(ctx context.Context, carID *domain.CarID, tool string) (garageCarStore, error) {
 	perm := toolPermission(tool)
 	userID, ok := ctx.Value(authenticatedUserKey{}).(domain.UserID)
 	if !ok {
@@ -127,7 +140,7 @@ func (a *adapter) carStore(ctx context.Context, carID *domain.CarID, tool string
 	if err != nil {
 		return nil, mapWriteError(tool, err)
 	}
-	car := a.store.ForCar(scope)
+	car := a.forCar(scope)
 	switch tool {
 	case "add_expense", "preview_import_expenses", "commit_import_expenses", "get_import_status", "rollback_import",
 		"compare_ownership", "summary", "service-book", "passport":
@@ -250,12 +263,12 @@ func (a *adapter) addOdometerReading(ctx context.Context, _ *mcp.CallToolRequest
 	if err != nil {
 		return nil, writeReceipt{}, err
 	}
-	reading, created, err := car.CreateReadingWithKey(ctx, in.OdometerKm, recordedDate, key)
+	reading, created, err := mileage.RecordWithKey(ctx, car, in.OdometerKm, recordedDate, key)
+	if errors.Is(err, mileage.ErrReplayMismatch) {
+		err = store.ErrIdempotencyConflict
+	}
 	if err != nil {
 		return nil, writeReceipt{}, mapWriteError(tool, err)
-	}
-	if !created && (reading.RecordedDate != recordedDate || reading.OdometerKm != in.OdometerKm) {
-		return nil, writeReceipt{}, mapWriteError(tool, store.ErrIdempotencyConflict)
 	}
 	return nil, writeReceipt{ID: reading.ID, Created: created}, nil
 }

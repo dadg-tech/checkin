@@ -19,7 +19,7 @@ func newShareToken() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(raw[:]), nil
 }
 
-func (s *CarStore) DossierActive(ctx context.Context) (bool, error) {
+func (s *DossierRepo) DossierActive(ctx context.Context) (bool, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return false, err
 	}
@@ -38,11 +38,11 @@ func (s *CarStore) DossierActive(ctx context.Context) (bool, error) {
 // Pricing is an opt-in capability encoded in the token before hashing.
 const pricedDossierPrefix = "priced_"
 
-func (s *CarStore) ShareDossier(ctx context.Context) (string, error) {
+func (s *DossierRepo) ShareDossier(ctx context.Context) (string, error) {
 	return s.ShareDossierWithAmounts(ctx, false)
 }
 
-func (s *CarStore) ShareDossierWithAmounts(ctx context.Context, showAmounts bool) (string, error) {
+func (s *DossierRepo) ShareDossierWithAmounts(ctx context.Context, showAmounts bool) (string, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return "", err
 	}
@@ -68,7 +68,7 @@ func (s *CarStore) ShareDossierWithAmounts(ctx context.Context, showAmounts bool
 	return token, nil
 }
 
-func (s *CarStore) RevokeDossier(ctx context.Context) error {
+func (s *DossierRepo) RevokeDossier(ctx context.Context) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}

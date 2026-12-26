@@ -11,7 +11,7 @@ import (
 
 // SaveTelegramPhotoReading checks the current odometer inside the transaction
 // that claims the message. Manual entry can still correct historical mileage.
-func (s *CarStore) SaveTelegramPhotoReading(ctx context.Context, chatID int64, messageID int, km int64, date string, followUp bool) (domain.Reading, domain.Car, error) {
+func (s *TelegramRepo) SaveTelegramPhotoReading(ctx context.Context, chatID int64, messageID int, km int64, date string, followUp bool) (domain.Reading, domain.Car, error) {
 	if err := domain.ValidateReading(km, date); err != nil {
 		return domain.Reading{}, domain.Car{}, err
 	}

@@ -1,3 +1,12 @@
+.trip-sheet-content,
+.trip-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .trip-title {
   display: flex;
   gap: var(--space-3);
@@ -5,22 +14,30 @@
   overflow-wrap: anywhere;
 }
 
-.trip-title svg {
-  color: var(--tint);
-  flex: none;
-}
+.trip-title > div { min-width: 0; }
+.trip-title svg { color: var(--ink-1); flex: none; }
 
 .trip-title h3 {
   margin: 0 0 var(--space-1);
   font-size: var(--text-title);
+  line-height: var(--leading-tight);
   letter-spacing: var(--tracking-title);
 }
 
-.trip-summary {
-  display: grid;
-  padding: var(--space-4);
-  gap: var(--space-4);
-  overflow-wrap: anywhere;
+.trip-summary { padding: var(--space-4); }
+.trip-summary h3 { font-size: var(--text-heading); }
+
+.trip-active-status {
+  display: block;
+  color: color-mix(in srgb, var(--success) 48%, var(--ink-1));
+  margin-block-end: var(--space-1);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+}
+
+.trip-caption {
+  color: var(--ink-2);
+  font-size: var(--text-label);
 }
 
 .trip-total {
@@ -28,25 +45,27 @@
   font-size: var(--text-display);
   letter-spacing: var(--tracking-title);
   line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
 }
 
 .trip-line,
-.trip-history-row,
 .trip-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
+  min-width: 0;
 }
 
 .trip-line {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-row);
+  overflow-wrap: anywhere;
 }
 
 .trip-line strong {
-  color: var(--label);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
 }
 
@@ -59,81 +78,84 @@
   border-radius: var(--radius-pill);
   margin: var(--space-3) 0 var(--space-2);
   overflow: hidden;
-  background: var(--fill);
-  color: var(--tint);
+  background: var(--surface-2);
+  color: var(--ink-1);
 }
 
 .trip-budget progress::-webkit-progress-bar { background: transparent; }
 .trip-budget progress::-webkit-progress-value { background: currentColor; }
 .trip-budget progress::-moz-progress-bar { background: currentColor; }
 
-.trip-budget .trip-line,
-.trip-readings {
-  font-size: var(--text-meta);
-  color: var(--label-2);
+.trip-budget[data-over="true"] progress,
+.trip-budget[data-over="true"] .trip-metrics > :last-child dd {
+  color: color-mix(in srgb, var(--danger) 73%, var(--ink-1));
 }
 
-.trip-budget[data-over="true"] progress,
-.trip-budget[data-over="true"] strong { color: var(--red); }
-
-.trip-distance {
-  border-top: 1px solid var(--sep);
+.trip-distance,
+.trip-stats {
+  border-top: 1px solid var(--line-strong);
   padding-top: var(--space-3);
 }
 
 .trip-distance .trip-line strong { font-size: var(--text-title); }
+.trip-stats { display: grid; gap: var(--space-2); }
 
-.trip-readings {
+.trip-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-top: var(--space-2);
-  position: relative;
-  padding-top: var(--space-4);
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
 }
 
-/* The two marks on the odometer line align with the readings below. */
-.trip-readings::before {
-  content: "";
-  position: absolute;
-  inset: 5px 4px auto;
-  border-top: 2px dashed var(--sep);
-}
-
-.trip-readings span::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 12px;
-  height: 12px;
-  border: 3px solid var(--tint);
-  border-radius: 50%;
-  background: var(--sheet-surface);
-}
-
-.trip-readings span:last-child { text-align: right; }
-
-.trip-readings span:last-child::before {
-  left: auto;
-  right: 0;
-  background: var(--tint);
-}
-
-.trip-readings strong {
-  display: block;
-  font-size: var(--text-row);
-  color: var(--label);
-  font-weight: var(--weight-semibold);
-}
+.trip-metrics dt { font-size: var(--text-label); color: var(--ink-2); }
+.trip-metrics dd { margin: 0; font-size: var(--text-row); font-weight: var(--weight-semibold); }
 
 .trip-categories {
   margin: 0;
   padding: 0;
+  list-style: none;
   font-size: var(--text-row);
-  overflow-wrap: anywhere;
 }
 
-.trip-history-row .maintenance-row-text { flex: 1 1 8rem; }
-.trip-history-row:focus-visible { outline-offset: -3px; }
+.trip-history-row,
+.trip-categories .operation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(42%);
+  align-items: center;
+  min-height: var(--tap-size);
+  gap: var(--space-2);
+}
 
-.trip-actions > button { flex: 1 1 11rem; }
+.trip-history-row { grid-template-columns: minmax(0, 1fr) fit-content(42%) auto; }
+.trip-categories .row-left { min-width: 0; }
+.trip-categories .row-amount,
+.trip-history-row .row-amount { white-space: normal; text-align: end; }
+
+.trip-operations .row-left,
+.trip-operations .row-text { min-width: 0; }
+
+.trip-split-link {
+  min-height: var(--tap-size);
+  gap: var(--space-2);
+  justify-content: space-between;
+}
+
+.trip-history-row:focus-visible,
+.trip-split-link:focus-visible { outline-offset: -3px; }
+
+.trip-query-state { padding: 0; }
+.trip-primary-action { min-height: var(--tap-size); white-space: normal; overflow-wrap: anywhere; }
+.trip-actions > button { flex: 1 1 9rem; min-height: var(--tap-size); min-width: 0; }
+
+@media (max-width: 767px) {
+  .trip-sheet-content .form-group,
+  .trip-split .form-group {
+    background: var(--surface-3);
+    box-shadow: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .trip-summary { padding: var(--space-3); }
+  .trip-categories .row-glyph { display: none; }
+}

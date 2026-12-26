@@ -1,7 +1,7 @@
 import type { APIRequestContext, Locator } from "@playwright/test";
 import type { BmwClubReport, WorkOrderRecord } from "../../shared/types.ts";
 import { currentMonthIso, shiftMonth } from "../src/lib/date.ts";
-import { expect, getActiveCar, test, withOwnerRequest } from "./garage.ts";
+import { expect, getActiveCar, openQuickActions, openTools, test, withOwnerRequest } from "./garage.ts";
 
 test("разбивка цены в визите остаётся в гараже после отзыва согласия в BMW Club", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -20,7 +20,9 @@ test("разбивка цены в визите остаётся в гараже
   const dialog = page.getByRole("dialog");
   async function openVisit() {
     await page.goto("/");
+    await openTools(page, "overview");
     await page.getByRole("button", { name: /Масло и фильтр/ }).click();
+    await dialog.getByText("Действия с расходом", { exact: true }).click();
     await dialog.getByRole("button", { name: "Заказ-наряд и работы" }).click();
   }
   await openVisit();
@@ -102,7 +104,7 @@ test("цены десяти владельцев попадают в BMW Club и
   expect((await (await page.request.get(ninth + "/bmw-club")).json()).prices).toBeUndefined();
   await seedOwner(page.request, 9);
   await page.goto("/");
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await openTools(page, "overview");
   await page.getByRole("button", { name: "BMW Club", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const oil = dialog.locator("details").filter({ hasText: /Замена моторного масла.*Казань/ });
@@ -114,8 +116,7 @@ test("цены десяти владельцев попадают в BMW Club и
   await expect(filter).toContainText(/Работа.*1\s200.*Материалы.*2\s000/);
   expect(await dialog.locator(".sheet-body").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
-  await page.getByRole("button", { name: "Чек / Наряд" }).click();
+  await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд" }).click();
   await dialog.getByRole("button", { name: "Проверить смету СТО" }).click();
   await dialog.getByLabel("Строки сметы").fill("Замена масла 5000\nЗамена салонного фильтра 4800");
   await dialog.getByRole("button", { name: "Проверить смету", exact: true }).click();
@@ -165,7 +166,7 @@ test("десятая подтверждённая цена пары дисков
     await expect(response).toBeOK();
     return ((await response.json()) as BmwClubReport).prices;
   }
-  const open = () => page.getByRole("button", { name: "Чек / Наряд" }).click();
+  const open = async () => (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд" }).click();
   await page.goto("/");
   await open();
   await dialog.getByLabel("Уже оплатили?").selectOption(String(expenseId));
@@ -221,7 +222,7 @@ test("десятая подтверждённая цена пары дисков
   await expect(first.locator("details")).toContainText(/15\s000.*10\s000.*70\s000.*53\s500/);
   await capture("components", first.locator("summary"));
   await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await openTools(page, "overview");
   await page.getByRole("button", { name: "BMW Club", exact: true }).click();
   const details = dialog.locator("details").filter({ hasText: "Замена пары передних тормозных дисков" });
   await details.locator("summary").click();

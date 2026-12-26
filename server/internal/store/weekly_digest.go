@@ -51,7 +51,7 @@ const weeklyDigestHasData = `(EXISTS (SELECT 1 FROM expenses WHERE car_id = c.id
 	OR EXISTS (SELECT 1 FROM maintenance_items WHERE car_id = c.id)
 	OR EXISTS (SELECT 1 FROM insurance_policies WHERE car_id = c.id))`
 
-func (s *CarStore) ClaimWeeklyDigest(ctx context.Context, now time.Time) (*WeeklyDigest, error) {
+func (s *ReminderRepo) ClaimWeeklyDigest(ctx context.Context, now time.Time) (*WeeklyDigest, error) {
 	at := WeeklyDigestTime(now)
 	if now.Before(at) {
 		return nil, nil
@@ -183,7 +183,7 @@ func (d *WeeklyDigest) loadUpcoming(ctx context.Context, tx *sql.Tx, car domain.
 	return nil
 }
 
-func (s *CarStore) FinishWeeklyDigest(ctx context.Context, d *WeeklyDigest, messageID *int64) error {
+func (s *ReminderRepo) FinishWeeklyDigest(ctx context.Context, d *WeeklyDigest, messageID *int64) error {
 	const claim = " WHERE car_id = ? AND week_key = ? AND claimed_at = ? AND telegram_message_id IS NULL"
 	if d.CarID != s.scope.CarID || d.User.ID != s.scope.UserID {
 		return ErrNotFound

@@ -1,0 +1,73 @@
+[data-platform] .service-tabs { margin-bottom: var(--space-4); }
+[data-platform] .service-tabs button:active { opacity: .65; }
+[data-platform] .service-panel > .auto-section:first-child { border: none; padding-top: 0; }
+[data-platform] .service-panel .r-row { min-height: 44px; }
+[data-platform] .service-panel .mobile-metrics { margin-top: 4px; }
+
+@media (max-width: 360px) {
+  [data-platform] .service-tabs button { padding-inline: 2px; font-size: var(--fs-13); }
+}
+[data-platform] .mobile-service-money { white-space: nowrap; }
+
+.app-viewport[data-platform] .mobile-service-sheet { max-height: calc(var(--app-height, 100dvh) - 40px); }
+[data-platform] .mobile-service-sheet .panel-head { align-items: center; padding: 8px 18px; }
+[data-platform] .mobile-service-sheet .panel-close { width: 44px; height: 44px; flex: none; }
+[data-platform] .mobile-service-sheet .panel-body { padding: 4px 18px 12px; scroll-padding-block: 8px; }
+[data-platform] .mobile-service-sheet .panel-foot { padding: 8px 18px max(12px, var(--safe-bottom)); background: none; }
+[data-platform] .mobile-service-sheet .panel-foot .btn-primary { width: 100%; min-height: 46px; }
+[data-platform] .mobile-service-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+[data-platform] .mobile-service-form [hidden] { display: none; }
+[data-platform] .mobile-service-field { min-width: 0; display: grid; gap: 4px; color: var(--ink-2); font-size: var(--fs-13); font-weight: var(--weight-semibold); }
+[data-platform] .mobile-service-field .input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink-1); font-size: var(--fs-15); }
+[data-platform] .mobile-service-field select { padding-inline-end: 24px; text-overflow: ellipsis; }
+[data-platform] .mobile-service-hint { color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; overflow-wrap: anywhere; }
+[data-platform] .mobile-service-check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 4px; font-size: var(--fs-13); font-weight: var(--weight-semibold); }
+[data-platform] .mobile-service-check input { width: 20px; height: 20px; flex: none; accent-color: var(--ink-1); }
+[data-platform] .mobile-service-check small { display: block; margin-top: 3px; color: var(--ink-2); font-size: var(--fs-13); overflow-wrap: anywhere; }
+
+[data-platform] .plan-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-4);
+  padding: clamp(32px, 7dvh, 52px) var(--space-4);
+  background: var(--panel-soft);
+  border-radius: var(--r-card);
+  margin-top: var(--space-3);
+  color: var(--ink-2);
+}
+[data-platform] .plan-empty > div { position: relative; color: var(--panel-ink); }
+[data-platform] .plan-empty .ic { width: 68px; height: 68px; stroke-width: 1.2; }
+[data-platform] .plan-empty .ic + .ic {
+  position: absolute;
+  bottom: -4px;
+  right: -12px;
+  color: var(--cat-service);
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  stroke-width: 1.75;
+  background: var(--panel-soft);
+  border-radius: 50%;
+}
+[data-platform] .plan-empty .btn-primary { padding-inline: var(--space-6); }
+[data-platform] .plan-progress:not(:empty) { display: block; width: min(100%, 140px); height: 3px; background: var(--surface-3); margin-block: 5px; }
+[data-platform] .plan-progress i { display: block; height: 100%; transform-origin: left; background: var(--brand); }
+[data-platform] .plan-progress:is([data-status="due_soon"],[data-status="overdue"])::before { content: ""; float: right; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+[data-platform] .plan-progress[data-status="overdue"]::before { background: var(--danger); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .service-panel { overflow-x: clip; }
+  [data-platform] .plan-empty .ic + .ic {
+    transform-origin: 30% 75%;
+    animation: adjust-wrench .52s var(--ease-out) .14s backwards;
+  }
+  @keyframes adjust-wrench {
+    from { opacity: 0; transform: rotate(-32deg) scale(.8); }
+    55% { transform: rotate(9deg); }
+  }
+  [data-platform] .service-panel:not([hidden]) > * { animation: segment-in .22s var(--ease-out); }
+  [data-platform] .service-panel[data-back] { --segment-x: -16px; }
+  @keyframes segment-in { from { opacity: 0; transform: translateX(var(--segment-x,16px)); } }
+  [data-platform] .plan-progress i { animation: plan-fill .32s var(--ease-out); }
+  @keyframes plan-fill { from { transform: scaleX(0); } }
+}

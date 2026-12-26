@@ -2,6 +2,20 @@
 
 Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.MINOR.PATCH`. During the 0.x series, minor releases may introduce breaking changes to the [HTTP and MCP contract](shared/api-contract.md) or self-host configuration. Patch releases are for compatible fixes. From 1.0 onward, breaking changes require a major release. Each release with breaking changes should list migration steps here.
 
+## Unreleased
+
+- Keep the base Compose file at the repository root so upgrades reuse existing garage and PostgreSQL volumes.
+- Preserve finished-trip totals when undoing expense deletion. Reject conflicting parking payment retries before they can close the session.
+
+- Use the device keyboard for amounts, fuel volume and unit prices. Show a compact vehicle preview alongside mileage. Swipe the card to switch active cars, pull the full photo down to close it and explore monthly expenses by touch, mouse or keyboard. Highlight controls in deep blue and sky blue. Refresh the sign-in card, language switch, icons and navigation animations. Switch themes instantly and align cards, fields and controls across the web garage. Show all four assistant shortcuts together and keep related costs aligned for easier comparison.
+
+- Add opt-in Check-in Plus through DADG Pay, with verified browser checkout, trials and time-bounded account benefits.
+
+- Bring the mobile garage to the browser, desktop, tablets and Telegram Mini App with the same five sections, light and dark themes, and context-aware record button. Hold the pencil for camera, dictation or a file. On a wide screen use Ctrl K or ⌘K to find an action.
+- Add vehicle notes and files, read status for events, document expiry dates, and support for service tasks without a schedule. Expenses can be included in or excluded from a trip explicitly.
+- Add an optional split deployment for the API, Telegram bot and reminder worker with shared health reporting.
+- Show process IDs and build labels in protected split health reports and discard transient role reports when restoring backups.
+
 ## 0.7.2
 
 - Add Mini App DADG ID link handoff to external browser and two-way hub link confirmation (`POST /oauth2/link`).

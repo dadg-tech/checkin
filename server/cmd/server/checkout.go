@@ -16,7 +16,11 @@ import (
 
 // A link is an operator assertion that the product grants the first channel.
 // Telegram can verify the channel and both bots, not the Tribute product.
-func monitorCheckout(ctx context.Context, client *bot.Bot, club clubSettings, poller *ops.PollerMonitor, workers *sync.WaitGroup) func() bool {
+type pollingStatus interface {
+	Snapshot() ops.PollerHealth
+}
+
+func monitorCheckout(ctx context.Context, client *bot.Bot, club clubSettings, poller pollingStatus, workers *sync.WaitGroup) func() bool {
 	if club.tributeURL == "" {
 		return nil
 	}

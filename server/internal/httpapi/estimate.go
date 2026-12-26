@@ -37,13 +37,13 @@ type estimateDraft struct {
 }
 
 // Use the scoped attachment ID so a saved document can be reviewed again.
-func (a *API) readSavedEstimateDocument(w http.ResponseWriter, r *http.Request, input recognizeEstimateRequest) (string, []byte, bool) {
+func (a *financeAPI) readSavedEstimateDocument(w http.ResponseWriter, r *http.Request, input recognizeEstimateRequest) (string, []byte, bool) {
 	if input.ExpenseID <= 0 || input.AttachmentID <= 0 {
 		sendError(w, http.StatusBadRequest, "validation_error", "Укажите платёж и файл заказ-наряда.", "attachmentId")
 		return "", nil, false
 	}
 	scope := carRequest(r)
-	expense, err := scope.repo.ExpenseByID(r.Context(), input.ExpenseID)
+	expense, err := scope.finance.ExpenseByID(r.Context(), input.ExpenseID)
 	if err != nil {
 		handleError(w, r, err)
 		return "", nil, false
@@ -52,7 +52,7 @@ func (a *API) readSavedEstimateDocument(w http.ResponseWriter, r *http.Request, 
 		handleError(w, r, store.ErrRecordForbidden)
 		return "", nil, false
 	}
-	att, err := scope.repo.Attachment(r.Context(), input.AttachmentID)
+	att, err := scope.finance.Attachment(r.Context(), input.AttachmentID)
 	if err != nil {
 		handleError(w, r, err)
 		return "", nil, false
@@ -61,7 +61,7 @@ func (a *API) readSavedEstimateDocument(w http.ResponseWriter, r *http.Request, 
 		handleError(w, r, store.ErrNotFound)
 		return "", nil, false
 	}
-	file, err := a.openAttachment(scope.CarScope, att.FilePath)
+	file, err := a.media.openAttachment(scope.CarScope, att.FilePath)
 	if err != nil {
 		handleError(w, r, store.ErrNotFound)
 		return "", nil, false
@@ -79,7 +79,7 @@ func (a *API) readSavedEstimateDocument(w http.ResponseWriter, r *http.Request, 
 	return att.OriginalName, data, true
 }
 
-func (a *API) recognizeEstimate(w http.ResponseWriter, r *http.Request) {
+func (a *financeAPI) recognizeEstimate(w http.ResponseWriter, r *http.Request) {
 	if !a.takeRecognitionSlot() {
 		estimateRecognitionBusy(w)
 		return
@@ -161,7 +161,7 @@ func (a *API) recognizeEstimate(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a *API) requireEstimateAI(w http.ResponseWriter, r *http.Request) bool {
+func (a *financeAPI) requireEstimateAI(w http.ResponseWriter, r *http.Request) bool {
 	scope := carRequest(r)
 	if !scope.WritesAllowed {
 		handleError(w, r, domain.ErrAccessReadOnly)
@@ -179,7 +179,7 @@ func (a *API) requireEstimateAI(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (a *API) sendEstimateDraft(w http.ResponseWriter, r *http.Request, text string, useAI bool, field string) {
+func (a *financeAPI) sendEstimateDraft(w http.ResponseWriter, r *http.Request, text string, useAI bool, field string) {
 	text = strings.TrimSpace(text)
 	switch {
 	case text == "" || !utf8.ValidString(text):
@@ -195,7 +195,7 @@ func (a *API) sendEstimateDraft(w http.ResponseWriter, r *http.Request, text str
 
 	draft := estimateDraft{Text: text}
 	if useAI {
-		car, err := carRequest(r).repo.Car(r.Context())
+		car, err := carRequest(r).finance.Car(r.Context())
 		if err != nil {
 			handleError(w, r, err)
 			return

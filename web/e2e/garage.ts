@@ -123,20 +123,124 @@ export async function installTelegramBackButton(page: Page) {
   });
 }
 
-export async function openProfile(page: Page) {
-  await page.getByRole("button", { name: "Профиль", exact: true }).click();
-  const profile = page.getByRole("dialog", { name: "Профиль", exact: true });
-  await expect(profile).toBeVisible();
-  return profile;
+export async function isMobileGarage(page: Page) {
+  const viewport = page.locator(".app-viewport[data-platform]");
+  await expect(viewport).toBeVisible();
+  return await viewport.getAttribute("data-platform") === "mobile";
+}
+
+type Section = "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "calendar" | "mail";
+
+async function openMobileMore(page: Page) {
+  if (await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) await page.keyboard.press("Escape");
+  if (await page.locator('.app-viewport[data-route="profile"]').isVisible()) {
+    await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
+  }
+  await page.getByRole("tab", { name: /^(Ещё|More)$/ }).click();
+}
+
+export async function openProfile(page: Page, section: Section = "security") {
+  await openMobileMore(page);
+  if (section === "family") {
+    await page.getByRole("button", { name: /^(Семья|Family)/ }).click();
+  } else if (section === "garage") {
+    await page.getByRole("button", { name: /^(Мои авто|My cars)/ }).click();
+    await page.getByRole("button", { name: /^(Управление гаражом|Manage garage)/ }).click();
+  } else {
+    await page.locator(".more-grid").getByRole("button", { name: /^(Настройки|Settings)/ }).click();
+    await page.locator('button[data-report="' + section + '"]').click();
+  }
+  const dialog = page.getByRole("dialog").and(page.locator(".mobile-profile-sheet"));
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+export async function closeProfile(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  if (await page.locator('.app-viewport[data-route="profile"]').isVisible()) {
+    await page.getByRole("button", { name: /^(Назад|Back)$/ }).click();
+  }
+  await page.getByRole("tab", { name: /^(Авто|Car)$/ }).click();
+}
+
+export async function openCarSettings(page: Page) {
+  await openMobileMore(page);
+  await page.getByRole("button", { name: /^(Мои авто|My cars)/ }).click();
+  await page.getByRole("button", { name: /^(Настройки гаража|Garage settings)$/ }).click();
+  const dialog = page.getByRole("dialog", { name: /^(Автомобиль|Car)$/ });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+export async function openTools(page: Page, tab: "overview" | "maintenance" | "journal" | "expenses") {
+  if (await page.locator('.mobile-tools .tab-panel[data-tab="' + tab + '"]').isVisible()) return;
+  if (tab === "overview") {
+    await page.getByRole("tab", { name: /^(Авто|Car)$/ }).click();
+    await page.locator(".auto-id button").click();
+    await page.getByRole("button", { name: /^(Инструменты автомобиля|Vehicle tools)$/ }).click();
+  } else if (tab === "maintenance") {
+    await page.getByRole("tab", { name: /^(Сервис|Service)$/ }).click();
+    await page.getByRole("tab", { name: /^(Диагностика|Diagnostics)$/ }).click();
+    await page.getByRole("button", { name: /^(Инструменты сервиса|Service tools)$/ }).click();
+  } else {
+    await page.getByRole("tab", { name: /^(Расходы|Expenses)$/ }).click();
+    if (tab === "journal") {
+      await page.getByRole("button", { name: /^(Журнал операций|Operations journal)$/ }).click();
+      await page.getByRole("button", { name: /^(Инструменты журнала|Journal tools)$/ }).click();
+    } else await page.getByRole("button", { name: /^(Расширенная аналитика|Advanced analytics)$/ }).click();
+  }
+  await expect(page.locator('.mobile-tools .tab-panel[data-tab="' + tab + '"]')).toBeVisible();
+}
+
+export const openJournal = (page: Page) => openTools(page, "journal");
+export const openAnalytics = (page: Page) => openTools(page, "expenses");
+
+export function expenseAmount(page: Page) {
+  return page.getByRole("dialog").getByRole("textbox", { name: /^(?:Сумма(?: в рублях)?|Amount(?: in rubles)?)(?: \([^)]+\)|, .*)?$/i });
+}
+
+export function expenseSave(page: Page) {
+  return page.getByRole("dialog").locator('#rec-submit, .sheet-footer button[type="submit"], .sheet-nav button[type="submit"]').or(
+    page.getByRole("dialog").getByRole("button", { name: /^(Сохранить|Save)$/ }));
+}
+
+export async function openExpense(page: Page) {
+  await page.getByRole("tab", { name: /^(Расходы|Expenses)$/ }).click();
+  await page.getByRole("button", { name: /^(Новый расход|New expense)$/ }).click();
+  const form = page.getByRole("dialog", { name: /^(Новый расход|New expense)$/ });
+  await expect(form).toBeVisible();
+  return form;
 }
 
 export async function openCarTab(page: Page) {
   await page.getByRole("tab", { name: /^(Авто|Car)$/ }).click();
   await expect(page.getByRole("tab", { name: /^(Авто|Car)$/ })).toHaveAttribute("aria-selected", "true");
+  await openVehicleView(page);
+}
+
+export async function openVehicleView(page: Page) {
+  await openTools(page, "overview");
+  const opener = page.getByRole("button", { name: /^(Вид автомобиля|Car view)$/ });
+  const card = page.getByRole("region", { name: /^(Карточка автомобиля|Car card)$/ });
+  await expect(opener.or(card).first()).toBeVisible();
+  if (await opener.isVisible() && await opener.getAttribute("aria-expanded") === "false") await opener.click();
+  await expect(card).toBeVisible();
+  return card;
+}
+
+export async function openQuickActions(page: Page) {
+  await openTools(page, "overview");
+  const opener = page.getByRole("button", { name: /^(Быстрые действия|Quick actions)$/ });
+  const group = page.getByRole("group", { name: /^(Быстрые действия|Quick actions)$/ });
+  await expect(opener.or(group).first()).toBeVisible();
+  if (await opener.isVisible() && await opener.getAttribute("aria-expanded") === "false") await opener.click();
+  await expect(group).toBeVisible();
+  return group;
 }
 
 export async function openServiceSection(page: Page, section: "План" | "Проблемы" | "История" | "Plan" | "Issues" | "History" = "План") {
-  await page.getByRole("tab", { name: /^(Сервис|Service)$/ }).click();
+  await openTools(page, "maintenance");
   const group = page.getByRole("group", { name: /Разделы сервиса|Service sections/ });
   await expect(group).toBeVisible();
   if (section !== "План" && section !== "Plan") {
@@ -145,10 +249,11 @@ export async function openServiceSection(page: Page, section: "План" | "Пр
 }
 
 export async function openCompactMore(page: Page) {
-  const more = page.getByRole("dialog", { name: /Новый расход|New expense/ }).getByRole("button", { name: /^(Ещё|More)$/ });
-  if (await more.isVisible()) {
-    if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
-  }
+  const details = page.locator("#rec-details-toggle");
+  await expect(details).toBeVisible();
+  if (await details.getAttribute("aria-expanded") !== "true") await details.click();
+  const extra = page.locator("#rec-details details.record-extra");
+  if (await extra.getAttribute("open") === null) await extra.locator(":scope > summary").click();
 }
 
 export async function getActiveCar(request: APIRequestContext) {

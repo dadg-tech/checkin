@@ -23,6 +23,9 @@ func TestBackupCLIEncryptsAndRemovesCredentials(t *testing.T) {
 	ctx := t.Context()
 	source := t.TempDir()
 	db := storetest.OpenSQLite(t, filepath.Join(source, "checkin.sqlite"))
+	if err := db.OpsRepo.PublishProcessHealth(ctx, "worker", "{}"); err != nil {
+		t.Fatal(err)
+	}
 	user, err := db.EnsureUserWithDefaultCar(ctx, 123456789, "Owner")
 	if err != nil {
 		t.Fatal(err)
@@ -162,6 +165,10 @@ func TestBackupCLIEncryptsAndRemovesCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	restored := storetest.OpenSQLite(t, filepath.Join(target, "checkin.sqlite"))
+	var reports int
+	if err := restored.DB.QueryRowContext(ctx, "SELECT count(*) FROM process_health").Scan(&reports); err != nil || reports != 0 {
+		t.Fatalf("restored process reports = %d, err = %v", reports, err)
+	}
 	if _, err := restored.AuthorizeCar(ctx, user.ID, scope.CarID, store.PermRead); err != nil {
 		t.Fatalf("owner lost access: %v", err)
 	}

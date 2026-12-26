@@ -1,0 +1,26 @@
+[data-platform] .composer-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  overflow: hidden;
+}
+
+[data-platform] .composer-overlay::backdrop {
+  background: var(--backdrop);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  backdrop-filter: blur(10px) saturate(120%);
+}
+
+[data-platform] .composer-overlay .compose-sheet {
+  position: absolute;
+  inset-inline: 0;
+  width: 100%;
+}

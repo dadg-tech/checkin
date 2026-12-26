@@ -7,7 +7,7 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) carHistory(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) carHistory(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	year := query.Get("year")
 	if query.Has("year") {
@@ -16,7 +16,7 @@ func (a *API) carHistory(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	data, err := carRequest(r).repo.History(r.Context(), year)
+	data, err := carRequest(r).garage.History(r.Context(), year)
 	if err != nil {
 		handleError(w, r, err)
 		return

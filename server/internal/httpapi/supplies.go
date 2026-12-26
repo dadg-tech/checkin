@@ -7,8 +7,8 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) supplies(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).repo.Supplies(r.Context())
+func (a *maintenanceAPI) supplies(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).maintenance.Supplies(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -16,7 +16,7 @@ func (a *API) supplies(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[domain.Supply]{items})
 }
 
-func (a *API) createSupply(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) createSupply(w http.ResponseWriter, r *http.Request) {
 	key, ok := requestIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -29,7 +29,7 @@ func (a *API) createSupply(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "amountKopecks") {
 		return
 	}
-	item, created, err := carRequest(r).repo.CreateSupply(r.Context(), input, key)
+	item, created, err := carRequest(r).maintenance.CreateSupply(r.Context(), input, key)
 	if err != nil {
 		handleError(w, r, err)
 		return

@@ -1,3 +1,4 @@
+import { Icon } from "./Icons.tsx";
 import { ledgerLabel } from "../lib/money.ts";
 import { ReadingInput } from "./ReadingInput.tsx";
 import { regional } from "../lib/regional.ts";
@@ -101,10 +102,7 @@ function PassportRow({
           title={copyLabel}
           onClick={() => onCopy(copyLabel, value)}
         >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-            <rect x="8" y="8" width="12" height="12" rx="2" />
-            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-          </svg>
+          <Icon name="copy" size={18} />
         </button>
       </dd>
     </div>

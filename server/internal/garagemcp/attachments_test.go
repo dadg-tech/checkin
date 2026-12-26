@@ -30,7 +30,7 @@ func newAttachmentTestSession(t *testing.T, db *store.Store, userID domain.UserI
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &adapter{store: db, issuer: "https://garage.example"}
+	a := newAdapter(db, "https://garage.example")
 	server := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "1"}, nil)
 	a.registerAttachments(server)
 	stream := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{

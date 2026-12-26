@@ -10,7 +10,7 @@ import (
 
 // Private chat message IDs are ordered even if handlers run concurrently.
 // A replayed /ready must not undo a later /pause.
-func (s *Store) SetPartnerAvailability(ctx context.Context, p pilot.Partner, messageID int, accepting bool) (bool, error) {
+func (s *IntegrationRepo) SetPartnerAvailability(ctx context.Context, p pilot.Partner, messageID int, accepting bool) (bool, error) {
 	if messageID <= 0 {
 		return false, pilot.ErrConflict
 	}
@@ -60,7 +60,7 @@ func acceptingPartners(ctx context.Context, db partnerQuery, partners []pilot.Pa
 	return ready, nil
 }
 
-func (s *Store) AvailablePartners(ctx context.Context, partners []pilot.Partner) ([]pilot.Partner, error) {
+func (s *IntegrationRepo) AvailablePartners(ctx context.Context, partners []pilot.Partner) ([]pilot.Partner, error) {
 	ready, err := acceptingPartners(ctx, s.DB, partners)
 	if err != nil {
 		return nil, err

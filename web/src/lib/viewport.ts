@@ -118,7 +118,7 @@ export function bindViewportMetrics(): () => void {
 
   const scheduleRevealFocused = () => {
     const active = document.activeElement;
-    if (!isEditableElement(active) || !active.closest(".sheet-body")) {
+    if (!isEditableElement(active) || !active.closest(".sheet-body, .panel-body, .compose-sheet")) {
       return;
     }
     if (scrollTimer !== null) {
@@ -126,7 +126,7 @@ export function bindViewportMetrics(): () => void {
     }
     scrollTimer = window.setTimeout(() => {
       scrollTimer = null;
-      if (document.activeElement === active && active.closest(".sheet-body")) {
+      if (document.activeElement === active && active.closest(".sheet-body, .panel-body, .compose-sheet")) {
         active.scrollIntoView({ block: "nearest", behavior: "auto" });
       }
     }, 80);

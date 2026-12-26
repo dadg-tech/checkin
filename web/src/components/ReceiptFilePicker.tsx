@@ -7,6 +7,7 @@ import { useAssistantStatusQuery } from "../lib/queries.ts";
 import { isValidIsoDate } from "../lib/date.ts";
 import { openTelegramQrScanner } from "../lib/telegram.ts";
 import { Icon, PaperclipIcon } from "./Icons.tsx";
+import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -48,7 +49,7 @@ function normalizeRecognizedFields(
   };
 }
 
-export function useReceiptFile(enableAI = false) {
+export function useReceiptFile(enableAI = false, recognizeAmount = true) {
   const { api } = useCarScope();
   const aiStatus = useAssistantStatusQuery(enableAI);
   const aiAvailable = enableAI && aiStatus.data?.receiptAIAvailable === true;
@@ -121,10 +122,16 @@ export function useReceiptFile(enableAI = false) {
     setStatus({ kind: "reading", mode: "photo", localFile: next });
     const controller = new AbortController();
     scan.current = controller;
-    const upload = () => recognize("photo", controller, (signal) => {
+    const upload = () => {
+      if (controller.signal.aborted) return;
       setFile(next);
-      return api.recognizeReceipt(next, signal, enableAI);
-    }, apply);
+      if (!recognizeAmount) {
+        scan.current = null;
+        setStatus({ kind: "idle" });
+        return;
+      }
+      return recognize("photo", controller, (signal) => api.recognizeReceipt(next, signal, enableAI), apply);
+    };
 
     try {
       const kind = await inspectDocument(next);
@@ -262,6 +269,7 @@ export function ReceiptFilePicker({
   receipt,
   disabled,
   reviewCategory = false,
+  mobileRecord = false,
   onSelect,
   onScanQr,
   onSplit,
@@ -271,6 +279,7 @@ export function ReceiptFilePicker({
   receipt: ReturnType<typeof useReceiptFile>;
   disabled: boolean;
   reviewCategory?: boolean;
+  mobileRecord?: boolean;
   onSelect: (file: File) => void;
   onScanQr?: () => void;
   onSplit?: () => void;
@@ -281,8 +290,20 @@ export function ReceiptFilePicker({
     receipt.status.kind === "reading" ? receipt.status.previous : undefined;
   const ocrText = reviewed?.source === "photo" ? reviewed.ocrText : undefined;
   return (
-    <div className="form-group expense-photo-entry">
-      <div className="car-photo-actions">
+    <div className={mobileRecord ? "field record-receipt" : "form-group expense-photo-entry"}>
+      {mobileRecord ? <>
+        <div className="field-label">{t("ReceiptFilePicker.receiptOrFile")}</div>
+        <MobileExpenseReceiptActions disabled={disabled} onSelect={onSelect} />
+        {onScanQr && <button type="button" className="record-template-link" aria-describedby={statusId}
+          disabled={disabled || receipt.status.kind === "reading"} onClick={onScanQr}>
+          {t("ReceiptFilePicker.scanReceiptQRCode")}
+        </button>}
+        <div className="record-receipt-selection">
+          <span id="rec-receipt-name" role="status">{receipt.file?.name ?? (receipt.status.kind === "unverified" ? receipt.status.localFile.name : "")}</span>
+          <button type="button" id="rec-receipt-remove" hidden={!receipt.file && receipt.status.kind !== "unverified"}
+            disabled={disabled} onClick={receipt.clear}>{t("ReceiptFilePicker.remove")}</button>
+        </div>
+      </> : <div className="car-photo-actions">
         {onScanQr ? (
           <button
             type="button"
@@ -317,8 +338,8 @@ export function ReceiptFilePicker({
             {t("ReceiptFilePicker.removeFile")}
           </button>
         ) : null}
-      </div>
-      {receipt.file ? <div className="expense-photo-file">{receipt.file.name}</div> : null}
+      </div>}
+      {!mobileRecord && receipt.file ? <div className="expense-photo-file">{receipt.file.name}</div> : null}
       {receipt.selectionError ? <div className="expense-photo-status" role="alert">{receipt.selectionError}</div> : null}
       <div id={statusId} className="expense-photo-status" role="status">
         {receiptStatusText(receipt.status, reviewCategory)}

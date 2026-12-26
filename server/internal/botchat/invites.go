@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"checkin/server/internal/app/invitations"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 )
@@ -42,7 +43,7 @@ func (s *chatSession) sendInvited(ctx context.Context, family bool) {
 }
 
 func (s *chatSession) sendInvite(ctx context.Context, messageID int) {
-	invite, err := s.invites.Create(ctx, s.user.ID, fmt.Sprintf("telegram:%d", messageID))
+	invite, err := invitations.IssueFriend(ctx, s.invites, s.user.ID, "telegram", fmt.Sprint(messageID))
 	var msg OutgoingMessage
 	switch {
 	case err == nil:

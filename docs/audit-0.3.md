@@ -12,4 +12,4 @@ The baseline was v0.2.0. All checks used synthetic garages. Production usage and
 
 Admin analytics use the operator's existing SQLite events. The five-minute clock starts at account creation. Startup can provision the Telegram owner and allowlisted accounts before their first visit. This metric does not measure time from first sign-in. Personal-key users are non-admin. Empty groups and immature cohorts cannot establish a trend. Compare equivalent registration periods only after the return windows close.
 
-Remaining work includes regional measurement units, base currencies, localized calendar event content and more complete offline history. See the [roadmap](../ROADMAP.md).
+Remaining work includes regional measurement units, base currencies, localized calendar event content and more complete offline history.

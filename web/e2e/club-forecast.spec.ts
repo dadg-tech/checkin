@@ -1,6 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { currentMonthIso, shiftMonth } from "../src/lib/date.ts";
-import { expect, getActiveCar, test, withOwnerRequest } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, test, withOwnerRequest } from "./garage.ts";
 
 test("прогноз BMW Club по пробегу доступен без передачи своих показаний", async ({ page, baseURL }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -24,7 +24,7 @@ test("прогноз BMW Club по пробегу доступен без пер
   })));
   const car = await enroll(page.request, 11, 84720);
   await page.goto("/");
-  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await openCarTab(page);
   await page.getByRole("button", { name: "BMW Club", exact: true }).click();
   const forecast = page.getByRole("region", { name: "Прогноз по пробегу" });
   await expect(forecast).toContainText(/Сейчас.*80\s000.*89\s999.*Недостаточно данных/);

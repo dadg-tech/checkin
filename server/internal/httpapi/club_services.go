@@ -7,7 +7,7 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) clubServices(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) clubServices(w http.ResponseWriter, r *http.Request) {
 	var review *store.ServiceReview
 	if r.Method == http.MethodPut {
 		review = new(store.ServiceReview)

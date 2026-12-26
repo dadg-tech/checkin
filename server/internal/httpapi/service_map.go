@@ -7,8 +7,8 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) serviceMap(w http.ResponseWriter, r *http.Request) {
-	data, err := carRequest(r).repo.ServiceMap(r.Context())
+func (a *maintenanceAPI) serviceMap(w http.ResponseWriter, r *http.Request) {
+	data, err := carRequest(r).maintenance.ServiceMap(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -21,7 +21,7 @@ func (a *API) serviceMap(w http.ResponseWriter, r *http.Request) {
 	}{data.UnavailablePaymentIDs, data.Assignments, data.Logs, expenseListJSON(data.Expenses).Items})
 }
 
-func (a *API) setServiceZones(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) setServiceZones(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -32,7 +32,7 @@ func (a *API) setServiceZones(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	if err := carRequest(r).repo.SetServiceZones(r.Context(), r.PathValue("target"), id, input.Zones); err != nil {
+	if err := carRequest(r).maintenance.SetServiceZones(r.Context(), r.PathValue("target"), id, input.Zones); err != nil {
 		handleError(w, r, err)
 		return
 	}

@@ -1,0 +1,244 @@
+[data-platform] .money-tools {
+  align-self: flex-start;
+  margin-top: 4px;
+  max-width: calc(100% - var(--dock-compose-size, 56px) - 8px);
+  text-align: start;
+}
+[data-platform] .m-chart .chart-plot[data-refund-range] .chart-bar {
+  position: absolute;
+  bottom: calc(100% - var(--money-baseline));
+}
+[data-platform] .m-chart .chart-plot[data-refund-range] .chart-bar[data-negative] {
+  top: var(--money-baseline);
+  bottom: auto;
+  border-radius: 2px 2px 5px 5px;
+}
+[data-platform] .money-day {
+  margin: 9px 0 0;
+  color: var(--ink-2);
+  font-size: var(--fs-11);
+  font-weight: var(--weight-semibold);
+}
+[data-platform] .money-day-group + .money-day-group .money-day { margin-top: 14px; }
+[data-platform] .money-day-group .tint-tires { color: var(--ink-2); }
+[data-platform] .money-items {
+  margin-block: 12px;
+  padding: 0;
+  list-style: none;
+}
+[data-platform] .money-items > li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+}
+[data-platform] .money-items > li > span { overflow-wrap: anywhere; }
+[data-platform] .money-items > li > b { flex: none; }
+[data-platform] .money-operation-foot {
+  display: grid;
+  width: 100%;
+}
+[data-platform] .money-operation-confirm {
+  width: 100%;
+  padding-block: 8px;
+}
+[data-platform] .money-operation-confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+[data-platform] .money-operation-dest {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  text-align: start;
+}
+
+[data-platform] :is(.money-overview, .money-overview-summary, .money-overview-total, .money-journal, .money-journal-facets) {
+  display: contents;
+}
+
+[data-layout="wide"] .view :is(.money-overview, .money-journal) {
+  --money-gap: var(--space-4);
+  --money-padding: clamp(14px, 1.6vw, 24px);
+  display: grid;
+  gap: var(--money-gap);
+  inline-size: 100%;
+  margin-inline: auto;
+}
+[data-layout="wide"] .view .money-overview {
+  max-inline-size: 74rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+[data-layout="wide"] .view :is(.money-overview-summary, .money-overview .auto-section, .money-journal-facets, .mobile-journal-results) {
+  min-inline-size: 0;
+  padding: var(--money-padding);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+[data-layout="wide"] .view .money-overview-summary {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px var(--money-gap);
+}
+[data-layout="wide"] .view .money-overview-total {
+  display: block;
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+[data-layout="wide"] .view .mobile-month-total strong { font-size: clamp(34px, 3.6vw, 50px); }
+[data-layout="wide"] .view .expense-links { max-inline-size: 100%; }
+[data-layout="wide"] .view .mobile-journal-link {
+  padding-inline: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface-1);
+}
+[data-layout="wide"] .view .mobile-journal-link > .ic:first-child { color: var(--ink-1); }
+[data-layout="wide"] .view .money-overview > .auto-section:only-of-type { grid-column: 1 / -1; }
+[data-layout="wide"] .view .mobile-category-list > button { padding-inline: 6px; border-radius: var(--radius-xs); }
+[data-layout="wide"] .view .mobile-category-list b { overflow-wrap: anywhere; }
+[data-layout="wide"] .view .money-overview .m-chart { display: flex; flex-direction: column; }
+[data-layout="wide"] .view .m-chart .chart-wrap { min-block-size: 13.5rem; margin-block: 10px 6px; }
+[data-layout="wide"] .view .m-chart .chart-bar { width: min(70%, 42px); }
+[data-layout="wide"] .view .m-chart :is(.auto-section-title, .chart-foot) {
+  justify-content: space-between;
+  padding-inline: 0;
+}
+[data-layout="wide"] .view .m-chart .chart-col:focus-visible {
+  outline: 2px solid var(--ink-1);
+  outline-offset: 2px;
+}
+[data-layout="wide"] .view .money-overview .money-tools { grid-column: 1 / -1; }
+[data-layout="wide"] .view .money-tools { justify-self: start; max-inline-size: 100%; }
+
+[data-layout="wide"] .view .money-journal {
+  max-inline-size: 68rem;
+  container: money-journal / inline-size;
+}
+[data-layout="wide"] .view .money-journal-facets {
+  display: grid;
+  gap: 8px var(--money-gap);
+}
+[data-layout="wide"] .view .mobile-journal-period select { max-inline-size: 16rem; }
+[data-layout="wide"] .view .mobile-journal-summary { min-height: 40px; }
+[data-layout="wide"] .view .money-journal .money-day-group { border-top: 1px solid var(--line); }
+[data-layout="wide"] .view .money-journal .money-day { margin-block: 10px 2px; }
+[data-layout="wide"] .view .money-day-operations { min-inline-size: 0; }
+[data-layout="wide"] .view .money-day-operations .op-row { min-height: 52px; padding-inline: 8px; }
+[data-layout="wide"] .view .money-day-operations .op-amt {
+  max-inline-size: 44%;
+  text-align: end;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container money-journal (min-width: 39rem) {
+  [data-layout="wide"] .view .money-journal-facets {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  [data-layout="wide"] .view .mobile-journal-filters { grid-column: 1 / -1; }
+  [data-layout="wide"] .view .money-journal .money-day-group {
+    display: grid;
+    grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+    column-gap: var(--money-gap);
+  }
+  [data-layout="wide"] .view .money-journal .money-day { margin-block-start: 17px; }
+}
+@media (hover: hover) {
+  [data-layout="wide"] .view :is(.mobile-journal-link, .mobile-journal-filters button, .mobile-category-list > button):hover {
+    background: var(--surface-3);
+  }
+}
+
+[data-layout="compact"] .money-overview-summary:has(.mobile-month-total) {
+  display: block;
+  padding: var(--space-3) var(--space-4) 0;
+  border: 1px solid var(--showroom-line);
+  border-radius: var(--r-card);
+  color: var(--porcelain);
+  background: var(--graphite);
+}
+[data-layout="compact"] .money-overview-summary .mobile-month-total { color: var(--porcelain); }
+[data-layout="compact"] .money-overview-summary .mobile-month-total p { color: var(--showroom-label); }
+[data-layout="compact"] .money-overview-summary:has(.mobile-month-total) .mobile-journal-link {
+  color: var(--porcelain);
+  margin-top: var(--space-2);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--showroom-line);
+}
+[data-layout="compact"] .money-overview-summary:has(.mobile-month-total) .mobile-journal-link .ic { color: var(--sky); }
+[data-layout="compact"] .mobile-expenses-categories { border-top: 0; }
+[data-layout="compact"] .expense-month { margin-bottom: var(--space-2); }
+[data-platform] .expense-month { color: var(--ink-1); background: var(--surface-2); border: 1px solid var(--line); padding-inline: var(--space-3); border-radius: var(--radius-sm); min-height: var(--tap-size); max-width: 100%; }
+[data-platform] .money-overview .money-tools { width: 100%; max-width: none; border-block: 1px solid var(--line); min-height: 54px; }
+[data-platform] .mobile-expenses-categories .stackbar { gap: 2px; }
+[data-platform] .chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--fs-13);
+}
+[data-platform] .chart-readout strong { font-size: var(--fs-17); font-variant-numeric: tabular-nums; color: var(--brand); overflow-wrap: anywhere; }
+.app-viewport[data-platform] .m-chart .chart-plot {
+  gap: 0;
+  padding-inline: 0;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: pointer;
+}
+[data-platform] .m-chart .chart-col { padding: 0; border: 0; background: none; }
+[data-platform] .m-chart .chart-col.cur { background: var(--panel-soft); }
+[data-layout="compact"] .m-chart .chart-col .chart-bar { width: min(70%, 28px); }
+[data-platform] .m-chart .chart-col .chart-bar { background: color-mix(in srgb, var(--brand) 35%, var(--surface-2)); }
+[data-platform] .m-chart .chart-col.cur .chart-bar { background: var(--brand); }
+[data-platform] .m-chart .chart-bar[data-negative] { transform-origin: center top; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .m-chart .chart-bar { animation: chart-rise .3s var(--ease-out) var(--delay) backwards; }
+  [data-platform] .stackbar i { animation: category-fill .28s var(--ease-out) backwards; }
+  @keyframes chart-rise { from { transform: scaleY(0); } }
+  @keyframes category-fill { from { transform: scaleX(0); } }
+}
+
+[data-platform] :is(.money-day-operations, [data-journal-list]) { position: relative; }
+[data-platform] .money-day-group .money-day {
+  position: sticky;
+  align-self: start;
+  top: 0;
+  z-index: 1;
+  padding-block: var(--space-2);
+  background: var(--bg);
+}
+[data-layout="compact"] .money-day-group .money-day { top: 60px; }
+[data-platform] .money-day-operations .journal-item:nth-child(n+9) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 56px;
+}
+[data-platform] .money-day-operations .journal-item + .journal-item { border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  /* The page already slides in. Stagger only the next few operations. */
+  [data-platform] .money-day-group:first-child .journal-item:nth-child(n+2):nth-child(-n+5):not([data-fresh]) {
+    animation: journal-in var(--duration-tab) var(--ease-out) var(--row-delay, 0ms) backwards;
+  }
+  [data-platform] .journal-item:nth-child(3) { --row-delay: 35ms; }
+  [data-platform] .journal-item:nth-child(4) { --row-delay: 70ms; }
+  [data-platform] .journal-item:nth-child(5) { --row-delay: 105ms; }
+  @keyframes journal-in { from { opacity: 0; transform: translateY(6px); } }
+  [data-platform] .journal-item[data-fresh] { animation: saved-entry .8s var(--ease-out); }
+  @keyframes saved-entry { from { opacity: .5; transform: translateY(4px); } }
+}
+
+[data-platform] .mobile-month-total strong, [data-platform] .mobile-category-list b { overflow-wrap: anywhere; }

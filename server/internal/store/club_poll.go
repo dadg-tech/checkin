@@ -26,7 +26,7 @@ type ClubPoll struct {
 
 // ClubPoll reads the current round, optionally replacing the account's vote.
 // Membership, the write and the totals share a single transaction.
-func (s *Store) ClubPoll(ctx context.Context, userID domain.UserID, vote *string) (ClubPoll, error) {
+func (s *IntegrationRepo) ClubPoll(ctx context.Context, userID domain.UserID, vote *string) (ClubPoll, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return ClubPoll{}, err

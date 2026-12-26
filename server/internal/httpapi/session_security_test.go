@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -41,7 +42,7 @@ func TestSessionDeadlinesAndFreshLogin(t *testing.T) {
 		cookie         *http.Cookie
 		idle, absolute time.Duration
 	}{
-		{admin, 30 * time.Minute, 12 * time.Hour}, {guest, 7 * 24 * time.Hour, 30 * 24 * time.Hour},
+		{admin, 7 * 24 * time.Hour, 30 * 24 * time.Hour}, {guest, 7 * 24 * time.Hour, 30 * 24 * time.Hour},
 	} {
 		if d := time.Duration(tc.cookie.MaxAge)*time.Second - tc.idle; d < -2*time.Second || d > 2*time.Second {
 			t.Fatalf("idle cookie lifetime %d", tc.cookie.MaxAge)
@@ -64,6 +65,80 @@ func TestSessionDeadlinesAndFreshLogin(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestAdminExpiryKeepsGarageSession(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	db := storetest.Open(t, filepath.Join(dir, "checkin.sqlite"))
+	s := auth.New(db, auth.Config{DevBypass: true, OwnerTelegramID: ownerID})
+	t.Cleanup(s.Close)
+	api := httpapi.New(db, s, httpapi.Config{DataDir: dir})
+	for _, tc := range []struct {
+		name      string
+		age, idle time.Duration
+	}{
+		{"idle", time.Hour, 30 * time.Minute},
+		{"absolute", 12 * time.Hour, time.Minute},
+		{"next day", 24 * time.Hour, 24 * time.Hour},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cookie := devLogin(t, api)
+			requireStatus(t, request(api, "GET", adminPath+"/summary", "", cookie), 200)
+			ctx, err := s.Sessions.Load(t.Context(), cookie.Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Now()
+			s.Sessions.Put(ctx, "auth.at", now.Add(-tc.age).Unix())
+			s.Sessions.Put(ctx, "auth.freshAt", now.Add(-tc.age).Unix())
+			s.Sessions.Put(ctx, "auth.adminAt", now.Add(-tc.idle).Unix())
+			if _, _, err = s.Sessions.Commit(ctx); err != nil {
+				t.Fatal(err)
+			}
+			requireStatus(t, request(api, "GET", carsPath, "", cookie), 200)
+			for _, method := range []string{"GET", "HEAD"} {
+				requireStatus(t, request(api, method, adminPath+"/users", "", cookie), 403)
+			}
+			requireErrorCode(t, request(api, "GET", adminPath+"/summary", "", cookie), 403, "reauth_required", "")
+			requireErrorCode(t, request(api, "PUT", adminPath+"/users/1/whitelist", "{}", cookie), 403, "reauth_required", "")
+			requireStatus(t, request(api, "GET", carsPath, "", cookie), 200)
+			requireStatus(t, request(api, "GET", adminPath+"/summary", "", devLogin(t, api)), 200)
+		})
+	}
+}
+
+func TestAdminPollingDoesNotCountAsOwnerActivity(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	db := storetest.Open(t, filepath.Join(dir, "checkin.sqlite"))
+	s := auth.New(db, auth.Config{DevBypass: true, OwnerTelegramID: ownerID})
+	t.Cleanup(s.Close)
+	api := httpapi.New(db, s, httpapi.Config{DataDir: dir})
+	cookie := devLogin(t, api)
+	ctx, err := s.Sessions.Load(t.Context(), cookie.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	s.Sessions.Put(ctx, "auth.freshAt", now.Add(-time.Hour).Unix())
+	s.Sessions.Put(ctx, "auth.adminAt", now.Add(-29*time.Minute).Unix())
+	if _, _, err = s.Sessions.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/ops", "/errors?status=open"} {
+		resp := request(api, "GET", adminPath+path, "", cookie)
+		requireStatus(t, resp, 200)
+		if ttl, err := strconv.Atoi(resp.Header().Get("X-Checkin-Admin-Seconds")); err != nil || ttl < 1 || ttl > 60 {
+			t.Fatalf("automatic refresh %s changed the deadline, remaining seconds %d", path, ttl)
+		}
+	}
+	resp := request(api, "GET", adminPath+"/summary", "", cookie)
+	requireStatus(t, resp, 200)
+	if ttl := resp.Header().Get("X-Checkin-Admin-Seconds"); ttl != "1800" {
+		t.Fatalf("owner activity did not renew the idle window, remaining seconds %s", ttl)
+	}
+	requireErrorCode(t, request(api, "PUT", adminPath+"/users/1/whitelist", "{}", cookie), 403, "reauth_required", "")
 }
 
 func TestExpiredIdleSessionCannotResume(t *testing.T) {

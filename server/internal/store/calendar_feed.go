@@ -111,7 +111,7 @@ func calendarFeedBool(value bool) int {
 	return 0
 }
 
-func (s *Store) validateCalendarFeedCar(ctx context.Context, db rowQuerier, userID domain.UserID, carID *domain.CarID) error {
+func (s *storeCore) validateCalendarFeedCar(ctx context.Context, db rowQuerier, userID domain.UserID, carID *domain.CarID) error {
 	if carID == nil {
 		return nil
 	}
@@ -137,7 +137,7 @@ func (s *Store) validateCalendarFeedCar(ctx context.Context, db rowQuerier, user
 	return nil
 }
 
-func (s *Store) CalendarFeed(ctx context.Context, userID domain.UserID) (CalendarFeedState, error) {
+func (s *CalendarRepo) CalendarFeed(ctx context.Context, userID domain.UserID) (CalendarFeedState, error) {
 	var state CalendarFeedState
 	var carID sql.NullInt64
 	var maintenance, insurance, warranties, tires, tax int
@@ -172,7 +172,7 @@ func (s *Store) CalendarFeed(ctx context.Context, userID domain.UserID) (Calenda
 	return state, nil
 }
 
-func (s *Store) UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch CalendarFeedPatch) (CalendarFeedCreated, error) {
+func (s *CalendarRepo) UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch CalendarFeedPatch) (CalendarFeedCreated, error) {
 	token, err := newShareToken()
 	if err != nil {
 		return CalendarFeedCreated{}, err
@@ -263,7 +263,7 @@ func (s *Store) UpsertCalendarFeed(ctx context.Context, userID domain.UserID, pa
 	}, nil
 }
 
-func (s *Store) UpdateCalendarFeedFilters(ctx context.Context, userID domain.UserID, patch CalendarFeedPatch) (CalendarFeedState, error) {
+func (s *CalendarRepo) UpdateCalendarFeedFilters(ctx context.Context, userID domain.UserID, patch CalendarFeedPatch) (CalendarFeedState, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return CalendarFeedState{}, err
@@ -340,7 +340,7 @@ func (s *Store) UpdateCalendarFeedFilters(ctx context.Context, userID domain.Use
 	}, nil
 }
 
-func (s *Store) RevokeCalendarFeed(ctx context.Context, userID domain.UserID) error {
+func (s *CalendarRepo) RevokeCalendarFeed(ctx context.Context, userID domain.UserID) error {
 	nowUnix := time.Now().Unix()
 	_, err := s.DB.ExecContext(ctx, `
 		UPDATE calendar_feeds
@@ -436,11 +436,11 @@ type calendarTireChangeover struct {
 
 // CalendarFeedByToken resolves a public subscription token and projects only
 // privacy-safe calendar events for the account's active cars.
-func (s *Store) CalendarFeedByToken(ctx context.Context, rawToken string, now time.Time) (calendar.Feed, error) {
+func (s *CalendarRepo) CalendarFeedByToken(ctx context.Context, rawToken string, now time.Time) (calendar.Feed, error) {
 	return s.CalendarFeedByTokenLanguage(ctx, rawToken, now, "ru")
 }
 
-func (s *Store) CalendarFeedByTokenLanguage(ctx context.Context, rawToken string, now time.Time, language string) (calendar.Feed, error) {
+func (s *CalendarRepo) CalendarFeedByTokenLanguage(ctx context.Context, rawToken string, now time.Time, language string) (calendar.Feed, error) {
 	labelFor := func(ru, en string) string {
 		if language == "en" {
 			return en

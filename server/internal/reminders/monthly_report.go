@@ -29,7 +29,7 @@ func (s *Service) sendMonthlyReport(ctx context.Context, scope domain.CarScope) 
 	if now.Before(monthlyReportTime(now)) {
 		return nil
 	}
-	car := s.store.ForCar(scope)
+	car := s.forCar(scope)
 	currency, err := car.Currency(ctx)
 	if err != nil {
 		return err

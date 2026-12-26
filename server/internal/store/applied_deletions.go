@@ -10,7 +10,7 @@ import (
 // LoadAppliedDeletionRegistry verifies that every deletion recorded in the
 // database is present in the current registry before serving. Deleted identifiers
 // may sign up again later, so no runtime denylist is installed.
-func (s *Store) LoadAppliedDeletionRegistry(ctx context.Context, registry *accountdeletion.Registry) error {
+func (s *OpsRepo) LoadAppliedDeletionRegistry(ctx context.Context, registry *accountdeletion.Registry) error {
 	if err := s.RequireDeletionRegistry(ctx, registry); err != nil {
 		return err
 	}

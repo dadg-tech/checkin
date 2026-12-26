@@ -1,0 +1,108 @@
+.road-overview, .road-primary {
+  display: contents;
+}
+
+[data-layout="wide"] .view .road-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+[data-layout="wide"] .view .road-primary {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+[data-layout="wide"] .view .road-overview :is(.road-history, .road-expenses, .mobile-trip-current:has(> h2)) {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}
+
+[data-layout="wide"] .view .road-overview .mobile-trip-current:has(> .road-new) {
+  padding: 0;
+}
+
+[data-layout="wide"] .view .road-overview .road-new {
+  min-height: 145px;
+  justify-content: center;
+}
+
+[data-layout="wide"] .view .road-overview .mobile-trip-current h2 {
+  font-size: clamp(24px, 2.5vw, 32px);
+}
+
+[data-layout="wide"] .view .road-overview .mobile-trip-budget progress {
+  height: 8px;
+}
+
+[data-layout="wide"] .view .road-overview .mobile-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  margin-top: 16px;
+}
+
+[data-layout="wide"] .view .road-overview .mobile-metrics dd {
+  font-size: var(--fs-20);
+  overflow-wrap: anywhere;
+}
+
+[data-layout="wide"] .view .road-parking-action .road-time {
+  flex: none;
+  max-width: 36%;
+  font-size: var(--fs-15);
+  color: var(--ink-1);
+}
+
+[data-layout="wide"] .view .road-parking-action .road-time[data-urgent] {
+  color: var(--ink-1);
+}
+
+[data-layout="wide"] .view .road-history .r-row {
+  grid-template-columns: auto minmax(0, 1fr) fit-content(42%) auto;
+}
+
+[data-layout="wide"] .view .road-history .r-val {
+  max-width: none;
+}
+
+@media (hover: hover) {
+  [data-layout="wide"] .view .road-overview button:is(.road-new, .road-parking-action):hover:not(:disabled) {
+    border-color: var(--ink-1);
+  }
+
+  [data-layout="wide"] .view .road-overview :is(.r-row, .op-row):hover {
+    background: var(--surface-3);
+  }
+}
+
+[data-layout="wide"] :is(.road-trip-form-sheet, .road-trip-detail-sheet).panel-sheet {
+  width: min(100%, 600px);
+}
+
+[data-layout="wide"] .road-trip-form-sheet #trip-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+[data-layout="wide"] .road-trip-form-sheet #trip-form > :is(label:first-child, :not(label)) {
+  grid-column: 1 / -1;
+}
+
+[data-layout="wide"] .road-trip-form-sheet .trip-form :is(.btn-primary, .btn-ghost) {
+  width: auto;
+  justify-self: start;
+}
+
+[data-layout="wide"] .road-trip-detail-sheet .mobile-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  overflow-wrap: anywhere;
+}

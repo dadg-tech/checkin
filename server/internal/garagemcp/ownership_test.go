@@ -18,7 +18,7 @@ import (
 
 func newOwnershipSession(t *testing.T, db *store.Store, userID domain.UserID, scopes store.MCPScopes, grant *store.MCPCarGrant) *mcp.ClientSession {
 	t.Helper()
-	a := &adapter{store: db, issuer: "https://drivein.test"}
+	a := newAdapter(db, "https://drivein.test")
 	server := mcp.NewServer(&mcp.Implementation{Name: "checkin-test", Title: "Check-in Test", Version: "1"}, &mcp.ServerOptions{
 		Instructions: serverInstructions,
 	})

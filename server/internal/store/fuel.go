@@ -127,7 +127,7 @@ func baseline90dFuelConsumption(ctx context.Context, db carQuerier, carID domain
 	return new(math.Round(totalTenths/float64(len(rates))) / 10), nil
 }
 
-func (s *CarStore) FuelHistory(ctx context.Context, from, to string) (domain.FuelHistory, error) {
+func (s *ExpenseRepo) FuelHistory(ctx context.Context, from, to string) (domain.FuelHistory, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.FuelHistory{}, err
@@ -141,7 +141,7 @@ func FuelHistoryRange(month time.Time) (string, string) {
 	return max(from, "0001-01-01"), month.Format("2006-01") + "-31"
 }
 
-func (s *CarStore) fuelHistory(ctx context.Context, tx *sql.Tx, from, to string) (domain.FuelHistory, error) {
+func (s *carCore) fuelHistory(ctx context.Context, tx *sql.Tx, from, to string) (domain.FuelHistory, error) {
 	history := domain.FuelHistory{Prices: []domain.FuelPricePoint{}, Consumption: []domain.FuelConsumptionPoint{}}
 	rows, err := tx.QueryContext(ctx, fuelFills+`
 		AND entry_date <= ? AND entry_date >= COALESCE((

@@ -22,7 +22,7 @@ type MonthlyReport struct {
 	claimedAt       int64
 }
 
-func (s *CarStore) ClaimMonthlyReport(ctx context.Context, now time.Time) (*MonthlyReport, error) {
+func (s *ReminderRepo) ClaimMonthlyReport(ctx context.Context, now time.Time) (*MonthlyReport, error) {
 	month := time.Date(now.Year(), now.Month()-1, 1, 0, 0, 0, 0, now.Location())
 	report := &MonthlyReport{Month: month, claimedAt: now.Unix()}
 	tx, err := s.DB.BeginTx(ctx, nil)
@@ -88,7 +88,7 @@ func (s *CarStore) ClaimMonthlyReport(ctx context.Context, now time.Time) (*Mont
 	return report, tx.Commit()
 }
 
-func (s *CarStore) FinishMonthlyReport(ctx context.Context, report *MonthlyReport, messageID *int64) error {
+func (s *ReminderRepo) FinishMonthlyReport(ctx context.Context, report *MonthlyReport, messageID *int64) error {
 	const claim = " WHERE car_id = ? AND report_month = ? AND claimed_at = ? AND telegram_message_id IS NULL"
 	month := report.Month.Format("2006-01")
 	if messageID == nil {

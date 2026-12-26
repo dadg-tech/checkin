@@ -8,8 +8,8 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) insurancePolicies(w http.ResponseWriter, r *http.Request) {
-	items, err := carRequest(r).repo.InsurancePolicies(r.Context())
+func (a *maintenanceAPI) insurancePolicies(w http.ResponseWriter, r *http.Request) {
+	items, err := carRequest(r).maintenance.InsurancePolicies(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -17,12 +17,12 @@ func (a *API) insurancePolicies(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[domain.InsurancePolicy]{Items: items})
 }
 
-func (a *API) createInsurancePolicy(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) createInsurancePolicy(w http.ResponseWriter, r *http.Request) {
 	var input domain.InsurancePolicyInput
 	if !decodeJSON(w, r, &input, "premiumKopecks") {
 		return
 	}
-	policy, err := carRequest(r).repo.CreateInsurancePolicy(r.Context(), input)
+	policy, err := carRequest(r).maintenance.CreateInsurancePolicy(r.Context(), input)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -30,7 +30,7 @@ func (a *API) createInsurancePolicy(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusCreated, policy)
 }
 
-func (a *API) updateInsurancePolicy(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) updateInsurancePolicy(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || id <= 0 {
 		handleError(w, r, store.ErrNotFound)
@@ -40,7 +40,7 @@ func (a *API) updateInsurancePolicy(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "premiumKopecks") {
 		return
 	}
-	policy, err := carRequest(r).repo.UpdateInsurancePolicy(r.Context(), id, input)
+	policy, err := carRequest(r).maintenance.UpdateInsurancePolicy(r.Context(), id, input)
 	if err != nil {
 		handleError(w, r, err)
 		return

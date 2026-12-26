@@ -54,6 +54,57 @@ func TestStage3RequiresSession(t *testing.T) {
 	}
 }
 
+func TestUnscheduledServiceTaskLifecycle(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	cookie := devLogin(t, api)
+	call := func(method, path, body string, headers ...string) *httptest.ResponseRecorder {
+		return request(api, method, "/api/v1/cars/1"+path, body, cookie, headers...)
+	}
+
+	for _, rejected := range []struct{ body, field string }{
+		{`{"kind":"service","title":"Щётки"}`, "dueDate"},
+		{`{"kind":"document","title":"Полис","unscheduled":true}`, "unscheduled"},
+		{`{"kind":"service","title":"Щётки","unscheduled":true,"intervalMonths":1}`, "unscheduled"},
+	} {
+		err := response[stage3Error](t, call("POST", "/maintenance", rejected.body), 400).Error
+		if err.Field != rejected.field {
+			t.Errorf("%s: validation field = %q, want %q", rejected.body, err.Field, rejected.field)
+		}
+	}
+
+	item := response[domain.MaintenanceItem](t, call("POST", "/maintenance", `{"kind":"service","title":"Щётки","unscheduled":true}`), 201)
+	if item.HasSchedule() || item.LastDoneDate != nil || item.Status != domain.MaintenanceOK {
+		t.Fatalf("created task = %+v, want pending without a schedule", item)
+	}
+	itemPath := fmt.Sprintf("/maintenance/%d", item.ID)
+	response[domain.MaintenanceItem](t, call("PATCH", itemPath, `{"title":"Передние щётки"}`), 200)
+	plan := response[domain.MaintenanceOverview](t, call("GET", "/maintenance", ""), 200)
+	if len(plan.Items) != 1 || plan.Items[0].Title != "Передние щётки" || plan.Items[0].HasSchedule() || plan.OverdueCount != 0 {
+		t.Fatalf("plan after rename = %+v", plan)
+	}
+
+	const completionKey = "one-time-wiper-replacement"
+	complete := call("POST", itemPath+"/complete", `{}`, "Idempotency-Key", completionKey)
+	completed := response[stage3Result](t, complete, 201)
+	if completed.Item.HasSchedule() || completed.Item.LastDoneDate == nil || completed.Expense != nil {
+		t.Fatalf("completed one-time task = %+v", completed)
+	}
+	requireStatus(t, call("POST", itemPath+"/complete", `{}`, "Idempotency-Key", completionKey), 200)
+	logs := response[itemsResponse[domain.ServiceLog]](t, call("GET", "/service-logs", ""), 200).Items
+	if len(logs) != 1 || logs[0].Title != "Передние щётки" || logs[0].MaintenanceItemID == nil || *logs[0].MaintenanceItemID != item.ID {
+		t.Fatalf("work history = %+v, want one completed task", logs)
+	}
+
+	other := response[domain.MaintenanceItem](t, call("POST", "/maintenance", `{"kind":"service","title":"Осмотр","unscheduled":true}`), 201)
+	otherPath := fmt.Sprintf("/maintenance/%d", other.ID)
+	postponed := response[domain.MaintenanceItem](t, call("POST", otherPath+"/postpone", `{"postponeDays":5}`), 200)
+	if postponed.DueDate == nil || postponed.IntervalMonths != nil || postponed.IntervalKm != nil {
+		t.Fatalf("postponed one-time task = %+v", postponed)
+	}
+	requireStatus(t, call("PATCH", otherPath, `{"dueDate":null}`), 400)
+}
+
 func TestStage3MaintenanceIssuesAndExpenses(t *testing.T) {
 	t.Parallel()
 	api := openGarage(t, t.TempDir(), devConfig(), "").handler

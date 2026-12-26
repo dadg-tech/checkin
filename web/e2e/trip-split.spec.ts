@@ -15,6 +15,7 @@ test("участники делят чеки поровну, исключают 
     await expect(await page.request.post(`${path}/expenses`, { data: { category, amountKopecks } })).toBeOK();
   }
   await page.goto("/");
+  await openCarTab(page);
   const open = page.getByRole("button", { name: /Режим путешествия/ });
   const sheet = page.getByRole("dialog");
   const button = (name: string) => sheet.getByRole("button", { name, exact: true });
@@ -56,4 +57,49 @@ test("участники делят чеки поровну, исключают 
   await save.click();
   await button("Назад").click();
   await expect(sheet).toContainText(/231,01\s₽/);
+});
+
+test("конфликт расчёта сохраняет черновик до подтверждения обновления", async ({ page }) => {
+  await page.route("https://telegram.org/**", (route) => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 745881000 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const started = await page.request.post(path + "/trips", {
+    headers: { "Idempotency-Key": "split-conflict" },
+    data: { name: "Выходные", odometerKm: 50000 },
+  });
+  await expect(started).toBeOK();
+  const { id } = await started.json();
+  const splitPath = path + "/trips/" + id + "/split";
+  const initial = await page.request.get(splitPath);
+  await expect(initial).toBeOK();
+  const { revision } = await initial.json();
+
+  await page.goto("/");
+  await openCarTab(page);
+  await page.getByRole("button", { name: /Режим путешествия/ }).click();
+  const sheet = page.getByRole("dialog");
+  const button = (name: string) => sheet.getByRole("button", { name, exact: true });
+  await button("Общие расходы и переводы").click();
+  await button("Разделить расходы").click();
+  const first = sheet.getByRole("textbox", { name: "Участник 1", exact: true });
+  await first.fill("Миша");
+  await sheet.getByRole("textbox", { name: "Участник 2", exact: true }).fill("Даша");
+  await expect(await page.request.put(splitPath, {
+    data: { revision, participants: ["Анна", "Егор"], payments: [] },
+  })).toBeOK();
+
+  const save = button("Сохранить расчёт");
+  await save.click();
+  await expect(sheet.getByRole("alert")).toHaveText("Данные изменились.");
+  await expect(first).toHaveValue("Миша");
+  await expect(save).toBeDisabled();
+  await button("Обновить расчёт").click();
+  await button("Отмена").click();
+  await expect(first).toHaveValue("Миша");
+  await button("Обновить расчёт").click();
+  await button("Подтвердить").click();
+  await expect(sheet.getByText("Анна", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("Егор", { exact: true })).toBeVisible();
 });

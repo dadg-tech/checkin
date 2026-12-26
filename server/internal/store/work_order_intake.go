@@ -8,7 +8,7 @@ import (
 )
 
 // A later visit or single-job confirmation supersedes the bot's undo action.
-func (s *CarStore) protectTelegramVisit(ctx context.Context, tx *sql.Tx, expenseID int64) error {
+func (s *carCore) protectTelegramVisit(ctx context.Context, tx *sql.Tx, expenseID int64) error {
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE telegram_intake_batches SET confirmed_visit = 1
 		WHERE car_id = ?1 AND (expense_id = ?2 OR ?2 IN (`+sqlJSONInInts(s.isPG(), "additional_expense_ids")+`))`,
@@ -25,7 +25,7 @@ func (s *CarStore) protectTelegramVisit(ctx context.Context, tx *sql.Tx, expense
 
 // An intake can already contain work and new maintenance dates. Only allow the
 // current set of jobs on this exact single-payment batch to be supplemented.
-func (s *CarStore) intakeOrderLogs(ctx context.Context, tx *sql.Tx, input WorkOrderInput) (map[int64]domain.ServiceLog, error) {
+func (s *carCore) intakeOrderLogs(ctx context.Context, tx *sql.Tx, input WorkOrderInput) (map[int64]domain.ServiceLog, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT `+logSelectCols(s.isPG())+`
 		FROM telegram_intake_batches b
@@ -70,7 +70,7 @@ func (s *CarStore) intakeOrderLogs(ctx context.Context, tx *sql.Tx, input WorkOr
 	return logs, nil
 }
 
-func (s *CarStore) supplementIntakeLog(ctx context.Context, tx *sql.Tx, expenseID int64, log domain.ServiceLog, line WorkOrderLine) error {
+func (s *carCore) supplementIntakeLog(ctx context.Context, tx *sql.Tx, expenseID int64, log domain.ServiceLog, line WorkOrderLine) error {
 	if err := s.requireAuthor(ctx, tx, "service_logs", log.ID); err != nil {
 		return err
 	}

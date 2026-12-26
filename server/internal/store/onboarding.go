@@ -10,12 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
 var ErrOnboardingClosed = errors.New("onboarding closed")
 
-func (s *Store) SetInterfaceTourVersion(ctx context.Context, userID domain.UserID, version string) error {
+func (s *GarageRepo) SetInterfaceTourVersion(ctx context.Context, userID domain.UserID, version string) error {
 	if err := (domain.InterfaceTourInput{Version: version}).Validate(); err != nil {
 		return err
 	}
@@ -33,7 +34,7 @@ func (s *Store) SetInterfaceTourVersion(ctx context.Context, userID domain.UserI
 	return err
 }
 
-func (s *CarStore) FinishOnboarding(ctx context.Context, input domain.OnboardingInput, today, latestDate string) error {
+func (s *CarRepo) FinishOnboarding(ctx context.Context, input domain.OnboardingInput, today, latestDate string) error {
 	if err := input.Normalize(); err != nil {
 		return err
 	}
@@ -113,7 +114,7 @@ func (s *CarStore) FinishOnboarding(ctx context.Context, input domain.Onboarding
 			Kind: domain.LogService, Title: domain.ScheduledService,
 			DoneDate: last.Date, OdometerKm: last.OdometerKm, MaintenanceItemID: itemID,
 		}
-		if _, err = s.insertServiceLog(ctx, tx, log, nil, domain.Service, "", "onboarding"); err != nil {
+		if _, err = maintenance.AppendLog(ctx, workTx{s.carCore, tx, "", "onboarding"}, log, nil, domain.Service, nil); err != nil {
 			return err
 		}
 	}

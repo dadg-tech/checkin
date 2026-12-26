@@ -6,12 +6,11 @@ import (
 	"strings"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/store"
 )
 
 const expenseInApp = "Откройте расходы этой машины в приложении и укажите сумму и валюту."
 
-func rubleInputError(ctx context.Context, car *store.CarStore) error {
+func rubleInputError(ctx context.Context, car botchatCar) error {
 	currency, err := car.Currency(ctx)
 	if err != nil {
 		return err

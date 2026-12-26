@@ -1,0 +1,109 @@
+[data-platform] .mobile-profile-id > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+[data-platform] .mobile-profile-sheet .profile-content { line-height: 1.4; }
+[data-platform] .mobile-profile-sheet .profile-group > .form-group-label { display: none; }
+[data-platform] .mobile-profile-sheet .profile-content .garage-panel-heading h2 { font-size: var(--fs-15); }
+[data-platform] .mobile-profile-sheet .mobile-info + :is(.profile-content,.car-data) { margin-top: 14px; }
+[data-platform] .mobile-profile-sheet .form-group { background: var(--surface-1); border: 1px solid var(--line); }
+[data-platform] .mobile-profile-sheet .panel-body { padding-bottom: max(18px, var(--safe-bottom)); }
+[data-platform] .mobile-profile-sheet :is(.form-group, .profile-content, .panel-body) { overflow-wrap: anywhere; }
+[data-platform] .mobile-profile-sheet :is(select, input, textarea) { max-width: 100%; }
+[data-platform] .more-garage-sheet .panel-head { align-items: center; }
+[data-platform] .more-garage-sheet .panel-head > div { flex: 1; }
+[data-platform] .more-picker-back { order: -1; }
+[data-platform] .settings-groups { display: contents; }
+
+[data-layout="wide"] .view .more-grid { gap: 14px; }
+[data-layout="wide"] .view .more-grid button { padding: 20px; }
+[data-layout="wide"] .view .more-grid button:not(.more-road) { min-height: 138px; }
+[data-layout="wide"] .view .more-grid b { text-align: start; overflow-wrap: anywhere; }
+[data-layout="wide"] .view .more-grid .more-road { min-height: 160px; padding-inline-end: 52px; }
+[data-layout="wide"] .view .more-road small { max-width: none; }
+
+[data-layout="wide"] .view .mobile-profile-id {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+[data-layout="wide"] .view .settings-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+[data-layout="wide"] .view .settings-group { min-width: 0; padding: 0; }
+[data-layout="wide"] .view .settings-group .r-title { white-space: normal; overflow-wrap: anywhere; }
+
+[data-layout="wide"] .view .market-search {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 20px;
+  align-items: center;
+  max-width: 54rem;
+  margin-top: 4px;
+  padding: clamp(16px, 2.5vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  overflow-wrap: anywhere;
+}
+[data-layout="wide"] .view .market-search .btn-primary {
+  height: auto;
+  margin-top: 0;
+  padding-block: 8px;
+  white-space: normal;
+}
+
+[data-layout="wide"] .panel-sheet.more-garage-sheet { width: min(720px, 100%); }
+[data-layout="wide"] .more-car-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+[data-layout="wide"] .more-car-picker > div {
+  min-width: 0;
+  padding-inline: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}
+[data-layout="wide"] .more-car-picker .auto-row + .auto-row,
+[data-layout="wide"] .more-car-picker .mobile-text-button { border-top: 1px solid var(--line); }
+[data-layout="wide"] .more-car-picker .mobile-text-button { width: 100%; text-align: start; }
+@container (min-width: 36rem) {
+  [data-layout="wide"] .more-garage-sheet .garage-create-form {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  [data-layout="wide"] .more-garage-sheet .garage-create-form > :not(.setup-field) { grid-column: 1 / -1; }
+}
+[data-layout="wide"] .more-car-picker .auto-row[aria-current],
+[data-layout="wide"] .more-car-picker .auto-row[aria-current] > .ic:last-child { color: var(--ink-1); }
+
+@media (hover: hover) {
+  [data-layout="wide"] .view .more-grid button:not(.more-road):hover,
+  [data-layout="wide"] .view .market-picks button:hover { background: var(--surface-3); }
+  [data-layout="wide"] .view .more-road:hover { border-color: var(--brand); }
+  [data-layout="wide"] .more-car-picker .auto-row:hover { color: var(--ink-1); }
+}
+
+@media (min-width: 1024px) {
+  [data-layout="wide"] .view .settings-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-layout="wide"] .view .market-search { grid-template-columns: auto minmax(0, 1fr); }
+  [data-layout="wide"] .view .market-search > :is(label, input, .market-picks) { grid-column: 1 / -1; }
+}
+@media (min-width: 1200px) {
+  [data-layout="wide"] .view .more-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+[data-platform] .settings-group .r-row + .r-row::before { background: var(--line); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .more-road::before { animation: map-in .55s var(--ease-out); }
+  [data-platform] .more-grid button { animation: tool-in .3s var(--ease-out) backwards; }
+  [data-platform] .more-grid button:nth-child(2) { animation-delay: 35ms; }
+  [data-platform] .more-grid button:nth-child(3) { animation-delay: 70ms; }
+  [data-platform] .more-grid button:nth-child(4) { animation-delay: 105ms; }
+  [data-platform] .more-grid button:nth-child(5) { animation-delay: 140ms; }
+  @keyframes tool-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+  @keyframes map-in { from { opacity: 0; transform: translateX(5%) scale(1.08); } }
+  [data-platform] .profile-switch > span::before { transition: transform .28s var(--ease-spring); }
+}

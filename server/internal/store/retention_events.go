@@ -55,7 +55,7 @@ func retentionTimestamp(now time.Time) string {
 
 // RecordRetentionInteraction records the first observation of an action per
 // flow, or per user/car/surface/day when the action has no draft ID.
-func (s *Store) RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time) {
+func (s *OpsRepo) RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time) {
 	surface := analyticsSurface(ctx)
 	at := retentionTimestamp(now)
 	hash := ""
@@ -89,7 +89,7 @@ func recordRetentionWrite(ctx context.Context, tx *sql.Tx, userID domain.UserID,
 	return err
 }
 
-func (s *CarStore) recordRetentionWrite(ctx context.Context, tx *sql.Tx, event string, id int64, target, at string) error {
+func (s *carCore) recordRetentionWrite(ctx context.Context, tx *sql.Tx, event string, id int64, target, at string) error {
 	if userID, ok := actorID(ctx); ok {
 		return recordRetentionWrite(ctx, tx, userID, s.scope.CarID, event, id, target, at)
 	}
@@ -101,7 +101,7 @@ func notificationMessageKey(userID domain.UserID, carID domain.CarID, messageID 
 }
 
 // RecordRetentionNotificationSent is called after Telegram acknowledges the existing delivery.
-func (s *Store) RecordRetentionNotificationSent(ctx context.Context, userID domain.UserID, carID domain.CarID, kind, ref, target string, messageID int64, now time.Time) {
+func (s *OpsRepo) RecordRetentionNotificationSent(ctx context.Context, userID domain.UserID, carID domain.CarID, kind, ref, target string, messageID int64, now time.Time) {
 	if messageID <= 0 {
 		return
 	}
@@ -117,7 +117,7 @@ func (s *Store) RecordRetentionNotificationSent(ctx context.Context, userID doma
 
 // RecordRetentionNotificationOpened verifies the recipient and car using the
 // delivery recorded by the sender. An open counts once per surface.
-func (s *Store) RecordRetentionNotificationOpened(ctx context.Context, userID domain.UserID, carID domain.CarID, ref string, messageID int64, now time.Time) context.Context {
+func (s *OpsRepo) RecordRetentionNotificationOpened(ctx context.Context, userID domain.UserID, carID domain.CarID, ref string, messageID int64, now time.Time) context.Context {
 	surface := analyticsSurface(ctx)
 	var notification, message string
 	if ref != "" {

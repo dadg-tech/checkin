@@ -11,10 +11,12 @@ import {
   useDeleteAttachmentMutation,
   useUploadAttachmentMutation,
 } from "../lib/queries.ts";
-import { formatFileSizeRu } from "../lib/stage4.ts";
+import { formatFileSizeRu } from "../lib/file-size.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
+import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
 import { BeforeAfterSlider } from "./BeforeAfterSlider.tsx";
 import { DocumentIcon, PaperclipIcon } from "./Icons.tsx";
+import "./AttachmentSection.css";
 
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
@@ -24,6 +26,7 @@ let previewHistorySequence = 0;
 interface AttachmentSectionProps {
   target: { expenseId: number } | { serviceLogId: number };
   label?: string;
+  mobileRecord?: boolean;
   comparison?: { title: string; date: string };
   onNotify?: (message: string) => void;
 }
@@ -144,6 +147,7 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
 export function AttachmentSection({
   target,
   label = t("AttachmentSection.receiptsAndDocuments"),
+  mobileRecord = false,
   comparison,
   onNotify,
 }: AttachmentSectionProps) {
@@ -159,12 +163,13 @@ export function AttachmentSection({
   const upload = useUploadAttachmentMutation();
   const remove = useDeleteAttachmentMutation();
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) {
-      return;
-    }
+    if (file) void addAttachment(file);
+  }
+
+  async function addAttachment(file: File) {
     if (file.type && !ALLOWED_TYPES.has(file.type)) {
       setErrorText(t("AttachmentSection.onlyPhotosJPEGPNGWebPAndPDFsAre"));
       return;
@@ -203,8 +208,9 @@ export function AttachmentSection({
   if (!canEdit && query.data && !items.length) return null;
 
   return (
-    <div>
-      <div className="form-group-label">{label}</div>
+    <div className={mobileRecord ? "field record-receipt" : undefined}>
+      <div className={mobileRecord ? "field-label" : "form-group-label"}>{label}</div>
+      {canEdit && mobileRecord && <MobileExpenseReceiptActions onSelect={(file) => void addAttachment(file)} disabled={upload.isPending} />}
       <div className="form-group">
         {items.length > 0 ? (
           <div className="att-list">
@@ -304,7 +310,7 @@ export function AttachmentSection({
           }))} title={comparison?.title || label} carName={car.data?.name}
             dateLabel={comparison?.date ? formatDateRu(comparison.date, 0) : undefined} />}
         </>}
-        {canEdit && <>
+        {canEdit && !mobileRecord && <>
           <div className="car-photo-actions">
             <label className="upload-label-btn btn-control">
               <PaperclipIcon size={15} />

@@ -10,6 +10,8 @@ import (
 )
 
 type WorkerStatus struct {
+	InstanceID        string `json:"instanceId,omitempty"`
+	Version           string `json:"version,omitempty"`
 	Name              string `json:"name"`
 	Enabled           bool   `json:"enabled"`
 	Running           bool   `json:"running"`

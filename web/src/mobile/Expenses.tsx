@@ -1,0 +1,258 @@
+import { prefersReducedMotion } from "../lib/motion.ts";
+import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
+import { memo, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
+import type { MonthlyExpensePoint } from "@shared/types";
+import { getErrorMessage } from "../lib/api.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { displayCarName } from "../lib/car-name.ts";
+import { locale, t } from "../lib/i18n.ts";
+import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
+import { useExpensesQuery, useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
+import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
+import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { useMobile } from "./context.ts";
+import { isMoneyRefund, moneyCategories, moneyMonth } from "./MoneyData.ts";
+import "./Money.css";
+
+const percent = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+const axisLabel = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
+const categoryOrder = ["fuel", "insurance", "wash", "parking", "service", "tires", "other"] as const;
+const perDistance = t(regional.distance === "mi" ? "На милю" : "На километр", regional.distance === "mi" ? "Per mile" : "Per kilometre");
+const perVolume = regional.volume === "l" ? t("Expenses.perLitre") : t("Expenses.perGallon");
+const loading = t("Expenses.loadingExpenses");
+
+function AnnualSheet({ month, onClose }: { month: string; onClose: () => void }) {
+  const { car } = useMobile();
+  const { currency } = useCarScope();
+  const query = useSummaryQuery(month, true, "year");
+  const report = query.data;
+  const km = report?.distanceKm;
+  const cost = report && km != null && km > 0 ? Math.round(report.totalKopecks * distanceFactor / km) : null;
+  const hasDistance = km != null && km > 0;
+  return <MobileSheet title={`${t("Expenses.annualReport")} ${month.slice(0, 4)}`} sub={displayCarName(car.name)} onClose={onClose}>
+    {report ? <div className="mobile-info">
+      <p>{hasDistance
+        ? t(regional.distance === "mi" ? "Стоимость мили рассчитана по расходам и пробегу за год." : "Стоимость километра рассчитана по расходам и пробегу за год.", "Cost per distance uses the recorded costs and mileage for the year.")
+        : t("Expenses.recordMileageToCalculateCostPerDistance")}</p>
+      <dl>
+        <div><dt>{t("Expenses.expenses")}</dt><dd>{formatKopecks(report.totalKopecks, { currency })}</dd></div>
+        <div><dt>{t("Expenses.distance")}</dt><dd>{hasDistance ? formatOdometerKm(km) : "—"}</dd></div>
+        <div><dt>{perDistance}</dt><dd>{cost != null ? formatKopecks(cost, { currency, alwaysShowKopecks: true }) : "—"}</dd></div>
+      </dl>
+    </div> : query.isError || query.isPaused ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} /> : <p className="mobile-empty" role="status">{loading}</p>}
+  </MobileSheet>;
+}
+
+function MoneyLoadError({ error, retry }: { error: unknown; retry: () => void }) {
+  return <div className="mobile-empty">
+    <p role="alert">{error ? getErrorMessage(error) : t("Expenses.noInternetConnection")}</p>
+    <button type="button" className="mobile-text-button" onClick={retry}>{t("Expenses.retry")}</button>
+  </div>;
+}
+
+const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePoint[]; month: string; currency: string }) {
+  const [selected, setSelected] = useState(month);
+  // The chart is a local preview. Only the period picker changes journal filters.
+  const [preview, setPreview] = useState<string | null>(null);
+  const pointer = useRef<number | null>(null);
+  const active = points.find(point => point.month === (preview ?? selected)) ?? points.at(-1);
+
+  function periodAt(event: PointerEvent<HTMLDivElement>) {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const index = Math.floor((event.clientX - left) / width * points.length);
+    return points[Math.max(0, Math.min(index, points.length - 1))]?.month ?? month;
+  }
+
+  function cancelPreview() {
+    pointer.current = null;
+    setPreview(null);
+  }
+
+  let peak = 0;
+  let floor = 0;
+  let total = 0;
+  for (const point of points) {
+    const value = point.totalKopecks;
+    peak = Math.max(peak, value);
+    floor = Math.min(floor, value);
+    total += value;
+  }
+  const magnitude = Math.max(peak, -floor) / 100;
+  const step = Math.max(magnitude >= 1000 ? 2000 : .02, 10 ** Math.floor(Math.log10(magnitude)) / 5);
+  const max = Math.ceil(peak / 100 / step) * step || (floor === 0 ? step : 0);
+  const min = Math.floor(floor / 100 / step) * step;
+  const range = max - min;
+  const money = (value: number) => formatKopecks(value, { currency });
+  return <>
+    {active && <div className="chart-readout" role="status" aria-atomic="true">
+      <span>{moneyMonth(active.month, "heading")}</span>
+      <strong>{money(active.totalKopecks)}</strong>
+    </div>}
+    <div className="chart-wrap" role="group" aria-label={t("Expenses.expensesOverSevenMonths")}>
+      <div className="chart-y" aria-hidden="true"><span>{axisLabel.format(max)}</span><span>{axisLabel.format((max + min) / 2)}</span><span>{axisLabel.format(min)}</span></div>
+      <div className="chart-plot" data-refund-range={floor < 0 || undefined}
+        style={{ "--money-baseline": `${max / range * 100}%` } as CSSProperties}
+        onPointerDown={event => {
+          if (!event.isPrimary) { cancelPreview(); return; }
+          if (event.button !== 0 || event.clientX < 24 || event.clientX > window.innerWidth - 24) return;
+          pointer.current = event.pointerId;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setPreview(periodAt(event));
+        }}
+        onPointerMove={event => {
+          if (pointer.current === event.pointerId || (event.pointerType === "mouse" && !event.buttons)) {
+            setPreview(periodAt(event));
+          }
+        }}
+        onPointerUp={event => {
+          if (pointer.current !== event.pointerId) return;
+          setSelected(periodAt(event));
+          cancelPreview();
+        }}
+        onPointerCancel={cancelPreview}
+        onLostPointerCapture={event => {
+          if (event.target === event.currentTarget) cancelPreview();
+        }}
+        onPointerLeave={() => { if (pointer.current === null) setPreview(null); }}>
+        <div className="chart-grid-lines" aria-hidden="true"><i /><i /><i /></div>
+        {points.map(({ month: period, totalKopecks }, index) => <button type="button" key={period}
+          className={`chart-col${period === active?.month ? " cur" : ""}`}
+          aria-pressed={period === selected} aria-label={`${moneyMonth(period)}: ${money(totalKopecks)}`}
+          tabIndex={period === selected ? 0 : -1}
+          onClick={() => { setPreview(null); setSelected(period); }}
+          onKeyDown={event => {
+            const next = event.key === "ArrowLeft" ? index - 1 : event.key === "ArrowRight" ? index + 1
+              : event.key === "Home" ? 0 : event.key === "End" ? points.length - 1 : null;
+            if (next == null) return;
+            event.preventDefault();
+            const point = points[next];
+            if (!point) return;
+            setPreview(null);
+            setSelected(point.month);
+            event.currentTarget.parentElement?.querySelectorAll("button")[next]?.focus({ preventScroll: true });
+          }}>
+          <span className="chart-bar" data-grow-y="" data-negative={totalKopecks < 0 || undefined}
+            style={{ "--delay": index * 35 + "ms", "--h": Math.abs(totalKopecks) / 100 / range * 100 } as CSSProperties} />
+          <span className="chart-month" aria-hidden="true">{moneyMonth(period, "short")}</span>
+        </button>)}
+      </div>
+    </div>
+    <div className="chart-foot"><span>{t("Expenses.averageOver7Months")}</span><b>{money(Math.round(total / points.length))}</b></div>
+  </>;
+});
+
+export default function Expenses() {
+  const { selectedCar, journal, openJournal, openTools, readOnly } = useMobile();
+  const { currency } = useCarScope();
+  const month = journal.month;
+  const previousMonth = useRef(month);
+  const totalBlock = useRef<HTMLDivElement>(null);
+  const query = useSummaryQuery(month);
+  const periods = [...new Set([journal.overviewMonth, ...(query.data?.availableMonths ?? []), month])].sort().reverse();
+  const summary = query.data?.month === month ? query.data : undefined;
+  useLayoutEffect(() => {
+    if (!summary) return;
+    const previous = previousMonth.current;
+    previousMonth.current = month;
+    if (previous === month || prefersReducedMotion()) return;
+    const animation = totalBlock.current?.firstElementChild?.animate([
+      { opacity: 0, transform: month > previous ? "translateX(16px)" : "translateX(-16px)" },
+      { opacity: 1, transform: "none" },
+    ], { duration: 220, easing: "ease-out" });
+    return () => animation?.cancel();
+  }, [month, summary]);
+  const analytics = useMonthlyAnalyticsQuery(month);
+  const months = useMemo(() => analytics.data?.months.slice(-7), [analytics.data?.months]);
+  const total = summary?.overviewTotalKopecks ?? summary?.totalKopecks ?? 0;
+  const previous = months?.at(-2)?.totalKopecks;
+  const comparison = summary && previous != null && previous > 0
+    ? Math.round((total - previous) / previous * 1000) / 10 : null;
+  const monthExpenses = useExpensesQuery(month, (summary?.totalLiters ?? 0) > 0);
+  const money = (amount: number, fraction = false) => formatKopecks(amount, { currency, alwaysShowKopecks: fraction });
+  const [report, setReport] = useState(false);
+  const hasChart = months?.some(point => point.entryCount > 0 || point.totalKopecks !== 0);
+  const hasHistory = Boolean(summary?.availableMonths.length || hasChart);
+  const categories = summary?.byCategory.filter(category => category.count > 0)
+    .sort((left, right) => categoryOrder.indexOf(left.category) - categoryOrder.indexOf(right.category)) ?? [];
+  const positives = categories.filter(category => category.totalKopecks > 0);
+  // Don't represent refund buckets as positive widths, even when net spending is negative.
+  const positiveTotal = positives.reduce((total, category) => total + category.totalKopecks, 0);
+  const km = summary?.distanceKm;
+  const distanceCost = summary && km != null && km > 0 ? Math.round(total * distanceFactor / km) : null;
+  const liters = summary?.totalLiters ?? 0;
+  let volumeCost: number | null = null;
+  if (liters > 0 && !monthExpenses.isPlaceholderData && monthExpenses.data) {
+    let volumeMl = 0;
+    let cost = 0;
+    for (const item of monthExpenses.data.items) {
+      if (item.category === "fuel" && !isMoneyRefund(item) && item.liters != null && item.liters > 0) {
+        volumeMl += Math.round(item.liters * 1000);
+        cost += item.amountKopecks;
+      }
+    }
+    if (volumeMl > 0) volumeCost = Math.round(cost * 1000 * volumeFactor / volumeMl);
+  }
+
+  return <>
+    <MobileHead title={t("Expenses.expenses")} sub={moneyMonth(month, "heading")} />
+    <div className="money-overview">
+      <div className="money-overview-summary">
+        {periods.length > 1 && <select className="expense-month" aria-label={t("ExpensesTab.month")} value={month}
+          onChange={event => journal.setMonth(event.target.value)}>
+          {periods.map(period => <option key={period} value={period}>{moneyMonth(period)}</option>)}
+        </select>}
+        <div className="money-overview-total" ref={totalBlock}>
+          {!summary ? query.isError || query.isPaused
+            ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />
+            : <p className="mobile-empty" role="status">{loading}</p>
+            : summary.entryCount > 0 || summary.recentExpenses?.length ? <div className="mobile-month-total">
+              <strong><AnimatedNumber value={total} format={money} /></strong>
+              {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
+            </div> : <div className="mobile-empty">
+              <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
+              {(!readOnly || hasHistory) && <p>
+                {!readOnly && t("Expenses.selectThePencilToAddAnExpense")}
+                {!readOnly && hasHistory && " "}
+                {hasHistory && t("Expenses.toSeePreviousEntriesSelectAnotherPeriodIn")}
+              </p>}
+            </div>}
+        </div>
+        <div className="expense-links">
+          <button className="auto-row mobile-journal-link" type="button" data-route="journal" onClick={() => openJournal()}><Glyph name="receipt" /><span>{t("Expenses.operationsJournal")}</span><Glyph name="chevron-right" className="sm" /></button>
+        </div>
+      </div>
+      {!!summary?.entryCount && <section className="auto-section mobile-expenses-categories">
+        <div className="auto-section-title"><h2>{t("Expenses.byCategory")}</h2></div>
+        {positives.length > 1 && <div className="stackbar" role="img" aria-label={t("Expenses.spendingBreakdown")}>
+          {positives.map((bucket, index) => <i key={bucket.category} data-grow="" style={{ animationDelay: index * 35 + "ms", width: `${bucket.totalKopecks / positiveTotal * 100}%`, background: moneyCategories[bucket.category].color }} />)}
+        </div>}
+        <div className="mobile-category-list" key={selectedCar.id + ":" + month}>{categories.map(bucket => {
+          const category = moneyCategories[bucket.category];
+          return <button type="button" key={bucket.category} data-route="journal" data-category={category.key} onClick={() => openJournal(bucket.category)}>
+            <Glyph name={category.glyph} />
+            <span>{category.label}</span>
+            <b>{money(bucket.totalKopecks)}</b>
+            <span>{summary.totalKopecks > 0 && bucket.totalKopecks >= 0 ? `${bucket.sharePercent}%` : "—"}</span>
+            <Glyph name="chevron-right" className="sm" />
+          </button>;
+        })}</div>
+        {(distanceCost != null || liters > 0) && <dl className="mobile-metrics">
+          <div><dt>{perDistance}</dt><dd>{distanceCost != null ? money(distanceCost, true) : "—"}</dd></div>
+          <div><dt>{t("Expenses.fuelAdded")}</dt><dd>{liters > 0 ? formatLiters(liters) : "—"}</dd></div>
+          <div><dt>{perVolume}</dt><dd>{volumeCost != null ? money(volumeCost, true) : "—"}</dd></div>
+        </dl>}
+      </section>}
+      {(hasHistory || analytics.isError || analytics.isPaused) && <section className="auto-section m-chart">
+        <div className="auto-section-title"><h2>{t("Expenses.trends")}</h2>
+          <button type="button" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>
+        </div>
+        {hasChart && months ? <ExpenseTimeline key={month} points={months} month={month} currency={currency} />
+          : analytics.isError || analytics.isPaused ? <MoneyLoadError error={analytics.error} retry={() => void analytics.refetch()} />
+          : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
+          : <p className="mobile-empty" role="status">{loading}</p>}
+      </section>}
+      <button type="button" className="auto-row money-tools" onClick={() => openTools("expenses")}><Glyph name="chart" /><span>{t("Expenses.advancedAnalytics")}</span><Glyph name="chevron-right" className="sm" /></button>
+    </div>
+    {report && <AnnualSheet month={month} onClose={() => setReport(false)} />}
+  </>;
+}

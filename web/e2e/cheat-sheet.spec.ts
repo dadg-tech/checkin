@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, openQuickActions, test } from "./garage.ts";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -25,7 +25,7 @@ test("шпаргалка по машине сохраняется, копиру�
   })).toBeOK();
 
   await page.goto("/");
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openQuickActions(page);
   await openCarTab(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.waitForFunction(() => {
@@ -95,7 +95,7 @@ test("шпаргалка по машине сохраняется, копиру�
   await expect(page.locator(".app-canvas")).toHaveAttribute("data-has-offline", "true");
   const shell = await page.goto("/");
   expect(shell?.ok()).toBe(true);
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openQuickActions(page);
   await openCarTab(page);
 
   const offlineCard = page.getByRole("region", { name: "Карточка автомобиля" });
@@ -140,7 +140,7 @@ test("заполненная шпаргалка открывается офла�
   })).toBeOK();
 
   await page.goto("/");
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openQuickActions(page);
   await openCarTab(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await page.waitForFunction(() => {
@@ -161,7 +161,7 @@ test("заполненная шпаргалка открывается офла�
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
   const shell = await page.goto("/");
   expect(shell?.ok()).toBe(true);
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await openQuickActions(page);
   await openCarTab(page);
 
   const card = page.getByRole("region", { name: "Карточка автомобиля" });

@@ -22,7 +22,7 @@ func (s *chatSession) fuelReminderCar(car domain.CarOption) (*chatSession, bool)
 	}
 	routed := *s
 	routed.active = car
-	routed.car = s.store.ForCar(domain.CarScope{UserID: s.user.ID, CarID: car.ID})
+	routed.car = s.forCar(domain.CarScope{UserID: s.user.ID, CarID: car.ID})
 	return &routed, true
 }
 

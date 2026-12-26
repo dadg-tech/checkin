@@ -6,8 +6,8 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func (a *API) tires(w http.ResponseWriter, r *http.Request) {
-	tires, err := carRequest(r).repo.Tires(r.Context())
+func (a *maintenanceAPI) tires(w http.ResponseWriter, r *http.Request) {
+	tires, err := carRequest(r).maintenance.Tires(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -15,7 +15,7 @@ func (a *API) tires(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, tires)
 }
 
-func (a *API) updateTireSet(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) updateTireSet(w http.ResponseWriter, r *http.Request) {
 	season := domain.TireSeason(r.PathValue("season"))
 	if !season.Valid() {
 		sendError(w, http.StatusNotFound, "not_found", "Комплект шин не найден.", "season")
@@ -29,14 +29,14 @@ func (a *API) updateTireSet(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	if err := carRequest(r).repo.UpdateTireSet(r.Context(), season, details); err != nil {
+	if err := carRequest(r).maintenance.UpdateTireSet(r.Context(), season, details); err != nil {
 		handleError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) saveTireChangeover(w http.ResponseWriter, r *http.Request) {
+func (a *maintenanceAPI) saveTireChangeover(w http.ResponseWriter, r *http.Request) {
 	var id int64
 	if r.Method == http.MethodPut {
 		var ok bool
@@ -53,7 +53,7 @@ func (a *API) saveTireChangeover(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	if err := carRequest(r).repo.SaveTireChangeover(r.Context(), id, change); err != nil {
+	if err := carRequest(r).maintenance.SaveTireChangeover(r.Context(), id, change); err != nil {
 		handleError(w, r, err)
 		return
 	}

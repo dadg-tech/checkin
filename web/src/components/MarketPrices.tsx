@@ -108,7 +108,7 @@ function MarketChart({ months }: { months: MarketPoint[] }) {
     <div className="market-chart">
       <div className="market-plot">
         <svg viewBox="0 0 300 84" role="img" aria-label={`${t("MarketPrices.averageMonthlyPrices2")}. ${start} – ${end}.`}>
-          <path d="M4 6H296 M4 42H296 M4 78H296" stroke="var(--sep)" strokeDasharray="3 4" />
+          <path d="M4 6H296 M4 42H296 M4 78H296" stroke="var(--line-strong)" strokeDasharray="3 4" />
           <path d={plot.map(({ x, y, connected }) => `${connected ? "L" : "M"}${x} ${y}`).join(" ")}
             fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
           {plot.map(({ x, y }, index) => (

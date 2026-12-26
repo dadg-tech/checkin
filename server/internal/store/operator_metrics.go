@@ -21,7 +21,7 @@ type ReminderQueueMetrics struct {
 
 // ReminderQueueMetrics uses the reporting pool, never the writer. A zero
 // deadline counts as due but has no timestamp until the next scheduler tick.
-func (s *Store) ReminderQueueMetrics(ctx context.Context) (*ReminderQueueMetrics, error) {
+func (s *OpsRepo) ReminderQueueMetrics(ctx context.Context) (*ReminderQueueMetrics, error) {
 	reader := s.analyticsReader
 	if reader == nil {
 		if s.readDSN == "" {
@@ -67,7 +67,7 @@ func (s *Store) ReminderQueueMetrics(ctx context.Context) (*ReminderQueueMetrics
 
 // WALBytes reports physical file length without requesting a checkpoint.
 // Returns 0 on PostgreSQL where WAL lives on the database server.
-func (s *Store) WALBytes() (int64, error) {
+func (s *OpsRepo) WALBytes() (int64, error) {
 	if s.IsPostgres() {
 		return 0, nil
 	}

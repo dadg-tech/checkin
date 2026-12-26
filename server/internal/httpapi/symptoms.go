@@ -34,9 +34,9 @@ func symptomJSON(carID domain.CarID, entry domain.Symptom) symptomResponse {
 	return result
 }
 
-func (a *API) symptoms(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) symptoms(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	entries, err := scope.repo.Symptoms(r.Context())
+	entries, err := scope.garage.Symptoms(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -48,7 +48,7 @@ func (a *API) symptoms(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[symptomResponse]{items})
 }
 
-func (a *API) createSymptom(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) createSymptom(w http.ResponseWriter, r *http.Request) {
 	key, ok := requiredIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -118,7 +118,7 @@ func (a *API) createSymptom(w http.ResponseWriter, r *http.Request) {
 		entry.ContentType = contentType
 		entry.FilePath = carUploadPath(scope.CarScope, "symptoms/"+rand.Text()+ext)
 		hash := sha256.New()
-		if _, err := a.files.Put(entry.FilePath, io.TeeReader(reader, hash), domain.MaxAttachmentBytes); err != nil {
+		if _, err := a.media.put(entry.FilePath, io.TeeReader(reader, hash), domain.MaxAttachmentBytes); err != nil {
 			internalError(w, r, err)
 			return
 		}
@@ -129,9 +129,9 @@ func (a *API) createSymptom(w http.ResponseWriter, r *http.Request) {
 		zones = append(zones, domain.ServiceZone(zone))
 	}
 	digest := symptomRequestDigest(entry, providedDate, providedOdometer, zones)
-	saved, created, err := scope.repo.CreateSymptomWithReceipt(r.Context(), entry, key, digest, zones...)
+	saved, created, err := scope.garage.CreateSymptomWithReceipt(r.Context(), entry, key, digest, zones...)
 	if !created {
-		a.removeUploadFiles(carRequest(r).CarScope, []string{entry.FilePath})
+		a.media.removeFiles(carRequest(r).CarScope, []string{entry.FilePath})
 	}
 	if errors.Is(err, store.ErrIdempotencyConflict) {
 		sendError(w, http.StatusConflict, "symptom_already_saved", "Предыдущая запись уже сохранена. Вернитесь в дневник и проверьте её.", "Idempotency-Key")
@@ -167,27 +167,27 @@ func symptomRequestDigest(entry domain.Symptom, providedDate *string, providedOd
 	})
 }
 
-func (a *API) deleteSymptom(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) deleteSymptom(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	file, err := carRequest(r).repo.DeleteSymptom(r.Context(), id)
+	file, err := carRequest(r).garage.DeleteSymptom(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	a.removeUploadFiles(carRequest(r).CarScope, []string{file})
+	a.media.removeFiles(carRequest(r).CarScope, []string{file})
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *API) symptomFile(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) symptomFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	entry, err := carRequest(r).repo.Symptom(r.Context(), id)
+	entry, err := carRequest(r).garage.Symptom(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -196,7 +196,7 @@ func (a *API) symptomFile(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, store.ErrNotFound)
 		return
 	}
-	file, err := a.files.Open(entry.FilePath)
+	file, err := a.media.Open(entry.FilePath)
 	if err != nil {
 		handleError(w, r, store.ErrNotFound)
 		return
@@ -240,8 +240,8 @@ func symptomExtForContentType(contentType string) string {
 	}
 }
 
-func (a *API) symptomReport(w http.ResponseWriter, r *http.Request) {
-	repo := carRequest(r).repo
+func (a *garageAPI) symptomReport(w http.ResponseWriter, r *http.Request) {
+	repo := carRequest(r).garage
 	car, err := repo.Car(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -257,7 +257,7 @@ func (a *API) symptomReport(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodHead {
 		return
 	}
-	if err := symptomreport.Write(r.Context(), w, a.files, car.Name, entries); err != nil {
+	if err := symptomreport.Write(r.Context(), w, a.media, car.Name, entries); err != nil {
 		// The response may already contain media. Never finish a partial download.
 		panic(http.ErrAbortHandler)
 	}

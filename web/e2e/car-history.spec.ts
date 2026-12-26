@@ -1,4 +1,4 @@
-import { expect, getActiveCar, installTelegramBackButton, openCarTab, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, installTelegramBackButton, openCarTab, openJournal, test } from "./garage.ts";
 
 test("история загружается по запросу и объединяет ремонт, платёж и пробег", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -53,12 +53,11 @@ test("история загружается по запросу и объеди�
   await expect(work).toContainText("Замена колодок");
   await work.getByRole("button", { name: "Готово" }).click();
   await history.getByRole("button", { name: "Открыть расход" }).click();
-  const expense = page.getByRole("dialog", { name: "Редактировать запись" });
-  await expense.getByLabel(/Сумма в рублях/).fill("8300");
-  await expense.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expenseAmount(page).fill("8300");
+  await expenseSave(page).click();
   await expect(total).toContainText(/8\s300\s₽/);
   await history.getByRole("button", { name: "К операциям" }).click();
-  await expect(page.getByRole("searchbox", { name: "Поиск по расходам и ремонтам" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Поиск по операциям" })).toBeVisible();
 });
 
 test("после ошибки можно повторить загрузку и вернуться в журнал кнопкой Telegram", async ({ page }) => {
@@ -70,14 +69,15 @@ test("после ошибки можно повторить загрузку и 
   const route = `**${path}/history*`;
   await page.route(route, req => req.fulfill({ status: 503 }));
   await page.goto("/?tab=journal");
-  await page.getByRole("button", { name: "История автомобиля" }).click();
+  await openJournal(page);
+  await page.locator(".journal-controls").getByRole("button", { name: "История автомобиля" }).click();
   const history = page.getByRole("region", { name: "История автомобиля" });
   await expect(history.getByRole("alert")).toContainText("Не удалось загрузить историю");
   await page.unroute(route);
   await history.getByRole("button", { name: "Повторить" }).click();
   await expect(history.getByText("История пока пуста")).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("telegram-back")));
-  await expect(page.getByRole("searchbox", { name: "Поиск по расходам и ремонтам" })).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Поиск по операциям" })).toBeVisible();
 });
 
 test("фильтры и итог учитывают всю ленту, при возврате из чата появляется новый год", async ({ page }) => {
@@ -98,7 +98,8 @@ test("фильтры и итог учитывают всю ленту, при в
     } })).toBeOK();
   }
   await page.goto("/?tab=journal");
-  await page.getByRole("button", { name: "История автомобиля" }).click();
+  await openJournal(page);
+  await page.locator(".journal-controls").getByRole("button", { name: "История автомобиля" }).click();
   const history = page.getByRole("region", { name: "История автомобиля" });
   await expect(history.getByRole("status")).toContainText(/4\s100\s₽/);
   const items = history.getByRole("listitem");

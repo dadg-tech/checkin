@@ -1,4 +1,5 @@
 import { CHEAT_SHEET_CACHE_PREFIX, clearOfflineCheatSheetsForUser } from "./cheat-sheet-cache.ts";
+import { clearDeferredParking } from "./deferred-parking.ts";
 import { expenseDraftKeyPrefix, expenseDraftPreferencePrefix, setDraftConsent } from "./expense-drafts.ts";
 import { forgetRememberedCar, rememberedCarPrefix } from "./garage-link.ts";
 
@@ -39,6 +40,7 @@ export function rememberBrowserAccount(userId: number | null) {
 export function clearBrowserAccount(userId: number) {
   setDraftConsent(userId, false);
   forgetRememberedCar(userId);
+  clearDeferredParking(userId);
   clearOfflineCheatSheetsForUser(userId);
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/pilot"
 )
@@ -12,7 +13,7 @@ import (
 // When splitting a payment, the first receipt goes through insertWork just as
 // it does for an existing standalone payment. The other receipts belong to
 // this same job and must not create more jobs, mileage readings or schedules.
-func (s *CarStore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot.Request, work *domain.WorkInput, payments []pilot.Payment) ([]int64, error) {
+func (s *carCore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot.Request, work *domain.WorkInput, payments []pilot.Payment) ([]int64, error) {
 	var remaining int64
 	if work.Amount != nil {
 		remaining = int64(*work.Amount)
@@ -79,7 +80,7 @@ func (s *CarStore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot
 		if p.ExpenseID == 0 {
 			e, err := s.createCarExpense(ctx, tx, domain.Expense{
 				Date: work.DoneDate, Category: domain.Service, Amount: domain.Kopecks(p.Amount),
-				Comment: expenseComment(r.Title, work.Comment), Source: domain.Manual, IsFullTank: true,
+				Comment: maintenance.ExpenseComment(r.Title, work.Comment), Source: domain.Manual, IsFullTank: true,
 			}, nil)
 			if err != nil {
 				return nil, err
@@ -96,7 +97,7 @@ func (s *CarStore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot
 	return ids[1:], nil
 }
 
-func (s *CarStore) linkPilotPayments(ctx context.Context, tx *sql.Tx, logID int64, additional []int64, total *domain.Kopecks) error {
+func (s *carCore) linkPilotPayments(ctx context.Context, tx *sql.Tx, logID int64, additional []int64, total *domain.Kopecks) error {
 	if len(additional) == 0 {
 		return nil
 	}

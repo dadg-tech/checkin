@@ -17,9 +17,7 @@ export function loadThemePreference(): ThemePreference {
   } catch {
     // Ignore storage access errors in private contexts
   }
-  // Graphite is the first-run appearance. Only an explicit "system" choice
-  // follows the host, including Telegram's independent colour scheme.
-  return "dark";
+  return "light";
 }
 
 export function saveThemePreference(pref: ThemePreference): void {
@@ -53,20 +51,30 @@ function resolveDarkTheme(pref: ThemePreference): boolean {
   );
 }
 
+export function chromeColors() {
+  const style = getComputedStyle(document.documentElement);
+  function hex(token: string) {
+    const value = style.getPropertyValue(token).trim().toUpperCase();
+    return value.length === 4 ? value.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3") : value;
+  }
+  return { light: hex("--n-0"), dark: hex("--n-1000") };
+}
+
 export function applyThemePreference(pref: ThemePreference): void {
   const root = document.documentElement;
   const tgScheme = isTelegramMiniApp() ? getTelegramWebApp()?.colorScheme : undefined;
 
   const isDark = resolveDarkTheme(pref);
   root.setAttribute("data-theme", isDark ? "dark" : "light");
-  const color = isDark ? "#080A0F" : "#F2F4F8";
+  const { light, dark } = chromeColors();
+  const color = isDark ? dark : light;
   const metas = document.querySelectorAll('meta[name="theme-color"]');
 
   if (pref === "system" && !tgScheme) {
     metas.forEach((meta) => {
       const media = meta.getAttribute("media");
-      if (media?.includes("dark")) meta.setAttribute("content", "#080A0F");
-      if (media?.includes("light")) meta.setAttribute("content", "#F2F4F8");
+      if (media?.includes("dark")) meta.setAttribute("content", dark);
+      if (media?.includes("light")) meta.setAttribute("content", light);
     });
   } else {
     metas.forEach((meta) => {
@@ -74,5 +82,5 @@ export function applyThemePreference(pref: ThemePreference): void {
     });
   }
 
-  syncTelegramChromeColors(isDark);
+  syncTelegramChromeColors(color);
 }

@@ -15,8 +15,9 @@ func (s *Service) digestInsight(ctx context.Context, scope domain.CarScope, kind
 	if !s.ai.HasAssistant() {
 		return ""
 	}
+	s.store.RenewDADGPay(ctx, scope.UserID)
 	user, err := s.store.User(ctx, scope.UserID)
-	if err != nil || !user.Notifications.AIInsights || user.Access.Tier != domain.TierClub {
+	if err != nil || !user.Notifications.AIInsights || !user.AllowsAnalyticsInsights() {
 		return ""
 	}
 	summary, err := s.store.GetAIDigestInsight(ctx, scope.CarID, kind, periodKey)
@@ -32,7 +33,7 @@ func (s *Service) digestInsight(ctx context.Context, scope domain.CarScope, kind
 		defer cancel()
 		input := buildInput()
 		input.Kind = kind
-		if car, err := s.store.ForCar(scope).Car(aiCtx); err == nil {
+		if car, err := s.forCar(scope).Car(aiCtx); err == nil {
 			stats := car.FuelStats
 			if stats.ConsumptionAnomalyPercent != nil {
 				input.FuelAnomaly = &ai.DigestFuelAnomaly{

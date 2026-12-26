@@ -49,18 +49,18 @@ type voiceParseResponse struct {
 	Warnings   []string                  `json:"warnings"`
 }
 
-func (a *API) registerVoice(registerCar func(string, ...route)) {
+func (a *aiAPI) registerVoice(registerCar func(string, ...route)) {
 	registerCar("/voice/status", route{"GET", a.voiceStatus})
 	registerCar("/voice/parse", route{"POST", a.voiceParse})
 }
 
-func (a *API) voiceStatus(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) voiceStatus(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if !scope.WritesAllowed {
 		sendJSON(w, http.StatusOK, voiceStatusResponse{})
 		return
 	}
-	car, err := scope.repo.Car(r.Context())
+	car, err := scope.aiCar.Car(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -86,7 +86,7 @@ func (a *API) voiceStatus(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, status)
 }
 
-func (a *API) takeVoiceSlot() bool {
+func (a *aiAPI) takeVoiceSlot() bool {
 	select {
 	case a.voiceSlots <- struct{}{}:
 		return true
@@ -102,13 +102,13 @@ type voiceAudioUpload struct {
 	external  bool
 }
 
-func (a *API) voiceParse(w http.ResponseWriter, r *http.Request) {
+func (a *aiAPI) voiceParse(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if !scope.WritesAllowed {
 		handleError(w, r, domain.ErrAccessReadOnly)
 		return
 	}
-	car, err := scope.repo.Car(r.Context())
+	car, err := scope.aiCar.Car(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -198,7 +198,7 @@ func (a *API) voiceParse(w http.ResponseWriter, r *http.Request) {
 	sendVoiceParse(w, transcript, "local", enrichVoiceDrafts(result.Items, car.OdometerKm), result.Warnings)
 }
 
-func (a *API) readVoiceAudio(w http.ResponseWriter, r *http.Request) (voiceAudioUpload, bool) {
+func (a *aiAPI) readVoiceAudio(w http.ResponseWriter, r *http.Request) (voiceAudioUpload, bool) {
 	r.Body = http.MaxBytesReader(w, r.Body, domain.MaxAttachmentBytes+(64<<10))
 	if err := r.ParseMultipartForm(1 << 20); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -265,7 +265,7 @@ func (a *API) readVoiceAudio(w http.ResponseWriter, r *http.Request) (voiceAudio
 	return voiceAudioUpload{data: data, mediaType: partType, consent: consentKey, external: external}, true
 }
 
-func (a *API) transcribeVoiceUpload(w http.ResponseWriter, r *http.Request, upload voiceAudioUpload) (string, bool) {
+func (a *aiAPI) transcribeVoiceUpload(w http.ResponseWriter, r *http.Request, upload voiceAudioUpload) (string, bool) {
 	var (
 		text string
 		err  error

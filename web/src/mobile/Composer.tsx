@@ -1,0 +1,440 @@
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { SheetHost } from "../components/SheetHost.ts";
+import { getErrorMessage } from "../lib/api.ts";
+import { todayIso } from "../lib/date.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { displayCarName } from "../lib/car-name.ts";
+import { locale, t } from "../lib/i18n.ts";
+import { ledgerLabel } from "../lib/money.ts";
+import { useTripsQuery } from "../lib/queries.ts";
+import { telegramHaptic } from "../lib/telegram.ts";
+import { ComposerDecision, useComposerDialog } from "./ComposerDialog.tsx";
+import { composeAmount, ComposerSaveError, expenseKinds, useComposerSave, type ReviewField, type ReviewFields } from "./ComposerSave.ts";
+import { Dictation } from "./Dictation.tsx";
+import { parseComposeDraft, type ComposeKind } from "./draft.ts";
+import { useMobile, type ComposeSource } from "./context.ts";
+import { Glyph } from "./ui.tsx";
+import "./Composer.css";
+
+type KindOption = [ComposeKind, string, string];
+const groups: [string, string, KindOption[]][] = [
+  ["Расходы", "Expenses", [
+    ["fuel", "Заправка", "Fuel"], ["wash", "Мойка", "Car wash"], ["parking", "Оплата парковки", "Parking payment"],
+    ["insurance", "Страховка", "Insurance"], ["service", "Сервис", "Service"], ["expense", "Другой расход", "Other expense"],
+  ]],
+  ["Автомобиль", "Car", [
+    ["note", "Заметка", "Note"], ["odometer", "Пробег", "Mileage"], ["issue", "Замечание", "Issue"],
+    ["work", "Выполненная работа", "Completed work"], ["reminder", "Задача обслуживания", "Maintenance task"],
+  ]],
+  ["В дороге", "On the road", [["park", "Таймер парковки", "Parking timer"], ["trip", "Начало поездки", "Start a trip"]]],
+];
+
+function KindOptions() {
+  return groups.map(([ru, en, options]) => <optgroup key={en} label={t(ru, en)}>
+    {options.map(([value, russian, english]) => <option key={value} value={value}>{t(russian, english)}</option>)}
+  </optgroup>);
+}
+
+function kindLabel(kind: ComposeKind) {
+  for (const [, , options] of groups) {
+    const match = options.find(([value]) => value === kind);
+    if (match) return t(match[1], match[2]);
+  }
+  return "";
+}
+
+interface Props { source: ComposeSource; onClose: () => void }
+type Draft = ReturnType<typeof parseComposeDraft>;
+type WorkSheetComponent = typeof import("./Service.tsx")["ServiceWorkSheet"];
+type WorkData = NonNullable<Parameters<WorkSheetComponent>[0]["draft"]>;
+type WorkSheet = { Component: WorkSheetComponent; draft: WorkData; selectServiceHistory: () => void };
+const acceptedFiles = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+const maxFileSize = 10 * 1024 * 1024;
+const append = (base: string, added: string) => [base.trim(), added.trim()].filter(Boolean).join(" ");
+const editKey = (type: ComposeKind, field: ReviewField) => field === "amount" && type !== "trip" ? field : `${type}:${field}`;
+
+export default function Composer(props: Props) {
+  const viewport = useContext(SheetHost)?.viewport;
+  const { readOnly } = useGarageAccess();
+  useEffect(() => {
+    if (readOnly) props.onClose();
+  }, [readOnly]);
+  if (readOnly || !viewport) return null;
+  return createPortal(<ComposerEntry {...props} />, viewport);
+}
+
+function ComposerEntry({ source, onClose }: Props) {
+  const mobile = useMobile();
+  const [now] = useState(() => new Date());
+  const [date] = useState(todayIso);
+  const [text, setText] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [review, setReview] = useState<{ draft: Draft; kind: ComposeKind } | null>(null);
+  const [manual, setManual] = useState<ComposeKind | null>(null);
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [voice, setVoice] = useState(source === "voice");
+  const [entered, setEntered] = useState(source !== "voice");
+  const [voiceUsed, setVoiceUsed] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
+  const [message, setMessage] = useState("");
+  const [discard, setDiscard] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [workSheet, setWorkSheet] = useState<WorkSheet | null>(null);
+  const activeSave = useRef(false);
+  const startedPicker = useRef(false);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const persistence = useComposerSave();
+  const trips = useTripsQuery(true);
+  const activeTrip = trips.data?.items[0];
+  const [tripChoice, setTripChoice] = useState<{ id: number; checked: boolean } | null>(null);
+  const tripId = activeTrip?.id;
+  const checked = tripId !== undefined && (tripChoice?.id === tripId ? tripChoice.checked : mobile.page === "road");
+  const reviewKind = review?.kind;
+  const tripEligible = reviewKind !== undefined && (reviewKind === "work" || expenseKinds[reviewKind] !== undefined);
+  const tripMembership = !tripEligible || tripId === undefined ? undefined : checked ? tripId : 0;
+  const { pending, replay } = persistence;
+  const partial = pending?.phase === "note";
+  const canCorrectNote = partial && !replay;
+  const unconfirmed = pending?.phase === "unconfirmed";
+  const editing = !saving && !pending;
+  const editingNote = !saving && (editing || canCorrectNote);
+  const displayedTrip = replay ? replay.input.tripId : tripMembership;
+  const parkConflict = reviewKind === "park" && persistence.activeParking;
+  const tripConflict = reviewKind === "trip" && activeTrip;
+  const blocked = pending || saving ? "" : parkConflict ?
+    t("Composer.parkingIsAlreadyActiveEndItOnThe") : tripConflict ?
+    t("Composer.aTripIsAlreadyActiveEndItIn") : "";
+
+  useEffect(() => {
+    if (!file?.type.startsWith("image/")) {
+      setPreview("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function requestClose() {
+    if (activeSave.current) return;
+    if (pending || text || file || manual || Object.keys(edits).length || tripChoice) setDiscard(true);
+    else onClose();
+  }
+
+  function openReview(override = manual, raw = text) {
+    const draft = parseComposeDraft(raw);
+    setManual(override);
+    setReview({ draft, kind: override ?? (raw.trim() ? draft.kind : "expense") });
+    setMessage("");
+  }
+
+  function recognized(value: string) {
+    const next = append(text, value);
+    setVoice(false);
+    setText(next);
+    setVoiceUsed(true);
+    setVoiceError("");
+    if (!entered) {
+      openReview(null, next);
+      setEntered(true);
+    } else {
+      requestAnimationFrame(() => {
+        textarea.current?.focus({ preventScroll: true });
+        textarea.current?.setSelectionRange(next.length, next.length);
+      });
+    }
+  }
+
+  function recognitionError(error: string, speech: string) {
+    setVoice(false);
+    setEntered(true);
+    setVoiceError(error);
+    setVoiceUsed((value) => value || Boolean(speech));
+    setText(append(text, speech));
+  }
+
+  function cancelVoice() {
+    setVoice(false);
+    if (!entered) onClose();
+  }
+
+  function pickFile(picker: "camera" | "file") {
+    if (picker === "camera") camera.current?.click();
+    else filePicker.current?.click();
+  }
+
+  function attach(event: ChangeEvent<HTMLInputElement>) {
+    const picked = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!picked || activeSave.current || !editingNote) return;
+    if (!acceptedFiles.has(picked.type)) {
+      setMessage(t("Composer.chooseAJPEGPNGWebPImageOrA"));
+      return;
+    }
+    if (!picked.size || picked.size > maxFileSize) {
+      setMessage(t("Composer.chooseANonEmptyFileOfUpTo"));
+      return;
+    }
+    setFile(picked);
+    setMessage("");
+  }
+
+  function defaultValue(field: ReviewField) {
+    if (!review) return "";
+    const { kind, draft } = review;
+    if (field === "text") return expenseKinds[kind] || kind === "note" || kind === "issue" || kind !== draft.kind ? text.trim() : "";
+    if (field === "name" && (kind === "work" || kind === "reminder")) return draft.name || text.trim();
+    if (field === "km" && kind === "trip") return carMileage ? String(carMileage) : "";
+    return draft[field] === undefined ? "" : String(draft[field]);
+  }
+
+  function fieldValue(field: ReviewField) {
+    return review ? edits[editKey(review.kind, field)] ?? defaultValue(field) : "";
+  }
+
+  function updateField(field: ReviewField, value: string) {
+    if (!review) return;
+    const key = editKey(review.kind, field);
+    const initial = defaultValue(field);
+    setEdits((previous) => {
+      const next = { ...previous };
+      if (initial === value) delete next[key];
+      else next[key] = value;
+      return next;
+    });
+    setMessage("");
+  }
+
+  function changeKind(kind: ComposeKind) {
+    if (!review) return;
+    setManual(kind);
+    setReview({ ...review, kind });
+    setMessage("");
+  }
+
+  function back() {
+    if (!review || pending) {
+      requestClose();
+      return;
+    }
+    setReview(null);
+    setMessage("");
+  }
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!review || activeSave.current || blocked || unconfirmed || mobile.readOnly) return;
+    const kind = review.kind;
+    const values: ReviewFields = {};
+    if (!replay) {
+      const data = new FormData(event.currentTarget);
+      for (const field of ["name", "km", "minutes", "amount", "liters", "fuel", "station", "text"] as const) {
+        const value = data.get(field);
+        if (typeof value === "string") values[field] = value.trim();
+      }
+    }
+    if (!replay && (kind === "issue" || kind === "note") && !file && !values.text) {
+      setMessage(t("Composer.enterTextOrAddAnAttachment"));
+      form.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
+      return;
+    }
+    activeSave.current = true;
+    setSaving(true);
+    setMessage("");
+    try {
+      if (!pending && tripEligible && mobile.isOnline && !trips.data) {
+        const latest = await trips.refetch();
+        if (latest.isError) throw latest.error;
+        if (latest.data?.items.length) {
+          setMessage(t("Composer.chooseWhetherToIncludeThisEntryInThe"));
+          return;
+        }
+      }
+      if (kind === "work") {
+        const amountKopecks = composeAmount(values.amount, true);
+        const { ServiceWorkSheet, selectServiceHistory } = await import("./Service.tsx");
+        setWorkSheet({ Component: ServiceWorkSheet, selectServiceHistory, draft: {
+          name: values.name ?? "", amountKopecks, text: values.text ?? "", file, inTrip: checked, tripId: tripMembership,
+        } });
+        return;
+      }
+      const result = await persistence.save(replay?.input ?? { kind, values, file, tripId: tripMembership, date,
+        utcOffsetMinutes: -now.getTimezoneOffset(), source: voiceUsed ? "voice" : "manual", label: kindLabel(kind) });
+      onClose();
+      if (result.destination === "service" && mobile.page === "service") {
+        void import("./Service.tsx").then(({ selectServicePlan }) => selectServicePlan());
+      } else if (result.destination && mobile.page !== result.destination) mobile.navigate(result.destination);
+      if (result.message) {
+        mobile.notify(result.message);
+        telegramHaptic("success");
+      }
+    } catch (error) {
+      setMessage(error instanceof ComposerSaveError ? error.message : getErrorMessage(error));
+      telegramHaptic("error");
+    } finally {
+      activeSave.current = false;
+      setSaving(false);
+    }
+  }
+
+  const carMileage = replay?.carMileage ?? mobile.car.odometerKm;
+  const tripMileageMissing = reviewKind === "trip" && !carMileage;
+  const plain = reviewKind === "note" || reviewKind === "issue";
+  const numberField = (name: ReviewField, label: string, options: { min?: number; max?: number; step?: string; required?: boolean; placeholder?: string }) =>
+    <label>{label}<input type="number" inputMode={options.step ? "decimal" : "numeric"} name={name} {...options}
+      readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
+  const line = (name: ReviewField, label: string, required = false, maxLength = 120) =>
+    <label>{label}<input type="text" name={name} maxLength={maxLength} required={required} pattern={required ? ".*\\S.*" : undefined}
+      readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
+  const focusEditor = () => textarea.current?.focus({ preventScroll: true });
+
+  if (!entered) return <Dictation onText={recognized} onError={recognitionError} onCancel={cancelVoice} />;
+  if (workSheet) return <workSheet.Component draft={workSheet.draft} onClose={() => setWorkSheet(null)} onSaved={(feedback) => {
+    onClose();
+    if (mobile.page === "service") workSheet.selectServiceHistory();
+    mobile.notify(feedback);
+  }} />;
+
+  return <ComposerFrame review={Boolean(review)} onClose={requestClose} onFocusEditor={focusEditor} onOpen={() => {
+    if (source !== "camera" && source !== "file") {
+      focusEditor();
+      return;
+    }
+    if (startedPicker.current) return;
+    startedPicker.current = true;
+    if (navigator.userActivation?.isActive !== false) pickFile(source);
+  }}>
+    <header className="compose-head">
+      <button type="button" className="compose-back" disabled={saving} onClick={back}>
+        {review && !pending ? t("Composer.back") : t("Composer.cancel")}
+      </button>
+      <h2 id="compose-heading" tabIndex={-1}>{review ? t("Composer.review") : t("Composer.newEntry")}</h2>
+      <button type="button" className="compose-next" disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
+        onClick={() => review ? form.current?.requestSubmit() : openReview()}>
+        {saving ? t("Composer.saving") : replay ? t("Composer.retry") : review ? t("Composer.save") : t("Composer.next")}
+      </button>
+    </header>
+    <div className="compose-body">
+      <p className="compose-context">{displayCarName(mobile.car.name)} · {t("Composer.today")}, {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</p>
+      <div className="compose-voice-fallback" hidden={!voiceError || Boolean(review)}>
+        <p className="compose-voice-message" role="status">{voiceError && `${voiceError} ${t("Composer.youCanEnterTextManually")}`}</p>
+        <button type="button" className="compose-retry" onClick={() => setVoice(true)}>{t("Composer.retryDictation")}</button>
+      </div>
+      <textarea className="compose-text" ref={textarea} hidden={Boolean(review)} aria-label={t("Composer.entryText")}
+        placeholder={t("Composer.whatHappened")} rows={2} value={text} onChange={(event) => setText(event.target.value)} />
+      {review && <form className="compose-review" ref={form} onSubmit={(event) => void submit(event)} aria-busy={saving}>
+        <label>{t("Composer.category")}<select name="kind" value={review.kind} disabled={!editing} onChange={(event) => changeKind(event.target.value as ComposeKind)}>
+          <KindOptions />
+        </select></label>
+        <div className="compose-fields">
+          {reviewKind === "trip" && line("name", t("Composer.route"), true, 80)}
+          {tripMileageMissing && numberField("km", t("Composer.startingOdometerKm"), { min: 1, max: 9_999_999, required: true })}
+          {reviewKind === "work" && line("name", t("Composer.work"), true)}
+          {reviewKind === "reminder" && <>{line("name", t("Composer.task"), true)}
+            {numberField("km", t("Composer.dueInKm"), { required: true, min: 1, max: 9_999_999 })}</>}
+          {reviewKind === "odometer" && numberField("km", t("Composer.mileageKm"), { required: true, min: carMileage || 1, max: 9_999_999 })}
+          {reviewKind === "park" && <>{line("name", t("Composer.location"))}
+            {numberField("minutes", t("Composer.timerMin"), { min: 5, max: 1440, placeholder: t("Composer.noTimer") })}</>}
+          {(reviewKind === "trip" || tripEligible) && numberField("amount", ledgerLabel(reviewKind === "trip" ? t("Composer.budget") : t("Composer.amount")), {
+            step: "0.01", min: reviewKind === "work" ? 0 : 0.01, max: 100_000_000, required: reviewKind !== "work",
+            placeholder: reviewKind === "work" ? t("Composer.noExpense") : undefined,
+          })}
+          {reviewKind === "fuel" && <>
+            {numberField("liters", t("Composer.volumeL"), { min: 0.001, max: 9999.999, step: "0.001" })}
+            {line("fuel", t("Composer.fuel"))}{line("station", t("Composer.station"))}
+          </>}
+          {displayedTrip !== undefined && <label className="compose-trip">
+            {t("Composer.addToTheActiveTrip")}
+            <input type="checkbox" name="inTrip" disabled={!editing} checked={displayedTrip > 0} onChange={(event) => {
+              if (tripId !== undefined) setTripChoice({ id: tripId, checked: event.target.checked });
+            }} />
+          </label>}
+          <label className="compose-comment">{plain ? t("Composer.text") : t("Composer.comment")}
+            <textarea rows={2} name="text" required={plain && !file} readOnly={!editingNote}
+              value={fieldValue("text")} onChange={(event) => updateField("text", event.target.value)} />
+          </label>
+        </div>
+      </form>}
+      {file && <div className="compose-file"><span>{preview ? <img src={preview} alt="" /> : <Glyph name="doc" />}{file.name}</span>
+        <button type="button" aria-label={t("Composer.removeAttachment")} disabled={!editingNote} onClick={() => {
+          setFile(null);
+          setMessage("");
+        }}><Glyph name="xmark" /></button>
+      </div>}
+      <p className="compose-message" role="status">{message || blocked}</p>
+    </div>
+    <footer className="compose-tools" hidden={Boolean(review) && !canCorrectNote}>
+      <button type="button" aria-label={t("Composer.photographAReceipt")} data-picker="camera" disabled={!editingNote} onClick={() => pickFile("camera")}><Glyph name="camera" /></button>
+      <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={attach} />
+      <button type="button" aria-label={t("Composer.attachAPhotoOrPDF")} data-picker="file" disabled={!editingNote} onClick={() => pickFile("file")}><Glyph name="clip" /></button>
+      <input hidden ref={filePicker} type="file" accept="image/*,application/pdf" onChange={attach} />
+      {!review && <>
+        <label>{t("Composer.category")}<select aria-label={t("Composer.chooseACategory")} value="" onChange={(event) => openReview(event.target.value as ComposeKind)}>
+          <option value="" disabled>{t("Composer.category")}</option><KindOptions />
+        </select></label>
+        <button type="button" className="compose-mic" aria-label={t("Composer.dictate")} onClick={() => setVoice(true)}><Glyph name="mic" /></button>
+      </>}
+    </footer>
+    {voice && <Dictation onText={recognized} onError={recognitionError} onCancel={cancelVoice} />}
+    {discard && <ComposerDecision title={replay || unconfirmed
+      ? t("Composer.theSaveIsUnconfirmedTheEntryMightAlready")
+      : partial ? t("Composer.theEntryIsSavedCloseWithoutTheAccompanying") : t("Composer.closeWithoutSaving")}
+      keep={partial ? t("Composer.returnToNote") : t("Composer.keepEditing")}
+      discard={pending ? t("Composer.close") : t("Composer.discard")}
+      onKeep={() => setDiscard(false)} onDiscard={onClose} />}
+  </ComposerFrame>;
+}
+
+function ComposerFrame({ review, onClose, onOpen, onFocusEditor, children }: {
+  review: boolean;
+  onClose: () => void;
+  onOpen: () => void;
+  onFocusEditor: () => void;
+  children: ReactNode;
+}) {
+  const dialog = useComposerDialog(onClose, 2);
+  const panel = useRef<HTMLElement>(null);
+  const swipe = useRef<{ id: number; y: number } | null>(null);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (review) {
+      const body = panel.current?.querySelector<HTMLElement>(".compose-body");
+      if (body) body.scrollTop = 0;
+      panel.current?.querySelector<HTMLElement>("#compose-heading")?.focus({ preventScroll: true });
+    } else if (first.current) onOpen();
+    else onFocusEditor();
+    first.current = false;
+  }, [review]);
+
+  return <dialog ref={dialog} className="composer-overlay" aria-labelledby="compose-heading" onClick={(event) => {
+    if (event.target === event.currentTarget) onClose();
+  }} onCancel={(event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  }}>
+    <section ref={panel} className="overlay-panel panel-sheet compose-sheet" tabIndex={-1}>
+      <div className="panel-grab" aria-hidden="true"
+        onPointerDown={(event) => {
+          if (!event.isPrimary) return;
+          swipe.current = { id: event.pointerId, y: event.clientY };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }} onPointerMove={(event) => {
+          if (!panel.current || swipe.current?.id !== event.pointerId) return;
+          panel.current.style.translate = `0 ${Math.max(0, event.clientY - swipe.current.y)}px`;
+        }} onPointerUp={(event) => {
+          if (swipe.current?.id !== event.pointerId) return;
+          if (event.clientY - swipe.current.y > 64) onClose();
+        }} onLostPointerCapture={() => {
+          swipe.current = null;
+          if (panel.current) panel.current.style.translate = "";
+        }} />
+      {children}
+    </section>
+  </dialog>;
+}

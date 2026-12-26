@@ -33,11 +33,11 @@ func presentCover(car domain.Car, photoURL, base string) (body, id, source, card
 		bmwcover.AssetURL(base, id, "share")
 }
 
-func (a *API) bmwCovers(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) bmwCovers(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, a.manifest)
 }
 
-func (a *API) serveCover(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) serveCover(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)

@@ -13,6 +13,7 @@ import (
 
 	"checkin/server/internal/access"
 	"checkin/server/internal/ai"
+	app "checkin/server/internal/app/reminders"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"github.com/go-telegram/bot"
@@ -59,7 +60,8 @@ type Service struct {
 	ai             *ai.Service
 	weather        weatherForecast
 	sendHours      Hours
-	store          *store.Store
+	store          StorePort
+	forCar         func(domain.CarScope) CarPort
 	sender         Sender
 	publicURL      *url.URL
 	clock          func() time.Time
@@ -95,7 +97,11 @@ func New(db *store.Store, sender Sender, publicURL string, clock func() time.Tim
 	if clock == nil {
 		clock = time.Now
 	}
-	return &Service{store: db, sender: sender, publicURL: base, clock: clock, sendHours: Hours{end: 24}}, nil
+	return &Service{
+		store:  db,
+		forCar: func(scope domain.CarScope) CarPort { return db.ForCar(scope) },
+		sender: sender, publicURL: base, clock: clock, sendHours: Hours{end: 24},
+	}, nil
 }
 
 func (s *Service) SetSendHours(hours Hours) {
@@ -166,7 +172,7 @@ func (s *Service) Available() bool {
 }
 
 func (s *Service) Status(ctx context.Context, scope domain.CarScope) (domain.RemindersStatus, error) {
-	deliveries, err := s.store.ForCar(scope).ReminderDeliveries(ctx)
+	deliveries, err := s.forCar(scope).ReminderDeliveries(ctx)
 	return domain.RemindersStatus{
 		BotConfigured: s.Available(), PublicURLConfigured: s.publicURL != nil, RecentDeliveries: deliveries,
 	}, err
@@ -277,7 +283,7 @@ func (s *Service) checkJob(ctx context.Context, hours Hours, job store.ReminderJ
 		weatherHours = &hours
 	}
 	result, err = s.checkAndSend(ctx, scope, weatherHours)
-	if errors.Is(err, errCheckBusy) {
+	if errors.Is(err, app.ErrBusy) {
 		return result, nil, nil
 	}
 	if ctx.Err() != nil || (scheduled && hours.wait(s.clock()) > 0) {
@@ -461,13 +467,6 @@ func (s *Service) readOnly(ctx context.Context, userID domain.UserID) (bool, err
 	}
 	ok, err := s.access.AllowsWrite(ctx, userID)
 	return !ok, err
-}
-
-func reminderStage(status domain.MaintenanceStatus) domain.ReminderStage {
-	if status == domain.MaintenanceOverdue {
-		return domain.ReminderOverdue
-	}
-	return domain.ReminderDueSoon
 }
 
 func (s *Service) link(carID domain.CarID, itemID int64, notification string) string {

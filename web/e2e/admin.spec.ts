@@ -49,12 +49,12 @@ async function openAdmin(page: Page) {
 async function openAdminFromProfile(page: Page) {
   await login(page.request, 987654321, "Владелец");
   await page.goto("/");
-  await page.getByRole("button", { name: "Профиль", exact: true }).click();
-  await page.getByRole("button", { name: "Управление бетой" }).click();
+  const profile = await openProfile(page, "security");
+  await profile.getByRole("button", { name: "Управление бетой" }).click();
   const panel = page.getByRole("region", { name: "Управление бетой" });
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/\/admin$/);
-  await expect(page.getByRole("dialog", { name: "Профиль" })).toHaveCount(0);
+  await expect(profile).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Авто" })).toHaveCount(0);
   return panel;
 }
@@ -83,10 +83,12 @@ test("админка из встроенного гаража открывает
   }));
   await page.goto("/embedded-garage");
   const garage = page.frameLocator('iframe[title="Garage"]');
-  await garage.getByRole("button", { name: "Профиль", exact: true }).press("Enter");
-  await expect(garage.getByText("Администратор", { exact: true })).toBeVisible();
+  await garage.getByRole("button", { name: "Профиль и настройки", exact: true }).press("Enter");
+  await garage.getByRole("button", { name: "Вход и сессии", exact: true }).press("Enter");
+  const profile = garage.getByRole("dialog", { name: "Вход и сессии", exact: true });
+  await expect(profile.getByText("Администратор", { exact: true })).toBeVisible();
   const opened = context.waitForEvent("page");
-  await garage.getByRole("button", { name: "Управление бетой" }).press("Enter");
+  await profile.getByRole("button", { name: "Управление бетой" }).press("Enter");
   const admin = await opened;
   await expect(admin).toHaveURL(/\/admin$/);
   await expect(admin.getByRole("region", { name: "Управление бетой" })).toBeVisible();
@@ -276,7 +278,7 @@ test("семейный доступ: ссылка открывает тольк�
   await expect(created).toBeOK();
   const { car }: CreateCarResponse = await created.json();
   await page.goto("/");
-  const profile = await openProfile(page);
+  const profile = await openProfile(page, "family");
   await profile.getByRole("button", { name: /Семейный доступ/ }).click();
   const picker = profile.getByLabel("Машина для приглашения");
   await expect(picker).toHaveValue(String(first.car.id));
@@ -309,20 +311,21 @@ test("семейный доступ: ссылка открывает тольк�
   await spousePage.route("https://telegram.org/**", (route) => route.abort());
   const spouse = await login(spousePage.request, 700000099, "Супруга Редактор");
   await spousePage.goto("/");
-  const spouseProfile = await openProfile(spousePage);
+  const spouseProfile = await openProfile(spousePage, "family");
   await spouseProfile.getByRole("button", { name: /Семейный доступ/ }).click();
   await spouseProfile.getByLabel("Ссылка или код семейного приглашения").fill(fullInviteUrl);
   await spouseProfile.getByRole("button", { name: "Принять", exact: true }).click();
   await expect(spouseProfile.getByLabel("Ссылка или код семейного приглашения")).toHaveValue("");
-  const active = spouseProfile.getByRole("list", { name: "Активные машины" });
-  await expect(active.getByRole("listitem")).toHaveCount(2);
-  await expect(active).toContainText(car.name);
   await expect(spouseProfile.getByLabel("Машина для приглашения").locator("option"))
     .toHaveText(spouse.cars!.map((own) => own.name));
+  const spouseGarage = await openProfile(spousePage, "garage");
+  const active = spouseGarage.getByRole("list", { name: "Активные машины" });
+  await expect(active.getByRole("listitem")).toHaveCount(2);
+  await expect(active).toContainText(car.name);
   expect((await spousePage.request.get(first.path)).status()).toBe(404);
 
   await page.reload();
-  const reloadedProfile = await openProfile(page);
+  const reloadedProfile = await openProfile(page, "family");
   await reloadedProfile.getByRole("button", { name: /Семейный доступ/ }).click();
   const memberItem = reloadedProfile.getByRole("list", { name: "Участники семьи" }).getByRole("listitem").filter({ hasText: "Супруга Редактор" });
   await expect(memberItem).toContainText(car.name);
@@ -481,7 +484,7 @@ test("у разделов свои адреса, история сохраняе
   await expect(panel.getByText("Полезные действия")).toBeVisible();
   await panel.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeFocused();
 });
 
 test("прямой вход в аналитику после авторизации не загружает список участников", async ({ page }) => {
@@ -496,7 +499,7 @@ test("прямой вход в аналитику после авторизац�
   expect([...new Set(requests)]).toEqual(["/api/v1/admin/analytics"]);
   await page.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeFocused();
 });
 
 test("участнику клуба недоступны кнопка профиля, прямые ссылки и административные запросы", async ({ page }) => {
@@ -519,6 +522,45 @@ test("участнику клуба недоступны кнопка профи
   const denied = await page.request.get("/api/v1/admin/users");
   expect(denied.status()).toBe(403);
   expect((await denied.json()).error.code).toBe("admin_required");
+});
+
+test("an unattended admin page locks on the server deadline without a new request", async ({ page }) => {
+  await page.route("**/api/v1/admin/**", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "x-checkin-admin-seconds": "2" } });
+  });
+  const panel = await openAdmin(page);
+  await expect(panel.getByRole("listitem").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Подтвердите вход в раздел управления" })).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "В гараж" }).click();
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeVisible();
+});
+
+test("admin expiry hides private data and keeps the garage open", async ({ page }) => {
+  await page.route("**/api/v1/auth/session", async (route) => {
+    const response = await route.fetch();
+    const session: SessionResponse = await response.json();
+    await route.fulfill({ response, json: {
+      ...session, dadgLinked: true, authModes: { ...session.authModes, dadgId: true },
+    } });
+  });
+  const panel = await openAdmin(page);
+  await expect(panel.getByRole("listitem").first()).toBeVisible();
+  await page.route("**/api/v1/admin/**", (route) => route.fulfill({
+    status: 403, json: { error: { code: "reauth_required", message: "Sign in again" } },
+  }));
+  await panel.getByRole("button", { name: "Обновить" }).click();
+  const signIn = page.getByRole("link", { name: /DADG ID/ });
+  await expect(signIn).toBeVisible();
+  const url = new URL(await signIn.getAttribute("href") ?? "", page.url());
+  expect(url.pathname).toBe("/api/v1/auth/dadg/login");
+  expect(url.searchParams.get("reauth")).toBe("1");
+  expect(url.searchParams.get("return_to")).toBe("/admin");
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "В гараж" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeVisible();
 });
 
 test("после смены аккаунта ответ 403 закрывает админку и убирает данные из профиля", async ({ page }) => {
@@ -659,3 +701,15 @@ isolatedTest("система показывает только админист�
   await page.getByRole("link", { name: "Участники" }).click();
   await expect(page.locator(".admin-system")).toHaveCount(0);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test("admin panels respect the saved " + theme + " theme", async ({ page }) => {
+    await page.addInitScript(pref => localStorage.setItem("checkin_theme_pref", pref), theme);
+    await page.emulateMedia({ colorScheme: theme === "light" ? "dark" : "light", reducedMotion: "reduce" });
+    await openAdmin(page);
+    await expect(page.locator(".admin-page")).toHaveCSS("background-color", theme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
+    await page.locator('.admin-nav a[href="/admin/ops"]').click();
+    await expect(page.locator(".sys-card").first()).toBeVisible();
+    await capture(page, "system");
+  });
+}

@@ -176,10 +176,10 @@ func (s *Service) StartDADGLinkHandoff(ctx context.Context, returnTo, baseURL st
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	sum := sha256.Sum256([]byte(token))
 	tokenHash := hex.EncodeToString(sum[:])
-	if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM dadg_link_handoffs WHERE expires_at <= ?", now); err != nil {
+	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_link_handoffs WHERE expires_at <= ?", now); err != nil {
 		return "", err
 	}
-	if _, err := s.garage.DB.ExecContext(ctx, `
+	if _, err := s.garage.Database().ExecContext(ctx, `
 		INSERT INTO dadg_link_handoffs (token_hash, user_id, return_to, local_auth_time, expires_at, session_epoch)
 		VALUES (?, ?, ?, ?, ?, ?)`,
 		tokenHash, int64(userID), s.returnToOrDefault(returnTo), s.localAuthTime(ctx),
@@ -202,7 +202,7 @@ func (s *Service) FinishDADGLinkHandoff(ctx context.Context, token string) (stri
 	tokenHash := hex.EncodeToString(sum[:])
 	var userID, localAuthTime, expiresAt, sessionEpoch int64
 	var returnTo string
-	err := s.garage.DB.QueryRowContext(ctx, `
+	err := s.garage.Database().QueryRowContext(ctx, `
 		DELETE FROM dadg_link_handoffs WHERE token_hash = ?
 		RETURNING user_id, return_to, local_auth_time, expires_at, session_epoch`,
 		tokenHash).Scan(&userID, &returnTo, &localAuthTime, &expiresAt, &sessionEpoch)
@@ -260,7 +260,7 @@ func (s *Service) FinishDADGLinkConfirm(ctx context.Context, query url.Values) (
 	var issuer, subject, returnTo string
 	var fromHandoff int
 	var expiresAt int64
-	err := s.garage.DB.QueryRowContext(ctx, `
+	err := s.garage.Database().QueryRowContext(ctx, `
 		DELETE FROM dadg_link_confirmations WHERE state = ? AND browser_key = ?
 		RETURNING user_id, issuer, subject, return_to, from_handoff, expires_at, session_epoch`,
 		state, browserKey).Scan(&userID, &issuer, &subject, &returnTo, &fromHandoff, &expiresAt, &sessionEpoch)
@@ -298,10 +298,10 @@ func (s *Service) FinishDADGLinkConfirm(ctx context.Context, query url.Values) (
 		return result, ErrDADGInvalidLogin
 	}
 	now := time.Now().Unix()
-	if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM dadg_link_proof_jtis WHERE expires_at <= ?", now); err != nil {
+	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_link_proof_jtis WHERE expires_at <= ?", now); err != nil {
 		return result, err
 	}
-	res, err := s.garage.DB.ExecContext(ctx, `
+	res, err := s.garage.Database().ExecContext(ctx, `
 		INSERT INTO dadg_link_proof_jtis (issuer, jti, expires_at) VALUES (?, ?, ?)
 		ON CONFLICT DO NOTHING`, expectedIssuer, jti, proofExpiry)
 	if err != nil {

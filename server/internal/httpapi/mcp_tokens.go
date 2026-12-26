@@ -10,7 +10,7 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) mcpTokens(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) mcpTokens(w http.ResponseWriter, r *http.Request) {
 	items, err := a.store.MCPTokens(r.Context(), a.auth.UserID(r.Context()), time.Now())
 	if err != nil {
 		internalError(w, r, err)
@@ -19,7 +19,7 @@ func (a *API) mcpTokens(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, itemList[store.MCPToken]{items})
 }
 
-func (a *API) issueMCPToken(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) issueMCPToken(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Name   string   `json:"name"`
 		Scopes []string `json:"scopes"`
@@ -54,7 +54,7 @@ func (a *API) issueMCPToken(w http.ResponseWriter, r *http.Request) {
 	}{token, item})
 }
 
-func (a *API) revokeMCPToken(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) revokeMCPToken(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return

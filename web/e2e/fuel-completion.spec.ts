@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { CreateExpenseRequest, Expense, ExpenseListResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, installTelegramBackButton, test } from "./garage.ts";
+import { expect, getActiveCar, installTelegramBackButton, openAnalytics, test } from "./garage.ts";
 
 const anchor = { category: "fuel", amountKopecks: 240000, liters: 35, odometerKm: 84220, date: "2026-12-07" } as const;
 const paid = { category: "fuel", amountKopecks: 252000, date: "2026-12-12" } as const;
@@ -23,8 +23,7 @@ async function setup(page: Page, account: number, entries: CreateExpenseRequest[
     items, path, trend, editor,
     async open() {
       await page.goto("/");
-      await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-      await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+      await openAnalytics(page);
     },
     async list() {
       const response = await page.request.get(path + "/expenses");

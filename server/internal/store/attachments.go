@@ -19,14 +19,14 @@ func scanAttachment(row scanner) (domain.Attachment, error) {
 	return a, err
 }
 
-func (s *CarStore) CreateAttachment(ctx context.Context, a domain.Attachment) (domain.Attachment, error) {
+func (s *AttachmentRepo) CreateAttachment(ctx context.Context, a domain.Attachment) (domain.Attachment, error) {
 	saved, _, err := s.SaveAttachment(ctx, a, "", nil)
 	return saved, err
 }
 
 // SaveAttachment returns created=false if the staged file is not needed. A
 // deleted attachment must not come back when a delayed retry arrives.
-func (s *CarStore) SaveAttachment(ctx context.Context, a domain.Attachment, key string, digest []byte) (domain.Attachment, bool, error) {
+func (s *AttachmentRepo) SaveAttachment(ctx context.Context, a domain.Attachment, key string, digest []byte) (domain.Attachment, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Attachment{}, false, err
@@ -100,29 +100,29 @@ func checkAttachmentTarget(ctx context.Context, db rowQuerier, carID domain.CarI
 	return err
 }
 
-func (s *CarStore) Attachment(ctx context.Context, id int64) (domain.Attachment, error) {
+func (s *AttachmentRepo) Attachment(ctx context.Context, id int64) (domain.Attachment, error) {
 	return scanAttachment(s.DB.QueryRowContext(ctx, "SELECT "+attachmentColumns+" FROM attachments WHERE car_id = ? AND id = ? AND deleted_at IS NULL", s.scope.CarID, id))
 }
 
-func (s *CarStore) AttachmentsForExpense(ctx context.Context, expenseID int64) ([]domain.Attachment, error) {
+func (s *AttachmentRepo) AttachmentsForExpense(ctx context.Context, expenseID int64) ([]domain.Attachment, error) {
 	if err := checkAttachmentTarget(ctx, s.DB, s.scope.CarID, "expenses", expenseID); err != nil {
 		return nil, err
 	}
 	return s.listAttachments(ctx, "SELECT "+attachmentColumns+" FROM attachments WHERE car_id = ? AND expense_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC", expenseID)
 }
 
-func (s *CarStore) AttachmentsForServiceLog(ctx context.Context, serviceLogID int64) ([]domain.Attachment, error) {
+func (s *AttachmentRepo) AttachmentsForServiceLog(ctx context.Context, serviceLogID int64) ([]domain.Attachment, error) {
 	if err := checkAttachmentTarget(ctx, s.DB, s.scope.CarID, "service_logs", serviceLogID); err != nil {
 		return nil, err
 	}
 	return s.listAttachments(ctx, "SELECT "+attachmentColumns+" FROM attachments WHERE car_id = ? AND service_log_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC", serviceLogID)
 }
 
-func (s *CarStore) listAttachments(ctx context.Context, query string, id int64) ([]domain.Attachment, error) {
+func (s *carCore) listAttachments(ctx context.Context, query string, id int64) ([]domain.Attachment, error) {
 	return queryItems(ctx, s.DB, scanAttachment, query, s.scope.CarID, id)
 }
 
-func (s *CarStore) DeleteAttachment(ctx context.Context, id int64) (string, error) {
+func (s *AttachmentRepo) DeleteAttachment(ctx context.Context, id int64) (string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return "", err
@@ -135,7 +135,7 @@ func (s *CarStore) DeleteAttachment(ctx context.Context, id int64) (string, erro
 	return path, tx.Commit()
 }
 
-func (s *CarStore) requireAttachmentTarget(ctx context.Context, tx *sql.Tx, a domain.Attachment) error {
+func (s *carCore) requireAttachmentTarget(ctx context.Context, tx *sql.Tx, a domain.Attachment) error {
 	if a.ExpenseID != nil {
 		return s.requirePaymentAuthor(ctx, tx, *a.ExpenseID)
 	}
@@ -145,7 +145,7 @@ func (s *CarStore) requireAttachmentTarget(ctx context.Context, tx *sql.Tx, a do
 	return &domain.ValidationError{Field: "target", Message: "Укажите расход или запись истории работ."}
 }
 
-func (s *CarStore) deleteAttachment(ctx context.Context, db *sql.Tx, id int64) (string, error) {
+func (s *carCore) deleteAttachment(ctx context.Context, db *sql.Tx, id int64) (string, error) {
 	carID := s.scope.CarID
 	if err := s.requireAuthor(ctx, db, "attachments", id); err != nil {
 		return "", err
@@ -171,7 +171,7 @@ func (s *CarStore) deleteAttachment(ctx context.Context, db *sql.Tx, id int64) (
 }
 
 // AllAttachmentFilePaths enumerates attachments for local backup verification.
-func (s *Store) AllAttachmentFilePaths(ctx context.Context) ([]string, error) {
+func (s *GarageRepo) AllAttachmentFilePaths(ctx context.Context) ([]string, error) {
 	return queryItemsInto(ctx, s.DB, scanFilePath, nil, "SELECT file_path FROM attachments")
 }
 

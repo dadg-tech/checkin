@@ -50,7 +50,7 @@ type studioPreviewCache struct {
 	previews map[string]studioPreviewEntry
 }
 
-func (a *API) registerStudioCover(registerCar func(string, ...route)) {
+func (a *garageAPI) registerStudioCover(registerCar func(string, ...route)) {
 	cache := &studioPreviewCache{previews: make(map[string]studioPreviewEntry)}
 	registerCar("/photo/studio/status", route{"GET", a.studioCoverStatus})
 	registerCar("/photo/studio/preview", route{"POST", func(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +108,7 @@ func (p *studioPreviewCache) takePreview(id string, userID domain.UserID, carID 
 	return entry, true
 }
 
-func (a *API) studioCoverStatus(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) studioCoverStatus(w http.ResponseWriter, r *http.Request) {
 	if !a.ai.HasStudio() || !a.aiAvailable(r, true) {
 		sendJSON(w, http.StatusOK, map[string]bool{"available": false})
 		return
@@ -119,7 +119,7 @@ func (a *API) studioCoverStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (a *API) studioCoverPreview(p *studioPreviewCache, w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) studioCoverPreview(p *studioPreviewCache, w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if !a.requireAIClub(w, r) {
 		return
@@ -184,7 +184,7 @@ func (a *API) studioCoverPreview(p *studioPreviewCache, w http.ResponseWriter, r
 	})
 }
 
-func (a *API) studioCoverApply(p *studioPreviewCache, w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) studioCoverApply(p *studioPreviewCache, w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	if !a.requireAIClub(w, r) {
 		return
@@ -222,22 +222,17 @@ func (a *API) studioCoverApply(p *studioPreviewCache, w http.ResponseWriter, r *
 		return
 	}
 	name := carUploadPath(scope.CarScope, studioPhotoPrefix+rand.Text())
-	if _, err := a.files.Put(name, bytes.NewReader(entry.pngData), maxPhotoSize); err != nil {
+	if _, err := a.media.put(name, bytes.NewReader(entry.pngData), maxPhotoSize); err != nil {
 		internalError(w, r, err)
 		return
 	}
 
-	a.photoMu.Lock()
-	car, previous, err := scope.repo.ReplaceStudioPhoto(r.Context(), name, "image/png", lights)
-	if err != nil {
-		a.removePhoto(scope.CarScope, &name)
-	} else {
-		a.removePhoto(scope.CarScope, previous)
-		if len(preview.data) <= maxCachedPreviewBytes {
-			a.previews.reserve(name).image = preview
-		}
-	}
-	a.photoMu.Unlock()
+	var car domain.Car
+	err = a.media.applyPhoto(scope.CarScope, &name, &preview, func() (*string, bool, error) {
+		updated, previous, err := scope.garage.ReplaceStudioPhoto(r.Context(), name, "image/png", lights)
+		car = updated
+		return previous, err == nil, err
+	})
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -255,7 +250,7 @@ type studioHTTPError struct {
 
 func (e *studioHTTPError) Error() string { return e.message }
 
-func (a *API) readStudioSource(r *http.Request, scope carRequestScope) (photopreview.Preview, error) {
+func (a *garageAPI) readStudioSource(r *http.Request, scope carRequestScope) (photopreview.Preview, error) {
 	ct := strings.ToLower(r.Header.Get("Content-Type"))
 	if strings.HasPrefix(ct, "multipart/form-data") {
 		r.Body = http.MaxBytesReader(nil, r.Body, maxPhotoSize+(64<<10))
@@ -300,28 +295,15 @@ func (a *API) readStudioSource(r *http.Request, scope carRequestScope) (photopre
 	}
 
 	// No uploaded file: use the car's existing uploaded photo.
-	a.photoMu.RLock()
-	storedPath, _, err := scope.repo.Photo(r.Context())
-	var file io.ReadCloser
-	var readerAt io.ReaderAt
-	if err == nil && storedPath != nil {
-		f, openErr := a.openCarPhoto(scope.CarScope, *storedPath)
-		if openErr == nil {
-			file = f
-			readerAt = f
-		} else {
-			err = openErr
-		}
-	}
-	a.photoMu.RUnlock()
-	if errors.Is(err, os.ErrNotExist) || (err == nil && file == nil) {
+	snap, err := a.media.readCarPhoto(r.Context(), scope.CarScope, scope.garage, false)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && snap.File == nil) {
 		return photopreview.Preview{}, &studioHTTPError{http.StatusBadRequest, "photo_required", "Сначала загрузите фотографию автомобиля или выберите файл.", "file"}
 	}
 	if err != nil {
 		return photopreview.Preview{}, err
 	}
-	defer file.Close()
-	preview, err := photopreview.Make(r.Context(), readerAt, maxPhotoSize)
+	defer snap.File.Close()
+	preview, err := photopreview.Make(r.Context(), snap.File, maxPhotoSize)
 	if err != nil {
 		return photopreview.Preview{}, &studioHTTPError{http.StatusUnprocessableEntity, "preview_unavailable", "Не удалось подготовить текущее фото автомобиля.", ""}
 	}
@@ -393,7 +375,7 @@ func frameStudioCanvas(rawPNG []byte) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func (a *API) detectStudioLights(r *http.Request, framedPNG []byte) []domain.StudioLight {
+func (a *garageAPI) detectStudioLights(r *http.Request, framedPNG []byte) []domain.StudioLight {
 	visionPNG, err := renderVisionGridPNG(framedPNG)
 	if err != nil {
 		return nil

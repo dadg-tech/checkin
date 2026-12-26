@@ -46,7 +46,7 @@ func insertPartCandidate(ctx context.Context, tx *sql.Tx, carID domain.CarID, id
 	return err
 }
 
-func (s *CarStore) PartsPlan(ctx context.Context) ([]PartCandidate, error) {
+func (s *MaintenanceRepo) PartsPlan(ctx context.Context) ([]PartCandidate, error) {
 	if err := s.requireOwner(ctx); err != nil {
 		return nil, err
 	}
@@ -57,11 +57,11 @@ func (s *CarStore) PartsPlan(ctx context.Context) ([]PartCandidate, error) {
 }
 
 // Updates keep the original ID and date. Product identity uses the exact brand and SKU.
-func (s *CarStore) SavePartCandidate(ctx context.Context, id string, p PartCandidateInput) error {
+func (s *MaintenanceRepo) SavePartCandidate(ctx context.Context, id string, p PartCandidateInput) error {
 	return s.savePartCandidate(ctx, id, p, true)
 }
 
-func (s *CarStore) savePartCandidate(ctx context.Context, id string, p PartCandidateInput, updateOptions bool) error {
+func (s *carCore) savePartCandidate(ctx context.Context, id string, p PartCandidateInput, updateOptions bool) error {
 	return s.writePart(ctx, func(tx *sql.Tx) error {
 		if err := p.validate(id); err != nil {
 			return err
@@ -90,7 +90,7 @@ func (s *CarStore) savePartCandidate(ctx context.Context, id string, p PartCandi
 	})
 }
 
-func (s *CarStore) SaveImportedPartCandidate(ctx context.Context, id string, p PartCandidateInput) error {
+func (s *MaintenanceRepo) SaveImportedPartCandidate(ctx context.Context, id string, p PartCandidateInput) error {
 	err := s.savePartCandidate(ctx, id, p, false)
 	var conflict *partCandidateIDConflict
 	if errors.As(err, &conflict) {
@@ -99,7 +99,7 @@ func (s *CarStore) SaveImportedPartCandidate(ctx context.Context, id string, p P
 	return err
 }
 
-func (s *CarStore) DeletePartCandidate(ctx context.Context, id string) error {
+func (s *MaintenanceRepo) DeletePartCandidate(ctx context.Context, id string) error {
 	return s.writePart(ctx, func(tx *sql.Tx) error {
 		if !partID.MatchString(id) {
 			return &domain.ValidationError{Field: "id", Message: "Некорректный идентификатор детали."}

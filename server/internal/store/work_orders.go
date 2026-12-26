@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -49,7 +50,7 @@ type WorkOrderResult struct {
 	LogIDs          []int64                  `json:"logIds"`
 }
 
-func (s *CarStore) CommitWorkOrder(ctx context.Context, input WorkOrderInput, key, today string) (WorkOrderResult, bool, error) {
+func (s *MaintenanceRepo) CommitWorkOrder(ctx context.Context, input WorkOrderInput, key, today string) (WorkOrderResult, bool, error) {
 	var result WorkOrderResult
 	if strings.TrimSpace(key) == "" {
 		return result, false, &domain.ValidationError{Field: "Idempotency-Key", Message: "Укажите ключ запроса."}
@@ -160,7 +161,7 @@ func (s *CarStore) CommitWorkOrder(ctx context.Context, input WorkOrderInput, ke
 	return result, err == nil, err
 }
 
-func (s *CarStore) checkOrder(ctx context.Context, tx *sql.Tx, input *WorkOrderInput) error {
+func (s *carCore) checkOrder(ctx context.Context, tx *sql.Tx, input *WorkOrderInput) error {
 	if strings.ContainsRune(input.Text, 0) {
 		return &domain.ValidationError{Field: "text", Message: "Проверьте текст заказ-наряда."}
 	}
@@ -263,7 +264,7 @@ func (s *CarStore) checkOrder(ctx context.Context, tx *sql.Tx, input *WorkOrderI
 	return nil
 }
 
-func (s *CarStore) recordOrderLine(ctx context.Context, tx *sql.Tx, input WorkOrderInput, line WorkOrderLine, recorded map[int64]domain.ServiceLog) (int64, error) {
+func (s *carCore) recordOrderLine(ctx context.Context, tx *sql.Tx, input WorkOrderInput, line WorkOrderLine, recorded map[int64]domain.ServiceLog) (int64, error) {
 	work := domain.WorkInput{DoneDate: input.PaidDate, OdometerKm: input.OdometerKm, Amount: line.Amount, Supplies: line.Supplies}
 	kind := domain.LogService
 	if line.IssueID != nil {
@@ -321,7 +322,7 @@ func (s *CarStore) recordOrderLine(ctx context.Context, tx *sql.Tx, input WorkOr
 	return id, nil
 }
 
-func (s *CarStore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int64, job domain.CreateServiceLogInput, issueID *int64) (int64, error) {
+func (s *carCore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int64, job domain.CreateServiceLogInput, issueID *int64) (int64, error) {
 	carID := s.scope.CarID
 	var item domain.MaintenanceItem
 	var err error
@@ -342,15 +343,15 @@ func (s *CarStore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int
 	}
 	// Amount is the line price for maintenance forecasts. Only the existing
 	// expense represents money spent; no new payment may be created here.
-	log := newServiceLog(job.Kind, job.Title, job.WorkInput)
+	log := maintenance.NewServiceLog(job.Kind, job.Title, job.WorkInput)
 	log.ExpenseID, log.IssueID, log.MaintenanceItemID = &expenseID, issueID, job.MaintenanceItemID
-	result, err := s.insertServiceLog(ctx, tx, log, job.Supplies, domain.Service, "", "work-orders")
+	result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "work-orders"}, log, job.Supplies, domain.Service, nil)
 	if err != nil {
 		return 0, err
 	}
 	id := result.Log.ID
 	if job.MaintenanceItemID != nil {
-		if err := reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: job.WorkInput}, result.Car.OdometerKm); err != nil {
+		if err := maintenance.Reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: job.WorkInput}, result.Car.OdometerKm); err != nil {
 			return 0, err
 		}
 		if err := s.writeMaintenance(ctx, tx, &item); err != nil {
@@ -363,7 +364,7 @@ func (s *CarStore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int
 	return id, nil
 }
 
-func (s *CarStore) orderIssue(ctx context.Context, tx *sql.Tx, line WorkOrderLine) (domain.CarIssue, error) {
+func (s *carCore) orderIssue(ctx context.Context, tx *sql.Tx, line WorkOrderLine) (domain.CarIssue, error) {
 	var issue domain.CarIssue
 	if line.IssueID == nil {
 		return issue, nil

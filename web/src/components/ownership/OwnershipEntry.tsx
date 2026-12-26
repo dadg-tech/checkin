@@ -10,6 +10,7 @@ export type OwnershipAction = {
   zone?: ServiceZone;
   forecast?: MonthlySummaryResponse["forecast"];
   expense?: Expense;
+  estimateText?: string;
 };
 
 interface Props {

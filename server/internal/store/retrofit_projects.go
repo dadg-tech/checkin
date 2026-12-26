@@ -106,7 +106,7 @@ func (p *RetrofitProjectInput) validate() error {
 	return nil
 }
 
-func (s *CarStore) RetrofitProjects(ctx context.Context) ([]RetrofitProject, error) {
+func (s *MaintenanceRepo) RetrofitProjects(ctx context.Context) ([]RetrofitProject, error) {
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -116,7 +116,7 @@ func (s *CarStore) RetrofitProjects(ctx context.Context) ([]RetrofitProject, err
 }
 
 // Read all the matching projects and their current journal entries in two queries.
-func (s *CarStore) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64) ([]RetrofitProject, error) {
+func (s *carCore) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64) ([]RetrofitProject, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, version, title, status, budget_kopecks, notes, items`+authorColumn+`
 		FROM retrofit_projects WHERE car_id = ?1 AND (CAST(?2 AS BIGINT) IS NULL OR id = ?2)
@@ -167,7 +167,7 @@ func (s *CarStore) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64
 	return projects, links.Err()
 }
 
-func (s *CarStore) retrofitProjectTx(ctx context.Context, tx *sql.Tx, id int64) (RetrofitProject, error) {
+func (s *carCore) retrofitProjectTx(ctx context.Context, tx *sql.Tx, id int64) (RetrofitProject, error) {
 	projects, err := s.retrofitProjectsTx(ctx, tx, &id)
 	if err != nil {
 		return RetrofitProject{}, err
@@ -178,7 +178,7 @@ func (s *CarStore) retrofitProjectTx(ctx context.Context, tx *sql.Tx, id int64) 
 	return projects[0], nil
 }
 
-func (s *CarStore) CreateRetrofitProject(ctx context.Context, input RetrofitProjectInput, key string) (RetrofitProject, bool, error) {
+func (s *MaintenanceRepo) CreateRetrofitProject(ctx context.Context, input RetrofitProjectInput, key string) (RetrofitProject, bool, error) {
 	var project RetrofitProject
 	if strings.TrimSpace(key) == "" {
 		return project, false, &domain.ValidationError{Field: "Idempotency-Key", Message: "Укажите ключ записи."}
@@ -227,7 +227,7 @@ func (s *CarStore) CreateRetrofitProject(ctx context.Context, input RetrofitProj
 	return project, created && err == nil, err
 }
 
-func (s *CarStore) UpdateRetrofitProject(ctx context.Context, id int64, input RetrofitProjectInput, version int64) (RetrofitProject, error) {
+func (s *MaintenanceRepo) UpdateRetrofitProject(ctx context.Context, id int64, input RetrofitProjectInput, version int64) (RetrofitProject, error) {
 	var project RetrofitProject
 	if version < 1 {
 		return project, &domain.ValidationError{Field: "version", Message: "Укажите версию проекта."}
@@ -277,7 +277,7 @@ func (s *CarStore) UpdateRetrofitProject(ctx context.Context, id int64, input Re
 	return project, tx.Commit()
 }
 
-func (s *CarStore) DeleteRetrofitProject(ctx context.Context, id int64) error {
+func (s *MaintenanceRepo) DeleteRetrofitProject(ctx context.Context, id int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -301,7 +301,7 @@ func (s *CarStore) DeleteRetrofitProject(ctx context.Context, id int64) error {
 
 // Only changed links require expense authorship. An editor may keep a payment
 // the owner attached to their project, but cannot remove it by deleting the project.
-func (s *CarStore) setRetrofitExpenses(ctx context.Context, tx *sql.Tx, projectID int64, ids []int64) error {
+func (s *carCore) setRetrofitExpenses(ctx context.Context, tx *sql.Tx, projectID int64, ids []int64) error {
 	carID := s.scope.CarID
 	rows, err := tx.QueryContext(ctx, `SELECT expense_id FROM retrofit_project_expenses WHERE car_id = ? AND project_id = ?`, carID, projectID)
 	if err != nil {

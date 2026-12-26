@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 
 test("семейный редактор видит паспортные совпадения и проверку сервисной акции у дилера", async ({ page }) => {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -20,6 +20,7 @@ test("семейный редактор видит паспортные совп
     data: { vin: "WBA8A71000A123456", engine: "B48", items: [] },
   })).toBeOK();
   await page.goto("/?tab=maintenance");
+  await openServiceSection(page);
   const section = page.getByRole("region", { name: "Отзывы и TSB" });
   await expect(section.getByRole("button", { name: "Скопировать VIN" })).toBeVisible();
   const action = section.getByRole("article").filter({ hasText: "SIB 17 01 21" });

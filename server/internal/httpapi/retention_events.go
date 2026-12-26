@@ -14,7 +14,7 @@ var (
 	retentionRef     = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
 )
 
-func (a *API) retentionEvent(w http.ResponseWriter, r *http.Request) {
+func (a *opsAPI) retentionEvent(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
 	now := time.Now()
 	if !a.retentionLimit.allow(strconv.FormatInt(int64(scope.ActorID), 10), now, 60) {

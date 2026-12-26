@@ -2,7 +2,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: ops/selfhost/Dockerfile
+      dockerfile: deploy/selfhost/Dockerfile
     restart: unless-stopped
     env_file:
       - path: .env

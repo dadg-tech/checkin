@@ -23,6 +23,6 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker
-    directory: /ops/selfhost
+    directory: /deploy/selfhost
     schedule:
       interval: weekly

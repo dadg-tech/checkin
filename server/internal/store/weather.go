@@ -10,7 +10,7 @@ import (
 	"checkin/server/internal/weather"
 )
 
-func (s *Store) ActiveWeatherCities(ctx context.Context) ([]string, error) {
+func (s *ReminderJobRepo) ActiveWeatherCities(ctx context.Context) ([]string, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT u.city_code FROM users u
 		WHERE u.notify_weather=1 AND u.telegram_id IS NOT NULL AND u.city_code<>''
 		AND EXISTS (SELECT 1 FROM cars c WHERE c.user_id=u.id AND c.archived_at IS NULL)
@@ -30,7 +30,7 @@ func (s *Store) ActiveWeatherCities(ctx context.Context) ([]string, error) {
 	return codes, rows.Err()
 }
 
-func (s *Store) WakeWeatherReminders(ctx context.Context, code string) error {
+func (s *ReminderJobRepo) WakeWeatherReminders(ctx context.Context, code string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET next_run_at=0, revision=revision+1
 		WHERE car_id IN (SELECT c.id FROM cars c JOIN users u ON u.id=c.user_id
 			WHERE c.archived_at IS NULL AND u.notify_weather=1 AND u.city_code=? AND u.telegram_id IS NOT NULL)
@@ -38,7 +38,7 @@ func (s *Store) WakeWeatherReminders(ctx context.Context, code string) error {
 	return err
 }
 
-func (s *CarStore) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigger domain.WeatherTrigger, now time.Time) (bool, error) {
+func (s *carCore) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigger domain.WeatherTrigger, now time.Time) (bool, error) {
 	city, ok := weather.Lookup(trigger.CityCode)
 	if !ok || city.LocalTime(now).Format(time.DateOnly) != trigger.LocalDate {
 		return false, nil
@@ -82,7 +82,7 @@ func recordWeatherDelivery(ctx context.Context, tx *sql.Tx, userID domain.UserID
 	return err
 }
 
-func (s *CarStore) snoozeWeatherKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
+func (s *carCore) snoozeWeatherKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
 	trigger, ok := domain.ParseWeatherKey(key)
 	if !ok {
 		return "", false, false, nil

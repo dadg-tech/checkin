@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"checkin/server/internal/app/garage"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -32,7 +33,7 @@ type carEdit struct {
 	Items []domain.CarPassportItem `json:"items,omitempty" jsonschema:"Only confirmed passport rows to add or update by key. At most 12 rows in total."`
 }
 
-func updateCar(ctx context.Context, car *store.CarStore, in carEdit, key string) (int64, bool, error) {
+func updateCar(ctx context.Context, car garageCarStore, in carEdit, key string) (int64, bool, error) {
 	if !carGrant(ctx).AllowsPassportEdit() && (in.Plate != nil || in.VIN != nil || len(in.Items) != 0) {
 		return 0, false, errors.New("passport consent required")
 	}
@@ -248,7 +249,7 @@ func (a *adapter) archiveCar(ctx context.Context, _ *mcp.CallToolRequest, in car
 	if !ok {
 		return nil, carArchiveState{}, errors.New("authentication required")
 	}
-	if err := a.store.ArchiveCar(ctx, userID, in.CarID); err != nil {
+	if err := garage.SetArchived(ctx, a.store, userID, in.CarID, true); err != nil {
 		return nil, carArchiveState{}, mapWriteError(tool, err)
 	}
 	return nil, carArchiveState{ID: in.CarID, Archived: true}, nil
@@ -263,7 +264,7 @@ func (a *adapter) restoreCar(ctx context.Context, _ *mcp.CallToolRequest, in car
 	if !ok {
 		return nil, carArchiveState{}, errors.New("authentication required")
 	}
-	if err := a.store.UnarchiveCar(ctx, userID, in.CarID); err != nil {
+	if err := garage.SetArchived(ctx, a.store, userID, in.CarID, false); err != nil {
 		return nil, carArchiveState{}, mapWriteError(tool, err)
 	}
 	return nil, carArchiveState{ID: in.CarID, Archived: false}, nil

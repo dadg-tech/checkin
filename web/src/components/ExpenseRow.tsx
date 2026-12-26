@@ -25,6 +25,7 @@ interface RowProps {
 
 interface ExpenseRowProps extends RowProps {
   expense: Expense;
+  actionLabel?: string;
   onSelect: (expense: Expense) => void;
 }
 
@@ -83,6 +84,7 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
           {!isExpense && item.attachmentCount > 0 && <span className="row-sub"><PaperclipIcon size={13} /> {t("ExpenseRow.files")} {item.attachmentCount}</span>}
           {warranty && <span className="row-sub">{warranty}</span>}
           <RecordByline author={item.createdBy} />
+          {"expense" in props && props.actionLabel && <span className="row-action">{props.actionLabel}</span>}
         </span>
       </span>
       <span className="row-right">
@@ -95,7 +97,7 @@ const OperationButton = memo(function OperationButton(props: (ExpenseRowProps & 
         {item.amountKopecks !== null && (
           <span className="row-amount tnum">{formatKopecks(item.amountKopecks, { currency: isExpense ? item.ledgerCurrency : undefined })}</span>
         )}
-        <span className="chevron">
+        <span className="chevron" aria-hidden="true">
           <ChevronRightIcon />
         </span>
       </span>

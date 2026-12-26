@@ -1,0 +1,270 @@
+.overview-home .overview-col {
+  min-width: 0;
+}
+
+.overview-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(var(--tap-size), 37%);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.overview-identity-copy {
+  grid-column: 1 / -1;
+}
+
+.overview-identity h2,
+.overview-identity-meta,
+.overview-comparison,
+.overview-state p {
+  margin: 0;
+}
+
+.overview-car-name,
+.overview-odometer,
+.overview-row {
+  appearance: none;
+  background: none;
+  border: 0;
+  min-height: var(--tap-size);
+  padding: var(--space-2) 0;
+  color: var(--ink-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.overview-car-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  font-size: var(--text-display);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.overview-identity-meta,
+.overview-caption,
+.overview-row-copy small,
+.overview-home[data-compact] .overview-road .guide-entry small {
+  color: var(--ink-2);
+  font-size: var(--text-label);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.overview-odometer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.overview-odometer strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.overview-about { justify-self: end; text-align: end; }
+.overview-setup { grid-column: 1 / -1; justify-self: start; }
+.overview-thumb {
+  appearance: none;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 0;
+  border: 0;
+  background: var(--surface-3);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.overview-thumb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: var(--tap-size);
+  aspect-ratio: 16 / 9;
+  border-radius: inherit;
+}
+
+.overview-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-small);
+}
+
+.overview-row:active,
+.overview-car-name:active,
+.overview-odometer:active { background: var(--surface-3); }
+
+.overview-row-copy {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-body);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+
+.overview-road .guide-entry {
+  min-height: var(--tap-size);
+}
+
+.overview-road .guide-entry + .guide-entry,
+.overview-attention .overview-row + .overview-row {
+  border-top: 1px solid var(--line-strong);
+}
+
+.overview-row > svg,
+.overview-odometer strong > svg,
+.overview-car-name > svg { flex: none; color: var(--ink-3); }
+.overview-row > svg:first-child { color: var(--ink-1); }
+.overview-row[data-tone="urgent"] :is(svg:first-child, small) { color: var(--danger); }
+.overview-row[data-tone="warn"] :is(svg:first-child, small),
+.overview-caption[data-tone="warn"] { color: var(--cat-service); }
+
+.overview-section-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  padding-inline: var(--space-2);
+}
+
+.overview-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+}
+
+.overview-home[data-compact] {
+  gap: var(--space-5);
+}
+
+.overview-home[data-compact] .overview-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.overview-home[data-compact] :is(.overview-road, .recent-ops, .recent-ops > .ios-group, .ios-group:has(> .maintenance-row-main):not(.health-index)) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.overview-home[data-compact] .overview-road .guide-entry {
+  border-radius: var(--radius-small);
+  padding-inline: var(--space-2);
+  align-items: start;
+}
+
+.overview-home[data-compact] .overview-road .guide-entry > svg {
+  align-self: center;
+}
+
+.overview-home[data-compact] .overview-road .parking-entry[data-tone="warning"] {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+.overview-home[data-compact] .overview-road .parking-entry[data-tone="expired"] { background: var(--danger-soft); }
+.overview-home[data-compact] .overview-road .parking-entry[data-tone="expired"] small:last-child { color: var(--danger); }
+.overview-home[data-compact] .overview-road .parking-entry[data-tone="warning"] small:last-child { color: var(--cat-service); }
+.overview-home[data-compact] .overview-road .trip-entry svg:first-child { background: none; }
+
+.overview-month .overview-month-amount {
+  background: var(--surface-3);
+  padding: var(--space-3);
+}
+
+.overview-month .overview-month-amount:active { background: var(--surface-3); }
+.overview-month-amount strong { font-size: var(--text-heading); }
+.overview-comparison { padding-inline: var(--space-2); }
+
+.overview-home[data-compact] :is(.recent-ops, .car-details, .overview-col > .section-block) .ios-row {
+  min-height: var(--tap-size);
+  padding-inline: var(--space-2);
+}
+
+.overview-home[data-compact] .recent-ops .row-title,
+.overview-home[data-compact] .maintenance-row-title { font-size: var(--text-body); }
+
+.overview-disclosure {
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.overview-disclosure > button[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
+
+.overview-disclosure-body:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-bottom: var(--space-3);
+}
+
+.overview-disclosure-body .quick-actions-row[data-compact] .quick-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+}
+
+.overview-disclosure-body .quick-actions-row[data-compact] .quick-actions > button {
+  flex-direction: row;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  font-size: var(--text-body);
+  text-align: start;
+}
+
+.overview-disclosure-body .quick-actions-row[data-compact] .quick-action-orb {
+  flex: none;
+  width: 28px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+
+.overview-order {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-2);
+  border: 0;
+}
+
+.overview-order legend { font-weight: var(--weight-semibold); }
+.overview-order p { margin: 0 0 var(--space-2); }
+.overview-order label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+  cursor: pointer;
+}
+.overview-order input { accent-color: var(--ink-1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .overview-home[data-compact] .section-action { transition: none; }
+}

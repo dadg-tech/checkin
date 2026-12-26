@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"checkin/server/internal/app/maintenance"
 	"checkin/server/internal/domain"
 )
 
@@ -26,7 +27,7 @@ func scanIssue(row scanner) (domain.CarIssue, error) {
 	return issue, err
 }
 
-func (s *CarStore) Issues(ctx context.Context, status string) ([]domain.CarIssue, error) {
+func (s *MaintenanceRepo) Issues(ctx context.Context, status string) ([]domain.CarIssue, error) {
 	if err := domain.ValidateIssueFilter(status); err != nil {
 		return nil, err
 	}
@@ -57,7 +58,7 @@ func issueByID(ctx context.Context, db rowQuerier, carID domain.CarID, id int64)
 	return scanIssue(db.QueryRowContext(ctx, "SELECT "+issueColumns+" FROM car_issues WHERE car_id = ? AND id = ?", carID, id))
 }
 
-func (s *CarStore) checkMaintenanceLink(ctx context.Context, tx *sql.Tx, id *int64) error {
+func (s *carCore) checkMaintenanceLink(ctx context.Context, tx *sql.Tx, id *int64) error {
 	if id == nil {
 		return nil
 	}
@@ -75,12 +76,12 @@ func issueByKey(ctx context.Context, db rowQuerier, carID domain.CarID, key stri
 	return scanIssue(db.QueryRowContext(ctx, "SELECT "+issueColumns+" FROM car_issues WHERE car_id = ? AND mcp_request_key = ?", carID, key))
 }
 
-func (s *CarStore) CreateIssue(ctx context.Context, issue domain.CarIssue, zones ...domain.ServiceZone) (domain.CarIssue, error) {
+func (s *MaintenanceRepo) CreateIssue(ctx context.Context, issue domain.CarIssue, zones ...domain.ServiceZone) (domain.CarIssue, error) {
 	created, _, err := s.CreateIssueWithKey(ctx, issue, "", zones...)
 	return created, err
 }
 
-func (s *CarStore) CreateIssueWithKey(ctx context.Context, issue domain.CarIssue, key string, zones ...domain.ServiceZone) (domain.CarIssue, bool, error) {
+func (s *MaintenanceRepo) CreateIssueWithKey(ctx context.Context, issue domain.CarIssue, key string, zones ...domain.ServiceZone) (domain.CarIssue, bool, error) {
 	if err := domain.ValidateIssue(issue); err != nil {
 		return issue, false, err
 	}
@@ -131,7 +132,7 @@ func insertIssue(ctx context.Context, tx *sql.Tx, carID domain.CarID, issue *dom
 	return err
 }
 
-func (s *CarStore) UpdateIssue(ctx context.Context, id int64, apply func(*domain.CarIssue)) (domain.CarIssue, error) {
+func (s *MaintenanceRepo) UpdateIssue(ctx context.Context, id int64, apply func(*domain.CarIssue)) (domain.CarIssue, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.CarIssue{}, err
@@ -147,7 +148,7 @@ func (s *CarStore) UpdateIssue(ctx context.Context, id int64, apply func(*domain
 	return issue, tx.Commit()
 }
 
-func (s *CarStore) updateIssueTx(ctx context.Context, tx *sql.Tx, id int64, apply func(*domain.CarIssue) error) (domain.CarIssue, error) {
+func (s *carCore) updateIssueTx(ctx context.Context, tx *sql.Tx, id int64, apply func(*domain.CarIssue) error) (domain.CarIssue, error) {
 	if err := s.requireAuthor(ctx, tx, "car_issues", id); err != nil {
 		return domain.CarIssue{}, err
 	}
@@ -173,7 +174,7 @@ func (s *CarStore) updateIssueTx(ctx context.Context, tx *sql.Tx, id int64, appl
 	return issue, err
 }
 
-func (s *CarStore) DeleteIssue(ctx context.Context, id int64) error {
+func (s *MaintenanceRepo) DeleteIssue(ctx context.Context, id int64) error {
 	return s.deleteLinkedRecord(ctx, "car_issues", id)
 }
 
@@ -183,15 +184,18 @@ type ResolveIssueResult struct {
 	MaintenanceItem *domain.MaintenanceItem `json:"maintenanceItem"`
 }
 
-func (s *CarStore) ResolveIssue(ctx context.Context, id int64, input domain.ResolveIssueInput, key, today string) (ResolveIssueResult, bool, error) {
+func (s *MaintenanceRepo) ResolveIssue(ctx context.Context, id int64, input domain.ResolveIssueInput, key, today string) (ResolveIssueResult, bool, error) {
 	var result ResolveIssueResult
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return result, false, err
 	}
 	defer tx.Rollback()
+	if err = s.lockCarForWrite(ctx, tx); err != nil {
+		return result, false, err
+	}
 	scope := logScope("issues", id)
-	replay, replayErr := s.replayServiceLog(ctx, tx, scope, key, input.ExpenseID, &result, &result.ServiceLogResult)
+	replay, replayErr := s.replayServiceLog(ctx, tx, scope, key, input.WorkInput, &result, &result.ServiceLogResult)
 	if replay || (replayErr != nil && !errors.Is(replayErr, ErrIdempotencyConflict)) {
 		return result, false, replayErr
 	}
@@ -213,7 +217,7 @@ func (s *CarStore) ResolveIssue(ctx context.Context, id int64, input domain.Reso
 	return result, err == nil, err
 }
 
-func (s *CarStore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.CarIssue, input domain.ResolveIssueInput, key, today string) (ResolveIssueResult, error) {
+func (s *carCore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.CarIssue, input domain.ResolveIssueInput, key, today string) (ResolveIssueResult, error) {
 	var result ResolveIssueResult
 	if err := s.requireAuthor(ctx, tx, "car_issues", issue.ID); err != nil {
 		return result, err
@@ -230,7 +234,7 @@ func (s *CarStore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.
 	if err != nil {
 		return result, err
 	}
-	log := newServiceLog(domain.LogRepair, issue.Title, input.WorkInput)
+	log := maintenance.NewServiceLog(domain.LogRepair, issue.Title, input.WorkInput)
 	log.IssueID = &issue.ID
 	if item != nil {
 		if link == nil {
@@ -245,7 +249,7 @@ func (s *CarStore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.
 		issue.MaintenanceItemID = &item.ID
 	}
 
-	result.ServiceLogResult, err = s.insertWork(ctx, tx, log, input.Supplies, expenseCategory(input.ExpenseCategory, domain.Service), key, logScope("issues", issue.ID))
+	result.ServiceLogResult, err = maintenance.RecordWork(ctx, workTx{s, tx, key, logScope("issues", issue.ID)}, log, input.WorkInput, domain.Service)
 	if err != nil {
 		return result, err
 	}
@@ -264,7 +268,7 @@ func (s *CarStore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.
 	return result, nil
 }
 
-func (s *CarStore) markIssueResolved(ctx context.Context, tx *sql.Tx, issue *domain.CarIssue, logID int64) error {
+func (s *carCore) markIssueResolved(ctx context.Context, tx *sql.Tx, issue *domain.CarIssue, logID int64) error {
 	now := domain.Timestamp()
 	issue.Status, issue.ResolvedAt, issue.ResolvedLogID, issue.UpdatedAt = domain.IssueResolved, &now, &logID, now
 	_, err := tx.ExecContext(ctx, `
@@ -274,7 +278,7 @@ func (s *CarStore) markIssueResolved(ctx context.Context, tx *sql.Tx, issue *dom
 	return err
 }
 
-func (s *CarStore) resolveMaintenance(ctx context.Context, tx *sql.Tx, title string, link *int64, input domain.ResolveIssueInput) (*domain.MaintenanceItem, error) {
+func (s *carCore) resolveMaintenance(ctx context.Context, tx *sql.Tx, title string, link *int64, input domain.ResolveIssueInput) (*domain.MaintenanceItem, error) {
 	if link == nil && input.IntervalMonths == nil && input.IntervalKm == nil {
 		return nil, nil
 	}
@@ -298,7 +302,7 @@ func (s *CarStore) resolveMaintenance(ctx context.Context, tx *sql.Tx, title str
 	if err := tx.QueryRowContext(ctx, "SELECT odometer_km FROM cars WHERE id = ?", carID).Scan(&carKm); err != nil {
 		return nil, err
 	}
-	if err := reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: input.WorkInput}, carKm); err != nil {
+	if err := maintenance.Reschedule(&item, domain.CompleteMaintenanceInput{WorkInput: input.WorkInput}, carKm); err != nil {
 		return nil, err
 	}
 	if link == nil {

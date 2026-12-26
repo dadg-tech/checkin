@@ -76,7 +76,7 @@ export const healthToneLabels: Record<HealthTone, string> = {
 
 const issueSeverityRank: Record<CarIssue["severity"], number> = { high: 0, medium: 1, low: 2 };
 
-function healthTone(score: number): HealthTone {
+export function healthTone(score: number): HealthTone {
   if (score >= 80) return "good";
   if (score >= 55) return "warn";
   return "bad";

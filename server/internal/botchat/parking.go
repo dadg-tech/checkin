@@ -74,7 +74,7 @@ func parseParkingNote(note string) (domain.StartParkingInput, error) {
 	return in, in.Validate()
 }
 
-func (s *chatSession) parkingRepo(ctx context.Context, id domain.CarID, perm store.CarPerm) (*store.CarStore, domain.CarScope, error) {
+func (s *chatSession) parkingRepo(ctx context.Context, id domain.CarID, perm store.CarPerm) (botchatCar, domain.CarScope, error) {
 	if perm == store.PermRecord && s.access != nil {
 		scope, err := s.store.AuthorizeCar(ctx, s.user.ID, id, store.PermRead)
 		if err != nil {
@@ -88,7 +88,7 @@ func (s *chatSession) parkingRepo(ctx context.Context, id domain.CarID, perm sto
 	if err != nil {
 		return nil, scope, err
 	}
-	return s.store.ForCar(scope), scope, nil
+	return s.forCar(scope), scope, nil
 }
 
 func (s *chatSession) handleParkingMessage(ctx context.Context, msg *models.Message, text string) bool {
@@ -170,7 +170,7 @@ func (s *chatSession) parkingMessage(ctx context.Context, msg *models.Message, t
 	return nil
 }
 
-func (s *chatSession) saveTelegramParkingPhoto(ctx context.Context, repo *store.CarStore, scope domain.CarScope, active *domain.ParkingSession, msg *models.Message, now time.Time) (*domain.ParkingSession, error) {
+func (s *chatSession) saveTelegramParkingPhoto(ctx context.Context, repo botchatCar, scope domain.CarScope, active *domain.ParkingSession, msg *models.Message, now time.Time) (*domain.ParkingSession, error) {
 	note := strings.TrimSpace(msg.Caption)
 	if prefix := parkingPhrase.FindStringIndex(note); prefix != nil {
 		note = strings.TrimSpace(note[prefix[1]:])
@@ -246,7 +246,7 @@ func (s *chatSession) parkingLink(id domain.CarID) []InlineButton {
 	}
 }
 
-func (s *chatSession) showParking(ctx context.Context, repo *store.CarStore, scope domain.CarScope, p *domain.ParkingSession, location bool) {
+func (s *chatSession) showParking(ctx context.Context, repo botchatCar, scope domain.CarScope, p *domain.ParkingSession, location bool) {
 	msg := OutgoingMessage{Text: "Активной парковки нет. Напишите /park или пришлите геопозицию.", HTML: true, DisablePreview: true}
 	if p != nil {
 		car, err := repo.Car(ctx)
@@ -340,7 +340,7 @@ func (s *chatSession) handleParkingCallback(ctx context.Context, cb *models.Call
 	_ = s.messenger.AnswerCallback(ctx, cb.ID, answer)
 }
 
-func (s *chatSession) applyParkingCallback(ctx context.Context, repo *store.CarStore, scope domain.CarScope, id int64, parts []string) error {
+func (s *chatSession) applyParkingCallback(ctx context.Context, repo botchatCar, scope domain.CarScope, id int64, parts []string) error {
 	now := s.clock()
 	switch parts[0] {
 	case "pk_dur", "pk_ext":

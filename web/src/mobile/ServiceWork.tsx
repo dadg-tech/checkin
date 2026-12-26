@@ -1,0 +1,263 @@
+import { useMemo, useRef, useState, type SubmitEvent } from "react";
+import type { CreateServiceLogResponse, Expense, MaintenanceItem, WorkInput } from "@shared/types";
+import { availablePayments } from "../components/WorkPaymentField.tsx";
+import { ApiError, getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
+import { useCarScope } from "../lib/car-scope.ts";
+import { daysSinceIsoDate, todayIso } from "../lib/date.ts";
+import { generateIdempotencyKey } from "../lib/draft.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import { formatKopecks, kopecksToInputString, parseRublesToKopecks } from "../lib/money.ts";
+import { useCompleteMaintenanceItemMutation, useCreateRepairMutation, useServiceMapQuery, useTripsQuery, useUploadAttachmentMutation } from "../lib/queries.ts";
+import { useMobile } from "./context.ts";
+import { isPlanTask, serviceDay, taskLabels } from "./ServiceData.ts";
+import { ServiceForm } from "./ServiceForm.tsx";
+
+export interface ServiceWorkDraft {
+  name: string;
+  amountKopecks?: number | null;
+  text?: string;
+  file?: File | null;
+  inTrip?: boolean;
+  tripId?: number;
+}
+
+interface WorkProps {
+  draft?: ServiceWorkDraft;
+  task?: MaintenanceItem;
+  onEdit?: () => void;
+  onPostpone?: () => void;
+  onClose: () => void;
+  onSaved: (message: string) => void;
+}
+
+type Payment = "" | "none" | "existing" | "new";
+type WorkSubmission = { title: string; taskId?: number; payment: Payment; body: WorkInput };
+const genericWords = new Set([
+  "сервис", "ремонт", "работа", "работы", "замена", "заменил", "заменила", "поменял", "поменяла", "расход", "обслуживание", "оплата",
+  "service", "repair", "work", "replace", "replaced", "replacement", "expense", "payment",
+]);
+
+function keywords(value: string) {
+  const words = value.toLocaleLowerCase().replaceAll("ё", "е").match(/[\p{L}\p{N}]+/gu) ?? [];
+  return new Set(words.filter(word => word.length >= 3 && !genericWords.has(word)).map(word => word.slice(0, 4)));
+}
+
+function paymentScore(expense: Expense, words: Set<string>, terms: Set<string>, amount: number | null, today: string) {
+  const days = amount === expense.amountKopecks ? daysSinceIsoDate(expense.date, today) : null;
+  let score = days !== null && days >= 0 && days <= 30 ? 1 : 0;
+  for (const term of terms) if (words.has(term)) score += 2;
+  return score;
+}
+
+function workSaved(payment: Payment) {
+  if (payment === "existing") return t("ServiceWork.workRecordedAndExpenseLinked");
+  if (payment === "new") return t("ServiceWork.workAndExpenseRecorded");
+  return t("ServiceWork.workAddedToHistory");
+}
+
+export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, onClose, onSaved }: WorkProps) {
+  const { currency } = useCarScope();
+  const { car, maintenance, isOnline } = useMobile();
+  const access = useGarageAccess();
+  const writable = !access.readOnly && (!fixedTask || access.canChangeRecord(fixedTask.createdBy));
+  const paymentMap = useServiceMapQuery(writable);
+  const trips = useTripsQuery(true);
+  const complete = useCompleteMaintenanceItemMutation();
+  const create = useCreateRepairMutation();
+  const upload = useUploadAttachmentMutation();
+  const [idempotencyKey] = useState(generateIdempotencyKey);
+  const [fileKey] = useState(generateIdempotencyKey);
+  const [name, setName] = useState(draft?.name ?? "");
+  const [taskId, setTaskId] = useState<number>();
+  const [paymentOverride, setPaymentOverride] = useState<Payment>();
+  const [expenseId, setExpenseId] = useState<number>();
+  const [amount, setAmount] = useState(draft?.amountKopecks ? kopecksToInputString(draft.amountKopecks) : "");
+  const [tripOverride, setTripOverride] = useState<number>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [retry, setRetry] = useState<WorkSubmission>();
+  const [attachmentRetry, setAttachmentRetry] = useState<{ result: CreateServiceLogResponse; payment: Payment }>();
+  const submitting = useRef(false);
+
+  const plan = fixedTask ? [] : (maintenance.maintenanceQuery.data?.items ?? [])
+    .filter(task => isPlanTask(task) && access.canChangeRecord(task.createdBy));
+  const selectedTask = fixedTask ?? plan.find(task => task.id === taskId);
+  const workTitle = selectedTask?.title ?? name.trim();
+  const paymentTerms = useMemo(() => availablePayments(paymentMap.data).filter(expense => expense.amountKopecks > 0)
+    .map(expense => ({ expense, words: keywords(expense.comment) })), [paymentMap.data]);
+  const candidates = writable ? paymentTerms.filter(({ expense }) => access.canChangeRecord(expense.createdBy)) : [];
+  const today = todayIso();
+  const activeTrip = trips.data?.items.find(trip => !trip.endDate);
+  const draftTripId = draft?.tripId ?? (draft?.inTrip ? activeTrip?.id : undefined);
+  const inTrip = !!activeTrip && (tripOverride ?? draftTripId) === activeTrip.id;
+  const terms = keywords(workTitle);
+  const amountKopecks = parseRublesToKopecks(amount);
+  const ranked = candidates.map(({ expense, words }) => ({ expense, score: paymentScore(expense, words, terms, amountKopecks, today) }))
+    .sort((a, b) => b.score - a.score || b.expense.date.localeCompare(a.expense.date) || b.expense.id - a.expense.id);
+  const similar = ranked.filter(({ score }) => score > 0);
+  const others = ranked.slice(similar.length);
+  const draftTerms = useMemo(() => keywords(draft?.name ?? ""), [draft?.name]);
+  const draftAmount = draft?.amountKopecks ?? 0;
+  const initialPayment = draftAmount <= 0 ? "none"
+    : !paymentMap.data || candidates.some(({ expense, words }) => paymentScore(expense, words, draftTerms, draftAmount, today) > 0) ? "" : "new";
+  const payment = retry?.payment ?? attachmentRetry?.payment ?? paymentOverride ?? initialPayment;
+  const existing = payment === "existing" ? candidates.find(({ expense }) => expense.id === expenseId)?.expense : undefined;
+  const formLocked = busy || !!retry || !!attachmentRetry || !writable;
+  const creating = payment === "new";
+  const linking = payment === "existing";
+  const invalidTask = !!taskId && !selectedTask;
+  const invalidPayment = payment === "" || (linking && !existing) || (creating && (amountKopecks === null || !trips.data || !paymentMap.data));
+  const dirty = Boolean(draft || name.trim() || taskId || expenseId || amount || inTrip || payment !== initialPayment || retry || attachmentRetry);
+  const fixedLabels = fixedTask && taskLabels(fixedTask, currency);
+
+  async function saveAttachment(result: CreateServiceLogResponse, choice: Payment) {
+    if (!draft?.file) return;
+    await upload.mutateAsync({ file: draft.file, idempotencyKey: fileKey,
+      target: choice === "new" && result.expense ? { expenseId: result.expense.id } : { serviceLogId: result.log.id },
+    });
+  }
+
+  async function save(work: WorkSubmission | undefined) {
+    if (submitting.current || !writable || !isOnline) return;
+    submitting.current = true;
+    setBusy(true);
+    setError(undefined);
+    let saved = attachmentRetry;
+    try {
+      if (!saved && work) {
+        const inlineFile = work.taskId && work.payment !== "new" ? draft?.file ?? null : null;
+        const result = work.taskId
+          ? await complete.mutateAsync({ id: work.taskId, body: work.body, idempotencyKey, file: inlineFile })
+          : await create.mutateAsync({ body: { ...work.body, title: work.title }, idempotencyKey });
+        setRetry(undefined);
+        if (draft?.file && !inlineFile) saved = { result, payment: work.payment };
+      }
+      if (saved) await saveAttachment(saved.result, saved.payment);
+      onSaved(workSaved(saved?.payment ?? work?.payment ?? "none"));
+    } catch (err) {
+      if (saved) {
+        setAttachmentRetry(saved);
+        setError(t("ServiceWork.theWorkWasSavedButTheAttachmentWas", { getErrorMessage: getErrorMessage(err) }));
+      } else {
+        setRetry(isRetryableWriteError(err) ? work : undefined);
+        setError(getErrorMessage(err));
+        if (work?.payment === "existing" && err instanceof ApiError && [403, 404, 409].includes(err.status)) {
+          void paymentMap.refetch();
+        }
+        if (work?.body.tripId && err instanceof ApiError && err.status >= 400 && err.status < 500) void trips.refetch();
+      }
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (retry || attachmentRetry) {
+      void save(retry);
+      return;
+    }
+    if (invalidTask || invalidPayment || !workTitle) return;
+    const body: WorkInput = { doneDate: today, odometerKm: car.odometerKm || null, comment: draft?.text ?? "" };
+    if (existing) body.expenseId = existing.id;
+    if (creating) {
+      body.amountKopecks = amountKopecks;
+      body.expenseCategory = "service";
+      if (activeTrip) body.tripId = inTrip ? activeTrip.id : 0;
+    }
+    void save({ title: workTitle, taskId: selectedTask?.id, payment, body });
+  }
+
+  function option({ expense }: { expense: Expense }) {
+    return <option key={expense.id} value={expense.id}>
+      {[formatKopecks(expense.amountKopecks, { currency }), serviceDay(expense.date), expense.comment || t("ServiceWork.service")].join(" · ")}
+    </option>;
+  }
+
+  return <ServiceForm title={fixedTask?.title ?? t("ServiceWork.recordWork")}
+    sub={fixedLabels && [fixedLabels.rhythm, fixedLabels.estimate, fixedLabels.right].filter(Boolean).join(" · ")}
+    onClose={attachmentRetry ? () => onSaved(workSaved(attachmentRetry.payment)) : onClose} onSubmit={submit} busy={busy}
+    disabled={!isOnline || !writable || (!attachmentRetry && !retry && (invalidTask || invalidPayment))} dirty={dirty && !attachmentRetry}
+    submitLabel={attachmentRetry ? t("ServiceWork.retryUpload") : retry ? t("ServiceWork.retrySaving")
+      : fixedTask ? t("ServiceWork.recordCompletion") : t("ServiceWork.saveWork")}>
+    {!fixedTask && (plan.length > 0 || invalidTask) && <label className="mobile-service-field">{t("ServiceWork.taskFromPlan")}
+      <select className="input" name="taskIndex" value={taskId ?? ""} disabled={formLocked}
+        onChange={event => setTaskId(Number(event.target.value) || undefined)}>
+        <option value="">{t("ServiceWork.noTask")}</option>
+        {invalidTask && <option value={taskId} disabled>{t("ServiceWork.taskUnavailable")}</option>}
+        {plan.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
+      </select>
+    </label>}
+    {!fixedTask && !selectedTask && <label className="mobile-service-field">{t("ServiceWork.whatWasDone")}
+      <input className="input" name="workName" maxLength={80} value={name} required={!formLocked} pattern={".*\\S.*"}
+        placeholder={t("ServiceWork.forExampleReplacedTheBrakePads")}
+        readOnly={formLocked} onChange={event => setName(event.target.value)} />
+    </label>}
+    <label className="mobile-service-field">{t("ServiceWork.expense")}
+      <select className="input" name="payment" value={payment} required disabled={formLocked}
+        onChange={event => setPaymentOverride(event.target.value as Payment)}>
+        <option value="" disabled>{t("ServiceWork.chooseHowToRecordTheExpense")}</option>
+        <option value="none">{t("ServiceWork.noExpense")}</option>
+        {(candidates.length > 0 || linking) && <option value="existing">{t("ServiceWork.linkAnExistingExpense")}</option>}
+        <option value="new">{t("ServiceWork.recordANewExpense")}</option>
+      </select>
+    </label>
+    {!linking && !!similar.length && <p className="mobile-service-hint" data-payment-match role="status">
+      {t("ServiceWork.aSimilarExpenseWasFoundLinkItWithout")}
+    </p>}
+    {creating && paymentMap.isPending && <p className="mobile-service-hint" role="status">
+      {t("ServiceWork.checkingRecordedExpenses")}
+    </p>}
+    {writable && paymentMap.isError && !paymentMap.data && <p className="mobile-service-hint" role="status">
+      {t("ServiceWork.couldNotLoadServiceExpenses")} {" "}
+      <button type="button" className="link" onClick={() => void paymentMap.refetch()}>{t("ServiceWork.retry")}</button>
+    </p>}
+    {linking && <label className="mobile-service-field">{t("ServiceWork.serviceExpense")}
+      <select className="input" name="existing" value={expenseId ?? ""} disabled={formLocked} required
+        onChange={event => setExpenseId(Number(event.target.value) || undefined)}>
+        <option value="">{t("ServiceWork.selectAnExpense")}</option>
+        {expenseId && !existing && <option value={expenseId} disabled>{t("ServiceWork.expenseUnavailable")}</option>}
+        {similar.length ? <>
+          <optgroup label={t("ServiceWork.similarExpenses")}>{similar.map(option)}</optgroup>
+          {!!others.length && <optgroup label={t("ServiceWork.otherExpenses")}>{others.map(option)}</optgroup>}
+        </> : others.map(option)}
+      </select>
+    </label>}
+    {existing && <p className="mobile-service-hint" data-payment-detail>
+      {[existing.comment, formatKopecks(existing.amountKopecks, { currency }), serviceDay(existing.date), existing.tripId
+        ? activeTrip && existing.tripId === activeTrip.id
+          ? t("ServiceWork.includedInTripName", { name: activeTrip.name })
+          : t("ServiceWork.includedInATrip") : ""].filter(Boolean).join(" · ")}
+    </p>}
+    {creating && <label className="mobile-service-field">{t("ServiceWork.costValue", { value: currency === "RUB" ? "₽" : currency })}
+      <input className="input" name="amount" value={amount} inputMode="decimal" placeholder={t("ServiceWork.000")}
+        required={!formLocked} readOnly={formLocked} aria-invalid={!!amount && amountKopecks === null}
+        onChange={event => setAmount(event.target.value)} />
+      {!!amount && amountKopecks === null && <span role="status">
+        {t("ServiceWork.enterAnAmountAboveZeroWithAtMost")}
+      </span>}
+    </label>}
+    {creating && activeTrip && <label className="mobile-service-check">
+      <input type="checkbox" name="trip" checked={inTrip} disabled={formLocked}
+        onChange={event => setTripOverride(event.target.checked ? activeTrip.id : 0)} />
+      <span>{t("ServiceWork.includeInTheActiveTrip")}<small>{activeTrip.name}</small></span>
+    </label>}
+    {creating && !trips.data && <p className="mobile-service-hint" role="status">
+      {trips.isError ? <>{t("ServiceWork.couldNotCheckTheActiveTrip")} {" "}
+        <button type="button" className="link" onClick={() => void trips.refetch()}>{t("ServiceWork.retry")}</button></>
+        : t("ServiceWork.checkingActiveTrips")}
+    </p>}
+    {draft?.file && <p className="mobile-service-hint">{t("ServiceWork.attachment")}: {draft.file.name}</p>}
+    {!writable && <p className="mobile-service-hint" role="status">{t("ServiceWork.yourAccessDoesNotAllowChangesToThis")}</p>}
+    {writable && !isOnline && <p className="mobile-service-hint" role="status">{t("ServiceWork.connectToTheInternetToRecordWork")}</p>}
+    {error && <p className="mobile-service-hint" role="alert">{error}</p>}
+    {attachmentRetry && <button type="button" className="btn-ghost" disabled={busy}
+      onClick={() => onSaved(workSaved(attachmentRetry.payment))}>{t("ServiceWork.finishWithoutTheAttachment")}</button>}
+    {fixedTask && writable && (onEdit || onPostpone) && <div className="service-task-tools">
+      {onEdit && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onEdit}>{t("ServiceWork.edit")}</button>}
+      {onPostpone && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onPostpone}>{t("ServiceWork.postpone")}</button>}
+    </div>}
+  </ServiceForm>;
+}

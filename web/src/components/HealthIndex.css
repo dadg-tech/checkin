@@ -1,33 +1,28 @@
 .health-index,
 .garage-health-card {
-  --health-accent: var(--green);
-  --health-soft: var(--green-soft);
-  --health-text: color-mix(in srgb, var(--health-accent) 75%, var(--label));
+  --health-accent: var(--success);
+  --health-soft: var(--success-soft);
+  --health-text: color-mix(in srgb, var(--health-accent) 75%, var(--ink-1));
 }
 
 .health-index[data-tone="warn"],
 .garage-health-card[data-tone="warn"] {
-  --health-accent: var(--orange);
-  --health-soft: color-mix(in srgb, var(--orange) 15%, transparent);
-  --health-text: #8c4800;
-}
-
-:root[data-theme="dark"] .health-index[data-tone="warn"],
-:root[data-theme="dark"] .garage-health-card[data-tone="warn"] {
-  --health-text: #ffbf5e;
+  --health-accent: var(--warning);
+  --health-soft: color-mix(in srgb, var(--warning) 15%, transparent);
+  --health-text: var(--warning);
 }
 
 .health-index[data-tone="bad"],
 .garage-health-card[data-tone="bad"] {
-  --health-accent: var(--red);
-  --health-soft: var(--red-soft);
+  --health-accent: var(--danger);
+  --health-soft: var(--danger-soft);
 }
 
 .ios-group.health-index,
 .garage-health-card {
-  background: radial-gradient(ellipse at 85% 0%, var(--health-soft), transparent 66%), var(--glass-panel, var(--glass-bg, var(--card-bg)));
-  border: 1px solid color-mix(in srgb, var(--health-accent) 23%, var(--glass-border, var(--card-border)));
-  box-shadow: var(--glass-specular, var(--card-specular)), var(--card-shadow);
+  background: radial-gradient(ellipse at 85% 0%, var(--health-soft), transparent 66%), var(--glass-bg);
+  border: 1px solid color-mix(in srgb, var(--health-accent) 23%, var(--glass-border));
+  box-shadow: var(--glass-specular), var(--elev-1);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
   font-variant-numeric: tabular-nums;
@@ -42,7 +37,7 @@
   gap: var(--space-3);
   padding: var(--space-4);
   text-align: left;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   cursor: pointer;
   transition: transform var(--duration-press) var(--ease-spring);
@@ -50,7 +45,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .garage-health-card:hover {
-    border-color: color-mix(in srgb, var(--health-accent) 45%, var(--card-border));
+    border-color: color-mix(in srgb, var(--health-accent) 45%, var(--line));
   }
 }
 
@@ -73,7 +68,7 @@
   gap: 6px;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .garage-health-pill {
@@ -82,7 +77,7 @@
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--health-soft);
-  color: color-mix(in srgb, var(--health-accent) 65%, var(--label));
+  color: color-mix(in srgb, var(--health-accent) 65%, var(--ink-1));
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
 }
@@ -97,13 +92,13 @@
 .garage-health-score span {
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
-  color: var(--label-3);
+  color: var(--ink-3);
   margin-left: 2px;
 }
 
 .garage-health-meta {
   font-size: var(--text-caption);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .garage-health-right {
@@ -114,12 +109,12 @@
 }
 
 .garage-health-right .chevron {
-  color: var(--label-3);
+  color: var(--ink-3);
 }
 
 .ios-group.health-index {
   background: radial-gradient(ellipse at 0% 35%, var(--health-soft), transparent 65%),
-    var(--glass-panel, var(--glass-bg, var(--card-bg)));
+    var(--glass-bg);
 }
 
 .health-gauge {
@@ -147,16 +142,12 @@
 }
 
 .health-gauge-track {
-  stroke: color-mix(in srgb, var(--health-accent) 16%, var(--fill));
+  stroke: color-mix(in srgb, var(--health-accent) 16%, var(--surface-2));
 }
 
 .health-gauge-arc {
   stroke: var(--health-accent);
   stroke-linecap: round;
-}
-
-:root[data-theme="dark"] .health-gauge-arc {
-  filter: drop-shadow(0 0 2.5px var(--health-accent));
 }
 
 .health-index .health-index-hero {
@@ -180,16 +171,16 @@
 
 .health-index-pills > span,
 .health-class {
-  border: 1px solid var(--glass-border, var(--card-border));
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: var(--glass-lens, var(--fill));
+  background: var(--glass-bg);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 
 .health-index-pills > span {
   padding: 3px 8px;
-  box-shadow: var(--glass-specular, var(--card-specular));
+  box-shadow: var(--glass-specular);
   font-size: var(--text-meta);
 }
 
@@ -200,14 +191,14 @@
 
 .health-class {
   padding: 1px 5px;
-  font-size: 10px;
+  font-size: var(--fs-11);
   line-height: 1.25;
 }
 
 .health-score {
-  color: var(--label);
-  font-size: 24px;
-  font-weight: 700;
+  color: var(--ink-1);
+  font-size: var(--fs-24);
+  font-weight: var(--weight-bold);
   letter-spacing: -0.03em;
   line-height: 1;
 }
@@ -235,7 +226,7 @@
   display: grid;
   padding: var(--space-3) var(--space-4);
   gap: var(--space-2);
-  border-top: 0.5px solid var(--sep);
+  border-top: 0.5px solid var(--line-strong);
   font-size: var(--text-row);
 }
 

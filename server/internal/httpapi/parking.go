@@ -23,8 +23,8 @@ func parkingJSON(p domain.ParkingSession) domain.ParkingSession {
 	return p
 }
 
-func (a *API) parking(w http.ResponseWriter, r *http.Request) {
-	p, err := carRequest(r).repo.ActiveParking(r.Context())
+func (a *garageAPI) parking(w http.ResponseWriter, r *http.Request) {
+	p, err := carRequest(r).garage.ActiveParking(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -37,7 +37,7 @@ func (a *API) parking(w http.ResponseWriter, r *http.Request) {
 	}{p})
 }
 
-func (a *API) parseParkingMultipart(w http.ResponseWriter, r *http.Request) bool {
+func (a *garageAPI) parseParkingMultipart(w http.ResponseWriter, r *http.Request) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, domain.MaxParkingPhotoBytes+(128<<10))
 	if err := r.ParseMultipartForm(domain.MaxParkingPhotoBytes); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -51,7 +51,7 @@ func (a *API) parseParkingMultipart(w http.ResponseWriter, r *http.Request) bool
 	return true
 }
 
-func (a *API) saveParkingPhoto(w http.ResponseWriter, r *http.Request, required bool) (*store.ParkingPhotoFile, bool) {
+func (a *garageAPI) saveParkingPhoto(w http.ResponseWriter, r *http.Request, required bool) (*store.ParkingPhotoFile, bool) {
 	files := r.MultipartForm.File["file"]
 	if !required && len(r.MultipartForm.File) == 0 {
 		return nil, true
@@ -80,7 +80,7 @@ func (a *API) saveParkingPhoto(w http.ResponseWriter, r *http.Request, required 
 		return nil, false
 	}
 	path := carUploadPath(carRequest(r).CarScope, "parking/"+rand.Text()+uploads.ExtensionForContentType(contentType))
-	size, err := a.files.Put(path, bytes.NewReader(data), domain.MaxParkingPhotoBytes)
+	size, err := a.media.put(path, bytes.NewReader(data), domain.MaxParkingPhotoBytes)
 	if err != nil {
 		internalError(w, r, err)
 		return nil, false
@@ -88,7 +88,7 @@ func (a *API) saveParkingPhoto(w http.ResponseWriter, r *http.Request, required 
 	return &store.ParkingPhotoFile{Path: path, MIME: contentType, Size: size}, true
 }
 
-func (a *API) startParking(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) startParking(w http.ResponseWriter, r *http.Request) {
 	var in domain.StartParkingInput
 	var photo *store.ParkingPhotoFile
 	nullable := []string{"latitude", "longitude", "durationMinutes", "hourlyRateKopecks"}
@@ -119,19 +119,19 @@ func (a *API) startParking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := carRequest(r)
-	p, old, err := scope.repo.StartParking(r.Context(), in, photo, time.Now())
+	p, old, err := scope.garage.StartParking(r.Context(), in, photo, time.Now())
 	if err != nil {
 		if photo != nil {
-			a.removeUploadFiles(scope.CarScope, []string{photo.Path})
+			a.media.removeFiles(scope.CarScope, []string{photo.Path})
 		}
 		handleError(w, r, err)
 		return
 	}
-	a.removeUploadFiles(scope.CarScope, []string{old})
+	a.media.removeFiles(scope.CarScope, []string{old})
 	sendJSON(w, http.StatusCreated, parkingJSON(p))
 }
 
-func (a *API) updateParking(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) updateParking(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -154,7 +154,7 @@ func (a *API) updateParking(w http.ResponseWriter, r *http.Request) {
 	in.ClearLocation = request.Latitude.Set && in.Latitude == nil
 	in.HourlyRateKopecks = request.HourlyRate.Value
 	in.ClearHourlyRate = request.HourlyRate.Set && in.HourlyRateKopecks == nil
-	p, err := carRequest(r).repo.UpdateParking(r.Context(), id, in, time.Now())
+	p, err := carRequest(r).garage.UpdateParking(r.Context(), id, in, time.Now())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -162,7 +162,7 @@ func (a *API) updateParking(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, parkingJSON(p))
 }
 
-func (a *API) setParkingPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) setParkingPhoto(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok || !a.parseParkingMultipart(w, r) {
 		return
@@ -173,24 +173,24 @@ func (a *API) setParkingPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := carRequest(r)
-	p, old, err := scope.repo.SetParkingPhoto(r.Context(), id, *photo, time.Now())
+	p, old, err := scope.garage.SetParkingPhoto(r.Context(), id, *photo, time.Now())
 	if err != nil {
-		a.removeUploadFiles(scope.CarScope, []string{photo.Path})
+		a.media.removeFiles(scope.CarScope, []string{photo.Path})
 		handleError(w, r, err)
 		return
 	}
-	a.removeUploadFiles(scope.CarScope, []string{old})
+	a.media.removeFiles(scope.CarScope, []string{old})
 	sendJSON(w, http.StatusOK, parkingJSON(p))
 }
 
-func (a *API) parkingPhoto(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) parkingPhoto(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
 	scope := carRequest(r)
-	photo, err := scope.repo.ParkingPhotoFile(r.Context(), id)
+	photo, err := scope.garage.ParkingPhotoFile(r.Context(), id)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -199,7 +199,7 @@ func (a *API) parkingPhoto(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, store.ErrNotFound)
 		return
 	}
-	file, err := a.files.Open(photo.Path)
+	file, err := a.media.Open(photo.Path)
 	if err != nil {
 		handleError(w, r, store.ErrNotFound)
 		return
@@ -213,12 +213,12 @@ func (a *API) parkingPhoto(w http.ResponseWriter, r *http.Request) {
 	serveImagePreview(w, r, photo.Path, imagePreview{data: preview.Data, contentType: preview.ContentType}, err)
 }
 
-func (a *API) finishParking(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) finishParking(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
 	}
-	p, err := carRequest(r).repo.FinishParking(r.Context(), id, time.Now())
+	p, err := carRequest(r).garage.FinishParking(r.Context(), id, time.Now())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -226,7 +226,7 @@ func (a *API) finishParking(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, parkingJSON(p))
 }
 
-func (a *API) recordParkingExpense(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) recordParkingExpense(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -239,7 +239,7 @@ func (a *API) recordParkingExpense(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	p, e, created, err := carRequest(r).repo.SaveParkingExpense(r.Context(), id, in, key, time.Now())
+	p, e, created, err := carRequest(r).garage.SaveParkingExpense(r.Context(), id, in, key, time.Now())
 	if err != nil {
 		handleError(w, r, err)
 		return

@@ -19,7 +19,7 @@ const activeGuestSQL = `u.has_joined_channel = 0 AND (
 	)
 )`
 
-func (s *Store) GrantWhitelist(ctx context.Context, telegramID int64) error {
+func (s *AccountRepo) GrantWhitelist(ctx context.Context, telegramID int64) error {
 	if telegramID <= 0 {
 		return errInvalidTelegram
 	}
@@ -39,7 +39,7 @@ func (s *Store) GrantWhitelist(ctx context.Context, telegramID int64) error {
 	return tx.Commit()
 }
 
-func (s *Store) SetWhitelist(ctx context.Context, id domain.UserID, on bool, note *string) error {
+func (s *AccountRepo) SetWhitelist(ctx context.Context, id domain.UserID, on bool, note *string) error {
 	flag := 0
 	if on {
 		flag = 1
@@ -63,7 +63,7 @@ func (s *Store) SetWhitelist(ctx context.Context, id domain.UserID, on bool, not
 	return err
 }
 
-func (s *Store) UserByTelegram(ctx context.Context, telegramID int64) (domain.User, error) {
+func (s *AccountRepo) UserByTelegram(ctx context.Context, telegramID int64) (domain.User, error) {
 	var id domain.UserID
 	err := s.DB.QueryRowContext(ctx, `SELECT id FROM users WHERE telegram_id = ?`, telegramID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -81,7 +81,7 @@ type ChannelCache struct {
 	CheckedAt string
 }
 
-func (s *Store) ChannelCache(ctx context.Context, telegramID int64) (ChannelCache, error) {
+func (s *AccountRepo) ChannelCache(ctx context.Context, telegramID int64) (ChannelCache, error) {
 	var member int
 	var checked sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
@@ -101,14 +101,14 @@ const saveChannelMemberSQL = `
 	                 channel_checked_at = ?2, updated_at = ?2
 	WHERE telegram_id = ?3`
 
-func (s *Store) SaveChannelMember(ctx context.Context, telegramID int64, member bool, checkedAt string) error {
+func (s *AccountRepo) SaveChannelMember(ctx context.Context, telegramID int64, member bool, checkedAt string) error {
 	_, err := s.DB.ExecContext(ctx, saveChannelMemberSQL, flagInt(member), checkedAt, telegramID)
 	return err
 }
 
 // SaveChannelMemberIfUnchanged discards a slow lookup if a Telegram event
 // changed the cache while the request was in flight.
-func (s *Store) SaveChannelMemberIfUnchanged(ctx context.Context, telegramID int64, member bool, checkedAt string, previous ChannelCache) (bool, error) {
+func (s *AccountRepo) SaveChannelMemberIfUnchanged(ctx context.Context, telegramID int64, member bool, checkedAt string, previous ChannelCache) (bool, error) {
 	result, err := s.DB.ExecContext(ctx, saveChannelMemberSQL+`
 		AND channel_member = ?4 AND COALESCE(channel_checked_at, '') = ?5`,
 		flagInt(member), checkedAt, telegramID, flagInt(previous.Member), previous.CheckedAt)
@@ -121,8 +121,8 @@ func (s *Store) SaveChannelMemberIfUnchanged(ctx context.Context, telegramID int
 
 // EnsureDevGuest creates a local-only account that can record one car.
 // Production Telegram login does not call it.
-func (s *Store) EnsureDevGuest(ctx context.Context, telegramID int64, name string) (domain.User, error) {
-	user, err := s.EnsureUserWithDefaultCar(ctx, telegramID, name)
+func (s *AccountRepo) EnsureDevGuest(ctx context.Context, telegramID int64, name string) (domain.User, error) {
+	user, err := s.owner.EnsureUserWithDefaultCar(ctx, telegramID, name)
 	if err != nil || user.Access.AllowsWrite() {
 		return user, err
 	}
@@ -151,7 +151,7 @@ func (s *Store) EnsureDevGuest(ctx context.Context, telegramID int64, name strin
 }
 
 // HasDevGuestGrant identifies the self-issued invite created by local login.
-func (s *Store) HasDevGuestGrant(ctx context.Context, userID domain.UserID) (bool, error) {
+func (s *AccountRepo) HasDevGuestGrant(ctx context.Context, userID domain.UserID) (bool, error) {
 	var granted bool
 	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM beta_invites WHERE creator_id = ? AND redeemed_by = creator_id

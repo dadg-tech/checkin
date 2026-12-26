@@ -7,14 +7,14 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) ingestCarTelemetry(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) ingestCarTelemetry(w http.ResponseWriter, r *http.Request) {
 	var event domain.TelemetryEvent
 	if decodeJSON(w, r, &event) {
 		saveTelemetry(w, r, event)
 	}
 }
 
-func (a *API) ingestTelemetry(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) ingestTelemetry(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		domain.TelemetryEvent
 		CarID domain.CarID `json:"carId"`
@@ -32,7 +32,7 @@ func (a *API) ingestTelemetry(w http.ResponseWriter, r *http.Request) {
 }
 
 func saveTelemetry(w http.ResponseWriter, r *http.Request, event domain.TelemetryEvent) {
-	stored, created, err := carRequest(r).repo.IngestTelemetry(r.Context(), event)
+	stored, created, err := carRequest(r).garage.IngestTelemetry(r.Context(), event)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -40,7 +40,7 @@ func saveTelemetry(w http.ResponseWriter, r *http.Request, event domain.Telemetr
 	sendJSON(w, creationStatus(created), stored)
 }
 
-func (a *API) latestTelemetry(w http.ResponseWriter, r *http.Request) {
+func (a *garageAPI) latestTelemetry(w http.ResponseWriter, r *http.Request) {
 	event, err := a.store.LatestTelemetry(r.Context(), carRequest(r).CarScope)
 	if err != nil {
 		handleError(w, r, err)

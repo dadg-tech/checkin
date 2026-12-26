@@ -32,7 +32,7 @@ type RatedService struct {
 
 // An empty serviceID lists the directory. A nil review with a serviceID
 // withdraws only the caller's own review.
-func (s *Store) ClubServices(ctx context.Context, userID domain.UserID, directory []ClubService, serviceID string, review *ServiceReview) ([]RatedService, error) {
+func (s *IntegrationRepo) ClubServices(ctx context.Context, userID domain.UserID, directory []ClubService, serviceID string, review *ServiceReview) ([]RatedService, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err

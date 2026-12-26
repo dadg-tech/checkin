@@ -2,7 +2,7 @@
 # Run from the repository root with port 18080 available.
 set -eu
 compose() {
-  docker compose -p "checkin-demo-test-$$" -f compose.demo.yaml "$@"
+  docker compose -p "checkin-demo-test-$$" -f deploy/compose.demo.yaml "$@"
 }
 cleanup() {
   compose down --remove-orphans

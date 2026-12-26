@@ -1,0 +1,116 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../lib/queries/keys.ts";
+import { useEffect, useRef, useState } from "react";
+import type { BillingAction, BillingResponse } from "@shared/types";
+import { api, ApiError } from "../lib/api.ts";
+import { checkoutKey, finishCheckout } from "../lib/billing-checkout.ts";
+import { generateIdempotencyKey } from "../lib/draft.ts";
+import { t } from "../lib/i18n.ts";
+import { isTelegramMiniApp } from "../lib/telegram.ts";
+
+export function BillingSection({ isOnline }: { isOnline: boolean }) {
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState<BillingResponse>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const trialKey = useRef<string | undefined>(undefined);
+  const web = !isTelegramMiniApp();
+  const expiresAt = status?.premiumUntil;
+
+  useEffect(() => {
+    if (busy) return;
+    const controller = new AbortController();
+    const remaining = expiresAt ? Date.parse(expiresAt) - Date.now() : 0;
+    if (!isOnline && !expiresAt) return;
+    let timer: number;
+    const reload = async () => {
+      try {
+        const data = await api.billingStatus(controller.signal);
+        if (controller.signal.aborted) return;
+        setStatus((current) => ({
+          ...current,
+          ...data,
+          premiumUntil: data.premiumUntil,
+          checkoutScope: data.checkoutScope,
+          canCheckout: data.canCheckout,
+        }));
+        if (expiresAt !== data.premiumUntil) void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      } catch {
+        if (controller.signal.aborted) return;
+        if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
+          setStatus((current) => current ? { ...current, premiumUntil: undefined } : current);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+        }
+      }
+      timer = window.setTimeout(() => void reload(), 30_000);
+    };
+    timer = window.setTimeout(
+      () => {
+        if (isOnline) void reload();
+        else setStatus((current) => current ? { ...current, premiumUntil: undefined } : current);
+      },
+      isOnline ? Math.max(0, Math.min(remaining, 30_000)) : Math.max(0, remaining),
+    );
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [isOnline, busy, expiresAt, queryClient]);
+
+  async function perform(action: BillingAction) {
+    setBusy(true);
+    setError("");
+    const scope = action === "checkout" ? status?.checkoutScope : undefined;
+    let key: string | undefined;
+    try {
+      if (action === "checkout") {
+        if (!scope) throw new Error("Missing checkout scope");
+        key = checkoutKey(window.localStorage, scope, generateIdempotencyKey);
+      } else if (action === "trial") {
+        key = trialKey.current ??= generateIdempotencyKey();
+      }
+      const data = await api.billing(action, key, scope);
+      if (data.checkoutSettled && scope && key) finishCheckout(window.localStorage, scope, key);
+      setStatus(data);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      if (web && data.checkoutUrl) window.location.assign(data.checkoutUrl);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === "billing_checkout_canceled") {
+        if (scope && key) finishCheckout(window.localStorage, scope, key);
+        setError(t("BillingSection.canceled"));
+      } else {
+        setError(t("BillingSection.unavailable"));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const disabled = busy || !isOnline;
+  return (
+    <section className="form-group" aria-label="DADG Pay">
+      <div className="form-cell" role="status">
+        {expiresAt && Date.parse(expiresAt) > Date.now() ? t("BillingSection.premium") : t("BillingSection.title")}
+      </div>
+      {status?.linked === false && <div className="form-cell">{t("BillingSection.linkRequired")}</div>}
+      <button className="disclosure-btn" type="button" disabled={disabled} onClick={() => void perform("refresh")}>
+        {t("BillingSection.refresh")}
+      </button>
+      {web && status?.connectUrl && (
+        <a className="disclosure-btn" href={status.connectUrl} referrerPolicy="no-referrer">{t("BillingSection.connect")}</a>
+      )}
+      {web && status?.canStartTrial && (
+        <button className="disclosure-btn" type="button" disabled={disabled} onClick={() => void perform("trial")}>
+          {t("BillingSection.trial")}
+        </button>
+      )}
+      {web && status?.canCheckout && (
+        <button className="disclosure-btn" type="button" disabled={disabled} onClick={() => void perform("checkout")}>
+          {t("BillingSection.checkout")}
+        </button>
+      )}
+      {status?.checkoutPending && <div className="form-cell" role="status">{t("BillingSection.pending")}</div>}
+      {error && <div className="sheet-error-box" role="alert">{error}</div>}
+    </section>
+  );
+}

@@ -1,13 +1,16 @@
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { closeProfile, expect, getActiveCar, openCarTab, openExpense, openProfile, test } from "./garage.ts";
 
 test("language persists through login, expense entry and switching back from profile", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Личный гараж" })).toBeVisible();
-  await page.getByRole("button", { name: "English (beta)" }).click();
+  const languageButton = page.getByRole("button", { name: "English (beta)" });
+  await expect(languageButton).toHaveText("EN");
+  await languageButton.click();
   await expect(page.getByRole("heading", { name: "My garage" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Local sign-in (dev)" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("button", { name: "Русский" })).toHaveText("RU");
   await expect(page).toHaveTitle("Check-in — My garage");
 
   await expect(await page.request.post("/api/v1/auth/dev-login", {
@@ -16,21 +19,25 @@ test("language persists through login, expense entry and switching back from pro
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(`${path}/onboarding`, { data: { skip: true } })).toBeOK();
   await page.reload();
-  await expect(page.getByLabel("Car card", { exact: true })).toContainText("My car");
+  await expect(page.getByRole("tabpanel", { name: "Car", exact: true })).toContainText("My car");
   await openCarTab(page);
   const card = page.getByLabel("Car card", { exact: true });
   await expect(card).toContainText("Based on your records, without live sensor readings");
   await expect(card.getByRole("button", { name: "Engine: No data" })).toBeVisible();
-  await page.getByRole("button", { name: "Add expense", exact: true }).first().click();
-  const expense = page.getByRole("dialog", { name: "New expense" });
+  const expense = await openExpense(page);
   await expect(expense.getByText("Fuel", { exact: true })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Profile", exact: true }).first().click();
-  await expect(page.getByRole("button", { name: "Archive «My car»" })).toBeVisible();
-  await expect(page.locator('option[value="moscow"]')).toHaveText("Moscow");
-  await page.getByRole("button", { name: "Русский" }).click();
+  const profile = await openProfile(page, "garage");
+  await expect(profile.getByRole("button", { name: "Archive «My car»" })).toBeVisible();
+  await closeProfile(page);
+  const reminders = await openProfile(page, "reminders");
+  await expect(reminders.locator('option[value="moscow"]')).toHaveText("Moscow");
+  await closeProfile(page);
+  const language = await openProfile(page, "language");
+  await language.getByRole("button", { name: "Русский" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  await expect(page.getByRole("button", { name: "Добавить расход", exact: true }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Новый расход", exact: true })).toBeVisible();
 });
 
 test("calendar settings, access errors and link controls follow the selected language", async ({ page }) => {
@@ -42,9 +49,8 @@ test("calendar settings, access errors and link controls follow the selected lan
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(`${path}/onboarding`, { data: { skip: true } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile", exact: true }).first().click();
-  const panel = page.getByRole("region", { name: "Calendar sync" });
-  await panel.getByRole("button", { name: "Calendar sync" }).click();
+  const profile = await openProfile(page, "calendar");
+  const panel = profile.getByRole("region", { name: "Calendar sync" });
   await expect(panel.getByRole("switch")).toHaveCount(5);
   await panel.getByRole("switch", { name: "Warranties" }).click();
   const connect = panel.getByRole("button", { name: "Connect calendar" });

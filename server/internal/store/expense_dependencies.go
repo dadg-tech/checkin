@@ -43,20 +43,20 @@ func mcpLinkedPayment(pg bool) string {
 
 var errExpenseAttachments = &domain.ValidationError{Field: "expenseId", Message: "delete expenses with attachments in the app"}
 
-func (s *CarStore) requireArchivableExpense(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) requireArchivableExpense(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return err
 	}
 	return s.checkExpenseLinks(ctx, tx, id, true)
 }
 
-func (s *CarStore) requireStandaloneExpense(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *carCore) requireStandaloneExpense(ctx context.Context, tx *sql.Tx, id int64) error {
 	return s.checkExpenseLinks(ctx, tx, id, false)
 }
 
 // Edits preserve attachments and outgoing links. The archive only stores
 // the expense and its mileage, so it cannot restore those links.
-func (s *CarStore) checkExpenseLinks(ctx context.Context, tx *sql.Tx, id int64, archive bool) error {
+func (s *carCore) checkExpenseLinks(ctx context.Context, tx *sql.Tx, id int64, archive bool) error {
 	var linked, attached bool
 	err := tx.QueryRowContext(ctx, `
 		SELECT (`+mcpLinkedPayment(s.isPG())+`) OR (?3 AND (`+expenseHasOutgoingLinks+`)),

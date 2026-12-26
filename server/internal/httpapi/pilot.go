@@ -8,8 +8,8 @@ import (
 	"checkin/server/internal/store"
 )
 
-func (a *API) pilotBoard(w http.ResponseWriter, r *http.Request) {
-	requests, err := carRequest(r).repo.Pilot(a.partners).Requests(r.Context())
+func (a *integrationsAPI) pilotBoard(w http.ResponseWriter, r *http.Request) {
+	requests, err := carRequest(r).integrations.Pilot(a.partners).Requests(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -26,7 +26,7 @@ func (a *API) pilotBoard(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, board)
 }
 
-func (a *API) createPilot(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) createPilot(w http.ResponseWriter, r *http.Request) {
 	key, ok := requiredIdempotencyKey(w, r)
 	if !ok {
 		return
@@ -35,7 +35,7 @@ func (a *API) createPilot(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &d) {
 		return
 	}
-	result, created, err := carRequest(r).repo.Pilot(a.partners).Create(r.Context(), d, key)
+	result, created, err := carRequest(r).integrations.Pilot(a.partners).Create(r.Context(), d, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -43,7 +43,7 @@ func (a *API) createPilot(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, creationStatus(created), result)
 }
 
-func (a *API) pilotAction(w http.ResponseWriter, r *http.Request) {
+func (a *integrationsAPI) pilotAction(w http.ResponseWriter, r *http.Request) {
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -51,7 +51,7 @@ func (a *API) pilotAction(w http.ResponseWriter, r *http.Request) {
 	action := r.PathValue("action")
 	var choice pilot.Option
 	var confirmation pilot.Confirm
-	repo := carRequest(r).repo
+	repo := carRequest(r).integrations
 	switch action {
 	case "book":
 		if !decodeJSON(w, r, &choice) {

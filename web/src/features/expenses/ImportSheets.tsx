@@ -14,12 +14,13 @@ interface ImportOptions {
   isArchived: boolean;
   closeCarSheet: () => void;
   handleTabChange: (tab: TabId, reset?: boolean) => void;
+  onImportedJournal: (month: string) => void;
 }
 
-export function useExpenseImports({ sheets, journal, isArchived, closeCarSheet, handleTabChange }: ImportOptions) {
+export function useExpenseImports({ sheets, journal, isArchived, closeCarSheet, handleTabChange, onImportedJournal }: ImportOptions) {
   const { manageCar } = useGarageAccess();
   const { rememberSheetOpener, handleCloseSheets, setBankSession, setCsvOpen } = sheets;
-  const { setMonth, setJournalCategory } = journal;
+  const { setMonth } = journal;
 
   const handleOpenBank = useCallback(() => {
     if (isArchived || !manageCar) return;
@@ -37,9 +38,7 @@ export function useExpenseImports({ sheets, journal, isArchived, closeCarSheet, 
 
   function handleImportedJournal(latestMonth: string) {
     handleCloseSheets();
-    setMonth(latestMonth);
-    setJournalCategory(undefined);
-    handleTabChange("journal", true);
+    onImportedJournal(latestMonth);
   }
 
   return {

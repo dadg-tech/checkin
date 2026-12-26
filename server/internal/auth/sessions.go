@@ -11,15 +11,12 @@ import (
 
 func (s *Service) sessionAccount(ctx context.Context, id domain.UserID) (int64, bool, error) {
 	var epoch, telegramID int64
-	err := s.garage.DB.QueryRowContext(ctx, "SELECT session_epoch, COALESCE(telegram_id, 0) FROM users WHERE id = ?", id).Scan(&epoch, &telegramID)
+	err := s.garage.Database().QueryRowContext(ctx, "SELECT session_epoch, COALESCE(telegram_id, 0) FROM users WHERE id = ?", id).Scan(&epoch, &telegramID)
 	return epoch, telegramID > 0 && telegramID == s.config.OwnerTelegramID, err
 }
 
-func (s *Service) refreshDeadline(ctx context.Context, now time.Time, admin bool) error {
-	idle, lifetime := 7*24*time.Hour, 30*24*time.Hour
-	if admin {
-		idle, lifetime = 30*time.Minute, 12*time.Hour
-	}
+func (s *Service) refreshDeadline(ctx context.Context, now time.Time) error {
+	const idle, lifetime = 7 * 24 * time.Hour, 30 * 24 * time.Hour
 	absolute := time.Unix(s.Sessions.GetInt64(ctx, "auth.at"), 0).Add(lifetime)
 	if !now.Before(absolute) {
 		return s.Sessions.Destroy(ctx)
@@ -50,7 +47,30 @@ func (s *Service) CheckSession(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return s.refreshDeadline(ctx, time.Now(), admin)
+	if !admin && s.Sessions.Exists(ctx, "auth.adminAt") {
+		s.Sessions.Remove(ctx, "auth.adminAt")
+	}
+	return s.refreshDeadline(ctx, time.Now())
+}
+
+// AdminRemaining is called only after the owner check. Garage activity and
+// monitoring polls cannot extend the idle window or revive an expired grant.
+func (s *Service) AdminRemaining(ctx context.Context, renew bool) time.Duration {
+	const idle, lifetime = 30 * time.Minute, 12 * time.Hour
+	now := time.Now()
+	proof := time.Unix(s.Sessions.GetInt64(ctx, "auth.freshAt"), 0)
+	last := time.Unix(s.Sessions.GetInt64(ctx, "auth.adminAt"), 0)
+	remaining := proof.Add(lifetime).Sub(now)
+	if remaining <= 0 || proof.After(now) || last.Before(proof) || last.After(now) || !now.Before(last.Add(idle)) {
+		return 0
+	}
+	if !renew {
+		return min(last.Add(idle).Sub(now), remaining)
+	}
+	if last.Unix() != now.Unix() {
+		s.Sessions.Put(ctx, "auth.adminAt", now.Unix())
+	}
+	return min(idle, remaining)
 }
 
 func (s *Service) FreshWithin(ctx context.Context, window time.Duration) bool {
@@ -79,7 +99,7 @@ func (s *Service) LogoutAll(ctx context.Context) error {
 	if id == 0 {
 		return ErrInvalidLogin
 	}
-	if _, err := s.garage.DB.ExecContext(ctx, "UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?", id); err != nil {
+	if _, err := s.garage.Database().ExecContext(ctx, "UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?", id); err != nil {
 		return err
 	}
 	return s.Sessions.Destroy(ctx)

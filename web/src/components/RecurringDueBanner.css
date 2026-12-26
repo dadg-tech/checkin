@@ -2,8 +2,8 @@
   padding: var(--space-3);
   border: 1px solid var(--glass-border);
   border-radius: var(--card-radius);
-  background: var(--glass-panel), var(--surface-elevated);
-  box-shadow: var(--glass-specular), var(--glass-ring), var(--surface-shadow);
+  background: var(--glass-bg), var(--surface-sheet);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-1);
 }
 
 .recurring-due-title {
@@ -18,7 +18,7 @@
 }
 
 .recurring-due-payment + .recurring-due-payment {
-  border-top: 1px solid var(--surface-border);
+  border-top: 1px solid var(--line);
 }
 
 .recurring-due-details {
@@ -30,7 +30,7 @@
 
 .recurring-due-details time {
   grid-column: 1 / -1;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 

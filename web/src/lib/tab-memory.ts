@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ExpenseCategory, ExpenseSummaryPeriod, ServiceZone } from "@shared/types";
-import type { ComparePreset, computePresetRanges } from "./stage4.ts";
+import type { ComparePreset, computePresetRanges } from "./date-ranges.ts";
 import type { HistoryFilter } from "./car-history.ts";
 
 export type TabId = "overview" | "car" | "maintenance" | "journal" | "expenses";
@@ -17,6 +17,7 @@ export interface TabFilters {
   costMode: "cash" | "ownership";
   includeMarket: boolean;
   trend: 6 | 12;
+  trendYoY: boolean;
   comparison: ComparePreset;
   customRange: ReturnType<typeof computePresetRanges>;
   comparisonCategory: ExpenseCategory | "";
@@ -37,19 +38,24 @@ export function useTabFilter<K extends keyof TabFilters>(key: K, initial: TabFil
   return [value, setValue] as const;
 }
 
-export function useTabScroll(tab: TabId, scrollRef: RefObject<HTMLElement | null>) {
-  const positions = useRef<Partial<Record<TabId, number>>>({});
+export function useTabScroll<Key extends string>(tab: Key, scrollRef: RefObject<HTMLElement | null>) {
+  const positions = useRef<Partial<Record<Key, number>>>({});
   const active = useRef(tab);
+  // A freshly mounted scroll pane starts at zero. Writing scrollTop forces layout.
+  const alreadyAtTop = useRef<Key | null>(tab);
   const pending = useRef<ResizeObserver | null>(null);
 
   useLayoutEffect(() => {
+    const atTop = alreadyAtTop.current === tab;
+    alreadyAtTop.current = null;
     active.current = tab;
     const pane = scrollRef.current;
     const content = pane?.firstElementChild;
     if (!pane || !content) return;
     const top = positions.current[tab] ?? 0;
+    if (top === 0 && atTop) return;
     pane.scrollTop = top;
-    if (top <= pane.scrollTop + 1) return;
+    if (top === 0 || top <= pane.scrollTop + 1) return;
 
     // Lazy tabs and search results may initially be shorter than the saved position.
     const stop = () => pending.current?.disconnect();
@@ -68,11 +74,12 @@ export function useTabScroll(tab: TabId, scrollRef: RefObject<HTMLElement | null
     };
   }, [tab, scrollRef]);
 
-  return useCallback((next: TabId, reset: boolean) => {
+  return useCallback((next: Key, reset: boolean) => {
     pending.current?.disconnect();
     const pane = scrollRef.current;
     if (!pane) return;
     positions.current[active.current] = pane.scrollTop;
+    alreadyAtTop.current = positions.current[active.current] === 0 ? next : null;
     if (reset || active.current === next) {
       positions.current[next] = 0;
       if (active.current === next) pane.scrollTop = 0;

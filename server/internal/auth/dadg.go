@@ -98,6 +98,10 @@ func SanitizeReturnTo(raw string) string {
 	if path.Clean(raw) != raw {
 		return ""
 	}
+	switch raw {
+	case "/admin", "/admin/invites", "/admin/analytics", "/admin/ops":
+		return raw
+	}
 	if raw == "/" || raw == "/app" || strings.HasPrefix(raw, "/app/") {
 		return raw
 	}
@@ -153,10 +157,10 @@ func (s *Service) startDADGAuth(ctx context.Context, intent string, linkUserID i
 	startedAt := now.Unix()
 	expiresAt := now.Add(10 * time.Minute).Unix()
 
-	if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM dadg_oidc_transactions WHERE expires_at <= ?", startedAt); err != nil {
+	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_oidc_transactions WHERE expires_at <= ?", startedAt); err != nil {
 		return "", err
 	}
-	if _, err := s.garage.DB.ExecContext(ctx, `
+	if _, err := s.garage.Database().ExecContext(ctx, `
 		INSERT INTO dadg_oidc_transactions
 			(state, browser_key, nonce, verifier, started_at, expires_at, intent, link_user_id, return_to, local_auth_time, session_epoch)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -216,7 +220,7 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 	// Atomically consume the browser-bound transaction before any token exchange.
 	var nonce, verifier, intent, returnTo string
 	var startedAt, expiresAt, linkUserID, localAuthTime, sessionEpoch int64
-	err := s.garage.DB.QueryRowContext(ctx, `
+	err := s.garage.Database().QueryRowContext(ctx, `
 		DELETE FROM dadg_oidc_transactions
 		WHERE state = ? AND browser_key = ?
 		RETURNING nonce, verifier, started_at, expires_at, intent, link_user_id, return_to, local_auth_time, session_epoch`,
@@ -355,10 +359,10 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 		if intent == "link_handoff" {
 			fromHandoff = 1
 		}
-		if _, err := s.garage.DB.ExecContext(ctx, "DELETE FROM dadg_link_confirmations WHERE expires_at <= ?", now); err != nil {
+		if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_link_confirmations WHERE expires_at <= ?", now); err != nil {
 			return result, err
 		}
-		if _, err := s.garage.DB.ExecContext(ctx, `
+		if _, err := s.garage.Database().ExecContext(ctx, `
 			INSERT INTO dadg_link_confirmations
 				(state, browser_key, user_id, issuer, subject, return_to, from_handoff, expires_at, session_epoch)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -407,16 +411,11 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 			return result, err
 		}
 	}
-	if err := s.setUser(ctx, user.ID, ""); err != nil {
+	// A new garage session must preserve the original proof time for admin
+	// access and actions that require recent authentication.
+	if err := s.setUserAt(ctx, user.ID, "", claims.AuthTime); err != nil {
 		return result, err
 	}
-	// A provider SSO event may be older than the step-up window; cap freshness
-	// at the token's auth_time so old authentication cannot satisfy it.
-	freshAt := time.Now().Unix()
-	if claims.AuthTime < freshAt {
-		freshAt = claims.AuthTime
-	}
-	s.Sessions.Put(ctx, "auth.freshAt", freshAt)
 	return result, nil
 }
 

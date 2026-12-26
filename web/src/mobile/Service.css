@@ -1,0 +1,173 @@
+[data-platform] .service-menu-layer .service-menu {
+  right: 12px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  max-width: calc(100% - 16px);
+}
+
+[data-platform] .service-task-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-platform] .service-task-tools > button {
+  min-height: 44px;
+}
+
+[data-layout="wide"] .view .service-sections {
+  container: service / inline-size;
+  width: 100%;
+  max-width: 72rem;
+}
+
+[data-layout="wide"] .view .service-tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 20px;
+}
+
+[data-layout="wide"] .view .service-tabs button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap-size);
+  padding: 6px clamp(8px, 2.5cqi, 28px);
+  overflow-wrap: anywhere;
+}
+
+[data-layout="wide"] .view .service-panel > .auto-section {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+[data-layout="wide"] .view .service-panel .auto-section-title {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+[data-layout="wide"] .view .service-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+[data-layout="wide"] .view .service-rows .r-row {
+  height: auto;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+
+[data-layout="wide"] .view .service-rows .r-row + .r-row::before {
+  content: none;
+}
+
+[data-layout="wide"] .view .service-rows button.r-row:hover,
+[data-layout="wide"] .view .service-remarks button:hover {
+  background: var(--surface-3);
+}
+
+[data-layout="wide"] .view .service-rows :is(.r-title, .r-meta, .r-val, .mobile-service-money) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+[data-layout="wide"] .view .service-rows .r-title {
+  font-size: var(--fs-15);
+}
+
+[data-layout="wide"] .view .service-rows .r-val {
+  max-width: 44%;
+  text-align: end;
+}
+
+[data-layout="wide"] .view #m-svc-diag:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 52rem);
+  align-items: start;
+  gap: 14px;
+}
+
+[data-layout="wide"] .view #m-svc-diag > :is(.service-obd, .service-remarks) {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+
+[data-layout="wide"] .view .service-obd .mobile-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 8px;
+}
+
+[data-layout="wide"] .view .service-obd .mobile-metrics > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+[data-layout="wide"] .view .service-remarks .auto-row {
+  text-align: start;
+}
+
+[data-layout="wide"] .view .service-remarks .note-excerpt {
+  white-space: normal;
+}
+
+[data-layout="wide"] .view .service-task-tools > button {
+  height: auto;
+  max-width: 100%;
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+[data-layout="wide"] .view .service-sections :is(button, .service-panel):focus-visible,
+[data-layout="wide"] .service-menu button:focus-visible {
+  outline: 2px solid var(--ink-1);
+  outline-offset: -2px;
+}
+
+@container service (min-width: 45rem) {
+  [data-layout="wide"] .view .service-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-layout="wide"] .view #m-svc-diag:has(.service-remarks):not([hidden]),
+  [data-layout="wide"] .view #m-svc-diag:has(.service-remarks) .mobile-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-layout="wide"] .view .service-task-tools {
+    grid-column: 1 / -1;
+  }
+}
+
+[data-layout="wide"] .service-menu-layer.overlay {
+  position: fixed;
+  inset: 0;
+  display: block;
+  padding: 0;
+}
+
+[data-layout="wide"] .service-menu-layer .service-menu {
+  top: 64px;
+  bottom: auto;
+  max-height: calc(100% - 16px);
+  overflow: auto;
+}
+
+[data-layout="wide"] .service-menu button {
+  border-radius: var(--radius-xs);
+  text-align: start;
+}
+
+[data-layout="wide"] .service-menu button:hover {
+  background: var(--surface-3);
+}

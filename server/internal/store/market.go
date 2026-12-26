@@ -16,7 +16,7 @@ type MarketWatch struct {
 	UpdatedAt time.Time      `json:"updatedAt"`
 }
 
-func (s *CarStore) MarketWatch(ctx context.Context) (*MarketWatch, error) {
+func (s *ExpenseRepo) MarketWatch(ctx context.Context) (*MarketWatch, error) {
 	var watch MarketWatch
 	var months []byte
 	var updated int64
@@ -37,7 +37,7 @@ func (s *CarStore) MarketWatch(ctx context.Context) (*MarketWatch, error) {
 	return &watch, nil
 }
 
-func (s *CarStore) SaveMarketWatch(ctx context.Context, watch MarketWatch) error {
+func (s *ExpenseRepo) SaveMarketWatch(ctx context.Context, watch MarketWatch) error {
 	months, err := json.Marshal(watch.Months)
 	if err != nil {
 		return err
@@ -52,7 +52,7 @@ func (s *CarStore) SaveMarketWatch(ctx context.Context, watch MarketWatch) error
 	return err
 }
 
-func (s *CarStore) RefreshMarketWatch(ctx context.Context, previous MarketWatch, points []market.Point) error {
+func (s *ExpenseRepo) RefreshMarketWatch(ctx context.Context, previous MarketWatch, points []market.Point) error {
 	months, err := json.Marshal(points)
 	if err != nil {
 		return err
@@ -64,7 +64,7 @@ func (s *CarStore) RefreshMarketWatch(ctx context.Context, previous MarketWatch,
 	return err
 }
 
-func (s *CarStore) DeleteMarketWatch(ctx context.Context) error {
+func (s *ExpenseRepo) DeleteMarketWatch(ctx context.Context) error {
 	_, err := s.DB.ExecContext(ctx, "DELETE FROM car_market_watches WHERE car_id = ?", s.scope.CarID)
 	return err
 }

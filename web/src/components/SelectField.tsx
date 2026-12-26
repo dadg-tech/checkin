@@ -1,3 +1,4 @@
+import { Icon } from "./Icons.tsx";
 import {
   useEffect,
   useId,
@@ -269,10 +270,7 @@ export function SelectField<T extends string>({
         }}
       >
         <span>{selectedOption?.label}</span>
-        <svg className="select-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none"
-          stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="m4 6 4 4 4-4" />
-        </svg>
+        <Icon name="chevron-down" className="select-chevron" size={16} />
       </button>
       <ul
         ref={listEl}

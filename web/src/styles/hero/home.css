@@ -1,0 +1,131 @@
+/* Home keeps a calmer single-column rhythm below the compact hero. */
+.overview-grid.overview-home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.car-hero[data-home] .hero-stats button {
+  background: var(--surface-3);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.hero-stats--home {
+  display: block;
+}
+
+.hero-stats button.hero-home-stat {
+  width: 100%;
+  min-height: var(--tap-size);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-group);
+  background: var(--surface-3);
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--ink-1);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: normal;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-label {
+  min-width: 0;
+  flex: 1 1 0;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: 1.2;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line {
+  display: flex;
+  flex-direction: row;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-label);
+  font-weight: inherit;
+  line-height: 1.2;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line strong {
+  flex: none;
+  min-width: 0;
+  font-size: clamp(var(--text-title), 5.4cqi, var(--text-heading));
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.15;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.hero-stats button.hero-home-stat .hero-home-stat-line strong.compact-value {
+  flex: 0 1 auto;
+  font-size: clamp(var(--text-body), 4.8cqi, var(--text-title));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.hero-stats button.hero-home-stat > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.car-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.supply-list-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.supply-list-embedded .section-head {
+  padding-inline: var(--space-1);
+}
+
+.supply-in-stock {
+  margin-left: var(--space-2);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
+}
+
+.car-tab .maintenance-row-main .row-glyph {
+  color: var(--ink-1);
+  background: var(--accent-soft);
+}
+
+@media (min-width: 768px) {
+  .overview-grid.overview-home {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  .overview-grid.overview-home > .vehicle-panel,
+  .overview-grid.overview-home > .overview-col {
+    width: 100%;
+    max-width: 100%;
+  }
+}
