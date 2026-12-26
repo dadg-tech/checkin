@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
+import { expect, getActiveCar, openCompactMore, openServiceSection, test } from "./garage.ts";
 import type { WarrantyListResponse } from "../../shared/types.ts";
 
 test("гарантии на работу и запчасть делят чек и сохраняются после перезагрузки", async ({ page }) => {
@@ -71,7 +71,9 @@ test("гарантия в расходе не дублируется при по
   const { id } = await created.json();
   try {
     await page.goto(`/?car=${car.id}&expense=${id}&tab=journal`);
-    const sheet = page.getByRole("dialog", { name: "Редактировать запись" });
+    const sheet = page.getByRole("dialog", { name: "Изменить расход" });
+    await expect(sheet).toBeVisible();
+    await openCompactMore(page);
     await sheet.getByRole("button", { name: "Добавить гарантию" }).click();
     await expect(sheet.getByLabel("Запчасть или работа")).toHaveValue("АКБ");
     await sheet.getByLabel("Срок, мес.").fill("24");

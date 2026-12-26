@@ -18,7 +18,7 @@ function startSession(
 ) {
   let stored = form.resume?.stored;
   const defaults = createEmptyDraft(stored?.initialCategory ?? form.category);
-  const templateId = form.template?.id ?? stored?.templateId ?? null;
+  let templateId = form.resume?.templateId !== undefined ? form.resume.templateId : stored?.templateId ?? form.template?.id ?? null;
   let updatedAt = stored?.updatedAt;
   let pending: StoredExpenseDraft | undefined;
   let timer: number | undefined;
@@ -34,11 +34,11 @@ function startSession(
     stored = undefined;
   }
 
-  function snapshot(draft: ExpenseDraft, status: StoredExpenseDraft["status"]): StoredExpenseDraft {
+  function snapshot(draft: ExpenseDraft, status: StoredExpenseDraft["status"], tripId?: number): StoredExpenseDraft {
     return {
       version: 1, userId, carId, ...(currency && currency !== "RUB" && { currency }), idempotencyKey: form.idempotencyKey,
       initialCategory: defaults.category,
-      updatedAt: updatedAt ?? Date.now(), templateId, status, fields: draftFields(draft),
+      updatedAt: updatedAt ?? Date.now(), templateId, tripId, status, fields: draftFields(draft),
     };
   }
 
@@ -54,36 +54,40 @@ function startSession(
     return stored;
   }
 
-  function edit(draft: ExpenseDraft) {
+  function edit(draft: ExpenseDraft, tripId?: number) {
     // Opening the sheet, including a template or an explicit resume, is not an edit.
-    if (draft === initial || !draftConsent(userId)) return;
-    if (!hasDraftInput(draft, defaults)) {
+    if ((draft === initial && tripId === form.tripId) || !draftConsent(userId)) return;
+    if (!hasDraftInput(draft, defaults) && tripId === form.tripId) {
       discard();
       return;
     }
     updatedAt = Date.now();
     cancel();
-    pending = snapshot(draft, "editing");
+    pending = snapshot(draft, "editing", tripId);
     timer = window.setTimeout(flush, 300);
   }
 
-  function sending(draft: ExpenseDraft, split = false) {
+  function sending(draft: ExpenseDraft, split = false, tripId?: number) {
     if (!draftConsent(userId) || (split && !stored && !pending)) return;
     // Write BEFORE starting the POST. On reload even an interrupted request
     // must keep its original key and payload. Split lines and notes are private.
-    const entry = snapshot(draft, "retry");
+    const entry = snapshot(draft, "retry", tripId);
     if (split || draft.comment.trim() !== (entry.fields.fuelType ?? "")) entry.status = "check";
     pending = entry;
     flush();
   }
 
-  function rejected(draft: ExpenseDraft) {
+  function rejected(draft: ExpenseDraft, tripId?: number) {
     if (!stored) return;
-    pending = snapshot(draft, "editing");
+    pending = snapshot(draft, "editing", tripId);
     flush();
   }
 
-  return { edit, flush, cancel, discard, sending, rejected, templateId };
+  return {
+    edit, flush, cancel, discard, sending, rejected,
+    get templateId() { return templateId; },
+    setTemplateId(id: number | null) { templateId = id; },
+  };
 }
 
 export function useExpenseDrafts(
@@ -91,6 +95,7 @@ export function useExpenseDrafts(
   draft: ExpenseDraft,
   paused: PausedExpense,
   setPaused: (expense: PausedExpense) => void,
+  tripId?: number,
 ) {
   const scope = useCarScope();
   const form = sheet?.mode === "add" ? sheet : null;
@@ -131,8 +136,8 @@ export function useExpenseDrafts(
   }, [form]);
 
   useLayoutEffect(() => {
-    session.current?.edit(draft);
-  }, [draft]);
+    session.current?.edit(draft, tripId);
+  }, [draft, tripId]);
 
   function begin(initial: ExpenseDraft) {
     if (form) session.current = startSession(scope, form, initial, setFailed);

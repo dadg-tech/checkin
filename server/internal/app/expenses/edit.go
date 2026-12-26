@@ -28,7 +28,8 @@ func EditExpense(ctx context.Context, store EditStore, original domain.Expense, 
 	}
 	if completion != nil {
 		// A retry after a lost response must not clear a later reconciliation.
-		if original.Category == domain.Fuel && domain.SameExpenseFields(original, e) {
+		sameTrip := original.TripID == e.TripID || original.TripID != nil && e.TripID != nil && *original.TripID == *e.TripID
+		if original.Category == domain.Fuel && sameTrip && domain.SameExpenseFields(original, e) {
 			return original, nil
 		}
 		if err := store.CheckFuelCompletion(ctx, *completion, e); err != nil {

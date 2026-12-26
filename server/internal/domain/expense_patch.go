@@ -21,6 +21,7 @@ type ExpensePatch struct {
 	Subcategory           *string
 	Amount                *Kopecks
 	Date                  *string
+	TripID                *int64
 	DatePrecision         *DatePrecision
 	Comment               *string
 	Source                *EntrySource
@@ -63,6 +64,9 @@ func (p ExpensePatch) Apply(e *Expense) error {
 	applyValue(&e.Subcategory, p.Subcategory)
 	applyValue(&e.Amount, p.Amount)
 	applyValue(&e.Date, p.Date)
+	if p.TripID != nil {
+		e.TripID = p.TripID
+	}
 	applyValue(&e.DatePrecision, p.DatePrecision)
 	applyValue(&e.Comment, p.Comment)
 	applyValue(&e.Source, p.Source)

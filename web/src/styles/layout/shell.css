@@ -92,14 +92,6 @@
   border-radius: 16px;
 }
 
-.app-shell {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
 /* Offline / network status banner */
 .offline-banner {
   background: var(--surface);
@@ -292,10 +284,6 @@
 
 .app-canvas:not([data-has-offline="true"]) .access-banner {
   padding-top: calc(10px + var(--safe-top));
-}
-
-@media (max-width: 767px) {
-  .app-canvas:has(.access-banner) .app-chrome { padding-top: 6px; }
 }
 
 .access-banner p {

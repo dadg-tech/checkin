@@ -53,7 +53,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 const EXPENSE_BODY_KEYS = new Set([
   "ledgerCurrency", "exchange", "category", "amountKopecks", "date", "liters", "odometerKm",
-  "isFullTank", "missedPrevious", "comment", "source", "templateId", "expectedServicePayments",
+  "isFullTank", "missedPrevious", "comment", "source", "templateId", "expectedServicePayments", "tripId",
 ]);
 const ODOMETER_BODY_KEYS = new Set(["odometerKm", "recordedDate"]);
 const BODY_PAYLOAD_KEYS = new Set(["kind", "body"]);
@@ -98,6 +98,7 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
   if (raw.missedPrevious !== undefined && typeof raw.missedPrevious !== "boolean") return null;
   if (raw.comment !== undefined && (typeof raw.comment !== "string" || raw.comment.length > 500)) return null;
   if (raw.source !== undefined && (typeof raw.source !== "string" || !ENTRY_SOURCES.has(raw.source))) return null;
+  if (raw.tripId !== undefined && !isNonNegInt(raw.tripId)) return null;
   if (raw.templateId !== undefined && raw.templateId !== null && !isPosInt(raw.templateId)) return null;
   if (raw.expectedServicePayments !== undefined && !isNonNegInt(raw.expectedServicePayments)) return null;
 
@@ -114,6 +115,7 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
     ...(raw.comment !== undefined ? { comment: raw.comment } : {}),
     ...(raw.source !== undefined ? { source: raw.source as CreateExpenseRequest["source"] } : {}),
     ...(raw.templateId !== undefined ? { templateId: raw.templateId as number | null } : {}),
+    ...(raw.tripId !== undefined ? { tripId: raw.tripId } : {}),
     ...(raw.expectedServicePayments !== undefined ? { expectedServicePayments: raw.expectedServicePayments } : {}),
   };
 }

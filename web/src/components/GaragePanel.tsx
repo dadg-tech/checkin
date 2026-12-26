@@ -1,4 +1,3 @@
-import { CurrencyField } from "./CurrencyField.tsx";
 import { t } from "../lib/i18n.ts";
 import { useState, type FormEvent } from "react";
 import type { CarOption, CreateCarRequest, User } from "@shared/types";
@@ -7,6 +6,7 @@ import { useCreateCarMutation, useSetCarArchivedMutation } from "../lib/queries.
 import { carChoiceLabel } from "../lib/garage-access.tsx";
 import { NewCarFields } from "./VinLookup.tsx";
 import { Icon } from "./Icons.tsx";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 
 const carLimitMessage = t("GaragePanel.activeCarLimitReachedArchiveACarFirst");
 
@@ -20,6 +20,7 @@ interface GaragePanelProps {
 }
 
 export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSelectCar, onOpenPortfolio }: GaragePanelProps) {
+  const { isOnline } = useOfflineQueue();
   const [draft, setDraft] = useState<CreateCarRequest>({ name: "" });
   const [error, setError] = useState("");
   const createCar = useCreateCarMutation(user.id);
@@ -39,7 +40,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (readOnly || busy || atLimit || !draft.name.trim()) return;
+    if (readOnly || busy || !isOnline || atLimit || !draft.name.trim()) return;
     setError("");
     try {
       const { car } = await createCar.mutateAsync({ ...draft, name: draft.name.trim() });
@@ -51,8 +52,9 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
   }
 
   async function handleArchive(car: CarOption) {
-    if (readOnly || busy) return;
+    if (readOnly || busy || !isOnline || !car.writesAllowed || car.accessRole !== "owner") return;
     setError("");
+    createCar.reset();
     try {
       await setArchived.mutateAsync({ carId: car.id, archive: car.archivedAt === null });
     } catch (err) {
@@ -84,13 +86,16 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
           </button>
         )}
         {family ? (
-          <span className="garage-car-role">{t("GaragePanel.family")}</span>
+          <span className="garage-car-role">{car.writesAllowed && !archived
+            ? t("CarSheet.familyEditor") : t("UserProfile.readOnly")}</span>
+        ) : readOnly || !car.writesAllowed ? (
+          <span className="garage-car-role">{t("UserProfile.readOnly")}</span>
         ) : (
           <button
             type="button"
             className="garage-car-action"
             aria-label={`${action} «${label}»`}
-            disabled={busy || readOnly || (archived && atLimit)}
+            disabled={busy || !isOnline || (archived && atLimit)}
             onClick={() => void handleArchive(car)}
           >
             {setArchived.isPending && setArchived.variables.carId === car.id
@@ -126,11 +131,13 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
         <p className="sheet-section-note">{carLimitMessage}</p>
       ) : (
         <form className="garage-create-form" onSubmit={(event) => void handleCreate(event)}>
-          <NewCarFields value={draft} onChange={setDraft} disabled={busy} />
-          <CurrencyField value={draft.currency} disabled={busy} onChange={currency => setDraft(prev => ({ ...prev, currency }))} />
-          <button type="submit" className="empty-cta" disabled={busy || !draft.name.trim()}>
+          {!activeCars.length && isOnline && <p className="sheet-section-note">{t("GaragePanel.addFirstCarHint")}</p>}
+          {!isOnline && <p className="sheet-section-note" role="status">{t("GaragePanel.connectToManageCars")}</p>}
+          <NewCarFields value={draft} onChange={setDraft} disabled={busy || !isOnline} />
+          <button type="submit" className="sheet-primary-btn" disabled={busy || !isOnline || !draft.name.trim()}>
             {createCar.isPending ? t("GaragePanel.adding") : t("GaragePanel.addCar")}
           </button>
+          {error && createCar.isError && <p className="sheet-error-box" role="alert">{error}</p>}
         </form>
       )}
       {archivedCars.length ? (
@@ -141,7 +148,7 @@ export function GaragePanel({ user, cars, selectedCarId, readOnly = false, onSel
           </ul>
         </div>
       ) : null}
-      {error ? <div className="sheet-error-box" role="alert">{error}</div> : null}
+      {error && !createCar.isError ? <div className="sheet-error-box" role="alert">{error}</div> : null}
     </section>
   );
 }

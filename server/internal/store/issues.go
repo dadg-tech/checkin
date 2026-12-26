@@ -191,8 +191,11 @@ func (s *MaintenanceRepo) ResolveIssue(ctx context.Context, id int64, input doma
 		return result, false, err
 	}
 	defer tx.Rollback()
+	if err = s.lockCarForWrite(ctx, tx); err != nil {
+		return result, false, err
+	}
 	scope := logScope("issues", id)
-	replay, replayErr := s.replayServiceLog(ctx, tx, scope, key, input.ExpenseID, &result, &result.ServiceLogResult)
+	replay, replayErr := s.replayServiceLog(ctx, tx, scope, key, input.WorkInput, &result, &result.ServiceLogResult)
 	if replay || (replayErr != nil && !errors.Is(replayErr, ErrIdempotencyConflict)) {
 		return result, false, replayErr
 	}
@@ -246,7 +249,7 @@ func (s *carCore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.C
 		issue.MaintenanceItemID = &item.ID
 	}
 
-	result.ServiceLogResult, err = maintenance.RecordWork(ctx, workTx{s, tx, key, logScope("issues", issue.ID)}, log, input.Supplies, maintenance.ExpenseCategory(input.ExpenseCategory, domain.Service))
+	result.ServiceLogResult, err = maintenance.RecordWork(ctx, workTx{s, tx, key, logScope("issues", issue.ID)}, log, input.WorkInput, domain.Service)
 	if err != nil {
 		return result, err
 	}

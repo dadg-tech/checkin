@@ -29,6 +29,90 @@ type Turn = GarageAnswer & { question: string; reply?: string; actions?: Assista
 const draftLabels = { reminder: t("Assistant.reminder"), symptom: t("Assistant.observation"), part_plan: t("Assistant.partsPurchasePlan") } as const;
 const prose = { whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0 } as const;
 
+export interface AssistantReview {
+  question: string;
+  facts: string;
+  provider: string;
+  includeHistory: boolean;
+}
+
+export function useAssistantProvider() {
+  const { api, key } = useCarScope();
+  const { manageCar } = useGarageAccess();
+  const status = useQuery({
+    queryKey: key(["assistant-status"]),
+    queryFn: ({ signal }) => api.getAssistant(signal),
+    enabled: manageCar, retry: false, staleTime: 60_000,
+  });
+  return manageCar && status.data?.available && status.data.provider;
+}
+
+export function assistantRequestError(reason: unknown) {
+  return reason instanceof ApiError && reason.code.startsWith("assistant_") ? reason.message : getErrorMessage(reason);
+}
+
+export function AssistantConsentFields({ review, history, busy, truncated, onChange, showTitle = true }: {
+  review: AssistantReview;
+  history: AssistantTurn[];
+  busy: boolean;
+  truncated: boolean;
+  onChange: (review: AssistantReview) => void;
+  showTitle?: boolean;
+}) {
+  const factLines = review.facts.split("\n").map(line => line.trim()).filter(Boolean);
+  const removeFactLine = (removeIndex: number) => {
+    const next = factLines.filter((_, idx) => idx !== removeIndex).join("\n");
+    onChange({ ...review, facts: next });
+  };
+  return <>
+    <div className="own-consent-head">
+      {showTitle && <strong>{t("Assistant.reviewBeforeSending")}</strong>}
+      <span className="own-privacy-pill">{t("Assistant.privateReview")}</span>
+    </div>
+    <div className="own-note">{t(
+      "Assistant.weLlSendTheInformationSelectedBelowTo", { provider: review.provider },
+    )}</div>
+    {truncated && <span className="own-note">{t("Assistant.theBeginningOfTheSummaryWasSelectedFor")}</span>}
+    {factLines.length >= 2 && (
+      <div className="own-fact-list" role="group" aria-label={t("Assistant.quicklyRemoveLinesFromTheSummary")}>
+        {factLines.slice(0, 6).map((line, idx) => (
+          <button
+            key={`${idx}-${line.slice(0, 24)}`}
+            type="button"
+            className="own-fact-chip"
+            disabled={busy}
+            title={t("Assistant.removeLineLine", { line: line })}
+            onClick={() => removeFactLine(idx)}
+          >
+            <span>{line}</span>
+            <span className="own-fact-remove" aria-hidden="true">×</span>
+          </button>
+        ))}
+      </div>
+    )}
+    <label>{t("Assistant.question")}
+      <textarea value={review.question} required maxLength={1200} rows={2} disabled={busy}
+        onChange={e => onChange({ ...review, question: e.target.value })} />
+    </label>
+    <label>{t("Assistant.informationForTheResponse")}
+      <textarea value={review.facts} maxLength={3200} rows={5} disabled={busy}
+        onChange={e => onChange({ ...review, facts: e.target.value })} />
+    </label>
+    {history.length > 0 && <label>
+      <input type="checkbox" checked={review.includeHistory} disabled={busy}
+        onChange={e => onChange({ ...review, includeHistory: e.target.checked })} />
+      {t("Assistant.includeConversationHistory")}
+    </label>}
+    {review.includeHistory && history.length > 0 && <details>
+      <summary>{t("Assistant.historyToSend")} {history.length}</summary>
+      {history.map((turn, index) => <div key={index} className="own-stack">
+        <strong style={prose}>{turn.question}</strong>
+        <p style={prose}>{turn.answer}</p>
+      </div>)}
+    </details>}
+  </>;
+}
+
 export function Assistant(props: Props) {
   const { key } = useCarScope();
   // Reset conversation, draft and any in-flight call on car, account or estimate change.
@@ -37,18 +121,12 @@ export function Assistant(props: Props) {
 
 function Conversation({ estimate, onEstimate }: Props) {
   const { bmw } = useModuleFeatures();
-  const { api, key } = useCarScope();
-  const { manageCar } = useGarageAccess();
-  const status = useQuery({
-    queryKey: key(["assistant-status"]),
-    queryFn: ({ signal }) => api.getAssistant(signal),
-    enabled: manageCar, retry: false, staleTime: 60_000,
-  });
-  const provider = manageCar && status.data?.available && status.data.provider;
+  const { api } = useCarScope();
+  const provider = useAssistantProvider();
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>(() => estimate
     ? [{ source: t("Assistant.estimateReview"), question: estimatePrompt, text: estimate, estimateText: "" }] : []);
-  const [draft, setReview] = useState<{ question: string; facts: string; provider: string; includeHistory: boolean }>();
+  const [draft, setReview] = useState<AssistantReview>();
   const review = draft?.provider === provider ? draft : undefined;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,8 +148,7 @@ function Conversation({ estimate, onEstimate }: Props) {
     try {
       await action(request.signal);
     } catch (reason) {
-      if (!request.signal.aborted) setError(reason instanceof ApiError && reason.code.startsWith("assistant_")
-        ? reason.message : getErrorMessage(reason));
+      if (!request.signal.aborted) setError(assistantRequestError(reason));
     } finally {
       if (!request.signal.aborted) setBusy(false);
       controller.current = null;
@@ -171,66 +248,15 @@ function Conversation({ estimate, onEstimate }: Props) {
           <button type="button" disabled={busy} onClick={() => { setTurns([]); setActionDraft(undefined); setCopyStatus(""); setError(""); }}>{t("Assistant.clearConversation")}</button>
         </div>
       </section>}
-      {review && provider && (() => {
-        const factLines = review.facts.split("\n").map(line => line.trim()).filter(Boolean);
-        const removeFactLine = (removeIndex: number) => {
-          const next = factLines.filter((_, idx) => idx !== removeIndex).join("\n");
-          setReview({ ...review, facts: next });
-        };
-        return (
-          <form className="own-card own-stack" onSubmit={event => { event.preventDefault(); explain(); }}>
-            <div className="own-consent-head">
-              <strong>{t("Assistant.reviewBeforeSending")}</strong>
-              <span className="own-privacy-pill">{t("Assistant.privateReview")}</span>
-            </div>
-            <div className="own-note">{t(
-              "Assistant.weLlSendTheInformationSelectedBelowTo", { provider: provider },
-            )}</div>
-            {latest && latest.text.length > 3200 && <span className="own-note">{t("Assistant.theBeginningOfTheSummaryWasSelectedFor")}</span>}
-            {factLines.length >= 2 && (
-              <div className="own-fact-list" role="group" aria-label={t("Assistant.quicklyRemoveLinesFromTheSummary")}>
-                {factLines.slice(0, 6).map((line, idx) => (
-                  <button
-                    key={`${idx}-${line.slice(0, 24)}`}
-                    type="button"
-                    className="own-fact-chip"
-                    disabled={busy}
-                    title={t("Assistant.removeLineLine", { line: line })}
-                    onClick={() => removeFactLine(idx)}
-                  >
-                    <span>{line}</span>
-                    <span className="own-fact-remove" aria-hidden="true">×</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <label>{t("Assistant.question")}
-              <textarea value={review.question} required maxLength={1200} rows={2} disabled={busy}
-                onChange={e => setReview({ ...review, question: e.target.value })} />
-            </label>
-            <label>{t("Assistant.informationForTheResponse")}
-              <textarea value={review.facts} maxLength={3200} rows={5} disabled={busy}
-                onChange={e => setReview({ ...review, facts: e.target.value })} />
-            </label>
-            {history.length > 0 && <label>
-              <input type="checkbox" checked={review.includeHistory} disabled={busy}
-                onChange={e => setReview({ ...review, includeHistory: e.target.checked })} />
-              {t("Assistant.includeConversationHistory")}
-            </label>}
-            {review.includeHistory && history.length > 0 && <details>
-              <summary>{t("Assistant.historyToSend")} {history.length}</summary>
-              {history.map((turn, index) => <div key={index} className="own-stack">
-                <strong style={prose}>{turn.question}</strong>
-                <p style={prose}>{turn.answer}</p>
-              </div>)}
-            </details>}
-            <div className="own-row">
-              <button type="button" disabled={busy} onClick={() => { setError(""); setReview(undefined); }}>{t("Assistant.cancel")}</button>
-              <button type="submit" className="own-primary" disabled={busy || !review.question.trim()}>{t("Assistant.sendToAI")}</button>
-            </div>
-          </form>
-        );
-      })()}
+      {review && provider && (
+        <form className="own-card own-stack" onSubmit={event => { event.preventDefault(); explain(); }}>
+          <AssistantConsentFields review={review} history={history} busy={busy} truncated={!!latest && latest.text.length > 3200} onChange={setReview} />
+          <div className="own-row">
+            <button type="button" disabled={busy} onClick={() => { setError(""); setReview(undefined); }}>{t("Assistant.cancel")}</button>
+            <button type="submit" className="own-primary" disabled={busy || !review.question.trim()}>{t("Assistant.sendToAI")}</button>
+          </div>
+        </form>
+      )}
       {!review && turns.length > 1 && <details>
         <summary>{t("Assistant.previousQuestions")} {turns.length - 1}</summary>
         {turns.slice(1).map((turn,index) => <div key={index} className="own-card own-stack">

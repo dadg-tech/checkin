@@ -193,11 +193,13 @@ test("сезонные шины сохраняют комплекты, пере�
   const bounds = (await tires.boundingBox())!;
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.addInitScript(() => localStorage.setItem("checkin_theme_pref", "system"));
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
   await openCarTab(page);
   await page.locator('[data-section="tires-heading"]').scrollIntoViewIfNeeded();
-  await expect(tires.getByRole("heading")).toHaveCSS("color", "rgb(243, 247, 251)");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(tires.getByRole("heading")).toHaveCSS("color", "rgb(246, 243, 236)");
   await tires.getByText("История переобувок").click();
   await expect(history).toBeVisible();
 });

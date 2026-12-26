@@ -75,20 +75,15 @@ export function ExpenseLitersField({
   gallonsQuantity: number | undefined;
   onReading: (reading: string, normalized: string) => void;
 }) {
+  const input = {
+    ...fieldProps("liters", next),
+    type: "text", enterKeyHint: "next" as const, autoComplete: "off",
+    placeholder: completion && completion.missing !== "odometer" ? t("ExpenseSheet.enterVolume") : t("ExpenseSheet.optional"),
+  };
   return (
     <div className="form-cell">
       <label htmlFor={fieldIds.liters}>{volume === "l" ? t("ExpenseSheet.liters") : volume === "us" ? t("ExpenseSheet.usGallons") : t("ExpenseSheet.imperialGallons")}</label>
-      <ReadingInput unit={volume}
-        {...fieldProps("liters", next)}
-        type="text"
-        inputMode="decimal"
-        enterKeyHint="next"
-        autoComplete="off"
-        placeholder={completion && completion.missing !== "odometer" ? t("ExpenseSheet.enterVolume") : t("ExpenseSheet.optional")}
-        value={value}
-        originalQuantity={gallonsQuantity}
-        onReading={(reading, normalized) => onReading(reading, normalized)}
-      />
+      <ReadingInput {...input} unit={volume} value={value} originalQuantity={gallonsQuantity} onReading={onReading} />
       {fieldError("liters")}
     </div>
   );

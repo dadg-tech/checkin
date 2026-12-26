@@ -75,6 +75,55 @@ func TestExistingWorkPayment(t *testing.T) {
 	requireStatus(t, post("/service-logs", wrong, "other"), 404)
 }
 
+func TestWorkPaymentTripMembership(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := devLogin(t, api)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	post := func(path, body, key string) *httptest.ResponseRecorder {
+		return request(api, "POST", car+path, body, owner, "Idempotency-Key", key)
+	}
+	trip := response[testTrip](t, post("/trips", `{"name":"Road trip","odometerKm":1000}`, "trip"), 201)
+	item := response[domain.MaintenanceItem](t, post("/maintenance", `{"kind":"service","title":"Service","intervalMonths":6}`, ""), 201)
+	issue := response[domain.CarIssue](t, post("/issues", `{"title":"Squeak"}`, ""), 201)
+	const amount = 1800
+	paths := []string{"/service-logs", fmt.Sprintf("/maintenance/%d/complete", item.ID), fmt.Sprintf("/issues/%d/resolve", issue.ID)}
+	payloads := []string{
+		fmt.Sprintf(`{"title":"New brakes","doneDate":"2020-01-02","amountKopecks":%d,"tripId":%d}`, amount, trip.ID),
+		fmt.Sprintf(`{"doneDate":"2020-01-02","amountKopecks":%d,"tripId":%d}`, amount, trip.ID),
+		fmt.Sprintf(`{"doneDate":"2020-01-02","amountKopecks":%d,"tripId":%d}`, amount, trip.ID),
+	}
+	saved := make([]int64, len(paths))
+	for i, path := range paths {
+		out := response[stage3Result](t, post(path, payloads[i], path), 201)
+		if out.Expense == nil || out.Expense.TripID == nil || *out.Expense.TripID != trip.ID {
+			t.Fatalf("work payment from %s = %+v", path, out.Expense)
+		}
+		saved[i] = out.Expense.ID
+	}
+	optedOut := response[stage3Result](t, post("/service-logs", `{"title":"Out of trip","amountKopecks":125,"tripId":0}`, "zero"), 201)
+	if optedOut.Expense == nil || optedOut.Expense.TripID == nil || *optedOut.Expense.TripID != 0 {
+		t.Fatalf("excluded payment = %+v", optedOut.Expense)
+	}
+	requireErrorCode(t, post("/service-logs", `{"title":"No payment","tripId":0}`, "unpaid"), 400, "validation_error", "tripId")
+	payment := response[domain.Expense](t, post("/expenses", fmt.Sprintf(`{"category":"service","amountKopecks":2100,"date":"2020-01-02","tripId":%d}`, trip.ID), "pay"), 201)
+	requireErrorCode(t, post("/service-logs", fmt.Sprintf(`{"title":"Linked","expenseId":%d,"tripId":0}`, payment.ID), "linked"), 400, "validation_error", "tripId")
+	order := fmt.Sprintf(`{"expenseId":%d,"paidDate":"2020-01-02","paidKopecks":2100,"works":[{"title":"Visit"}]}`, payment.ID)
+	requireStatus(t, post("/work-orders", order, "order"), 201)
+	done := response[testTrip](t, post(fmt.Sprintf("/trips/%d/finish", trip.ID), `{"odometerKm":1010}`, ""), 200)
+	if done.EntryCount != 4 || done.TotalKopecks != 3*amount+2100 {
+		t.Fatalf("trip after paid work = %+v", done)
+	}
+	for i, path := range paths {
+		again := response[stage3Result](t, post(path, payloads[i], path), 200)
+		if again.Expense == nil || again.Expense.ID != saved[i] {
+			t.Fatalf("work replay for %s = %+v", path, again)
+		}
+	}
+	requireErrorCode(t, post("/service-logs", payloads[0], "new-after-finish"), 400, "validation_error", "tripId")
+	requireErrorCode(t, post("/service-logs", `{"title":"New brakes","doneDate":"2020-01-02","amountKopecks":1800,"tripId":0}`, paths[0]), 400, "validation_error", "Idempotency-Key")
+}
+
 func TestWorkPaymentFamilyPermissions(t *testing.T) {
 	t.Parallel()
 	f := openGarage(t, t.TempDir(), devConfig(), "")

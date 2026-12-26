@@ -742,6 +742,8 @@ export interface ExpenseExchange {
 }
 
 export interface Expense {
+  /** Omitted uses legacy trip matching; 0 opts out; a positive ID explicitly selects a trip. */
+  tripId?: number;
   ledgerCurrency?: string;
   exchange?: ExpenseExchange;
   id: number;
@@ -815,6 +817,8 @@ export interface UpdateParkingRequest extends Omit<StartParkingRequest, "warnMin
 
 export interface RecordParkingExpenseRequest {
   amountKopecks: number;
+  /** Active trip ID or 0 to opt out when creating the parking payment. */
+  tripId?: number;
   date?: string;
   comment?: string;
   finish?: boolean;
@@ -830,6 +834,8 @@ export interface ExpenseListResponse {
 }
 
 export interface CreateExpenseRequest {
+  /** A positive ID must be a trip on the same car. Use 0 to opt out of trip matching. */
+  tripId?: number;
   ledgerCurrency?: string;
   exchange?: ExpenseExchange;
   category: ExpenseCategory;
@@ -854,6 +860,8 @@ export interface CreateExpenseRequest {
 }
 
 export interface UpdateExpenseRequest {
+  /** Omit to keep the current assignment. Use 0 to opt out or select an active or finished trip on this car. */
+  tripId?: number;
   ledgerCurrency?: string;
   exchange?: ExpenseExchange | null;
   category?: ExpenseCategory;
@@ -1058,6 +1066,8 @@ export interface MaintenanceOverviewResponse {
 
 export interface CreateMaintenanceItemRequest {
   kind: MaintenanceKind;
+  /** Explicitly create a one-time service task without a date or mileage target. */
+  unscheduled?: boolean;
   zones?: ServiceZone[];
   title: string;
   notes?: string;
@@ -1117,8 +1127,10 @@ export interface SupplyUse {
 export type UsedSupply = SupplyUse & Pick<Supply, "name" | "location" | "unit">;
 
 export interface WorkInput {
-  /** Link an existing service payment. Omit amountKopecks and expenseCategory. */
+  /** Link an existing service payment. Omit amountKopecks, expenseCategory and tripId. */
   expenseId?: number;
+  /** Optional trip assignment for a new payment (amountKopecks): active trip ID or 0 to opt out. */
+  tripId?: number;
   doneDate?: string;
   odometerKm?: number | null;
   amountKopecks?: number | null;
@@ -1444,6 +1456,7 @@ export interface ReceiptItem {
 
 /** Send with a car-scoped Idempotency-Key reserved for this batch across expense creation routes. */
 export interface CreateReceiptExpensesRequest {
+  /** A positive tripId may select an active or finished trip on the same car. */
   items: Omit<CreateExpenseRequest, "templateId">[];
 }
 
@@ -2773,4 +2786,23 @@ export interface StoredTelemetryEvent extends TelemetryEvent {
   carId: number;
   createdAt: string;
   createdBy?: RecordAuthor;
+}
+
+export interface CreateCarNoteRequest {
+  kind: "note" | "issue";
+  text: string;
+}
+
+export interface CarNote extends CreateCarNoteRequest {
+  id: number;
+  createdAt: string;
+  fileName: string;
+  mimeType: string;
+}
+
+export interface MobileRecords {
+  notes: CarNote[];
+  licenseExpiry: string | null;
+  osagoExpiry: string | null;
+  readEvents: string[];
 }

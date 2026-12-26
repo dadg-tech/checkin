@@ -72,7 +72,10 @@ export function ProfileAvatar({ user }: { user: User }) {
   );
 }
 
+export type ProfileSection = "garage" | "family" | "invite" | "reminders" | "language" | "region" | "calendar" | "mail" | "mcp" | "security";
+
 interface UserProfileProps {
+  section?: ProfileSection;
   aiInsightsAvailable?: boolean;
   user: User;
   access?: SessionAccess;
@@ -92,7 +95,7 @@ interface UserProfileProps {
 export function UserProfile(props: UserProfileProps) {
   const { onClose } = props;
   const content = <ProfileContent {...props} />;
-  if (!onClose) return content;
+  if (!onClose || props.section) return content;
   return (
     <DraggableSheet
       open
@@ -127,7 +130,7 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
   const [failed, setFailed] = useState(false);
   return (
     <section className="profile-notifications" aria-labelledby="expense-drafts-heading">
-      <h2 className="form-group-label" id="expense-drafts-heading">{t("UserProfile.expenseDrafts")}</h2>
+      <h3 className="form-group-label" id="expense-drafts-heading">{t("UserProfile.expenseDrafts")}</h3>
       <div className="form-group">
         <button type="button" className="form-cell profile-switch" role="switch"
           aria-checked={enabled === true} aria-disabled={enabled === null} aria-describedby="expense-drafts-note"
@@ -146,7 +149,17 @@ function ExpenseDraftPreference({ userId }: { userId: number }) {
   );
 }
 
-function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, activeCar, cars, onLoggedOut, children }:
+function ProfileGroup({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="profile-group" aria-labelledby={id}>
+      <h2 className="form-group-label" id={id}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, activeCar, cars, onLoggedOut, onClose, children }:
   UserProfileProps) {
   const update = useUpdateNotificationsMutation(user.id);
   const logout = useLogoutMutation(onLoggedOut);
@@ -202,10 +215,12 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const { bmwClub } = useModuleFeatures();
   const communityUrl = useAppInfo()?.communityUrl;
+  const show = (name: ProfileSection) => !section || section === name;
 
   return (
     <div className="profile-content">
-      <div className="profile-identity">
+      {!onClose && show("garage") && children}
+      {show("security") && <div className="profile-identity">
         <ProfileAvatar user={user} />
         <div>
           <h2 dir="auto">{user.displayName.trim() || t("UserProfile.telegramAccount")}</h2>
@@ -215,207 +230,213 @@ function ProfileContent({ user, access, aiInsightsAvailable, onOpenAdmin, adminB
             <span className="tnum">Telegram ID {user.telegramId}</span>
           </div>
         </div>
-      </div>
+      </div>}
 
-      <div className="form-group profile-actions">
-        {communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
-          <Icon name="journal" /> {t("UserProfile.checkInChannel")} <ChevronRightIcon />
-        </TelegramLink>}
-        {dadgIdEnabled && (dadgLinked ? (
-          <div className="form-cell" role="status">
-            <Icon name="journal" /> {t("UserProfile.dadgIdConnected")}
-          </div>
-        ) : (
-          <button
-            type="button"
-            className="disclosure-btn"
-            disabled={dadgLinking}
-            onClick={() => void linkDADG()}
-          >
-            <Icon name="journal" /> {t("UserProfile.linkDadgId")} <ChevronRightIcon />
-          </button>
-        ))}
-        {dadgHandoffUrl && !dadgLinked && (
-          <a
-            className="disclosure-btn"
-            href={dadgHandoffUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon name="journal" /> {t("UserProfile.openDadgIdLink")} <ChevronRightIcon />
-          </a>
-        )}
-        {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
-        <SupportLink source="profile" />
-        {onOpenAdmin && (
-          <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>
-            <SlidersIcon size={20} /> {t("UserProfile.betaManagement")} <ChevronRightIcon />
-          </button>
-        )}
-      </div>
-
-      <section className="profile-notifications" aria-labelledby="notifications-heading">
-        <h2 className="form-group-label" id="notifications-heading">{t("UserProfile.telegramNotifications")}</h2>
-        {notifications ? (
-          <div className="form-group" aria-busy={update.isPending}>
-            {typeof notifications.weatherAlerts === "boolean" && (
-              <label className="form-cell profile-weather-city">
-                {t("UserProfile.forecastCity")}
-                <select
-                  value={cityCode}
-                  disabled={locked}
-                  onChange={(event) => update.mutate({ cityCode: event.currentTarget.value })}
-                >
-                  <option value="">{t("UserProfile.none")}</option>
-                  {weatherCities.map(([code]) => <option key={code} value={code}>{t(`weatherCity.${code}`)}</option>)}
-                </select>
-              </label>
-            )}
-            {bmwClub && provisionalCityCode && (
-              <button
-                className="form-cell disclosure-btn"
-                type="button"
-                disabled={locked}
-                onClick={() => update.mutate({ cityCode: provisionalCityCode })}
-              >
-                {t("UserProfile.useCityFromBMWClub")}
-              </button>
-            )}
-            {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
-              <button
-                className="form-cell profile-switch"
-                key={key}
-                type="button"
-                role="switch"
-                aria-checked={notifications[key]}
-                aria-disabled={locked || (key === "weatherAlerts" && !notifications.weatherAlerts && !cityCode)}
-                aria-describedby={locked ? "notification-status" : undefined}
-                onClick={() => {
-                  if (locked) return;
-                  if (key === "weatherAlerts") {
-                    if (cityCode || notifications.weatherAlerts) {
-                      update.mutate(weatherAlertsPatch(!notifications.weatherAlerts, provisionalCityCode));
-                    }
-                  } else {
-                    update.mutate({ [key]: !notifications[key] });
-                  }
-                }}
-              >
-                {label}
-                <span aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {aiInsightsAvailable && <p className="sheet-section-note">{t("UserProfile.whenEnabledAIReceivesSpendingTotalsUpcomingService")}</p>}
-        <p className="sheet-section-note" role="status" id="notification-status">
-          {!notifications ? t("UserProfile.settingsUnavailable")
-            : readOnly ? t("UserProfile.theseSettingsAreUnavailableInReadOnlyMode")
-            : !isOnline ? t("UserProfile.connectToChangeSettings")
-            : update.isPending ? t("UserProfile.saving")
-            : update.isSuccess ? t("UserProfile.settingsSaved")
-            : t("UserProfile.appliesToAllActiveCars")}
-        </p>
-        {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
-      </section>
-
-      <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
-        <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} />
-      </Suspense>
-
-      <ExpenseDraftPreference userId={user.id} />
-      {children}
-      <section className="profile-access">
+      {onClose && show("garage") && children}
+      {(show("family") || section === "invite") && <section className="profile-access">
         <h2 className="form-group-label">{t("UserProfile.garageAccess")}</h2>
         <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingAccess")}</div>}>
-          <FamilyAccessSection
+          {show("family") && <FamilyAccessSection
             userId={user.id}
             cars={cars}
             activeCarId={activeCar?.id}
             invitationsEnabled={invitationsEnabled}
             canInvite={!readOnly}
             isOnline={isOnline}
-          />
+          />}
           {canInviteFriends && <InviteSection userId={user.id} isOnline={isOnline} />}
         </Suspense>
-      </section>
-      <section className="profile-integrations" aria-label={t("UserProfile.advanced")}>
-        <div className="form-group">
-          <button
-            type="button"
-            className="disclosure-btn mcp-toggle"
-            aria-expanded={advancedOpen}
-            aria-controls={advancedPanelId}
-            onClick={() => setAdvancedOpen(!advancedOpen)}
-          >
-            {t("UserProfile.advanced")}
-            <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
-          </button>
+      </section>}
+      {(show("reminders") || section === "calendar") && <ProfileGroup title={t("UserProfile.reminders")}>
+        {show("reminders") && <section className="profile-notifications" aria-labelledby="notifications-heading">
+          <h3 className="form-group-label" id="notifications-heading">{t("UserProfile.telegramNotifications")}</h3>
+          {notifications ? (
+            <div className="form-group" aria-busy={update.isPending}>
+              {typeof notifications.weatherAlerts === "boolean" && (
+                <label className="form-cell profile-weather-city">
+                  {t("UserProfile.forecastCity")}
+                  <select
+                    value={cityCode}
+                    disabled={locked}
+                    onChange={(event) => update.mutate({ cityCode: event.currentTarget.value })}
+                  >
+                    <option value="">{t("UserProfile.none")}</option>
+                    {weatherCities.map(([code]) => <option key={code} value={code}>{t(`weatherCity.${code}`)}</option>)}
+                  </select>
+                </label>
+              )}
+              {bmwClub && provisionalCityCode && (
+                <button
+                  className="form-cell disclosure-btn"
+                  type="button"
+                  disabled={locked}
+                  onClick={() => update.mutate({ cityCode: provisionalCityCode })}
+                >
+                  {t("UserProfile.useCityFromBMWClub")}
+                </button>
+              )}
+              {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
+                <button
+                  className="form-cell profile-switch"
+                  key={key}
+                  type="button"
+                  role="switch"
+                  aria-checked={notifications[key]}
+                  aria-disabled={locked || (key === "weatherAlerts" && !notifications.weatherAlerts && !cityCode)}
+                  aria-describedby={locked ? "notification-status" : undefined}
+                  onClick={() => {
+                    if (locked) return;
+                    if (key === "weatherAlerts") {
+                      if (cityCode || notifications.weatherAlerts) {
+                        update.mutate(weatherAlertsPatch(!notifications.weatherAlerts, provisionalCityCode));
+                      }
+                    } else {
+                      update.mutate({ [key]: !notifications[key] });
+                    }
+                  }}
+                >
+                  {label}
+                  <span aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {aiInsightsAvailable && <p className="sheet-section-note">{t("UserProfile.whenEnabledAIReceivesSpendingTotalsUpcomingService")}</p>}
+          <p className="sheet-section-note" role="status" id="notification-status">
+            {!notifications ? t("UserProfile.settingsUnavailable")
+              : readOnly ? t("UserProfile.theseSettingsAreUnavailableInReadOnlyMode")
+              : !isOnline ? t("UserProfile.connectToChangeSettings")
+              : update.isPending ? t("UserProfile.saving")
+              : update.isSuccess ? t("UserProfile.settingsSaved")
+              : t("UserProfile.appliesToAllActiveCars")}
+          </p>
+          {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
+        </section>}
+        {show("calendar") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
+          <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} initiallyOpen={!!section} />
+        </Suspense>}
+      </ProfileGroup>}
+      {(show("language") || section === "region" || section === "security") && <ProfileGroup title={t("UserProfile.deviceSettings")}>
+        {section !== "security" && <div className="form-group profile-actions">
+          {show("language") && <LanguageSwitch className="disclosure-btn" />}
+          {show("region") && <RegionalSettings />}
+        </div>}
+        {show("security") && <ExpenseDraftPreference userId={user.id} />}
+      </ProfileGroup>}
+      {(show("mcp") || section === "mail") && <ProfileGroup title={t("UserProfile.integrations")}>
+        <div className="profile-integrations">
+          {!section && <><div className="form-group">
+            <button
+              type="button"
+              className="disclosure-btn mcp-toggle"
+              aria-expanded={advancedOpen}
+              aria-controls={advancedPanelId}
+              onClick={() => setAdvancedOpen(!advancedOpen)}
+            >
+              {t("UserProfile.advanced")}
+              <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
+            </button>
+          </div>
+          <p className="sheet-section-note">{t("UserProfile.chatAssistantsIPhoneShortcutsAppleWatchAndSmart")}</p>
+          </>}
+          <div id={advancedPanelId} hidden={!section && !advancedOpen} className="profile-integrations">
+            {(section || advancedOpen) && (
+              <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingConnectionSettings")}</div>}>
+                {show("mcp") && activeCar?.accessRole === "owner" && (
+                  <AutomationAccessSection
+                    key={`${user.id}:${activeCar.id}`}
+                    car={activeCar}
+                    isOnline={isOnline}
+                    readOnly={readOnly || !activeCar.writesAllowed}
+                  />
+                )}
+                {show("mail") && activeCar?.accessRole === "owner" && (
+                  <InboundEmailSection initiallyOpen={!!section}
+                    key={`inbound:${user.id}:${activeCar.id}`}
+                    car={activeCar}
+                    isOnline={isOnline}
+                    readOnly={readOnly || !activeCar.writesAllowed}
+                  />
+                )}
+                {show("mcp") && <McpAccessSection readOnly={readOnly} />}
+              </Suspense>
+            )}
+          </div>
         </div>
-        <p className="sheet-section-note">{t("UserProfile.chatAssistantsIPhoneShortcutsAppleWatchAndSmart")}</p>
-        <div id={advancedPanelId} hidden={!advancedOpen} className="profile-integrations">
-          {advancedOpen && (
-            <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingConnectionSettings")}</div>}>
-              {activeCar && (
-                <AutomationAccessSection
-                  key={`${user.id}:${activeCar.id}`}
-                  car={activeCar}
-                  isOnline={isOnline}
-                  readOnly={readOnly || !activeCar.writesAllowed}
-                />
-              )}
-              {activeCar && activeCar.accessRole === "owner" && (
-                <InboundEmailSection
-                  key={`inbound:${user.id}:${activeCar.id}`}
-                  car={activeCar}
-                  isOnline={isOnline}
-                  readOnly={readOnly || !activeCar.writesAllowed}
-                />
-              )}
-              <McpAccessSection readOnly={readOnly} />
-            </Suspense>
+      </ProfileGroup>}
+      {show("security") && <ProfileGroup title={t("UserProfile.accountAndHelp")}>
+        <div className="form-group profile-actions">
+          {communityUrl && <TelegramLink href={communityUrl} className="form-cell disclosure-btn">
+            <Icon name="journal" /> {t("UserProfile.checkInChannel")} <ChevronRightIcon />
+          </TelegramLink>}
+          {dadgIdEnabled && (dadgLinked ? (
+            <div className="form-cell" role="status">
+              <Icon name="journal" /> {t("UserProfile.dadgIdConnected")}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="disclosure-btn"
+              disabled={dadgLinking || !isOnline}
+              onClick={() => void linkDADG()}
+            >
+              <Icon name="journal" /> {t("UserProfile.linkDadgId")} <ChevronRightIcon />
+            </button>
+          ))}
+          {dadgHandoffUrl && !dadgLinked && (
+            <a
+              className="disclosure-btn"
+              href={dadgHandoffUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Icon name="journal" /> {t("UserProfile.openDadgIdLink")} <ChevronRightIcon />
+            </a>
+          )}
+          {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
+          <SupportLink source="profile" />
+          {onOpenAdmin && (
+            <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>
+              <SlidersIcon size={20} /> {t("UserProfile.betaManagement")} <ChevronRightIcon />
+            </button>
           )}
         </div>
-      </section>
-      <div className="form-group profile-actions">
-        <LanguageSwitch className="disclosure-btn" />
-        <RegionalSettings />
-      </div>
-      {confirmLogout ? (
-        <div className="form-group profile-actions">
-          <p role="alert" className="sheet-section-note">
-            {t("UserProfile.signingOutWillDeleteUnsentEntriesOnThis")}
-          </p>
-          <button type="button" className="disclosure-btn" disabled={logout.isPending} onClick={() => setConfirmLogout(null)}>
-            {t("UserProfile.cancelSignOut")}
-          </button>
-          <button type="button" className="destructive-cell" disabled={logout.isPending}
-            onClick={() => logout.mutate(confirmLogout === "all" ? "all" : undefined)}>
-            {confirmLogout === "all" ? t("UserProfile.discardQueueAndSignOutEverywhere")
-              : t("UserProfile.discardQueueAndSignOut")}
-          </button>
-        </div>
-      ) : (
-        <>
-          <button
-            type="button"
-            className="destructive-cell"
-            disabled={checking || logout.isPending}
-            onClick={() => requestLogout("here")}
-          >
-            {logout.isPending ? t("UserProfile.signingOut") : t("UserProfile.signOut")}
-          </button>
-          <button
-            type="button"
-            className="destructive-cell"
-            disabled={checking || logout.isPending}
-            onClick={() => requestLogout("all")}
-          >
-            {t("UserProfile.signOutEverywhere")}
-          </button>
-        </>
-      )}
-      {logout.error ? <div className="sheet-error-box" role="alert">{getErrorMessage(logout.error)}</div> : null}
+        {confirmLogout ? (
+          <div className="form-group profile-actions">
+            <p role="alert" className="sheet-section-note">
+              {t("UserProfile.signingOutWillDeleteUnsentEntriesOnThis")}
+            </p>
+            <button type="button" className="disclosure-btn" disabled={logout.isPending} onClick={() => setConfirmLogout(null)}>
+              {t("UserProfile.cancelSignOut")}
+            </button>
+            <button type="button" className="destructive-cell" disabled={logout.isPending}
+              onClick={() => logout.mutate(confirmLogout === "all" ? "all" : undefined)}>
+              {confirmLogout === "all" ? t("UserProfile.discardQueueAndSignOutEverywhere")
+                : t("UserProfile.discardQueueAndSignOut")}
+            </button>
+          </div>
+        ) : (
+          <div className="form-group profile-actions">
+            <button
+              type="button"
+              className="destructive-cell"
+              disabled={checking || logout.isPending}
+              onClick={() => requestLogout("here")}
+            >
+              {logout.isPending ? t("UserProfile.signingOut") : t("UserProfile.signOut")}
+            </button>
+            <button
+              type="button"
+              className="destructive-cell"
+              disabled={checking || logout.isPending}
+              onClick={() => requestLogout("all")}
+            >
+              {t("UserProfile.signOutEverywhere")}
+            </button>
+          </div>
+        )}
+        {logout.error ? <div className="sheet-error-box" role="alert">{getErrorMessage(logout.error)}</div> : null}
+      </ProfileGroup>}
     </div>
   );
 }

@@ -43,7 +43,7 @@ func CreateServiceLog(ctx context.Context, store ServiceStore, input domain.Crea
 	}
 	log := NewServiceLog(input.Kind, input.Title, input.WorkInput)
 	log.MaintenanceItemID = input.MaintenanceItemID
-	result, err = RecordWork(ctx, store, log, input.Supplies, ExpenseCategory(input.ExpenseCategory, domain.Service))
+	result, err = RecordWork(ctx, store, log, input.WorkInput, domain.Service)
 	if err != nil {
 		return result, err
 	}
@@ -83,7 +83,7 @@ func NewServiceLog(kind domain.ServiceLogKind, title string, input domain.WorkIn
 }
 
 // A single job uses the whole existing payment for its maintenance forecast.
-func RecordWork(ctx context.Context, store WorkStore, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category) (ServiceLogResult, error) {
+func RecordWork(ctx context.Context, store WorkStore, log domain.ServiceLog, input domain.WorkInput, fallback domain.Category) (ServiceLogResult, error) {
 	if log.ExpenseID != nil {
 		if log.Kind == domain.LogDocument {
 			return ServiceLogResult{}, &domain.ValidationError{Field: "expenseId", Message: "Платёж за обслуживание можно связать с ремонтом или ТО."}
@@ -95,16 +95,16 @@ func RecordWork(ctx context.Context, store WorkStore, log domain.ServiceLog, use
 
 		log.Amount = &amount
 	}
-	return AppendLog(ctx, store, log, uses, category)
+	return AppendLog(ctx, store, log, input.Supplies, ExpenseCategory(input.ExpenseCategory, fallback), input.TripID)
 }
 
 // AppendLog preserves allocated amounts for itemized orders. Only a job
 // without an existing payment can generate a new expense.
-func AppendLog(ctx context.Context, store LogWriter, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category) (ServiceLogResult, error) {
+func AppendLog(ctx context.Context, store LogWriter, log domain.ServiceLog, uses []domain.SupplyUse, category domain.Category, tripID *int64) (ServiceLogResult, error) {
 	var payment *domain.Expense
 	if log.ExpenseID == nil && log.Amount != nil {
 		expense, err := store.CreatePayment(ctx, domain.Expense{
-			Date: log.DoneDate, Category: category, Amount: *log.Amount, OdometerKm: log.OdometerKm,
+			Date: log.DoneDate, Category: category, TripID: tripID, Amount: *log.Amount, OdometerKm: log.OdometerKm,
 			Comment: ExpenseComment(log.Title, log.Comment), Source: domain.Manual, IsFullTank: true,
 		})
 		if err != nil {

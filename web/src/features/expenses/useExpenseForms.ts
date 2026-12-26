@@ -15,13 +15,31 @@ import { formatKopecks } from "../../lib/money.ts";
 import { useCreateExpenseMutation, useDeleteExpenseMutation } from "../../lib/queries.ts";
 import { voiceRecordsWord } from "../../lib/voice.ts";
 
-export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<typeof useExpenseJournal>) {
+// Closing the form can retain a receipt in memory, never in persistent storage.
+export function useSessionDrafts() {
+  return useState(() => new Map<string, NonNullable<PausedExpense>>());
+}
+
+export function useExpenseForms(
+  sheets: GarageSheetsState, journal: ReturnType<typeof useExpenseJournal>,
+  [drafts, setDrafts]: ReturnType<typeof useSessionDrafts>,
+) {
   const { readOnly } = useGarageAccess();
-  const { carId, currency } = useCarScope();
+  const { userId, carId, currency } = useCarScope();
   const { expenseSheet, setExpenseSheet, sheetOpenerRef, rememberSheetOpener, handleCloseSheets } = sheets;
   const { month, setMonth, openTemplates, linkedExpenseId, setLinkedExpenseId, linkedExpenseQuery } = journal;
   const receiptPicker = useRef<HTMLInputElement>(null);
-  const [pausedExpense, setPausedExpense] = useState<PausedExpense>(null);
+  const draftKey = `${userId}:${carId}:${currency}`;
+  const pausedExpense = drafts.get(draftKey) ?? null;
+  const setPausedExpense = useCallback((expense: PausedExpense) => {
+    setDrafts(current => {
+      if ((current.get(draftKey) ?? null) === expense) return current;
+      const next = new Map(current);
+      if (expense) next.set(draftKey, expense);
+      else next.delete(draftKey);
+      return next;
+    });
+  }, [setDrafts, draftKey]);
   const [pendingQuickTemplateId, setPendingQuickTemplateId] = useState<number | null>(null);
   const createExpenseMutation = useCreateExpenseMutation();
   const deleteExpenseMutation = useDeleteExpenseMutation();
@@ -35,6 +53,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
       template?: ExpenseTemplate,
       initialReceiptFile?: File,
       preset: ExpensePreset = "full",
+      tripId?: number,
     ) => {
       if (readOnly) return;
       rememberSheetOpener();
@@ -49,6 +68,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
           idempotencyKey: generateIdempotencyKey(),
           template,
           initialReceiptFile,
+          tripId,
         });
       });
     },
@@ -214,6 +234,7 @@ export function useExpenseForms(sheets: GarageSheetsState, journal: ReturnType<t
                   refundOfExpenseId: deleted.refundOfExpenseId,
                   refundReason: deleted.refundReason,
                   links: deleted.links,
+                  tripId: deleted.tripId,
                 },
                 idempotencyKey: generateIdempotencyKey(),
               })

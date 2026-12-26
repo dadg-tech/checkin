@@ -52,7 +52,7 @@ export function carAccessState(car: CarOption | undefined, accountReadOnly: bool
   }
   const editor = car.accessRole === "editor";
   // Family permissions depend on the owner of the selected car.
-  const writesAllowed = (editor || !accountReadOnly) && car.writesAllowed !== false;
+  const writesAllowed = car.archivedAt === null && (editor || !accountReadOnly) && car.writesAllowed !== false;
   return {
     readOnly: !writesAllowed,
     manageCar: !editor && writesAllowed,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type {
   CarIssue,
@@ -11,22 +11,31 @@ import type {
   MaintenanceOverviewResponse,
   MonthlySummaryResponse,
 } from "@shared/types";
+import { useWorkspaceViewport } from "../app/useWorkspaceViewport.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import { useModuleFeatures } from "../lib/module-features.ts";
+import { isTelegramMiniApp } from "../lib/telegram.ts";
 import type { ActivationChecklistModel, ChecklistAction, OnboardingRole } from "../lib/onboarding.ts";
 import { useExpensesQuery, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
 import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { CarHeroCard } from "./CarHeroCard.tsx";
 import { HealthIndex } from "./HealthIndex.tsx";
+import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import { OwnershipEntry, type OwnershipAction } from "./ownership/OwnershipEntry.tsx";
 import { ActivationChecklist } from "./ProgressiveOnboarding.tsx";
 import {
   ActiveParkingBanner, HomeAttentionStrip, nextQuickControls, QuickControlsSection,
-  readQuickControls, saveQuickControls, type QuickControl,
+  readQuickControls, saveQuickControls, selectHomeAttention, type QuickControl,
 } from "../features/garage/overview/OverviewWidgets.tsx";
 import {
   RecentTransactionsSection, SuppliesSection, TiresDeferredSection,
   TripEntryButton, VehicleInfoSection,
 } from "../features/garage/overview/OverviewRecentSection.tsx";
+import { CompactVehicleHeader } from "../features/garage/hero/CompactVehicleHeader.tsx";
+import { OverviewMonth } from "../features/garage/overview/OverviewMonth.tsx";
+import { OverviewOrderControl, useOverviewOrder } from "../features/garage/overview/OverviewOrder.tsx";
+import "../features/garage/overview/OverviewHome.css";
 
 interface OverviewTabProps {
   car: CarResponse;
@@ -42,6 +51,7 @@ interface OverviewTabProps {
   onOwnership: (action: OwnershipAction) => void;
   isBmw?: boolean;
   showBmwVisuals?: boolean;
+  vehicleFirst?: boolean;
   studioPending: boolean;
   summary: MonthlySummaryResponse | undefined;
   summaryError: unknown;
@@ -98,6 +108,7 @@ export function OverviewTab({
   onOwnership,
   isBmw = false,
   showBmwVisuals = false,
+  vehicleFirst = false,
   studioPending,
   summary,
   summaryError,
@@ -117,7 +128,6 @@ export function OverviewTab({
   onOpenCheatSheet,
   onOpenHistory,
   onQuickRefuel,
-  onAddExpense,
   onEditExpense,
   onManageTemplates,
   templates,
@@ -139,10 +149,15 @@ export function OverviewTab({
   onScrollToTiresDone,
   onRetry,
 }: OverviewTabProps) {
-  const { readOnly } = useGarageAccess();
-  const bmwVisuals = Boolean(isBmw || showBmwVisuals);
+  const { readOnly: accessReadOnly, userId } = useGarageAccess();
+  const { bmw } = useModuleFeatures();
+  const { useBottomNav: compact } = useWorkspaceViewport(isTelegramMiniApp());
+  const archived = car.archivedAt !== null;
+  const readOnly = accessReadOnly || archived;
+  const bmwVisuals = bmw && Boolean(isBmw || showBmwVisuals);
   const [quickSelection, setQuickSelection] = useState<QuickControl[]>(readQuickControls);
   const [customizingQuick, setCustomizingQuick] = useState(false);
+  const [order, changeOrder] = useOverviewOrder(userId, car.id);
 
   function toggleQuickControl(id: QuickControl) {
     const next = nextQuickControls(quickSelection, id);
@@ -159,19 +174,30 @@ export function OverviewTab({
     onScrollToTiresDone?.();
   }, [scrollToTires, onScrollToTiresDone]);
 
+  const monthSummary = summary?.month === month ? summary : undefined;
   // The site and API deploy independently. Older servers return just the total.
-  const legacy = Boolean(summary && !summary.recentExpenses && summary.entryCount > 0);
+  const legacy = Boolean(monthSummary && !monthSummary.recentExpenses && monthSummary.entryCount > 0);
   const fallback = useExpensesQuery(month, legacy);
-  const recent = summary?.recentExpenses ?? (legacy ? fallback.data?.items.slice(0, 5) : undefined) ?? [];
+  const recent = monthSummary?.recentExpenses ?? (legacy && !fallback.isPlaceholderData ? fallback.data?.items : undefined) ?? [];
   const listError = legacy ? fallback.error : summaryError;
-  const firstLaunchOnboarding = checklist.visible && checklist.role === "owner" && recent.length === 0;
-  const activeParking = useParkingQuery(car.id).data?.active;
-  const trip = useTripsQuery(true).data?.items[0];
+  const listLoading = legacy ? fallback.isPending : isSummaryLoading || (!monthSummary && !summaryError);
+  const needsSetup = checklist.items.some(item => !item.done && item.action === "setup");
+  const needsFirstExpense = checklist.items.some(item => !item.done && item.id === "first_expense");
+  const hasNoExpenseHistory = monthSummary && monthSummary.entryCount === 0 &&
+    monthSummary.availableMonths.length === 0 && monthSummary.trackingStartedOn === null;
+  const firstLaunch = checklist.visible && !readOnly && !isOffline && !summaryError &&
+    (needsSetup || (needsFirstExpense && Boolean(hasNoExpenseHistory)));
+  const showChecklist = firstLaunch || (checklist.visible &&
+    (role === "guest" || (Boolean(monthSummary?.entryCount) && !summaryError)));
+  const { data: parking } = useParkingQuery(car.id);
+  const { data: trips } = useTripsQuery(true);
+  const activeParking = archived ? undefined : parking?.active;
+  const trip = archived ? undefined : trips?.items[0];
 
   const checklistCard = (
     <ActivationChecklist
       carId={car.id}
-      checklist={checklist}
+      checklist={{ ...checklist, visible: showChecklist }}
       showTourPrompt={showTourPrompt}
       botUsername={botUsername}
       onAction={onChecklistAction}
@@ -181,88 +207,113 @@ export function OverviewTab({
     />
   );
 
+  const setup = readOnly || (firstLaunch && !showTourPrompt) ? undefined : onSetup;
+  const quickControls = !readOnly && (
+    <QuickControlsSection
+      showTemplates={compact || !firstLaunch}
+      compact={compact}
+      templates={templates}
+      pendingQuickTemplateId={pendingQuickTemplateId}
+      isOffline={isOffline}
+      onQuickTemplateTap={onQuickTemplateTap}
+      onManageTemplates={onManageTemplates}
+      onQuickRefuel={onQuickRefuel}
+      onOwnership={onOwnership}
+      onOpenParking={onOpenParking}
+      onQuickWash={onQuickWash}
+      onOpenCarSheet={onOpenCarSheet}
+      quickSelection={quickSelection}
+      customizingQuick={customizingQuick}
+      onToggleQuickControl={toggleQuickControl}
+      onToggleCustomizingQuick={() => setCustomizingQuick(open => !open)}
+    />
+  );
+  const hero = (
+    <div className="vehicle-panel">
+      <CarHeroCard
+        car={car}
+        summary={monthSummary}
+        summaryError={summaryError}
+        month={month}
+        maintenance={maintenanceOverview}
+        issues={openIssues}
+        isBmw={isBmw}
+        showBmwVisuals={showBmwVisuals}
+        onOpenMaintenanceItem={onOpenItem}
+        onOpenIssue={onOpenIssue}
+        onOpenOdometer={onOpenOdometer}
+        onOpenServiceBook={onOpenServiceBook}
+        onOpenCheatSheet={onOpenCheatSheet}
+        onOpenCarSheet={onOpenCarSheet}
+        onOpenExpenses={onOpenExpenses}
+        onSetup={compact ? undefined : setup}
+        service={service}
+        studioPending={studioPending}
+      >
+        {!compact && quickControls}
+      </CarHeroCard>
+    </div>
+  );
+  const health = (
+    <HealthIndex
+      maintenance={maintenanceQuery}
+      issues={issuesQuery}
+      isOffline={isOffline}
+      onOpenIssue={onOpenIssue}
+      onOpenItem={onOpenItem}
+      onAddItem={onAddItem}
+      onOpenOdometer={onOpenOdometer}
+      onOpenInspections={onOpenInspections}
+    />
+  );
+  const earlyChecklist = firstLaunch && !showTourPrompt;
+  const attention = selectHomeAttention(car, maintenanceOverview, openIssues);
+  const showTasksFirst = !compact || order === "tasks" || Boolean(attention.highIssue || attention.overdue);
+  const attentionSection = (
+    <HomeAttentionStrip selection={attention} maintenance={maintenanceOverview}
+      isLoading={!isOffline && maintenanceQuery.isLoading} readOnly={readOnly}
+      onOpenService={onOpenMaintenance} onOpenIssues={onOpenIssues} onOpenIssue={onOpenIssue} onOpenItem={onOpenItem}
+      onAddItem={() => onAddItem("service")} />
+  );
+  const orderControl = <OverviewOrderControl value={order} onChange={changeOrder} />;
+
   return (
-    <div className="overview-grid overview-home car-tab">
-      {firstLaunchOnboarding && checklistCard}
-      <div className="vehicle-panel">
-        <CarHeroCard
-          car={car}
-          summary={summary}
-          summaryError={summaryError}
-          month={month}
-          maintenance={maintenanceOverview}
-          issues={openIssues}
-          isBmw={isBmw}
-          showBmwVisuals={showBmwVisuals}
-          onOpenMaintenanceItem={onOpenItem}
-          onOpenIssue={onOpenIssue}
-          onOpenOdometer={onOpenOdometer}
-          onOpenServiceBook={onOpenServiceBook}
-          onOpenCheatSheet={onOpenCheatSheet}
-          onOpenCarSheet={onOpenCarSheet}
-          onOpenExpenses={onOpenExpenses}
-          onSetup={checklist.visible ? undefined : onSetup}
-          service={service}
-          studioPending={studioPending}
-          homeMode={false}
-        >
-          {!readOnly && (
-            <QuickControlsSection
-              showTemplates={!firstLaunchOnboarding}
-              templates={templates}
-              pendingQuickTemplateId={pendingQuickTemplateId}
-              isOffline={isOffline}
-              onQuickTemplateTap={onQuickTemplateTap}
-              onManageTemplates={onManageTemplates}
-              onQuickRefuel={onQuickRefuel}
-              onOwnership={onOwnership}
-              onOpenParking={onOpenParking}
-              onQuickWash={onQuickWash}
-              onOpenCarSheet={onOpenCarSheet}
-              quickSelection={quickSelection}
-              customizingQuick={customizingQuick}
-              onToggleQuickControl={toggleQuickControl}
-              onToggleCustomizingQuick={() => setCustomizingQuick(open => !open)}
-            />
-          )}
-        </CarHeroCard>
-      </div>
+    <div className="overview-grid overview-home car-tab" data-compact={compact || undefined}>
+      {!compact && earlyChecklist && checklistCard}
+      {compact && !vehicleFirst ? (
+        <CompactVehicleHeader car={car} readOnly={readOnly} onOpenGarage={() => onOpenCarSheet("garage")}
+          onOpenOdometer={onOpenOdometer} onOpenServiceBook={onOpenServiceBook} onSetup={setup} />
+      ) : hero}
 
       <div className="overview-col">
-        {!firstLaunchOnboarding && checklistCard}
-        {!firstLaunchOnboarding && (
-          <HomeAttentionStrip maintenance={maintenanceOverview} issues={openIssues}
-            onOpenService={onOpenMaintenance} onOpenIssues={onOpenIssues} />
+        {!compact && !earlyChecklist && checklistCard}
+        {(activeParking || trip) && (
+          <section className="overview-tools overview-road" aria-label={t("OverviewTab.activeEvents")}>
+            {activeParking && <ActiveParkingBanner active={activeParking} onOpen={onOpenParking} />}
+            {trip && <TripEntryButton trip={trip} onOpenTrips={onOpenTrips} />}
+          </section>
         )}
-        {activeParking && <ActiveParkingBanner active={activeParking} onOpen={onOpenParking} />}
-        {trip && <div className="overview-tools"><TripEntryButton trip={trip} onOpenTrips={onOpenTrips} /></div>}
-        {!firstLaunchOnboarding && (
+        {showTasksFirst && attentionSection}
+        {compact && earlyChecklist && checklistCard}
+        {compact && (
+          <OverviewMonth month={month} summary={monthSummary} error={summaryError} isOffline={isOffline}
+            onOpenExpenses={onOpenExpenses} onOpenJournal={onOpenJournal} onRetry={onRetry} />
+        )}
+        {!showTasksFirst && attentionSection}
+        {(!compact || recent.length > 0 || legacy) && (
           <RecentTransactionsSection
             recent={recent}
             referenceYear={referenceYear}
-            role={role}
-            isLoading={isSummaryLoading || (legacy && fallback.isLoading)}
-            listError={listError}
+            isLoading={listLoading}
+            listError={compact && !legacy ? null : listError}
             isOffline={isOffline}
             onOpenJournal={onOpenJournal}
             onEditExpense={onEditExpense}
-            onRetry={onRetry}
-            onOwnership={onOwnership}
-            onOpenBank={onOpenBank}
-            onAddExpense={onAddExpense}
+            onRetry={legacy && !isOffline ? () => void fallback.refetch() : onRetry}
           />
         )}
-
-        <HealthIndex
-          maintenance={maintenanceQuery}
-          issues={issuesQuery}
-          isOffline={isOffline}
-          onOpenIssue={onOpenIssue}
-          onOpenItem={onOpenItem}
-          onAddItem={onAddItem}
-          onOpenOdometer={onOpenOdometer}
-          onOpenInspections={onOpenInspections}
-        />
+        {compact && !earlyChecklist && checklistCard}
+        {!compact && health}
         <VehicleInfoSection
           bmwVisuals={bmwVisuals}
           hasTrip={Boolean(trip)}
@@ -270,13 +321,61 @@ export function OverviewTab({
           onOpenServiceBook={onOpenServiceBook}
           onOpenGuide={service.onGuide}
           onOpenTrips={onOpenTrips}
+          onOpenParking={compact && !activeParking && !readOnly ? onOpenParking : undefined}
           onOwnership={onOwnership}
         />
-        <SuppliesSection isOffline={isOffline} onAddSupply={onAddSupply} onOwnership={onOwnership} />
+        {compact && !readOnly && (
+          <button type="button" className="overview-row" aria-haspopup="dialog"
+            onClick={event => onManageTemplates(event.currentTarget)}>
+            <Icon name="bookmark" size={20} /><strong className="overview-row-copy">{t("OverviewTab.templates")}</strong>
+            <ChevronRightIcon size={16} />
+          </button>
+        )}
+        {compact && !readOnly && (
+          <OverviewDisclosure label={t("OverviewTab.quickActions")} icon="checklist">
+            {quickControls}
+            {orderControl}
+            {role === "owner" && (
+              <div className="overview-section-links">
+                <button type="button" className="section-action" aria-haspopup="dialog"
+                  onClick={() => onOwnership({ kind: "ownership", section: "lastOrder" })}>{t("OverviewTab.workOrder")}</button>
+                {onOpenBank && <button type="button" className="section-action" aria-haspopup="dialog"
+                  onClick={onOpenBank}>{t("OverviewTab.statement")}</button>}
+              </div>
+            )}
+          </OverviewDisclosure>
+        )}
+        {compact && readOnly && (
+          <OverviewDisclosure label={t("OverviewTab.homeOrder")} icon="checklist">{orderControl}</OverviewDisclosure>
+        )}
         <OwnershipEntry bmw={bmwVisuals} showCatalogLinks={false} onOpen={onOwnership} />
+        {compact && (vehicleFirst ? health :
+          <OverviewDisclosure label={t("CarHeroCard.carView")} icon="car">
+            {hero}
+            {health}
+          </OverviewDisclosure>
+        )}
+        <SuppliesSection isOffline={isOffline} onAddSupply={onAddSupply} onOwnership={onOwnership} />
       </div>
 
       <TiresDeferredSection car={car} isOffline={isOffline} />
     </div>
   );
 }
+
+function OverviewDisclosure({ label, icon, children }: { label: string; icon: "checklist" | "car"; children: ReactNode }) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="overview-disclosure">
+      <button className="overview-row" type="button" aria-expanded={expanded} aria-controls={id}
+        onClick={() => setExpanded(open => !open)}>
+        <Icon name={icon} size={20} /><strong className="overview-row-copy">{label}</strong><ChevronRightIcon size={16} />
+      </button>
+      <div id={id} hidden={!expanded} className="overview-disclosure-body">
+        {expanded && children}
+      </div>
+    </div>
+  );
+}
+

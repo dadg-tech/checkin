@@ -1,0 +1,89 @@
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { DraggableSheet } from "../components/DraggableSheet.tsx";
+import { SheetPresence } from "../components/SheetHost.ts";
+import { t } from "../lib/i18n.ts";
+import { syncTelegramBackButton } from "../lib/telegram.ts";
+import { useMobile } from "./context.ts";
+import { Glyph } from "./Glyph.tsx";
+
+export { Glyph };
+
+export function AvatarImage() {
+  const { user } = useMobile();
+  const [broken, setBroken] = useState<string>();
+  return user.avatarUrl && user.avatarUrl !== broken
+    ? <img src={user.avatarUrl} alt="" referrerPolicy="no-referrer" onError={() => setBroken(user.avatarUrl ?? undefined)} />
+    : user.displayName.trim().slice(0, 1).toUpperCase() || <Glyph name="person" />;
+}
+
+export function MobileAvatar() {
+  const { platform, openProfile, profileRef } = useMobile();
+  if (platform !== "mobile") return null;
+  return (
+    <button ref={profileRef} className="avatar" type="button" onClick={openProfile} aria-label={t("ui.profileAndSettings")}>
+      <AvatarImage />
+    </button>
+  );
+}
+
+export function MobileHead({ title, sub, onBack, action }: {
+  title: string;
+  sub?: string;
+  onBack?: () => void;
+  action?: ReactNode;
+}) {
+  return (
+    <header className={onBack ? "m-head has-back" : "m-head"}>
+      <div className="m-head-main">
+        <div className="m-title-row">
+          {onBack && <button className="m-back icon-only" type="button" aria-label={t("ui.back")} onClick={onBack}>
+            <Glyph name="chevron-left" className="sm" />
+          </button>}
+          <div>
+            <h1 className="m-title">{title}</h1>
+            {sub && <div className="m-sub">{sub}</div>}
+          </div>
+        </div>
+      </div>
+      {action === undefined && !onBack ? <div className="m-actions"><MobileAvatar /></div> : action}
+    </header>
+  );
+}
+
+export function MobileSheet({ title, sub, onClose, children, footer, headerAction, className = "", footerClassName = "", busy = false }: {
+  title: string;
+  sub?: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  headerAction?: ReactNode;
+  className?: string;
+  footerClassName?: string;
+  busy?: boolean;
+}) {
+  const visible = useContext(SheetPresence)?.open ?? true;
+  const close = useRef(onClose);
+  useLayoutEffect(() => { close.current = onClose; }, [onClose]);
+  useLayoutEffect(() => {
+    if (!visible) return;
+    const trigger = document.activeElement;
+    return () => queueMicrotask(() => {
+      if (trigger instanceof HTMLElement && trigger.isConnected && document.activeElement === document.body) {
+        trigger.focus({ preventScroll: true });
+      }
+    });
+  }, [visible]);
+  useEffect(() => {
+    if (visible) return syncTelegramBackButton(true, () => { if (!busy) close.current(); }, 1);
+  }, [visible, busy]);
+
+  return (
+    <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName }}
+      dismissDisabled={busy} onClose={onClose} leftAction={headerAction} bottomAction={footer}
+      rightAction={<button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
+        <Glyph name="xmark" className="sm" />
+      </button>}>
+      {children}
+    </DraggableSheet>
+  );
+}

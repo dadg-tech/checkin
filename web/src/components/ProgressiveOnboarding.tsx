@@ -8,6 +8,9 @@ import { getErrorMessage } from "../lib/api.ts";
 import { formatDateRu, isValidIsoDate, todayIso } from "../lib/date.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
+import { useCarScope } from "../lib/car-scope.ts";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
+import { useModuleFeatures } from "../lib/module-features.ts";
 import { buildBotDeepLink } from "../lib/garage-link.ts";
 import { nextMaintenanceDate } from "../lib/maintenance-format.ts";
 import { formatOdometerKm, parseOdometerKm } from "../lib/money.ts";
@@ -41,7 +44,10 @@ export function ActivationChecklist({
 }: ActivationChecklistProps) {
   const checklistHeadingId = useId();
   const tourHeadingId = useId();
-  const botReceiptUrl = !isTelegramMiniApp() ? buildBotDeepLink(botUsername, "receipt", carId) : null;
+  const { currency } = useCarScope();
+  const { isOnline } = useOfflineQueue();
+  const botReceiptUrl = isOnline && currency === "RUB" && !isTelegramMiniApp()
+    ? buildBotDeepLink(botUsername, "receipt", carId) : null;
 
   const showChecklist = !showTourPrompt && checklist.visible;
   if (!showTourPrompt && !showChecklist) return null;
@@ -91,8 +97,8 @@ export function ActivationChecklist({
       {showChecklist && checklist.role === "owner" && (() => {
         const nextIndex = checklist.items.findIndex((item) => !item.done);
         const nextItem = nextIndex >= 0 ? checklist.items[nextIndex] : null;
-        const stepIcon = (action: ChecklistAction) =>
-          action === "setup" ? "car" as const : action === "maintenance_plan" ? "calendar" as const : "receipt" as const;
+        const firstExpense = nextItem?.id === "first_expense";
+        const stepIcon = nextItem?.action === "setup" ? "car" : nextItem?.action === "maintenance_plan" ? "calendar" : "edit";
         return (
           <section className="onboarding-card onboarding-checklist onboarding-setup-card" aria-labelledby={checklistHeadingId}>
             <div className="onboarding-card-head">
@@ -112,24 +118,18 @@ export function ActivationChecklist({
               <button
                 type="button"
                 className="onboarding-next-step"
-                onClick={() => onAction(nextItem.action)}
+                onClick={() => onAction(firstExpense ? "expense" : nextItem.action)}
               >
-                <span className="onboarding-next-step-kicker tnum">
-                  {t("ProgressiveOnboarding.stepOf", { current: nextIndex + 1, total: checklist.totalCount })}
-                </span>
                 <span className="onboarding-next-step-main">
                   <span className="onboarding-next-step-icon" aria-hidden="true">
-                    <Icon name={stepIcon(nextItem.action)} size={20} />
+                    <Icon name={stepIcon} size={20} />
                   </span>
                   <span className="onboarding-next-step-copy">
                     <strong>{nextItem.title}</strong>
-                    <small>{nextItem.description}</small>
+                    <small>{firstExpense ? t("OnboardingSheet.firstExpenseHint") : nextItem.description}</small>
                   </span>
                 </span>
-                <span className="onboarding-next-step-cta">
-                  {nextItem.actionLabel}
-                  <Icon name="next" size={16} />
-                </span>
+                <span className="onboarding-next-step-arrow"><Icon name="next" size={18} /></span>
               </button>
             )}
             <ul className="onboarding-step-summary">
@@ -233,6 +233,7 @@ export function MaintenanceQuickSetupCard({
   onSaved,
 }: MaintenanceQuickSetupCardProps) {
   const { manageCar } = useGarageAccess();
+  const { isOnline } = useOfflineQueue();
   const [expanded, setExpanded] = useState(autoOpen);
   const [unknownLast, setUnknownLast] = useState(false);
   const [lastDate, setLastDate] = useState("");
@@ -261,7 +262,8 @@ export function MaintenanceQuickSetupCard({
   const validMonths = intervalMonths >= 1 && intervalMonths <= 120;
   const rawDistance = distance.trim();
   const parsedDistance = parseOdometerKm(rawDistance);
-  const invalidDistance = Boolean(rawDistance && (!parsedDistance || parsedDistance < 100 || parsedDistance > 500_000));
+  const invalidDistance = Boolean(!unknownLast && lastKm && rawDistance &&
+    (!parsedDistance || parsedDistance < 100 || parsedDistance > 500_000));
   const intervalKm = !unknownLast && lastKm ? parsedDistance : null;
   const dueDate = !unknownLast
     ? (validMonths && isValidIsoDate(lastDate) ? nextMaintenanceDate(lastDate, intervalMonths) : "")
@@ -269,11 +271,11 @@ export function MaintenanceQuickSetupCard({
   const dueKm = !unknownLast && lastKm && intervalKm ? lastKm + intervalKm : null;
   const excessiveMileage = dueKm !== null && dueKm > 9_999_999;
   const overdue = Boolean((dueDate && dueDate < today) || (dueKm !== null && car.odometerKm > 0 && dueKm < car.odometerKm));
-  const canImportOrder = manageCar && !car.archivedAt && Boolean(onOpenLastOrder);
+  const canImportOrder = isOnline && manageCar && !car.archivedAt && Boolean(onOpenLastOrder);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !isOnline) return;
     setError(undefined);
     setSubmitError(null);
 
@@ -302,7 +304,7 @@ export function MaintenanceQuickSetupCard({
       setError({ field: "months", message: t("ProgressiveOnboarding.enter1To120Months") });
       return;
     }
-    if (!unknownLast && lastKm && invalidDistance) {
+    if (invalidDistance) {
       setError({ field: "distance", message: t("ProgressiveOnboarding.enter100To500000KmOrLeave") });
       return;
     }
@@ -529,6 +531,7 @@ export function MaintenanceQuickSetupCard({
             </div>
           )}
 
+          {!isOnline && <p className="onboarding-card-sub" role="status">{t("UserProfile.connectToChangeSettings")}</p>}
           {submitError && (
             <div role="alert" className="sheet-error-box">
               {submitError}
@@ -536,7 +539,7 @@ export function MaintenanceQuickSetupCard({
           )}
 
           <div className="onboarding-card-actions">
-            <button type="submit" className="onboarding-primary-btn" disabled={busy}>
+            <button type="submit" className="onboarding-primary-btn" disabled={busy || !isOnline}>
               {busy ? t("ProgressiveOnboarding.saving") : t("ProgressiveOnboarding.saveCalendar")}
             </button>
             {canImportOrder && onOpenLastOrder && (
@@ -583,6 +586,7 @@ interface ProgressiveVinCardProps {
 
 export function ProgressiveVinCard({ carId, onOpenPassport }: ProgressiveVinCardProps) {
   const [dismissed, setDismissed] = useState(() => loadVinDismissed(carId));
+  const { bmw } = useModuleFeatures();
   const headingId = useId();
 
   useEffect(() => {
@@ -597,7 +601,7 @@ export function ProgressiveVinCard({ carId, onOpenPassport }: ProgressiveVinCard
         <h2 id={headingId} className="onboarding-card-title">{t("ProgressiveOnboarding.addVehicleVIN")}</h2>
       </div>
       <p className="onboarding-card-sub">
-        {t("ProgressiveOnboarding.unlockPartsDetailsSuppliesAndTheBMWParts")}
+        {t(bmw ? "ProgressiveOnboarding.unlockPartsDetailsSuppliesAndTheBMWParts" : "ProgressiveOnboarding.vehicleVinHint")}
       </p>
       <div className="onboarding-card-actions">
         <button type="button" className="onboarding-primary-btn" onClick={onOpenPassport}>

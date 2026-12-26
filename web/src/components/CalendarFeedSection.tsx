@@ -31,13 +31,14 @@ function calendarError(error: unknown): string {
 }
 
 interface CalendarFeedSectionProps {
+  initiallyOpen?: boolean;
   isOnline: boolean;
   readOnly: boolean;
 }
 
 export function CalendarFeedSection(props: CalendarFeedSectionProps) {
   const panelId = useId();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(props.initiallyOpen ?? false);
   return (
     <section className="profile-notifications" aria-label={t("CalendarFeedSection.calendarSync")}>
       <div className="form-group">

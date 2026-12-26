@@ -1,11 +1,18 @@
 import type { Page } from "@playwright/test";
 import type { BankHistory, BankItem, Expense } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openAnalytics, test } from "./garage.ts";
 
 async function login(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   return getActiveCar(page.request);
+}
+
+async function openBankReports(page: Page) {
+  await openAnalytics(page);
+  const summary = page.getByText("Отчёты и импорт", { exact: true });
+  if (await summary.locator("..").getAttribute("open") === null) await summary.click();
+  return page.getByRole("button", { name: "Загрузить выписку из банка" });
 }
 
 const csv = {
@@ -41,9 +48,7 @@ test("сверка Т-Банка сохраняет только выбранн�
     } else await route.continue();
   });
   await page.goto("/");
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
-  const open = page.getByRole("button", { name: "Загрузить выписку из банка" });
+  const open = await openBankReports(page);
   await open.press("Enter");
   const dialog = page.getByRole("dialog");
   const load = () => dialog.getByLabel("Выписка банка").setInputFiles(csv);
@@ -78,10 +83,11 @@ test("сверка Т-Банка сохраняет только выбранн�
   expect(JSON.parse(body[0]!).reconciliation).toMatchObject({ month: "2026-04", revision: expect.any(Number) });
   expect(items).toHaveLength(3);
   expect(items.find((i) => i.category === "fuel")?.linkExpenseId).toBe(receipt.id);
+  await openAnalytics(page);
   await expect(page.getByRole("region", { name: "Итог за месяц" })).toContainText(/3\s030,50\s₽/);
   const badge = page.getByRole("region", { name: "Итог за месяц" }).getByText(/Сверено по выписке от/);
   await expect(badge).toBeVisible();
-  await open.click();
+  await (await openBankReports(page)).click();
   await load();
   await expect(dialog.getByText("Уже учтены · 3")).toBeHidden();
   await dialog.getByText("Все операции", { exact: true }).click();
@@ -91,6 +97,7 @@ test("сверка Т-Банка сохраняет только выбранн�
   await dialog.getByRole("button", { name: "Отменить загрузку", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("Загрузка отменена");
   await dialog.getByRole("button", { name: "К расходам" }).click();
+  await openAnalytics(page);
   await expect(badge).toHaveCount(0);
   const history: BankHistory = await (await page.request.get(`${path}/bank-imports?from=2026-03-01&to=2026-04-30`)).json();
   expect(history.entries).toHaveLength(1);
@@ -122,7 +129,9 @@ test("покупка из бота сверяется с PDF Сбера без �
   await expect(dialog.getByLabel("Действие при совпадении")).toHaveValue("link");
   await dialog.getByRole("checkbox", { name: "Татнефть" }).check();
   await dialog.getByRole("button", { name: /Добавить 1\s200/ }).click();
-  await expect(dialog.getByRole("button", { name: "К расходам" })).toBeVisible();
+  await dialog.getByRole("button", { name: "К расходам" }).click();
+  await openAnalytics(page);
+  await expect.poll(() => posts.filter(post => post.pathname === path + "/analytics/events")).toHaveLength(1);
   const imports = posts.filter((post) => post.pathname === `${path}/bank-imports`);
   expect(imports).toHaveLength(1);
   expect(JSON.parse(imports[0]!.body)).not.toHaveProperty("reconciliation");
@@ -164,6 +173,7 @@ test("ссылка из отчёта ограничивает месяц, пос
   await confirm.check();
   await dialog.getByRole("button", { name: /Добавить 1\s300/ }).click();
   await dialog.getByRole("button", { name: "К расходам" }).click();
+  await openAnalytics(page);
   await expect(badge).toBeVisible();
   const history = async (): Promise<BankHistory> =>
     (await page.request.get(`${path}/bank-imports?from=2026-03-01&to=2026-04-30`)).json();
@@ -173,6 +183,7 @@ test("ссылка из отчёта ограничивает месяц, пос
   await page.goto(link);
   await expect(dialog.getByText(/Март 2026/)).toBeVisible();
   await dialog.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await openAnalytics(page);
   await expect(page.getByRole("region", { name: "Итог за месяц" })).toContainText(/1\s300\s₽/);
   await expect(badge).toHaveCount(0);
   await page.goto(link);
@@ -184,12 +195,14 @@ test("ссылка из отчёта ограничивает месяц, пос
     items: [], reconciliation: { month: "2026-03", revision: expect.any(Number), existingFingerprint: entries[0]!.fingerprint },
   });
   await dialog.getByRole("button", { name: "К расходам" }).click();
+  await openAnalytics(page);
   await expect(badge).toBeVisible();
-  await page.getByRole("button", { name: "Загрузить выписку из банка" }).click();
+  await (await openBankReports(page)).click();
   await dialog.getByRole("button", { name: "Отменить сверку" }).click();
   await dialog.getByRole("button", { name: "Снять отметку" }).click();
   await expect(dialog.getByRole("status")).toContainText("Отметка о сверке снята");
   await dialog.getByRole("button", { name: "К расходам" }).click();
+  await openAnalytics(page);
   await expect(badge).toHaveCount(0);
   expect((await history()).entries).toMatchObject([{ expenseId: entries[0]!.expenseId, comment: "После ТО" }]);
 
@@ -222,7 +235,7 @@ test("одинаковые покупки различаются по време
   await dialog.getByRole("checkbox", { name: /Запомнить/ }).check();
   await dialog.getByRole("button", { name: /Добавить 590/ }).click();
   await dialog.getByRole("button", { name: "К расходам" }).click();
-  await page.getByRole("button", { name: "Загрузить выписку из банка" }).click();
+  await (await openBankReports(page)).click();
   await fill("15:20");
   await dialog.getByText("Все операции", { exact: true }).click();
   await expect(dialog.getByText("Уже учтены · 1")).toBeVisible();

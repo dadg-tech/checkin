@@ -1,0 +1,132 @@
+import { useId, useRef, useState, type SubmitEvent } from "react";
+import type { StartTripRequest, Trip } from "@shared/types";
+import { ReadingInput } from "../components/ReadingInput.tsx";
+import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
+import { generateIdempotencyKey } from "../lib/draft.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import { distanceLabel, formatOdometerKm, ledgerLabel, parseOdometerKm, parseRublesToKopecks } from "../lib/money.ts";
+import { useSaveTripMutation, useTripsQuery } from "../lib/queries.ts";
+import { regional } from "../lib/regional.ts";
+import { useMobile } from "./context.ts";
+import { MobileSheet } from "./ui.tsx";
+
+const ROUTE_LIMIT = 72;
+const ODOMETER_MAX = 9_999_999;
+
+type Field = "route" | "budget" | "km";
+
+export function RoadTripForm({ trip, offline, blocked, onRetry, onClose, onSaved }: {
+  trip?: Trip;
+  offline: boolean;
+  blocked?: string;
+  onRetry?: () => void;
+  onClose: () => void;
+  onSaved: (saved: Trip) => void;
+}) {
+  const { car } = useMobile();
+  const save = useSaveTripMutation();
+  const attemptKey = useRef<string | null>(null);
+  const submitting = useRef(false);
+  const [retryStart, setRetryStart] = useState<StartTripRequest | null>(null);
+  const [fieldError, setFieldError] = useState<{ field: Field; message: string }>();
+  const [odometer, setOdometer] = useState<string>();
+  const errorId = useId();
+  const kmMin = Math.max(1, car.odometerKm, trip ? trip.startOdometerKm + trip.distanceKm : 0);
+  const kmReading = odometer ?? (car.odometerKm > 0 || trip ? String(kmMin) : "");
+  const title = trip ? t("RoadTripForm.finishTrip") : t("RoadTripForm.newTrip");
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current || offline || (blocked && !retryStart)) return;
+    const form = event.currentTarget;
+    const field = (name: Field) => form.elements.namedItem(name) as HTMLInputElement;
+    function invalid(name: Field, message: string) {
+      save.reset();
+      setFieldError({ field: name, message });
+      field(name).focus();
+    }
+    function readBody() {
+      const name = trip?.name ?? field("route").value.trim();
+      if (!trip && (!name || name.length > ROUTE_LIMIT)) {
+        return invalid("route", t("RoadTripForm.enterARouteUpTo72Characters"));
+      }
+      const budgetKopecks = trip ? undefined : parseRublesToKopecks(field("budget").value);
+      if (budgetKopecks === null) return invalid("budget", ledgerLabel(t("trips.enter001To100000000With")));
+      const odometerKm = parseOdometerKm(kmReading);
+      if (odometerKm === null || odometerKm < kmMin) {
+        const range = `${formatOdometerKm(kmMin)} — ${formatOdometerKm(ODOMETER_MAX)}`;
+        return invalid("km", t("RoadTripForm.enterAnOdometerReadingBetweenRange", { range: range }));
+      }
+      return { name, budgetKopecks, odometerKm, utcOffsetMinutes: -new Date().getTimezoneOffset() };
+    }
+    const body = retryStart ?? readBody();
+    if (!body) return;
+    setFieldError(undefined);
+    submitting.current = true;
+    try {
+      onSaved(await save.mutateAsync(trip
+        ? { id: trip.id, body: { odometerKm: body.odometerKm, utcOffsetMinutes: body.utcOffsetMinutes } }
+        : { body, idempotencyKey: (attemptKey.current ??= generateIdempotencyKey()) }));
+    } catch (error) {
+      // Replay the exact attempt if the server may have already created the trip.
+      if (!trip) setRetryStart(isRetryableWriteError(error) ? body : null);
+    } finally {
+      submitting.current = false;
+    }
+  }
+
+  const hints = (name: Field) => ({
+    "aria-describedby": fieldError?.field === name ? errorId : undefined,
+    "aria-invalid": fieldError?.field === name || undefined,
+  });
+  const clearError = (name: Field) => { if (fieldError?.field === name) setFieldError(undefined); };
+  return <MobileSheet className="road-trip-form-sheet" title={title} sub={trip?.name} onClose={onClose} busy={save.isPending}>
+    <form className="home-form trip-form" id={trip ? "mileage" : "trip-form"} data-trip-form noValidate onSubmit={submit}>
+      {trip ? <p>{t("RoadTripForm.atTheStartFormatOdometerKmTravelledFormatOdometerKm2", { formatOdometerKm: formatOdometerKm(trip.startOdometerKm), formatOdometerKm2: formatOdometerKm(trip.distanceKm) })}</p> : <>
+        <label>{t("RoadTripForm.route")}
+          <input className="input" id="trip-route" name="route" required maxLength={ROUTE_LIMIT}
+            placeholder={t("RoadTripForm.moscowKazan")} autoComplete="off" disabled={save.isPending || !!retryStart} onChange={() => clearError("route")} {...hints("route")} />
+        </label>
+        <label>{ledgerLabel(t("RoadTripForm.budget"))}
+          <input className="input" name="budget" inputMode="decimal" required placeholder="12 000" disabled={save.isPending || !!retryStart} onChange={() => clearError("budget")} {...hints("budget")} />
+        </label>
+      </>}
+      <label>{distanceLabel(trip ? t("RoadTripForm.finalOdometerKm") : t("RoadTripForm.startingOdometerKm"))}
+        <ReadingInput className="input" name="km" unit={regional.distance} required value={kmReading}
+          onReading={value => { setOdometer(value); clearError("km"); }} disabled={save.isPending || !!retryStart} {...hints("km")} />
+      </label>
+      {!trip && <p>{t("RoadTripForm.selectThisTripWhenRecordingAnExpenseTo")}</p>}
+      {offline && <p role="status">{t("TripsSheet.connectToUpdateTrips")}</p>}
+      {blocked && !retryStart && !save.isPending && <p role="status">{blocked}</p>}
+      {onRetry && !offline && !retryStart && <button className="btn-ghost" type="button" onClick={onRetry}>{t("TripsSheet.retry")}</button>}
+      <p className="trip-form-error" id={errorId} role="alert">{fieldError?.message ?? (save.error ? getErrorMessage(save.error) : "")}</p>
+      {retryStart && <p>{t("TripsSheet.startNotConfirmed")}</p>}
+      <button className="btn-primary" type="submit" disabled={save.isPending || offline || (!!blocked && !retryStart)}>
+        {save.isPending ? t("TripsSheet.saving") : retryStart ? t("TripsSheet.retry") : trip ? title : t("RoadTripForm.startTrip")}
+      </button>
+    </form>
+  </MobileSheet>;
+}
+
+export function TripStart({ onClose }: { onClose: () => void }) {
+  const { isArchived, isOnline, navigate, notify } = useMobile();
+  const { readOnly } = useGarageAccess();
+  const query = useTripsQuery(true);
+  if (readOnly || isArchived) {
+    return <MobileSheet title={t("RoadTripForm.newTrip")} onClose={onClose}>
+      <p className="mobile-empty">{t("TripsSheet.tripsAreReadOnly")}</p>
+    </MobileSheet>;
+  }
+  const offline = !isOnline || query.isPaused;
+  const blocked = query.data?.items.length
+    ? t("RoadTripForm.finishTheCurrentTripFirst")
+    : query.isError ? getErrorMessage(query.error)
+      : !query.data && !offline ? t("TripsSheet.loadingTrips") : undefined;
+  return <RoadTripForm offline={offline} blocked={blocked} onRetry={query.isError && !query.isFetching ? () => void query.refetch() : undefined}
+    onClose={onClose} onSaved={() => {
+    onClose();
+    navigate("road");
+    notify(t("RoadTripForm.tripStarted"));
+  }} />;
+}

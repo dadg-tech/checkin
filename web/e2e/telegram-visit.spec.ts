@@ -1,5 +1,5 @@
 import type { CommitWorkOrderRequest, Expense, ServiceMapLog, ServiceMapResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openTools, test } from "./garage.ts";
 
 test("работы из Telegram дополняются без повторной записи или сдвига ТО", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -40,8 +40,10 @@ test("работы из Telegram дополняются без повторно�
   });
 
   await page.goto("/");
+  await openTools(page, "overview");
   await page.getByRole("button", { name: /Визит из Telegram/ }).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByText("Действия с расходом", { exact: true }).click();
   await dialog.getByRole("button", { name: "Заказ-наряд и работы" }).click();
   for (const log of logs) await expect(dialog.locator("summary").filter({ hasText: log.title })).toBeVisible();
   await expect(dialog.getByLabel("Название работы")).toHaveCount(0);

@@ -86,7 +86,8 @@ func (a *maintenanceAPI) maintenance(w http.ResponseWriter, r *http.Request) {
 func (a *maintenanceAPI) createMaintenance(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		maintenancePatch
-		Zones []domain.ServiceZone `json:"zones"`
+		Zones       []domain.ServiceZone `json:"zones"`
+		Unscheduled bool                 `json:"unscheduled"`
 	}
 	if !decodeMaintenance(w, r, &input) {
 		return
@@ -95,7 +96,12 @@ func (a *maintenanceAPI) createMaintenance(w http.ResponseWriter, r *http.Reques
 	applyValue(&kind, input.Kind)
 	item := domain.NewMaintenance(kind)
 	input.apply(&item)
-	item, err := carRequest(r).maintenance.CreateMaintenance(r.Context(), item, domain.Today(), input.Zones...)
+	repo := carRequest(r).maintenance
+	create := repo.CreateMaintenance
+	if input.Unscheduled {
+		create = repo.CreateUnscheduledMaintenance
+	}
+	item, err := create(r.Context(), item, domain.Today(), input.Zones...)
 	if err != nil {
 		handleError(w, r, err)
 		return

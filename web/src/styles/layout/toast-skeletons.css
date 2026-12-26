@@ -130,17 +130,6 @@
   --loading-row: 168px;
 }
 
-/* Keep the title on one line when the user enlarges system text. */
-.app-shell[data-bottom-nav] .chrome-brand {
-  flex: 1;
-  container: brand / inline-size;
-}
-
-@container brand (width < 7.8rem) {
-  .chrome-brand-icon { display: none; }
-  .chrome-title { font-size: min(var(--text-title), 27cqi); }
-}
-
 .skip-content {
   position: absolute;
   top: calc(var(--safe-top) + var(--space-1));

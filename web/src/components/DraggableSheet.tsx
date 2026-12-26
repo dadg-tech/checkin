@@ -61,6 +61,11 @@ export const SheetNotice = createContext<string | undefined>(undefined);
 interface DraggableSheetProps {
   open: boolean;
   loadingFallback?: boolean;
+  mobilePanel?: {
+    className: string;
+    sub?: string;
+    footerClassName: string;
+  };
   title: string;
   leftAction?: ReactNode;
   rightAction?: ReactNode;
@@ -157,6 +162,7 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right"): ReactNod
 export function DraggableSheet({
   open: requestedOpen,
   loadingFallback = false,
+  mobilePanel,
   title,
   leftAction,
   rightAction,
@@ -207,7 +213,10 @@ export function DraggableSheet({
     time: number;
     velocity: number;
   } | null>(null);
-  const swipe = open && swipeToDismiss && !dismissDisabled;
+  const wide = viewport?.dataset.layout === "wide";
+  const swipe = open && swipeToDismiss && !dismissDisabled && !wide;
+  const mobile = Boolean(mobilePanel);
+  const fromTop = mobilePanel?.className.includes("events-panel") ?? false;
 
   // Commit interrupted positions before reversing direction. An old exit must
   // never unmount a sheet that was reopened while the animation was finishing.
@@ -215,7 +224,7 @@ export function DraggableSheet({
     const el = sheetRef.current;
     if (!el) return;
     drag.current = null;
-    const desktop = isDesktopModal();
+    const desktop = !mobile && isDesktopModal();
     const stop = () => {
       animation.current?.stop();
       animation.current = null;
@@ -235,6 +244,22 @@ export function DraggableSheet({
       return stop;
     }
     if (open) setRendered(true);
+    if (mobile) {
+      const record = wide && el.classList.contains("mobile-record-sheet");
+      const slide = record ? viewport?.dataset.platform === "mac" ? "translateY(-40px)" : "translateX(72px)"
+        : fromTop ? "translateY(-24px)" : wide ? "translateY(10px) scale(.985)" : "translateY(50px)";
+      const anim = el.animate([
+        { opacity: open ? 0.5 : 1, transform: open ? slide : "none" },
+        { opacity: open ? 1 : 0, transform: open ? "none" : slide },
+      ], { duration: fromTop ? 220 : open ? 420 : 240, easing: open ? "cubic-bezier(.22,1,.36,1)" : "ease-in" });
+      anim.onfinish = () => {
+        if (!open) {
+          setRendered(false);
+          onExited.current?.();
+        }
+      };
+      return () => anim.cancel();
+    }
     const lift = desktop ? "12px" : "100%";
     const rest = "translateY(0)";
     const away = `translateY(${lift})`;
@@ -255,10 +280,10 @@ export function DraggableSheet({
       }
     });
     return stop;
-  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence]);
+  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide]);
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!swipe || !event.isPrimary || event.button !== 0 || isDesktopModal() ||
+    if (!swipe || !event.isPrimary || event.button !== 0 || (!mobile && isDesktopModal()) ||
       (event.target as Element).closest("button, a, input, select, textarea")) return;
     const el = sheetRef.current;
     if (!el) return;
@@ -287,7 +312,7 @@ export function DraggableSheet({
     }
     gesture.distance = event.clientY - gesture.start;
     if (prefersReducedMotion() || !sheetRef.current) return;
-    const offset = Math.max(0, gesture.offset + gesture.distance);
+    const offset = fromTop ? Math.min(0, gesture.distance) : Math.max(0, gesture.offset + gesture.distance);
     sheetRef.current.style.transform = `translateY(${offset}px)`;
   }
 
@@ -299,7 +324,9 @@ export function DraggableSheet({
     const velocity = event.timeStamp - gesture.time < 80 ? gesture.velocity : 0;
     const flick = gesture.distance > 48 && velocity > 0.65;
     const crossed = gesture.distance >= Math.min(96, el.offsetHeight * 0.3) && velocity > -0.5;
-    if (swipe && event.type === "pointerup" && (crossed || flick)) {
+    const dismiss = mobile ? (fromTop ? -gesture.distance : gesture.distance) > 64 : crossed || flick;
+    if (swipe && event.type === "pointerup" && dismiss) {
+      if (mobile) el.style.transform = "";
       onClose();
       return;
     }
@@ -331,7 +358,7 @@ export function DraggableSheet({
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
-      const openSheets = viewport?.querySelectorAll(":scope > .sheet-layer > .ios-sheet[data-open='true']");
+      const openSheets = viewport?.querySelectorAll(":scope > :is(.sheet-layer,.overlay) > [role='dialog'][data-open='true']");
       if (openSheets && openSheets[openSheets.length - 1] !== sheetRef.current) return;
       // A nested native dialog handles its own Escape, while Tab cycles within it.
       const dialog = document.querySelector<HTMLElement>("dialog[open]");
@@ -374,7 +401,24 @@ export function DraggableSheet({
     return null;
   }
 
-  const sheet = (
+  const sheet = mobilePanel ? (
+    <div className={fromTop ? "overlay events-layer" : "overlay"} data-open={open} inert={!open}>
+      <div ref={scrimRef} className="overlay-backdrop" aria-hidden="true" onClick={dismissDisabled ? undefined : onClose} />
+      <div ref={sheetRef} className={"overlay-panel panel-sheet " + mobilePanel.className}
+        role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} data-open={open}>
+        <div className="panel-grab" aria-hidden="true" onPointerDown={startDrag} onPointerMove={moveDrag}
+          onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag} />
+        <div className="panel-head">
+          <div><h2 id={titleId}>{title}</h2>{mobilePanel.sub && <div className="sub">{mobilePanel.sub}</div>}</div>
+          {leftAction}
+          {rightAction}
+        </div>
+        {notice && open && <div className="sheet-notice" role="status">{notice}</div>}
+        <div className="panel-body">{children}</div>
+        {bottomAction && <div className={"panel-foot " + mobilePanel.footerClassName}>{bottomAction}</div>}
+      </div>
+    </div>
+  ) : (
     <>
       <div
         ref={scrimRef}

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { SessionResponse } from "../../shared/types.ts";
-import { expect, getActiveCar, openCompactMore, openProfile, test } from "./garage.ts";
+import { closeProfile, expect, expenseAmount, expenseSave, getActiveCar, openCompactMore, openExpense, openProfile, test } from "./garage.ts";
 
 const time = new Date("2026-12-12T12:00:00Z");
 
@@ -11,24 +11,26 @@ async function setup(page: Page, account: number, enabled = true) {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path, car } = await getActiveCar(page.request);
   await page.goto("/");
-  const add = page.getByRole("button", { name: "Заправка", exact: true });
+  const add = () => openExpense(page);
   const form = page.getByRole("dialog", { name: "Новый расход" });
   const offer = form.getByRole("region", { name: "Незавершённый расход" });
   const resume = offer.getByRole("button", { name: "Продолжить" });
-  const amount = form.getByLabel(/Сумма в рублях/);
-  const liters = form.getByLabel("Литры", { exact: true });
+  const amount = expenseAmount(page);
+  const liters = form.getByLabel("Объём, л", { exact: true });
+  const note = form.getByLabel("Комментарий", { exact: true });
   const odometer = form.getByLabel("Пробег, км");
-  const save = form.getByRole("button", { name: "Сохранить", exact: true });
+  const save = expenseSave(page);
   const toggle = page.getByRole("switch", { name: /Сохранять незавершённые расходы на этом устройстве в течение 30 минут/ });
   if (enabled) {
-    const profile = await openProfile(page);
+    await openProfile(page);
     await toggle.click();
-    await profile.getByRole("button", { name: "Готово" }).click();
+    await closeProfile(page);
   }
   async function fuel() {
-    await add.click();
+    await add();
     await amount.fill("2520");
     await liters.fill("40");
+    await openCompactMore(page);
     await odometer.fill("84720");
   }
   async function records() {
@@ -36,8 +38,37 @@ async function setup(page: Page, account: number, enabled = true) {
     await expect(response).toBeOK();
     return (await response.json()).items;
   }
-  return { path, car, add, form, amount, liters, odometer, offer, resume, save, fuel, records };
+  return { path, car, add, form, amount, liters, odometer, note, offer, resume, save, fuel, records };
 }
+
+test("незавершённая запись возвращается только в своей машине без сохранения на диск", async ({ page }) => {
+  const { car, form, amount } = await setup(page, 987654322, false);
+  const create = await page.request.post("/api/v1/cars", { data: { name: "Авто для проверки черновика" } });
+  await expect(create).toBeOK();
+  const { car: second } = await create.json();
+  await page.reload();
+  async function selectCar(name: string) {
+    await page.getByRole("tab", { name: "Ещё", exact: true }).click();
+    await page.getByRole("button", { name: /^Мои авто/ }).click();
+    await page.getByRole("dialog", { name: "Автомобили" }).getByRole("button", { name }).click();
+  }
+  await selectCar(car.name);
+  const resume = form.getByRole("button", { name: /Вернуть черновик/ });
+  await openExpense(page);
+  await amount.fill("1234");
+  await page.keyboard.press("Escape");
+  await expect(form).toBeHidden();
+  await selectCar(second.name);
+  await openExpense(page);
+  await expect(amount).toHaveValue("");
+  await expect(resume).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await selectCar(car.name);
+  await openExpense(page);
+  await resume.click();
+  await expect(amount).toHaveValue("1234");
+  expect(await drafts(page)).toEqual([]);
+});
 
 function drafts(page: Page) {
   return page.evaluate(() => Object.keys(localStorage)
@@ -45,36 +76,36 @@ function drafts(page: Page) {
 }
 
 test("после перезагрузки только Продолжить возвращает показания, флаги, дату и цену", async ({ page }) => {
-  const { add, form, amount, liters, odometer, offer, resume, save, fuel, records } = await setup(page, 752010000);
+  const { add, form, amount, liters, odometer, note, offer, resume, save, fuel, records } = await setup(page, 752010000);
   await fuel();
   await openCompactMore(page);
   await form.getByLabel("Цена, ₽/л").fill("63");
   await form.getByLabel("Полный бак").uncheck();
   await form.getByLabel("Предыдущая заправка пропущена").check();
-  await form.getByRole("button", { name: "Вчера" }).click();
-  await form.getByLabel("Заметка").fill("АИ-95");
+  await form.getByLabel("Дата расхода").fill("2026-12-11");
+  await note.fill("АИ-95");
   await expect.poll(() => drafts(page)).toHaveLength(1);
   await page.reload();
-  await expect(add).toBeEnabled();
   await page.clock.fastForward(5 * 60_000);
-  await add.click();
+  await add();
   await expect(offer).toContainText(/Заправка · 2\s520\s₽ · 5 минут назад/);
   await expect(amount).toHaveValue("");
   await expect(liters).toHaveValue("");
+  await openCompactMore(page);
   await expect(odometer).toHaveValue("");
   await expect(form.getByLabel("Полный бак")).toBeChecked();
-  await openCompactMore(page);
-  await expect(form.getByLabel("Заметка")).toHaveValue("");
+  await expect(note).toHaveValue("");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-12");
   expect(await records()).toEqual([]);
   await resume.click();
+  await openCompactMore(page);
   await expect(offer).toHaveCount(0);
   await expect(amount).toHaveValue("2520");
   await expect(liters).toHaveValue("40");
+  await expect(odometer).toBeVisible();
   await expect(odometer).toHaveValue("84720");
-  await openCompactMore(page);
   await expect(form.getByLabel("Цена, ₽/л")).toHaveValue("63");
-  await expect(form.getByLabel("Заметка")).toHaveValue("АИ-95");
+  await expect(note).toHaveValue("АИ-95");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-11");
   await expect(form.getByLabel("Полный бак")).not.toBeChecked();
   await expect(form.getByLabel("Предыдущая заправка пропущена")).toBeChecked();
@@ -85,7 +116,7 @@ test("после перезагрузки только Продолжить во
     missedPrevious: true, date: "2026-12-11", comment: "АИ-95",
   }]);
   await page.reload();
-  await add.click();
+  await add();
   await expect(offer).toHaveCount(0);
   expect(await drafts(page)).toEqual([]);
 });
@@ -94,7 +125,7 @@ test("другая покупка на 1 800 ₽ не наследует дан�
   const { add, form, fuel, amount, liters, odometer, offer, resume, save, records } = await setup(page, 752012000);
   await fuel();
   await page.reload();
-  await add.click();
+  await add();
   await amount.fill("1800");
   await expect.poll(() => drafts(page)).toHaveLength(2);
   await resume.click();
@@ -106,10 +137,11 @@ test("другая покупка на 1 800 ₽ не наследует дан�
   await expect(form).toBeHidden();
   expect(await records()).toMatchObject([{ amountKopecks: 180000, liters: null, odometerKm: null }]);
   await page.reload();
-  await add.click();
+  await add();
   await amount.fill("2520");
   await resume.click();
   await offer.getByRole("button", { name: "Заменить" }).click();
+  await openCompactMore(page);
   await expect(liters).toHaveValue("40");
   await expect(odometer).toHaveValue("84720");
   await save.click();
@@ -142,15 +174,14 @@ test("потерянный после записи ответ простой ф�
 });
 
 test("скрытие страницы сбрасывает debounce, заметки и вложения остаются вне хранилища", async ({ page }) => {
-  const { form, add, amount, resume, offer, records } = await setup(page, 752018000);
-  await add.click();
+  const { form, add, note, amount, resume, offer, records } = await setup(page, 752018000);
+  await add();
   await openCompactMore(page);
-  await form.getByLabel("Чек или смета").setInputFiles({
+  await form.getByLabel("Выбрать файл", { exact: true }).setInputFiles({
     name: "private-document.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.5\n%%EOF"),
   });
   await expect(form.getByRole("button", { name: "Отправить чек" })).toBeVisible();
-  await form.getByLabel("Заметка").fill("Номер карты 1234");
-  await form.getByRole("button", { name: "Изменить", exact: true }).click();
+  await note.fill("Номер карты 1234");
   await form.getByRole("button", { name: "Мойка" }).click();
   await amount.fill("780,");
   await page.evaluate(() => {
@@ -163,12 +194,12 @@ test("скрытие страницы сбрасывает debounce, замет�
   expect(saved[0]).toContain("780,");
   expect(saved[0]).not.toMatch(/Номер карты|comment|file|token|private-document|pdf/i);
   await page.reload();
-  await add.click();
+  await add();
   await expect(offer).toContainText("Мойка");
   await resume.click();
   await expect(amount).toHaveValue("780,");
   await openCompactMore(page);
-  await expect(form.getByLabel("Заметка")).toHaveValue("");
+  await expect(note).toHaveValue("");
   await expect(form.getByRole("button", { name: "Отправить чек" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Мойка" })).toHaveAttribute("aria-pressed", "true");
   expect(await records()).toEqual([]);
@@ -180,7 +211,7 @@ test("первый запуск после обновления сохраняе
   const userId = session.user!.id;
   const oldId = userId + 1;
   await fuel();
-  await expect.poll(() => drafts(page)).toHaveLength(1);
+  await expect.poll(async () => (await drafts(page)).map(draft => JSON.parse(draft!).fields.odometerInput)).toEqual(["84720"]);
   const original = await drafts(page);
   await page.evaluate(({ userId, oldId, carId }) => {
     const activeKey = Object.keys(localStorage).find(key => key.startsWith(`checkin:expense:add:${userId}:`))!;

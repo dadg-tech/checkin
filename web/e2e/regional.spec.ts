@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseSave, getActiveCar, openCompactMore, openExpense, openProfile, test } from "./garage.ts";
 
 test("miles and US gallons persist on the device and save metric fuel records", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -9,28 +9,27 @@ test("miles and US gallons persist on the device and save metric fuel records", 
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("button", { name: "Profile", exact: true }).first().click();
-  await page.getByText("Region and units", { exact: true }).click();
+  const settings = await openProfile(page, "region");
+  await settings.getByText("Region and units", { exact: true }).click();
   await page.getByLabel("Dates and numbers").selectOption("en-US");
   await page.getByRole("combobox", { name: "Distance" }).selectOption("mi");
   await page.getByLabel("Fuel volume").selectOption("us");
   await page.getByLabel("Fuel economy").selectOption("mpg-us");
   await page.getByRole("button", { name: "Save and reload" }).click();
-  await page.getByRole("button", { name: "Add expense", exact: true }).first().click();
-  const form = page.getByRole("dialog", { name: "New expense" });
-  await form.getByRole("button", { name: "Gallons, mileage and note" }).click();
-  await form.getByLabel("US gallons").fill("10.5");
-  await form.locator("#expense-fuel-price").fill("120");
+  const form = await openExpense(page);
+  await openCompactMore(page);
+  await form.getByLabel("Volume, US gal", { exact: true }).fill("10.5");
+  await form.getByLabel(/^Price,/).fill("120");
   const mileage = form.getByLabel("Mileage, mi", { exact: true });
   await mileage.pressSequentially("1,23");
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expenseSave(page).click();
   await expect(mileage).toHaveAttribute("aria-invalid", "true");
   await expect(form.getByText("Check the odometer reading in miles", { exact: true })).toBeVisible();
   await mileage.press("End");
   await mileage.pressSequentially("4");
   await expect(mileage).toHaveValue("1,234");
   const saved = page.waitForResponse(r => r.url().endsWith(path + "/expenses") && r.request().method() === "POST");
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expenseSave(page).click();
   expect(await (await saved).json()).toMatchObject({ amountKopecks: 126000, odometerKm: 1986, liters: 39.747 });
 });
 
@@ -46,13 +45,15 @@ test("trip form edits miles without changing the canonical odometer unit", async
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.post(path + "/odometer", { data: { odometerKm: 1609 } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("tab", { name: "Car" }).click();
-  await page.getByRole("button", { name: /Trip mode/ }).press("Enter");
-  const sheet = page.getByRole("dialog");
-  const reading = sheet.getByLabel("Starting reading, mi");
+  await page.getByRole("tab", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: /^On the road/ }).click();
+  await page.getByRole("button", { name: "Start a trip", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "New trip" });
+  await sheet.getByLabel(/^Budget,/).fill("100");
+  const reading = sheet.getByLabel("Starting odometer, mi");
   await expect(reading).toHaveValue("999.8");
   await reading.fill("1100.5");
-  await sheet.getByLabel("Trip name").fill("Regional test");
+  await sheet.getByLabel("Route", { exact: true }).fill("Regional test");
   const saved = page.waitForResponse(r => r.url().endsWith(path + "/trips") && r.request().method() === "POST");
   await sheet.getByRole("button", { name: "Start trip", exact: true }).click();
   expect(await (await saved).json()).toMatchObject({ startOdometerKm: 1771 });
@@ -70,11 +71,10 @@ test("German grouping and decimal separators survive pasted mileage and pump ent
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { skip: true } })).toBeOK();
   await page.goto("/");
-  await page.getByRole("button", { name: "Add expense", exact: true }).first().click();
-  const form = page.getByRole("dialog", { name: "New expense" });
-  await form.getByRole("button", { name: "Gallons, mileage and note" }).click();
-  await form.getByLabel("US gallons").fill("12,345");
-  await form.locator("#expense-fuel-price").fill("120");
+  const form = await openExpense(page);
+  await openCompactMore(page);
+  await form.getByLabel("Volume, US gal", { exact: true }).fill("12,345");
+  await form.getByLabel(/^Price,/).fill("120");
   const mileage = form.getByLabel("Mileage, mi", { exact: true });
   if (browserName === "chromium") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -86,6 +86,6 @@ test("German grouping and decimal separators survive pasted mileage and pump ent
   }
   await expect(mileage).toHaveValue("1.234");
   const saved = page.waitForResponse(r => r.url().endsWith(path + "/expenses") && r.request().method() === "POST");
-  await form.getByRole("button", { name: "Save", exact: true }).click();
+  await expenseSave(page).click();
   expect(await (await saved).json()).toMatchObject({ amountKopecks: 148140, odometerKm: 1986, liters: 46.731 });
 });

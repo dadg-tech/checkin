@@ -31,6 +31,25 @@
   overflow-wrap: anywhere;
 }
 
+.profile-group,
+.profile-access {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.profile-content .profile-group > .form-group-label,
+.profile-content .profile-access > .form-group-label {
+  padding-bottom: 0;
+  font-size: var(--text-body);
+}
+
+.profile-content .profile-group .profile-notifications > .form-group-label {
+  color: var(--label-2);
+  font-size: var(--text-label);
+}
+
 .profile-identity {
   display: flex;
   align-items: center;
@@ -133,7 +152,9 @@
 }
 
 .profile-weather-city select {
+  min-width: 0;
   max-width: 55%;
+  font-size: var(--text-body);
   min-height: 44px;
   border: 0;
   background: transparent;
@@ -213,6 +234,37 @@
   max-width: 100%;
   font-size: var(--text-label);
   overflow-wrap: anywhere;
+}
+
+.profile-content .garage-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--fill-2);
+  border-radius: var(--radius-group);
+}
+
+.profile-content .garage-create-form :is(.sheet-primary-btn, .sheet-nav-btn) {
+  min-height: var(--tap-size);
+}
+
+.profile-content .garage-car-list {
+  border: 1px solid var(--sep);
+}
+
+.profile-content .garage-car-row:has(> [aria-current]) {
+  background: var(--tint-soft);
+}
+
+.garage-empty .profile-content > .profile-identity {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--sep);
+}
+
+.garage-empty .empty-state-title,
+.garage-empty .empty-state-sub {
+  margin: 0;
 }
 
 .profile-content .garage-create-form :is(.vin-heading, .vin-selected, .vin-open) {
@@ -392,13 +444,17 @@
     justify-content: center;
   }
 
-  .profile-content .garage-car-row {
-    align-items: flex-start;
-    flex-direction: column;
+  .profile-content .garage-car-name {
+    flex-basis: 100%;
+    max-width: 100%;
   }
 
-  .profile-content .garage-car-name {
-    flex-basis: auto;
+  .profile-content .profile-weather-city {
+    flex-wrap: wrap;
+  }
+
+  .profile-content .profile-weather-city select {
+    width: 100%;
     max-width: 100%;
   }
 }

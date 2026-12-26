@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { loginWithCar } from "./fixtures/seed-car.ts";
-import { expect, test } from "./garage.ts";
+import { expect, openAnalytics, test } from "./garage.ts";
 
 test("yearly shares are aggregate-only and the consumption comparison respects partial and missed fills", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2025-01-30T12:00:00Z"));
@@ -27,8 +27,7 @@ test("yearly shares are aggregate-only and the consumption comparison respects p
     await expect(await page.request.post(path + "/expenses", { data })).toBeOK();
   }
   await page.goto("/?campaign=personal#secret");
-  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await page.getByRole("button", { name: "Аналитика", exact: true }).click();
+  await openAnalytics(page);
   const alert = page.locator("details").filter({ hasText: "Отклонения расхода топлива" });
   await alert.locator("summary").click();
   await expect(alert.getByRole("listitem")).toHaveCount(1);

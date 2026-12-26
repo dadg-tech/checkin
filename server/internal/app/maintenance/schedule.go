@@ -99,8 +99,13 @@ func CreateMaintenance(ctx context.Context, item domain.MaintenanceItem, carKm i
 }
 
 func ChangeMaintenance(ctx context.Context, item domain.MaintenanceItem, carKm int64, today string, apply func(*domain.MaintenanceItem, int64), write ItemWriter) (domain.MaintenanceItem, error) {
+	unscheduled := item.Kind == domain.MaintenanceService && !item.HasSchedule() && item.LastDoneDate == nil
 	apply(&item, carKm)
-	if err := domain.ValidateMaintenance(item); err != nil {
+	validate := domain.ValidateMaintenance
+	if unscheduled && !item.HasSchedule() {
+		validate = domain.ValidateUnscheduledMaintenance
+	}
+	if err := validate(item); err != nil {
 		return item, err
 	}
 	if err := write(ctx, &item); err != nil {

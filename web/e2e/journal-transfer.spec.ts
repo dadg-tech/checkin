@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, test, withGarageServer } from "./garage.ts";
+import { expect, getActiveCar, openCarSettings, test, withGarageServer } from "./garage.ts";
 
 async function prepare(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -10,10 +10,10 @@ async function prepare(page: Page, telegramId: number) {
   return path;
 }
 
-async function openTransfer(page: Page, mobile: boolean) {
+async function openTransfer(page: Page) {
   await page.goto("/");
-  await (mobile ? page.getByRole("button", { name: "Garage settings" }) : page.locator(".sidebar-car-btn")).click();
-  await page.getByText("Transfer a Check-in journal", { exact: true }).click();
+  const settings = await openCarSettings(page);
+  await settings.getByText("Transfer a Check-in journal", { exact: true }).click();
 }
 
 test("owner journal moves between independent servers with preflight and safe replay", async ({ page, browser, isMobile }, info) => {
@@ -32,7 +32,7 @@ test("owner journal moves between independent servers with preflight and safe re
   for (const entry of entries) {
     await expect(await page.request.post(path + "/expenses", { data: { ...entry, ledgerCurrency: "EUR" } })).toBeOK();
   }
-  await openTransfer(page, isMobile);
+  await openTransfer(page);
   await page.getByRole("button", { name: "Prepare journal" }).click();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download journal JSON" }).click();
@@ -47,7 +47,7 @@ test("owner journal moves between independent servers with preflight and safe re
         data: { ...entries[2], ledgerCurrency: "EUR", liters: 10.124, odometerKm: 5002 },
       })).toBeOK();
       const records = async () => (await (await destination.request.get(car + "/expenses/export/all")).json()).items;
-      await openTransfer(destination, isMobile);
+      await openTransfer(destination);
       const picker = destination.getByLabel(/Check a file for this car/);
       await picker.setInputFiles(exportPath);
       await expect(destination.getByText(/To add · 5/)).toBeVisible();
@@ -88,7 +88,7 @@ test("owner journal moves between independent servers with preflight and safe re
   });
 });
 
-test("five years of synthetic owner expenses import exactly once", async ({ page, isMobile }, info) => {
+test("five years of synthetic owner expenses import exactly once", async ({ page }, info) => {
   test.skip(info.project.name !== "chromium-320", "One server-scale fixture per run");
   const { packJournal } = await import("../src/lib/journal-transfer.ts");
   const car = await prepare(page, 804105000);
@@ -101,7 +101,7 @@ test("five years of synthetic owner expenses import exactly once", async ({ page
   }));
   const { file } = await packJournal(expenses, 8, "EUR");
   const upload = { name: file.name, mimeType: file.type, buffer: Buffer.from(await file.arrayBuffer()) };
-  await openTransfer(page, isMobile);
+  await openTransfer(page);
   const picker = page.getByLabel(/Check a file for this car/);
   await picker.setInputFiles(upload);
   await expect(page.getByText(/To add · 1827/)).toBeVisible();

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openCarTab, test } from "./garage.ts";
+import { expect, getActiveCar, openCarTab, openServiceSection, test } from "./garage.ts";
 
 test("service history and mileage explain a prediction without changing the schedule", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -26,6 +26,7 @@ test("service history and mileage explain a prediction without changing the sche
   const schedule = () => page.request.get(path + "/maintenance").then(response => response.json());
   const before = await schedule();
   await page.goto("/?tab=maintenance");
+  await openServiceSection(page, "Plan");
   const panel = page.getByRole("region", { name: "Service predictions" });
   await panel.getByRole("button", { name: /When to plan service/ }).click();
   const row = panel.getByRole("button", { name: /^Oil change/ });

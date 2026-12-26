@@ -1,0 +1,200 @@
+@import "./styles/tokens.css";
+@import "./styles/components.css";
+@import "./styles/layout.css";
+@import "./styles/sections.css";
+@import "./styles/events.css";
+@import "./styles/documents.css";
+@import "./styles/service.css";
+@import "./styles/trips.css";
+@import "./styles/record.css";
+@import "./styles/compose.css";
+@import "./styles/dictation.css";
+@import "./styles/assistant.css";
+
+.app-viewport[data-platform] {
+  --canvas-bg: #f5f5f3;
+  --mobile-vv-height: var(--app-height, 100dvh);
+  --mobile-vv-top: var(--vv-offset-top, 0px);
+  --bg: var(--panel-solid);
+  --bg-grouped: var(--canvas-bg);
+  --surface-elevated: var(--panel-solid);
+  --card-bg: var(--cell);
+  --card-border: var(--line);
+  --label: var(--ink);
+  --label-2: var(--ink-2);
+  --label-3: var(--ink-3);
+  --sep: var(--line-strong);
+  --tint: var(--accent-deep);
+  --tint-soft: var(--accent-soft);
+  --action: var(--accent-deep);
+  --action-hover: var(--accent-deep);
+  --glass-bg: var(--glass-strong);
+  --glass-panel: var(--glass);
+  --glass-tint-bg: var(--dock-compose-fill);
+  --glass-tint-shadow: 0 6px 16px -7px var(--accent-glow);
+  --sheet-glass: var(--panel-bg);
+  --sheet-bg: var(--panel-solid);
+  --fill: var(--track);
+  --fill-2: var(--cell-hover);
+  --focus-ring: var(--focus);
+  max-width: none;
+  box-shadow: none;
+  font-family: var(--font);
+  color: var(--ink);
+  text-rendering: optimizeLegibility;
+}
+[data-theme="dark"] .app-viewport[data-platform] { --canvas-bg: #101113; }
+.app-viewport[data-platform] .app-canvas {
+  background: var(--canvas-bg);
+  border-radius: 0;
+  transform: none;
+}
+[data-platform][data-layout="compact"] .work { display: contents; }
+[data-platform] .screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+[data-platform] :where(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation, .record-discard) {
+  line-height: normal;
+  font-family: var(--font);
+  color: var(--ink);
+}
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation, .record-discard)) :is(h1,h2,h3,h4,p) { margin: 0; text-wrap: wrap; }
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation, .record-discard)) button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation)) :is(input, textarea, select) { font: inherit; color: inherit; }
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .tabbar, .composer-overlay, .overlay, .ci-dictation)) :is(img,svg) { display: block; }
+:where([data-platform] :is(.m-view, .workspace-toolbar, .workspace-rail, .composer-overlay, .overlay)) a { text-decoration: none; color: inherit; }
+[data-platform] ::selection { background: var(--accent-soft); }
+[data-platform] .avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+[data-platform] .avatar { overflow: hidden; }
+[data-platform] .m-view:focus-visible, [data-platform] .mobile-scroll:focus-visible { outline: none; }
+[data-platform] .mobile-scroll > .m-view > * { flex-shrink: 0; }
+[data-platform][data-route="assistant"] .mobile-scroll > .m-view > .ask-conversation { flex-shrink: 1; }
+[data-platform] .mobile-tools { padding: max(14px,var(--safe-top)) max(16px,var(--safe-right)) var(--dock-toast-inset) max(16px,var(--safe-left)); }
+[data-platform] .mobile-tools .tab-panel { margin-top: 14px; gap: 14px; }
+[data-platform] .mobile-tools .m-head { line-height: normal; }
+[data-platform] .mobile-tools .m-head h1 { margin: 0; }
+[data-platform] .mobile-tools .m-back { cursor: pointer; }
+[data-layout="compact"] .app-canvas:has(.offline-banner,.access-banner) .mobile-scroll { padding-top: 12px; }
+[data-platform] .tabbar:has(.record-scrim) { z-index: var(--layer-toast); }
+[data-platform]:not([data-route="assistant"]):not(:has(.tab-plus)) { --dock-extra: 0px; }
+[data-platform] .record-trigger { display: contents; }
+[data-platform] .record-trigger svg { pointer-events: none; }
+[data-platform] .record-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+  background: rgb(0 0 0 / .19);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+[data-platform] .tab-plus { z-index: 2; }
+[data-platform] .record-menu {
+  --key: var(--dock-compose-size);
+  right: 0;
+  bottom: calc(100% + var(--dock-gap));
+  z-index: 3;
+}
+[data-platform] .record-hint {
+  position: absolute;
+  right: calc(var(--dock-compose-size) + 10px);
+  bottom: calc(100% + var(--dock-gap));
+  width: min(17rem, 100% - var(--dock-compose-size) - 10px);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--glass-shadow);
+  background: var(--panel-solid);
+  font-size: 14px;
+}
+[data-platform] .app-canvas:has(.record-scrim) .toast-pill { visibility: hidden; }
+[data-platform] .app-canvas .toast-pill {
+  inset: auto 14px var(--dock-toast-inset);
+  margin: auto;
+  width: fit-content;
+  min-width: 0;
+  max-width: calc(100% - 28px);
+  background: var(--money-bg);
+  color: var(--money-ink);
+  border: 1px solid var(--money-border);
+  box-shadow: 0 16px 40px -14px rgba(20, 14, 8, .55);
+  min-height: 0;
+  font-size: 12px;
+  font-weight: 620;
+  text-align: center;
+  padding: 9px 14px;
+}
+[data-platform] .toast-pill:has(.toast-action-btn) { padding-block: 1px; font-size: 14px; }
+[data-platform] .toast-pill :is(.toast-action-btn,.toast-dismiss) { color: inherit; }
+[data-platform] .toast-pill .toast-action-btn { text-decoration: underline; text-underline-offset: 3px; }
+[data-platform] .overlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-sheet);
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  background: none;
+  border: 0;
+}
+[data-platform] dialog.overlay:not([open]) { display: none; }
+[data-platform] dialog.overlay::backdrop { background: transparent; }
+[data-platform] dialog.composer-overlay:modal, [data-platform] dialog.overlay:modal, [data-platform] .ci-dictation:modal {
+  position: fixed;
+  top: var(--mobile-vv-top);
+  left: 0;
+  width: 100%;
+  height: var(--mobile-vv-height);
+  border-radius: 0;
+}
+[data-platform] .panel-sheet {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: 0;
+  max-height: calc(100% - max(12px, var(--safe-top)));
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -30px 70px -28px rgba(30, 18, 8, .55), inset 0 1px 0 var(--glass-hi);
+}
+[data-platform] .panel-sheet.panel-phone-full { inset: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; }
+[data-platform] .panel-phone-full .panel-head { padding: max(12px, var(--safe-top)) 20px 8px; }
+[data-platform] .panel-phone-full .panel-grab { display: none; }
+[data-platform] .events-panel { animation: none; }
+[data-platform] .overlay[data-open="false"] { pointer-events: none; }
+[data-platform] .overlay[data-open="false"] .overlay-backdrop { opacity: 0; }
+[data-platform] .overlay .overlay-backdrop { transition: opacity .24s var(--ease); }
+[data-platform] .overlay:has(~ .overlay[data-open="true"], ~ .sheet-layer [data-open="true"]) { pointer-events: none; }
+:root[data-keyboard-open="true"] [data-platform] .screen:has(.mobile-scroll :is(input,textarea):focus) .tabbar { display: none; }
+:root[data-keyboard-open="true"] [data-platform] { --safe-bottom: 0px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .m-view { animation: mobile-enter .24s var(--ease); }
+  @keyframes mobile-enter { from { opacity: .65; transform: translateY(5px); } }
+  @starting-style {
+    [data-platform] .overlay .overlay-backdrop { opacity: 0; }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-platform] :is(.tabs,.panel-sheet,.events-trigger) { background: var(--panel-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  [data-platform] { --ink-2: var(--ink); --ink-3: var(--ink); --line: var(--ink); }
+}

@@ -71,6 +71,7 @@ type RecordParkingExpenseInput struct {
 	Date          string `json:"date"`
 	Comment       string `json:"comment"`
 	Finish        bool   `json:"finish"`
+	TripID        *int64 `json:"tripId,omitempty"`
 }
 
 func (in *StartParkingInput) Validate() error {

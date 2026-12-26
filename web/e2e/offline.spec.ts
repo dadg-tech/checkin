@@ -1,4 +1,4 @@
-import { expect, test } from "./garage.ts";
+import { expect, openExpense, test } from "./garage.ts";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -7,7 +7,7 @@ test("офлайн открывается минимальный гараж из
   await page.route("https://telegram.org/**", route => route.abort());
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 784455001 } })).toBeOK();
   await page.goto("/");
-  await expect(page.locator(".quick-actions")).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
   await page.waitForFunction(() => {
     const raw = localStorage.getItem("checkin:offline-envelope:v1");
     if (!raw) return false;
@@ -41,10 +41,10 @@ test("офлайн открывается минимальный гараж из
   const shell = await page.goto("/");
   expect(shell?.ok()).toBe(true);
   expect(await shell?.headerValue("content-type")).toContain("text/html");
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Быстрые действия" }).getByRole("button", { name: "Заправка" })).toBeVisible();
-  await expect(page.getByRole("group", { name: "Быстрые действия" }).getByRole("button", { name: "Мойка" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Обновить пробег/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Пробег/ })).toBeVisible();
   await expect(page.getByText(/Заправку, расход, пробег и симптом можно сохранить на устройстве/)).toBeVisible();
+  const form = await openExpense(page);
+  await expect(form.getByRole("button", { name: "Топливо", exact: true })).toBeEnabled();
+  await expect(form.getByRole("button", { name: "Мойка", exact: true })).toBeEnabled();
   await expect(page.goto("/api/v1/auth/telegram/login")).rejects.toThrow(/net::ERR_/);
 });

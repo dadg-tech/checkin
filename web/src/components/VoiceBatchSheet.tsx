@@ -1,5 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useReducer,
@@ -35,13 +36,14 @@ import { useVoiceRecorder } from "../features/expenses/voice/useVoiceRecorder.ts
 import "./VoiceBatchSheet.css";
 
 interface VoiceBatchSheetProps {
+  autoStart: boolean;
   car: CarResponse;
   back?: RefObject<(() => void) | null>;
   onClose: () => void;
   onSaved: (items: Expense[], totalKopecks: number) => void;
 }
 
-export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheetProps) {
+export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: VoiceBatchSheetProps) {
   const { api: carApi } = useCarScope();
   const statusQuery = useVoiceStatusQuery(true);
   const status = statusQuery.data;
@@ -99,6 +101,30 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
     state.phase === "consent_required" ||
     pendingLocked ||
     (state.phase !== "recording" && !micReady);
+
+  const captureRequested = useRef(autoStart);
+  useEffect(() => {
+    if (!captureRequested.current) return;
+    const abandon = () => { captureRequested.current = false; };
+    document.addEventListener("visibilitychange", abandon, { once: true });
+    return () => document.removeEventListener("visibilitychange", abandon);
+  }, []);
+
+  useEffect(() => {
+    if (!captureRequested.current) return;
+    if (!autoStart || micFallback || state.phase !== "idle" || state.transcript.trim() || document.hidden) {
+      captureRequested.current = false;
+      return;
+    }
+    if (micDisabled) return;
+    // Delay until the recording controls are visible; cancel on close or StrictMode cleanup.
+    const frame = requestAnimationFrame(() => {
+      if (!captureRequested.current || document.hidden) return;
+      captureRequested.current = false;
+      void startRecording();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [autoStart, micFallback, micDisabled, state.phase, state.transcript, startRecording]);
 
   const totalKopecks = state.rows.reduce(
     (sum, row) => sum + (parseRublesToKopecks(row.amountInput) ?? 0),
@@ -435,7 +461,10 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved }: VoiceBatchSheet
             placeholder={t("VoiceBatchSheet.forExampleFuel340052LOdometer91200")}
             value={state.transcript}
             disabled={editingLocked}
-            onChange={(event) => dispatch({ type: "transcript_changed", transcript: event.target.value })}
+            onChange={(event) => {
+              if (requestingMic) invalidateCaptureSession();
+              dispatch({ type: "transcript_changed", transcript: event.target.value });
+            }}
           />
           <div className="voice-transcript-actions">
             <button

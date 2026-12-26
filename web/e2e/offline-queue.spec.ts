@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import { expect, getActiveCar, openProfile, test } from "./garage.ts";
+import { closeProfile, expect, expenseAmount, expenseSave, getActiveCar, openExpense, openProfile, openServiceSection, test } from "./garage.ts";
 
 const fixedTime = new Date("2026-12-12T12:00:00Z");
 
@@ -15,7 +15,7 @@ async function openGarage(page: Page, account: number, odometerKm = 0, waitForSe
     })).toBeOK();
   }
   await page.goto("/");
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
   if (waitForServiceWorker) {
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   }
@@ -55,23 +55,26 @@ test.describe("офлайн-очередь с service worker", () => {
 
   test("четыре операции копятся офлайн, переживают перезагрузку и уходят по порядку с сохранёнными датой и пробегом", async ({ page, context }) => {
   const { path } = await openGarage(page, 742600000, 84_000, true);
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
+  const noServerExpenses = page.getByText("В этом месяце пока нет расходов", { exact: true });
+  await expect(noServerExpenses).toBeVisible();
   await goOffline(page, context);
-  const quick = page.getByRole("group", { name: "Быстрые действия" });
 
-  await quick.getByRole("button", { name: "Заправка" }).click();
-  const fuelForm = page.getByRole("dialog", { name: "Новый расход" });
-  await fuelForm.getByLabel(/Сумма в рублях/).fill("1500");
-  await fuelForm.getByRole("button", { name: "Сохранить", exact: true }).click();
+  const fuelForm = await openExpense(page);
+  await expect(fuelForm.getByRole("button", { name: "Топливо", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expenseAmount(page).fill("1500");
+  await expenseSave(page).click();
   await expect(fuelForm).toBeHidden();
   await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
 
-  await quick.getByRole("button", { name: "Мойка" }).click();
-  const washForm = page.getByRole("dialog", { name: "Новый расход" });
-  await washForm.getByLabel(/Сумма в рублях/).fill("800");
-  await washForm.getByRole("button", { name: "Сохранить", exact: true }).click();
+  const washForm = await openExpense(page);
+  await washForm.getByRole("button", { name: "Мойка", exact: true }).click();
+  await expenseAmount(page).fill("800");
+  await expenseSave(page).click();
   await expect(washForm).toBeHidden();
 
-  await page.getByRole("region", { name: "Карточка автомобиля" }).getByRole("button", { name: /Обновить пробег/ }).click();
+  await page.getByRole("tab", { name: "Авто", exact: true }).click();
+  await page.getByRole("button", { name: /^Пробег/ }).click();
   const carSheet = page.getByRole("dialog", { name: "Автомобиль" });
   await carSheet.getByLabel("Текущий пробег в километрах").fill("85500");
   await carSheet.getByRole("button", { name: "Обновить", exact: true }).click();
@@ -80,8 +83,7 @@ test.describe("офлайн-очередь с service worker", () => {
   await carSheet.getByRole("button", { name: "Готово", exact: true }).click();
   await expect(carSheet).toBeHidden();
 
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
-  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "Проблемы", exact: true }).click();
+  await openServiceSection(page, "Проблемы");
   await page.getByRole("button", { name: /Дневник симптомов/ }).click();
   const symptoms = page.getByRole("dialog", { name: "Симптомы" });
   await symptoms.getByRole("button", { name: "+ Запись" }).click();
@@ -103,16 +105,19 @@ test.describe("офлайн-очередь с service worker", () => {
   await queue.getByRole("button", { name: "Закрыть" }).click();
   await expect(queue).toBeHidden();
 
-  // Pending expenses are local rows in the right date group, not server totals.
+  // Pending expenses do not change the server-backed overview, but appear in the journal.
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
-  await expect(page.getByRole("group", { name: /Локальная запись: Мойка/ })).toBeVisible();
-  await expect(page.getByRole("group", { name: /Локальная запись: Топливо/ })).toBeVisible();
-  await expect(page.getByText("Нет сети · локальные записи")).toBeVisible();
+  await expect(noServerExpenses).toBeVisible();
+  await page.getByRole("button", { name: "Журнал операций", exact: true }).click();
+  const operations = page.getByRole("region", { name: "Список операций" });
+  await expect(operations.locator("time")).toHaveAttribute("datetime", "2026-12-12");
+  await expect(operations.getByRole("button", { name: /Мойка.*Ждёт отправки/ })).toBeVisible();
+  await expect(operations.getByRole("button", { name: /Топливо.*Ждёт отправки/ })).toBeVisible();
 
   // Queue and minimal garage survive a cold offline reload.
   const reloaded = await page.goto("/");
   expect(reloaded?.ok()).toBe(true);
-  await expect(page.getByRole("group", { name: "Быстрые действия" })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
   await expect(page.locator(".offline-banner")).toContainText("Ждёт отправки · 4");
   const queueAfterReload = await openQueue(page);
   await expect(queueAfterReload.locator(".offline-queue-row")).toHaveCount(4);
@@ -190,11 +195,10 @@ test("потерянный ответ не дублирует запись: оч
       return original(input, options);
     };
   }, endpoint);
-  const quick = page.getByRole("group", { name: "Быстрые действия" });
-  await quick.getByRole("button", { name: "Мойка" }).click();
-  const form = page.getByRole("dialog", { name: "Новый расход" });
-  await form.getByLabel(/Сумма в рублях/).fill("640");
-  await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+  const form = await openExpense(page);
+  await form.getByRole("button", { name: "Мойка", exact: true }).click();
+  await expenseAmount(page).fill("640");
+  await expenseSave(page).click();
   await expect(form).toBeHidden();
   await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
   const queue = await openQueue(page);
@@ -219,11 +223,10 @@ test("ошибка сервера показывает статус «Не от�
   await other.goto("/");
   const otherProfile = await openProfile(other);
   await goOffline(page, context);
-  const quick = page.getByRole("group", { name: "Быстрые действия" });
-  await quick.getByRole("button", { name: "Мойка" }).click();
-  const form = page.getByRole("dialog", { name: "Новый расход" });
-  await form.getByLabel(/Сумма в рублях/).fill("700");
-  await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+  const form = await openExpense(page);
+  await form.getByRole("button", { name: "Мойка", exact: true }).click();
+  await expenseAmount(page).fill("700");
+  await expenseSave(page).click();
   await expect(form).toBeHidden();
   await expect(page.locator(".offline-banner")).toContainText("Ждёт отправки · 1");
 
@@ -257,7 +260,7 @@ test("ошибка сервера показывает статус «Не от�
     await expect(profile.getByRole("alert")).toContainText("неотправленные записи");
     await profile.getByRole("button", { name: "Отменить выход" }).click();
   }
-  await profile.getByRole("button", { name: "Готово", exact: true }).click();
+  await closeProfile(page);
   await expect(profile).toBeHidden();
 
   const queue = await openQueue(page);
@@ -287,8 +290,7 @@ test.describe("офлайн-симптомы с service worker", () => {
   test("офлайн симптом с аудио не теряет файл и просит подключение", async ({ page, context }) => {
   await openGarage(page, 742630000, 0, true);
   await goOffline(page, context);
-  await page.getByRole("tab", { name: "Сервис", exact: true }).click();
-  await page.getByRole("group", { name: "Разделы сервиса" }).getByRole("button", { name: "Проблемы", exact: true }).click();
+  await openServiceSection(page, "Проблемы");
   await page.getByRole("button", { name: /Дневник симптомов/ }).click();
   const symptoms = page.getByRole("dialog", { name: "Симптомы" });
   await symptoms.getByRole("button", { name: "+ Запись" }).click();

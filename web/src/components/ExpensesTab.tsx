@@ -1,5 +1,6 @@
 import { distanceFactor, regional } from "../lib/regional.ts";
 import { t } from "../lib/i18n.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
 import { useEffect, useState } from "react";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -112,9 +113,10 @@ function CategoryBreakdown({
 }: Pick<MonthlySummaryResponse, "byCategory" | "totalKopecks"> & {
   onSelectCategory: (category: ExpenseCategory) => void;
 }) {
+  const showDonut = totalKopecks > 0 && byCategory.every((item) => item.totalKopecks >= 0);
   return (
     <div className="expenses-category-layout">
-      <ExpenseDonut byCategory={byCategory} totalKopecks={totalKopecks} />
+      {showDonut && <ExpenseDonut byCategory={byCategory} totalKopecks={totalKopecks} />}
       <ul className="expenses-list expenses-ranking">
         {byCategory.map((item) => (
           <li key={item.category} data-category={item.category}>
@@ -126,12 +128,10 @@ function CategoryBreakdown({
               <span className="expenses-category-glyph" aria-hidden="true">
                 <CategoryIcon category={item.category} size={17} />
               </span>
-              <span>{getCategoryMeta(item.category).label}</span>
+              <span>{getCategoryMeta(item.category).label}<span className="sr-only"> · {t("App.transactions")}</span></span>
               <span className="expenses-category-value tnum">
                 <strong>{formatWrappableKopecks(item.totalKopecks)}</strong>
-                <span className="expenses-meta">
-                  {item.sharePercent === 0 ? "<1%" : `${item.sharePercent}%`}
-                </span>
+                {showDonut && <span className="expenses-meta">{item.sharePercent === 0 ? "<1%" : `${item.sharePercent}%`}</span>}
               </span>
               <span className="chevron" aria-hidden="true">
                 <ChevronRightIcon />
@@ -156,6 +156,16 @@ function largestExpenses(expenses: readonly Expense[]): Expense[] {
     }
   }
   return top;
+}
+
+// For an open month, compare the same number of calendar days. If last
+// month has already run out of corresponding days, don't show a headline delta.
+function monthComparisonRange(month: string, today: string) {
+  const ranges = computePresetRanges("month_prev", month);
+  if (month > today.slice(0, 7)) return null;
+  if (ranges.to < today) return ranges;
+  const compareTo = ranges.compareFrom.slice(0, 7) + today.slice(7);
+  return compareTo <= ranges.compareTo ? { ...ranges, to: today, compareTo } : null;
 }
 
 export function ExpensesTab({
@@ -185,18 +195,18 @@ export function ExpensesTab({
   const [period, setPeriod] = useTabFilter("period", "month");
   const isMonthly = period === "month";
   const periodQuery = useSummaryQuery(month, !isMonthly, period);
-  const periodSummary = isMonthly ? summary : periodQuery.data;
+  const monthSummary = summary?.month === month ? summary : undefined;
+  const periodSummary = isMonthly ? monthSummary : periodQuery.isPlaceholderData ? undefined : periodQuery.data;
   const periodTotal = periodSummary ? formatWrappableKopecks(periodSummary.totalKopecks) : "";
   const periodError = isMonthly ? summaryError : periodQuery.error;
-  const isPeriodLoading = isMonthly ? isLoading : periodQuery.isLoading;
-  const isPeriodPlaceholder = isMonthly
-    ? Boolean(summary && summary.month !== month)
-    : periodQuery.isPlaceholderData;
-  const wrapped = periodSummary && period !== "all" && !periodError && !isPeriodPlaceholder
+  const isPeriodLoading = isMonthly ? isLoading || Boolean(summary && !monthSummary) : periodQuery.isLoading || periodQuery.isPlaceholderData;
+  const retryPeriod = isMonthly ? onRetry : () => void periodQuery.refetch();
+  const wrapped = periodSummary && period !== "all"
     ? buildWrapped(carName, period, periodSummary)
     : null;
   const [mode, setMode] = useTabFilter("costMode", "cash");
   const { api: carApi, carId, currency } = useCarScope();
+  const { canChangeRecord } = useGarageAccess();
   const session = useSessionQuery();
   const passport = useCarPassportQuery(mode === "ownership" && !isOffline);
   const expenseHistory = useExpenseHistoryQuery(!isOffline);
@@ -221,12 +231,22 @@ export function ExpensesTab({
     if (viewedMonth) carApi.recordRetentionEvent({ event: "monthly_summary_viewed", month: viewedMonth });
   }, [carApi, viewedMonth]);
   const market = useMarketQuery();
-  const plan = summary?.forecast;
+  const plan = monthSummary?.forecast;
   const next = plan?.entries[0];
   const norm = periodSummary?.monthlyNorm;
-  const showMonthStats = isMonthly && mode === "cash" && !periodError && !isPeriodPlaceholder && Boolean(periodSummary);
-  const monthComparison = useCompareAnalyticsQuery(computePresetRanges("month_prev", month), showMonthStats);
-  const comparison = showMonthStats && !monthComparison.error ? monthComparison.data : undefined;
+  const showMonthStats = isMonthly && mode === "cash" && !periodError && Boolean(periodSummary);
+  const today = todayIso();
+  const ranges = showMonthStats ? monthComparisonRange(month, today) : null;
+  const monthComparison = useCompareAnalyticsQuery(ranges ?? computePresetRanges("month_prev", month), Boolean(ranges));
+  const candidate = !monthComparison.error ? monthComparison.data : undefined;
+  // The headline amount may contain future-dated purchases, or the two
+  // queries may have refreshed at different times. Compare only like totals.
+  const comparison = ranges && candidate && periodSummary && candidate.previous.entryCount > 0 &&
+    candidate.previous.totalKopecks > 0 && candidate.current.totalKopecks >= 0 &&
+    candidate.current.totalKopecks === periodSummary.totalKopecks &&
+    candidate.current.entryCount === periodSummary.entryCount &&
+    periodSummary.trackingStartedOn && periodSummary.trackingStartedOn <= ranges.compareTo
+      ? candidate : undefined;
   const delta = comparison ? formatSignedPercent(comparison.deltaPercent) : null;
   const fuelHistory = useFuelHistoryQuery(month);
   // Use fuel-to-fuel measurements. Fuel purchased and distance logged in a
@@ -260,49 +280,7 @@ export function ExpensesTab({
           availableMonths={summary?.availableMonths}
           onChange={onChangeMonth}
         />
-        <div className="expenses-header-actions">
-          {onOpenBank && (
-            <button type="button" className="expenses-import" aria-label={t("ExpensesTab.uploadABankStatement")} onClick={onOpenBank}>
-              <Icon name="receipt" size={17} /><span>{t("ExpensesTab.statement")}<span className="bank-label"> {t("ExpensesTab.fromBank")}</span></span>
-            </button>
-          )}
-          <div className="expenses-export" role="group" aria-label={t("ExpensesTab.downloadAllExpenses")}>
-            <button
-              type="button"
-              className="expenses-import"
-              aria-label={t("ExpensesTab.downloadAllExpensesAsExcel")}
-              disabled={exporting !== null}
-              onClick={() => void handleExport("xlsx")}
-            >
-              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "xlsx" ? "Excel…" : "Excel"}</span>
-            </button>
-            <button
-              type="button"
-              className="expenses-import"
-              aria-label={t("ExpensesTab.downloadAllExpensesAsCSV")}
-              disabled={exporting !== null}
-              onClick={() => void handleExport("csv")}
-            >
-              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "csv" ? "CSV…" : "CSV"}</span>
-            </button>
-          </div>
-        </div>
       </header>
-      {exportError ? <p role="alert" className="expenses-status">{exportError}</p> : null}
-
-      <RecurringDueBanner
-        enabled={!isOffline && !car?.archivedAt && Boolean(car?.writesAllowed)}
-      />
-      {carId > 0 && expenseHistory.data && (
-        <AccountingGapBanner
-          carId={carId}
-          expenses={expenseHistory.data.items}
-          readings={odometerHistory.data?.items}
-          historyTruncated={expenseHistory.data.items.length >= 100}
-          onOpenBank={onOpenBank}
-          onAddExpense={onAddExpense}
-        />
-      )}
 
       <section className="expenses-overview" aria-labelledby="expenses-month-heading">
         <div className="expenses-options">
@@ -320,6 +298,12 @@ export function ExpensesTab({
             ))}
           </div>
         </div>
+        {periodSummary && (Boolean(periodError) || isOffline) && (
+          <div className="expenses-notice" role="status">
+            <p>{t("ExpensesTab.showingSavedSummary")}</p>
+            {Boolean(periodError) && <button type="button" className="expenses-control" onClick={retryPeriod}>{t("ExpensesTab.retry")}</button>}
+          </div>
+        )}
         {(!periodSummary || mode === "ownership") && (
           <h3 id="expenses-month-heading">
             {SUMMARY_PERIODS[period].heading}
@@ -330,7 +314,7 @@ export function ExpensesTab({
           <OwnershipCostView
             cost={periodSummary.ownershipCost}
             watch={currency === "RUB" ? market.data?.watch : undefined}
-            serverForecast={summary?.forecast}
+            serverForecast={plan}
             onOpenMaintenanceItem={onOpenMaintenanceItem}
             carId={car?.id ?? (carId > 0 ? carId : undefined)}
             carSpec={car?.spec}
@@ -355,7 +339,7 @@ export function ExpensesTab({
                 </p>
                 {delta && comparison && (
                   <p className="expenses-month-delta tnum" data-direction={Math.sign(comparison.deltaKopecks)}>
-                    {delta} {t("ExpensesTab.vsLastMonth")}
+                    {delta} {t(month === today.slice(0, 7) ? "ExpensesTab.vsSameDaysLastMonth" : "ExpensesTab.vsLastMonth")}
                   </p>
                 )}
                 {normShare !== null && norm && (
@@ -484,7 +468,7 @@ export function ExpensesTab({
             <button
               type="button"
               className="expenses-control"
-              onClick={isMonthly ? onRetry : () => void periodQuery.refetch()}
+              onClick={retryPeriod}
             >
               {t("ExpensesTab.retry")}
             </button>
@@ -495,6 +479,83 @@ export function ExpensesTab({
           </p>
         )}
       </section>
+
+      <details className="expenses-tools">
+        <summary>
+          <DownloadIcon size={17} />
+          {onOpenBank ? t("ExpensesTab.reportsAndImport") : t("ExpensesTab.reports")}
+          <ChevronRightIcon />
+        </summary>
+        <div className="expenses-header-actions">
+          {onOpenBank && (
+            <button type="button" className="expenses-import" aria-label={t("ExpensesTab.uploadABankStatement")} onClick={onOpenBank}>
+              <Icon name="receipt" size={17} /><span>{t("ExpensesTab.statement")}<span className="bank-label"> {t("ExpensesTab.fromBank")}</span></span>
+            </button>
+          )}
+          <div className="expenses-export" role="group" aria-label={t("ExpensesTab.downloadAllExpenses")}>
+            <button
+              type="button"
+              className="expenses-import"
+              aria-label={t("ExpensesTab.downloadAllExpensesAsExcel")}
+              disabled={exporting !== null}
+              onClick={() => void handleExport("xlsx")}
+            >
+              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "xlsx" ? "Excel…" : "Excel"}</span>
+            </button>
+            <button
+              type="button"
+              className="expenses-import"
+              aria-label={t("ExpensesTab.downloadAllExpensesAsCSV")}
+              disabled={exporting !== null}
+              onClick={() => void handleExport("csv")}
+            >
+              <DownloadIcon size={15} /><span>{t("ExpensesTab.report")} {exporting === "csv" ? "CSV…" : "CSV"}</span>
+            </button>
+          </div>
+        </div>
+        {exportError ? <p role="alert" className="expenses-status">{exportError}</p> : null}
+      </details>
+
+      <RecurringDueBanner
+        enabled={!isOffline && !car?.archivedAt && Boolean(car?.writesAllowed)}
+      />
+      {carId > 0 && expenseHistory.data && (
+        <AccountingGapBanner
+          carId={carId}
+          expenses={expenseHistory.data.items}
+          readings={odometerHistory.data?.items}
+          historyTruncated={expenseHistory.data.items.length >= 100}
+          onOpenBank={onOpenBank}
+          onAddExpense={onAddExpense}
+        />
+      )}
+
+      {mode === "ownership" && <h3 className="section-title">{t("ExpensesTab.monthlyPayments")} {formatMonthRu(month)}</h3>}
+      <div className="expenses-band">
+        <section className="expenses-panel expenses-categories" aria-labelledby="categories-heading">
+          <div className="expenses-panel-head">
+            <h3 id="categories-heading" className="section-title"><Icon name="layers" />{t("ExpensesTab.categories")}</h3>
+            {!isMonthly ? <span className="expenses-meta">{formatMonthRu(month)}</span> : null}
+          </div>
+          {monthSummary && monthSummary.byCategory.length > 0 ? (
+            <CategoryBreakdown
+              byCategory={monthSummary.byCategory}
+              totalKopecks={monthSummary.totalKopecks}
+              onSelectCategory={onSelectCategory}
+            />
+          ) : !monthSummary && (summaryError || isOffline) ? (
+            <div role="status" className="expenses-status">
+              <p>{t("ExpensesTab.categoryBreakdownUnavailable")}</p>
+              <button type="button" className="expenses-control" onClick={onRetry}>{t("ExpensesTab.retry")}</button>
+            </div>
+          ) : (
+            <p role="status" className="expenses-status">
+              {monthSummary ? t("ExpensesTab.noCategoryExpensesThisMonth") : t("ExpensesTab.loadingCategories")}
+            </p>
+          )}
+        </section>
+        <ExpenseTrend month={month} isOffline={isOffline} onOpenMonth={onChangeMonth} />
+      </div>
 
       {plan && mode === "cash" && (
         <section className="expenses-panel savings" aria-labelledby="savings-heading">
@@ -520,29 +581,6 @@ export function ExpensesTab({
         </section>
       )}
 
-      {mode === "ownership" && <h3 className="section-title">{t("ExpensesTab.monthlyPayments")} {formatMonthRu(month)}</h3>}
-      <div className="expenses-band">
-        <ExpenseTrend month={month} isOffline={isOffline} onOpenMonth={onChangeMonth} />
-        <section className="expenses-panel expenses-categories" aria-labelledby="categories-heading">
-          <div className="expenses-panel-head">
-            <h3 id="categories-heading" className="section-title"><Icon name="layers" />{t("ExpensesTab.categories")}</h3>
-            {!isMonthly ? <span className="expenses-meta">{formatMonthRu(month)}</span> : null}
-          </div>
-          {summary && summary.byCategory.length > 0 && summary.totalKopecks > 0 ? (
-            <CategoryBreakdown
-              byCategory={summary.byCategory}
-              totalKopecks={summary.totalKopecks}
-              onSelectCategory={onSelectCategory}
-            />
-          ) : (
-            <p role="status" className="expenses-status">
-              {summary ? t("ExpensesTab.noCategoryExpensesThisMonth") :
-                isLoading && !isOffline ? t("ExpensesTab.loadingCategories") : t("ExpensesTab.categoryBreakdownUnavailable")}
-            </p>
-          )}
-        </section>
-      </div>
-
       <FuelTrend month={month} isOffline={isOffline} expenses={allExpenses} onComplete={onEditExpense} />
 
       <div className="expenses-band">
@@ -553,11 +591,17 @@ export function ExpensesTab({
               <h3 id="expenses-largest-heading" className="section-title"><Icon name="receipt" />{t("ExpensesTab.largestExpenses")}</h3>
               {!isMonthly ? <span className="expenses-meta">{formatMonthRu(month)}</span> : null}
             </div>
+            {topExpenses && (expensesError || isOffline) ? (
+              <div className="expenses-notice" role="status">
+                <p>{t("ExpensesTab.showingSavedRecords")}</p>
+                {Boolean(expensesError) && <button type="button" className="expenses-control" onClick={onRetry}>{t("ExpensesTab.retry")}</button>}
+              </div>
+            ) : null}
             {topExpenses?.length ? (
               <ol className="expenses-list expenses-largest">
                 {topExpenses.map((expense) => (
                   <li key={expense.id}>
-                    <button type="button" onClick={() => onEditExpense(expense)}>
+                    <button type="button" aria-haspopup="dialog" onClick={() => onEditExpense(expense)}>
                       <span className="expenses-entry">
                         <span className="expenses-category-label">
                           <span className="expenses-category-glyph" data-category={expense.category} aria-hidden="true">
@@ -571,7 +615,12 @@ export function ExpensesTab({
                           {expense.comment ? ` · ${expense.comment}` : ""}
                         </span>
                       </span>
-                      <strong className="tnum">{formatWrappableKopecks(expense.amountKopecks)}</strong>
+                      <span className="expenses-entry-value">
+                        <strong className="tnum">{formatWrappableKopecks(expense.amountKopecks, { currency: expense.ledgerCurrency })}</strong>
+                        <span className="expenses-entry-action">
+                          {t(canChangeRecord(expense.createdBy) ? "ExpenseSheet.editRecord" : "ExpenseSheet.viewExpense")}
+                        </span>
+                      </span>
                       <ChevronRightIcon />
                     </button>
                   </li>

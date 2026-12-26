@@ -7,6 +7,37 @@ import (
 	"checkin/server/internal/domain"
 )
 
+func TestTripExpenseMembershipMigration(t *testing.T) {
+	t.Parallel()
+	db, provider := migrationDB(t, 116)
+	ctx := t.Context()
+	if _, err := provider.DownTo(ctx, 114); err != nil {
+		t.Fatal(err)
+	}
+	car := migrationCar(t, db, 767)
+	legacyID := migrationValue[int64](t, db, `INSERT INTO expenses
+		(car_id, entry_date, category, amount_kopecks, created_at, updated_at)
+		VALUES (?, '2020-01-01', 'wash', 1000, '', '') RETURNING id`, car.scope.CarID)
+	if _, err := provider.UpTo(ctx, 116); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := car.ExpenseByID(ctx, legacyID)
+	if err != nil || legacy.TripID != nil || legacy.Amount != 1000 {
+		t.Fatalf("legacy expense after migration = %+v, %v", legacy, err)
+	}
+	if _, err := db.DB.ExecContext(ctx, "UPDATE expenses SET trip_id = -1 WHERE id = ?", legacyID); err == nil {
+		t.Fatal("schema accepted a negative trip assignment")
+	}
+	migrationExec(t, db, "UPDATE expenses SET trip_id = 0 WHERE id = ?", legacyID)
+	if _, err := provider.DownTo(ctx, 114); err != nil {
+		t.Fatal(err)
+	}
+	assertMigrationForeignKeys(t, db)
+	if amount := migrationValue[domain.Kopecks](t, db, "SELECT amount_kopecks FROM expenses WHERE id = ?", legacyID); amount != 1000 {
+		t.Fatalf("expense amount after rollback = %d", amount)
+	}
+}
+
 func TestTripExpenseWindow(t *testing.T) {
 	t.Parallel()
 	db, car, ctx := setupIntakeTest(t)

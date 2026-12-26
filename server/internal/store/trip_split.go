@@ -130,7 +130,12 @@ func (s *CarRepo) TripSplit(ctx context.Context, id int64, input *TripSplitInput
 	}
 	defer rows.Close()
 	expenses := []TripSplitExpense{}
-	refunds := make(map[int64]domain.Kopecks)
+	originals := make(map[int64]int)
+	type refund struct {
+		index      int
+		originalID int64
+	}
+	var refunds []refund
 	for rows.Next() {
 		var expense TripSplitExpense
 		var refundOf sql.NullInt64
@@ -138,8 +143,9 @@ func (s *CarRepo) TripSplit(ctx context.Context, id int64, input *TripSplitInput
 			return report, err
 		}
 		if refundOf.Valid {
-			refunds[refundOf.Int64] += expense.Amount
-			continue
+			refunds = append(refunds, refund{index: len(expenses), originalID: refundOf.Int64})
+		} else {
+			originals[expense.ID] = len(expenses)
 		}
 		expenses = append(expenses, expense)
 	}
@@ -147,11 +153,21 @@ func (s *CarRepo) TripSplit(ctx context.Context, id int64, input *TripSplitInput
 		return report, err
 	}
 
+	// Keep a refund as a separate credit only if its original isn't in this trip.
+	for _, refund := range refunds {
+		credit := &expenses[refund.index]
+		if i, ok := originals[refund.originalID]; ok {
+			expenses[i].Amount -= credit.Amount
+			credit.Amount = 0
+		} else {
+			credit.Amount = -credit.Amount
+		}
+	}
+
 	report.Expenses = expenses[:0]
 	eligible := make(map[int64]bool)
 	for _, expense := range expenses {
-		expense.Amount -= refunds[expense.ID]
-		if expense.Amount > 0 {
+		if expense.Amount != 0 {
 			report.Expenses = append(report.Expenses, expense)
 			eligible[expense.ID] = true
 		}
@@ -164,7 +180,7 @@ func (s *CarRepo) TripSplit(ctx context.Context, id int64, input *TripSplitInput
 	if err = json.Unmarshal([]byte(data), &report.TripSplit); err != nil {
 		return report, err
 	}
-	// An expense may have been deleted, fully refunded, or moved outside the trip's date window.
+	// Drop allocations for expenses that are no longer eligible for the trip.
 	report.Payments = slices.DeleteFunc(report.Payments, func(payment TripPayment) bool { return !eligible[payment.ExpenseID] })
 	if err = report.setRevision(); err != nil {
 		return report, err

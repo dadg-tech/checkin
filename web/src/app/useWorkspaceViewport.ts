@@ -28,43 +28,7 @@ export function useWorkspaceViewport(inMiniApp: boolean) {
   return {
     viewportSize,
     useBottomNav: inMiniApp || viewportSize === "compact",
-    useDesktopSidebar: !inMiniApp && viewportSize === "desktop",
+    platform: inMiniApp || viewportSize === "compact" ? "mobile" as const
+      : /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2 ? "mac" as const : "desktop" as const,
   };
-}
-
-interface TabChunkLoaders {
-  loadJournal: () => Promise<unknown>;
-  loadMaintenance: () => Promise<unknown>;
-  loadExpenses: () => Promise<unknown>;
-}
-
-// Warm lazy tab chunks when the main thread is idle so tab switches feel instantaneous.
-export function useIdleTabWarmup(
-  { loadJournal, loadMaintenance, loadExpenses }: TabChunkLoaders,
-  addingFromGarage: boolean,
-) {
-  useEffect(() => {
-    const warm = () => {
-      void loadJournal().catch(() => {});
-      void loadMaintenance().catch(() => {});
-      void loadExpenses().catch(() => {});
-    };
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof w.requestIdleCallback === "function") {
-      const id = w.requestIdleCallback(warm, { timeout: 1800 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(warm, 700);
-    return () => window.clearTimeout(timer);
-  }, [loadJournal, loadMaintenance, loadExpenses]);
-
-  // Warm only the screen code during entry. Reads stay scoped to the active tab and car.
-  useEffect(() => {
-    if (!addingFromGarage) return;
-    const timer = window.setTimeout(() => void loadJournal().catch(() => {}), 100);
-    return () => window.clearTimeout(timer);
-  }, [addingFromGarage, loadJournal]);
 }

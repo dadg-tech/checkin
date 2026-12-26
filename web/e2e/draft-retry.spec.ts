@@ -1,5 +1,5 @@
 import type { Page, Route } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, expenseAmount, expenseSave, getActiveCar, openCompactMore, openExpense, test } from "./garage.ts";
 
 async function openGarage(page: Page, account: number) {
   await page.route("https://telegram.org/**", (route) => route.abort());
@@ -8,14 +8,20 @@ async function openGarage(page: Page, account: number) {
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await page.goto("/");
-  const add = page.getByRole("button", { name: "Добавить расход", exact: true });
+  const add = () => openExpense(page);
+  const amount = expenseAmount(page);
+  const save = expenseSave(page);
   const form = page.getByRole("dialog", { name: "Новый расход" });
   const resume = form.getByRole("button", { name: /Вернуть черновик/ });
-  await expect(add).toBeEnabled();
+  async function upload() {
+    await add();
+    await openCompactMore(page);
+    return page.getByLabel("Выбрать файл", { exact: true });
+  }
   async function restore() {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await add.click();
+    await add();
     await resume.click();
   }
   async function records() {
@@ -23,11 +29,11 @@ async function openGarage(page: Page, account: number) {
     await expect(response).toBeOK();
     return (await response.json()).items;
   }
-  return { path, add, form, resume, restore, records };
+  return { path, add, form, amount, save, upload, resume, restore, records };
 }
 
 test("после потери ответа простая запись уходит в очередь и повторяется с тем же ключом", async ({ page }) => {
-  const { path, add, form, resume, records } = await openGarage(page, 742310000);
+  const { path, add, form, amount, save, resume, records } = await openGarage(page, 742310000);
   const endpoint = `${path}/expenses`;
   const keys: string[] = [];
   const statuses: number[] = [];
@@ -44,11 +50,10 @@ test("после потери ответа простая запись уход�
     expect(committed.status()).toBe(201);
     await route.abort("connectionreset");
   });
-  await add.click();
-  const amount = form.getByLabel(/Сумма в рублях/);
+  await add();
   await amount.fill("790,25");
   await form.getByRole("button", { name: "Мойка" }).click();
-  await form.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await save.click();
   await expect(form).toBeHidden();
   await expect(page.locator(".toast-pill")).toContainText("Сохранено на устройстве");
   await page.locator(".offline-banner").getByRole("button", { name: "Очередь" }).click();
@@ -63,19 +68,19 @@ test("после потери ответа простая запись уход�
   await expect.poll(records).toMatchObject([{ amountKopecks: 79025, category: "wash" }]);
   await queue.getByRole("button", { name: "Закрыть" }).click();
   await expect(queue).toBeHidden();
-  await add.click();
+  await add();
   await expect(resume).toHaveCount(0);
 });
 
 test("Escape сохраняет правки позиций, остаток и файл разобранного чека", async ({ page }) => {
-  const { restore, records } = await openGarage(page, 742313000);
+  const { restore, records, upload } = await openGarage(page, 742313000);
   await page.route("**/receipts/recognize", (route) => route.fulfill({ json: {
     amountKopecks: 90000, date: "2026-12-10", items: [
       { name: "Услуга", category: "other", amountKopecks: 75000 },
       { name: "Кофе", category: "other", amountKopecks: 15000 },
     ],
   } }));
-  await page.getByLabel("Чек", { exact: true }).setInputFiles("public/icons/icon-192.png");
+  await (await upload()).setInputFiles("public/icons/icon-192.png");
   const review = page.getByRole("dialog", { name: "Разбор чека" });
   await review.getByLabel("Учесть Кофе").uncheck();
   await review.getByLabel("Название позиции 1").fill("Мойка кузова");
@@ -106,15 +111,14 @@ test("прерванная проверка QR не блокирует восс�
       },
     } };
   });
-  const { add, form, restore, records } = await openGarage(page, 742316000);
+  const { add, form, amount, save, restore, records } = await openGarage(page, 742316000);
   let hold!: (route: Route) => void;
   const pending = new Promise<Route>((resolve) => { hold = resolve; });
   await page.route("**/receipts/parse-qr", hold, { times: 1 });
-  await add.click();
-  const amount = form.getByLabel(/Сумма в рублях/);
+  await add();
   const scan = form.getByRole("button", { name: "Сканировать QR чека" });
-  const save = form.getByRole("button", { name: "Сохранить", exact: true });
   await amount.fill("89");
+  await openCompactMore(page);
   await scan.click();
   const firstScan = await pending;
   await expect(save).toBeDisabled();
@@ -122,6 +126,7 @@ test("прерванная проверка QR не блокирует восс�
   await firstScan.abort();
   await expect(amount).toHaveValue("89");
   await expect(save).toBeEnabled();
+  await openCompactMore(page);
   await scan.click();
   await expect(amount).toHaveValue("1233.45");
   await expect(form.getByLabel("Дата расхода")).toHaveValue("2026-12-11");
@@ -129,13 +134,13 @@ test("прерванная проверка QR не блокирует восс�
 });
 
 test("повторная проверка PDF из черновика ждёт явного подтверждения перед отправкой", async ({ page }) => {
-  const { restore, form } = await openGarage(page, 742319000);
+  const { restore, form, amount, upload } = await openGarage(page, 742319000);
   let uploads = 0;
   await page.route("**/receipts/recognize", (route) => {
     uploads++;
     return route.fulfill({ json: { date: "2026-12-11", amountKopecks: 12345 } });
   });
-  await page.getByLabel("Чек", { exact: true }).setInputFiles({
+  await (await upload()).setInputFiles({
     name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.5\n%%EOF"),
   });
   const confirm = form.getByRole("button", { name: "Отправить чек" });
@@ -144,20 +149,22 @@ test("повторная проверка PDF из черновика ждёт �
   await expect(confirm).toBeVisible();
   expect(uploads).toBe(0);
   await confirm.click();
-  await expect(form.getByLabel(/Сумма в рублях/)).toHaveValue("123.45");
+  await expect(amount).toHaveValue("123.45");
   expect(uploads).toBe(1);
 });
 
 test("две покупки и итог видны сразу после сохранения, даже если обновление сводки задержалось", async ({ page }) => {
-  const { path, records } = await openGarage(page, 742322000);
-  await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/0\s₽/);
+  const { path, upload, records } = await openGarage(page, 742322000);
+  const monthly = page.locator(".mobile-month-total");
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
+  await expect(page.getByText("В этом месяце пока нет расходов")).toBeVisible();
   await page.route("**/receipts/recognize", (route) => route.fulfill({ json: {
     amountKopecks: 90000, date: "2026-12-10", items: [
       { name: "Мойка", category: "wash", amountKopecks: 75000 },
       { name: "Омывайка", category: "other", amountKopecks: 15000 },
     ],
   } }));
-  await page.getByLabel("Чек", { exact: true }).setInputFiles("public/icons/icon-192.png");
+  await (await upload()).setInputFiles("public/icons/icon-192.png");
   const review = page.getByRole("dialog", { name: "Разбор чека" });
   await expect(review).toBeVisible();
   let release!: () => void;
@@ -169,10 +176,11 @@ test("две покупки и итог видны сразу после сох�
   try {
     await review.getByRole("button", { name: "Сохранить" }).click();
     await expect(review).toBeHidden();
-    const recent = page.getByRole("region", { name: "Последние операции" });
+    await expect(monthly).toContainText(/900\s₽/);
+    await page.getByRole("button", { name: "Журнал операций" }).click();
+    const recent = page.getByRole("region", { name: "Список операций" });
     await expect(recent).toContainText("Омывайка");
     await expect(recent).toContainText("Мойка");
-    await expect(page.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/900\s₽/);
     await expect.poll(records).toMatchObject([{ amountKopecks: 15000 }, { amountKopecks: 75000, attachmentCount: 1 }]);
   } finally {
     release();

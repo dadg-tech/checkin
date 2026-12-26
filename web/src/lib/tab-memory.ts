@@ -17,6 +17,7 @@ export interface TabFilters {
   costMode: "cash" | "ownership";
   includeMarket: boolean;
   trend: 6 | 12;
+  trendYoY: boolean;
   comparison: ComparePreset;
   customRange: ReturnType<typeof computePresetRanges>;
   comparisonCategory: ExpenseCategory | "";
@@ -37,8 +38,8 @@ export function useTabFilter<K extends keyof TabFilters>(key: K, initial: TabFil
   return [value, setValue] as const;
 }
 
-export function useTabScroll(tab: TabId, scrollRef: RefObject<HTMLElement | null>) {
-  const positions = useRef<Partial<Record<TabId, number>>>({});
+export function useTabScroll<Key extends string>(tab: Key, scrollRef: RefObject<HTMLElement | null>) {
+  const positions = useRef<Partial<Record<Key, number>>>({});
   const active = useRef(tab);
   const pending = useRef<ResizeObserver | null>(null);
 
@@ -68,7 +69,7 @@ export function useTabScroll(tab: TabId, scrollRef: RefObject<HTMLElement | null
     };
   }, [tab, scrollRef]);
 
-  return useCallback((next: TabId, reset: boolean) => {
+  return useCallback((next: Key, reset: boolean) => {
     pending.current?.disconnect();
     const pane = scrollRef.current;
     if (!pane) return;

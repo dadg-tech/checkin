@@ -7,6 +7,7 @@ import type { CarResponse, CreateCarRequest, OnboardingRequest } from "@shared/t
 import { getErrorMessage } from "../lib/api.ts";
 import { defaultCarName } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
+import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { buildBotDeepLink, buildWebDeepLink, type GarageDeepLinkAction } from "../lib/garage-link.ts";
 import { parseOdometerKm } from "../lib/money.ts";
 import {
@@ -54,12 +55,14 @@ function tourHighlightIcon(id: string): "receipt" | "calendar" | "layers" {
 
 export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, onClose, onAction }: Props) {
   const { manageCar, readOnly } = useGarageAccess();
+  const { isOnline } = useOfflineQueue();
   const [step, setStep] = useState<Step>(initialStep);
   const [draft, setDraft] = useState<CreateCarRequest>({ name: car.name === defaultCarName ? "" : car.name });
   const [current, setCurrent] = useState(car.odometerKm ? String(car.odometerKm) : "");
   const [error, setError] = useState<{ field: SetupField; message: string }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const optional = useRef<HTMLDetailsElement>(null);
   const trackedSetup = useRef(false);
   const trackedAha = useRef(false);
   const trackedTour = useRef(false);
@@ -92,6 +95,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
   }, [step]);
 
   useEffect(() => {
+    if (error?.field === "vin" && optional.current) optional.current.open = true;
     const input = form.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]');
     input?.focus({ preventScroll: true });
     (input?.parentElement ?? form.current?.querySelector('[role="alert"]'))?.scrollIntoView({ block: "nearest" });
@@ -113,7 +117,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
   useEffect(() => syncTelegramBackButton(true, handleDismiss), [handleDismiss, tgReadyTick]);
 
   function handleSetupSubmit() {
-    if (busy) return;
+    if (busy || !canManageActive || !isOnline) return;
     const trimmedName = draft.name.trim();
     if (!trimmedName) {
       setError({ field: "name", message: t("OnboardingSheet.enterAMakeAndModelOrACar") });
@@ -151,7 +155,7 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
   }
 
   function handleSkipSetup() {
-    if (busy) return;
+    if (busy || !canManageActive || !isOnline) return;
     setError(undefined);
     save.mutate(
       { skip: true },
@@ -197,11 +201,11 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
 
   const bottomAction =
     step === "setup" ? (
-      <button type="submit" form="onboarding" className="sheet-primary-btn" disabled={busy}>
+      <button type="submit" form="onboarding" className="sheet-primary-btn" disabled={busy || !canManageActive || !isOnline}>
         {busy ? t("OnboardingSheet.saving") : t("OnboardingSheet.saveAndContinue")}
       </button>
     ) : step === "aha" ? (
-      <button type="button" className="sheet-primary-btn" onClick={handleSkipAha}>
+      <button type="button" className="sheet-nav-btn setup-return-btn" onClick={handleSkipAha}>
         {t("OnboardingSheet.goToGarage")}
       </button>
     ) : (
@@ -243,7 +247,8 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
           <h3 ref={heading} tabIndex={-1}>{t("OnboardingSheet.whatCarDoYouDrive")}</h3>
           <p>{t("OnboardingSheet.onlyTheCarNameIsRequiredYouCan")}</p>
 
-          <fieldset disabled={busy}>
+          {!canManageActive || !isOnline ? <p role="status">{t(isOnline ? "UserProfile.readOnly" : "OnboardingSheet.connectToSaveSetup")}</p> : null}
+          <fieldset disabled={busy || !canManageActive || !isOnline}>
             <div className="setup-field">
               <label htmlFor="setup-name">{t("OnboardingSheet.makeAndModel")}</label>
               <input
@@ -288,68 +293,69 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
               )}
             </div>
 
-            <div className="setup-sts-card">
-              <div className="setup-sts-head">
-                <Icon name="camera" size={18} />
-                <strong>{t("OnboardingSheet.fillFromRegistrationCertificate")}</strong>
-              </div>
-              <StsScan
-                value={draft}
-                disabled={busy}
-                onApply={({ name, vin, plate }) => {
-                  trackOnboardingEvent({ step: "car_profile", outcome: "sts_scanned", detail: "sts" });
-                  setError(undefined);
-                  setDraft((prev) => ({
-                    ...prev,
-                    name: name || prev.name,
-                    vin: vin ? vin : prev.vin,
-                    plate: plate ? plate : prev.plate,
-                  }));
-                }}
-              />
-            </div>
+            <details className="setup-optional" ref={optional}>
+              <summary className="disclosure-btn">{t("OnboardingSheet.optionalVehicleDetails")} <Icon name="next" size={16} /></summary>
+              <div className="setup-optional-fields">
+                <div className="setup-sts-card">
+                  <div className="setup-sts-head">
+                    <Icon name="camera" size={18} />
+                    <strong>{t("OnboardingSheet.fillFromRegistrationCertificate")}</strong>
+                  </div>
+                  <StsScan
+                    value={draft}
+                    disabled={busy || !canManageActive || !isOnline}
+                    onApply={({ name, vin, plate }) => {
+                      trackOnboardingEvent({ step: "car_profile", outcome: "sts_scanned", detail: "sts" });
+                      setError(undefined);
+                      setDraft((prev) => ({
+                        ...prev,
+                        name: name || prev.name,
+                        vin: vin || prev.vin,
+                        plate: plate || prev.plate,
+                      }));
+                    }}
+                  />
+                </div>
 
-            {draft.plate !== undefined && (
-              <div className="setup-field">
-                <label htmlFor="setup-plate">{t("OnboardingSheet.licensePlate")}</label>
-                <input
-                  id="setup-plate"
-                  type="text"
-                  maxLength={24}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={draft.plate}
-                  onChange={(event) => setDraft((prev) => ({ ...prev, plate: event.target.value }))}
-                />
-              </div>
-            )}
+                <div className="setup-field">
+                  <label htmlFor="setup-plate">{t("OnboardingSheet.licensePlate")}</label>
+                  <input
+                    id="setup-plate"
+                    type="text"
+                    maxLength={24}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={draft.plate ?? ""}
+                    onChange={(event) => setDraft((prev) => ({ ...prev, plate: event.target.value }))}
+                  />
+                </div>
 
-            {draft.vin !== undefined && (
-              <div className="setup-field">
-                <label htmlFor="setup-vin">VIN</label>
-                <input
-                  id="setup-vin"
-                  type="text"
-                  maxLength={17}
-                  autoCapitalize="characters"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={draft.vin}
-                  aria-invalid={error?.field === "vin" ? true : undefined}
-                  aria-describedby={error?.field === "vin" ? "setup-error" : undefined}
-                  onChange={(event) => {
-                    setDraft((prev) => ({ ...prev, vin: event.target.value }));
-                    setError(undefined);
-                  }}
-                />
-                {error?.field === "vin" && (
-                  <span id="setup-error" className="setup-error" role="alert">
-                    {error.message}
-                  </span>
-                )}
+                <div className="setup-field">
+                  <label htmlFor="setup-vin">VIN</label>
+                  <input
+                    id="setup-vin"
+                    type="text"
+                    maxLength={17}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={draft.vin ?? ""}
+                    aria-invalid={error?.field === "vin" ? true : undefined}
+                    aria-describedby={error?.field === "vin" ? "setup-error" : undefined}
+                    onChange={(event) => {
+                      setDraft((prev) => ({ ...prev, vin: event.target.value }));
+                      setError(undefined);
+                    }}
+                  />
+                  {error?.field === "vin" && (
+                    <span id="setup-error" className="setup-error" role="alert">
+                      {error.message}
+                    </span>
+                  )}
+                </div>
               </div>
-            )}
+            </details>
 
             <button type="button" className="sheet-nav-btn" onClick={handleSkipSetup}>
               {t("OnboardingSheet.skipSetup")}
@@ -365,70 +371,45 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
       ) : step === "aha" ? (
         <div className="setup-body">
           <h3 ref={heading} tabIndex={-1}>{t("OnboardingSheet.carReady")}</h3>
-          <p>{t("OnboardingSheet.enterAnAmountAndChooseACategoryOr")}</p>
-
-          <div className="form-group">
-            <button
-              type="button"
-              className="setup-link setup-link-compact"
-              disabled={!canWriteActive}
-              onClick={() => selectAhaAction("manual")}
-            >
-              <Icon name="edit" />
-              <span>
-                <strong>{t("OnboardingSheet.enterExpenseManually")}</strong>
-              </span>
-              <Icon name="next" size={16} />
-            </button>
-          </div>
-
-          {rubleImports && <div className="form-group">
-            <button
-              type="button"
-              className="setup-link"
-              disabled={!canWriteActive}
-              onClick={() => selectAhaAction("receipt")}
-            >
-              <Icon name="receipt" />
-              <span>
-                <strong>{t("OnboardingSheet.receiptPhoto")}</strong>
-                <small>{t("OnboardingSheet.photographAFuelCarWashOrServiceReceipt")}</small>
-              </span>
-              <Icon name="next" size={16} />
-            </button>
-
-            {canManageActive && (
-              <button
-                type="button"
-                className="setup-link"
-                onClick={() => selectAhaAction("last_order")}
-              >
-                <Icon name="checklist" />
-                <span>
-                  <strong>{t("OnboardingSheet.workOrderPhotoOrPDF")}</strong>
-                  <small>{t("OnboardingSheet.uploadYourLatestWorkshopVisitToImportCosts")}</small>
-                </span>
-                <Icon name="next" size={16} />
+          {canWriteActive ? (
+            <>
+              <p>{t("OnboardingSheet.firstExpenseHint")}</p>
+              <button type="button" className="sheet-primary-btn" onClick={() => selectAhaAction("manual")}>
+                {t("OnboardingSheet.enterExpenseManually")}
               </button>
-            )}
+            </>
+          ) : <p>{t("UserProfile.readOnly")}</p>}
 
-            {canManageActive && (
-              <button
-                type="button"
-                className="setup-link"
-                onClick={() => selectAhaAction("bank")}
-              >
-                <Icon name="layers" />
-                <span>
-                  <strong>{t("OnboardingSheet.bankStatement")}</strong>
-                  <small>{t("OnboardingSheet.importAMonthOfCarExpensesFromA")}</small>
-                </span>
-                <Icon name="next" size={16} />
-              </button>
-            )}
-          </div>}
+          {canWriteActive && isOnline && (rubleImports || canManageActive) && (
+            <section aria-labelledby="setup-imports-heading">
+              <h4 className="form-group-label" id="setup-imports-heading">{t("OnboardingSheet.optionalImport")}</h4>
+              <div className="form-group">
+                {rubleImports && (
+                  <button type="button" className="setup-link" onClick={() => selectAhaAction("receipt")}>
+                    <Icon name="receipt" />
+                    <span><strong>{t("OnboardingSheet.receiptPhoto")}</strong></span>
+                    <Icon name="next" size={16} />
+                  </button>
+                )}
+                {canManageActive && (
+                  <button type="button" className="setup-link" onClick={() => selectAhaAction("last_order")}>
+                    <Icon name="checklist" />
+                    <span><strong>{t("OnboardingSheet.workOrderPhotoOrPDF")}</strong></span>
+                    <Icon name="next" size={16} />
+                  </button>
+                )}
+                {rubleImports && canManageActive && (
+                  <button type="button" className="setup-link" onClick={() => selectAhaAction("bank")}>
+                    <Icon name="layers" />
+                    <span><strong>{t("OnboardingSheet.bankStatement")}</strong></span>
+                    <Icon name="next" size={16} />
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
 
-          {rubleImports && ahaBotUrl && (
+          {canWriteActive && isOnline && rubleImports && ahaBotUrl && (
             <TelegramLink href={ahaBotUrl} className="setup-external-link">
               <TelegramIcon />
               <span>{t("OnboardingSheet.orSendAReceiptPhotoToTheTelegram")}</span>
@@ -447,9 +428,9 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
               if (!rubleImports && (mapped === "receipt" || mapped === "last_order" || mapped === "bank")) return null;
               const allowed =
                 mapped === "bank" || mapped === "last_order"
-                  ? canManageActive
+                  ? canManageActive && isOnline
                   : mapped === "receipt" || mapped === "maintenance_plan"
-                    ? canWriteActive
+                    ? canWriteActive && isOnline
                     : mapped !== null;
 
               return (

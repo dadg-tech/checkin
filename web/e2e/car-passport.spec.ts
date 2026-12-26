@@ -1,4 +1,4 @@
-import { expect, test } from "./garage.ts";
+import { expect, openCarSettings, test } from "./garage.ts";
 
 const vin = "WVGZZZ5NZKW123456";
 const oil = "VW 504 00, 4,8 л";
@@ -10,17 +10,13 @@ test("паспорт сохраняет VIN и расходники, копир�
   await page.getByRole("button", { name: "Локальный вход (dev)" }).click();
   await expect(page.getByRole("tab", { name: "Авто" })).toBeVisible();
 
-  const openSettings = isMobile
-    ? page.getByRole("button", { name: "Настройки гаража" })
-    : page.locator(".sidebar-car-btn");
-  const dialog = page.getByRole("dialog", { name: "Автомобиль" });
+  const dialog = await openCarSettings(page);
   const passport = dialog.getByRole("region", { name: "Паспорт машины" });
   const edit = passport.getByRole("button", { name: "Редактировать паспорт" });
   const save = passport.getByRole("button", { name: "Сохранить паспорт" });
   const add = passport.getByRole("button", { name: "Добавить строку" });
   const empty = passport.getByText("Паспорт пока пуст.");
 
-  await openSettings.click();
   await expect(empty).toBeVisible();
   await edit.click();
   const vinInput = passport.getByLabel("VIN", { exact: true });
@@ -42,7 +38,7 @@ test("паспорт сохраняет VIN и расходники, копир�
   await expect.poll(() => dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
 
   await page.reload();
-  await openSettings.click();
+  await openCarSettings(page);
   await expect(passport.getByText(oil, { exact: true })).toBeVisible();
   if (browserName === "chromium") {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);

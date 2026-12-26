@@ -97,6 +97,7 @@ type maintenanceCarRepo interface {
 	CreateInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error)
 	CreateIssue(ctx context.Context, issue domain.CarIssue, zones ...domain.ServiceZone) (domain.CarIssue, error)
 	CreateMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error)
+	CreateUnscheduledMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error)
 	CreateRetrofitProject(ctx context.Context, input store.RetrofitProjectInput, key string) (store.RetrofitProject, bool, error)
 	CreateServiceLog(ctx context.Context, input domain.CreateServiceLogInput, key string) (store.ServiceLogResult, bool, error)
 	CreateSupply(ctx context.Context, input domain.CreateSupplyInput, key string) (domain.Supply, bool, error)
@@ -216,4 +217,5 @@ type carRepositories interface {
 	aiCarRepo
 	sharingCarRepo
 	integrationsCarRepo
+	mobileRecordsRepo
 }

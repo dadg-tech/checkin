@@ -6,11 +6,15 @@ import {
 import type {
   CarIssue,
   ExpenseTemplate,
+  CarResponse,
+  MaintenanceItem,
   MaintenanceOverviewResponse,
   ParkingSession,
 } from "@shared/types";
 import { localStorageOrNull } from "../../../lib/runtime-guards.ts";
 import type { OwnershipAction } from "../../../components/ownership/OwnershipEntry.tsx";
+import { daysSinceIsoDate, formatDateRu } from "../../../lib/date.ts";
+import { formatOdometerKm } from "../../../lib/money.ts";
 import { formatMaintenanceRemaining } from "../../../lib/maintenance-format.ts";
 import { formatParkingCountdown, formatParkingElapsed } from "../../../lib/parking-sms.ts";
 import { useParkingClock } from "../../../lib/use-parking-clock.ts";
@@ -52,83 +56,105 @@ export function ActiveParkingBanner({ active, onOpen }: { active: ParkingSession
   const timeLabel = timer ? timer.isExpired ? t("OverviewTab.timerExpired") : t("OverviewTab.timeLeftLabel", { label: timer.label })
     : t("OverviewTab.parkedForFormatParkingElapsed", { formatParkingElapsed: formatParkingElapsed(active.startedAt, now) });
   const spot = active.spotNote || (active.zoneCode && t("OverviewTab.zoneZoneCode", { zoneCode: active.zoneCode }));
-  return <div className="overview-tools">
+  const warning = timer && timer.remainingMs <= active.warnMinutes * 60_000;
+  return (
     <button type="button" className="guide-entry parking-entry" aria-haspopup="dialog" onClick={onOpen}
-      data-tone={timer?.isExpired ? "expired" : timer?.isWarning ? "warning" : undefined}>
-      <CategoryIcon category="parking" size={24} />
-      <span>{t("OverviewTab.parking")}<small className="tnum">{[spot, timeLabel].filter(Boolean).join(" · ")}</small></span>
-      <Icon name="next" size={16} />
+      data-tone={timer?.isExpired ? "expired" : warning ? "warning" : undefined}>
+      <CategoryIcon category="parking" size={22} />
+      <span>{t("OverviewTab.parking")}
+        {spot && <small dir="auto">{spot}</small>}
+        <small className="tnum" aria-live="off">{timeLabel}</small>
+      </span>
+      <ChevronRightIcon size={16} />
     </button>
-  </div>;
+  );
 }
 
-export function HomeAttentionStrip({ maintenance, issues, onOpenService, onOpenIssues }: {
+function itemStatus(item: MaintenanceItem, hasReading: boolean, stale: boolean): MaintenanceItem["status"] {
+  if (!stale || item.dueOdometerKm === null) return item.status;
+  // An already reached mileage limit still matters, but an old reading cannot predict what's due next.
+  const knownKmRemaining = hasReading ? item.kmRemaining : null;
+  if ((knownKmRemaining !== null && knownKmRemaining < 0) || (item.daysRemaining !== null && item.daysRemaining < 0)) return "overdue";
+  return knownKmRemaining === 0 || (item.daysRemaining !== null && item.daysRemaining <= item.remindDaysBefore) ? "due_soon" : "ok";
+}
+
+export function selectHomeAttention(car: CarResponse, maintenance: MaintenanceOverviewResponse | undefined, issues: CarIssue[] | undefined) {
+  const age = daysSinceIsoDate(car.odometerUpdatedAt);
+  const hasReading = car.odometerKm > 0;
+  const stale = !hasReading || age === null || age < 0 || age >= 30;
+  const highIssue = issues?.find(issue => issue.status === "open" && issue.severity === "high");
+  let overdue: MaintenanceItem | undefined;
+  let soon: MaintenanceItem | undefined;
+  let next: MaintenanceItem | undefined;
+  for (const item of maintenance?.items ?? []) {
+    if (highIssue?.maintenanceItemId === item.id) continue;
+    const status = itemStatus(item, hasReading, stale);
+    if (status === "overdue") overdue ??= item;
+    else if (status === "due_soon") soon ??= item;
+    else if (item.dueDate !== null || item.dueOdometerKm !== null) next ??= item;
+  }
+  const issue = highIssue ?? (!overdue ? issues?.find(issue => issue.status === "open") : undefined);
+  const task = issue ? (highIssue ? overdue : undefined) : overdue ?? soon ?? next;
+  return { issue, highIssue, task, overdue, soon, stale };
+}
+
+export function HomeAttentionStrip({ selection, maintenance, isLoading, readOnly, onOpenService, onOpenIssues, onOpenItem, onOpenIssue, onAddItem }: {
+  selection: ReturnType<typeof selectHomeAttention>;
   maintenance: MaintenanceOverviewResponse | undefined;
-  issues: CarIssue[] | undefined;
+  isLoading: boolean;
+  readOnly: boolean;
   onOpenService: () => void;
   onOpenIssues: () => void;
+  onOpenItem: (item: MaintenanceItem) => void;
+  onOpenIssue: (issue: CarIssue) => void;
+  onAddItem: () => void;
 }) {
-  if (!maintenance) return null;
-  const items = maintenance.items;
-  const openIssue = issues?.find((issue) => issue.status === "open");
-  const overdue = items.find((item) => item.status === "overdue");
-  const dueSoon = items.find((item) => item.status === "due_soon");
-  const next = items.find((item) => item.status === "ok" && (item.kmRemaining !== null || item.daysRemaining !== null))
-    ?? items.find((item) => item.kmRemaining !== null || item.daysRemaining !== null);
-
-  if (!overdue && !openIssue && !dueSoon && !next) {
-    return (
-      <section className="home-attention" aria-label={t("OverviewTab.attentionLabel")}>
-        <button type="button" className="home-attention-card" data-tone="good" onClick={onOpenService}>
-          <span className="home-attention-icon" aria-hidden="true"><Icon name="check" size={18} /></span>
-          <span className="home-attention-single">{t("OverviewTab.allGoodLine")}</span>
-          <ChevronRightIcon size={15} />
-        </button>
-      </section>
-    );
-  }
-
-  let tone: "overdue" | "warn" | "calm" = "calm";
-  let kicker = "";
-  let title = "";
-  let meta = "";
-  let icon: "alert" | "gauge" = "gauge";
-  let onOpen = onOpenService;
-  if (overdue) {
-    tone = "overdue";
-    kicker = t("OverviewTab.attentionOverdue");
-    title = overdue.title;
-    meta = formatMaintenanceRemaining(overdue);
-    icon = "alert";
-  } else if (openIssue) {
-    tone = "warn";
-    kicker = t("OverviewTab.attentionIssue");
-    title = openIssue.title;
-    meta = SEVERITY_LABELS[openIssue.severity];
-    icon = "alert";
-    onOpen = onOpenIssues;
-  } else if (dueSoon) {
-    tone = "warn";
-    kicker = t("OverviewTab.attentionSoon");
-    title = dueSoon.title;
-    meta = formatMaintenanceRemaining(dueSoon);
-  } else if (next) {
-    kicker = t("OverviewTab.attentionNext");
-    title = next.title;
-    meta = formatMaintenanceRemaining(next);
-  }
+  const { issue, highIssue, task, overdue, soon, stale } = selection;
+  const reason = task === overdue ? t("OverviewTab.attentionOverdue")
+    : task === soon ? t("OverviewTab.attentionSoon") : t("OverviewTab.attentionNext");
+  const remaining = task && (stale && task.dueOdometerKm !== null
+    ? [task.dueDate ? formatDateRu(task.dueDate, 0) : null,
+      t("OverviewTab.mileageTarget", { distance: formatOdometerKm(task.dueOdometerKm) })].filter(Boolean).join(" · ")
+    : formatMaintenanceRemaining(task));
 
   return (
-    <section className="home-attention" aria-label={t("OverviewTab.attentionLabel")}>
-      <button type="button" className="home-attention-card" data-tone={tone} onClick={onOpen}>
-        <span className="home-attention-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
-        <span className="home-attention-copy">
-          <span className="home-attention-kicker">{kicker}</span>
-          <strong>{title}</strong>
-          {meta && <small>{meta}</small>}
-        </span>
-        <ChevronRightIcon size={15} />
-      </button>
+    <section className="section-block overview-attention" aria-labelledby="overview-attention-heading">
+      <div className="section-head">
+        <h2 id="overview-attention-heading" className="section-title">{t("OverviewTab.upcomingTasks")}</h2>
+      </div>
+      {issue && (
+        <button type="button" className="overview-row" data-tone={highIssue ? "urgent" : "warn"} onClick={() => onOpenIssue(issue)}>
+          <Icon name="alert" size={20} />
+          <span className="overview-row-copy">
+            <strong dir="auto">{issue.title}</strong>
+            <small>{t("CarHeroCard.issueValuePriority", { value: SEVERITY_LABELS[issue.severity] })}</small>
+          </span>
+          <ChevronRightIcon size={16} />
+        </button>
+      )}
+      {task && (
+        <button type="button" className="overview-row" data-tone={task === overdue ? "urgent" : task === soon ? "warn" : undefined}
+          onClick={() => onOpenItem(task)}>
+          <Icon name={task === overdue ? "alert" : "calendar"} size={20} />
+          <span className="overview-row-copy">
+            <strong dir="auto">{task.title}</strong>
+            <small>{reason} · {remaining}</small>
+          </span>
+          <ChevronRightIcon size={16} />
+        </button>
+      )}
+      {!task && !issue && (
+        <p className="overview-state overview-caption" role={isLoading ? "status" : undefined}>
+          {isLoading ? t("OverviewTab.loadingPlan") : maintenance ? t("CarHeroCard.noUpcomingServicePlanned") : t("CarHeroCard.servicePlanUnavailable")}
+        </p>
+      )}
+      <div className="overview-section-links">
+        <button type="button" className="section-action" onClick={onOpenService}>{t("OverviewTab.fullPlan")}</button>
+        <button type="button" className="section-action" onClick={onOpenIssues}>{t("MaintenanceTab.issues")}</button>
+        {!readOnly && maintenance?.items.length === 0 && (
+          <button type="button" className="section-action" onClick={onAddItem}>{t("MaintenanceTab.planService")}</button>
+        )}
+      </div>
     </section>
   );
 }
@@ -149,6 +175,7 @@ export function saveQuickControls(selection: QuickControl[]) {
 
 export function QuickControlsSection({
   showTemplates,
+  compact = false,
   templates,
   pendingQuickTemplateId,
   isOffline,
@@ -165,6 +192,7 @@ export function QuickControlsSection({
   onToggleCustomizingQuick,
 }: {
   showTemplates: boolean;
+  compact?: boolean;
   templates: ExpenseTemplate[];
   pendingQuickTemplateId: number | null;
   isOffline: boolean;
@@ -200,7 +228,8 @@ export function QuickControlsSection({
       <span className="quick-action-orb"><CategoryIcon category="wash" size={24} /></span>
       {quickControls.wash}
     </button>,
-    templates: <button type="button" className="quick-action-templates" onClick={event => onManageTemplates(event.currentTarget)}>
+    templates: <button type="button" className="quick-action-templates" aria-haspopup="dialog"
+      aria-label={compact ? t("QuickTemplateChips.allTemplates") : undefined} onClick={event => onManageTemplates(event.currentTarget)}>
       <span className="quick-action-orb"><Icon name="bookmark" size={24} /></span>
       {quickControls.templates}
     </button>,
@@ -217,9 +246,9 @@ export function QuickControlsSection({
 
   return (
     <>
-      <div className="quick-actions-row">
+      <div className="quick-actions-row" data-compact={compact || undefined}>
         <div className="quick-actions" role="group" aria-label={t("OverviewTab.quickActions")}
-          style={{ gridTemplateColumns: `repeat(${quickSelection.length}, minmax(0, 1fr))` }}>
+          style={compact ? undefined : { gridTemplateColumns: `repeat(${quickSelection.length}, minmax(0, 1fr))` }}>
           {quickSelection.map(id => <Fragment key={id}>{quickButtons[id]}</Fragment>)}
         </div>
         {showTemplates && (

@@ -1,15 +1,12 @@
 import { readFile } from "node:fs/promises";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openCarSettings, test } from "./garage.ts";
 
 const fixture = (name: string) => `../server/internal/httpapi/testdata/csv/${name}.csv`;
 
 async function openAdvanced(page: Page) {
-  const settings = page.viewportSize()!.width > 768
-    ? page.locator(".sidebar-car-btn")
-    : page.getByRole("button", { name: "Настройки гаража" });
-  await settings.click();
-  await page.getByRole("button", { name: "Для продвинутых" }).click();
+  const settings = await openCarSettings(page);
+  await settings.getByRole("button", { name: "Другие способы переноса" }).click();
 }
 
 async function openImport(page: Page) {
@@ -83,7 +80,9 @@ test("образец CSV, отмена, повторная отправка и �
   expect(await summary()).toMatchObject({ entryCount: 3, totalKopecks: 384050, totalLiters: 40.25 });
   await dialog.getByRole("button", { name: "Открыть операции" }).click();
   await expect(page.getByRole("tab", { name: "Расходы" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Парковка у вокзала").first()).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Период", exact: true })).toHaveValue("2026-03");
+  await expect(page.getByRole("region", { name: "Список операций" })
+    .getByRole("button", { name: /Парковка у вокзала/ })).toBeVisible();
   await openImport(page);
   await load();
   await expect(dialog.getByText("В файле нет новых расходов.")).toBeVisible();

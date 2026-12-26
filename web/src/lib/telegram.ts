@@ -370,7 +370,7 @@ export function initTelegramWebApp(onSdkReady?: () => void): () => void {
   });
 }
 
-export function syncTelegramChromeColors(isDark: boolean): void {
+export function syncTelegramChromeColors(isDark: boolean, color = isDark ? "#080A0F" : "#F2F4F8"): void {
   if (!isTelegramMiniApp()) {
     return;
   }
@@ -378,7 +378,6 @@ export function syncTelegramChromeColors(isDark: boolean): void {
   if (!tg) {
     return;
   }
-  const color = isDark ? "#080A0F" : "#F2F4F8";
   ignoreUnsupported(() => tg.setHeaderColor?.(color));
   ignoreUnsupported(() => tg.setBackgroundColor?.(color));
 }

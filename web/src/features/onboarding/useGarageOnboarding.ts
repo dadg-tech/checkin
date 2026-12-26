@@ -20,12 +20,11 @@ interface OnboardingInputs {
   cars: CarOption[];
   summarySnapshot?: SummarySnapshot;
   hasJournalEntries: boolean;
-  hasMaintenance: boolean;
-  loading: boolean;
+  hasMaintenance: boolean | undefined;
 }
 
 export function useGarageOnboarding({
-  user, selectedCar, cars, summarySnapshot, hasJournalEntries, hasMaintenance, loading,
+  user, selectedCar, cars, summarySnapshot, hasJournalEntries, hasMaintenance,
 }: OnboardingInputs) {
   const { manageCar, editor, readOnly } = useGarageAccess();
   const markTourSeen = useMarkInterfaceTourMutation();
@@ -52,16 +51,13 @@ export function useGarageOnboarding({
   const hasPendingOwnedCar = cars.some(
     (item) => item.accessRole === "owner" && item.archivedAt === null && item.onboardingPending,
   );
-  const checklistLoading =
-    onboardingRole !== "guest" &&
-    !selectedCar.onboardingPending &&
-    loading;
+  const historyUnknown = onboardingRole !== "guest" && (!summarySnapshot || hasMaintenance === undefined);
   const checklist = buildActivationChecklist({
     role: onboardingRole,
     onboardingPending: selectedCar.onboardingPending,
     hasExpenses,
-    hasMaintenance,
-    dismissed: checklistDismissed || checklistLoading,
+    hasMaintenance: hasMaintenance ?? false,
+    dismissed: checklistDismissed || historyUnknown,
   });
   const showTourPrompt = shouldShowInterfaceTourPrompt({
     userTourVersion: user.interfaceTourVersion,

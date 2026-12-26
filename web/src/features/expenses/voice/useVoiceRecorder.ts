@@ -37,7 +37,14 @@ export function useVoiceRecorder({ phase, canStart, dispatch, onAudioReady }: Us
 
   useEffect(() => {
     mountedRef.current = true;
+    const onVisibilityChange = () => {
+      if (!document.hidden) return;
+      if (recorderRef.current?.state === "recording") cancelRecording();
+      else if (!recorderRef.current) invalidateCaptureSession();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       mountedRef.current = false;
       discardRef.current = true;
       captureSessionRef.current += 1;
@@ -164,7 +171,7 @@ export function useVoiceRecorder({ phase, canStart, dispatch, onAudioReady }: Us
   }
 
   async function startRecording() {
-    if (requestingMic || !canStart()) return;
+    if (requestingMic || document.hidden || !canStart()) return;
     const picked = pickSupportedAudioMimeType();
     const mediaDevices = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
     if (!picked || typeof MediaRecorder === "undefined" || !mediaDevices?.getUserMedia) {
@@ -177,7 +184,7 @@ export function useVoiceRecorder({ phase, canStart, dispatch, onAudioReady }: Us
       const stream = await mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
-      if (!mountedRef.current || captureSessionRef.current !== session.id) {
+      if (!mountedRef.current || document.hidden || captureSessionRef.current !== session.id || !canStart()) {
         for (const track of stream.getTracks()) track.stop();
         return;
       }

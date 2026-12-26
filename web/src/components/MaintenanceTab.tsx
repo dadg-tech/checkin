@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import type { UseQueryResult } from "@tanstack/react-query";
@@ -59,9 +60,18 @@ export interface MaintenanceTabProps {
 
 export function MaintenanceTab(props: MaintenanceTabProps) {
   const [view, setView] = useTabFilter("maintenanceView", "plan");
+  const { readOnly } = useGarageAccess();
+  const issuesButton = useRef<HTMLButtonElement>(null);
   const items = props.maintenance.data?.items ?? [];
   const planCount = items.filter((item) => item.status === "overdue" || item.status === "due_soon").length;
-  const openIssueCount = props.issues.data?.items.filter((issue) => issue.status === "open").length ?? 0;
+  let openIssueCount = 0;
+  let highIssueCount = 0;
+  for (const issue of props.issues.data?.items ?? []) {
+    if (issue.status === "open") {
+      openIssueCount++;
+      if (issue.severity === "high") highIssueCount++;
+    }
+  }
 
   useEffect(() => {
     if (props.autoOpenPlan) {
@@ -76,7 +86,7 @@ export function MaintenanceTab(props: MaintenanceTabProps) {
           {t("MaintenanceTab.plan")}
           {planCount > 0 ? <span className="maintenance-seg-count tnum" aria-hidden="true">{countLabel(planCount)}</span> : null}
         </button>
-        <button type="button" aria-pressed={view === "issues"} onClick={() => setView("issues")}>
+        <button ref={issuesButton} type="button" aria-pressed={view === "issues"} onClick={() => setView("issues")}>
           {t("MaintenanceTab.issues")}
           {openIssueCount > 0 ? <span className="maintenance-seg-count tnum" aria-hidden="true">{countLabel(openIssueCount)}</span> : null}
         </button>
@@ -84,7 +94,14 @@ export function MaintenanceTab(props: MaintenanceTabProps) {
           {t("MaintenanceTab.history")}
         </button>
       </div>
-      {view === "plan" ? <MaintenancePlanView {...props} /> : view === "issues" ? <MaintenanceIssuesView {...props} /> : <MaintenanceHistoryView {...props} />}
+      {props.isOffline && !readOnly && !props.car?.archivedAt && view !== "history" && (
+        <p className="maintenance-meta" role="status">{t("MaintenanceTab.connectToUpdateService")}</p>
+      )}
+      {view === "plan" ? <MaintenancePlanView {...props} highIssueCount={highIssueCount} onShowIssues={() => {
+        setView("issues");
+        issuesButton.current?.focus({ preventScroll: true });
+      }} />
+        : view === "issues" ? <MaintenanceIssuesView {...props} /> : <MaintenanceHistoryView {...props} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openAnalytics, test } from "./garage.ts";
 
 test("compare keeping and replacing in EUR, including loan interest and miles", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-04-28T12:00:00Z"));
@@ -16,8 +16,7 @@ test("compare keeping and replacing in EUR, including loan interest and miles", 
     data: { date: "2026-04-01", category: "fuel", ledgerCurrency: "EUR", amountKopecks: 5000, odometerKm: 10000 },
   })).toBeOK();
   await page.goto("/");
-  await page.getByRole("tab", { name: "Expenses", exact: true }).click();
-  await page.getByRole("button", { name: "Analytics", exact: true }).click();
+  await openAnalytics(page);
   await page.getByRole("button", { name: "Ownership cost", exact: true }).click();
   await page.getByText("Ownership cost simulator", { exact: true }).click();
   await page.getByText("Keep or replace your car", { exact: true }).click();

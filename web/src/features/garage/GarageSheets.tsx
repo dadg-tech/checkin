@@ -129,6 +129,7 @@ export function GarageSheets({
 
       {sheets.voiceSheetOpen && car ? (
         <VoiceBatchSheet
+          autoStart={sheets.voiceSheetOpen === "capture" && isOnline}
           car={car}
           back={sheets.voiceBack}
           onClose={() => sheets.setVoiceSheetOpen(false)}
