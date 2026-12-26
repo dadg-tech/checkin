@@ -99,6 +99,13 @@ test("форма расхода связывает ошибку с полем и
   await price.press("Enter");
   await expect(amount).toBeFocused();
   await openCompactMore(page);
+  const comment = form.getByLabel("Комментарий", { exact: true });
+  await comment.fill("АИ-95");
+  const details = form.locator("#rec-details-toggle");
+  await details.click();
+  await expect(comment).toBeHidden();
+  await details.click();
+  await expect(comment).toHaveValue("АИ-95");
   await odometer.fill("1,5");
   await save.click();
   await expect(odometer).toBeFocused();

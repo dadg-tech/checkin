@@ -51,6 +51,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Новый расход" });
     await expect(dialog).toBeVisible();
+    await expect(dialog.locator("#rec-amount")).toBeFocused();
+    await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", true);
     await expect(dialog).toHaveCSS("transform", "none");
     if (compact) {
       const grip = dialog.locator(".panel-grab");
@@ -72,6 +74,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       }
     } else await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(page.locator(".app-canvas")).toHaveJSProperty("inert", false);
     await expect(trigger).toBeFocused();
     if (compact) {
       await page.locator("#tab-more").click();

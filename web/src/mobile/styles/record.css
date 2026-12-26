@@ -269,7 +269,7 @@
 }
 @media (max-width: 360px) {
   .app-viewport[data-platform] .mobile-record-sheet { --record-inset: 14px; }
-  .app-viewport[data-platform] .mobile-record-sheet #rec-amount { font-size: var(--fs-32); }
+  .app-viewport[data-platform] .mobile-record-sheet #rec-amount[data-long] { font-size: var(--fs-24); }
   [data-platform] .mobile-record-sheet .record-amount-head .chat-context > span:last-child:not(.ci) { display: none; }
 }
 

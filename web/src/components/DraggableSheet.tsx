@@ -28,6 +28,7 @@ interface DraggableSheetProps {
     className: string;
     sub?: string;
     footerClassName: string;
+    registered?: boolean;
   };
   title: string;
   leftAction?: ReactNode;
@@ -142,7 +143,7 @@ export function DraggableSheet({
   const presence = useContext(SheetPresence);
   const open = requestedOpen && (presence?.open ?? true);
   const viewport = host?.viewport;
-  const registerOpenSheet = host?.registerOpenSheet;
+  const registerOpenSheet = mobilePanel?.registered ? undefined : host?.registerOpenSheet;
   const loadingShown = presence?.loadingShown;
   const loadingEnter = presence?.loadingEnter;
   const hasPresence = presence !== null;

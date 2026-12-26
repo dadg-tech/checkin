@@ -186,9 +186,16 @@
   backdrop-filter: var(--glass-blur);
 }
 [data-layout="compact"] .money-day-group .money-day { top: 60px; }
-[data-platform] .journal-item { transform-origin: top; }
 [data-platform] .money-day-operations .journal-item + .journal-item { border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) {
+  /* The page already slides in. Stagger only the next few operations. */
+  [data-platform] .money-day-group:first-child .journal-item:nth-child(n+2):nth-child(-n+5):not([data-fresh]) {
+    animation: journal-in var(--duration-tab) var(--ease-out) var(--row-delay, 0ms) backwards;
+  }
+  [data-platform] .journal-item:nth-child(3) { --row-delay: 35ms; }
+  [data-platform] .journal-item:nth-child(4) { --row-delay: 70ms; }
+  [data-platform] .journal-item:nth-child(5) { --row-delay: 105ms; }
+  @keyframes journal-in { from { opacity: 0; transform: translateY(6px); } }
   [data-platform] .journal-item[data-fresh] { animation: saved-entry .8s var(--ease-out); }
   @keyframes saved-entry { from { background-color: var(--surface-3); } }
 }

@@ -1,7 +1,7 @@
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { spring } from "../lib/motion/presets.ts";
-import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
+import { useGridPill } from "../lib/motion/useGridPill.ts";
 import { ledgerLabel } from "../lib/money.ts";
 import { exchangeLabel } from "../lib/exchange.ts";
 import { fromMetric, readingFormat, regional, toMetric } from "../lib/regional.ts";
@@ -176,7 +176,13 @@ export function ExpenseSheet({
   const selectedTripId = tripChoice ?? initialTripId;
   const tripChanged = selectedTripId !== initialTripId;
   const lastSentTripId = useRef<number | undefined>(undefined);
-  const [recordPanel, setRecordPanel] = useState<"templates" | "details" | null>(null);
+  const [detailsMounted, setDetailsMounted] = useState(false);
+  const [recordPanel, selectPanel] = useState<"templates" | "details" | null>(null);
+  function setRecordPanel(panel: typeof recordPanel) {
+    // Keep receipt and attachment state alive once the details have been opened.
+    if (panel === "details") setDetailsMounted(true);
+    selectPanel(panel);
+  }
   const [dictating, setDictating] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const templateNote = useRef<string | undefined>(undefined);
@@ -312,6 +318,7 @@ export function ExpenseSheet({
     setFullForm(false);
     setTripChoice(sheetState?.mode === "add" ? sheetState.tripId : undefined);
     lastSentTripId.current = sheetState?.mode === "add" ? sheetState.tripId : undefined;
+    setDetailsMounted(false);
     setRecordPanel(sheetState?.mode === "add" && (sheetState.expandDetails || sheetState.initialReceiptFile || sheetState.resume?.file)
       ? "details" : null);
     setDictating(false);
@@ -429,6 +436,7 @@ export function ExpenseSheet({
     const pulse = motion.animate(amountInputRef.current, { scale: [.96, 1] }, spring.bouncy);
     return () => pulse.stop();
   }, [amountInput, mobileEntry, motion]);
+  const categoryPill = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, 3, 2);
   const mobileFuel = mobileEntry && draft.category === "fuel";
   const targetField = !mobileFuel ? "amount" : draft.exchange ? "liters" : padField;
   const inputMode = mobileEntry && !nativeKeyboard ? "none" : "decimal";
@@ -474,6 +482,11 @@ export function ExpenseSheet({
   useEffect(() => {
     if (draftId && draftShown) carApi.recordRetentionEvent({ event: "expense_draft_shown", draftId });
   }, [carApi, draftId, draftShown]);
+  // Keep draft and mutation hooks mounted, but don't build a hidden form on
+  // every compact navigation or render the previous draft before initialization.
+  if (!open && mobile?.platform === "mobile") return null;
+  if (mobileEntry && sheetState?.mode === "add" && readyDraftId !== sheetState.idempotencyKey) return null;
+
   const issue = !validation.ok && checkedField === validation.field ? validation : null;
 
   function entryFieldId(field: DraftField) {
@@ -1157,7 +1170,7 @@ export function ExpenseSheet({
       document.getElementById(mobileFieldIds.comment)?.focus();
     }
     return <MobileSheet title={isEdit ? t("ExpenseSheet.editExpense") : t("ExpenseSheet.newExpense")}
-      className="mobile-record-sheet" footerClassName="stack" onClose={requestClose} busy={isBusy}
+      registered className="mobile-record-sheet" footerClassName="stack" onClose={requestClose} busy={isBusy}
       headerAction={<button type="button" id="rec-mic" className="record-mic" aria-label={t("ExpenseSheet.dictateExpense")}
         disabled={isBusy || canRetry} onClick={startDictating}><Glyph name="mic" className="sm" /></button>}
       footer={<>{feedback}<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
@@ -1178,7 +1191,7 @@ export function ExpenseSheet({
             <div className="amount-input">
               <input ref={amountInputRef} {...fieldProps("amount")} name="amount"
                 className={`input${!nativeKeyboard && targetField === "amount" ? " record-current" : ""}`}
-                value={amountInput} type="text" inputMode={inputMode} placeholder="0" required
+                value={amountInput} data-long={amountInput.length > 10 || undefined} type="text" inputMode={inputMode} placeholder="0" required
                 readOnly={!!draft.exchange} onChange={(e) => changeAmount(e.target.value)}
                 onFocus={(e) => { setPadField("amount"); if (priceDriven) e.currentTarget.select(); }} />
               <span aria-hidden="true">{symbol}</span>
@@ -1232,46 +1245,48 @@ export function ExpenseSheet({
               }} />}
           </section>
           <section className="record-details" id="rec-details" aria-labelledby="rec-details-toggle" hidden={!detailsOpen}>
-            <div className="field">
-              <label htmlFor={mobileFieldIds.comment}>{t("ExpenseSheet.comment")}</label>
-              <input className="input" {...fieldProps("comment")} name="note" value={draft.comment}
-                placeholder={mobileFuel ? t("ExpenseSheet.forExampleFuelStation95Octane") : t("ExpenseSheet.placeOrDescription")}
-                onChange={(e) => {
-                  templateNote.current = undefined;
-                  setDraft(prev => ({ ...prev, comment: e.target.value }));
-                  setErrorText(null);
-                  setCanRetry(false);
-                }} />
-            </div>
-            {voiceError && <p className="record-voice-error record-error" role="alert">{voiceError}</p>}
-            {isAdd && <ReceiptFilePicker mobileRecord label={t("ExpenseSheet.receiptOrEstimate")} receipt={receipt}
-              disabled={isBusy} reviewCategory onSelect={selectReceipt}
-              onRefine={currency === "RUB" ? (text) => void receipt.refine(text, startReceiptApply(draft)) : undefined}
-              onSplit={currency === "RUB" ? () => setSplitReceipt(true) : undefined}
-              onScanQr={currency === "RUB" && canScanQr ? scanReceiptQr : undefined} />}
-            {editingExpense && <AttachmentSection mobileRecord target={{ expenseId: editingExpense.id }}
-              label={t("ExpenseSheet.receiptOrFile")} onNotify={onNotify}
-              comparison={{ title: editingExpense.comment || t("ExpenseSheet.expense"), date: editingExpense.date }} />}
-            <details className="record-extra" open={issue?.field === "odometer" || undefined}>
-              <summary>{t("ExpenseSheet.moreOptions")}</summary>
-              {odometerField}
-              {!workLinked && draft.category !== "tires" && <button className="record-template-link" type="button"
-                onClick={() => { changeCategory("tires"); setRecordPanel(null); }}>{getCategoryMeta("tires").label}</button>}
-              {mobileFuel && <>{fullTankToggle}{missedPreviousToggle}</>}
-              {exchangeField}
-              {keypadVisible && <button type="button" className="record-template-link" onClick={toggleKeyboard}>
-                {t(nativeKeyboard ? "ExpenseSheet.showNumberPad" : "ExpenseSheet.deviceKeyboard")}
-              </button>}
-              {editingExpense && detailsOpen && <Warranties key={editingExpense.id} source={{
-                target: { expenseId: editingExpense.id }, title: draft.comment, date: draft.date, km: parsedDraftOdometer,
-              }} onNotify={onNotify} />}
-            </details>
+            {detailsMounted && <>
+              <div className="field">
+                <label htmlFor={mobileFieldIds.comment}>{t("ExpenseSheet.comment")}</label>
+                <input className="input" {...fieldProps("comment")} name="note" value={draft.comment}
+                  placeholder={mobileFuel ? t("ExpenseSheet.forExampleFuelStation95Octane") : t("ExpenseSheet.placeOrDescription")}
+                  onChange={(e) => {
+                    templateNote.current = undefined;
+                    setDraft(prev => ({ ...prev, comment: e.target.value }));
+                    setErrorText(null);
+                    setCanRetry(false);
+                  }} />
+              </div>
+              {voiceError && <p className="record-voice-error record-error" role="alert">{voiceError}</p>}
+              {isAdd && <ReceiptFilePicker mobileRecord label={t("ExpenseSheet.receiptOrEstimate")} receipt={receipt}
+                disabled={isBusy} reviewCategory onSelect={selectReceipt}
+                onRefine={currency === "RUB" ? (text) => void receipt.refine(text, startReceiptApply(draft)) : undefined}
+                onSplit={currency === "RUB" ? () => setSplitReceipt(true) : undefined}
+                onScanQr={currency === "RUB" && canScanQr ? scanReceiptQr : undefined} />}
+              {editingExpense && <AttachmentSection mobileRecord target={{ expenseId: editingExpense.id }}
+                label={t("ExpenseSheet.receiptOrFile")} onNotify={onNotify}
+                comparison={{ title: editingExpense.comment || t("ExpenseSheet.expense"), date: editingExpense.date }} />}
+              <details className="record-extra" open={issue?.field === "odometer" || undefined}>
+                <summary>{t("ExpenseSheet.moreOptions")}</summary>
+                {odometerField}
+                {!workLinked && draft.category !== "tires" && <button className="record-template-link" type="button"
+                  onClick={() => { changeCategory("tires"); setRecordPanel(null); }}>{getCategoryMeta("tires").label}</button>}
+                {mobileFuel && <>{fullTankToggle}{missedPreviousToggle}</>}
+                {exchangeField}
+                {keypadVisible && <button type="button" className="record-template-link" onClick={toggleKeyboard}>
+                  {t(nativeKeyboard ? "ExpenseSheet.showNumberPad" : "ExpenseSheet.deviceKeyboard")}
+                </button>}
+                {editingExpense && detailsOpen && <Warranties key={editingExpense.id} source={{
+                  target: { expenseId: editingExpense.id }, title: draft.comment, date: draft.date, km: parsedDraftOdometer,
+                }} onNotify={onNotify} />}
+              </details>
+            </>}
           </section>
           {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
             {recordCategories.map(({ id, icon, label }) => (
               <button key={id} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
                 data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
-                {draft.category === id && <SelectionPill id="record-category" />}
+                {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
                 <Glyph name={icon} className="xs" />{label}
               </button>
             ))}

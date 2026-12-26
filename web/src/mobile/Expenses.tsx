@@ -1,6 +1,5 @@
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
-import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { useState, useRef, useLayoutEffect, type CSSProperties } from "react";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -169,12 +168,12 @@ export default function Expenses() {
         {positives.length > 1 && <div className="stackbar" role="img" aria-label={t("Expenses.spendingBreakdown")}>
           {positives.map((bucket, index) => <i key={bucket.category} data-grow="" style={{ animationDelay: index * 35 + "ms", width: `${bucket.totalKopecks / positiveTotal * 100}%`, background: moneyCategories[bucket.category].color }} />)}
         </div>}
-        <StaggerList className="mobile-category-list" key={selectedCar.id + ":" + month}>{categories.map(bucket => {
+        <div className="mobile-category-list" key={selectedCar.id + ":" + month}>{categories.map(bucket => {
           const category = moneyCategories[bucket.category];
           return <button type="button" key={bucket.category} data-route="journal" data-category={category.key} onClick={() => openJournal(bucket.category)}>
             <i className="legend-dot" style={{ background: category.color }} /><span className="category-name"><Glyph name={category.glyph} />{category.label}</span><b>{money(bucket.totalKopecks)}</b><span>{summary.totalKopecks > 0 && bucket.totalKopecks >= 0 ? `${bucket.sharePercent}%` : "—"}</span><Glyph name="chevron-right" className="sm" />
           </button>;
-        })}</StaggerList>
+        })}</div>
         {(distanceCost != null || liters > 0) && <dl className="mobile-metrics">
           <div><dt>{perDistance}</dt><dd>{distanceCost != null ? money(distanceCost, true) : "—"}</dd></div>
           <div><dt>{t("Expenses.fuelAdded")}</dt><dd>{liters > 0 ? formatLiters(liters) : "—"}</dd></div>

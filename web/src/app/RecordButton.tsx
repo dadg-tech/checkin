@@ -1,6 +1,6 @@
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { spring } from "../lib/motion/presets.ts";
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Glyph } from "../mobile/Glyph.tsx";
 import { t } from "../lib/i18n.ts";
 import { isTelegramMiniApp, syncTelegramBackButton, telegramHaptic } from "../lib/telegram.ts";
@@ -32,7 +32,6 @@ interface RecordButtonProps {
 }
 
 export function RecordButton({ disabled, allowSources, freshId, userId, feedbackVisible, onAdd, onSource, label, service }: RecordButtonProps) {
-  const m = useMotion();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -194,22 +193,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
             onAdd();
           }
         }}>
-        {m ? <m.Layer>
-          <m.span className="record-face" whileTap={disabled ? undefined : { scale: .92 }}
-            whileHover={disabled ? undefined : { scale: 1.04 }} transition={spring.bouncy}>
-            <m.AnimatePresence mode="wait">
-              <m.span key={freshId ?? "compose"} aria-hidden="true"
-                initial={{ opacity: 0, rotate: -90, scale: .7 }}
-                animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                exit={{ opacity: 0, rotate: 90, transition: { duration: .09 } }}
-                transition={spring.bouncy}>
-                <Glyph name={freshId === null ? "compose" : "check"} />
-              </m.span>
-            </m.AnimatePresence>
-          </m.span>
-          {freshId !== null && <m.span className="saved-ring" aria-hidden="true" key={freshId}
-            initial={{ opacity: .6, scale: 1 }} animate={{ opacity: 0, scale: 1.45 }} transition={{ duration: .32 }} />}
-        </m.Layer> : <Glyph name={freshId === null ? "compose" : "check"} />}
+        <RecordFace freshId={freshId} />
       </button>
       {open && <div className="record-menu" role="menu" ref={menu} id={id} aria-label={label}>
         {sources.map(source => (
@@ -223,3 +207,19 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
     </div>
   );
 }
+
+const RecordFace = memo(function RecordFace({ freshId }: Pick<RecordButtonProps, "freshId">) {
+  const m = useMotion();
+  if (!m) return <Glyph name={freshId === null ? "compose" : "check"} />;
+  return <span className="record-face">
+    {freshId === null ? <Glyph name="compose" /> : <m.Layer>
+      <m.span key={freshId} aria-hidden="true"
+        initial={{ opacity: 0, rotate: -90, scale: .7 }}
+        animate={{ opacity: 1, rotate: 0, scale: 1 }} transition={spring.bouncy}>
+        <Glyph name="check" />
+      </m.span>
+      <m.span className="saved-ring" aria-hidden="true" key={"ring-" + freshId}
+        initial={{ opacity: .6, scale: 1 }} animate={{ opacity: 0, scale: 1.45 }} transition={{ duration: .32 }} />
+    </m.Layer>}
+  </span>;
+});

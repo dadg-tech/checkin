@@ -120,7 +120,7 @@
     to { transform: translateX(100%); }
   }
 
-  .app-canvas > .screen, .tab-panel-body > :not(.loading-shell) {
+  .app-canvas > .screen #garage-content, .tab-panel-body > :not(.loading-shell) {
     animation: content-reveal var(--duration-state) var(--ease-out);
   }
   @keyframes content-reveal { from { opacity: 0; } }

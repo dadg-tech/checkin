@@ -35,7 +35,7 @@ Use [the shared presets](../web/src/lib/motion/presets.ts) through the workspace
 | `gentle` | Default transitions and animated amounts |
 | `bouncy` | Brief icon, recording and success feedback |
 
-Prefer transforms and opacity. Keep layout stable, animate a shared indicator with a layout ID and avoid tweening dimensions or shadows. Use the duration tokens for press (100 ms), state (160 ms), tab (220 ms), entry (250 ms) and sheet (320 ms). The theme reveal expands from the toggle over 520 ms when View Transitions are available.
+Prefer transforms and opacity. Use a shared layout ID for sidebar selection. The compact dock and expense categories use equal grid tracks, so their pills translate by whole cells without reading layout. Keep the column count and gap in sync with the CSS. Avoid tweening dimensions or shadows. Use the duration tokens for press (100 ms), state (160 ms), tab (220 ms), entry (250 ms) and sheet (320 ms). The theme reveal expands from the toggle over 520 ms when View Transitions are available.
 
 Stagger only the first eight mounted rows. Do not replay on refetch. Expose the final formatted amount to assistive technology throughout a ticker animation. Preserve focus return, Escape, swipe dismissal and Telegram Back. Use selection haptics on tab change, light on record and success after a confirmed save.
 

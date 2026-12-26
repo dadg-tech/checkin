@@ -1,6 +1,7 @@
 import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMotion, useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx";
+import { useGridPill } from "../lib/motion/useGridPill.ts";
 import { spring } from "../lib/motion/presets.ts";
 import "./mobile.css";
 import "./wide.css";
@@ -58,13 +59,13 @@ function Pencil({ disabled }: { disabled: boolean }) {
 }
 
 // Keep unrelated garage updates out of Motion's layout measurements.
-const TabFace = memo(function TabFace({ icon, selected, wide }: {
-  icon: typeof tabs[number]["icon"]; selected: boolean; wide: boolean;
+const RailTabFace = memo(function RailTabFace({ icon, selected }: {
+  icon: typeof tabs[number]["icon"]; selected: boolean;
 }) {
   const m = useMotion();
   return m ? <m.Layer>
     {selected && <m.span className="tab-pill" aria-hidden="true"
-      layoutId={wide ? "rail-pill" : "tab-pill"} transition={spring.snappy} />}
+      layoutId="rail-pill" transition={spring.snappy} />}
     <m.span className="tab-glyph" initial={false}
       animate={selected ? { scale: [.86, 1] } : { scale: 1 }} transition={spring.bouncy}>
       <Glyph name={icon} />
@@ -80,6 +81,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
+  const pill = useGridPill(wide ? -1 : tabs.findIndex(item => item.page === current), tabs.length);
   const selection = useRef(0);
   function select(index: number) {
     const tab = tabs[index];
@@ -127,7 +129,10 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
           aria-describedby={id === "maintenance" && maintenance.maintenanceUrgency ? "tab-maintenance-urgency" : undefined}
           data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
           onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
-          <TabFace icon={icon} selected={selected} wide={wide} />
+          {wide ? <RailTabFace icon={icon} selected={selected} /> : <>
+            {selected && <span ref={pill} className="tab-pill" aria-hidden="true" />}
+            <span className="tab-glyph"><Glyph name={icon} /></span>
+          </>}
           {wide && <span>{name}</span>}
         </button>;
       })}
@@ -182,7 +187,7 @@ export default function Workspace(props: WorkspaceProps) {
     if (last.page === page || !panel.current || prefersReducedMotion() || document.documentElement.hasAttribute("data-page-vt")) return;
     const direction = Math.sign(index - last.index) || (page === "journal" || page === "profile" ? 1 : -1);
     const animation = panel.current.animate([
-      { opacity: 0, transform: wide ? "translateY(6px)" : `translateX(${16 * direction}px)` },
+      { opacity: page === "journal" ? 1 : 0, transform: wide ? "translateY(6px)" : `translateX(${16 * direction}px)` },
       { opacity: 1, transform: "none" },
     ], { duration: 220, easing: "cubic-bezier(.22,1,.36,1)" });
     return () => animation.cancel();
