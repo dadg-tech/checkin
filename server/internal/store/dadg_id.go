@@ -117,11 +117,8 @@ func (s *AccountRepo) LinkDADGIdentityWithLink(ctx context.Context, userID domai
 			return ErrDADGIdentityTaken
 		}
 		if linkID != "" && linkGeneration > 0 {
-			if _, err := tx.ExecContext(ctx, `
-				UPDATE dadg_identities SET link_id = ?, link_generation = ?, updated_at = ?
-				WHERE issuer = ? AND subject = ?
-				  AND (link_id != ? OR link_generation <= ?)`,
-				linkID, linkGeneration, now, issuer, subject, linkID, linkGeneration); err != nil {
+			if _, err := tx.ExecContext(ctx, updateDADGLinkSQL,
+				now, linkID, linkGeneration, issuer, subject, linkID, linkGeneration); err != nil {
 				return err
 			}
 		} else if _, err := tx.ExecContext(ctx, `
@@ -147,6 +144,22 @@ func (s *AccountRepo) LinkDADGIdentityWithLink(ctx context.Context, userID domai
 	return ErrDADGIdentityTaken
 }
 
+// Only a changed link tuple clears its snapshot. Duplicate ID callbacks must
+// preserve the current revision and lease.
+const updateDADGLinkSQL = `
+	UPDATE dadg_identities SET
+		updated_at = ?,
+		link_id = ?,
+		link_generation = ?,
+		pay_revision = -1,
+		pay_observed_at = 0,
+		pay_valid_until = 0,
+		pay_premium = FALSE,
+		pay_max_cars = 0,
+		pay_analytics = FALSE
+	WHERE issuer = ? AND subject = ?
+	  AND (link_id <> ? OR link_generation < ?)`
+
 // UpdateDADGLinkMetadata opportunistically stores app_links metadata from a
 // DADG ID token without changing the linked identity.
 func (s *AccountRepo) UpdateDADGLinkMetadata(ctx context.Context, issuer, subject, linkID string, linkGeneration int64) error {
@@ -156,12 +169,8 @@ func (s *AccountRepo) UpdateDADGLinkMetadata(ctx context.Context, issuer, subjec
 	if linkID == "" || linkGeneration <= 0 {
 		return nil
 	}
-	_, err := s.DB.ExecContext(ctx, `
-		UPDATE dadg_identities
-		SET link_id = ?, link_generation = ?, updated_at = ?
-		WHERE issuer = ? AND subject = ?
-		  AND (link_id != ? OR link_generation <= ?)`,
-		linkID, linkGeneration, domain.Timestamp(), issuer, subject, linkID, linkGeneration)
+	_, err := s.DB.ExecContext(ctx, updateDADGLinkSQL,
+		domain.Timestamp(), linkID, linkGeneration, issuer, subject, linkID, linkGeneration)
 	return err
 }
 

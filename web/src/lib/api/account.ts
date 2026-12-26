@@ -1,5 +1,7 @@
 import { jsonRequest, request } from "./http.ts";
 import type {
+  BillingAction,
+  BillingResponse,
   ClubServicesResponse,
   ServiceReviewInput,
   ClubPollResponse,
@@ -37,6 +39,14 @@ import type {
 } from "@shared/types";
 
 export const api = {
+  billingStatus(signal: AbortSignal): Promise<BillingResponse> {
+    return request<BillingResponse>("/api/v1/billing", { signal });
+  },
+
+  billing(action: BillingAction, key?: string): Promise<BillingResponse> {
+    return jsonRequest<BillingResponse>("/api/v1/billing", "POST", { action }, key ? { "Idempotency-Key": key } : undefined);
+  },
+
   getSession(signal: AbortSignal): Promise<SessionResponse> {
     return request<SessionResponse>("/api/v1/auth/session", { skipAuthRedirect: true, signal });
   },

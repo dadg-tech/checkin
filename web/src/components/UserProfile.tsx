@@ -1,3 +1,4 @@
+import { BillingSection } from "./BillingSection.tsx";
 import { RegionalSettings } from "./RegionalSettings.tsx";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
@@ -86,6 +87,7 @@ interface UserProfileProps {
   invitationsEnabled: boolean;
   dadgIdEnabled?: boolean;
   dadgLinked?: boolean;
+  billingEnabled?: boolean;
   activeCar: CarOption | null;
   cars: CarOption[];
   onLoggedOut: () => void;
@@ -159,7 +161,7 @@ function ProfileGroup({ title, children }: { title: string; children: ReactNode 
   );
 }
 
-function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, activeCar, cars, onLoggedOut, onClose, children }:
+function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmin, adminButtonRef, isOnline, invitationsEnabled, dadgIdEnabled, dadgLinked, billingEnabled, activeCar, cars, onLoggedOut, onClose, children }:
   UserProfileProps) {
   const update = useUpdateNotificationsMutation(user.id);
   const logout = useLogoutMutation(onLoggedOut);
@@ -394,6 +396,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             </a>
           )}
           {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
+          {billingEnabled && <BillingSection isOnline={isOnline} />}
           <SupportLink source="profile" />
           {onOpenAdmin && (
             <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>

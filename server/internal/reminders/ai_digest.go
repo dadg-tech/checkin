@@ -16,7 +16,7 @@ func (s *Service) digestInsight(ctx context.Context, scope domain.CarScope, kind
 		return ""
 	}
 	user, err := s.store.User(ctx, scope.UserID)
-	if err != nil || !user.Notifications.AIInsights || user.Access.Tier != domain.TierClub {
+	if err != nil || !user.Notifications.AIInsights || !user.AllowsAnalyticsInsights() {
 		return ""
 	}
 	summary, err := s.store.GetAIDigestInsight(ctx, scope.CarID, kind, periodKey)

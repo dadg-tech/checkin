@@ -20,6 +20,7 @@ type storeCore struct {
 	inviteKey       string
 	DB              *sql.DB
 	ownerTelegramID int64
+	billingIssuer   string
 	envWhitelist    map[int64]bool
 	covers          bmwcover.Manifest
 	owner           *Store

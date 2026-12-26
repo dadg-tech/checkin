@@ -45,6 +45,15 @@ Session IDs are stored as SHA-256 digests. Migration 70 signs everyone out. Gara
 
 Mini App exchanges expire after 5 minutes by default. A signed launch can establish only one session. Reopening the same WebView with its valid cookie and original launch data preserves that session without refreshing the login time. After logout, reopen the Mini App from the bot.
 
+## Optional DADG Pay
+
+Authenticated sessions advertise `billingEnabled` when the integration is configured. See [server environment variables](../server/.env.example) for the opt-in, private API origin, registered app credential and catalog IDs.
+
+- `GET /api/v1/billing`: returns `BillingResponse` from local storage. `linked` means the account has a verified DADG ID link and generation. `premiumUntil` is an exclusive local expiry. Returns `404` when disabled.
+- `POST /api/v1/billing`: accepts `{ "action": "refresh" | "trial" | "checkout" }` and returns `BillingResponse`. Refresh uses the current account link and generation. Trial and checkout require `Idempotency-Key`, a configured catalog ID, and a browser session. A successful trial or completed checkout refreshes Premium. Checkout returns `checkoutUrl` for payment confirmation or `checkoutPending` while Pay prepares it. Retry pending checkout with the same key. An unbound verified link returns `connectUrl` in the browser. Telegram Mini App sessions can refresh their status and cannot open checkout or start a trial.
+
+The Pay app ID matches the DADG ID client ID. The snapshot is scoped to the Check-in product, the verified link and its generation. Benefits expire at the earliest snapshot change, Pay cache deadline or five minutes from verification. Check-in Plus raises the active car limit to five for accounts with write access and enables optional AI insights in reports when configured. Existing cars remain accessible after expiry. Existing admission, membership, ownership, write permissions and higher limits still apply.
+
 ## Check-in Club poll and service directory
 
 All routes require personal `club_member` access (`403 club_required` for non-members; `403 READ_ONLY` on writes).

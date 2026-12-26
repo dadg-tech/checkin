@@ -319,6 +319,7 @@ export function SessionGate() {
         invitationsEnabled={sessionData.authModes.invitations === true}
         dadgIdEnabled={sessionData.authModes.dadgId === true}
         dadgLinked={sessionData.dadgLinked === true}
+        billingEnabled={sessionData.billingEnabled === true}
         inMiniApp={inMiniApp}
         startParam={startParam}
         installState={installState}

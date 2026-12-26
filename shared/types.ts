@@ -271,11 +271,24 @@ export interface SessionResponse {
     dadgId?: boolean;
   };
   dadgLinked?: boolean;
+  billingEnabled?: boolean;
   access?: SessionAccess;
   tributeUrl?: string;
   botUsername?: string;
   shopLinks?: ShopLinksConfig;
   aiInsightsAvailable?: boolean;
+}
+
+export type BillingAction = "refresh" | "checkout" | "trial";
+
+export interface BillingResponse {
+  linked: boolean;
+  premiumUntil?: string;
+  connectUrl?: string;
+  canCheckout?: boolean;
+  canStartTrial?: boolean;
+  checkoutUrl?: string;
+  checkoutPending?: boolean;
 }
 
 export interface FriendInvite {

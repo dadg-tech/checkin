@@ -8,6 +8,7 @@ import (
 // authAPI owns login, session, access refresh and family handlers. It embeds
 // the shared access gate for write admission checks.
 type authAPI struct {
+	billingEnabled bool
 	*accessGate
 	store       authStore
 	ai          *ai.Service
