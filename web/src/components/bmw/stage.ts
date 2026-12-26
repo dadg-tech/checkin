@@ -1,5 +1,5 @@
 import {
-  CanvasTexture, DirectionalLight, DoubleSide, HemisphereLight, Mesh, MeshBasicMaterial,
+  CanvasTexture, Color, DirectionalLight, DoubleSide, HemisphereLight, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, Raycaster, Scene,
   Vector2, Vector3, WebGLRenderer, type Group,
 } from "three";
@@ -66,25 +66,26 @@ function shortestAngle(delta: number): number {
   return Math.atan2(Math.sin(delta), Math.cos(delta));
 }
 
-function studio() {
+function studio(style: CSSStyleDeclaration) {
+  const white = style.getPropertyValue("--n-0").trim();
   const scene = new Scene();
-  const key = new DirectionalLight(0xf2f9ff, 2.6);
+  const key = new DirectionalLight(white, 2.6);
   key.position.set(4, 6, 3);
-  const rim = new DirectionalLight(0xc0dcff, 2.8);
+  const rim = new DirectionalLight(style.getPropertyValue("--n-300").trim(), 2.8);
   rim.position.set(-5, 2, -4);
-  const fill = new DirectionalLight(0xf3f4ff, 1.2);
+  const fill = new DirectionalLight(white, 1.2);
   fill.position.set(-3, 1, 6);
-  scene.add(new HemisphereLight(0xf3f8ff, 0x96a4b7, 1.3), key, rim, fill);
+  scene.add(new HemisphereLight(white, style.getPropertyValue("--n-400").trim(), 1.3), key, rim, fill);
   return scene;
 }
 
-function contactShadow() {
+function contactShadow(style: CSSStyleDeclaration) {
   const image = document.createElement("canvas");
   image.width = image.height = 128;
   const ctx = image.getContext("2d")!;
   const gradient = ctx.createRadialGradient(64, 64, 20, 64, 64, 64);
-  gradient.addColorStop(0, "rgba(5, 10, 17, .65)");
-  gradient.addColorStop(0.5, "rgba(5, 10, 17, .44)");
+  gradient.addColorStop(0, style.getPropertyValue("--stage-shadow"));
+  gradient.addColorStop(0.5, style.getPropertyValue("--stage-shadow-mid"));
   gradient.addColorStop(1, "transparent");
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 128, 128);
@@ -116,7 +117,7 @@ function outerSurface(body: Group) {
         float edge = fresnel * 4.0 * opacity * (1.0 - opacity);
         // A strip softbox reflected across the panels without an environment texture.
         float strip = 1.0 - smoothstep(0.0, 0.13, abs(reflect(-viewDir, normal).y - 0.48));
-        outgoingLight += vec3(0.34, 0.49, 0.68) * (1.45 * edge + 0.32 * strip);
+        outgoingLight += vec3(0.49) * (1.45 * edge + 0.32 * strip);
         diffuseColor.a = min(1.0, diffuseColor.a + 0.78 * edge);
         #include <opaque_fragment>
       `);
@@ -131,7 +132,7 @@ interface ZonePart {
   update(selected: ServiceZone, transparency: number): void;
 }
 
-function inspectZone(zone: ServiceZone, group: Group): ZonePart {
+function inspectZone(zone: ServiceZone, group: Group, highlight: Color): ZonePart {
   const materials = new Set<MeshStandardMaterial>();
   group.traverse((object) => {
     if (!(object instanceof Mesh)) return;
@@ -160,8 +161,8 @@ function inspectZone(zone: ServiceZone, group: Group): ZonePart {
         material.forceSinglePass = true;
         material.opacity = zone === "body" && material.emissiveIntensity > 0 ? Math.sqrt(opacity) : opacity;
         if (zone === selected && zone !== "body") {
-          material.color.setHex(0x129dff).lerp(color, 0.17);
-          material.emissive.setHex(0x0052d0);
+          material.color.copy(highlight);
+          material.emissive.copy(highlight).multiplyScalar(0.35);
         } else {
           material.color.copy(color);
           material.emissive.copy(emissive);
@@ -430,6 +431,16 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
   }
 
   canvas.addEventListener("webglcontextlost", unavailable);
+  const highlight = new Color();
+  function syncTheme() {
+    const style = getComputedStyle(document.documentElement);
+    renderer?.setClearColor(style.getPropertyValue("--bg").trim(), 0);
+    highlight.setStyle(style.getPropertyValue("--ink-1").trim());
+    lastAppliedZone = null;
+    redraw();
+  }
+
+  const themeObserver = new MutationObserver(syncTheme);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
 
@@ -449,8 +460,11 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     await yieldToMain();
     if (disposed || failed) return;
 
-    scene = studio();
-    shadow = contactShadow();
+    syncTheme();
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const style = getComputedStyle(document.documentElement);
+    scene = studio(style);
+    shadow = contactShadow(style);
     scene.add(shadow);
     camera = new PerspectiveCamera(cameraFov, 1, 0.1, 40);
     await yieldToMain();
@@ -467,7 +481,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     depth = outer.depth;
     scene.add(mask);
     groups = { ...mechanics, body };
-    parts = zoneIds.map((zone) => inspectZone(zone, groups![zone]));
+    parts = zoneIds.map((zone) => inspectZone(zone, groups![zone], highlight));
     scene.add(...Object.values(groups));
     await yieldToMain();
     if (disposed || failed) return;
@@ -658,6 +672,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
       }
       cancelAnimationFrame(frame);
       frame = 0;
+      themeObserver.disconnect();
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", unavailable);
       if (scene) {

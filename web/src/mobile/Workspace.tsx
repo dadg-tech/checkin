@@ -1,6 +1,11 @@
+import { flushSync } from "react-dom";
+import { prefersReducedMotion } from "../lib/motion.ts";
+import { useMotion, useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx";
+import { useGridPill } from "../lib/motion/useGridPill.ts";
+import { spring } from "../lib/motion/presets.ts";
 import "./mobile.css";
 import "./wide.css";
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { CarOption } from "@shared/types";
 import { RecordButton } from "../app/RecordButton.tsx";
 import { sections as tabs, sectionFor, WorkspaceSidebar, WorkspaceToolbar, type PrimaryTabId } from "../app/WorkspaceChrome.tsx";
@@ -53,16 +58,50 @@ function Pencil({ disabled }: { disabled: boolean }) {
   </>;
 }
 
+// Keep unrelated garage updates out of Motion's layout measurements.
+const RailTabFace = memo(function RailTabFace({ icon, selected }: {
+  icon: typeof tabs[number]["icon"]; selected: boolean;
+}) {
+  const m = useMotion();
+  return m ? <m.Layer>
+    {selected && <m.span className="tab-pill" aria-hidden="true"
+      layoutId="rail-pill" transition={spring.snappy} />}
+    <m.span className="tab-glyph" initial={false}
+      animate={selected ? { scale: [.86, 1] } : { scale: 1 }} transition={spring.bouncy}>
+      <Glyph name={icon} />
+    </m.span>
+  </m.Layer> : <>
+    {selected && <span className="tab-pill" aria-hidden="true" />}
+    <span className="tab-glyph"><Glyph name={icon} /></span>
+  </>;
+});
+
 function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const { page, navigate, platform, maintenance } = useMobile();
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
+  const pill = useGridPill(wide ? -1 : tabs.findIndex(item => item.page === current), tabs.length);
+  const selection = useRef(0);
   function select(index: number) {
     const tab = tabs[index];
     if (!tab) return;
+    const request = ++selection.current;
     if (tab.page !== page) telegramHaptic("selection");
-    navigate(tab.page);
+    const root = document.documentElement;
+    // Compact tabs use the panel animation below. Capturing the scroll surface
+    // for a View Transition stalls the dock for several frames on mobile.
+    if (!wide || tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
+        root.hasAttribute("data-garage-vt") || root.hasAttribute("data-theme-vt") || root.hasAttribute("data-page-vt")) {
+      navigate(tab.page);
+      return;
+    }
+    root.dataset.pageVt = "wide";
+    const transition = document.startViewTransition(() => {
+      if (request === selection.current) flushSync(() => navigate(tab.page));
+    });
+    void transition.ready.catch(() => {});
+    void transition.finished.finally(() => delete root.dataset.pageVt);
   }
   function onKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next: number;
@@ -90,7 +129,10 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
           aria-describedby={id === "maintenance" && maintenance.maintenanceUrgency ? "tab-maintenance-urgency" : undefined}
           data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
           onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
-          <Glyph name={icon} />
+          {wide ? <RailTabFace icon={icon} selected={selected} /> : <>
+            {selected && <span ref={pill} className="tab-pill" aria-hidden="true" />}
+            <span className="tab-glyph"><Glyph name={icon} /></span>
+          </>}
           {wide && <span>{name}</span>}
         </button>;
       })}
@@ -131,10 +173,25 @@ function Page({ renderProfile, botUsername, canInvite, onImportCsv }: WorkspaceP
 }
 
 export default function Workspace(props: WorkspaceProps) {
+  useWorkspaceMotion();
   const { page, scrollRef, back, navigate, maintenance, platform, readOnly, journalRevision } = useMobile();
   const { tabRefs, sheetOpen, showHistory, source, tools, showLinkError } = props;
   const tab = tabs.find(item => item.page === sectionFor(page));
   const wide = platform !== "mobile";
+  const panel = useRef<HTMLDivElement>(null);
+  const index = tabs.findIndex(item => item.page === sectionFor(page));
+  const previous = useRef({ index, page });
+  useLayoutEffect(() => {
+    const last = previous.current;
+    previous.current = { index, page };
+    if (last.page === page || !panel.current || prefersReducedMotion() || document.documentElement.hasAttribute("data-page-vt")) return;
+    const direction = Math.sign(index - last.index) || (page === "journal" || page === "profile" ? 1 : -1);
+    const animation = panel.current.animate([
+      { opacity: page === "journal" ? 1 : 0, transform: wide ? "translateY(6px)" : `translateX(${16 * direction}px)` },
+      { opacity: 1, transform: "none" },
+    ], { duration: 220, easing: "cubic-bezier(.22,1,.36,1)" });
+    return () => animation.cancel();
+  }, [index, page, wide]);
   const focused = useRef(false);
   useEffect(() => {
     if (!props.focusAfterSelection || focused.current) return;
@@ -164,7 +221,8 @@ export default function Workspace(props: WorkspaceProps) {
       {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)}>{pencil}</WorkspaceToolbar>}
       <main className={(wide ? "view-scroll" : "mobile-scroll") + (tools ? " mobile-tools" : "")}
         id="garage-content" tabIndex={-1} ref={scrollRef}>
-        <div className={tools ? "mobile-tool-content" : wide ? "m-view view" : "m-view"} id="mobile-view"
+        <div ref={panel}
+          className={tools ? "mobile-tool-content" : wide ? "m-view view" : "m-view"} id="mobile-view"
           key={tools ? "tools" : page === "journal" ? page + journalRevision : page}
           role={tab && (wide || page !== "profile") ? "tabpanel" : undefined}
           aria-labelledby={tab && (wide || page !== "profile") ? "tab-" + tab.id : undefined}>

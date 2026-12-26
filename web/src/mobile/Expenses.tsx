@@ -1,4 +1,6 @@
-import { useState, type CSSProperties } from "react";
+import { prefersReducedMotion } from "../lib/motion.ts";
+import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
+import { memo, useMemo, useState, useRef, useLayoutEffect, type CSSProperties } from "react";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -48,7 +50,7 @@ function MoneyLoadError({ error, retry }: { error: unknown; retry: () => void })
   </div>;
 }
 
-function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePoint[]; month: string; currency: string }) {
+const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePoint[]; month: string; currency: string }) {
   let peak = 0;
   let floor = 0;
   let total = 0;
@@ -69,8 +71,8 @@ function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePo
       <div className="chart-y" aria-hidden="true"><span>{axisLabel.format(max)}</span><span>{axisLabel.format((max + min) / 2)}</span><span>{axisLabel.format(min)}</span></div>
       <div className="chart-plot" data-refund-range={floor < 0 || undefined} style={{ "--money-baseline": `${max / range * 100}%` } as CSSProperties}>
         <div className="chart-grid-lines" aria-hidden="true"><i /><i /><i /></div>
-        {points.map(({ month: period, totalKopecks }) => <div className={`chart-col${period === month ? " cur" : ""}`} role="img" tabIndex={0} key={period} aria-label={`${moneyMonth(period)}: ${money(totalKopecks)}`}>
-          <div className="chart-bar" data-grow-y="" data-negative={totalKopecks < 0 || undefined} style={{ "--h": Math.abs(totalKopecks) / 100 / range * 100 } as CSSProperties}>
+        {points.map(({ month: period, totalKopecks }, index) => <div className={`chart-col${period === month ? " cur" : ""}`} role="img" tabIndex={0} key={period} onClick={event => event.currentTarget.focus()} aria-label={`${moneyMonth(period)}: ${money(totalKopecks)}`}>
+          <div className="chart-bar" data-grow-y="" data-negative={totalKopecks < 0 || undefined} style={{ "--delay": index * 35 + "ms", "--h": Math.abs(totalKopecks) / 100 / range * 100 } as CSSProperties}>
             <span className="tip" aria-hidden="true">{money(totalKopecks)}</span>
           </div>
           <span className="chart-month" aria-hidden="true">{moneyMonth(period, "short")}</span>
@@ -79,16 +81,30 @@ function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePo
     </div>
     <div className="chart-foot"><span>{t("Expenses.averageOver7Months")}</span><b>{money(Math.round(total / points.length))}</b></div>
   </>;
-}
+});
 
 export default function Expenses() {
-  const { journal, openJournal, openTools, readOnly } = useMobile();
+  const { selectedCar, journal, openJournal, openTools, readOnly } = useMobile();
   const { currency } = useCarScope();
   const month = journal.month;
+  const previousMonth = useRef(month);
+  const totalBlock = useRef<HTMLDivElement>(null);
   const query = useSummaryQuery(month);
+  const periods = [...new Set([journal.overviewMonth, ...(query.data?.availableMonths ?? []), month])].sort().reverse();
   const summary = query.data?.month === month ? query.data : undefined;
+  useLayoutEffect(() => {
+    if (!summary) return;
+    const previous = previousMonth.current;
+    previousMonth.current = month;
+    if (previous === month || prefersReducedMotion()) return;
+    const animation = totalBlock.current?.firstElementChild?.animate([
+      { opacity: 0, transform: month > previous ? "translateX(16px)" : "translateX(-16px)" },
+      { opacity: 1, transform: "none" },
+    ], { duration: 220, easing: "ease-out" });
+    return () => animation?.cancel();
+  }, [month, summary]);
   const analytics = useMonthlyAnalyticsQuery(month);
-  const months = analytics.data?.months.slice(-7);
+  const months = useMemo(() => analytics.data?.months.slice(-7), [analytics.data?.months]);
   const total = summary?.overviewTotalKopecks ?? summary?.totalKopecks ?? 0;
   const previous = months?.at(-2)?.totalKopecks;
   const comparison = summary && previous != null && previous > 0
@@ -123,12 +139,16 @@ export default function Expenses() {
     <MobileHead title={t("Expenses.expenses")} sub={moneyMonth(month, "heading")} />
     <div className="money-overview">
       <div className="money-overview-summary">
-        <div className="money-overview-total">
+        {periods.length > 1 && <select className="expense-month" aria-label={t("ExpensesTab.month")} value={month}
+          onChange={event => journal.setMonth(event.target.value)}>
+          {periods.map(period => <option key={period} value={period}>{moneyMonth(period)}</option>)}
+        </select>}
+        <div className="money-overview-total" ref={totalBlock}>
           {!summary ? query.isError || query.isPaused
             ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />
             : <p className="mobile-empty" role="status">{loading}</p>
             : summary.entryCount > 0 || summary.recentExpenses?.length ? <div className="mobile-month-total">
-              <strong>{money(total)}</strong>
+              <strong><AnimatedNumber value={total} format={money} /></strong>
               {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
             </div> : <div className="mobile-empty">
               <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
@@ -146,12 +166,12 @@ export default function Expenses() {
       {!!summary?.entryCount && <section className="auto-section mobile-expenses-categories">
         <div className="auto-section-title"><h2>{t("Expenses.byCategory")}</h2></div>
         {positives.length > 1 && <div className="stackbar" role="img" aria-label={t("Expenses.spendingBreakdown")}>
-          {positives.map(bucket => <i key={bucket.category} data-grow="" style={{ width: `${bucket.totalKopecks / positiveTotal * 100}%`, background: moneyCategories[bucket.category].color }} />)}
+          {positives.map((bucket, index) => <i key={bucket.category} data-grow="" style={{ animationDelay: index * 35 + "ms", width: `${bucket.totalKopecks / positiveTotal * 100}%`, background: moneyCategories[bucket.category].color }} />)}
         </div>}
-        <div className="mobile-category-list">{categories.map(bucket => {
+        <div className="mobile-category-list" key={selectedCar.id + ":" + month}>{categories.map(bucket => {
           const category = moneyCategories[bucket.category];
           return <button type="button" key={bucket.category} data-route="journal" data-category={category.key} onClick={() => openJournal(bucket.category)}>
-            <i className="legend-dot" style={{ background: category.color }} /><span>{category.label}</span><b>{money(bucket.totalKopecks)}</b><span>{summary.totalKopecks > 0 && bucket.totalKopecks >= 0 ? `${bucket.sharePercent}%` : "—"}</span><Glyph name="chevron-right" className="sm" />
+            <i className="legend-dot" style={{ background: category.color }} /><span className="category-name"><Glyph name={category.glyph} />{category.label}</span><b>{money(bucket.totalKopecks)}</b><span>{summary.totalKopecks > 0 && bucket.totalKopecks >= 0 ? `${bucket.sharePercent}%` : "—"}</span><Glyph name="chevron-right" className="sm" />
           </button>;
         })}</div>
         {(distanceCost != null || liters > 0) && <dl className="mobile-metrics">
@@ -169,7 +189,7 @@ export default function Expenses() {
           : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
           : <p className="mobile-empty" role="status">{loading}</p>}
       </section>}
-      <button type="button" className="mobile-text-button money-tools" onClick={() => openTools("expenses")}>{t("Expenses.advancedAnalytics")}</button>
+      <button type="button" className="auto-row money-tools" onClick={() => openTools("expenses")}><Glyph name="chart" /><span>{t("Expenses.advancedAnalytics")}</span><Glyph name="chevron-right" className="sm" /></button>
     </div>
     {report && <AnnualSheet month={month} onClose={() => setReport(false)} />}
   </>;

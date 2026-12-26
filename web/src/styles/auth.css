@@ -1,4 +1,6 @@
 .auth-screen {
+  background: var(--bg);
+  color: var(--ink-1);
   flex: 1;
   min-height: 0;
   display: flex;
@@ -14,9 +16,9 @@
   max-width: 440px;
   padding: var(--space-6);
   border-radius: var(--card-radius);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--card-shadow);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  box-shadow: var(--elev-1);
   display: grid;
   gap: var(--space-5);
   grid-template-columns: minmax(0, 1fr);
@@ -32,7 +34,7 @@
 .auth-cover {
   position: relative;
   aspect-ratio: 1.55;
-  background: #080d19;
+  background: var(--n-900);
   overflow: hidden;
 }
 
@@ -41,6 +43,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  filter: grayscale(1);
 }
 
 .auth-wordmark {
@@ -50,7 +53,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: white;
+  color: var(--n-0);
   font-size: var(--text-title);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-title);
@@ -103,7 +106,7 @@
 .auth-subtitle {
   margin: 0;
   font-size: var(--text-row);
-  color: var(--label-2);
+  color: var(--ink-2);
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -122,7 +125,7 @@
   min-height: var(--tap-size);
   padding-inline: var(--space-2);
   border-radius: var(--control-radius);
-  color: var(--tint);
+  color: var(--ink-1);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   text-decoration: none;
@@ -153,8 +156,8 @@
 }
 
 .auth-primary-btn {
-  background: var(--action);
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
   min-height: 52px;
 }
 
@@ -163,13 +166,13 @@
 }
 
 .auth-secondary-btn {
-  background: var(--surface);
-  color: var(--label);
+  background: var(--surface-2);
+  color: var(--ink-1);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .auth-primary-btn:enabled:hover { background: var(--action-hover); }
-  .auth-secondary-btn:enabled:hover { background: var(--press); }
+  .auth-secondary-btn:enabled:hover { background: var(--surface-3); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -184,23 +187,23 @@
 }
 
 .auth-notice, .auth-error {
-  background: var(--surface);
+  background: var(--surface-1);
   border-radius: var(--control-radius);
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-label);
-  color: var(--label-2);
+  color: var(--ink-2);
   line-height: 1.45;
   text-wrap: pretty;
 }
 
 .auth-notice strong {
   display: block;
-  color: var(--label);
+  color: var(--ink-1);
   margin-bottom: var(--space-1);
 }
 
 .auth-notice a {
-  color: var(--tint);
+  color: var(--ink-1);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -211,6 +214,17 @@
 }
 
 .auth-error {
-  background: var(--red-soft);
-  color: var(--red);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.auth-wordmark svg, .auth-brand > svg { border-radius: var(--radius-sm); }
+.auth-screen :is(button, a, input):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-card { animation: sign-in-enter var(--duration-enter) var(--ease-out) backwards; }
+  .auth-actions { animation: sign-in-enter var(--duration-enter) var(--ease-out) 60ms backwards; }
+  @keyframes sign-in-enter { from { opacity: 0; transform: translateY(10px); } }
 }

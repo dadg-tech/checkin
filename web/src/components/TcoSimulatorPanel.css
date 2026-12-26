@@ -24,7 +24,7 @@
 }
 
 .tco-simulator-summary:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 4px;
 }
 
@@ -41,8 +41,8 @@
 
 .tco-simulator-chevron {
   flex: none;
-  color: var(--label-3);
-  font-size: 1.5rem;
+  color: var(--ink-3);
+  font-size: var(--fs-24);
   line-height: 1;
   transform: rotate(0deg);
   transition: transform var(--duration-state) var(--ease-out);
@@ -58,7 +58,7 @@
   min-width: 0;
   margin-top: var(--space-3);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .tco-simulator-controls {
@@ -81,13 +81,13 @@
   justify-content: space-between;
   gap: var(--space-1) var(--space-2);
   min-width: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
 }
 
 .tco-simulator-label output {
-  color: var(--label);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
@@ -99,12 +99,12 @@
   min-height: var(--tap-size);
   margin: 0;
   background: transparent;
-  accent-color: var(--tint);
+  accent-color: var(--ink-1);
   cursor: pointer;
 }
 
 .tco-simulator-control input[type="range"]:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
   border-radius: var(--radius-pill);
 }
@@ -115,10 +115,10 @@
   max-width: 100%;
   min-width: 0;
   padding: 3px;
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  background: var(--glass-bg, var(--card-bg));
-  box-shadow: var(--glass-specular, var(--card-specular));
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
 }
 
 .tco-simulator-segment button {
@@ -129,7 +129,7 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--label-2);
+  color: var(--ink-2);
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
@@ -138,14 +138,14 @@
 }
 
 .tco-simulator-segment button[aria-pressed="true"] {
-  background: var(--glass-lens, var(--seg-active));
-  color: var(--label);
+  background: var(--glass-bg);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
-  box-shadow: var(--glass-specular, var(--card-specular)), var(--glass-ring, 0 0 0 1px var(--card-border));
+  box-shadow: var(--glass-specular), var(--glass-ring, 0 0 0 1px var(--line));
 }
 
 .tco-simulator-segment button:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 
@@ -160,20 +160,20 @@
 .tco-simulator-metrics > div {
   min-width: 0;
   padding: var(--space-3);
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-small);
-  background: var(--glass-bg, var(--card-bg));
-  box-shadow: var(--glass-specular, var(--card-specular));
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
 }
 
 .tco-simulator-metrics dt {
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
 .tco-simulator-metrics dd {
   margin: var(--space-1) 0 0;
-  color: var(--label);
+  color: var(--ink-1);
   font-size: clamp(var(--text-row), 4cqi, var(--text-title));
   font-weight: var(--weight-semibold);
   line-height: 1.2;
@@ -190,28 +190,28 @@
   gap: var(--space-1) var(--space-2);
   margin: 0;
   padding: 9px 12px;
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-small);
-  background: var(--glass-bg, var(--card-bg));
-  box-shadow: var(--glass-specular, var(--card-specular));
-  color: var(--label-2);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
 
 .tco-simulator-delta strong {
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
 .tco-simulator-delta[data-direction="1"] strong {
-  color: color-mix(in srgb, var(--orange) 72%, var(--label));
+  color: color-mix(in srgb, var(--warning) 72%, var(--ink-1));
 }
 
 .tco-simulator-delta[data-direction="-1"] strong {
-  color: color-mix(in srgb, var(--green) 74%, var(--label));
+  color: color-mix(in srgb, var(--success) 74%, var(--ink-1));
 }
 
 .tco-simulator-delta-detail,
@@ -224,12 +224,12 @@
 .tco-simulator-more summary {
   min-height: var(--tap-size);
   align-content: center;
-  color: var(--tint);
+  color: var(--ink-1);
   cursor: pointer;
 }
 
 .tco-simulator-more summary:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
   border-radius: var(--radius-small);
 }
@@ -241,7 +241,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .tco-simulator-segment button:not([aria-pressed="true"]):hover {
-    background: var(--fill-2);
+    background: var(--surface-3);
   }
 }
 

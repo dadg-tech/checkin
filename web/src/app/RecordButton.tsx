@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Glyph } from "../mobile/Glyph.tsx";
 import { t } from "../lib/i18n.ts";
 import { isTelegramMiniApp, syncTelegramBackButton, telegramHaptic } from "../lib/telegram.ts";
@@ -161,7 +161,8 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
     }}>
       {showHint && <button type="button" className="record-hint" onClick={reveal}>{t("App.recordHint")}</button>}
       {open && <div aria-hidden="true" className="record-scrim" onClick={closeMenu} />}
-      <button type="button" className="tab-plus" ref={button} data-service-pencil={service || undefined}
+      <button
+        type="button" className="tab-plus" ref={button} data-service-pencil={service || undefined}
         title={allowSources ? label + t("RecordButton.holdToChoose") : label} disabled={disabled}
         aria-label={label} aria-haspopup={allowSources ? "menu" : undefined}
         aria-expanded={allowSources ? open : undefined} aria-controls={open ? id : undefined}
@@ -190,7 +191,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
             onAdd();
           }
         }}>
-        <Glyph name={freshId === null ? "compose" : "check"} />
+        <RecordFace freshId={freshId} />
       </button>
       {open && <div className="record-menu" role="menu" ref={menu} id={id} aria-label={label}>
         {sources.map(source => (
@@ -204,3 +205,12 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
     </div>
   );
 }
+
+const RecordFace = memo(function RecordFace({ freshId }: Pick<RecordButtonProps, "freshId">) {
+  return <span className="record-face">
+    {freshId === null ? <Glyph name="compose" /> : <>
+      <span key={freshId} className="saved-icon" aria-hidden="true"><Glyph name="check" /></span>
+      <span className="saved-ring" aria-hidden="true" key={"ring-" + freshId} />
+    </>}
+  </span>;
+});

@@ -221,13 +221,15 @@ test("Mini App: системные отступы, тема, ввод и воз�
     tg.safeAreaInset = { top: 22, bottom: 24 };
     tg.contentSafeAreaInset = { top: 20, bottom: 6 };
     tg.setHeaderColor = color => document.documentElement.dataset.telegramHeader = color;
+    tg.setBottomBarColor = color => document.documentElement.dataset.telegramBottom = color;
     tg.setBackgroundColor = color => document.documentElement.dataset.telegramBackground = color;
     localStorage.setItem("checkin_theme_pref", "system");
   });
   await start(page, 749530000);
   await expect(page.locator(".app-viewport")).toHaveAttribute("data-layout", "compact");
-  await expect(page.locator("html")).toHaveAttribute("data-telegram-header", "#101113");
-  await expect(page.locator("html")).toHaveAttribute("data-telegram-background", "#101113");
+  await expect(page.locator("html")).toHaveAttribute("data-telegram-bottom", "#000000");
+  await expect(page.locator("html")).toHaveAttribute("data-telegram-header", "#000000");
+  await expect(page.locator("html")).toHaveAttribute("data-telegram-background", "#000000");
   expect((await page.locator(".events-trigger").boundingBox())!.y).toBeGreaterThanOrEqual(42);
   const dock = (await page.locator(".tabbar").boundingBox())!;
   expect(dock.y + dock.height).toBeLessThanOrEqual(page.viewportSize()!.height - 30);

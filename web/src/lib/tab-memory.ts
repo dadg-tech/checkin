@@ -41,16 +41,21 @@ export function useTabFilter<K extends keyof TabFilters>(key: K, initial: TabFil
 export function useTabScroll<Key extends string>(tab: Key, scrollRef: RefObject<HTMLElement | null>) {
   const positions = useRef<Partial<Record<Key, number>>>({});
   const active = useRef(tab);
+  // A freshly mounted scroll pane starts at zero. Writing scrollTop forces layout.
+  const alreadyAtTop = useRef<Key | null>(tab);
   const pending = useRef<ResizeObserver | null>(null);
 
   useLayoutEffect(() => {
+    const atTop = alreadyAtTop.current === tab;
+    alreadyAtTop.current = null;
     active.current = tab;
     const pane = scrollRef.current;
     const content = pane?.firstElementChild;
     if (!pane || !content) return;
     const top = positions.current[tab] ?? 0;
+    if (top === 0 && atTop) return;
     pane.scrollTop = top;
-    if (top <= pane.scrollTop + 1) return;
+    if (top === 0 || top <= pane.scrollTop + 1) return;
 
     // Lazy tabs and search results may initially be shorter than the saved position.
     const stop = () => pending.current?.disconnect();
@@ -74,6 +79,7 @@ export function useTabScroll<Key extends string>(tab: Key, scrollRef: RefObject<
     const pane = scrollRef.current;
     if (!pane) return;
     positions.current[active.current] = pane.scrollTop;
+    alreadyAtTop.current = positions.current[active.current] === 0 ? next : null;
     if (reset || active.current === next) {
       positions.current[next] = 0;
       if (active.current === next) pane.scrollTop = 0;

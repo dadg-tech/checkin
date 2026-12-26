@@ -229,6 +229,7 @@ test("повторный выбор карты отменяет переход �
 });
 
 test("рентген загружается по запросу, вращается и сохраняет выбор при потере WebGL", async ({ page, browserName }, testInfo) => {
+  await page.addInitScript(() => localStorage.setItem("checkin_theme_pref", "system"));
   const path = await garage(page, 8163003);
   await expect(await page.request.post(`${path}/service-logs`, { data: {
     kind: "repair", title: "Замена передних дисков", doneDate: "2026-05-12",
@@ -250,6 +251,11 @@ test("рентген загружается по запросу, вращает�
   if (browserName === "chromium") {
     const canvas = map.getByRole("group", { name: /Модель BMW/ });
     const slider = map.getByRole("slider", { name: "Прозрачность кузова" });
+    await expect(slider).toHaveValue("76");
+    await expect(canvas).toBeVisible();
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    await expect(map.getByRole("button", { name: /Тормоза, записей/ })).toHaveAttribute("aria-pressed", "true");
     await expect(slider).toHaveValue("76");
     await checkWidth(page);
     await expect(map.getByRole("article", { name: "Замена передних дисков" })).toBeVisible();

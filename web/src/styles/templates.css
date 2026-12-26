@@ -8,12 +8,12 @@
 .template-list-name,
 .template-save-label {
   font-size: var(--text-label);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .template-list-meta,
 .template-list-comment {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-caption);
 }
 
@@ -31,7 +31,7 @@
 }
 
 .template-list-row + .template-list-row {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .template-list-main {
@@ -56,7 +56,7 @@
 .template-preview-banner {
   padding: 8px 10px;
   border-radius: var(--radius-small);
-  background: var(--tint-soft);
+  background: var(--accent-soft);
   font-size: var(--text-meta);
 }
 
@@ -73,7 +73,7 @@
   padding: 0 8px;
   border: 0;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
   cursor: pointer;
@@ -81,14 +81,14 @@
 
 .template-inline-error {
   margin-top: var(--space-2);
-  color: var(--red);
+  color: var(--danger);
   font-size: var(--text-meta);
 }
 
 .template-field-error {
   margin: 0;
   padding: 0 14px 8px;
-  color: var(--red);
+  color: var(--danger);
   font-size: var(--text-meta);
 }
 
@@ -98,7 +98,7 @@
   min-height: var(--tap-size);
   background: transparent;
   border: 0;
-  color: var(--tint);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-row);
 }

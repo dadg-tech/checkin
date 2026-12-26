@@ -25,8 +25,8 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
-  background: var(--outer-backdrop);
-  color: var(--label);
+  background: var(--bg);
+  color: var(--ink-1);
 }
 
 html,
@@ -42,8 +42,8 @@ body,
 
 body {
   overscroll-behavior: none;
-  background: var(--outer-backdrop);
-  color: var(--label);
+  background: var(--bg);
+  color: var(--ink-1);
   line-height: var(--leading-body);
   font-kerning: normal;
 }
@@ -81,7 +81,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 
@@ -139,25 +139,24 @@ textarea:focus-visible {
   .sheet-nav .sheet-nav-btn,
   .sheet-nav .sheet-glass-btn,
   [data-platform="mobile"] .tabs {
-    background: var(--card-bg) !important;
+    background: var(--surface-1) !important;
   }
 
   .sheet-nav .sheet-glass-btn.sheet-glass-primary {
-    background: var(--action) !important;
+    background: var(--accent) !important;
   }
 
   .toast-pill {
-    background: var(--surface-elevated) !important;
+    background: var(--surface-sheet) !important;
   }
 }
 
 @media (prefers-contrast: more) {
-  :root,
-  :root[data-theme="dark"] {
-    --sep: light-dark(#969da8, #858994);
-    --label-2: var(--label);
-    --label-3: var(--label);
-    --card-border: var(--sep);
+  :root[data-theme] {
+    --ink-2: var(--ink-1);
+    --ink-3: var(--ink-1);
+    --line-strong: var(--ink-1);
+    --line: var(--line-strong);
   }
 }
 
@@ -165,7 +164,7 @@ textarea:focus-visible {
   .app-scroll,
   .sheet-body {
     scrollbar-width: thin;
-    scrollbar-color: var(--sep) transparent;
+    scrollbar-color: var(--line-strong) transparent;
   }
 
   .app-scroll::-webkit-scrollbar,
@@ -181,15 +180,15 @@ textarea:focus-visible {
 
   .app-scroll::-webkit-scrollbar-thumb,
   .sheet-body::-webkit-scrollbar-thumb {
-    background: var(--sep);
-    border-radius: 999px;
+    background: var(--line-strong);
+    border-radius: var(--radius-pill);
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   .app-scroll::-webkit-scrollbar-thumb:hover,
   .sheet-body::-webkit-scrollbar-thumb:hover {
-    background: var(--label-3);
+    background: var(--ink-3);
     background-clip: content-box;
   }
 }
@@ -210,4 +209,21 @@ textarea:focus-visible {
     outline: 3px solid Highlight !important;
     outline-offset: -3px !important;
   }
+}
+
+html[data-theme-vt]::view-transition-old(root),
+html[data-theme-vt]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])) {
+    transition: scale var(--duration-press) var(--ease-out);
+  }
+  :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])):active {
+    scale: .97;
+  }
+  :is(.theme-toggle, .workspace-theme) svg { animation: theme-glyph .24s var(--ease-out); }
+  @keyframes theme-glyph { from { transform: rotate(-90deg) scale(.6); opacity: 0; } }
 }

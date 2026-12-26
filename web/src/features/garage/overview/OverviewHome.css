@@ -8,7 +8,7 @@
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-1) var(--space-1) var(--space-3);
-  border-bottom: 1px solid var(--sep);
+  border-bottom: 1px solid var(--line-strong);
 }
 
 .overview-identity-copy {
@@ -30,7 +30,7 @@
   border: 0;
   min-height: var(--tap-size);
   padding: var(--space-2) 0;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   text-align: start;
   cursor: pointer;
@@ -52,7 +52,7 @@
 .overview-caption,
 .overview-row-copy small,
 .overview-home[data-compact] .overview-road .guide-entry small {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
   line-height: var(--leading-body);
   overflow-wrap: anywhere;
@@ -84,7 +84,7 @@
   min-height: var(--tap-size);
   padding: 0;
   border: 0;
-  background: var(--fill-2);
+  background: var(--surface-3);
   border-radius: var(--radius-small);
   cursor: pointer;
 }
@@ -109,7 +109,7 @@
 
 .overview-row:active,
 .overview-car-name:active,
-.overview-odometer:active { background: var(--press); }
+.overview-odometer:active { background: var(--surface-3); }
 
 .overview-row-copy {
   display: grid;
@@ -127,14 +127,14 @@
 
 .overview-road .guide-entry + .guide-entry,
 .overview-attention .overview-row + .overview-row {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .overview-row > svg,
 .overview-odometer strong > svg,
-.overview-car-name > svg { flex: none; color: var(--label-3); }
-.overview-row > svg:first-child { color: var(--tint); }
-.overview-row[data-tone="urgent"] :is(svg:first-child, small) { color: var(--red); }
+.overview-car-name > svg { flex: none; color: var(--ink-3); }
+.overview-row > svg:first-child { color: var(--ink-1); }
+.overview-row[data-tone="urgent"] :is(svg:first-child, small) { color: var(--danger); }
 .overview-row[data-tone="warn"] :is(svg:first-child, small),
 .overview-caption[data-tone="warn"] { color: var(--cat-service); }
 
@@ -183,20 +183,20 @@
 }
 
 .overview-home[data-compact] .overview-road .parking-entry[data-tone="warning"] {
-  background: color-mix(in srgb, var(--orange) 10%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
 }
 
-.overview-home[data-compact] .overview-road .parking-entry[data-tone="expired"] { background: var(--red-soft); }
-.overview-home[data-compact] .overview-road .parking-entry[data-tone="expired"] small:last-child { color: var(--red); }
+.overview-home[data-compact] .overview-road .parking-entry[data-tone="expired"] { background: var(--danger-soft); }
+.overview-home[data-compact] .overview-road .parking-entry[data-tone="expired"] small:last-child { color: var(--danger); }
 .overview-home[data-compact] .overview-road .parking-entry[data-tone="warning"] small:last-child { color: var(--cat-service); }
 .overview-home[data-compact] .overview-road .trip-entry svg:first-child { background: none; }
 
 .overview-month .overview-month-amount {
-  background: var(--fill-2);
+  background: var(--surface-3);
   padding: var(--space-3);
 }
 
-.overview-month .overview-month-amount:active { background: var(--press); }
+.overview-month .overview-month-amount:active { background: var(--surface-3); }
 .overview-month-amount strong { font-size: var(--text-heading); }
 .overview-comparison { padding-inline: var(--space-2); }
 
@@ -209,8 +209,8 @@
 .overview-home[data-compact] .maintenance-row-title { font-size: var(--text-body); }
 
 .overview-disclosure {
-  border-top: 1px solid var(--sep);
-  border-bottom: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
 }
 
 .overview-disclosure > button[aria-expanded="true"] > svg:last-child { transform: rotate(90deg); }
@@ -244,7 +244,7 @@
   background: none;
   border: none;
   box-shadow: none;
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .overview-order {
@@ -263,7 +263,7 @@
   min-height: var(--tap-size);
   cursor: pointer;
 }
-.overview-order input { accent-color: var(--tint); }
+.overview-order input { accent-color: var(--ink-1); }
 
 @media (prefers-reduced-motion: reduce) {
   .overview-home[data-compact] .section-action { transition: none; }

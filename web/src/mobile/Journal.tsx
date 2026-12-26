@@ -251,13 +251,15 @@ export default function Journal() {
           {[...days].sort(([left], [right]) => right.localeCompare(left)).map(([day, entries]) => <section className="money-day-group" key={day} aria-labelledby={`money-day-${day}`}>
             <h2 className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></h2>
             <div className="money-day-operations">{entries.sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id).map(entry =>
-              <JournalOperation key={entry.id} entry={entry} today={today} currency={currency} work={works.get(entry.id)} onSelect={opener => {
-                if ("queuedStatus" in entry) sheets.handleOpenQueue();
-                else {
-                  operationOpener.current = opener;
-                  setSelected(entry);
-                }
-              }} />)}</div>
+              <div className="journal-item" key={entry.id} data-fresh={expenses.freshId === entry.id || undefined}>
+                <JournalOperation entry={entry} today={today} currency={currency} work={works.get(entry.id)} onSelect={opener => {
+                  if ("queuedStatus" in entry) sheets.handleOpenQueue();
+                  else {
+                    operationOpener.current = opener;
+                    setSelected(entry);
+                  }
+                }} />
+              </div>)}</div>
           </section>)}
         </div>
       </section>

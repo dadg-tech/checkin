@@ -22,9 +22,9 @@
 .setup-body p {
   margin: 0;
   display: block;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-row);
-  font-weight: 460;
+  font-weight: var(--fw-medium);
   line-height: 1.45;
   text-wrap: pretty;
 }
@@ -34,19 +34,19 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border-radius: var(--control-radius);
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
 }
 
 .setup-sts-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--tint);
+  color: var(--ink-1);
   font-size: var(--text-label);
 }
 
 .setup-sts-head strong {
-  color: var(--label);
+  color: var(--ink-1);
   font-weight: var(--weight-bold);
 }
 
@@ -56,13 +56,13 @@
   text-align: center;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--control-radius);
-  background: var(--sheet-surface);
-  color: var(--tint);
+  background: var(--surface-sheet);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
 }
 
 .setup-sts-card .sts-review {
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
 }
 
 .setup-field {
@@ -81,7 +81,7 @@
 
 .setup-optional {
   min-width: 0;
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   border-radius: var(--control-radius);
 }
 
@@ -101,7 +101,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-3);
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .setup-return-btn {
@@ -120,25 +120,25 @@
   min-height: 48px;
   padding: var(--space-3);
   font-size: var(--text-body);
-  font-weight: 460;
+  font-weight: var(--fw-medium);
   font-variant-numeric: tabular-nums;
-  background: var(--sheet-surface);
-  border: 1px solid var(--sep);
+  background: var(--surface-sheet);
+  border: 1px solid var(--line-strong);
   border-radius: var(--control-radius);
 }
 
 .setup-body input::placeholder {
-  color: var(--label-3);
+  color: var(--ink-3);
   opacity: 1;
 }
 
 .setup-body input[aria-invalid="true"] {
-  border-color: var(--red);
-  outline-color: var(--red);
+  border-color: var(--danger);
+  outline-color: var(--danger);
 }
 
 .setup-error {
-  color: var(--red);
+  color: var(--danger);
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
   text-wrap: pretty;
@@ -169,7 +169,7 @@
 }
 
 .setup-link + .setup-link {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .setup-link:focus-visible {
@@ -177,19 +177,19 @@
 }
 
 .setup-link:not(:disabled):active {
-  background: var(--press);
+  background: var(--surface-3);
   transition-duration: var(--duration-press);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .setup-link:not(:disabled):hover {
-    background: var(--fill-2);
+    background: var(--surface-3);
   }
 }
 
 .setup-link svg {
   flex: none;
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .setup-link svg:first-child {
@@ -198,7 +198,7 @@
 }
 
 .setup-link svg:last-child {
-  color: var(--label-3);
+  color: var(--ink-3);
 }
 
 .setup-link span {
@@ -212,9 +212,9 @@
   min-height: var(--tap-size);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--control-radius);
-  background: var(--sheet-surface);
-  border: 1px solid var(--sep);
-  color: var(--tint);
+  background: var(--surface-sheet);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-1);
   text-decoration: none;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -230,17 +230,17 @@
 }
 
 .setup-external-link svg:last-child {
-  color: var(--label-3);
+  color: var(--ink-3);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .setup-external-link:hover {
-    background: var(--fill-2);
+    background: var(--surface-3);
   }
 }
 
 .setup-tour-list {
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   border-radius: var(--radius-group);
 }
 
@@ -251,7 +251,7 @@
 }
 
 .setup-tour-card + .setup-tour-card {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .setup-tour-card-head {
@@ -265,8 +265,8 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-small);
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -281,7 +281,7 @@
 .setup-tour-text strong {
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .setup-tour-text p {
@@ -298,8 +298,8 @@
   min-height: var(--tap-size);
   padding: 6px var(--space-3);
   border-radius: var(--radius-pill);
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);

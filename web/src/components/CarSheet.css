@@ -15,7 +15,7 @@
 
 .car-settings-identity p {
   margin: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
@@ -38,7 +38,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-1) var(--space-2);
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
 }
@@ -52,8 +52,8 @@
 
 .car-odometer-heading > span + span {
   font-size: var(--text-meta);
-  color: var(--label-2);
-  font-weight: 450;
+  color: var(--ink-2);
+  font-weight: var(--fw-regular);
 }
 
 .car-odometer-heading + .form-group :is(.odo-inline-row, .odo-history-row) {
@@ -70,8 +70,8 @@
 }
 
 .car-odometer-heading + .form-group .odo-save-btn:disabled {
-  background: var(--fill);
-  color: var(--label-2);
+  background: var(--surface-2);
+  color: var(--ink-2);
   opacity: 1;
 }
 
@@ -85,7 +85,7 @@
 .car-field-error {
   margin: 0;
   padding: 0 var(--space-4) var(--space-3);
-  color: var(--red);
+  color: var(--danger);
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
 }
@@ -99,7 +99,7 @@
 .car-passport .passport-empty + .passport-action,
 .car-passport .passport-values + .passport-action,
 .car-data .pwa-install-row + .pwa-install-row {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .car-passport .passport-form,
@@ -140,13 +140,13 @@
 
 .car-profile input::placeholder,
 #car-odo-input::placeholder {
-  color: var(--label-3);
+  color: var(--ink-3);
   opacity: 1;
 }
 
 .car-cover-select {
   position: relative;
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .car-cover-select > svg {
@@ -163,11 +163,11 @@
   width: 100%;
   min-height: 52px;
   padding: var(--space-2) 40px var(--space-2) var(--space-4);
-  color: var(--label);
-  background: var(--glass-bg, var(--card-bg));
-  border: 1px solid var(--glass-border, var(--card-border));
+  color: var(--ink-1);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  box-shadow: var(--glass-specular, var(--card-specular));
+  box-shadow: var(--glass-specular);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
   font-weight: var(--weight-medium);
@@ -209,7 +209,7 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-3);
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .studio-ai-preview-actions {
@@ -231,7 +231,7 @@
   display: grid;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--sep);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-group);
 }
 
@@ -255,11 +255,11 @@
   flex: 1 1 max-content;
   flex-wrap: wrap;
   min-width: 0;
-  border: 1px solid var(--glass-border, var(--card-border));
+  border: 1px solid var(--glass-border);
   border-radius: var(--control-radius);
   padding: var(--space-1);
-  background: var(--glass-bg, var(--card-bg));
-  box-shadow: var(--glass-specular, var(--card-specular));
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
 }
@@ -273,8 +273,8 @@
 }
 
 .car-settings .mini-seg button[aria-pressed="true"] {
-  background: var(--glass-lens, var(--seg-active));
-  box-shadow: var(--glass-specular, var(--card-specular)), var(--glass-ring, 0 0 0 1px var(--card-border));
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular), var(--glass-ring, 0 0 0 1px var(--line));
 }
 
 .car-data .pwa-install-row {
@@ -292,16 +292,16 @@
 
 .car-photo-settings .upload-label-btn {
   max-width: 100%;
-  border: 1px solid var(--glass-border, var(--card-border));
-  background: var(--glass-bg, var(--card-bg));
-  box-shadow: var(--glass-specular, var(--card-specular));
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
   white-space: normal;
 }
 
 .car-photo-settings .upload-label-btn:focus-within {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 
@@ -309,15 +309,15 @@
   .car-settings .mini-seg,
   .car-cover-select select,
   .car-photo-settings .upload-label-btn {
-    background: var(--fill-2);
-    border-color: var(--sep);
+    background: var(--surface-3);
+    border-color: var(--line-strong);
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
 
   .car-settings .mini-seg button[aria-pressed="true"] {
-    background: var(--seg-active);
+    background: var(--surface-1);
     box-shadow: none;
   }
 }

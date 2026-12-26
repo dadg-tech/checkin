@@ -192,7 +192,7 @@ test("встроенная клавиатура редактирует сумм�
 });
 
 test("шаблон из формы подставляет поля, но не создаёт расход до подтверждения", async ({ page }) => {
-  const path = await openGarage(page, 742310000);
+  const path = await openGarage(page, 742325000);
   const template = await page.request.post(`${path}/templates`, { data: {
     name: "Парковка у дома", category: "parking", amountKopecks: 14500, comment: "Северный въезд",
   } });

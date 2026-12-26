@@ -8,9 +8,9 @@
 }
 
 .pilot-card {
-  color: var(--label);
+  color: var(--ink-1);
   border-radius: var(--card-radius);
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   padding: 15px;
   overflow-wrap: anywhere;
   font-size: var(--text-label);
@@ -22,14 +22,14 @@
 }
 
 .pilot-card h3 {
-  font-size: 1.0625rem;
+  font-size: var(--fs-17);
   margin: 4px 0;
 }
 
 .pilot-card p,
 .pilot-card header .pilot-card-line,
 .pilot-card-input {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
@@ -45,28 +45,28 @@
 .pilot-card time,
 .pilot-card summary,
 .pilot-card button {
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .pilot-card time {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .pilot-card-offer {
-  border-block-start: 1px solid var(--sep);
+  border-block-start: 1px solid var(--line-strong);
   padding-top: 12px;
 }
 
 .pilot-card-hot {
   display: block;
   margin-top: 5px;
-  color: var(--green);
+  color: var(--success);
   font-size: var(--text-meta);
 }
 
 .pilot-card-shop {
   padding: 8px 0;
-  border-block-start: 1px solid var(--sep);
+  border-block-start: 1px solid var(--line-strong);
 }
 
 .pilot-card summary,
@@ -79,8 +79,8 @@
   border-radius: var(--control-radius);
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
-  background: var(--fill-2);
+  font-weight: var(--fw-semibold);
+  background: var(--surface-3);
 }
 
 .pilot-card summary {
@@ -89,7 +89,7 @@
 
 .pilot-card summary:focus-visible,
 .pilot-card-photos label:focus-within {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 
@@ -111,12 +111,12 @@
 .pilot-card-option summary small {
   order: 1;
   flex-basis: 100%;
-  color: var(--green);
+  color: var(--success);
   font-size: var(--text-meta);
 }
 
 .pilot-card-terms {
-  background: var(--tint-soft);
+  background: var(--accent-soft);
   padding: 10px 12px;
   border-radius: var(--control-radius);
 }
@@ -139,7 +139,7 @@
 }
 
 .pilot-card-option[open] summary {
-  background: var(--tint-soft);
+  background: var(--accent-soft);
 }
 
 .pilot-card details > * + * {
@@ -148,8 +148,8 @@
 
 .pilot-card .pilot-card-primary {
   width: 100%;
-  color: #fff;
-  background: var(--action);
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .pilot-card button:disabled,
@@ -161,7 +161,7 @@
 .pilot-card .pilot-card-danger,
 .pilot-card .pilot-card-warning,
 .pilot-card [role="alert"] {
-  color: var(--red);
+  color: var(--danger);
 }
 
 .pilot-card-input {
@@ -173,7 +173,7 @@
 
 .pilot-card-input input {
   min-width: 0;
-  color: var(--label);
+  color: var(--ink-1);
   text-align: right;
   font-size: var(--text-body);
   cursor: text;
@@ -183,7 +183,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   padding-top: 8px;
 }
 
@@ -197,8 +197,8 @@
   min-height: 44px;
   padding: 8px;
   font: inherit;
-  color: var(--label);
-  background: var(--fill-2);
+  color: var(--ink-1);
+  background: var(--surface-3);
   border: 0;
   border-radius: var(--control-radius);
   text-overflow: ellipsis;
@@ -219,7 +219,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  accent-color: var(--tint);
+  accent-color: var(--ink-1);
 }
 
 .pilot-card-photos {
@@ -229,7 +229,7 @@
 }
 
 .pilot-card-photos label {
-  color: var(--tint);
+  color: var(--ink-1);
   text-align: center;
   font-size: var(--text-meta);
 }
@@ -238,7 +238,7 @@
   padding: 0;
   border: 0;
   border-radius: var(--control-radius);
-  background: var(--fill);
+  background: var(--surface-2);
   cursor: pointer;
 }
 

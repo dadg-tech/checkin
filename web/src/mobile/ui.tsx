@@ -50,7 +50,7 @@ export function MobileHead({ title, sub, onBack, action }: {
   );
 }
 
-export function MobileSheet({ title, sub, onClose, children, footer, headerAction, className = "", footerClassName = "", busy = false }: {
+export function MobileSheet({ title, sub, onClose, children, footer, headerAction, className = "", footerClassName = "", registered, busy = false }: {
   title: string;
   sub?: string;
   onClose: () => void;
@@ -59,6 +59,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, headerActio
   headerAction?: ReactNode;
   className?: string;
   footerClassName?: string;
+  registered?: boolean;
   busy?: boolean;
 }) {
   const visible = useContext(SheetPresence)?.open ?? true;
@@ -78,7 +79,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, headerActio
   }, [visible, busy]);
 
   return (
-    <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName }}
+    <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName, registered }}
       dismissDisabled={busy} onClose={onClose} leftAction={headerAction} bottomAction={footer}
       rightAction={<button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
         <Glyph name="xmark" className="sm" />

@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
 }
@@ -14,10 +14,10 @@
   max-width: 20rem;
   height: max(var(--tap-size), 1.6em);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
-  background: var(--card-bg);
-  color: var(--label);
+  background: var(--surface-1);
+  color: var(--ink-1);
   font: inherit;
   font-size: max(16px, var(--text-body));
 }
@@ -31,7 +31,7 @@
 .journal-layout .row-action {
   display: block;
   margin-block-start: var(--space-1);
-  color: var(--ink-secondary);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
   line-height: 1.35;
@@ -44,8 +44,8 @@
   gap: var(--space-2) var(--space-4);
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  border-inline-start: 2px solid var(--sep);
-  color: var(--ink-secondary);
+  border-inline-start: 2px solid var(--line-strong);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -57,7 +57,7 @@
 }
 
 .journal-notice strong {
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .journal-notice p {
@@ -79,8 +79,8 @@
   }
 
   .journal-layout .ios-group {
-    border-color: var(--sep);
-    background: var(--card-bg);
+    border-color: var(--line-strong);
+    background: var(--surface-1);
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -94,7 +94,7 @@
 
   .journal-layout .month-row {
     padding-block-end: var(--space-2);
-    border-block-end: 1px solid var(--sep);
+    border-block-end: 1px solid var(--line-strong);
   }
 
   .journal-layout .month-row .month-pill {

@@ -7,6 +7,7 @@ import { expect, expenseAmount, getActiveCar, test } from "./garage.ts";
 const visualStyle = fileURLToPath(new URL("./visual/fonts.css", import.meta.url));
 const referenceScreens = new Set([
   "320-dark-garage", "320-light-journal", "375-light-garage", "375-dark-expense",
+  "375-light-expense", "390-dark-assistant", "430-dark-service", "1440-dark-garage",
   "390-light-assistant", "430-dark-expenses", "430-light-maintenance", "430-light-profile",
   "767-dark-more", "768-light-garage", "1024-dark-expenses", "1280-dark-garage", "1440-light-garage",
 ]);
@@ -35,10 +36,10 @@ async function seedGarage(page: Page, telegramId: number, long = false) {
 }
 
 async function checkWidth(page: Page) {
-  const overflow = await page.locator(".workspace-rail,.workspace-toolbar,.view-scroll,.mobile-scroll,.tabbar,.overlay-panel,.panel-body,.panel-head,.m-view,.auto-head,.mobile-month-total,.mobile-category-list,.service-tabs,.more-grid,.settings-group,.ask-form,.record-form")
+  // A translated incoming panel temporarily extends the scroll bounds.
+  await expect.poll(() => page.locator(".workspace-rail,.workspace-toolbar,.view-scroll,.mobile-scroll,.tabbar,.overlay-panel,.panel-body,.panel-head,.m-view,.auto-head,.mobile-month-total,.mobile-category-list,.service-tabs,.more-grid,.settings-group,.ask-form,.record-form")
     .evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1)
-      .map(el => [el.className, el.scrollWidth, el.clientWidth]));
-  expect(overflow).toEqual([]);
+      .map(el => [el.className, el.scrollWidth, el.clientWidth]))).toEqual([]);
 }
 
 const sizes = [null, { width: 375, height: 812 }, { width: 430, height: 932 }, { width: 767, height: 900 },
@@ -55,12 +56,17 @@ for (const size of sizes) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
       const root = page.locator(".app-viewport");
       await expect(root).toHaveAttribute("data-layout", width < 768 ? "compact" : "wide");
-      const tokens = await root.evaluate(el => ["--canvas-bg", "--accent", "--ink", "--accent-deep"].map(key => getComputedStyle(el).getPropertyValue(key).trim().toLowerCase()));
-      expect(tokens).toEqual(colorScheme === "light" ? ["#f5f5f3", "#ff5a1a", "#15161b", "#ad3807"] : ["#101113", "#ff5a1a", "#f6f3ec", "#ff9060"]);
+      const light = colorScheme === "light";
+      await expect(root.locator(".screen")).toHaveCSS("background-color", light ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
+      const record = root.locator(".tab-plus:visible");
+      await expect(record).toHaveCSS("background-color", light ? "rgb(10, 10, 10)" : "rgb(250, 250, 250)");
+      await expect(record).toHaveCSS("color", light ? "rgb(255, 255, 255)" : "rgb(10, 10, 10)");
       async function capture(name: string) {
         await checkWidth(page);
         const screen = prefix + "-" + name;
-        if (referenceScreens.has(screen)) await expect(page).toHaveScreenshot(["mvp", screen + ".png"], {
+        if (!referenceScreens.has(screen)) return;
+        const suffix = process.platform === "darwin" ? "-darwin" : "";
+        await expect(page).toHaveScreenshot(["mvp", screen + suffix + ".png"], {
           stylePath: visualStyle, maxDiffPixelRatio: 0.015,
         });
       }
@@ -89,7 +95,7 @@ for (const size of sizes) {
       await expect(page.getByRole("dialog")).toBeHidden();
       await tab("Сервис").click();
       await expect(page.getByRole("heading", { name: "План обслуживания" })).toBeVisible();
-      await capture("maintenance");
+      await capture(colorScheme === "dark" ? "service" : "maintenance");
       for (const section of ["История", "Диагностика"]) {
         const button = page.getByRole("tab", { name: section, exact: true });
         await button.click();
@@ -178,7 +184,7 @@ test("контраст основных текстовых токенов на �
     const failures = await page.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
       function luminance(token: string) {
-        const value = token === "white" ? "#ffffff" : root.getPropertyValue("--" + token).trim();
+        const value = root.getPropertyValue("--" + token).trim();
         if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) throw Error("Expected opaque hex for " + token);
         const hex = value.length === 4 ? value.slice(1).replace(/./g, "$&$&") : value.slice(1);
         return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
@@ -193,13 +199,92 @@ test("контраст основных текстовых токенов на �
         const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
         if (ratio < 4.5) belowAA.push(`${foreground} on ${surface} = ${ratio.toFixed(2)}`);
       }
-      for (const surface of ["canvas-bg", "card-bg", "sheet-bg", "sheet-surface"]) {
-        for (const color of ["label", "label-2", "label-3", "tint", "red", "green", "cat-service"]) check(color, surface);
+      for (const surface of ["bg", "surface-1", "surface-2", "surface-sheet"]) {
+        for (const color of ["ink-1", "ink-2", "ink-3", "accent", "danger", "success", "warning",
+          "cat-fuel", "cat-service", "cat-insurance", "cat-wash", "cat-parking", "cat-other"]) check(color, surface);
       }
-      check("white", "action");
-      check("tint", "tint-soft");
+      check("on-accent", "accent");
+      check("on-accent", "ink-3");
+      check("ink-1", "accent-soft");
       return belowAA;
     });
     expect(failures, colorScheme).toEqual([]);
   }
+});
+
+test("dock clearance, events, empty plan and appearance controls", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  await seedGarage(page, 749400000 + width);
+  if (width < 768) {
+    const scroll = page.locator(".mobile-scroll");
+    await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const tile = page.locator('[data-document-expiry="license"]');
+    await expect(tile).toBeInViewport({ ratio: 1 });
+    const bounds = (await tile.boundingBox())!;
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual((await page.locator(".tabbar").boundingBox())!.y);
+  } else {
+    await expect(page.locator(".workspace-toolbar .events-trigger")).toBeVisible();
+  }
+  await page.locator(".events-trigger").click();
+  await expect(page.locator(".events-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator("#tab-maintenance").click();
+  const add = page.locator("[data-plan-add]");
+  await add.click();
+  await expect(page.locator('.service-menu [data-action="add-plan"]')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+  await page.locator("#tab-more").click();
+  await page.locator('.more-grid [data-route="profile"]').click();
+  const themes = page.locator(".appearance button");
+  for (const index of [2, 1, 0]) {
+    await themes.nth(index).click();
+    await expect(themes.nth(index)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme-vt");
+    expect(await page.evaluate(() => localStorage.getItem("checkin_theme_pref"))).toBe(["system", "light", "dark"][index]);
+  }
+});
+
+test("stop a pending assistant response and retry the question", async ({ page }) => {
+  await seedGarage(page, 749410000 + page.viewportSize()!.width);
+  await page.locator("#tab-assistant").click();
+  const field = page.locator("#chat-input");
+  await field.fill("Сколько потратил за месяц?");
+  let resume!: () => void;
+  const blocked = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/summary?*", async route => {
+    await blocked;
+    await route.abort();
+  }, { times: 1 });
+  const request = page.waitForRequest("**/summary?*");
+  await field.press("Enter");
+  await request;
+  try {
+    await page.locator(".send-btn:has(.stop-response)").click();
+    await expect(page.locator(".bubble.bot")).toContainText("Ответ остановлен");
+  } finally {
+    resume();
+  }
+  await page.locator(".bubble-chip").first().click();
+  await expect(page.locator(".bubble.bot")).toContainText(/11\s030,50/);
+  await expect(page.locator(".bubble.user")).toHaveCount(1);
+});
+
+test("month switching keeps totals and category links in sync", async ({ page }) => {
+  await seedGarage(page, 749420000 + page.viewportSize()!.width);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "wash", amountKopecks: 98700, date: "2026-11-15", comment: "November wash" },
+  })).toBeOK();
+  await page.reload();
+  await page.locator("#tab-expenses").click();
+  const picker = page.locator(".expense-month");
+  await picker.selectOption("2026-11");
+  await expect(page.locator(".mobile-month-total")).toContainText("987");
+  await expect(page.locator(".mobile-category-list button")).toHaveCount(1);
+  await page.locator(".chart-col.cur").click();
+  await expect(page.locator(".chart-col.cur .tip")).toHaveCSS("opacity", "1");
+  await picker.selectOption("2026-12");
+  await expect(page.locator(".mobile-month-total")).toContainText(/11\s030,50/);
+  await expect(page.locator(".mobile-category-list button")).toHaveCount(4);
 });

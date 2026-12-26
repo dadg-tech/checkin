@@ -14,28 +14,28 @@
 [data-platform] .home-dashboard .auto-fact { min-height: 18px; overflow: hidden; text-overflow: ellipsis; }
 [data-platform] .home-dashboard .home-access { line-height: 1.35; margin-top: 3px; }
 [data-platform] .auto-photo > .ic { width: 66px; height: 66px; color: var(--ink-2); }
-[data-platform] .auto-mileage > .home-stale-mileage { color: var(--accent-deep); }
+[data-platform] .auto-mileage > .home-stale-mileage { color: var(--warning); }
 [data-platform] .home-start-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
 [data-platform] .home-dashboard .home-setup { padding-inline: 10px; }
-[data-platform] .road-parking .home-parking-cached { font-size: 14px; }
+[data-platform] .road-parking .home-parking-cached { font-size: var(--fs-13); }
 [data-platform] .home-attention { display: grid; gap: 8px; margin-bottom: 8px; }
-[data-platform] .home-attention .home-attention-row { padding: 9px 12px; border: 1px solid var(--line); border-radius: 18px; background: var(--cell); }
+[data-platform] .home-attention .home-attention-row { padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-1); }
 [data-platform] .home-attention [data-tone="urgent"] { background: var(--accent-soft); }
-[data-platform] .home-attention [data-tone] > .ic:first-child { color: var(--accent-deep); }
-[data-platform] .home-attention [data-tone="urgent"] small { color: var(--accent-deep); }
+[data-platform] .home-attention [data-tone] > .ic:first-child { color: var(--ink-1); }
+[data-platform] .home-attention [data-tone="urgent"] small { color: var(--ink-1); }
 [data-platform] .home-data-status { padding-block: 9px; }
 [data-platform] .home-dashboard .home-data-status p { margin: 0; }
 [data-platform] .auto-highlights .home-telemetry { grid-column: 1 / -1; }
 [data-platform] .home-dashboard .home-empty-month small { margin-inline-start: 30px; }
 [data-platform] .auto-highlights .home-telemetry > .home-telemetry-readings,
 [data-platform] .home-telemetry-readings { display: grid; gap: 4px; min-height: 0; }
-[data-platform] .home-telemetry-values { display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 3px; font-size: 13px; color: var(--ink-2); }
-[data-platform] .home-telemetry-readings .home-telemetry-values strong { margin: 0; color: var(--ink); font-size: inherit; font-weight: 650; letter-spacing: normal; font-variant-numeric: tabular-nums; }
-[data-platform] .home-telemetry-meta { color: var(--ink-2); font-size: 11px; line-height: 1.3; }
+[data-platform] .home-telemetry-values { display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 3px; font-size: var(--fs-13); color: var(--ink-2); }
+[data-platform] .home-telemetry-readings .home-telemetry-values strong { margin: 0; color: var(--ink-1); font-size: inherit; font-weight: var(--weight-semibold); letter-spacing: normal; font-variant-numeric: tabular-nums; }
+[data-platform] .home-telemetry-meta { color: var(--ink-2); font-size: var(--fs-11); line-height: 1.3; }
 [data-platform] .events-panel .panel-grab { touch-action: none; }
-[data-platform] .home-viewer-hint { margin-left: auto; font-size: 10px; font-weight: 600; opacity: .65; }
+[data-platform] .home-viewer-hint { margin-left: auto; font-size: var(--fs-11); font-weight: var(--weight-semibold); opacity: .65; }
 [data-platform] .home-viewer-info-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-[data-platform] .home-viewer-details { margin: 2px 0 0; font-size: 11px; opacity: .75; }
+[data-platform] .home-viewer-details { margin: 2px 0 0; font-size: var(--fs-11); opacity: .75; }
 [data-platform] .home-viewer-info-copy .home-telemetry-readings { margin-top: 4px; }
 [data-platform] .home-viewer-actions { display: flex; gap: 4px; margin-block: -3px; }
 [data-platform] .home-viewer-actions button {
@@ -44,18 +44,10 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: var(--cell);
-  color: var(--ink);
+  background: var(--surface-1);
+  color: var(--ink-1);
 }
-[data-platform] .home-viewer-actions button:is(:hover, :active) { background: var(--cell-brd); }
-[data-platform] .panel-viewer.home-vehicle-viewer {
-  --ink: #fbf9f4;
-  --ink-2: #c7c7ce;
-  --cell: #ffffff12;
-  --cell-brd: #ffffff20;
-  --glass-strong: #292a31;
-  --glass-border: #ffffff20;
-}
+[data-platform] .home-viewer-actions button:is(:hover, :active) { background: var(--line); }
 .app-viewport[data-platform] .panel-viewer.home-vehicle-viewer.panel-phone-full {
   position: absolute;
   inset: 0;
@@ -65,12 +57,6 @@
   border-radius: 0;
 }
 [data-platform] .home-vehicle-viewer.panel-phone-full .panel-grab { display: none; }
-[data-platform] .home-vehicle-viewer .viewer-stage {
-  background: radial-gradient(60% 80% at 50% 38%, #ffffff14, transparent 70%), linear-gradient(145deg, #26272f, #17181e 55%, #1c2430);
-}
-[data-platform] .home-vehicle-viewer .stage-map {
-  background: radial-gradient(65% 90% at 50% 45%, #ffffff12, transparent 72%), linear-gradient(145deg, #23252d, #17181d);
-}
 [data-platform] .home-vehicle-viewer .viewer-car { max-height: 94%; object-fit: contain; }
 [data-platform] .home-vehicle-viewer.panel-phone-full .panel-head { padding-top: max(16px, var(--safe-top)); }
 
@@ -79,10 +65,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   align-content: start;
-  gap: 14px;
+  gap: var(--space-4);
 }
 [data-layout="wide"] .view .home-dashboard > :not(.mobile-documents, .home-notes) { grid-column: 1 / -1; }
-[data-layout="wide"] .view .home-dashboard > .events-trigger { justify-self: end; margin-bottom: 0; }
 [data-layout="wide"] .view .home-dashboard .auto-head {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   grid-template-rows: auto auto;
@@ -91,8 +76,8 @@
   gap: 8px 16px;
   padding: clamp(14px, min(3vw, 2.5dvh), 34px);
   border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--cell);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
 }
 [data-layout="wide"] .view .home-dashboard .auto-head .m-actions { display: none; }
 [data-layout="wide"] .view .home-dashboard .auto-id h1 { font-size: clamp(27px, 3.1vw, 44px); }
@@ -107,24 +92,56 @@
 [data-layout="wide"] .view .home-dashboard .auto-photo > .ic { width: clamp(60px, 10vw, 110px); height: auto; }
 [data-layout="wide"] .view .home-dashboard :is(.road-now, .home-attention, .auto-highlights) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
-  gap: 10px;
+  gap: var(--space-4);
   margin-bottom: 0;
 }
 [data-layout="wide"] .view .home-dashboard :is(.road-parking, .road-trip, .home-attention-row, .auto-highlights > button) { align-self: stretch; }
 [data-layout="wide"] .view .home-dashboard .auto-highlights > button:not(:only-child) { grid-column: auto; }
 [data-layout="wide"] .view .home-dashboard .last-refuel { grid-template-columns: minmax(0, 1fr); }
-[data-layout="wide"] .view .home-dashboard .last-refuel strong { font-size: 20px; }
+[data-layout="wide"] .view .home-dashboard .last-refuel strong { font-size: var(--fs-20); }
 @media (max-width: 960px) {
   [data-layout="wide"] .view .home-dashboard { grid-template-columns: minmax(0, 1fr); }
 }
 [data-layout="wide"] .panel-viewer.home-vehicle-viewer {
   width: min(810px, calc(100% - 32px));
   max-height: min(820px, calc(100dvh - 32px));
-  background: radial-gradient(80% 60% at 50% 34%, #60626c57, transparent 68%), linear-gradient(170deg, #15161b, #07080b 74%);
-  color: var(--ink);
+  background: var(--bg);
+  color: var(--ink-1);
 }
 [data-layout="wide"] .home-vehicle-viewer .panel-body { display: grid; gap: 12px; }
 [data-layout="wide"] .home-vehicle-viewer .viewer-tabs-row { margin-bottom: 0; }
 [data-layout="wide"] .home-vehicle-viewer .viewer-tabs button { height: 34px; }
 [data-layout="wide"] .home-vehicle-viewer .viewer-stage { height: clamp(240px, 53dvh, 490px); }
 [data-layout="wide"] .home-vehicle-viewer .viewer-info { margin-top: 0; }
+
+[data-platform] .home-dashboard .auto-id h1 { font-size: var(--fs-32); font-weight: var(--weight-bold); }
+[data-platform] .home-stale-mileage::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+[data-platform] .mobile-doc-cards .mobile-doc-card[data-empty] { border: 1px dashed var(--line-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .auto-photo { overflow: clip; }
+  [data-platform] .auto-photo > * { animation: car-arrive .32s var(--ease-spring); }
+  @keyframes car-arrive { from { opacity: 0; transform: translateX(24px); } }
+  [data-platform] .mobile-doc-card[data-empty] .mobile-doc-arrow { transition: transform .2s var(--ease-spring); }
+  [data-platform] .mobile-doc-card[data-empty]:active .mobile-doc-arrow { transform: rotate(90deg); }
+}
+
+@media (max-width: 360px) {
+  [data-platform] .home-dashboard .auto-highlights button { padding: var(--space-2); }
+  [data-platform] .home-dashboard .auto-highlights strong { margin-top: 0; }
+  [data-platform] .home-dashboard .auto-highlights button:first-child:nth-last-child(2):has(+ .last-refuel) {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  [data-platform] .home-dashboard .auto-highlights button:first-child:nth-last-child(2) small { grid-column: 1 / -1; }
+  [data-platform] .home-dashboard .auto-mileage strong { font-size: min(var(--fs-24), 8vw); }
+  [data-platform] .home-dashboard .auto-mileage strong small { font-size: min(var(--fs-15), 4vw); }
+}

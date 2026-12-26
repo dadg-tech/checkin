@@ -23,7 +23,7 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.retrofit-toggle svg, .retrofit-status { color: var(--tint); }
+.retrofit-toggle svg, .retrofit-status { color: var(--ink-1); }
 .retrofit-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
 .retrofit-totals {
   display: grid;
@@ -38,15 +38,15 @@
   overflow: hidden;
   border-radius: var(--radius-pill);
   border: 0;
-  background: var(--fill);
-  accent-color: var(--action);
+  background: var(--surface-2);
+  accent-color: var(--accent);
 }
-.retrofit-totals progress::-webkit-progress-bar { background: var(--fill); }
-.retrofit-totals progress::-webkit-progress-value { background: var(--action); }
+.retrofit-totals progress::-webkit-progress-bar { background: var(--surface-2); }
+.retrofit-totals progress::-webkit-progress-value { background: var(--accent); }
 .retrofit-body, .retrofits .retrofit-item {
   margin-top: var(--space-3);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 .retrofit-notes { white-space: pre-wrap; }
 .retrofits .retrofit-line {
@@ -57,17 +57,17 @@
   padding-block: 10px;
   font-variant-numeric: tabular-nums;
 }
-.retrofit-line + .retrofit-line { border-top: 1px solid var(--sep); }
+.retrofit-line + .retrofit-line { border-top: 1px solid var(--line-strong); }
 .retrofit-line > span:first-of-type { flex: 1; }
 .retrofit-line > span + span, .retrofit-line > strong { max-width: 46%; }
-.retrofit-line small { display: block; font-size: var(--text-meta); color: var(--label-2); }
-.retrofit-line:has(:checked) small { color: var(--tint); }
+.retrofit-line small { display: block; font-size: var(--text-meta); color: var(--ink-2); }
+.retrofit-line:has(:checked) small { color: var(--ink-1); }
 .retrofit-options {
   max-height: 36vh;
   overflow-y: auto;
   padding: 0 var(--space-2);
   border-radius: var(--control-radius);
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
 }
 .retrofit-name {
   display: grid;
@@ -91,7 +91,7 @@
     position: sticky;
     bottom: 0;
     padding-block: var(--space-2) max(var(--space-4), var(--sheet-safe-bottom));
-    background: var(--sheet-bg);
+    background: var(--surface-sheet);
   }
   .sheet-body:has(.retrofit-save) {
     padding-bottom: 0;

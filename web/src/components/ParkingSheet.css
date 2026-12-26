@@ -24,17 +24,17 @@
 }
 
 .parking-sheet small {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
 .parking-card {
   padding: var(--space-4);
-  color: var(--label);
-  background: var(--sheet-surface);
-  border: 1px solid var(--card-border);
+  color: var(--ink-1);
+  background: var(--surface-sheet);
+  border: 1px solid var(--line);
   border-radius: var(--radius-lg, 18px);
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--elev-1);
 }
 
 .parking-sheet label,
@@ -46,7 +46,7 @@
 
 .parking-sheet label {
   font-size: var(--text-label);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .parking-sheet :is(input:not([type="checkbox"], [type="file"]), select, textarea) {
@@ -55,11 +55,11 @@
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
   font: inherit;
-  font-size: 1rem;
-  color: var(--label);
-  background: var(--fill-2);
-  border: 1px solid var(--sep);
-  border-radius: 10px;
+  font-size: var(--text-body);
+  color: var(--ink-1);
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
 }
 
 .parking-sheet .parking-checkbox {
@@ -71,7 +71,7 @@
 .parking-sheet input[type="checkbox"] {
   width: 20px;
   height: 20px;
-  accent-color: var(--tint);
+  accent-color: var(--ink-1);
 }
 
 .parking-actions,
@@ -98,10 +98,10 @@
   justify-content: center;
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  background: var(--fill-2);
-  color: var(--label);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
   text-align: center;
@@ -109,9 +109,9 @@
 }
 
 .parking-sheet button[aria-pressed="true"] {
-  color: var(--tint);
-  background: var(--tint-soft);
-  border-color: var(--tint);
+  color: var(--ink-1);
+  background: var(--accent-soft);
+  border-color: var(--ink-1);
 }
 
 .parking-sheet button:disabled,
@@ -122,14 +122,14 @@
 .parking-sheet summary {
   min-height: 44px;
   padding-block: 12px;
-  color: var(--tint);
+  color: var(--ink-1);
   cursor: pointer;
 }
 
 .parking-clock {
-  --parking-ink: var(--tint);
-  background: var(--instrument-face);
-  box-shadow: var(--instrument-edge);
+  --parking-ink: var(--ink-1);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
 }
 
 .parking-clock strong {
@@ -139,11 +139,11 @@
 }
 
 .parking-clock[data-tone="warning"] {
-  --parking-ink: color-mix(in srgb, var(--orange) 58%, var(--label));
+  --parking-ink: color-mix(in srgb, var(--warning) 58%, var(--ink-1));
 }
 
 .parking-clock[data-tone="expired"] {
-  --parking-ink: var(--red);
+  --parking-ink: var(--danger);
 }
 
 .parking-clock[data-tone] {
@@ -155,8 +155,8 @@
   width: fit-content;
   padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: var(--fill-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
   overflow: hidden;
 }
 
@@ -171,7 +171,7 @@
   width: 72px;
   height: 54px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
 }
 
 .parking-full-photo {
@@ -183,10 +183,10 @@
 .parking-command {
   display: block;
   padding: var(--space-3);
-  background: var(--fill-2);
-  border: 1px solid var(--sep);
-  border-radius: 10px;
-  color: var(--label);
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  color: var(--ink-1);
   font-family: ui-monospace, monospace;
   overflow-wrap: anywhere;
   user-select: text;
@@ -195,9 +195,9 @@
 .parking-recorded {
   justify-self: start;
   padding: var(--space-2) var(--space-3);
-  border-radius: 12px;
-  color: var(--green);
-  background: var(--green-soft);
+  border-radius: var(--radius-sm);
+  color: var(--success);
+  background: var(--success-soft);
 }
 
 .parking-finish {
@@ -205,12 +205,12 @@
 }
 
 .parking-sms-warning {
-  color: color-mix(in srgb, var(--orange) 58%, var(--label));
+  color: color-mix(in srgb, var(--warning) 58%, var(--ink-1));
   font-size: var(--text-meta);
 }
 
 .parking-sms-help {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   font-size: var(--text-meta);
 }
 
@@ -219,5 +219,5 @@
   gap: var(--space-2);
   margin: 0;
   padding-inline-start: var(--space-4);
-  color: var(--label-2);
+  color: var(--ink-2);
 }

@@ -42,5 +42,5 @@
 }
 
 [data-layout="wide"] .mobile-parking-content #parking-end > .road-time {
-  font-size: 32px;
+  font-size: var(--fs-32);
 }

@@ -4,17 +4,17 @@
 
 @media (min-width: 768px) {
   .app-stage {
-    background: var(--desktop-bg);
+    background: var(--bg);
   }
 
   .app-viewport {
     max-width: none;
-    background: var(--desktop-bg);
+    background: var(--bg);
     box-shadow: none;
   }
 
   .app-canvas {
-    background: var(--desktop-bg);
+    background: var(--bg);
   }
 
   .app-viewport[data-recess="true"] .app-canvas {

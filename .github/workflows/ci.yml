@@ -115,7 +115,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: node --test scripts/*.test.mjs
       - working-directory: web
-        run: npm ci && node scripts/i18n.mjs --check && npm run typecheck && npm test
+        run: npm ci && node scripts/i18n.mjs --check && npm run lint:colors && npm run typecheck && npm test
 
   browser:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -146,7 +146,8 @@ jobs:
         run: |
           (cd ../server && CGO_ENABLED=0 go build -o "$CHECKIN_E2E_BINARY" ./cmd/server) &
           build_pid=$!
-          npx playwright install --with-deps --only-shell chromium
+          npx playwright install --with-deps chromium webkit
           wait "$build_pid"
           npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec annual-report.spec health-index.spec service-predictions.spec ownership-comparison.spec journal-transfer.spec migration.spec passport-print.spec offline-queue.spec --project chromium-320 --workers=2 --shard="$SHARD"
           npx playwright test cheat-sheet.spec mcp.spec --project desktop-1280 --workers=2 --shard="$SHARD"
+          npx playwright test interface.spec motion.spec legacy-theme.spec --workers=2 --shard="$SHARD"

@@ -14,9 +14,9 @@ export function StudioFloor() {
     <svg aria-hidden="true" className="studio-floor" viewBox="0 0 1220 555">
       <defs>
         <radialGradient id={floor}>
-          <stop stopColor="#92bbef" stopOpacity=".4" />
-          <stop offset=".6" stopColor="#81b1eb" stopOpacity=".19" />
-          <stop offset="1" stopColor="#709ed7" stopOpacity="0" />
+          <stop stopColor="var(--ink-3)" stopOpacity=".4" />
+          <stop offset=".6" stopColor="var(--ink-3)" stopOpacity=".19" />
+          <stop offset="1" stopColor="var(--ink-3)" stopOpacity="0" />
         </radialGradient>
       </defs>
       <g fill={`url(#${floor})`} transform="rotate(-3 610 468)">
@@ -37,22 +37,22 @@ export function StudioLights({ lights }: { lights?: StudioLight[] }) {
       viewBox="0 0 1220 555" fill="none" strokeLinecap="round">
       <defs>
         <radialGradient id={beam}>
-          <stop stopColor="#d8f6ff" stopOpacity=".95" />
-          <stop offset=".3" stopColor="#83d1ff" stopOpacity=".62" />
-          <stop offset=".62" stopColor="#56b5ff" stopOpacity=".22" />
-          <stop offset="1" stopColor="#56b5ff" stopOpacity="0" />
+          <stop stopColor="var(--n-0)" stopOpacity=".95" />
+          <stop offset=".3" stopColor="var(--n-0)" stopOpacity=".62" />
+          <stop offset=".62" stopColor="var(--n-0)" stopOpacity=".22" />
+          <stop offset="1" stopColor="var(--n-0)" stopOpacity="0" />
         </radialGradient>
         {customLights && (
           <>
             <radialGradient id={halo}>
-              <stop stopColor="#ffffff" stopOpacity=".92" />
-              <stop offset=".42" stopColor="#d8f4ff" stopOpacity=".66" />
-              <stop offset="1" stopColor="#9fe2ff" stopOpacity="0" />
+              <stop stopColor="var(--n-0)" stopOpacity=".92" />
+              <stop offset=".42" stopColor="var(--n-0)" stopOpacity=".66" />
+              <stop offset="1" stopColor="var(--n-0)" stopOpacity="0" />
             </radialGradient>
             <radialGradient id={flare}>
-              <stop stopColor="#eefbff" stopOpacity=".68" />
-              <stop offset=".5" stopColor="#a4ddff" stopOpacity=".24" />
-              <stop offset="1" stopColor="#a4ddff" stopOpacity="0" />
+              <stop stopColor="var(--n-0)" stopOpacity=".68" />
+              <stop offset=".5" stopColor="var(--n-0)" stopOpacity=".24" />
+              <stop offset="1" stopColor="var(--n-0)" stopOpacity="0" />
             </radialGradient>
           </>
         )}
@@ -74,7 +74,7 @@ export function StudioLights({ lights }: { lights?: StudioLight[] }) {
               <ellipse key={`halo-${idx}`} cx={l.x} cy={l.y} rx={l.rx * 0.46} ry={l.ry * 0.46} />
             ))}
           </g>
-          <g fill="#f6fdff">
+          <g fill="var(--n-0)">
             {customLights.map((l, idx) => (
               <ellipse
                 key={`core-${idx}`}
@@ -93,11 +93,11 @@ export function StudioLights({ lights }: { lights?: StudioLight[] }) {
             <ellipse cx="391" cy="294" rx="84" ry="62" />
             <ellipse cx="469" cy="288" rx="90" ry="64" />
           </g>
-          <g stroke="#c3eaff" strokeWidth="7">
+          <g stroke="var(--n-0)" strokeWidth="7">
             <path d="M66 268 91 279M65 293Q65 309 89 309M336 285 524 266" />
             <path d="M352 308Q358 321 392 314L409 310 419 292M431 305Q438 317 478 308L490 302 502 283" />
           </g>
-          <g fill="#f3fdff">
+          <g fill="var(--n-0)">
             <ellipse cx="76" cy="291" rx="8" ry="9" />
             <ellipse cx="391" cy="294" rx="12" ry="9" />
             <ellipse cx="469" cy="288" rx="14" ry="10" />

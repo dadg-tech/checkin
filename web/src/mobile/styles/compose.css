@@ -1,5 +1,5 @@
 [data-platform] .tab-plus { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-[data-platform] .record-menu-layer .overlay-backdrop { background: rgb(0 0 0 / .19); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+[data-platform] .record-menu-layer .overlay-backdrop { background: color-mix(in srgb, var(--n-1000) 19%, transparent); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 [data-platform] .record-menu {
   --radius: calc(var(--key) * 1.85);
   --diagonal: calc(var(--radius) * .70710678);
@@ -21,9 +21,9 @@
   width: var(--key);
   height: var(--key);
   border-radius: 50%;
-  background: var(--panel-bg);
-  color: var(--ink);
-  box-shadow: 0 5px 16px #0002, inset 0 0 0 1px var(--glass-border);
+  background: var(--surface-sheet);
+  color: var(--ink-1);
+  box-shadow: var(--elev-1);
 }
 [data-platform] .record-menu .ic { width: 50%; height: 50%; stroke-width: 1.7; }
 [data-platform] .record-menu .record-origin { background: var(--dock-compose-fill); color: var(--dock-compose-ink); }
@@ -33,9 +33,9 @@
 [data-platform] .record-menu [data-source="mic"] { --x: calc(-1 * var(--diagonal)); --y: calc(-1 * var(--diagonal)); --delay: 105ms; }
 [data-platform] .record-menu [data-source="mic"] .ic { width: 56%; height: 56%; }
 [data-platform] .record-menu [data-source="file"] { --x: 0px; --y: calc(-1 * var(--radius)); --delay: 150ms; }
-[data-platform] .record-menu button:is(:active, :focus-visible) { color: var(--accent-deep); outline: 2px solid var(--accent); outline-offset: 2px; }
-[data-platform] .record-menu button.target { color: var(--accent-deep); outline: 3px solid var(--accent); outline-offset: 2px; }
-@media (hover: hover) { [data-platform] .record-menu button:hover { color: var(--accent-deep); } }
+[data-platform] .record-menu button:is(:active, :focus-visible) { color: var(--ink-1); outline: 2px solid var(--accent); outline-offset: 2px; }
+[data-platform] .record-menu button.target { color: var(--ink-1); outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { [data-platform] .record-menu button:hover { color: var(--ink-1); } }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .record-menu [data-source] { animation: reveal-source .16s var(--spring) calc(var(--delay) * .45) both; }
   @keyframes reveal-source {
@@ -43,56 +43,56 @@
     to { opacity: 1; scale: 1; }
   }
 }
-[data-platform] .record-error { font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+[data-platform] .record-error { font-size: var(--fs-13); line-height: 1.4; color: var(--ink-2); }
 [data-platform] .compose-sheet #compose-heading:focus, [data-platform] .compose-sheet .compose-text:focus { box-shadow: none; }
 [data-platform] .compose-review :is(input, textarea, select):focus { box-shadow: inset 0 -2px var(--accent); }
 [data-platform] .compose-sheet { padding: 0 20px max(14px, var(--safe-bottom)); }
 [data-platform] .compose-sheet [hidden] { display: none; }
 [data-platform] .compose-head, [data-platform] .compose-tools, [data-platform] .compose-file, [data-platform] .compose-file span { display: flex; align-items: center; }
 [data-platform] .compose-head { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; min-height: 54px; }
-[data-platform] .compose-head h2 { font-size: 17px; letter-spacing: -.025em; font-weight: 650; }
-[data-platform] .compose-head button { min-width: 44px; min-height: 44px; font-size: 16px; }
+[data-platform] .compose-head h2 { font-size: var(--fs-17); letter-spacing: -.025em; font-weight: var(--weight-semibold); }
+[data-platform] .compose-head button { min-width: 44px; min-height: 44px; font-size: var(--fs-15); }
 [data-platform] .compose-back { justify-self: start; color: var(--ink-2); }
-[data-platform] .compose-next { justify-self: end; color: var(--accent-deep); font-weight: 620; }
+[data-platform] .compose-next { justify-self: end; color: var(--ink-1); font-weight: var(--weight-semibold); }
 [data-platform] .compose-next:disabled { color: var(--ink-3); }
 [data-platform] .compose-body { overflow-y: auto; overscroll-behavior: contain; }
-[data-platform] .service-menu { position: absolute; width: max-content; padding: 4px 14px; background: var(--glass-strong); border: 1px solid var(--glass-border); border-radius: 20px; box-shadow: var(--shadow-pop); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
-[data-platform] .service-menu button { display: flex; align-items: center; width: 100%; min-height: 50px; gap: 12px; font-size: 16px; font-weight: 550; }
+[data-platform] .service-menu { position: absolute; width: max-content; padding: 4px 14px; background: var(--glass-fill); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); box-shadow: var(--elev-2); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); }
+[data-platform] .service-menu button { display: flex; align-items: center; width: 100%; min-height: 50px; gap: 12px; font-size: var(--fs-15); font-weight: var(--weight-medium); }
 [data-platform] .service-menu button + button { border-top: 1px solid var(--line); }
-[data-platform] .service-menu .ic { color: var(--accent-deep); }
+[data-platform] .service-menu .ic { color: var(--ink-1); }
 [data-platform] .service-menu button:active { opacity: .6; }
-[data-platform] .compose-context { margin: 2px 0 10px; color: var(--ink-2); font-size: 14px; }
+[data-platform] .compose-context { margin: 2px 0 10px; color: var(--ink-2); font-size: var(--fs-13); }
 [data-platform] .compose-sheet :is(textarea, input, select) { font: inherit; color: inherit; border: none; background: none; padding: 0; margin: 0; min-width: 0; caret-color: var(--accent); }
 [data-platform] .compose-sheet textarea { display: block; width: 100%; resize: none; }
-[data-platform] .compose-sheet .compose-text { font-size: 20px; letter-spacing: -.015em; line-height: 1.38; outline: none; min-height: 2.76em; max-height: 24dvh; field-sizing: content; }
+[data-platform] .compose-sheet .compose-text { font-size: var(--fs-20); letter-spacing: -.015em; line-height: 1.38; outline: none; min-height: 2.76em; max-height: 24dvh; field-sizing: content; }
 [data-platform] .compose-text::placeholder { color: var(--ink-3); }
 [data-platform] .compose-tools { flex: none; border-top: 1px solid var(--line); padding-top: 6px; margin: 12px -4px 0; color: var(--ink-2); gap: 4px; }
 [data-platform] .compose-tools :is(button, label), [data-platform] .compose-file button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
 [data-platform] .compose-tools .ic { width: 25px; height: 25px; stroke-width: 1.65; }
-[data-platform] .compose-tools label { position: relative; font-size: 15px; font-weight: 520; padding-inline: 6px; }
-[data-platform] .compose-tools label:focus-within { outline: 2px solid var(--accent); border-radius: 12px; }
+[data-platform] .compose-tools label { position: relative; font-size: var(--fs-15); font-weight: var(--weight-medium); padding-inline: 6px; }
+[data-platform] .compose-tools label:focus-within { outline: 2px solid var(--accent); border-radius: var(--radius-sm); }
 [data-platform] .compose-tools select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-[data-platform] .compose-mic { margin-left: auto; color: var(--ink); }
+[data-platform] .compose-mic { margin-left: auto; color: var(--ink-1); }
 [data-platform] .compose-mic .ic { width: 28px; height: 28px; }
-[data-platform] .compose-message:not(:empty), [data-platform] .compose-voice-message { font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+[data-platform] .compose-message:not(:empty), [data-platform] .compose-voice-message { font-size: var(--fs-13); line-height: 1.4; color: var(--ink-2); }
 [data-platform] .compose-message:not(:empty) { margin: 12px 0; }
-[data-platform] .compose-voice-fallback { margin-bottom: 14px; padding: 12px 12px 2px; border: 1px solid var(--line); border-radius: 14px; background: var(--cell); }
-[data-platform] .compose-retry { min-height: 44px; color: var(--accent-deep); font-size: 14px; font-weight: 620; text-align: left; }
-[data-platform] .compose-file { font-size: 14px; justify-content: space-between; margin-top: 8px; }
+[data-platform] .compose-voice-fallback { margin-bottom: 14px; padding: 12px 12px 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-1); }
+[data-platform] .compose-retry { min-height: 44px; color: var(--ink-1); font-size: var(--fs-13); font-weight: var(--weight-semibold); text-align: left; }
+[data-platform] .compose-file { font-size: var(--fs-13); justify-content: space-between; margin-top: 8px; }
 [data-platform] .compose-file span { gap: 10px; overflow-wrap: anywhere; min-width: 0; }
-[data-platform] .compose-file img { width: 42px; height: 48px; object-fit: cover; border-radius: 8px; }
-[data-platform] .compose-review label { display: flex; align-items: center; justify-content: space-between; min-height: 54px; gap: 8px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 15px; }
-[data-platform] .compose-review :is(input, select, textarea) { color: var(--ink); font-size: 16px; }
+[data-platform] .compose-file img { width: 42px; height: 48px; object-fit: cover; border-radius: var(--radius-xs); }
+[data-platform] .compose-review label { display: flex; align-items: center; justify-content: space-between; min-height: 54px; gap: 8px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: var(--fs-15); }
+[data-platform] .compose-review :is(input, select, textarea) { color: var(--ink-1); font-size: var(--fs-15); }
 [data-platform] .compose-review :is(input, select) { flex: 1; width: 50%; text-align: right; text-align-last: right; height: 44px; }
 [data-platform] .compose-review .compose-trip input { flex: 0 0 auto; width: 20px; height: 20px; accent-color: var(--accent); }
-[data-platform] .compose-review .compose-trip { color: var(--ink); cursor: pointer; }
+[data-platform] .compose-review .compose-trip { color: var(--ink-1); cursor: pointer; }
 [data-platform] .compose-review .compose-comment { display: grid; padding: 12px 0 6px; grid-template-columns: minmax(0,1fr); }
 [data-platform] .compose-review textarea { line-height: 1.45; }
 [data-platform] .compose-review textarea:focus { outline-offset: -1px; }
-[data-platform] .compose-details { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 14px; font-size: 16px; line-height: 1.4; }
-[data-platform] .compose-document { display: block; padding: 15px 0; color: var(--accent-deep); overflow-wrap: anywhere; }
+[data-platform] .compose-details { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 14px; font-size: var(--fs-15); line-height: 1.4; }
+[data-platform] .compose-document { display: block; padding: 15px 0; color: var(--ink-1); overflow-wrap: anywhere; }
 @media (max-width: 355px) {
   [data-platform] .compose-sheet { padding-inline: 14px; }
-  [data-platform] .compose-head button { font-size: 14px; }
-  [data-platform] .compose-head h2 { font-size: 16px; }
+  [data-platform] .compose-head button { font-size: var(--fs-13); }
+  [data-platform] .compose-head h2 { font-size: var(--fs-15); }
 }

@@ -3,8 +3,8 @@
   appearance: none;
   border: none;
   width: 100%;
-  background: var(--action);
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
@@ -44,12 +44,12 @@
 
 .passport-row + .passport-row,
 .passport-edit-row + .passport-edit-row {
-  border-top: 0.5px solid var(--sep);
+  border-top: 0.5px solid var(--line-strong);
 }
 
 .passport-row dt,
 .passport-note {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
@@ -68,14 +68,14 @@
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   cursor: pointer;
 }
 
 .passport-copy:active {
-  background: var(--press);
+  background: var(--surface-3);
 }
 
 .passport-empty,
@@ -103,18 +103,18 @@
   min-width: 0;
   min-height: var(--tap-size);
   padding: 8px 10px;
-  border: 1px solid var(--sep);
-  border-radius: 8px;
-  background: var(--fill);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
 }
 
 .passport-field input[aria-invalid="true"] {
-  border-color: var(--red);
+  border-color: var(--danger);
 }
 
 .passport-error {
   font-size: var(--text-meta);
-  color: var(--red);
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 
@@ -165,7 +165,7 @@
 .car-photo-preview {
   position: relative;
   height: 150px;
-  background: #1C1C1E;
+  background: var(--n-900);
   overflow: hidden;
 }
 
@@ -188,8 +188,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   padding: 7px 13px;
@@ -215,7 +215,7 @@
 .qr-scan-btn {
   appearance: none;
   border: none;
-  color: var(--label);
+  color: var(--ink-1);
   font-family: inherit;
 }
 
@@ -230,14 +230,14 @@
 }
 
 .expense-photo-entry .upload-label-btn:focus-within {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 
 .expense-photo-file,
 .expense-photo-status:not(:empty) {
   padding: 0 14px 9px;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   overflow-wrap: anywhere;
 }
@@ -246,10 +246,10 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--red);
+  color: var(--danger);
   font: inherit;
   font-size: var(--text-label);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   padding: 6px 4px;
   cursor: pointer;
 }
@@ -260,8 +260,8 @@
 
 .mini-seg {
   display: inline-flex;
-  background: var(--seg-track);
-  border: 0.5px solid var(--card-border);
+  background: var(--surface-2);
+  border: 0.5px solid var(--line);
   border-radius: var(--radius-pill);
   padding: 3px;
   gap: 2px;
@@ -271,10 +271,10 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--label-2);
+  color: var(--ink-2);
   font: inherit;
   font-size: var(--text-meta);
-  font-weight: 550;
+  font-weight: var(--weight-medium);
   padding: 5px 12px;
   min-height: var(--tap-size);
   border-radius: var(--radius-pill);
@@ -282,10 +282,10 @@
 }
 
 .mini-seg button[aria-pressed="true"] {
-  background: var(--seg-active);
-  color: var(--label);
+  background: var(--surface-1);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
-  box-shadow: var(--card-specular), 0 1px 4px rgba(10, 20, 42, 0.12);
+  box-shadow: var(--glass-specular), var(--elev-1);
 }
 
 .odo-inline-row {
@@ -297,8 +297,8 @@
 
 .odo-inline-row input {
   border: none;
-  background: var(--fill-2);
-  color: var(--label);
+  background: var(--surface-3);
+  color: var(--ink-1);
   border-radius: var(--radius-small);
   padding: 9px 12px;
   min-height: var(--tap-size);
@@ -312,8 +312,8 @@
 .odo-save-btn {
   appearance: none;
   border: none;
-  background: var(--action);
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -346,17 +346,17 @@
   left: 14px;
   right: 0;
   height: 0.5px;
-  background: var(--sep);
+  background: var(--line-strong);
 }
 
 .odo-history-meta {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .sheet-section-note {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
   padding: 0 4px;
 }
 
@@ -365,10 +365,10 @@
   border: none;
   width: 100%;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-row);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   padding: 12px 14px;
   min-height: var(--tap-size);
   display: flex;
@@ -380,11 +380,11 @@
 }
 
 .pwa-install-row:active {
-  background: var(--press);
+  background: var(--surface-3);
 }
 
 .pwa-install-row:focus-within {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: -2px;
 }
 
@@ -392,5 +392,5 @@
   padding: 12px 14px;
   font-size: var(--text-meta);
   line-height: 1.45;
-  color: var(--label-2);
+  color: var(--ink-2);
 }

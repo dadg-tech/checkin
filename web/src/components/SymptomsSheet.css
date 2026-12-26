@@ -14,7 +14,7 @@
 .symptom-entry strong,
 .symptom-entry .section-action {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .symptom-entry p {
@@ -27,7 +27,7 @@
   width: 100%;
   min-width: 0;
   max-height: 34dvh;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   margin-top: var(--space-1);
 }
 
@@ -48,7 +48,7 @@
 }
 
 .symptom-picker:focus-within {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 

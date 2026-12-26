@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+import { prefersReducedMotion } from "./motion.ts";
 import {
   getTelegramWebApp,
   isTelegramMiniApp,
@@ -51,15 +53,22 @@ function resolveDarkTheme(pref: ThemePreference): boolean {
   );
 }
 
+export function chromeColors() {
+  const style = getComputedStyle(document.documentElement);
+  function hex(token: string) {
+    const value = style.getPropertyValue(token).trim().toUpperCase();
+    return value.length === 4 ? value.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3") : value;
+  }
+  return { light: hex("--n-0"), dark: hex("--n-1000") };
+}
+
 export function applyThemePreference(pref: ThemePreference): void {
   const root = document.documentElement;
   const tgScheme = isTelegramMiniApp() ? getTelegramWebApp()?.colorScheme : undefined;
 
   const isDark = resolveDarkTheme(pref);
   root.setAttribute("data-theme", isDark ? "dark" : "light");
-  const mobile = document.querySelector<HTMLElement>(".app-viewport[data-platform]");
-  const light = mobile ? mobile.dataset.route === "assistant" ? "#FFFFFF" : "#F5F5F3" : "#F2F4F8";
-  const dark = mobile ? "#101113" : "#080A0F";
+  const { light, dark } = chromeColors();
   const color = isDark ? dark : light;
   const metas = document.querySelectorAll('meta[name="theme-color"]');
 
@@ -75,5 +84,24 @@ export function applyThemePreference(pref: ThemePreference): void {
     });
   }
 
-  syncTelegramChromeColors(isDark, color);
+  syncTelegramChromeColors(color);
+}
+
+export function switchThemeAnimated(button: HTMLElement, change: () => void) {
+  const root = document.documentElement;
+  if (!document.startViewTransition || prefersReducedMotion() || root.hasAttribute("data-garage-vt")) {
+    change();
+    return;
+  }
+  const rect = button.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  root.dataset.themeVt = "";
+  const transition = document.startViewTransition(() => flushSync(change));
+  void transition.ready.then(() => {
+    root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: 520, easing: "cubic-bezier(.22,1,.36,1)", pseudoElement: "::view-transition-new(root)" });
+  }).catch(() => transition.skipTransition());
+  void transition.finished.finally(() => delete root.dataset.themeVt);
 }

@@ -23,7 +23,7 @@
 }
 
 .quick-template-chip {
-  --icon-accent: var(--cat-color, var(--tint));
+  --icon-accent: var(--cat-color, var(--ink-1));
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -36,7 +36,7 @@
   border-radius: var(--radius-pill);
   background: var(--glass-bg);
   box-shadow: var(--glass-specular), var(--glass-ring);
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -50,7 +50,7 @@
 .quick-template-chip-icon {
   display: inline-flex;
   flex-shrink: 0;
-  color: var(--cat-color, var(--tint));
+  color: var(--cat-color, var(--ink-1));
 }
 
 .quick-template-chip-name {
@@ -61,7 +61,7 @@
 }
 
 .quick-template-chip-amount {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-weight: var(--weight-medium);
 }
 
@@ -86,7 +86,7 @@
   border-radius: 50%;
   background: var(--glass-bg);
   box-shadow: var(--glass-specular), var(--glass-ring);
-  color: var(--label-2);
+  color: var(--ink-2);
   cursor: pointer;
   transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-state) var(--ease-out);
 }
@@ -94,7 +94,7 @@
 @media (hover: hover) and (pointer: fine) {
   .quick-template-chip:hover,
   .quick-template-manage:hover {
-    background: var(--glass-lens);
+    background: var(--glass-bg);
   }
 }
 

@@ -15,7 +15,7 @@
 }
 
 .trip-title > div { min-width: 0; }
-.trip-title svg { color: var(--tint); flex: none; }
+.trip-title svg { color: var(--ink-1); flex: none; }
 
 .trip-title h3 {
   margin: 0 0 var(--space-1);
@@ -29,14 +29,14 @@
 
 .trip-active-status {
   display: block;
-  color: color-mix(in srgb, var(--green) 48%, var(--label));
+  color: color-mix(in srgb, var(--success) 48%, var(--ink-1));
   margin-block-end: var(--space-1);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
 }
 
 .trip-caption {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
 }
 
@@ -59,13 +59,13 @@
 }
 
 .trip-line {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-row);
   overflow-wrap: anywhere;
 }
 
 .trip-line strong {
-  color: var(--label);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
 }
 
@@ -78,8 +78,8 @@
   border-radius: var(--radius-pill);
   margin: var(--space-3) 0 var(--space-2);
   overflow: hidden;
-  background: var(--fill);
-  color: var(--tint);
+  background: var(--surface-2);
+  color: var(--ink-1);
 }
 
 .trip-budget progress::-webkit-progress-bar { background: transparent; }
@@ -88,12 +88,12 @@
 
 .trip-budget[data-over="true"] progress,
 .trip-budget[data-over="true"] .trip-metrics > :last-child dd {
-  color: color-mix(in srgb, var(--red) 73%, var(--label));
+  color: color-mix(in srgb, var(--danger) 73%, var(--ink-1));
 }
 
 .trip-distance,
 .trip-stats {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   padding-top: var(--space-3);
 }
 
@@ -107,7 +107,7 @@
   margin: var(--space-2) 0 0;
 }
 
-.trip-metrics dt { font-size: var(--text-label); color: var(--label-2); }
+.trip-metrics dt { font-size: var(--text-label); color: var(--ink-2); }
 .trip-metrics dd { margin: 0; font-size: var(--text-row); font-weight: var(--weight-semibold); }
 
 .trip-categories {
@@ -150,7 +150,7 @@
 @media (max-width: 767px) {
   .trip-sheet-content .form-group,
   .trip-split .form-group {
-    background: var(--fill-2);
+    background: var(--surface-3);
     box-shadow: none;
   }
 }

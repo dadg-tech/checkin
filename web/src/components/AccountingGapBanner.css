@@ -3,13 +3,13 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-4);
-  border: 1px solid var(--glass-border, var(--card-border));
+  border: 1px solid var(--glass-border);
   border-radius: var(--card-radius);
-  background: var(--glass-panel, var(--glass-bg, var(--card-bg)));
-  box-shadow: var(--glass-specular, var(--card-specular)), var(--glass-shadow, var(--card-shadow));
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular), var(--elev-2);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-label);
   line-height: var(--leading-body);
   overflow-wrap: anywhere;
@@ -27,8 +27,8 @@
   width: 9px;
   height: 9px;
   border-radius: var(--radius-pill);
-  background: var(--orange);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--orange) 18%, transparent);
+  background: var(--warning);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 18%, transparent);
 }
 
 .accounting-gap-title {
@@ -42,7 +42,7 @@
 
 .accounting-gap-body {
   margin: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   text-wrap: pretty;
 }
@@ -80,20 +80,20 @@
 }
 
 .accounting-gap-primary {
-  background: var(--glass-tint-bg, var(--action));
-  color: #ffffff;
-  box-shadow: var(--glass-tint-specular, none), var(--glass-tint-shadow, none);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: var(--glass-specular, none), var(--elev-2, none);
 }
 
 .accounting-gap-secondary {
-  background: var(--fill);
-  color: var(--tint);
-  border-color: var(--card-border);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  border-color: var(--line);
 }
 
 .accounting-gap-ghost {
   background: transparent;
-  color: var(--label-2);
+  color: var(--ink-2);
   padding-inline: var(--space-3);
 }
 
@@ -104,7 +104,7 @@
 
   .accounting-gap-secondary:hover,
   .accounting-gap-ghost:hover {
-    color: var(--label);
+    color: var(--ink-1);
   }
 }
 

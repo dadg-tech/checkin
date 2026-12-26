@@ -9,7 +9,7 @@
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
 }
@@ -22,10 +22,10 @@
   padding: var(--space-2) var(--space-3);
   scroll-margin-block: var(--space-4);
   font: inherit;
-  font-weight: 400;
+  font-weight: var(--fw-regular);
   font-size: max(16px, var(--text-body));
-  color: var(--label);
-  background: var(--fill);
+  color: var(--ink-1);
+  background: var(--surface-2);
   border: 0;
 }
 

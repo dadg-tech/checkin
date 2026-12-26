@@ -1,5 +1,5 @@
 .quick-actions {
-  --icon-accent: var(--instrument);
+  --icon-accent: var(--ink-1);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   container-type: inline-size;
@@ -19,7 +19,7 @@
   cursor: pointer;
   padding: 10px 2px 9px;
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
   border: none;
   border-radius: calc(var(--radius-group) - 4px);
   display: flex;
@@ -33,14 +33,6 @@
     padding-inline: 0;
   }
 }
-
-.quick-actions [data-category="fuel"] { --orb-tint: #38bdf8; --orb-ink: #096b8e; }
-.quick-actions [data-category="service"] { --orb-tint: #f59e0b; --orb-ink: #875010; }
-.quick-actions [data-category="parking"] { --orb-tint: #a78bfa; --orb-ink: var(--cat-parking); }
-.quick-actions [data-category="wash"] { --orb-tint: #34d399; --orb-ink: #087358; }
-.quick-actions .quick-action-templates { --orb-tint: #a78bfa; --orb-ink: #6443a3; }
-.quick-actions .quick-action-odometer { --orb-tint: #67e8f9; --orb-ink: #0e697b; }
-.quick-actions .quick-action-symptom { --orb-tint: #fda4af; --orb-ink: #9c3954; }
 
 .quick-chip-tray button {
   border: 1px solid transparent;
@@ -74,19 +66,19 @@
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--label-3);
+  color: var(--ink-3);
   cursor: pointer;
 }
 
 .quick-edit-btn[aria-expanded="true"] {
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .quick-edit-btn:hover {
-    background: var(--fill);
-    color: var(--label);
+    background: var(--surface-2);
+    color: var(--ink-1);
   }
 }
 
@@ -117,7 +109,7 @@
 .quick-chip-tray p {
   flex-basis: 100%;
   margin: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-caption);
 }
 
@@ -125,14 +117,14 @@
   min-height: var(--tap-size);
   padding-inline: var(--space-2);
   border-color: var(--glass-border);
-  background: var(--fill-2);
-  color: var(--label-2);
+  background: var(--surface-3);
+  color: var(--ink-2);
 }
 
 .quick-chip-tray button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--tint) 50%, var(--glass-border));
-  background: color-mix(in srgb, var(--tint) 16%, var(--glass-bg));
-  color: var(--label);
+  border-color: color-mix(in srgb, var(--ink-1) 50%, var(--glass-border));
+  background: color-mix(in srgb, var(--ink-1) 16%, var(--glass-fill));
+  color: var(--ink-1);
 }
 
 .quick-chip-tray button[aria-disabled="true"] { cursor: default; }
@@ -143,16 +135,12 @@
   width: clamp(44px, 16cqi, 58px);
   aspect-ratio: 1;
   border-radius: 50%;
-  color: var(--orb-ink);
-  background: linear-gradient(155deg, #ffffff36, transparent 55%),
-    linear-gradient(160deg, color-mix(in srgb, var(--orb-tint) 21%, transparent), transparent),
+  color: var(--ink-1);
+  background: linear-gradient(155deg, var(--glass-hi), transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--accent) 21%, transparent), transparent),
     var(--glass-bg);
-  border: 1px solid color-mix(in srgb, var(--orb-tint) 36%, var(--glass-border));
-  box-shadow: var(--glass-specular), 0 7px 15px -8px var(--orb-tint);
-}
-
-:root[data-theme="dark"] .quick-action-orb {
-  color: color-mix(in srgb, var(--orb-tint) 72%, white);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--glass-border));
+  box-shadow: var(--glass-specular), 0 7px 15px -8px var(--accent);
 }
 
 .quick-actions svg {
@@ -174,18 +162,18 @@
   text-align: left;
   border: 0;
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
   cursor: pointer;
   outline-offset: -3px;
 }
 
 .guide-entry span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.guide-entry small { display: block; font-size: var(--text-meta); margin-top: 2px; font-weight: 460; color: var(--label-2); }
-.guide-entry svg:first-child { flex: 0 0 32px; color: var(--label-2); }
-.guide-entry svg:last-child { color: var(--label-3); }
-.guide-entry:active { background: var(--press); }
-.trip-entry[data-active="true"] svg:first-child { color: var(--green); background: var(--green-soft); }
-.trip-entry[data-active="true"] small { color: var(--green); font-weight: var(--weight-semibold); }
+.guide-entry small { display: block; font-size: var(--text-meta); margin-top: 2px; font-weight: var(--fw-medium); color: var(--ink-2); }
+.guide-entry svg:first-child { flex: 0 0 32px; color: var(--ink-2); }
+.guide-entry svg:last-child { color: var(--ink-3); }
+.guide-entry:active { background: var(--surface-3); }
+.trip-entry[data-active="true"] svg:first-child { color: var(--success); background: var(--success-soft); }
+.trip-entry[data-active="true"] small { color: var(--success); font-weight: var(--weight-semibold); }
 
 @container (min-width: 660px) {
   .car-hero {
@@ -194,7 +182,7 @@
   }
   .garage-modes { margin: 0 0 0 auto; }
   .hero-top { justify-content: flex-start; gap: var(--space-1) var(--space-4); }
-  .hero-top .hero-odometer { margin: 0; color: var(--label-2); }
+  .hero-top .hero-odometer { margin: 0; color: var(--ink-2); }
   .car-hero:not(:has(.garage-modes)) .hero-top { grid-column: 1 / -1; }
   .hero-cover { margin: 0; }
   .hero-studio { padding-top: var(--space-3); }

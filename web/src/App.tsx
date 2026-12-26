@@ -32,6 +32,7 @@ import { GaragePanel } from "./components/GaragePanel.tsx";
 import { OfflineQueueBanner } from "./components/OfflineBanner.tsx";
 import { getErrorMessage, isConnectionError } from "./lib/api.ts";
 import { OverviewTab } from "./components/OverviewTab.tsx";
+import { MotionProvider } from "./lib/motion/MotionProvider.tsx";
 import { ToastPill } from "./components/ToastPill.tsx";
 import { UserProfile, type ProfileSection } from "./components/UserProfile.tsx";
 import {
@@ -51,7 +52,7 @@ import { useGarageOnboarding } from "./features/onboarding/useGarageOnboarding.t
 import type { PwaInstallState } from "./lib/pwa.ts";
 import { useCarDetails } from "./features/garage/useCarDetails.ts";
 import { useGarageSelection } from "./features/garage/useGarageSelection.ts";
-import { applyThemePreference, type ThemePreference } from "./lib/theme.ts";
+import type { ThemePreference } from "./lib/theme.ts";
 import { TabFiltersContext, useTabScroll, type TabFilters, type TabId } from "./lib/tab-memory.ts";
 import { GarageSheets } from "./features/garage/GarageSheets.tsx";
 import { useGarageSheets, type ServiceBookOrigin } from "./features/garage/useGarageSheets.ts";
@@ -63,8 +64,8 @@ import { useWorkspaceViewport } from "./app/useWorkspaceViewport.ts";
 import { useLaunchLinkEffect } from "./app/useLaunchLinkEffect.ts";
 import type { PrimaryTabId } from "./app/WorkspaceChrome.tsx";
 import { GarageEmptyState, loadingShell } from "./app/GarageEmptyState.tsx";
+import MobileShell from "./mobile/Workspace.tsx";
 
-const MobileShell = lazy(() => import("./mobile/Workspace.tsx"));
 const MobileParking = lazy(() => import("./mobile/Parking.tsx"));
 const MaintenanceTab = lazy(() => import("./components/MaintenanceTab.tsx").then((m) => ({ default: m.MaintenanceTab })));
 const JournalTab = lazy(() => import("./components/JournalTab.tsx").then((m) => ({ default: m.JournalTab })));
@@ -283,9 +284,9 @@ function CarWorkspace({
     return () => setOpenSheetCount((count) => count - 1);
   }, []);
   const sheetHost = useMemo(() => ({ viewport, registerOpenSheet }), [viewport, registerOpenSheet]);
-  const anySheetOpen = openSheetCount > 0;
-
-  const sheets = useGarageSheets({ details, journal, maintenance, primaryTab, tabRefs, scrollRef, tgReadyTick, hasOpenSheet: anySheetOpen });
+  const sheets = useGarageSheets({ details, journal, maintenance, primaryTab, tabRefs, scrollRef, tgReadyTick, hasOpenSheet: openSheetCount > 0 });
+  // The record form opens synchronously with its draft, before the input receives focus.
+  const anySheetOpen = openSheetCount > 0 || sheets.expenseSheet !== null;
   const {
     serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
     closeHistory, handleOpenProfile, handleOpenCarSheet, handleOpenServiceLog, setLinkedItemId,
@@ -337,10 +338,6 @@ function CarWorkspace({
     handleTabChange(workspaceTab(previous), false, previous);
     scrollRef.current?.focus({ preventScroll: true });
   };
-
-  useLayoutEffect(() => {
-    applyThemePreference(themePref);
-  }, [platform, routeName, themePref]);
 
   useEffect(() => {
     if (anySheetOpen || sheets.anySheetOpen || showHistory || serviceBookOpen || (!route.previous && !showTools && page !== "journal")) return;
@@ -675,6 +672,7 @@ function CarWorkspace({
             backLabel={serviceBookBackLabel} onBack={handleCloseServiceBook} />
         </Suspense>
       ) : null}
+      <MotionProvider>
       <div
         className="app-stage"
         hidden={serviceBookOpen}
@@ -745,6 +743,7 @@ function CarWorkspace({
       </SheetNotice.Provider>
       </SheetHost.Provider>
     </div>
+    </MotionProvider>
     </>
   );
 }

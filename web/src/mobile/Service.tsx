@@ -1,3 +1,4 @@
+import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -185,7 +186,23 @@ function Diagnostics() {
   </>;
 }
 
+function PlanProgress({ task }: { task: MaintenanceItem }) {
+  const fractions = [];
+  if (task.intervalKm && task.kmRemaining !== null) fractions.push(1 - task.kmRemaining / task.intervalKm);
+  if (task.lastDoneDate && task.dueDate && task.daysRemaining !== null) {
+    const days = (Date.parse(task.dueDate) - Date.parse(task.lastDoneDate)) / 86400000;
+    if (days > 0) fractions.push(1 - task.daysRemaining / days);
+  }
+  const progress = Math.min(1, Math.max(0, ...fractions));
+  return <span className="plan-progress" aria-hidden="true" data-status={task.status}>
+    {fractions.length > 0 && <i style={{ transform: "scaleX(" + progress + ")" }} />}
+  </span>;
+}
+
 export default function Service() {
+  const { readOnly } = useGarageAccess();
+  const [menu, setMenu] = useState(false);
+  const previous = useRef(0);
   const { maintenance, forms, scrollRef, notify, platform } = useMobile();
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
@@ -208,6 +225,7 @@ export default function Service() {
   function select(index: number) {
     const selected = tabs[index];
     if (!selected) return;
+    previous.current = tabs.findIndex(([key]) => key === tab);
     setTab(selected[0]);
     tabButtons.current[index]?.focus({ preventScroll: true });
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -234,21 +252,26 @@ export default function Service() {
               : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length
               : event.key === "ArrowRight" ? (index + 1) % tabs.length : null;
             if (next !== null) { event.preventDefault(); select(next); }
-          }}>{title}</button>)}
+          }}>{key === tab && <SelectionPill id="service-tab" />}{title}</button>)}
       </div>
-      {tabs.map(([key]) => <div key={key} className="service-panel" role="tabpanel" id={`m-svc-${key}`}
+      {tabs.map(([key], index) => <div key={key} data-back={index < previous.current || undefined} className="service-panel" role="tabpanel" id={`m-svc-${key}`}
         aria-labelledby={`svc-tab-${key}`} tabIndex={0} hidden={key !== tab}>
         {key === tab && (key === "plan" ? <section className="auto-section">
           <div className="auto-section-title"><h2>{t("Service.maintenancePlan")}</h2></div>
           {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <Row key={task.id}
-            title={task.title} meta={<>{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}</>}
+            title={task.title} meta={<><PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}</>}
             warn={warn} soft tint={warn ? "amber" : "teal"} icon={warn ? "alert" : "wrench"} right={right}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
-            : <Status pending={query.isPending} error={query.isError} retry={() => void query.refetch()}
-              empty={t("Service.noPlannedWorkYet")} />}
+            : query.isPending || query.isError ? <Status pending={query.isPending} error={query.isError} retry={() => void query.refetch()} />
+            : <div className="plan-empty">
+              <div aria-hidden="true"><Glyph name="calendar" /><Glyph name="wrench" /></div>
+              <p>{t("Service.noPlannedWorkYet")}</p>
+              {!readOnly && <button type="button" className="btn-primary" data-plan-add="" aria-haspopup="dialog" onClick={() => setMenu(true)}>{t("Service.addWork")}</button>}
+            </div>}
         </section> : key === "history" ? <WorkHistory onOpen={log => setSheet({ kind: "history", log })} /> : <Diagnostics />)}
       </div>)}
     </div>
+    {menu && <ServiceMenu opener="[data-plan-add]" onClose={() => setMenu(false)} />}
     {sheet?.kind === "work" && <ServiceWorkSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "history")}
       onEdit={() => {
         if (unscheduledTask(sheet.task)) setSheet({ kind: "edit", task: sheet.task });
@@ -259,7 +282,7 @@ export default function Service() {
   </>;
 }
 
-function ServicePopover({ onClose, choose }: { onClose: () => void; choose: (kind: "plan" | "work") => void }) {
+function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: () => void; choose: (kind: "plan" | "work") => void }) {
   const host = useContext(SheetHost);
   const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -268,7 +291,7 @@ function ServicePopover({ onClose, choose }: { onClose: () => void; choose: (kin
   const register = host?.registerOpenSheet;
   const wide = useMobile().platform !== "mobile";
   useLayoutEffect(() => {
-    const anchor = viewport?.querySelector<HTMLElement>("[data-service-pencil]");
+    const anchor = viewport?.querySelector<HTMLElement>(opener);
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const origin = anchor ?? previous;
     function position() {
@@ -278,7 +301,7 @@ function ServicePopover({ onClose, choose }: { onClose: () => void; choose: (kin
       if (!outer || !target || !menu) return;
       const gap = 8;
       const right = Math.max(gap, outer.right - target.right);
-      if (wide) {
+      if (wide || anchor?.hasAttribute("data-plan-add")) {
         const height = menu.offsetHeight;
         const below = target.bottom - outer.top + gap;
         const above = target.top - outer.top - height - gap;
@@ -306,7 +329,7 @@ function ServicePopover({ onClose, choose }: { onClose: () => void; choose: (kin
         if (!layer.current) origin?.focus({ preventScroll: true });
       });
     };
-  }, [viewport, register, wide]);
+  }, [viewport, register, wide, opener]);
   useEffect(() => syncTelegramBackButton(true, onClose, 1), [onClose]);
 
   if (!viewport) return null;
@@ -335,14 +358,14 @@ function ServicePopover({ onClose, choose }: { onClose: () => void; choose: (kin
   </div>, viewport);
 }
 
-export function ServiceMenu({ onClose }: { onClose: () => void }) {
+export function ServiceMenu({ onClose, opener = "[data-service-pencil]" }: { opener?: string; onClose: () => void }) {
   const { notify } = useMobile();
   const { readOnly } = useGarageAccess();
   const [action, setAction] = useState<"plan" | "work">();
   const host = useContext(SheetHost);
   function close() {
     onClose();
-    requestAnimationFrame(() => host?.viewport?.querySelector<HTMLElement>("[data-service-pencil]")?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => host?.viewport?.querySelector<HTMLElement>(opener)?.focus({ preventScroll: true }));
   }
   function saved(message: string) {
     close();
@@ -352,5 +375,5 @@ export function ServiceMenu({ onClose }: { onClose: () => void }) {
   if (readOnly) return null;
   if (action === "plan") return <ServicePlanSheet onClose={close} onSaved={saved} />;
   if (action === "work") return <ServiceWorkSheet onClose={close} onSaved={saved} />;
-  return <ServicePopover onClose={onClose} choose={setAction} />;
+  return <ServicePopover opener={opener} onClose={onClose} choose={setAction} />;
 }

@@ -7,8 +7,8 @@
 @media (hover: hover) and (pointer: fine) {
   .hero-studio .hero-light:where([aria-pressed="false"]):hover,
   .hero-cover:has(> :where(.hero-studio, .car-cover[data-state="empty"])) > button:hover,
-  .hero-stats button:hover > span, .hero-top button:hover, .garage-modes button:hover { color: var(--label); }
-  .quick-actions button:hover, .guide-entry:hover { background: var(--press); }
+  .hero-stats button:hover > span, .hero-top button:hover, .garage-modes button:hover { color: var(--ink-1); }
+  .quick-actions button:hover, .guide-entry:hover { background: var(--surface-3); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -157,7 +157,7 @@ html[data-garage-vt="reduced"]::view-transition-new(garage-panel) { animation: g
 
 .parking-entry svg:first-child { color: var(--cat-parking); }
 .parking-entry[data-tone="warning"] {
-  background: color-mix(in srgb, var(--orange) 14%, transparent);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
 }
-.parking-entry[data-tone="expired"] { background: var(--red-soft); }
-.parking-entry[data-tone="expired"] small { color: var(--red); }
+.parking-entry[data-tone="expired"] { background: var(--danger-soft); }
+.parking-entry[data-tone="expired"] small { color: var(--danger); }
