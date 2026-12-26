@@ -19,6 +19,7 @@ import type {
 } from "@shared/types";
 import { ApiError } from "../api.ts";
 import { useCarScope } from "../car-scope.ts";
+import { tripMayIncludeDate } from "../trips.ts";
 import {
   attachmentQueries,
   bankQueries,
@@ -226,9 +227,37 @@ export function useUpdateExpenseMutation() {
 export function useDeleteExpenseMutation() {
   const { api: carApi, key } = useCarScope();
   const qc = useQueryClient();
+
+  async function tripForUndo(expense: Expense) {
+    if (expense.tripId != null || expense.refundOfExpenseId != null) return expense.tripId;
+    // Undo creates a new ID outside a finished trip's original ID range.
+    // Capture membership before deletion, including the absence of a trip.
+    const trips = await qc.fetchQuery({
+      queryKey: key([...queryKeys.trips, "all"]),
+      queryFn: ({ signal }) => carApi.getTrips(false, signal),
+      staleTime: 5_000,
+      networkMode: "always",
+    });
+    for (const trip of trips.items) {
+      if (!tripMayIncludeDate(trip, expense.date)) continue;
+      const entries = await qc.fetchQuery({
+        queryKey: key([...queryKeys.trips, trip.id, "expenses"]),
+        queryFn: ({ signal }) => carApi.getTripExpenses(trip.id, signal),
+        staleTime: 5_000,
+        networkMode: "always",
+      });
+      if (entries.items.some(item => item.id === expense.id)) return trip.id;
+    }
+    return 0;
+  }
+
   return useMutation({
     networkMode: "always",
-    mutationFn: (id: number) => carApi.deleteExpense(id),
+    mutationFn: async (target: number | Expense) => {
+      const tripId = typeof target === "number" ? undefined : await tripForUndo(target);
+      await carApi.deleteExpense(typeof target === "number" ? target : target.id);
+      return tripId;
+    },
     onSuccess: () => {
       void invalidateCarQueries(qc, key, deleteExpenseQueries);
     },

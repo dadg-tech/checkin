@@ -1,9 +1,17 @@
 import type { Trip } from "@shared/types";
+import { daysBetweenIsoDates } from "./date.ts";
 import { locale, t } from "./i18n.ts";
 import { z } from "zod";
 import { formatOdometerKm, parseOdometerKm, parseRublesToKopecks } from "./money.ts";
 
 const dateFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
+// Device and server calendar dates can differ by two days across the date line.
+// Only the trip's expense list can confirm membership within this window.
+export function tripMayIncludeDate(trip: Pick<Trip, "startDate" | "endDate">, date: string) {
+  return (daysBetweenIsoDates(trip.startDate, date) ?? 0) >= -2 &&
+    (!trip.endDate || (daysBetweenIsoDates(trip.endDate, date) ?? 0) <= 2);
+}
 
 export function tripDates(trip: Trip) {
   return !trip.endDate || trip.startDate === trip.endDate

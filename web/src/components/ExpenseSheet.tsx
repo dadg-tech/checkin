@@ -867,8 +867,8 @@ export function ExpenseSheet({
     setErrorText(null);
     setCanRetry(false);
     try {
-      await deleteMutation.mutateAsync(sheetState.expense.id);
-      onDeleted(sheetState.expense);
+      const tripId = await deleteMutation.mutateAsync(sheetState.expense);
+      onDeleted({ ...sheetState.expense, tripId });
     } catch (err) {
       setErrorText(getErrorMessage(err));
     }

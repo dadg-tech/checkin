@@ -145,6 +145,36 @@ test("крупный текст, длинная заметка и сумма н�
   await checkWidth(page);
 });
 
+test("journal undo keeps a legacy expense in its finished trip", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 745890000 + page.viewportSize()!.width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "Test car", odometerKm: 1000 } })).toBeOK();
+  const start = await page.request.post(path + "/trips", {
+    headers: { "Idempotency-Key": "journal-trip" }, data: { name: "Lake", odometerKm: 1000 },
+  });
+  await expect(start).toBeOK();
+  const trip = path + "/trips/" + (await start.json()).id;
+  const original = await page.request.post(path + "/expenses", {
+    data: { category: "parking", amountKopecks: 1800, comment: "Lake parking" },
+  });
+  await expect(original).toBeOK();
+  const finish = await page.request.post(trip + "/finish", { data: { odometerKm: 1100 } });
+  await expect(finish).toBeOK();
+  expect((await finish.json()).totalKopecks).toBe(1800);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Расходы", exact: true }).click();
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  await page.getByRole("button", { name: /Lake parking/ }).click();
+  await page.locator("[data-delete-expense]").click();
+  await page.locator("[data-confirm-delete] [data-delete-expense]").click();
+  await page.getByRole("button", { name: "Отменить", exact: true }).click();
+  await expect(page.getByText("Запись восстановлена", { exact: true })).toBeVisible();
+  const restored = await page.request.get(trip + "/expenses");
+  await expect(restored).toBeOK();
+  expect((await restored.json()).items).toMatchObject([{ amountKopecks: 1800, comment: "Lake parking" }]);
+});
+
 for (const mac of [true, false]) {
   test.describe(mac ? "macOS" : "Windows", () => {
     const system = mac ? "Macintosh; Intel Mac OS X 10_15_7" : "Windows NT 10.0; Win64; x64";

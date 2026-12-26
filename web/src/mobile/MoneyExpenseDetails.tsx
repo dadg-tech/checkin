@@ -100,12 +100,10 @@ function ExpenseDetail({ expense, onClose, onBack, onEdit, backLabel, opener, tr
   async function remove() {
     setError("");
     try {
-      await deleteExpense.mutateAsync(expense.id);
+      const tripId = await deleteExpense.mutateAsync(expense);
       if (onBack) onBack();
       else onClose();
-      // Legacy trip membership may rely on the old expense ID. Recreating it
-      // after deletion needs an explicit link to the originating trip.
-      expenses.handleExpenseDeleted(expense.tripId == null && trip ? { ...expense, tripId: trip.id } : expense);
+      expenses.handleExpenseDeleted({ ...expense, tripId });
     } catch (err) {
       setError(getErrorMessage(err));
     }

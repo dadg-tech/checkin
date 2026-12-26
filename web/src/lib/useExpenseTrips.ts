@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import type { Expense, Trip } from "@shared/types";
 import { useCarScope } from "./car-scope.ts";
-import { todayIso } from "./date.ts";
+import { tripMayIncludeDate } from "./trips.ts";
 import { queryKeys, useExpenseQuery, useTripsQuery } from "./queries.ts";
 
 const none: Trip[] = [];
@@ -16,9 +16,8 @@ export function useExpenseTrips(expense: Expense | null, enabled = true) {
   // For legacy entries the date only narrows the search. The server also checks
   // entry-ID boundaries, including refunds inherited from an earlier payment.
   const explicit = expense?.tripId ?? source?.tripId;
-  const today = todayIso();
   const candidates = !enabled || !source || explicit != null ? none
-    : options.filter(trip => trip.startDate <= source.date && source.date <= (trip.endDate ?? today));
+    : options.filter(trip => tripMayIncludeDate(trip, source.date));
   const membership = useQueries({ queries: candidates.map(trip => ({
     queryKey: key([...queryKeys.trips, trip.id, "expenses"]),
     queryFn: ({ signal }) => api.getTripExpenses(trip.id, signal),

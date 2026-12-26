@@ -4,6 +4,9 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Keep the base Compose file at the repository root so upgrades reuse existing garage and PostgreSQL volumes.
+- Preserve finished-trip totals when undoing expense deletion. Reject conflicting parking payment retries before they can close the session.
+
 - Use the device keyboard for amounts, fuel volume and unit prices. Show a compact vehicle preview alongside mileage. Swipe the card to switch active cars, pull the full photo down to close it and explore monthly expenses by touch, mouse or keyboard. Highlight controls in deep blue and sky blue. Refresh the sign-in card, language switch, icons and navigation animations. Switch themes instantly and align cards, fields and controls across the web garage. Show all four assistant shortcuts together and keep related costs aligned for easier comparison.
 
 - Add opt-in Check-in Plus through DADG Pay, with verified browser checkout, trials and time-bounded account benefits.
