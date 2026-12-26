@@ -583,6 +583,7 @@ type SessionResponse struct {
 }
 
 func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
+	a.store.RenewDADGPay(r.Context(), a.auth.UserID(r.Context()))
 	session, err := a.auth.Session(r.Context())
 	if err != nil {
 		internalError(w, r, err)

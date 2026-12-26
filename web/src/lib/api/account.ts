@@ -43,8 +43,8 @@ export const api = {
     return request<BillingResponse>("/api/v1/billing", { signal });
   },
 
-  billing(action: BillingAction, key?: string): Promise<BillingResponse> {
-    return jsonRequest<BillingResponse>("/api/v1/billing", "POST", { action }, key ? { "Idempotency-Key": key } : undefined);
+  billing(action: BillingAction, key?: string, checkoutScope?: string): Promise<BillingResponse> {
+    return jsonRequest<BillingResponse>("/api/v1/billing", "POST", { action, checkoutScope }, key ? { "Idempotency-Key": key } : undefined);
   },
 
   getSession(signal: AbortSignal): Promise<SessionResponse> {

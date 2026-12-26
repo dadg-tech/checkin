@@ -153,6 +153,7 @@ const updateDADGLinkSQL = `
 		link_generation = ?,
 		pay_revision = -1,
 		pay_observed_at = 0,
+		pay_refresh_after = 0,
 		pay_valid_until = 0,
 		pay_premium = FALSE,
 		pay_max_cars = 0,

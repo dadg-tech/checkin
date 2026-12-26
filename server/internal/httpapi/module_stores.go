@@ -13,6 +13,7 @@ import (
 
 // authStore is the auth persistence port consumed by its handlers.
 type authStore interface {
+	RenewDADGPay(context.Context, domain.UserID)
 	AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error)
 	CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (store.FamilyInvite, store.FamilyStatus, error)
 	FamilyStatus(ctx context.Context, ownerID domain.UserID) (store.FamilyStatus, error)

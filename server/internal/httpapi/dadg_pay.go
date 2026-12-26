@@ -3,6 +3,8 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -20,6 +22,7 @@ import (
 const maxBillingLease = 5 * time.Minute
 
 type DADGPay struct {
+	renewalSlots         chan struct{}
 	api, public          *url.URL
 	issuer, appID, token string
 	priceID, policyID    string
@@ -47,7 +50,8 @@ func DADGPayFromEnv(getenv func(string) string) (*DADGPay, error) {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	p := &DADGPay{
-		api: api, public: public,
+		renewalSlots: make(chan struct{}, 8),
+		api:          api, public: public,
 		issuer:   strings.TrimRight(strings.TrimSpace(getenv("DADG_ID_ISSUER")), "/"),
 		appID:    strings.TrimSpace(getenv("DADG_PAY_APP_ID")),
 		token:    strings.TrimSpace(getenv("DADG_PAY_APP_TOKEN")),
@@ -71,7 +75,18 @@ func DADGPayFromEnv(getenv func(string) string) (*DADGPay, error) {
 
 func (p *DADGPay) ConfigureStore(db *store.Store) {
 	if p != nil {
-		db.ConfigureDADGPay(p.issuer)
+		db.ConfigureDADGPay(p.issuer, func(ctx context.Context, userID domain.UserID) {
+			select {
+			case p.renewalSlots <- struct{}{}:
+				defer func() { <-p.renewalSlots }()
+			default:
+				return
+			}
+			link, err := db.ClaimDADGPayRenewal(ctx, userID, p.issuer, time.Now())
+			if err == nil && link.ID != "" {
+				_, _ = p.refresh(ctx, db, userID, link)
+			}
+		})
 	}
 }
 
@@ -86,6 +101,8 @@ func billingOrigin(raw string) *url.URL {
 }
 
 type billingStatus struct {
+	CheckoutScope   string     `json:"checkoutScope,omitempty"`
+	CheckoutSettled bool       `json:"checkoutSettled,omitempty"`
 	Linked          bool       `json:"linked"`
 	PremiumUntil    *time.Time `json:"premiumUntil,omitempty"`
 	ConnectURL      string     `json:"connectUrl,omitempty"`
@@ -146,6 +163,7 @@ func (p *DADGPay) request(ctx context.Context, method, path, key string, input, 
 }
 
 type billingStore interface {
+	RenewDADGPay(context.Context, domain.UserID)
 	DADGPayLink(context.Context, domain.UserID, string) (store.BillingLink, error)
 	SaveDADGPaySnapshot(context.Context, domain.UserID, string, store.BillingLink, time.Time, store.BillingRights, *int64) error
 }
@@ -202,6 +220,9 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	userID := a.authAPI.auth.UserID(ctx)
+	if r.Method != http.MethodPost {
+		a.billingStore.RenewDADGPay(ctx, userID)
+	}
 	link, err := a.billingStore.DADGPayLink(ctx, userID, p.issuer)
 	if err != nil {
 		internalError(w, r, err)
@@ -210,6 +231,10 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 	miniApp := a.authAPI.auth.IsMiniAppSession(ctx)
 	state := billingStatus{Linked: link.ID != ""}
 	state.PremiumUntil = link.PremiumUntil()
+	if state.Linked && !miniApp && p.priceID != "" {
+		state.CheckoutScope = p.checkoutScope(userID, link)
+		state.CanCheckout = time.Now().Before(link.ValidUntil)
+	}
 	if r.Method != http.MethodPost || !state.Linked {
 		sendJSON(w, http.StatusOK, state)
 		return
@@ -217,7 +242,8 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
 	var input struct {
-		Action string `json:"action"`
+		Action        string `json:"action"`
+		CheckoutScope string `json:"checkoutScope"`
 	}
 	if !decodeJSON(w, r, &input) {
 		return
@@ -239,6 +265,10 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusBadRequest, "billing_invalid_action", "Не удалось выполнить действие в DADG Pay.", "")
 		return
 	}
+	if input.Action == "checkout" && input.CheckoutScope != state.CheckoutScope {
+		sendError(w, http.StatusConflict, "billing_checkout_scope_changed", "Параметры оплаты изменились. Обновите доступ.", "")
+		return
+	}
 	status, err := p.refresh(ctx, a.billingStore, userID, link)
 	if err != nil || (status != http.StatusOK && status != http.StatusNotFound && status != http.StatusConflict) {
 		billingUnavailable(w)
@@ -255,6 +285,7 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 	}
 	state.PremiumUntil = current.PremiumUntil()
 	if status != http.StatusOK {
+		state.CanCheckout = false
 		if !miniApp {
 			connect := p.public.ResolveReference(&url.URL{Path: "/connect"})
 			connect.RawQuery = url.Values{
@@ -273,6 +304,12 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	sendJSON(w, http.StatusOK, state)
+}
+
+func (p *DADGPay) checkoutScope(userID domain.UserID, link store.BillingLink) string {
+	key, _ := json.Marshal([]any{userID, p.issuer, link.ID, link.Generation, p.appID, "checkin", p.priceID})
+	digest := sha256.Sum256(key)
+	return hex.EncodeToString(digest[:])
 }
 
 func billingUnavailable(w http.ResponseWriter) {
@@ -320,6 +357,7 @@ func (a *API) billingWeb(w http.ResponseWriter, r *http.Request, p *DADGPay, sta
 			return false
 		}
 		if payment.Status == "succeeded" {
+			state.CheckoutSettled = true
 			state.CanStartTrial = false
 			return a.refreshAfterBillingWrite(w, r, p, state, link)
 		}

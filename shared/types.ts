@@ -289,6 +289,8 @@ export interface BillingResponse {
   canStartTrial?: boolean;
   checkoutUrl?: string;
   checkoutPending?: boolean;
+  checkoutScope?: string;
+  checkoutSettled?: boolean;
 }
 
 export interface FriendInvite {

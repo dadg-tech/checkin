@@ -315,6 +315,7 @@ func (s *GarageRepo) CreateCar(ctx context.Context, userID domain.UserID, name s
 }
 
 func (s *GarageRepo) CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error) {
+	s.RenewDADGPay(ctx, userID)
 	return garage.CreateCar(ctx, userID, input, s.insertCar)
 }
 
@@ -340,6 +341,7 @@ func (s *GarageRepo) MCPCreateCar(ctx context.Context, userID domain.UserID, inp
 	if err != nil {
 		return 0, false, err
 	}
+	s.RenewDADGPay(ctx, userID)
 	raw, err := json.Marshal(input)
 	if err != nil {
 		return 0, false, err
@@ -454,6 +456,7 @@ func (s *GarageRepo) ArchiveCar(ctx context.Context, userID domain.UserID, carID
 }
 
 func (s *GarageRepo) UnarchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error {
+	s.RenewDADGPay(ctx, userID)
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

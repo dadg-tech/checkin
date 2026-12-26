@@ -12,6 +12,7 @@ import (
 // StorePort is the account, reminder-job and AI-digest persistence port used
 // by the reminder service.
 type StorePort interface {
+	RenewDADGPay(context.Context, domain.UserID)
 	ActiveCarScopes(ctx context.Context) ([]domain.CarScope, error)
 	AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm store.CarPerm) (domain.CarScope, error)
 	CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error)

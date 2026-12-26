@@ -1,6 +1,7 @@
 package reminders
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"checkin/server/internal/ai"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/store"
 )
 
 func TestAIDigestDelivery(t *testing.T) {
@@ -128,5 +130,39 @@ func TestAIDigestDelivery(t *testing.T) {
 				t.Errorf("cached summary=%q, err=%v", cached, err)
 			}
 		})
+	}
+}
+
+func TestPaidDigestRenewsWithoutWebSession(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := reminderStore(t)
+	scope, _ := activeCar(t, db, 101)
+	if _, err := db.EnsureDevGuest(ctx, 101, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LinkDADGIdentityWithLink(ctx, scope.UserID, "issuer", "subject", "link", 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.UpdateNotifications(ctx, scope.UserID, domain.NotificationSettingsPatch{AIInsights: new(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SaveAIDigestInsight(ctx, scope.CarID, "weekly", "period", "Cached paid insight"); err != nil {
+		t.Fatal(err)
+	}
+	db.ConfigureDADGPay("issuer", func(ctx context.Context, userID domain.UserID) {
+		rights := store.BillingRights{ValidUntil: time.Now().Add(time.Minute), Analytics: true}
+		link := store.BillingLink{ID: "link", Generation: 1}
+		if err := db.SaveDADGPaySnapshot(ctx, userID, "issuer", link, time.Now(), rights, new(int64(1))); err != nil {
+			t.Error(err)
+		}
+	})
+	svc, err := New(db, &fakeSender{}, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetAI(ai.New(ai.Config{BaseURL: "http://127.0.0.1:1", AssistantModel: "test-model"}, db, db))
+	if got := svc.digestInsight(ctx, scope, "weekly", "period", nil); !strings.Contains(got, "Cached paid insight") {
+		t.Fatalf("scheduled digest did not use the renewed lease: %q", got)
 	}
 }

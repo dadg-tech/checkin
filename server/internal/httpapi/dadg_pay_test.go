@@ -26,6 +26,8 @@ type billingView struct {
 	CanStartTrial   bool      `json:"canStartTrial"`
 	CheckoutURL     string    `json:"checkoutUrl"`
 	CheckoutPending bool      `json:"checkoutPending"`
+	CheckoutScope   string    `json:"checkoutScope"`
+	CheckoutSettled bool      `json:"checkoutSettled"`
 }
 
 func payGarage(t *testing.T, pay http.HandlerFunc) fixture {
@@ -65,6 +67,10 @@ func TestDADGPayBindingSnapshot(t *testing.T) {
 	boundary := time.Now().UTC().Add(20 * time.Second)
 	var relink func() error
 	garage := payGarage(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/v1/bindings/link-new/entitlements" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		if r.URL.Path == "/internal/v1/bindings/link-old/trial-eligibility" {
 			_, _ = w.Write([]byte(`{"eligible":false}`))
 			return
@@ -233,7 +239,17 @@ func TestDADGPayBrowserActions(t *testing.T) {
 	if !eligibility.CanStartTrial || !eligibility.CanCheckout {
 		t.Fatalf("browser did not see configured billing actions: %+v", eligibility)
 	}
-	checkout := response[billingView](t, request(api, "POST", billingPath, `{"action":"checkout"}`, browser, "Idempotency-Key", "retry-key"), http.StatusOK)
+	body := `{"action":"checkout","checkoutScope":"` + eligibility.CheckoutScope + `"}`
+	sendCheckout := func(cookie *http.Cookie) *httptest.ResponseRecorder {
+		return request(api, "POST", billingPath, body, cookie, "Idempotency-Key", "retry-key")
+	}
+	other := loginAs(t, api, ownerID+42)
+	otherID := response[auth.Session](t, request(api, "GET", "/api/v1/me", "", other), http.StatusOK).User.ID
+	if err := garage.db.LinkDADGIdentityWithLink(t.Context(), otherID, payIssuer, "other", "link", 1); err != nil {
+		t.Fatal(err)
+	}
+	requireErrorCode(t, sendCheckout(other), 409, "billing_checkout_scope_changed", "")
+	checkout := response[billingView](t, sendCheckout(browser), http.StatusOK)
 	if checkout.CheckoutURL != "https://payments.example/confirm" || !checkout.PremiumUntil.IsZero() {
 		t.Fatalf("checkout granted access before payment or returned a wrong URL: %+v", checkout)
 	}
@@ -242,18 +258,18 @@ func TestDADGPayBrowserActions(t *testing.T) {
 		t.Fatalf("successful trial did not receive a bounded lease: %+v", activated)
 	}
 	checkoutStatus.Store(1)
-	creating := response[billingView](t, request(api, "POST", billingPath, `{"action":"checkout"}`, browser, "Idempotency-Key", "retry-key"), http.StatusOK)
+	creating := response[billingView](t, sendCheckout(browser), http.StatusOK)
 	if !creating.CheckoutPending {
 		t.Fatalf("checkout was not reported as creating: %+v", creating)
 	}
 	checkoutStatus.Store(2)
 	trial.Store(false)
-	paid := response[billingView](t, request(api, "POST", billingPath, `{"action":"checkout"}`, browser, "Idempotency-Key", "retry-key"), http.StatusOK)
-	if paid.PremiumUntil.IsZero() || paid.CheckoutURL != "" {
+	paid := response[billingView](t, sendCheckout(browser), http.StatusOK)
+	if paid.PremiumUntil.IsZero() || paid.CheckoutURL != "" || !paid.CheckoutSettled {
 		t.Fatalf("successful checkout did not refresh locally: %+v", paid)
 	}
 	checkoutStatus.Store(3)
-	requireErrorCode(t, request(api, "POST", billingPath, `{"action":"checkout"}`, browser, "Idempotency-Key", "retry-key"), 409, "billing_checkout_canceled", "")
+	requireErrorCode(t, sendCheckout(browser), 409, "billing_checkout_canceled", "")
 
 }
 
@@ -300,6 +316,7 @@ func TestDADGPayQuotaAndConcurrentRevocation(t *testing.T) {
 		return response[auth.Session](t, request(api, "GET", "/api/v1/me", "", guest), http.StatusOK)
 	}
 	user := session().User
+	requireErrorCode(t, request(api, "POST", carsPath, `{"name":"Test car"}`, guest), 403, "car_limit_reached", "")
 	if err := garage.db.LinkDADGIdentityWithLink(t.Context(), user.ID, payIssuer, "guest", "quota", 1); err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +326,6 @@ func TestDADGPayQuotaAndConcurrentRevocation(t *testing.T) {
 	refresh := func() *httptest.ResponseRecorder {
 		return request(api, "POST", billingPath, `{"action":"refresh"}`, guest)
 	}
-	requireErrorCode(t, create(), 403, "car_limit_reached", "")
 	requireStatus(t, refresh(), 200)
 	if current := session(); current.User.CarLimit != 5 || current.Access.Status != domain.AccessInvitedGuest {
 		t.Fatalf("paid limit or admission mismatch: %+v", current)
@@ -356,5 +372,60 @@ func TestDADGPayRejectsDifferentIdentityApp(t *testing.T) {
 	})
 	if err == nil || err.Error() != "DADG_PAY_APP_ID must match DADG_ID_CLIENT_ID" {
 		t.Fatalf("expected mismatched app IDs to be rejected: %v", err)
+	}
+}
+
+func TestDADGPayRenewsBeforeSessionAndGarageAdmission(t *testing.T) {
+	t.Parallel()
+	var requests atomic.Int32
+	var offline atomic.Bool
+	garage := payGarage(t, func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if offline.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"link_id": "renew", "generation": 1, "product_id": "checkin", "revision": 1,
+			"features":       map[string]any{"checkin.premium": true, "checkin.max_cars": 5},
+			"next_change_at": nil, "cache_until": time.Now().Add(time.Minute),
+		})
+	})
+	api := garage.handler
+	guest := loginAs(t, api, ownerID+11)
+	session := func() auth.Session {
+		return response[auth.Session](t, request(api, "GET", "/api/v1/me", "", guest), http.StatusOK)
+	}
+	user := session().User
+	if err := garage.db.LinkDADGIdentityWithLink(t.Context(), user.ID, payIssuer, "renewing", "renew", 1); err != nil {
+		t.Fatal(err)
+	}
+	if current := session(); current.User.CarLimit != 5 || requests.Load() != 1 {
+		t.Fatalf("session did not renew automatically: quota=%d, calls=%d", current.User.CarLimit, requests.Load())
+	}
+	if state := response[billingView](t, request(api, "GET", billingPath, "", guest), http.StatusOK); state.PremiumUntil.After(time.Now().Add(time.Minute)) {
+		t.Fatal("local lease exceeded Pay cache_until")
+	}
+	expire := func() {
+		t.Helper()
+		if _, err := garage.db.DB.ExecContext(t.Context(),
+			"UPDATE dadg_identities SET pay_valid_until = ?, pay_refresh_after = 0 WHERE user_id = ?",
+			time.Now().Add(-time.Second).UnixNano(), user.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expire()
+	create := func() *httptest.ResponseRecorder {
+		return request(api, "POST", carsPath, `{"name":"Another car"}`, guest)
+	}
+	requireStatus(t, create(), http.StatusCreated)
+	if requests.Load() != 2 {
+		t.Fatalf("car creation did not renew automatically: calls=%d", requests.Load())
+	}
+	expire()
+	offline.Store(true)
+	requireErrorCode(t, create(), http.StatusForbidden, "car_limit_reached", "")
+	if current := session(); current.User.CarLimit != 1 || len(current.Cars) != 2 || requests.Load() != 3 {
+		t.Fatalf("outage should preserve cars, expire only the benefits and throttle retries: %+v, calls=%d", current, requests.Load())
 	}
 }

@@ -3,6 +3,7 @@ import { queryKeys } from "../lib/queries/keys.ts";
 import { useEffect, useRef, useState } from "react";
 import type { BillingAction, BillingResponse } from "@shared/types";
 import { api, ApiError } from "../lib/api.ts";
+import { checkoutKey, finishCheckout } from "../lib/billing-checkout.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { t } from "../lib/i18n.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
@@ -12,42 +13,70 @@ export function BillingSection({ isOnline }: { isOnline: boolean }) {
   const [status, setStatus] = useState<BillingResponse>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const keys = useRef<Partial<Record<BillingAction, string>>>({});
+  const trialKey = useRef<string | undefined>(undefined);
   const web = !isTelegramMiniApp();
   const expiresAt = status?.premiumUntil;
 
   useEffect(() => {
-    if (!isOnline) return;
+    if (busy) return;
     const controller = new AbortController();
-    void api.billingStatus(controller.signal).then(
-      (data) => setStatus((current) => current ?? data),
-      () => undefined,
-    );
-    return () => controller.abort();
-  }, [isOnline]);
-
-  useEffect(() => {
-    if (!expiresAt) return;
-    const clear = () => {
-      setStatus((current) => current?.premiumUntil === expiresAt ? { ...current, premiumUntil: undefined } : current);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    const remaining = expiresAt ? Date.parse(expiresAt) - Date.now() : 0;
+    if (!isOnline && !expiresAt) return;
+    let timer: number;
+    const reload = async () => {
+      try {
+        const data = await api.billingStatus(controller.signal);
+        if (controller.signal.aborted) return;
+        setStatus((current) => ({
+          ...current,
+          ...data,
+          premiumUntil: data.premiumUntil,
+          checkoutScope: data.checkoutScope,
+          canCheckout: data.canCheckout,
+        }));
+        if (expiresAt !== data.premiumUntil) void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      } catch {
+        if (controller.signal.aborted) return;
+        if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
+          setStatus((current) => current ? { ...current, premiumUntil: undefined } : current);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+        }
+      }
+      timer = window.setTimeout(() => void reload(), 30_000);
     };
-    const timeout = window.setTimeout(clear, Math.max(0, Date.parse(expiresAt) - Date.now()));
-    return () => window.clearTimeout(timeout);
-  }, [expiresAt, queryClient]);
+    timer = window.setTimeout(
+      () => {
+        if (isOnline) void reload();
+        else setStatus((current) => current ? { ...current, premiumUntil: undefined } : current);
+      },
+      isOnline ? Math.max(0, Math.min(remaining, 30_000)) : Math.max(0, remaining),
+    );
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [isOnline, busy, expiresAt, queryClient]);
 
   async function perform(action: BillingAction) {
     setBusy(true);
     setError("");
+    const scope = action === "checkout" ? status?.checkoutScope : undefined;
+    let key: string | undefined;
     try {
-      const key = action === "refresh" ? undefined : (keys.current[action] ??= generateIdempotencyKey());
-      const data = await api.billing(action, key);
+      if (action === "checkout") {
+        if (!scope) throw new Error("Missing checkout scope");
+        key = checkoutKey(window.localStorage, scope, generateIdempotencyKey);
+      } else if (action === "trial") {
+        key = trialKey.current ??= generateIdempotencyKey();
+      }
+      const data = await api.billing(action, key, scope);
+      if (data.checkoutSettled && scope && key) finishCheckout(window.localStorage, scope, key);
       setStatus(data);
       void queryClient.invalidateQueries({ queryKey: queryKeys.session });
       if (web && data.checkoutUrl) window.location.assign(data.checkoutUrl);
     } catch (err) {
       if (err instanceof ApiError && err.code === "billing_checkout_canceled") {
-        delete keys.current.checkout;
+        if (scope && key) finishCheckout(window.localStorage, scope, key);
         setError(t("BillingSection.canceled"));
       } else {
         setError(t("BillingSection.unavailable"));
