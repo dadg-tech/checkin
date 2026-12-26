@@ -98,6 +98,10 @@ func SanitizeReturnTo(raw string) string {
 	if path.Clean(raw) != raw {
 		return ""
 	}
+	switch raw {
+	case "/admin", "/admin/invites", "/admin/analytics", "/admin/ops":
+		return raw
+	}
 	if raw == "/" || raw == "/app" || strings.HasPrefix(raw, "/app/") {
 		return raw
 	}
@@ -407,16 +411,11 @@ func (s *Service) FinishDADG(ctx context.Context, query url.Values) (DADGResult,
 			return result, err
 		}
 	}
-	if err := s.setUser(ctx, user.ID, ""); err != nil {
+	// A new garage session must preserve the original proof time for admin
+	// access and actions that require recent authentication.
+	if err := s.setUserAt(ctx, user.ID, "", claims.AuthTime); err != nil {
 		return result, err
 	}
-	// A provider SSO event may be older than the step-up window; cap freshness
-	// at the token's auth_time so old authentication cannot satisfy it.
-	freshAt := time.Now().Unix()
-	if claims.AuthTime < freshAt {
-		freshAt = claims.AuthTime
-	}
-	s.Sessions.Put(ctx, "auth.freshAt", freshAt)
 	return result, nil
 }
 

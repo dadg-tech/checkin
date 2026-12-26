@@ -355,6 +355,10 @@ func (s *Service) CompleteTransfer(ctx context.Context, id domain.UserID) error 
 }
 
 func (s *Service) setUser(ctx context.Context, id domain.UserID, avatarURL string) error {
+	return s.setUserAt(ctx, id, avatarURL, time.Now().Unix())
+}
+
+func (s *Service) setUserAt(ctx context.Context, id domain.UserID, avatarURL string, authenticatedAt int64) error {
 	if err := s.Sessions.RenewToken(ctx); err != nil {
 		return err
 	}
@@ -368,8 +372,12 @@ func (s *Service) setUser(ctx context.Context, id domain.UserID, avatarURL strin
 	now := time.Now()
 	s.Sessions.Put(ctx, "auth.epoch", epoch)
 	s.Sessions.Put(ctx, "auth.at", now.Unix())
-	s.Sessions.Put(ctx, "auth.freshAt", now.Unix())
-	if err := s.refreshDeadline(ctx, now, admin); err != nil {
+	freshAt := min(authenticatedAt, now.Unix())
+	s.Sessions.Put(ctx, "auth.freshAt", freshAt)
+	if admin {
+		s.Sessions.Put(ctx, "auth.adminAt", freshAt)
+	}
+	if err := s.refreshDeadline(ctx, now); err != nil {
 		return err
 	}
 	s.Sessions.Put(ctx, "user.id", int64(id))

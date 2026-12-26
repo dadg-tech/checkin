@@ -160,6 +160,13 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
   unauthorizedHandler = handler;
 }
 
+let adminSessionHandler: ((seconds: number) => void) | undefined;
+
+export function onAdminSession(handler: (seconds: number) => void) {
+  adminSessionHandler = handler;
+  return () => { if (adminSessionHandler === handler) adminSessionHandler = undefined; };
+}
+
 interface RequestOptions {
   method?: string;
   body?: BodyInit;
@@ -214,6 +221,12 @@ async function fetchJson<T>(path: string, options: RequestOptions, signal: Abort
     unauthorizedHandler?.();
   }
 
+  const admin = path.startsWith("/api/v1/admin/") && !signal.aborted;
+  if (admin && response.ok) {
+    const ttl = response.headers.get("X-Checkin-Admin-Seconds");
+    if (ttl !== null && Number.isFinite(Number(ttl))) adminSessionHandler?.(Number(ttl));
+  }
+
   if (!response.ok) {
     let parsed: (ApiErrorBody & { rowErrors?: CsvImportRowError[] }) | null = null;
     try {
@@ -227,6 +240,9 @@ async function fetchJson<T>(path: string, options: RequestOptions, signal: Abort
     }
 
     if (parsed?.error) {
+      if (admin && response.status === 403 && parsed.error.code === "reauth_required") {
+        adminSessionHandler?.(0);
+      }
       if (response.status === 403 && !signal.aborted &&
           ["admin_required", "READ_ONLY", "access_read_only"].includes(parsed.error.code)) {
         unauthorizedHandler?.();

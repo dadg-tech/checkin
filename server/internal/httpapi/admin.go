@@ -41,6 +41,14 @@ func (a *opsAPI) adminHandler() http.Handler {
 			sendError(w, http.StatusForbidden, "admin_required", "Раздел доступен только администратору беты.", "")
 			return
 		}
+		// The system view polls these two endpoints every 30 seconds.
+		poll := r.URL.Path == prefix+"/admin/ops" || r.URL.Path == prefix+"/admin/errors"
+		remaining := a.auth.AdminRemaining(r.Context(), !poll && r.Method != http.MethodHead)
+		if remaining <= 0 {
+			sendError(w, http.StatusForbidden, "reauth_required", "Подтвердите вход для доступа к администрированию.", "")
+			return
+		}
+		w.Header().Set("X-Checkin-Admin-Seconds", strconv.Itoa(int(remaining.Seconds())))
 		mux.ServeHTTP(w, r)
 	})
 }

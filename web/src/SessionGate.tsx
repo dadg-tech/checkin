@@ -276,6 +276,9 @@ export function SessionGate() {
         <AdminPanel
           key={user.id}
           userId={user.id}
+          authModes={sessionData.authModes}
+          dadgLinked={sessionData.dadgLinked === true}
+          inMiniApp={inMiniApp}
           isOnline={isOnline}
           invitationsEnabled={sessionData.authModes.invitations === true}
           section={admin.section}

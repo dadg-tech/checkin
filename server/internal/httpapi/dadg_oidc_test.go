@@ -36,6 +36,7 @@ type dadgAuthCode struct {
 	challenge string
 	subject   string
 	acr       string
+	reauth    bool
 }
 
 type dadgMock struct {
@@ -120,6 +121,7 @@ func newDADGMock(t *testing.T, opts dadgMockOptions) *dadgMock {
 			challenge: q.Get("code_challenge"),
 			subject:   opts.subject,
 			acr:       opts.acr,
+			reauth:    q.Get("prompt") == "login",
 		}
 		mu.Unlock()
 		target, _ := url.Parse(mockDADGCallback)
@@ -156,7 +158,7 @@ func newDADGMock(t *testing.T, opts dadgMockOptions) *dadgMock {
 		}
 		now := time.Now().Unix()
 		issuedAuthTime := now
-		if opts.authTime != 0 {
+		if opts.authTime != 0 && !entry.reauth {
 			issuedAuthTime = opts.authTime
 		}
 		claims := map[string]any{
@@ -642,9 +644,17 @@ func TestDADGIDInterleavedLoginAndLinkTransactions(t *testing.T) {
 
 func TestDADGIDOldAuthTimeDoesNotSatisfyFreshLogin(t *testing.T) {
 	provider := mockDADGIDWithAuthTime(t, "sub_dadg_old_auth", "urn:dadg:acr:passkey-uv",
-		time.Now().Add(-2*time.Hour).Unix())
+		time.Now().Add(-24*time.Hour).Unix())
 	db := openDADGTestDB(t)
+	owner, err := db.EnsureUserWithDefaultCar(t.Context(), ownerID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.LinkDADGIdentity(t.Context(), owner.ID, provider.URL, "sub_dadg_old_auth"); err != nil {
+		t.Fatal(err)
+	}
 	authService := auth.New(db, auth.Config{
+		OwnerTelegramID: ownerID,
 		DADGIssuer:      provider.URL,
 		DADGClientID:    mockDADGClientID,
 		DADGRedirectURL: mockDADGCallback,
@@ -660,8 +670,29 @@ func TestDADGIDOldAuthTimeDoesNotSatisfyFreshLogin(t *testing.T) {
 	if !session.Authenticated {
 		t.Fatal("expected DADG login to authenticate")
 	}
+	if session.User.ID != owner.ID {
+		t.Fatal("expected to return to the linked owner account")
+	}
+	requireErrorCode(t, request(api, "GET", adminPath+"/summary", "", loggedCookie),
+		http.StatusForbidden, "reauth_required", "")
 	requireErrorCode(t, request(api, "POST", "/api/v1/settings/mcp-tokens", "{}", loggedCookie),
 		http.StatusForbidden, "reauth_required", "")
+	start := request(api, "GET", "/api/v1/auth/dadg/login?reauth=1&return_to=/admin/ops", "", loggedCookie)
+	requireStatus(t, start, http.StatusFound)
+	location, err := url.Parse(start.Header().Get("Location"))
+	if err != nil || location.Query().Get("prompt") != "login" {
+		t.Fatal("admin reauthentication must request fresh sign-in")
+	}
+	callback := followDADGAuthorize(t, location.String())
+	finish = request(api, "GET", callback.RequestURI(), "", flowCookieOr(t, start, loggedCookie))
+	requireStatus(t, finish, http.StatusFound)
+	if got := finish.Header().Get("Location"); got != "/admin/ops" {
+		t.Fatalf("unexpected return path %q", got)
+	}
+	confirmed := sessionCookie(t, finish)
+	requireStatus(t, request(api, "GET", adminPath+"/summary", "", confirmed), http.StatusOK)
+	requireStatus(t, request(api, "GET", carsPath, "", confirmed), http.StatusOK)
+	requireStatus(t, request(api, "GET", carsPath, "", loggedCookie), http.StatusUnauthorized)
 }
 
 func TestDADGIDLoginSyncsLinkMetadata(t *testing.T) {
