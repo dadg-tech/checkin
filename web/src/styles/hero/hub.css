@@ -221,7 +221,7 @@
   border: none;
   border-radius: 24px;
   background: var(--action);
-  color: white;
+  color: var(--on-accent);
   font: inherit;
   font-size: var(--text-meta);
   font-weight: 650;

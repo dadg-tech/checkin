@@ -103,7 +103,7 @@
 .month-calendar-grid button[aria-pressed="true"] {
   box-shadow: none;
   background: var(--action);
-  color: white;
+  color: var(--on-accent);
   font-weight: 800;
 }
 

@@ -552,7 +552,7 @@
 .filter-pill[aria-pressed="true"] {
   background: var(--action);
   border-color: transparent;
-  color: white;
+  color: var(--on-accent);
 }
 
 .filter-pill[aria-pressed="true"]:focus-visible {

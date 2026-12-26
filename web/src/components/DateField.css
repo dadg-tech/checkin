@@ -213,7 +213,7 @@
 
 .date-day[data-selected="true"] {
   background: var(--action);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: var(--weight-bold);
   opacity: 1;
 }

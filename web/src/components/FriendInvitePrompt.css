@@ -37,5 +37,5 @@
 
 .friend-invite-prompt button:active { transform: scale(0.98); }
 .friend-invite-prompt button:disabled { opacity: 0.5; cursor: not-allowed; }
-.friend-invite-primary { background: var(--action); color: #FFFFFF; }
+.friend-invite-primary { background: var(--action); color: var(--on-accent); }
 .friend-invite-secondary { background: var(--fill); color: var(--tint); }

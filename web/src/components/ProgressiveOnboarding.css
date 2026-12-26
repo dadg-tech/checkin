@@ -104,7 +104,7 @@
 
 .onboarding-primary-btn {
   background: var(--action);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .onboarding-secondary-btn {

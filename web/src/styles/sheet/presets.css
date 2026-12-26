@@ -384,7 +384,7 @@
   justify-content: center;
   text-align: center;
   background: var(--action);
-  color: var(--on-action, #fff);
+  color: var(--on-accent);
 }
 
 .mcp-setup summary,

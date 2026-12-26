@@ -87,7 +87,7 @@
 .analytics-presets button { flex: 1; }
 .analytics-presets button[aria-pressed="true"] {
   background: var(--action);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .analytics-report[data-fetching="true"] {

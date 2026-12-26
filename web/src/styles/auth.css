@@ -154,7 +154,7 @@
 
 .auth-primary-btn {
   background: var(--action);
-  color: white;
+  color: var(--on-accent);
   min-height: 52px;
 }
 

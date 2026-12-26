@@ -122,7 +122,7 @@
 .ownership .own-danger { background: var(--red-soft); color: var(--red); }
 .ownership .own-primary {
   background: var(--glass-tint-bg);
-  color: #fff;
+  color: var(--on-accent);
   padding-inline: var(--space-5);
   box-shadow: var(--glass-tint-specular), var(--glass-tint-shadow);
 }

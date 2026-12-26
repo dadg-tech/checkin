@@ -148,7 +148,7 @@
 
 .pilot-card .pilot-card-primary {
   width: 100%;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--action);
 }
 

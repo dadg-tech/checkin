@@ -37,7 +37,7 @@
   padding: 0;
   border-radius: 50%;
   background: var(--glass-tint-bg);
-  color: #fff;
+  color: var(--on-accent);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
@@ -194,7 +194,7 @@
 .voice-consent-allow {
   border: 0;
   background: var(--action);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .voice-secondary-btn {

@@ -57,9 +57,8 @@ export function applyThemePreference(pref: ThemePreference): void {
 
   const isDark = resolveDarkTheme(pref);
   root.setAttribute("data-theme", isDark ? "dark" : "light");
-  const mobile = document.querySelector<HTMLElement>(".app-viewport[data-platform]");
-  const light = mobile ? mobile.dataset.route === "assistant" ? "#FFFFFF" : "#F5F5F3" : "#F2F4F8";
-  const dark = mobile ? "#101113" : "#080A0F";
+  const light = "#FFFFFF";
+  const dark = "#000000";
   const color = isDark ? dark : light;
   const metas = document.querySelectorAll('meta[name="theme-color"]');
 

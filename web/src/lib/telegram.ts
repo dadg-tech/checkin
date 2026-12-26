@@ -37,6 +37,7 @@ export interface TelegramWebApp {
   openLink?: (url: string) => void;
   openTelegramLink?: (url: string) => void;
   setHeaderColor?: (color: string) => void;
+  setBottomBarColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
   isVersionAtLeast?: (version: string) => boolean;
   showScanQrPopup?: (
@@ -370,7 +371,7 @@ export function initTelegramWebApp(onSdkReady?: () => void): () => void {
   });
 }
 
-export function syncTelegramChromeColors(isDark: boolean, color = isDark ? "#080A0F" : "#F2F4F8"): void {
+export function syncTelegramChromeColors(isDark: boolean, color = isDark ? "#000000" : "#FFFFFF"): void {
   if (!isTelegramMiniApp()) {
     return;
   }
@@ -380,6 +381,7 @@ export function syncTelegramChromeColors(isDark: boolean, color = isDark ? "#080
   }
   ignoreUnsupported(() => tg.setHeaderColor?.(color));
   ignoreUnsupported(() => tg.setBackgroundColor?.(color));
+  ignoreUnsupported(() => tg.setBottomBarColor?.(color));
 }
 
 interface TelegramBackEntry {

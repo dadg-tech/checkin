@@ -55,8 +55,11 @@ for (const size of sizes) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
       const root = page.locator(".app-viewport");
       await expect(root).toHaveAttribute("data-layout", width < 768 ? "compact" : "wide");
-      const tokens = await root.evaluate(el => ["--canvas-bg", "--accent", "--ink", "--accent-deep"].map(key => getComputedStyle(el).getPropertyValue(key).trim().toLowerCase()));
-      expect(tokens).toEqual(colorScheme === "light" ? ["#f5f5f3", "#ff5a1a", "#15161b", "#ad3807"] : ["#101113", "#ff5a1a", "#f6f3ec", "#ff9060"]);
+      const light = colorScheme === "light";
+      await expect(root.locator(".screen")).toHaveCSS("background-color", light ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
+      const record = root.locator(".tab-plus:visible");
+      await expect(record).toHaveCSS("background-color", light ? "rgb(10, 10, 10)" : "rgb(250, 250, 250)");
+      await expect(record).toHaveCSS("color", light ? "rgb(255, 255, 255)" : "rgb(10, 10, 10)");
       async function capture(name: string) {
         await checkWidth(page);
         const screen = prefix + "-" + name;
@@ -178,7 +181,7 @@ test("контраст основных текстовых токенов на �
     const failures = await page.evaluate(() => {
       const root = getComputedStyle(document.documentElement);
       function luminance(token: string) {
-        const value = token === "white" ? "#ffffff" : root.getPropertyValue("--" + token).trim();
+        const value = root.getPropertyValue("--" + token).trim();
         if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) throw Error("Expected opaque hex for " + token);
         const hex = value.length === 4 ? value.slice(1).replace(/./g, "$&$&") : value.slice(1);
         return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
@@ -193,10 +196,10 @@ test("контраст основных текстовых токенов на �
         const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
         if (ratio < 4.5) belowAA.push(`${foreground} on ${surface} = ${ratio.toFixed(2)}`);
       }
-      for (const surface of ["canvas-bg", "card-bg", "sheet-bg", "sheet-surface"]) {
-        for (const color of ["label", "label-2", "label-3", "tint", "red", "green", "cat-service"]) check(color, surface);
+      for (const surface of ["bg", "surface-1", "surface-2", "surface-sheet"]) {
+        for (const color of ["ink-1", "ink-2", "ink-3", "tint", "danger", "success", "warning", "cat-service"]) check(color, surface);
       }
-      check("white", "action");
+      check("on-accent", "accent");
       check("tint", "tint-soft");
       return belowAA;
     });

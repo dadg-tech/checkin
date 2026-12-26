@@ -4,7 +4,7 @@
   border: none;
   width: 100%;
   background: var(--action);
-  color: #FFFFFF;
+  color: var(--on-accent);
   font: inherit;
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
@@ -313,7 +313,7 @@
   appearance: none;
   border: none;
   background: var(--action);
-  color: #FFFFFF;
+  color: var(--on-accent);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);

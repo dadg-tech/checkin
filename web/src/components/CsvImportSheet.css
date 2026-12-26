@@ -242,7 +242,7 @@
 }
 
 .csv-options button[aria-pressed="true"],
-.csv-filters button[aria-pressed="true"] { background: var(--action); color: #fff; }
+.csv-filters button[aria-pressed="true"] { background: var(--action); color: var(--on-accent); }
 
 .csv-footer {
   display: grid;

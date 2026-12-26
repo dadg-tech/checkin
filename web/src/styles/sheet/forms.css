@@ -162,7 +162,7 @@
 
 .expense-anomaly-confirm {
   background: var(--action);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .expense-anomaly-fix {
@@ -471,7 +471,7 @@
 
 .cat-pill[aria-pressed="true"] {
   background: var(--action);
-  color: #FFFFFF;
+  color: var(--on-accent);
 }
 
 /* Grouped form rows inside sheets */

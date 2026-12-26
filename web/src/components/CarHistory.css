@@ -136,7 +136,7 @@
 .history-months button:focus-visible { outline-offset: -2px; }
 .history-months button[aria-pressed="true"]:enabled {
   background: var(--action);
-  color: white;
+  color: var(--on-accent);
 }
 
 .history-chart-caption {

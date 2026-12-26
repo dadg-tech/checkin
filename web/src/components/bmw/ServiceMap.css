@@ -114,7 +114,7 @@
 
 .map-add {
   background: var(--action);
-  color: white;
+  color: var(--on-accent);
 }
 
 .map-viewer {
@@ -176,7 +176,7 @@
 .map-unsorted[aria-pressed="true"] { color: var(--tint); }
 
 .map-shortcut[aria-pressed="true"] {
-  color: white;
+  color: var(--on-accent);
   background: var(--action);
 }
 

@@ -81,7 +81,7 @@
 
 .accounting-gap-primary {
   background: var(--glass-tint-bg, var(--action));
-  color: #ffffff;
+  color: var(--on-accent);
   box-shadow: var(--glass-tint-specular, none), var(--glass-tint-shadow, none);
 }
 
