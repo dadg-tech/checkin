@@ -1,5 +1,3 @@
-import { useMotion } from "../lib/motion/MotionProvider.tsx";
-import { spring } from "../lib/motion/presets.ts";
 import { memo, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Glyph } from "../mobile/Glyph.tsx";
 import { t } from "../lib/i18n.ts";
@@ -209,17 +207,10 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
 }
 
 const RecordFace = memo(function RecordFace({ freshId }: Pick<RecordButtonProps, "freshId">) {
-  const m = useMotion();
-  if (!m) return <Glyph name={freshId === null ? "compose" : "check"} />;
   return <span className="record-face">
-    {freshId === null ? <Glyph name="compose" /> : <m.Layer>
-      <m.span key={freshId} aria-hidden="true"
-        initial={{ opacity: 0, rotate: -90, scale: .7 }}
-        animate={{ opacity: 1, rotate: 0, scale: 1 }} transition={spring.bouncy}>
-        <Glyph name="check" />
-      </m.span>
-      <m.span className="saved-ring" aria-hidden="true" key={"ring-" + freshId}
-        initial={{ opacity: .6, scale: 1 }} animate={{ opacity: 0, scale: 1.45 }} transition={{ duration: .32 }} />
-    </m.Layer>}
+    {freshId === null ? <Glyph name="compose" /> : <>
+      <span key={freshId} className="saved-icon" aria-hidden="true"><Glyph name="check" /></span>
+      <span className="saved-ring" aria-hidden="true" key={"ring-" + freshId} />
+    </>}
   </span>;
 });

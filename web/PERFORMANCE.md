@@ -54,24 +54,22 @@ Run `node e2e/performance-report.mjs --check .e2e-bin/before .e2e-bin/after` to 
 
 ## Monochrome workspace
 
-Each cell shows `dev` at `1a7127d` → initial Phase 6 draft at `5472d9d` → optimized workspace. Each build ran eight cold and repeat pairs per mode on an Apple M4 Pro running macOS 27.3 with the same harness, 3× CPU throttle and proxy settings. Journal time starts when the save response ends. Slow intervals are totals across eight Expenses tab switches per row.
+Each cell shows `dev` at `1a7127d` → Phase 6 at `96328dc` → optimized build. Each build ran eight cold and repeat pairs per mode on an Apple M4 Pro running macOS 27.3 with the same harness, 3× CPU throttle and proxy settings. Journal time starts when the save response ends. Slow intervals are totals across eight Expenses tab switches per row.
 
 | Launch | Garage p75 (ms) | Amount p75 (ms) | Journal p75 (ms) | Tab intervals >25 ms |
 | --- | ---: | ---: | ---: | ---: |
-| Browser · cold | 1128.5 → 857.6 → 824.1 | 75.7 → 108.9 → 62.1 | 91.3 → 152.4 → 139.8 | 0 → 4 → 1 |
-| Browser · repeat | 299.9 → 295.9 → 279.5 | 74.7 → 103.3 → 61.8 | 96.8 → 151.6 → 116.7 | 0 → 1 → 0 |
-| PWA · cold | 1097.4 → 789.6 → 781.5 | 79.4 → 99.5 → 63.8 | 94.2 → 152.7 → 135.3 | 0 → 4 → 0 |
-| PWA · repeat | 159.4 → 157.4 → 142.4 | 45.8 → 52.2 → 44.1 | 61.5 → 110.0 → 85.4 | 0 → 0 → 0 |
-| Mini App · cold | 1408.4 → 794.5 → 799.5 | 70.3 → 90.1 → 61.2 | 91.2 → 140.0 → 111.3 | 0 → 5 → 0 |
-| Mini App · repeat | 358.5 → 355.1 → 334.6 | 70.3 → 90.2 → 60.4 | 79.2 → 146.7 → 113.2 | 0 → 0 → 0 |
+| Browser · cold | 1128.5 → 824.1 → 622.6 | 75.7 → 62.1 → 58.2 | 91.3 → 139.8 → 83.2 | 0 → 1 → 0 |
+| Browser · repeat | 299.9 → 279.5 → 262.8 | 74.7 → 61.8 → 60.1 | 96.8 → 116.7 → 90.8 | 0 → 0 → 0 |
+| PWA · cold | 1097.4 → 781.5 → 541.9 | 79.4 → 63.8 → 58.5 | 94.2 → 135.3 → 74.8 | 0 → 0 → 0 |
+| PWA · repeat | 159.4 → 142.4 → 144.0 | 45.8 → 44.1 → 43.6 | 61.5 → 85.4 → 65.7 | 0 → 0 → 0 |
+| Mini App · cold | 1408.4 → 799.5 → 709.3 | 70.3 → 61.2 → 60.4 | 91.2 → 111.3 → 78.9 | 0 → 0 → 0 |
+| Mini App · repeat | 358.5 → 334.6 → 335.0 | 70.3 → 60.4 → 58.2 | 79.2 → 113.2 → 72.7 | 0 → 0 → 0 |
 
-The dock is available while garage content fades in. Compact selection indicators move by known grid distances. Expense entry defers optional fields until expanded and keeps them mounted while collapsed. The journal slides in as one panel with a short stagger after the first operation, avoiding layout measurements for every day and operation.
+All six scenarios passed the existing gate. Cold readiness and journal latency improved beyond the larger IQR in every mode compared with `96328dc`. The journal also improved on repeat launches. The 4.2 ms difference from dev on repeat PWA journal navigation is within the measured spread. The cold PWA amount field has only 1.5 ms of headroom. A separate 4× CPU diagnostic recorded zero slow intervals on tab selection and sheet opening.
 
-Amount entry improved beyond the larger IQR in all six scenarios compared with the draft. Journal p75 improved beyond that spread in four scenarios and remains slower than dev in all six. A separate 4× CPU diagnostic observed no intervals over 25 ms during tab selection or sheet opening.
+The main HTML preloads static garage assets while session verification runs. This also downloads garage code for signed-out visitors. The Parts entry uses shared modules without importing the garage or session gate. Compressed JavaScript requested before cold readiness fell from 558.5 to 552.1 KB. Success feedback uses CSS so it does not mount Motion components while the expense list refreshes. Templates load when expanded.
 
-The release gate still fails. All repeat launches passed. Cold garage readiness exceeded its target in each mode, cold PWA entry took 63.8 ms against 60 ms, and one cold browser tab interval took 33 ms against a baseline of zero slow intervals. The preceding 48-launch run before the journal change had zero slow intervals.
-
-The entry module grew from 1,158 to 1,357 gzip bytes. The previous App and Workspace chunks totaled 125,427 bytes. The combined garage chunk is 124,198 bytes. The deferred Motion features chunk adds 58,312 bytes when requested. These figures exclude transitive imports. The two message catalogs download in parallel with the runtime.
+In a separate shared 5 Mbps comparison (four cold launches per mode), garage p75 fell from 1,504.3 to 1,390.4 ms in browser and from 1,575.7 to 1,500.8 ms in Mini App versus `96328dc`. These timings use the shared-link profile and are separate from the gate.
 
 ## Historical trace findings
 

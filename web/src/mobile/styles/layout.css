@@ -370,6 +370,13 @@
   border: 2px solid var(--accent);
   border-radius: inherit;
   pointer-events: none;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform] .tab-plus .saved-ring { animation: record-ring .32s ease-out; }
+  [data-platform] .tab-plus .saved-icon { animation: record-check .32s var(--ease-spring); }
+  @keyframes record-ring { from { opacity: .6; } to { transform: scale(1.45); } }
+  @keyframes record-check { from { opacity: 0; transform: rotate(-90deg) scale(.7); } }
 }
 
 [data-layout="compact"] .mobile-scroll .m-head {

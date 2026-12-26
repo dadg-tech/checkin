@@ -186,6 +186,10 @@
   backdrop-filter: var(--glass-blur);
 }
 [data-layout="compact"] .money-day-group .money-day { top: 60px; }
+[data-platform] .money-day-operations .journal-item:nth-child(n+9) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 56px;
+}
 [data-platform] .money-day-operations .journal-item + .journal-item { border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: no-preference) {
   /* The page already slides in. Stagger only the next few operations. */

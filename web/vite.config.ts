@@ -87,9 +87,30 @@ function radarPacksPlugin(): Plugin {
 // The entry opens the session gate and either the garage or the sign-in screen.
 // Follow their static dependencies, without walking into optional screens.
 const shell = new Set<string>();
+const sharedUI = new Set<string>();
+const startup = new Set<string>();
 const collectShell: Plugin = {
   name: "checkin-offline-shell",
   enforce: "post",
+  buildEnd() {
+    // Split out only the static modules also needed by Parts. Otherwise a
+    // shared control can make Parts download the entire garage.
+    sharedUI.clear();
+    startup.clear();
+    const parts = new Set<string>();
+    const garage = new Set<string>();
+    const visit = (id: string, graph: Set<string>) => {
+      if (graph.has(id)) return;
+      graph.add(id);
+      this.getModuleInfo(id)?.importedIds.forEach(child => visit(child, graph));
+    };
+    for (const id of this.getModuleIds()) {
+      if (id.endsWith("/src/main.tsx")) visit(id, startup);
+      if (id.endsWith("/src/apps/parts/main.tsx")) visit(id, parts);
+      if (id.endsWith("/src/App.tsx") || id.endsWith("/src/SessionGate.tsx")) visit(id, garage);
+    }
+    for (const id of parts) if (garage.has(id)) sharedUI.add(id);
+  },
   // The renderer and the gate are always needed. Start their downloads from
   // HTML without making the session request wait for them to execute.
   transformIndexHtml(html, { bundle, path: htmlPath }) {
@@ -107,11 +128,29 @@ const collectShell: Plugin = {
     const gate = chunks.find(chunk => chunk.facadeModuleId?.endsWith("/src/SessionGate.tsx"));
     if (renderer) visit(renderer.fileName);
     if (gate) visit(gate.fileName);
+    // Fetch static garage assets alongside the renderer. SessionGate still
+    // controls module execution and all account-scoped queries.
+    const garage = chunks.find(chunk => chunk.moduleIds.some(id => id.endsWith("/src/App.tsx")));
+    const styles = new Set<string>();
+    if (garage) {
+      visit(garage.fileName);
+      for (const file of preload) {
+        const chunk = bundle[file];
+        if (chunk?.type === "chunk") chunk.viteMetadata?.importedCss.forEach(css => styles.add(css));
+      }
+    }
     // Vite already preloads the static imports of the main entry.
     for (const file of preload) if (html.includes('href="/' + file + '"')) preload.delete(file);
-    return [...preload].map(file => ({
-      tag: "link", injectTo: "body" as const, attrs: { rel: "modulepreload", crossorigin: true, href: "/" + file },
+    for (const file of styles) if (html.includes('href="/' + file + '"')) styles.delete(file);
+    const modules = [...preload].map(file => ({
+      tag: "link",
+      injectTo: file === garage?.fileName ? "head" as const : "body" as const,
+      attrs: { rel: "modulepreload", crossorigin: true, href: "/" + file },
     }));
+    return [...modules, ...[...styles].map(file => ({
+      tag: "link", injectTo: "body" as const,
+      attrs: { rel: "preload", as: "style", crossorigin: true, fetchpriority: "low", href: "/" + file },
+    }))];
   },
   generateBundle(_, bundle) {
     shell.clear();
@@ -248,9 +287,15 @@ export default defineConfig({
         // Let both catalogs download alongside the runtime on cold starts.
         codeSplitting: {
           groups: [
-            { name: "messages-ru", test: /\/lib\/locales\/ru\.json$/, priority: 2 },
-            { name: "messages-en", test: /\/lib\/locales\/en\.json$/, priority: 2 },
-            { name: "runtime", test: /\/src\/lib\/(queries|telegram|i18n)\.ts$/, includeDependenciesRecursively: true },
+            { name: "messages-ru", test: /\/lib\/locales\/ru\.json$/, priority: 5 },
+            { name: "messages-en", test: /\/lib\/locales\/en\.json$/, priority: 5 },
+            { name: "runtime", test: /\/src\/lib\/(queries|telegram|i18n)\.ts$/, priority: 4, includeDependenciesRecursively: true },
+            { name: "bootstrap", priority: 3, test: id => startup.has(id) && !id.endsWith(".css") && !id.endsWith("/src/main.tsx"), includeDependenciesRecursively: false },
+            { name: "shared-ui", priority: 3, test: id => sharedUI.has(id), includeDependenciesRecursively: false },
+            // Share the static garage dependencies as a single request. Keep
+            // the renderer and sign-in graph independent of garage code.
+            { name: "SessionGate", priority: 2, test: /\/src\/SessionGate\.tsx$/, includeDependenciesRecursively: true },
+            { name: "App", test: /\/src\/App\.tsx$/, priority: 1, includeDependenciesRecursively: true },
           ],
         },
       },

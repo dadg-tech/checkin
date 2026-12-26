@@ -166,7 +166,6 @@ export function ExpenseSheet({
   const workLinked = mobileEntry && !!editingExpense && (Boolean(workOrder.data) ||
     editingExpense.links?.some(link => link.targetType === "work_order" || link.targetType === "service_log") ||
     serviceLogs.data?.items.some(log => log.expenseId === editingExpense.id));
-  const templates = useTemplatesQuery(mobileEntry && !workLinked);
   const trips = useExpenseTrips(editingExpense, mobileEntry);
   const tripOptions = useMemo(() => trips.options.map(trip => <option key={trip.id} value={trip.id}>
     {trip.name} · {trip.endDate ? tripDates(trip) : t("ExpenseSheet.active")}
@@ -178,6 +177,7 @@ export function ExpenseSheet({
   const lastSentTripId = useRef<number | undefined>(undefined);
   const [detailsMounted, setDetailsMounted] = useState(false);
   const [recordPanel, selectPanel] = useState<"templates" | "details" | null>(null);
+  const templates = useTemplatesQuery(mobileEntry && !workLinked && recordPanel === "templates");
   function setRecordPanel(panel: typeof recordPanel) {
     // Keep receipt and attachment state alive once the details have been opened.
     if (panel === "details") setDetailsMounted(true);

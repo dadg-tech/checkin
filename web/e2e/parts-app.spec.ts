@@ -19,8 +19,14 @@ test("fresh Telegram launch opens both tabs and imports a priced winter tire set
     return route.fulfill({ json: session });
   });
 
+  const garageRequests: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/assets\/(App|SessionGate)-.*\.(js|css)$/.test(path)) garageRequests.push(path);
+  });
   await page.goto(`/parts/#tgWebAppData=${encodeURIComponent(signed)}`);
   await expect(page.getByRole("combobox", { name: "Автомобиль" })).toHaveValue(carId);
+  expect(garageRequests).toEqual([]);
   const tires = page.getByRole("button", { name: "Шины · Колёса Даром" });
   await expect(tires).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Запчасти · Autodoc" }).click();

@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
-import { useState, useRef, useLayoutEffect, type CSSProperties } from "react";
+import { memo, useMemo, useState, useRef, useLayoutEffect, type CSSProperties } from "react";
 import type { MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -50,7 +50,7 @@ function MoneyLoadError({ error, retry }: { error: unknown; retry: () => void })
   </div>;
 }
 
-function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePoint[]; month: string; currency: string }) {
+const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePoint[]; month: string; currency: string }) {
   let peak = 0;
   let floor = 0;
   let total = 0;
@@ -81,7 +81,7 @@ function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePo
     </div>
     <div className="chart-foot"><span>{t("Expenses.averageOver7Months")}</span><b>{money(Math.round(total / points.length))}</b></div>
   </>;
-}
+});
 
 export default function Expenses() {
   const { selectedCar, journal, openJournal, openTools, readOnly } = useMobile();
@@ -104,7 +104,7 @@ export default function Expenses() {
     return () => animation?.cancel();
   }, [month, summary]);
   const analytics = useMonthlyAnalyticsQuery(month);
-  const months = analytics.data?.months.slice(-7);
+  const months = useMemo(() => analytics.data?.months.slice(-7), [analytics.data?.months]);
   const total = summary?.overviewTotalKopecks ?? summary?.totalKopecks ?? 0;
   const previous = months?.at(-2)?.totalKopecks;
   const comparison = summary && previous != null && previous > 0

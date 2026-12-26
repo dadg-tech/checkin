@@ -16,13 +16,13 @@ interface ToastPillProps {
 }
 
 export function ToastPill({ toast }: ToastPillProps) {
-  const m = useMotion();
+  const motion = useMotion();
+  const m = toast?.success ? null : motion;
   const content = toast && <>
     {toast.success && <span className="saved-check">
-      {m ? <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <m.path d="M3 8l3 3 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .22 }} />
-      </svg> : <Icon name="check" size={16} />}
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M3 8l3 3 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" pathLength="1" />
+      </svg>
     </span>}
     <span className="toast-message">{toast.message}</span>
     {toast.actionLabel && toast.onAction && (
@@ -44,7 +44,7 @@ export function ToastPill({ toast }: ToastPillProps) {
             exit={{ opacity: 0, y: 12, transition: { duration: .15 } }}
             transition={spring.snappy}>{content}</m.div>}
         </m.AnimatePresence>
-      </m.Layer> : toast && <div className="toast-pill">{content}</div>}
+      </m.Layer> : toast && <div className="toast-pill" data-success={toast.success}>{content}</div>}
     </div>
   );
 }
