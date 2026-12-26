@@ -198,7 +198,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
           <m.span className="record-face" whileTap={disabled ? undefined : { scale: .92 }}
             whileHover={disabled ? undefined : { scale: 1.04 }} transition={spring.bouncy}>
             <m.AnimatePresence mode="wait">
-              <m.span key={freshId ?? label} aria-hidden="true"
+              <m.span key={freshId ?? "compose"} aria-hidden="true"
                 initial={{ opacity: 0, rotate: -90, scale: .7 }}
                 animate={{ opacity: 1, rotate: 0, scale: 1 }}
                 exit={{ opacity: 0, rotate: 90, transition: { duration: .09 } }}

@@ -244,6 +244,8 @@ export function DraggableSheet({
       (event.target as Element).closest("button, a, input, select, textarea")) return;
     const el = sheetRef.current;
     if (!el) return;
+    // Keep rapid consecutive swipes from starting native text selection in WebKit.
+    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
 
     // A second drag can interrupt the return animation. Preserve the visible offset.

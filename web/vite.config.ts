@@ -92,7 +92,7 @@ const collectShell: Plugin = {
   enforce: "post",
   // The renderer and the gate are always needed. Start their downloads from
   // HTML without making the session request wait for them to execute.
-  transformIndexHtml(_, { bundle, path: htmlPath }) {
+  transformIndexHtml(html, { bundle, path: htmlPath }) {
     if (htmlPath !== "/index.html" || !bundle) return;
     const preload = new Set<string>();
     function visit(file: string) {
@@ -101,10 +101,14 @@ const collectShell: Plugin = {
       preload.add(file);
       chunk.imports.forEach(visit);
     }
-    for (const chunk of Object.values(bundle)) {
-      if (chunk.type === "chunk" && (chunk.facadeModuleId?.endsWith("/src/SessionGate.tsx") ||
-        chunk.facadeModuleId?.endsWith("/react-dom/client.js"))) visit(chunk.fileName);
-    }
+    const chunks = Object.values(bundle).filter(chunk => chunk.type === "chunk");
+    // The shared renderer can lose its facade when Parts also imports it.
+    const renderer = chunks.find(chunk => chunk.moduleIds.some(id => id.endsWith("/react-dom/client.js")));
+    const gate = chunks.find(chunk => chunk.facadeModuleId?.endsWith("/src/SessionGate.tsx"));
+    if (renderer) visit(renderer.fileName);
+    if (gate) visit(gate.fileName);
+    // Vite already preloads the static imports of the main entry.
+    for (const file of preload) if (html.includes('href="/' + file + '"')) preload.delete(file);
     return [...preload].map(file => ({
       tag: "link", injectTo: "body" as const, attrs: { rel: "modulepreload", crossorigin: true, href: "/" + file },
     }));
@@ -239,7 +243,17 @@ export default defineConfig({
     }),
   ],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
+      output: {
+        // Let both catalogs download alongside the runtime on cold starts.
+        codeSplitting: {
+          groups: [
+            { name: "messages-ru", test: /\/lib\/locales\/ru\.json$/, priority: 2 },
+            { name: "messages-en", test: /\/lib\/locales\/en\.json$/, priority: 2 },
+            { name: "runtime", test: /\/src\/lib\/(queries|telegram|i18n)\.ts$/, includeDependenciesRecursively: true },
+          ],
+        },
+      },
       input: {
         main: path.resolve(__dirname, "index.html"),
         parts: path.resolve(__dirname, "parts/index.html"),

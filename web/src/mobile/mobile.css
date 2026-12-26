@@ -175,16 +175,12 @@
 @media (prefers-reduced-motion: no-preference) {
   html[data-page-vt] {
     view-transition-name: none;
-    --page-enter: translateX(16px);
-    --page-exit: translateX(-8px);
   }
-  html[data-page-vt="back"] { --page-enter: translateX(-16px); --page-exit: translateX(8px); }
-  html[data-page-vt="wide"] { --page-enter: translateY(6px); --page-exit: none; }
   html[data-page-vt] #garage-content { view-transition-name: workspace-page; }
   html[data-page-vt]::view-transition { pointer-events: none; }
   html[data-page-vt]::view-transition-group(workspace-page) { animation: none; }
   html[data-page-vt]::view-transition-old(workspace-page) { animation: page-out .16s ease-out both; }
   html[data-page-vt]::view-transition-new(workspace-page) { animation: page-in .22s var(--ease-out) both; }
-  @keyframes page-out { to { opacity: 0; transform: var(--page-exit); } }
-  @keyframes page-in { from { opacity: 0; transform: var(--page-enter); } }
+  @keyframes page-out { to { opacity: 0; } }
+  @keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
 }

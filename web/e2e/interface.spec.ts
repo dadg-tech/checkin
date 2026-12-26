@@ -7,6 +7,7 @@ import { expect, expenseAmount, getActiveCar, test } from "./garage.ts";
 const visualStyle = fileURLToPath(new URL("./visual/fonts.css", import.meta.url));
 const referenceScreens = new Set([
   "320-dark-garage", "320-light-journal", "375-light-garage", "375-dark-expense",
+  "375-light-expense", "390-dark-assistant", "430-dark-service", "1440-dark-garage",
   "390-light-assistant", "430-dark-expenses", "430-light-maintenance", "430-light-profile",
   "767-dark-more", "768-light-garage", "1024-dark-expenses", "1280-dark-garage", "1440-light-garage",
 ]);
@@ -35,10 +36,10 @@ async function seedGarage(page: Page, telegramId: number, long = false) {
 }
 
 async function checkWidth(page: Page) {
-  const overflow = await page.locator(".workspace-rail,.workspace-toolbar,.view-scroll,.mobile-scroll,.tabbar,.overlay-panel,.panel-body,.panel-head,.m-view,.auto-head,.mobile-month-total,.mobile-category-list,.service-tabs,.more-grid,.settings-group,.ask-form,.record-form")
+  // A translated incoming panel temporarily extends the scroll bounds.
+  await expect.poll(() => page.locator(".workspace-rail,.workspace-toolbar,.view-scroll,.mobile-scroll,.tabbar,.overlay-panel,.panel-body,.panel-head,.m-view,.auto-head,.mobile-month-total,.mobile-category-list,.service-tabs,.more-grid,.settings-group,.ask-form,.record-form")
     .evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1)
-      .map(el => [el.className, el.scrollWidth, el.clientWidth]));
-  expect(overflow).toEqual([]);
+      .map(el => [el.className, el.scrollWidth, el.clientWidth]))).toEqual([]);
 }
 
 const sizes = [null, { width: 375, height: 812 }, { width: 430, height: 932 }, { width: 767, height: 900 },
@@ -63,7 +64,9 @@ for (const size of sizes) {
       async function capture(name: string) {
         await checkWidth(page);
         const screen = prefix + "-" + name;
-        if (referenceScreens.has(screen)) await expect(page).toHaveScreenshot(["mvp", screen + ".png"], {
+        if (!referenceScreens.has(screen)) return;
+        const suffix = process.platform === "darwin" ? "-darwin" : "";
+        await expect(page).toHaveScreenshot(["mvp", screen + suffix + ".png"], {
           stylePath: visualStyle, maxDiffPixelRatio: 0.015,
         });
       }
@@ -92,7 +95,7 @@ for (const size of sizes) {
       await expect(page.getByRole("dialog")).toBeHidden();
       await tab("Сервис").click();
       await expect(page.getByRole("heading", { name: "План обслуживания" })).toBeVisible();
-      await capture("maintenance");
+      await capture(colorScheme === "dark" ? "service" : "maintenance");
       for (const section of ["История", "Диагностика"]) {
         const button = page.getByRole("tab", { name: section, exact: true });
         await button.click();

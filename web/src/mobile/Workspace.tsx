@@ -4,7 +4,7 @@ import { useMotion, useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx"
 import { spring } from "../lib/motion/presets.ts";
 import "./mobile.css";
 import "./wide.css";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { CarOption } from "@shared/types";
 import { RecordButton } from "../app/RecordButton.tsx";
 import { sections as tabs, sectionFor, WorkspaceSidebar, WorkspaceToolbar, type PrimaryTabId } from "../app/WorkspaceChrome.tsx";
@@ -57,12 +57,29 @@ function Pencil({ disabled }: { disabled: boolean }) {
   </>;
 }
 
+// Keep unrelated garage updates out of Motion's layout measurements.
+const TabFace = memo(function TabFace({ icon, selected, wide }: {
+  icon: typeof tabs[number]["icon"]; selected: boolean; wide: boolean;
+}) {
+  const m = useMotion();
+  return m ? <m.Layer>
+    {selected && <m.span className="tab-pill" aria-hidden="true"
+      layoutId={wide ? "rail-pill" : "tab-pill"} transition={spring.snappy} />}
+    <m.span className="tab-glyph" initial={false}
+      animate={selected ? { scale: [.86, 1] } : { scale: 1 }} transition={spring.bouncy}>
+      <Glyph name={icon} />
+    </m.span>
+  </m.Layer> : <>
+    {selected && <span className="tab-pill" aria-hidden="true" />}
+    <span className="tab-glyph"><Glyph name={icon} /></span>
+  </>;
+});
+
 function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const { page, navigate, platform, maintenance } = useMobile();
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
-  const m = useMotion();
   const selection = useRef(0);
   function select(index: number) {
     const tab = tabs[index];
@@ -70,13 +87,14 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
     const request = ++selection.current;
     if (tab.page !== page) telegramHaptic("selection");
     const root = document.documentElement;
-    if (tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
+    // Compact tabs use the panel animation below. Capturing the scroll surface
+    // for a View Transition stalls the dock for several frames on mobile.
+    if (!wide || tab.page === page || !document.startViewTransition || prefersReducedMotion() ||
         root.hasAttribute("data-garage-vt") || root.hasAttribute("data-theme-vt") || root.hasAttribute("data-page-vt")) {
       navigate(tab.page);
       return;
     }
-    const forward = index > tabs.findIndex(item => item.page === current);
-    root.dataset.pageVt = wide ? "wide" : forward ? "forward" : "back";
+    root.dataset.pageVt = "wide";
     const transition = document.startViewTransition(() => {
       if (request === selection.current) flushSync(() => navigate(tab.page));
     });
@@ -109,17 +127,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
           aria-describedby={id === "maintenance" && maintenance.maintenanceUrgency ? "tab-maintenance-urgency" : undefined}
           data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
           onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
-          {m ? <m.Layer>
-            {selected && <m.span className="tab-pill" aria-hidden="true"
-              layoutId={wide ? "rail-pill" : "tab-pill"} transition={spring.snappy} />}
-            <m.span className="tab-glyph" initial={false}
-              animate={selected ? { scale: [.86, 1] } : { scale: 1 }} transition={spring.bouncy}>
-              <Glyph name={icon} />
-            </m.span>
-          </m.Layer> : <>
-            {selected && <span className="tab-pill" aria-hidden="true" />}
-            <span className="tab-glyph"><Glyph name={icon} /></span>
-          </>}
+          <TabFace icon={icon} selected={selected} wide={wide} />
           {wide && <span>{name}</span>}
         </button>;
       })}

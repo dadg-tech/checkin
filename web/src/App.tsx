@@ -64,8 +64,8 @@ import { useWorkspaceViewport } from "./app/useWorkspaceViewport.ts";
 import { useLaunchLinkEffect } from "./app/useLaunchLinkEffect.ts";
 import type { PrimaryTabId } from "./app/WorkspaceChrome.tsx";
 import { GarageEmptyState, loadingShell } from "./app/GarageEmptyState.tsx";
+import MobileShell from "./mobile/Workspace.tsx";
 
-const MobileShell = lazy(() => import("./mobile/Workspace.tsx"));
 const MobileParking = lazy(() => import("./mobile/Parking.tsx"));
 const MaintenanceTab = lazy(() => import("./components/MaintenanceTab.tsx").then((m) => ({ default: m.MaintenanceTab })));
 const JournalTab = lazy(() => import("./components/JournalTab.tsx").then((m) => ({ default: m.JournalTab })));

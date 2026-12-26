@@ -88,6 +88,7 @@ function observe({ mode, theme }) {
     }
   }).observe({ type: "event", durationThreshold: 16, buffered: true });
   addEventListener("pointerdown", e => {
+    if (e.target.closest("#tab-expenses")) marks.expenses = e.timeStamp;
     if (e.target.closest(".mobile-journal-link")) marks.tab = e.timeStamp;
     if (e.target.closest(".tab-plus")) marks.tap = e.timeStamp;
     if (e.target.closest("#rec-submit")) marks.save = e.timeStamp;
@@ -157,6 +158,8 @@ async function measure(context, mode, state, car, baseURL, run) {
     await shot("garage");
     await page.locator("#tab-expenses").tap();
     await page.locator(".mobile-month-total").waitFor();
+    // Keep the tab transition sample independent of the amount sheet.
+    await page.waitForTimeout(350);
     await page.locator(".tab-plus").tap();
     await page.waitForFunction(() => window.marks.form);
     await page.waitForTimeout(350);
@@ -194,12 +197,16 @@ async function measure(context, mode, state, car, baseURL, run) {
       const resources = performance.getEntriesByType("resource");
       const end = resources.find(r => r.name.endsWith("/expenses") && r.startTime >= save)?.responseEnd;
       const gaps = frames.slice(1).map((t, i) => t - frames[i]);
+      const start = window.marks.expenses;
+      const tabGaps = gaps.filter((_, i) => frames[i + 1] > start && frames[i] < start + 350);
+      if (!tabGaps.length) throw new Error("Missing expenses tab frames");
       return {
         fcp: performance.getEntriesByName("first-contentful-paint")[0].startTime, ready, lcp, form,
         recent: recent - end, journal: journal - end,
         interaction: Math.max(0, ...events.map(e => e[3])),
         frameP95: [...gaps].sort((a,b) => a-b)[Math.ceil(gaps.length * .95) - 1],
         slowFrames: gaps.filter(gap => gap > 25).length, frames: frames.length,
+        tabSlowFrames: tabGaps.filter(gap => gap > 25).length, tabGaps,
         events, tap, save, end, gaps, tab: journal - window.marks.tab,
         resources: resources.map(r => [new URL(r.name).pathname, r.startTime, r.responseEnd, r.encodedBodySize]),
       };
@@ -214,7 +221,7 @@ async function measure(context, mode, state, car, baseURL, run) {
       sample.controlled = await page.evaluate(() => performance.now());
     }
     results.push({ run, mode, state, ...sample });
-    const { resources, events, gaps, ...summary } = results.at(-1);
+    const { resources, events, gaps, tabGaps, ...summary } = results.at(-1);
     console.log(JSON.stringify(summary, (_, v) => typeof v === "number" ? Math.round(v) : v));
     writeFileSync(out + "/samples.json", JSON.stringify(results));
   } catch (error) {

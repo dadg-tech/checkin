@@ -23,14 +23,30 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const selected = page.locator('[role="tab"][aria-selected="true"] .tab-pill');
     await expect(selected).toHaveCount(1);
     const expenses = page.locator("#tab-expenses");
-    await page.evaluate(() => {
+    const axis = compact ? "x" : "y";
+    const extent = compact ? "width" : "height";
+    const initial = (await selected.boundingBox())![axis];
+    const transforms = await page.evaluate(async () => {
       document.querySelector<HTMLButtonElement>("#tab-maintenance")!.click();
       document.querySelector<HTMLButtonElement>("#tab-expenses")!.click();
+      const samples = [];
+      for (let i = 0; i < 6; i++) {
+        await new Promise(requestAnimationFrame);
+        samples.push(getComputedStyle(document.querySelector("#mobile-view")!).transform);
+      }
+      return samples;
     });
     await expect(page.locator("html")).not.toHaveAttribute("data-page-vt");
     await expect(expenses.locator(".tab-pill")).toHaveCount(1);
     await expect(page.locator("#mobile-view")).toHaveCount(1);
-    if (reduced) await expect(page.locator("#mobile-view")).toHaveCSS("transform", "none");
+    if (reduced) expect([...new Set(transforms)]).toEqual(["none"]);
+    await expect.poll(async () => {
+      const pill = await selected.boundingBox();
+      const target = await expenses.boundingBox();
+      if (!pill || !target) return false;
+      const center = pill[axis] + pill[extent] / 2;
+      return pill[axis] > initial + 1 && Math.abs(center - target[axis] - target[extent] / 2) < 2;
+    }).toBe(true);
     const trigger = page.locator(".tab-plus");
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Новый расход" });
@@ -62,9 +78,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.locator('.more-grid [data-route="profile"]').click();
     }
     const toggle = page.locator(compact ? ".theme-toggle" : ".workspace-theme");
+    const chrome = page.locator('meta[name="theme-color"]');
+    await expect(chrome).toHaveCount(2);
+    for (const meta of await chrome.all()) await expect(meta).toHaveAttribute("content", /^#ffffff$/i);
     await toggle.click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expect(page.locator("html")).not.toHaveAttribute("data-theme-vt");
+    for (const meta of await chrome.all()) await expect(meta).toHaveAttribute("content", "#000000");
     expect(requests).toHaveLength(reduced ? 0 : 1);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

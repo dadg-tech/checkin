@@ -30,8 +30,8 @@ COLD_CDP=1 MODES=browser,telegram RUNS=4 OUT=.e2e-bin/cold node e2e/performance.
 - One BMW 320Li at 65,000 km with 24 expenses in the current UTC month. After each save, the 4,321 ₽ test entry is deleted via API.
 - Cold launch runs with no static cache or active service worker. For PWA, Chromium installs the app via CDP, clears site data, and launches via `PWA.launch` (setting `navigator.standalone` in headless mode when `display-mode: standalone` is absent). Repeat launch opens a new page/window after worker activation with the same data. Timing starts at navigation, excluding OS process/window startup.
 - Mini App receives a fresh test-signed `initData` in the URL on every open; the server verifies the signature even on repeat launches with a cookie. The external Telegram SDK is excluded from the network profile (fragment-reading path is used). Native Telegram startup, mobile keyboard, and WebView overhead are not measured.
-- FCP includes the initial HTML shell. Screen readiness is the first frame where «Заправка» or «Как это работает» is interactive. First summary response end (`summaryEnd`) is measured from navigation separately from paint. Form latency runs from `pointerdown` to a visible focused editable input, after which the script types the amount.
-- Post-POST timings start at `responseEnd`, tracking appearance of the amount in «Последние операции» and in the visible journal row after immediately clicking «Расходы» (includes tab transition; toast does not count as persisted).
+- FCP includes the initial HTML shell. Screen readiness is the first frame where the Expenses tab passes visibility and hit testing. First summary response end (`summaryEnd`) is measured from navigation separately from paint. Form latency runs from `pointerdown` to a visible, editable amount input, after which the script types the amount.
+- Post-POST timings start at `responseEnd`, tracking the save confirmation and the visible journal row after tapping the journal link. The confirmation alone does not establish persistence.
 - LCP is captured before first interaction. For the short flow, the report shows max Event Timing interaction duration (16 ms threshold) — a lab estimate for tested actions. [Field Web Vitals targets](https://web.dev/articles/vitals) for public web are LCP ≤ 2,500 ms and INP ≤ 200 ms at p75 (real-user visits are required to confirm).
 - Frames are measured via `requestAnimationFrame` intervals and count of intervals >25 ms. Screenshots are compared at identical stages and settings; animations are not altered.
 - Report columns: `ready` (screen ready), `form` (input ready), `recent` and `journal` (entry visible), `tab` (journal transition), `controlled` (upper bound on service worker control, checked post-action), `jsKB`/`cssKB` (compressed `/assets/` resources requested before `ready`).
@@ -48,7 +48,28 @@ p75 targets (ms) fixed after baseline runs, shown as `cold / repeat`:
 | PWA | 670 / 180 | 60 / 50 |
 | Mini App | 740 / 340 | 65 / 65 |
 
-## Trace findings
+Use the same harness for both builds. The Expenses tab has its own 350 ms sample window before opening the amount sheet. `tabSlowFrames` counts frame intervals over 25 ms overlapping that window. The older `tab` metric measures the subsequent journal navigation.
+
+Run `node e2e/performance-report.mjs --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
+
+## Monochrome workspace
+
+Local comparison against `dev` at `1a7127d` on an Apple M4 Pro running macOS 27.3, with eight cold and repeat pairs per mode. Both builds used the same harness, 3× CPU throttle and proxy settings. Values show baseline → candidate. Slow intervals are totals across the eight tab switches.
+
+| Launch | Garage p75 (ms) | Amount p75 (ms) | Tab intervals >25 ms |
+| --- | ---: | ---: | ---: |
+| Browser · cold | 1128.5 → 857.6 | 75.7 → 108.9 | 0 → 4 |
+| Browser · repeat | 299.9 → 295.9 | 74.7 → 103.3 | 0 → 1 |
+| PWA · cold | 1097.4 → 789.6 | 79.4 → 99.5 | 0 → 4 |
+| PWA · repeat | 159.4 → 157.4 | 45.8 → 52.2 | 0 → 0 |
+| Mini App · cold | 1408.4 → 794.5 | 70.3 → 90.1 | 0 → 5 |
+| Mini App · repeat | 358.5 → 355.1 | 70.3 → 90.2 | 0 → 0 |
+
+Cold readiness improved in all three modes. The release gate still fails. Prioritize amount-sheet opening and slow tab frames before accepting this build. The historical reference used different UI controls, so use the paired comparison above when evaluating this change.
+
+The entry module grew from 1,158 to 1,356 gzip bytes. The previous App and Workspace chunks totaled 125,427 bytes. The combined garage chunk is 124,042 bytes. The deferred Motion features chunk adds 58,311 bytes when requested. These figures exclude transitive imports. The two message catalogs download in parallel with the runtime.
+
+## Historical trace findings
 
 Previously, the session request waited for the entire garage entry bundle to download and execute; in Mini App, signed launch verification preceded car loading. Now the entry chunk is 27.6 KB gzip: session check runs in parallel with React and login-screen loading; after auth, the selected car loads in parallel with garage code; opening overview fetches the current month's summary in parallel. Query keys include user and car (and period for summary). Signed launch, consent, and history transfer are still checked before reading the car.
 
@@ -78,16 +99,36 @@ Table shows p75 in ms before → after.
 
 ## Visual check
 
-
-In a single cold-browser diagnostic trace, clicking «Заправка» took 41.3 → 30.8 ms (main layout 16.7 → 14.2 ms, eliminating a 2.7 ms post-style-recalc layout). Speedup conclusions rely only on non-traced series.
-
-With ImageMagick installed, compare screenshot pairs via:
+The [design system](../docs/design-system.md) covers theme and motion behavior. From `web/`, build the app and run the same browser matrix as CI.
 
 ```sh
-before=.e2e-bin/visual-before
-after=.e2e-bin/visual-final
-for file in "$before"/*.png; do
-  echo "${file##*/}"
-  magick compare -metric AE "$file" "$after/${file##*/}" null:
-done
+npm ci
+npm run build
+npx playwright install --with-deps chromium webkit
+npx playwright test interface.spec motion.spec legacy-theme.spec --workers=2
 ```
+
+The interface suite uses fixed seed data, a fixed clock, reduced motion and bundled Manrope for 17 comparisons under `e2e/visual/interface.spec.ts/mvp/`. Layout checks also exercise platform fonts. Chromium covers the 320 px and desktop projects plus extra viewport sizes. WebKit covers 390 px. Both themes include the assistant at 390 px, expense entry at 375 px, service planning at 430 px and the garage at 1440 px.
+
+For intentional changes, regenerate on Linux with the Playwright version locked in `package-lock.json`, then repeat on macOS. Linux produces the default baselines. macOS uses the `-darwin` suffix because font rasterization differs. Inspect the diff at the affected sizes, including the keyboard, dock, sidebar and focused fields. Keep the 1.5% tolerance fixed. Re-run without update flags before committing.
+
+```sh
+npx playwright test interface.spec --update-snapshots=all --workers=2
+npx playwright test interface.spec --workers=2
+```
+
+The parent directory also contains historical platform variants and README images. Refresh matching default and Linux copies from the reviewed Linux captures. Darwin variants come from macOS. The test runner compares the files under `mvp/`. To update the existing copies after reviewing both sets, run the following from `web/`.
+
+```sh
+(
+  cd e2e/visual/interface.spec.ts || exit 1
+  for image in *.png; do
+    case "$image" in
+      *-linux.png) cp "mvp/${image%-linux.png}.png" "$image" ;;
+      *) cp "mvp/$image" "$image" ;;
+    esac
+  done
+)
+```
+
+Motion checks cover tab indicator placement, the first six frames of reduced navigation, explicit browser chrome colors, sheet release and focus return. Check native Telegram Back and safe areas, iOS standalone status bars and physical keyboard behavior separately.
