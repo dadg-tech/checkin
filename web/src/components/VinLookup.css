@@ -19,7 +19,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .vin-selected, .vin-heading {
@@ -27,22 +27,22 @@
 }
 
 .vin-note, .vin-match span, .vin-selected span {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: 1.45;
 }
 
 .vin-selected strong, .vin-match strong {
   display: block;
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-row);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
 }
 
 .vin-match {
-  background: var(--tint-soft);
+  background: var(--accent-soft);
   padding: 12px;
   border-radius: var(--control-radius);
   overflow-wrap: anywhere;
@@ -51,7 +51,7 @@
 .vin-match .sheet-nav-btn {
   text-align: left;
   font-size: var(--text-label);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   padding: 0;
 }
 
@@ -70,14 +70,14 @@
   gap: 8px;
   padding: 10px 12px;
   margin: 2px 0 0;
-  border: 1px solid var(--tint-soft);
+  border: 1px solid var(--accent-soft);
   border-radius: var(--control-radius);
 }
 
 .sts-review legend {
   padding-inline: 4px;
   font-size: var(--text-label);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .sts-scan-button {

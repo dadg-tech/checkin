@@ -1,6 +1,6 @@
 .annual-report {
   margin-block: var(--space-3);
-  color: var(--label);
+  color: var(--ink-1);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -26,8 +26,8 @@
 .annual-report-preview {
   margin-block: var(--space-2);
   padding: var(--space-3);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
   font-size: var(--text-row);
   line-height: 1.5;

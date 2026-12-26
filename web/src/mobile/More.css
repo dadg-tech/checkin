@@ -3,7 +3,7 @@
 [data-platform] .mobile-profile-sheet .profile-group > .form-group-label { display: none; }
 [data-platform] .mobile-profile-sheet .profile-content .garage-panel-heading h2 { font-size: var(--fs-15); }
 [data-platform] .mobile-profile-sheet .mobile-info + :is(.profile-content,.car-data) { margin-top: 14px; }
-[data-platform] .mobile-profile-sheet .form-group { background: var(--cell); border: 1px solid var(--line); }
+[data-platform] .mobile-profile-sheet .form-group { background: var(--surface-1); border: 1px solid var(--line); }
 [data-platform] .mobile-profile-sheet .panel-body { padding-bottom: max(18px, var(--safe-bottom)); }
 [data-platform] .mobile-profile-sheet :is(.form-group, .profile-content, .panel-body) { overflow-wrap: anywhere; }
 [data-platform] .mobile-profile-sheet :is(select, input, textarea) { max-width: 100%; }
@@ -23,7 +23,7 @@
   padding: 16px 18px;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--cell);
+  background: var(--surface-1);
 }
 [data-layout="wide"] .view .settings-groups {
   display: grid;
@@ -43,7 +43,7 @@
   padding: clamp(16px, 2.5vw, 28px);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
-  background: var(--cell);
+  background: var(--surface-1);
   overflow-wrap: anywhere;
 }
 [data-layout="wide"] .view .market-search .btn-primary {
@@ -65,7 +65,7 @@
   padding-inline: 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--cell);
+  background: var(--surface-1);
 }
 [data-layout="wide"] .more-car-picker .auto-row + .auto-row,
 [data-layout="wide"] .more-car-picker .mobile-text-button { border-top: 1px solid var(--line); }
@@ -77,13 +77,13 @@
   [data-layout="wide"] .more-garage-sheet .garage-create-form > :not(.setup-field) { grid-column: 1 / -1; }
 }
 [data-layout="wide"] .more-car-picker .auto-row[aria-current],
-[data-layout="wide"] .more-car-picker .auto-row[aria-current] > .ic:last-child { color: var(--accent-deep); }
+[data-layout="wide"] .more-car-picker .auto-row[aria-current] > .ic:last-child { color: var(--ink-1); }
 
 @media (hover: hover) {
   [data-layout="wide"] .view .more-grid button:not(.more-road):hover,
-  [data-layout="wide"] .view .market-picks button:hover { background: var(--cell-hover); }
+  [data-layout="wide"] .view .market-picks button:hover { background: var(--surface-3); }
   [data-layout="wide"] .view .more-road:hover { border-color: var(--accent); }
-  [data-layout="wide"] .more-car-picker .auto-row:hover { color: var(--accent-deep); }
+  [data-layout="wide"] .more-car-picker .auto-row:hover { color: var(--ink-1); }
 }
 
 @media (min-width: 1024px) {

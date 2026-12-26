@@ -1,6 +1,6 @@
 .pilot-status {
-  background: var(--green-soft);
-  color: var(--green);
+  background: var(--success-soft);
+  color: var(--success);
   border-radius: var(--control-radius);
   padding: 12px 14px;
   font-size: var(--text-label);
@@ -15,7 +15,7 @@
 
 .pilot-partner + .pilot-partner,
 .pilot-line {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .pilot-partner input {
@@ -35,7 +35,7 @@
 
 .pilot-preview + .pilot-preview,
 .pilot-preview + .maintenance-note {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .pilot-line {
@@ -54,7 +54,7 @@
 
 .pilot-line-name button {
   font-size: var(--text-title);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .pilot-line-quantity {
@@ -65,9 +65,9 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  color: var(--label);
-  background: var(--fill-2);
+  color: var(--ink-1);
+  background: var(--surface-3);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   padding: 8px;
 }

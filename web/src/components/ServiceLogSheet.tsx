@@ -124,7 +124,7 @@ export function ServiceLogSheet({
             {displayLog.amountKopecks !== null ? (
               <div className="form-cell">
                 <label>{t("ServiceLogSheet.cost")}</label>
-                <span className="form-cell-val service-log-cost tnum" style={{ color: "var(--label)", fontWeight: 600 }}>
+                <span className="form-cell-val service-log-cost tnum" style={{ color: "var(--ink-1)", fontWeight: 600 }}>
                   {formatKopecks(displayLog.amountKopecks)}
                 </span>
               </div>

@@ -13,9 +13,9 @@
   min-height: 36px;
   padding: 6px 12px;
   border-radius: var(--control-radius);
-  border: 1px solid var(--card-border);
-  background: var(--tint-soft);
-  color: var(--tint);
+  border: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   cursor: pointer;

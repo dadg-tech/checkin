@@ -20,9 +20,10 @@ import { zoneIds } from "../../lib/service-map.ts";
 import {
   AUTODOC_VIN_CATALOG_URL, buildAutodocPartUrl, buildKolesaDaromServiceUrl, parsePartsStartParam, type PartsTab,
 } from "../../lib/shop-links.ts";
-import { chromeColors } from "../../lib/theme.ts";
+import { useThemeEffect } from "../../app/useAppEnvironment.ts";
+import { loadThemePreference } from "../../lib/theme.ts";
 import {
-  getMiniAppInitData, getMiniAppStartParam, initTelegramWebApp, isTelegramMiniApp, syncTelegramChromeColors,
+  getMiniAppInitData, getMiniAppStartParam, initTelegramWebApp, isTelegramMiniApp,
 } from "../../lib/telegram.ts";
 
 const ServicePayment = lazy(() => import("../../components/ownership/ServicePayment.tsx").then(m => ({ default: m.ServicePayment })));
@@ -44,6 +45,8 @@ export function PartsApp() {
   const login = useMiniAppLoginMutation();
   const attempted = useRef("");
   const [sdkReady, setSdkReady] = useState(0);
+  const [theme, setTheme] = useState(loadThemePreference);
+  useThemeEffect(theme, sdkReady);
   const [requestedSelection, setSelection] = useState(readSelection);
   const [accountChanging, setAccountChanging] = useState(false);
   const launchData = getMiniAppInitData();
@@ -53,7 +56,6 @@ export function PartsApp() {
   const verified = Boolean(launchData && login.variables === launchData && loginUserId === user?.id && loginUserId !== undefined);
 
   useEffect(() => initTelegramWebApp(() => {
-    syncTelegramChromeColors(chromeColors().dark);
     setSdkReady(tick => tick + 1);
     setSelection(readSelection());
   }), []);
@@ -65,6 +67,7 @@ export function PartsApp() {
   }, [launchData, login.mutate]);
   useEffect(() => {
     function onStorage(event: StorageEvent) {
+      setTheme(loadThemePreference());
       if (event.key !== browserAccountKey && event.key !== null) return;
       setAccountChanging(true);
       void session.refetch().finally(() => setAccountChanging(false));

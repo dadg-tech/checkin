@@ -101,7 +101,7 @@
 }
 
 [data-layout="wide"] .ask-conversation .chat-scroll:focus-visible {
-  outline: 2px solid var(--accent-deep);
+  outline: 2px solid var(--ink-1);
   outline-offset: -2px;
   border-radius: var(--radius-sm);
 }
@@ -112,7 +112,7 @@
   margin: auto;
   width: min(96px, 75%);
   height: min(96px, 75%);
-  color: var(--ink);
+  color: var(--ink-1);
   opacity: .12;
   stroke-width: 1.6;
   pointer-events: none;
@@ -129,7 +129,7 @@
   white-space: pre-wrap;
   font-size: var(--fs-15);
   line-height: 1.5;
-  color: var(--ink);
+  color: var(--ink-1);
   border: 0;
 }
 
@@ -138,7 +138,7 @@
   max-width: 80%;
   padding: 10px 15px;
   border-radius: var(--radius-lg);
-  background: var(--cell);
+  background: var(--surface-1);
 }
 
 [data-layout="wide"] .ask-conversation .bubble.bot {
@@ -172,7 +172,7 @@
   font-size: var(--fs-13);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--cell);
+  background: var(--surface-1);
 }
 
 [data-layout="wide"] .ask-ideas {
@@ -190,7 +190,7 @@
   min-height: 48px;
   padding: 8px 12px;
   border-radius: var(--radius-md);
-  background: var(--cell);
+  background: var(--surface-1);
   font-size: var(--fs-13);
   font-weight: var(--weight-medium);
 }
@@ -203,7 +203,7 @@
 }
 
 [data-layout="wide"] :is(.ask-head, .ask-ideas, .ask-conversation) :is(button:not(:disabled), a):hover {
-  background: var(--cell-hover);
+  background: var(--surface-3);
 }
 
 [data-layout="wide"] .ask-form {
@@ -230,7 +230,7 @@
   height: 100%;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--surface-1);
 }
 
 [data-layout="wide"] .ask-form [data-chat-add] {
@@ -247,7 +247,7 @@
 }
 
 [data-layout="wide"] .ask-field:focus-within {
-  border-color: var(--accent-deep);
+  border-color: var(--ink-1);
 }
 
 [data-layout="wide"] .ask-field input {
@@ -258,7 +258,7 @@
   padding: 0;
   font-size: var(--fs-15);
   background: transparent;
-  color: var(--ink);
+  color: var(--ink-1);
   border: 0;
   outline: 0;
   box-shadow: none;
@@ -269,7 +269,7 @@
 }
 
 [data-layout="wide"] .ask-form :is([data-chat-add], [data-chat-voice]):hover:not(:disabled) {
-  background: var(--cell-hover);
+  background: var(--surface-3);
 }
 
 [data-layout="wide"] .ask-form .send-btn {
@@ -277,8 +277,8 @@
   height: 40px;
   margin-inline-end: 2px;
   min-height: 0;
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--ink-1);
+  color: var(--surface-1);
 }
 
 [data-layout="wide"] .ask-form .send-btn:disabled {
@@ -286,7 +286,7 @@
 }
 
 [data-layout="wide"] .ask-form .send-btn:focus-visible {
-  outline: 2px solid var(--accent-deep);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 

@@ -9,8 +9,8 @@
     "panel panel panel" minmax(0, 1fr)
     / 1fr auto 1fr;
   padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
-  background: var(--canvas-bg);
-  color: var(--label);
+  background: var(--bg);
+  color: var(--ink-1);
 }
 
 .admin-brand { display: none; }
@@ -40,13 +40,13 @@
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   text-decoration: none;
-  color: var(--label-2);
+  color: var(--ink-2);
   cursor: pointer;
 }
 
 .admin-exit { grid-area: exit; justify-self: start; gap: 1px; }
-.admin-refresh { grid-area: refresh; justify-self: end; color: var(--tint); }
-.admin-refresh[aria-disabled="true"] { color: var(--label-2); cursor: default; }
+.admin-refresh { grid-area: refresh; justify-self: end; color: var(--ink-1); }
+.admin-refresh[aria-disabled="true"] { color: var(--ink-2); cursor: default; }
 .admin-refresh svg, .admin-nav svg { display: none; }
 .admin-nav {
   grid-area: nav;
@@ -61,8 +61,8 @@
 }
 
 .admin-nav a[aria-current] {
-  border-color: var(--tint);
-  color: var(--label);
+  border-color: var(--ink-1);
+  color: var(--ink-1);
 }
 
 .admin-page :is(.admin-nav a, .admin-exit, .admin-refresh):focus-visible {
@@ -75,13 +75,13 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--sheet-surface);
+  background: var(--bg);
 }
 
 .admin-panel .admin-offline {
   padding: 10px var(--page-gutter);
-  background: var(--tint-soft);
-  color: var(--label);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font-size: var(--text-label);
   text-align: center;
 }
@@ -107,8 +107,8 @@
 }
 
 .admin-panel .mini-seg button[aria-pressed="true"] {
-  background: var(--sheet-surface);
-  color: var(--tint);
+  background: var(--surface-sheet);
+  color: var(--ink-1);
 }
 
 .admin-stats {
@@ -119,19 +119,19 @@
 }
 
 .admin-stats > div + div {
-  border-left: 1px solid var(--sep);
+  border-left: 1px solid var(--line-strong);
 }
 
 .admin-stats dt,
 .admin-detail,
 .admin-actions {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .admin-stats dd {
-  font-size: 1.5625rem;
-  font-weight: 750;
+  font-size: var(--fs-24);
+  font-weight: var(--weight-bold);
   letter-spacing: -0.03em;
 }
 
@@ -141,9 +141,9 @@
   gap: 8px;
   padding: 0 14px;
   min-height: 46px;
-  background: var(--fill-2);
-  border: 1px solid var(--sep);
-  color: var(--label-2);
+  background: var(--surface-3);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
   border-radius: var(--radius-small);
   cursor: text;
 }
@@ -152,17 +152,17 @@
   width: 100%;
   min-width: 0;
   border: 0;
-  color: var(--label);
+  color: var(--ink-1);
   background: transparent;
 }
 
 .admin-search input::placeholder {
-  color: var(--label-2);
+  color: var(--ink-2);
   opacity: 1;
 }
 
 .admin-search:focus-within {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
 }
 
 .admin-search input:focus-visible {
@@ -183,15 +183,15 @@
   min-height: 36px;
   display: inline-grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
 
 .admin-note {
   padding-left: 8px;
-  border-left: 2px solid var(--tint);
+  border-left: 2px solid var(--ink-1);
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
@@ -205,7 +205,7 @@
 .admin-note-field label,
 .admin-note-field span {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .admin-note-field input {
@@ -214,10 +214,10 @@
   min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid var(--sep);
-  border-radius: 10px;
-  background: var(--sheet-surface);
-  color: var(--label);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface-sheet);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
 }
@@ -251,13 +251,13 @@
 }
 
 .admin-list li:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 3px;
   border-radius: var(--radius-small);
 }
 
 .admin-list li + li {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .admin-heading,
@@ -278,15 +278,15 @@
   flex: none;
   padding: 3px 9px;
   font-size: var(--text-caption);
-  font-weight: 700;
-  border-radius: 8px;
-  background: var(--fill);
-  color: var(--label-2);
+  font-weight: var(--weight-bold);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 
 .admin-badge[data-active="true"] {
-  color: var(--tint);
-  background: var(--tint-soft);
+  color: var(--ink-1);
+  background: var(--accent-soft);
 }
 
 .admin-actions {
@@ -300,21 +300,21 @@
 
 .admin-action {
   appearance: none;
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   border: 0;
   padding: 0 12px;
-  border-radius: 11px;
+  border-radius: var(--radius-sm);
   min-height: 44px;
   cursor: pointer;
 }
 
 .admin-action[data-danger="true"] {
-  color: var(--red);
-  background: var(--red-soft);
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 
 .admin-action:disabled {
@@ -333,13 +333,13 @@
   display: grid;
   gap: 8px;
   font-size: var(--text-label);
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .admin-empty {
   padding: 22px 0;
   text-align: center;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
 }
 
@@ -350,7 +350,7 @@
 
 .admin-panel .invite-link {
   padding: 12px;
-  background: var(--fill-2);
+  background: var(--surface-3);
   border-radius: var(--control-radius);
 }
 
@@ -404,7 +404,7 @@
   .admin-confirm {
     padding: 14px;
     border-radius: var(--control-radius);
-    background: var(--fill-2);
+    background: var(--surface-3);
   }
   .admin-confirm > div:last-child { justify-content: flex-end; }
   .admin-panel .invite-card .sheet-primary-btn { width: auto; padding-inline: 20px; justify-self: start; }
@@ -426,13 +426,13 @@
     gap: 10px;
     grid-area: brand;
     padding-left: 22px;
-    font-weight: 750;
+    font-weight: var(--weight-bold);
     font-size: var(--text-body);
   }
   .admin-brand svg { border-radius: var(--radius-small); }
-  .admin-brand span { display: block; font-size: var(--text-meta); font-weight: 500; color: var(--label-2); }
+  .admin-brand span { display: block; font-size: var(--text-meta); font-weight: var(--fw-medium); color: var(--ink-2); }
   .admin-mobile-title { display: none; }
-  .admin-title { font-size: 1.5rem; padding-left: 4px; }
+  .admin-title { font-size: var(--fs-24); padding-left: 4px; }
   .admin-refresh, .admin-exit { align-self: center; border-radius: var(--radius-small); }
   .admin-exit { margin-left: 14px; }
   .admin-nav { display: grid; align-content: start; justify-content: stretch; gap: 4px; padding: 0 14px; overflow-y: auto; }
@@ -445,21 +445,32 @@
     border-radius: var(--radius-small);
   }
   .admin-refresh svg, .admin-nav svg { display: block; }
-  .admin-nav a[aria-current] { background: var(--fill); }
-  .admin-nav a[aria-current] svg { color: var(--tint); }
+  .admin-nav a[aria-current] { background: var(--surface-3); }
+  .admin-nav a[aria-current] svg { color: var(--ink-1); }
   .admin-panel {
     overflow: hidden;
-    border: 1px solid var(--card-border);
+    background: var(--surface-1);
+    box-shadow: var(--elev-1);
+    border: 1px solid var(--line);
     border-radius: var(--radius-group);
   }
   .admin-view:not([hidden]) { padding-bottom: 32px; }
   .admin-stats { padding: 0; }
-  .admin-stats dd { font-size: 1.875rem; }
+  .admin-stats dd { font-size: var(--text-heading); }
 }
 
 @media (hover: hover) {
   .admin-nav a:hover, .admin-exit:hover, .admin-refresh[aria-disabled="false"]:hover {
-    color: var(--tint);
-    background-color: var(--fill-2);
+    color: var(--ink-1);
+    background-color: var(--surface-3);
   }
+}
+
+.admin-page :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin-view:not([hidden]) { animation: admin-enter var(--duration-tab) var(--ease-out); }
+  @keyframes admin-enter { from { opacity: 0; transform: translateY(6px); } }
 }

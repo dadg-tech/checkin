@@ -20,7 +20,7 @@
   left: 14px;
   right: 0;
   height: 0.5px;
-  background: var(--sep);
+  background: var(--line-strong);
 }
 
 .att-thumb-btn {
@@ -29,10 +29,10 @@
   padding: 0;
   width: 44px;
   height: 44px;
-  border-radius: 9px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
-  background: var(--fill);
-  color: var(--label-2);
+  background: var(--surface-2);
+  color: var(--ink-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -52,9 +52,9 @@
   flex-direction: column;
   gap: 1px;
   font-size: var(--text-caption);
-  font-weight: 700;
-  color: var(--tint);
-  background: var(--tint-soft);
+  font-weight: var(--weight-bold);
+  color: var(--ink-1);
+  background: var(--accent-soft);
 }
 
 .att-info {
@@ -73,10 +73,10 @@
   background: transparent;
   padding: 0;
   margin: 0;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
@@ -87,13 +87,13 @@
 
 .att-meta {
   font-size: var(--text-caption);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .att-empty {
   padding: 12px 14px 4px;
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .att-confirm-actions {
@@ -109,7 +109,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--label-2);
+  color: var(--ink-2);
   font: inherit;
   font-size: var(--text-label);
   padding: 6px 4px;
@@ -144,7 +144,7 @@
   min-width: 0;
   flex: 1;
   font-size: var(--text-label);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -158,11 +158,11 @@
   color: var(--n-0);
   font: inherit;
   font-size: var(--text-label);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   text-decoration: none;
   align-content: center;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -175,7 +175,7 @@
   max-width: 100%;
   min-height: 0;
   max-height: 78dvh;
-  border-radius: 10px;
+  border-radius: var(--radius-xs);
   object-fit: contain;
 }
 

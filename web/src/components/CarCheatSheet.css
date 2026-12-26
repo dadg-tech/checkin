@@ -8,8 +8,8 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  background: var(--fill-2);
-  border: 1px solid var(--card-border);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
   border-radius: var(--radius-group);
   min-width: 0;
 }
@@ -26,7 +26,7 @@
 .cheat-car-name {
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
-  color: var(--label);
+  color: var(--ink-1);
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -36,8 +36,8 @@
   align-items: center;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--orange) 18%, transparent);
-  color: var(--label);
+  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  color: var(--ink-1);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
@@ -59,17 +59,17 @@
   min-height: 64px;
   min-width: 0;
   padding: var(--space-2);
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
-  background: var(--glass-bg, var(--card-bg));
-  box-shadow: var(--glass-specular, var(--card-specular));
+  background: var(--glass-bg);
+  box-shadow: var(--glass-specular);
   -webkit-backdrop-filter: var(--glass-blur, blur(16px));
   backdrop-filter: var(--glass-blur, blur(16px));
   font-variant-numeric: tabular-nums;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-meta);
-  font-weight: 550;
+  font-weight: var(--weight-medium);
   line-height: 1.25;
   text-align: left;
   overflow-wrap: anywhere;
@@ -78,7 +78,7 @@
 .cheat-chip--copy {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  color: var(--tint);
+  color: var(--ink-1);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -97,15 +97,15 @@
 }
 
 .cheat-chip-key {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-caption);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
 
 .cheat-chip-feedback {
-  color: var(--green);
+  color: var(--success);
   font-weight: var(--weight-semibold);
 }
 
@@ -124,7 +124,7 @@
 .cheat-section-title {
   margin: 0;
   padding: 0 var(--space-1);
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-title);
   font-weight: var(--weight-semibold);
   letter-spacing: var(--tracking-title);
@@ -145,13 +145,13 @@
 .cheat-block-title {
   margin: 0;
   padding: 0 var(--space-1);
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
 }
 
 .cheat-group {
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   border-radius: var(--radius-group);
   overflow: hidden;
 }
@@ -168,7 +168,7 @@
   padding: 10px 14px;
   border: none;
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -182,16 +182,16 @@
   left: 14px;
   right: 0;
   height: 0.5px;
-  background: var(--sep);
+  background: var(--line-strong);
 }
 
 .cheat-row:active {
-  background: var(--press);
+  background: var(--surface-3);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .cheat-row:hover {
-    background: var(--press);
+    background: var(--surface-3);
   }
 }
 
@@ -203,16 +203,16 @@
 }
 
 .cheat-row-label {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .cheat-row-value {
-  color: var(--label);
-  font-size: 1.0625rem;
+  color: var(--ink-1);
+  font-size: var(--fs-17);
   font-weight: var(--weight-semibold);
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -223,18 +223,18 @@
   align-items: center;
   flex: none;
   gap: 4px;
-  color: var(--tint);
+  color: var(--ink-1);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
 }
 
 .cheat-row-action[data-copied] {
-  color: var(--green);
+  color: var(--success);
 }
 
 .cheat-row-action[data-failed] {
-  color: var(--red);
+  color: var(--danger);
   white-space: normal;
   max-width: 9rem;
   text-align: right;
@@ -245,12 +245,12 @@
   gap: var(--space-2);
   justify-items: start;
   padding: var(--space-4);
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   border-radius: var(--radius-group);
 }
 
 .cheat-empty-title {
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
 }
@@ -258,7 +258,7 @@
 .cheat-empty-text,
 .cheat-empty-note {
   margin: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-row);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -266,7 +266,7 @@
 
 .cheat-empty-note {
   font-size: var(--text-meta);
-  color: var(--label-3);
+  color: var(--ink-3);
 }
 
 .cheat-empty-btn {
@@ -291,7 +291,7 @@
 .cheat-form-section .form-group-label {
   margin: 0;
   padding: 0 var(--space-1) var(--space-2);
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
 }
@@ -313,17 +313,17 @@
   min-width: 0;
   width: auto;
   min-height: 32px;
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .cheat-form .form-cell select {
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-body);
-  font-weight: 500;
+  font-weight: var(--fw-medium);
   text-align: right;
   text-align-last: right;
   padding: 2px 0;
@@ -339,8 +339,8 @@
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--control-radius);
-  background: var(--fill-2);
-  color: var(--label-2);
+  background: var(--surface-3);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 

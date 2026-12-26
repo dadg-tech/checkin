@@ -5,7 +5,7 @@
 
 .garage-notice {
   margin: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
   overflow-wrap: anywhere;
 }
@@ -91,10 +91,10 @@
   display: flex;
   gap: var(--space-3);
   align-items: center;
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   font: inherit;
   cursor: pointer;
@@ -107,7 +107,7 @@
 
 .setup-invite small {
   display: block;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
   margin-top: 2px;
 }

@@ -26,7 +26,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -48,10 +48,10 @@
 
 /* Inset group material shared by journal and overview panels. */
 :is(.ios-group, .overview-tools, .recent-ops) {
-  background: var(--glass-panel);
+  background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-group);
-  box-shadow: var(--glass-specular), var(--card-shadow);
+  box-shadow: var(--glass-specular), var(--elev-1);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
@@ -68,7 +68,7 @@
   text-align: left;
   border: none;
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   padding: var(--space-3) var(--space-4);
   display: flex;
@@ -85,12 +85,12 @@
 
 @media (hover: hover) and (pointer: fine) {
   .ios-row:not(.static):hover {
-    background: var(--press);
+    background: var(--surface-3);
   }
 }
 
 .ios-row:not(.static):active {
-  background: var(--press);
+  background: var(--surface-3);
 }
 
 .ios-row + .ios-row::before {
@@ -100,7 +100,7 @@
   left: 61px;
   right: 0;
   height: 1px;
-  background: var(--sep);
+  background: var(--line-strong);
 }
 
 .ios-row.plain-sep + .ios-row.plain-sep::before {
@@ -130,13 +130,13 @@
 }
 
 .row-glyph {
-  --icon-accent: var(--instrument);
+  --icon-accent: var(--ink-1);
   width: 34px;
   height: 34px;
   border-radius: var(--radius-small);
-  background: var(--instrument-face);
-  box-shadow: var(--instrument-edge);
-  color: var(--label-2);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+  color: var(--ink-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -144,8 +144,8 @@
 }
 
 .row-glyph.fuel {
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
 }
 
 .operation-row .row-glyph {
@@ -183,7 +183,7 @@
 .row-sub,
 .operation-row .record-byline {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
   margin-top: 2px;
   line-height: 1.35;
 }
@@ -208,13 +208,13 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
 }
 
 .chevron {
-  color: var(--label-3);
+  color: var(--ink-3);
   display: inline-flex;
   align-items: center;
 }
@@ -233,8 +233,8 @@
   align-items: center;
   min-width: 0;
   gap: var(--space-1);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
 }
 
@@ -242,7 +242,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   flex: 0 0 var(--tap-size);
   height: var(--tap-size);
   padding: 0;
@@ -255,7 +255,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .month-arrow:not(:disabled):hover {
-    background: var(--fill);
+    background: var(--surface-2);
   }
 }
 
@@ -264,7 +264,7 @@
 }
 
 .month-arrow:disabled {
-  color: var(--label-3);
+  color: var(--ink-3);
   cursor: default;
 }
 
@@ -291,7 +291,7 @@
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
   letter-spacing: normal;
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .empty-state {
@@ -308,12 +308,12 @@
 .empty-state-title {
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .empty-state-sub {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
   max-width: 35ch;
 }
 
@@ -321,8 +321,8 @@
   appearance: none;
   border: none;
   margin-top: var(--space-1);
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
@@ -377,9 +377,9 @@
   gap: var(--space-2);
   min-width: var(--tap-size);
   padding-inline: var(--space-3);
-  background: var(--card-bg);
-  color: var(--tint);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
   font: inherit;
   font-size: var(--text-label);
@@ -388,7 +388,7 @@
 }
 
 .journal-history-open:is(:hover, :focus-visible) {
-  background: var(--tint-soft);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 374px) {
@@ -403,17 +403,17 @@
 }
 
 .journal-date-heading span {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-weight: var(--weight-medium);
   font-size: var(--text-meta);
 }
 
 .journal-main .month-pill {
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--elev-1);
 }
 
 .journal-main .empty-state > svg {
-  color: var(--tint);
+  color: var(--ink-1);
   margin-bottom: var(--space-1);
 }
 
@@ -421,17 +421,17 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  background: var(--card-bg);
+  background: var(--surface-1);
   border-radius: var(--control-radius);
   padding-inline: var(--space-3) var(--space-1);
-  border: 1px solid var(--card-border);
-  color: var(--label-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
 }
 
 .search-bar-wrap:focus-within {
-  border-color: var(--tint);
-  box-shadow: 0 0 0 3px var(--tint-soft);
-  color: var(--tint);
+  border-color: var(--ink-1);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  color: var(--ink-1);
 }
 
 .search-bar-input {
@@ -441,7 +441,7 @@
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: max(16px, var(--text-body));
   padding: var(--space-2) 0;
@@ -457,7 +457,7 @@
 }
 
 .search-bar-input::placeholder {
-  color: var(--label-3);
+  color: var(--ink-3);
   opacity: 1;
 }
 
@@ -469,7 +469,7 @@
   height: var(--tap-size);
   border-radius: var(--radius-pill);
   padding: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   border: none;
   background: transparent;
   cursor: pointer;
@@ -480,7 +480,7 @@
   height: 24px;
   padding: var(--space-1);
   border-radius: inherit;
-  background: var(--fill);
+  background: var(--surface-2);
 }
 
 .journal-filter-row,
@@ -525,11 +525,11 @@
 .filter-pill {
   appearance: none;
   scroll-snap-align: start;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   transition: transform var(--duration-press) var(--ease-out);
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-meta);
   font-weight: var(--weight-semibold);
@@ -550,7 +550,7 @@
 }
 
 .filter-pill[aria-pressed="true"] {
-  background: var(--action);
+  background: var(--accent);
   border-color: transparent;
   color: var(--on-accent);
 }
@@ -561,11 +561,11 @@
 
 @media (hover: hover) and (pointer: fine) {
   .filter-pill:not([aria-pressed="true"]):hover {
-    background: var(--fill);
+    background: var(--surface-2);
   }
 
   .search-clear-btn:hover {
-    color: var(--tint);
+    color: var(--ink-1);
   }
 }
 
@@ -581,12 +581,12 @@
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-1);
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
 .search-summary-row .month-summary-badge {
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .summary-caption {
@@ -634,7 +634,7 @@
 
 @media (min-width: 768px) {
   .month-pill {
-    box-shadow: var(--card-shadow);
+    box-shadow: var(--elev-1);
   }
 
   .section-head {
@@ -668,7 +668,7 @@
   }
 
   .overview-grid .tire-set-row {
-    background: var(--card-bg);
+    background: var(--surface-1);
     border-radius: var(--radius-group);
   }
 
@@ -693,7 +693,7 @@
 
 .section-title svg {
   flex-shrink: 0;
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .overview-tools {
@@ -714,25 +714,25 @@
   backdrop-filter: none;
 }
 
-.overview-tools > * + * { border-top: 1px solid var(--sep); }
-.overview-tools > .ownership-entry { border-top: 1px solid var(--sep); padding: var(--space-2); }
+.overview-tools > * + * { border-top: 1px solid var(--line-strong); }
+.overview-tools > .ownership-entry { border-top: 1px solid var(--line-strong); padding: var(--space-2); }
 .overview-tools .section-block { gap: 0; }
 .overview-tools .section-head { padding-inline: var(--space-4); }
 .overview-tools .section-title { font-size: var(--text-body); }
 .overview-tools .ownership-entry .ownership-ask {
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-row);
   padding: var(--space-2) var(--space-3);
   gap: var(--space-4);
 }
 
-.overview-tools .ownership-entry svg { color: var(--label-2); }
+.overview-tools .ownership-entry svg { color: var(--ink-2); }
 .overview-tools .ownership-links { padding-top: var(--space-1); }
-.overview-tools .ownership-entry .ownership-ask:active { background: var(--press); }
+.overview-tools .ownership-entry .ownership-ask:active { background: var(--surface-3); }
 
 @media (hover: hover) and (pointer: fine) {
-  .overview-tools .ownership-entry .ownership-ask:hover { background: var(--press); }
+  .overview-tools .ownership-entry .ownership-ask:hover { background: var(--surface-3); }
 }
 
 .season-icon {
@@ -758,15 +758,15 @@
   gap: var(--space-4);
   padding: var(--space-5);
   border-radius: var(--card-radius);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
 }
 
 .deferred-content span {
   width: 60%;
   height: 12px;
-  border-radius: 5px;
-  background: var(--fill);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
 }
 
 .deferred-content span:nth-child(2) { width: 84%; }
@@ -797,7 +797,7 @@
 
 .recent-ops .row-glyph {
   background: none;
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .recent-ops .row-sub { font-size: var(--text-caption); }

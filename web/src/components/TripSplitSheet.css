@@ -12,7 +12,7 @@
 .trip-split .section-title { line-height: var(--leading-tight); }
 
 .trip-split-result-row + .trip-split-result-row {
-  border-block-start: 1px solid var(--sep);
+  border-block-start: 1px solid var(--line-strong);
   padding-block-start: var(--space-3);
 }
 
@@ -27,10 +27,10 @@
   max-width: 100%;
   min-height: var(--tap-size);
   padding: var(--space-2);
-  background: var(--fill);
+  background: var(--surface-2);
   border: 0;
-  border-radius: 10px;
-  color: var(--label);
+  border-radius: var(--radius-xs);
+  color: var(--ink-1);
   font-size: var(--text-body);
 }
 
@@ -39,7 +39,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.trip-split select option { color: var(--label); background: var(--sheet-bg); }
+.trip-split select option { color: var(--ink-1); background: var(--surface-sheet); }
 
 .trip-split-shares {
   display: flex;
@@ -56,8 +56,8 @@
   min-height: var(--tap-size);
   gap: var(--space-1);
   padding: 0 var(--space-2);
-  border-radius: 10px;
-  background: var(--fill);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
   font-size: var(--text-row);
 }
 
@@ -65,5 +65,5 @@
   flex: none;
   width: 18px;
   height: 18px;
-  accent-color: var(--tint);
+  accent-color: var(--ink-1);
 }

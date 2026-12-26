@@ -1,8 +1,8 @@
 .bmw-diagram {
   --bmw-highlight: var(--ink-1);
-  --bmw-selected: var(--tint-soft);
+  --bmw-selected: var(--accent-soft);
   --bmw-symbol: var(--ink-2);
-  --bmw-backdrop: var(--card-bg);
+  --bmw-backdrop: var(--surface-1);
   --bmw-core: var(--surface-2);
   container-type: inline-size;
   background: radial-gradient(ellipse closest-side, var(--bmw-core) 20%, transparent), var(--bmw-backdrop);
@@ -69,10 +69,10 @@
   margin: 1px 0;
   background: var(--glass-bg);
   box-shadow: var(--glass-specular), var(--glass-ring);
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: clamp(.8125rem, 3.8cqi, .9375rem);
-  font-weight: 630;
+  font-weight: var(--weight-semibold);
   line-height: 1.16;
   letter-spacing: -.018em;
   text-align: center;
@@ -107,15 +107,15 @@
 
 .bmw-count {
   font-size: clamp(.75rem, 3.4cqi, .8125rem);
-  font-weight: 450;
+  font-weight: var(--fw-regular);
   letter-spacing: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
 .bmw-callout[aria-pressed="true"] {
   background: var(--bmw-selected);
-  color: var(--tint);
+  color: var(--ink-1);
   border-color: color-mix(in srgb, var(--bmw-highlight) 50%, var(--glass-border));
 }
 
@@ -123,8 +123,8 @@
 .bmw-callout[aria-pressed="true"] [data-status] { box-shadow: 0 0 0 1.5px var(--bmw-selected); }
 
 @container (width < 21rem) {
-  .bmw-callout { font-size: .75rem; gap: .125rem; }
-  .bmw-count { font-size: .6875rem; }
+  .bmw-callout { font-size: var(--text-caption); gap: .125rem; }
+  .bmw-count { font-size: var(--fs-11); }
   .bmw-symbol [data-status] { width: 14px; height: 14px; right: -12px; }
 }
 
@@ -136,7 +136,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .bmw-callout[aria-pressed="false"]:hover { background: var(--glass-lens), var(--glass-bg); }
+  .bmw-callout[aria-pressed="false"]:hover { background: var(--glass-bg), var(--glass-bg); }
 }
 
 .bmw-callout:active { opacity: .68; }

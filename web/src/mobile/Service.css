@@ -56,9 +56,9 @@
   height: auto;
   min-height: 64px;
   padding: 12px 14px;
-  border: 1px solid var(--cell-brd);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--cell);
+  background: var(--surface-1);
 }
 
 [data-layout="wide"] .view .service-rows .r-row + .r-row::before {
@@ -67,7 +67,7 @@
 
 [data-layout="wide"] .view .service-rows button.r-row:hover,
 [data-layout="wide"] .view .service-remarks button:hover {
-  background: var(--cell-hover);
+  background: var(--surface-3);
 }
 
 [data-layout="wide"] .view .service-rows :is(.r-title, .r-meta, .r-val, .mobile-service-money) {
@@ -93,9 +93,9 @@
 
 [data-layout="wide"] .view #m-svc-diag > :is(.service-obd, .service-remarks) {
   padding: 16px;
-  border: 1px solid var(--cell-brd);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--cell);
+  background: var(--surface-1);
 }
 
 [data-layout="wide"] .view .service-obd .mobile-metrics {
@@ -130,7 +130,7 @@
 
 [data-layout="wide"] .view .service-sections :is(button, .service-panel):focus-visible,
 [data-layout="wide"] .service-menu button:focus-visible {
-  outline: 2px solid var(--accent-deep);
+  outline: 2px solid var(--ink-1);
   outline-offset: -2px;
 }
 
@@ -169,5 +169,5 @@
 }
 
 [data-layout="wide"] .service-menu button:hover {
-  background: var(--cell-hover);
+  background: var(--surface-3);
 }

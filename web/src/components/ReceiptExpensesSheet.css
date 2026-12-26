@@ -7,7 +7,7 @@
 
 .receipt-summary,
 .receipt-note {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
   margin: 0;
   text-align: center;
@@ -19,7 +19,7 @@
   line-height: 1.25;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
-  color: var(--label);
+  color: var(--ink-1);
   margin-block: 2px 6px;
 }
 
@@ -41,7 +41,7 @@
 
 .receipt-line + .receipt-line,
 .receipt-lines .disclosure-btn {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .receipt-lines .disclosure-btn {
@@ -61,7 +61,7 @@
   width: 21px;
   height: 21px;
   margin: 0;
-  accent-color: var(--tint);
+  accent-color: var(--ink-1);
 }
 
 .receipt-line input:not([type="checkbox"]),
@@ -77,13 +77,13 @@
 }
 
 .receipt-line select {
-  color: var(--tint);
+  color: var(--ink-1);
   cursor: pointer;
 }
 
 .receipt-name,
 .receipt-price {
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .receipt-price,
@@ -100,7 +100,7 @@
 
 .receipt-line[data-included="false"],
 .receipt-volume {
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .receipt-excluded {

@@ -8,7 +8,7 @@
   padding: 0;
   border: none;
   border-radius: calc(var(--control-radius) - 2px);
-  color: var(--label);
+  color: var(--ink-1);
   background: transparent;
   font-family: inherit;
   line-height: 1.25;
@@ -18,7 +18,7 @@
 
 .month-name svg {
   flex: none;
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .month-calendar {
@@ -35,11 +35,11 @@
   padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--card-radius);
-  background: var(--card-bg);
-  color: var(--label);
-  box-shadow: var(--shadow-floating);
+  background: var(--surface-1);
+  color: var(--ink-1);
+  box-shadow: var(--elev-2);
 }
 
 .month-calendar::backdrop {
@@ -57,7 +57,7 @@
   border: 0;
   border-radius: var(--control-radius);
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   font: inherit;
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -91,20 +91,20 @@
   position: relative;
   font-size: var(--text-meta);
   padding: var(--space-2) 0;
-  color: var(--label);
-  background: var(--fill-2);
+  color: var(--ink-1);
+  background: var(--surface-3);
 }
 
 .month-calendar-grid button[aria-current="date"] {
-  box-shadow: inset 0 0 0 1px var(--tint);
-  color: var(--tint);
+  box-shadow: inset 0 0 0 1px var(--ink-1);
+  color: var(--ink-1);
 }
 
 .month-calendar-grid button[aria-pressed="true"] {
   box-shadow: none;
-  background: var(--action);
+  background: var(--accent);
   color: var(--on-accent);
-  font-weight: 800;
+  font-weight: var(--weight-bold);
 }
 
 .month-short {
@@ -141,7 +141,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-meta);
 }
 
@@ -152,8 +152,8 @@
   gap: var(--space-1);
   margin-top: var(--space-3);
   padding-top: var(--space-2);
-  border-top: 1px solid var(--sep);
-  background: var(--card-bg);
+  border-top: 1px solid var(--line-strong);
+  background: var(--surface-1);
 }
 
 .month-calendar-footer button {
@@ -163,7 +163,7 @@
 }
 
 .month-calendar-footer button:last-child {
-  background: var(--tint-soft);
+  background: var(--accent-soft);
 }
 
 @container (width < 12rem) {
@@ -181,7 +181,7 @@
 @media (hover: hover) and (pointer: fine) {
   .month-calendar button:not(:disabled):hover,
   .month-name:hover {
-    box-shadow: inset 0 0 0 2px var(--tint);
+    box-shadow: inset 0 0 0 2px var(--ink-1);
   }
 }
 

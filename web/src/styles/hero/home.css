@@ -6,7 +6,7 @@
 }
 
 .car-hero[data-home] .hero-stats button {
-  background: var(--fill-2);
+  background: var(--surface-3);
   border-color: transparent;
   box-shadow: none;
 }
@@ -25,10 +25,10 @@
   gap: 10px;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-group);
-  background: var(--fill-2);
+  background: var(--surface-3);
   border: 1px solid transparent;
   box-shadow: none;
-  color: var(--label);
+  color: var(--ink-1);
   text-align: left;
   cursor: pointer;
   overflow-wrap: normal;
@@ -38,9 +38,9 @@
   min-width: 0;
   flex: 1 1 0;
   font-size: var(--text-caption);
-  font-weight: 550;
+  font-weight: var(--weight-medium);
   line-height: 1.2;
-  color: var(--label-2);
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -59,7 +59,7 @@
   font-size: var(--text-label);
   font-weight: inherit;
   line-height: 1.2;
-  color: var(--label-2);
+  color: var(--ink-2);
   white-space: nowrap;
 }
 
@@ -70,7 +70,7 @@
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-title);
   line-height: 1.15;
-  color: var(--label);
+  color: var(--ink-1);
   white-space: nowrap;
   overflow-wrap: normal;
 }
@@ -84,7 +84,7 @@
 
 .hero-stats button.hero-home-stat > svg {
   flex: none;
-  color: var(--label-3);
+  color: var(--ink-3);
 }
 
 .car-details {
@@ -106,13 +106,13 @@
 .supply-in-stock {
   margin-left: var(--space-2);
   font-size: var(--text-caption);
-  font-weight: 550;
-  color: var(--label-2);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
 }
 
 .car-tab .maintenance-row-main .row-glyph {
-  color: var(--tint);
-  background: var(--tint-soft);
+  color: var(--ink-1);
+  background: var(--accent-soft);
 }
 
 @media (min-width: 768px) {

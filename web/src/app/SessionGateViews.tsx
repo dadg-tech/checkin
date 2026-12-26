@@ -1,3 +1,4 @@
+import { BrandMark } from "../components/Icons.tsx";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CarsResponse } from "@shared/types";
@@ -47,6 +48,7 @@ export function SessionOfflineView({ isOnline, onRetryConnection, onRetry }: Ses
           <main className="auth-screen">
             <div className="auth-card">
               <div className="auth-brand">
+                <BrandMark />
                 <h1 className="auth-title">{t("SessionGate.checkIn")}</h1>
                 <p className="auth-subtitle">
                   {!isOnline

@@ -9,14 +9,14 @@
   padding: 9px 10px 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--cell);
+  background: var(--surface-1);
   text-align: start;
 }
-[data-platform] .mobile-doc-card:is(:hover, :active) { background: var(--cell-hover); }
+[data-platform] .mobile-doc-card:is(:hover, :active) { background: var(--surface-3); }
 [data-platform] .mobile-doc-card-top { display: flex; align-items: center; gap: 4px; min-width: 0; }
 [data-platform] .m-view .mobile-doc-card-top .op-ico { width: 26px; height: 26px; border-radius: var(--radius-xs); }
-[data-platform] .m-view .mobile-doc-card-top .tint-teal { background: color-mix(in srgb, var(--teal) 16%, transparent); color: var(--teal); }
-[data-platform] .m-view .mobile-doc-card-top .tint-violet { background: var(--accent-soft); color: var(--accent-deep); }
+[data-platform] .m-view .mobile-doc-card-top .tint-teal { background: color-mix(in srgb, var(--ink-2) 16%, transparent); color: var(--ink-2); }
+[data-platform] .m-view .mobile-doc-card-top .tint-violet { background: var(--accent-soft); color: var(--ink-1); }
 [data-platform] .mobile-doc-card-top .op-ico .ic { width: 16px; height: 16px; }
 [data-platform] .mobile-doc-arrow { flex: none; width: 14px; height: 14px; margin-inline-start: auto; color: var(--ink-2); }
 [data-platform] .mobile-doc-card strong { font-size: var(--fs-13); font-weight: var(--weight-bold); line-height: 1.25; }
@@ -25,7 +25,7 @@
   flex: 0 1 auto;
   min-width: 0;
   margin-inline-start: auto;
-  color: var(--accent-deep);
+  color: var(--ink-1);
   font-size: var(--fs-11);
   font-weight: var(--weight-semibold);
   line-height: 1.2;

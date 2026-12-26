@@ -20,7 +20,7 @@
   padding: clamp(16px, 2vw, 24px);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: var(--surface-1);
 }
 
 [data-layout="wide"] .view .road-overview .mobile-trip-current:has(> .road-new) {
@@ -55,11 +55,11 @@
   flex: none;
   max-width: 36%;
   font-size: var(--fs-15);
-  color: var(--ink);
+  color: var(--ink-1);
 }
 
 [data-layout="wide"] .view .road-parking-action .road-time[data-urgent] {
-  color: var(--accent-deep);
+  color: var(--ink-1);
 }
 
 [data-layout="wide"] .view .road-history .r-row {
@@ -72,11 +72,11 @@
 
 @media (hover: hover) {
   [data-layout="wide"] .view .road-overview button:is(.road-new, .road-parking-action):hover:not(:disabled) {
-    border-color: var(--accent-deep);
+    border-color: var(--ink-1);
   }
 
   [data-layout="wide"] .view .road-overview :is(.r-row, .op-row):hover {
-    background: var(--cell-hover);
+    background: var(--surface-3);
   }
 }
 
@@ -103,6 +103,6 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: var(--cell);
+  background: var(--surface-1);
   overflow-wrap: anywhere;
 }

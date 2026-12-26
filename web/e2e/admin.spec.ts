@@ -534,7 +534,7 @@ test("an unattended admin page locks on the server deadline without a new reques
   await expect(page.getByRole("heading", { name: "Подтвердите вход в раздел управления" })).toBeVisible();
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "В гараж" }).click();
-  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeVisible();
 });
 
 test("admin expiry hides private data and keeps the garage open", async ({ page }) => {
@@ -560,7 +560,7 @@ test("admin expiry hides private data and keeps the garage open", async ({ page 
   await expect(panel).toHaveCount(0);
   await page.getByRole("button", { name: "В гараж" }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("button", { name: "Профиль", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Профиль и настройки", exact: true })).toBeVisible();
 });
 
 test("после смены аккаунта ответ 403 закрывает админку и убирает данные из профиля", async ({ page }) => {
@@ -701,3 +701,15 @@ isolatedTest("система показывает только админист�
   await page.getByRole("link", { name: "Участники" }).click();
   await expect(page.locator(".admin-system")).toHaveCount(0);
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test("admin panels respect the saved " + theme + " theme", async ({ page }) => {
+    await page.addInitScript(pref => localStorage.setItem("checkin_theme_pref", pref), theme);
+    await page.emulateMedia({ colorScheme: theme === "light" ? "dark" : "light", reducedMotion: "reduce" });
+    await openAdmin(page);
+    await expect(page.locator(".admin-page")).toHaveCSS("background-color", theme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
+    await page.locator('.admin-nav a[href="/admin/ops"]').click();
+    await expect(page.locator(".sys-card").first()).toBeVisible();
+    await capture(page, "system");
+  });
+}

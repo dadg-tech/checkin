@@ -2,7 +2,7 @@
   max-width: var(--content-max);
   margin: 0 auto;
   padding: calc(var(--safe-top) + var(--space-4)) var(--page-gutter) calc(var(--safe-bottom) + var(--space-8));
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .gp-header {
@@ -27,24 +27,24 @@
   min-height: 36px;
   padding: 6px 14px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  color: var(--label);
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  color: var(--ink-1);
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
 .gp-back-btn:hover {
-  background: var(--fill);
+  background: var(--surface-2);
 }
 
 .gp-month-nav {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
   border-radius: var(--radius-pill);
   padding: 4px 10px;
 }
@@ -55,8 +55,8 @@
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--label);
-  font-size: 18px;
+  color: var(--ink-1);
+  font-size: var(--fs-17);
   line-height: 1;
   cursor: pointer;
 }
@@ -92,7 +92,7 @@
 .gp-subtitle {
   margin: 4px 0 0;
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-sections {
@@ -103,16 +103,16 @@
 
 .gp-card,
 .gp-status-card {
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
   border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
+  box-shadow: var(--elev-1);
   padding: var(--space-5);
 }
 
 .gp-status-card {
   text-align: center;
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-card-head {
@@ -134,7 +134,7 @@
 .gp-card-sub {
   margin: 4px 0 0;
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-kpi-grid {
@@ -145,15 +145,15 @@
 }
 
 .gp-kpi-box {
-  background: var(--fill-2);
-  border: 1px solid var(--card-border);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
   border-radius: var(--radius-group);
   padding: var(--space-4);
 }
 
 .gp-kpi-label {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
   margin-bottom: 6px;
 }
 
@@ -167,7 +167,7 @@
 .gp-kpi-unit {
   font-size: var(--text-body);
   font-weight: var(--weight-medium);
-  color: var(--label-2);
+  color: var(--ink-2);
   margin-left: 2px;
 }
 
@@ -177,7 +177,7 @@
   flex-wrap: wrap;
   gap: 6px 12px;
   font-size: var(--text-caption);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-inline-check {
@@ -185,7 +185,7 @@
   align-items: center;
   gap: 6px;
   font-size: var(--text-caption);
-  color: var(--label-2);
+  color: var(--ink-2);
   cursor: pointer;
 }
 
@@ -196,14 +196,14 @@
   gap: 8px;
   padding: 10px 12px;
   border-radius: var(--control-radius);
-  background: var(--fill-2);
+  background: var(--surface-3);
   margin-bottom: var(--space-4);
   font-size: var(--text-caption);
 }
 
 .gp-coverage-title {
   font-weight: var(--weight-semibold);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-pill {
@@ -211,13 +211,13 @@
   align-items: center;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  color: var(--label);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  color: var(--ink-1);
 }
 
 .gp-pill-muted {
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-pill-warn,
@@ -250,7 +250,7 @@
   gap: var(--space-3);
   padding: 10px 12px;
   border-radius: var(--radius-small);
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
 }
 
 .gp-car-link {
@@ -260,7 +260,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   font-size: var(--text-row);
   cursor: pointer;
   text-align: left;
@@ -272,10 +272,10 @@
 
 .gp-role-tag {
   font-size: var(--text-caption);
-  color: var(--label-2);
+  color: var(--ink-2);
   padding: 1px 6px;
   border-radius: var(--radius-pill);
-  background: var(--fill);
+  background: var(--surface-2);
 }
 
 .gp-car-rollup-nums {
@@ -287,13 +287,13 @@
 }
 
 .gp-muted {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-caption);
 }
 
 .gp-empty-note {
   margin: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
 }
 
@@ -304,8 +304,8 @@
   gap: var(--space-3);
   padding: 12px 14px;
   border-radius: var(--radius-small);
-  border: 1px solid var(--card-border);
-  background: var(--fill-2);
+  border: 1px solid var(--line);
+  background: var(--surface-3);
 }
 
 .gp-cal-row[data-trigger="overdue"] {
@@ -331,9 +331,9 @@
 .gp-cal-car {
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  color: var(--tint);
+  border: 1px solid var(--line);
+  background: var(--surface-1);
+  color: var(--ink-1);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   cursor: pointer;
@@ -344,10 +344,10 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: var(--radius-pill);
-  font-size: 0.72rem;
+  font-size: var(--text-caption);
   font-weight: var(--weight-medium);
-  background: var(--fill);
-  color: var(--label-2);
+  background: var(--surface-2);
+  color: var(--ink-2);
   border: 1px solid transparent;
 }
 
@@ -358,23 +358,23 @@
 
 .gp-badge[data-trigger="mileage"] {
   background: var(--accent-soft);
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .gp-badge-censored {
   background: var(--accent-soft);
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .gp-badge-archived {
-  background: var(--fill);
-  color: var(--label-2);
+  background: var(--surface-2);
+  color: var(--ink-2);
 }
 
 .gp-badge-nominal {
-  background: var(--fill-2);
-  border-color: var(--card-border);
-  color: var(--label-2);
+  background: var(--surface-3);
+  border-color: var(--line);
+  color: var(--ink-2);
 }
 
 .gp-cal-title,
@@ -385,7 +385,7 @@
 
 .gp-cal-detail {
   font-size: var(--text-caption);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-cal-side {
@@ -428,8 +428,8 @@
   gap: 3px;
   padding: 8px 10px;
   border-radius: var(--radius-small);
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
 }
 
 .gp-tco-controls {
@@ -453,22 +453,22 @@
   gap: 6px;
   padding: 6px 12px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--card-border);
-  background: var(--fill-2);
-  color: var(--label-2);
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+  color: var(--ink-2);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
 .gp-car-chip[aria-pressed="true"] {
-  background: var(--tint-soft);
-  border-color: var(--tint);
-  color: var(--tint);
+  background: var(--accent-soft);
+  border-color: var(--ink-1);
+  color: var(--ink-1);
 }
 
 .gp-chip-tag {
-  font-size: 0.7rem;
+  font-size: var(--fs-11);
   opacity: 0.85;
 }
 
@@ -479,7 +479,7 @@
   background: var(--warning-soft);
   border: 1px solid color-mix(in srgb, var(--warning) 25%, transparent);
   font-size: var(--text-caption);
-  color: var(--label);
+  color: var(--ink-1);
   line-height: 1.45;
 }
 
@@ -497,7 +497,7 @@
 .gp-tco-table th,
 .gp-tco-table td {
   padding: 12px 10px;
-  border-bottom: 1px solid var(--sep);
+  border-bottom: 1px solid var(--line-strong);
   text-align: left;
   vertical-align: top;
 }
@@ -505,13 +505,13 @@
 .gp-tco-table th {
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .gp-th-sub {
   display: block;
-  font-weight: 400;
-  font-size: 0.7rem;
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-11);
   margin-top: 2px;
 }
 
@@ -524,7 +524,7 @@
 .gp-tco-meta,
 .gp-cell-sub {
   font-size: var(--text-caption);
-  color: var(--label-2);
+  color: var(--ink-2);
   margin-top: 2px;
 }
 
@@ -534,9 +534,9 @@
 }
 
 .gp-tco-total-row td {
-  border-top: 2px solid var(--sep);
+  border-top: 2px solid var(--line-strong);
   border-bottom: 0;
-  background: var(--fill-2);
+  background: var(--surface-3);
 }
 
 .gp-spark-svg {
@@ -544,16 +544,16 @@
 }
 
 .gp-spark-axis {
-  stroke: var(--sep);
+  stroke: var(--line-strong);
   stroke-width: 1;
 }
 
 .gp-spark-bar {
-  fill: var(--tint);
+  fill: var(--ink-1);
   opacity: 0.85;
 }
 
 .gp-spark-empty {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-caption);
 }

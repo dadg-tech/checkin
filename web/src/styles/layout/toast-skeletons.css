@@ -9,25 +9,25 @@
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border: 0.75px solid var(--glass-border);
-  color: var(--label);
+  color: var(--ink-1);
   font-size: var(--text-label);
   font-weight: var(--weight-medium);
   padding: 4px 14px;
   min-height: 48px;
-  border-radius: 24px;
+  border-radius: var(--card-radius);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   z-index: var(--layer-toast);
-  box-shadow: var(--glass-specular), var(--glass-ring), var(--glass-shadow);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
 }
 
 .toast-action-btn {
   appearance: none;
   border: none;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   min-height: var(--tap-size);
   font: inherit;
   font-size: var(--text-label);
@@ -45,7 +45,7 @@
 .toast-dismiss {
   border: 0;
   background: transparent;
-  color: var(--label-2);
+  color: var(--ink-2);
   display: grid;
   place-items: center;
   width: 44px;
@@ -62,8 +62,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--green-soft);
-  color: var(--green);
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .toast-dismiss:active,
@@ -94,7 +94,9 @@
 .skeleton-card {
   height: 88px;
   border-radius: var(--card-radius);
-  background: linear-gradient(90deg, var(--shimmer-a) 25%, var(--shimmer-b) 50%, var(--shimmer-a) 75%);
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
 }
 
 .skeleton-hero {
@@ -106,14 +108,22 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .skeleton-card {
-    animation: skeleton-pulse 1.35s infinite alternate var(--ease-out);
+  .skeleton-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 15%, var(--surface-3), transparent 85%);
+    animation: skeleton-shimmer 1.4s linear infinite;
+  }
+  @keyframes skeleton-shimmer {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
   }
 
-  @keyframes skeleton-pulse {
-    from { opacity: 0.55; }
-    to { opacity: 1; }
+  .app-canvas > .screen, .tab-panel-body > :not(.loading-shell) {
+    animation: content-reveal var(--duration-state) var(--ease-out);
   }
+  @keyframes content-reveal { from { opacity: 0; } }
 }
 
 .tab-panel:not([data-tab="overview"]) .loading-shell {
@@ -125,14 +135,14 @@
   top: calc(var(--safe-top) + var(--space-1));
   left: var(--page-gutter);
   z-index: var(--layer-update);
-  background: var(--card-bg);
-  color: var(--tint);
+  background: var(--surface-1);
+  color: var(--ink-1);
   padding: var(--space-3);
   border-radius: var(--control-radius);
 }
 
 .skip-content:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 
@@ -142,6 +152,6 @@
 }
 
 .app-scroll:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: -2px;
 }

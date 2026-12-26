@@ -9,9 +9,9 @@
 .before-after {
   padding: var(--space-3);
   margin-block: var(--space-2);
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
-  background: var(--card-bg);
+  background: var(--surface-1);
 }
 
 .before-after-controls { padding: 0; margin: 0; border: 0; }
@@ -31,10 +31,10 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: var(--control-radius);
-  background: var(--card-dark);
+  background: var(--n-900);
 }
 
-.before-after-photos:focus-within { outline: 2px solid var(--tint); outline-offset: 3px; }
+.before-after-photos:focus-within { outline: 2px solid var(--ink-1); outline-offset: 3px; }
 
 .before-after-photos img {
   position: absolute;
@@ -50,7 +50,7 @@
   top: var(--space-2);
   left: var(--space-2);
   padding: var(--space-1) var(--space-2);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--n-1000) 90%, transparent);
   color: var(--n-0);
   font-weight: var(--weight-semibold);
@@ -77,9 +77,9 @@
   height: 2.5rem;
   border: 2px solid var(--n-0);
   border-radius: 50%;
-  background: var(--card-dark);
+  background: var(--n-900);
   color: var(--n-0);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   white-space: nowrap;
 }
 
@@ -104,10 +104,10 @@
   place-items: center;
   min-height: var(--tap-size);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--control-radius);
-  background: var(--fill);
-  color: var(--label);
+  background: var(--surface-2);
+  color: var(--ink-1);
   font: inherit;
 }
 

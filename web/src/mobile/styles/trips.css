@@ -1,8 +1,8 @@
 /* Mobile trip sheets and expense lists. */
 [data-platform] .trip-form.home-form { gap: 12px; }
-[data-platform] .trip-form .trip-form-error { color: var(--accent-deep); font-weight: var(--weight-semibold); }
+[data-platform] .trip-form .trip-form-error { color: var(--ink-1); font-weight: var(--weight-semibold); }
 [data-platform] .trip-form-error:empty { display: none; }
-[data-platform] .trip-form .input[aria-invalid="true"] { border-color: var(--accent-deep); }
+[data-platform] .trip-form .input[aria-invalid="true"] { border-color: var(--ink-1); }
 [data-platform] .trip-form .input { min-width: 0; }
 
 [data-platform] .trip-list :is(.r-row, .op-row) { min-height: 44px; column-gap: 8px; }

@@ -1,6 +1,6 @@
-[data-platform] .service-tabs { display: flex; background: var(--track); border-radius: var(--radius-sm); padding: 3px; margin-bottom: 10px; }
+[data-platform] .service-tabs { display: flex; background: var(--surface-2); border-radius: var(--radius-sm); padding: 3px; margin-bottom: 10px; }
 [data-platform] .service-tabs button { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; min-height: var(--tap-size); padding: 0 5px; text-align: center; font-size: var(--fs-13); font-weight: var(--weight-medium); letter-spacing: -.02em; color: var(--ink-2); border-radius: var(--radius-xs); }
-[data-platform] .service-tabs [aria-selected="true"] { color: var(--ink); background: transparent; }
+[data-platform] .service-tabs [aria-selected="true"] { color: var(--ink-1); background: transparent; }
 [data-platform] .service-tabs button:active { opacity: .65; }
 [data-platform] .service-panel > .auto-section:first-child { border: none; padding-top: 0; }
 [data-platform] .service-panel .r-row { min-height: 44px; }
@@ -20,11 +20,11 @@
 [data-platform] .mobile-service-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 [data-platform] .mobile-service-form [hidden] { display: none; }
 [data-platform] .mobile-service-field { min-width: 0; display: grid; gap: 4px; color: var(--ink-2); font-size: var(--fs-13); font-weight: var(--weight-semibold); }
-[data-platform] .mobile-service-field .input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink); font-size: var(--fs-15); }
+[data-platform] .mobile-service-field .input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink-1); font-size: var(--fs-15); }
 [data-platform] .mobile-service-field select { padding-inline-end: 24px; text-overflow: ellipsis; }
 [data-platform] .mobile-service-hint { color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; overflow-wrap: anywhere; }
 [data-platform] .mobile-service-check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 4px; font-size: var(--fs-13); font-weight: var(--weight-semibold); }
-[data-platform] .mobile-service-check input { width: 20px; height: 20px; flex: none; accent-color: var(--accent-deep); }
+[data-platform] .mobile-service-check input { width: 20px; height: 20px; flex: none; accent-color: var(--ink-1); }
 [data-platform] .mobile-service-check small { display: block; margin-top: 3px; color: var(--ink-2); font-size: var(--fs-13); overflow-wrap: anywhere; }
 
 [data-platform] .plan-empty {

@@ -7,12 +7,12 @@
   aspect-ratio: 1;
   overflow: hidden;
   border-radius: 50%;
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font-size: var(--text-label);
   font-weight: var(--weight-bold);
   line-height: 1;
-  box-shadow: inset 0 0 0 1px var(--card-border);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .profile-avatar img {
@@ -46,7 +46,7 @@
 }
 
 .profile-content .profile-group .profile-notifications > .form-group-label {
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: var(--text-label);
 }
 
@@ -56,7 +56,7 @@
   gap: var(--space-3);
   padding-inline: var(--space-1);
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .profile-identity .profile-avatar {
@@ -70,7 +70,7 @@
   font-size: var(--text-title);
   line-height: var(--leading-tight);
   letter-spacing: var(--tracking-title);
-  color: var(--label);
+  color: var(--ink-1);
   text-wrap: balance;
 }
 
@@ -82,7 +82,7 @@
 }
 
 .profile-account strong {
-  color: var(--tint);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
 }
 
@@ -95,7 +95,7 @@
   padding: 0 var(--space-1) var(--space-2);
   font-size: var(--text-row);
   font-weight: var(--weight-semibold);
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .profile-content .garage-panel-heading {
@@ -110,9 +110,9 @@
 .profile-content .garage-panel-heading span,
 .family-count {
   font-size: var(--text-meta);
-  font-weight: 450;
+  font-weight: var(--fw-regular);
   line-height: 1.45;
-  color: var(--label-2);
+  color: var(--ink-2);
   text-wrap: pretty;
 }
 
@@ -121,8 +121,8 @@
   gap: var(--space-2);
   font-size: var(--text-row);
   text-align: start;
-  color: var(--label);
-  font-weight: 500;
+  color: var(--ink-1);
+  font-weight: var(--fw-medium);
 }
 
 .profile-actions .disclosure-btn {
@@ -134,12 +134,12 @@
 .profile-actions svg,
 .profile-content .garage-car-name svg {
   flex: none;
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .profile-actions svg:last-child {
   margin-inline-start: auto;
-  color: var(--label-3);
+  color: var(--ink-3);
 }
 
 .profile-content :is(.disclosure-btn, .profile-switch, .garage-car-row button):focus-visible {
@@ -158,7 +158,7 @@
   min-height: 44px;
   border: 0;
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
 }
 
 .profile-notifications .profile-switch {
@@ -166,7 +166,7 @@
   min-height: 50px;
   border: 0;
   background: transparent;
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-row);
   text-align: start;
@@ -180,7 +180,7 @@
 }
 
 .profile-switch[aria-disabled="false"]:active {
-  background: var(--press);
+  background: var(--surface-3);
 }
 
 .profile-switch > span {
@@ -189,7 +189,7 @@
   height: 30px;
   padding: 3px;
   border-radius: var(--radius-pill);
-  background: var(--label-3);
+  background: var(--ink-3);
 }
 
 .profile-switch > span::before {
@@ -199,11 +199,11 @@
   height: 24px;
   border-radius: 50%;
   background: var(--on-accent);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--n-1000) 20%, transparent);
+  box-shadow: var(--elev-1);
 }
 
 .profile-switch[aria-checked="true"] > span {
-  background: var(--action);
+  background: var(--accent);
 }
 
 .profile-switch[aria-checked="true"] > span::before {
@@ -241,7 +241,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-3);
-  background: var(--fill-2);
+  background: var(--surface-3);
   border-radius: var(--radius-group);
 }
 
@@ -250,16 +250,16 @@
 }
 
 .profile-content .garage-car-list {
-  border: 1px solid var(--sep);
+  border: 1px solid var(--line-strong);
 }
 
 .profile-content .garage-car-row:has(> [aria-current]) {
-  background: var(--tint-soft);
+  background: var(--accent-soft);
 }
 
 .garage-empty .profile-content > .profile-identity {
   padding-top: var(--space-4);
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .garage-empty .empty-state-title,
@@ -281,7 +281,7 @@
 }
 
 .profile-integrations > .form-group + .form-group {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }
@@ -305,7 +305,7 @@
 }
 
 .family-card:not([hidden]) {
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
   padding: var(--space-3) var(--space-4) var(--space-4);
   font-size: var(--text-label);
 }
@@ -335,7 +335,7 @@
 
 .family-list li + li {
   padding-top: var(--space-2);
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .family-list .family-invite-item {
@@ -345,7 +345,7 @@
 
 .family-invite-url {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .family-invite-actions,
@@ -367,10 +367,10 @@
   min-height: var(--tap-size);
   padding: 6px 10px;
   border-radius: var(--radius-small);
-  background: var(--tint-soft);
-  color: var(--tint);
+  background: var(--accent-soft);
+  color: var(--ink-1);
   font-size: var(--text-label);
-  font-weight: 550;
+  font-weight: var(--weight-medium);
   white-space: normal;
   text-decoration: none;
 }
@@ -386,9 +386,9 @@
   width: auto;
   justify-content: center;
   border-radius: var(--radius-small);
-  background: var(--tint-soft);
+  background: var(--accent-soft);
   font-size: var(--text-label);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   text-decoration: none;
 }
 
@@ -399,7 +399,7 @@
 }
 
 .family-list a {
-  color: var(--tint);
+  color: var(--ink-1);
   display: flex;
   align-items: center;
 }
@@ -407,7 +407,7 @@
 .family-redeem {
   margin-top: var(--space-2);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--sep);
+  border-top: 1px solid var(--line-strong);
 }
 
 .family-redeem input,
@@ -416,9 +416,9 @@
   min-width: 0;
   width: 100%;
   padding-inline: var(--space-3);
-  border: 1px solid var(--sep);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-small);
-  background: var(--fill-2);
+  background: var(--surface-3);
 }
 
 .calendar-feed-link {
@@ -429,8 +429,8 @@
 }
 
 .profile-access .sheet-primary-btn:disabled {
-  background: var(--fill);
-  color: var(--label-2);
+  background: var(--surface-2);
+  color: var(--ink-2);
   opacity: 1;
 }
 
@@ -471,7 +471,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .profile-switch[aria-disabled="false"]:hover {
-    background: var(--press);
+    background: var(--surface-3);
   }
 }
 

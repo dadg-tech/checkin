@@ -10,14 +10,14 @@
 .wrapped-loading {
   width: min(100%, clamp(222px, (100dvh - 268px) * .8, 352px));
   aspect-ratio: 4 / 5;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   margin: 0 auto 8px;
   display: grid;
   place-items: center;
   overflow: hidden;
   position: relative;
   container-type: inline-size;
-  background: var(--card-dark);
+  background: var(--n-900);
   color: var(--n-0);
 }
 
@@ -63,11 +63,11 @@
 .wrapped-link {
   border: 0;
   background: transparent;
-  color: var(--tint);
+  color: var(--ink-1);
   border-radius: var(--control-radius);
   font: inherit;
   font-size: var(--text-label);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 
 .wrapped-actions .wrapped-play {
@@ -80,7 +80,7 @@
 }
 
 .wrapped-actions .wrapped-link {
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
 }
 
 .wrapped-link:active, .wrapped-link:disabled {

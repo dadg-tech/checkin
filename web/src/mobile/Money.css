@@ -80,7 +80,7 @@
   padding: var(--money-padding);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
-  background: var(--cell);
+  background: var(--surface-1);
 }
 [data-layout="wide"] .view .money-overview-summary {
   grid-column: 1 / -1;
@@ -102,9 +102,9 @@
   padding-inline: 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-sm);
-  background: var(--cell);
+  background: var(--surface-1);
 }
-[data-layout="wide"] .view .mobile-journal-link > .ic:first-child { color: var(--accent-deep); }
+[data-layout="wide"] .view .mobile-journal-link > .ic:first-child { color: var(--ink-1); }
 [data-layout="wide"] .view .money-overview > .auto-section:only-of-type { grid-column: 1 / -1; }
 [data-layout="wide"] .view .mobile-category-list > button { padding-inline: 6px; border-radius: var(--radius-xs); }
 [data-layout="wide"] .view .mobile-category-list b { overflow-wrap: anywhere; }
@@ -117,7 +117,7 @@
   padding-inline: 0;
 }
 [data-layout="wide"] .view .m-chart .chart-col:focus-visible {
-  outline: 2px solid var(--accent-deep);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 [data-layout="wide"] .view .money-overview .money-tools { grid-column: 1 / -1; }
@@ -157,7 +157,7 @@
 }
 @media (hover: hover) {
   [data-layout="wide"] .view :is(.mobile-journal-link, .mobile-journal-filters button, .mobile-category-list > button):hover {
-    background: var(--cell-hover);
+    background: var(--surface-3);
   }
 }
 

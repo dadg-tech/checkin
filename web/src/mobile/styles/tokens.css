@@ -24,7 +24,7 @@
 }
 [data-platform] .muted { color: var(--ink-2); }
 [data-platform] .link {
-  color: var(--accent-deep);
+  color: var(--ink-1);
   font-size: var(--fs-11);
   font-weight: var(--weight-bold);
   display: inline-flex;

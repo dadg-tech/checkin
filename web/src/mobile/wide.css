@@ -74,8 +74,8 @@
   min-height: 62px;
   padding: 9px 12px;
   gap: 9px;
-  color: var(--ink);
-  background: var(--cell);
+  color: var(--ink-1);
+  background: var(--surface-1);
   border: 1px solid var(--line);
 }
 [data-layout="wide"] .workspace-rail button :is(b,small) {
@@ -92,11 +92,11 @@
 [data-layout="wide"] .workspace-rail button > .ic:last-child { margin-left: auto; width: 17px; color: var(--ink-2); }
 [data-layout="wide"] .rail-tabs { display: grid; gap: 5px; }
 [data-layout="wide"] .rail-tabs .tab-pill { inset: 0; }
-[data-layout="wide"] .rail-tabs button.on { color: var(--ink); font-weight: var(--weight-bold); }
+[data-layout="wide"] .rail-tabs button.on { color: var(--ink-1); font-weight: var(--weight-bold); }
 [data-layout="wide"] .rail-tabs .tab-helper .ic { width: 27px; height: 27px; margin: 0 -2px; }
 [data-layout="wide"] .rail-footer { margin-top: auto; display: grid; gap: 8px; }
-[data-layout="wide"] .rail-footer .avatar { width: 34px; height: 34px; font-size: var(--fs-13); background: var(--accent-soft); color: var(--accent-deep); box-shadow: none; }
-[data-layout="wide"] .workspace-rail button:hover { background-color: var(--line); color: var(--ink); }
+[data-layout="wide"] .rail-footer .avatar { width: 34px; height: 34px; font-size: var(--fs-13); background: var(--accent-soft); color: var(--ink-1); box-shadow: none; }
+[data-layout="wide"] .workspace-rail button:hover { background-color: var(--line); color: var(--ink-1); }
 [data-layout="wide"] .workspace-toolbar {
   position: relative;
   z-index: 10;
@@ -121,14 +121,14 @@
   min-width: 44px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--line);
-  background: var(--tab-bg);
+  background: var(--glass-fill);
   color: var(--ink-2);
   font-size: var(--fs-13);
   font-weight: var(--weight-medium);
 }
 [data-layout="wide"] .workspace-find { padding-inline: 14px 10px; }
 [data-layout="wide"] .workspace-find kbd { font: 540 12px var(--font); margin-left: 28px; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); padding: 4px 6px; }
-[data-layout="wide"] :is(.workspace-find,.workspace-theme):hover { background: var(--cell-hover); color: var(--ink); }
+[data-layout="wide"] :is(.workspace-find,.workspace-theme):hover { background: var(--surface-3); color: var(--ink-1); }
 [data-theme="dark"] .workspace-theme svg:first-child,
 [data-theme="light"] .workspace-theme svg:last-child { display: none; }
 [data-layout="wide"] .workspace-toolbar .record-trigger { position: relative; display: block; flex: none; }
@@ -155,7 +155,7 @@
   margin-inline: auto;
 }
 [data-layout="wide"] .view > .m-head:not(.has-back) { display: none; }
-[data-layout="wide"] .mobile-tool-content { color: var(--ink); }
+[data-layout="wide"] .mobile-tool-content { color: var(--ink-1); }
 [data-layout="wide"] .mobile-tool-content .tab-panel-body { gap: 18px; }
 .app-viewport[data-layout="wide"] :is(.overlay,dialog.composer-overlay) > .panel-sheet:not(.panel-phone-full) {
   inset: 0;
@@ -164,7 +164,7 @@
   height: fit-content;
   max-height: calc(100% - 48px);
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-pop);
+  box-shadow: var(--elev-2);
 }
 [data-layout="wide"] .panel-sheet .panel-grab { display: none; }
 [data-layout="wide"] .panel-sheet .panel-head { padding-top: 18px; }
@@ -187,8 +187,8 @@
 [data-layout="wide"] .workspace-search input { flex: none; width: 100%; }
 [data-layout="wide"] #workspace-commands { overflow-y: auto; overscroll-behavior: contain; max-height: 48vh; }
 [data-layout="wide"] #workspace-commands button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; font-size: var(--fs-15); border-radius: var(--radius-sm); }
-[data-layout="wide"] #workspace-commands button:hover { background: var(--cell); }
-[data-layout="wide"] #workspace-commands [aria-selected="true"] { background: var(--accent-soft); color: var(--accent-deep); }
+[data-layout="wide"] #workspace-commands button:hover { background: var(--surface-1); }
+[data-layout="wide"] #workspace-commands [aria-selected="true"] { background: var(--accent-soft); color: var(--ink-1); }
 @media (max-width: 980px) {
   .app-viewport[data-layout="wide"] { --rail-width: 86px; --work-inset: 22px; }
   [data-layout="wide"] .workspace-rail { padding-inline: 12px; }

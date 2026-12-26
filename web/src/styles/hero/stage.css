@@ -5,7 +5,7 @@
 }
 
 .car-hero {
-  color: var(--label);
+  color: var(--ink-1);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
@@ -30,7 +30,7 @@
 .car-name {
   font-size: clamp(1.375rem, 6.8cqi, var(--text-heading));
   letter-spacing: var(--tracking-title);
-  font-weight: 680;
+  font-weight: var(--weight-bold);
   line-height: var(--leading-tight);
   margin: 0;
 }
@@ -72,13 +72,13 @@
 .car-name svg {
   flex-shrink: 0;
   transform: rotate(90deg);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .car-sub-line {
   font-size: var(--text-label);
   margin: 3px 0 4px 10px;
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .hero-top .hero-setup, .hero-top .hero-odometer {
@@ -106,7 +106,7 @@
   gap: 7px;
 }
 
-.hero-odometer svg { color: var(--label-2); }
+.hero-odometer svg { color: var(--ink-2); }
 .hero-odometer small {
   display: block;
   text-align: right;
@@ -118,8 +118,8 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--tint);
-  font-weight: 650;
+  color: var(--ink-1);
+  font-weight: var(--weight-semibold);
 }
 
 /* On first use, give the two actions their own row with opposite edges. */
@@ -136,7 +136,7 @@
   border-radius: var(--radius-pill);
   background: var(--glass-bg);
   border: 0.75px solid var(--glass-border);
-  box-shadow: var(--glass-specular), var(--glass-ring), 0 4px 16px -4px color-mix(in srgb, var(--n-1000) 12%, transparent);
+  box-shadow: var(--glass-specular), var(--glass-ring), var(--elev-2);
   backdrop-filter: var(--glass-blur);
 }
 
@@ -158,8 +158,8 @@
   border-radius: inherit;
   font-size: min(var(--text-label), 5.8cqi);
   letter-spacing: -.015em;
-  font-weight: 550;
-  color: var(--label-2);
+  font-weight: var(--weight-medium);
+  color: var(--ink-2);
   outline-offset: -3px;
 }
 
@@ -169,7 +169,7 @@
   width: calc(100% / var(--mode-count, 3));
   z-index: 0;
   border-radius: inherit;
-  background: var(--glass-lens);
+  background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--elev-1);
   pointer-events: none;
@@ -183,12 +183,12 @@
 }
 
 .garage-modes button[aria-pressed="true"] {
-  color: var(--label);
+  color: var(--ink-1);
   font-weight: var(--weight-semibold);
 }
 
 .garage-modes[data-mode="xray"] .garage-mode-pill {
-  background: linear-gradient(160deg, var(--accent-glow), var(--accent-glow)), var(--glass-lens);
+  background: linear-gradient(160deg, var(--accent-glow), var(--accent-glow)), var(--glass-bg);
   border-color: var(--ink-3);
   box-shadow: var(--glass-specular), 0 0 16px var(--accent-glow);
 }
@@ -203,7 +203,7 @@
   display: grid;
   place-content: center;
   font-size: var(--text-label);
-  color: var(--label-2);
+  color: var(--ink-2);
 }
 
 .hero-cover {
@@ -226,7 +226,7 @@
 
 .hero-cover .car-cover-glyph,
 .hero-cover > .car-cover[data-state="empty"] ~ span.car-cover-chip { display: none; }
-.hero-cover .car-cover[data-state="empty"] .car-cover-open:focus-visible { outline-color: var(--tint); }
+.hero-cover .car-cover[data-state="empty"] .car-cover-open:focus-visible { outline-color: var(--ink-1); }
 
 /* Leave room above the roof for the photo controls. */
 .hero-studio {
@@ -241,7 +241,7 @@
   overflow: clip;
   border-radius: inherit;
   background: var(--studio-floor);
-  box-shadow: inset 0 0 0 1px var(--sep);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
 .hero-cover > .hero-studio::before {
@@ -313,7 +313,7 @@
   border: 1px solid var(--n-0);
   border-radius: 50%;
   background: radial-gradient(circle, var(--n-0) 0 19%, color-mix(in srgb, var(--n-1000) 80%, transparent) 30%, color-mix(in srgb, var(--n-1000) 60%, transparent));
-  box-shadow: 0 0 0 4px var(--accent-glow), 0 2px 12px color-mix(in srgb, var(--n-1000) 67%, transparent), inset 0 1px 2px var(--glass-hi);
+  box-shadow: 0 0 0 4px var(--accent-glow), var(--elev-2), inset 0 1px 2px var(--glass-hi);
 }
 
 .studio-hotspot:is(:hover, [aria-expanded="true"])::after {
@@ -327,12 +327,12 @@
   width: min(46%, 235px);
   box-sizing: border-box;
   padding: 4px 10px 9px;
-  color: var(--label);
+  color: var(--ink-1);
   background: linear-gradient(150deg, var(--line-strong), transparent 65%),
-    color-mix(in srgb, var(--glass-bg) 80%, var(--label) 8%);
+    color-mix(in srgb, var(--glass-bg) 80%, var(--ink-1) 8%);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-group);
-  box-shadow: var(--glass-specular), 0 8px 20px color-mix(in srgb, var(--n-1000) 19%, transparent);
+  box-shadow: var(--glass-specular), var(--elev-2);
   backdrop-filter: blur(18px) saturate(150%);
   font-size: var(--text-caption);
   overflow-wrap: anywhere;
@@ -363,7 +363,7 @@
 .studio-popover small {
   display: block;
   margin-top: 3px;
-  color: var(--label-2);
+  color: var(--ink-2);
   font-size: inherit;
 }
 
@@ -453,7 +453,7 @@
 }
 
 .studio-light-handle:active { cursor: grabbing; }
-.studio-light-handle:focus-visible { outline: 2px solid var(--tint); outline-offset: -4px; }
+.studio-light-handle:focus-visible { outline: 2px solid var(--ink-1); outline-offset: -4px; }
 
 .studio-lights-toolbar {
   display: flex;
@@ -465,7 +465,7 @@
 
 .studio-lights-hint {
   font-size: var(--text-meta);
-  color: var(--label-2);
+  color: var(--ink-2);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -481,10 +481,10 @@
   appearance: none;
   min-height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--sep);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--glass-bg);
-  color: var(--label);
+  color: var(--ink-1);
   font: inherit;
   font-size: var(--text-label);
   cursor: pointer;
@@ -496,12 +496,12 @@
 }
 
 .studio-lights-toggle[aria-pressed="true"] {
-  color: var(--tint);
-  border-color: color-mix(in srgb, var(--tint) 45%, var(--sep));
+  color: var(--ink-1);
+  border-color: color-mix(in srgb, var(--ink-1) 45%, var(--line-strong));
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .studio-lights-actions button:not(:disabled):hover { background: var(--press); }
+  .studio-lights-actions button:not(:disabled):hover { background: var(--surface-3); }
 }
 
 .hero-cover > .hero-camera, .hero-studio .hero-light, .hero-cover button.car-cover-chip {
@@ -513,7 +513,7 @@
   place-items: center;
   color: var(--n-0);
   border-radius: var(--radius-small);
-  background: color-mix(in srgb, var(--card-dark) 72%, transparent);
+  background: color-mix(in srgb, var(--n-900) 72%, transparent);
 }
 
 .hero-cover > .hero-camera { right: var(--space-2); }
@@ -522,9 +522,9 @@
 .hero-studio .hero-light {
   top: 0;
   right: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   background: transparent;
-  outline-color: var(--tint);
+  outline-color: var(--ink-1);
 }
 
 .hero-studio .hero-light { left: 0; right: auto; }
@@ -533,4 +533,4 @@
   right: var(--tap-size);
 }
 
-.hero-studio .hero-light[aria-pressed="true"] { color: var(--tint); }
+.hero-studio .hero-light[aria-pressed="true"] { color: var(--ink-1); }

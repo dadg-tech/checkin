@@ -197,12 +197,12 @@ test("контраст основных текстовых токенов на �
         if (ratio < 4.5) belowAA.push(`${foreground} on ${surface} = ${ratio.toFixed(2)}`);
       }
       for (const surface of ["bg", "surface-1", "surface-2", "surface-sheet"]) {
-        for (const color of ["ink-1", "ink-2", "ink-3", "tint", "danger", "success", "warning",
+        for (const color of ["ink-1", "ink-2", "ink-3", "accent", "danger", "success", "warning",
           "cat-fuel", "cat-service", "cat-insurance", "cat-wash", "cat-parking", "cat-other"]) check(color, surface);
       }
       check("on-accent", "accent");
-      check("on-accent", "label-3");
-      check("tint", "tint-soft");
+      check("on-accent", "ink-3");
+      check("ink-1", "accent-soft");
       return belowAA;
     });
     expect(failures, colorScheme).toEqual([]);

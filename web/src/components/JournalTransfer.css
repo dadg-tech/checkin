@@ -1,6 +1,6 @@
 .journal-transfer {
   min-width: 0;
-  color: var(--label-2);
+  color: var(--ink-2);
   overflow-wrap: anywhere;
   font-size: var(--text-meta);
   line-height: 1.45;
@@ -18,8 +18,8 @@
 
 .journal-transfer summary,
 .journal-transfer strong {
-  color: var(--label);
-  font-size: 1rem;
+  color: var(--ink-1);
+  font-size: var(--text-body);
 }
 
 .journal-transfer button,
@@ -27,12 +27,12 @@
   padding: var(--space-2);
   width: 100%;
   border-radius: var(--radius-small);
-  border: 1px solid var(--card-border);
-  background: var(--fill-2);
+  border: 1px solid var(--line);
+  background: var(--surface-3);
 }
 
 .journal-transfer button {
-  color: var(--tint);
+  color: var(--ink-1);
 }
 
 .journal-transfer input[type="checkbox"] {

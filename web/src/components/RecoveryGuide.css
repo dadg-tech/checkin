@@ -7,7 +7,7 @@
 }
 .recovery-guide summary {
   padding-block: var(--space-3);
-  color: var(--tint);
+  color: var(--ink-1);
   cursor: pointer;
 }
 .recovery-guide label,
@@ -18,16 +18,16 @@
 .recovery-guide select {
   width: 100%;
   min-height: var(--tap-size);
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   color: inherit;
   font: inherit;
-  border: 1px solid var(--card-border);
+  border: 1px solid var(--line);
   border-radius: var(--space-2);
 }
 .recovery-guide ol { padding-inline-start: var(--space-4); }
 .recovery-guide li + li { margin-top: var(--space-2); }
 .recovery-guide code {
-  background: var(--sheet-surface);
+  background: var(--surface-sheet);
   padding: var(--space-2);
   user-select: text;
 }

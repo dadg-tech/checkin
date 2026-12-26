@@ -25,8 +25,8 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
-  background: var(--outer-backdrop);
-  color: var(--label);
+  background: var(--bg);
+  color: var(--ink-1);
 }
 
 html,
@@ -42,8 +42,8 @@ body,
 
 body {
   overscroll-behavior: none;
-  background: var(--outer-backdrop);
-  color: var(--label);
+  background: var(--bg);
+  color: var(--ink-1);
   line-height: var(--leading-body);
   font-kerning: normal;
 }
@@ -81,7 +81,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--tint);
+  outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
 
@@ -139,24 +139,24 @@ textarea:focus-visible {
   .sheet-nav .sheet-nav-btn,
   .sheet-nav .sheet-glass-btn,
   [data-platform="mobile"] .tabs {
-    background: var(--card-bg) !important;
+    background: var(--surface-1) !important;
   }
 
   .sheet-nav .sheet-glass-btn.sheet-glass-primary {
-    background: var(--action) !important;
+    background: var(--accent) !important;
   }
 
   .toast-pill {
-    background: var(--surface-elevated) !important;
+    background: var(--surface-sheet) !important;
   }
 }
 
 @media (prefers-contrast: more) {
-  :root {
-    --sep: var(--ink-3);
-    --label-2: var(--label);
-    --label-3: var(--label);
-    --card-border: var(--sep);
+  :root[data-theme] {
+    --ink-2: var(--ink-1);
+    --ink-3: var(--ink-1);
+    --line-strong: var(--ink-1);
+    --line: var(--line-strong);
   }
 }
 
@@ -164,7 +164,7 @@ textarea:focus-visible {
   .app-scroll,
   .sheet-body {
     scrollbar-width: thin;
-    scrollbar-color: var(--sep) transparent;
+    scrollbar-color: var(--line-strong) transparent;
   }
 
   .app-scroll::-webkit-scrollbar,
@@ -180,15 +180,15 @@ textarea:focus-visible {
 
   .app-scroll::-webkit-scrollbar-thumb,
   .sheet-body::-webkit-scrollbar-thumb {
-    background: var(--sep);
-    border-radius: 999px;
+    background: var(--line-strong);
+    border-radius: var(--radius-pill);
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   .app-scroll::-webkit-scrollbar-thumb:hover,
   .sheet-body::-webkit-scrollbar-thumb:hover {
-    background: var(--label-3);
+    background: var(--ink-3);
     background-clip: content-box;
   }
 }
