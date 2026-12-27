@@ -37,7 +37,7 @@ export function taskLabels(task: MaintenanceItem, currency: string) {
   const calendar = dueDate ? shortDate.format(new Date(dueDate)) : "";
   const mileage = kmRemaining === null
     ? (dueOdometerKm === null ? "" : t("ServiceData.atServiceKm", { serviceKm: serviceKm(dueOdometerKm) }))
-    : serviceKm(Math.max(0, kmRemaining));
+    : t("ServiceData.remainingDistance", { distance: serviceKm(Math.max(0, kmRemaining)) });
   const right = overdue ? t("ServiceData.overdue") : daysRemaining === 0 ? t("ServiceData.today")
     : [mileage, calendar].filter(Boolean).join(" · ") || t("ServiceData.oneTime");
   const rhythm = [

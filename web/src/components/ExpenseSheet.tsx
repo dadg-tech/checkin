@@ -1,6 +1,7 @@
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { spring } from "../lib/motion/presets.ts";
+import { prefersReducedMotion } from "../lib/motion.ts";
 import { useGridPill } from "../lib/motion/useGridPill.ts";
 import { ledgerLabel } from "../lib/money.ts";
 import { exchangeLabel } from "../lib/exchange.ts";
@@ -430,8 +431,21 @@ export function ExpenseSheet({
     const pulse = motion.animate(amountInputRef.current, { scale: [.96, 1] }, spring.bouncy);
     return () => pulse.stop();
   }, [amountInput, mobileEntry, motion]);
-  const categoryPill = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, 3, 2);
+  const categoryButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const categoryPill = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, categoryButtons);
   const mobileFuel = mobileEntry && draft.category === "fuel";
+  const previousSheetHeight = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const from = previousSheetHeight.current;
+    previousSheetHeight.current = null;
+    if (!mobileEntry || !from || prefersReducedMotion()) return;
+    const sheet = amountInputRef.current?.closest<HTMLElement>(".mobile-record-sheet");
+    if (!sheet || sheet.offsetHeight === from) return;
+    const resize = sheet.animate([{ height: `${from}px` }, { height: `${sheet.offsetHeight}px` }], {
+      duration: 220, easing: "cubic-bezier(.22,.86,.26,1)",
+    });
+    return () => resize.cancel();
+  }, [mobileEntry, mobileFuel]);
   const inferredPrice = draft.category === "fuel" && (showDetails || mobileFuel) && draft.fuelPriceInput === null && parsedAmount !== null
     ? computePricePerLiterKopecks(parsedAmount, draft.litersInput, gallons)
     : null;
@@ -813,6 +827,9 @@ export function ExpenseSheet({
   function changeCategory(category: ExpenseCategory) {
     if (draft.category !== category) {
       telegramHaptic("selection");
+      if (mobileEntry && mobileFuel !== (category === "fuel") && !prefersReducedMotion()) {
+        previousSheetHeight.current = amountInputRef.current?.closest<HTMLElement>(".mobile-record-sheet")?.offsetHeight ?? null;
+      }
       const clearTemplateNote = mobileEntry && draft.comment === templateNote.current;
       if (mobileEntry) templateNote.current = undefined;
       setDraft((prev) => ({
@@ -1190,14 +1207,14 @@ export function ExpenseSheet({
             </div>
           </div>
           {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
-            {recordCategories.map(({ id, icon, label }) => (
-              <button key={id} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
+            {recordCategories.map(({ id, icon, label }, index) => (
+              <button key={id} ref={el => { categoryButtons.current[index] = el; }} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
                 data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
                 {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
                 <Glyph name={icon} className="xs" />{label}
               </button>
             ))}
-            {draft.category === "tires" && <button type="button" className="cat-pick on" aria-pressed="true">{selectedCategory.label}</button>}
+            {draft.category === "tires" && <span className="cat-pick on" aria-current="true">{selectedCategory.label}</span>}
           </div></div>}
           {mobileFuel && <div className="record-fuel" id="rec-fuel">
             <div className="record-fuel-fields">

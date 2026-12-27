@@ -4286,6 +4286,7 @@
   "ServiceData.noDeadline": "No deadline",
   "ServiceData.oneTime": "One-time",
   "ServiceData.overdue": "Overdue",
+  "ServiceData.remainingDistance": "{{distance}} left",
   "ServiceData.scheduled": "Scheduled",
   "ServiceData.today": "Today",
   "ServiceData.yesterday": "Yesterday",

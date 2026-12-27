@@ -274,7 +274,10 @@ function Chat() {
     <div className="ask-ideas" aria-label={t("Assistant.quickQuestions")}>
       {starters.map(([icon, russian, english]) => {
         const prompt = t(russian, english);
-        return <button type="button" key={icon} data-prompt={prompt} disabled={busy} onClick={() => ask(prompt)}><Glyph name={icon} />{prompt}</button>;
+        return <button type="button" key={icon} data-prompt={prompt} disabled={busy} onClick={event => {
+          ask(prompt);
+          if (!wide && event.detail === 0) focusInput();
+        }}><Glyph name={icon} />{prompt}</button>;
       })}
     </div>
     <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question); }}>

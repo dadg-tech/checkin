@@ -40,6 +40,7 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
   });
   const [error, setError] = useState("");
   const errorId = useId();
+  const costInput = useRef<HTMLInputElement>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const tripId = activeTrip && selectedTrip === activeTrip.id ? activeTrip.id : 0;
   const canSave = writable && !pending && !!trips.data && !trips.isError;
@@ -50,6 +51,8 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
     const amountKopecks = parseRublesToKopecks(cost);
     if (amountKopecks === null) {
       setError(t("ParkingSheet.enterAnAmountAboveZero"));
+      costInput.current?.focus();
+      costInput.current?.select();
       return;
     }
     setError("");
@@ -71,16 +74,16 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
     </>}
     {active?.expenseId != null ? <p className="parking-recorded">{t("ParkingSheet.expenseRecorded")}</p> : writable && <>
       <label>{ledgerLabel(t("Parking.expense"))}
-        <input className="input" name="cost" inputMode="decimal" required value={cost} disabled={pending}
+        <input ref={costInput} className="input" name="cost" inputMode="decimal" required value={cost} disabled={pending}
           aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined}
           onChange={event => { setCost(event.currentTarget.value); setError(""); }} />
       </label>
+      {error && <p id={errorId} role="alert">{error}</p>}
       {activeTrip && <label className="parking-trip">
         <input type="checkbox" name="inTrip" checked={selectedTrip === activeTrip.id} disabled={pending}
           onChange={event => setSelectedTrip(event.currentTarget.checked ? activeTrip.id : undefined)} />
         {t("Parking.includeInTrip")}
       </label>}
-      {error && <p id={errorId} role="alert">{error}</p>}
       {trips.isError && <div>
         <p role="alert">{getErrorMessage(trips.error)}</p>
         <button type="button" className="btn-ghost" onClick={() => void trips.refetch()} disabled={trips.isFetching}>{t("ParkingSheet.retry")}</button>

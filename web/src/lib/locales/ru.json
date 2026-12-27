@@ -4286,6 +4286,7 @@
   "ServiceData.noDeadline": "Без срока",
   "ServiceData.oneTime": "Разовая",
   "ServiceData.overdue": "Просрочено",
+  "ServiceData.remainingDistance": "Осталось {{distance}}",
   "ServiceData.scheduled": "По сроку",
   "ServiceData.today": "Сегодня",
   "ServiceData.yesterday": "Вчера",

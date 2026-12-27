@@ -1,4 +1,11 @@
 [data-platform] .service-tabs { margin-bottom: var(--space-4); }
+[data-layout="compact"] .service-tabs {
+  container: service-tabs / inline-size;
+  flex-wrap: wrap;
+}
+@container service-tabs (width < 16rem) {
+  [data-layout="compact"] .service-tabs button { flex: 1 0 auto; padding-inline: 4px; }
+}
 [data-platform] .service-panel > .auto-section:first-child { border: none; padding-top: 0; }
 [data-platform] .service-panel .r-row { min-height: 44px; }
 [data-platform] .service-panel .mobile-metrics { margin-top: 4px; }
@@ -7,6 +14,23 @@
   [data-platform] .service-tabs button { padding-inline: 2px; font-size: var(--fs-13); }
 }
 [data-platform] .mobile-service-money { white-space: nowrap; }
+[data-layout="compact"] .service-rows { container: service-entries / inline-size; }
+@container service-entries (width < 19rem) {
+  [data-layout="compact"] .service-rows .r-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+  [data-layout="compact"] .service-rows .r-val {
+    grid-area: 2 / 2 / 3 / -1;
+    text-align: start;
+    max-width: none;
+  }
+  [data-layout="compact"] .service-rows :is(.r-val, .mobile-service-money) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
 
 .app-viewport[data-platform] .mobile-service-sheet { max-height: calc(var(--app-height, 100dvh) - 40px); }
 [data-platform] .mobile-service-sheet .panel-head { align-items: center; padding: 8px 18px; }

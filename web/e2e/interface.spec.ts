@@ -130,6 +130,18 @@ for (const size of sizes) {
   }
 }
 
+test("стрелки переключают разделы вдоль оси панели", async ({ page }) => {
+  await seedGarage(page, 749312000 + page.viewportSize()!.width);
+  const tabs = page.getByRole("tablist").filter({ has: page.getByRole("tab", { name: "Авто", exact: true }) });
+  const items = tabs.getByRole("tab");
+  const vertical = await tabs.getAttribute("aria-orientation") === "vertical";
+  await items.first().press(vertical ? "ArrowRight" : "ArrowDown");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press(vertical ? "ArrowDown" : "ArrowRight");
+  await expect(items.nth(1)).toBeFocused();
+  await expect(items.nth(1)).toHaveAttribute("aria-selected", "true");
+});
+
 test("крупный текст, длинная заметка и сумма не обрезают навигацию и поля", async ({ page }) => {
   await seedGarage(page, 749300000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "150%"; });
@@ -141,6 +153,14 @@ test("крупный текст, длинная заметка и сумма н�
     await expect(page.getByRole("tabpanel", { name, exact: true })).toBeVisible();
     await checkWidth(page);
   }
+  const months = page.locator(".m-chart .chart-month");
+  await expect(months).toHaveCount(7);
+  const labels = months.or(page.locator(".mobile-category-list b"));
+  expect(await labels.evaluateAll(elements => elements.filter(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set(Array.from(range.getClientRects(), rect => rect.top)).size > 1;
+  }).map(el => el.textContent))).toEqual([]);
   const reading = page.locator(".mobile-month-total strong");
   await expect(reading).toHaveText(/100\s004\s330,49\s₽/);
   expect(await reading.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -291,6 +311,335 @@ test("dock clearance, events, empty plan and appearance controls", async ({ page
     await expect(page.locator(".app-viewport .screen")).toHaveCSS("background-color", dark ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
     expect(await page.evaluate(() => localStorage.getItem("checkin_theme_pref"))).toBe(["system", "light", "dark"][index]);
   }
+});
+
+test("mobile assistant keeps entry and voice controls usable across dock changes", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Mobile dock only");
+  await seedGarage(page, 749415000 + page.viewportSize()!.width);
+  const assistant = page.locator("#tab-assistant");
+  const input = page.getByRole("textbox", { name: "Сообщение помощнику" });
+  const voice = page.getByRole("button", { name: "Продиктовать вопрос" });
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await assistant.click();
+    await expect(input).toBeInViewport({ ratio: 1 });
+    await expect(voice).toBeVisible();
+    await page.getByRole("button", { name: "Добавить запись в журнал" }).click();
+    await expect(page.getByRole("dialog", { name: "Добавить в журнал" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await input.fill("Пробег");
+    await expect(voice).toBeHidden();
+    await expect(page.locator(".ask-form .send-btn")).toBeEnabled();
+    await input.clear();
+    await expect(voice).toBeVisible();
+    await page.locator("#tab-overview").click();
+    await expect(page.locator(".tab-plus")).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("mobile quick questions preserve keyboard focus after activation", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Mobile dock only");
+  await seedGarage(page, 749416000 + page.viewportSize()!.width);
+  await page.locator("#tab-assistant").click();
+  const prompt = page.locator(".ask-ideas button").first();
+  await prompt.press("Enter");
+  await expect(page.locator(".bubble.user")).toBeVisible();
+  await expect(page.locator("#chat-input")).toBeFocused();
+});
+
+test("mobile tires selection is a status, not an extra tab stop", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Mobile expense sheet only");
+  await seedGarage(page, 749417000 + page.viewportSize()!.width);
+  await page.getByRole("tab", { name: "Расходы" }).click();
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  await page.getByRole("button", { name: "Новый расход", exact: true }).click();
+  await page.getByRole("button", { name: "Комментарий и чек" }).click();
+  await page.getByText("Дополнительно", { exact: true }).click();
+  await page.getByRole("button", { name: "Шины", exact: true }).press("Enter");
+  const selected = page.locator(".cat-pick-row [aria-current=true]");
+  await expect(selected).toHaveText("Шины");
+  expect(await selected.evaluate(el => (el as HTMLElement).tabIndex)).toBe(-1);
+});
+
+test("garage map keeps short actions and long service history clear of the tabs", async ({ page }) => {
+  const width = page.viewportSize()!.width;
+  test.skip(width >= 768, "Compact garage only");
+  if (width === 320) await page.setViewportSize({ width, height: 568 });
+  await seedGarage(page, 749427000 + width);
+  const panel = page.locator(".map-detail");
+  const openEngine = async () => {
+    await page.locator(".auto-photo").click();
+    await page.locator(".bmw-callout").filter({ hasText: "Мотор" }).first().tap();
+    await expect(panel.locator(".map-zone-summary")).toBeInViewport({ ratio: 1 });
+  };
+  await openEngine();
+  const actions = panel.locator(".map-tools");
+  await expect(actions).toBeInViewport({ ratio: 1 });
+  const tabs = page.locator(".tabbar");
+  await expect.poll(async () => {
+    const box = (await actions.boundingBox())!;
+    return (await tabs.boundingBox())!.y - box.y - box.height;
+  }).toBeGreaterThanOrEqual(8);
+
+  const { path } = await getActiveCar(page.request);
+  for (let i = 0; i < 10; i++) {
+    await expect(await page.request.post(`${path}/service-logs`, {
+      data: { kind: "repair", title: `Замена масла ${i}`, doneDate: "2026-05-12",
+        odometerKm: 81930, zones: ["engine"], amountKopecks: 600000 },
+    })).toBeOK();
+  }
+  await page.reload();
+  await openEngine();
+  const last = panel.locator(".map-entry").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  const box = (await last.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual((await tabs.boundingBox())!.y);
+});
+
+test("parking amount correction and trip budget at double text size", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact road view only");
+  await seedGarage(page, 749426000 + page.viewportSize()!.width);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.getByRole("tab", { name: "Ещё" }).click();
+  await page.locator(".more-road").click();
+  await page.locator("[data-trip-new]").click();
+  await page.locator("[name=route]").fill("Казань — Самара");
+  await page.locator("[name=budget]").fill("6000");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Начать поездку" }).click();
+  await expect(page.locator(".mobile-trip-budget")).toBeVisible();
+  const parking = page.locator("[data-action=parking]");
+  await parking.click();
+  await dialog.locator("[name=place]").fill("У вокзала");
+  await dialog.getByRole("button", { name: "Я припарковался" }).click();
+  await expect(dialog).toBeHidden();
+  await parking.click();
+  const cost = dialog.locator("[name=cost]");
+  await cost.fill("0");
+  const save = dialog.getByRole("button", { name: "Завершить и записать расход" });
+  await save.click();
+  await expect(cost).toBeFocused();
+  await expect(cost).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.type("275");
+  await expect(cost).toHaveValue("275");
+  await expect(cost).not.toHaveAttribute("aria-invalid", "true");
+  await dialog.locator("[name=inTrip]").check();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  const budget = page.locator(".mobile-trip-budget");
+  await expect(budget).toContainText(/275\s*₽ из 6\s000\s*₽/);
+  expect(await budget.locator("span > span").evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set(Array.from(range.getClientRects(), rect => rect.top)).size;
+  })).toBe(1);
+});
+
+test("service menu fits its actions and keeps keyboard navigation visible", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact service only");
+  await seedGarage(page, 749423000 + page.viewportSize()!.width);
+  await page.getByRole("tab", { name: "Сервис" }).click();
+  const add = page.locator("[data-plan-add]");
+  await add.press("Enter");
+  const menu = page.locator(".service-menu");
+  const actions = menu.getByRole("button");
+  await expect(actions.first()).toBeFocused();
+  expect(await menu.evaluate(el => el.getBoundingClientRect().bottom -
+    el.lastElementChild!.getBoundingClientRect().bottom)).toBeLessThan(12);
+  await menu.locator("[data-action=add-plan]").press("Enter");
+  await expect(page.locator(".mobile-service-sheet")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(add).toBeFocused();
+
+  await page.setViewportSize({ width: 320, height: 280 });
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.locator("[data-service-pencil]").press("Enter");
+  await expect(actions.first()).toBeFocused();
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("End");
+  await expect(actions.last()).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Home");
+  await expect(actions.first()).toBeInViewport({ ratio: 1 });
+});
+
+test("recurring service tasks remain readable after saving", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact service only");
+  await seedGarage(page, 749425000 + page.viewportSize()!.width);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.getByRole("tab", { name: "Сервис" }).click();
+  await page.locator("[data-plan-add]").click();
+  await page.locator(".service-menu [data-action=add-plan]").click();
+  const sheet = page.locator(".mobile-service-sheet");
+  await sheet.locator("[name=taskName]").fill("Замена масла");
+  await sheet.locator("[name=period]").selectOption("km");
+  await sheet.locator("[name=km]").fill("10000");
+  await sheet.getByRole("button", { name: "Добавить в план" }).click();
+  const task = page.getByRole("button", { name: /Замена масла/ });
+  await expect(task).toContainText(/Каждые 10\s000\sкм/);
+  await expect(task).toContainText(/Осталось 10\s000\sкм/);
+  expect(await task.evaluate(el => el.querySelector(".r-main")!.getBoundingClientRect().bottom <=
+    el.querySelector(".r-val")!.getBoundingClientRect().top)).toBe(true);
+});
+
+test("service history keeps large mileage readable and restores focus", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact service only");
+  await seedGarage(page, 749424000 + page.viewportSize()!.width);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/service-logs", { data: {
+    kind: "repair", title: "Замена колодок", doneDate: "2026-05-12", odometerKm: 81930,
+    zones: ["brakes"], amountKopecks: 600000,
+  } })).toBeOK();
+  await page.reload();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.getByRole("tab", { name: "Сервис" }).click();
+  await page.getByRole("tab", { name: "История" }).click();
+  const row = page.getByRole("button", { name: /Замена колодок/ });
+  await expect(row).toContainText(/81\s930\sкм/);
+  expect(await row.locator(".r-meta").evaluate(el => {
+    const range = document.createRange();
+    const text = el.firstChild!;
+    range.setStart(text, text.textContent!.indexOf("81"));
+    range.setEnd(text, text.textContent!.length);
+    return range.getClientRects().length;
+  })).toBe(1);
+  await row.press("Enter");
+  await expect(page.getByRole("dialog")).toContainText(/6\s000\s₽/);
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+});
+
+test("document expiry returns focus to the row and then the garage", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
+  await seedGarage(page, 749422000 + page.viewportSize()!.width);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const opener = page.locator("[data-documents]");
+  await opener.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const license = dialog.getByRole("button", { name: /Водительские права/ });
+  await license.press("Enter");
+  const date = dialog.locator('input[type="date"]');
+  await expect(date).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(license).toBeFocused();
+  await license.press("Enter");
+  await date.fill("2025-05-05");
+  await dialog.getByRole("button", { name: "Сохранить" }).click();
+  await expect(license).toContainText("Срок истёк");
+  await expect(license).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  const card = page.locator('[data-document-expiry="license"]');
+  await expect(card).toContainText("05.05.2025");
+  for (const label of [card.locator(".mobile-doc-card-date"), card.locator("strong"), page.locator(".garage-bar .m-title")]) {
+    expect(await label.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    })).toBe(1);
+  }
+});
+
+test("vehicle picker keeps large titles readable and restores focus", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
+  await seedGarage(page, 749420000 + page.viewportSize()!.width, true);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const trigger = page.locator(".auto-id button");
+  await trigger.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const manage = dialog.getByRole("button", { name: /Управление гаражом/ });
+  for (const title of ["Автомобили", "Управление гаражом"]) {
+    const heading = dialog.getByRole("heading", { name: title, exact: true });
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    })).toBeLessThanOrEqual(title.split(" ").length);
+    if (title === "Автомобили") await manage.press("Enter");
+  }
+  await dialog.getByRole("button", { name: "Назад", exact: true }).press("Enter");
+  await expect(manage).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+});
+
+test("odometer validation respects miles and clears after correction", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
+  await page.addInitScript(() => localStorage.setItem("checkin.region.v1", JSON.stringify({
+    distance: "mi", volume: "l", region: "ru-RU",
+  })));
+  await seedGarage(page, 749421000 + page.viewportSize()!.width);
+  const mileage = page.locator(".auto-mileage");
+  await mileage.press("Enter");
+  const field = page.locator("#car-odo-input");
+  await field.fill("0");
+  await expect(page.locator("#car-odo-error")).toHaveText("Проверьте пробег в милях");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator(".odo-save-btn")).toBeDisabled();
+  await field.fill("52400");
+  await expect(page.locator("#car-odo-error")).toBeHidden();
+  await expect(page.locator(".odo-save-btn")).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await expect(mileage).toBeFocused();
+});
+
+test("large text keeps journal rows and expense fields distinct", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Mobile journal only");
+  await seedGarage(page, 749419000 + page.viewportSize()!.width, true);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await page.getByRole("tab", { name: "Расходы" }).click();
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  const fuel = page.getByRole("button", { name: /АИ-95/ }).first();
+  await expect(fuel).toBeVisible();
+  for (const label of [fuel.locator(".op-title"), page.locator(".journal-category span")]) {
+    expect(await label.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    })).toBe(1);
+  }
+  await fuel.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(fuel).toBeFocused();
+  await page.getByRole("button", { name: "Новый расход", exact: true }).click();
+  const date = page.locator("#rec-day");
+  await expect(date).toBeVisible();
+  expect(await date.evaluate(input => {
+    const label = input.closest(".field")!.querySelector("label")!.getBoundingClientRect();
+    const field = input.getBoundingClientRect();
+    return label.bottom <= field.top || label.right <= field.left;
+  })).toBe(true);
+  const categories = page.locator(".cat-pick-row button");
+  await expect(categories).toHaveCount(6);
+  expect(await categories.evaluateAll(buttons => buttons.every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
+  await page.getByRole("button", { name: "Парковка", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Парковка", exact: true })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("compact screens reflow at double text size", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact layout only");
+  await seedGarage(page, 749418000 + page.viewportSize()!.width, true);
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await checkWidth(page);
+  await expect(page.locator(".auto-mileage strong")).toContainText(/84\s312\s*км/);
+  await page.locator("#tab-assistant").click();
+  await expect(page.locator(".ask-ideas button").first()).toBeVisible();
+  expect(await page.locator(".ask-ideas button").evaluateAll(items =>
+    items.every(el => el.scrollHeight <= el.clientHeight + 1))).toBe(true);
+  await page.getByRole("tab", { name: "Расходы" }).click();
+  await expect(page.locator(".chart-month")).toHaveCount(7);
+  await checkWidth(page);
+  await page.getByRole("tab", { name: "Ещё", exact: true }).click();
+  await page.locator(".more-grid [data-route=profile]").click();
+  const language = page.getByText("Русский", { exact: true });
+  await expect(language).toBeVisible();
+  expect(await language.evaluate(el => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getClientRects().length;
+  })).toBe(1);
 });
 
 test("stop a pending assistant response and retry the question", async ({ page }) => {

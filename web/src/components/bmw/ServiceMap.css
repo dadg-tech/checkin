@@ -504,6 +504,17 @@
   gap: 6px;
 }
 
+[data-layout="compact"] .map-tools :is(.map-unsorted, .map-shortcut) {
+  flex: 1 1 5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+  scroll-margin-block: var(--space-2);
+}
+[data-layout="compact"] .map-detail > :is(.map-shortcut, a) {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 .map-tools .map-unsorted span { margin-left: 2px; }
 .map-tools .map-unsorted svg:last-child { display: none; }
 .map-tools .map-shortcut svg { color: var(--ink-1); }

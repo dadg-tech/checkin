@@ -136,6 +136,20 @@
   align-items: center;
 }
 [data-layout="compact"] .mobile-record-sheet .record-context input[type="date"] { color: var(--brand); }
+[data-layout="compact"] .mobile-record-sheet #record-form { container: expense-entry / inline-size; }
+@container expense-entry (width < 17rem) {
+  [data-layout="compact"] .mobile-record-sheet .record-context,
+  [data-layout="compact"] .mobile-record-sheet .record-context:has(.field[hidden]) > .field:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick .ic { display: none; }
+}
+@container expense-entry (width < 11rem) {
+  [data-layout="compact"] .mobile-record-sheet .record-fuel-fields { grid-template-columns: minmax(0, 1fr); }
+}
 [data-layout="compact"] .mobile-record-sheet .record-shortcuts {
   display: flex;
   flex-wrap: wrap;

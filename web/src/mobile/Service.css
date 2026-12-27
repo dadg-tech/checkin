@@ -2,6 +2,14 @@
   right: 12px;
   bottom: calc(82px + env(safe-area-inset-bottom));
   max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+[data-layout="compact"] .service-menu button {
+  flex-shrink: 0;
+  padding-block: var(--space-2);
+  text-align: start;
 }
 
 [data-platform] .service-task-tools {
@@ -159,8 +167,6 @@
 [data-layout="wide"] .service-menu-layer .service-menu {
   top: 64px;
   bottom: auto;
-  max-height: calc(100% - 16px);
-  overflow: auto;
 }
 
 [data-layout="wide"] .service-menu button {

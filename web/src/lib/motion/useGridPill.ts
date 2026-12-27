@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef } from "react";
+import { type RefObject, useLayoutEffect, useRef } from "react";
 import { prefersReducedMotion } from "../motion.ts";
 
-// Track distances in grid cells so a new selection can replace the pill element.
-export function useGridPill(index: number, columns: number, gap = 0) {
+type Grid = RefObject<(HTMLButtonElement | null)[]>;
+
+export function useGridPill(index: number, grid: Grid) {
   const pill = useRef<HTMLSpanElement>(null);
   const previous = useRef(index);
-  const active = useRef<{ animation: Animation; x: number; y: number } | null>(null);
+  const active = useRef<{ animation: Animation; x: number; y: number; scale: number } | null>(null);
   useLayoutEffect(() => {
     const from = previous.current;
     previous.current = index;
@@ -14,14 +15,19 @@ export function useGridPill(index: number, columns: number, gap = 0) {
     running?.animation.cancel();
     active.current = null;
     if (!pill.current || from < 0 || index < 0 || from === index || prefersReducedMotion()) return;
-    const x = from % columns - index % columns + (running?.x ?? 0) * (1 - progress);
-    const y = Math.floor(from / columns) - Math.floor(index / columns) + (running?.y ?? 0) * (1 - progress);
-    const shift = (n: number) => `calc(${n * 100}% + ${n * gap}px)`;
+    const remaining = 1 - progress;
+    const start = grid.current[from]?.getBoundingClientRect();
+    const end = grid.current[index]?.getBoundingClientRect();
+    if (!start?.width || !end?.width) return;
+    // Continue from the visible position even when a responsive grid changes rows.
+    const x = start.left - end.left + (start.width - end.width) / 2 + (running?.x ?? 0) * remaining;
+    const y = start.top - end.top + (start.height - end.height) / 2 + (running?.y ?? 0) * remaining;
+    const scale = start.width / end.width * (1 + ((running?.scale ?? 1) - 1) * remaining);
     const animation = pill.current.animate([
-      { transform: `translate(${shift(x)}, ${shift(y)})` },
+      { transform: `translate(${x}px, ${y}px) scaleX(${scale})` },
       { transform: "none" },
     ], { duration: 310, easing: "cubic-bezier(.22,.86,.26,1.04)" });
-    active.current = { animation, x, y };
-  }, [index, columns, gap]);
+    active.current = { animation, x, y, scale };
+  }, [index, grid]);
   return pill;
 }
