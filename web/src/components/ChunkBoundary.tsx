@@ -36,14 +36,19 @@ export function LazyPanel<P extends object>({
   load, componentProps, loading, errorMessage, onClose, closeLabel = t("LazySheet.close"),
 }: LazyPanelProps<P>) {
   "use no memo";
-  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState(() => ({ attempt: 0, load, Chunk: lazy(load) }));
+  if (state.load !== load) {
+    setState({ attempt: state.attempt + 1, load, Chunk: lazy(load) });
+  }
+  const { attempt, Chunk } = state;
+  const retry = () => setState((prev) => ({ attempt: prev.attempt + 1, load, Chunk: lazy(load) }));
   return (
     <ChunkErrorBoundary
       key={attempt}
       fallback={(
         <div className="sheet-error-box" role="alert">
           <span>{errorMessage}</span>
-          <button type="button" className="sheet-retry-btn" onClick={() => setAttempt((value) => value + 1)}>
+          <button type="button" className="sheet-retry-btn" onClick={retry}>
             {t("App.retry")}
           </button>
           {onClose && (
@@ -55,13 +60,8 @@ export function LazyPanel<P extends object>({
       )}
     >
       <Suspense fallback={loading}>
-        <LazyChunk load={load} componentProps={componentProps} />
+        <Chunk {...componentProps} />
       </Suspense>
     </ChunkErrorBoundary>
   );
-}
-
-function LazyChunk<P extends object>({ load, componentProps }: Pick<LazyPanelProps<P>, "load" | "componentProps">) {
-  const [Chunk] = useState(() => lazy(load));
-  return <Chunk {...componentProps} />;
 }
