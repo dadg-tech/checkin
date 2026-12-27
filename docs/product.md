@@ -6,8 +6,6 @@ Open `/?action=estimate` in a writable garage to review a quote. Add `&car=42` t
 
 Open `/?action=forecast`, select 12 months and expand the budget. Enter a monthly fuel, wash and parking amount or use available history. The range changes that recurring amount by 10% in each direction. Insurance and taxes count only when scheduled. Unknown prices, depreciation and unexpected repairs can leave the forecast below actual spending.
 
-To request a [detailed review](commercial-reviews.md), save a checked quote and select the offer shown in the browser. Read the price and remove identifying details before purchasing. Confirm AI processing separately. Reopen the same saved estimate to resume the order. Club owners with included audits can use their existing access.
-
 The document inbox groups files by expense or service record. It also lists notes with files, open estimates, device-local drafts and upcoming warranty deadlines. Marking a document reviewed only affects your own queue. A later attachment puts the record back in the queue.
 
 The recurring budget includes a historical comparison where there is enough data. It reconstructs prior predictions from the current journal. Editing old records changes the comparison. The one-year keep-or-replace option can use a complete service schedule instead of historical service and tire costs. Include tire work in that schedule.

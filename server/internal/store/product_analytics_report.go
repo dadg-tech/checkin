@@ -91,33 +91,17 @@ type ProductAnalyticsChannelActivation struct {
 }
 
 type ProductAnalyticsEstimateReviews struct {
-	Started               int      `json:"started"`
-	Checked               int      `json:"checked"`
-	ReportsShown          int      `json:"reportsShown"`
-	SavesConfirmed        int      `json:"savesConfirmed"`
-	CheckoutStarts        int      `json:"checkoutStarts"`
-	PurchaseConfirmations int      `json:"purchaseConfirmations"`
-	PaidReportsShown      int      `json:"paidReportsShown"`
-	Reviews               int      `json:"reviews"`
-	Reviewers             int      `json:"reviewers"`
-	RepeatReviewers       int      `json:"repeatReviewers"`
-	RepeatRate            *float64 `json:"repeatRate"`
-}
-
-type ProductAnalyticsReviewOrders struct {
-	Created         int   `json:"created"`
-	Paid            int   `json:"paid"`
-	Buyers          int   `json:"buyers"`
-	Ready           int   `json:"ready"`
-	AwaitingReport  int   `json:"awaitingReport"`
-	FullyRefunded   int   `json:"fullyRefunded"`
-	GrossKopecks    int64 `json:"grossKopecks"`
-	RefundedKopecks int64 `json:"refundedKopecks"`
-	NetKopecks      int64 `json:"netKopecks"`
+	Started         int      `json:"started"`
+	Checked         int      `json:"checked"`
+	ReportsShown    int      `json:"reportsShown"`
+	SavesConfirmed  int      `json:"savesConfirmed"`
+	Reviews         int      `json:"reviews"`
+	Reviewers       int      `json:"reviewers"`
+	RepeatReviewers int      `json:"repeatReviewers"`
+	RepeatRate      *float64 `json:"repeatRate"`
 }
 
 type ProductAnalyticsResponse struct {
-	ReviewOrders ProductAnalyticsReviewOrders `json:"reviewOrders"`
 	ProductAnalyticsFilters
 	PreviousFrom      string                              `json:"previousFrom"`
 	PreviousTo        string                              `json:"previousTo"`
@@ -252,9 +236,6 @@ func (s *OpsRepo) ProductAnalytics(ctx context.Context, filters ProductAnalytics
 	if result.EstimateReviews, err = analyticsEstimateReviews(ctx, tx, s.IsPostgres(), currentArgs); err != nil {
 		return result, err
 	}
-	if result.ReviewOrders, err = analyticsReviewOrders(ctx, tx, s.IsPostgres(), filters.From, toExclusive, cutoff); err != nil {
-		return result, err
-	}
 	if result.AIModels, err = aiModelMetrics(ctx, tx, filters.From, toExclusive); err != nil {
 		return result, err
 	}
@@ -386,27 +367,6 @@ func analyticsChannelActivation(ctx context.Context, tx *sql.Tx, pg bool, args [
 	return result, rows.Err()
 }
 
-// Orders have no acquisition channel. Group by creation date and report their
-// current payment and fulfillment state, independent of browser observations.
-func analyticsReviewOrders(ctx context.Context, tx *sql.Tx, pg bool, from, until, cutoff string) (ProductAnalyticsReviewOrders, error) {
-	var result ProductAnalyticsReviewOrders
-	err := tx.QueryRowContext(ctx, `
-	SELECT COUNT(*), COUNT(*) FILTER (WHERE status='succeeded'),
-	       COUNT(DISTINCT user_id) FILTER (WHERE status='succeeded'),
-	       COUNT(*) FILTER (WHERE status='succeeded' AND refunded_kopecks<amount_kopecks AND report_json IS NOT NULL),
-	       COUNT(*) FILTER (WHERE status='succeeded' AND refunded_kopecks<amount_kopecks AND report_json IS NULL),
-	       COUNT(*) FILTER (WHERE status='succeeded' AND refunded_kopecks=amount_kopecks),
-	       COALESCE(SUM(amount_kopecks) FILTER (WHERE status='succeeded'),0),
-	       COALESCE(SUM(refunded_kopecks) FILTER (WHERE status='succeeded'),0)
-	FROM review_orders
-	WHERE sandbox=0 AND amount_kopecks>0 AND created_at>=? AND created_at<?
-	  AND `+sqlTimestamp(pg, "created_at", 0)+` <= `+sqlTimestamp(pg, "?", 0), from, until, cutoff).Scan(
-		&result.Created, &result.Paid, &result.Buyers, &result.Ready, &result.AwaitingReport,
-		&result.FullyRefunded, &result.GrossKopecks, &result.RefundedKopecks)
-	result.NetKopecks = result.GrossKopecks - result.RefundedKopecks
-	return result, err
-}
-
 func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, pg bool, args []any) (ProductAnalyticsEstimateReviews, error) {
 	var result ProductAnalyticsEstimateReviews
 	err := tx.QueryRowContext(ctx, productAnalyticsAudience(pg)+`
@@ -415,14 +375,10 @@ func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, pg bool, args []a
 	           COUNT(*) FILTER (WHERE r.event = 'estimate_started') AS starts,
 	           COUNT(*) FILTER (WHERE r.event = 'estimate_reviewed') AS checks,
 	           COUNT(*) FILTER (WHERE r.event = 'estimate_report_shown') AS shown,
-	           COUNT(*) FILTER (WHERE r.event = 'estimate_save_confirmed') AS saves,
-	           COUNT(*) FILTER (WHERE r.event = 'estimate_checkout_started') AS checkouts,
-	           COUNT(*) FILTER (WHERE r.event = 'estimate_purchase_confirmed') AS purchases,
-	           COUNT(*) FILTER (WHERE r.event = 'estimate_paid_report_shown') AS delivered
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_save_confirmed') AS saves
 	    FROM retention_events r
 	    JOIN audience u ON u.id = r.user_id
-	    WHERE r.event IN ('estimate_started', 'estimate_reviewed', 'estimate_report_shown', 'estimate_save_confirmed',
-	                      'estimate_checkout_started', 'estimate_purchase_confirmed', 'estimate_paid_report_shown')
+	    WHERE r.event IN ('estimate_started', 'estimate_reviewed', 'estimate_report_shown', 'estimate_save_confirmed')
 	      AND r.occurred_at >= ?1 AND r.occurred_at < ?2
 	      AND `+sqlTimestamp(pg, "r.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
 	      AND (?3 = 'all' OR r.surface = ?3)
@@ -432,18 +388,13 @@ func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, pg bool, args []a
 	           COUNT(*) FILTER (WHERE starts > 0) AS started,
 	           COUNT(*) FILTER (WHERE starts > 0 AND checks > 0) AS checked,
 	           COUNT(*) FILTER (WHERE starts > 0 AND checks > 0 AND shown > 0) AS reports,
-	           COUNT(*) FILTER (WHERE starts > 0 AND checks > 0 AND shown > 0 AND saves > 0) AS confirmed,
-	           COUNT(*) FILTER (WHERE checkouts > 0) AS checkout_starts,
-	           COUNT(*) FILTER (WHERE purchases > 0) AS purchase_confirmations,
-	           COUNT(*) FILTER (WHERE delivered > 0) AS paid_reports
+	           COUNT(*) FILTER (WHERE starts > 0 AND checks > 0 AND shown > 0 AND saves > 0) AS confirmed
 	    FROM estimate_flows GROUP BY user_id
 	)
 	SELECT COALESCE(SUM(reviews), 0), COUNT(*) FILTER (WHERE reviews > 0), COUNT(*) FILTER (WHERE reviews > 1),
-	       COALESCE(SUM(started), 0), COALESCE(SUM(checked), 0), COALESCE(SUM(reports), 0), COALESCE(SUM(confirmed), 0),
-	       COALESCE(SUM(checkout_starts), 0), COALESCE(SUM(purchase_confirmations), 0), COALESCE(SUM(paid_reports), 0)
+	       COALESCE(SUM(started), 0), COALESCE(SUM(checked), 0), COALESCE(SUM(reports), 0), COALESCE(SUM(confirmed), 0)
 	FROM estimate_users`, args...).Scan(&result.Reviews, &result.Reviewers, &result.RepeatReviewers,
-		&result.Started, &result.Checked, &result.ReportsShown, &result.SavesConfirmed,
-		&result.CheckoutStarts, &result.PurchaseConfirmations, &result.PaidReportsShown)
+		&result.Started, &result.Checked, &result.ReportsShown, &result.SavesConfirmed)
 	if err != nil {
 		return result, err
 	}

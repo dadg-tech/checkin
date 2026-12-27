@@ -25,8 +25,6 @@ import { FriendInvitePrompt } from "../FriendInvitePrompt.tsx";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { ClubPriceRange } from "./ClubPriceRange.tsx";
 import { EstimateAuditPanel } from "./EstimateAuditPanel.tsx";
-import { EstimatePurchase } from "./EstimatePurchase.tsx";
-import { isTelegramMiniApp } from "../../lib/telegram.ts";
 import { EstimateTender } from "./EstimateTender.tsx";
 import { useVisitTargets } from "./useVisitTargets.ts";
 
@@ -53,20 +51,15 @@ function estimateTarget(estimate?: AgreedEstimate) {
 }
 
 export function Estimate({ today, initialText = "", initialEstimateId, onVisit, onAsk, onEdit }: EstimateProps) {
-  const { api, key, carId, currency, userId } = useCarScope();
+  const { api, key, carId, currency } = useCarScope();
   const client = useQueryClient();
   const { readOnly, editor, manageCar, canChangeRecord } = useGarageAccess();
   const assistant = useAssistantStatusQuery(manageCar && !readOnly);
-  const auditStatus = assistant;
   const estimates = useEstimatesQuery();
   const { calendar, open, parts, items, issues } = useVisitTargets();
   const [selected, setSelected] = useState<AgreedEstimate>();
   const [target, setTarget] = useState("");
   const restore = useRef(initialEstimateId);
-  const pendingKey = `checkin:estimate:pending:${userId}:${carId}`;
-  const [pendingId, setPendingId] = useState(() => {
-    try { return Number(sessionStorage.getItem(pendingKey)); } catch { return 0; }
-  });
   const attempt = useRef<SaveAttempt | null>(null);
   const save = useMutation({
     networkMode: "always",
@@ -98,7 +91,6 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
   const [materials, setMaterials] = useState<Record<string, boolean | undefined>>({});
   const busy = uploading || parsing || save.isPending;
   const records = estimates.data?.items ?? [];
-  const pendingEstimate = records.find(item => item.id === pendingId);
   const saved = records.find(item => item.id === selected?.id) ?? selected;
   const unchanged = saved && reviewedText.trim() === saved.text.trim() && target === estimateTarget(saved);
   const visit = useExpenseQuery(unchanged && saved ? saved.expenseId : null);
@@ -288,10 +280,6 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
         <span role="alert" className="own-error">{t("Estimate.couldNotLoadEstimates")}</span>
         <button type="button" onClick={() => void estimates.refetch()}>{t("Estimate.retry")}</button>
       </div>}
-      {pendingEstimate && !selected && !hasText && !readOnly && manageCar && !editor && !isTelegramMiniApp() &&
-        <button type="button" disabled={busy} onClick={() => openEstimate(pendingEstimate)}>
-          {t("EstimateReview.recover", { id: pendingEstimate.id })}
-        </button>}
       {records.length > 0 && <label>{t("Estimate.savedEstimates")}
         <select disabled={busy} value={selected?.id ?? ""} onChange={event =>
           openEstimate(records.find(item => item.id === Number(event.target.value)))}>
@@ -365,13 +353,8 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
       ].filter(Boolean).join(" · ")}</p>}
       {aiDraft?.aiWarnings?.map((warning, index) =>
         <p key={index} className="own-note" role="status">{warning}</p>)}
-      {!readOnly && !editor && auditStatus.data?.estimateAuditAvailable && text.trim() && (
-        <EstimateAuditPanel key={JSON.stringify([carId, text])} text={text.trim()} provider={auditStatus.data.provider} />
-      )}
-      {unchanged && saved && manageCar && !readOnly && !editor && !isTelegramMiniApp() && (
-        <EstimatePurchase key={`${carId}:${saved.id}`} estimateId={saved.id} flow={flow}
-          pendingKey={pendingKey} setPendingId={setPendingId}
-          auditIncluded={!auditStatus.isSuccess || !!auditStatus.data.estimateAuditAvailable} />
+      {!readOnly && !editor && assistant.data?.estimateAuditAvailable && text.trim() && (
+        <EstimateAuditPanel key={JSON.stringify([carId, text])} text={text.trim()} provider={assistant.data.provider} />
       )}
       {unknownCurrency && <p role="alert">{t("Estimate.checkTheDocumentCurrencyAndEnterTheAmounts")}</p>}
       {review && (

@@ -26,7 +26,6 @@ type DADGPay struct {
 	api, public          *url.URL
 	issuer, appID, token string
 	priceID, policyID    string
-	reviewPriceID        string
 	client               *http.Client
 }
 
@@ -58,20 +57,16 @@ func DADGPayFromEnv(getenv func(string) string) (*DADGPay, error) {
 	p := &DADGPay{
 		renewalSlots: make(chan struct{}, 8),
 		api:          api, public: public,
-		issuer:        strings.TrimRight(strings.TrimSpace(getenv("DADG_ID_ISSUER")), "/"),
-		appID:         strings.TrimSpace(getenv("DADG_PAY_APP_ID")),
-		token:         strings.TrimSpace(getenv("DADG_PAY_APP_TOKEN")),
-		priceID:       strings.TrimSpace(getenv("DADG_PAY_PRICE_ID")),
-		reviewPriceID: strings.TrimSpace(getenv("DADG_PAY_REVIEW_PRICE_ID")),
-		policyID:      strings.TrimSpace(getenv("DADG_PAY_TRIAL_POLICY_ID")),
+		issuer:   strings.TrimRight(strings.TrimSpace(getenv("DADG_ID_ISSUER")), "/"),
+		appID:    strings.TrimSpace(getenv("DADG_PAY_APP_ID")),
+		token:    strings.TrimSpace(getenv("DADG_PAY_APP_TOKEN")),
+		priceID:  strings.TrimSpace(getenv("DADG_PAY_PRICE_ID")),
+		policyID: strings.TrimSpace(getenv("DADG_PAY_TRIAL_POLICY_ID")),
 		client: &http.Client{
 			Timeout:       4 * time.Second,
 			Transport:     transport,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-	}
-	if p.reviewPriceID == "" {
-		p.reviewPriceID = "checkin.review.rub.v1"
 	}
 	if p.issuer == "" || p.appID == "" || p.token == "" ||
 		strings.TrimSpace(getenv("DADG_ID_REDIRECT_URL")) == "" {

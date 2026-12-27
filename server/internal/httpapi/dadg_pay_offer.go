@@ -81,7 +81,7 @@ func (c payCatalog) proPlan(id string) bool {
 func (p *DADGPay) subscriptionOffers(c payCatalog, userID domain.UserID, link store.BillingLink) ([]billingOffer, *payDuration) {
 	var planID string
 	for _, price := range c.Prices {
-		if p.priceID != "" && price.ID == p.priceID && price.ID != p.reviewPriceID && c.proPlan(price.PlanID) {
+		if p.priceID != "" && price.ID == p.priceID && c.proPlan(price.PlanID) {
 			planID = price.PlanID
 			break
 		}
@@ -99,7 +99,7 @@ func (p *DADGPay) subscriptionOffers(c payCatalog, userID domain.UserID, link st
 	}
 	var offers []billingOffer
 	for _, price := range c.Prices {
-		if price.PlanID != planID || price.ID == "" || price.ID == p.reviewPriceID || price.Currency != "RUB" ||
+		if price.PlanID != planID || price.ID == "" || price.Currency != "RUB" ||
 			price.Amount <= 0 || price.Amount > 1<<53-1 || !price.Duration.supported() {
 			continue
 		}

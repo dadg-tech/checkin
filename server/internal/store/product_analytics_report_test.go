@@ -223,46 +223,6 @@ func TestProductAnalyticsRollingUsefulRetentionAndTelegramFirst(t *testing.T) {
 	assertAnalyticsRate(t, site.ActivationRate, 50)
 }
 
-func TestProductAnalyticsReviewOrders(t *testing.T) {
-	t.Parallel()
-	db, now := productReportFixture(t)
-	car := provisionTestCar(t, db, 97001)
-	ctx := WithActor(t.Context(), car.scope.UserID)
-	insert := func(key, status, at string, amount, refunded, sandbox int, report any) {
-		t.Helper()
-		estimate, _, err := car.SaveEstimate(ctx, SaveEstimateInput{Text: "Oil 990"}, key)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = db.DB.ExecContext(ctx, `INSERT INTO review_orders
-			(car_id, estimate_id, user_id, order_key, payment_id, price_id, link_id, generation, status, created_at, amount_kopecks, refunded_kopecks, sandbox, report_json)
-			VALUES (?, ?, ?, ?, ?, 'price', 'link', 1, ?, ?, ?, ?, ?, ?)`,
-			car.scope.CarID, estimate.ID, car.scope.UserID, key, key, status, at, amount, refunded, sandbox, report)
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	const at = "2026-11-01T00:00:00Z"
-	insert("ready", "succeeded", at, 19900, 500, 0, "{}")
-	insert("waiting", "succeeded", at, 9900, 0, 0, nil)
-	insert("returned", "succeeded", at, 19900, 19900, 0, "{}")
-	insert("pending", "pending", at, 19900, 0, 0, nil)
-	insert("cancel", "canceled", at, 19900, 0, 0, nil)
-	insert("test", "succeeded", at, 19900, 0, 1, "{}")
-	insert("legacy", "succeeded", at, 0, 0, 0, nil)
-	insert("after", "succeeded", "2026-11-11T00:00:00Z", 19900, 0, 0, nil)
-	insert("before", "succeeded", "2026-10-31T23:59:59Z", 19900, 0, 0, nil)
-	want := ProductAnalyticsReviewOrders{
-		Created: 5, Paid: 3, Buyers: 1, Ready: 1, AwaitingReport: 1, FullyRefunded: 1,
-		GrossKopecks: 49700, RefundedKopecks: 20400, NetKopecks: 29300,
-	}
-	for _, source := range []string{"all", "miniapp"} {
-		if got := productReport(t, db, now, source, "returning").ReviewOrders; got != want {
-			t.Errorf("%s order totals = %+v, want %+v", source, got, want)
-		}
-	}
-}
-
 func TestProductAnalyticsEstimateReviews(t *testing.T) {
 	t.Parallel()
 	db, now := productReportFixture(t)
@@ -273,9 +233,6 @@ func TestProductAnalyticsEstimateReviews(t *testing.T) {
 		('s1', 10, 'estimate_started', 'web', '2026-11-03T11:59:00Z', 'a'),
 		('s2', 10, 'estimate_started', 'web', '2026-11-04T11:59:00Z', 'b'),
 		('s3', 11, 'estimate_started', 'miniapp', '2026-11-05T11:59:00Z', 'abandoned'),
-		('co', 10, 'estimate_checkout_started', 'web', '2026-11-03T12:00:03Z', 'a'),
-		('pc', 10, 'estimate_purchase_confirmed', 'web', '2026-11-03T12:00:06Z', 'e'),
-		('pr', 10, 'estimate_paid_report_shown', 'web', '2026-11-03T12:00:07Z', 'e'),
 		('shown', 10, 'estimate_report_shown', 'web', '2026-11-03T12:00:01Z', 'a'),
 		('saved', 10, 'estimate_save_confirmed', 'web', '2026-11-03T12:00:02Z', 'a'),
 		('other', 11, 'estimate_report_shown', 'miniapp', '2026-11-04T12:00:01Z', 'b'),
@@ -287,9 +244,6 @@ func TestProductAnalyticsEstimateReviews(t *testing.T) {
 	}
 	report := productReport(t, db, now, "all", "all")
 	got := report.EstimateReviews
-	if got.CheckoutStarts != 1 || got.PurchaseConfirmations != 1 || got.PaidReportsShown != 1 {
-		t.Fatalf("checkout sessions = %+v", got)
-	}
 	if got.Started != 3 || got.Checked != 2 || got.ReportsShown != 1 || got.SavesConfirmed != 1 {
 		t.Fatalf("estimate funnel = %+v", got)
 	}

@@ -21,9 +21,9 @@ import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import Home from "./Home.tsx";
 import Composer from "./Composer.tsx";
-import Expenses from "./Expenses.tsx";
-import Journal from "./Journal.tsx";
 
+const Expenses = lazy(() => import("./Expenses.tsx"));
+const Journal = lazy(() => import("./Journal.tsx"));
 const Service = lazy(() => import("./Service.tsx"));
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
 const Assistant = lazy(() => import("./Assistant.tsx"));

@@ -365,10 +365,7 @@ export type RetentionDraftEvent =
   | "estimate_started"
   | "estimate_reviewed"
   | "estimate_report_shown"
-  | "estimate_save_confirmed"
-  | "estimate_checkout_started"
-  | "estimate_purchase_confirmed"
-  | "estimate_paid_report_shown";
+  | "estimate_save_confirmed";
 
 export type RetentionEventRequest =
   | { event: RetentionDraftEvent; draftId: string }
@@ -427,9 +424,6 @@ export interface ProductAnalyticsEstimateReviews {
   checked: number;
   reportsShown: number;
   savesConfirmed: number;
-  checkoutStarts: number;
-  purchaseConfirmations: number;
-  paidReportsShown: number;
   reviews: number;
   reviewers: number;
   repeatReviewers: number;
@@ -467,17 +461,6 @@ export interface ProductAnalyticsResponse extends ProductAnalyticsFilters {
   usefulRetention: { day: number; eligibleUsers: number; returnedUsers: number; rate: number | null }[];
   channelActivation: ProductAnalyticsChannelActivation[];
   estimateReviews: ProductAnalyticsEstimateReviews;
-  reviewOrders: {
-    created: number;
-    paid: number;
-    buyers: number;
-    ready: number;
-    awaitingReport: number;
-    fullyRefunded: number;
-    grossKopecks: number;
-    refundedKopecks: number;
-    netKopecks: number;
-  };
   aiModels?: AIModelMetricRow[];
 }
 

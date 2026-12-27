@@ -63,7 +63,7 @@ export function EstimateAuditPanel({ text, provider }: { text: string; provider?
   </div>;
 }
 
-export function EstimateAuditReport({ result }: { result: EstimateAuditResult }) {
+function EstimateAuditReport({ result }: { result: EstimateAuditResult }) {
   const [notice, setNotice] = useState("");
   return <>
     <p className="own-card" role="status">{result.summary}</p>
