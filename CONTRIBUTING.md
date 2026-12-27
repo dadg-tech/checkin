@@ -30,7 +30,7 @@ From the repository root, run the same checks as CI.
 ```sh
 (cd server && go vet ./... && go test ./...)
 (cd web && npm ci && npm run typecheck && npm test && npm run build)
-node --test scripts/*.test.mjs
+node --test scripts/*.test.ts
 ```
 
 Update [the HTTP contract](shared/api-contract.md) and [shared types](shared/types.ts) together when changing routes or payloads.

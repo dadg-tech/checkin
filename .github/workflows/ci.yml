@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
-      - run: node scripts/privacy.mjs
+      - run: node scripts/privacy.ts
       - run: bash scripts/install-gitleaks-ci.sh
       - run: gitleaks dir --redact=100 --max-archive-depth=3 .
       - run: gitleaks git --redact=100 --max-archive-depth=3 --log-opts="HEAD"
@@ -118,9 +118,9 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: node --test scripts/*.test.mjs
+      - run: node --test scripts/*.test.ts
       - working-directory: web
-        run: npm ci && npm run lint && node scripts/i18n.ts --check && npm run lint:colors && npm run typecheck && npm run test:unit
+        run: npm ci && npm run lint && node scripts/i18n.ts --check && npm run lint:colors && npm run typecheck:scripts && npm run typecheck && npm run test:unit
 
   browser:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'

@@ -6,6 +6,26 @@ import { DatabaseSync } from "node:sqlite";
 import { resolve } from "node:path";
 import { engines, generations, issues, transmissions, variants, variantId, applies } from "../web/src/lib/bmw-guide.ts";
 
+interface KnowledgeArticle {
+  id: string;
+  title: string;
+  system?: string;
+  symptoms?: string;
+  description: string;
+  check: string;
+  scope: string;
+  since?: number;
+  until?: number;
+  source?: string;
+  url: string;
+  chassis: string[];
+  engines: string[];
+  models?: string[];
+  drive?: string;
+  excludeEngines?: string[];
+  excludeModels?: string[];
+}
+
 const output = process.argv[2] && resolve(process.argv[2]);
 const db = new DatabaseSync(":memory:");
 db.exec(`
@@ -52,9 +72,10 @@ db.exec(`
     JOIN variants v ON v.id=va.variant_id JOIN articles a ON a.id=va.article_id;
 `);
 
-function insert(table, size) {
+function insert(table: string, size: number) {
   const statement = db.prepare("INSERT INTO " + table + " VALUES (" + Array(size).fill("?").join(",") + ")");
-  return (...fields) => statement.run(...fields.map(x => x === "" || x === undefined ? null : x));
+  return (...fields: (string | number | null | undefined)[]) =>
+    statement.run(...fields.map((x) => (x === "" || x === undefined ? null : x)));
 }
 const generation = insert("generations", 6);
 const engine = insert("engines", 6);
@@ -67,8 +88,9 @@ for (const g of generations) generation(g.code, g.series, g.body, g.from, g.to, 
 for (const e of engines) engine(e.code, e.fuel, e.layout, e.volume === "—" ? null : e.volume, e.description, e.url);
 for (const v of variants) variant(variantId(v), v.chassis, v.model, v.engine, v.market,
   v.drive, v.gearbox, v.volume, v.specification, v.url, v.gearboxUrl);
-for (const a of [...issues, ...transmissions]) {
-  const rows = variants.filter(v => applies(a, v));
+const articles: KnowledgeArticle[] = [...issues, ...transmissions];
+for (const a of articles) {
+  const rows = variants.filter((v) => applies(a, v));
   if (!archive.length && !rows.length) continue;
   const { chassis, engines, models, drive, excludeEngines, excludeModels } = a;
   article(a.id, a.symptoms ? "issue" : "transmission", a.title, a.system ?? "Трансмиссия", a.symptoms,
@@ -79,15 +101,15 @@ for (const a of [...issues, ...transmissions]) {
 }
 db.exec(`INSERT INTO search SELECT id,title,system,symptoms,description,scope,workshop_question FROM articles;
   COMMIT;`);
-assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+assert.equal(db.prepare("PRAGMA integrity_check").get()?.integrity_check, "ok");
 assert.equal(db.prepare("PRAGMA foreign_key_check").all().length, 0);
-assert.equal(db.prepare("SELECT count(*) AS n FROM catalog").get().n, variants.length);
+assert.equal(db.prepare("SELECT count(*) AS n FROM catalog").get()?.n, variants.length);
 assert.ok(db.prepare("SELECT id FROM search WHERE search MATCH 'антифриз*'").get());
 console.table({ generations: generations.length, engines: engines.length, variants: variants.length,
-  gearbox: variants.filter(v => v.gearbox).length, drive: variants.filter(v => v.drive).length,
-  transmissions: db.prepare("SELECT count(*) AS n FROM articles WHERE kind='transmission'").get().n,
-  issues: db.prepare("SELECT count(*) AS n FROM articles WHERE kind='issue'").get().n,
-  candidateLinks: db.prepare("SELECT count(*) AS n FROM variant_articles").get().n });
+  gearbox: variants.filter((v) => v.gearbox).length, drive: variants.filter((v) => v.drive).length,
+  transmissions: db.prepare("SELECT count(*) AS n FROM articles WHERE kind='transmission'").get()?.n,
+  issues: db.prepare("SELECT count(*) AS n FROM articles WHERE kind='issue'").get()?.n,
+  candidateLinks: db.prepare("SELECT count(*) AS n FROM variant_articles").get()?.n });
 // VACUUM INTO refuses to overwrite an existing non-empty file.
 if (output) db.prepare("VACUUM INTO ?").run(output);
 db.close();

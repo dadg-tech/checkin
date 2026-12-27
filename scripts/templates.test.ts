@@ -15,8 +15,47 @@ const values = {
   CHECKIN_STATE: "/var/lib/checkin-template-test",
 };
 
-function config(name, missing = "") {
-  const env = { PATH: process.env.PATH, HOME: process.env.HOME, COMPOSE_ANSI: "never", ...values };
+interface ComposePort {
+  host_ip: string;
+  published: string;
+  protocol: string;
+}
+
+interface ComposeServiceVolume {
+  type: string;
+  source: string;
+  target: string;
+  read_only?: boolean;
+  bind?: { create_host_path?: boolean };
+}
+
+interface ComposeNamedVolume {
+  name: string;
+}
+
+interface ComposeService {
+  image: string;
+  user: string;
+  cap_drop: string[];
+  environment: Record<string, string | undefined>;
+  volumes: ComposeServiceVolume[];
+  ports: ComposePort[];
+  healthcheck: { test: string[] };
+  network_mode: string;
+}
+
+interface ComposeConfig {
+  name: string;
+  volumes: Record<string, ComposeNamedVolume>;
+  services: Record<string, ComposeService>;
+}
+
+function config(name: string): ComposeConfig;
+function config(name: string, missing: string): undefined;
+function config(name: string, missing = ""): ComposeConfig | undefined {
+  const env: Record<string, string | undefined> = {
+    PATH: process.env.PATH, HOME: process.env.HOME, COMPOSE_ANSI: "never", ...values,
+  };
   if (missing) delete env[missing];
   const result = spawnSync("docker", [
     "compose", "--env-file", "/dev/null", "-f", name + ".yaml", "config", "--format", "json",
@@ -30,10 +69,10 @@ function config(name, missing = "") {
     return;
   }
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout);
+  return JSON.parse(result.stdout) as ComposeConfig;
 }
 
-test("upgrades reuse the original Compose project and data volumes", t => {
+test("upgrades reuse the original Compose project and data volumes", (t) => {
   const parent = mkdtempSync(join(tmpdir(), "checkin-upgrade-"));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const root = join(parent, "garage-home");
@@ -47,7 +86,7 @@ test("upgrades reuse the original Compose project and data volumes", t => {
       "compose", "-f", "docker-compose.yml", "-f", `deploy/compose.${overlay}.yaml`, "config", "--format", "json",
     ], { cwd: root, encoding: "utf8", env: { PATH: process.env.PATH, HOME: process.env.HOME, POSTGRES_PASSWORD: "fixture" } });
     assert.equal(result.status, 0, result.stderr);
-    const { name, volumes, services } = JSON.parse(result.stdout);
+    const { name, volumes, services } = JSON.parse(result.stdout) as ComposeConfig;
     assert.equal(name, "garage-home");
     assert.equal(volumes.garage.name, "garage-home_garage");
     if (overlay === "postgres") assert.equal(volumes.postgres_data.name, "garage-home_postgres_data");
@@ -96,6 +135,7 @@ test("only Caddy publishes ports and it never receives the sign-in key", () => {
   assert.deepEqual(caddy.environment, { CHECKIN_DOMAIN: values.CHECKIN_DOMAIN });
   assert.deepEqual(caddy.ports.map(p => p.published + "/" + p.protocol).sort(), ["443/tcp", "443/udp", "80/tcp"]);
   const file = caddy.volumes.find(v => v.target === "/etc/caddy/Caddyfile");
+  assert.ok(file);
   assert.ok(file.read_only);
   const proxy = readFileSync(file.source, "utf8");
   assert.match(proxy, /reverse_proxy 127\.0\.0\.1:8080/);

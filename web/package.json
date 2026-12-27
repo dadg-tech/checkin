@@ -9,8 +9,9 @@
     "preview": "vite preview",
     "lint": "biome lint src e2e scripts",
     "lint:colors": "node scripts/color-literals.ts && node scripts/migrate-tokens.ts --check",
+    "typecheck:scripts": "tsc -p ../scripts/tsconfig.json --noEmit",
     "typecheck": "tsc --noEmit",
-    "test": "npm run test:unit -- ../scripts/api-contract.test.mjs",
+    "test": "npm run test:unit -- ../scripts/api-contract.test.ts",
     "test:unit": "node --test --test-isolation=none src/lib/*.test.ts src/mobile/*.test.ts",
     "test:e2e": "npm run build && playwright test",
     "test:e2e:smoke": "npm run build && playwright test --project=chromium-320 --grep @smoke"

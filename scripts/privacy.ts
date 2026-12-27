@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 
-const digest = value => createHash("sha256").update(value).digest("hex");
+const digest = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 
 // SHA-256 of lowercase operator handles, domain suffixes and deployment IDs.
 // Use only for identifiers, never passwords or other low-entropy secrets.
@@ -33,18 +33,18 @@ const archives = new Map([
   ["web/public/checkin-grok-bot.zip", "1532e8f98a2528e8d2e5aff851cc39fd3b6e2aa4a40bd2b6f2841fe1836d1a31"],
 ]);
 
-function isArchive(path, data) {
+function isArchive(path: string, data: Buffer): boolean {
   return /\.(zip|jar|war|whl|apk|tar|tgz|gz|bz2|xz|7z|rar|zst|lz4|br|deb|rpm|xlsx)$/i.test(path)
     || /^(504b0304|504b0506|504b0708|1f8b|425a68|fd377a585a00|377abcaf271c|52617221|28b52ffd|04224d18)/.test(data.subarray(0, 8).toString("hex"))
     || data.toString("ascii", 257, 262) === "ustar";
 }
 
-export function privateText(text, fingerprints = blocked) {
+export function privateText(text: string, fingerprints: ReadonlySet<string> = blocked): string | undefined {
   if (/(?:^|[\s"'=])(?:\/(?:Users|home)\/|[A-Za-z]:[\\/]Users[\\/])[\w.-]+[\\/]/m.test(text)) return "local home directory";
   if (/[\w-]+\.(?:chatgpt\.site|ts\.net|internal|lan)\b/i.test(text)) return "private host";
   if (/@(?:gmail\.com|icloud\.com|mail\.ru|yandex\.ru)\b/i.test(text)) return "personal email";
   if (/(?:integrations[\\/][\w-]+-site|ops[\\/](?:vps|home-ci)|\.openai[\\/]hosting\.json)\b/i.test(text)) return "private integration or deployment path";
-  for (const word of new Set(text.toLowerCase().match(/[\p{L}\d_]+(?:[.-][\p{L}\d_]+)*/gu))) {
+  for (const word of new Set(text.toLowerCase().match(/[\p{L}\d_]+(?:[.-][\p{L}\d_]+)*/gu) ?? [])) {
     if (word.length < 4) continue;
     const parts = word.split(".");
     const candidates = new Set([word, ...word.split(/[._-]/)]);
@@ -55,7 +55,7 @@ export function privateText(text, fingerprints = blocked) {
   }
 }
 
-export function privateFile(path, data) {
+export function privateFile(path: string, data: Buffer): string | undefined {
   if (/(^|\/)(?:\.(?:t3|codex|cursor|agents|audit|ssh|openai)|backups|server\/data)(\/|$)/i.test(path)) return "local directory";
   if (/(^|\/)(?:\.env(?!\.example$)(?:\..*)?|id_rsa|[^/]*_ed25519|[^/]*\.env|\.npmrc|\.netrc)$|\.(?:pem|key|p12|pfx|db|sqlite3?|log)(?:-wal|-shm)?$/i.test(path)) return "local configuration or data";
   const reason = privateText(path);
@@ -71,7 +71,8 @@ export function privateFile(path, data) {
   return privateText(text);
 }
 
-if (import.meta.main) {
+const meta = import.meta as ImportMeta & { readonly main?: boolean };
+if (meta.main) {
   const paths = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
   for (const [i, path] of paths.entries()) {
     const reason = lstatSync(path).isFile() ? privateFile(path, readFileSync(path)) : "non-regular file";

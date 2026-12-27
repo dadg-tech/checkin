@@ -2,20 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const read = (path: string | URL) => readFileSync(new URL(path, import.meta.url), "utf8");
 const contract = read("../shared/api-contract.md");
 
 test("HTTP contract names exported client types", () => {
   const types = read("../shared/types.ts");
   const exported = new Set(Array.from(types.matchAll(/^export (?:type|interface) (\w+)/gm), (m) => m[1]));
-  const references = contract.match(/\b[A-Z]\w+(?:Body|Request|Response|Input|Details|Result|Report|Status|Payload|Overview)\b/g);
+  const references = contract.match(/\b[A-Z]\w+(?:Body|Request|Response|Input|Details|Result|Report|Status|Payload|Overview)\b/g) ?? [];
   assert.deepEqual([...new Set(references)].filter((name) => !exported.has(name)), [],
     "Use the exported names from shared/types.ts in shared/api-contract.md");
 });
 
 test("HTTP contract matches registered methods and paths", () => {
   const car = "/api/v1/cars/{carId}";
-  const documented = new Set();
+  const documented = new Set<string>();
   for (const [, method, path] of contract.matchAll(/(?:^- |^### | and )`([A-Z]+) (\/[^?` ]+)/gm)) {
     if (path.startsWith("/assets/")) continue;
     documented.add(method + " " + (path.startsWith("/api/") ? path : car + path));

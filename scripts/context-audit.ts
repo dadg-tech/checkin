@@ -26,7 +26,7 @@ console.log(`${contextTotal}\tTOTAL`);
 const webRoot = join(repo, "web");
 const srcRoot = join(webRoot, "src");
 
-function walk(dir, out = []) {
+function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) walk(path, out);
@@ -38,7 +38,7 @@ function walk(dir, out = []) {
 const sourceFiles = walk(srcRoot).filter((path) => /\.(ts|tsx|css)$/.test(path));
 const byRel = new Map(sourceFiles.map((path) => [relative(webRoot, path), path]));
 
-function resolveImport(fromRel, spec) {
+function resolveImport(fromRel: string, spec: string): string | null {
   if (!spec.startsWith(".")) return null;
   const base = resolve(webRoot, dirname(fromRel), spec);
   const relBase = relative(webRoot, base);
@@ -55,9 +55,11 @@ function resolveImport(fromRel, spec) {
 
 const importRe = /(?:from\s+|import\s*\(\s*|import\s+)["'](\.[^"']+)["']/g;
 
-function importsOf(rel) {
-  const text = readFileSync(byRel.get(rel), "utf8");
-  const found = [];
+function importsOf(rel: string): string[] {
+  const path = byRel.get(rel);
+  if (!path) return [];
+  const text = readFileSync(path, "utf8");
+  const found: string[] = [];
   for (const match of text.matchAll(importRe)) {
     const resolved = resolveImport(rel, match[1]);
     if (resolved) found.push(resolved);
@@ -66,7 +68,7 @@ function importsOf(rel) {
 }
 
 const tests = /\.test\.tsx?$/;
-const seen = new Set();
+const seen = new Set<string>();
 const queue = ["src/main.tsx", "src/apps/parts/main.tsx", "src/vite-env.d.ts"];
 while (queue.length > 0) {
   const rel = queue.pop();
@@ -84,11 +86,13 @@ const exportRe = /export\s+(?:async\s+)?(?:function|const|class|type|interface|e
 console.log("web-exports-named-once");
 let orphanExports = 0;
 // Count whole identifiers in the application. Tests can hide otherwise unused exports.
-const counts = new Map();
-const exportsByFile = [];
+const counts = new Map<string, number>();
+const exportsByFile: [string, string][] = [];
 for (const rel of [...seen].sort()) {
   if (!/\.tsx?$/.test(rel) || rel.endsWith(".d.ts")) continue;
-  const source = readFileSync(byRel.get(rel), "utf8");
+  const path = byRel.get(rel);
+  if (!path) continue;
+  const source = readFileSync(path, "utf8");
   for (const name of source.match(/[A-Za-z_$][\w$]*/g) ?? []) {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }

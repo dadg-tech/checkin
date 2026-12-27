@@ -4,9 +4,9 @@ import { randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 
-function fixture(t) {
+function fixture(t: TestContext) {
   const cwd = mkdtempSync(join(tmpdir(), "checkin-preflight-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, "scripts"));
@@ -22,10 +22,10 @@ esac
 `, { mode: 0o700 });
   const envFile = join(cwd, ".env");
   const started = join(cwd, "started");
-  function run(environment, args = [], versions = {}) {
+  function run(environment: Record<string, string | undefined>, args: string[] = [], versions: Record<string, string> = {}) {
     const result = spawnSync("bash", ["scripts/install.sh", ...args], {
       cwd, encoding: "utf8", env: {
-        PATH: cwd + ":" + process.env.PATH,
+        PATH: cwd + ":" + (process.env.PATH ?? ""),
         ENGINE: "28.0.1", COMPOSE: "2.24.0", ...versions,
         CONFIG: JSON.stringify({ services: { app: { environment } }, volumes: { garage: { name: "original_garage" } } }),
       },
@@ -35,7 +35,7 @@ esac
   return { envFile, started, run };
 }
 
-test("preflight never starts services or creates credentials", t => {
+test("preflight never starts services or creates credentials", (t) => {
   const { run, envFile, started } = fixture(t);
   assert.notEqual(run({}, ["--check"]).status, 0);
   assert.equal(existsSync(envFile), false);
@@ -49,7 +49,7 @@ test("preflight never starts services or creates credentials", t => {
   assert.equal(existsSync(started), false);
 });
 
-test("unsupported platforms and unusable authentication fail before launch", t => {
+test("unsupported platforms and unusable authentication fail before launch", (t) => {
   const { run, envFile, started } = fixture(t);
   writeFileSync(envFile, "");
   const local = { LOCAL_LOGIN_KEY: randomBytes(32).toString("hex") };
@@ -65,7 +65,7 @@ test("unsupported platforms and unusable authentication fail before launch", t =
   assert.equal(existsSync(started), false);
 });
 
-test("installer honors Telegram sign-in and the selected build mode", t => {
+test("installer honors Telegram sign-in and the selected build mode", (t) => {
   const { run, envFile, started } = fixture(t);
   writeFileSync(envFile, "");
   assert.equal(run({ OWNER_TELEGRAM_ID: "1", TELEGRAM_BOT_TOKEN: "stub" }).status, 0);

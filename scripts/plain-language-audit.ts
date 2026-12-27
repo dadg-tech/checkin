@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-import fs from "node:fs";
-import path from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import process from "node:process";
 
 const ROOT = process.cwd();
 
-function walk(dir, exts, out = []) {
-  if (!fs.existsSync(dir)) return out;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
+function walk(dir: string, exts: string[], out: string[] = []): string[] {
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (["node_modules", "dist", "assets", "testdata", "migrations"].includes(entry.name)) continue;
       walk(full, exts, out);
@@ -24,12 +24,12 @@ function walk(dir, exts, out = []) {
 }
 
 const TARGET_FILES = [
-  ...walk(path.join(ROOT, "web/src"), [".ts", ".tsx"]),
-  ...walk(path.join(ROOT, "server/internal/httpapi"), [".go"]),
-  ...walk(path.join(ROOT, "server/internal/botchat"), [".go"]),
-  path.join(ROOT, "server/internal/store/estimate_review.go"),
-  path.join(ROOT, "server/internal/httpapi/checkin-expenses-example.csv"),
-].filter((file) => fs.existsSync(file));
+  ...walk(join(ROOT, "web/src"), [".ts", ".tsx"]),
+  ...walk(join(ROOT, "server/internal/httpapi"), [".go"]),
+  ...walk(join(ROOT, "server/internal/botchat"), [".go"]),
+  join(ROOT, "server/internal/store/estimate_review.go"),
+  join(ROOT, "server/internal/httpapi/checkin-expenses-example.csv"),
+].filter((file) => existsSync(file));
 
 // Patterns forbidden in user-facing Russian copy.
 // Technical protocol strings in advanced/manual-only instructions or non-UI code are excluded below.
@@ -67,11 +67,11 @@ const CSV_EXPORT_HELP_FILES = new Set([
   "server/internal/httpapi/csv_parser.go",
 ]);
 
-function extractUserStrings(file, line) {
+function extractUserStrings(file: string, line: string): string[] {
   if (file.endsWith(".csv")) return [line];
   const trimmed = line.trim();
   if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("import ")) return [];
-  const results = [];
+  const results: string[] = [];
   for (const match of line.matchAll(/(["`])((?:\\.|(?!\1)[^\\])*)\1/g)) {
     results.push(match[2]);
   }
@@ -82,10 +82,18 @@ function extractUserStrings(file, line) {
   return results;
 }
 
-const findings = [];
+interface Finding {
+  file: string;
+  line: number;
+  rule: string;
+  message: string;
+  text: string;
+}
+
+const findings: Finding[] = [];
 for (const file of TARGET_FILES) {
-  const rel = path.relative(ROOT, file);
-  const lines = fs.readFileSync(file, "utf8").split("\n");
+  const rel = relative(ROOT, file);
+  const lines = readFileSync(file, "utf8").split("\n");
   lines.forEach((line, index) => {
     if (CODE_ONLY_EXCLUSIONS.some((re) => re.test(line))) return;
     const chunks = extractUserStrings(file, line);

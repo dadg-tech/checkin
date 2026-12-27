@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { privateFile, privateText } from "./privacy.mjs";
+import { privateFile, privateText } from "./privacy.ts";
 
 test("public website links are limited to the published docs and exact routes", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  const site = readme.match(/\[Сайт\]\((https:\/\/[^/]+\/)\)/)[1];
-  const link = url => Buffer.from("[Check-in](" + url + ")");
+  const siteMatch = readme.match(/\[Сайт\]\((https:\/\/[^/]+\/)\)/);
+  assert.ok(siteMatch);
+  const site = siteMatch[1];
+  const link = (url: string) => Buffer.from("[Check-in](" + url + ")");
   for (const path of ["README.md", "CHANGELOG.md"]) {
     assert.equal(privateFile(path, link(site)), undefined);
     assert.equal(privateFile(path, link(site + "demo")), undefined);
