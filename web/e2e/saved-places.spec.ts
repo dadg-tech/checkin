@@ -326,7 +326,9 @@ test("метки переживают выход и вход, но не видн
   await expect(section).not.toContainText("Частная заправка");
 });
 
-test("офлайн-изменение места сохраняется на устройстве и отправляется после reconnect", async ({ page, context }) => {
+const offlineTest = test.extend({ serviceWorkers: "allow" });
+
+offlineTest("офлайн-изменение места сохраняется на устройстве и отправляется после reconnect", async ({ page, context }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   await page.clock.setFixedTime(fixedTime);
@@ -336,6 +338,7 @@ test("офлайн-изменение места сохраняется на у�
   const session: SessionResponse = await (await page.request.get("/api/v1/auth/session")).json();
   await page.goto("/");
   await openRoad(page);
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await context.setOffline(true);
   await addPlace(page, "Офлайн-парковка", "55.76", "37.62", "Парковка");
   const section = page.locator(".road-places");
@@ -356,6 +359,78 @@ test("офлайн-изменение места сохраняется на у�
   await page.reload();
   await openRoad(page);
   await expect(page.locator(".road-places")).toContainText("Офлайн-парковка");
+});
+
+async function rejectSavedPlaceEnqueues(page: Page) {
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (value, key) {
+      if (value?.payload?.kind === "savedPlaces" && localStorage.getItem("test:reject-place-enqueue")) {
+        throw new DOMException("Storage unavailable", "QuotaExceededError");
+      }
+      return add.call(this, value, key);
+    };
+    localStorage.setItem("test:reject-place-enqueue", "true");
+  });
+}
+
+test("a rejected place enqueue preserves the earlier offline edit and lets the editor retry", async ({ page, context }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(fixedTime);
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 745986001 } })).toBeOK();
+  const { path, car } = await getActiveCar(page.request);
+  const session: SessionResponse = await (await page.request.get("/api/v1/auth/session")).json();
+  const pendingKey = `checkin:saved-places:${session.user!.id}:${car.id}:pending`;
+  await page.goto("/");
+  await openRoad(page);
+  await context.setOffline(true);
+  await addPlace(page, "Первая метка", "55.76", "37.62");
+  const pending = await page.evaluate(key => localStorage.getItem(key), pendingKey);
+  expect(pending).not.toBeNull();
+
+  await rejectSavedPlaceEnqueues(page);
+  const section = page.locator(".road-places");
+  await section.locator(".auto-section-title").getByRole("button", { name: "Добавить место" }).click();
+  const editor = page.getByRole("dialog", { name: "Новое место" });
+  await editor.getByLabel("Название").fill("Вторая метка");
+  await editor.getByLabel("Широта").fill("55.77");
+  await editor.getByLabel("Долгота").fill("37.63");
+  const submit = editor.getByRole("button", { name: "Сохранить место" });
+  await submit.click();
+  await expect(editor.getByRole("alert")).toContainText("Браузер не смог сохранить место");
+  await expect(editor.getByLabel("Название")).toHaveValue("Вторая метка");
+  await expect(section.locator(".saved-place-row")).toHaveCount(1);
+  expect(await page.evaluate(key => localStorage.getItem(key), pendingKey)).toEqual(pending);
+
+  await page.evaluate(() => localStorage.removeItem("test:reject-place-enqueue"));
+  await submit.click();
+  const detail = page.getByRole("dialog", { name: "Вторая метка" });
+  await expect(detail).toBeVisible();
+  await context.setOffline(false);
+  await expect.poll(() => serverPlaceNames(page, path)).toEqual(["Вторая метка", "Первая метка"]);
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), pendingKey)).toBeNull();
+});
+
+test("a rejected legacy place import keeps the local copy and can be retried", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 745986002 } })).toBeOK();
+  const { path, car } = await getActiveCar(page.request);
+  const session: SessionResponse = await (await page.request.get("/api/v1/auth/session")).json();
+  const cacheKey = `checkin:saved-places:${session.user!.id}:${car.id}`;
+  await page.goto("/");
+  await page.evaluate(({ key, place }) => localStorage.setItem(key, JSON.stringify([place])), { key: cacheKey, place: seededPlace });
+  await rejectSavedPlaceEnqueues(page);
+  await openRoad(page);
+  const section = page.locator(".road-places");
+  await expect(section.getByRole("alert")).toContainText("Браузер не смог сохранить место");
+  await expect(section.locator(".saved-place-row")).toContainText(seededPlace.name);
+  expect(await page.evaluate(key => localStorage.getItem(key), `${cacheKey}:pending`)).toBeNull();
+
+  await page.evaluate(() => localStorage.removeItem("test:reject-place-enqueue"));
+  await section.getByRole("button", { name: "Повторить" }).click();
+  await expect.poll(() => serverPlaceNames(page, path)).toEqual([seededPlace.name]);
+  await expect(section.getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(key => localStorage.getItem(key), `${cacheKey}:pending`)).toBeNull();
 });
 
 test("в режиме только чтения места видны, но их нельзя менять", async ({ page }) => {

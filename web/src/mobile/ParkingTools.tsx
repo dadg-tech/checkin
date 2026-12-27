@@ -94,8 +94,8 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
   writable: boolean;
   onStarted: () => void;
 }) {
-  const { user, car } = useMobile();
-  const { places } = useSavedPlaces(user.id, car.id, car.name);
+  const { user, car, notify } = useMobile();
+  const { places } = useSavedPlaces(user.id, car.id, car.name, () => notify(t("SavedPlaces.storageError")));
   const savedParking = places.filter(place => place.category === "parking");
   const [point, setPoint] = useState<Coordinates | null>(null);
   const [file, setFile] = useState<File | null>(null);

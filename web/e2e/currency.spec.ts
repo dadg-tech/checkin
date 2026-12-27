@@ -1,3 +1,4 @@
+import type { ExpenseTemplateListResponse } from "../../shared/types.ts";
 import { expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openCompactMore, openQuickActions, test } from "./garage.ts";
 
 test("EUR car stores original USD payment and historical rate on reload", async ({ page }) => {
@@ -108,10 +109,12 @@ test("English recurring payments show both actions and the ledger currency", asy
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 804034 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { name: "Kia Rio", currency: "EUR" } })).toBeOK();
+  const { serverDay, serverDayRemainingMs }: ExpenseTemplateListResponse =
+    await (await page.request.get(path + "/templates")).json();
   await page.route("**/templates", route => route.fulfill({ json: { items: [{
     id: 42, name: "Parking pass", category: "parking", recurrenceKind: "monthly",
     nextDueDate: "2024-01-01", amountKopecks: 1200, canManage: true,
-  }] } }));
+  }], serverDay, serverDayRemainingMs } }));
   await page.goto("/");
   await openAnalytics(page);
   const banner = page.getByRole("region", { name: "Recurring payments due" });

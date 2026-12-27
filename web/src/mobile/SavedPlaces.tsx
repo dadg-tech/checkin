@@ -125,7 +125,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
   place?: SavedPlace;
   parkingPoint: PlacePoint | null;
   centerHint: PlacePoint;
-  onSubmit: (input: SavedPlaceInput) => boolean;
+  onSubmit: (input: SavedPlaceInput) => Promise<boolean>;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(place?.name ?? "");
@@ -139,6 +139,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
     place ? { latitude: place.latitude, longitude: place.longitude } : centerHint);
   const [zoom, setZoom] = useState(14);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [tilesFailed, setTilesFailed] = useState(false);
   const [tilesAllowed, setTilesAllowed] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -171,8 +172,9 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
     applyPoint(placeMapLocation(frame, x, y));
   }
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const trimmedName = name.trim();
     if (!trimmedName) {
       setError(t("SavedPlaces.nameRequired"));
@@ -189,7 +191,9 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
       setError(t("SavedPlaces.coordinatesInvalid"));
       return;
     }
-    const saved = onSubmit({
+    setSaving(true);
+    setError("");
+    const saved = await onSubmit({
       name: trimmedName,
       category,
       address: address.trim(),
@@ -198,6 +202,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
       longitude: parsedLongitude,
       favorite,
     });
+    setSaving(false);
     if (!saved) setError(t("SavedPlaces.storageError"));
   }
 
@@ -284,7 +289,7 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
       <p className="saved-place-privacy"><Glyph name="lock" className="sm" />{t("SavedPlaces.privateNote")}</p>
       {error && <p role="alert" className="sheet-error-box">{error}</p>}
       <div className="saved-places-actions">
-        <button type="submit" className="btn-primary">{t("SavedPlaces.save")}</button>
+        <button type="submit" className="btn-primary" disabled={saving}>{t("SavedPlaces.save")}</button>
         <button type="button" className="btn-ghost" onClick={onCancel}>{t("SavedPlaces.cancel")}</button>
       </div>
     </form>
@@ -317,7 +322,7 @@ function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, histor
   onEdit: () => void;
   onRemove: () => void;
   onToggleFavorite: () => void;
-  onLink: (kind: "expense" | "service", id: number, linked: boolean) => void;
+  onLink: (kind: "expense" | "service", id: number, linked: boolean) => Promise<boolean>;
   onOpenExpense: (expense: Expense) => void;
   onOpenServiceLog: (log: ServiceLog) => void;
 }) {
@@ -332,12 +337,13 @@ function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, histor
   const expenseCandidates = candidates.filter((candidate): candidate is Extract<SavedPlaceRecordCandidate, { kind: "expense" }> => candidate.kind === "expense");
   const serviceCandidates = candidates.filter((candidate): candidate is Extract<SavedPlaceRecordCandidate, { kind: "service" }> => candidate.kind === "service");
 
-  function linkChoiceRecord() {
+  async function linkChoiceRecord() {
     const [kind, rawId] = linkChoice.split(":");
     const id = Number(rawId);
     if (!(id > 0)) return;
-    if (kind === "expense" || kind === "service") onLink(kind, id, true);
-    setLinkChoice("");
+    if ((kind === "expense" || kind === "service") && await onLink(kind, id, true)) {
+      setLinkChoice(current => current === linkChoice ? "" : current);
+    }
   }
 
   const subtitle = [savedPlaceCategoryLabel(place.category), place.address].filter(Boolean).join(" · ");
@@ -461,7 +467,7 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
   const { user, car, isOnline, isArchived, notify, sheets } = useMobile();
   const { readOnly } = useGarageAccess();
   const canManage = canManageSavedPlaces({ readOnly, archived: isArchived });
-  const { places, conflicts, save, resolveConflicts } = useSavedPlaces(user.id, car.id, car.name);
+  const { places, conflicts, importFailed, retryImport, save, resolveConflicts } = useSavedPlaces(user.id, car.id, car.name);
   const history = usePlaceHistory(isOnline && places.length > 0);
   const [category, setCategory] = useState<SavedPlaceFilter>("all");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -493,47 +499,43 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
   const selected = sheet?.kind === "detail" ? places.find(place => place.id === sheet.id) : undefined;
   const editingPlace = sheet?.kind === "editor" ? sheet.place : undefined;
 
-  function chooseConflict(mode: "local" | "server") {
-    if (!resolveConflicts(mode)) notify(t("SavedPlaces.storageError"));
+  async function chooseConflict(mode: "local" | "server") {
+    if (!await resolveConflicts(mode)) notify(t("SavedPlaces.storageError"));
   }
 
-  function toggleFavorite(place: SavedPlace) {
+  async function toggleFavorite(place: SavedPlace) {
     const updated = withSavedPlaceFavorite(place, !place.favorite);
-    if (!save(places.map(item => item.id === updated.id ? updated : item))) {
+    if (!await save(places.map(item => item.id === updated.id ? updated : item))) {
       notify(t("SavedPlaces.storageError"));
     }
   }
 
-  function linkRecord(place: SavedPlace, kind: "expense" | "service", id: number, linked: boolean) {
+  async function linkRecord(place: SavedPlace, kind: "expense" | "service", id: number, linked: boolean) {
     const updated = withSavedPlaceLink(place, kind, id, linked);
-    if (!save(places.map(item => item.id === updated.id ? updated : item))) {
-      notify(t("SavedPlaces.storageError"));
-    }
+    const saved = await save(places.map(item => item.id === updated.id ? updated : item));
+    if (!saved) notify(t("SavedPlaces.storageError"));
+    return saved;
   }
 
-  function removePlace(place: SavedPlace) {
-    if (!save(places.filter(item => item.id !== place.id))) {
+  async function removePlace(place: SavedPlace) {
+    if (!await save(places.filter(item => item.id !== place.id))) {
       notify(t("SavedPlaces.storageError"));
       return;
     }
-    setSheet(null);
+    setSheet(current => current === sheet ? null : current);
     notify(t("SavedPlaces.placeRemoved"));
   }
 
-  function submitEditor(input: SavedPlaceInput): boolean {
+  async function submitEditor(input: SavedPlaceInput): Promise<boolean> {
     try {
       const saved = editingPlace ? updateSavedPlace(editingPlace, input) : createSavedPlace(input);
       const next = editingPlace
         ? places.map(place => place.id === saved.id ? saved : place)
         : [...places, saved];
-      if (!save(next)) {
-        notify(t("SavedPlaces.storageError"));
-        return false;
-      }
-      setSheet({ kind: "detail", id: saved.id });
+      if (!await save(next)) return false;
+      setSheet(current => current === sheet ? { kind: "detail", id: saved.id } : current);
       return true;
     } catch {
-      notify(t("SavedPlaces.storageError"));
       return false;
     }
   }
@@ -555,6 +557,10 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
         <Glyph name="star" className="sm" />{t("SavedPlaces.filterFavorites")}
       </button>
     </div>
+    {importFailed && <div className="saved-place-conflict" role="alert">
+      <p>{t("SavedPlaces.storageError")}</p>
+      <button type="button" className="btn-ghost" onClick={retryImport}>{t("SavedPlaces.retry")}</button>
+    </div>}
     {conflicts.length > 0 && <div className="saved-place-conflict" role="alert">
       <p>{t("SavedPlaces.conflictNotice", { names: conflicts.map(conflict => conflict.name).join(", ") })}</p>
       <div className="saved-places-actions">

@@ -467,7 +467,7 @@ export class OfflineQueueEngine {
     this.options.onActiveChange?.(new Set(this.active));
   }
 
-  async enqueue(input: EnqueueOperationInput): Promise<OfflineOperation> {
+  async enqueue(input: EnqueueOperationInput, onPersisted?: () => void): Promise<OfflineOperation> {
     const now = this.now();
     const operation: NewOfflineOperation = {
       id: input.id,
@@ -485,6 +485,7 @@ export class OfflineQueueEngine {
     };
     const added = await this.storage.add(operation);
     try {
+      onPersisted?.();
       await this.emit();
     } catch {
       // The write already committed. Reporting failure here invites a second entry.

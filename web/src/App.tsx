@@ -2,7 +2,7 @@ import { Suspense, lazy, useLayoutEffect, useState } from "react";
 import { LazyPanel } from "./components/ChunkBoundary.tsx";
 import { CarWorkspace, type WorkspaceSessionProps } from "./app/CarWorkspace.tsx";
 import { GarageEmptyState, loadingShell } from "./app/GarageEmptyState.tsx";
-import { UserProfile, type ProfileSection } from "./components/UserProfile.tsx";
+import type { ProfileSection } from "./components/UserProfile.tsx";
 import { useSessionDrafts } from "./features/expenses/useExpenseForms.ts";
 import { useGarageSelection } from "./features/garage/useGarageSelection.ts";
 import { isConnectionError } from "./lib/api.ts";
@@ -15,6 +15,7 @@ import "./styles/garage.css";
 
 const loadGaragePanel = () =>
   import("./components/GaragePanel.tsx").then((m) => ({ default: m.GaragePanel }));
+const UserProfile = lazy(() => import("./components/UserProfile.tsx").then(m => ({ default: m.UserProfile })));
 const GaragePortfolioView = lazy(() =>
   import("./components/GaragePortfolioView.tsx").then((m) => ({ default: m.GaragePortfolioView })),
 );
@@ -55,43 +56,45 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
   };
   const activeCar = selectedCar && selectedCar.archivedAt === null ? selectedCar : null;
   const renderProfile = (onClose?: () => void, section?: ProfileSection) => (
-    <UserProfile
-      section={section}
-      user={user}
-      aiInsightsAvailable={props.aiInsightsAvailable}
-      access={props.access}
-      onOpenAdmin={onOpenAdmin}
-      adminButtonRef={onClose ? undefined : props.profileRef}
-      onClose={onClose}
-      isOnline={isOnline}
-      invitationsEnabled={invitationsEnabled}
-      dadgIdEnabled={props.dadgIdEnabled}
-      dadgLinked={props.dadgLinked}
-      billingEnabled={props.billingEnabled}
-      activeCar={activeCar}
-      cars={cars}
-      onLoggedOut={onLoggedOut}
-    >
-      {carsQuery.data ? (
-        <LazyPanel
-          load={loadGaragePanel}
-          loading={loadingShell}
-          errorMessage={t("App.couldNotLoadGarage")}
-          onClose={onClose}
-          componentProps={{
-            user,
-            cars,
-            selectedCarId: selectedCar?.id ?? null,
-            readOnly: personalReadOnly,
-            onSelectCar: selectCar,
-            onOpenPortfolio: () => {
-              onClose?.();
-              setPortfolioOpen(true);
-            },
-          }}
-        />
-      ) : null}
-    </UserProfile>
+    <Suspense fallback={loadingShell}>
+      <UserProfile
+        section={section}
+        user={user}
+        aiInsightsAvailable={props.aiInsightsAvailable}
+        access={props.access}
+        onOpenAdmin={onOpenAdmin}
+        adminButtonRef={onClose ? undefined : props.profileRef}
+        onClose={onClose}
+        isOnline={isOnline}
+        invitationsEnabled={invitationsEnabled}
+        dadgIdEnabled={props.dadgIdEnabled}
+        dadgLinked={props.dadgLinked}
+        billingEnabled={props.billingEnabled}
+        activeCar={activeCar}
+        cars={cars}
+        onLoggedOut={onLoggedOut}
+      >
+        {carsQuery.data ? (
+          <LazyPanel
+            load={loadGaragePanel}
+            loading={loadingShell}
+            errorMessage={t("App.couldNotLoadGarage")}
+            onClose={onClose}
+            componentProps={{
+              user,
+              cars,
+              selectedCarId: selectedCar?.id ?? null,
+              readOnly: personalReadOnly,
+              onSelectCar: selectCar,
+              onOpenPortfolio: () => {
+                onClose?.();
+                setPortfolioOpen(true);
+              },
+            }}
+          />
+        ) : null}
+      </UserProfile>
+    </Suspense>
   );
 
   if (portfolioOpen) {

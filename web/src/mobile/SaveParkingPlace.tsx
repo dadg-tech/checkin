@@ -7,17 +7,19 @@ import { useMobile } from "./context.ts";
 
 export function SaveParkingPlace({ session }: { session: ParkingSession }) {
   const { user, car, notify } = useMobile();
-  const { places, save } = useSavedPlaces(user.id, car.id, car.name);
+  const { places, save } = useSavedPlaces(user.id, car.id, car.name, () => notify(t("SavedPlaces.storageError")));
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(() => session.spotNote || session.zoneCode || t("saved-places.parkingPlace"));
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const { latitude, longitude } = session;
   if (latitude === null || longitude === null) return null;
   const existing = places.some(place =>
     place.category === "parking" && sameSavedPlaceCoordinates(place, { latitude, longitude }));
   if (existing) return <small role="status">{t("SavedPlaces.parkingAlreadySaved")}</small>;
-  function submit(event: SubmitEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setError(t("SavedPlaces.nameRequired"));
@@ -25,7 +27,8 @@ export function SaveParkingPlace({ session }: { session: ParkingSession }) {
     }
     try {
       const place = savedPlaceFromParking(session, trimmed);
-      if (!save([...places, place])) {
+      setSaving(true);
+      if (!await save([...places, place])) {
         setError(t("SavedPlaces.storageError"));
         return;
       }
@@ -34,6 +37,8 @@ export function SaveParkingPlace({ session }: { session: ParkingSession }) {
       notify(t("SavedPlaces.parkingSaved"));
     } catch {
       setError(t("SavedPlaces.coordinatesInvalid"));
+    } finally {
+      setSaving(false);
     }
   }
   if (!open) return <div className="parking-actions">
@@ -45,7 +50,7 @@ export function SaveParkingPlace({ session }: { session: ParkingSession }) {
     </label>
     {error && <p role="alert">{error}</p>}
     <div className="parking-actions">
-      <button type="submit">{t("SavedPlaces.save")}</button>
+      <button type="submit" disabled={saving}>{t("SavedPlaces.save")}</button>
       <button type="button" onClick={() => { setOpen(false); setError(""); }}>{t("SavedPlaces.cancel")}</button>
     </div>
     <small>{t("SavedPlaces.privateNote")}</small>

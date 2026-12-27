@@ -14,27 +14,54 @@ import {
   nextSavedPlacesRevision,
   observeSavedPlaces,
   parseSavedPlaces,
+  saveSavedPlaceConflicts,
   saveSavedPlaces,
   type SavedPlace,
+  type SavedPlaceConflict,
 } from "../../lib/saved-places.ts";
 
-export function useSavedPlaces(userId: number, carId: number, carName = "") {
+export function useSavedPlaces(userId: number, carId: number, carName = "", onImportError?: () => void) {
   const scopeKey = `${userId}:${carId}`;
   const queryClient = useQueryClient();
   const { key: carScopedKey } = useCarScope();
   const queryKey = carScopedKey(queryKeys.savedPlaces);
   const query = useSavedPlacesQuery();
-  const { operations, enqueueSavedPlaces } = useOfflineQueue();
+  const { operations, enqueueSavedPlaces, isSavingSavedPlaces } = useOfflineQueue();
   const [state, setState] = useState(() => ({
     scopeKey,
     places: loadSavedPlaces(userId, carId),
     conflicts: loadSavedPlaceConflicts(userId, carId),
   }));
   const lastApplied = useRef("");
+  const [failedImport, setFailedImport] = useState<string | null>(null);
   const optimistic = useRef<{ scopeKey: string; response: SavedPlacesResponse } | null>(null);
   const unsynced = operations.some((operation) =>
     operation.carId === carId && operation.payload.kind === "savedPlaces" && operation.state.status !== "synced");
   const queueName = carName.trim() || `#${carId}`;
+
+  const persist = useCallback((places: SavedPlace[], basePlaces: SavedPlace[], resolved: SavedPlaceConflict[] = []) => {
+    const revision = nextSavedPlacesRevision(userId, carId);
+    return enqueueSavedPlaces({
+      id: generateIdempotencyKey(), carId, carName: queueName, places, basePlaces, revision,
+    }, () => {
+      if ((loadSavedPlacesPendingMeta(userId, carId)?.revision ?? 0) > revision) return;
+      markSavedPlacesPending(userId, carId, revision, basePlaces);
+      saveSavedPlaces(userId, carId, places);
+      if (resolved.length > 0) {
+        const accepted = new Map(resolved.map(conflict => [conflict.id, JSON.stringify(conflict)]));
+        const remaining = loadSavedPlaceConflicts(userId, carId)
+          .filter(conflict => accepted.get(conflict.id) !== JSON.stringify(conflict));
+        saveSavedPlaceConflicts(userId, carId, remaining);
+      }
+      const response = queryClient.setQueryData<SavedPlacesResponse>(queryKey, {
+        places,
+        updatedAt: queryClient.getQueryData<SavedPlacesResponse>(queryKey)?.updatedAt ?? null,
+      });
+      if (response) optimistic.current = { scopeKey, response };
+      setState({ scopeKey, places, conflicts: loadSavedPlaceConflicts(userId, carId) });
+      setFailedImport(null);
+    });
+  }, [userId, carId, scopeKey, queueName, queryClient, queryKey, enqueueSavedPlaces]);
 
   useEffect(() => {
     const refresh = () => setState({
@@ -49,20 +76,19 @@ export function useSavedPlaces(userId: number, carId: number, carName = "") {
   useEffect(() => {
     const data = query.data;
     if (!data) return;
-    if (loadSavedPlacesPendingMeta(userId, carId) !== null || unsynced) return;
+    if (loadSavedPlacesPendingMeta(userId, carId) !== null || unsynced || isSavingSavedPlaces(carId)) return;
     if (optimistic.current?.scopeKey === scopeKey && optimistic.current.response === data) return;
     const marker = `${scopeKey}:${query.dataUpdatedAt}:${data.updatedAt ?? ""}`;
     if (lastApplied.current === marker) return;
     const local = loadSavedPlaces(userId, carId);
     if (data.updatedAt === null && local.length > 0) {
-      const revision = nextSavedPlacesRevision(userId, carId);
-      const response: SavedPlacesResponse = { places: local, updatedAt: null };
-      optimistic.current = { scopeKey, response };
-      markSavedPlacesPending(userId, carId, revision, []);
-      queryClient.setQueryData<SavedPlacesResponse>(queryKey, response);
-      void enqueueSavedPlaces({
-        id: generateIdempotencyKey(), carId, carName: queueName, places: local, basePlaces: [], revision,
-      }).catch(() => undefined);
+      if (failedImport === scopeKey) return;
+      lastApplied.current = marker;
+      void persist(local, []).then(saved => {
+        if (saved) return;
+        setFailedImport(scopeKey);
+        onImportError?.();
+      });
       return;
     }
     optimistic.current = null;
@@ -73,36 +99,21 @@ export function useSavedPlaces(userId: number, carId: number, carName = "") {
       places: data.places,
       conflicts: loadSavedPlaceConflicts(userId, carId),
     });
-  }, [query.data, query.dataUpdatedAt, queryKey, unsynced, scopeKey, userId, carId, queueName, queryClient, enqueueSavedPlaces]);
+  }, [query.data, query.dataUpdatedAt, unsynced, scopeKey, userId, carId, failedImport, isSavingSavedPlaces, persist, onImportError]);
 
-  const save = useCallback((next: SavedPlace[]) => {
+  const save = useCallback(async (next: SavedPlace[], resolved?: SavedPlaceConflict[]) => {
     const parsed = parseSavedPlaces(next);
     if (!parsed) return false;
     // Each queued mutation is rebased on the previous local snapshot. The queue
     // sends saved-place operations in order, so this chains offline add -> edit
     // or add -> delete without resurrecting a pin or hiding remote changes.
-    const basePlaces = loadSavedPlaces(userId, carId);
-    if (!saveSavedPlaces(userId, carId, parsed)) return false;
-    setState({
-      scopeKey,
-      places: parsed,
-      conflicts: loadSavedPlaceConflicts(userId, carId),
-    });
-    const revision = nextSavedPlacesRevision(userId, carId);
-    markSavedPlacesPending(userId, carId, revision, basePlaces);
-    const response: SavedPlacesResponse = {
-      places: parsed,
-      updatedAt: queryClient.getQueryData<SavedPlacesResponse>(queryKey)?.updatedAt ?? null,
-    };
-    optimistic.current = { scopeKey, response };
-    queryClient.setQueryData<SavedPlacesResponse>(queryKey, response);
-    void enqueueSavedPlaces({
-      id: generateIdempotencyKey(), carId, carName: queueName, places: parsed, basePlaces, revision,
-    }).catch(() => undefined);
-    return true;
-  }, [userId, carId, scopeKey, queueName, queryClient, queryKey, enqueueSavedPlaces]);
+    const importing = queryClient.getQueryData<SavedPlacesResponse>(queryKey)?.updatedAt === null &&
+      !unsynced && loadSavedPlacesPendingMeta(userId, carId) === null;
+    return persist(parsed, importing ? [] : loadSavedPlaces(userId, carId), resolved);
+  }, [userId, carId, queryClient, queryKey, unsynced, persist]);
 
-  const resolveConflicts = useCallback((mode: "local" | "server") => {
+  const resolveConflicts = useCallback(async (mode: "local" | "server") => {
+    if (isSavingSavedPlaces(carId)) return false;
     const conflicts = loadSavedPlaceConflicts(userId, carId);
     if (conflicts.length === 0) return true;
     if (mode === "server") {
@@ -116,14 +127,17 @@ export function useSavedPlaces(userId: number, carId: number, carName = "") {
       if (index >= 0) next.splice(index, 1);
       if (conflict.local) next.push(conflict.local);
     }
-    if (!save(next)) return false;
-    clearSavedPlaceConflicts(userId, carId);
-    return true;
-  }, [userId, carId, queryKey, queryClient, save]);
+    return save(next, conflicts);
+  }, [userId, carId, queryKey, queryClient, save, isSavingSavedPlaces]);
 
   return {
     places: state.scopeKey === scopeKey ? state.places : [],
     conflicts: state.scopeKey === scopeKey ? state.conflicts : [],
+    importFailed: failedImport === scopeKey,
+    retryImport: () => {
+      lastApplied.current = "";
+      setFailedImport(null);
+    },
     save,
     resolveConflicts,
   };

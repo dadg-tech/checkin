@@ -1,5 +1,5 @@
 import type { CarOption, SessionAccess, User } from "@shared/types";
-import { Suspense, useCallback, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AccessBanner } from "../components/AccessBanner.tsx";
 import { OfflineQueueBanner } from "../components/OfflineBanner.tsx";
@@ -31,10 +31,11 @@ import { loadingShell } from "./GarageEmptyState.tsx";
 import type { PrimaryTabId } from "./WorkspaceChrome.tsx";
 import { WorkspaceSheetNotice, WorkspaceToast } from "./WorkspaceNotifications.tsx";
 import { WorkspaceServiceBook, WorkspaceSheets, useWorkspaceSheetHost } from "./WorkspaceSheets.tsx";
-import { WorkspaceToolsPanel } from "./WorkspaceToolsPanel.tsx";
 import { useLaunchLinkEffect } from "./useLaunchLinkEffect.ts";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation.ts";
 import { useWorkspaceViewport } from "./useWorkspaceViewport.ts";
+
+const WorkspaceToolsPanel = lazy(() => import("./WorkspaceToolsPanel.tsx").then(m => ({ default: m.WorkspaceToolsPanel })));
 
 export interface WorkspaceSessionProps {
   user: User;
