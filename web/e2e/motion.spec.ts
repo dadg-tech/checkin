@@ -130,8 +130,8 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749921320 } })).toBeOK();
   const { path } = await getActiveCar(page.request);
   await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
-  for (const date of ["2026-11-10", "2026-12-11"]) {
-    await expect(await page.request.post(path + "/expenses", { data: { date, category: "wash", amountKopecks: 52000 } })).toBeOK();
+  for (const [date, amountKopecks] of [["2026-11-10", 37000], ["2026-12-11", 52000]] as const) {
+    await expect(await page.request.post(path + "/expenses", { data: { date, category: "wash", amountKopecks } })).toBeOK();
   }
   await page.goto("/");
   const photo = page.locator(".auto-photo");
@@ -206,14 +206,23 @@ test("touch gestures keep car, month and journal actions separate from tab navig
 
   const month = page.locator(".expense-month");
   await expect(month).toHaveValue("2026-12");
-  await swipe(55, 82, 115);
-  await expect(month).toHaveValue("2026-11");
-  await expect(page.locator(".mobile-month-total")).toContainText("520");
-  await swipe(130, 82, -90);
-  await expect(month).toHaveValue("2026-12");
-  await expect(page.locator(".mobile-month-total")).toContainText("520");
-  await settle(page.locator(".m-head-main"));
+  const header = page.locator(".m-head-main");
+  const total = page.locator(".mobile-month-total");
+  async function swipeMonth(direction: number, period: string, amount: string) {
+    // Swipe the heading, clear of the native month picker and screen edges.
+    const title = (await header.locator(".m-title").boundingBox())!;
+    const distance = direction * Math.min(110, title.width * .6);
+    await swipe(title.x + (title.width - distance) / 2, title.y + title.height / 2, distance);
+    await expect(month).toHaveValue(period);
+    await expect(total).toContainText(amount);
+    await Promise.all([settle(header), settle(total)]);
+  }
+  await settle(page.locator("#mobile-view"));
+  await expect(total).toContainText("520");
+  await swipeMonth(1, "2026-11", "370");
+  await swipeMonth(-1, "2026-12", "520");
   await page.getByRole("button", { name: "Журнал операций" }).tap();
+  await expect(page.locator(".app-viewport")).toHaveAttribute("data-route", "journal");
   const row = page.locator(".op-row[data-op]").first();
   await expect(row).toBeVisible();
   await page.getByRole("button", { name: "Инструменты журнала" }).tap();

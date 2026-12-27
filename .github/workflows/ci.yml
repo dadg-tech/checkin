@@ -69,12 +69,13 @@ jobs:
             -c max_connections=200 \
             -c fsync=off \
             -c synchronous_commit=off
+          # The temporary init server accepts Unix sockets before TCP is ready.
           for _ in $(seq 1 30); do
-            docker exec checkin-pg pg_isready -U checkin -d checkin_test && break
+            docker exec checkin-pg pg_isready -h 127.0.0.1 -U checkin -d checkin_test && break
             sleep 1
           done
           wait "$discovery"
-          docker exec checkin-pg pg_isready -U checkin -d checkin_test
+          docker exec checkin-pg pg_isready -h 127.0.0.1 -U checkin -d checkin_test
       - working-directory: server
         env:
           CHECKIN_TEST_POSTGRES_URL: postgres://checkin:checkin@127.0.0.1:5432/checkin_test?sslmode=disable
