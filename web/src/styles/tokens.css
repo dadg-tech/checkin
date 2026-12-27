@@ -22,7 +22,7 @@
   --page-gutter: var(--space-4);
   --content-max: 1180px;
 
-  --font: Manrope, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, system-ui, Manrope, sans-serif;
   --text-caption: .75rem;
   --text-meta: .8125rem;
   --text-label: .875rem;
@@ -47,6 +47,9 @@
   --radius-pill: 999px;
   --radius-xs: 8px;
   --radius-sm: 12px;
+  --selection-radius: 9px;
+  --selection-track: var(--surface-2);
+  --selection-fill: var(--surface-1);
   --radius-md: 16px;
   --radius-lg: 20px;
   --radius-xl: 28px;
@@ -231,6 +234,37 @@
   --cat-parking: #e8b287;
   --cat-tires: #e599ac;
   --cat-service: #c1b2e9;
+}
+
+:is(.app-viewport, .service-book-page)[data-layout="compact"] {
+  --icon-stroke: 1.8;
+  --selection-track: color-mix(in srgb, var(--ink-1) 7%, transparent);
+  --selection-fill: var(--grouped-row);
+  --grouped-bg: #f2f2f7;
+  --grouped-row: var(--n-0);
+  --ink-2: #626268;
+  --ink-3: #67676e;
+  --brand: #0064d7;
+  --brand-soft: #e0edff;
+  --line: rgb(60 60 67 / .17);
+  --control-shadow: 0 2px 12px rgb(0 0 0 / .075), var(--glass-specular);
+  --garage-light: #e0e8f2;
+  --document-shield: #00857c;
+  --document-license: #6851ce;
+}
+
+:root[data-theme="dark"] :is(.app-viewport, .service-book-page)[data-layout="compact"] {
+  --grouped-bg: var(--n-1000);
+  --grouped-row: #1c1c1e;
+  --selection-track: color-mix(in srgb, var(--ink-1) 12%, transparent);
+  --selection-fill: #38383a;
+  --ink-2: #aeaeb2;
+  --ink-3: #a1a1a6;
+  --brand: #64adff;
+  --brand-soft: #142d49;
+  --line: rgb(235 235 245 / .15);
+  --glass-fill: rgb(40 40 43 / .82);
+  --garage-light: #364052;
 }
 
 :root[data-keyboard-open="true"] {

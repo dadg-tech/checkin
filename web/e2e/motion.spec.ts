@@ -1,4 +1,4 @@
-import { expect, getActiveCar, test } from "./garage.ts";
+import { expect, getActiveCar, openProfile, test } from "./garage.ts";
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`garage controls, theme changes and sheet gestures with ${reducedMotion}`, async ({ page }) => {
@@ -12,6 +12,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
     const { path } = await getActiveCar(page.request);
     await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+    if (compact) await expect(await page.request.post(path + "/telemetry", {
+      data: { source: "obd2", batteryV: 12.6, observedAt: new Date().toISOString() },
+    })).toBeOK();
     const features = /\/features-[\w-]+\.js$/;
     const requests: string[] = [];
     page.on("request", request => {
@@ -21,7 +24,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(page.locator(".auto-id")).toContainText("BMW 530i");
     if (!reduced) await expect(page.locator(".record-face")).toBeVisible();
     const selected = page.locator('[role="tab"][aria-selected="true"] .tab-pill');
-    await expect(selected).toHaveCount(1);
+    await expect(selected).toBeVisible();
     const expenses = page.locator("#tab-expenses");
     const axis = compact ? "x" : "y";
     const extent = compact ? "width" : "height";
@@ -78,7 +81,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(trigger).toBeFocused();
     if (compact) {
       await page.locator("#tab-overview").click();
-      await page.locator(".auto-photo").click();
+      await page.locator(".home-telemetry").click();
       const viewer = page.locator(".home-vehicle-viewer");
       await expect(viewer).toBeVisible();
       await viewer.locator('[data-node="battery"]').click();
@@ -112,3 +115,172 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     expect(errors).toEqual([]);
   });
 }
+
+test("touch gestures keep car, month and journal actions separate from tab navigation", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-320", "Native multi-event touch input requires Chromium CDP");
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "vibrate", { value: (ms: number) => {
+      document.body.dataset.pulse = String(ms);
+      return true;
+    } });
+  });
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749921320 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  for (const date of ["2026-11-10", "2026-12-11"]) {
+    await expect(await page.request.post(path + "/expenses", { data: { date, category: "wash", amountKopecks: 52000 } })).toBeOK();
+  }
+  await page.goto("/");
+  const photo = page.locator(".auto-photo");
+  await expect(photo).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  async function swipe(x: number, y: number, dx: number, dy = 0) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 6; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove",
+        touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }] });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  }
+  const car = (await photo.boundingBox())!;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
+    touchPoints: [{ x: car.x + car.width / 2, y: car.y + car.height / 2 }] });
+  const actions = page.getByRole("dialog", { name: "Быстрые действия" });
+  await expect(actions).toBeVisible();
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(page.locator("body")).toHaveAttribute("data-pulse", "12");
+  await actions.getByRole("button", { name: "Документы" }).tap();
+  await expect(page.locator(".mobile-documents-sheet")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  async function hold(selector: string, name: string) {
+    const box = (await page.locator(selector).boundingBox())!;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+    const menu = page.getByRole("dialog", { name });
+    await expect(menu).toBeVisible();
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    return menu;
+  }
+  const order = await hold(".auto-highlights", "Порядок блоков");
+  await order.getByRole("button", { name: "Документы · Выше" }).tap();
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.locator(".garage-block:has(.mobile-documents) + .garage-block .auto-highlights")).toBeVisible();
+
+  const quick = await hold("#tab-maintenance", "Сервис");
+  await quick.getByRole("button", { name: "Карта" }).tap();
+  const diagram = page.locator(".bmw-diagram-stage");
+  await expect(diagram).toBeInViewport();
+  const bounds = (await diagram.boundingBox())!;
+  for (const distance of [24, 32, 44, 55]) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: distance === 24 ? "touchStart" : "touchMove",
+      touchPoints: [-1, 1].map((sign, id) => ({ id, x: bounds.x + bounds.width / 2 + sign * distance, y: bounds.y + bounds.height / 2 })),
+    });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.getByRole("button", { name: "Сбросить масштаб" }).tap();
+  await expect(diagram).toHaveCSS("transform", "none");
+  await swipe(22, 150, 155);
+  await expect(photo).toBeVisible();
+
+  const active = page.getByRole("tablist", { name: "Разделы гаража" }).getByRole("tab", { selected: true });
+  await swipe(220, 165, -120);
+  await expect(active).toHaveAccessibleName("Сервис");
+  await page.locator("#tab-assistant").tap();
+  await expect(page.locator(".chat-scroll")).toBeVisible();
+  await swipe(220, 158, -125);
+  await expect(active).toHaveAccessibleName("Расходы");
+
+  const month = page.locator(".expense-month");
+  await expect(month).toHaveValue("2026-12");
+  await swipe(55, 82, 115);
+  await expect(month).toHaveValue("2026-11");
+  await expect(page.locator(".mobile-month-total")).toContainText("520");
+  await swipe(130, 82, -90);
+  await expect(month).toHaveValue("2026-12");
+  await page.getByRole("button", { name: "Журнал операций" }).tap();
+  const row = page.locator(".op-row[data-op]").first();
+  await expect(row).toBeVisible();
+  await page.getByRole("button", { name: "Инструменты журнала" }).tap();
+  const tools = page.getByRole("dialog", { name: "Инструменты журнала" });
+  await expect(tools.getByRole("button", { name: "Поиск расходов и ремонтов" })).toBeVisible();
+  await tools.getByRole("button", { name: "История автомобиля" }).tap();
+  await page.getByRole("button", { name: "К операциям" }).tap();
+  await expect(row).toBeVisible();
+  const category = page.getByRole("combobox", { name: "Категория операций" });
+  await category.selectOption("fuel");
+  await expect(row).toHaveCount(0);
+  await category.selectOption("wash");
+  await expect(row).toContainText("520");
+  // A cancelled drag should follow the finger without enabling either action.
+  await row.scrollIntoViewIfNeeded();
+  const before = (await row.boundingBox())!;
+  const y = before.y + before.height / 2;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 238, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y }] });
+  await expect.poll(async () => (await row.boundingBox())!.width).toBeLessThan(before.width - 20);
+  await expect(page.getByRole("button", { name: "Изменить", exact: true })).toHaveCount(0);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  await expect.poll(async () => (await row.boundingBox())!.width).toBeCloseTo(before.width, 0);
+  await expect(page.locator(".journal-item[data-revealed]")).toHaveCount(0);
+  async function revealActions() {
+    await row.scrollIntoViewIfNeeded();
+    const box = (await row.boundingBox())!;
+    await swipe(238, box.y + box.height / 2, -122);
+    await expect(page.getByRole("button", { name: "Изменить", exact: true })).toBeVisible();
+  }
+  await revealActions();
+  await expect(row).toContainText("520");
+  for (const action of await page.locator(".journal-actions button").all()) {
+    await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const target = await action.boundingBox();
+    expect(Math.min(target!.width, target!.height)).toBeGreaterThanOrEqual(44);
+  }
+  await page.getByRole("button", { name: "Изменить", exact: true }).tap();
+  await expect(page.getByRole("dialog", { name: "Изменить расход" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const remove = page.getByRole("button", { name: "Удалить", exact: true });
+  for (const confirm of [false, true]) {
+    await revealActions();
+    await remove.tap();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator("[data-confirm-delete]")).toContainText("520");
+    await dialog.getByRole("button", { name: confirm ? "Удалить" : "Оставить", exact: true }).tap();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(confirm ? 0 : 1);
+  }
+});
+
+test("long mobile sheets stop midway, expand and dismiss", async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 768, "Compact sheets only");
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749921420 } })).toBeOK();
+  await page.goto("/");
+  const panel = await openProfile(page, "security");
+  const grip = panel.locator(".panel-grab");
+  async function drag(distance: number) {
+    await expect(panel).toHaveCSS("transform", "none");
+    const box = (await grip.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + distance, { steps: 8 });
+    await page.mouse.up();
+  }
+  await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeGreaterThan(420);
+  await drag(90);
+  await expect(panel).toHaveCSS("max-height", "60%");
+  await expect.poll(async () => (await panel.boundingBox())?.height).toBe(360);
+  await drag(-90);
+  await expect.poll(async () => (await panel.boundingBox())?.height ?? 0).toBeGreaterThan(420);
+  await drag(90);
+  await expect(panel).toHaveCSS("max-height", "60%");
+  await drag(90);
+  await expect(panel).toBeHidden();
+});

@@ -219,7 +219,10 @@ function Chat() {
       </div>
     </header>
     <div className="ask-conversation">
-      <Glyph name="sparkles" className="ask-mark" />
+      {wide ? <Glyph name="sparkles" className="ask-mark" /> : !current.length && <div className="ask-welcome">
+        <Glyph name="sparkles" /><h2>{t("Assistant.welcome")}</h2>
+        <p>{t("Assistant.forExampleWhenWereTheSparkPlugsChanged")}</p>
+      </div>}
       <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={wide && current.length ? 0 : undefined}
         aria-label={t("Assistant.assistantChat")} onScroll={wide ? ({ currentTarget }) => {
           following.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 32;

@@ -196,7 +196,8 @@ test("новый симптом из открытой карты сразу ви
   await sheet.getByLabel("Колёса").uncheck();
   await sheet.getByRole("button", { name: "Сохранить" }).click();
   await expect(map.getByText("По этому узлу пока нет записей")).toBeVisible();
-  await map.getByRole("button", { name: "Выбрать из старых записей" }).click();
+  await expect(map.locator(".map-triage, .map-empty")).toHaveCount(0);
+  await map.getByRole("button", { name: /Без узла/ }).click();
   await expect(map.getByRole("article", { name: "Бьёт руль" })).toBeVisible();
 });
 
@@ -255,7 +256,9 @@ test("рентген загружается по запросу, вращает�
     await expect(canvas).toBeVisible();
     await page.emulateMedia({ colorScheme: "light" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await expect(map.getByRole("button", { name: /Тормоза, записей/ })).toHaveAttribute("aria-pressed", "true");
+    const picker = map.getByRole("combobox", { name: "Узлы автомобиля" });
+    await expect(picker).toHaveValue("brakes");
+    await expect(picker.getByRole("option")).toHaveCount(8);
     await expect(slider).toHaveValue("76");
     await checkWidth(page);
     await expect(map.getByRole("article", { name: "Замена передних дисков" })).toBeVisible();
@@ -265,16 +268,21 @@ test("рентген загружается по запросу, вращает�
     if (testInfo.project.use.hasTouch) await canvas.tap({ position });
     else await canvas.click({ position });
     await expect(map.getByRole("heading", { name: "Мотор" })).toBeVisible();
-    await map.getByRole("button", { name: /Тормоза, записей/ }).click();
+    await map.getByRole("button", { name: "Предыдущий узел" }).click();
+    await expect(picker).toHaveValue("electrical");
+    await expect(map.getByRole("heading", { name: "Электрика" })).toBeVisible();
+    await map.getByRole("button", { name: "Следующий узел" }).click();
+    await expect(picker).toHaveValue("engine");
+    await picker.selectOption("brakes");
     await canvas.scrollIntoViewIfNeeded();
     const initial = await canvas.screenshot();
     await canvas.press("ArrowRight");
     await expect.poll(async () => (await canvas.screenshot()).equals(initial)).toBe(false);
-    await map.getByRole("button", { name: /Кузов, записей/ }).click();
+    await picker.selectOption("body");
     await expect(slider).toHaveValue("0");
     await slider.press("End");
     await expect(slider).toHaveValue("100");
-    await map.getByRole("button", { name: /Тормоза, записей/ }).click();
+    await picker.selectOption("brakes");
     await canvas.dispatchEvent("webglcontextlost");
   }
   await expect(map.getByText(/3D недоступно/)).toBeVisible();

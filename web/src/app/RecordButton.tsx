@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Glyph } from "../mobile/Glyph.tsx";
 import { t } from "../lib/i18n.ts";
-import { isTelegramMiniApp, syncTelegramBackButton, telegramHaptic } from "../lib/telegram.ts";
+import { selectionHaptic, syncTelegramBackButton } from "../lib/telegram.ts";
 
 const sources = ["camera", "voice", "file"] as const;
 type Source = typeof sources[number];
@@ -11,11 +11,6 @@ const labels = {
 const radius = 52 * 1.85;
 const diagonal = radius / Math.SQRT2;
 const centers = { camera: [-radius, 0], voice: [-diagonal, -diagonal], file: [0, -radius] } as const;
-
-function haptic() {
-  if (isTelegramMiniApp()) telegramHaptic("selection");
-  else if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate?.(12);
-}
 
 interface RecordButtonProps {
   disabled: boolean;
@@ -96,7 +91,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
     rememberHint();
     setHint(false);
     setOpen(true);
-    haptic();
+    selectionHaptic();
   }
 
   function choose(source: Source) {
@@ -141,7 +136,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
       else if (Math.hypot(dx, dy) > 40) closeMenu();
     } else if (target !== highlight) {
       setHighlight(target);
-      if (target) haptic();
+      if (target) selectionHaptic();
     }
   }
 

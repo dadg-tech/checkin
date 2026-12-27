@@ -508,6 +508,15 @@
 .map-tools .map-unsorted svg:last-child { display: none; }
 .map-tools .map-shortcut svg { color: var(--ink-1); }
 .map-tools button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink-1); }
+[data-layout="compact"] :is(.map-tools, .map-list) button[aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--selection-fill);
+  border-radius: var(--selection-radius);
+  box-shadow: var(--control-shadow);
+}
+[data-layout="compact"] .map-list [aria-pressed="true"] i { background: var(--brand); }
+[data-layout="compact"] .map-list-switch { border-radius: var(--radius-sm); color: var(--brand); font-weight: var(--fw-medium); box-shadow: none; }
+[data-layout="compact"] .map-list-switch svg { color: inherit; }
 [data-garage-view] :is(.map-entry, .map-empty) {
   border-radius: 0;
   background: transparent;
@@ -532,6 +541,26 @@
     min-height: 46px;
   }
 }
+
+.map-heading .map-add .map-add-label { margin: 0; font: inherit; color: inherit; }
+[data-layout="compact"] [data-garage-view] .map-detail:has(.map-add) {
+  padding-block-start: var(--space-2);
+}
+[data-layout="compact"] [data-garage-view] .map-heading:has(.map-add) {
+  display: flex;
+  scroll-margin-block-end: var(--space-1);
+}
+[data-layout="compact"] [data-garage-view] .map-heading .map-add {
+  justify-content: center;
+  width: var(--tap-size);
+  min-height: var(--tap-size);
+  margin-inline-end: calc(-1 * var(--space-2));
+  padding: 0;
+  color: var(--brand);
+  background: none;
+}
+[data-layout="compact"] [data-garage-view] .map-add svg { width: 22px; height: 22px; }
+[data-layout="compact"] [data-garage-view] .map-add-label { display: none; }
 
 .map-stage-viewport {
   position: relative;
@@ -605,8 +634,8 @@
   }
 
   .map-stage-viewport[data-from] [data-layer-state="active"]
-    :is(.bmw-callout, .bmw-overhead, .bmw-xray-slider, .bmw-xray-zones button, .bmw-xray-more, .map-list button) {
-    --stagger: var(--callout-row, var(--chip-index, var(--row-index, 0)));
+    :is(.bmw-callout, .bmw-overhead, .bmw-xray-slider, .bmw-xray-controls, .map-list button) {
+    --stagger: var(--callout-row, var(--row-index, 0));
     animation: garage-item-in 105ms calc(145ms + min(var(--stagger), 7) * 10ms) var(--ease-out) backwards;
   }
 }
@@ -666,4 +695,64 @@
   .map-links button:hover,
   .map-unsorted:hover { color: var(--action-hover); }
   .map-add:hover { background: var(--action-hover); }
+}
+
+[data-layout="compact"] [data-garage-view] :is(.map-list-switch, .map-detail) {
+  border: none;
+  box-shadow: none;
+  background: var(--surface-2);
+}
+.map-grip { display: none; }
+.map-empty-caption { margin: 0; color: var(--ink-2); font-size: var(--fs-15); }
+[data-layout="compact"] [data-garage-view] .map-grip {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 84px;
+  height: 44px;
+  min-height: 0;
+  margin: -12px 0 -22px;
+  border: none;
+  background: transparent;
+  touch-action: pan-y;
+}
+[data-layout="compact"] [data-garage-view] .map-grip::before {
+  content: "";
+  display: block;
+  width: 34px;
+  height: 4px;
+  margin: 0 auto;
+  background: var(--line);
+  border-radius: var(--radius-pill);
+}
+[data-layout="compact"] [data-garage-view] .map-zone-summary {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+[data-layout="compact"] [data-garage-view] .map-zone-grid > div {
+  padding-top: var(--space-2);
+  border-top: .5px solid var(--line);
+}
+[data-layout="compact"] [data-garage-view] .map-zone-summary:is([data-status="urgent"], [data-status="soon"]) .map-zone-grid > div:nth-child(2) dt {
+  color: var(--zone-rim);
+}
+[data-layout="compact"] [data-garage-view] .map-detail > :is(.map-shortcut, a) {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  border-top: .5px solid var(--line);
+  background: transparent;
+  color: var(--brand);
+  font-size: var(--fs-15);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+}
+[data-layout="compact"] [data-garage-view] .map-detail > :is(.map-shortcut, a) + :is(.map-shortcut, a) {
+  margin-block-start: calc(-1 * var(--space-3));
 }

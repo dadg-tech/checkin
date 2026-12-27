@@ -96,3 +96,7 @@
   [data-platform] .compose-head button { font-size: var(--fs-13); }
   [data-platform] .compose-head h2 { font-size: var(--fs-15); }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout="compact"] .compose-sheet:not([data-dragging]) { transition: translate .32s var(--ease-spring); }
+}

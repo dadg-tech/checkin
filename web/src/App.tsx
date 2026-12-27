@@ -448,7 +448,7 @@ function CarWorkspace({
     themePref, onChangeTheme, scrollRef, journal, expenses: expenseForms, maintenance, forms: maintenanceForms, sheets,
     journalOrigin: page === "journal" ? route.previous?.page : undefined,
     navigate, back,
-    openJournal,
+    openJournal, openHistory,
     openTools: tools => handleTabChange(tools, false, { page: mobilePage(tools), tools, previous: route }),
     openVehicleView: (view, zone) => {
       filters.garageView = view;
@@ -473,6 +473,7 @@ function CarWorkspace({
     notify: message => showToast({ message }),
   } : null;
 
+  const vehicleBack = platform === "mobile" && primaryTab === "overview" && route.vehicleFirst ? back : undefined;
   const legacyPanel = car && showTools ? (
     <div
       key={primaryTab}
@@ -485,7 +486,7 @@ function CarWorkspace({
         <FreshExpense.Provider value={freshId}>
           {primaryTab === "overview" ? (
               <OverviewTab
-                vehicleFirst={route.vehicleFirst}
+                onVehicleBack={vehicleBack}
                 role={onboardingRole}
                 checklist={checklist}
                 showTourPrompt={showTourPrompt}
@@ -668,7 +669,7 @@ function CarWorkspace({
             </main>
           }
         >
-          <ServiceBook isOffline={!isOnline} inMiniApp={inMiniApp} archived={isArchived}
+          <ServiceBook compact={platform === "mobile"} isOffline={!isOnline} inMiniApp={inMiniApp} archived={isArchived}
             backLabel={serviceBookBackLabel} onBack={handleCloseServiceBook} />
         </Suspense>
       ) : null}
@@ -700,7 +701,7 @@ function CarWorkspace({
               <MobileShell sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}
                 cars={cars} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
                 focusAfterSelection={focusAfterSelection} onOpenPortfolio={activeCars.length > 1 ? onOpenPortfolio : undefined}
-                onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tools={legacyPanel} showHistory={showHistory}
+                onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tools={legacyPanel} toolsHaveHeader={showHistory || !!vehicleBack}
                 garageOpen={garageOpen} closeGarage={() => setGarageOpen(false)} source={source} closeComposer={() => setSource(null)} />
             </Suspense>
           ) : (

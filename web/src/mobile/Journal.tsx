@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { useQueries } from "@tanstack/react-query";
 import type { Expense, ExpenseCategory } from "@shared/types";
 import { RecordByline } from "../components/RecordByline.tsx";
@@ -6,12 +7,14 @@ import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
 import { exchangeLabel } from "../lib/exchange.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { expensesOptions, useExpenseQuery, useServiceLogsQuery, useSummaryQuery } from "../lib/queries.ts";
-import { Glyph, MobileHead } from "./ui.tsx";
+import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { useMobile } from "./context.ts";
+import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount, isMoneyRefund } from "./MoneyData.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadTripDetails } from "./RoadTripDetails.tsx";
@@ -43,28 +46,47 @@ function operationStatus(entry: Operation) {
   return isMoneyRefund(entry) ? t("ExpenseRow.refund") : null;
 }
 
-function operationMeta(entry: Operation, today: string, currency: string) {
-  return [moneyDay(entry.date, today, entry.datePrecision), operationStatus(entry), entry.liters != null && formatLiters(entry.liters),
+function operationMeta(entry: Operation, today: string | null, currency: string) {
+  return [today && moneyDay(entry.date, today, entry.datePrecision), operationStatus(entry), entry.liters != null && formatLiters(entry.liters),
     entry.odometerKm != null && formatOdometerKm(entry.odometerKm),
     entry.exchange && exchangeLabel(entry.exchange, entry.ledgerCurrency ?? currency), entry.comment.trim()].filter(Boolean).join(" · ");
 }
 
-function JournalOperation({ entry, today, currency, work, onSelect }: {
-  entry: Operation; today: string; currency: string; work?: string; onSelect: (opener: HTMLButtonElement) => void;
+function JournalOperation({ entry, today, currency, work, fresh, revealed, onReveal, onSelect }: {
+  entry: Operation; today: string; currency: string; work?: string; fresh: boolean; revealed: boolean;
+  onReveal: (id: number | null) => void;
+  onSelect: (opener: HTMLButtonElement, action?: "edit" | "delete") => void;
 }) {
   const category = moneyCategories[entry.category];
   const recorded = "attachmentCount" in entry ? entry : null;
-  return <button type="button" className="op-row" data-op={entry.id} aria-haspopup="dialog" onClick={event => onSelect(event.currentTarget)}>
-    <span className={`op-ico tint-${category.key}`}><Glyph name={category.glyph} /></span>
-    <div className="op-main">
-      <div className="op-title">{work || category.label}</div>
-      <div className="op-meta">{operationMeta(entry, today, currency)}
-        {recorded && recorded.attachmentCount > 0 && <> · <Glyph name="clip" className="sm" /> <span className="sr-only">{t("Journal.attachments")}</span>{recorded.attachmentCount}</>}
+  const { platform, isArchived } = useMobile();
+  const { canChangeRecord } = useGarageAccess();
+  const canSwipe = platform === "mobile" && !isArchived && !!recorded && canChangeRecord(recorded.createdBy);
+  const swipe = useHorizontalSwipe(canSwipe, step => onReveal(step > 0 ? entry.id : null), true, "row");
+  const row = useRef<HTMLButtonElement>(null);
+  const open = canSwipe && revealed;
+  const meta = operationMeta(entry, platform === "mobile" ? null : today, currency);
+  const attachments = recorded?.attachmentCount ?? 0;
+  return <div className="journal-item" data-fresh={fresh || undefined} data-revealed={open || undefined} {...swipe}>
+    <button ref={row} type="button" className="op-row" data-op={entry.id} aria-haspopup="dialog"
+      onClick={event => open ? onReveal(null) : onSelect(event.currentTarget)}>
+      <span className={`op-ico tint-${category.key}`} style={platform === "mobile" ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
+      <div className="op-main">
+        <div className="op-title">{work || category.label}</div>
+        {(meta || attachments > 0) && <div className="op-meta">{meta}
+          {attachments > 0 && <>{meta && " · "}<Glyph name="clip" className="sm" /> <span className="sr-only">{t("Journal.attachments")}</span>{attachments}</>}
+        </div>}
+        <RecordByline author={recorded?.createdBy} />
       </div>
-      <RecordByline author={recorded?.createdBy} />
-    </div>
-    <span className="op-amt">{formatKopecks(signedMoneyAmount(entry), { currency: entry.ledgerCurrency ?? currency })}</span>
-  </button>;
+      <span className="op-amt">{formatKopecks(signedMoneyAmount(entry), { currency: entry.ledgerCurrency ?? currency })}</span>
+    </button>
+    {canSwipe && <div className="journal-actions" inert={!open} aria-hidden={!open}>
+      <button type="button" aria-label={t("ExpenseSheet.change")} title={t("ExpenseSheet.change")}
+        onClick={() => row.current && onSelect(row.current, "edit")}><Glyph name="edit" /></button>
+      <button type="button" aria-label={t("MoneyExpenseDetails.delete")} title={t("MoneyExpenseDetails.delete")}
+        onClick={() => row.current && onSelect(row.current, "delete")}><Glyph name="trash" /></button>
+    </div>}
+  </div>;
 }
 
 function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category" | "search"; readOnly: boolean }) {
@@ -78,7 +100,8 @@ function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category
 }
 
 export default function Journal() {
-  const { journal, journalOrigin, journalMemory, back, openTools, sheets, expenses, readOnly, scrollRef } = useMobile();
+  const { journal, journalOrigin, journalMemory, back, openHistory, openTools, sheets, expenses, readOnly, scrollRef, platform } = useMobile();
+  const compact = platform === "mobile";
   const scope = useCarScope();
   const { carId, currency, userId } = scope;
   const currentMonth = journal.overviewMonth;
@@ -87,6 +110,23 @@ export default function Journal() {
   const { journalCategory: category, setJournalCategory: setCategory } = journal;
   const [query, setQuery] = useState(journalMemory.query ?? "");
   const [selected, setSelected] = useState<Expense | null>(null);
+  const [revealed, setRevealed] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    if (revealed == null) return;
+    function dismiss(event: PointerEvent) {
+      if (!(event.target instanceof Element) || !event.target.closest(".journal-item[data-revealed]")) setRevealed(null);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") setRevealed(null);
+    }
+    document.addEventListener("pointerdown", dismiss, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [revealed]);
   const [linkedTrip, setLinkedTrip] = useState<number | null>(null);
   const periodRef = useRef<HTMLSelectElement>(null);
   const operationOpener = useRef<HTMLButtonElement | null>(null);
@@ -166,7 +206,7 @@ export default function Journal() {
     return names;
   }, [logQuery.data]);
   const search = normalizeMoneySearch(query);
-  const filtered = category !== undefined || period !== allPeriods || search !== "";
+  const filtered = category !== undefined || search !== "" || (period !== allPeriods && (!compact || period !== journal.month));
   const incomplete = (period === allPeriods && !index.data) || queries.some(result => !result.data);
   const queryError = period === allPeriods && !index.data && (index.isError || index.isPaused)
     ? index : queries.find(result => !result.data && (result.isError || result.isPaused));
@@ -208,36 +248,68 @@ export default function Journal() {
   }
   for (const item of queued) consider(item);
   const hasRecords = Boolean(availableMonths?.length || queued.length || hasPeriodOps);
-  const total = totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
+  const total = totals.size === 1 ? [...totals].map(([ledger, amount]) =>
+    <AnimatedNumber key={ledger} value={amount} format={value => formatKopecks(value, { currency: ledger })} />) : totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
   const categories = hasTires ? [...filterKeys, "tires" as const] : filterKeys;
+  const [toolsVisible, setToolsVisible] = useState(false);
+  function openJournalTools() {
+    journal.setMonth(period === allPeriods ? currentMonth : period);
+    openTools("journal");
+  }
 
   return <>
-    <MobileHead title={t("Journal.operations")} onBack={back} />
+    <MobileHead title={t("Journal.operations")} onBack={back} action={compact && <div className="m-actions">
+      <button className="m-icon" type="button" aria-label={t("Journal.journalTools")} title={t("Journal.journalTools")} aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>
+        <Glyph name="ellipsis" />
+      </button>
+    </div>} />
+    {toolsVisible && <MobileSheet title={t("Journal.journalTools")} onClose={() => setToolsVisible(false)}>
+      <div className="car-actions">
+        <button className="auto-row" type="button" onClick={() => { setToolsVisible(false); openHistory(); }}>
+          <Glyph name="history" /><span>{t("JournalTab.vehicleHistory")}</span><Glyph name="chevron-right" className="sm" />
+        </button>
+        <button className="auto-row" type="button" onClick={openJournalTools}>
+          <Glyph name="search" /><span>{t("Journal.extendedSearch")}</span><Glyph name="chevron-right" className="sm" />
+        </button>
+        <button className="auto-row" type="button" onClick={() => { journal.setMonth(period === allPeriods ? currentMonth : period); openTools("expenses"); }}>
+          <Glyph name="chart" /><span>{t("Expenses.advancedAnalytics")}</span><Glyph name="chevron-right" className="sm" />
+        </button>
+      </div>
+    </MobileSheet>}
     <div className="money-journal">
       <div className="money-journal-facets">
         <label className="mobile-journal-search"><Glyph name="search" className="sm" />
           <input type="search" data-journal-search="" value={query} onChange={event => setQuery(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} autoComplete="off" />
         </label>
         <div className="mobile-journal-controls">
-          <label className="mobile-journal-period">{t("Journal.period")}
-            <select ref={periodRef} data-journal-period="" value={period} onChange={event => setPeriod(event.target.value)}>
+          <label className="mobile-journal-period">
+            {compact ? <><span aria-hidden="true">{period === allPeriods ? t("Journal.allPeriods") : moneyMonth(period, "heading")}</span><Glyph name="chevron-down" /></> : t("Journal.period")}
+            <select ref={periodRef} data-journal-period="" aria-label={t("Journal.period")} value={period} onChange={event => setPeriod(event.target.value)}>
               <option value={allPeriods}>{t("Journal.allPeriods")}</option>
               {months.map(month => <option key={month} value={month} data-journal-context={month === period && !availableMonths?.includes(month) ? "" : undefined}>{moneyMonth(month)}</option>)}
             </select>
           </label>
-          <button type="button" data-journal-reset="" hidden={!filtered} aria-label={t("Journal.resetSearchAndFilters")} onClick={() => {
+          {compact && <label className="journal-category">
+            <span aria-hidden="true">{category ? moneyCategories[category].label : t("Journal.allCategories")}</span><Glyph name="chevron-down" />
+            <select aria-label={t("Journal.operationCategory")} value={category ?? ""}
+              onChange={event => setCategory(categories.find(key => key === event.target.value))}>
+              <option value="">{t("Journal.allCategories")}</option>
+              {categories.map(key => <option key={key} value={key}>{moneyCategories[key].label}</option>)}
+            </select>
+          </label>}
+          <button type="button" data-journal-reset="" hidden={!filtered} aria-label={t("Journal.resetSearchAndFilters")} title={t("Journal.resetSearchAndFilters")} onClick={() => {
             setQuery(""); setPeriod(allPeriods); setCategory(undefined); periodRef.current?.focus({ preventScroll: true });
-          }}>{t("Journal.reset")}</button>
+          }}>{compact ? <Glyph name="xmark" className="sm" /> : t("Journal.reset")}</button>
         </div>
-        <div className="mobile-journal-filters" data-journal-filters="" role="group" aria-label={t("Journal.operationCategory")}>
+        {!compact && <div className="mobile-journal-filters" data-journal-filters="" role="group" aria-label={t("Journal.operationCategory")}>
           <button type="button" data-filter="all" aria-pressed={category === undefined} onClick={() => setCategory(undefined)}>{t("Journal.allCategories")}</button>
           {categories.map(key => <button type="button" key={key} data-filter={moneyCategories[key].key} aria-pressed={category === key} onClick={() => setCategory(key)}>{moneyCategories[key].label}</button>)}
-        </div>
+        </div>}
       </div>
       <section className="auto-section mobile-journal-results" aria-label={t("Journal.listOfOperations")}>
         <div className="mobile-journal-summary" role="status" aria-atomic="true">
           <span data-journal-count="">{incomplete ? (queryError ? "—" : t("Journal.loadingOperations")) : moneyOperationCount(count)}</span>
-          <span>{t("Journal.total")} <b data-journal-total="">{incomplete ? "—" : total}</b></span>
+          <span><span className={compact ? "sr-only" : undefined}>{t("Journal.total")}</span> <b data-journal-total="">{incomplete ? "—" : total}</b></span>
         </div>
         <div className="op-list mobile-flat-list" data-journal-list="">
           {queryError && <div className="mobile-empty">
@@ -251,25 +323,27 @@ export default function Journal() {
           {[...days].sort(([left], [right]) => right.localeCompare(left)).map(([day, entries]) => <section className="money-day-group" key={day} aria-labelledby={`money-day-${day}`}>
             <h2 className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></h2>
             <div className="money-day-operations">{entries.sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id).map(entry =>
-              <div className="journal-item" key={entry.id} data-fresh={expenses.freshId === entry.id || undefined}>
-                <JournalOperation entry={entry} today={today} currency={currency} work={works.get(entry.id)} onSelect={opener => {
+              <JournalOperation key={entry.id} entry={entry} today={today} currency={currency} work={works.get(entry.id)}
+                fresh={expenses.freshId === entry.id} revealed={revealed === entry.id} onReveal={setRevealed}
+                onSelect={(opener, action) => {
+                  setRevealed(null);
                   if ("queuedStatus" in entry) sheets.handleOpenQueue();
-                  else {
+                  else if (action === "edit") {
+                    setTracked({ id: entry.id, before: entry });
+                    expenses.handleOpenEditExpense(entry, opener);
+                  } else {
                     operationOpener.current = opener;
+                    setConfirmDelete(action === "delete");
                     setSelected(entry);
                   }
-                }} />
-              </div>)}</div>
+                }} />)}</div>
           </section>)}
         </div>
       </section>
-      <button type="button" className="mobile-text-button money-tools" onClick={() => {
-        journal.setMonth(period === allPeriods ? currentMonth : period);
-        openTools("journal");
-      }}>{t("Journal.journalTools")}</button>
+      {!compact && <button type="button" className="mobile-text-button money-tools" onClick={openJournalTools}>{t("Journal.journalTools")}</button>}
     </div>
     {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
-      : selectedLinkedExpense && <MoneyExpenseDetails expense={selectedLinkedExpense} onClose={() => closeDetails(true)} onEdit={before => {
+      : selectedLinkedExpense && <MoneyExpenseDetails expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {
         setTracked({ id: before.id, before });
         closeDetails(false);
       }} onOpenTrip={trip => setLinkedTrip(trip.id)} />}

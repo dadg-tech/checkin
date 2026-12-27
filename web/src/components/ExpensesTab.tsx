@@ -2,7 +2,8 @@ import { distanceFactor, regional } from "../lib/regional.ts";
 import { t } from "../lib/i18n.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
-import { useEffect, useState } from "react";
+import { MobileContext } from "../mobile/context.ts";
+import { useContext, useEffect, useState } from "react";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import type { CarResponse, Expense, ExpenseCategory, ExpenseSummaryPeriod, FuelCompletion, MaintenanceItem, MonthlySummaryResponse } from "@shared/types";
@@ -204,6 +205,7 @@ export function ExpensesTab({
   const wrapped = periodSummary && period !== "all"
     ? buildWrapped(carName, period, periodSummary)
     : null;
+  const compact = useContext(MobileContext)?.platform === "mobile";
   const [mode, setMode] = useTabFilter("costMode", "cash");
   const { api: carApi, carId, currency } = useCarScope();
   const { canChangeRecord } = useGarageAccess();
@@ -284,12 +286,19 @@ export function ExpensesTab({
 
       <section className="expenses-overview" aria-labelledby="expenses-month-heading">
         <div className="expenses-options">
-          <div className="expenses-mode" role="group" aria-label={t("ExpensesTab.expenseCalculation")}>
+          {compact ? <label className="calculation-picker" data-mode={mode} title={t("ExpensesTab.expenseCalculation")}>
+            <Icon name="sliders" size={20} />
+            <select aria-label={t("ExpensesTab.expenseCalculation")}
+              value={mode} onChange={event => setMode(event.target.value === "ownership" ? "ownership" : "cash")}>
+              <option value="cash">{t("ExpensesTab.payments")}</option>
+              <option value="ownership">{t("ExpensesTab.ownershipCost")}</option>
+            </select>
+          </label> : <div className="expenses-mode" role="group" aria-label={t("ExpensesTab.expenseCalculation")}>
             <button type="button" aria-pressed={mode === "cash"} onClick={() => setMode("cash")}>{t("ExpensesTab.payments")}</button>
             <button type="button" aria-pressed={mode === "ownership"} onClick={() => setMode("ownership")}>
               {t("ExpensesTab.ownershipCost")}
             </button>
-          </div>
+          </div>}
           <div className="expenses-segment expenses-period" role="group" aria-label={t("ExpensesTab.summaryPeriod")}>
             {SUMMARY_PERIOD_OPTIONS.map((option) => (
               <button key={option} type="button" aria-pressed={period === option} onClick={() => setPeriod(option)}>

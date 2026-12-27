@@ -1,12 +1,11 @@
 import { readFile } from "node:fs/promises";
 import type { Page, TestInfo } from "@playwright/test";
-import { expect, getActiveCar, openCarSettings, test } from "./garage.ts";
+import { expect, getActiveCar, openProfile, test } from "./garage.ts";
 
 const fixture = (name: string) => `../server/internal/httpapi/testdata/csv/${name}.csv`;
 
 async function openAdvanced(page: Page) {
-  const settings = await openCarSettings(page);
-  await settings.getByRole("button", { name: "Другие способы переноса" }).click();
+  await openProfile(page, "export");
 }
 
 async function openImport(page: Page) {

@@ -216,8 +216,8 @@ test("сравнение показывает полный прошлый мес
   await page.goto("/");
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   const history = page.getByRole("group", { name: "Расходы за семь месяцев" });
-  await expect(history.getByRole("img", { name: /октябрь 2026: 1\s050\s₽/i })).toBeVisible();
-  await expect(history.getByRole("img", { name: /ноябрь 2026: 600\s₽/i })).toBeVisible();
+  await expect(history.getByRole("button", { name: /октябрь 2026: 1\s050\s₽/i })).toBeVisible();
+  await expect(history.getByRole("button", { name: /ноябрь 2026: 600\s₽/i })).toBeVisible();
   await openTools(page, "overview");
   const monthly = page.getByRole("region", { name: "Расходы", exact: true });
   await expect(monthly.getByRole("button", { name: /Расходы за месяц/ })).toContainText(/600\s₽/);

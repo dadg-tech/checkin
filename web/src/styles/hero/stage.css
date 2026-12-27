@@ -154,6 +154,8 @@
 .garage-modes button {
   position: relative;
   z-index: 1;
+  /* Only animate the label so the button edge stays under the pointer. */
+  scale: none;
   min-height: var(--tap-size);
   border-radius: inherit;
   font-size: min(var(--text-label), 5.8cqi);
@@ -197,6 +199,71 @@
   grid-column: 1 / -1;
   margin-top: var(--space-4);
 }
+
+[data-layout="compact"] .hero-top {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+[data-layout="compact"] .hero-top[data-vehicle-header] {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--bg);
+}
+[data-layout="compact"] .hero-top[data-vehicle-header]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: max(14px, var(--safe-top));
+  background: inherit;
+}
+[data-layout="compact"] .hero-top .hero-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  margin-inline-start: -12px;
+  color: var(--brand);
+}
+[data-layout="compact"] .hero-top :is(.car-name button, .hero-odometer) {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-layout="compact"] .hero-top .car-name { font-size: var(--fs-17); font-weight: var(--fw-semibold); }
+[data-layout="compact"] .car-name button { gap: var(--space-2); }
+[data-layout="compact"] .car-name button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-layout="compact"] .car-name svg { color: var(--brand); }
+[data-layout="compact"] .car-sub-line { margin: -4px 0 4px; font-size: var(--fs-13); }
+[data-layout="compact"] .hero-top .hero-odometer {
+  max-width: 45%;
+  font-size: var(--fs-13);
+  font-weight: var(--fw-medium);
+  color: var(--brand);
+  white-space: normal;
+}
+[data-layout="compact"] .hero-odometer span { gap: var(--space-1); }
+[data-layout="compact"] .hero-odometer svg { color: inherit; flex: none; width: 16px; }
+[data-layout="compact"] .garage-modes {
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--selection-track);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+[data-layout="compact"] .garage-modes button { font-size: min(var(--fs-13), 5.3cqi); font-weight: var(--fw-medium); }
+[data-layout="compact"] .garage-modes button[aria-pressed="true"] { color: var(--brand); font-weight: var(--fw-semibold); }
+[data-layout="compact"] .garage-modes .garage-mode-pill {
+  inset: 4px auto 4px 0;
+  border: 0;
+  border-radius: var(--selection-radius);
+  background: var(--selection-fill);
+  box-shadow: var(--control-shadow);
+}
+[data-layout="compact"] .car-hero > :is(.service-map, .garage-loading) { margin-top: var(--space-1); }
 
 .garage-loading > .garage-stage {
   min-height: min(105cqi, 420px);

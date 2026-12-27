@@ -8,6 +8,8 @@ import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { ledgerLabel } from "../lib/money.ts";
 import { useTripsQuery } from "../lib/queries.ts";
+import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
+import { prefersReducedMotion } from "../lib/motion.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import { ComposerDecision, useComposerDialog } from "./ComposerDialog.tsx";
 import { composeAmount, ComposerSaveError, expenseKinds, useComposerSave, type ReviewField, type ReviewFields } from "./ComposerSave.ts";
@@ -300,6 +302,14 @@ function ComposerEntry({ source, onClose }: Props) {
     mobile.notify(feedback);
   }} />;
 
+  const iconSave = mobile.platform === "mobile" && review && !replay;
+  const proceedLabel = saving ? t("Composer.saving") : replay ? t("Composer.retry") : review ? t("Composer.save") : t("Composer.next");
+  const proceed = <button type="button" className={iconSave ? "compose-next compose-save" : "compose-next"}
+    aria-label={proceedLabel} disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
+    onClick={() => review ? form.current?.requestSubmit() : openReview()}>
+    {iconSave ? <Glyph name="check" /> : proceedLabel}
+  </button>;
+
   return <ComposerFrame review={Boolean(review)} onClose={requestClose} onFocusEditor={focusEditor} onOpen={() => {
     if (source !== "camera" && source !== "file") {
       focusEditor();
@@ -314,10 +324,7 @@ function ComposerEntry({ source, onClose }: Props) {
         {review && !pending ? t("Composer.back") : t("Composer.cancel")}
       </button>
       <h2 id="compose-heading" tabIndex={-1}>{review ? t("Composer.review") : t("Composer.newEntry")}</h2>
-      <button type="button" className="compose-next" disabled={saving || unconfirmed || Boolean(blocked) || (!review && !text.trim() && !file)}
-        onClick={() => review ? form.current?.requestSubmit() : openReview()}>
-        {saving ? t("Composer.saving") : replay ? t("Composer.retry") : review ? t("Composer.save") : t("Composer.next")}
-      </button>
+      {proceed}
     </header>
     <div className="compose-body">
       <p className="compose-context">{displayCarName(mobile.car.name)} · {t("Composer.today")}, {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</p>
@@ -399,7 +406,13 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, children }: {
 }) {
   const dialog = useComposerDialog(onClose, 2);
   const panel = useRef<HTMLElement>(null);
-  const swipe = useRef<{ id: number; y: number } | null>(null);
+  const swipe = useRef<{ id: number; y: number; motion: ReturnType<typeof trackMotion> } | null>(null);
+  function resetSwipe() {
+    swipe.current = null;
+    if (!panel.current) return;
+    panel.current.removeAttribute("data-dragging");
+    panel.current.style.translate = "";
+  }
   const first = useRef(true);
   useLayoutEffect(() => {
     if (review) {
@@ -421,19 +434,23 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, children }: {
     <section ref={panel} className="overlay-panel panel-sheet compose-sheet" tabIndex={-1}>
       <div className="panel-grab" aria-hidden="true"
         onPointerDown={(event) => {
-          if (!event.isPrimary) return;
-          swipe.current = { id: event.pointerId, y: event.clientY };
+          if (!event.isPrimary || event.button !== 0) return;
+          swipe.current = { id: event.pointerId, y: event.clientY, motion: trackMotion(event.clientY, event.timeStamp) };
           event.currentTarget.setPointerCapture(event.pointerId);
         }} onPointerMove={(event) => {
-          if (!panel.current || swipe.current?.id !== event.pointerId) return;
-          panel.current.style.translate = `0 ${Math.max(0, event.clientY - swipe.current.y)}px`;
+          const drag = swipe.current;
+          if (!panel.current || drag?.id !== event.pointerId) return;
+          drag.motion.move(event.clientY, event.timeStamp);
+          if (prefersReducedMotion()) return;
+          const dy = event.clientY - drag.y;
+          panel.current.setAttribute("data-dragging", "");
+          panel.current.style.translate = `0 ${dy < 0 ? resistance(dy * .35, 24) : dy}px`;
         }} onPointerUp={(event) => {
-          if (swipe.current?.id !== event.pointerId) return;
-          if (event.clientY - swipe.current.y > 64) onClose();
-        }} onLostPointerCapture={() => {
-          swipe.current = null;
-          if (panel.current) panel.current.style.translate = "";
-        }} />
+          const drag = swipe.current;
+          if (drag?.id !== event.pointerId) return;
+          resetSwipe();
+          if (shouldCommit(event.clientY - drag.y, drag.motion.release(event.timeStamp), 64)) onClose();
+        }} onPointerCancel={resetSwipe} onLostPointerCapture={resetSwipe} />
       {children}
     </section>
   </dialog>;

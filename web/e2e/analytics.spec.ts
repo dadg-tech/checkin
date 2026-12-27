@@ -1,6 +1,6 @@
 import type { CreateExpenseRequest, Expense } from "../../shared/types.ts";
 import { formatKopecks } from "../src/lib/money.ts";
-import { expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openVehicleView, test } from "./garage.ts";
+import { chooseCostMode, expect, expenseAmount, expenseSave, getActiveCar, openAnalytics, openVehicleView, test } from "./garage.ts";
 
 test("аналитика показывает динамику, сравнивает периоды и обновляется после правки", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2024-02-22T12:00:00Z"));
@@ -38,16 +38,14 @@ test("аналитика показывает динамику, сравнива
     const kopecks = { alwaysShowKopecks: true };
     await expect(summary).not.toContainText("Стоимость дня");
     await expect(page.getByRole("group", { name: "Последние дни с расходами" })).toHaveCount(0);
-    const ownership = summary.getByRole("button", { name: "Стоимость владения" });
-    await ownership.press("Enter");
-    await expect(ownership).toHaveAttribute("aria-pressed", "true");
+    await chooseCostMode(page, "ownership");
     // The July insurance still accrues in February. Other payments stay at face value.
     await expect(summary).toContainText("Документы и страховка 729 ₽");
     await expect(summary).toContainText("2 929,01 ₽");
     await expect(summary).toContainText("14,65 ₽/км");
     await expect(summary).toContainText("101,00 ₽/день");
     await expect(summary.getByRole("checkbox", { name: /Изменение цены авто/ })).toBeDisabled();
-    await summary.getByRole("button", { name: "По оплате" }).click();
+    await chooseCostMode(page, "cash");
 
     const periods = page.getByRole("group", { name: "Период сводки" });
     const year = periods.getByRole("button", { name: "Год", exact: true });
@@ -119,8 +117,12 @@ test("аналитика показывает динамику, сравнива
 
     await categories.getByRole("button", { name: /ТО и ремонт/ }).click();
     await expect(page.getByRole("tab", { name: "Расходы" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("group", { name: "Категория операций" })
-      .getByRole("button", { name: "Сервис", exact: true })).toHaveAttribute("aria-pressed", "true");
+    if (page.viewportSize()!.width < 768) {
+      await expect(page.getByRole("combobox", { name: "Категория операций" })).toHaveValue("service");
+    } else {
+      await expect(page.getByRole("group", { name: "Категория операций" })
+        .getByRole("button", { name: "Сервис", exact: true })).toHaveAttribute("aria-pressed", "true");
+    }
     const operations = page.getByRole("region", { name: "Список операций" });
     await expect(operations.getByRole("button", { name: /Замена колодок/ })).toBeVisible();
     await expect(operations.getByRole("button", { name: /Топливо/ })).toHaveCount(0);

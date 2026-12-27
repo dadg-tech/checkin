@@ -59,8 +59,13 @@ for (const size of sizes) {
       const light = colorScheme === "light";
       await expect(root.locator(".screen")).toHaveCSS("background-color", light ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)");
       const record = root.locator(".tab-plus:visible");
-      await expect(record).toHaveCSS("background-color", light ? "rgb(17, 27, 41)" : "rgb(162, 212, 255)");
-      await expect(record).toHaveCSS("color", light ? "rgb(162, 212, 255)" : "rgb(10, 10, 10)");
+      if (width < 768) {
+        await expect(record).toHaveCSS("background-color", await root.locator(".tabbar .tabs").evaluate(el => getComputedStyle(el).backgroundColor));
+        await expect(record).toHaveCSS("color", light ? "rgb(0, 100, 215)" : "rgb(100, 173, 255)");
+      } else {
+        await expect(record).toHaveCSS("background-color", light ? "rgb(17, 27, 41)" : "rgb(162, 212, 255)");
+        await expect(record).toHaveCSS("color", light ? "rgb(162, 212, 255)" : "rgb(10, 10, 10)");
+      }
       async function capture(name: string) {
         await checkWidth(page);
         const screen = prefix + "-" + name;

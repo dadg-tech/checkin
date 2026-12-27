@@ -1,5 +1,6 @@
 import { language, t } from "../../lib/i18n.ts";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { MobileContext } from "../../mobile/context.ts";
+import { useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CarResponse, InspectionTemplateInput } from "@shared/types";
 import { useCarPassportQuery } from "../../lib/queries.ts";
 import {
@@ -103,6 +104,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
   const query = search ?? (page === "models" ? hint.search : "");
   const [limit, setLimit] = useState(24);
   const [picked, setPicked] = useState<Issue[]>([]);
+  const compact = useContext(MobileContext)?.platform === "mobile";
   const [unit, setUnit] = useState(section);
   const [selectedYear, setSelectedYear] = useState<number>();
   const year = selectedYear ?? (row === hint.selected ? hint.year : undefined);
@@ -152,8 +154,8 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
 
   return (
     <DraggableSheet open formLayout focusOnOpen title={t("BMWGuide.guide")} onClose={onClose}
-      leftAction={<button className="sheet-nav-btn" type="button" onClick={onClose}>{t("BMWGuide.close")}</button>}
-      rightAction={row ? <button className="sheet-nav-btn" type="button" onClick={() => select(null)}>{t("BMWGuide.allBMWs")}</button>
+      rightAction={<button className="sheet-nav-btn" type="button" onClick={onClose}>{t("BMWGuide.close")}</button>}
+      leftAction={row ? <button className="sheet-nav-btn" type="button" onClick={() => select(null)}>{t("BMWGuide.allBMWs")}</button>
         : hint.selected && <button className="sheet-nav-btn" type="button" onClick={() => select(hint.selected!)}>{t("BMWGuide.myBMW")}</button>}
       bottomAction={inspect}>
       <div ref={top} className="bmw-guide">
@@ -189,7 +191,7 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
           {examples.map(code => <button key={code} type="button" onClick={() => setSearch(code)}>{code}</button>)}
         </div>}
         {page === "units" && row && !query && <ModelCard key={variantId(row)} row={row} />}
-        {page === "units" && <div className="bmw-chips">
+        {page === "units" && !compact && <div className="bmw-chips">
           {(["engine", "transmission"] as const).map(key => (
             <button key={key} type="button" aria-pressed={unit === key} onClick={() => setUnit(unit === key ? undefined : key)}>
               {key === "engine" ? t("BMWGuide.engines") : t("BMWGuide.transmission")}
@@ -200,7 +202,17 @@ export default function BMWGuide({ car, section, onClose, onInspect }: Props) {
           {row ? t("BMWGuide.filteredByChassisAndEngine") : t("BMWGuide.showingAllModels")}
           {t("BMWGuide.verifyProductionDatesMarketAndVINAgainstThe")}
         </small>}
-        <div className="bmw-result" role="status">{page === "models" ? t("BMWGuide.variants") : t("BMWGuide.articles")} · {count}</div>
+        <div className="bmw-result" role="status">{page === "models" ? t("BMWGuide.variants") : t("BMWGuide.articles")} · {count}
+          {compact && page === "units" && <select aria-label={t("BMWGuide.powertrain")} value={unit ?? ""}
+            onChange={event => {
+              const value = event.target.value;
+              setUnit(value === "engine" || value === "transmission" ? value : undefined);
+            }}>
+            <option value="">{t("JournalTab.all")}</option>
+            <option value="engine">{t("BMWGuide.engines")}</option>
+            <option value="transmission">{t("BMWGuide.transmission")}</option>
+          </select>}
+        </div>
         <div className="bmw-list" key={page}>
           {modelList.slice(0, limit).map(({ row: v }) => {
             const gen = byChassis.get(v.chassis)!;

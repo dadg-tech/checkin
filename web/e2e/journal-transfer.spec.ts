@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, getActiveCar, openCarSettings, test, withGarageServer } from "./garage.ts";
+import { expect, getActiveCar, openProfile, test, withGarageServer } from "./garage.ts";
 
 async function prepare(page: Page, telegramId: number) {
   await page.route("https://telegram.org/**", route => route.abort());
@@ -12,7 +12,7 @@ async function prepare(page: Page, telegramId: number) {
 
 async function openTransfer(page: Page) {
   await page.goto("/");
-  const settings = await openCarSettings(page);
+  const settings = await openProfile(page, "backup");
   await settings.getByText("Transfer a Check-in journal", { exact: true }).click();
 }
 

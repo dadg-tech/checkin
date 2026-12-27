@@ -15,6 +15,8 @@ import {
 import { createPortal } from "react-dom";
 import { SheetHost, SheetPresence } from "./SheetHost.ts";
 import { Icon } from "./Icons.tsx";
+import { selectionHaptic } from "../lib/telegram.ts";
+import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { animateSheet } from "../lib/motion/sheet.ts";
@@ -87,7 +89,7 @@ interface SheetActionProps {
   title?: string;
 }
 
-function enhanceSheetAction(action: ReactNode, side: "left" | "right"): ReactNode {
+function enhanceSheetAction(action: ReactNode, side: "left" | "right", compact: boolean): ReactNode {
   if (!isValidElement<SheetActionProps>(action) || action.type !== "button") {
     return action;
   }
@@ -96,7 +98,9 @@ function enhanceSheetAction(action: ReactNode, side: "left" | "right"): ReactNod
 
   let glyph: "close" | "previous" | "check" | null = null;
   let primary = false;
-  if (side === "left") {
+  if (compact && (label === t("DraggableSheet.close") || label === t("DraggableSheet.cancel"))) {
+    glyph = "close";
+  } else if (side === "left") {
     if (label === t("DraggableSheet.close") || label === t("DraggableSheet.cancel")) {
       glyph = "close";
     } else if (label === t("DraggableSheet.back")) {
@@ -178,11 +182,10 @@ export function DraggableSheet({
     startX: number;
     offset: number;
     distance: number;
-    previousY: number;
-    time: number;
-    velocity: number;
+    motion: ReturnType<typeof trackMotion>;
   } | null>(null);
   const wide = viewport?.dataset.layout === "wide";
+  const compact = viewport?.dataset.layout === "compact";
   const swipe = open && swipeToDismiss && !dismissDisabled && !wide;
   const mobile = Boolean(mobilePanel);
   const fromTop = mobilePanel?.className.includes("events-panel") ?? false;
@@ -193,6 +196,7 @@ export function DraggableSheet({
     const el = sheetRef.current;
     if (!el) return;
     drag.current = null;
+    if (open) el.removeAttribute("data-medium");
     const scrim = scrimRef.current;
     if (scrim) {
       scrim.style.transition = "";
@@ -224,7 +228,7 @@ export function DraggableSheet({
     const horizontal = record && viewport?.dataset.platform !== "mac";
     const matrix = el.style.transform ? new DOMMatrixReadOnly(getComputedStyle(el).transform) : null;
     const position = matrix ? (horizontal ? matrix.m41 : matrix.m42) : 0;
-    const away = record ? horizontal ? 72 : -40 : fromTop ? -24 : wide || desktop ? 12 : mobile ? 50 : el.offsetHeight;
+    const away = record ? horizontal ? 72 : -40 : fromTop ? -24 : wide || desktop ? 12 : mobile ? Math.min(120, el.offsetHeight * .4) : el.offsetHeight;
     const exit = velocity || Math.abs(position) > Math.abs(away)
       ? Math.sign(away) * el.offsetHeight : away;
     const controls = animateSheet(el, matrix ? position : open ? away : 0, open ? 0 : exit, velocity, generator.current, horizontal, mobile);
@@ -258,7 +262,7 @@ export function DraggableSheet({
     if (offset) el.style.transform = `translateY(${offset}px)`;
     drag.current = {
       pointerId: event.pointerId, start: event.clientY, startX: event.clientX, offset, distance: 0,
-      previousY: event.clientY, time: event.timeStamp, velocity: 0,
+      motion: trackMotion(event.clientY, event.timeStamp),
     };
   }
 
@@ -271,19 +275,18 @@ export function DraggableSheet({
       if (sheetRef.current) returnToRest(sheetRef.current, 0);
       return;
     }
-    const elapsed = event.timeStamp - gesture.time;
-    if (elapsed > 0) {
-      gesture.velocity = (event.clientY - gesture.previousY) / elapsed;
-      gesture.previousY = event.clientY;
-      gesture.time = event.timeStamp;
-    }
+    gesture.motion.move(event.clientY, event.timeStamp);
     gesture.distance = event.clientY - gesture.start;
     if (prefersReducedMotion() || !sheetRef.current) return;
-    const offset = fromTop ? Math.min(0, gesture.offset + gesture.distance) : Math.max(0, gesture.offset + gesture.distance);
+    const sheet = sheetRef.current;
+    const limit = sheet.hasAttribute("data-medium") ? sheet.offsetHeight - (sheet.parentElement?.clientHeight ?? 0) : 0;
+    const raw = gesture.offset + gesture.distance;
+    const edge = fromTop ? Math.min(0, raw) : Math.max(limit, raw);
+    const offset = compact ? edge + resistance((raw - edge) * .35, 24) : edge;
     const scrim = scrimRef.current;
     if (scrim) {
       scrim.style.transition = "none";
-      scrim.style.opacity = String(Math.max(0, 1 - Math.abs(offset) / Math.max(sheetRef.current.offsetHeight, 1)));
+      scrim.style.opacity = String(Math.max(0, 1 - Math.abs(fromTop ? offset : Math.max(0, offset)) / Math.max(sheet.offsetHeight, 1)));
     }
     sheetRef.current.style.transform = `translateY(${offset}px)`;
   }
@@ -297,10 +300,30 @@ export function DraggableSheet({
       gesture.distance = event.clientY - gesture.start;
       if (gesture.distance < Math.abs(event.clientX - gesture.startX) * 1.25) gesture.distance = 0;
     }
-    const velocity = event.timeStamp - gesture.time < 80 ? gesture.velocity : 0;
+    const velocity = event.type === "pointerup" ? gesture.motion.release(event.timeStamp) : 0;
+    // Only long sheets have a middle stop. Short menus and entry forms retain direct dismissal.
+    if (swipe && compact && mobile && !fromTop && event.type === "pointerup" &&
+        event.currentTarget.classList.contains("panel-grab") && !el.querySelector("form")) {
+      const height = el.offsetHeight;
+      const available = el.parentElement?.clientHeight ?? 0;
+      const medium = el.hasAttribute("data-medium");
+      const collapse = !medium && available >= 480 && height > available * .68 &&
+        shouldCommit(gesture.distance, velocity, 48) && gesture.distance < height * .43;
+      if (collapse || (medium && shouldCommit(-gesture.distance, -velocity, 36))) {
+        el.toggleAttribute("data-medium", collapse);
+        if (!prefersReducedMotion()) {
+          const offset = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 + el.offsetHeight - height;
+          el.style.transform = `translateY(${offset}px)`;
+        }
+        returnToRest(el, velocity);
+        selectionHaptic();
+        return;
+      }
+    }
     const flick = gesture.distance > 48 && velocity > 0.65;
     const crossed = gesture.distance >= Math.min(96, el.offsetHeight * 0.3) && velocity > -0.5;
-    const dismiss = mobile ? (fromTop ? -gesture.distance : gesture.distance) > 64 : crossed || flick;
+    const direction = fromTop ? -1 : 1;
+    const dismiss = mobile ? shouldCommit(direction * gesture.distance, direction * velocity, 64) : crossed || flick;
     if (swipe && event.type === "pointerup" && dismiss) {
       releaseVelocity.current = velocity;
       onClose();
@@ -448,11 +471,11 @@ export function DraggableSheet({
             onLostPointerCapture={endDrag}
           >
             <div className="sheet-nav">
-              <div>{enhanceSheetAction(leftAction, "left")}</div>
+              <div>{enhanceSheetAction(leftAction, "left", compact)}</div>
               <h2 id={titleId} className="sheet-nav-title">
                 {title}
               </h2>
-              <div>{enhanceSheetAction(rightAction, "right")}</div>
+              <div>{enhanceSheetAction(rightAction, "right", compact)}</div>
             </div>
           </div>
           {notice && open && <div className="sheet-notice" role="status">{notice}</div>}

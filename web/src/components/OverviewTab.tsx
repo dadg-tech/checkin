@@ -51,7 +51,7 @@ interface OverviewTabProps {
   onOwnership: (action: OwnershipAction) => void;
   isBmw?: boolean;
   showBmwVisuals?: boolean;
-  vehicleFirst?: boolean;
+  onVehicleBack?: () => void;
   studioPending: boolean;
   summary: MonthlySummaryResponse | undefined;
   summaryError: unknown;
@@ -108,7 +108,7 @@ export function OverviewTab({
   onOwnership,
   isBmw = false,
   showBmwVisuals = false,
-  vehicleFirst = false,
+  onVehicleBack,
   studioPending,
   summary,
   summaryError,
@@ -232,6 +232,7 @@ export function OverviewTab({
     <div className="vehicle-panel">
       <CarHeroCard
         car={car}
+        onBack={onVehicleBack}
         summary={monthSummary}
         summaryError={summaryError}
         month={month}
@@ -280,7 +281,7 @@ export function OverviewTab({
   return (
     <div className="overview-grid overview-home car-tab" data-compact={compact || undefined}>
       {!compact && earlyChecklist && checklistCard}
-      {compact && !vehicleFirst ? (
+      {compact && !onVehicleBack ? (
         <CompactVehicleHeader car={car} readOnly={readOnly} onOpenGarage={() => onOpenCarSheet("garage")}
           onOpenOdometer={onOpenOdometer} onOpenServiceBook={onOpenServiceBook} onSetup={setup} />
       ) : hero}
@@ -349,7 +350,7 @@ export function OverviewTab({
           <OverviewDisclosure label={t("OverviewTab.homeOrder")} icon="checklist">{orderControl}</OverviewDisclosure>
         )}
         <OwnershipEntry bmw={bmwVisuals} showCatalogLinks={false} onOpen={onOwnership} />
-        {compact && (vehicleFirst ? health :
+        {compact && (onVehicleBack ? health :
           <OverviewDisclosure label={t("CarHeroCard.carView")} icon="car">
             {hero}
             {health}

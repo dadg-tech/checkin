@@ -6,6 +6,7 @@ import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
+import { selectionHaptic } from "../lib/telegram.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { useExpensesQuery, useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
 import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
@@ -142,13 +143,19 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
 });
 
 export default function Expenses() {
-  const { selectedCar, journal, openJournal, openTools, readOnly } = useMobile();
+  const { selectedCar, journal, openJournal, openTools, readOnly, platform } = useMobile();
   const { currency } = useCarScope();
   const month = journal.month;
   const previousMonth = useRef(month);
   const totalBlock = useRef<HTMLDivElement>(null);
   const query = useSummaryQuery(month);
   const periods = [...new Set([journal.overviewMonth, ...(query.data?.availableMonths ?? []), month])].sort().reverse();
+  function changePeriod(step: number) {
+    const next = periods[periods.indexOf(month) - step];
+    if (!next || query.isPlaceholderData) return;
+    selectionHaptic();
+    journal.setMonth(next);
+  }
   const summary = query.data?.month === month ? query.data : undefined;
   useLayoutEffect(() => {
     if (!summary) return;
@@ -193,14 +200,19 @@ export default function Expenses() {
     if (volumeMl > 0) volumeCost = Math.round(cost * 1000 * volumeFactor / volumeMl);
   }
 
+  const compact = platform === "mobile";
+  const picker = periods.length > 1 && <select className="expense-month" data-swipeable="" aria-label={t("ExpensesTab.month")} value={month}
+    onChange={event => journal.setMonth(event.target.value)}>
+    {periods.map(period => <option key={period} value={period}>{moneyMonth(period, compact ? "heading" : undefined)}</option>)}
+  </select>;
   return <>
-    <MobileHead title={t("Expenses.expenses")} sub={moneyMonth(month, "heading")} />
+    <MobileHead title={t("Expenses.expenses")} sub={compact && picker
+      ? <span className="month-picker-label">{picker}<Glyph name="chevron-down" className="sm" /></span>
+      : moneyMonth(month, "heading")}
+      onSwipe={platform === "mobile" ? changePeriod : undefined} />
     <div className="money-overview">
       <div className="money-overview-summary">
-        {periods.length > 1 && <select className="expense-month" aria-label={t("ExpensesTab.month")} value={month}
-          onChange={event => journal.setMonth(event.target.value)}>
-          {periods.map(period => <option key={period} value={period}>{moneyMonth(period)}</option>)}
-        </select>}
+        {!compact && picker}
         <div className="money-overview-total" ref={totalBlock}>
           {!summary ? query.isError || query.isPaused
             ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />

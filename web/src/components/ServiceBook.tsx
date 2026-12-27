@@ -27,6 +27,7 @@ import { StoLinkSection } from "./StoLinkSection.tsx";
 import "./ServiceBook.css";
 
 interface ServiceBookProps {
+  compact: boolean;
   isOffline: boolean;
   archived: boolean;
   inMiniApp: boolean;
@@ -66,7 +67,7 @@ function WorkEvidence({ work }: { work: ServiceBookResponse["works"][number] }) 
   );
 }
 
-export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack }: ServiceBookProps) {
+export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel, onBack }: ServiceBookProps) {
   const { editor } = useGarageAccess();
   const { api } = useCarScope();
   const aiStatus = useAssistantStatusQuery(!isOffline && !archived && !editor);
@@ -123,7 +124,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack 
   ];
 
   return (
-    <main className="service-book-page" aria-busy={isLoading}>
+    <main className="service-book-page" data-layout={compact ? "compact" : undefined} aria-busy={isLoading}>
       <div className="service-book-sheet">
         <header className="service-book-masthead">
           <div className="service-book-toolbar-row">
@@ -131,7 +132,7 @@ export function ServiceBook({ isOffline, inMiniApp, archived, backLabel, onBack 
               {t("ServiceBook.serviceBook")}
             </h1>
             <button type="button" className="service-book-btn service-book-back" onClick={onBack}>
-              <Icon name="previous" size={16} />{backLabel}
+              <Icon name="previous" size={16} /><span className={compact ? "sr-only" : undefined}>{backLabel}</span>
             </button>
           </div>
           <p className="service-book-subtitle">{t("ServiceBook.digitalVehiclePassport")}</p>
