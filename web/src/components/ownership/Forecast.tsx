@@ -135,6 +135,15 @@ function AnnualBudget({ today, plan }: { today: string; plan: ForecastResult }) 
             ? t("ForecastBudget.history", { months: norm?.historyMonths, amount: money(estimate) })
             : summary.isLoading ? t("ForecastBudget.loading") : t("ForecastBudget.manual")}
         </p>
+        {norm?.backtest && <p className="own-note">
+          {t("ForecastBudget.backtest", {
+            month: formatMonthRu(norm.backtest.lastMonth),
+            expected: money(norm.backtest.expectedKopecks),
+            actual: money(norm.backtest.actualKopecks),
+            count: norm.backtest.months,
+            error: money(norm.backtest.meanAbsoluteErrorKopecks),
+          })}
+        </p>}
         <p className="own-note">{t("ForecastBudget.scope")}</p>
         {budget && <>
           <div role="status">

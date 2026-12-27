@@ -59,7 +59,8 @@ func TestPublicDossier(t *testing.T) {
 	body := page.Body.String()
 	for _, want := range []string{
 		`property="og:title"`, `property="og:description"`, `property="og:url" content="https://example.com/v/`,
-		`property="og:image" content="https://example.com/icons/icon-512.png"`, "Верифицированная хроника Чек-ин",
+		`property="og:image" content="https://example.com/icons/icon-512.png"`, "Хроника Чек-ин по датам записей",
+		"Работы с отметкой о чеке, QR-коде или файле — 0 из 1.",
 		"2 г. 4 мес.", "3 замера пробега", "Из архива владельца", "WBA••••••••••3456", "Ремонт …", "&lt;script&gt;", `href="/" rel="noreferrer">Собрано в Чек-ине`,
 	} {
 		if !strings.Contains(body, want) {

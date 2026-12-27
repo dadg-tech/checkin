@@ -585,6 +585,9 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		<-ctx.Done()
 		return nil
 	}
+	if dadgPay != nil {
+		workers.Go(func() { dadgPay.RunReviewSettlement(ctx, db) })
+	}
 	server := &http.Server{
 		Addr: env("ADDR", ":8080"),
 		Handler: httpapi.New(db, authService, httpapi.Config{

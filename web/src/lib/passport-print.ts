@@ -83,3 +83,15 @@ export function ownerPrint(report: ServiceBookResponse, passport: CarPassport) {
 }
 
 export type PassportPrint = ReturnType<typeof resalePrint> | ReturnType<typeof ownerPrint>;
+
+export function workByYear(works: readonly Work[]) {
+  const years = new Map<string, { year: string; service: number; repair: number; withEvidence: number }>();
+  for (const work of works) {
+    const year = work.date?.slice(0, 4) ?? "—";
+    const row = years.get(year) ?? { year, service: 0, repair: 0, withEvidence: 0 };
+    row[work.kind]++;
+    if (work.evidence !== "none") row.withEvidence++;
+    years.set(year, row);
+  }
+  return [...years.values()].sort((a, b) => b.year.localeCompare(a.year));
+}

@@ -1,6 +1,6 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { InsurancePolicy, MaintenanceItem, MobileRecords } from "@shared/types";
+import type { CarNote, InsurancePolicy, MaintenanceItem, MobileRecords } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { daysBetweenIsoDates, isValidIsoDate, todayIso } from "../lib/date.ts";
@@ -8,6 +8,8 @@ import { locale, t } from "../lib/i18n.ts";
 import { useMobile } from "./context.ts";
 import { currentOsago } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
+
+const DocumentInbox = lazy(() => import("./DocumentInbox.tsx"));
 
 type DateKind = "osago" | "license";
 export type DocumentsRequest = { kind: DateKind | "list" };
@@ -68,8 +70,8 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
 
 type DocumentPanel = { kind: "list" } | { kind: "date"; dateKind: DateKind; fromList: boolean } | { kind: "policy"; policy: InsurancePolicy; fromList: boolean };
 
-export function Documents({ records, policies, documents, passportPending, passportFailed, request, clearRequest }: {
-  records?: MobileRecords; policies?: InsurancePolicy[]; documents: MaintenanceItem[]; passportPending: boolean; passportFailed: boolean; request: DocumentsRequest | null; clearRequest: () => void;
+export function Documents({ onNote, records, policies, documents, passportPending, passportFailed, request, clearRequest }: {
+  onNote: (note: CarNote) => void; records?: MobileRecords; policies?: InsurancePolicy[]; documents: MaintenanceItem[]; passportPending: boolean; passportFailed: boolean; request: DocumentsRequest | null; clearRequest: () => void;
 }) {
   const { sheets, forms, isOnline, isArchived } = useMobile();
   const { readOnly, manageCar } = useGarageAccess();
@@ -130,6 +132,9 @@ export function Documents({ records, policies, documents, passportPending, passp
     </section>
     {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={closeList} className="mobile-documents-sheet">
       <div ref={list} className="mobile-documents-list">
+        {records && <Suspense fallback={<p role="status">{t("Events.loading")}</p>}>
+          <DocumentInbox records={records} onNote={onNote} close={() => setPanel(null)} />
+        </Suspense>}
         <section><h3>{t("Documents.driver")}</h3><div className="r-list mobile-flat-list">{dateRow("license")}</div></section>
         <section><h3>{t("Documents.vehicle")}</h3><div className="r-list mobile-flat-list">
           {dateRow("osago")}

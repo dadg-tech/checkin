@@ -32,6 +32,7 @@ const firstChannelLabels: Record<string, string> = {
   other_first: t("ProductAnalytics.otherFirstChannel"),
 };
 const number = new Intl.NumberFormat(locale);
+const rubles = new Intl.NumberFormat(locale, { style: "currency", currency: "RUB" });
 const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const channels: [ProductAnalyticsSource, string][] = [
   ["all", t("ProductAnalytics.allChannels")], ["web", t("ProductAnalytics.website")], ["miniapp", "Telegram Mini App"], ["telegram", t("ProductAnalytics.telegramBot")],
@@ -407,6 +408,21 @@ function AnalyticsReport({ data, fetching }: { data: ProductAnalyticsResponse; f
         </div>
       </dl>
     </section>
+    {data.reviewOrders?.created > 0 && <section className="analytics-section" aria-label={t("ProductAnalytics.reviewOrders")}>
+      <h3>{t("ProductAnalytics.reviewOrders")}</h3>
+      <p className="analytics-note">{t("ProductAnalytics.orderScope", { from: date(data.from), to: date(data.to) })}</p>
+      <p className="analytics-note">{t("ProductAnalytics.orderCounts", {
+        created: number.format(data.reviewOrders.created), paid: number.format(data.reviewOrders.paid), buyers: number.format(data.reviewOrders.buyers),
+      })}</p>
+      <p className="analytics-note">{t("ProductAnalytics.orderDelivery", {
+        ready: number.format(data.reviewOrders.ready), awaiting: number.format(data.reviewOrders.awaitingReport), refunded: number.format(data.reviewOrders.fullyRefunded),
+      })}</p>
+      <dl className="analytics-retention">
+        <div><dt>{t("ProductAnalytics.gross")}</dt><dd className="analytics-retention-value tnum">{rubles.format(data.reviewOrders.grossKopecks / 100)}</dd></div>
+        <div><dt>{t("ProductAnalytics.refunds")}</dt><dd className="analytics-retention-value tnum">{rubles.format(data.reviewOrders.refundedKopecks / 100)}</dd></div>
+        <div><dt>{t("ProductAnalytics.afterRefunds")}</dt><dd className="analytics-retention-value tnum">{rubles.format(data.reviewOrders.netKopecks / 100)}</dd></div>
+      </dl>
+    </section>}
     <details className="analytics-details analytics-method">
       <summary>{t("ProductAnalytics.howMetricsAreCalculated")}</summary>
       <p>{t("ProductAnalytics.activityIsRecordedOnSignInSessionRefresh")}</p>

@@ -249,7 +249,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         <span><Glyph name="gauge" /> {t("Home.latestReading")}</span><HomeTelemetryReadings reading={sample} />
       </button>}
     </StaggerList>,
-      documents: <Documents records={records.data} policies={passport.data?.insurancePolicies} documents={docItems} passportPending={passport.isPending} passportFailed={passport.isError} request={documentRequest} clearRequest={() => setDocumentRequest(null)} />,
+      documents: <Documents onNote={setNote} records={records.data} policies={passport.data?.insurancePolicies} documents={docItems} passportPending={passport.isPending} passportFailed={passport.isError} request={documentRequest} clearRequest={() => setDocumentRequest(null)} />,
       notes: noteBlock("note"),
       issues: noteBlock("issue"),
     }} />

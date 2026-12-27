@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"checkin/server/internal/access"
@@ -71,9 +70,8 @@ type Config struct {
 // API is the composition root: it embeds feature modules and route-level
 // middleware so the HTTP mux can address handlers as a single value.
 type API struct {
-	reviewInProgress sync.Map
-	billingStore     billingStore
-	dadgPay          *DADGPay
+	billingStore billingStore
+	dadgPay      *DADGPay
 	*accessGate
 	*opsAPI
 	*sharingAPI
@@ -786,7 +784,7 @@ func sanitizeLaunchQuery(values url.Values) url.Values {
 	if values.Get("transfer") == "1" {
 		launch.Set("transfer", "1")
 	}
-	for _, key := range []string{"car", "tab", "item", "expense", "symptoms", "action", "bank", "month"} {
+	for _, key := range []string{"car", "tab", "item", "expense", "symptoms", "action", "bank", "month", "estimateId"} {
 		if value := values.Get(key); value != "" {
 			launch.Set(key, value)
 		}

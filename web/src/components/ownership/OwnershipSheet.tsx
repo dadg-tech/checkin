@@ -94,7 +94,7 @@ export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpen
             )}
             {draft !== undefined && (
               <div hidden={section !== "estimate"}>
-                <Estimate key={draft} today={todayIso()} initialText={draft} onEdit={() => setReview(undefined)}
+                <Estimate key={draft} initialEstimateId={action.estimateId} today={todayIso()} initialText={draft} onEdit={() => setReview(undefined)}
                   onVisit={(saved, expense, next) => {
                     setPrefill(next);
                     if (expense) setPayment({

@@ -215,7 +215,7 @@ func TestTelegramSilentAndAudibleDelivery(t *testing.T) {
 		if msg.parseMode != "HTML" || msg.disableNotification != "true" {
 			t.Fatalf("warranty delivery parse_mode=%q disable_notification=%q", msg.parseMode, msg.disableNotification)
 		}
-		if !strings.Contains(msg.text, "Заканчивается гарантия") || !strings.Contains(msg.text, "АКБ") || !strings.Contains(msg.text, "Всё ок или записать симптом на диагностику?") {
+		if !strings.Contains(msg.text, "Найдите чек") || !strings.Contains(msg.text, "Заканчивается гарантия") || !strings.Contains(msg.text, "АКБ") || !strings.Contains(msg.text, "Всё ок или записать симптом на диагностику?") {
 			t.Fatalf("unexpected warranty text: %s", msg.text)
 		}
 	})

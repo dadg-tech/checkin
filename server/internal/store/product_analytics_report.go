@@ -104,7 +104,20 @@ type ProductAnalyticsEstimateReviews struct {
 	RepeatRate            *float64 `json:"repeatRate"`
 }
 
+type ProductAnalyticsReviewOrders struct {
+	Created         int   `json:"created"`
+	Paid            int   `json:"paid"`
+	Buyers          int   `json:"buyers"`
+	Ready           int   `json:"ready"`
+	AwaitingReport  int   `json:"awaitingReport"`
+	FullyRefunded   int   `json:"fullyRefunded"`
+	GrossKopecks    int64 `json:"grossKopecks"`
+	RefundedKopecks int64 `json:"refundedKopecks"`
+	NetKopecks      int64 `json:"netKopecks"`
+}
+
 type ProductAnalyticsResponse struct {
+	ReviewOrders ProductAnalyticsReviewOrders `json:"reviewOrders"`
 	ProductAnalyticsFilters
 	PreviousFrom      string                              `json:"previousFrom"`
 	PreviousTo        string                              `json:"previousTo"`
@@ -126,7 +139,7 @@ type ProductAnalyticsResponse struct {
 	EstimateReviews   ProductAnalyticsEstimateReviews     `json:"estimateReviews"`
 }
 
-// Every query uses the same population definition. Source describes a channel
+// Audience queries use the same population definition. Source describes a channel
 // used by the account by the end of the period, never marketing attribution.
 // Segment membership is recalculated independently for the comparison period.
 func productAnalyticsAudience(pg bool) string {
@@ -237,6 +250,9 @@ func (s *OpsRepo) ProductAnalytics(ctx context.Context, filters ProductAnalytics
 		return result, err
 	}
 	if result.EstimateReviews, err = analyticsEstimateReviews(ctx, tx, s.IsPostgres(), currentArgs); err != nil {
+		return result, err
+	}
+	if result.ReviewOrders, err = analyticsReviewOrders(ctx, tx, s.IsPostgres(), filters.From, toExclusive, cutoff); err != nil {
 		return result, err
 	}
 	if result.AIModels, err = aiModelMetrics(ctx, tx, filters.From, toExclusive); err != nil {
@@ -368,6 +384,27 @@ func analyticsChannelActivation(ctx context.Context, tx *sql.Tx, pg bool, args [
 		}
 	}
 	return result, rows.Err()
+}
+
+// Orders have no acquisition channel. Group by creation date and report their
+// current payment and fulfillment state, independent of browser observations.
+func analyticsReviewOrders(ctx context.Context, tx *sql.Tx, pg bool, from, until, cutoff string) (ProductAnalyticsReviewOrders, error) {
+	var result ProductAnalyticsReviewOrders
+	err := tx.QueryRowContext(ctx, `
+	SELECT COUNT(*), COUNT(*) FILTER (WHERE status='succeeded'),
+	       COUNT(DISTINCT user_id) FILTER (WHERE status='succeeded'),
+	       COUNT(*) FILTER (WHERE status='succeeded' AND refunded_kopecks<amount_kopecks AND report_json IS NOT NULL),
+	       COUNT(*) FILTER (WHERE status='succeeded' AND refunded_kopecks<amount_kopecks AND report_json IS NULL),
+	       COUNT(*) FILTER (WHERE status='succeeded' AND refunded_kopecks=amount_kopecks),
+	       COALESCE(SUM(amount_kopecks) FILTER (WHERE status='succeeded'),0),
+	       COALESCE(SUM(refunded_kopecks) FILTER (WHERE status='succeeded'),0)
+	FROM review_orders
+	WHERE sandbox=0 AND amount_kopecks>0 AND created_at>=? AND created_at<?
+	  AND `+sqlTimestamp(pg, "created_at", 0)+` <= `+sqlTimestamp(pg, "?", 0), from, until, cutoff).Scan(
+		&result.Created, &result.Paid, &result.Buyers, &result.Ready, &result.AwaitingReport,
+		&result.FullyRefunded, &result.GrossKopecks, &result.RefundedKopecks)
+	result.NetKopecks = result.GrossKopecks - result.RefundedKopecks
+	return result, err
 }
 
 func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, pg bool, args []any) (ProductAnalyticsEstimateReviews, error) {

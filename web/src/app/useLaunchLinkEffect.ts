@@ -85,7 +85,7 @@ export function useLaunchLinkEffect({
         }
         break;
       case "estimate":
-        if (!readOnly && !isArchived) setMaintenanceSheet({ kind: "ownership", section: "estimate" });
+        if (!readOnly && !isArchived) setMaintenanceSheet({ kind: "ownership", section: "estimate", estimateId: launchLink.estimateId });
         break;
       case "forecast":
         if (!isArchived) setMaintenanceSheet({ kind: "ownership", section: "forecast" });

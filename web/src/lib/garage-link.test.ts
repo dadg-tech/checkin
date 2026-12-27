@@ -232,3 +232,11 @@ test("opens the selected car's parking sheet from web and Telegram links", () =>
   assert.deepEqual(parseGarageDeepLink("?car=7&action=parking"), expected);
   assert.deepEqual(parseGarageDeepLink("", "car_7_parking"), expected);
 });
+
+test("saved estimate restoration requires a specific car and positive safe estimate ID", () => {
+  assert.deepEqual(parseGarageDeepLink("?car=42&action=estimate&estimateId=7"),
+    { tab: null, carId: 42, action: "estimate", estimateId: 7 });
+  for (const search of ["?action=estimate&estimateId=7", "?car=42&action=estimate&estimateId=-1", "?car=42&action=forecast&estimateId=7"]) {
+    assert.equal(Object.hasOwn(parseGarageDeepLink(search)!, "estimateId"), false);
+  }
+});

@@ -33,6 +33,7 @@ import { useVisitTargets } from "./useVisitTargets.ts";
 interface EstimateProps {
   today: string;
   initialText?: string;
+  initialEstimateId?: number;
   onVisit: (estimate: AgreedEstimate, payment?: Expense, prefill?: WorkOrderPrefill) => void;
   onAsk?: (summary: string) => void;
   onEdit?: () => void;
@@ -51,8 +52,8 @@ function estimateTarget(estimate?: AgreedEstimate) {
   return "";
 }
 
-export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: EstimateProps) {
-  const { api, key, carId, currency } = useCarScope();
+export function Estimate({ today, initialText = "", initialEstimateId, onVisit, onAsk, onEdit }: EstimateProps) {
+  const { api, key, carId, currency, userId } = useCarScope();
   const client = useQueryClient();
   const { readOnly, editor, manageCar, canChangeRecord } = useGarageAccess();
   const assistant = useAssistantStatusQuery(manageCar && !readOnly);
@@ -61,6 +62,11 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
   const { calendar, open, parts, items, issues } = useVisitTargets();
   const [selected, setSelected] = useState<AgreedEstimate>();
   const [target, setTarget] = useState("");
+  const restore = useRef(initialEstimateId);
+  const pendingKey = `checkin:estimate:pending:${userId}:${carId}`;
+  const [pendingId, setPendingId] = useState(() => {
+    try { return Number(sessionStorage.getItem(pendingKey)); } catch { return 0; }
+  });
   const attempt = useRef<SaveAttempt | null>(null);
   const save = useMutation({
     networkMode: "always",
@@ -92,6 +98,7 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
   const [materials, setMaterials] = useState<Record<string, boolean | undefined>>({});
   const busy = uploading || parsing || save.isPending;
   const records = estimates.data?.items ?? [];
+  const pendingEstimate = records.find(item => item.id === pendingId);
   const saved = records.find(item => item.id === selected?.id) ?? selected;
   const unchanged = saved && reviewedText.trim() === saved.text.trim() && target === estimateTarget(saved);
   const visit = useExpenseQuery(unchanged && saved ? saved.expenseId : null);
@@ -120,7 +127,23 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
       if (shown) api.recordRetentionEvent(shown);
     }
   }, [api, carId, checked, flow, hasText, reportShown]);
+  useEffect(() => {
+    if (!restore.current || !estimates.data || busy || hasText || selected) return;
+    const estimate = estimates.data.items.find(item => item.id === restore.current);
+    if (!estimate && estimates.isFetching) return;
+    restore.current = undefined;
+    if (!estimate) {
+      setError(t("EstimateReview.notFound"));
+      return;
+    }
+    setText(estimate.text);
+    setSelected(estimate);
+    setTarget(estimateTarget(estimate));
+    setChecked(true);
+  }, [estimates.data, estimates.isFetching, busy, hasText, selected]);
+
   function edit(value: string, replace = false) {
+    restore.current = undefined;
     if (checked || replace || (hasText && !value.trim())) setFlow(createEstimateReview());
     save.reset();
     setText(value);
@@ -265,6 +288,10 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
         <span role="alert" className="own-error">{t("Estimate.couldNotLoadEstimates")}</span>
         <button type="button" onClick={() => void estimates.refetch()}>{t("Estimate.retry")}</button>
       </div>}
+      {pendingEstimate && !selected && !hasText && !readOnly && manageCar && !editor && !isTelegramMiniApp() &&
+        <button type="button" disabled={busy} onClick={() => openEstimate(pendingEstimate)}>
+          {t("EstimateReview.recover", { id: pendingEstimate.id })}
+        </button>}
       {records.length > 0 && <label>{t("Estimate.savedEstimates")}
         <select disabled={busy} value={selected?.id ?? ""} onChange={event =>
           openEstimate(records.find(item => item.id === Number(event.target.value)))}>
@@ -343,7 +370,8 @@ export function Estimate({ today, initialText = "", onVisit, onAsk, onEdit }: Es
       )}
       {unchanged && saved && manageCar && !readOnly && !editor && !isTelegramMiniApp() && (
         <EstimatePurchase key={`${carId}:${saved.id}`} estimateId={saved.id} flow={flow}
-          auditIncluded={!!auditStatus.data?.estimateAuditAvailable} />
+          pendingKey={pendingKey} setPendingId={setPendingId}
+          auditIncluded={!auditStatus.isSuccess || !!auditStatus.data.estimateAuditAvailable} />
       )}
       {unknownCurrency && <p role="alert">{t("Estimate.checkTheDocumentCurrencyAndEnterTheAmounts")}</p>}
       {review && (

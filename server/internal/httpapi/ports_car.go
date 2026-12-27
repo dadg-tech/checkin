@@ -115,9 +115,11 @@ type maintenanceCarRepo interface {
 	DeleteWorkshop(ctx context.Context, id int64) error
 	Estimates(ctx context.Context) ([]store.AgreedEstimate, error)
 	ReviewOrder(ctx context.Context, estimateID int64) (store.ReviewOrder, error)
-	BeginReviewOrder(ctx context.Context, estimateID int64, priceID, linkID string, generation int64) (store.ReviewOrder, error)
+	BeginReviewOrder(ctx context.Context, estimateID int64, priceID, linkID string, generation, amount int64, sandbox bool) (store.ReviewOrder, error)
 	SaveReviewPayment(ctx context.Context, key, paymentID, status string) error
-	SaveReviewReport(ctx context.Context, key, reportJSON string) error
+	SaveReviewReport(ctx context.Context, key, reportJSON string, claim int64) error
+	ClaimReview(ctx context.Context, key string) (int64, error)
+	ReleaseReview(ctx context.Context, key string, claim int64) error
 	InspectionTemplates(ctx context.Context) ([]domain.InspectionTemplate, error)
 	Inspections(ctx context.Context) ([]domain.Inspection, error)
 	InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error)

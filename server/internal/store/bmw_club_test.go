@@ -270,3 +270,58 @@ func TestOwnershipUpgradeKeepsPreviousWorkPrivate(t *testing.T) {
 		assertMigrationForeignKeys(t, db)
 	}
 }
+
+func TestBMWClubAnnualNeedsCompleteRubleLedgers(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	now := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	var owner *CarStore
+	for i := range 11 {
+		car := provisionTestCar(t, db, int64(2500+i))
+		if i == 0 {
+			owner = car
+		}
+		if err := car.JoinBMWClub(ctx, BMWClubConsent{Consent: true, Variant: "G30/530D/B57"}); err != nil {
+			t.Fatal(err)
+		}
+		for month := range 12 {
+			currency := "RUB"
+			if i == 9 && month == 11 {
+				currency = "USD"
+			}
+			if i == 10 && month == 11 {
+				break
+			}
+			date := now.AddDate(0, -month-1, 0).Format(time.DateOnly)
+			if _, err := db.DB.ExecContext(ctx, `INSERT INTO expenses(car_id,category,entry_date,amount_kopecks,ledger_currency,created_at,updated_at)
+				VALUES (?,'wash',?,100000,?,'','')`, car.scope.CarID, date, currency); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if i < 9 {
+			continue
+		}
+		assertAnnual := func(expected bool) {
+			t.Helper()
+			r, err := owner.BMWClub(ctx, now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if expected {
+				if r.Annual == nil || *r.Annual != (clubMean{10, 1200000}) {
+					t.Fatalf("annual = %+v", r.Annual)
+				}
+			} else if r.Annual != nil {
+				t.Fatalf("sparse group: %+v", r.Annual)
+			}
+		}
+		assertAnnual(false)
+		if i == 9 {
+			if _, err := db.DB.ExecContext(ctx, "UPDATE expenses SET ledger_currency='RUB' WHERE car_id=?", car.scope.CarID); err != nil {
+				t.Fatal(err)
+			}
+			assertAnnual(true)
+		}
+	}
+}

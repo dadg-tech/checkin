@@ -215,6 +215,7 @@ type callSpec struct {
 	timeout                           time.Duration
 	maxBytes                          int64
 	fallback                          bool
+	prepaid                           bool
 }
 
 func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, body []byte, decode func([]byte) (tokenUsage, error)) (int64, error) {
@@ -246,15 +247,16 @@ func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, body []b
 	}
 
 	month, timestamp := quotaMonth(now), now.Format(time.RFC3339Nano)
-	reserved, err := s.quotas.ReserveAIQuota(ctx, scope.UserID, scope.CarID, spec.bucket, month, s.limit(spec.bucket), timestamp)
-	if err != nil {
-		slog.Warn("AI quota reservation failed", "feature", spec.feature)
-		return 0, ErrUpstream
+	if !spec.prepaid {
+		reserved, err := s.quotas.ReserveAIQuota(ctx, scope.UserID, scope.CarID, spec.bucket, month, s.limit(spec.bucket), timestamp)
+		if err != nil {
+			slog.Warn("AI quota reservation failed", "feature", spec.feature)
+			return 0, ErrUpstream
+		}
+		if !reserved {
+			return 0, ErrQuotaExceeded
+		}
 	}
-	if !reserved {
-		return 0, ErrQuotaExceeded
-	}
-
 	start := time.Now()
 	usage, refund, callErr := s.execute(req, spec.maxBytes, decode)
 	metric := domain.AICallMetric{
@@ -270,7 +272,7 @@ func (s *Service) call(ctx context.Context, scope Scope, spec callSpec, body []b
 	}
 
 	// The spent reservation and attempt record outlive request cancellation.
-	if refund {
+	if refund && !spec.prepaid {
 		finalCtx, done := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		err := s.quotas.RefundAIQuota(finalCtx, scope.UserID, scope.CarID, spec.bucket, month, s.config.Now().UTC().Format(time.RFC3339Nano))
 		done()

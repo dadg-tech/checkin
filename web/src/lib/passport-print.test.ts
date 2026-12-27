@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CarPassport, ServiceBookResponse } from "@shared/types";
-import { ownerPrint, resalePrint } from "./passport-print.ts";
+import { ownerPrint, resalePrint, workByYear } from "./passport-print.ts";
 
 const marker = "PRIVATE-MARKER";
 const report: ServiceBookResponse = {
@@ -39,6 +39,19 @@ test("buyer preview identifies recorded evidence without exposing files or infer
   const output = resalePrint({ ...report, works });
   assert.deepEqual(output.works.map(row => row.evidence), origins);
   assert.doesNotMatch(JSON.stringify(output), /PRIVATE-MARKER|originalName|attachments/);
+});
+
+test("yearly presentation counts each work once and keeps unknown dates separate", () => {
+  const source = report.works[0]!;
+  const copy = resalePrint({ ...report, works: [
+    source, { ...source, kind: "service", evidence: "none" },
+    { ...source, doneDate: marker }, { ...source, doneDate: "2026-01-01", evidence: "qr" },
+  ] });
+  assert.deepEqual(workByYear(copy.works), [
+    { year: "2026", service: 0, repair: 1, withEvidence: 1 },
+    { year: "2025", service: 1, repair: 1, withEvidence: 1 },
+    { year: "—", service: 0, repair: 1, withEvidence: 1 },
+  ]);
 });
 
 test("invalid values cannot enter resale output through a date, type, mileage or proof label", () => {

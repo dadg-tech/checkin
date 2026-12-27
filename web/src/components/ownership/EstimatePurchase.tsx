@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { getErrorMessage } from "../../lib/api.ts";
 import type { EstimatePurchaseResponse } from "../../lib/api/car-ownership.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
@@ -11,9 +11,24 @@ interface PurchaseProps {
   estimateId: number;
   auditIncluded: boolean;
   flow: ReturnType<typeof createEstimateReview>;
+  pendingKey: string;
+  setPendingId: Dispatch<SetStateAction<number>>;
 }
 
-export function EstimatePurchase({ estimateId, auditIncluded, flow }: PurchaseProps) {
+function priceFor(purchase?: EstimatePurchaseResponse) {
+  const id = purchase?.priceId;
+  const amount = purchase?.priceKopecks;
+  if (!id?.trim() || !amount || amount <= 0 || !Number.isSafeInteger(amount)) return null;
+  return { priceId: id, priceKopecks: amount, sandbox: purchase?.sandbox === true };
+}
+
+function openCheckout(value: string) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("Invalid checkout address");
+  window.location.assign(url.href);
+}
+
+export function EstimatePurchase({ estimateId, auditIncluded, flow, pendingKey, setPendingId }: PurchaseProps) {
   const { api, carId } = useCarScope();
   const request = useRef<AbortController | null>(null);
   const [purchase, setPurchase] = useState<EstimatePurchaseResponse>();
@@ -21,8 +36,10 @@ export function EstimatePurchase({ estimateId, auditIncluded, flow }: PurchasePr
   const [error, setError] = useState("");
   const [consent, setConsent] = useState(false);
 
-  const run = useCallback(async (action: "refresh" | "checkout" | "generate" | "reconcile") => {
+  const run = useCallback(async (action: "refresh" | "checkout" | "generate" | "reconcile", current?: EstimatePurchaseResponse) => {
     if (request.current) return;
+    const price = priceFor(current);
+    if ((action === "checkout" || action === "reconcile") && !price) return;
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -31,24 +48,29 @@ export function EstimatePurchase({ estimateId, auditIncluded, flow }: PurchasePr
       if (action === "checkout") {
         const event = flow.observe(carId, "estimate_checkout_started");
         if (event) api.recordRetentionEvent(event);
+        if (current?.status === "pending" && current.checkoutUrl) {
+          openCheckout(current.checkoutUrl);
+          return;
+        }
       }
       const result = action === "refresh"
         ? await api.getEstimatePurchase(estimateId, controller.signal)
-        : await api.requestEstimatePurchase(estimateId, action === "reconcile" ? "checkout" : action, controller.signal);
+        : await api.requestEstimatePurchase(estimateId, action === "generate"
+          ? { action: "generate" } : { action: "checkout", ...price! }, controller.signal);
       if (controller.signal.aborted) return;
       setPurchase(result);
+      // Store only the estimate number. The server always rechecks ownership and payment.
+      const resume = result.status === "pending" || result.status === "succeeded";
+      setPendingId(id => resume ? estimateId : id === estimateId ? 0 : id);
+      try {
+        if (resume) sessionStorage.setItem(pendingKey, String(estimateId));
+        else if (sessionStorage.getItem(pendingKey) === String(estimateId)) sessionStorage.removeItem(pendingKey);
+      } catch { /* The saved estimate selector also works without browser storage. */ }
       if ((action === "checkout" || action === "reconcile") && (result.status === "succeeded" || result.status === "ready")) {
         const confirmed = flow.observe(carId, "estimate_purchase_confirmed");
         if (confirmed) api.recordRetentionEvent(confirmed);
       }
-      if (action === "checkout" && result.status === "pending" && result.checkoutUrl) {
-        const url = new URL(result.checkoutUrl);
-        if (url.protocol !== "https:" || url.username || url.password) {
-          setError(t("BillingSection.unavailable"));
-          return;
-        }
-        window.location.assign(url.href);
-      }
+      if (action === "checkout" && result.status === "pending" && result.checkoutUrl) openCheckout(result.checkoutUrl);
     } catch (err) {
       if (!controller.signal.aborted) setError(getErrorMessage(err));
     } finally {
@@ -57,7 +79,7 @@ export function EstimatePurchase({ estimateId, auditIncluded, flow }: PurchasePr
         setBusy(false);
       }
     }
-  }, [api, carId, estimateId, flow]);
+  }, [api, carId, estimateId, flow, pendingKey, setPendingId]);
 
   useEffect(() => {
     void run("refresh");
@@ -74,33 +96,36 @@ export function EstimatePurchase({ estimateId, auditIncluded, flow }: PurchasePr
     }
   }, [api, carId, flow, purchase]);
 
-  if (!purchase || purchase.status === "disabled") return null;
-  if (purchase.status === "ready" && !purchase.report) return <span role="alert">{t("BillingSection.unavailable")}</span>;
-  const { status, provider, report, priceKopecks } = purchase;
-  const price = priceKopecks && priceKopecks > 0 && Number.isSafeInteger(priceKopecks)
-    ? formatKopecks(priceKopecks, { currency: "RUB" }) : null;
-  if (auditIncluded && (status === "available" || status === "canceled")) return null;
+  const status = purchase?.status;
+  const price = priceFor(purchase);
+  const offer = status === "available" || status === "pending" || status === "canceled";
+  if (status === "disabled" || (!purchase && !error) || (offer && status !== "pending" && auditIncluded)) return null;
+  const incomplete = (offer && !price) || (status === "ready" && !purchase?.report);
   return <section className="own-card own-stack" aria-label={t("EstimateReview.purchase")}>
     <h3>{t("EstimateReview.purchase")}</h3>
-    {status === "ready" && report ? <EstimateAuditReport result={report} /> :
-      status === "succeeded" ? <>
-        <span role="status">{t("EstimateReview.paid")}</span>
-        <p className="own-note">{t("EstimateAuditPanel.ai")}{provider ? ` (${provider})` : ""} {t("EstimateAuditPanel.willReceiveTheEstimateTextAndInformationAbout")}</p>
-        <label><input type="checkbox" checked={consent} disabled={busy}
-          onChange={event => setConsent(event.target.checked)} />{t("EstimateReview.consent")}</label>
-        <button type="button" disabled={busy || !consent} onClick={() => void run("generate")}>
-          {busy ? t("EstimateAuditPanel.reviewing") : t("EstimateAuditPanel.sendEstimateToAI")}
-        </button>
-      </> : <>
-        <p className="own-note">{t("EstimateReview.offer")}</p>
-        {status === "canceled" && <span role="status">{t("BillingSection.canceled")}</span>}
-        {status === "pending" && <span role="status">{t("EstimateReview.pending")}</span>}
-        {price ? <button type="button" disabled={busy} onClick={() => void run("checkout")}>
-          {t("EstimateReview.checkout")} · {price}
-        </button> : <span role="alert">{t("BillingSection.unavailable")}</span>}
-      </>}
-    {error && <span role="alert" className="own-error">{error}</span>}
-    {(status === "pending" || error) && <button type="button" disabled={busy} onClick={() => void run(status === "pending" ? "reconcile" : "refresh")}>
+    {purchase?.sandbox === true && <p className="own-note">{t("EstimateReview.sandbox")}</p>}
+    {status === "ready" && purchase?.report && <EstimateAuditReport result={purchase.report} />}
+    {status === "refunded" && <span role="status">{t("EstimateReview.refunded")}</span>}
+    {status === "succeeded" && <>
+      <span role="status">{t("EstimateReview.paid")}</span>
+      <p className="own-note">{t("EstimateAuditPanel.ai")}{purchase?.provider ? ` (${purchase.provider})` : ""} {t("EstimateAuditPanel.willReceiveTheEstimateTextAndInformationAbout")}</p>
+      <label><input type="checkbox" checked={consent} disabled={busy}
+        onChange={event => setConsent(event.target.checked)} />{t("EstimateReview.consent")}</label>
+      <button type="button" disabled={busy || !consent} onClick={() => void run("generate")}>
+        {busy ? t("EstimateAuditPanel.reviewing") : t("EstimateAuditPanel.sendEstimateToAI")}
+      </button>
+    </>}
+    {offer && <>
+      <p className="own-note">{t("EstimateReview.offer")}</p>
+      {status === "canceled" && <span role="status">{t("BillingSection.canceled")}</span>}
+      {status === "pending" && <span role="status">{t("EstimateReview.pending")}</span>}
+      {price && <button type="button" disabled={busy} onClick={() => void run("checkout", purchase)}>
+        {status === "pending" ? t("EstimateReview.resume") : t("EstimateReview.checkout")} · {formatKopecks(price.priceKopecks, { currency: "RUB" })}
+      </button>}
+    </>}
+    {(error || incomplete) && <span role="alert" className="own-error">{error || t("BillingSection.unavailable")}</span>}
+    {(status === "pending" || error || incomplete) && <button type="button" disabled={busy}
+      onClick={() => void run(status === "pending" && price ? "reconcile" : "refresh", purchase)}>
       {t("EstimateReview.refresh")}
     </button>}
   </section>;

@@ -31,7 +31,12 @@ type DADGPay struct {
 }
 
 func DADGPayFromEnv(getenv func(string) string) (*DADGPay, error) {
-	if raw := strings.TrimSpace(getenv("DADG_PAY_ENABLED")); raw != "1" && !strings.EqualFold(raw, "true") {
+	// A configured integration is sufficient. Preserve explicit opt-outs on older installations.
+	raw := strings.TrimSpace(getenv("DADG_PAY_ENABLED"))
+	if raw == "" && strings.TrimSpace(getenv("DADG_PAY_INTERNAL_URL")) == "" {
+		return nil, nil
+	}
+	if raw != "" && raw != "1" && !strings.EqualFold(raw, "true") {
 		return nil, nil
 	}
 	api := billingOrigin(getenv("DADG_PAY_INTERNAL_URL"))
@@ -119,6 +124,9 @@ func (state *billingStatus) applyRights(link store.BillingLink) {
 }
 
 type billingStatus struct {
+	ManageURL       string               `json:"manageUrl,omitempty"`
+	Offers          []billingOffer       `json:"offers,omitempty"`
+	TrialDuration   *payDuration         `json:"trialDuration,omitempty"`
 	Entitlements    *billingEntitlements `json:"entitlements,omitempty"`
 	CheckoutScope   string               `json:"checkoutScope,omitempty"`
 	CheckoutSettled bool                 `json:"checkoutSettled,omitempty"`
@@ -250,8 +258,11 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 	miniApp := a.authAPI.auth.IsMiniAppSession(ctx)
 	state := billingStatus{Linked: link.ID != ""}
 	state.applyRights(link)
+	if state.Linked && !miniApp {
+		state.ManageURL = p.public.String()
+	}
 	if state.Linked && !miniApp && p.priceID != "" {
-		state.CheckoutScope = p.checkoutScope(userID, link)
+		state.CheckoutScope = p.checkoutScope(userID, link, p.priceID)
 		state.CanCheckout = time.Now().Before(link.ValidUntil)
 	}
 	if r.Method != http.MethodPost || !state.Linked {
@@ -261,8 +272,10 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, 1024)
 	var input struct {
-		Action        string `json:"action"`
-		CheckoutScope string `json:"checkoutScope"`
+		Action        string       `json:"action"`
+		CheckoutScope string       `json:"checkoutScope"`
+		PriceKopecks  *int64       `json:"priceKopecks"`
+		Duration      *payDuration `json:"duration"`
 	}
 	if !decodeJSON(w, r, &input) {
 		return
@@ -284,7 +297,25 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusBadRequest, "billing_invalid_action", "Не удалось выполнить действие в DADG Pay.", "")
 		return
 	}
-	if input.Action == "checkout" && input.CheckoutScope != state.CheckoutScope {
+	var selected string
+	if !miniApp && (p.priceID != "" || p.policyID != "") {
+		catalog, err := p.payCatalog(ctx)
+		if err != nil && input.Action != "refresh" {
+			billingUnavailable(w)
+			return
+		}
+		state.Offers, state.TrialDuration = p.subscriptionOffers(catalog, userID, link)
+		for _, offer := range state.Offers {
+			if offer.CheckoutScope == input.CheckoutScope &&
+				(input.PriceKopecks == nil || *input.PriceKopecks == offer.PriceKopecks) &&
+				(input.Duration == nil || *input.Duration == offer.Duration) {
+				selected = offer.priceID
+				break
+			}
+		}
+	}
+	if input.Action == "checkout" && selected == "" ||
+		input.Action == "trial" && (state.TrialDuration == nil || input.Duration != nil && *input.Duration != *state.TrialDuration) {
 		sendError(w, http.StatusConflict, "billing_checkout_scope_changed", "Параметры оплаты изменились. Обновите доступ.", "")
 		return
 	}
@@ -305,6 +336,7 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 	state.applyRights(current)
 	if status != http.StatusOK {
 		state.CanCheckout = false
+		state.Offers, state.TrialDuration = nil, nil
 		if !miniApp {
 			connect := p.public.ResolveReference(&url.URL{Path: "/connect"})
 			connect.RawQuery = url.Values{
@@ -316,17 +348,17 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !miniApp {
-		state.CanCheckout = p.priceID != ""
-		state.CanStartTrial = p.policyID != ""
-		if !a.billingWeb(w, r, p, &state, link, input.Action, key) {
+		state.CanCheckout = len(state.Offers) > 0
+		state.CanStartTrial = input.Action == "refresh" && state.TrialDuration != nil
+		if !a.billingWeb(w, r, p, &state, link, input.Action, key, selected) {
 			return
 		}
 	}
 	sendJSON(w, http.StatusOK, state)
 }
 
-func (p *DADGPay) checkoutScope(userID domain.UserID, link store.BillingLink) string {
-	key, _ := json.Marshal([]any{userID, p.issuer, link.ID, link.Generation, p.appID, "checkin", p.priceID})
+func (p *DADGPay) checkoutScope(userID domain.UserID, link store.BillingLink, priceID string) string {
+	key, _ := json.Marshal([]any{userID, p.issuer, link.ID, link.Generation, p.appID, "checkin", priceID})
 	digest := sha256.Sum256(key)
 	return hex.EncodeToString(digest[:])
 }
@@ -335,7 +367,7 @@ func billingUnavailable(w http.ResponseWriter) {
 	sendError(w, http.StatusBadGateway, "billing_unavailable", "DADG Pay временно недоступен. Попробуйте позже.", "")
 }
 
-func (a *API) billingWeb(w http.ResponseWriter, r *http.Request, p *DADGPay, state *billingStatus, link store.BillingLink, action, key string) bool {
+func (a *API) billingWeb(w http.ResponseWriter, r *http.Request, p *DADGPay, state *billingStatus, link store.BillingLink, action, key, selected string) bool {
 	ctx := r.Context()
 	generation := strconv.FormatInt(link.Generation, 10)
 	path := "/internal/v1/bindings/" + url.PathEscape(link.ID)
@@ -366,7 +398,7 @@ func (a *API) billingWeb(w http.ResponseWriter, r *http.Request, p *DADGPay, sta
 			PriceID    string `json:"price_id"`
 			LinkID     string `json:"link_id"`
 			Generation int64  `json:"link_generation"`
-		}{p.priceID, link.ID, link.Generation}
+		}{selected, link.ID, link.Generation}
 		var payment struct {
 			Status string `json:"status"`
 			URL    string `json:"confirmation_url"`

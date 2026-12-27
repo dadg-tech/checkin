@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
+import { useQuery } from "@tanstack/react-query";
 import type { CarPassport, ServiceBookResponse } from "@shared/types";
+import { api } from "../lib/api.ts";
+import { useSessionQuery } from "../lib/queries/session.ts";
 import { formatDateRu, formatMonthRu, todayIso } from "../lib/date.ts";
 import { language, t } from "../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
-import { ownerPrint, resalePrint, type PassportPrint } from "../lib/passport-print.ts";
+import { ownerPrint, resalePrint, workByYear, type PassportPrint } from "../lib/passport-print.ts";
 import styles from "./PassportPrint.css?inline";
 
 function reading(km: number | null) {
   return km === null ? "—" : formatOdometerKm(km);
 }
 
-function PrintPage({ data, onPrint }: { data: PassportPrint; onPrint: () => void }) {
+function PrintPage({ data, onPrint, yearly }: { data: PassportPrint; onPrint: () => void; yearly: boolean }) {
   const evidence = {
     qr: t("PassportPrint.qr"),
     receipt: t("PassportPrint.receipt"),
@@ -59,6 +62,18 @@ function PrintPage({ data, onPrint }: { data: PassportPrint; onPrint: () => void
           <td>{row.year}</td><td>{reading(row.min)}</td><td>{reading(row.max)}</td><td>{row.count}</td>
         </tr>)}</tbody>
       </table> : <p>{t("PassportPrint.noReadingsRecorded")}</p>}
+      {yearly && data.mode === "resale" && data.works.length > 0 && <>
+        <h2>{t("PassportPrint.byYear")}</h2>
+        <table>
+          <thead><tr>
+            <th>{t("PassportPrint.year")}</th><th>{t("PassportPrint.service")}</th>
+            <th>{t("PassportPrint.repair")}</th><th>{t("PassportPrint.withEvidence")}</th>
+          </tr></thead>
+          <tbody>{workByYear(data.works).map(row => <tr key={row.year}>
+            <td>{row.year}</td><td>{row.service}</td><td>{row.repair}</td><td>{row.withEvidence}</td>
+          </tr>)}</tbody>
+        </table>
+      </>}
       <h2>{t("PassportPrint.serviceAndRepairs")}</h2>
       {data.works.length ? <table>
         <thead><tr>
@@ -79,7 +94,7 @@ function PrintPage({ data, onPrint }: { data: PassportPrint; onPrint: () => void
   </>;
 }
 
-function openPreview(data: PassportPrint) {
+function openPreview(data: PassportPrint, yearly: boolean) {
   const preview = window.open("about:blank", "_blank");
   if (!preview) return false;
   preview.opener = null;
@@ -94,16 +109,25 @@ function openPreview(data: PassportPrint) {
   doc.head.append(viewport, css);
   const container = doc.createElement("div");
   doc.body.append(container);
-  createRoot(container).render(<PrintPage data={data} onPrint={() => preview.print()} />);
+  createRoot(container).render(<PrintPage data={data} yearly={yearly} onPrint={() => preview.print()} />);
   return true;
 }
 
 export function PassportPrintActions({ report, passport }: { report: ServiceBookResponse; passport?: CarPassport }) {
   const [privateCopy, setPrivateCopy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const session = useSessionQuery().data;
+  const billing = useQuery({
+    queryKey: ["passport-plan", session?.user?.id],
+    queryFn: ({ signal }) => api.billingStatus(signal),
+    enabled: Boolean(session?.billingEnabled && session.user),
+    retry: false,
+    gcTime: 0,
+  });
   function show(data: PassportPrint) {
     setPrivateCopy(false);
-    setBlocked(!openPreview(data));
+    const yearly = Boolean(session && !session.billingEnabled) || Date.parse(billing.data?.premiumUntil ?? "") > Date.now();
+    setBlocked(!openPreview(data, yearly));
   }
   return <div className="service-book-toolbar">
     <div className="service-book-toolbar-row">

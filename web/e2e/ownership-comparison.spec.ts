@@ -15,6 +15,9 @@ test("compare keeping and replacing in EUR, including loan interest and miles", 
   await expect(await page.request.post(path + "/expenses", {
     data: { date: "2026-04-01", category: "fuel", ledgerCurrency: "EUR", amountKopecks: 5000, odometerKm: 10000 },
   })).toBeOK();
+  await expect(await page.request.post(path + "/maintenance", { data: {
+    kind: "service", title: "Scheduled inspection", dueDate: "2026-06-01", expectedAmountKopecks: 12500,
+  } })).toBeOK();
   await page.goto("/");
   await openAnalytics(page);
   await chooseCostMode(page, "ownership");
@@ -22,6 +25,13 @@ test("compare keeping and replacing in EUR, including loan interest and miles", 
   await page.getByText("Keep or replace your car", { exact: true }).click();
   const keep = page.getByRole("group", { name: "Keep", exact: true });
   const replace = page.getByRole("group", { name: "Replace", exact: true });
+  const usePlan = page.getByLabel(/Use the next 12 months of scheduled service/);
+  const running = keep.getByLabel("Annual running costs and tax");
+  const original = await running.getAttribute("placeholder");
+  await usePlan.check();
+  await expect(running).not.toHaveAttribute("placeholder", original!);
+  await usePlan.uncheck();
+  await expect(running).toHaveAttribute("placeholder", original!);
   await keep.getByLabel("Sale value today").fill("10000");
   await keep.getByLabel("Resale at period end").fill("8000");
   await replace.getByLabel("Purchase price").fill("15000");
@@ -42,6 +52,7 @@ test("compare keeping and replacing in EUR, including loan interest and miles", 
   await expect(page.getByText(/Savings from keeping/)).toContainText("1,946.98 EUR");
   expect(await page.getByRole("main").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
   await page.getByRole("button", { name: "2 years", exact: true }).click();
+  await expect(usePlan).toHaveCount(0);
   await expect(table).toHaveCount(0);
   await expect(keep.getByLabel("Sale value today")).toHaveValue("");
 });

@@ -52,6 +52,16 @@ func TestRetentionEventsUseVerifiedSurfaceAndCar(t *testing.T) {
 		requireStatus(t, request(api, "POST", path+"/analytics/events", opened, ownerCookie), 204)
 	}
 	webCookie := devLogin(t, api)
+	for _, goal := range []string{"estimate", "forecast", "passport"} {
+		event := "login_goal_" + goal
+		for range 2 {
+			requireStatus(t, request(api, "POST", path+"/analytics/events", fmt.Sprintf(`{"event":%q}`, event), webCookie), 204)
+		}
+		var count int
+		if err := db.DB.QueryRowContext(t.Context(), `SELECT count(*) FROM retention_events WHERE event=? AND surface='web' AND flow_key IS NULL`, event).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("%s count = %d, err %v", event, count, err)
+		}
+	}
 	requireStatus(t, request(api, "POST", path+"/analytics/events", `{"event":"maintenance_viewed"}`, webCookie), 204)
 	const review = "12345678-1234-4234-9234-123456789abd"
 	for _, event := range []string{"estimate_started", "estimate_report_shown", "estimate_save_confirmed", "estimate_checkout_started", "estimate_purchase_confirmed", "estimate_paid_report_shown"} {

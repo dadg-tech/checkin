@@ -3,6 +3,7 @@ import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords, ParkingSession, Trip } from "@shared/types";
+import { useWarrantiesQuery } from "../lib/queries.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { daysBetweenIsoDates, todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
@@ -128,7 +129,7 @@ function EventPanel({ events, unread, failed, pending, busy, error, canMark, clo
 
 export function Events({ records, recordsFailed, recordsPending, retryRecords, parking, trip, policies, items, onOpenDocument }: {
   records?: MobileRecords; recordsFailed: boolean; recordsPending: boolean; retryRecords: () => void;
-  parking?: ParkingSession | null; trip?: Trip | null; policies?: InsurancePolicy[]; items?: MaintenanceItem[]; onOpenDocument: (kind: "osago" | "license") => void;
+  parking?: ParkingSession | null; trip?: Trip | null; policies?: InsurancePolicy[]; items?: MaintenanceItem[]; onOpenDocument: (kind: "osago" | "license" | "list") => void;
 }) {
   const { platform, navigate, openParking, forms, maintenance, isOnline, isArchived, readOnly, notify } = useMobile();
   const { api, key } = useCarScope();
@@ -148,6 +149,16 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
     const detail = item.status === "overdue" ? t("Events.overdue") : t("Events.dueSoon");
     const due = item.dueDate ? dateFormat.format(new Date(item.dueDate)) : item.dueOdometerKm !== null ? numberFormat.format(item.dueOdometerKm) + " " + t("Events.km") : undefined;
     events.push({ key: "maintenance:" + item.id + ":" + (item.dueDate ?? "") + ":" + (item.dueOdometerKm ?? ""), title: item.title, meta: detail, icon: item.kind === "service" ? "wrench" : "doc", tint: item.status === "overdue" ? "fuel" : "amber", when: due, open: () => forms.openMaintenanceItem(item) });
+  }
+  const warranties = useWarrantiesQuery(isOnline && !isArchived);
+  for (const warranty of warranties.data?.items ?? []) {
+    if (!warranty.dueSoon || warranty.expired || isArchived) continue;
+    const end = warranty.estimatedDate && warranty.estimatedDate < warranty.endDate ? warranty.estimatedDate : warranty.endDate;
+    events.push({
+      key: "warranty:" + warranty.id + ":" + warranty.endDate + ":" + (warranty.endKm ?? ""),
+      title: warranty.title, meta: t("DocumentInbox.expiring"), icon: "shield", tint: "amber",
+      when: dateFormat.format(new Date(end)), open: () => onOpenDocument("list"),
+    });
   }
   const osago = currentOsago(policies, today);
   for (const [kind, day, label] of [["osago", osago?.endDate || records?.osagoExpiry, t("Events.osago")], ["license", records?.licenseExpiry, t("Events.driverSLicense")]] as const) {

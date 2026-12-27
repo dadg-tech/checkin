@@ -15,6 +15,7 @@ import {
   TCO_HORIZON_YEARS,
   type TcoHorizonYears,
 } from "../lib/tco-simulator.ts";
+import { annualTotalWithPlan } from "../lib/ownership-comparison.ts";
 import { OwnershipComparison } from "./OwnershipComparison.tsx";
 import "./TcoSimulatorPanel.css";
 
@@ -22,6 +23,7 @@ export interface TcoSimulatorPanelProps {
   cost: OwnershipCost;
   fuelStats?: FuelStats;
   annualTaxKopecks?: number;
+  plannedServiceKopecks?: number;
 }
 
 function suggestedAnnualKm(cost: OwnershipCost): number {
@@ -49,14 +51,14 @@ function horizonTotalLabel(years: TcoHorizonYears): string {
   return t("TcoSimulatorPanel.over3Years");
 }
 
-export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimulatorPanelProps) {
+export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks, plannedServiceKopecks }: TcoSimulatorPanelProps) {
   const headingId = useId();
   const [annualKm, setAnnualKm] = useState(() => suggestedAnnualKm(cost));
   const [fuelDelta, setFuelDelta] = useState(0);
   const [horizonYears, setHorizonYears] = useState<TcoHorizonYears>(1);
 
-  const result = useMemo(
-    () => simulateTco({
+  const input = useMemo(
+    () => ({
       cost,
       fuelStats,
       annualTaxKopecks,
@@ -67,6 +69,8 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
     [cost, fuelStats, annualTaxKopecks, annualKm, fuelDelta, horizonYears],
   );
 
+  const result = useMemo(() => simulateTco(input), [input]);
+  const plannedTotal = annualTotalWithPlan(input, plannedServiceKopecks);
   const deltaDirection = Math.sign(result.deltaMonthlyKopecks);
   const averageConsumption = fuelStats?.avgLitersPer100Km;
 
@@ -165,7 +169,7 @@ export function TcoSimulatorPanel({ cost, fuelStats, annualTaxKopecks }: TcoSimu
             {result.annualTaxKopecks > 0 && <> {t("TcoSimulatorPanel.taxIncluded")}</>}
           </p>
 
-          <OwnershipComparison projection={result} />
+          <OwnershipComparison projection={result} plannedTotal={plannedTotal} />
 
           <details className="expenses-meta tco-simulator-more">
             <summary>{t("TcoSimulatorPanel.howWeCalculateTheForecast")}</summary>

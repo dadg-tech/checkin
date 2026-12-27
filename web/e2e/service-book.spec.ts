@@ -92,6 +92,13 @@ test("сервисная книжка показывает подтвержде�
   const url = await link.inputValue();
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/v\/#[a-zA-Z0-9_-]+$/);
   await expect(page.getByRole("link", { name: "Открыть досье" })).toHaveJSProperty("href", url);
+  const showQR = page.locator("summary").filter({ hasText: "QR-код для покупателя" });
+  await showQR.click();
+  const qr = page.locator("details[open] svg").filter({ has: page.locator("title", { hasText: "QR-код для покупателя" }) });
+  await expect(qr).toBeVisible();
+  expect(await qr.evaluate(svg => svg.outerHTML)).not.toContain(new URL(url).hash);
+  await showQR.click();
+  await expect(qr).toHaveCount(0);
   await page.getByRole("button", { name: "Копировать: Ссылка на досье" }).click();
   await expect(link).toBeFocused();
   await expect(page.getByText("Скопируйте выделенный текст вручную.")).toBeVisible();

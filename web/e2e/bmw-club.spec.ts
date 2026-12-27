@@ -50,10 +50,13 @@ test("BMW Club требует согласия, скрывает малую вы
     { ...job, operation: "front_pads", owners: 9 },
     { ...job, operation: "rear_pads", city: "Москва" },
   ];
-  await page.route("**" + path + "/bmw-club", route => route.fulfill({ json: { ...report, prices } }), { times: 1 });
+  await page.route("**" + path + "/bmw-club", route => route.fulfill({
+    json: { ...report, prices, annualKopecks: { owners: 10, value: 14500000 } },
+  }), { times: 1 });
   await openClub();
   await expect(dialog.getByText(/Участие включено/)).toBeVisible();
   await expect(dialog.getByText(/Виды работ с ценами — 1. Из них по городу — 1/)).toBeVisible();
+  await expect(dialog.getByText(/145\s?000\s?₽/)).toBeVisible();
   await expect(dialog.locator("summary").filter({ hasText: "Замена моторного масла" })).toHaveCount(3);
   await expect(dialog.getByText(/Замена (передних|задних) тормозных колодок/)).toHaveCount(0);
   await dialog.getByRole("button", { name: "Отозвать согласие" }).click();

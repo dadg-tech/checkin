@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"checkin/server/internal/ai"
 	"checkin/server/internal/auth"
@@ -39,13 +41,17 @@ func TestReviewOrderDisabledWithoutPay(t *testing.T) {
 
 func TestReviewOrderPaymentReplayAndRecovery(t *testing.T) {
 	t.Parallel()
-	var paid, sandbox atomic.Bool
+	var paid, enabled atomic.Bool
 	var checkouts, generations atomic.Int32
 	var first sync.Once
 	var orderKey string
 	pay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/internal/v1/orders/payment-1" && r.Method == "GET" {
+			_, _ = w.Write([]byte(`{"id":"payment-1","currency":"RUB","amount":19900,"refunded_amount":19900,"status":"succeeded","price_id":"review-199"}`))
+			return
+		}
 		if r.URL.Path == "/api/v1/catalog" && r.Method == "GET" {
-			fmt.Fprintf(w, `{"checkout_enabled":true,"auto_renew_supported":%t,"prices":[{"id":"review-199","amount":19900,"currency":"RUB"}]}`, sandbox.Load())
+			fmt.Fprintf(w, `{"checkout_enabled":%t,"auto_renew_supported":false,"plans":[{"id":"review","app_id":"checkin"}],"prices":[{"plan_version_id":"review","id":"review-199","amount":19900,"currency":"RUB"}]}`, enabled.Load())
 			return
 		}
 		if r.URL.Path == "/internal/v1/bindings/link/entitlements" && r.Method == "GET" {
@@ -73,10 +79,10 @@ func TestReviewOrderPaymentReplayAndRecovery(t *testing.T) {
 		}
 		checkouts.Add(1)
 		if paid.Load() {
-			_, _ = w.Write([]byte(`{"id":"payment-1","status":"succeeded","price_id":"review-199"}`))
+			_, _ = w.Write([]byte(`{"id":"payment-1","currency":"RUB","amount":19900,"status":"succeeded","price_id":"review-199"}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"id":"payment-1","status":"pending","price_id":"review-199","confirmation_url":"https://payments.example/review"}`))
+		_, _ = w.Write([]byte(`{"id":"payment-1","currency":"RUB","amount":19900,"status":"pending","price_id":"review-199","confirmation_url":"https://payments.example/review"}`))
 	}))
 	defer pay.Close()
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -91,8 +97,8 @@ func TestReviewOrderPaymentReplayAndRecovery(t *testing.T) {
 
 	p, err := httpapi.DADGPayFromEnv(func(key string) string {
 		return map[string]string{
-			"DADG_PAY_ENABLED": "1", "DADG_PAY_INTERNAL_URL": pay.URL,
-			"DADG_PAY_PUBLIC_URL": "https://pay.example", "DADG_PAY_APP_ID": mockDADGClientID,
+			"DADG_PAY_INTERNAL_URL": pay.URL,
+			"DADG_PAY_PUBLIC_URL":   "https://pay.example", "DADG_PAY_APP_ID": mockDADGClientID,
 			"DADG_PAY_APP_TOKEN": "test-app-key", "DADG_PAY_PRICE_ID": "price-30",
 			"DADG_PAY_REVIEW_PRICE_ID": "review-199", "DADG_ID_ISSUER": payIssuer,
 			"DADG_ID_CLIENT_ID": mockDADGClientID, "DADG_ID_REDIRECT_URL": mockDADGCallback,
@@ -118,7 +124,7 @@ func TestReviewOrderPaymentReplayAndRecovery(t *testing.T) {
 	statusURL := fmt.Sprintf("%s?estimateId=%d", path, saved.ID)
 	get := func() *httptest.ResponseRecorder { return request(f.handler, "GET", statusURL, "", cookie) }
 	post := func(action string) *httptest.ResponseRecorder {
-		body := fmt.Sprintf(`{"estimateId":%d,"action":%q,"consent":true}`, saved.ID, action)
+		body := fmt.Sprintf(`{"estimateId":%d,"action":%q,"consent":true,"priceId":"review-199","priceKopecks":19900}`, saved.ID, action)
 		return request(f.handler, "POST", path, body, cookie)
 	}
 	expect := func(w *httptest.ResponseRecorder, status string) reviewOrderView {
@@ -132,11 +138,15 @@ func TestReviewOrderPaymentReplayAndRecovery(t *testing.T) {
 	expect(get(), "disabled")
 	expect(post("checkout"), "disabled")
 	if checkouts.Load() != 0 {
-		t.Fatal("checkout attempted outside sandbox")
+		t.Fatal("checkout attempted with Pay unavailable")
 	}
-	sandbox.Store(true)
+	enabled.Store(true)
 	if offer := expect(get(), "available"); offer.PriceKopecks != 19900 {
 		t.Fatalf("wrong catalog price: %d", offer.PriceKopecks)
+	}
+	requireErrorCode(t, request(f.handler, "POST", path, fmt.Sprintf(`{"estimateId":%d,"action":"checkout","consent":true,"priceId":"review-199","priceKopecks":18900}`, saved.ID), cookie), 409, "billing_checkout_scope_changed", "")
+	if checkouts.Load() != 0 {
+		t.Fatal("stale price caused checkout")
 	}
 	if pending := expect(post("checkout"), "pending"); pending.CheckoutURL != "https://payments.example/review" {
 		t.Fatalf("missing confirmation URL: %+v", pending)
@@ -162,5 +172,23 @@ func TestReviewOrderPaymentReplayAndRecovery(t *testing.T) {
 	recovered := expect(get(), "ready")
 	if !reflect.DeepEqual(recovered.Report, ready.Report) || generations.Load() != 1 || checkouts.Load() != 2 {
 		t.Fatalf("report not restored locally: %+v, AI calls %d, Pay checkouts %d", recovered.Report, generations.Load(), checkouts.Load())
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan struct{})
+	go func() { defer close(done); p.RunReviewSettlement(ctx, f.db) }()
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		if response[reviewOrderView](t, get(), 200).Status == "refunded" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	expect(get(), "refunded")
+	expect(post("generate"), "refunded")
+	if generations.Load() != 1 {
+		t.Fatal("refunded order was regenerated")
 	}
 }

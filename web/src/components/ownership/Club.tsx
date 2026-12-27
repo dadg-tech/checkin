@@ -92,12 +92,12 @@ function JoinClub({ car, vin, cities, pending, submit }: ClubProps & {
   );
 }
 
-function Average({ label, sample, format = formatWrappableKopecks }: {
+function Average({ label, sample, format = (value: number) => formatWrappableKopecks(value, { currency: "RUB" }) }: {
   label: string;
   sample?: BmwClubMean;
   format?: (value: number) => string;
 }) {
-  if (!sample) return null;
+  if (!sample || sample.owners < 10) return null;
   return (
     <div className="own-row">
       <div>{label}<div className="own-note">{t("Club.ownersOwners", { owners: sample.owners })}</div></div>
@@ -151,7 +151,8 @@ function ClubStats({ report, ...forecast }: ForecastProps) {
   const prices = (report.prices ?? []).filter(price =>
     price.owners >= 10 && (!price.city || price.city === report.city) &&
     operations.some(operation => operation.code === price.operation));
-  const hasCosts = report.monthlyKopecks || report.serviceKopecks || report.cityServiceKopecks || report.fuelTenths;
+  const hasCosts = [report.monthlyKopecks, report.annualKopecks, report.serviceKopecks, report.cityServiceKopecks, report.fuelTenths]
+    .some(sample => sample && sample.owners >= 10);
   const hasStats = hasCosts || report.issues?.length || report.repairs?.length || report.parts?.length;
   return (
     <div className="own-stack">
@@ -170,6 +171,10 @@ function ClubStats({ report, ...forecast }: ForecastProps) {
       {hasCosts && (
         <section className="own-card own-stack">
           <strong>{t("Club.averages")}</strong>
+          {report.annualKopecks && report.annualKopecks.owners >= 10 && <>
+            <Average label={t("Club.annual")} sample={report.annualKopecks} />
+            <p className="own-note">{t("Club.annualScope")}</p>
+          </>}
           <Average label={t("Club.monthWithExpenses")} sample={report.monthlyKopecks} />
           <Average label={t("Club.serviceDay")} sample={report.serviceKopecks} />
           <Average label={t("Club.servicePerDayCity", { city: report.city })} sample={report.cityServiceKopecks} />

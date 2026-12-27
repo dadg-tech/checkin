@@ -40,10 +40,14 @@ import type {
   Wave2AIConsent
 } from "@shared/types";
 
+export type EstimatePurchaseAction = { action: "generate" } | { action: "checkout"; priceId: string; priceKopecks: number; sandbox: boolean };
+
 export interface EstimatePurchaseResponse {
-  status: "available" | "pending" | "succeeded" | "canceled" | "ready" | "disabled";
+  status: "available" | "pending" | "succeeded" | "canceled" | "ready" | "refunded" | "disabled";
   checkoutUrl?: string;
   priceKopecks?: number;
+  priceId?: string;
+  sandbox?: boolean;
   report?: EstimateAuditResult;
   provider?: string;
 }
@@ -196,8 +200,8 @@ export function createCarOwnershipApi(path: string) {
       return request(`${path}/estimates/review?estimateId=${estimateId}`, { signal });
     },
 
-    requestEstimatePurchase(estimateId: number, action: "checkout" | "generate", signal: AbortSignal): Promise<EstimatePurchaseResponse> {
-      return jsonRequest(`${path}/estimates/review`, "POST", { estimateId, action, consent: true }, undefined, signal, 30_000);
+    requestEstimatePurchase(estimateId: number, action: EstimatePurchaseAction, signal: AbortSignal): Promise<EstimatePurchaseResponse> {
+      return jsonRequest(`${path}/estimates/review`, "POST", { estimateId, ...action, consent: true }, undefined, signal, 30_000);
     },
 
     auditEstimate(body: EstimateAuditRequest, signal: AbortSignal): Promise<EstimateAuditResult> {

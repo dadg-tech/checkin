@@ -11,6 +11,25 @@ import { FriendInvitePrompt } from "./FriendInvitePrompt.tsx";
 import { Icon, UploadIcon } from "./Icons.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
 import { CopyField } from "./TokenControls.tsx";
+import { LazyPanel } from "./ChunkBoundary.tsx";
+
+const loadDossierQR = () => import("qrcode.react").then(module => ({ default: module.QRCodeSVG }));
+
+function DossierQR({ path }: { path: string }) {
+  const [visible, setVisible] = useState(false);
+  return <details onToggle={event => setVisible(event.currentTarget.open)}>
+    <summary className="service-book-btn">{t("ServiceBookLinks.showQR")}</summary>
+    {visible && <>
+      <p className="service-book-screen-note">{t("ServiceBookLinks.qrPrivacy")}</p>
+      <LazyPanel
+        load={loadDossierQR}
+        componentProps={{ value: window.location.origin + path, size: 192, level: "M" as const, marginSize: 4, title: t("ServiceBookLinks.showQR") }}
+        loading={<p role="status">{t("App.loading")}</p>}
+        errorMessage={t("ServiceBookLinks.qrUnavailable")}
+      />
+    </>}
+  </details>;
+}
 
 type LinkAction = "share" | "unshare" | "transfer" | "cancelTransfer";
 
@@ -167,6 +186,7 @@ export function ServiceBookLinks({
                   <p className="service-book-screen-note">
                     {t("ServiceBookLinks.pricesOnTheActiveLinkAre")}{dossier.hideAmounts ? t("ServiceBookLinks.hidden") : t("ServiceBookLinks.visible")}.
                   </p>
+                  {canReuseDossier && <DossierQR key={dossier.path} path={dossier.path} />}
                 </>
               ) : (
                 <p className="service-book-screen-note">{t("ServiceBookLinks.theLinkIsActiveCreatingANewLink")}</p>

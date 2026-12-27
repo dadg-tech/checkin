@@ -42,7 +42,7 @@ func (a *opsAPI) retentionEvent(w http.ResponseWriter, r *http.Request) {
 		// Estimate events reuse the draft id as one review session. The route
 		// is read-scoped, so a read-only viewer can record a check without editing the car.
 		valid = retentionDraftID.MatchString(input.DraftID) && input.Month == "" && input.Notification == ""
-	case store.RetentionMaintenanceViewed:
+	case store.RetentionMaintenanceViewed, "login_goal_estimate", "login_goal_forecast", "login_goal_passport":
 		valid = input.DraftID == "" && input.Month == "" && input.Notification == ""
 	case store.RetentionMonthlySummary:
 		_, err := time.Parse("2006-01", input.Month)

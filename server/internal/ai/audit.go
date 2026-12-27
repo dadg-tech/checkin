@@ -62,6 +62,16 @@ type EstimateAuditResult struct {
 }
 
 func (s *Service) AuditEstimate(ctx context.Context, scope Scope, input EstimateAuditInput) (EstimateAuditResult, int64, error) {
+	return s.auditEstimate(ctx, scope, input, false)
+}
+
+// AuditPurchasedEstimate is used only after claiming a paid order. Calls still
+// share provider capacity and rate limits, but do not spend the Club allowance.
+func (s *Service) AuditPurchasedEstimate(ctx context.Context, scope Scope, input EstimateAuditInput) (EstimateAuditResult, int64, error) {
+	return s.auditEstimate(ctx, scope, input, true)
+}
+
+func (s *Service) auditEstimate(ctx context.Context, scope Scope, input EstimateAuditInput, prepaid bool) (EstimateAuditResult, int64, error) {
 	if !s.HasAssistant() {
 		return EstimateAuditResult{}, 0, ErrDisabled
 	}
@@ -82,7 +92,7 @@ func (s *Service) AuditEstimate(ctx context.Context, scope Scope, input Estimate
 	if err != nil {
 		return EstimateAuditResult{}, 0, ErrUpstream
 	}
-	spec := callSpec{feature: "estimate_audit", model: s.config.AssistantModel, bucket: domain.AIQuotaText, timeout: 25 * time.Second}
+	spec := callSpec{prepaid: prepaid, feature: "estimate_audit", model: s.config.AssistantModel, bucket: domain.AIQuotaText, timeout: 25 * time.Second}
 	var result EstimateAuditResult
 	id, err := s.chatJSONWithMetric(ctx, scope, spec, estimateAuditPrompt, string(excerpt), 2200, func(raw []byte) error {
 		var parsed EstimateAuditResult
