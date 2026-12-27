@@ -306,7 +306,12 @@
 [data-layout="compact"] .ask-welcome .ic { width: 52px; height: 52px; color: var(--brand); margin-bottom: 6px; }
 [data-layout="compact"] .ask-welcome h2 { font-size: var(--fs-20); letter-spacing: var(--tracking-title); }
 [data-layout="compact"] .ask-welcome p { font-size: var(--fs-15); color: var(--ink-2); text-wrap: balance; }
-@container (height < 180px) { [data-layout="compact"] .ask-welcome { display: none; } }
+@container (height < 10rem) {
+  [data-layout="compact"] .ask-welcome :is(.ic, p) { display: none; }
+}
+@container (height < 5rem) {
+  [data-layout="compact"] .ask-welcome { display: none; }
+}
 
 [data-layout="compact"] .mobile-tools .m-head.has-back .m-title { font-size: var(--fs-20); }
 [data-layout="compact"] .mobile-tools .maintenance-empty { border-radius: var(--radius-md); }

@@ -14,8 +14,9 @@
 }
 [data-platform] .mobile-doc-card:is(:hover, :active) { background: var(--surface-3); }
 [data-platform] .mobile-doc-card-top { display: flex; align-items: center; gap: 4px; min-width: 0; }
-[data-platform] .m-view .mobile-doc-card-top .op-ico { width: 32px; height: 32px; border-radius: var(--radius-xs); background: var(--brand-soft); color: var(--brand); }
-[data-platform] .mobile-doc-card-top .op-ico .ic { width: 20px; height: 20px; }
+[data-platform] .m-view .mobile-doc-card-top .op-ico { width: 24px; height: 24px; background: none; color: var(--document-shield); }
+[data-platform] .m-view .mobile-doc-card-top .op-ico.tint-violet { color: var(--document-license); }
+[data-platform] .mobile-doc-card-top .op-ico .ic { width: 100%; height: 100%; }
 [data-platform] .mobile-doc-arrow { flex: none; width: 14px; height: 14px; margin-inline-start: auto; color: var(--ink-2); }
 [data-platform] .mobile-doc-card strong { font-size: var(--fs-13); font-weight: var(--weight-bold); line-height: 1.25; }
 [data-platform] .mobile-doc-card-date { color: var(--ink-2); font-size: var(--fs-11); line-height: 1.25; overflow-wrap: anywhere; }
@@ -43,9 +44,9 @@
 }
 [data-layout="compact"] .mobile-doc-card {
   position: relative;
-  grid-template-columns: 32px minmax(0, 1fr) fit-content(35%) 20px;
+  grid-template-columns: 24px minmax(0, 1fr) fit-content(35%) 20px;
   grid-template-rows: auto auto;
-  gap: 2px 12px;
+  gap: 2px var(--space-2);
   align-items: center;
   border: 0;
   padding: 11px 16px;
@@ -54,16 +55,11 @@
 [data-layout="compact"] .mobile-doc-card + .mobile-doc-card::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto 60px;
+  inset: 0 0 auto 48px;
   border-top: .5px solid var(--line);
 }
 [data-layout="compact"] .mobile-doc-card-top { display: contents; }
-[data-layout="compact"] .m-view .mobile-doc-card-top .op-ico {
-  grid-area: 1 / 1 / 3;
-  color: var(--n-0);
-  background: var(--document-shield);
-}
-[data-layout="compact"] .m-view .mobile-doc-card-top .op-ico.tint-violet { background: var(--document-license); }
+[data-layout="compact"] .mobile-doc-card-top .op-ico { grid-area: 1 / 1 / 3; }
 [data-layout="compact"] .mobile-doc-card strong { grid-area: 1 / 2; font-size: var(--fs-17); font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 [data-layout="compact"] .mobile-doc-card-date { grid-area: 2 / 2; font-size: var(--fs-13); }
 [data-layout="compact"] .mobile-doc-card .mobile-doc-status { grid-area: 1 / 3 / 3; font-size: var(--fs-13); overflow-wrap: anywhere; }
@@ -105,3 +101,38 @@
   color: var(--warning);
 }
 [data-layout="compact"] .mobile-doc-card .mobile-doc-status.expired { color: var(--danger); background: var(--danger-soft); }
+
+[data-layout="compact"] .mobile-documents-sheet .panel-head:has(.panel-save) > div { container-type: inline-size; }
+.app-viewport[data-layout="compact"] .mobile-documents-sheet .panel-head:has(.panel-save) h2 {
+  font-size: min(var(--fs-17), 13cqi);
+}
+[data-layout="compact"] :is(.mobile-doc-cards, .mobile-documents-list):has(.mobile-doc-status) { container: documents / inline-size; }
+@container documents (width < 18rem) {
+  [data-layout="compact"] .mobile-doc-card .mobile-doc-arrow { grid-row: 1; }
+  [data-layout="compact"] .mobile-doc-card-date { grid-column: 2 / -1; }
+  [data-layout="compact"] .mobile-doc-card .mobile-doc-status {
+    grid-area: 3 / 2 / 4 / 4;
+    justify-self: start;
+    margin-inline-start: 0;
+  }
+  [data-layout="compact"] .mobile-documents-list button.r-row:has(.mobile-doc-status) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+  [data-layout="compact"] .mobile-documents-list button.r-row .mobile-doc-status {
+    grid-area: 2 / 2;
+    margin-inline-start: 0;
+    text-align: start;
+    max-width: none;
+  }
+  [data-layout="compact"] .mobile-documents-list div.r-row:has(.mobile-doc-status) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+  }
+  [data-layout="compact"] .mobile-documents-list div.r-row .mobile-doc-status {
+    margin-inline-start: 0;
+    max-width: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { Fragment, useId, useState } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -82,21 +82,44 @@ export function Documents({ records, policies, documents, passportPending, passp
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
   const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : kindPanel(request.kind, false);
   const setPanel = (next: DocumentPanel | null) => { clearRequest(); setLocalPanel(next); };
+  const listOpener = useRef<HTMLButtonElement | null>(null);
+  const returnRow = useRef<string | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (panel?.kind !== "list" || !returnRow.current) return;
+    const frame = requestAnimationFrame(() => {
+      list.current?.querySelector<HTMLButtonElement>(`[data-document-row="${returnRow.current}"]`)?.focus();
+      returnRow.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel?.kind]);
+  function closeList() {
+    const opener = listOpener.current;
+    listOpener.current = null;
+    setPanel(null);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) opener?.focus({ preventScroll: true });
+    });
+  }
   const openKind = (kind: DateKind, fromList: boolean) => setPanel(kindPanel(kind, fromList));
-  const closeDetail = () => setPanel(panel && "fromList" in panel && panel.fromList ? { kind: "list" } : null);
+  const closeDetail = () => {
+    if (!panel || panel.kind === "list" || !panel.fromList) return setPanel(null);
+    returnRow.current = panel.kind === "date" ? panel.dateKind : `policy-${panel.policy.id}`;
+    setPanel({ kind: "list" });
+  };
   const passportAction = () => { setPanel(null); sheets.handleOpenCarSheet("passport"); };
 
-  function row(title: string, text: string, icon: string, tint: string, value: ReturnType<typeof expiry>["status"], onOpen: () => void) {
-    return <button className="r-row" type="button" onClick={onOpen}><span className={"op-ico tint-" + tint}><Glyph name={icon} /></span><div className="r-main"><div className="r-title">{title}</div>{text && <div className="r-meta">{text}</div>}</div>{status(value)}<Glyph name="chevron-right" className="sm chev" /></button>;
+  function row(title: string, text: string, icon: string, tint: string, value: ReturnType<typeof expiry>["status"], onOpen: () => void, rowKey?: string) {
+    return <button className="r-row" type="button" data-document-row={rowKey} onClick={onOpen}><span className={"op-ico tint-" + tint}><Glyph name={icon} /></span><div className="r-main"><div className="r-title">{title}</div>{text && <div className="r-meta">{text}</div>}</div>{status(value)}<Glyph name="chevron-right" className="sm chev" /></button>;
   }
   const dateRow = (kind: DateKind) => {
     const info = expiry(dates[kind], !canEdit(kind));
-    return row(kinds[kind].title, info.text, kinds[kind].icon, kinds[kind].tint, info.status, () => openKind(kind, true));
+    return row(kinds[kind].title, info.text, kinds[kind].icon, kinds[kind].tint, info.status, () => openKind(kind, true), kind === "osago" && osago ? `policy-${osago.id}` : kind);
   };
 
   return <>
     <section className="auto-section mobile-documents" aria-labelledby="mobile-documents-title">
-      <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={() => setPanel({ kind: "list" })}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
+      <div className="auto-section-title"><h2 id="mobile-documents-title">{t("Documents.documents")}</h2><button type="button" data-documents="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "list" }); }}>{t("Documents.all")} <Glyph name="chevron-right" className="sm" /></button></div>
       <div className="mobile-doc-cards">{(["osago", "license"] as const).map(kind => {
         const info = expiry(dates[kind], !canEdit(kind));
         return <button className="mobile-doc-card" data-valid={!!dates[kind] && !info.status || undefined} data-empty={!dates[kind] && canEdit(kind) || undefined} type="button" key={kind} data-document-expiry={kind === "osago" && osago ? undefined : kind} onClick={() => openKind(kind, false)}>
@@ -105,14 +128,14 @@ export function Documents({ records, policies, documents, passportPending, passp
         </button>;
       })}</div>
     </section>
-    {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={() => setPanel(null)} className="mobile-documents-sheet">
-      <div className="mobile-documents-list">
+    {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={closeList} className="mobile-documents-sheet">
+      <div ref={list} className="mobile-documents-list">
         <section><h3>{t("Documents.driver")}</h3><div className="r-list mobile-flat-list">{dateRow("license")}</div></section>
         <section><h3>{t("Documents.vehicle")}</h3><div className="r-list mobile-flat-list">
           {dateRow("osago")}
           {policiesByExpiry.filter(policy => policy.id !== osago?.id).map(policy => {
             const info = expiry(policy.endDate, true);
-            return <Fragment key={"policy-" + policy.id}>{row(policyTitle(policy), [policy.company, info.text].filter(Boolean).join(" · "), "shield", "teal", info.status, () => setPanel({ kind: "policy", policy, fromList: true }))}</Fragment>;
+            return <Fragment key={"policy-" + policy.id}>{row(policyTitle(policy), [policy.company, info.text].filter(Boolean).join(" · "), "shield", "teal", info.status, () => setPanel({ kind: "policy", policy, fromList: true }), `policy-${policy.id}`)}</Fragment>;
           })}
           {documents.map(item => {
             const info = expiry(item.dueDate, true);

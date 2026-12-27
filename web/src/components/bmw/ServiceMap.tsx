@@ -197,9 +197,17 @@ function MapContent({ data, controls }: {
     setLimit(12);
     setSearch("");
     requestAnimationFrame(() => {
-      if (!special && garage && detail.current?.closest('[data-layout="compact"]') && !prefersReducedMotion()) {
-        detail.current.animate([{ translate: "0 32px", opacity: .45 }, { translate: "none", opacity: 1 }],
-          { duration: 280, easing: "cubic-bezier(.22,1,.36,1)" });
+      const panel = detail.current;
+      const scroll = panel?.closest<HTMLElement>('[data-layout="compact"] .mobile-scroll');
+      if (!special && garage && panel && scroll) {
+        const style = getComputedStyle(scroll);
+        const available = scroll.clientHeight - (parseFloat(style.scrollPaddingTop) || 0)
+          - (parseFloat(style.scrollPaddingBottom) || 0);
+        reveal(panel, panel.offsetHeight > available ? "start" : "nearest");
+        if (!prefersReducedMotion()) {
+          panel.animate([{ opacity: .45 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+        }
+        return;
       }
       reveal(summary.current, special ? "start" : "nearest");
       if (special) summary.current?.focus({ preventScroll: true });

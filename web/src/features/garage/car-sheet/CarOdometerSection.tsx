@@ -139,7 +139,9 @@ export function CarOdometerSection({
 
         {(invalidOdometer || odometerError) && (
           <p className="car-field-error" role="alert" id="car-odo-error">
-            {odometerError ?? t("CarSheet.enterAWholeNumberFrom1To9")}
+            {odometerError ?? (regional.distance === "mi"
+              ? t("draft.checkTheOdometerReadingInMiles")
+              : t("CarSheet.enterAWholeNumberFrom1To9"))}
           </p>
         )}
         {odometerQuery.isError && (

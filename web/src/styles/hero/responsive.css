@@ -86,6 +86,8 @@
 html[data-garage-vt] { view-transition-name: none; }
 html[data-garage-vt] .car-hero .garage-stage { view-transition-name: garage-stage; }
 html[data-garage-vt] .car-hero .garage-panel { view-transition-name: garage-panel; }
+/* Keep the mobile details inside the scroll clip throughout a mode switch. */
+html[data-garage-vt] [data-layout="compact"] .car-hero .garage-panel { view-transition-name: none; }
 html[data-garage-vt]::view-transition { pointer-events: none; }
 
 html[data-garage-vt]::view-transition-group(garage-stage),

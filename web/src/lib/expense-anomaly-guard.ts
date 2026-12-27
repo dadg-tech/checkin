@@ -158,9 +158,10 @@ export function computeFuelRefuelInsight({
   lastFullTankOdometerKm,
   tankVolumeLiters,
 }: FuelRefuelInsightInput): FuelRefuelInsight {
+  const canMeasure = isFullTank && !missedPrevious && isPositive(liters) && isPositive(odometerKm);
   let intervalStartKm: number | null = null;
   let accumulatedLiters = 0;
-  if (recentExpenses != null) {
+  if (canMeasure && recentExpenses != null) {
     const interval: FuelInterval = { startKm: null, liters: 0 };
     const fills = recentExpenses
       .filter((expense) =>
@@ -191,14 +192,7 @@ export function computeFuelRefuelInsight({
   }
 
   let liveRate: number | null = null;
-  if (
-    isFullTank
-    && !missedPrevious
-    && isPositive(liters)
-    && isPositive(odometerKm)
-    && intervalStartKm !== null
-    && odometerKm > intervalStartKm
-  ) {
+  if (canMeasure && intervalStartKm !== null && odometerKm > intervalStartKm) {
     liveRate = Math.round(((accumulatedLiters + liters) / (odometerKm - intervalStartKm)) * 1000) / 10;
     if (!isPositive(liveRate)) liveRate = null;
   }

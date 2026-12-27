@@ -1,17 +1,17 @@
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { memo, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
-import type { MonthlyExpensePoint } from "@shared/types";
+import type { Expense, MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
-import { useExpensesQuery, useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
+import { useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
 import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
-import { useMobile } from "./context.ts";
+import { type MobileWorkspace, useMobile } from "./context.ts";
 import { isMoneyRefund, moneyCategories, moneyMonth } from "./MoneyData.ts";
 import "./Money.css";
 
@@ -144,17 +144,35 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
 
 export default function Expenses() {
   const { selectedCar, journal, openJournal, openTools, readOnly, platform } = useMobile();
+  return <ExpenseOverview carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
+    items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
+    setMonth={journal.setMonth} readOnly={readOnly} compact={platform === "mobile"}
+    openJournal={openJournal} openTools={openTools} />;
+}
+
+type OverviewProps = Pick<MobileWorkspace, "openJournal" | "openTools" | "readOnly"> & {
+  carId: number;
+  items?: readonly Expense[];
+  month: string;
+  overviewMonth: string;
+  setMonth: (month: string) => void;
+  compact: boolean;
+};
+
+// Keep the report mounted without redrawing it when a sheet opens over it.
+const ExpenseOverview = memo(function ExpenseOverview({
+  carId, month, overviewMonth, items, setMonth, readOnly, compact, openJournal, openTools,
+}: OverviewProps) {
   const { currency } = useCarScope();
-  const month = journal.month;
   const previousMonth = useRef(month);
   const totalBlock = useRef<HTMLDivElement>(null);
   const query = useSummaryQuery(month);
-  const periods = [...new Set([journal.overviewMonth, ...(query.data?.availableMonths ?? []), month])].sort().reverse();
+  const periods = [...new Set([overviewMonth, ...(query.data?.availableMonths ?? []), month])].sort().reverse();
   function changePeriod(step: number) {
     const next = periods[periods.indexOf(month) - step];
     if (!next || query.isPlaceholderData) return;
     selectionHaptic();
-    journal.setMonth(next);
+    setMonth(next);
   }
   const summary = query.data?.month === month ? query.data : undefined;
   useLayoutEffect(() => {
@@ -174,7 +192,6 @@ export default function Expenses() {
   const previous = months?.at(-2)?.totalKopecks;
   const comparison = summary && previous != null && previous > 0
     ? Math.round((total - previous) / previous * 1000) / 10 : null;
-  const monthExpenses = useExpensesQuery(month, (summary?.totalLiters ?? 0) > 0);
   const money = (amount: number, fraction = false) => formatKopecks(amount, { currency, alwaysShowKopecks: fraction });
   const [report, setReport] = useState(false);
   const hasChart = months?.some(point => point.entryCount > 0 || point.totalKopecks !== 0);
@@ -188,10 +205,10 @@ export default function Expenses() {
   const distanceCost = summary && km != null && km > 0 ? Math.round(total * distanceFactor / km) : null;
   const liters = summary?.totalLiters ?? 0;
   let volumeCost: number | null = null;
-  if (liters > 0 && !monthExpenses.isPlaceholderData && monthExpenses.data) {
+  if (liters > 0 && items) {
     let volumeMl = 0;
     let cost = 0;
-    for (const item of monthExpenses.data.items) {
+    for (const item of items) {
       if (item.category === "fuel" && !isMoneyRefund(item) && item.liters != null && item.liters > 0) {
         volumeMl += Math.round(item.liters * 1000);
         cost += item.amountKopecks;
@@ -200,16 +217,15 @@ export default function Expenses() {
     if (volumeMl > 0) volumeCost = Math.round(cost * 1000 * volumeFactor / volumeMl);
   }
 
-  const compact = platform === "mobile";
   const picker = periods.length > 1 && <select className="expense-month" data-swipeable="" aria-label={t("ExpensesTab.month")} value={month}
-    onChange={event => journal.setMonth(event.target.value)}>
+    onChange={event => setMonth(event.target.value)}>
     {periods.map(period => <option key={period} value={period}>{moneyMonth(period, compact ? "heading" : undefined)}</option>)}
   </select>;
   return <>
     <MobileHead title={t("Expenses.expenses")} sub={compact && picker
       ? <span className="month-picker-label">{picker}<Glyph name="chevron-down" className="sm" /></span>
       : moneyMonth(month, "heading")}
-      onSwipe={platform === "mobile" ? changePeriod : undefined} />
+      onSwipe={compact ? changePeriod : undefined} />
     <div className="money-overview">
       <div className="money-overview-summary">
         {!compact && picker}
@@ -238,7 +254,7 @@ export default function Expenses() {
         {positives.length > 1 && <div className="stackbar" role="img" aria-label={t("Expenses.spendingBreakdown")}>
           {positives.map((bucket, index) => <i key={bucket.category} data-grow="" style={{ animationDelay: index * 35 + "ms", width: `${bucket.totalKopecks / positiveTotal * 100}%`, background: moneyCategories[bucket.category].color }} />)}
         </div>}
-        <div className="mobile-category-list" key={selectedCar.id + ":" + month}>{categories.map(bucket => {
+        <div className="mobile-category-list" key={carId + ":" + month}>{categories.map(bucket => {
           const category = moneyCategories[bucket.category];
           return <button type="button" key={bucket.category} data-route="journal" data-category={category.key} onClick={() => openJournal(bucket.category)}>
             <Glyph name={category.glyph} />
@@ -267,4 +283,4 @@ export default function Expenses() {
     </div>
     {report && <AnnualSheet month={month} onClose={() => setReport(false)} />}
   </>;
-}
+});

@@ -58,7 +58,7 @@ export default function Road() {
             <h2>{active.name}</h2>
             <p className="mobile-trip-meta">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
             <div className="mobile-trip-budget">
-              <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> {t("Road.of")} {money(budget)}</>}</span>
+              <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> <span>{t("Road.of")} {money(budget)}</span></>}</span>
               {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
                 aria-label={t("Road.budgetUsed")} />}
             </div>

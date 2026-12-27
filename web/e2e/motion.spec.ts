@@ -29,7 +29,14 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     const expenses = page.locator("#tab-expenses");
     const axis = compact ? "x" : "y";
     const extent = compact ? "width" : "height";
-    const initial = (await selected.boundingBox())![axis];
+    // Loading Motion can replace the indicator between visibility and measurement.
+    let initial = 0;
+    await expect.poll(async () => {
+      const box = await selected.boundingBox();
+      if (!box || box[extent] <= 0) return false;
+      initial = box[axis];
+      return true;
+    }).toBe(true);
     const transforms = await page.evaluate(async () => {
       document.querySelector<HTMLButtonElement>("#tab-maintenance")!.click();
       document.querySelector<HTMLButtonElement>("#tab-expenses")!.click();

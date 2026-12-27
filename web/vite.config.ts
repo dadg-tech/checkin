@@ -186,6 +186,7 @@ const collectShell: Plugin = {
       "/src/mobile/Road.tsx",
       "/src/mobile/Parking.tsx",
       "/src/components/ExpenseSheet.tsx",
+      "/src/components/ReceiptExpensesSheet.tsx",
       "/src/components/CarSheet.tsx",
       "/src/components/CarCheatSheet.tsx",
       // The tire section can enter the viewport immediately on a wide offline garage.

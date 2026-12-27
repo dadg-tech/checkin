@@ -346,6 +346,26 @@
   gap: var(--row-gap);
   padding-block: var(--space-3);
 }
+[data-layout="compact"] :is(.money-journal-facets, .mobile-journal-results) { container: journal / inline-size; }
+@container journal (width < 17rem) {
+  [data-layout="compact"] .mobile-journal-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-2);
+  }
+  [data-layout="compact"] .mobile-journal-controls label { grid-column: 1; }
+  [data-layout="compact"] .mobile-journal-controls [data-journal-reset] { grid-area: 1 / 2 / 3 / 3; }
+  [data-layout="compact"] .journal-item .op-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-1);
+  }
+  [data-layout="compact"] .journal-item .op-row .op-amt {
+    grid-column: 2;
+    max-width: none;
+    text-align: start;
+  }
+}
 [data-layout="compact"] .journal-item .op-title { font-size: var(--text-body); font-weight: var(--fw-medium); }
 [data-layout="compact"] .journal-item .op-meta { margin-top: var(--space-1); font-weight: var(--fw-regular); }
 [data-layout="compact"] .journal-item .op-amt {

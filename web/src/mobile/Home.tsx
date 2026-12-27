@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
 import { displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
-import { daysSinceIsoDate, todayIso } from "../lib/date.ts";
+import { todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../lib/money.ts";
 import { volumeFactor } from "../lib/regional.ts";
@@ -23,7 +23,7 @@ import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx
 import { isMoneyRefund, moneyDay } from "./MoneyData.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadTripDetails } from "./RoadTripDetails.tsx";
-import { isPlanTask, serviceDay } from "./ServiceData.ts";
+import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
 import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
 import { VehicleViewer, homeVehicleImage, useDefaultStudio } from "./VehicleViewer.tsx";
@@ -115,8 +115,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const days = Number(today.slice(-2));
   const spending = month?.overviewTotalKopecks ?? month?.totalKopecks ?? 0;
   const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
-  const mileageAge = daysSinceIsoDate(car.odometerUpdatedAt);
-  const staleMileage = mileageAge == null || mileageAge < 0 || mileageAge >= 30;
+  const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
   const reading = formatOdometerKm(car.odometerKm);
   const unitStart = reading.lastIndexOf("\u00a0");
   const canWrite = !readOnly && !isArchived;
@@ -201,7 +200,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       </div>
       <button className="auto-mileage" type="button" aria-haspopup="dialog" aria-description={canWrite ? t("CarHeroCard.updateMileage") : t("CarHeroCard.mileageHistory")} onClick={() => sheets.handleOpenCarSheet("odometer")}>
         <span className="mileage-label"><Glyph name="gauge" className="sm" />{t("Home.mileage")}</span>
-        <strong data-long={car.odometerKm > 99999 ? "" : undefined}>{hasMileage ? <><AnimatedNumber value={car.odometerKm} format={value => formatOdometerKm(value).slice(0, unitStart - reading.length)} /> <small>{reading.slice(unitStart + 1)}</small></> : !canWrite ? t("Home.noData") : t("Home.setMileage")} <Glyph name="chevron-right" className="sm" /></strong>
+        <strong data-long={car.odometerKm > 99999 ? "" : undefined}>{hasMileage ? <><AnimatedNumber value={car.odometerKm} format={value => formatOdometerKm(value).slice(0, unitStart - reading.length)} /> <small>{reading.slice(unitStart + 1)}</small></> : !canWrite ? t("Home.noData") : t("Home.setMileage")}</strong>
         {hasMileage && monthKm > 0 && <span className="mileage-month">+{formatOdometerKm(monthKm)} {t("Home.thisMonth")}</span>}
         {hasMileage && staleMileage && <span className="home-stale-mileage">{t("Home.mileageIsOutOfDate")}</span>}
       </button>
@@ -242,7 +241,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       {oilTarget != null && <button type="button" onClick={() => mobile.navigate("service")}>
         <span><i className="task-gauge" aria-hidden="true"><Glyph name="wrench" /><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><circle cx="20" cy="20" r="18" pathLength="100" strokeDasharray={oilProgress + " 100"} /></svg></i>{t("Home.oilChange")}</span>
         <strong>{formatOdometerKm(oilTarget)}</strong><small>{t("Home.odometerAtService")}</small></button>}
-      {spending !== 0 && <button type="button" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}><span><Glyph name="chart" /> {t("Home.perDay")}</span><strong><AnimatedNumber value={Math.round(spending / days)} format={value => formatKopecks(value, { currency })} /></strong><small>{t("Home.thisMonth2")}</small></button>}
+      {spending !== 0 && <button type="button" onClick={() => { journal.setMonth(journal.overviewMonth); mobile.navigate("expenses"); }}><span><Glyph name="chart" className="daily-spending" /> {t("Home.perDay")}</span><strong><AnimatedNumber value={Math.round(spending / days)} format={value => formatKopecks(value, { currency })} /></strong><small>{t("Home.thisMonth2")}</small></button>}
       {emptyMonth && <button type="button" className="home-empty-month" onClick={() => mobile.openJournal()}><span><Glyph name="receipt" /> {t("Home.noEntriesThisMonth")}</span><small>{t("Home.operationsJournal")}</small></button>}
       {lastFuel && <button ref={refuelOpener} className="last-refuel" type="button" aria-haspopup="dialog" onClick={() => setRefuel(lastFuel)}>
         <span><Glyph name="fuel" /> {t("Home.lastRefuel")}</span><strong>{lastFuelPrice}{liters > 0 && "/" + volumeUnit()}</strong><small>{[moneyDay(lastFuel.date, today, lastFuel.datePrecision), liters > 0 && formatLiters(liters), lastFuel.comment].filter(Boolean).join(" · ")}</small></button>}

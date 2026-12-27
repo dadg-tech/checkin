@@ -28,7 +28,7 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
   const [routeOverride, setRouteOverride] = useState<MobileRoute | null>(null);
   const journalMemory = useMemo<MobileWorkspace["journalMemory"]>(() => ({}), []);
   const [journalRevision, setJournalRevision] = useState(0);
-  const route = routeOverride ?? { page: mobilePage(tab) };
+  const route = useMemo<MobileRoute>(() => routeOverride ?? { page: mobilePage(tab) }, [routeOverride, tab]);
   const { page } = route;
   const routeName = page === "more" || page === "road" || page === "market" ? "trips" : page;
   const prepareScroll = useTabScroll(scrollKey(route), scrollRef);
@@ -108,17 +108,17 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
     journalMemory.period = latestMonth;
   }
 
-  function openJournal(category?: ExpenseCategory) {
+  const openJournal = useCallback((category?: ExpenseCategory) => {
     handleTabChange("journal", category !== undefined, routeForPage("journal", route));
     if (category !== undefined) {
       setJournalCategory(category);
       journalMemory.period = month;
     }
-  }
+  }, [handleTabChange, route, setJournalCategory, journalMemory, month]);
 
-  function openTools(tools: ToolsPage) {
+  const openTools = useCallback((tools: ToolsPage) => {
     handleTabChange(tools, false, { page: mobilePage(tools), tools, previous: route });
-  }
+  }, [handleTabChange, route]);
 
   function openVehicleView(view: "xray" | "diagram", zone: ServiceZone | null) {
     filters.garageView = view;

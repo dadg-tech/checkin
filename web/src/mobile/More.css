@@ -9,6 +9,11 @@
 [data-platform] .mobile-profile-sheet :is(select, input, textarea) { max-width: 100%; }
 [data-platform] .more-garage-sheet .panel-head { align-items: center; }
 [data-platform] .more-garage-sheet .panel-head > div { flex: 1; }
+[data-layout="compact"] .more-garage-sheet .panel-head > div { container-type: inline-size; }
+.app-viewport[data-layout="compact"] .more-garage-sheet .panel-head h2 {
+  font-size: min(var(--fs-20), 14cqi);
+  text-wrap: balance;
+}
 [data-platform] .more-picker-back { order: -1; }
 [data-platform] .settings-groups { display: contents; }
 

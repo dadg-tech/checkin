@@ -136,6 +136,21 @@ test("detectExpenseAnomalies warns about possible duplicates when adding or edit
   }).length, 0);
 });
 
+test("incomplete or partial fills use the stored rate without reading fuel history", () => {
+  const recentExpenses = [expense({ id: 1, amountKopecks: 10000 })];
+  Object.defineProperty(recentExpenses, 0, { get() { assert.fail("unexpected history scan"); } });
+  for (const fill of [
+    {}, { liters: 10, isFullTank: true }, { odometerKm: 500, isFullTank: true },
+    { liters: 10, odometerKm: 500 }, { liters: 10, odometerKm: 500, isFullTank: true, missedPrevious: true },
+  ]) {
+    const insight = computeFuelRefuelInsight({
+      ...fill, recentExpenses, fuelStats: { avgLitersPer100Km: 8, lastPricePerLiterKopecks: null },
+    });
+    assert.equal(insight.effectiveConsumption, 8);
+    assert.equal(insight.filledRangeKm, fill.liters ? 125 : null);
+  }
+});
+
 test("computeFuelRefuelInsight uses live full-tank consumption and flags >15% anomaly", () => {
   const insight = computeFuelRefuelInsight({
     liters: 45,

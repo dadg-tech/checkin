@@ -12,7 +12,7 @@ import { formatKopecks } from "../lib/money.ts";
 import { useAttachmentsQuery, useExpenseQuery, useServiceMapQuery } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { useMobile } from "./context.ts";
-import { isPlanTask, serviceDay, serviceKm, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
+import { hasFreshMileage, isPlanTask, serviceDay, serviceKm, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
 import { ServicePlanSheet } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
 import { useLatestTelemetry } from "./telemetry.ts";
@@ -208,14 +208,15 @@ export default function Service() {
   const { readOnly } = useGarageAccess();
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
-  const { maintenance, forms, scrollRef, notify, platform } = useMobile();
+  const { car, maintenance, forms, scrollRef, notify, platform } = useMobile();
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const query = maintenance.maintenanceQuery;
+  const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
   const tasks = tab !== "plan" ? [] : (query.data?.items ?? []).filter(isPlanTask)
-    .map(task => ({ task, ...taskLabels(task, currency) }))
+    .map(task => ({ task, ...taskLabels(task, currency, freshMileage) }))
     .sort((a, b) => Number(b.warn) - Number(a.warn));
 
   useEffect(() => {
@@ -315,11 +316,13 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
         const top = below > limit && above >= gap ? above : below;
         menu.style.right = `${Math.max(gap, Math.min(right, outer.width - menu.offsetWidth - gap))}px`;
         menu.style.top = `${Math.max(gap, Math.min(top, limit))}px`;
-        menu.style.bottom = "";
+        menu.style.bottom = "auto";
       } else {
+        const bottom = Math.max(gap, outer.bottom - target.top + gap);
         menu.style.right = `${right}px`;
-        menu.style.top = "";
-        menu.style.bottom = `${Math.max(gap, outer.bottom - target.top + gap)}px`;
+        menu.style.top = "auto";
+        menu.style.bottom = `${bottom}px`;
+        menu.style.maxHeight = `${Math.max(0, outer.height - bottom - gap)}px`;
       }
     }
     position();
@@ -356,6 +359,7 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
           const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
             : (current + direction + buttons.length) % buttons.length;
           buttons[next]?.focus({ preventScroll: true });
+          buttons[next]?.scrollIntoView({ block: "nearest" });
         }
       }}>
       <button type="button" data-action="add-service" onClick={() => { choosing.current = true; choose("work"); }}>

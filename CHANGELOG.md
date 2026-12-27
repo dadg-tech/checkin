@@ -4,6 +4,11 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+### Changes
+
+- The mobile garage keeps service map details clear of the tabs. The assistant input and navigation now transition together and respect reduced motion.
+- Improved mobile text wrapping, keyboard navigation and touch targets in expense, parking, service and document views.
+
 ## 0.8.0
 
 ### Upgrade notes

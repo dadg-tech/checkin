@@ -10,7 +10,7 @@ import { Glyph, MobileSheet } from "../mobile/ui.tsx";
 import { Dictation } from "../mobile/Dictation.tsx";
 import { ExchangeAmount } from "./ExchangeAmount.tsx";
 import { locale, t } from "../lib/i18n.ts";
-import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { lazy, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelStats, RetentionDraftEvent } from "@shared/types";
 import { ApiError, getErrorMessage, isConnectionError, isRetryableWriteError } from "../lib/api.ts";
@@ -61,7 +61,8 @@ import { useExpenseDrafts } from "./useExpenseDrafts.ts";
 import { CategoryIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
 import { ReceiptBankMatch } from "./ReceiptBankMatch.tsx";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
-import { ReceiptExpensesSheet, type SplitDraft } from "./ReceiptExpensesSheet.tsx";
+import { LazySheet } from "./LazySheet.tsx";
+import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
 import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile, type RecognizedReceiptFields, type ReceiptStatus } from "./ReceiptFilePicker.tsx";
 import { Warranties } from "./Warranties.tsx";
 import {
@@ -93,6 +94,7 @@ import "../features/expenses/sheet/ExpenseMobileEntry.css";
 
 export type { ExpensePreset, ExpenseSheetState, PausedExpense };
 
+const ReceiptExpensesSheet = lazy(() => import("./ReceiptExpensesSheet.tsx").then(m => ({ default: m.ReceiptExpensesSheet })));
 const fuelReadingFormat = readingFormat(locale);
 const mobileFieldIds = { ...fieldIds, amount: "rec-amount", liters: "rec-liters", fuelPrice: "rec-price", date: "rec-day", comment: "rec-note" };
 const recordCategories = [
@@ -430,32 +432,14 @@ export function ExpenseSheet({
     const pulse = motion.animate(amountInputRef.current, { scale: [.96, 1] }, spring.bouncy);
     return () => pulse.stop();
   }, [amountInput, mobileEntry, motion]);
-  const categoryPill = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, 3, 2);
+  const categoryButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const { pill: categoryPill } = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, categoryButtons);
   const mobileFuel = mobileEntry && draft.category === "fuel";
   const inferredPrice = draft.category === "fuel" && (showDetails || mobileFuel) && draft.fuelPriceInput === null && parsedAmount !== null
     ? computePricePerLiterKopecks(parsedAmount, draft.litersInput, gallons)
     : null;
   const priceInput = draft.fuelPriceInput ?? (inferredPrice === null ? "" : kopecksToInputString(inferredPrice));
   const parsedDraftLiters = draft.category === "fuel" ? parseLiters(draft.litersInput) : null;
-  const parsedDraftOdometer = parseOdometerKm(draft.odometerInput);
-  const editingExpenseId = sheetState?.mode === "edit" ? sheetState.expense.id : null;
-  const fuelInsight = draft.category === "fuel"
-    ? computeFuelRefuelInsight({
-        liters: parsedDraftLiters,
-        odometerKm: parsedDraftOdometer,
-        isFullTank: draft.isFullTank,
-        missedPrevious: draft.missedPrevious,
-        date: draft.date,
-        fuelStats,
-        recentExpenses,
-        editingExpenseId,
-        tankVolumeLiters,
-      })
-    : null;
-  const showFuelInsight = fuelInsight !== null
-    && (fuelInsight.estimatedRangeKm !== null
-      || fuelInsight.filledRangeKm !== null
-      || fuelInsight.anomalyPercent !== null);
   const unchanged = completion && matchesExpense(draft, completion);
   const canSubmit = (mobileEntry || amountInput.trim() !== "" || priceDriven) && !unchanged && !lockedRecord && !isBusy && !readingReceipt && !canRetry && !(mobileEntry && trips.loading);
   const today = todayIso();
@@ -479,6 +463,25 @@ export function ExpenseSheet({
   if (!open && mobile?.platform === "mobile") return null;
   if (mobileEntry && sheetState?.mode === "add" && readyDraftId !== sheetState.idempotencyKey) return null;
 
+  const editingExpenseId = editingExpense?.id ?? null;
+  const parsedDraftOdometer = parseOdometerKm(draft.odometerInput);
+  const fuelInsight = draft.category === "fuel"
+    ? computeFuelRefuelInsight({
+        liters: parsedDraftLiters,
+        odometerKm: parsedDraftOdometer,
+        isFullTank: draft.isFullTank,
+        missedPrevious: draft.missedPrevious,
+        date: draft.date,
+        fuelStats,
+        recentExpenses,
+        editingExpenseId,
+        tankVolumeLiters,
+      })
+    : null;
+  const showFuelInsight = fuelInsight !== null
+    && (fuelInsight.estimatedRangeKm !== null
+      || fuelInsight.filledRangeKm !== null
+      || fuelInsight.anomalyPercent !== null);
   const issue = !validation.ok && checkedField === validation.field ? validation : null;
 
   function entryFieldId(field: DraftField) {
@@ -895,36 +898,35 @@ export function ExpenseSheet({
 
   if (splitReceipt && sheetState?.mode === "add") {
     return (
-      <ReceiptExpensesSheet
-        back={back}
-        resume={splitDraft}
-        draft={draft}
-        fields={receipt.status.kind === "review" ? receipt.status.fields : undefined}
-        file={pendingFile}
-        idempotencyKey={sheetState.idempotencyKey}
-        onBack={() => {
-          setSplitDraft(undefined);
-          setSplitReceipt(false);
-        }}
-        onClose={closeDraft}
-        tripId={addTripId}
-        onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
-        onSaveFailed={() => trackDraft("expense_save_failed")}
-        onSaved={(...args) => {
-          local.session.current?.discard();
-          onSaved(...args);
-        }}
-      />
+      <LazySheet open title={t("ReceiptExpensesSheet.receiptDetails")} onClose={closeDraft}>
+        <ReceiptExpensesSheet
+          back={back}
+          resume={splitDraft}
+          draft={draft}
+          fields={receipt.status.kind === "review" ? receipt.status.fields : undefined}
+          file={pendingFile}
+          idempotencyKey={sheetState.idempotencyKey}
+          onBack={() => {
+            setSplitDraft(undefined);
+            setSplitReceipt(false);
+          }}
+          onClose={closeDraft}
+          tripId={addTripId}
+          onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
+          onSaveFailed={() => trackDraft("expense_save_failed")}
+          onSaved={(...args) => {
+            local.session.current?.discard();
+            onSaved(...args);
+          }}
+        />
+      </LazySheet>
     );
   }
 
   const saving = createMutation.isPending || updateMutation.isPending;
-  const totalId = !completion && parsedAmount !== null && !saving ? `${formId}-total` : undefined;
-  const saveDescription = [carLabelId, totalId, warningId].filter(Boolean).join(" ") || undefined;
-
-  const morePanelId = `${formId}-more`;
   const odometerNext = compact ? (showDetails ? "comment" : undefined) : "comment";
-  const odometerField = (
+  const renderDetails = !mobileEntry || detailsMounted;
+  const odometerField = renderDetails && (
     <ExpenseOdometerField
       fieldProps={fieldProps}
       fieldError={mobileEntry ? () => null : fieldError}
@@ -940,50 +942,7 @@ export function ExpenseSheet({
     />
   );
 
-  const litersNext: DraftField = compact ? "odometer" : completion ? "odometer" : "fuelPrice";
-  const litersField = (
-    <ExpenseLitersField
-      fieldProps={fieldProps}
-      fieldError={fieldError}
-      completion={completion}
-      volume={volume}
-      next={litersNext}
-      value={draft.litersInput}
-      gallonsQuantity={draft.gallons?.quantity}
-      onReading={changeLiters}
-    />
-  );
-
-  const fuelPriceField = (
-    <ExpenseFuelPriceField
-      fieldProps={fieldProps}
-      fieldError={fieldError}
-      completion={completion}
-      symbol={symbol}
-      volume={volume}
-      priceInput={priceInput}
-      lockedRecord={lockedRecord}
-      exchange={!!draft.exchange}
-      onChange={changePrice}
-    />
-  );
-
-  const dateField = !completion ? (
-    <ExpenseDateField
-      fieldProps={fieldProps}
-      fieldError={fieldError}
-      lockedRecord={lockedRecord}
-      date={draft.date}
-      onChange={(date) => {
-        setDraft((prev) => ({ ...prev, date }));
-        setErrorText(null);
-        setCanRetry(false);
-      }}
-      keepAmountFocus={keepAmountFocus}
-    />
-  ) : null;
-
-  const fullTankToggle = (
+  const fullTankToggle = renderDetails && (
     <ExpenseFullTankToggle
       lockedRecord={lockedRecord}
       checked={draft.isFullTank}
@@ -991,7 +950,7 @@ export function ExpenseSheet({
     />
   );
 
-  const missedPreviousToggle = (
+  const missedPreviousToggle = renderDetails && (
     <ExpenseMissedPreviousToggle
       lockedRecord={lockedRecord}
       checked={draft.missedPrevious}
@@ -999,7 +958,7 @@ export function ExpenseSheet({
     />
   );
 
-  const exchangeField = sheetState && !completion && !lockedRecord ? (
+  const exchangeField = renderDetails && sheetState && !completion && !lockedRecord ? (
     <ExchangeAmount
       key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
       ledgerCurrency={currency}
@@ -1011,83 +970,6 @@ export function ExpenseSheet({
       }}
     />
   ) : null;
-
-  const commentField = (
-    <ExpenseCommentField
-      fieldProps={fieldProps}
-      fieldError={fieldError}
-      placeholder={selectedCategory.commentPlaceholder}
-      value={draft.comment}
-      onChange={(comment) => {
-        setDraft((prev) => ({ ...prev, comment }));
-        setErrorText(null);
-        setCanRetry(false);
-      }}
-    />
-  );
-
-  const templateAction = !readOnly && !completion && (
-    <ExpenseTemplatePanel
-      templateKey={templateKey}
-      templateName={templateName}
-      templateError={templateError}
-      templateNamePlaceholder={selectedCategory.templateNamePlaceholder}
-      isBusy={isBusy}
-      pending={createTemplateMutation.isPending}
-      draftComment={draft.comment}
-      onBegin={(initialName) => {
-        setTemplateName(initialName);
-        setTemplateError(null);
-        setTemplateKey(generateIdempotencyKey());
-      }}
-      onCancel={() => {
-        setTemplateKey(null);
-        setTemplateError(null);
-      }}
-      onNameChange={(name) => {
-        setTemplateName(name);
-        setTemplateError(null);
-      }}
-      onSave={() => void handleSaveAsTemplate()}
-    />
-  );
-
-  const capturePanel = isAdd ? (
-    <div className="expense-capture" data-expanded={captureExpanded || undefined}>
-      {currency === "RUB" && <ReceiptFilePicker
-        label={t("ExpenseSheet.receiptOrEstimate")}
-        receipt={receipt}
-        disabled={isBusy}
-        reviewCategory
-        onSelect={selectReceipt}
-        onRefine={(text) => void receipt.refine(text, startReceiptApply(draft))}
-        onSplit={() => setSplitReceipt(true)}
-        onScanQr={canScanQr ? scanReceiptQr : undefined}
-      />}
-      {templateAction}
-    </div>
-  ) : null;
-
-  const categoryPills = !completion && !compact && (
-    <div className="cat-pills" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
-      {CATEGORIES.map((category) => (
-        <button
-          key={category.id}
-          type="button"
-          className="cat-pill"
-          disabled={lockedRecord}
-          onMouseDown={keepAmountFocus}
-          aria-pressed={draft.category === category.id}
-          onClick={() => changeCategory(category.id)}
-        >
-          <CategoryIcon category={category.id} size={21} />{category.label}
-          {draft.category === category.id && (
-            <span className="category-check" aria-hidden="true"><Icon name="check" size={14} /></span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
 
   if (mobileEntry) {
     const action = isEdit ? t("ExpenseSheet.save") : t("ExpenseSheet.record");
@@ -1190,14 +1072,14 @@ export function ExpenseSheet({
             </div>
           </div>
           {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
-            {recordCategories.map(({ id, icon, label }) => (
-              <button key={id} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
+            {recordCategories.map(({ id, icon, label }, index) => (
+              <button key={id} ref={el => { categoryButtons.current[index] = el; }} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
                 data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
                 {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
                 <Glyph name={icon} className="xs" />{label}
               </button>
             ))}
-            {draft.category === "tires" && <button type="button" className="cat-pick on" aria-pressed="true">{selectedCategory.label}</button>}
+            {draft.category === "tires" && <span className="cat-pick on" aria-current="true">{selectedCategory.label}</span>}
           </div></div>}
           {mobileFuel && <div className="record-fuel" id="rec-fuel">
             <div className="record-fuel-fields">
@@ -1323,6 +1205,130 @@ export function ExpenseSheet({
         onCancel={() => setDictating(false)} />}
     </MobileSheet>;
   }
+
+  const totalId = !completion && parsedAmount !== null && !saving ? `${formId}-total` : undefined;
+  const saveDescription = [carLabelId, totalId, warningId].filter(Boolean).join(" ") || undefined;
+
+  const morePanelId = `${formId}-more`;
+  const litersNext: DraftField = compact || completion ? "odometer" : "fuelPrice";
+  const litersField = (
+    <ExpenseLitersField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      completion={completion}
+      volume={volume}
+      next={litersNext}
+      value={draft.litersInput}
+      gallonsQuantity={draft.gallons?.quantity}
+      onReading={changeLiters}
+    />
+  );
+
+  const fuelPriceField = (
+    <ExpenseFuelPriceField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      completion={completion}
+      symbol={symbol}
+      volume={volume}
+      priceInput={priceInput}
+      lockedRecord={lockedRecord}
+      exchange={!!draft.exchange}
+      onChange={changePrice}
+    />
+  );
+
+  const dateField = !completion ? (
+    <ExpenseDateField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      lockedRecord={lockedRecord}
+      date={draft.date}
+      onChange={(date) => {
+        setDraft((prev) => ({ ...prev, date }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+      keepAmountFocus={keepAmountFocus}
+    />
+  ) : null;
+
+  const commentField = (
+    <ExpenseCommentField
+      fieldProps={fieldProps}
+      fieldError={fieldError}
+      placeholder={selectedCategory.commentPlaceholder}
+      value={draft.comment}
+      onChange={(comment) => {
+        setDraft((prev) => ({ ...prev, comment }));
+        setErrorText(null);
+        setCanRetry(false);
+      }}
+    />
+  );
+
+  const templateAction = !readOnly && !completion && (
+    <ExpenseTemplatePanel
+      templateKey={templateKey}
+      templateName={templateName}
+      templateError={templateError}
+      templateNamePlaceholder={selectedCategory.templateNamePlaceholder}
+      isBusy={isBusy}
+      pending={createTemplateMutation.isPending}
+      draftComment={draft.comment}
+      onBegin={(initialName) => {
+        setTemplateName(initialName);
+        setTemplateError(null);
+        setTemplateKey(generateIdempotencyKey());
+      }}
+      onCancel={() => {
+        setTemplateKey(null);
+        setTemplateError(null);
+      }}
+      onNameChange={(name) => {
+        setTemplateName(name);
+        setTemplateError(null);
+      }}
+      onSave={() => void handleSaveAsTemplate()}
+    />
+  );
+
+  const capturePanel = isAdd ? (
+    <div className="expense-capture" data-expanded={captureExpanded || undefined}>
+      {currency === "RUB" && <ReceiptFilePicker
+        label={t("ExpenseSheet.receiptOrEstimate")}
+        receipt={receipt}
+        disabled={isBusy}
+        reviewCategory
+        onSelect={selectReceipt}
+        onRefine={(text) => void receipt.refine(text, startReceiptApply(draft))}
+        onSplit={() => setSplitReceipt(true)}
+        onScanQr={canScanQr ? scanReceiptQr : undefined}
+      />}
+      {templateAction}
+    </div>
+  ) : null;
+
+  const categoryPills = !completion && !compact && (
+    <div className="cat-pills" role="group" aria-label={t("ExpenseSheet.expenseCategory")}>
+      {CATEGORIES.map((category) => (
+        <button
+          key={category.id}
+          type="button"
+          className="cat-pill"
+          disabled={lockedRecord}
+          onMouseDown={keepAmountFocus}
+          aria-pressed={draft.category === category.id}
+          onClick={() => changeCategory(category.id)}
+        >
+          <CategoryIcon category={category.id} size={21} />{category.label}
+          {draft.category === category.id && (
+            <span className="category-check" aria-hidden="true"><Icon name="check" size={14} /></span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <DraggableSheet

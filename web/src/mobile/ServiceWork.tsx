@@ -10,7 +10,7 @@ import { t } from "../lib/i18n.ts";
 import { formatKopecks, kopecksToInputString, parseRublesToKopecks } from "../lib/money.ts";
 import { useCompleteMaintenanceItemMutation, useCreateRepairMutation, useServiceMapQuery, useTripsQuery, useUploadAttachmentMutation } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
-import { isPlanTask, serviceDay, taskLabels } from "./ServiceData.ts";
+import { hasFreshMileage, isPlanTask, serviceDay, taskLabels } from "./ServiceData.ts";
 import { ServiceForm } from "./ServiceForm.tsx";
 
 export interface ServiceWorkDraft {
@@ -109,7 +109,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const invalidTask = !!taskId && !selectedTask;
   const invalidPayment = payment === "" || (linking && !existing) || (creating && (amountKopecks === null || !trips.data || !paymentMap.data));
   const dirty = Boolean(draft || name.trim() || taskId || expenseId || amount || inTrip || payment !== initialPayment || retry || attachmentRetry);
-  const fixedLabels = fixedTask && taskLabels(fixedTask, currency);
+  const fixedLabels = fixedTask && taskLabels(fixedTask, currency, hasFreshMileage(car.odometerUpdatedAt));
 
   async function saveAttachment(result: CreateServiceLogResponse, choice: Payment) {
     if (!draft?.file) return;

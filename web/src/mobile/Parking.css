@@ -3,6 +3,11 @@
   gap: 12px;
 }
 
+[data-platform] .mobile-parking-sheet #parking-end [role="alert"] {
+  color: var(--danger);
+  font-weight: var(--fw-medium);
+}
+
 [data-platform] .mobile-parking-content > form > fieldset {
   margin: 0;
   padding: 0;

@@ -99,6 +99,8 @@
 
 /* Keep the amount and category above optional attachments. */
 .app-viewport[data-layout="compact"] .mobile-record-sheet #record-form {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   padding-bottom: max(var(--space-2), var(--safe-bottom));
 }
@@ -136,6 +138,25 @@
   align-items: center;
 }
 [data-layout="compact"] .mobile-record-sheet .record-context input[type="date"] { color: var(--brand); }
+[data-layout="compact"] .mobile-record-sheet #record-form { container: expense-entry / inline-size; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout="compact"] .mobile-record-sheet .record-fuel { animation: fuel-reveal .18s ease-out; }
+  @keyframes fuel-reveal { from { opacity: .5; transform: translateY(-4px); } }
+}
+@container expense-entry (width < 17rem) {
+  [data-layout="compact"] .mobile-record-sheet .record-context,
+  [data-layout="compact"] .mobile-record-sheet .record-context:has(.field[hidden]) > .field:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick { height: auto; overflow-wrap: anywhere; }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick .ic { display: none; }
+}
+@container expense-entry (width < 11rem) {
+  [data-layout="compact"] .mobile-record-sheet .record-fuel-fields { grid-template-columns: minmax(0, 1fr); }
+}
 [data-layout="compact"] .mobile-record-sheet .record-shortcuts {
   display: flex;
   flex-wrap: wrap;

@@ -51,10 +51,11 @@ function normalizeRecognizedFields(
 
 export function useReceiptFile(enableAI = false, recognizeAmount = true) {
   const { api } = useCarScope();
-  const aiStatus = useAssistantStatusQuery(enableAI);
-  const aiAvailable = enableAI && aiStatus.data?.receiptAIAvailable === true;
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<ReceiptStatus>({ kind: "idle" });
+  const canRefine = enableAI && status.kind === "review" && status.fields.source === "photo" && !!status.fields.ocrText;
+  const aiStatus = useAssistantStatusQuery(canRefine);
+  const aiAvailable = enableAI && aiStatus.data?.receiptAIAvailable === true;
   const [selectionError, setSelectionError] = useState("");
   const scan = useRef<AbortController | null>(null);
 

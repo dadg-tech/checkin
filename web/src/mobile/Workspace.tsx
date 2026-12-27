@@ -22,8 +22,7 @@ import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import Home from "./Home.tsx";
 import Composer from "./Composer.tsx";
 import Expenses from "./Expenses.tsx";
-
-const Journal = lazy(() => import("./Journal.tsx"));
+import Journal from "./Journal.tsx";
 
 const Service = lazy(() => import("./Service.tsx"));
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
@@ -94,7 +93,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
-  const pill = useGridPill(wide ? -1 : tabs.findIndex(item => item.page === current), tabs.length);
+  const { pill, prepare } = useGridPill(wide ? -1 : tabs.findIndex(item => item.page === current), refs);
   const selection = useRef(0);
   function select(index: number) {
     const tab = tabs[index];
@@ -106,6 +105,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
       return;
     }
     const request = ++selection.current;
+    if (!wide) prepare(index);
     if (tab.page !== page) selectionHaptic();
     const root = document.documentElement;
     // Compact tabs use the panel animation below. Capturing the scroll surface
@@ -125,8 +125,8 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   function onKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next: number;
     switch (event.key) {
-      case "ArrowRight": case "ArrowDown": next = (index + 1) % tabs.length; break;
-      case "ArrowLeft": case "ArrowUp": next = (index + tabs.length - 1) % tabs.length; break;
+      case wide ? "ArrowDown" : "ArrowRight": next = (index + 1) % tabs.length; break;
+      case wide ? "ArrowUp" : "ArrowLeft": next = (index + tabs.length - 1) % tabs.length; break;
       case "Home": next = 0; break;
       case "End": next = tabs.length - 1; break;
       default: return;
@@ -239,21 +239,46 @@ export default function Workspace(props: WorkspaceProps) {
   const edge = useHorizontalSwipe(canBack, () => { selectionHaptic(); back(); }, true, "back");
   const nested = !!tools || tab?.page !== page;
   const inTools = !!tools;
-  const previous = useRef({ index, page, nested, inTools });
+  const hasPencil = !readOnly && (page === "garage" || page === "service" || page === "expenses" || page === "journal" || page === "road");
+  const previous = useRef({ index, page, nested, inTools, hasPencil });
+  const from = previous.current;
   useLayoutEffect(() => {
-    const last = previous.current;
-    previous.current = { index, page, nested, inTools };
-    if ((last.page === page && last.inTools === inTools) || !panel.current || prefersReducedMotion() ||
+    previous.current = { index, page, nested, inTools, hasPencil };
+    const node = panel.current;
+    if ((from.page === page && from.inTools === inTools) || !node || prefersReducedMotion() ||
         document.documentElement.matches("[data-page-vt], [data-vehicle-transition], [data-garage-vt]")) return;
-    const stack = !wide && (nested || last.nested);
-    const pop = last.inTools && !inTools || last.nested && !nested;
-    const offset = stack ? (pop ? -32 : 64) : Math.sign(index - last.index) * 18;
-    const animation = panel.current.animate([
-      { opacity: stack ? .48 : 0, transform: wide ? "translateY(6px)" : `translateX(${offset}px)` },
+    const work = node.closest<HTMLElement>(".work");
+    function finishDock(event: AnimationEvent) {
+      if (work && (event.animationName === "dock-surface" || event.animationName === "dock-return")) {
+        delete work.dataset.dockMotion;
+      }
+    }
+    if (!wide && work && !inTools && !from.inTools) {
+      if (from.hasPencil && page === "assistant") work.dataset.dockMotion = "expand";
+      if (from.page === "assistant" && hasPencil) work.dataset.dockMotion = "collapse";
+      if (work.dataset.dockMotion) {
+        work.addEventListener("animationend", finishDock);
+        work.addEventListener("animationcancel", finishDock);
+      }
+    }
+    const stack = !wide && (nested || from.nested);
+    const pop = from.inTools && !inTools || from.nested && !nested;
+    const direction = Math.sign(index - from.index) || (pop ? -1 : 1);
+    // Compact tabs slide the whole page. `from` is read during render, so a
+    // same-commit replay still knows which tab we left.
+    const sibling = !wide && !stack;
+    const slide = stack ? (pop ? "-32px" : "64px") : `calc(${direction} * clamp(36px, 12%, 60px))`;
+    const animation = node.animate([
+      { opacity: sibling ? .9 : stack ? .48 : 0, transform: wide ? "translateY(6px)" : `translateX(${slide})` },
       { opacity: 1, transform: "none" },
-    ], { duration: stack ? 310 : 220, easing: "cubic-bezier(.2,.8,.2,1)" });
-    return () => animation.cancel();
-  }, [index, page, wide, nested, inTools]);
+    ], { duration: sibling ? 250 : stack ? 310 : 220, easing: sibling ? "cubic-bezier(.22,1,.36,1)" : "cubic-bezier(.2,.8,.2,1)" });
+    return () => {
+      animation.cancel();
+      work?.removeEventListener("animationend", finishDock);
+      work?.removeEventListener("animationcancel", finishDock);
+      if (work) delete work.dataset.dockMotion;
+    };
+  }, [index, page, wide, nested, inTools, hasPencil]);
   const focused = useRef(false);
   useEffect(() => {
     if (!props.focusAfterSelection || focused.current) return;
@@ -262,7 +287,7 @@ export default function Workspace(props: WorkspaceProps) {
       : document.querySelector<HTMLButtonElement>('[role="tablist"] .tab-item[aria-selected="true"]');
     if (target) { target.focus({ preventScroll: true }); focused.current = true; }
   }, [props.focusAfterSelection, wide]);
-  const pencil = !readOnly && (page === "garage" || page === "service" || page === "expenses" || page === "journal" || page === "road")
+  const pencil = hasPencil
     ? <Pencil key={page} disabled={sheetOpen} /> : null;
   const toolTitle = wide ? t("Workspace.tools") : page === "expenses" ? t("ExpensesTab.expenseAnalytics")
     : page === "journal" ? t("JournalTab.expensesAndRepairs") : page === "service" ? t("Service.serviceTools") : t("More.vehicleTools");

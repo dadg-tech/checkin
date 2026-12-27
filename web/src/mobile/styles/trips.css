@@ -12,3 +12,22 @@
 [data-platform] .trip-past-expenses { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 [data-platform] .trip-past-expenses h3 { font-size: var(--fs-15); font-weight: var(--weight-bold); letter-spacing: -.015em; }
 [data-platform] .trip-past-expenses .mobile-empty { padding-bottom: 0; }
+
+[data-layout="compact"] .mobile-trip-budget > span > :is(b, span) {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+[data-layout="compact"] .road-history .trip-list { container: past-trips / inline-size; }
+@container past-trips (width < 18rem) {
+  [data-layout="compact"] .road-history .r-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+  [data-layout="compact"] .road-history .r-row .r-val {
+    grid-area: 2 / 2 / 3 / -1;
+    text-align: start;
+    max-width: none;
+  }
+}
