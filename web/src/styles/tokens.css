@@ -167,6 +167,8 @@
   --action-hover: var(--n-800);
   --money-ink-2: var(--n-300);
   --money-ink-3: var(--n-400);
+  --document-shield: #00857c;
+  --document-license: #6851ce;
   --cat-insurance: #595f36;
   --cat-wash: #266a61;
   --cat-parking: #965023;
@@ -229,6 +231,8 @@
   --action-hover: var(--n-200);
   --money-ink-2: var(--n-600);
   --money-ink-3: var(--n-500);
+  --document-shield: #54d6c5;
+  --document-license: #b3a2ff;
   --cat-insurance: #c1c48d;
   --cat-wash: #87c8bd;
   --cat-parking: #e8b287;
@@ -249,8 +253,6 @@
   --line: rgb(60 60 67 / .17);
   --control-shadow: 0 2px 12px rgb(0 0 0 / .075), var(--glass-specular);
   --garage-light: #e0e8f2;
-  --document-shield: #00857c;
-  --document-license: #6851ce;
 }
 
 :root[data-theme="dark"] :is(.app-viewport, .service-book-page)[data-layout="compact"] {
