@@ -201,11 +201,11 @@ export const openAnalytics = (page: Page) => openTools(page, "expenses");
 
 export async function chooseCostMode(page: Page, mode: "cash" | "ownership") {
   if (await page.locator('.app-viewport[data-layout="compact"]').count()) {
-    const picker = page.getByRole("combobox", { name: "Расчёт расходов" });
+    const picker = page.getByRole("combobox", { name: /^(Расчёт расходов|Expense calculation)$/ });
     await picker.selectOption(mode);
     await expect(picker).toHaveValue(mode);
   } else {
-    const button = page.getByRole("button", { name: mode === "cash" ? "По оплате" : "Стоимость владения", exact: true });
+    const button = page.getByRole("button", { name: mode === "cash" ? /^(По оплате|Payments)$/ : /^(Стоимость владения|Ownership cost)$/, exact: true });
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
   }

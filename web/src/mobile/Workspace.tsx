@@ -21,7 +21,8 @@ import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import Home from "./Home.tsx";
 import Composer from "./Composer.tsx";
 import Expenses from "./Expenses.tsx";
-import Journal from "./Journal.tsx";
+
+const Journal = lazy(() => import("./Journal.tsx"));
 
 const Service = lazy(() => import("./Service.tsx"));
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
@@ -284,7 +285,9 @@ export default function Workspace(props: WorkspaceProps) {
         id="garage-content" tabIndex={-1} ref={scrollRef}
         onScroll={wide ? undefined : event => {
           const pane = event.currentTarget;
-          pane.toggleAttribute("data-scrolled", pane.scrollTop > 24);
+          // Keep a shrinking header from repeatedly crossing its own threshold.
+          if (pane.scrollTop > 24) pane.setAttribute("data-scrolled", "");
+          else if (pane.scrollTop < 6) pane.removeAttribute("data-scrolled");
         }}>
         <div ref={panel} {...(canBack ? edge : swipe)}
           className={tools ? "mobile-tool-content" : wide ? "m-view view" : "m-view"} id="mobile-view"

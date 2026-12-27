@@ -39,7 +39,9 @@ async function checkWidth(page: Page) {
   // A translated incoming panel temporarily extends the scroll bounds.
   await expect.poll(() => page.locator(".workspace-rail,.workspace-toolbar,.view-scroll,.mobile-scroll,.tabbar,.overlay-panel,.panel-body,.panel-head,.m-view,.auto-head,.mobile-month-total,.mobile-category-list,.service-tabs,.more-grid,.settings-group,.ask-form,.record-form")
     .evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1)
-      .map(el => [el.className, el.scrollWidth, el.clientWidth]))).toEqual([]);
+      .map(el => [el.className, el.scrollWidth, el.clientWidth, el.closest("[data-route]")?.getAttribute("data-route"),
+        ...Array.from(el.querySelectorAll("*")).filter(child => child.getBoundingClientRect().right > el.getBoundingClientRect().right + 1)
+          .slice(0, 8).map(child => child.getAttribute("class") || child.tagName)]))).toEqual([]);
 }
 
 const sizes = [null, { width: 375, height: 812 }, { width: 430, height: 932 }, { width: 767, height: 900 },

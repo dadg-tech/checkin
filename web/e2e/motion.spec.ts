@@ -191,6 +191,9 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   const active = page.getByRole("tablist", { name: "Разделы гаража" }).getByRole("tab", { selected: true });
   await swipe(220, 165, -120);
   await expect(active).toHaveAccessibleName("Сервис");
+  await page.locator("#mobile-view").evaluate(async el => {
+    await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
+  });
   await page.locator("#tab-assistant").tap();
   await expect(page.locator(".chat-scroll")).toBeVisible();
   await swipe(220, 158, -125);

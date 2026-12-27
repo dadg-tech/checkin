@@ -36,6 +36,7 @@
   background-image: linear-gradient(var(--page-bg, transparent), var(--page-bg, transparent));
 }
 [data-layout="compact"]:not([data-route="assistant"]) .mobile-scroll {
+  overflow-anchor: none;
   padding-inline: max(var(--space-5), var(--safe-left)) max(var(--space-5), var(--safe-right));
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -593,6 +594,7 @@
   padding-bottom: calc(var(--dock-clearance) + var(--space-4));
   scroll-padding-bottom: calc(var(--dock-clearance) + var(--space-4));
 }
+[data-layout="compact"] .mobile-scroll .m-view { overflow-wrap: anywhere; }
 [data-layout="compact"] .mobile-scroll .garage-bar {
   position: sticky;
   top: 0;
