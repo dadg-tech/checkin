@@ -421,6 +421,7 @@ func (s *ExpenseRepo) UndoBank(ctx context.Context, id int64) error {
 			WHERE car_id = ?1 AND batch_id = ?2 AND created_expense = 1
 		)
 		AND NOT (`+expenseHasDependents+`)
+		AND NOT (`+expenseHasRecurringConfirmation+`)
 		AND NOT (`+expenseHasOutgoingLinks+`)
 		AND NOT (`+expenseHasAttachments+`)
 		AND NOT EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = ?1 AND expense_id = expenses.id)

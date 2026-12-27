@@ -8,11 +8,32 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 - Try an example before signing in. Review documents, track warranty evidence, compare recurring costs to prior estimates, and share buyer links with locally generated QR codes.
 - Link directly to an estimate or forecast, review workshop questions with supporting evidence, and plan a year of expenses. Warranty suggestions require confirmation. Printed passports describe the source of supporting evidence.
 - Show verified Pro benefits and measure estimate review sessions in product analytics.
+- Add opt-in monthly reports with categories, largest expenses, mileage and fuel coverage, source links and report history. Telegram reports exclude private expense comments, disclose missing fuel volumes and require a fresh manual opt-in for existing accounts. Add personal recommendations for overdue work, stale mileage, seasonal preparation, warranty and insurance with owner-only done, snooze and dismiss actions and frequency-capped opt-in Telegram digests.
 
 ### Changes
 
 - The mobile garage keeps service map details clear of the tabs. The assistant input and navigation now transition together and respect reduced motion.
 - Improved mobile text wrapping, keyboard navigation and touch targets in expense, parking, service and document views.
+
+### Upgrade notes
+
+- Back up the database and attachments before upgrading. Apply migrations 119, 120, 122, and 126 in order for SQLite or PostgreSQL. For split deployments, stop all application roles and run the migration job before restarting.
+- Migration 120 turns off legacy Telegram monthly reports. To resume delivery, enable monthly reports in Profile. Existing opt-outs remain off.
+
+### Driver workflows
+
+- Choose a goal during setup, import records, or start a service plan with unknown history.
+- Repeat an expense and review the new entry before saving. Confirm a dashboard photo reading or enter mileage manually.
+- Review maintenance and scheduled payments for the next 90 days on Home. Check which costs lack prices or dates before using the total.
+- Compare service estimates, record approved and deferred work, and link the final invoice to the visit.
+- Review the buyer preview and offer selected service and mileage records to a specific buyer while keeping the original history.
+- Save a forecast budget and compare it with recorded spending after the forecast window closes.
+- Save places by vehicle and review past visits and recorded prices.
+
+### Pilots
+
+- The Home Assistant pilot sends mileage and observation time from a compatible odometer sensor. Verify readings against your vehicle. [Home Assistant pilot](docs/mileage-capture-pilot.md)
+- The workshop pilot uses fictional data and a local Check-in server to verify invoice import and retry handling. [Workshop import](docs/partner-pilots.md)
 
 ## 0.8.0
 

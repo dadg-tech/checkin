@@ -45,5 +45,7 @@ type CarPort interface {
 	FinishMissedFuel(ctx context.Context, id int64, messageID *int64) error
 	FinishMonthlyReport(ctx context.Context, report *store.MonthlyReport, messageID *int64) error
 	FinishWeeklyDigest(ctx context.Context, d *store.WeeklyDigest, messageID *int64) error
+	MarkRecommendationsNotified(ctx context.Context, keys []string, now time.Time) error
+	Recommendations(ctx context.Context, now time.Time) (domain.RecommendationList, error)
 	ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error)
 }

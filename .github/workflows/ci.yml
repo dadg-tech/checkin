@@ -37,6 +37,15 @@ jobs:
           cache-dependency-path: server/go.sum
       - working-directory: server
         run: go vet ./... && go test ./...
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+      - name: Test workshop handoff with a local Check-in server
+        env:
+          CHECKIN_TEST_SERVER: ${{ runner.temp }}/checkin-workshop-server
+        run: |
+          (cd server && CGO_ENABLED=0 go build -o "$CHECKIN_TEST_SERVER" ./cmd/server)
+          node --test integrations/partners/workshop-handoff.test.ts integrations/partners/workshop-handoff.integration.test.ts
 
   postgres:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -121,6 +130,8 @@ jobs:
       - run: node --test scripts/*.test.ts
       - working-directory: web
         run: npm ci && npm run lint && npm run lint:arch && node scripts/i18n.ts --check && npm run lint:colors && npm run typecheck:scripts && npm run typecheck && npm run test:unit
+      - working-directory: web
+        run: node_modules/.bin/tsc -p ../integrations/partners/tsconfig.json
       - name: Build and enforce startup bundle budgets
         working-directory: web
         run: npm run build && npm run check:bundle
@@ -159,5 +170,7 @@ jobs:
           npx playwright install --with-deps --only-shell chromium webkit
           wait "$build_pid"
           npx playwright test release-quality language.spec regional.spec currency.spec pwa.spec csv-import.spec onboarding.spec annual-report.spec health-index.spec service-predictions.spec ownership-comparison.spec journal-transfer.spec migration.spec passport-print.spec offline-queue.spec --project chromium-320 --workers=2 --shard="$SHARD"
+          npx playwright test activation-goals.spec reports.spec recurring-day.spec ownership-trends.spec home-reserve.spec saved-places.spec service-visit.spec ownership.spec estimate.spec forecast-accuracy.spec composer-retry.spec quick-expense.spec login-goals.spec service-book.spec history-transfer.spec --project chromium-320 --workers=2 --shard="$SHARD"
           npx playwright test cheat-sheet.spec mcp.spec --project desktop-1280 --workers=2 --shard="$SHARD"
+          npx playwright test home-reserve.spec --project desktop-1280 --workers=2 --shard="$SHARD"
           npx playwright test interface.spec motion.spec legacy-theme.spec --workers=2 --shard="$SHARD"

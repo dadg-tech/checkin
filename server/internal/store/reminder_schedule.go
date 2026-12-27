@@ -112,7 +112,7 @@ func checkReminderLease(res sql.Result, err error) error {
 // the complete domain rules, snoozes, user preferences and deduplication keys.
 func (s *ReminderJobRepo) NextReminderRun(ctx context.Context, job ReminderJob, now, reportAt time.Time) (time.Time, error) {
 	var day sql.NullString
-	var pendingWarranty, monthly, weekly bool
+	var pendingWarranty, monthly, weekly, recommendations bool
 	digestAt := WeeklyDigestTime(now)
 	var fuelAfter, reportRetry sql.NullInt64
 	dateSubDays := func(col, daysExpr string) string {
@@ -154,7 +154,7 @@ func (s *ReminderJobRepo) NextReminderRun(ctx context.Context, job ReminderJob, 
 				WHERE car_id = ?1 AND `+dateAddDays("end_date", -3)+` > ?2
 		) AS due_dates),
 		EXISTS (SELECT 1 FROM warranties WHERE car_id = ?1 AND notified_at IS NULL),
-		(u.notify_monthly_report <> 0) AND (EXISTS (SELECT 1 FROM expenses WHERE car_id = ?1)
+		(u.notify_monthly_report <> 0 AND u.notify_monthly_report_explicit <> 0) AND (EXISTS (SELECT 1 FROM expenses WHERE car_id = ?1)
 			OR EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = ?1)
 			OR EXISTS (SELECT 1 FROM maintenance_items WHERE car_id = ?1)),
 		CASE WHEN u.notify_missed_fuel <> 0 AND EXISTS (
@@ -164,10 +164,11 @@ func (s *ReminderJobRepo) NextReminderRun(ctx context.Context, job ReminderJob, 
 		`COALESCE((SELECT MAX(dismissed_until) FROM missed_fuel_reminders WHERE car_id = ?1), 0)`,
 	)+` END,
 		(SELECT claimed_at + 60 FROM monthly_report_deliveries WHERE car_id = ?1 AND report_month = ?3 AND telegram_message_id IS NULL),
-		(u.notify_weekly_digest <> 0) AND `+weeklyDigestHasData+`
+		(u.notify_weekly_digest <> 0) AND `+weeklyDigestHasData+`,
+		(u.notify_recommendations <> 0)
 		FROM cars c JOIN users u ON u.id = c.user_id WHERE c.id = ?1 AND c.user_id = ?4`,
 		job.Scope.CarID, now.Format(time.DateOnly), reportAt.AddDate(0, -1, 0).Format("2006-01"), job.Scope.UserID).
-		Scan(&day, &pendingWarranty, &monthly, &fuelAfter, &reportRetry, &weekly)
+		Scan(&day, &pendingWarranty, &monthly, &fuelAfter, &reportRetry, &weekly, &recommendations)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -206,6 +207,13 @@ func (s *ReminderJobRepo) NextReminderRun(ctx context.Context, job ReminderJob, 
 		}
 	}
 	if weekly {
+		if now.Before(digestAt) {
+			consider(digestAt)
+		} else {
+			consider(digestAt.AddDate(0, 0, 7))
+		}
+	}
+	if recommendations {
 		if now.Before(digestAt) {
 			consider(digestAt)
 		} else {

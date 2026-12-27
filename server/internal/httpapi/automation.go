@@ -264,8 +264,9 @@ func (a *integrationsAPI) hookOdometer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		OdometerKm string  `json:"odometerKm"`
-		Date       *string `json:"date"`
+		OdometerKm string     `json:"odometerKm"`
+		Date       *string    `json:"date"`
+		ObservedAt *time.Time `json:"observedAt"`
 	}
 	if !decodeJSONReader(w, http.MaxBytesReader(w, r.Body, maxHookJSONBodyBytes), &input) {
 		return
@@ -280,7 +281,18 @@ func (a *integrationsAPI) hookOdometer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reading, created, err := carRequest(r).integrations.CreateAutomationReading(r.Context(), odometerKm, date, key)
+	repo := carRequest(r).integrations
+	var reading domain.Reading
+	var created bool
+	if input.ObservedAt != nil {
+		if date != "" && date != input.ObservedAt.Format(time.DateOnly) {
+			handleError(w, r, &domain.ValidationError{Field: "date", Message: "Дата должна совпадать с датой замера."})
+			return
+		}
+		reading, created, err = repo.CaptureHomeAssistantMileage(r.Context(), odometerKm, *input.ObservedAt, key)
+	} else {
+		reading, created, err = repo.CreateAutomationReading(r.Context(), odometerKm, date, key)
+	}
 	if err != nil {
 		handleHookError(w, r, err)
 		return

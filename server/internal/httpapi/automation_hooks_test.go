@@ -336,3 +336,292 @@ func TestAutomationHooksValidationPersistenceAndGuard(t *testing.T) {
 		t.Fatalf("car2 mutated: expenses=%+v car=%+v", car2Expenses, car2State)
 	}
 }
+
+func TestHomeAssistantMileagePilot(t *testing.T) {
+	t.Parallel()
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	api := garage.handler
+	owner := devLogin(t, api)
+	if err := garage.db.GrantWhitelist(t.Context(), ownerID); err != nil {
+		t.Fatal(err)
+	}
+	carID := listCars(t, api, owner)[0].ID
+	car := carPath(carID)
+	other := response[struct{ Car domain.CarOption }](t, request(api, "POST", carsPath, `{"name":"Other"}`, owner), http.StatusCreated).Car
+	tokens := car + "/automation-tokens"
+	issued := response[issuedAutomationToken](t, request(api, "POST", tokens, `{"name":"Home Assistant","scope":"odometer"}`, owner), http.StatusCreated)
+	now := time.Now().UTC().Truncate(time.Second)
+	if now.Hour() == 0 {
+		now = now.In(time.FixedZone("pilot", 3600))
+	}
+	observedAt := now.Add(-time.Minute)
+	post := func(km int, observed time.Time, key string) *httptest.ResponseRecorder {
+		body := fmt.Sprintf(`{"odometerKm":"%d","observedAt":%q}`, km, observed.Format(time.RFC3339))
+		return hookRequest(api, "POST", "/api/v1/hooks/odometer", body, issued.Token, "Idempotency-Key", key)
+	}
+	manual := func(km int, day time.Time) {
+		t.Helper()
+		body := fmt.Sprintf(`{"odometerKm":%d,"recordedDate":%q}`, km, day.Format(time.DateOnly))
+		requireStatus(t, request(api, "POST", car+"/odometer", body, owner), http.StatusCreated)
+	}
+	readForecast := func() *domain.Forecast {
+		t.Helper()
+		return response[domain.Summary](t, request(api, "GET", car+"/summary", "", owner), http.StatusOK).Forecast
+	}
+
+	requireErrorCode(t, post(85000, observedAt, "needs-baseline"), http.StatusBadRequest, "validation_error", "odometerKm")
+	manual(84000, observedAt.AddDate(0, 0, -7))
+	requireStatus(t, request(api, "POST", car+"/maintenance",
+		`{"kind":"service","title":"Oil","dueOdometerKm":85200,"expectedAmountKopecks":100000}`, owner), http.StatusCreated)
+	before := readForecast()
+	if before == nil || len(before.Entries) != 0 {
+		t.Fatalf("forecast before second observation: %+v", before)
+	}
+	requireErrorCode(t, post(85000, now.Add(-25*time.Hour), "stale"), http.StatusBadRequest, "validation_error", "observedAt")
+	requireErrorCode(t, post(85000, now.Add(time.Hour), "future"), http.StatusBadRequest, "validation_error", "observedAt")
+	requireErrorCode(t, post(100000, observedAt, "jump"), http.StatusBadRequest, "validation_error", "odometerKm")
+	saved := response[hookReceipt](t, post(85000, observedAt, "valid"), http.StatusCreated)
+	replay := response[hookReceipt](t, post(85000, observedAt, "valid"), http.StatusOK)
+	if replay.Created || replay.ID != saved.ID {
+		t.Fatalf("replay: %+v, saved: %+v", replay, saved)
+	}
+	requireErrorCode(t, post(85000, now, "valid"), http.StatusConflict, "idempotency_conflict", "Idempotency-Key")
+	requireErrorCode(t, post(85001, observedAt.Add(-time.Second), "out-of-order"), http.StatusBadRequest, "validation_error", "observedAt")
+
+	const latest = "/telemetry/latest?source=home_assistant"
+	event := response[domain.StoredTelemetryEvent](t, request(api, "GET", car+latest, "", owner), http.StatusOK)
+	if event.Source != domain.TelemetryHomeAssistant || !event.ObservedAt.Equal(observedAt) || event.OdometerKm == nil || *event.OdometerKm != 85000 {
+		t.Fatalf("observation provenance: %+v", event)
+	}
+	second := request(api, "GET", fmt.Sprintf("%s/%d%s", carsPath, other.ID, latest), "", owner)
+	requireStatus(t, second, http.StatusOK)
+	if strings.TrimSpace(second.Body.String()) != "null" {
+		t.Fatalf("observation leaked to other vehicle: %s", second.Body.String())
+	}
+	after := readForecast()
+	if after == nil || len(after.Entries) != 1 || after.Entries[0].Reason != "mileage" {
+		t.Fatalf("forecast after capture: %+v", after)
+	}
+
+	journal := response[struct{ Items []domain.Reading }](t, request(api, "GET", car+"/odometer", "", owner), http.StatusOK).Items
+	if len(journal) != 2 || journal[0].ID != saved.ID || journal[0].CaptureSource != domain.TelemetryHomeAssistant ||
+		journal[0].ObservedAt == "" || journal[1].CaptureSource != "" {
+		t.Fatalf("journal provenance: %+v", journal)
+	}
+
+	book := response[store.ServiceBook](t, request(api, "GET", car+"/service-book", "", owner), http.StatusOK)
+	if len(book.Readings) != 2 || book.Readings[0].CaptureSource != domain.TelemetryHomeAssistant {
+		t.Fatalf("service book provenance: %+v", book.Readings)
+	}
+
+	editor := response[issuedToken](t, request(api, "POST", tokenEndpoint, `{"name":"Local correction","scopes":["edit_records"]}`, owner), http.StatusCreated)
+	correction := garageRPC(t, api, editor.Token, "tools/call", map[string]any{
+		"name": "update_odometer_reading",
+		"arguments": map[string]any{
+			"carId": carID, "readingId": saved.ID, "odometerKm": 84950, "idempotencyKey": "correct-sensor-value",
+		},
+	})
+	if correction.Error != nil || correction.Result.IsError {
+		t.Fatalf("correct mileage: %+v", correction)
+	}
+	journal = response[struct{ Items []domain.Reading }](t, request(api, "GET", car+"/odometer", "", owner), http.StatusOK).Items
+	if journal[0].ID != saved.ID || journal[0].OdometerKm != 84950 || journal[0].CaptureSource != "" || journal[0].ObservedAt != "" {
+		t.Fatalf("corrected journal reading: %+v", journal[0])
+	}
+	book = response[store.ServiceBook](t, request(api, "GET", car+"/service-book", "", owner), http.StatusOK)
+	if book.Readings[0].ID != saved.ID || book.Readings[0].OdometerKm != 84950 ||
+		book.Readings[0].CaptureSource != "" || book.Readings[0].ObservedAt != "" {
+		t.Fatalf("corrected service book reading: %+v", book.Readings[0])
+	}
+	replay = response[hookReceipt](t, post(85000, observedAt.In(time.FixedZone("alternate", 14*3600)), "valid"), http.StatusOK)
+	if replay.Created || replay.ID != saved.ID {
+		t.Fatalf("original observation replay after correction: %+v", replay)
+	}
+	requireErrorCode(t, post(84950, observedAt, "valid"), http.StatusConflict, "idempotency_conflict", "Idempotency-Key")
+	event = response[domain.StoredTelemetryEvent](t, request(api, "GET", car+latest, "", owner), http.StatusOK)
+	if event.OdometerKm == nil || *event.OdometerKm != 85000 || !event.ObservedAt.Equal(observedAt) {
+		t.Fatalf("original telemetry after correction and retry: %+v", event)
+	}
+
+	manual(85250, now)
+	requireErrorCode(t, post(85400, now.Add(-30*time.Second), "same-day-after-manual"), http.StatusBadRequest, "validation_error", "observedAt")
+	requireErrorCode(t, post(85100, now, "below-manual"), http.StatusBadRequest, "validation_error", "odometerKm")
+	state := response[testCar](t, request(api, "GET", car, "", owner), http.StatusOK)
+	if state.OdometerKm != 85250 {
+		t.Fatalf("manual reading did not take precedence: %+v", state)
+	}
+	legacy := fmt.Sprintf(`{"odometerKm":"85300","date":%q}`, now.Format(time.DateOnly))
+	requireStatus(t, hookRequest(api, "POST", "/api/v1/hooks/odometer", legacy, issued.Token, "Idempotency-Key", "legacy-client"), http.StatusCreated)
+	journal = response[struct{ Items []domain.Reading }](t, request(api, "GET", car+"/odometer", "", owner), http.StatusOK).Items
+	if len(journal) != 4 || journal[0].OdometerKm != 85300 || journal[0].CaptureSource != "" {
+		t.Fatalf("legacy journal entry: %+v", journal)
+	}
+	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/%d", tokens, issued.Item.ID), "", owner), http.StatusNoContent)
+	requireStatus(t, post(85300, now, "disconnected"), http.StatusUnauthorized)
+}
+
+func TestHomeAssistantDelayedMileageAcrossLocalDates(t *testing.T) {
+	t.Parallel()
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	api := garage.handler
+	owner := devLogin(t, api)
+	if err := garage.db.GrantWhitelist(t.Context(), ownerID); err != nil {
+		t.Fatal(err)
+	}
+	car := carPath(listCars(t, api, owner)[0].ID)
+	issued := response[issuedAutomationToken](t, request(api, "POST", car+"/automation-tokens", `{"name":"Home Assistant","scope":"odometer"}`, owner), http.StatusCreated)
+	now := time.Now().UTC()
+	manualZone := time.FixedZone("browser", -12*3600)
+	sensorZone := time.FixedZone("sensor", 14*3600)
+	post := func(km int, at time.Time, key string) *httptest.ResponseRecorder {
+		body := fmt.Sprintf(`{"odometerKm":"%d","observedAt":%q}`, km, at.In(sensorZone).Format(time.RFC3339Nano))
+		return hookRequest(api, "POST", "/api/v1/hooks/odometer", body, issued.Token, "Idempotency-Key", key)
+	}
+	manual := func(km int, at time.Time) {
+		t.Helper()
+		body := fmt.Sprintf(`{"odometerKm":%d,"recordedDate":%q}`, km, at.In(manualZone).Format(time.DateOnly))
+		requireStatus(t, request(api, "POST", car+"/odometer", body, owner), http.StatusCreated)
+	}
+	delayed := now.Add(-time.Second)
+	manual(84000, now.AddDate(0, 0, -3))
+	requireStatus(t, post(84200, delayed.Add(-time.Second), "backdated-manual-does-not-block"), http.StatusCreated)
+	manual(85000, now)
+	if delayed.In(sensorZone).Format(time.DateOnly) == now.In(manualZone).Format(time.DateOnly) {
+		t.Fatal("expected different calendar dates")
+	}
+	requireErrorCode(t, post(85100, delayed, "delayed-across-midnight"), http.StatusBadRequest, "validation_error", "observedAt")
+	requireStatus(t, post(85100, time.Now().Add(time.Second), "newer-after-manual"), http.StatusCreated)
+}
+
+func mileageFixtureTime() time.Time {
+	now := time.Now().UTC()
+	return now.In(time.FixedZone("fixture", (12-now.Hour())*3600))
+}
+
+func mileageWebhook(t *testing.T, api http.Handler, car string, session *http.Cookie) func(int, time.Time, string) *httptest.ResponseRecorder {
+	t.Helper()
+	issued := response[issuedAutomationToken](t,
+		request(api, "POST", car+"/automation-tokens", `{"name":"Home Assistant","scope":"odometer"}`, session), http.StatusCreated)
+	return func(km int, at time.Time, key string) *httptest.ResponseRecorder {
+		body := fmt.Sprintf(`{"odometerKm":"%d","observedAt":%q}`, km, at.Format(time.RFC3339Nano))
+		return hookRequest(api, "POST", "/api/v1/hooks/odometer", body, issued.Token, "Idempotency-Key", key)
+	}
+}
+
+func TestHomeAssistantMileageAfterSelectiveHandover(t *testing.T) {
+	t.Parallel()
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	api := garage.handler
+	seller := devLogin(t, api)
+	const buyerTelegramID = 901612001
+	buyer := devLoginAs(t, api, buyerTelegramID)
+	for _, telegramID := range []int64{ownerID, buyerTelegramID} {
+		if err := garage.db.GrantWhitelist(t.Context(), telegramID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sellerCar := carPath(listCars(t, api, seller)[0].ID)
+	now := mileageFixtureTime()
+	baseline := fmt.Sprintf(`{"odometerKm":68000,"recordedDate":%q}`, now.AddDate(0, 0, -2).Format(time.DateOnly))
+	requireStatus(t, request(api, "POST", sellerCar+"/odometer", baseline, seller), http.StatusCreated)
+	sellerAt := now.Add(-2 * time.Minute)
+	sellerPost := mileageWebhook(t, api, sellerCar, seller)
+	captured := response[hookReceipt](t, sellerPost(68100, sellerAt, "seller-capture"), http.StatusCreated)
+
+	buyerID := memberID(t, garage.db, buyerTelegramID)
+	offer := fmt.Sprintf(`{"recipientId":%d,"readingIds":[%d]}`, buyerID, captured.ID)
+	link := response[bookLinkResponse](t, request(api, "POST", sellerCar+"/service-book/transfer", offer, seller), http.StatusCreated)
+	payload := fmt.Sprintf(`{"token":%q}`, strings.TrimPrefix(link.Path, "/#transfer="))
+	accepted := response[struct{ Car domain.CarOption }](t,
+		request(api, "POST", "/api/v1/history-transfers/accept", payload, buyer), http.StatusCreated)
+	buyerCar := carPath(accepted.Car.ID)
+	journal := func(cookie *http.Cookie, car string) []domain.Reading {
+		t.Helper()
+		return response[struct{ Items []domain.Reading }](t, request(api, "GET", car+"/odometer", "", cookie), http.StatusOK).Items
+	}
+	readings := journal(buyer, buyerCar)
+	if len(readings) != 1 || readings[0].OdometerKm != 68100 || readings[0].ObservedAt != "" ||
+		readings[0].CaptureSource != domain.TelemetryHomeAssistant {
+		t.Fatalf("buyer journal before capture: %+v", readings)
+	}
+	importedID := readings[0].ID
+	if _, err := time.Parse(time.DateOnly, readings[0].CreatedAt); err != nil {
+		t.Fatalf("buyer must receive the calendar day without the seller's exact timestamp: %v", err)
+	}
+
+	buyerPost := mileageWebhook(t, api, buyerCar, buyer)
+	requireStatus(t, buyerPost(68200, now.Add(-45*time.Second), "buyer-capture"), http.StatusCreated)
+	editor := response[issuedToken](t, request(api, "POST", tokenEndpoint, `{"name":"Buyer correction","scopes":["edit_records"]}`, buyer), http.StatusCreated)
+	delayed := time.Now().In(now.Location()).Add(-time.Second)
+	correction := garageRPC(t, api, editor.Token, "tools/call", map[string]any{
+		"name": "update_odometer_reading",
+		"arguments": map[string]any{
+			"carId": accepted.Car.ID, "readingId": importedID, "odometerKm": 68300, "idempotencyKey": "buyer-correction",
+		},
+	})
+	if correction.Error != nil || correction.Result.IsError {
+		t.Fatalf("correct buyer mileage: %+v", correction)
+	}
+	requireErrorCode(t, buyerPost(68400, delayed, "delayed-after-buyer-correction"), http.StatusBadRequest, "validation_error", "observedAt")
+	readings = journal(buyer, buyerCar)
+	if len(readings) != 2 || readings[0].ID != importedID || readings[0].OdometerKm != 68300 ||
+		readings[0].CaptureSource != "" || readings[0].ObservedAt != "" {
+		t.Fatalf("buyer correction did not take precedence: %+v", readings)
+	}
+	sellerReadings := journal(seller, sellerCar)
+	if len(sellerReadings) != 2 || sellerReadings[0].ID != captured.ID || sellerReadings[0].OdometerKm != 68100 {
+		t.Fatalf("buyer correction affected seller readings: %+v", sellerReadings)
+	}
+}
+
+func TestHomeAssistantMileageJournalPrecedence(t *testing.T) {
+	for _, tc := range []struct {
+		name, resource, body string
+		historical, dateOnly bool
+		staleRejected        bool
+	}{
+		{name: "fuel expense", resource: "/expenses", body: `{"category":"fuel","amountKopecks":150000,"liters":30,"odometerKm":68450,"date":%q}`, staleRejected: true},
+		{name: "service", resource: "/service-logs", body: `{"kind":"service","title":"Inspection","odometerKm":68450,"doneDate":%q}`, staleRejected: true},
+		{name: "historical backfill", resource: "/service-logs", body: `{"kind":"service","title":"Inspection","odometerKm":68450,"doneDate":%q}`, historical: true},
+		{name: "legacy day only", resource: "/odometer", body: `{"odometerKm":68450,"recordedDate":%q}`, dateOnly: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			garage := openGarage(t, t.TempDir(), devConfig(), "")
+			api := garage.handler
+			owner := devLogin(t, api)
+			if err := garage.db.GrantWhitelist(t.Context(), ownerID); err != nil {
+				t.Fatal(err)
+			}
+			carID := listCars(t, api, owner)[0].ID
+			car := carPath(carID)
+			now := mileageFixtureTime()
+			day := now
+			if tc.historical {
+				day = day.AddDate(0, 0, -3)
+			}
+			requireStatus(t, request(api, "POST", car+tc.resource, fmt.Sprintf(tc.body, day.Format(time.DateOnly)), owner), http.StatusCreated)
+			if tc.dateOnly {
+				if _, err := garage.db.DB.ExecContext(t.Context(), "UPDATE odometer_readings SET created_at = recorded_date WHERE car_id = ?", carID); err != nil {
+					t.Fatal(err)
+				}
+			}
+			post := mileageWebhook(t, api, car, owner)
+			delayed := post(68460, now.Add(-30*time.Second), "delayed")
+			if tc.staleRejected {
+				requireErrorCode(t, delayed, http.StatusBadRequest, "validation_error", "observedAt")
+				state := response[testCar](t, request(api, "GET", car, "", owner), http.StatusOK)
+				if state.OdometerKm != 68450 {
+					t.Fatalf("delayed capture changed mileage: %+v", state)
+				}
+			} else {
+				requireStatus(t, delayed, http.StatusCreated)
+			}
+			requireStatus(t, post(68470, time.Now().In(now.Location()).Add(time.Second), "fresh"), http.StatusCreated)
+			state := response[testCar](t, request(api, "GET", car, "", owner), http.StatusOK)
+			if state.OdometerKm != 68470 {
+				t.Fatalf("fresh capture did not update mileage: %+v", state)
+			}
+		})
+	}
+}

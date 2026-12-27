@@ -16,14 +16,14 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
 import { isTelegramMiniApp } from "../lib/telegram.ts";
-import type { ActivationChecklistModel, ChecklistAction, OnboardingRole } from "../lib/onboarding.ts";
+import { shouldShowStandaloneGoalActivation, type ActivationChecklistModel, type ChecklistAction, type OnboardingRole } from "../lib/onboarding.ts";
 import { useExpensesQuery, useParkingQuery, useTripsQuery } from "../lib/queries.ts";
 import type { ServiceMapProps } from "./bmw/ServiceMap.tsx";
 import { CarHeroCard } from "./CarHeroCard.tsx";
 import { HealthIndex } from "./HealthIndex.tsx";
 import { ChevronRightIcon, Icon } from "./Icons.tsx";
 import { OwnershipEntry, type OwnershipAction } from "./ownership/OwnershipEntry.tsx";
-import { ActivationChecklist } from "./ProgressiveOnboarding.tsx";
+import { ActivationChecklist, ActivationGoalPanel, type GoalActivationProps } from "./ProgressiveOnboarding.tsx";
 import {
   ActiveParkingBanner, HomeAttentionStrip, nextQuickControls, QuickControlsSection,
   readQuickControls, saveQuickControls, selectHomeAttention, type QuickControl,
@@ -43,6 +43,7 @@ interface OverviewTabProps {
   checklist: ActivationChecklistModel;
   showTourPrompt: boolean;
   botUsername?: string;
+  goalActivation?: Omit<GoalActivationProps, "onAction" | "compact">;
   onChecklistAction: (action: ChecklistAction) => void;
   onDismissChecklist: () => void;
   onOpenTour: () => void;
@@ -100,6 +101,7 @@ export function OverviewTab({
   checklist,
   showTourPrompt,
   botUsername,
+  goalActivation,
   onChecklistAction,
   onDismissChecklist,
   onOpenTour,
@@ -194,17 +196,32 @@ export function OverviewTab({
   const activeParking = archived ? undefined : parking?.active;
   const trip = archived ? undefined : trips?.items[0];
 
+  const showStandaloneGoal = Boolean(
+    goalActivation &&
+    !showChecklist &&
+    !showTourPrompt &&
+    !readOnly &&
+    shouldShowStandaloneGoalActivation(goalActivation.state, goalActivation.options.length > 0),
+  );
   const checklistCard = (
-    <ActivationChecklist
-      carId={car.id}
-      checklist={{ ...checklist, visible: showChecklist }}
-      showTourPrompt={showTourPrompt}
-      botUsername={botUsername}
-      onAction={onChecklistAction}
-      onDismissChecklist={onDismissChecklist}
-      onOpenTour={onOpenTour}
-      onDismissTour={onDismissTour}
-    />
+    <>
+      <ActivationChecklist
+        carId={car.id}
+        checklist={{ ...checklist, visible: showChecklist }}
+        showTourPrompt={showTourPrompt}
+        botUsername={botUsername}
+        goalActivation={goalActivation}
+        onAction={onChecklistAction}
+        onDismissChecklist={onDismissChecklist}
+        onOpenTour={onOpenTour}
+        onDismissTour={onDismissTour}
+      />
+      {showStandaloneGoal && goalActivation && (
+        <div className="onboarding-card">
+          <ActivationGoalPanel {...goalActivation} onAction={onChecklistAction} />
+        </div>
+      )}
+    </>
   );
 
   const setup = readOnly || (firstLaunch && !showTourPrompt) ? undefined : onSetup;

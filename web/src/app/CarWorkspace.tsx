@@ -1,5 +1,5 @@
 import type { CarOption, SessionAccess, User } from "@shared/types";
-import { Suspense, useCallback, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AccessBanner } from "../components/AccessBanner.tsx";
 import { OfflineQueueBanner } from "../components/OfflineBanner.tsx";
@@ -26,14 +26,16 @@ import type { TabId } from "../lib/tab-memory.ts";
 import type { ThemePreference } from "../lib/theme.ts";
 import { MobileContext, type ComposeSource, type MobileWorkspace } from "../mobile/context.ts";
 import MobileShell from "../mobile/Workspace.tsx";
+import { useMileageForecastRefresh } from "../lib/queries/car.ts";
 import { loadingShell } from "./GarageEmptyState.tsx";
 import type { PrimaryTabId } from "./WorkspaceChrome.tsx";
 import { WorkspaceSheetNotice, WorkspaceToast } from "./WorkspaceNotifications.tsx";
 import { WorkspaceServiceBook, WorkspaceSheets, useWorkspaceSheetHost } from "./WorkspaceSheets.tsx";
-import { WorkspaceToolsPanel } from "./WorkspaceToolsPanel.tsx";
 import { useLaunchLinkEffect } from "./useLaunchLinkEffect.ts";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation.ts";
 import { useWorkspaceViewport } from "./useWorkspaceViewport.ts";
+
+const WorkspaceToolsPanel = lazy(() => import("./WorkspaceToolsPanel.tsx").then(m => ({ default: m.WorkspaceToolsPanel })));
 
 export interface WorkspaceSessionProps {
   user: User;
@@ -81,6 +83,7 @@ export function CarWorkspace({
   const [source, setSource] = useState<ComposeSource | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const isArchived = selectedCar.archivedAt !== null;
+  useMileageForecastRefresh(isOnline && !isArchived);
 
   const details = useCarDetails({ user, access, cars });
   const { car, carQuery, openCarSheet, closeCarSheet } = details;
@@ -118,11 +121,13 @@ export function CarWorkspace({
   });
 
   const expenseForms = useExpenseForms(sheets, journal, sessionDrafts);
-  const { showToast, feedback, handleOpenAddExpense } = expenseForms;
+  const { showToast, feedback, handleOpenAddExpense, handleSelectTemplate } = expenseForms;
   const notify = (message: string) => showToast({ message });
   const maintenanceForms = useMaintenanceForms({ sheets, maintenance, isOnline, showToast, setLinkedExpenseId });
   const actions = useOnboardingActions({
-    sheets, selectedCar, handleOpenBank, handleOpenAddExpense, openMaintenanceSheet: maintenanceForms.openMaintenanceSheet,
+    sheets, selectedCar, isOnline, handleOpenBank, handleImportCsv: imports.handleImportCsv,
+    openServiceBook: () => openServiceBook(undefined, "car"),
+    handleOpenAddExpense, openMaintenanceSheet: maintenanceForms.openMaintenanceSheet,
     handleTabChange, setAutoOpenMaintenancePlan, setPendingScrollTires,
   });
   const onboarding = useGarageOnboarding({
@@ -131,10 +136,32 @@ export function CarWorkspace({
     hasJournalEntries: !journal.expensesQuery.isPlaceholderData && (journal.expensesQuery.data?.items.length ?? 0) > 0,
     hasMaintenance: maintenance.maintenanceQuery.data && maintenance.maintenanceQuery.data.items.length > 0,
   });
+  const goalActivation = {
+    options: onboarding.goalOptions,
+    state: onboarding.goalState,
+    selected: onboarding.selectedGoal,
+    isOnline,
+    onSelectGoal: onboarding.handleSelectGoal,
+    onSkipGoal: onboarding.handleSkipGoal,
+    onResumeGoal: onboarding.handleResumeGoal,
+    onToggleUnknownHistory: onboarding.handleToggleUnknownHistory,
+  };
+  const openCsvImport = imports.allowed && isOnline ? imports.handleImportCsv : undefined;
+  const openReceipt = !readOnly && !isArchived && isOnline && (selectedCar.currency ?? "RUB") === "RUB"
+    ? () => maintenanceForms.openMaintenanceSheet({ kind: "ownership", section: "receipt" })
+    : undefined;
+  const openLastOrder = manageCar && !isArchived && isOnline
+    ? () => maintenanceForms.openMaintenanceSheet({ kind: "ownership", section: "lastOrder" })
+    : undefined;
+  const openEstimate = !readOnly && !isArchived && isOnline
+    ? () => maintenanceForms.openMaintenanceSheet({ kind: "ownership", section: "estimate" })
+    : undefined;
 
   const mobile: MobileWorkspace | null = car ? {
     platform, page, car, selectedCar, user, isOnline, inMiniApp, readOnly, manageCar, isArchived, profileRef,
     themePref, onChangeTheme, scrollRef, journal, expenses: expenseForms, maintenance, forms: maintenanceForms, sheets,
+    goalActivation,
+    runOnboardingAction: actions.handleOnboardingAction,
     journalMemory: navigation.journalMemory,
     journalRevision: navigation.journalRevision,
     journalOrigin: navigation.journalOrigin,
@@ -153,7 +180,9 @@ export function CarWorkspace({
       flushSync(() => setSource(next));
     },
     openExpense: tripId => handleOpenAddExpense("fuel", false, undefined, undefined, "full", tripId),
-    openSetup, openBank, notify,
+    openExpenseCategory: category => handleOpenAddExpense(category, false, undefined, undefined, "full"),
+    openExpenseTemplate: handleSelectTemplate,
+    openSetup, openBank, openCsvImport, openReceipt, openLastOrder, openEstimate, notify,
   } : null;
 
   const hasConnectionIssue = !isOnline || details.connectionIssue || journal.connectionIssue || maintenance.connectionIssue;
@@ -205,7 +234,7 @@ export function CarWorkspace({
                   <WorkspaceSheets parkingOpen={parkingOpen && Boolean(mobile)} closeParking={closeParking}
                     garage={{
                       sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,
-                      handleOnboardingAction: actions.handleOnboardingAction, selectedCar, multipleCars: activeCars.length > 1,
+                      handleOnboardingAction: actions.handleOnboardingAction, goalActivation, selectedCar, multipleCars: activeCars.length > 1,
                       isOnline, allowExpenseHistory: tab !== "overview", renderProfile, botUsername, tgReadyTick,
                       themePref, installState, onChangeTheme,
                     }} />

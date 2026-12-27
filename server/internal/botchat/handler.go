@@ -1128,11 +1128,11 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 
 	carKey, data, ok := strings.Cut(cb.Data, ":")
 	if s.readOnly && !strings.HasPrefix(data, "pay:") && !strings.HasPrefix(data, "view:") && !strings.HasPrefix(data, "warranty:") && !strings.HasPrefix(data, "warranty_ok:") && !strings.HasPrefix(data, "receipt:") &&
-		!strings.HasPrefix(data, "ied_save:") && !strings.HasPrefix(data, "ied_hide:") {
+		!strings.HasPrefix(data, "ied_save:") && !strings.HasPrefix(data, "ied_hide:") && !strings.HasPrefix(data, "rec:") {
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, truncateRunes(s.readOnlyNotice(), 200))
 		return
 	}
-	if ok && (strings.HasPrefix(data, "pay:") || strings.HasPrefix(data, "fuelgap:") || strings.HasPrefix(data, "task:") || strings.HasPrefix(data, "warranty:") || strings.HasPrefix(data, "warranty_ok:") || strings.HasPrefix(data, "warranty_sym:") || strings.HasPrefix(data, "receipt:") || strings.HasPrefix(data, "insurance:") || strings.HasPrefix(data, "ied_save:") || strings.HasPrefix(data, "ied_hide:") || data == "week") {
+	if ok && (strings.HasPrefix(data, "pay:") || strings.HasPrefix(data, "fuelgap:") || strings.HasPrefix(data, "task:") || strings.HasPrefix(data, "warranty:") || strings.HasPrefix(data, "warranty_ok:") || strings.HasPrefix(data, "warranty_sym:") || strings.HasPrefix(data, "receipt:") || strings.HasPrefix(data, "insurance:") || strings.HasPrefix(data, "ied_save:") || strings.HasPrefix(data, "ied_hide:") || strings.HasPrefix(data, "rec:") || data == "week") {
 		// A reminder may concern any of the sender's active cars. Route this tap
 		// without switching the chat or resetting a draft on the selected car.
 		for _, car := range s.cars {
@@ -1183,6 +1183,20 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 				routed.useCar(car)
 				if strings.HasPrefix(data, "pay:") {
 					routed.handleRecurringTemplate(ctx, cb, data)
+					return
+				}
+				if strings.HasPrefix(data, "rec:") {
+					if !strings.HasPrefix(data, "rec:view:") {
+						if car.AccessRole != domain.RoleOwner {
+							_ = s.messenger.AnswerCallback(ctx, cb.ID, "Рекомендации может менять только владелец.")
+							return
+						}
+						if car.ID != s.active.ID && !routed.carWritable(ctx) {
+							_ = s.messenger.AnswerCallback(ctx, cb.ID, truncateRunes(routed.readOnlyNotice(), 200))
+							return
+						}
+					}
+					routed.handleRecommendationCallback(ctx, cb, data)
 					return
 				}
 				if strings.HasPrefix(data, "task:") {

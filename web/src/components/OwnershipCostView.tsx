@@ -9,14 +9,18 @@ import type {
   MaintenanceItem,
   MarketWatch,
   OwnershipCost,
+  OdometerReading,
 } from "@shared/types";
 import { buildCostReadModel, type ForecastMonths, type RealizedCost, type ReserveCost } from "../lib/cost-read-model.ts";
-import { formatDateRu, formatMonthRu, todayIso } from "../lib/date.ts";
+import { formatDateRu, formatMonthRu, shiftMonth, todayIso } from "../lib/date.ts";
 import { buildForecast } from "../lib/forecast.ts";
+import { compareCostMonths } from "../lib/ownership-cost.ts";
+import { getCategoryMeta } from "../lib/categories.ts";
 import { plannedServiceCost } from "../lib/ownership-comparison.ts";
-import { formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
+import { formatOdometerKm, formatSignedPercent, formatWrappableKopecks as money } from "../lib/money.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { useAssistantStatusQuery, useMaintenanceQuery, useOdometerQuery } from "../lib/queries.ts";
+import { useAssistantStatusQuery, useMaintenanceQuery, useOdometerQuery, useSummaryQuery } from "../lib/queries.ts";
+import { useCarScope } from "../lib/car-scope.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
 import { calculateTransportTax, parseHorsepower, type TransportTaxResult } from "../lib/transport-tax.ts";
 import { RepairVsSellCard } from "./RepairVsSellCard.tsx";
@@ -143,6 +147,59 @@ function RealizedSurface({
       </div>
     </section>
   );
+}
+
+function CostChanges({ today, readings, preferenceKey }: {
+  today: string; readings: readonly OdometerReading[]; preferenceKey: string;
+}) {
+  const currentMonth = shiftMonth(today.slice(0, 7), -1);
+  const previousMonth = shiftMonth(currentMonth, -1);
+  const current = useSummaryQuery(currentMonth);
+  const previous = useSummaryQuery(previousMonth);
+  const [threshold, setThreshold] = useState(() => {
+    try { return localStorage.getItem(preferenceKey) ?? "15"; } catch { return "15"; }
+  });
+  function changeThreshold(value: string) {
+    setThreshold(value);
+    if (!value || !Number.isFinite(Number(value)) || Number(value) < 0) return;
+    try { localStorage.setItem(preferenceKey, value); } catch { /* Device storage is optional. */ }
+  }
+  const display = (value: number | null) => formatSignedPercent(value == null ? null : Math.round(value * 100) / 100);
+  const ready = current.data?.month === currentMonth && previous.data?.month === previousMonth &&
+    !current.isPlaceholderData && !previous.isPlaceholderData;
+  const comparison = ready ? compareCostMonths(current.data!, previous.data!, readings) : null;
+  const limit = Number(threshold);
+  const enabled = Number.isFinite(limit) && limit > 0;
+  const alerts = comparison?.categories.filter(group => group.reaches(limit)) ?? [];
+  const distance = distanceFactor === 1 ? t("CostChanges.perKm") : t("CostChanges.perMile");
+  return <section className="cost-surface" aria-labelledby="cost-changes-title">
+    <h4 id="cost-changes-title" className="cost-surface-title">{t("CostChanges.title")}</h4>
+    <p className="expenses-meta">{formatMonthRu(previousMonth)} → {formatMonthRu(currentMonth)}</p>
+    {comparison ? <>
+      <div className="expenses-ledger-line"><span>{distance}</span><strong>{display(comparison.perKm) ?? "—"}</strong></div>
+      <div className="expenses-ledger-line"><span>{distanceFactor === 1 ? t("CostChanges.fuelPerKm") : t("CostChanges.fuelPerMile")}</span><strong>{display(comparison.fuelPerKm) ?? "—"}</strong></div>
+      {comparison.categories.map(({ category, before, next, percent }) =>
+        <div key={category} className="expenses-ledger-line">
+          <span>{getCategoryMeta(category).label}</span>
+          <strong>{money(Math.round(before))} → {money(Math.round(next))} {display(percent)}</strong>
+        </div>
+      )}
+      {(comparison.oneOff !== 0 || comparison.previousOneOff !== 0) && <div className="expenses-ledger-line">
+        <span>{t("CostChanges.oneOff")}</span><strong>{money(comparison.previousOneOff)} → {money(comparison.oneOff)}</strong>
+      </div>}
+      <p className="expenses-meta">{t("CostChanges.method")}</p>
+      <label>
+        {t("CostChanges.threshold")}
+        <input type="number" min="0" step="0.01" value={threshold} onChange={event => changeThreshold(event.target.value)} />
+      </label>
+      {enabled && (alerts.length > 0 || comparison.perKmReaches(limit) || comparison.fuelPerKmReaches(limit)) &&
+        <p role="status">{t("CostChanges.alert", { percent: limit })} {[
+          ...(comparison.perKmReaches(limit) ? [distance] : []),
+          ...(comparison.fuelPerKmReaches(limit) ? [t("categories.fuel")] : []),
+          ...alerts.map(group => getCategoryMeta(group.category).label),
+        ].filter((label, index, all) => all.indexOf(label) === index).join(", ")}</p>}
+    </> : <p className="expenses-meta">{current.isLoading || previous.isLoading ? t("ForecastBudget.loading") : t("CostChanges.missing")}</p>}
+  </section>;
 }
 
 function ReserveEntry({
@@ -330,6 +387,8 @@ function UnifiedCostScreen({
   isOffline = false,
 }: UnifiedCostScreenProps) {
   const { manageCar } = useGarageAccess();
+  const scope = useCarScope();
+  const costAlertKey = `checkin.cost-alert.v1:${scope.userId}:${scope.carId}`;
   const rubLedger = currentCurrency() === "RUB";
   const advisoryEnabled = rubLedger && manageCar && !isOffline;
   const aiStatus = useAssistantStatusQuery(advisoryEnabled);
@@ -387,6 +446,7 @@ function UnifiedCostScreen({
         watch={watch}
         onIncludeMarketChange={onIncludeMarketChange}
       />
+      <CostChanges key={costAlertKey} today={today} readings={readings ?? []} preferenceKey={costAlertKey} />
       <ReserveSurface
         reserve={model.reserve}
         months={months}

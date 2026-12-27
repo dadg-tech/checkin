@@ -157,6 +157,7 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
       ) : (
         <>
           <p>{t("AutomationAccessSection.createAKeyDownloadTheHomeAssistantConfiguration")}</p>
+          <p>{t("AutomationAccessSection.thePilotSendsOnlyTotalMileageAndThe")}</p>
           <details>
             <summary>{t("AutomationAccessSection.setUpHomeAssistantManually")}</summary>
             <p>{t("AutomationAccessSection.replace")} <code>sensor.car_odometer</code> {t("AutomationAccessSection.inTheConfigurationFileWithYourOdometerSensor")} <code>secrets.yaml</code>.</p>

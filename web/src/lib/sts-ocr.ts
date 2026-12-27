@@ -76,7 +76,13 @@ function vinRectangle(rows: ReturnType<typeof textRows>, width: number, height: 
   return null;
 }
 
-export async function scanSts(file: File, signal: AbortSignal) {
+type PreparedImage = Awaited<ReturnType<typeof prepareImage>>;
+
+async function withImageOCR<T>(
+  file: File,
+  signal: AbortSignal,
+  recognize: (worker: Worker, image: PreparedImage) => Promise<T>,
+) {
   signal.throwIfAborted();
   let worker: Worker | undefined;
   let stopped = false;
@@ -100,25 +106,40 @@ export async function scanSts(file: File, signal: AbortSignal) {
       return initialized;
     });
     const [image, initialized] = await Promise.race([failed, Promise.all([prepareImage(file, signal), ready])]);
-    await Promise.race([failed, initialized.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })]);
-    const { data } = await Promise.race([failed, initialized.recognize(image.blob, {}, { blocks: true })]);
-    const rows = textRows(data.blocks ?? []);
-    const result = extractStsFields(rows.length ? rows.map((row) => row.text).join("\n") : data.text);
-    const rectangle = vinRectangle(rows, image.width, image.height);
-    if (rectangle) {
-      await Promise.race([failed, initialized.reinitialize("eng", OEM.LSTM_ONLY)]);
-      await Promise.race([failed, initialized.setParameters({
-        tessedit_pageseg_mode: PSM.SINGLE_LINE,
-        tessedit_char_whitelist: "ABCDEFGHJKLMNPRSTUVWXYZ0123456789",
-      })]);
-      const secondPass = await Promise.race([failed, initialized.recognize(image.blob, { rectangle })]);
-      const vin = normalizeVin(secondPass.data.text.replace(/\s/g, ""));
-      if (vin) result.vin = vin;
-    }
-    return result;
+    return await Promise.race([failed, recognize(initialized, image)]);
   } finally {
     stopped = true;
     signal.removeEventListener("abort", abort);
     await worker?.terminate();
   }
+}
+
+export function scanSts(file: File, signal: AbortSignal) {
+  return withImageOCR(file, signal, async (worker, image) => {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+    const { data } = await worker.recognize(image.blob, {}, { blocks: true });
+    const rows = textRows(data.blocks ?? []);
+    const result = extractStsFields(rows.length ? rows.map((row) => row.text).join("\n") : data.text);
+    const rectangle = vinRectangle(rows, image.width, image.height);
+    if (rectangle) {
+      await worker.reinitialize("eng", OEM.LSTM_ONLY);
+      await worker.setParameters({
+        tessedit_pageseg_mode: PSM.SINGLE_LINE,
+        tessedit_char_whitelist: "ABCDEFGHJKLMNPRSTUVWXYZ0123456789",
+      });
+      const secondPass = await worker.recognize(image.blob, { rectangle });
+      const vin = normalizeVin(secondPass.data.text.replace(/\s/g, ""));
+      if (vin) result.vin = vin;
+    }
+    return result;
+  });
+}
+
+export function scanDashboard(file: File, signal: AbortSignal) {
+  return withImageOCR(file, signal, async (worker, image) => {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+    const { data } = await worker.recognize(image.blob, {}, { blocks: true });
+    const rows = textRows(data.blocks ?? []);
+    return rows.length ? rows.map(row => row.text).join("\n") : data.text;
+  });
 }

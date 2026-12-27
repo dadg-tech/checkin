@@ -1,11 +1,14 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import type { ParkingCityCode, ParkingSession, StartParkingRequest } from "@shared/types";
+import { useMobile } from "./context.ts";
 import { CityField, GeoButton, PhotoButton, durations, type Car, type Coordinates, type ParkingMutation } from "../features/parking/ParkingControls.tsx";
 import { ParkingSmsSection } from "../features/parking/ParkingSmsSection.tsx";
+import { useSavedPlaces } from "../features/places/useSavedPlaces.ts";
 import { t } from "../lib/i18n.ts";
-import { ledgerLabel, parseRublesToKopecks } from "../lib/money.ts";
+import { kopecksToInputString, ledgerLabel, parseRublesToKopecks } from "../lib/money.ts";
 import { buildParkingMapLinks, formatParkingCountdown, formatParkingElapsed } from "../lib/parking-sms.ts";
 import { useParkingClock } from "../lib/use-parking-clock.ts";
+import { SaveParkingPlace } from "./SaveParkingPlace.tsx";
 
 function parkingTime(active: ParkingSession, now: number) {
   if (!active.expiresAt) {
@@ -24,7 +27,7 @@ export function MobileParkingClock({ session }: { session: ParkingSession }) {
   return <strong className="road-time" data-parking-clock="" data-urgent={urgent ? "" : undefined} aria-live="off">{label}</strong>;
 }
 
-function StartOptions({ duration, setDuration, setNote, disabled, point, setPoint, file, setFile, city, setCity }: {
+function StartOptions({ duration, setDuration, setNote, disabled, point, setPoint, file, setFile, city, setCity, zone, setZone, rate, setRate }: {
   duration: string;
   setDuration: (minutes: string) => void;
   setNote: (update: (note: string) => string) => void;
@@ -35,9 +38,12 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
   setFile: (file: File | null) => void;
   city: ParkingCityCode;
   setCity: (city: ParkingCityCode) => void;
+  zone: string;
+  setZone: (zone: string) => void;
+  rate: string;
+  setRate: (rate: string) => void;
 }) {
   const [preview, setPreview] = useState("");
-  const [rate, setRate] = useState("");
   useEffect(() => {
     if (!file) return;
     const url = URL.createObjectURL(file);
@@ -70,7 +76,7 @@ function StartOptions({ duration, setDuration, setNote, disabled, point, setPoin
       <small>{t("ParkingSheet.telegramReminder10MinutesBeforeExpiry")}</small>
       <CityField city={city} onChange={setCity} />
       <div className="parking-fields-pair">
-        <label>{t("ParkingSheet.zone")}<input name="zone" maxLength={32} placeholder="1001" /></label>
+        <label>{t("ParkingSheet.zone")}<input name="zone" maxLength={32} placeholder="1001" value={zone} onChange={event => setZone(event.currentTarget.value)} /></label>
         <label>{ledgerLabel(t("ParkingSheet.rateH"))}
           <input name="rate" inputMode="decimal" value={rate} onChange={event => setRate(event.currentTarget.value)} />
         </label>
@@ -88,32 +94,47 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
   writable: boolean;
   onStarted: () => void;
 }) {
+  const { user, car, notify } = useMobile();
+  const { places } = useSavedPlaces(user.id, car.id, car.name, () => notify(t("SavedPlaces.storageError")));
+  const savedParking = places.filter(place => place.category === "parking");
   const [point, setPoint] = useState<Coordinates | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState("");
   const [duration, setDuration] = useState("");
   const [city, setCity] = useState<ParkingCityCode>("");
+  const [zone, setZone] = useState("");
+  const [rate, setRate] = useState("");
   const [error, setError] = useState("");
   const disabled = !writable || mutation.isPending;
+  function applySavedParking(place: (typeof savedParking)[number]) {
+    setPoint({ latitude: place.latitude, longitude: place.longitude });
+    setNote(place.name);
+    setCity(place.parking?.cityCode ?? "");
+    setZone(place.parking?.zoneCode ?? "");
+    setRate(place.parking?.hourlyRateKopecks == null ? "" : kopecksToInputString(place.parking.hourlyRateKopecks));
+  }
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (disabled) return;
-    const form = new FormData(event.currentTarget);
-    const rate = String(form.get("rate") ?? "").trim();
-    const hourlyRateKopecks = rate ? parseRublesToKopecks(rate) : null;
-    if (rate && (hourlyRateKopecks === null || hourlyRateKopecks > 10_000_000)) {
+    const trimmedRate = rate.trim();
+    const hourlyRateKopecks = trimmedRate ? parseRublesToKopecks(trimmedRate) : null;
+    if (trimmedRate && (hourlyRateKopecks === null || hourlyRateKopecks > 10_000_000)) {
       setError(ledgerLabel(t("ParkingSheet.enterAnHourlyRateFrom001To")));
       return;
     }
     setError("");
     const body: StartParkingRequest = {
-      ...point, spotNote: note.trim(), cityCode: city, zoneCode: String(form.get("zone") ?? "").trim(),
+      ...point, spotNote: note.trim(), cityCode: city, zoneCode: zone.trim(),
       durationMinutes: duration ? Number(duration) : null, hourlyRateKopecks,
     };
     mutation.mutate({ kind: "start", body, file }, { onSuccess: onStarted });
   }
   return <form id="parking-start" onSubmit={submit}>
     <fieldset className="home-form" disabled={disabled}>
+      {savedParking.length > 0 && <div className="parking-actions" role="group" aria-label={t("SavedPlaces.useSavedParking")}>
+        <span>{t("SavedPlaces.useSavedParking")}</span>
+        {savedParking.map(place => <button type="button" key={place.id} onClick={() => applySavedParking(place)}>{place.name}</button>)}
+      </div>}
       <label>{t("ParkingTools.whereIsTheCar")}
         <input className="input" name="place" maxLength={120} placeholder={t("ParkingTools.streetLevelOrSpotNumber")}
           value={note} onChange={event => setNote(event.currentTarget.value)} />
@@ -125,7 +146,7 @@ export function MobileParkingStart({ mutation, writable, onStarted }: {
       {error && <p role="alert">{error}</p>}
       <button className="btn-primary" type="submit">{mutation.isPending ? t("ParkingSheet.saving") : t("ParkingTools.iParked")}</button>
       <StartOptions duration={duration} setDuration={setDuration} setNote={setNote} disabled={disabled} point={point} setPoint={setPoint}
-        file={file} setFile={setFile} city={city} setCity={setCity} />
+        file={file} setFile={setFile} city={city} setCity={setCity} zone={zone} setZone={setZone} rate={rate} setRate={setRate} />
     </fieldset>
   </form>;
 }
@@ -135,10 +156,11 @@ function ParkingSharing({ session, car, mapUrl }: { session: ParkingSession; car
   return <ParkingSmsSection active={session} car={car} mapUrl={mapUrl} timer={timer.label} />;
 }
 
-export function ActiveParkingTools({ session, car, canEdit, mutation, onPhoto, onFinishLater }: {
+export function ActiveParkingTools({ session, car, canEdit, canSavePlace, mutation, onPhoto, onFinishLater }: {
   session: ParkingSession;
   car: Car;
   canEdit: boolean;
+  canSavePlace: boolean;
   mutation: ParkingMutation;
   onPhoto: (url: string) => void;
   onFinishLater: () => void;
@@ -182,6 +204,7 @@ export function ActiveParkingTools({ session, car, canEdit, mutation, onPhoto, o
           {canEdit && <PhotoButton disabled={busy} label={session.photoUrl ? t("ParkingSheet.replacePhoto") : t("ParkingSheet.parkingSpotPhoto")}
             onPick={file => mutation.mutate({ kind: "photo", id: session.id, file }, { onSuccess: () => setPhotoRevision(revision => revision + 1) })} />}
         </div>
+        {canSavePlace && maps && <SaveParkingPlace session={session} />}
       </section>
       {canEdit && <section className="parking-card">
         <h3>{session.expiresAt ? t("ParkingSheet.extendTimer") : t("ParkingSheet.setTimer")}</h3>

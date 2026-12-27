@@ -68,6 +68,8 @@ type Expense struct {
 	RefundReason          string            `json:"refundReason,omitempty"`
 	IsRefund              bool              `json:"isRefund"`
 	Links                 []ExpenseLink     `json:"links"`
+	BudgetMaintenanceID   *int64            `json:"budgetMaintenanceId,omitempty"`
+	BudgetTemplateID      *int64            `json:"budgetTemplateId,omitempty"`
 	AttachmentCount       int               `json:"attachmentCount"`
 	CreatedBy             *RecordAuthor     `json:"createdBy,omitempty"`
 	CreatedAt             string            `json:"createdAt"`
@@ -75,14 +77,16 @@ type Expense struct {
 }
 
 type Reading struct {
-	ID           int64         `json:"id"`
-	OdometerKm   int64         `json:"odometerKm"`
-	RecordedDate string        `json:"recordedDate"`
-	Source       string        `json:"source"`
-	ExpenseID    *int64        `json:"expenseId"`
-	ServiceLogID *int64        `json:"serviceLogId"`
-	CreatedBy    *RecordAuthor `json:"createdBy,omitempty"`
-	CreatedAt    string        `json:"createdAt"`
+	ID            int64           `json:"id"`
+	OdometerKm    int64           `json:"odometerKm"`
+	RecordedDate  string          `json:"recordedDate"`
+	Source        string          `json:"source"`
+	ExpenseID     *int64          `json:"expenseId"`
+	ServiceLogID  *int64          `json:"serviceLogId"`
+	CreatedBy     *RecordAuthor   `json:"createdBy,omitempty"`
+	CreatedAt     string          `json:"createdAt"`
+	CaptureSource TelemetrySource `json:"captureSource,omitempty"`
+	ObservedAt    string          `json:"observedAt,omitempty"`
 }
 
 type StudioLight struct {
@@ -203,14 +207,16 @@ type RecurringBacktest struct {
 }
 
 type MonthlyNorm struct {
-	Backtest         *RecurringBacktest `json:"backtest,omitempty"`
-	RecurringKopecks *big.Int           `json:"recurringKopecks,omitempty"`
-	RegularKopecks   *big.Int           `json:"regularKopecks"`
-	ReserveKopecks   *big.Int           `json:"reserveKopecks"`
-	OneOffKopecks    *big.Int           `json:"oneOffKopecks"`
-	TotalKopecks     *big.Int           `json:"totalKopecks"`
-	HistoryMonths    int                `json:"historyMonths"`
-	Reason           *NormReason        `json:"reason,omitempty"`
+	Backtest                  *RecurringBacktest `json:"backtest,omitempty"`
+	RecurringKopecks          *big.Int           `json:"recurringKopecks,omitempty"`
+	BudgetFuelKopecks         *big.Int           `json:"budgetFuelKopecks,omitempty"`
+	BudgetOtherRunningKopecks *big.Int           `json:"budgetOtherRunningKopecks,omitempty"`
+	RegularKopecks            *big.Int           `json:"regularKopecks"`
+	ReserveKopecks            *big.Int           `json:"reserveKopecks"`
+	OneOffKopecks             *big.Int           `json:"oneOffKopecks"`
+	TotalKopecks              *big.Int           `json:"totalKopecks"`
+	HistoryMonths             int                `json:"historyMonths"`
+	Reason                    *NormReason        `json:"reason,omitempty"`
 }
 
 // OwnershipCost contains accrued costs over the tracked part of the period.

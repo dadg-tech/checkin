@@ -199,7 +199,7 @@ func TestServiceBook(t *testing.T) {
 
 		rawWorks := raw["works"].([]any)
 		nullableWorkObj := rawWorks[2].(map[string]any)
-		assertExactKeys(t, nullableWorkObj, "amountKopecks", "archived", "attachments", "comment", "doneDate", "evidence", "id", "kind", "odometerKm", "parts", "title")
+		assertExactKeys(t, nullableWorkObj, "amountKopecks", "archived", "attachments", "comment", "doneDate", "evidence", "handoverEligible", "id", "kind", "odometerKm", "parts", "title")
 		if book.Works[2].Evidence != "none" || book.Works[2].Parts == nil || len(book.Works[2].Parts) != 0 {
 			t.Fatalf("work without files or parts = %+v", book.Works[2])
 		}

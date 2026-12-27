@@ -25,7 +25,11 @@ func TestForecastMatchesWebAndMonthlyReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	car := openMigratedStore(t)
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 123456789)
+	if _, err := db.UpdateNotifications(ctx, car.scope.UserID, domain.NotificationSettingsPatch{MonthlyReport: new(true)}); err != nil {
+		t.Fatal(err)
+	}
 	today := fixture.Expected.AsOf
 	now, err := time.Parse(time.DateOnly, today)
 	if err != nil {

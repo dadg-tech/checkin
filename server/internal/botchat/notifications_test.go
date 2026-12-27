@@ -52,7 +52,7 @@ func seedAllNotifications(t *testing.T, db botTestGarage) {
 var (
 	allNotificationsOn  = domain.NotificationSettings{DueSoon: true, Overdue: true, MonthlyReport: true, WeeklyDigest: true, MissedFuel: true}
 	allNotificationsOff = domain.NotificationSettings{}
-	coreNotifications   = domain.NotificationSettings{DueSoon: true, Overdue: true, MonthlyReport: true, WeeklyDigest: true}
+	coreNotifications   = domain.NotificationSettings{DueSoon: true, Overdue: true, WeeklyDigest: true}
 )
 
 func TestNotificationsCommandTogglesOptionsInPlace(t *testing.T) {
@@ -82,8 +82,8 @@ func TestNotificationsCommandTogglesOptionsInPlace(t *testing.T) {
 		t.Fatalf("all-off label = %q", got)
 	}
 	// Two compact toggle buttons per row.
-	if len(card.Buttons) != 4 || len(card.Buttons[0]) != 2 || len(card.Buttons[1]) != 2 || len(card.Buttons[2]) != 1 {
-		t.Fatalf("expected five toggles and one action row: %+v", card.Buttons)
+	if len(card.Buttons) != 4 || len(card.Buttons[0]) != 2 || len(card.Buttons[1]) != 2 || len(card.Buttons[2]) != 2 || len(card.Buttons[3]) != 1 {
+		t.Fatalf("expected six toggles and one action row: %+v", card.Buttons)
 	}
 
 	turnOff := callbackUpdate(777, 777, "notif:set:dueSoon:0")

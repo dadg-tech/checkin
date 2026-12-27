@@ -1,5 +1,9 @@
 # Working with your vehicle history
 
+## Choose a starting goal
+
+In the garage, choose the task you want to do first. You can change goals or return to the picker later. [Activation picker screenshot](activation-picker.png)
+
 ## Review a repair or plan a budget
 
 Open `/?action=estimate` in a writable garage to review a quote. Add `&car=42` to target a car you can access. Use the checklist to mark questions as discussed. Copying questions omits private supporting evidence. Saving the estimate alone creates no expense.
@@ -35,6 +39,12 @@ For bank statements, use the separate statement importer. Expense exports omit g
 Open the app online before using it offline. A minimal garage and a queue for supported entries remain available when connectivity drops. Reconnect to sync, inspect failed entries and retry them. Full history, spreadsheet transfers and some attachments require a connection.
 
 A [personal calendar subscription](../shared/api-contract.md#personal-calendar-feed) can deliver alerts through a calendar app. Creating the feed requires a fresh login with Telegram or your personal key. Keep the subscription URL private. Your calendar client controls synchronization and alerts. Check-in includes reminder alarms seven days and one day before the event. There is no separate browser push service.
+
+## Monthly reports and recommendations
+
+The monthly report for the previous month is available in **Expenses**. It shows totals by category, changes from the prior month, the largest posted expenses with links to their records, mileage with its odometer coverage, fuel volume and full-tank consumption when the fill-ups allow it, and the next month's tasks and three-month forecast. Cost per kilometre is shown only when odometer readings cover the month's start and end; partial coverage is labelled and never divided into a cost. Missing fuel volumes are disclosed instead of silently counted as zero. Historical reports keep their spending breakdown but do not attach today's plan. Telegram delivery is off by default and requires a manual opt-in; existing default-enabled recipients must opt in again. The Telegram report sends on the first day of the month from 10:00 Moscow time, never includes private expense comments, and is capped to Telegram's message size.
+
+Personal recommendations appear in **Maintenance** and summarize overdue and upcoming work, stale mileage, seasonal tire preparation, warranty expiry and insurance renewal. Each recommendation states its reason and source record. Owners can mark it done, snooze it for seven days or dismiss it for that car; family editors only read recommendations. Telegram recommendation digests are opt-in, send on Sundays from 10:00 Moscow time, include at most three items, and never repeat the same car digest or recommendation more than once per seven calendar days. Changing the underlying record starts a new recommendation cycle.
 
 ## Ownership and predictions
 

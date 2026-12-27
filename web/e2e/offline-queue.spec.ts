@@ -215,8 +215,11 @@ test("потерянный ответ не дублирует запись: оч
   expect(expenses.items).toHaveLength(1);
 });
 
-test("ошибка сервера показывает статус «Не отправлено» с повтором и удалением без записи", async ({ page, context }) => {
-  const { path } = await openGarage(page, 742620000);
+test.describe("отказ сервера с service worker", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("ошибка сервера показывает статус «Не отправлено» с повтором и удалением без записи", async ({ page, context }) => {
+  const { path } = await openGarage(page, 742620000, 0, true);
   const other = await context.newPage();
   await other.addInitScript(() => { Reflect.deleteProperty(window, "BroadcastChannel"); });
   await other.route("https://telegram.org/**", route => route.abort());
@@ -238,7 +241,7 @@ test("ошибка сервера показывает статус «Не от�
   }
   await other.close();
   let rejected = 0;
-  await page.route(endpoint, async route => {
+  await context.route(`**${endpoint}`, async route => {
     const request = route.request();
     if (request.method() !== "POST") return route.continue();
     rejected++;
@@ -282,6 +285,7 @@ test("ошибка сервера показывает статус «Не от�
   await expect(queue.getByText(/Очередь пуста/)).toBeVisible();
   expenses = await (await page.request.get(`${path}/expenses?month=2026-12`)).json();
   expect(expenses.items).toEqual([]);
+  });
 });
 
 test.describe("офлайн-симптомы с service worker", () => {

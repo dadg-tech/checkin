@@ -35,7 +35,7 @@ var notificationOptions = []notificationOption{
 	},
 	{
 		Key:   "monthlyReport",
-		Label: "Отчёт 1-го числа",
+		Label: "Ежемесячный отчёт в Telegram",
 		Get:   func(settings domain.NotificationSettings) bool { return settings.MonthlyReport },
 		Patch: func(v bool) domain.NotificationSettingsPatch {
 			return domain.NotificationSettingsPatch{MonthlyReport: &v}
@@ -57,6 +57,14 @@ var notificationOptions = []notificationOption{
 			return domain.NotificationSettingsPatch{MissedFuel: &v}
 		},
 	},
+	{
+		Key:   "recommendations",
+		Label: "Персональные рекомендации",
+		Get:   func(settings domain.NotificationSettings) bool { return settings.Recommendations },
+		Patch: func(v bool) domain.NotificationSettingsPatch {
+			return domain.NotificationSettingsPatch{Recommendations: &v}
+		},
+	},
 }
 
 func notificationOptionByKey(key string) (notificationOption, bool) {
@@ -70,22 +78,24 @@ func notificationOptionByKey(key string) (notificationOption, bool) {
 
 func allNotificationsOffPatch() domain.NotificationSettingsPatch {
 	return domain.NotificationSettingsPatch{
-		DueSoon:       new(false),
-		Overdue:       new(false),
-		MonthlyReport: new(false),
-		WeeklyDigest:  new(false),
-		MissedFuel:    new(false),
-		WeatherAlerts: new(false),
+		DueSoon:         new(false),
+		Overdue:         new(false),
+		MonthlyReport:   new(false),
+		WeeklyDigest:    new(false),
+		MissedFuel:      new(false),
+		WeatherAlerts:   new(false),
+		Recommendations: new(false),
 	}
 }
 
 func coreNotificationsPatch() domain.NotificationSettingsPatch {
+	// Monthly reports now require an explicit, informed opt-in; "core" must
+	// not turn them on as a side effect.
 	return domain.NotificationSettingsPatch{
-		DueSoon:       new(true),
-		Overdue:       new(true),
-		MonthlyReport: new(true),
-		WeeklyDigest:  new(true),
-		MissedFuel:    new(false),
+		DueSoon:      new(true),
+		Overdue:      new(true),
+		WeeklyDigest: new(true),
+		MissedFuel:   new(false),
 	}
 }
 
@@ -119,6 +129,8 @@ func (s *chatSession) notificationsCard(settings domain.NotificationSettings, no
 		"🔔 <b>Уведомления</b>",
 		"",
 		quoteBlock(rows...),
+		"",
+		"<i>Ежемесячный отчёт и персональные рекомендации включаются вручную; комментарии к тратам не отправляются.</i>",
 		"",
 		"<i>" + escapeHTML(footer) + "</i>",
 	}

@@ -7,6 +7,9 @@ import {
 } from "./api.ts";
 import { OfflineStorageUnavailableError } from "./offline-storage-error.ts";
 import {
+  clearSavedPlacesPending, loadSavedPlaceConflicts, loadSavedPlacesPending, saveSavedPlaceConflicts, saveSavedPlaces,
+} from "./saved-places.ts";
+import {
   markOperationFailed,
   markOperationRetry,
   markOperationSynced,
@@ -384,6 +387,21 @@ export async function sendOfflineOperation(operation: OfflineOperation): Promise
       }, operation.id);
       return { resultId: saved.id };
     }
+    case "savedPlaces": {
+      const response = await carApi.putSavedPlaces(payload.places, payload.basePlaces);
+      if (response.conflicts?.length) {
+        const existing = loadSavedPlaceConflicts(operation.userId, operation.carId);
+        const byID = new Map(existing.map(conflict => [conflict.id, conflict]));
+        for (const conflict of response.conflicts) byID.set(conflict.id, conflict);
+        saveSavedPlaceConflicts(operation.userId, operation.carId, [...byID.values()]);
+      }
+      const pendingRevision = loadSavedPlacesPending(operation.userId, operation.carId);
+      if (pendingRevision === null || pendingRevision <= payload.revision) {
+        saveSavedPlaces(operation.userId, operation.carId, response.places);
+        clearSavedPlacesPending(operation.userId, operation.carId, payload.revision);
+      }
+      return {};
+    }
   }
 }
 
@@ -449,7 +467,7 @@ export class OfflineQueueEngine {
     this.options.onActiveChange?.(new Set(this.active));
   }
 
-  async enqueue(input: EnqueueOperationInput): Promise<OfflineOperation> {
+  async enqueue(input: EnqueueOperationInput, onPersisted?: () => void): Promise<OfflineOperation> {
     const now = this.now();
     const operation: NewOfflineOperation = {
       id: input.id,
@@ -467,6 +485,7 @@ export class OfflineQueueEngine {
     };
     const added = await this.storage.add(operation);
     try {
+      onPersisted?.();
       await this.emit();
     } catch {
       // The write already committed. Reporting failure here invites a second entry.

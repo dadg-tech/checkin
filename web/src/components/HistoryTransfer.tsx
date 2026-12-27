@@ -1,9 +1,10 @@
-import { t } from '../lib/i18n.ts';
+import { locale, t } from '../lib/i18n.ts';
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { SessionResponse } from "@shared/types";
 import garageCover from "../assets/garage.webp";
 import { api, ApiError, getErrorMessage } from "../lib/api.ts";
+import { HistoryRecordLabel } from "./HistorySelection.tsx";
 import { BrandMark, TelegramIcon } from "./Icons.tsx";
 
 import { clearPendingTransfer, storeTransferOIDCResume } from "../lib/history-transfer-location.ts";
@@ -31,7 +32,7 @@ export function HistoryTransfer({
   const [storageBlocked, setStorageBlocked] = useState(false);
   const valid = /^[a-zA-Z0-9_-]{43}$/.test(token);
   const preview = useQuery({
-    queryKey: ["historyTransfer"],
+    queryKey: ["historyTransfer", session.user?.id, verified],
     queryFn: ({ signal }) => api.previewHistoryTransfer({ token }, signal),
     gcTime: 0,
     retry: false,
@@ -56,6 +57,8 @@ export function HistoryTransfer({
 
   const problem = preview.error ?? accept.error ?? error;
   const unavailable = !valid || (problem instanceof ApiError && problem.status === 404);
+  const selection = preview.data?.records;
+  const canAccept = verified && !preview.data?.signIn;
   const canLogin = inMiniApp ? session.authModes.telegramMiniApp : session.authModes.telegramOidc;
   return (
     <div className="app-stage">
@@ -78,16 +81,26 @@ export function HistoryTransfer({
                     </p>
                   ) : preview.data ? (
                     <>
-                      <h2 className="auth-subtitle">{preview.data.name}</h2>
+                      {preview.data.name && <h2 className="auth-subtitle">{preview.data.name}</h2>}
                       {verified && session.user?.displayName && <p className="auth-subtitle">{t("HistoryTransfer.recipient")} {session.user.displayName}</p>}
-                      <p className="auth-subtitle">
-                        {t("HistoryTransfer.yourGarageWillReceiveMaintenancePartsOdometerReadings")}
-                      </p>
-                      <p className="auth-subtitle">
-                        {verified
-                          ? t("HistoryTransfer.afterConfirmationTheCarIsArchivedInThe")
-                          : t("HistoryTransfer.signInWithTelegramToAcceptTheTransfer")}
-                      </p>
+                      {selection ? <>
+                        <p className="auth-subtitle">{t("HistorySelection.acceptCopy")}</p>
+                        <ul aria-label={t("HistorySelection.preview")}>
+                          {selection.map((record, index) => <li key={index}><HistoryRecordLabel record={record} /></li>)}
+                        </ul>
+                        {preview.data.expiresAt && <p>{t("HistorySelection.expires", {
+                          date: new Date(preview.data.expiresAt * 1000).toLocaleString(locale),
+                        })}</p>}
+                        <p className="auth-subtitle">{t("HistorySelection.exclusions")}</p>
+                      </> : <>
+                        {preview.data.name && <p className="auth-subtitle">
+                          {t("HistoryTransfer.yourGarageWillReceiveMaintenancePartsOdometerReadings")}
+                        </p>}
+                        <p className="auth-subtitle">
+                          {canAccept ? t("HistoryTransfer.afterConfirmationTheCarIsArchivedInThe")
+                            : preview.data.signIn ? t("HistorySelection.signIn") : t("HistoryTransfer.signInWithTelegramToAcceptTheTransfer")}
+                        </p>
+                      </>}
                     </>
                   ) : preview.isPending && <p role="status">{t("HistoryTransfer.checkingTheLink")}</p>}
                 </div>
@@ -96,7 +109,7 @@ export function HistoryTransfer({
                 <div className="auth-actions">
                   {!unavailable && (preview.isError ? (
                     <button className="auth-primary-btn" onClick={() => void preview.refetch()}>{t("HistoryTransfer.checkAgain")}</button>
-                  ) : preview.data && (verified ? (
+                  ) : preview.data && (canAccept ? (
                     <button className="auth-primary-btn" disabled={accept.isPending || accept.isSuccess}
                       onClick={() => accept.mutate()}>
                       {accept.isPending ? t("HistoryTransfer.acceptingHistory") : t("HistoryTransfer.acceptHistory")}

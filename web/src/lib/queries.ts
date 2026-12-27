@@ -6,3 +6,4 @@ export * from "./queries/maintenance.ts";
 export * from "./queries/ownership.ts";
 export * from "./queries/mobility.ts";
 export * from "./queries/integrations.ts";
+export * from "./queries/places.ts";

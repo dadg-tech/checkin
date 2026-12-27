@@ -24,6 +24,8 @@ type WorkOrderInput struct {
 	OdometerKm  *int64             `json:"odometerKm,omitempty"`
 	Works       []WorkOrderLine    `json:"works"`
 	Warranty    *WorkOrderWarranty `json:"warranty,omitempty"`
+	NewPayment  *VisitPayment      `json:"newPayment,omitempty"`
+	Visit       *VisitPlan         `json:"visit,omitempty"`
 }
 
 type WorkOrderLine struct {
@@ -71,8 +73,10 @@ func (s *MaintenanceRepo) CommitWorkOrder(ctx context.Context, input WorkOrderIn
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return result, false, err
 	}
-	if err := s.requireAuthor(ctx, tx, "expenses", input.ExpenseID); err != nil {
-		return result, false, err
+	if input.NewPayment == nil {
+		if err := s.requireAuthor(ctx, tx, "expenses", input.ExpenseID); err != nil {
+			return result, false, err
+		}
 	}
 	carID := s.scope.CarID
 	// A replay must match the same participant and request, even after the
@@ -95,6 +99,11 @@ func (s *MaintenanceRepo) CommitWorkOrder(ctx context.Context, input WorkOrderIn
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return result, false, err
+	}
+	if input.NewPayment != nil {
+		if err := s.createVisitPayment(ctx, tx, &input); err != nil {
+			return result, false, err
+		}
 	}
 	if err := s.checkOrder(ctx, tx, &input); err != nil {
 		return result, false, err
@@ -147,10 +156,14 @@ func (s *MaintenanceRepo) CommitWorkOrder(ctx context.Context, input WorkOrderIn
 	if err != nil {
 		return WorkOrderResult{}, false, err
 	}
+	visit, err := s.recordVisitPlan(ctx, tx, input)
+	if err != nil {
+		return WorkOrderResult{}, false, err
+	}
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO work_orders (car_id, expense_id, estimate_id, text, created_by_user_id, created_at, request_key, request_hash, log_ids)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		carID, input.ExpenseID, input.EstimateID, input.Text, actorArg(ctx), domain.Timestamp(), key, hash[:], string(logIDs))
+		INSERT INTO work_orders (car_id, expense_id, estimate_id, text, created_by_user_id, created_at, request_key, request_hash, log_ids, visit_plan)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		carID, input.ExpenseID, input.EstimateID, input.Text, actorArg(ctx), domain.Timestamp(), key, hash[:], string(logIDs), visit)
 	if err != nil {
 		return WorkOrderResult{}, false, err
 	}

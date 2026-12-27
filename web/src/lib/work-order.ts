@@ -1,6 +1,6 @@
 import type { InstalledPart, ServiceZone } from "@shared/types";
 import { todayIso } from "./date.ts";
-import { checkEstimate, estimateRowKey, type EstimateReview, type EstimateRow } from "./estimate.ts";
+import { checkEstimate, estimateArithmeticLines, estimateRowKey, type EstimateReview, type EstimateRow } from "./estimate.ts";
 import { partPositionKey, skuKey } from "./parts.ts";
 
 export function parseOrder(text: string): EstimateReview {
@@ -54,6 +54,11 @@ function documentTotal(review: EstimateReview | null) {
   return review?.quotedKopecks ?? (review && !review.warning ? review.totalKopecks : null);
 }
 
+export function uncertainOrderTotal(review: EstimateReview | null) {
+  return !!review && (!!review.warning || review.skipped.length > 0 ||
+    estimateArithmeticLines(review).length > 0);
+}
+
 export function compareOrder(estimateText: string, orderText: string, paidKopecks: number | null) {
   const estimate = estimateText.trim() ? parseOrder(estimateText) : null;
   const order = orderText.trim() ? parseOrder(orderText) : null;
@@ -74,6 +79,7 @@ export function compareOrder(estimateText: string, orderText: string, paidKopeck
   });
   return {
     estimate, order, estimated, ordered, rows,
+    provisional: uncertainOrderTotal(estimate) || uncertainOrderTotal(order),
     difference: estimated !== null && actual !== null ? actual - estimated : null,
     paymentDifference: ordered !== null && paidKopecks !== null ? paidKopecks - ordered : null,
   };

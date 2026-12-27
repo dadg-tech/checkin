@@ -12,6 +12,7 @@ import { createCarExpensesApi } from "./api/car-expenses.ts";
 import { createCarMaintenanceApi } from "./api/car-maintenance.ts";
 import { createCarOwnershipApi } from "./api/car-ownership.ts";
 import { createCarMobilityApi } from "./api/car-mobility.ts";
+import { createCarPlacesApi } from "./api/car-places.ts";
 
 export {
   ApiError,
@@ -33,5 +34,6 @@ export function createCarApi(carId: number) {
     ...createCarMaintenanceApi(base),
     ...createCarOwnershipApi(base),
     ...createCarMobilityApi(base),
+    ...createCarPlacesApi(base),
   };
 }

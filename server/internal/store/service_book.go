@@ -33,13 +33,15 @@ type ServiceBookCar struct {
 
 type ServiceBookWork struct {
 	DossierWork
-	ID            int64                   `json:"id"`
-	ExpenseID     *int64                  `json:"expenseId,omitempty"`
-	Operation     string                  `json:"operation,omitempty"`
-	AmountKopecks *domain.Kopecks         `json:"amountKopecks"`
-	Comment       string                  `json:"comment"`
-	Supplies      []domain.UsedSupply     `json:"supplies,omitempty"`
-	Attachments   []ServiceBookAttachment `json:"attachments"`
+	ID               int64                   `json:"id"`
+	HandoverEligible bool                    `json:"handoverEligible,omitempty"`
+	ExpenseID        *int64                  `json:"expenseId,omitempty"`
+	Operation        string                  `json:"operation,omitempty"`
+	AmountKopecks    *domain.Kopecks         `json:"amountKopecks"`
+	Comment          string                  `json:"comment"`
+	Supplies         []domain.UsedSupply     `json:"supplies,omitempty"`
+	Attachments      []ServiceBookAttachment `json:"attachments"`
+	createdAt        string
 }
 
 type ServiceBookAttachment struct {
@@ -48,12 +50,22 @@ type ServiceBookAttachment struct {
 }
 
 type ServiceBookReading struct {
-	ID           int64  `json:"id"`
-	OdometerKm   int64  `json:"odometerKm"`
-	RecordedDate string `json:"recordedDate"`
-	Source       string `json:"source"`
-	Archived     bool   `json:"archived"`
-	createdDate  string
+	ID            int64                  `json:"id"`
+	OdometerKm    int64                  `json:"odometerKm"`
+	RecordedDate  string                 `json:"recordedDate"`
+	Source        string                 `json:"source"`
+	Archived      bool                   `json:"archived"`
+	CaptureSource domain.TelemetrySource `json:"captureSource,omitempty"`
+	ObservedAt    string                 `json:"observedAt,omitempty"`
+	createdDate   string
+	createdAt     string
+}
+
+func (r ServiceBookReading) provenance() string {
+	if r.CaptureSource != "" {
+		return string(r.CaptureSource)
+	}
+	return r.Source
 }
 
 func (s *MaintenanceRepo) ServiceBook(ctx context.Context) (ServiceBook, error) {
@@ -146,7 +158,7 @@ func queryServiceBookWorks(ctx context.Context, db rowsQuerier, pg bool, carID d
 	if private {
 		query += `, e.id, COALESCE((SELECT operation FROM work_order_prices p
 			WHERE p.car_id = sl.car_id AND p.service_log_id = sl.id), ''),
-			sl.comment,` + logSuppliesSQL(pg)
+			sl.comment,` + logSuppliesSQL(pg) + `, (` + technicalServiceLog(pg) + `)`
 		filter = "sl.kind IN ('service', 'repair')"
 	}
 	if private || showAmounts {
@@ -167,11 +179,10 @@ func queryServiceBookWorks(ctx context.Context, db rowsQuerier, pg bool, carID d
 	index := make(map[int64]int)
 	for rows.Next() {
 		var work ServiceBookWork
-		var createdAt string
 		var parts, supplies []byte
-		fields := []any{&work.ID, &work.Kind, &work.Title, &work.DoneDate, &work.OdometerKm, &createdAt, &work.Evidence, &parts}
+		fields := []any{&work.ID, &work.Kind, &work.Title, &work.DoneDate, &work.OdometerKm, &work.createdAt, &work.Evidence, &parts}
 		if private {
-			fields = append(fields, &work.ExpenseID, &work.Operation, &work.Comment, &supplies)
+			fields = append(fields, &work.ExpenseID, &work.Operation, &work.Comment, &supplies, &work.HandoverEligible)
 		}
 		if private || showAmounts {
 			fields = append(fields, &work.AmountKopecks)
@@ -189,7 +200,7 @@ func queryServiceBookWorks(ctx context.Context, db rowsQuerier, pg bool, carID d
 			work.Attachments = []ServiceBookAttachment{}
 			index[work.ID] = len(works)
 		}
-		work.CreatedDate, work.Archived = chronology(createdAt, work.DoneDate, today)
+		work.CreatedDate, work.Archived = chronology(work.createdAt, work.DoneDate, today)
 		works = append(works, work)
 	}
 	return works, index, rows.Err()
@@ -229,7 +240,7 @@ func attachServiceBookFiles(ctx context.Context, db rowsQuerier, carID domain.Ca
 
 func queryServiceBookReadings(ctx context.Context, db rowsQuerier, carID domain.CarID, today string) ([]ServiceBookReading, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, odometer_km, recorded_date, source, created_at
+		SELECT id, odometer_km, recorded_date, source, created_at, (`+mileageObservationSQL+`), `+handoverCaptureSourceSQL+`
 		FROM odometer_readings
 		WHERE car_id = ?
 		ORDER BY recorded_date DESC, odometer_km DESC, id DESC`, carID)
@@ -241,11 +252,15 @@ func queryServiceBookReadings(ctx context.Context, db rowsQuerier, carID domain.
 	readings := make([]ServiceBookReading, 0)
 	for rows.Next() {
 		var r ServiceBookReading
-		var createdAt string
-		if err = rows.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &createdAt); err != nil {
+		var observedAt, handoverSource sql.NullString
+		if err = rows.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &r.createdAt, &observedAt, &handoverSource); err != nil {
 			return nil, err
 		}
-		r.createdDate, r.Archived = chronology(createdAt, r.RecordedDate, today)
+		if observedAt.Valid || handoverSource.Valid {
+			r.CaptureSource = domain.TelemetryHomeAssistant
+			r.ObservedAt = observedAt.String
+		}
+		r.createdDate, r.Archived = chronology(r.createdAt, r.RecordedDate, today)
 		readings = append(readings, r)
 	}
 	return readings, rows.Err()

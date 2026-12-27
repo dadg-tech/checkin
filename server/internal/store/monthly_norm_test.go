@@ -198,3 +198,36 @@ func TestMonthlyNormBacktestUsesEarlierMonthsOnly(t *testing.T) {
 		t.Fatalf("backtest = %+v", b)
 	}
 }
+
+func TestMonthlyNormBudgetExcludesConfirmedScheduledPayments(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := openMigratedStore(t)
+	now := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	template, _, err := car.CreateTemplateWithKey(ctx, domain.ExpenseTemplate{
+		Name: "Parking", Category: domain.Parking, Amount: new(domain.Kopecks(20_000)),
+		RecurrenceKind: "monthly", RecurrenceDay: new(1),
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := car.DB.ExecContext(ctx, "UPDATE expense_templates SET next_due_date = '2026-09-01' WHERE id = ?", template.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, month := range []string{"2026-09", "2026-10", "2026-11"} {
+		recordPayment(t, car, month+"-02", domain.Fuel, 40_000)
+		recordPayment(t, car, month+"-03", domain.Wash, 10_000)
+		if _, _, err := car.ConfirmRecurringTemplate(ctx, template.ID, month, month+"-01", "", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	summary, err := car.summary(ctx, "2026-12", domain.SummaryMonth, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	norm := summary.MonthlyNorm
+	if norm == nil || norm.RecurringKopecks.Int64() != 70_000 ||
+		norm.BudgetFuelKopecks.Int64() != 40_000 || norm.BudgetOtherRunningKopecks.Int64() != 10_000 {
+		t.Fatalf("norm = %+v", norm)
+	}
+}

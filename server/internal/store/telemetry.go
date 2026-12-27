@@ -92,7 +92,7 @@ func (s *CarRepo) IngestTelemetry(ctx context.Context, event domain.TelemetryEve
 	return stored, true, nil
 }
 
-func (s *GarageRepo) LatestTelemetry(ctx context.Context, scope domain.CarScope) (*domain.StoredTelemetryEvent, error) {
+func (s *GarageRepo) LatestTelemetry(ctx context.Context, scope domain.CarScope, mileageOnly ...bool) (*domain.StoredTelemetryEvent, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -101,11 +101,92 @@ func (s *GarageRepo) LatestTelemetry(ctx context.Context, scope domain.CarScope)
 	if err := s.ForCar(scope).requireCarTx(ctx, tx, false); err != nil {
 		return nil, err
 	}
+	capture := len(mileageOnly) > 0 && mileageOnly[0]
 	event, err := scanTelemetry(tx.QueryRowContext(ctx, `
 		SELECT `+telemetryColumns+` FROM car_telemetry_events
-		WHERE car_id = ? ORDER BY observed_at DESC, id DESC LIMIT 1`, scope.CarID))
+		WHERE car_id = ? AND (source = ?) = ? ORDER BY observed_at DESC, id DESC LIMIT 1`,
+		scope.CarID, domain.TelemetryHomeAssistant, capture))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return event, err
+}
+
+func (s *AutomationRepo) captureMileageObservation(ctx context.Context, tx *sql.Tx, km, currentKm int64, date string, observedAt time.Time, key string) error {
+	now := time.Now()
+	if observedAt.Before(now.Add(-24*time.Hour)) || observedAt.After(now.Add(5*time.Minute)) {
+		return &domain.ValidationError{Field: "observedAt", Message: "Передайте время замера за последние 24 часа."}
+	}
+	var lastReadingDate sql.NullString
+	if err := tx.QueryRowContext(ctx, "SELECT odometer_updated_at FROM cars WHERE id = ?", s.scope.CarID).Scan(&lastReadingDate); err != nil {
+		return err
+	}
+	lastDate, err := time.Parse(time.DateOnly, lastReadingDate.String)
+	if err != nil || currentKm <= 0 {
+		return &domain.ValidationError{Field: "odometerKm", Message: "Сначала запишите текущий пробег вручную."}
+	}
+	day, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return err
+	}
+	if day.Before(lastDate) {
+		return &domain.ValidationError{Field: "observedAt", Message: "Время замера раньше последней записи пробега."}
+	}
+	days := max(1, int64(day.Sub(lastDate)/(24*time.Hour)))
+	if km-currentKm > 1500*days {
+		return &domain.ValidationError{Field: "odometerKm", Message: "Пробег вырос слишком резко. Проверьте показание и запишите его вручную."}
+	}
+	if err := s.checkJournalMileageTiming(ctx, tx, observedAt, lastReadingDate.String); err != nil {
+		return err
+	}
+	timestamp := observedAt.UTC().Format(telemetryTimeLayout)
+	var newest sql.NullString
+	if err := tx.QueryRowContext(ctx, `SELECT MAX(observed_at) FROM car_telemetry_events WHERE car_id = ? AND source = ?`,
+		s.scope.CarID, domain.TelemetryHomeAssistant).Scan(&newest); err != nil {
+		return err
+	}
+	if newest.Valid && timestamp <= newest.String {
+		return &domain.ValidationError{Field: "observedAt", Message: "Этот замер не новее предыдущего показания Home Assistant."}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO car_telemetry_events
+		(car_id, source, observed_at, odometer_km, dtc_codes, external_id, created_at, created_by_user_id)
+		VALUES (?, ?, ?, ?, '[]', ?, ?, ?)`, s.scope.CarID, domain.TelemetryHomeAssistant,
+		timestamp, km, key, domain.Timestamp(), s.scope.UserID)
+	return err
+}
+
+// Use clock times for current journal entries. Untouched handovers and legacy
+// date-only rows supply a recorded day but no precise observation time.
+func (s *AutomationRepo) checkJournalMileageTiming(ctx context.Context, tx *sql.Tx, observedAt time.Time, lastReadingDate string) error {
+	const earliestOffset = -12 * time.Hour
+	rows, err := tx.QueryContext(ctx, `SELECT recorded_date,
+		COALESCE((`+mileageCorrectionTimeSQL+`), created_at),
+		handover_capture_source IS NOT NULL AND recorded_date = ?
+		FROM odometer_readings WHERE car_id = ?
+		AND (recorded_date >= ? OR (handover_capture_source IS NOT NULL AND recorded_date = ?))
+		AND NOT EXISTS (`+mileageObservationSQL+`)
+		AND (`+handoverCaptureSourceSQL+`) IS NULL`,
+		lastReadingDate, s.scope.CarID, observedAt.UTC().Add(earliestOffset).Format(time.DateOnly), lastReadingDate)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var date, recordedAt string
+		var correctedCurrentHandover bool
+		if err := rows.Scan(&date, &recordedAt, &correctedCurrentHandover); err != nil {
+			return err
+		}
+		entryTime, err := time.Parse(time.RFC3339Nano, recordedAt)
+		if err != nil {
+			if _, dateErr := time.Parse(time.DateOnly, recordedAt); dateErr == nil {
+				continue
+			}
+			return err
+		}
+		if (correctedCurrentHandover || date >= entryTime.UTC().Add(earliestOffset).Format(time.DateOnly)) && !observedAt.After(entryTime) {
+			return &domain.ValidationError{Field: "observedAt", Message: "Время замера не позже последней записи пробега."}
+		}
+	}
+	return rows.Err()
 }

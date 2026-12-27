@@ -68,6 +68,32 @@ test("не выбирает произвольный итог при неско�
   assert.equal(diff.order?.rows[0]?.calculatedKopecks, 100000);
 });
 
+test("equal totals are provisional when a document has unreadable or inferred lines", () => {
+  assert.equal(compareOrder("Filter 950", "Filter 950", 95000).provisional, false);
+  for (const estimate of ["Filter 950\nUnreadable item", "Filter 2 x 500 950"]) {
+    const comparison = compareOrder(estimate, "Filter 950", 95000);
+    assert.equal(comparison.difference, 0);
+    assert.equal(comparison.provisional, true);
+  }
+});
+
+test("arithmetic uncertainty in a printed quote or invoice total is carried into the comparison", () => {
+  for (const [amount, total] of [[950, "Total 2 x 500 950"], [800, "Total 2 x 400 800"], [950, "Total 2 x 500 | 950"]] as const) {
+    const item = `Filter ${amount}`;
+    const plain = `${item}\nTotal ${amount}`;
+    const uncertain = `${item}\n${total}`;
+    assert.equal(compareOrder(plain, plain, amount * 100).provisional, false);
+    const quote = compareOrder(uncertain, plain, amount * 100);
+    assert.equal(quote.estimate?.quotedArithmeticLine, 2);
+    assert.equal(quote.difference, 0);
+    assert.equal(quote.provisional, true);
+    const invoice = compareOrder(plain, uncertain, amount * 100);
+    assert.equal(invoice.order?.quotedArithmeticLine, 2);
+    assert.equal(invoice.difference, 0);
+    assert.equal(invoice.provisional, true);
+  }
+});
+
 test("подбор дела сохраняет тип работ, систему и ось, неоднозначный выбор остаётся пользователю", () => {
   const items = [{ id: 1, title: "Моторное масло" }, { id: 2, title: "Замена масла АКПП" }, { id: 3, title: "Передние колодки" }];
   assert.equal(suggestWork("Замена моторного масла", items), 1);

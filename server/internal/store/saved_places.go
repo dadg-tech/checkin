@@ -1,0 +1,115 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"checkin/server/internal/domain"
+)
+
+// SavedPlaces returns the caller's own private saved places for this car.
+// The table is keyed by actor and car, so family members never share pins.
+func (s *CarRepo) SavedPlaces(ctx context.Context) (domain.SavedPlaces, error) {
+	places, updatedAt, err := s.savedPlaces(ctx, s.DB)
+	if err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	return domain.SavedPlaces{Places: places, UpdatedAt: updatedAt}, nil
+}
+
+func (s *CarRepo) savedPlaces(ctx context.Context, db carQuerier) ([]domain.SavedPlace, *string, error) {
+	var raw, updatedAt string
+	err := db.QueryRowContext(ctx, `
+		SELECT places_json, updated_at FROM saved_places WHERE user_id = ? AND car_id = ?`,
+		s.mobileActor(), s.scope.CarID).Scan(&raw, &updatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return []domain.SavedPlace{}, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	var places []domain.SavedPlace
+	if err := json.Unmarshal([]byte(raw), &places); err != nil {
+		return nil, nil, err
+	}
+	if places == nil {
+		places = []domain.SavedPlace{}
+	}
+	normalizeSavedPlaceIDs(places)
+	return places, &updatedAt, nil
+}
+
+func normalizeSavedPlaceIDs(places []domain.SavedPlace) {
+	for index := range places {
+		if places[index].ExpenseIDs == nil {
+			places[index].ExpenseIDs = []int64{}
+		}
+		if places[index].ServiceLogIDs == nil {
+			places[index].ServiceLogIDs = []int64{}
+		}
+	}
+}
+
+// SaveSavedPlaces replaces the caller's private list, or performs a three-way
+// merge when base is supplied. Independent edits, additions and deletions are
+// preserved; same-pin conflicts are returned with the server version kept.
+func (s *CarRepo) SaveSavedPlaces(ctx context.Context, places, base []domain.SavedPlace, merge bool) (domain.SavedPlaces, error) {
+	if places == nil {
+		places = []domain.SavedPlace{}
+	}
+	normalizeSavedPlaceIDs(places)
+	if err := domain.ValidateSavedPlaces(places); err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	if merge {
+		if base == nil {
+			base = []domain.SavedPlace{}
+		}
+		normalizeSavedPlaceIDs(base)
+		if err := domain.ValidateSavedPlaces(base); err != nil {
+			return domain.SavedPlaces{}, err
+		}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	var conflicts []domain.SavedPlaceConflict
+	if merge {
+		current, _, err := s.savedPlaces(ctx, tx)
+		if err != nil {
+			return domain.SavedPlaces{}, err
+		}
+		places, conflicts = domain.MergeSavedPlaces(base, places, current)
+		if len(places) > domain.MaxSavedPlaces {
+			return domain.SavedPlaces{}, &domain.ValidationError{
+				Field: "places", Message: "Можно сохранить не больше 500 мест.",
+			}
+		}
+	}
+	raw, err := json.Marshal(places)
+	if err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	updatedAt := time.Now().UTC().Format(time.RFC3339Nano)
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO saved_places (user_id, car_id, places_json, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(user_id, car_id) DO UPDATE SET
+			places_json = excluded.places_json,
+			updated_at = excluded.updated_at`,
+		s.mobileActor(), s.scope.CarID, string(raw), updatedAt); err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	return domain.SavedPlaces{Places: places, UpdatedAt: &updatedAt, Conflicts: conflicts}, nil
+}

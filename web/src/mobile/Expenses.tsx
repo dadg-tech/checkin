@@ -1,19 +1,28 @@
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
-import { memo, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
-import type { Expense, MonthlyExpensePoint } from "@shared/types";
+import { lazy, memo, Suspense, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
+import type { Expense, ExpenseTemplate, MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
+import { resolveOnboardingRole, type OnboardingRole } from "../lib/onboarding.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
 import { useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
 import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { type MobileWorkspace, useMobile } from "./context.ts";
+import {
+  buildEmptyExpenseTemplates,
+  latestOtherMonth,
+  resolveExpensesEmptyActions,
+  resolveExpensesEmptyState,
+} from "./empty-states.ts";
 import { isMoneyRefund, moneyCategories, moneyMonth } from "./MoneyData.ts";
 import "./Money.css";
+
+const MonthlyReportPanel = lazy(() => import("../components/MonthlyReportPanel.tsx").then(m => ({ default: m.MonthlyReportPanel })));
 
 const percent = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const axisLabel = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
@@ -44,9 +53,9 @@ function AnnualSheet({ month, onClose }: { month: string; onClose: () => void })
   </MobileSheet>;
 }
 
-function MoneyLoadError({ error, retry }: { error: unknown; retry: () => void }) {
+function MoneyLoadError({ error, offline, retry }: { error: unknown; offline?: boolean; retry: () => void }) {
   return <div className="mobile-empty">
-    <p role="alert">{error ? getErrorMessage(error) : t("Expenses.noInternetConnection")}</p>
+    <p role={offline ? "status" : "alert"}>{offline ? t("Expenses.offlineUnavailable") : error ? getErrorMessage(error) : t("Expenses.noInternetConnection")}</p>
     <button type="button" className="mobile-text-button" onClick={retry}>{t("Expenses.retry")}</button>
   </div>;
 }
@@ -143,25 +152,44 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
 });
 
 export default function Expenses() {
-  const { selectedCar, journal, openJournal, openTools, readOnly, platform } = useMobile();
+  const {
+    selectedCar, journal, openJournal, openTools, readOnly, manageCar, isArchived, isOnline, platform,
+    openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
+  } = useMobile();
+  const role = resolveOnboardingRole({
+    manageCar,
+    editor: selectedCar.accessRole === "editor",
+    readOnly,
+    archived: isArchived,
+  });
   return <ExpenseOverview carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
     items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
-    setMonth={journal.setMonth} readOnly={readOnly} compact={platform === "mobile"}
-    openJournal={openJournal} openTools={openTools} />;
+    templates={journal.templatesQuery.data?.items}
+    setMonth={journal.setMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
+    openJournal={openJournal} openTools={openTools}
+    openExpenseCategory={openExpenseCategory} openExpenseTemplate={openExpenseTemplate}
+    openReceipt={openReceipt} openBank={openBank} openCsvImport={openCsvImport} openLastOrder={openLastOrder} />;
 }
 
-type OverviewProps = Pick<MobileWorkspace, "openJournal" | "openTools" | "readOnly"> & {
+type OverviewProps = Pick<MobileWorkspace,
+  "openJournal" | "openTools" | "openExpenseCategory" | "openExpenseTemplate" | "openReceipt" | "openBank" | "openCsvImport" | "openLastOrder"
+> & {
   carId: number;
   items?: readonly Expense[];
+  templates?: readonly ExpenseTemplate[];
   month: string;
   overviewMonth: string;
   setMonth: (month: string) => void;
+  role: OnboardingRole;
+  isArchived: boolean;
+  isOnline: boolean;
   compact: boolean;
 };
 
 // Keep the report mounted without redrawing it when a sheet opens over it.
 const ExpenseOverview = memo(function ExpenseOverview({
-  carId, month, overviewMonth, items, setMonth, readOnly, compact, openJournal, openTools,
+  carId, month, overviewMonth, items, templates, setMonth, role, isArchived, isOnline, compact,
+  openJournal, openTools, openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
 }: OverviewProps) {
   const { currency } = useCarScope();
   const previousMonth = useRef(month);
@@ -196,6 +224,20 @@ const ExpenseOverview = memo(function ExpenseOverview({
   const [report, setReport] = useState(false);
   const hasChart = months?.some(point => point.entryCount > 0 || point.totalKopecks !== 0);
   const hasHistory = Boolean(summary?.availableMonths.length || hasChart);
+  const canWrite = role !== "guest";
+  const emptyState = resolveExpensesEmptyState({
+    hasSummary: Boolean(summary),
+    entryCount: summary?.entryCount ?? 0,
+    hasRecentExpenses: Boolean(summary?.recentExpenses?.length),
+    isError: query.isError,
+    isPaused: query.isPaused,
+    isOnline,
+    canWrite,
+    hasHistory,
+  });
+  const emptyActions = resolveExpensesEmptyActions({ role, isOnline, currency });
+  const quickTemplates = useMemo(() => buildEmptyExpenseTemplates(templates), [templates]);
+  const latestMonth = latestOtherMonth(summary?.availableMonths, month);
   const categories = summary?.byCategory.filter(category => category.count > 0)
     .sort((left, right) => categoryOrder.indexOf(left.category) - categoryOrder.indexOf(right.category)) ?? [];
   const positives = categories.filter(category => category.totalKopecks > 0);
@@ -230,19 +272,65 @@ const ExpenseOverview = memo(function ExpenseOverview({
       <div className="money-overview-summary">
         {!compact && picker}
         <div className="money-overview-total" ref={totalBlock}>
-          {!summary ? query.isError || query.isPaused
-            ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />
-            : <p className="mobile-empty" role="status">{loading}</p>
-            : summary.entryCount > 0 || summary.recentExpenses?.length ? <div className="mobile-month-total">
+          {emptyState === "offline" ? <MoneyLoadError error={query.error} offline retry={() => void query.refetch()} />
+            : emptyState === "error" ? <MoneyLoadError error={query.error} retry={() => void query.refetch()} />
+            : emptyState === "loading" ? <p className="mobile-empty" role="status">{loading}</p>
+            : emptyState === null && summary ? <div className="mobile-month-total">
               <strong><AnimatedNumber value={total} format={money} /></strong>
               {comparison != null && <p>{comparison === 0 ? t("Expenses.noChange") : `${comparison < 0 ? "↓" : "↑"} ${percent.format(Math.abs(comparison))}%`} <span>{t("Expenses.fromLastMonth")}</span></p>}
-            </div> : <div className="mobile-empty">
+            </div> : <div className="mobile-empty money-empty-card" data-empty-state={emptyState ?? undefined}>
               <strong>{t("Expenses.noExpensesThisMonthYet")}</strong>
-              {(!readOnly || hasHistory) && <p>
-                {!readOnly && t("Expenses.selectThePencilToAddAnExpense")}
-                {!readOnly && hasHistory && " "}
-                {hasHistory && t("Expenses.toSeePreviousEntriesSelectAnotherPeriodIn")}
-              </p>}
+              {emptyState === "readonly" ? (
+                <>
+                  <p role="status">{isArchived ? t("Expenses.archivedEmptyHint") : t("Expenses.readOnlyEmptyHint")}</p>
+                  {latestMonth && (
+                    <div className="money-empty-actions">
+                      <button type="button" className="btn-ghost" onClick={() => setMonth(latestMonth)}>
+                        {t("Expenses.openLatestMonth", { month: moneyMonth(latestMonth, "heading") })}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p>{emptyState === "empty_month" ? t("Expenses.emptyMonthHint") : t("Expenses.firstRunHint")}</p>
+                  {emptyState === "empty_month" && latestMonth && (
+                    <div className="money-empty-actions">
+                      <button type="button" className="btn-ghost" onClick={() => setMonth(latestMonth)}>
+                        {t("Expenses.openLatestMonth", { month: moneyMonth(latestMonth, "heading") })}
+                      </button>
+                    </div>
+                  )}
+                  {emptyActions.canUseTemplates && (
+                    <div className="money-empty-templates" role="group" aria-label={t("Expenses.quickTemplates")}>
+                      {quickTemplates.map(item => (
+                        <button key={item.id} type="button" className="money-empty-chip"
+                          onClick={() => item.template ? openExpenseTemplate(item.template) : openExpenseCategory(item.category)}>
+                          <Glyph name={moneyCategories[item.category].glyph} className="sm" />
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {(emptyActions.canUseReceipt || emptyActions.canImportBank || emptyActions.canImportCsv || emptyActions.canUploadWorkOrder) && (
+                    <div className="money-empty-actions">
+                      {emptyActions.canUseReceipt && openReceipt && (
+                        <button type="button" className="btn-ghost" onClick={openReceipt}>{t("Expenses.receiptPhoto")}</button>
+                      )}
+                      {emptyActions.canImportBank && openBank && (
+                        <button type="button" className="btn-ghost" onClick={openBank}>{t("Expenses.bankStatement")}</button>
+                      )}
+                      {emptyActions.canImportCsv && openCsvImport && (
+                        <button type="button" className="btn-ghost" onClick={openCsvImport}>{t("Expenses.importSpreadsheet")}</button>
+                      )}
+                      {emptyActions.canUploadWorkOrder && openLastOrder && (
+                        <button type="button" className="btn-ghost" onClick={openLastOrder}>{t("Expenses.workOrder")}</button>
+                      )}
+                    </div>
+                  )}
+                  {!isOnline && <p className="money-empty-offline" role="status">{t("Expenses.offlineActionsHint")}</p>}
+                </>
+              )}
             </div>}
         </div>
         <div className="expense-links">
@@ -270,6 +358,11 @@ const ExpenseOverview = memo(function ExpenseOverview({
           <div><dt>{perVolume}</dt><dd>{volumeCost != null ? money(volumeCost, true) : "—"}</dd></div>
         </dl>}
       </section>}
+      <section className="auto-section mobile-monthly-report">
+        <Suspense fallback={<p role="status">{loading}</p>}>
+          <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact />
+        </Suspense>
+      </section>
       {(hasHistory || analytics.isError || analytics.isPaused) && <section className="auto-section m-chart">
         <div className="auto-section-title"><h2>{t("Expenses.trends")}</h2>
           <button type="button" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>

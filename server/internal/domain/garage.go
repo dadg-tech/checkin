@@ -58,13 +58,14 @@ func (u User) AllowsCarCount(active int) bool {
 }
 
 type NotificationSettings struct {
-	DueSoon       bool `json:"dueSoon"`
-	Overdue       bool `json:"overdue"`
-	MonthlyReport bool `json:"monthlyReport"`
-	AIInsights    bool `json:"aiInsights"`
-	WeeklyDigest  bool `json:"weeklyDigest"`
-	MissedFuel    bool `json:"missedFuel"`
-	WeatherAlerts bool `json:"weatherAlerts"`
+	DueSoon         bool `json:"dueSoon"`
+	Overdue         bool `json:"overdue"`
+	MonthlyReport   bool `json:"monthlyReport"`
+	AIInsights      bool `json:"aiInsights"`
+	WeeklyDigest    bool `json:"weeklyDigest"`
+	MissedFuel      bool `json:"missedFuel"`
+	WeatherAlerts   bool `json:"weatherAlerts"`
+	Recommendations bool `json:"recommendations"`
 }
 
 func (n NotificationSettings) Allows(status MaintenanceStatus) bool {
@@ -72,14 +73,15 @@ func (n NotificationSettings) Allows(status MaintenanceStatus) bool {
 }
 
 type NotificationSettingsPatch struct {
-	DueSoon       *bool
-	Overdue       *bool
-	MonthlyReport *bool
-	AIInsights    *bool
-	WeeklyDigest  *bool
-	MissedFuel    *bool
-	WeatherAlerts *bool
-	CityCode      *string
+	DueSoon         *bool
+	Overdue         *bool
+	MonthlyReport   *bool
+	AIInsights      *bool
+	WeeklyDigest    *bool
+	MissedFuel      *bool
+	WeatherAlerts   *bool
+	CityCode        *string
+	Recommendations *bool
 }
 
 type CarOption struct {

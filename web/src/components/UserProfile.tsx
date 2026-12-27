@@ -45,6 +45,7 @@ const switches = [
   ["missedFuel", t("UserProfile.missedFillUps")],
   ["monthlyReport", t("UserProfile.monthlyReport")],
   ["weeklyDigest", t("UserProfile.sundayGarageDigest")],
+  ["recommendations", t("UserProfile.personalRecommendations")],
   ["aiInsights", t("UserProfile.aiInsightsInReports")],
   ["weatherAlerts", t("UserProfile.weatherReminders5C15C")],
 ] as const;
@@ -228,6 +229,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             <strong><span className="sr-only">{t("UserProfile.access")} </span>{accessLabel(access)}</strong>
             {onOpenAdmin && <span>{t("UserProfile.administrator")}</span>}
             <span className="tnum">Telegram ID {user.telegramId}</span>
+            <span className="tnum">{t("HistorySelection.accountNumber")} {user.id}</span>
           </div>
         </div>
       </div>}
@@ -301,6 +303,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
               ))}
             </div>
           ) : null}
+          {typeof notifications?.monthlyReport === "boolean" && (
+            <p className="sheet-section-note">{t("UserProfile.monthlyReportNote")}</p>
+          )}
+          {typeof notifications?.recommendations === "boolean" && (
+            <p className="sheet-section-note">{t("UserProfile.personalRecommendationsNote")}</p>
+          )}
           {aiInsightsAvailable && <p className="sheet-section-note">{t("UserProfile.whenEnabledAIReceivesSpendingTotalsUpcomingService")}</p>}
           <p className="sheet-section-note" role="status" id="notification-status">
             {!notifications ? t("UserProfile.settingsUnavailable")

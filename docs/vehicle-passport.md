@@ -12,6 +12,14 @@ The buyer copy includes the report date, latest mileage, annual minimum and maxi
 
 Print from the preview. Printing the original service book directly can include private information. Public dossier links, workshop links and history transfers are separate features with different disclosure rules. Existing links remain active until revoked or expired.
 
+## Share a buyer link or offer selected history
+
+Open **Service → Service book**. Choose **Preview buyer link** to see the live dossier with your current prices setting before you publish. Review names and technical labels for information you typed into those fields. Work amounts are hidden by default. The link expires after 30 days and you can revoke it earlier.
+
+For an in-app copy, ask the buyer for their Check-in account number from **Profile → Security**. Open **Transfer history to the buyer**, enter that number, tick the service records or odometer readings to copy and review the selection before creating the link. Send the link to the buyer yourself. It expires after seven days and you can cancel it before acceptance.
+
+Only the selected account can see the offer. The buyer reviews dates, categories, mileage and source labels before accepting. The new garage copy contains the selected dates, categories and mileage with generic work titles. The copy leaves out amounts, private text, identifying details and files. The seller’s original stays in their garage.
+
 ## Keep a private copy
 
 As the vehicle owner, check **Include vehicle details** in the service book and select **Open private copy**. The private copy can include the VIN, license plate, vehicle details, purchase date and price, initial mileage, exact work dates, work titles and costs. It excludes attachments, private comments, insurance policies and custom passport fields. The checkbox resets each time a preview opens. The buyer button always creates a buyer copy.

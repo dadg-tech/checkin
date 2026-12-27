@@ -9,15 +9,18 @@ import { useMobile } from "./context.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadStatus, RoadTripDetails, RoadTripExpenses, RoadTripSplit, tripCostLabel, tripCostPerDistance } from "./RoadTripDetails.tsx";
 import { RoadTripForm, TripStart } from "./RoadTripForm.tsx";
+import SavedPlacesSection from "./SavedPlaces.tsx";
 import { Glyph, MobileHead } from "./ui.tsx";
 import { MobileParkingClock } from "./ParkingTools.tsx";
 
 export { RoadTripDetails, TripStart };
 
-type Overlay = { kind: "start" } | { kind: "trip" | "finish" | "split"; id: number } | { kind: "expense"; id: number; expense: Expense };
+type Overlay = { kind: "start" }
+  | { kind: "trip" | "finish" | "split"; id: number }
+  | { kind: "expense"; id: number; expense: Expense; standalone?: boolean };
 
 export default function Road() {
-  const { back, car, isArchived, isOnline, notify, openExpense, openParking, platform, sheets } = useMobile();
+  const { back, car, user, isArchived, isOnline, notify, openExpense, openParking, platform, sheets } = useMobile();
   const { readOnly, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const { data: parking } = useParkingQuery(car.id);
@@ -94,6 +97,8 @@ export default function Road() {
           </button>
         </section>}
         {!writable && <p className="mobile-empty">{t("TripsSheet.tripsAreReadOnly")}</p>}
+        <SavedPlacesSection key={`${user.id}:${car.id}`} parking={parked}
+          onOpenExpense={expense => setOverlay({ kind: "expense", id: 0, expense, standalone: true })} />
       </div>
       {past && <section className="auto-section road-history" aria-labelledby="past-trips-title">
         <div className="auto-section-title"><h2 id="past-trips-title">{t("Road.pastTrips")}</h2></div>
@@ -117,6 +122,7 @@ export default function Road() {
     {overlay?.kind === "trip" && <RoadTripDetails tripId={overlay.id} onClose={close} />}
     {overlay?.kind === "split" && selected && <RoadTripSplit trip={selected} onClose={close} />}
     {overlay?.kind === "expense" && <MoneyExpenseDetails expense={overlay.expense} trip={selected} onClose={close}
-      onBack={() => returnToExpenseList(overlay.expense)} onEdit={() => returnToExpenseList(overlay.expense)} />}
+      onBack={overlay.standalone ? undefined : () => returnToExpenseList(overlay.expense)}
+      onEdit={overlay.standalone ? undefined : () => returnToExpenseList(overlay.expense)} />}
   </>;
 }

@@ -41,7 +41,7 @@ func saveTelemetry(w http.ResponseWriter, r *http.Request, event domain.Telemetr
 }
 
 func (a *garageAPI) latestTelemetry(w http.ResponseWriter, r *http.Request) {
-	event, err := a.store.LatestTelemetry(r.Context(), carRequest(r).CarScope)
+	event, err := a.store.LatestTelemetry(r.Context(), carRequest(r).CarScope, r.URL.Query().Get("source") == string(domain.TelemetryHomeAssistant))
 	if err != nil {
 		handleError(w, r, err)
 		return

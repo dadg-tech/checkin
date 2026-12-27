@@ -1,0 +1,129 @@
+import { expect, getActiveCar, openQuickActions, test } from "./garage.ts";
+import { todayIso } from "../src/lib/date.ts";
+
+test("a workshop visit resumes and records one payment after a lost response", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 783860000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
+  await page.goto("/");
+  const open = async () => {
+    await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
+    await page.getByRole("dialog", { name: "Чек / Наряд", exact: true })
+      .getByRole("button", { name: "Запланировать или продолжить визит" }).click();
+    return page.getByRole("dialog").filter({ has: page.getByLabel("Симптомы и причина визита") });
+  };
+  let dialog = await open();
+  const quote = dialog.getByLabel("Позиции сметы");
+  const invoiceLines = dialog.getByLabel("Строки наряда");
+  const comparison = dialog.getByRole("region", { name: "Сверка сумм" });
+  const plain = "Фильтр 950\nИтого 950";
+  const uncertain = "Фильтр 950\nИтого 2 x 500 950";
+  for (const [before, after] of [[uncertain, plain], [plain, uncertain]] as const) {
+    await quote.fill(before);
+    await invoiceLines.fill(after);
+    await expect(comparison.getByText("Распознанные суммы совпадают. Сверьте их с оригиналами.")).toBeVisible();
+    await expect(comparison.getByText("Проверьте количество и цену в строках 2.")).toBeVisible();
+    await expect(comparison.getByText("Итог наряда совпадает со сметой")).toHaveCount(0);
+  }
+  await dialog.getByLabel("Симптомы и причина визита").fill("Стук на неровностях");
+  await dialog.getByLabel("Вопросы для СТО").fill("Что входит в гарантию?");
+  await dialog.getByLabel("Позиции сметы").fill("Диагностика 1800");
+  await dialog.getByRole("button", { name: "Сохранить эту версию и подготовить новую" }).click();
+  await dialog.getByLabel("Позиции сметы").fill("Диагностика 2000\nАмортизаторы 4000\nИтого 6000");
+  await dialog.getByRole("combobox", { name: "Диагностика", exact: true }).selectOption("approved");
+  await dialog.getByRole("combobox", { name: "Амортизаторы", exact: true }).selectOption("deferred");
+  await dialog.getByLabel("Позиции сметы").fill("Диагностика 2100\nАмортизаторы 4000\nВтулки 500\nИтого 6600");
+  await expect(dialog.getByRole("combobox", { name: "Диагностика", exact: true })).toHaveValue("");
+  await expect(dialog.getByRole("combobox", { name: "Амортизаторы", exact: true })).toHaveValue("deferred");
+  await dialog.getByLabel("Строки наряда").fill("Диагностика 2000\nИтого 2000");
+  await dialog.getByLabel("Сумма платежа, ₽", { exact: true }).fill("2000");
+  await dialog.getByLabel("Срок гарантии, месяцев").fill("6");
+  await dialog.getByRole("button", { name: "Предложить работы из заказ-наряда" }).click();
+  await expect(dialog.getByLabel("Название работы")).toHaveValue("Диагностика");
+  const expenses = async () => (await page.request.get(path + "/expenses?month=" + todayIso().slice(0, 7))).json();
+  expect((await expenses()).items).toHaveLength(0);
+  await page.reload();
+  dialog = await open();
+  await expect(dialog.getByLabel("Симптомы и причина визита")).toHaveValue("Стук на неровностях");
+  await expect(dialog.getByRole("combobox", { name: "Амортизаторы", exact: true })).toHaveValue("deferred");
+  await expect(dialog.getByLabel("Название работы")).toHaveValue("Диагностика");
+  await page.route("**" + path + "/work-orders", async route => {
+    expect((await route.fetch()).status()).toBe(201);
+    await route.abort("connectionreset");
+  }, { times: 1 });
+  await dialog.getByRole("button", { name: "Подтвердить визит", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Повторить подтверждение" })).toBeEnabled();
+  await page.reload();
+  dialog = await open();
+  await dialog.getByRole("button", { name: "Повторить подтверждение" }).click();
+  const saved = page.getByRole("dialog").filter({ hasText: "Что входит в гарантию?" });
+  await expect(saved.getByText("Создано открытых проблем по отложенным работам · 1")).toBeVisible();
+  await saved.getByLabel("Прикрепить наряд к платежу").setInputFiles({
+    name: "invoice.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n1 0 obj\nstream\nBT (Diagnostics 2000) Tj ET\nendstream\nendobj\n%%EOF"),
+  });
+  await expect(saved.getByRole("link", { name: "Скачать invoice.pdf" })).toBeVisible();
+  const { items } = await expenses();
+  expect(items).toHaveLength(1);
+  const invoice = await page.request.get(path + "/work-orders/" + items[0].id);
+  await expect(invoice).toBeOK();
+  const record = await invoice.json();
+  expect(record.logIds).toHaveLength(1);
+  expect(record.visit.revisions).toHaveLength(2);
+  expect(record.visit.followUpIds).toHaveLength(1);
+  const warranties = await page.request.get(path + "/warranties");
+  await expect(warranties).toBeOK();
+  expect((await warranties.json()).items).toEqual([
+    expect.objectContaining({ expenseId: items[0].id, title: "Гарантия на работы СТО" }),
+  ]);
+});
+
+test("a visit reuses the selected payment and requires storage before sending confirmation", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 783880000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
+  const response = await page.request.post(path + "/expenses", { data: { category: "service", amountKopecks: 200000 } });
+  await expect(response).toBeOK();
+  const payment = await response.json();
+  await page.goto("/");
+  await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
+  await page.getByRole("dialog", { name: "Чек / Наряд", exact: true })
+    .getByRole("button", { name: "Запланировать или продолжить визит" }).click();
+  const dialog = page.getByRole("dialog").filter({ has: page.getByLabel("Симптомы и причина визита") });
+  const amount = dialog.getByLabel("Сумма платежа, ₽");
+  await amount.fill("2000");
+  const confirm = dialog.getByRole("button", { name: "Подтвердить визит", exact: true });
+  await expect(dialog.getByRole("checkbox", { name: /другой платёж/ })).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "Платёж за визит" }).selectOption(String(payment.id));
+  await expect(amount).toHaveAttribute("readonly", "");
+  await dialog.getByLabel("Название работы").fill("Диагностика");
+
+  await page.evaluate(() => {
+    const storage = window.sessionStorage;
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === storage && key.startsWith("checkin:workshop-draft:")) throw new Error("Draft storage unavailable");
+      original.call(this, key, value);
+    };
+  });
+  await confirm.click();
+  await expect(dialog.getByText(/Для подтверждения нужно хранилище черновиков/)).toBeVisible();
+  const requestPath = path + "/work-orders/" + payment.id;
+  expect((await page.request.get(requestPath)).status()).toBe(404);
+  await page.reload();
+  await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
+  await page.getByRole("dialog", { name: "Чек / Наряд", exact: true })
+    .getByRole("button", { name: "Запланировать или продолжить визит" }).click();
+  await expect(dialog.getByRole("combobox", { name: "Платёж за визит" })).toHaveValue(String(payment.id));
+  await confirm.click();
+  await expect(page.getByRole("dialog").getByText("Визит проведён")).toBeVisible();
+  await expect(await page.request.get(requestPath)).toBeOK();
+  const { items } = await (await page.request.get(path + "/expenses?month=" + todayIso().slice(0, 7))).json();
+  expect(items.map((entry: { id: number }) => entry.id)).toEqual([payment.id]);
+});

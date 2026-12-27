@@ -20,9 +20,9 @@ import { useLongPress } from "./useLongPress.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import Home from "./Home.tsx";
-import Composer from "./Composer.tsx";
-import Expenses from "./Expenses.tsx";
 
+const Composer = lazy(() => import("./Composer.tsx"));
+const Expenses = lazy(() => import("./Expenses.tsx"));
 const Journal = lazy(() => import("./Journal.tsx"));
 const Service = lazy(() => import("./Service.tsx"));
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
@@ -331,7 +331,7 @@ export default function Workspace(props: WorkspaceProps) {
         {pencil}<Tabs tabRefs={tabRefs} />
       </nav>}
     </div>
-    {source && <Composer source={source} onClose={props.closeComposer} />}
+    {source && <Suspense fallback={null}><Composer source={source} onClose={props.closeComposer} /></Suspense>}
     {props.garageOpen && <Suspense fallback={null}><CarPicker cars={props.cars} onClose={props.closeGarage} renderProfile={props.renderProfile}
       onSelect={id => { props.closeGarage(); navigate("garage"); props.onSelectCar(id); }} /></Suspense>}
   </div>;

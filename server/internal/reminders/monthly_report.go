@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"checkin/server/internal/ai"
 	"checkin/server/internal/domain"
@@ -22,6 +23,14 @@ var moscow = time.FixedZone("MSK", 3*60*60)
 func monthlyReportTime(now time.Time) time.Time {
 	local := now.In(moscow)
 	return time.Date(local.Year(), local.Month(), 1, 10, 0, 0, 0, moscow)
+}
+
+type monthlyReportLinks struct {
+	month       string
+	expense     func(int64) string
+	maintenance func(int64) string
+	insurance   string
+	tires       string
 }
 
 func (s *Service) sendMonthlyReport(ctx context.Context, scope domain.CarScope) error {
@@ -40,17 +49,34 @@ func (s *Service) sendMonthlyReport(ctx context.Context, scope domain.CarScope) 
 	}
 
 	ref := rand.Text()
+	links := monthlyReportLinks{
+		month: s.monthLink(scope.CarID, report.Month, ref),
+		expense: func(id int64) string {
+			return s.appLink(scope.CarID, "journal", strconv.FormatInt(id, 10))
+		},
+		maintenance: func(id int64) string {
+			return s.appLink(scope.CarID, "maintenance", strconv.FormatInt(id, 10))
+		},
+		insurance: s.actionLink(scope.CarID, "passport"),
+		tires:     s.actionLink(scope.CarID, "tires"),
+	}
 	var link, insight string
 	if currency == "RUB" {
 		link = s.bankLink(scope.CarID, report.Month, ref)
 		insight = s.digestInsight(ctx, scope, "monthly", report.Month.Format("2006-01"), func() ai.DigestInsightInput {
 			return monthlyInsightInput(report)
 		})
+	} else {
+		link = links.month
 	}
-	msg := deliveryMessage{Text: appendDigestInsight(monthlyReportText(report, currency), insight), HTML: true, Silent: true}
+	msg := deliveryMessage{Text: appendDigestInsight(monthlyReportHTML(report, currency, links), insight), HTML: true, Silent: true}
 	if _, ok := s.sender.(richSender); ok {
 		if link != "" {
-			msg.Buttons = append(msg.Buttons, []models.InlineKeyboardButton{linkButton("Сверить месяц", link)})
+			label := "Открыть отчёт"
+			if currency == "RUB" {
+				label = "Сверить месяц"
+			}
+			msg.Buttons = append(msg.Buttons, []models.InlineKeyboardButton{linkButton(label, link)})
 		}
 		if s.pollingEnabled() {
 			msg.Buttons = append(msg.Buttons, []models.InlineKeyboardButton{{Text: "Уведомления", CallbackData: "notif:menu"}})
@@ -75,6 +101,25 @@ func (s *Service) sendMonthlyReport(ctx context.Context, scope domain.CarScope) 
 	return nil
 }
 
+func (s *Service) monthLink(carID domain.CarID, month time.Time, notification string) string {
+	if s.publicURL == nil {
+		return ""
+	}
+	link := *s.publicURL
+	if link.Path == "" {
+		link.Path = "/"
+	}
+	query := link.Query()
+	query.Set("car", strconv.FormatInt(int64(carID), 10))
+	query.Set("tab", "expenses")
+	query.Set("month", month.Format("2006-01"))
+	if notification != "" {
+		query.Set("notification", notification)
+	}
+	link.RawQuery = query.Encode()
+	return link.String()
+}
+
 func (s *Service) bankLink(carID domain.CarID, month time.Time, notification string) string {
 	if s.publicURL == nil {
 		return ""
@@ -93,7 +138,67 @@ func (s *Service) bankLink(carID domain.CarID, month time.Time, notification str
 	return link.String()
 }
 
+func (s *Service) appLink(carID domain.CarID, tab, id string) string {
+	if s.publicURL == nil {
+		return ""
+	}
+	link := *s.publicURL
+	if link.Path == "" {
+		link.Path = "/"
+	}
+	query := link.Query()
+	query.Set("car", strconv.FormatInt(int64(carID), 10))
+	if tab != "" {
+		query.Del("item")
+		query.Del("expense")
+		query.Set("tab", tab)
+		switch tab {
+		case "journal":
+			if id != "" {
+				query.Set("expense", id)
+			}
+		case "maintenance":
+			if id != "" {
+				query.Set("item", id)
+			}
+		}
+	}
+	link.RawQuery = query.Encode()
+	return link.String()
+}
+
+func (s *Service) actionLink(carID domain.CarID, action string) string {
+	if s.publicURL == nil {
+		return ""
+	}
+	link := *s.publicURL
+	if link.Path == "" {
+		link.Path = "/"
+	}
+	query := link.Query()
+	query.Set("car", strconv.FormatInt(int64(carID), 10))
+	query.Set("action", action)
+	link.RawQuery = query.Encode()
+	return link.String()
+}
+
 func monthlyReportText(r *store.MonthlyReport, currency string) string {
+	return monthlyReportHTML(r, currency, monthlyReportLinks{})
+}
+
+func monthlyReportHTML(r *store.MonthlyReport, currency string, links monthlyReportLinks) string {
+	for _, limit := range []int{min(len(r.Plan.Items), 100), 10, 5, 3, 1, 0} {
+		text := renderMonthlyReport(r, currency, links, limit)
+		if utf16Length(text) <= maxMonthlyReportUnits {
+			return text
+		}
+	}
+	return renderMonthlyReport(r, currency, links, 0)
+}
+
+const maxMonthlyReportUnits = 3800
+
+func renderMonthlyReport(r *store.MonthlyReport, currency string, links monthlyReportLinks, maxPlanItems int) string {
 	month := func(offset int) string {
 		return strings.ToLower(domain.FormatMonthRU(r.Month.AddDate(0, offset, 0)))
 	}
@@ -127,9 +232,35 @@ func monthlyReportText(r *store.MonthlyReport, currency string) string {
 	}
 	if r.DistanceKm == nil {
 		summary = append(summary, "Для расчёта "+currencySymbol(currency)+"/км не хватает замеров пробега")
-	} else {
+	} else if r.DistanceCoverage.Complete {
 		cost := domain.CostPerUnit(r.Current.TotalKopecks, *r.DistanceKm)
 		summary = append(summary, fmt.Sprintf("Пробег · %d км · %s/км", *r.DistanceKm, formatTotal(cost, currency)))
+	} else {
+		coverage := ""
+		if r.DistanceCoverage.FromDate != "" || r.DistanceCoverage.ToDate != "" {
+			coverage = fmt.Sprintf(" (%s — %s)", shortDate(r.DistanceCoverage.FromDate), shortDate(r.DistanceCoverage.ToDate))
+		}
+		summary = append(summary, fmt.Sprintf("Пробег · %d км · неполное покрытие замеров%s — стоимость километра не рассчитана", *r.DistanceKm, coverage))
+	}
+	if r.Fuel.TotalLiters > 0 || r.Fuel.ConsumptionLitersPer100Km != nil || r.Fuel.FillCount > 0 {
+		line := "Топливо · " + formatVolumeRU(r.Fuel.TotalLiters) + " л"
+		if r.Fuel.FillCount > 0 {
+			line += fmt.Sprintf(" · заправок %d", r.Fuel.FillCount)
+		}
+		if r.Fuel.MissingVolumeCount > 0 {
+			line += fmt.Sprintf(" · объём не указан у %d", r.Fuel.MissingVolumeCount)
+		}
+		if r.Fuel.ConsumptionLitersPer100Km != nil {
+			line += " · расход " + formatDecimalRU(*r.Fuel.ConsumptionLitersPer100Km, 1) + " л/100 км"
+			if r.Fuel.ConsumptionIntervals > 0 {
+				line += fmt.Sprintf(" (полных интервалов: %d)", r.Fuel.ConsumptionIntervals)
+			}
+		} else {
+			line += " · расход не рассчитан: нужны полные заправки с одометром"
+		}
+		summary = append(summary, line)
+	} else if r.Fuel.FillCount > 0 {
+		summary = append(summary, fmt.Sprintf("Заправок · %d · объём не указан — расход не рассчитан", r.Fuel.FillCount))
 	}
 	if r.Norm != nil {
 		if replay := r.Norm.Backtest; replay != nil && replay.LastMonth == r.Month.Format("2006-01") {
@@ -139,7 +270,9 @@ func monthlyReportText(r *store.MonthlyReport, currency string) string {
 	}
 	text.WriteString(strings.Join(summary, "\n"))
 	text.WriteString("</blockquote>")
-	writeMonthlyPlan(&text, r.Plan, currency)
+	writeMonthlyCategories(&text, r.CategoryChanges, currency)
+	writeLargestExpenses(&text, r.Largest, currency, links)
+	writeMonthlyPlan(&text, r.Plan, currency, links, maxPlanItems)
 
 	text.WriteString("\n\n<b>Копилка авто · ")
 	text.WriteString(html.EscapeString(month(1)))
@@ -191,16 +324,79 @@ func monthlyReportText(r *store.MonthlyReport, currency string) string {
 	return text.String()
 }
 
-func writeMonthlyPlan(text *strings.Builder, plan domain.MonthlyPlan, currency string) {
-	if len(plan.Items) == 0 {
+func writeMonthlyCategories(text *strings.Builder, categories []domain.CategoryComparison, currency string) {
+	lines := make([]string, 0, len(categories))
+	for _, c := range categories {
+		if c.CurrentKopecks.Sign() == 0 && c.PreviousKopecks.Sign() == 0 {
+			continue
+		}
+		line := "• " + domain.CategoryLabelRU(c.Category) + " · " + formatTotal(c.CurrentKopecks, currency)
+		if c.DeltaPercent != nil && c.PreviousKopecks.Sign() > 0 && *c.DeltaPercent != 0 {
+			line += fmt.Sprintf(" (%+d%%)", *c.DeltaPercent)
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return
+	}
+	text.WriteString("\n\n<b>По категориям</b>\n<blockquote>")
+	text.WriteString(strings.Join(lines, "\n"))
+	text.WriteString("</blockquote>")
+}
+
+func writeLargestExpenses(text *strings.Builder, items []domain.MonthlyExpenseItem, currency string, links monthlyReportLinks) {
+	if len(items) == 0 {
+		return
+	}
+	lines := make([]string, 0, min(len(items), 3))
+	for _, item := range items[:min(len(items), 3)] {
+		date := item.Date
+		if len(date) >= 10 {
+			date = date[8:10] + "." + date[5:7]
+		}
+		label := html.EscapeString(domain.CategoryLabelRU(item.Category))
+		if links.expense != nil {
+			if link := links.expense(item.ExpenseID); link != "" {
+				label = "<a href=\"" + html.EscapeString(link) + "\">" + label + "</a>"
+			}
+		}
+		// Expense comments are private journal text and never enter Telegram.
+		lines = append(lines, "• "+date+" · "+label+" · "+formatAmount(item.AmountKopecks, currency))
+	}
+	text.WriteString("\n\n<b>Крупнейшие расходы</b>\n<blockquote>")
+	text.WriteString(strings.Join(lines, "\n"))
+	text.WriteString("</blockquote>")
+}
+
+func writeMonthlyPlan(text *strings.Builder, plan domain.MonthlyPlan, currency string, links monthlyReportLinks, maxItems int) {
+	if len(plan.Items) == 0 || maxItems <= 0 {
 		return
 	}
 	text.WriteString("\n\n<b>План на следующий месяц</b>\n<blockquote>")
-	lines := make([]string, 0, len(plan.Items)+1)
-	for _, item := range plan.Items {
-		line := "• " + planWhen(item, plan.AsOf) + " · " + html.EscapeString(item.Title)
+	lines := make([]string, 0, min(len(plan.Items), maxItems)+2)
+	for i, item := range plan.Items {
+		if i >= maxItems {
+			lines = append(lines, fmt.Sprintf("Ещё в плане · %d", len(plan.Items)-maxItems))
+			break
+		}
+		title := html.EscapeString(item.Title)
+		link := ""
+		switch item.TargetType {
+		case "maintenance":
+			if links.maintenance != nil {
+				link = links.maintenance(item.TargetID)
+			}
+		case "insurance":
+			link = links.insurance
+		case "tires":
+			link = links.tires
+		}
+		line := "• " + planWhen(item, plan.AsOf) + " · " + title
 		if item.Amount != nil && *item.Amount > 0 {
 			line += " · " + formatAmount(*item.Amount, currency)
+		}
+		if link != "" {
+			line += " · <a href=\"" + html.EscapeString(link) + "\">Открыть</a>"
 		}
 		lines = append(lines, line)
 	}
@@ -230,4 +426,16 @@ func shortDate(iso string) string {
 		return iso
 	}
 	return iso[8:10] + "." + iso[5:7]
+}
+
+func formatVolumeRU(value float64) string {
+	return strings.TrimRight(strings.TrimRight(formatDecimalRU(value, 1), "0"), ",.")
+}
+
+func formatDecimalRU(value float64, digits int) string {
+	return strings.Replace(strconv.FormatFloat(value, 'f', digits, 64), ".", ",", 1)
+}
+
+func utf16Length(s string) int {
+	return len(utf16.Encode([]rune(s)))
 }

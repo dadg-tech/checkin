@@ -200,3 +200,109 @@ test("после повтора пробега можно исправить о�
   expect(readings.items.filter(item => item.odometerKm === 84500)).toHaveLength(1);
   expect((await read<MobileRecords>(page, path + "/mobile-records")).notes).toMatchObject([{ text: corrected, fileName: "icon-192.png" }]);
 });
+
+test("быстрые категории и повтор используют только безопасные поля расхода", async ({ page }) => {
+  const path = await setup(page, 797290000);
+  const date = new Date().toISOString().slice(0, 10);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "service", amountKopecks: 85575, odometerKm: mileage, date, comment: "Полировка", source: "manual" },
+  })).toBeOK();
+  const { review, save, comment } = await openComposer(page);
+  const editor = page.getByRole("dialog", { name: "Новая запись" });
+  const choices = editor.getByRole("group", { name: "Частые категории" });
+  await expect(choices.getByRole("button", { name: "Сервис" })).toBeVisible();
+  await choices.getByRole("button", { name: "Повторить последний расход" }).click();
+  await expect(review.getByRole("spinbutton")).toHaveValue("855.75");
+  await expect(comment).toHaveValue("Полировка");
+  await save.click();
+  await expect(review).toBeHidden();
+  const latest = (await read<ExpenseListResponse>(page, path + "/expenses")).items;
+  expect(latest).toMatchObject([
+    { category: "service", amountKopecks: 85575, odometerKm: null, attachmentCount: 0, date },
+    { category: "service", amountKopecks: 85575, odometerKm: mileage, date },
+  ]);
+  expect(latest[0]?.id).not.toBe(latest[1]?.id);
+});
+
+test("фото одометра распознаётся локально и требует подтверждения", async ({ page }) => {
+  const path = await setup(page, 797300000);
+  const { choose, review, save } = await openComposer(page);
+  await choose("odometer");
+  const uploaded: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST") uploaded.push(new URL(request.url()).pathname);
+  });
+  const imageData = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 850;
+    canvas.height = 236;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "black";
+    ctx.font = "bold 76px Arial";
+    ctx.fillText("ODO 52414", 30, 95);
+    ctx.fillText("mi", 30, 190);
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
+  const picker = page.waitForEvent("filechooser");
+  await review.getByRole("button", { name: "Фото приборной панели" }).click();
+  await (await picker).setFiles({ name: "dashboard.png", mimeType: "image/png", buffer: Buffer.from(imageData, "base64") });
+  const confirm = review.getByRole("button", { name: "Подтвердить показание" });
+  await expect(confirm).toBeVisible({ timeout: 25_000 });
+  const input = review.getByRole("spinbutton", { name: "Пробег, км" });
+  await expect(input).toHaveValue("");
+  await confirm.click();
+  await expect(input).toHaveValue("84352");
+  await save.click();
+  await expect(review).toBeHidden();
+  const readings = await read<OdometerListResponse>(page, path + "/odometer");
+  expect(readings.items[0]?.odometerKm).toBe(84352);
+  expect(uploaded).toEqual([path + "/odometer"]);
+});
+
+test("возврат из повтора не переносит старую сумму в новый расход", async ({ page }) => {
+  const path = await setup(page, 797310000);
+  const date = new Date().toISOString().slice(0, 10);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "service", amountKopecks: 85575, date, source: "manual" },
+  })).toBeOK();
+  const { review, save } = await openComposer(page);
+  const editor = page.getByRole("dialog", { name: "Новая запись" });
+  await editor.getByRole("button", { name: "Повторить последний расход" }).click();
+  await expect(review.getByRole("spinbutton")).toHaveValue("855.75");
+  await review.getByRole("button", { name: "Назад", exact: true }).click();
+  await editor.getByRole("textbox").fill("Мойка 250");
+  await editor.getByRole("button", { name: "Далее", exact: true }).click();
+  await expect(review.getByRole("combobox")).toHaveValue("wash");
+  await expect(review.getByRole("spinbutton")).toHaveValue("250");
+  await save.click();
+  await expect(review).toBeHidden();
+  expect((await read<ExpenseListResponse>(page, path + "/expenses")).items[0]?.amountKopecks).toBe(25000);
+});
+
+test("новый замер Home Assistant не стирает незаписанный пробег", async ({ page }) => {
+  const path = await setup(page, 797320000);
+  await page.clock.install();
+  await page.goto("/");
+  await expect(page.locator(".auto-mileage")).toContainText(/84\s312/);
+  await page.getByRole("button", { name: /^Пробег/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Автомобиль" });
+  const input = sheet.getByLabel("Текущий пробег в километрах");
+  await expect(input).toBeVisible();
+  await input.fill("84600");
+  const token = await page.request.post(path + "/automation-tokens", {
+    data: { name: "Home Assistant", scope: "odometer" },
+  });
+  await expect(token).toBeOK();
+  const { token: secret } = await token.json();
+  const captured = await page.request.post("/api/v1/hooks/odometer", {
+    headers: { Authorization: `Bearer ${secret}`, "Idempotency-Key": "draft-poll" },
+    data: { odometerKm: "84900", observedAt: new Date(Date.now() + 1000).toISOString() },
+  });
+  await expect(captured).toBeOK();
+  await page.clock.fastForward(61_000);
+  await expect(sheet.getByText("Последний замер Home Assistant", { exact: false })).toBeVisible();
+  await expect(page.locator(".auto-mileage")).toContainText(/84\s900/);
+  await expect(input).toHaveValue("84600");
+});

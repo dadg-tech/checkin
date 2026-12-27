@@ -41,13 +41,14 @@ interface Props {
   estimate?: AgreedEstimate;
   prefill?: WorkOrderPrefill;
   onEstimate?: () => void;
+  onPlanVisit?: () => void;
   onReceipt?: () => void;
   onVisit: (payment: VisitPayment) => void;
   onClose: () => void;
   onBusy: (busy: boolean) => void;
 }
 
-export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onReceipt, onClose, onVisit, onBusy }: Props) {
+export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onPlanVisit, onReceipt, onClose, onVisit, onBusy }: Props) {
   const { api, currency } = useCarScope();
   const { canChangeRecord, readOnly } = useGarageAccess();
   const map = useServiceMapQuery();
@@ -245,6 +246,7 @@ export function ServicePayment({ importOrder, estimate, prefill, onEstimate, onR
     {onEstimate && onReceipt && <div className="order-links">
       <button type="button" disabled={locked} onClick={onReceipt}><Icon name="receipt" size={20} />{t("ServicePayment.receipt")}</button>
       <button type="button" disabled={locked} onClick={onEstimate}><Icon name="checklist" size={20} />{t("ServicePayment.reviewWorkshopEstimate")}</button>
+      {onPlanVisit && !readOnly && <button type="button" disabled={locked} onClick={onPlanVisit}><Icon name="service" size={20} />{t("ServiceVisit.open")}</button>}
     </div>}
     {total != null && <div className="own-row"><span>{t("ServicePayment.approved")}</span><strong>{money(total)}</strong></div>}
     {prefill?.text && !importOrder && <p className="own-note">{t("ServicePayment.reviewedLinesWillCarryOverToTheWork")}</p>}

@@ -49,6 +49,7 @@ func (s *chatSession) handleRecurringTemplate(ctx context.Context, cb *models.Ca
 		_, err = s.car.SkipRecurringTemplate(ctx, id, due, revision, s.clock())
 		message = "Платёж пропущен."
 	}
+	var match *store.RecurringPaymentMatchError
 	switch {
 	case err == nil:
 		answer(message)
@@ -56,6 +57,8 @@ func (s *chatSession) handleRecurringTemplate(ctx context.Context, cb *models.Ca
 		answer(changed)
 	case errors.Is(err, store.ErrTemplateOccurrenceUnavailable), errors.Is(err, store.ErrNotFound):
 		answer("Этот платёж уже недоступен.")
+	case errors.As(err, &match):
+		answer("Проверьте расходы за эту дату в гараже. Выберите расход или запишите отдельный платёж.")
 	case errors.Is(err, store.ErrRecordForbidden), errors.Is(err, store.ErrCarForbidden):
 		answer("Можно менять только свои платежи.")
 	default:

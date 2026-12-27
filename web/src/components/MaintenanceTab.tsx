@@ -52,6 +52,7 @@ export interface MaintenanceTabProps {
   onOpenServiceLog: (log: ServiceLog) => void;
   onOpenServiceBook: (opener: HTMLElement) => void;
   autoOpenPlan?: boolean;
+  defaultUnknownHistory?: boolean;
   passport?: CarPassport;
   passportLoaded?: boolean;
   onOpenLastOrder?: () => void;

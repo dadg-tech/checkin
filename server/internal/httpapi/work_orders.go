@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 
 	"checkin/server/internal/domain"
@@ -47,6 +48,10 @@ func (a *maintenanceAPI) commitWorkOrder(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	result, created, err := carRequest(r).maintenance.CommitWorkOrder(r.Context(), input.WorkOrderInput, key, domain.MaxClientToday())
+	if errors.Is(err, store.ErrServicePaymentsChanged) {
+		sendError(w, http.StatusConflict, "service_payments_changed", "Платежи за этот день изменились. Проверьте совпадения ещё раз.", "newPayment")
+		return
+	}
 	if err != nil {
 		handleError(w, r, err)
 		return

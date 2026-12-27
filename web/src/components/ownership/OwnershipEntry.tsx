@@ -1,12 +1,13 @@
 import { t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
+import { useGarageAccess } from "../../lib/garage-access.tsx";
 import type { Expense, MonthlySummaryResponse, ServiceZone } from "@shared/types";
 import { Icon } from "../Icons.tsx";
 import "./OwnershipEntry.css";
 
 export type OwnershipAction = {
   kind: "ownership";
-  section: "assistant" | "forecast" | "parts" | "retrofits" | "workshops" | "estimate" | "club" | "receipt" | "visit" | "lastOrder";
+  section: "assistant" | "forecast" | "parts" | "retrofits" | "workshops" | "estimate" | "club" | "receipt" | "visit" | "lastOrder" | "planVisit";
   zone?: ServiceZone;
   forecast?: MonthlySummaryResponse["forecast"];
   expense?: Expense;
@@ -23,6 +24,7 @@ interface Props {
 
 export function OwnershipEntry({ bmw, onOpen, showCatalogLinks = true }: Props) {
   const { bmwClub } = useModuleFeatures();
+  const { readOnly } = useGarageAccess();
   const open = (section: OwnershipAction["section"]) => onOpen({ kind: "ownership", section });
   return (
     <section className="ownership-entry" aria-label={t("OwnershipEntry.assistantAndService")}>
@@ -45,6 +47,9 @@ export function OwnershipEntry({ bmw, onOpen, showCatalogLinks = true }: Props) 
         <button type="button" aria-haspopup="dialog" onClick={() => open("workshops")}>
           <Icon name="service" size={21} />{t("OwnershipEntry.myWorkshops")}
         </button>
+        {!readOnly && <button type="button" aria-haspopup="dialog" onClick={() => open("planVisit")}>
+          <Icon name="checklist" size={21} />{t("ServiceVisit.open")}
+        </button>}
         {bmwClub && <button type="button" aria-haspopup="dialog" onClick={() => open("club")}>
           <Icon name="people" size={21} />BMW Club
         </button>}

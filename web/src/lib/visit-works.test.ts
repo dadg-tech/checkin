@@ -1,11 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { InstalledPart, Supply, WorkOrderLine } from "@shared/types";
-import { stockForWork, supplementWorks, visitWorksFromText } from "./visit-works.ts";
+import { retainVisitDecisions, stockForWork, supplementWorks, visitWorksFromText } from "./visit-works.ts";
 
 const item = { id: 10, title: "Замена масла" };
 const issue = { id: 15, title: "Скрип тормозов" };
 const targets = { items: [item], issues: [issue], history: [] };
+
+test("a revision retains decisions on unchanged, identifiable estimate lines", () => {
+  const original = {
+    text: "Filter 1400; Belt 2000",
+    decisions: [{ line: 1, title: "Filter", status: "approved" }, { line: 2, title: "Belt", status: "deferred" }] as const,
+  };
+  const draft = { ...original, decisions: [...original.decisions] };
+  assert.deepEqual(retainVisitDecisions(draft, "Labour 800\nFilter 1500; Belt 2000"), [
+    { line: 3, title: "Belt", status: "deferred" },
+  ]);
+  assert.deepEqual(retainVisitDecisions(draft, "Filter 1400\nBelt 2000\nBelt 2000"), [draft.decisions[0]]);
+});
 
 test("Для работ из бота оставляем исходные записи и однозначно сопоставленные дополнения", () => {
   const suggestions = visitWorksFromText("Замена масла 1000\nФильтр масляный MANN W712 800\nЗамена колодок 500", 230000,

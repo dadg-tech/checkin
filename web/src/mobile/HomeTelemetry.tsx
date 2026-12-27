@@ -10,6 +10,7 @@ const sources: Record<StoredTelemetryEvent["source"], string> = {
   pandora: "Pandora",
   shortcut: t("HomeTelemetry.shortcuts"),
   manual: t("HomeTelemetry.manualEntry"),
+  home_assistant: "Home Assistant",
 };
 
 export function hasTelemetryReadings(reading: StoredTelemetryEvent | null | undefined): reading is StoredTelemetryEvent {

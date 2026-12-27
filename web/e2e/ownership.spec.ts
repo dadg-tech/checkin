@@ -26,12 +26,13 @@ test("прогноз и помощник показывают один план,
   await forecast.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(/Средний резерв в месяц — 3\s000\s₽/);
+  await dialog.getByText("Бюджет расходов").click();
+  const running = dialog.getByLabel(/Расходы на поездки за месяц/);
+  await running.fill("5000");
+  await expect(dialog).toContainText(/Откладывать в месяц 8\s000\s₽/);
   await dialog.getByRole("button", { name: "12 мес." }).click();
   await expect(dialog).toContainText(/27\s000\s₽/);
   await expect(dialog.getByText(/Замена масла/)).toHaveCount(3);
-  await dialog.getByText("Бюджет на 12 месяцев с учётом поездок").click();
-  const running = dialog.getByLabel(/Топливо, мойка и парковка за месяц/);
-  await running.fill("5000");
   await expect(dialog).toContainText(/87\s000\s₽/);
   await expect(dialog).toContainText(/Откладывать в месяц 7\s250\s₽/);
   await running.fill("0");

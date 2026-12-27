@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { MaintenanceItem, OdometerReading } from "@shared/types";
 import fixture from "../../../shared/forecast.fixture.json" with { type: "json" };
-import { annualBudget, buildForecast } from "./forecast.ts";
+import { buildForecast, buildSpendingBudget, projectRecurringPayments, reviewForecastOverlap, type BudgetPaymentTemplate } from "./forecast.ts";
 
 function plan(fields: Partial<MaintenanceItem>): MaintenanceItem {
   return {
@@ -128,16 +128,107 @@ test("annual budget anchors 12 periods to the starting day and includes schedule
     plan({ id: 4, dueDate: "2029-01-30", kind: "document", expectedAmountKopecks: 500 }),
     plan({ id: 5, dueDate: "2029-01-31", expectedAmountKopecks: 2000 }),
   ], [], today, 12);
-  const budget = annualBudget(today, forecast, 1000);
+  const budget = buildSpendingBudget({ today, plan: forecast, months: 12, runningKopecks: 1000, templates: [] });
   assert.equal(budget.periods.length, 12);
-  assert.deepEqual(budget.periods.slice(0, 2), [
+  assert.deepEqual(budget.periods.slice(0, 2).map(({ from, until, totalKopecks, unknownCount }) => ({ from, until, totalKopecks, unknownCount })), [
     { from: today, until: "2028-02-28", totalKopecks: 1001, unknownCount: 0 },
     { from: "2028-02-29", until: "2028-03-30", totalKopecks: 1100, unknownCount: 1 },
   ]);
   assert.equal(budget.periods.at(-1)?.totalKopecks, 1500);
   assert.equal(budget.totalKopecks, 12601);
-  assert.equal(budget.monthlyKopecks, 1051);
+  assert.equal(budget.monthlyReserveKopecks, 1051);
   assert.equal(budget.lowerKopecks, 11401);
   assert.equal(budget.higherKopecks, 13801);
-  assert.equal(annualBudget(today, forecast, 0).totalKopecks, forecast.totalKopecks);
+  assert.equal(buildSpendingBudget({ today, plan: forecast, months: 12, runningKopecks: 0, templates: [] }).totalKopecks, forecast.totalKopecks);
+});
+
+test("recurring projection starts with the outstanding or postponed date and preserves the original calendar", () => {
+  const template: BudgetPaymentTemplate = {
+    id: 7, name: "Parking", amountKopecks: 1500, recurrenceKind: "monthly",
+    recurrenceDay: 31, nextDueDate: "2028-03-02",
+  };
+  const today = "2028-02-01";
+  assert.deepEqual(projectRecurringPayments([template], today, 3).map(({ key, dueDate }) => [key, dueDate]), [
+    ["recurring:7:2028-03-02", "2028-03-02"],
+    ["recurring:7:2028-03-31", "2028-03-31"],
+    ["recurring:7:2028-04-30", "2028-04-30"],
+  ]);
+  // A confirmed occurrence advances nextDueDate and never returns as a forecast expense.
+  assert.deepEqual(projectRecurringPayments([{ ...template, nextDueDate: "2028-03-31" }], today, 3)
+    .map(entry => entry.date), ["2028-03-31", "2028-04-30"]);
+  assert.deepEqual(projectRecurringPayments([{
+    ...template, recurrenceKind: "quarterly", nextDueDate: "2028-01-31",
+  }], today, 3).map(entry => [entry.dueDate, entry.date]), [
+    ["2028-01-31", today], ["2028-04-30", "2028-04-30"],
+  ]);
+});
+
+test("the reserve cutoff is a calendar boundary rather than 90 days", () => {
+  const template: BudgetPaymentTemplate = {
+    id: 2, name: "Policy", amountKopecks: 8000, recurrenceKind: "yearly",
+    recurrenceDay: 30, recurrenceMonth: 8, nextDueDate: "2028-08-30",
+  };
+  // May 31 to August 31 is 92 days.
+  assert.equal(projectRecurringPayments([template], "2028-05-31", 3).length, 1);
+  assert.equal(projectRecurringPayments([{ ...template, nextDueDate: "2028-08-31", recurrenceDay: 31 }], "2028-05-31", 3).length, 0);
+});
+
+test("budget distinguishes known and unknown costs and varies the running component only", () => {
+  const today = "2028-01-31";
+  const planForecast = buildForecast([plan({ dueDate: "2028-02-01", expectedAmountKopecks: 900 })], [], today, 3);
+  const budget = buildSpendingBudget({
+    today, months: 3, plan: planForecast, runningKopecks: 1000, variationPercent: 25,
+    templates: [
+      { id: 1, name: "Parking", amountKopecks: 100, recurrenceKind: "monthly", recurrenceDay: 1, nextDueDate: "2028-02-01" },
+      { id: 2, name: "Policy", amountKopecks: null, recurrenceKind: "yearly", recurrenceDay: 1, recurrenceMonth: 4, nextDueDate: "2028-04-01" },
+    ],
+    seasonal: { springKopecks: 400, autumnKopecks: 800 },
+  });
+  assert.equal(budget.totalKopecks, 4600);
+  assert.equal(budget.monthlyReserveKopecks, 1534);
+  assert.equal(budget.lowerKopecks, 3850);
+  assert.equal(budget.higherKopecks, 5350);
+  assert.equal(budget.unknownCount, 1);
+  assert.equal(budget.incomplete, true);
+  assert.deepEqual(budget.periods.map(period => period.totalKopecks), [2000, 1100, 1500]);
+});
+
+
+test("budget flags a possible overlap until the user chooses to count once or count both", () => {
+  const today = "2028-01-01";
+  const forecast = buildForecast([plan({ title: "Car insurance", dueDate: "2028-02-01", expectedAmountKopecks: 50_000 })], [], today, 3);
+  const templates: BudgetPaymentTemplate[] = [{
+    id: 1, name: "Car  insurance", amountKopecks: 50_000, recurrenceKind: "yearly", recurrenceDay: 1, recurrenceMonth: 2, nextDueDate: "2028-02-01",
+  }];
+  const input = { today, months: 3 as const, plan: forecast, runningKopecks: 300, templates };
+  const budget = buildSpendingBudget(input);
+  assert.equal(budget.totalKopecks, 50_900);
+  assert.equal(budget.incomplete, true);
+  const [overlap] = reviewForecastOverlap(forecast.entries, budget.recurring);
+  assert.equal(overlap?.recurringKey, "recurring:1:2028-02-01");
+  const overlapResolutions = { [overlap!.recurringKey]: "once" } as const;
+  const once = buildSpendingBudget({ ...input, overlapResolutions });
+  assert.equal(once.totalKopecks, budget.totalKopecks);
+  assert.equal(once.incomplete, false);
+  assert.equal(buildSpendingBudget({ ...input, overlapResolutions, runningIncomplete: true }).incomplete, true);
+  const separate = buildSpendingBudget({ ...input, overlapResolutions: { [overlap!.recurringKey]: "both" } });
+  assert.equal(separate.totalKopecks, 100_900);
+  assert.equal(separate.incomplete, false);
+});
+
+test("one planned occurrence cannot cover two independent recurring payments", () => {
+  const today = "2028-01-01";
+  const forecast = buildForecast([plan({ title: "Policy", dueDate: "2028-02-01", expectedAmountKopecks: 50_000 })], [], today, 3);
+  const templates: BudgetPaymentTemplate[] = [1, 2].map(id => ({
+    id, name: "Policy", amountKopecks: 50_000, recurrenceKind: "yearly", recurrenceDay: 1, recurrenceMonth: 2, nextDueDate: "2028-02-01",
+  }));
+  const input = { today, months: 3 as const, plan: forecast, runningKopecks: 0, templates };
+  const [first, second] = projectRecurringPayments(templates, today, 3);
+  const budget = buildSpendingBudget({ ...input, overlapResolutions: { [first!.key]: "once", [second!.key]: "once" } });
+  assert.equal(budget.totalKopecks, 100_000);
+  assert.equal(budget.incomplete, false);
+  assert.deepEqual(budget.overlaps.map(overlap => overlap.recurringKey), [first!.key]);
+  const chooseSecond = buildSpendingBudget({ ...input, overlapResolutions: { [first!.key]: "both", [second!.key]: "once" } });
+  assert.equal(chooseSecond.totalKopecks, 100_000);
+  assert.equal(chooseSecond.incomplete, false);
 });
