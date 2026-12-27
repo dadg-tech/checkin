@@ -67,7 +67,14 @@ function migrate(path: string, source: string): string {
       (match: string, offset: string, blur: string) => Number(offset) === 0 ? match : Number(blur) <= 6 ? "var(--elev-1)" : "var(--elev-2)");
 }
 
-const files = globSync("src/**/*.{css,ts,tsx}", { exclude: ["src/**/PassportPrint.css", "src/lib/*-card.ts", "src/lib/draw-wrapped.ts"] });
+const files = globSync("src/**/*.{css,ts,tsx}", {
+  exclude: [
+    "src/**/PassportPrint.css",
+    "src/lib/*-card.ts",
+    "src/lib/draw-wrapped.ts",
+    "src/apps/mcp-garage/**",
+  ],
+});
 for (const path of files.sort()) {
   const before = readFileSync(path, "utf8");
   if (mode === "--check") {

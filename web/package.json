@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:mcp": "vite build --config vite.mcp.config.ts",
     "preview": "vite preview",
     "lint": "biome lint src e2e scripts",
     "lint:colors": "node scripts/color-literals.ts && node scripts/migrate-tokens.ts --check",

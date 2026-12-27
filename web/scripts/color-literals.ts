@@ -2,6 +2,7 @@ import { globSync, readFileSync } from "node:fs";
 
 const exceptions = [
   "src/styles/tokens.css",
+  "src/apps/mcp-garage/presentation/styles.css",
   "src/**/PassportPrint.css",
   "src/lib/*-card.ts",
   "src/lib/draw-wrapped.ts",

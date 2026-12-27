@@ -121,6 +121,8 @@ jobs:
       - run: node --test scripts/*.test.ts
       - working-directory: web
         run: npm ci && npm run lint && node scripts/i18n.ts --check && npm run lint:colors && npm run typecheck:scripts && npm run typecheck && npm run test:unit
+      - working-directory: web
+        run: npm run build:mcp && git diff --exit-code ../server/internal/garagemcp/garage.html
 
   browser:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
