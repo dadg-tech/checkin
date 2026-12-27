@@ -22,8 +22,7 @@ import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import Home from "./Home.tsx";
 import Composer from "./Composer.tsx";
 import Expenses from "./Expenses.tsx";
-
-const Journal = lazy(() => import("./Journal.tsx"));
+import Journal from "./Journal.tsx";
 
 const Service = lazy(() => import("./Service.tsx"));
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
@@ -94,7 +93,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
-  const pill = useGridPill(wide ? -1 : tabs.findIndex(item => item.page === current), refs);
+  const { pill, prepare } = useGridPill(wide ? -1 : tabs.findIndex(item => item.page === current), refs);
   const selection = useRef(0);
   function select(index: number) {
     const tab = tabs[index];
@@ -106,6 +105,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
       return;
     }
     const request = ++selection.current;
+    if (!wide) prepare(index);
     if (tab.page !== page) selectionHaptic();
     const root = document.documentElement;
     // Compact tabs use the panel animation below. Capturing the scroll surface
@@ -248,9 +248,18 @@ export default function Workspace(props: WorkspaceProps) {
     if ((from.page === page && from.inTools === inTools) || !node || prefersReducedMotion() ||
         document.documentElement.matches("[data-page-vt], [data-vehicle-transition], [data-garage-vt]")) return;
     const work = node.closest<HTMLElement>(".work");
+    function finishDock(event: AnimationEvent) {
+      if (work && (event.animationName === "dock-surface" || event.animationName === "dock-return")) {
+        delete work.dataset.dockMotion;
+      }
+    }
     if (!wide && work && !inTools && !from.inTools) {
       if (from.hasPencil && page === "assistant") work.dataset.dockMotion = "expand";
       if (from.page === "assistant" && hasPencil) work.dataset.dockMotion = "collapse";
+      if (work.dataset.dockMotion) {
+        work.addEventListener("animationend", finishDock);
+        work.addEventListener("animationcancel", finishDock);
+      }
     }
     const stack = !wide && (nested || from.nested);
     const pop = from.inTools && !inTools || from.nested && !nested;
@@ -265,6 +274,8 @@ export default function Workspace(props: WorkspaceProps) {
     ], { duration: sibling ? 250 : stack ? 310 : 220, easing: sibling ? "cubic-bezier(.22,1,.36,1)" : "cubic-bezier(.2,.8,.2,1)" });
     return () => {
       animation.cancel();
+      work?.removeEventListener("animationend", finishDock);
+      work?.removeEventListener("animationcancel", finishDock);
       if (work) delete work.dataset.dockMotion;
     };
   }, [index, page, wide, nested, inTools, hasPencil]);

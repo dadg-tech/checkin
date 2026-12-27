@@ -1,7 +1,6 @@
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { spring } from "../lib/motion/presets.ts";
-import { prefersReducedMotion } from "../lib/motion.ts";
 import { useGridPill } from "../lib/motion/useGridPill.ts";
 import { ledgerLabel } from "../lib/money.ts";
 import { exchangeLabel } from "../lib/exchange.ts";
@@ -432,20 +431,8 @@ export function ExpenseSheet({
     return () => pulse.stop();
   }, [amountInput, mobileEntry, motion]);
   const categoryButtons = useRef<(HTMLButtonElement | null)[]>([]);
-  const categoryPill = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, categoryButtons);
+  const { pill: categoryPill } = useGridPill(mobileEntry ? recordCategories.findIndex(item => item.id === draft.category) : -1, categoryButtons);
   const mobileFuel = mobileEntry && draft.category === "fuel";
-  const previousSheetHeight = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const from = previousSheetHeight.current;
-    previousSheetHeight.current = null;
-    if (!mobileEntry || !from || prefersReducedMotion()) return;
-    const sheet = amountInputRef.current?.closest<HTMLElement>(".mobile-record-sheet");
-    if (!sheet || sheet.offsetHeight === from) return;
-    const resize = sheet.animate([{ height: `${from}px` }, { height: `${sheet.offsetHeight}px` }], {
-      duration: 220, easing: "cubic-bezier(.22,.86,.26,1)",
-    });
-    return () => resize.cancel();
-  }, [mobileEntry, mobileFuel]);
   const inferredPrice = draft.category === "fuel" && (showDetails || mobileFuel) && draft.fuelPriceInput === null && parsedAmount !== null
     ? computePricePerLiterKopecks(parsedAmount, draft.litersInput, gallons)
     : null;
@@ -827,9 +814,6 @@ export function ExpenseSheet({
   function changeCategory(category: ExpenseCategory) {
     if (draft.category !== category) {
       telegramHaptic("selection");
-      if (mobileEntry && mobileFuel !== (category === "fuel") && !prefersReducedMotion()) {
-        previousSheetHeight.current = amountInputRef.current?.closest<HTMLElement>(".mobile-record-sheet")?.offsetHeight ?? null;
-      }
       const clearTemplateNote = mobileEntry && draft.comment === templateNote.current;
       if (mobileEntry) templateNote.current = undefined;
       setDraft((prev) => ({

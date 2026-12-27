@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
 import { displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
-import { daysSinceIsoDate, todayIso } from "../lib/date.ts";
+import { todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../lib/money.ts";
 import { volumeFactor } from "../lib/regional.ts";
@@ -23,7 +23,7 @@ import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx
 import { isMoneyRefund, moneyDay } from "./MoneyData.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadTripDetails } from "./RoadTripDetails.tsx";
-import { isPlanTask, serviceDay } from "./ServiceData.ts";
+import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
 import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
 import { VehicleViewer, homeVehicleImage, useDefaultStudio } from "./VehicleViewer.tsx";
@@ -115,8 +115,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const days = Number(today.slice(-2));
   const spending = month?.overviewTotalKopecks ?? month?.totalKopecks ?? 0;
   const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
-  const mileageAge = daysSinceIsoDate(car.odometerUpdatedAt);
-  const staleMileage = mileageAge == null || mileageAge < 0 || mileageAge >= 30;
+  const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
   const reading = formatOdometerKm(car.odometerKm);
   const unitStart = reading.lastIndexOf("\u00a0");
   const canWrite = !readOnly && !isArchived;

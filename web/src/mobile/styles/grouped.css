@@ -137,6 +137,10 @@
 }
 [data-layout="compact"] .mobile-record-sheet .record-context input[type="date"] { color: var(--brand); }
 [data-layout="compact"] .mobile-record-sheet #record-form { container: expense-entry / inline-size; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-layout="compact"] .mobile-record-sheet .record-fuel { animation: fuel-reveal .18s ease-out; }
+  @keyframes fuel-reveal { from { opacity: .5; transform: translateY(-4px); } }
+}
 @container expense-entry (width < 17rem) {
   [data-layout="compact"] .mobile-record-sheet .record-context,
   [data-layout="compact"] .mobile-record-sheet .record-context:has(.field[hidden]) > .field:not([hidden]) {

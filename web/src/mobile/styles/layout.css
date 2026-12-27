@@ -89,7 +89,8 @@
 [data-platform] .m-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 4px 2px 2px; }
 [data-platform] .m-head .m-title { font-size: clamp(1.625rem, 7.5vw, 2rem); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); line-height: var(--leading-tight); }
 [data-layout="compact"] :is(.m-head:not(.has-back), .garage-bar) .m-title {
-  font-size: min(var(--text-display), 15vw);
+  font-size: var(--text-display);
+  overflow-wrap: anywhere;
   font-weight: var(--weight-bold);
   letter-spacing: -.035em;
   line-height: var(--leading-tight);

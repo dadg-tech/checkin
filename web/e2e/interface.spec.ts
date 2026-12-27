@@ -328,10 +328,26 @@ test("mobile assistant keeps entry and voice controls usable across dock changes
     await expect(page.getByRole("dialog", { name: "Добавить в журнал" })).toBeVisible();
     await page.keyboard.press("Escape");
     await input.fill("Пробег");
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Object.defineProperty(viewport, "height", { value: innerHeight - 240, configurable: true });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect(page.locator(".tabbar")).toBeHidden();
+    await expect(page.locator(".ask-ideas")).toBeHidden();
+    await expect(input).toBeFocused();
     await expect(voice).toBeHidden();
     await expect(page.locator(".ask-form .send-btn")).toBeEnabled();
+    await expect(page.locator(".ask-form .send-btn")).toBeInViewport({ ratio: 1 });
     await input.clear();
     await expect(voice).toBeVisible();
+    await page.evaluate(() => {
+      const viewport = window.visualViewport!;
+      Reflect.deleteProperty(viewport, "height");
+      viewport.dispatchEvent(new Event("resize"));
+    });
+    await expect(assistant).toBeVisible();
+    await expect(page.locator("[data-dock-motion]")).toHaveCount(0);
     await page.locator("#tab-overview").click();
     await expect(page.locator(".tab-plus")).toBeInViewport({ ratio: 1 });
   }
@@ -344,6 +360,9 @@ test("mobile quick questions preserve keyboard focus after activation", async ({
   const prompt = page.locator(".ask-ideas button").first();
   await prompt.press("Enter");
   await expect(page.locator(".bubble.user")).toBeVisible();
+  await expect(page.locator("#chat-input")).toBeFocused();
+  await page.locator(".bubble-chip[data-prompt]").first().press("Enter");
+  await expect(page.locator(".bubble.user")).toHaveCount(2);
   await expect(page.locator("#chat-input")).toBeFocused();
 });
 
@@ -466,6 +485,10 @@ test("service menu fits its actions and keeps keyboard navigation visible", asyn
 test("recurring service tasks remain readable after saving", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact service only");
   await seedGarage(page, 749425000 + page.viewportSize()!.width);
+  const { path } = await getActiveCar(page.request);
+  const { odometerUpdatedAt } = await (await page.request.get(path)).json();
+  const reading = new Date(odometerUpdatedAt + "T12:00:00Z");
+  await page.clock.setFixedTime(reading);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await page.getByRole("tab", { name: "Сервис" }).click();
   await page.locator("[data-plan-add]").click();
@@ -480,6 +503,10 @@ test("recurring service tasks remain readable after saving", async ({ page }) =>
   await expect(task).toContainText(/Осталось 10\s000\sкм/);
   expect(await task.evaluate(el => el.querySelector(".r-main")!.getBoundingClientRect().bottom <=
     el.querySelector(".r-val")!.getBoundingClientRect().top)).toBe(true);
+  await page.getByRole("tab", { name: "Авто" }).click();
+  await page.clock.setFixedTime(new Date(reading.getTime() + 30 * 86400000));
+  await page.getByRole("tab", { name: "Сервис" }).click();
+  await expect(task).toContainText(/На 94\s312\sкм/);
 });
 
 test("service history keeps large mileage readable and restores focus", async ({ page }) => {
@@ -512,10 +539,24 @@ test("service history keeps large mileage readable and restores focus", async ({
 test("document expiry returns focus to the row and then the garage", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
   await seedGarage(page, 749422000 + page.viewportSize()!.width);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/insurance-policies", { data: {
+    kind: "osago", company: "Тест", policyNumber: "123456", startDate: "2024-01-01",
+    endDate: "2025-01-01", premiumKopecks: null, notes: "",
+  } })).toBeOK();
+  await page.reload();
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   const opener = page.locator("[data-documents]");
   await opener.press("Enter");
   const dialog = page.getByRole("dialog");
+  const policy = dialog.locator('[data-document-row^="policy-"]');
+  await policy.press("Enter");
+  const expiry = dialog.locator("div.r-row:has(.mobile-doc-status)");
+  await expect(expiry).toContainText("01.01.2025");
+  expect(await expiry.evaluate(row => row.querySelector(".r-main")!.getBoundingClientRect().bottom <=
+    row.querySelector(".mobile-doc-status")!.getBoundingClientRect().top)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(policy).toBeFocused();
   const license = dialog.getByRole("button", { name: /Водительские права/ });
   await license.press("Enter");
   const date = dialog.locator('input[type="date"]');
@@ -623,6 +664,7 @@ test("compact screens reflow at double text size", async ({ page }) => {
   await seedGarage(page, 749418000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   await checkWidth(page);
+  await expect(page.locator(".garage-bar .m-title")).toHaveCSS("font-size", "68px");
   await expect(page.locator(".auto-mileage strong")).toContainText(/84\s312\s*км/);
   await page.locator("#tab-assistant").click();
   await expect(page.locator(".ask-ideas button").first()).toBeVisible();

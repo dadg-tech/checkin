@@ -1,5 +1,5 @@
 import type { MaintenanceItem } from "@shared/types";
-import { formatDateRu, todayIso, yesterdayIso } from "../lib/date.ts";
+import { daysSinceIsoDate, formatDateRu, todayIso, yesterdayIso } from "../lib/date.ts";
 import { language, locale, t } from "../lib/i18n.ts";
 import { formatKopecks } from "../lib/money.ts";
 
@@ -29,13 +29,18 @@ export function unscheduledTask(task: MaintenanceItem) {
 
 export const isPlanTask = (task: MaintenanceItem) => task.kind === "service" && !(task.lastDoneDate && unscheduledTask(task));
 
-export function taskLabels(task: MaintenanceItem, currency: string) {
+export function hasFreshMileage(updatedAt: string | null | undefined) {
+  const age = daysSinceIsoDate(updatedAt);
+  return age != null && age >= 0 && age < 30;
+}
+
+export function taskLabels(task: MaintenanceItem, currency: string, freshMileage: boolean) {
   const { daysRemaining, kmRemaining, dueDate, dueOdometerKm, intervalMonths, intervalKm, expectedAmountKopecks } = task;
   const overdue = task.status === "overdue";
   const dueNow = daysRemaining === 0 || (kmRemaining !== null && kmRemaining <= 0);
   const warn = overdue || dueNow;
   const calendar = dueDate ? shortDate.format(new Date(dueDate)) : "";
-  const mileage = kmRemaining === null
+  const mileage = kmRemaining === null || !freshMileage
     ? (dueOdometerKm === null ? "" : t("ServiceData.atServiceKm", { serviceKm: serviceKm(dueOdometerKm) }))
     : t("ServiceData.remainingDistance", { distance: serviceKm(Math.max(0, kmRemaining)) });
   const right = overdue ? t("ServiceData.overdue") : daysRemaining === 0 ? t("ServiceData.today")

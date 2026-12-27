@@ -12,7 +12,7 @@ import { formatKopecks } from "../lib/money.ts";
 import { useAttachmentsQuery, useExpenseQuery, useServiceMapQuery } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { useMobile } from "./context.ts";
-import { isPlanTask, serviceDay, serviceKm, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
+import { hasFreshMileage, isPlanTask, serviceDay, serviceKm, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
 import { ServicePlanSheet } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
 import { useLatestTelemetry } from "./telemetry.ts";
@@ -208,14 +208,15 @@ export default function Service() {
   const { readOnly } = useGarageAccess();
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
-  const { maintenance, forms, scrollRef, notify, platform } = useMobile();
+  const { car, maintenance, forms, scrollRef, notify, platform } = useMobile();
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const query = maintenance.maintenanceQuery;
+  const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
   const tasks = tab !== "plan" ? [] : (query.data?.items ?? []).filter(isPlanTask)
-    .map(task => ({ task, ...taskLabels(task, currency) }))
+    .map(task => ({ task, ...taskLabels(task, currency, freshMileage) }))
     .sort((a, b) => Number(b.warn) - Number(a.warn));
 
   useEffect(() => {

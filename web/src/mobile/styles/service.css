@@ -15,6 +15,11 @@
 }
 [data-platform] .mobile-service-money { white-space: nowrap; }
 [data-layout="compact"] .service-rows { container: service-entries / inline-size; }
+[data-layout="compact"] .service-rows .r-val {
+  max-width: 40%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 @container service-entries (width < 19rem) {
   [data-layout="compact"] .service-rows .r-row {
     display: grid;
@@ -26,7 +31,7 @@
     text-align: start;
     max-width: none;
   }
-  [data-layout="compact"] .service-rows :is(.r-val, .mobile-service-money) {
+  [data-layout="compact"] .service-rows .mobile-service-money {
     white-space: normal;
     overflow-wrap: anywhere;
   }

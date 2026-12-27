@@ -130,13 +130,13 @@ function Chat() {
     }
   }
 
-  function ask(value: string) {
+  function ask(value: string, keyboardPrompt = false) {
     const prompt = value.trim();
     const state = read();
     if (!prompt || !state || pending(state.current.at(-1))) return;
     const turn = { id: generateIdempotencyKey(), question: prompt };
     following.current = true;
-    if (wide) focusInput();
+    if (wide || keyboardPrompt) focusInput();
     setQuestion("");
     update(previous => ({ ...previous, current: [...previous.current, turn], draft: "" }));
     void answerTurn(turn);
@@ -252,7 +252,7 @@ function Chat() {
                   {t("Assistant.openEstimate")}
                 </button>}
                 {suggest.map(prompt => <button type="button" className="bubble-chip" key={prompt} data-prompt={prompt} disabled={busy}
-                  onClick={() => ask(prompt)}>{prompt}</button>)}
+                  onClick={event => ask(prompt, event.detail === 0)}>{prompt}</button>)}
               </div> : null}
             </div>}
             {turn.explanation && <div className="bubble bot">
@@ -274,10 +274,8 @@ function Chat() {
     <div className="ask-ideas" aria-label={t("Assistant.quickQuestions")}>
       {starters.map(([icon, russian, english]) => {
         const prompt = t(russian, english);
-        return <button type="button" key={icon} data-prompt={prompt} disabled={busy} onClick={event => {
-          ask(prompt);
-          if (!wide && event.detail === 0) focusInput();
-        }}><Glyph name={icon} />{prompt}</button>;
+        return <button type="button" key={icon} data-prompt={prompt} disabled={busy}
+          onClick={event => ask(prompt, event.detail === 0)}><Glyph name={icon} />{prompt}</button>;
       })}
     </div>
     <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question); }}>
