@@ -4,8 +4,8 @@ import { gzipSync } from "node:zlib";
 const assets = new URL("../dist/assets/", import.meta.url);
 const budgets = [
   { label: "index entry", prefix: "main", bytes: 1_250 },
-  { label: "App", prefix: "App", bytes: 178_000 },
-  { label: "SessionGate", prefix: "SessionGate", bytes: 12_500 },
+  { label: "App", prefix: "App", bytes: 136_000 },
+  { label: "SessionGate", prefix: "SessionGate", bytes: 11_500 },
 ];
 
 if (!existsSync(assets)) {

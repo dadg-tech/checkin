@@ -210,7 +210,7 @@ export default defineConfig({
   plugins: [
     react(),
     babel({
-      include: /\/src\/.*\.tsx?$/,
+      include: /\/src\/(?:features\/expenses\/.*|mobile\/Composer|components\/ExpenseSheet)\.tsx?$/,
       exclude: /\.test\.tsx?$/,
       plugins: [fileURLToPath(import.meta.resolve("babel-plugin-react-compiler"))],
     }),
