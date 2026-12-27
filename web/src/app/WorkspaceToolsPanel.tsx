@@ -61,7 +61,7 @@ export function WorkspaceToolsPanel({
   const { filters, openHistory, openJournal, openMaintenanceView, handleTabChange,
     autoOpenMaintenancePlan, pendingScrollTires, clearPendingScrollTires } = navigation;
   const { month, setMonth, overviewMonth, maxMonth, journalCategory, setJournalCategory, showHistory,
-    isJournalTabOpen, expensesQuery, summaryQuery, overviewSummaryQuery } = journal;
+    isJournalTabOpen, expensesQuery, summaryQuery, overviewSummaryQuery, setLinkedExpenseId } = journal;
   const { closeHistory, handleOpenCarSheet, handleOpenServiceLog } = sheets;
   const { maintenanceQuery, serviceLogsQuery, remindersQuery, passport, bmw, pilotBoard } = maintenance;
   const { freshId, handleOpenAddExpense, handleOpenEditExpense, handleOpenTemplatesSheet,
@@ -74,7 +74,21 @@ export function WorkspaceToolsPanel({
   // Wait for the passport so a car identified by VIN never flashes the default modes.
   const studioCandidate = useModuleFeatures().bmw && car?.name === defaultCarName && !car.spec && !car.plate && !car.photoUrl;
   const showStudioMap = studioCandidate && passport.data?.vin === "";
-  const { onboardingRole, checklist, showTourPrompt, handleDismissChecklist, handleDismissTour } = onboarding;
+  const {
+    onboardingRole, checklist, showTourPrompt, goalState, goalOptions, selectedGoal,
+    handleSelectGoal, handleSkipGoal, handleResumeGoal, handleToggleUnknownHistory,
+    handleDismissChecklist, handleDismissTour,
+  } = onboarding;
+  const goalActivation = {
+    options: goalOptions,
+    state: goalState,
+    selected: selectedGoal,
+    isOnline,
+    onSelectGoal: handleSelectGoal,
+    onSkipGoal: handleSkipGoal,
+    onResumeGoal: handleResumeGoal,
+    onToggleUnknownHistory: handleToggleUnknownHistory,
+  };
 
   return (
     <div
@@ -93,6 +107,7 @@ export function WorkspaceToolsPanel({
                   checklist={checklist}
                   showTourPrompt={showTourPrompt}
                   botUsername={botUsername}
+                  goalActivation={goalActivation}
                   onChecklistAction={handleOnboardingAction}
                   onDismissChecklist={handleDismissChecklist}
                   onOpenTour={handleOpenTour}
@@ -170,6 +185,7 @@ export function WorkspaceToolsPanel({
                     onResolve={openResolve}
                     onOpenServiceBook={(opener) => openServiceBook(opener, "service")}
                     autoOpenPlan={autoOpenMaintenancePlan}
+                    defaultUnknownHistory={goalState.unknownHistory}
                     passport={passport.data}
                     passportLoaded={passport.isSuccess}
                     onOpenLastOrder={manageCar && !isArchived ? () => openMaintenanceSheet({ kind: "ownership", section: "lastOrder" }) : undefined}
@@ -240,6 +256,7 @@ export function WorkspaceToolsPanel({
                     summaryError={summaryQuery.error}
                     isOffline={!isOnline}
                     onChangeMonth={setMonth}
+                    onOpenReportExpense={(id) => { openJournal(); setLinkedExpenseId(id); }}
                     onRetry={onRetryConnection}
                   />
                 ) : null}

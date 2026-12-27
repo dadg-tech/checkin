@@ -30,6 +30,7 @@ type botchatStore interface {
 
 // botchatCar is the car-scoped persistence port consumed by botchat.
 type botchatCar interface {
+	ActRecommendation(ctx context.Context, key string, action domain.RecommendationAction, now time.Time) error
 	ActiveParking(ctx context.Context) (*domain.ParkingSession, error)
 	AttachTelegramFile(ctx context.Context, state domain.TelegramChatState, attachment domain.Attachment) (domain.Attachment, error)
 	Attachment(ctx context.Context, id int64) (domain.Attachment, error)
@@ -41,7 +42,7 @@ type botchatCar interface {
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
 	CompleteMaintenanceVersion(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, version string) (store.CompleteMaintenanceResult, bool, error)
 	ConfirmInboundDraftByToken(ctx context.Context, token string) (domain.Expense, bool, error)
-	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time) (expenseID int64, created bool, err error)
+	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time, selections ...int64) (expenseID int64, created bool, err error)
 	CreateStoLink(ctx context.Context, input store.StoLinkInput) (store.StoLink, error)
 	CreateSymptom(ctx context.Context, entry domain.Symptom, key string, zones ...domain.ServiceZone) (domain.Symptom, bool, error)
 	CreateTelegramReminder(ctx context.Context, chatID int64, messageID int, title, date, today string) error
@@ -64,6 +65,7 @@ type botchatCar interface {
 	Photo(ctx context.Context) (path, contentType *string, err error)
 	RecentAgreedEstimate(ctx context.Context) (store.AgreedEstimate, bool, error)
 	RecentExpenses(ctx context.Context, limit int) ([]domain.Expense, error)
+	Recommendations(ctx context.Context, now time.Time) (domain.RecommendationList, error)
 	RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error)
 	RecordParkingExpense(ctx context.Context, id, amountKopecks int64, date, comment, key string, now time.Time) (domain.ParkingSession, domain.Expense, bool, error)
 	RenewInsurancePolicy(ctx context.Context, id int64, expectedEnd string) (domain.InsurancePolicy, error)

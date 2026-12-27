@@ -4,16 +4,24 @@ import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { SheetHost } from "../components/SheetHost.ts";
+import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { locale, t } from "../lib/i18n.ts";
-import { formatKopecks } from "../lib/money.ts";
+import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
+import { resolveOnboardingRole } from "../lib/onboarding.ts";
 import { useAttachmentsQuery, useExpenseQuery, useServiceMapQuery } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { useMobile } from "./context.ts";
+import {
+  buildServicePlanPreset,
+  getServicePlanTemplates,
+  resolveServiceEmptyActions,
+  resolveServiceEmptyState,
+} from "./empty-states.ts";
 import { hasFreshMileage, isPlanTask, serviceDay, serviceKm, serviceTime, taskLabels, unscheduledTask } from "./ServiceData.ts";
-import { ServicePlanSheet } from "./ServicePlan.tsx";
+import { ServicePlanSheet, type ServicePlanPreset } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
 import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
@@ -27,7 +35,12 @@ const tabs = [
   ["diag", t("Service.diagnostics")],
 ] as const;
 type Tab = typeof tabs[number][0];
-type OpenSheet = { kind: "work" | "edit"; task: MaintenanceItem } | { kind: "history"; log: ServiceMapLog } | null;
+type OpenSheet =
+  | { kind: "work"; task?: MaintenanceItem }
+  | { kind: "edit"; task: MaintenanceItem }
+  | { kind: "plan"; preset: ServicePlanPreset }
+  | { kind: "history"; log: ServiceMapLog }
+  | null;
 const serviceResult = "checkin:mobile-service-result";
 
 function showResult(tab: Tab) {
@@ -42,12 +55,20 @@ export function selectServicePlan() {
   showResult("plan");
 }
 
-function Status({ pending, error, retry, empty, icon = "history" }: { pending: boolean; error: boolean; retry: () => void; empty?: string; icon?: string }) {
+function Status({ pending, error, offline, retry, empty, icon = "history" }: {
+  pending: boolean;
+  error: boolean;
+  offline?: boolean;
+  retry: () => void;
+  empty?: string;
+  icon?: string;
+}) {
   const { platform } = useMobile();
   if (error) return <p className="mobile-empty" role="status">
     {t("Service.couldNotLoadData")} {" "}
     <button type="button" className="link" onClick={retry}>{t("Service.retry")}</button>
   </p>;
+  if (offline) return <p className="mobile-empty" role="status">{t("Service.offlineUnavailable")}</p>;
   if (pending) return <p className="mobile-empty" role="status">{t("Service.loading")}</p>;
   if (platform !== "mobile") return empty ? <p className="mobile-empty">{empty}</p> : null;
   return empty ? <div className="plan-empty">
@@ -76,10 +97,22 @@ function Row({ title, meta, right, warn, soft, tint, icon, onOpen }: {
     : <div className="r-row">{content}</div>;
 }
 
-function WorkHistory({ onOpen }: { onOpen: (log: ServiceMapLog) => void }) {
+function WorkHistory({ onOpen, onRecordWork }: { onOpen: (log: ServiceMapLog) => void; onRecordWork: () => void }) {
   const { currency } = useCarScope();
+  const { manageCar, editor, readOnly } = useGarageAccess();
+  const { isOnline, isArchived, openLastOrder, openEstimate } = useMobile();
   const logs = useServiceMapQuery();
   const rows = logs.data?.logs ?? [];
+  const role = resolveOnboardingRole({ manageCar, editor, readOnly, archived: isArchived });
+  const emptyState = resolveServiceEmptyState({
+    hasData: logs.data !== undefined,
+    isPending: logs.isPending,
+    isError: logs.isError,
+    isPaused: logs.isPaused,
+    isOnline,
+    canWrite: role !== "guest",
+  });
+  const emptyActions = resolveServiceEmptyActions({ role, isOnline });
   return <section className="auto-section">
     <div className="auto-section-title"><h2>{t("Service.workHistory")}</h2></div>
     {rows.length ? <div className="r-list mobile-flat-list service-rows">{rows.map(log => {
@@ -89,8 +122,23 @@ function WorkHistory({ onOpen }: { onOpen: (log: ServiceMapLog) => void }) {
         meta={[serviceDay(log.doneDate), log.odometerKm ? serviceKm(log.odometerKm) : ""].filter(Boolean).join(" · ")}
         right={paid ? <span className="mobile-service-money">{formatKopecks(log.amountKopecks!, { currency })}</span> : t("Service.noExpense")}
         soft={!paid} onOpen={hasDetails ? () => onOpen(log) : undefined} />;
-    })}</div> : <Status pending={logs.isPending} error={logs.isError} retry={() => void logs.refetch()}
-      empty={t("Service.noCompletedWorkYet")} />}
+    })}</div>
+      : emptyState === "error" || emptyState === "loading" || emptyState === "offline_unavailable"
+        ? <Status pending={emptyState === "loading"} error={emptyState === "error"} offline={emptyState === "offline_unavailable"} retry={() => void logs.refetch()} />
+      : <div className="plan-empty" role={emptyState !== "actionable" ? "status" : undefined}>
+        <div aria-hidden="true"><Glyph name="history" /></div>
+        <p>{t("Service.noCompletedWorkYet")}</p>
+        <p className="plan-empty-hint">
+          {emptyState === "readonly" ? t("Service.historyReadOnlyHint")
+            : emptyState === "offline_empty" ? t("Service.historyOfflineHint")
+            : t("Service.historyEmptyHint")}
+        </p>
+        {emptyState === "actionable" && <div className="plan-empty-actions">
+          {emptyActions.canRecordWork && <button type="button" className="btn-primary" onClick={onRecordWork}>{t("Service.recordWork")}</button>}
+          {emptyActions.canUploadWorkOrder && openLastOrder && <button type="button" className="btn-ghost" onClick={openLastOrder}>{t("Service.uploadWorkOrder")}</button>}
+          {emptyActions.canCheckEstimate && openEstimate && <button type="button" className="btn-ghost" onClick={openEstimate}>{t("Service.checkEstimate")}</button>}
+        </div>}
+      </div>}
   </section>;
 }
 
@@ -159,7 +207,7 @@ function Diagnostics() {
         {reading.odometerKm != null && <div><dt>{t("Service.odometer")}</dt><dd>{serviceKm(reading.odometerKm)}</dd></div>}
         {reading.fuelPct != null && <div><dt>{t("Service.fuel")}</dt><dd>{telemetryNumber.format(reading.fuelPct)}%</dd></div>}
         {!!reading.dtcCodes?.length && <div><dt>{t("Service.faultCodes")}</dt><dd>{reading.dtcCodes.join(", ")}</dd></div>}
-      </dl> : <Status pending={telemetry.isPending} error={telemetry.isError} retry={() => void telemetry.refetch()}
+      </dl> : <Status pending={telemetry.isPending} error={telemetry.isError} offline={!isOnline && (telemetry.isPaused || telemetry.isPending)} retry={() => void telemetry.refetch()}
         icon="gauge" empty={t("Service.noVehicleDataConnectAnOBDAdapterTo")} />}
     </section>
     {(remarks.length > 0 || issues.length > 0 || records.isError || maintenance.issuesQuery.isError) && <section className="auto-section service-remarks">
@@ -205,16 +253,27 @@ function PlanProgress({ task }: { task: MaintenanceItem }) {
 }
 
 export default function Service() {
-  const { readOnly } = useGarageAccess();
+  const { manageCar, editor, readOnly } = useGarageAccess();
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
-  const { car, maintenance, forms, scrollRef, notify, platform } = useMobile();
+  const { car, maintenance, forms, scrollRef, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const query = maintenance.maintenanceQuery;
   const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
+  const role = resolveOnboardingRole({ manageCar, editor, readOnly, archived: isArchived });
+  const planEmptyState = resolveServiceEmptyState({
+    hasData: query.data !== undefined,
+    isPending: query.isPending,
+    isError: query.isError,
+    isPaused: query.isPaused,
+    isOnline,
+    canWrite: role !== "guest",
+  });
+  const planActions = resolveServiceEmptyActions({ role, isOnline });
+  const planTemplates = getServicePlanTemplates();
   const tasks = tab !== "plan" ? [] : (query.data?.items ?? []).filter(isPlanTask)
     .map(task => ({ task, ...taskLabels(task, currency, freshMileage) }))
     .sort((a, b) => Number(b.warn) - Number(a.warn));
@@ -264,26 +323,66 @@ export default function Service() {
         aria-labelledby={`svc-tab-${key}`} tabIndex={0} hidden={key !== tab}>
         {key === tab && (key === "plan" ? <section className="auto-section">
           <div className="auto-section-title"><h2>{t("Service.maintenancePlan")}</h2></div>
+          <RecommendationsPanel
+            writable={manageCar && !readOnly && !car.archivedAt && isOnline}
+            isOffline={!isOnline}
+            currency={currency}
+            onOpenMaintenance={(id) => {
+              const task = (query.data?.items ?? []).find((candidate) => candidate.id === id);
+              if (task) setSheet({ kind: "work", task });
+            }}
+            onOpenOdometer={() => sheets.handleOpenCarSheet("odometer")}
+            onOpenPassport={() => sheets.handleOpenCarSheet("passport")}
+          />
           {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <Row key={task.id}
             title={task.title} meta={<><PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}</>}
             warn={warn} soft tint={warn ? "amber" : "teal"} icon={warn ? "alert" : "wrench"} right={right}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
-            : query.isPending || query.isError ? <Status pending={query.isPending} error={query.isError} retry={() => void query.refetch()} />
-            : <div className="plan-empty">
+            : planEmptyState === "loading" || planEmptyState === "error" || planEmptyState === "offline_unavailable"
+              ? <Status pending={planEmptyState === "loading"} error={planEmptyState === "error"} offline={planEmptyState === "offline_unavailable"} retry={() => void query.refetch()} />
+            : <div className="plan-empty" role={planEmptyState !== "actionable" ? "status" : undefined}>
               <div aria-hidden="true"><Glyph name="calendar" /><Glyph name="wrench" /></div>
               <p>{t("Service.noPlannedWorkYet")}</p>
-              {!readOnly && <button type="button" className="btn-primary" data-plan-add="" aria-haspopup="dialog" onClick={() => setMenu(true)}>{t("Service.addWork")}</button>}
+              <p className="plan-empty-hint">
+                {planEmptyState === "readonly" ? t("Service.planReadOnlyHint")
+                  : planEmptyState === "offline_empty" ? t("Service.planOfflineHint")
+                  : t("Service.planEmptyHint")}
+              </p>
+              {planEmptyState === "actionable" && <>
+                <div className="plan-template-list" role="group" aria-label={t("Service.starterTemplates")}>
+                  {planTemplates.map(template => {
+                    const preset = buildServicePlanPreset(template, car.odometerKm, goalActivation.state.unknownHistory);
+                    return (
+                      <button key={template.id} type="button" className="plan-template-chip"
+                        onClick={() => setSheet({ kind: "plan", preset })}>
+                        <span>{template.title}</span>
+                        <small>
+                          {preset.period === "both" && template.intervalKm !== null
+                            ? t("Service.templateEveryMonthsKm", { months: template.intervalMonths, km: formatOdometerKm(template.intervalKm) })
+                            : t("Service.templateEveryMonths", { months: template.intervalMonths })}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="plan-empty-actions">
+                  {planActions.canAddTask && <button type="button" className="btn-primary" data-plan-add="" aria-haspopup="dialog" onClick={() => setMenu(true)}>{t("Service.addWork")}</button>}
+                  {planActions.canUploadWorkOrder && openLastOrder && <button type="button" className="btn-ghost" onClick={openLastOrder}>{t("Service.uploadWorkOrder")}</button>}
+                  {planActions.canCheckEstimate && openEstimate && <button type="button" className="btn-ghost" onClick={openEstimate}>{t("Service.checkEstimate")}</button>}
+                </div>
+              </>}
             </div>}
-        </section> : key === "history" ? <WorkHistory onOpen={log => setSheet({ kind: "history", log })} /> : <Diagnostics />)}
+        </section> : key === "history" ? <WorkHistory onOpen={log => setSheet({ kind: "history", log })} onRecordWork={() => setSheet({ kind: "work" })} /> : <Diagnostics />)}
       </div>)}
     </div>
     {menu && <ServiceMenu opener="[data-plan-add]" onClose={() => setMenu(false)} />}
     {sheet?.kind === "work" && <ServiceWorkSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "history")}
-      onEdit={() => {
-        if (unscheduledTask(sheet.task)) setSheet({ kind: "edit", task: sheet.task });
-        else { close(); forms.openMaintenanceItem(sheet.task); }
-      }} onPostpone={() => { close(); forms.openPostpone(sheet.task); }} />}
+      onEdit={sheet.task ? () => {
+        if (unscheduledTask(sheet.task!)) setSheet({ kind: "edit", task: sheet.task! });
+        else { close(); forms.openMaintenanceItem(sheet.task!); }
+      } : undefined} onPostpone={sheet.task ? () => { close(); forms.openPostpone(sheet.task!); } : undefined} />}
     {sheet?.kind === "edit" && <ServicePlanSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "plan")} />}
+    {sheet?.kind === "plan" && <ServicePlanSheet preset={sheet.preset} defaultUnknownHistory={goalActivation.state.unknownHistory} onClose={close} onSaved={message => saved(message, "plan")} />}
     {sheet?.kind === "history" && <WorkDetail log={sheet.log} onClose={close} />}
   </>;
 }
@@ -380,7 +479,7 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
 }
 
 export function ServiceMenu({ onClose, opener = "[data-service-pencil]" }: { opener?: string; onClose: () => void }) {
-  const { notify } = useMobile();
+  const { notify, goalActivation } = useMobile();
   const { readOnly } = useGarageAccess();
   const [action, setAction] = useState<"plan" | "work">();
   const host = useContext(SheetHost);
@@ -394,7 +493,7 @@ export function ServiceMenu({ onClose, opener = "[data-service-pencil]" }: { ope
     notify(message);
   }
   if (readOnly) return null;
-  if (action === "plan") return <ServicePlanSheet onClose={close} onSaved={saved} />;
+  if (action === "plan") return <ServicePlanSheet defaultUnknownHistory={goalActivation.state.unknownHistory} onClose={close} onSaved={saved} />;
   if (action === "work") return <ServiceWorkSheet onClose={close} onSaved={saved} />;
   return <ServicePopover opener={opener} onClose={onClose} choose={setAction} />;
 }

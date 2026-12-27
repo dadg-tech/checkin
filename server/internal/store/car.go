@@ -260,12 +260,31 @@ func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType stri
 	return car, previous, nil
 }
 
-const readingColumns = "id, odometer_km, recorded_date, source, expense_id, service_log_id, created_at" + authorColumn
+const mileageCorrectionTimeSQL = `SELECT created_at FROM record_audit
+	WHERE car_id = odometer_readings.car_id AND record_id = odometer_readings.id
+	AND record_type = '` + RecordTypeOdometerReading + `' AND action = 'update' AND changes <> '[]'
+	ORDER BY id DESC LIMIT 1`
+
+const mileageObservationSQL = `SELECT observed_at FROM car_telemetry_events AS capture
+	WHERE capture.car_id = odometer_readings.car_id AND capture.source = 'home_assistant'
+	AND capture.external_id = odometer_readings.mcp_request_key
+	AND capture.odometer_km = odometer_readings.odometer_km
+	AND NOT EXISTS (` + mileageCorrectionTimeSQL + `)`
+
+const handoverCaptureSourceSQL = "CASE WHEN handover_capture_source IS NOT NULL AND NOT EXISTS (" +
+	mileageCorrectionTimeSQL + ") THEN handover_capture_source END"
+
+const readingColumns = "id, odometer_km, recorded_date, source, expense_id, service_log_id, created_at" +
+	authorColumn + ", (" + mileageObservationSQL + "), " + handoverCaptureSourceSQL
 
 func scanReading(row scanner) (domain.Reading, error) {
 	var r domain.Reading
-	var author sql.NullString
-	err := row.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &r.ExpenseID, &r.ServiceLogID, &r.CreatedAt, &author)
+	var author, observedAt, handoverSource sql.NullString
+	err := row.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &r.ExpenseID, &r.ServiceLogID, &r.CreatedAt, &author, &observedAt, &handoverSource)
+	if observedAt.Valid || handoverSource.Valid {
+		r.CaptureSource = domain.TelemetryHomeAssistant
+		r.ObservedAt = observedAt.String
+	}
 	r.CreatedBy = decodeAuthor(author)
 	return r, err
 }

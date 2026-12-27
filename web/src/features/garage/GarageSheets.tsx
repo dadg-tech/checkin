@@ -15,6 +15,7 @@ import type { useExpenseJournal } from "../expenses/useExpenseJournal.ts";
 import { MaintenanceSheets } from "../maintenance/MaintenanceSheets.tsx";
 import type { MaintenanceForms } from "../maintenance/useMaintenanceForms.ts";
 import type { useGarageMaintenance } from "../maintenance/useGarageMaintenance.ts";
+import type { GoalActivationProps } from "../../components/ProgressiveOnboarding.tsx";
 import type { useOnboardingActions } from "../onboarding/useOnboardingActions.ts";
 import type { useCarDetails } from "./useCarDetails.ts";
 import type { GarageSheetsState } from "./useGarageSheets.ts";
@@ -52,6 +53,7 @@ interface GarageSheetsProps {
   forms: MaintenanceForms;
   imports: ReturnType<typeof useExpenseImports>;
   handleOnboardingAction: ReturnType<typeof useOnboardingActions>["handleOnboardingAction"];
+  goalActivation?: Omit<GoalActivationProps, "onAction" | "compact">;
   selectedCar: CarOption;
   multipleCars: boolean;
   isOnline: boolean;
@@ -65,7 +67,7 @@ interface GarageSheetsProps {
 }
 
 export function GarageSheets({
-  sheets, details, journal, maintenance, expenses, forms, imports, handleOnboardingAction,
+  sheets, details, journal, maintenance, expenses, forms, imports, handleOnboardingAction, goalActivation,
   selectedCar, multipleCars, isOnline, allowExpenseHistory, renderProfile, botUsername, tgReadyTick, themePref, installState, onChangeTheme,
 }: GarageSheetsProps) {
   const {
@@ -164,6 +166,7 @@ export function GarageSheets({
             initialStep={onboarding}
             botUsername={botUsername}
             tgReadyTick={tgReadyTick}
+            goalActivation={goalActivation}
             onClose={handleCloseSheets}
             onAction={handleOnboardingAction}
           />

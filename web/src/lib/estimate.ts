@@ -38,12 +38,24 @@ export interface EstimateReview {
   rows: EstimateRow[];
   totalKopecks: number;
   quotedKopecks: number | null;
+  quotedArithmeticLine?: number;
   skipped: number[];
   warning?: string;
 }
 
 export const estimateTextLimit = 20_000;
 const maxRows = 100;
+
+function hasArithmeticIssue(row: EstimateRow) {
+  return row.inferredColumns || (row.calculatedKopecks != null && row.calculatedKopecks !== row.amountKopecks);
+}
+
+export function estimateArithmeticLines(review: EstimateReview): number[] {
+  const lines = review.rows.filter(hasArithmeticIssue).map(row => row.line);
+  if (review.quotedArithmeticLine !== undefined) lines.push(review.quotedArithmeticLine);
+  return lines;
+}
+
 const total = /^(?:(?:итого?|всего|сумма|общая стоимость|сумма заказа)(?: к оплате| с ндс| со скидкой| с учетом скидки)?|к оплате|(?:grand |estimate |order )?total(?: due| with (?:vat|discount)| incl\.? vat)?|amount due|balance due)$/iu;
 const metadata = /^(?:итог\p{L}*|сумма|к оплате|всего|подытог|ндс|в т\.?\s*ч\.?|(?:предварительная )?смета|заказ(?:чик)?|пробег|дата|тел(?:ефон)?|адрес|инн|клиент|номер|vin|вин|счет|страница|оплачено|гос\.? ?номер|огрн|бик|год выпуска|subtotal|vat|tax|(?:preliminary )?(?:estimate|quote)|work order|invoice|odometer|mileage|date|phone|address|customer|page|paid|licen[cs]e plate)(?:$|[^\p{L}])/iu;
 const price = /(?:^|[\s:=—–|])([+−-]?(?:\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|(?:\d{1,3}(?:\p{Zs}\d{3})+|\d+)(?:[,.]\d{1,2})?))\s*(?:₽|руб(?:лей|ля)?\.?|р\.?|rub)?$/iu;
@@ -172,6 +184,10 @@ function normalizeLabel(name: string) {
   return name.toLowerCase().replaceAll("ё", "е").replace(/\s+/gu, " ");
 }
 
+export function estimateInputLines(text: string) {
+  return text.replace(/([\d₽]),\s+(?=\p{L})/gu, "$1\n").split(/\r?\n|;/u);
+}
+
 export function checkEstimate(
   text: string, logs: readonly Work[], warranties: readonly Warranty[], today: string,
   parts: readonly Part[] = [], ledger = currentCurrency(),
@@ -214,7 +230,7 @@ export function checkEstimate(
 
   const seen = new Map<string, number>();
   let totalCount = 0;
-  for (const [index, raw] of text.replace(/([\d₽]),\s+(?=\p{L})/gu, "$1\n").split(/\r?\n|;/u).entries()) {
+  for (const [index, raw] of estimateInputLines(text).entries()) {
     const line = index + 1;
     if (!raw.trim()) continue;
     if (raw.length > 500) {
@@ -229,6 +245,7 @@ export function checkEstimate(
     const label = normalizeLabel(row.name);
     if (total.test(label)) {
       result.quotedKopecks = ++totalCount === 1 ? row.amountKopecks : null;
+      if (hasArithmeticIssue(row)) result.quotedArithmeticLine ??= row.line;
       continue;
     }
     if (metadata.test(label) || /^(?:работы|запчасти|материалы|labor|labour|parts|materials)$/u.test(label)) {

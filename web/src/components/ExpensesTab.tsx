@@ -34,6 +34,7 @@ import { FuelTrend } from "./FuelTrend.tsx";
 import { CategoryIcon, ChevronRightIcon, DownloadIcon, Icon } from "./Icons.tsx";
 import { MonthPicker } from "./MonthPicker.tsx";
 import { MarketPrices } from "./MarketPrices.tsx";
+import { MonthlyReportPanel } from "./MonthlyReportPanel.tsx";
 import { OwnershipCostView } from "./OwnershipCostView.tsx";
 import { RecurringDueBanner } from "./RecurringDueBanner.tsx";
 import "./ExpensesTab.css";
@@ -63,6 +64,7 @@ interface ExpensesTabProps extends EmptyExpenseActionsProps {
   summaryError: unknown;
   isOffline: boolean;
   onChangeMonth: (month: string) => void;
+  onOpenReportExpense?: (id: number) => void;
   onRetry: () => void;
 }
 
@@ -191,6 +193,7 @@ export function ExpensesTab({
   summaryError,
   isOffline,
   onChangeMonth,
+  onOpenReportExpense,
   onRetry,
 }: ExpensesTabProps) {
   const [period, setPeriod] = useTabFilter("period", "month");
@@ -589,6 +592,8 @@ export function ExpensesTab({
           </button>
         </section>
       )}
+
+      <MonthlyReportPanel month={month} onSelectMonth={onChangeMonth} isOffline={isOffline} onOpenExpense={onOpenReportExpense} />
 
       <FuelTrend month={month} isOffline={isOffline} expenses={allExpenses} onComplete={onEditExpense} />
 

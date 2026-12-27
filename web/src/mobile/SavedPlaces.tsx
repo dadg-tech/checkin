@@ -1,0 +1,640 @@
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type SubmitEvent } from "react";
+import type { Expense, ParkingSession, ServiceLog } from "@shared/types";
+import { GeoButton } from "../features/parking/ParkingControls.tsx";
+import { usePlaceHistory } from "../features/places/usePlaceHistory.ts";
+import { useSavedPlaces } from "../features/places/useSavedPlaces.ts";
+import { getErrorMessage } from "../lib/api.ts";
+import { formatDateRu, formatExpenseDateRu } from "../lib/date.ts";
+import { useGarageAccess } from "../lib/garage-access.tsx";
+import { t } from "../lib/i18n.ts";
+import { formatKopecks as money, volumeUnit } from "../lib/money.ts";
+import { volumeFactor } from "../lib/regional.ts";
+import {
+  defaultPlaceMapCenter, mapHeight, mapWidth, maxPlaceMapZoom, minPlaceMapZoom,
+  placeMapFrame, placeMapLocation, placeMapPixel, savedPlacesMap, type PlacePoint,
+} from "../lib/saved-place-map.ts";
+import {
+  SAVED_PLACE_CATEGORIES, SAVED_PLACE_FILTERS, buildSavedPlaceHistory, canManageSavedPlaces,
+  createSavedPlace, filterSavedPlaces, fuelPricePerLiterKopecks, lastSavedPlacePrice,
+  savedPlaceCategoryLabel, savedPlaceDirections, savedPlaceLinkCandidates,
+  suggestSavedPlaceLinks, updateSavedPlace, withSavedPlaceFavorite, withSavedPlaceLink,
+  type SavedPlace, type SavedPlaceCategory, type SavedPlaceFilter, type SavedPlaceFilterState,
+  type SavedPlaceInput, type SavedPlacePrice, type SavedPlaceRecordCandidate, type SavedPlaceSuggestion,
+  type SavedPlaceVisit,
+} from "../lib/saved-places.ts";
+import { useMobile } from "./context.ts";
+import { moneyCategories } from "./MoneyData.ts";
+import { Glyph, MobileSheet } from "./ui.tsx";
+import "./SavedPlaces.css";
+
+const categoryGlyph: Record<SavedPlaceCategory, string> = { fuel: "fuel", service: "wrench", parking: "parking" };
+const categoryTint: Record<SavedPlaceCategory, string> = {
+  fuel: "tint-fuel", service: "tint-service", parking: "tint-parking",
+};
+
+type SheetState =
+  | { kind: "editor"; place?: SavedPlace }
+  | { kind: "detail"; id: string }
+  | null;
+
+function parseCoordinateText(value: string): number | null {
+  const trimmed = value.trim().replace(",", ".");
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function pricePerUnitText(pricePerLiterKopecks: number) {
+  return `${money(Math.round(pricePerLiterKopecks * volumeFactor), { alwaysShowKopecks: true })}/${volumeUnit()}`;
+}
+
+function historicalPriceText(price: SavedPlacePrice) {
+  const year = new Date().getFullYear();
+  const date = formatExpenseDateRu(price.date, price.datePrecision, year);
+  return price.kind === "fuelPerLiter"
+    ? t("SavedPlaces.historicalPrice", { price: money(Math.round(price.kopecks * volumeFactor), { alwaysShowKopecks: true }), unit: volumeUnit(), date: date })
+    : t("SavedPlaces.recordedAmount", { amount: money(price.kopecks), date: date });
+}
+
+function listHistoricalText(price: SavedPlacePrice) {
+  const year = new Date().getFullYear();
+  const date = formatExpenseDateRu(price.date, price.datePrecision, year);
+  return price.kind === "fuelPerLiter"
+    ? t("SavedPlaces.listPrice", { price: money(Math.round(price.kopecks * volumeFactor), { alwaysShowKopecks: true }), unit: volumeUnit(), date: date })
+    : t("SavedPlaces.listAmount", { amount: money(price.kopecks), date: date });
+}
+
+function visitDate(visit: SavedPlaceVisit) {
+  const year = new Date().getFullYear();
+  return visit.kind === "expense"
+    ? formatExpenseDateRu(visit.expense.date, visit.expense.datePrecision, year)
+    : formatDateRu(visit.log.doneDate, year);
+}
+
+function visitTitle(visit: SavedPlaceVisit) {
+  if (visit.kind === "expense") {
+    return visit.expense.comment.trim() || moneyCategories[visit.expense.category].label;
+  }
+  return visit.log.title.trim() || t("SavedPlaces.workshopGroup");
+}
+
+function visitAmount(visit: SavedPlaceVisit) {
+  if (visit.kind === "expense") return money(visit.expense.amountKopecks);
+  return visit.log.amountKopecks != null ? money(visit.log.amountKopecks) : "";
+}
+
+function visitMeta(visit: SavedPlaceVisit) {
+  const meta = [visitDate(visit)];
+  if (visit.kind === "expense") {
+    const price = fuelPricePerLiterKopecks(visit.expense);
+    if (price !== null) meta.push(pricePerUnitText(price));
+  }
+  return meta.join(" · ");
+}
+
+function suggestionDate(suggestion: SavedPlaceSuggestion) {
+  const year = new Date().getFullYear();
+  return suggestion.kind === "expense"
+    ? formatExpenseDateRu(suggestion.expense.date, suggestion.expense.datePrecision, year)
+    : formatDateRu(suggestion.log.doneDate, year);
+}
+
+function suggestionTitle(suggestion: SavedPlaceSuggestion) {
+  if (suggestion.kind === "expense") {
+    return suggestion.expense.comment.trim() || moneyCategories[suggestion.expense.category].label;
+  }
+  return suggestion.log.title.trim() || t("SavedPlaces.workshopGroup");
+}
+
+function suggestionAmount(suggestion: SavedPlaceSuggestion) {
+  if (suggestion.kind === "expense") return money(suggestion.expense.amountKopecks);
+  return suggestion.log.amountKopecks != null ? money(suggestion.log.amountKopecks) : "";
+}
+
+function candidateLabel(candidate: SavedPlaceRecordCandidate) {
+  const year = new Date().getFullYear();
+  if (candidate.kind === "expense") {
+    const title = candidate.expense.comment.trim() || moneyCategories[candidate.expense.category].label;
+    return `${formatExpenseDateRu(candidate.expense.date, candidate.expense.datePrecision, year)} · ${title} · ${money(candidate.expense.amountKopecks)}`;
+  }
+  const amount = candidate.log.amountKopecks != null ? ` · ${money(candidate.log.amountKopecks)}` : "";
+  return `${formatDateRu(candidate.log.doneDate, year)} · ${candidate.log.title}${amount}`;
+}
+
+function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel }: {
+  place?: SavedPlace;
+  parkingPoint: PlacePoint | null;
+  centerHint: PlacePoint;
+  onSubmit: (input: SavedPlaceInput) => boolean;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState(place?.name ?? "");
+  const [category, setCategory] = useState<SavedPlaceCategory>(place?.category ?? "fuel");
+  const [favorite, setFavorite] = useState(place?.favorite ?? false);
+  const [address, setAddress] = useState(place?.address ?? "");
+  const [note, setNote] = useState(place?.note ?? "");
+  const [latitudeText, setLatitudeText] = useState(place ? String(place.latitude) : "");
+  const [longitudeText, setLongitudeText] = useState(place ? String(place.longitude) : "");
+  const [center, setCenter] = useState<PlacePoint>(() =>
+    place ? { latitude: place.latitude, longitude: place.longitude } : centerHint);
+  const [zoom, setZoom] = useState(14);
+  const [error, setError] = useState("");
+  const [tilesFailed, setTilesFailed] = useState(false);
+  const [tilesAllowed, setTilesAllowed] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const frame = useMemo(() => placeMapFrame(center, zoom), [center, zoom]);
+  const latitude = parseCoordinateText(latitudeText);
+  const longitude = parseCoordinateText(longitudeText);
+  const point: PlacePoint | null = latitude !== null && longitude !== null &&
+    latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
+    ? { latitude, longitude } : null;
+  const marker = point ? placeMapPixel(frame, point) : null;
+  const markerVisible = marker !== null && marker.left >= 0 && marker.left <= frame.width && marker.top >= 0 && marker.top <= frame.height;
+
+  function applyPoint(next: PlacePoint) {
+    const rounded = {
+      latitude: Math.round(next.latitude * 1e5) / 1e5,
+      longitude: Math.round(next.longitude * 1e5) / 1e5,
+    };
+    setLatitudeText(String(rounded.latitude));
+    setLongitudeText(String(rounded.longitude));
+    setCenter(rounded);
+    setError("");
+  }
+
+  function pick(event: ReactMouseEvent<HTMLButtonElement>) {
+    if (event.detail === 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0)) return;
+    const x = (event.clientX - rect.left) * frame.width / rect.width;
+    const y = (event.clientY - rect.top) * frame.height / rect.height;
+    applyPoint(placeMapLocation(frame, x, y));
+  }
+
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError(t("SavedPlaces.nameRequired"));
+      nameRef.current?.focus();
+      return;
+    }
+    const parsedLatitude = parseCoordinateText(latitudeText);
+    const parsedLongitude = parseCoordinateText(longitudeText);
+    if (parsedLatitude === null || parsedLongitude === null) {
+      setError(t("SavedPlaces.coordinatesRequired"));
+      return;
+    }
+    if (parsedLatitude < -90 || parsedLatitude > 90 || parsedLongitude < -180 || parsedLongitude > 180) {
+      setError(t("SavedPlaces.coordinatesInvalid"));
+      return;
+    }
+    const saved = onSubmit({
+      name: trimmedName,
+      category,
+      address: address.trim(),
+      note: note.trim(),
+      latitude: parsedLatitude,
+      longitude: parsedLongitude,
+      favorite,
+    });
+    if (!saved) setError(t("SavedPlaces.storageError"));
+  }
+
+  return <MobileSheet className="saved-places-sheet saved-place-editor-sheet"
+    title={place ? t("SavedPlaces.editTitle") : t("SavedPlaces.newTitle")} onClose={onCancel}>
+    <form className="home-form saved-place-form" onSubmit={submit} noValidate>
+      <label>{t("SavedPlaces.name")}
+        <input ref={nameRef} className="input" value={name} maxLength={120} required autoComplete="off"
+          placeholder={t("SavedPlaces.namePlaceholder")}
+          onChange={event => { setName(event.currentTarget.value); setError(""); }} />
+      </label>
+      <div className="saved-place-category-field">
+        <span>{t("SavedPlaces.category")}</span>
+        <div className="segmented" role="group" aria-label={t("SavedPlaces.category")}>
+          {SAVED_PLACE_CATEGORIES.map(value => <button key={value} type="button"
+            className={category === value ? "on" : undefined} aria-pressed={category === value}
+            onClick={() => setCategory(value)}>
+            <Glyph name={categoryGlyph[value]} className="sm" />{savedPlaceCategoryLabel(value)}
+          </button>)}
+        </div>
+      </div>
+      <label className="saved-places-check">
+        <input type="checkbox" checked={favorite} onChange={event => setFavorite(event.currentTarget.checked)} />
+        {t("SavedPlaces.favoriteToggle")}
+      </label>
+      <label>{t("SavedPlaces.address")}
+        <input className="input" value={address} maxLength={200} autoComplete="off"
+          placeholder={t("SavedPlaces.addressPlaceholder")}
+          onChange={event => setAddress(event.currentTarget.value)} />
+      </label>
+      <label>{t("SavedPlaces.note")}
+        <input className="input" value={note} maxLength={400} autoComplete="off"
+          placeholder={t("SavedPlaces.notePlaceholder")}
+          onChange={event => setNote(event.currentTarget.value)} />
+      </label>
+      <fieldset className="saved-place-coordinates">
+        <legend>{t("SavedPlaces.coordinates")}</legend>
+        <div className="saved-place-picker">
+          <button type="button" className="saved-map-pick" aria-label={t("SavedPlaces.mapPickerLabel")} onClick={pick}>
+            {tilesAllowed && !tilesFailed && frame.tiles.map(tile => <img key={tile.url} src={tile.url} alt="" draggable={false}
+              referrerPolicy="origin" onError={() => setTilesFailed(true)}
+              style={{ left: `${100 * tile.left / frame.width}%`, top: `${100 * tile.top / frame.height}%` }} />)}
+            {marker && markerVisible && <span className="saved-map-marker" aria-hidden="true"
+              style={{ left: `${100 * marker.left / frame.width}%`, top: `${100 * marker.top / frame.height}%` }} />}
+          </button>
+          {!tilesAllowed && <div className="saved-map-consent" role="group" aria-label={t("SavedPlaces.mapPickerLabel")}>
+            <p>{t("SavedPlaces.mapConsent")}</p>
+            <button type="button" className="btn-ghost" onClick={() => setTilesAllowed(true)}>{t("SavedPlaces.showMap")}</button>
+          </div>}
+          <div className="saved-map-controls">
+            <button type="button" aria-label={t("SavedPlaces.zoomIn")} disabled={frame.zoom >= maxPlaceMapZoom}
+              onClick={() => setZoom(frame.zoom + 1)}>+</button>
+            <button type="button" aria-label={t("SavedPlaces.zoomOut")} disabled={frame.zoom <= minPlaceMapZoom}
+              onClick={() => setZoom(frame.zoom - 1)}>−</button>
+            <button type="button" disabled={!point} onClick={() => point && setCenter(point)}>
+              {t("SavedPlaces.centerOnPin")}
+            </button>
+          </div>
+          <small>{t("SavedPlaces.pickOnMap")}</small>
+          {tilesFailed && <small role="status">{t("SavedPlaces.mapUnavailable")}</small>}
+          <div className="saved-map-attribution">
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+              {t("SavedPlaces.mapAttribution")}
+            </a>
+          </div>
+        </div>
+        <div className="saved-place-coordinate-fields">
+          <label>{t("SavedPlaces.latitude")}
+            <input className="input" inputMode="decimal" value={latitudeText}
+              onChange={event => { setLatitudeText(event.currentTarget.value); setError(""); }} />
+          </label>
+          <label>{t("SavedPlaces.longitude")}
+            <input className="input" inputMode="decimal" value={longitudeText}
+              onChange={event => { setLongitudeText(event.currentTarget.value); setError(""); }} />
+          </label>
+        </div>
+        <div className="saved-place-picker-actions">
+          <GeoButton disabled={false} onSave={applyPoint} />
+          {parkingPoint && <button type="button" onClick={() => applyPoint(parkingPoint)}>
+            {t("SavedPlaces.useParkingCoordinates")}
+          </button>}
+        </div>
+      </fieldset>
+      <p className="saved-place-privacy"><Glyph name="lock" className="sm" />{t("SavedPlaces.privateNote")}</p>
+      {error && <p role="alert" className="sheet-error-box">{error}</p>}
+      <div className="saved-places-actions">
+        <button type="submit" className="btn-primary">{t("SavedPlaces.save")}</button>
+        <button type="button" className="btn-ghost" onClick={onCancel}>{t("SavedPlaces.cancel")}</button>
+      </div>
+    </form>
+  </MobileSheet>;
+}
+
+function PlaceRecordButton({ title, meta, amount, onOpen }: {
+  title: string;
+  meta: string;
+  amount: string;
+  onOpen: () => void;
+}) {
+  return <button type="button" className="saved-place-record" aria-haspopup="dialog" onClick={onOpen}>
+    <span className="r-main"><span className="r-title">{title}</span><span className="r-meta">{meta}</span></span>
+    {amount && <span className="r-val">{amount}</span>}
+    <Glyph name="chevron-right" className="sm chev" />
+  </button>;
+}
+
+function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, historyError, onRetryHistory, offline, canManage, onClose, onEdit, onRemove, onToggleFavorite, onLink, onOpenExpense, onOpenServiceLog }: {
+  place: SavedPlace;
+  expenses: Expense[];
+  serviceLogs: ServiceLog[];
+  historyLoading: boolean;
+  historyError?: unknown;
+  onRetryHistory: () => void;
+  offline: boolean;
+  canManage: boolean;
+  onClose: () => void;
+  onEdit: () => void;
+  onRemove: () => void;
+  onToggleFavorite: () => void;
+  onLink: (kind: "expense" | "service", id: number, linked: boolean) => void;
+  onOpenExpense: (expense: Expense) => void;
+  onOpenServiceLog: (log: ServiceLog) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [linkChoice, setLinkChoice] = useState("");
+  const visits = useMemo(() => buildSavedPlaceHistory(place, expenses, serviceLogs), [place, expenses, serviceLogs]);
+  const suggestions = useMemo(() => suggestSavedPlaceLinks(place, expenses, serviceLogs), [place, expenses, serviceLogs]);
+  const candidates = useMemo(() => savedPlaceLinkCandidates(place, expenses, serviceLogs), [place, expenses, serviceLogs]);
+  const price = lastSavedPlacePrice(visits);
+  const lastVisit = visits[0] ?? null;
+  const directions = savedPlaceDirections(place);
+  const expenseCandidates = candidates.filter((candidate): candidate is Extract<SavedPlaceRecordCandidate, { kind: "expense" }> => candidate.kind === "expense");
+  const serviceCandidates = candidates.filter((candidate): candidate is Extract<SavedPlaceRecordCandidate, { kind: "service" }> => candidate.kind === "service");
+
+  function linkChoiceRecord() {
+    const [kind, rawId] = linkChoice.split(":");
+    const id = Number(rawId);
+    if (!(id > 0)) return;
+    if (kind === "expense" || kind === "service") onLink(kind, id, true);
+    setLinkChoice("");
+  }
+
+  const subtitle = [savedPlaceCategoryLabel(place.category), place.address].filter(Boolean).join(" · ");
+  return <MobileSheet className="saved-places-sheet saved-place-detail-sheet" title={place.name} sub={subtitle} onClose={onClose}>
+    <div className="saved-place-detail">
+      <div className="saved-place-detail-top">
+        <span className={`op-ico ${categoryTint[place.category]}`}><Glyph name={categoryGlyph[place.category]} /></span>
+        <div className="saved-place-detail-text">
+          {place.note && <p>{place.note}</p>}
+          <p className="saved-place-privacy"><Glyph name="lock" className="sm" />{t("SavedPlaces.privateNote")}</p>
+        </div>
+        {canManage && <button type="button" className={"saved-place-fav" + (place.favorite ? " on" : "")}
+          aria-pressed={place.favorite} aria-label={place.favorite ? t("SavedPlaces.removeFromFavorites") : t("SavedPlaces.addToFavorites")}
+          onClick={onToggleFavorite}><Glyph name="star" /></button>}
+      </div>
+
+      <section className="saved-place-summary" aria-label={t("SavedPlaces.relatedHistory")}>
+        <p><strong>{t("SavedPlaces.lastVisit")}: </strong>{lastVisit ? visitDate(lastVisit) : t("SavedPlaces.neverVisited")}</p>
+        {price ? <p className="saved-place-price">{historicalPriceText(price)}</p> : <p>{t("SavedPlaces.noPrice")}</p>}
+      </section>
+
+      <section>
+        <h3>{t("SavedPlaces.directions")}</h3>
+        <div className="saved-place-links">
+          <a href={directions.yandex} target="_blank" rel="noopener noreferrer">
+            {t("SavedPlaces.yandexDirections")} <Glyph name="arrow-up-right" className="sm" />
+          </a>
+          <a href={directions.twoGis} target="_blank" rel="noopener noreferrer">
+            {t("SavedPlaces.twoGis")} <Glyph name="arrow-up-right" className="sm" />
+          </a>
+        </div>
+      </section>
+
+      {offline && <p role="status">{t("SavedPlaces.offlineHistory")}</p>}
+      {historyError ? <div role="alert">
+        <p>{getErrorMessage(historyError)}</p>
+        <button type="button" className="btn-ghost" onClick={onRetryHistory}>{t("SavedPlaces.retry")}</button>
+      </div> : null}
+      {historyLoading && <p role="status">{t("SavedPlaces.loadingHistory")}</p>}
+
+      {suggestions.length > 0 && <section className="saved-place-records-section">
+        <h3>{t("SavedPlaces.suggestions")}</h3>
+        <ul className="saved-place-records">
+          {suggestions.map(suggestion => {
+            const kind = suggestion.kind;
+            const id = kind === "expense" ? suggestion.expense.id : suggestion.log.id;
+            const reason = suggestion.matchedBy === "brand" ? t("SavedPlaces.suggestionBrand") : t("SavedPlaces.suggestionName");
+            return <li key={`suggestion-${kind}-${id}`}>
+              <PlaceRecordButton title={suggestionTitle(suggestion)} meta={`${suggestionDate(suggestion)} · ${reason}`}
+                amount={suggestionAmount(suggestion)}
+                onOpen={() => suggestion.kind === "expense" ? onOpenExpense(suggestion.expense) : onOpenServiceLog(suggestion.log)} />
+              {canManage && <button type="button" className="saved-place-link-btn" onClick={() => onLink(kind, id, true)}>
+                {t("SavedPlaces.link")}
+              </button>}
+            </li>;
+          })}
+        </ul>
+      </section>}
+
+      <section className="saved-place-records-section">
+        <h3>{t("SavedPlaces.relatedHistory")}</h3>
+        {visits.length > 0 ? <ul className="saved-place-records">
+          {visits.map(visit => {
+            const kind = visit.kind;
+            const id = kind === "expense" ? visit.expense.id : visit.log.id;
+            return <li key={`visit-${kind}-${id}`}>
+              <PlaceRecordButton title={visitTitle(visit)} meta={visitMeta(visit)} amount={visitAmount(visit)}
+                onOpen={() => visit.kind === "expense" ? onOpenExpense(visit.expense) : onOpenServiceLog(visit.log)} />
+              {canManage && <button type="button" className="saved-place-unlink"
+                aria-label={t("SavedPlaces.unlink")} title={t("SavedPlaces.unlink")}
+                onClick={() => onLink(kind, id, false)}><Glyph name="xmark" className="sm" /></button>}
+            </li>;
+          })}
+        </ul> : <p className="saved-place-empty-history">{t("SavedPlaces.noLinkedHistory")}</p>}
+      </section>
+
+      {canManage && <section className="saved-place-link-section">
+        <h3>{t("SavedPlaces.linkExisting")}</h3>
+        {candidates.length > 0 ? <>
+          <label>{t("SavedPlaces.linkExisting")}
+            <select className="input" value={linkChoice} onChange={event => setLinkChoice(event.currentTarget.value)}>
+              <option value="">{t("SavedPlaces.chooseRecord")}</option>
+              {expenseCandidates.length > 0 && <optgroup label={t("SavedPlaces.expensesGroup")}>
+                {expenseCandidates.map(candidate => {
+                  const id = candidate.expense.id;
+                  return <option key={`opt-expense-${id}`} value={`expense:${id}`}>{candidateLabel(candidate)}</option>;
+                })}
+              </optgroup>}
+              {serviceCandidates.length > 0 && <optgroup label={t("SavedPlaces.workshopGroup")}>
+                {serviceCandidates.map(candidate => {
+                  const id = candidate.log.id;
+                  return <option key={`opt-service-${id}`} value={`service:${id}`}>{candidateLabel(candidate)}</option>;
+                })}
+              </optgroup>}
+            </select>
+          </label>
+          <button type="button" className="btn-ghost" disabled={!linkChoice} onClick={linkChoiceRecord}>{t("SavedPlaces.link")}</button>
+        </> : <p className="saved-place-empty-history">{t("SavedPlaces.noRecordsToLink")}</p>}
+      </section>}
+
+      {canManage && (confirming ? <div className="saved-place-confirm" role="alert">
+        <p>{t("SavedPlaces.confirmDelete")}</p>
+        <div className="saved-places-actions">
+          <button type="button" className="btn-ghost" onClick={() => setConfirming(false)}>{t("SavedPlaces.cancel")}</button>
+          <button type="button" className="btn-ghost saved-place-danger" onClick={onRemove}>{t("SavedPlaces.confirmRemove")}</button>
+        </div>
+      </div> : <div className="saved-places-actions">
+        <button type="button" className="btn-ghost" onClick={onEdit}>{t("SavedPlaces.edit")}</button>
+        <button type="button" className="btn-ghost saved-place-danger" onClick={() => setConfirming(true)}>
+          {t("SavedPlaces.delete")}
+        </button>
+      </div>)}
+    </div>
+  </MobileSheet>;
+}
+
+export default function SavedPlacesSection({ parking, onOpenExpense }: {
+  parking?: ParkingSession | null;
+  onOpenExpense: (expense: Expense) => void;
+}) {
+  const { user, car, isOnline, isArchived, notify, sheets } = useMobile();
+  const { readOnly } = useGarageAccess();
+  const canManage = canManageSavedPlaces({ readOnly, archived: isArchived });
+  const { places, conflicts, save, resolveConflicts } = useSavedPlaces(user.id, car.id, car.name);
+  const history = usePlaceHistory(isOnline && places.length > 0);
+  const [category, setCategory] = useState<SavedPlaceFilter>("all");
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [sheet, setSheet] = useState<SheetState>(null);
+  const [mapFailed, setMapFailed] = useState(false);
+  const [tilesAllowed, setTilesAllowed] = useState(false);
+  const filtered = useMemo(() => filterSavedPlaces(places, { category, favoritesOnly } satisfies SavedPlaceFilterState),
+    [places, category, favoritesOnly]);
+  const map = useMemo(() => savedPlacesMap(filtered), [filtered]);
+  const histories = useMemo(() => new Map(places.map(place =>
+    [place.id, buildSavedPlaceHistory(place, history.expenses, history.serviceLogs)])),
+    [places, history.expenses, history.serviceLogs]);
+
+  useEffect(() => {
+    setCategory("all");
+    setFavoritesOnly(false);
+    setSheet(null);
+    setTilesAllowed(false);
+  }, [user.id, car.id]);
+
+  useEffect(() => {
+    setMapFailed(false);
+  }, [filtered]);
+
+  const parkingPoint: PlacePoint | null = parking && parking.latitude !== null && parking.longitude !== null
+    ? { latitude: parking.latitude, longitude: parking.longitude } : null;
+  const centerHint: PlacePoint = places[0]
+    ? { latitude: places[0].latitude, longitude: places[0].longitude } : defaultPlaceMapCenter;
+  const selected = sheet?.kind === "detail" ? places.find(place => place.id === sheet.id) : undefined;
+  const editingPlace = sheet?.kind === "editor" ? sheet.place : undefined;
+
+  function chooseConflict(mode: "local" | "server") {
+    if (!resolveConflicts(mode)) notify(t("SavedPlaces.storageError"));
+  }
+
+  function toggleFavorite(place: SavedPlace) {
+    const updated = withSavedPlaceFavorite(place, !place.favorite);
+    if (!save(places.map(item => item.id === updated.id ? updated : item))) {
+      notify(t("SavedPlaces.storageError"));
+    }
+  }
+
+  function linkRecord(place: SavedPlace, kind: "expense" | "service", id: number, linked: boolean) {
+    const updated = withSavedPlaceLink(place, kind, id, linked);
+    if (!save(places.map(item => item.id === updated.id ? updated : item))) {
+      notify(t("SavedPlaces.storageError"));
+    }
+  }
+
+  function removePlace(place: SavedPlace) {
+    if (!save(places.filter(item => item.id !== place.id))) {
+      notify(t("SavedPlaces.storageError"));
+      return;
+    }
+    setSheet(null);
+    notify(t("SavedPlaces.placeRemoved"));
+  }
+
+  function submitEditor(input: SavedPlaceInput): boolean {
+    try {
+      const saved = editingPlace ? updateSavedPlace(editingPlace, input) : createSavedPlace(input);
+      const next = editingPlace
+        ? places.map(place => place.id === saved.id ? saved : place)
+        : [...places, saved];
+      if (!save(next)) {
+        notify(t("SavedPlaces.storageError"));
+        return false;
+      }
+      setSheet({ kind: "detail", id: saved.id });
+      return true;
+    } catch {
+      notify(t("SavedPlaces.storageError"));
+      return false;
+    }
+  }
+
+  return <section className="auto-section road-places" aria-labelledby="saved-places-title">
+    <div className="auto-section-title">
+      <h2 id="saved-places-title">{t("SavedPlaces.title")}</h2>
+      {canManage && <button type="button" onClick={() => setSheet({ kind: "editor" })}>
+        <Glyph name="plus" className="sm" />{t("SavedPlaces.add")}
+      </button>}
+    </div>
+    <div className="saved-places-filters" role="group" aria-label={t("SavedPlaces.filterLabel")}>
+      {SAVED_PLACE_FILTERS.map(filter => <button key={filter} type="button"
+        aria-pressed={category === filter} onClick={() => setCategory(filter)}>
+        {filter === "all" ? t("SavedPlaces.filterAll") : savedPlaceCategoryLabel(filter)}
+      </button>)}
+      <button type="button" className="saved-places-fav-filter" aria-pressed={favoritesOnly}
+        onClick={() => setFavoritesOnly(!favoritesOnly)}>
+        <Glyph name="star" className="sm" />{t("SavedPlaces.filterFavorites")}
+      </button>
+    </div>
+    {conflicts.length > 0 && <div className="saved-place-conflict" role="alert">
+      <p>{t("SavedPlaces.conflictNotice", { names: conflicts.map(conflict => conflict.name).join(", ") })}</p>
+      <div className="saved-places-actions">
+        {canManage && <button type="button" className="btn-ghost" onClick={() => chooseConflict("local")}>
+          {t("SavedPlaces.conflictKeepMine")}
+        </button>}
+        <button type="button" className="btn-ghost" onClick={() => chooseConflict("server")}>
+          {t("SavedPlaces.conflictKeepServer")}
+        </button>
+      </div>
+    </div>}
+    {places.length === 0 ? <div className="mobile-empty">
+      <p>{t("SavedPlaces.empty")}</p>
+      {canManage && <button type="button" className="mobile-text-button" onClick={() => setSheet({ kind: "editor" })}>
+        {t("SavedPlaces.addFirst")}
+      </button>}
+    </div> : filtered.length === 0 ? <p className="mobile-empty">{t("SavedPlaces.emptyFiltered")}</p> : <>
+      <div className="saved-places-map" role="group" aria-label={t("SavedPlaces.mapLabel")}>
+        {tilesAllowed && !mapFailed && map.tiles.map(tile => <img key={tile.url} src={tile.url} alt="" draggable={false}
+          referrerPolicy="origin" onError={() => setMapFailed(true)}
+          style={{ left: `${100 * tile.left / mapWidth}%`, top: `${100 * tile.top / mapHeight}%` }} />)}
+        {filtered.map((place, index) => {
+          const pin = map.pins[index];
+          if (!pin) return null;
+          return <button type="button" key={place.id} className={"saved-place-pin " + place.category}
+            aria-label={place.name} title={place.name} onClick={() => setSheet({ kind: "detail", id: place.id })}
+            style={{ left: `${100 * pin.left / mapWidth}%`, top: `${100 * pin.top / mapHeight}%` }}>
+            <Glyph name={categoryGlyph[place.category]} className="sm" />
+          </button>;
+        })}
+        {!tilesAllowed && <div className="saved-map-consent" role="group" aria-label={t("SavedPlaces.mapLabel")}>
+          <p>{t("SavedPlaces.mapConsent")}</p>
+          <button type="button" className="btn-ghost" onClick={() => setTilesAllowed(true)}>{t("SavedPlaces.showMap")}</button>
+        </div>}
+      </div>
+      <div className="saved-map-attribution">
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+          {t("SavedPlaces.mapAttribution")}
+        </a>
+        {mapFailed && <small role="status">{t("SavedPlaces.mapUnavailable")}</small>}
+      </div>
+      <div className="r-list mobile-flat-list saved-places-list">
+        {filtered.map(place => {
+          const visits = histories.get(place.id) ?? [];
+          const price = lastSavedPlacePrice(visits);
+          const lastVisit = visits[0] ?? null;
+          const meta = [savedPlaceCategoryLabel(place.category), place.address].filter(Boolean).join(" · ");
+          const historyLine = price ? listHistoricalText(price)
+            : lastVisit ? t("SavedPlaces.listLastVisit", { date: visitDate(lastVisit) }) : "";
+          return <div className="saved-place-row" key={place.id}>
+            <button type="button" className="saved-place-open" aria-haspopup="dialog"
+              onClick={() => setSheet({ kind: "detail", id: place.id })}>
+              <span className={`op-ico ${categoryTint[place.category]}`}><Glyph name={categoryGlyph[place.category]} /></span>
+              <span className="r-main">
+                <span className="r-title">{place.name}</span>
+                <span className="r-meta">{meta}</span>
+                {historyLine && <span className="r-meta saved-place-history-meta">{historyLine}</span>}
+              </span>
+              <Glyph name="chevron-right" className="sm chev" />
+            </button>
+            {canManage && <button type="button" className={"saved-place-fav" + (place.favorite ? " on" : "")}
+              aria-pressed={place.favorite} aria-label={place.favorite ? t("SavedPlaces.removeFromFavorites") : t("SavedPlaces.addToFavorites")}
+              onClick={() => toggleFavorite(place)}><Glyph name="star" /></button>}
+          </div>;
+        })}
+      </div>
+      <p className="saved-place-privacy"><Glyph name="lock" className="sm" />{t("SavedPlaces.privateNote")}</p>
+    </>}
+    {sheet?.kind === "editor" && <SavedPlaceEditor key={editingPlace?.id ?? "new"} place={editingPlace}
+      parkingPoint={parkingPoint} centerHint={centerHint} onSubmit={submitEditor}
+      onCancel={() => setSheet(editingPlace ? { kind: "detail", id: editingPlace.id } : null)} />}
+    {sheet?.kind === "detail" && selected && <SavedPlaceDetail key={selected.id} place={selected}
+      expenses={history.expenses} serviceLogs={history.serviceLogs} historyLoading={history.loading}
+      historyError={history.error} onRetryHistory={history.retry} offline={!isOnline} canManage={canManage}
+      onClose={() => setSheet(null)}
+      onEdit={() => setSheet({ kind: "editor", place: selected })}
+      onRemove={() => removePlace(selected)}
+      onToggleFavorite={() => toggleFavorite(selected)}
+      onLink={(kind, id, linked) => linkRecord(selected, kind, id, linked)}
+      onOpenExpense={expense => { setSheet(null); onOpenExpense(expense); }}
+      onOpenServiceLog={log => { setSheet(null); sheets.handleOpenServiceLog(log); }} />}
+  </section>;
+}

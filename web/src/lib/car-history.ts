@@ -84,7 +84,7 @@ export function buildHistory(data: CarHistoryResponse): HistoryEntry[] {
         (job?.doneDate === date && job.odometerKm === km)) continue;
     entries.push({
       key: `reading-${id}`, kind: "reading", reading, date, km,
-      title: t("car-history.odometerReading"), label: sources[reading.source],
+      title: t("car-history.odometerReading"), label: reading.captureSource === "home_assistant" ? "Home Assistant" : sources[reading.source],
     });
   }
   for (const issue of data.issues) {

@@ -149,15 +149,7 @@ func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.
 	var issued int
 	var checkedAt *string
 	var clubCity string
-	const aiColumn = `, u.notify_ai_insights`
-	const weeklyColumn = `, u.notify_weekly_digest`
-	const profileColumns = `, COALESCE(u.city_code,''), u.notify_weather,
-		CASE WHEN u.city_code IS NULL THEN COALESCE((
-			SELECT b.city FROM bmw_club_consent b JOIN cars c ON c.id=b.car_id
-			WHERE c.user_id=u.id AND c.archived_at IS NULL AND trim(b.city)<>''
-			ORDER BY b.consented_at DESC, b.car_id LIMIT 1
-		),'') ELSE '' END`
-	const query = `
+	base := `
 		SELECT u.id, COALESCE(u.telegram_id, 0), u.display_name, u.interface_tour_version,
 		       u.channel_member, u.channel_checked_at, u.whitelisted, u.whitelist_note,
 		       ` + activeGuestSQL + `,
@@ -165,37 +157,78 @@ func (s *storeCore) queryUser(ctx context.Context, db rowQuerier, userID domain.
 		           (SELECT COUNT(*) FROM beta_invites WHERE creator_id = u.id AND request_key <> ?)
 		       ELSE 0 END,
 		       u.notify_due_soon, u.notify_overdue, u.notify_monthly_report, u.notify_missed_fuel,
-		       (SELECT COUNT(*) FROM cars WHERE user_id = u.id AND archived_at IS NULL)
-		       ` + profileColumns + weeklyColumn + aiColumn + `
-		FROM users u WHERE u.id = ? AND (u.telegram_id IS NOT NULL OR EXISTS (SELECT 1 FROM dadg_identities d WHERE d.user_id = u.id))`
-	dest := []any{&user.ID, &user.TelegramID, &user.DisplayName, &user.InterfaceTourVersion,
-		&user.ChannelMember, &checkedAt, &user.Whitelisted, &user.WhitelistNote, &invited, &issued,
-		&user.Notifications.DueSoon, &user.Notifications.Overdue, &user.Notifications.MonthlyReport,
-		&user.Notifications.MissedFuel, &user.ActiveCarCount}
-	q := query
-	err := db.QueryRowContext(ctx, q, devGuestRequestKey, userID).
-		Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity, &user.Notifications.WeeklyDigest, &user.Notifications.AIInsights)...)
-	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
-		q = strings.Replace(q, "(u.telegram_id IS NOT NULL OR EXISTS (SELECT 1 FROM dadg_identities d WHERE d.user_id = u.id))", "u.telegram_id IS NOT NULL", 1)
-		err = db.QueryRowContext(ctx, q, devGuestRequestKey, userID).
-			Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity, &user.Notifications.WeeklyDigest, &user.Notifications.AIInsights)...)
+		       (SELECT COUNT(*) FROM cars WHERE user_id = u.id AND archived_at IS NULL)`
+	profileColumns := `, COALESCE(u.city_code,''), u.notify_weather,
+		CASE WHEN u.city_code IS NULL THEN COALESCE((
+			SELECT b.city FROM bmw_club_consent b JOIN cars c ON c.id=b.car_id
+			WHERE c.user_id=u.id AND c.archived_at IS NULL AND trim(b.city)<>''
+			ORDER BY b.consented_at DESC, b.car_id LIMIT 1
+		),'') ELSE '' END`
+	type attempt struct{ profile, weekly, ai, rec, monthlyExplicit bool }
+	attempts := []attempt{
+		{true, true, true, true, true},
+		{true, true, true, true, false},
+		{true, true, true, false, false},
+		{true, true, false, false, false},
+		{true, false, false, false, false},
+		{false, false, false, false, false},
 	}
-	if err != nil && strings.Contains(err.Error(), "notify_ai_insights") {
-		err = db.QueryRowContext(ctx, strings.Replace(q, aiColumn, "", 1), devGuestRequestKey, userID).
-			Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity, &user.Notifications.WeeklyDigest)...)
-	}
-	if err != nil && strings.Contains(err.Error(), "notify_weekly_digest") {
-		err = db.QueryRowContext(ctx, strings.Replace(q, weeklyColumn+aiColumn, "", 1), devGuestRequestKey, userID).
-			Scan(append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity)...)
-	}
-	if err != nil && (strings.Contains(err.Error(), "city_code") || strings.Contains(err.Error(), "interface_tour_version")) {
-		// Legacy-schema rollback tests exercise store methods against older versions.
-		legacyQuery := strings.Replace(q, profileColumns+weeklyColumn+aiColumn, "", 1)
-		err = db.QueryRowContext(ctx, legacyQuery, devGuestRequestKey, userID).Scan(dest...)
-		if err != nil && strings.Contains(err.Error(), "interface_tour_version") {
-			legacyQuery = strings.Replace(legacyQuery, "u.interface_tour_version", "''", 1)
-			err = db.QueryRowContext(ctx, legacyQuery, devGuestRequestKey, userID).Scan(dest...)
+	tryQuery := func(a attempt, identity string) error {
+		q := base
+		dest := []any{&user.ID, &user.TelegramID, &user.DisplayName, &user.InterfaceTourVersion,
+			&user.ChannelMember, &checkedAt, &user.Whitelisted, &user.WhitelistNote, &invited, &issued,
+			&user.Notifications.DueSoon, &user.Notifications.Overdue, &user.Notifications.MonthlyReport,
+			&user.Notifications.MissedFuel, &user.ActiveCarCount}
+		if a.profile {
+			q += profileColumns
+			dest = append(dest, &user.CityCode, &user.Notifications.WeatherAlerts, &clubCity)
 		}
+		if a.weekly {
+			q += `, u.notify_weekly_digest`
+			dest = append(dest, &user.Notifications.WeeklyDigest)
+		}
+		if a.ai {
+			q += `, u.notify_ai_insights`
+			dest = append(dest, &user.Notifications.AIInsights)
+		}
+		if a.rec {
+			q += `, u.notify_recommendations`
+			dest = append(dest, &user.Notifications.Recommendations)
+		}
+		var monthlyExplicit bool
+		if a.monthlyExplicit {
+			q += `, u.notify_monthly_report_explicit`
+			dest = append(dest, &monthlyExplicit)
+		}
+		q += " FROM users u WHERE u.id = ? AND " + identity
+		if err := db.QueryRowContext(ctx, q, devGuestRequestKey, userID).Scan(dest...); err != nil {
+			return err
+		}
+		if a.monthlyExplicit && !monthlyExplicit {
+			user.Notifications.MonthlyReport = false
+		}
+		return nil
+	}
+	var err error
+	for _, a := range attempts {
+		err = tryQuery(a, "(u.telegram_id IS NOT NULL OR EXISTS (SELECT 1 FROM dadg_identities d WHERE d.user_id = u.id))")
+		if err != nil && strings.Contains(err.Error(), "dadg_identities") {
+			err = tryQuery(a, "u.telegram_id IS NOT NULL")
+		}
+		if err == nil {
+			break
+		}
+		// Legacy-schema rollback tests exercise store methods against older versions.
+		if !strings.Contains(err.Error(), "column") {
+			break
+		}
+	}
+	if err != nil && strings.Contains(err.Error(), "interface_tour_version") {
+		legacy := strings.Replace(base, "u.interface_tour_version", "''", 1)
+		err = db.QueryRowContext(ctx, legacy+" FROM users u WHERE u.id = ? AND u.telegram_id IS NOT NULL", devGuestRequestKey, userID).Scan(
+			&user.ID, &user.TelegramID, &user.DisplayName, &user.InterfaceTourVersion, &user.ChannelMember, &checkedAt,
+			&user.Whitelisted, &user.WhitelistNote, &invited, &issued, &user.Notifications.DueSoon,
+			&user.Notifications.Overdue, &user.Notifications.MonthlyReport, &user.Notifications.MissedFuel, &user.ActiveCarCount)
 	}
 	user.SuggestedCityCode = weather.MatchCity(clubCity)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -235,16 +268,20 @@ func (s *GarageRepo) UpdateNotifications(ctx context.Context, userID domain.User
 		UPDATE users SET notify_due_soon = COALESCE(?, notify_due_soon),
 		                 notify_overdue = COALESCE(?, notify_overdue),
 		                 notify_monthly_report = COALESCE(?, notify_monthly_report),
+		                 notify_monthly_report_explicit = CASE WHEN CAST(? AS INTEGER) IS NULL THEN notify_monthly_report_explicit ELSE 1 END,
 		                 notify_weekly_digest = COALESCE(?, notify_weekly_digest),
 		                 notify_ai_insights = COALESCE(?, notify_ai_insights),
+		                 notify_recommendations = COALESCE(?, notify_recommendations),
                          notify_missed_fuel = COALESCE(?, notify_missed_fuel),
 		                 notify_weather = CASE WHEN COALESCE(?, city_code, '') = '' THEN 0
 		                                      ELSE COALESCE(?, notify_weather) END,
 		                 city_code = COALESCE(?, city_code), updated_at = ?
 		WHERE id = ? AND telegram_id IS NOT NULL
-		RETURNING notify_due_soon, notify_overdue, notify_monthly_report, notify_missed_fuel, notify_weather, notify_weekly_digest, notify_ai_insights`,
-		optionalFlagInt(patch.DueSoon), optionalFlagInt(patch.Overdue), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.WeeklyDigest), optionalFlagInt(patch.AIInsights), optionalFlagInt(patch.MissedFuel), patch.CityCode, optionalFlagInt(patch.WeatherAlerts), patch.CityCode, domain.Timestamp(), userID).
-		Scan(&settings.DueSoon, &settings.Overdue, &settings.MonthlyReport, &settings.MissedFuel, &settings.WeatherAlerts, &settings.WeeklyDigest, &settings.AIInsights)
+		RETURNING notify_due_soon, notify_overdue,
+		          CASE WHEN notify_monthly_report_explicit <> 0 THEN notify_monthly_report ELSE 0 END,
+		          notify_missed_fuel, notify_weather, notify_weekly_digest, notify_ai_insights, notify_recommendations`,
+		optionalFlagInt(patch.DueSoon), optionalFlagInt(patch.Overdue), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.MonthlyReport), optionalFlagInt(patch.WeeklyDigest), optionalFlagInt(patch.AIInsights), optionalFlagInt(patch.Recommendations), optionalFlagInt(patch.MissedFuel), patch.CityCode, optionalFlagInt(patch.WeatherAlerts), patch.CityCode, domain.Timestamp(), userID).
+		Scan(&settings.DueSoon, &settings.Overdue, &settings.MonthlyReport, &settings.MissedFuel, &settings.WeatherAlerts, &settings.WeeklyDigest, &settings.AIInsights, &settings.Recommendations)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}

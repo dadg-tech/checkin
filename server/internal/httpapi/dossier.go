@@ -39,6 +39,7 @@ type dossierPage struct {
 	Period, Measurements, Receipts, Attachments string
 	Total                                       int
 	RecordedEvidence                            int
+	Preview                                     bool
 	Graph                                       *mileageGraph
 }
 
@@ -59,43 +60,65 @@ func (a *sharingAPI) publicDossier(publicURL string) http.HandlerFunc {
 			http.Error(w, "Не удалось загрузить досье.", http.StatusInternalServerError)
 			return
 		}
-		origin, err := url.Parse(publicURL)
-		if err != nil || origin.Host == "" || (origin.Scheme != "http" && origin.Scheme != "https") {
-			origin = &url.URL{Scheme: "https", Host: r.Host}
-			if r.TLS == nil && r.Header.Get("X-Forwarded-Proto") != "https" {
-				origin.Scheme = "http"
-			}
-		}
-		page := dossierPage{
-			Dossier: d, Nonce: rand.Text(), Today: today,
-			Origin: origin.Scheme + "://" + origin.Host, Path: "/v/",
-			Total:        len(d.Readings) + len(d.Works),
-			Period:       livePeriod(d.LiveSince, d.LiveUntil),
-			Measurements: countLabel(len(d.Readings), "замер", "замера", "замеров") + " пробега",
-			Receipts:     fmt.Sprintf("Чеки, заказ-наряды и QR — %d", d.ReceiptCount),
-			Graph:        plotMileage(d.Readings),
-		}
-		for _, work := range d.Works {
-			switch work.Evidence {
-			case "qr", "receipt", "attachment":
-				page.RecordedEvidence++
-			}
-		}
-		if n := d.AttachmentCount; n > 0 {
-			page.Attachments = countLabel(n, "работа", "работы", "работ") + " с файлом"
-		}
-		var buf bytes.Buffer
-		if err := dossierTemplate.Execute(&buf, page); err != nil {
-			slog.Error("render public service book", "error", err)
-			http.Error(w, "Не удалось показать досье.", http.StatusInternalServerError)
+		renderDossier(w, r, publicURL, today, d, false)
+	}
+}
+
+func (a *sharingAPI) previewDossier(publicURL string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		today := domain.Today()
+		d, err := carRequest(r).sharing.PreviewDossier(r.Context(), today, r.URL.Query().Get("hideAmounts") == "false")
+		if err != nil {
+			handleError(w, r, err)
 			return
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'nonce-"+page.Nonce+"'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
-		w.WriteHeader(http.StatusOK)
-		if r.Method != http.MethodHead {
-			_, _ = w.Write(buf.Bytes())
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
+		renderDossier(w, r, publicURL, today, d, true)
+	}
+}
+
+func renderDossier(w http.ResponseWriter, r *http.Request, publicURL, today string, d store.Dossier, preview bool) {
+	origin, err := url.Parse(publicURL)
+	if err != nil || origin.Host == "" || (origin.Scheme != "http" && origin.Scheme != "https") {
+		origin = &url.URL{Scheme: "https", Host: r.Host}
+		if r.TLS == nil && r.Header.Get("X-Forwarded-Proto") != "https" {
+			origin.Scheme = "http"
 		}
+	}
+	page := dossierPage{
+		Dossier: d, Nonce: rand.Text(), Today: today, Preview: preview,
+		Origin: origin.Scheme + "://" + origin.Host, Path: "/v/",
+		Total:        len(d.Readings) + len(d.Works),
+		Period:       livePeriod(d.LiveSince, d.LiveUntil),
+		Measurements: countLabel(len(d.Readings), "замер", "замера", "замеров") + " пробега",
+		Receipts:     fmt.Sprintf("Чеки, заказ-наряды и QR — %d", d.ReceiptCount),
+		Graph:        plotMileage(d.Readings),
+	}
+	for _, work := range d.Works {
+		switch work.Evidence {
+		case "qr", "receipt", "attachment":
+			page.RecordedEvidence++
+		}
+	}
+	if n := d.AttachmentCount; n > 0 {
+		page.Attachments = countLabel(n, "работа", "работы", "работ") + " с файлом"
+	}
+	var buf bytes.Buffer
+	if err := dossierTemplate.Execute(&buf, page); err != nil {
+		slog.Error("render public service book", "error", err)
+		http.Error(w, "Не удалось показать досье.", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	policy := "default-src 'none'; img-src 'self'; style-src 'nonce-" + page.Nonce + "'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+	if preview {
+		policy += "; script-src 'nonce-" + page.Nonce + "'"
+	}
+	w.Header().Set("Content-Security-Policy", policy)
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(buf.Bytes())
 	}
 }
 

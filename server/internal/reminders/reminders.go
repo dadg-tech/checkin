@@ -295,6 +295,9 @@ func (s *Service) checkJob(ctx context.Context, hours Hours, job store.ReminderJ
 	if digestErr := s.sendWeeklyDigest(ctx, scope); digestErr != nil {
 		err = errors.Join(err, fmt.Errorf("weekly digest: %w", digestErr))
 	}
+	if recErr := s.sendRecommendations(ctx, scope); recErr != nil {
+		err = errors.Join(err, fmt.Errorf("recommendations: %w", recErr))
+	}
 	if fuelErr := s.sendMissedFuel(ctx, scope, hours); fuelErr != nil {
 		err = errors.Join(err, fmt.Errorf("fuel reminder: %w", fuelErr))
 	}

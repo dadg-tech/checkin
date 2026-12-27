@@ -14,6 +14,7 @@ import (
 
 type SaveEstimateInput struct {
 	Text              string `json:"text"`
+	Source            string `json:"source,omitempty"`
 	MaintenanceItemID *int64 `json:"maintenanceItemId"`
 	IssueID           *int64 `json:"issueId"`
 }
@@ -26,13 +27,13 @@ type AgreedEstimate struct {
 	ExpenseID *int64               `json:"expenseId"`
 }
 
-const estimateColumns = `e.id, e.text, e.maintenance_item_id, e.issue_id, e.created_at,
+const estimateColumns = `e.id, e.text, e.source, e.maintenance_item_id, e.issue_id, e.created_at,
 	(SELECT w.expense_id FROM work_orders w WHERE w.car_id = e.car_id AND w.estimate_id = e.id)` + authorByID + "e.created_by_user_id)"
 
 func scanEstimate(row scanner, extra ...any) (AgreedEstimate, error) {
 	var item AgreedEstimate
 	var author sql.NullString
-	columns := []any{&item.ID, &item.Text, &item.MaintenanceItemID, &item.IssueID, &item.CreatedAt, &item.ExpenseID, &author}
+	columns := []any{&item.ID, &item.Text, &item.Source, &item.MaintenanceItemID, &item.IssueID, &item.CreatedAt, &item.ExpenseID, &author}
 	err := row.Scan(append(columns, extra...)...)
 	item.CreatedBy = decodeAuthor(author)
 	return item, err
@@ -117,6 +118,11 @@ func (s *MaintenanceRepo) SaveEstimate(ctx context.Context, input SaveEstimateIn
 	if err := domain.ValidateLength("text", input.Text, 20000); err != nil {
 		return item, false, err
 	}
+	switch input.Source {
+	case "", "entered", "document", "ai":
+	default:
+		return item, false, &domain.ValidationError{Field: "source", Message: "Проверьте источник сметы."}
+	}
 	// A deleted task clears the link but must not change the original request's identity.
 	raw, err := json.Marshal(input)
 	if err != nil {
@@ -155,8 +161,8 @@ func (s *MaintenanceRepo) SaveEstimate(ctx context.Context, input SaveEstimateIn
 	}
 	item = AgreedEstimate{SaveEstimateInput: input, CreatedAt: domain.Timestamp(), CreatedBy: loadActor(ctx, tx)}
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO agreed_estimates (car_id, text, maintenance_item_id, issue_id, created_by_user_id, created_at, request_key, request_hash)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, s.scope.CarID, input.Text, input.MaintenanceItemID,
+		INSERT INTO agreed_estimates (car_id, text, source, maintenance_item_id, issue_id, created_by_user_id, created_at, request_key, request_hash)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`, s.scope.CarID, input.Text, input.Source, input.MaintenanceItemID,
 		input.IssueID, actorArg(ctx), item.CreatedAt, key, hash[:]).Scan(&item.ID)
 	if err != nil {
 		return item, false, err
@@ -167,27 +173,32 @@ func (s *MaintenanceRepo) SaveEstimate(ctx context.Context, input SaveEstimateIn
 
 type WorkOrderRecord struct {
 	WorkOrderResult
-	EstimateID *int64 `json:"estimateId"`
-	Text       string `json:"text"`
-	CreatedAt  string `json:"createdAt"`
+	EstimateID *int64     `json:"estimateId"`
+	Text       string     `json:"text"`
+	CreatedAt  string     `json:"createdAt"`
+	Visit      *VisitPlan `json:"visit,omitempty"`
 }
 
 func (s *MaintenanceRepo) WorkOrder(ctx context.Context, expenseID int64) (WorkOrderRecord, error) {
 	var order WorkOrderRecord
 	var raw []byte
+	var visit string
 	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return order, err
 	}
 	defer tx.Rollback()
-	err = tx.QueryRowContext(ctx, `SELECT expense_id, estimate_id, text, log_ids, created_at
+	err = tx.QueryRowContext(ctx, `SELECT expense_id, estimate_id, text, log_ids, created_at, visit_plan
 		FROM work_orders WHERE car_id = ? AND expense_id = ?`, s.scope.CarID, expenseID).
-		Scan(&order.ExpenseID, &order.EstimateID, &order.Text, &raw, &order.CreatedAt)
+		Scan(&order.ExpenseID, &order.EstimateID, &order.Text, &raw, &order.CreatedAt, &visit)
 	if errors.Is(err, sql.ErrNoRows) {
 		return order, ErrNotFound
 	}
 	if err == nil {
 		err = json.Unmarshal(raw, &order.LogIDs)
+	}
+	if err == nil && visit != "" {
+		err = json.Unmarshal([]byte(visit), &order.Visit)
 	}
 	if err == nil {
 		err = s.readOrderPrices(ctx, tx, &order.WorkOrderResult)

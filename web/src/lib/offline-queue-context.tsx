@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { CreateExpenseRequest, CreateOdometerRequest, ServiceZone } from "@shared/types";
+import type { CreateExpenseRequest, CreateOdometerRequest, SavedPlace, ServiceZone } from "@shared/types";
 import { carKey } from "./car-scope.ts";
 import { todayIso } from "./date.ts";
+import { clearSavedPlacesPending, hasPendingSavedPlaces, hasUnresolvedSavedPlaceConflicts } from "./saved-places.ts";
 import {
   classifyQueueError,
   createOfflineQueueStorage,
@@ -48,6 +49,7 @@ export interface OfflineQueueContextValue {
     odometerKm: number | null;
     zones: ServiceZone[];
   }) => Promise<OfflineOperation>;
+  enqueueSavedPlaces: (input: EnqueueBase & { places: SavedPlace[]; basePlaces?: SavedPlace[]; revision: number }) => Promise<OfflineOperation>;
   reload: () => Promise<void>;
 }
 
@@ -272,14 +274,32 @@ export function OfflineQueueProvider({
     });
   }, [enqueuePayload]);
 
+  const enqueueSavedPlaces = useCallback((input: EnqueueBase & { places: SavedPlace[]; basePlaces?: SavedPlace[]; revision: number }) => {
+    return enqueuePayload({
+      ...input,
+      date: todayIso(),
+      payload: {
+        kind: "savedPlaces",
+        places: input.places,
+        ...(input.basePlaces !== undefined ? { basePlaces: input.basePlaces } : {}),
+        revision: input.revision,
+      },
+    });
+  }, [enqueuePayload]);
+
   const retryOperation = useCallback(async (seq: number) => {
     const updated = await engine.retry(seq);
     if (updated && canSyncRef.current) await runDrain(true);
   }, [engine, runDrain]);
 
   const removeOperation = useCallback(async (seq: number) => {
+    const operation = (await engine.list()).find((item) => item.seq === seq);
     await engine.remove(seq);
-  }, [engine]);
+    if (operation?.payload.kind === "savedPlaces") {
+      clearSavedPlacesPending(userId, operation.carId, operation.payload.revision);
+      void queryClient.invalidateQueries({ queryKey: carKey(userId, operation.carId) });
+    }
+  }, [engine, queryClient, userId]);
 
   const syncNow = useCallback((force = false) => runDrain(force), [runDrain]);
 
@@ -288,7 +308,7 @@ export function OfflineQueueProvider({
     operations,
     counts,
     hasUnsent: async () => {
-      if (typeof indexedDB === "undefined") return true;
+      if (typeof indexedDB === "undefined" || hasPendingSavedPlaces() || hasUnresolvedSavedPlaceConflicts()) return true;
       return (await engine.list()).some(operation => operation.state.status !== "synced");
     },
     syncing: activeSeqs.size > 0,
@@ -301,10 +321,11 @@ export function OfflineQueueProvider({
     enqueueExpense,
     enqueueOdometer,
     enqueueSymptom,
+    enqueueSavedPlaces,
     reload,
   }), [
     engine, operations, counts, activeSeqs, isOnline, lastSyncedAt, syncNow, retryOperation, removeOperation,
-    enqueueExpense, enqueueOdometer, enqueueSymptom, reload,
+    enqueueExpense, enqueueOdometer, enqueueSymptom, enqueueSavedPlaces, reload,
   ]);
 
   return <OfflineQueueContext.Provider value={value}>{children}</OfflineQueueContext.Provider>;

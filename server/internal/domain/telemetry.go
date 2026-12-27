@@ -10,12 +10,13 @@ import (
 type TelemetrySource string
 
 const (
-	TelemetryOBD2     TelemetrySource = "obd2"
-	TelemetryWiCAN    TelemetrySource = "wican"
-	TelemetryStarLine TelemetrySource = "starline"
-	TelemetryPandora  TelemetrySource = "pandora"
-	TelemetryShortcut TelemetrySource = "shortcut"
-	TelemetryManual   TelemetrySource = "manual"
+	TelemetryOBD2          TelemetrySource = "obd2"
+	TelemetryWiCAN         TelemetrySource = "wican"
+	TelemetryStarLine      TelemetrySource = "starline"
+	TelemetryPandora       TelemetrySource = "pandora"
+	TelemetryShortcut      TelemetrySource = "shortcut"
+	TelemetryManual        TelemetrySource = "manual"
+	TelemetryHomeAssistant TelemetrySource = "home_assistant"
 )
 
 type TelemetryEvent struct {

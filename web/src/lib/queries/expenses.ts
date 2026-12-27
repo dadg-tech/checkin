@@ -109,6 +109,16 @@ export function useSummaryQuery(month: string, enabled = true, period: ExpenseSu
   return useQuery({ ...summaryOptions(useCarScope(), month, period), enabled });
 }
 
+export function useMonthlyReportQuery(month: string | undefined, enabled = true) {
+  const { api: carApi, key } = useCarScope();
+  return useQuery({
+    queryKey: key(queryKeys.monthlyReport(month)),
+    queryFn: ({ signal }) => carApi.getMonthlyReport(month, signal),
+    enabled,
+    staleTime: 15_000,
+  });
+}
+
 function insertExpense(items: Expense[], saved: Expense) {
   if (items.some((item) => item.id === saved.id)) return items;
   const next = items.findIndex((item) =>
@@ -380,13 +390,19 @@ export function useImportExpensesCsvMutation() {
   );
 }
 
-export function useTemplatesQuery(enabled: boolean) {
+export function useTemplatesQuery(enabled: boolean, refreshAtRollover = false) {
   const { api: carApi, key } = useCarScope();
   return useQuery({
     queryKey: key(queryKeys.templates),
     queryFn: ({ signal }) => carApi.getTemplates(signal),
     enabled,
     staleTime: 30_000,
+    refetchInterval: ({ state }) => {
+      const remaining = state.data?.serverDayRemainingMs;
+      if (!refreshAtRollover || remaining == null) return false;
+      if (state.status === "error") return 30_000;
+      return Math.max(1000, state.dataUpdatedAt + remaining - Date.now());
+    },
   });
 }
 
@@ -411,8 +427,8 @@ export function useUpdateTemplateMutation() {
 export function useConfirmRecurringTemplateMutation() {
   const { api: carApi } = useCarScope();
   return useGarageMutation(
-    ({ id, dueDate, idempotencyKey }: { id: number; dueDate: string; idempotencyKey: string }) =>
-      carApi.confirmRecurringTemplate(id, { dueDate }, idempotencyKey),
+    ({ id, dueDate, idempotencyKey, existingExpenseId }: { id: number; dueDate: string; idempotencyKey: string; existingExpenseId?: number }) =>
+      carApi.confirmRecurringTemplate(id, { dueDate, existingExpenseId }, idempotencyKey),
     [queryKeys.templates, ...expenseQueries],
   );
 }

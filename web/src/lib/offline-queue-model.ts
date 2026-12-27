@@ -4,9 +4,11 @@ import type {
   CreateExpenseRequest,
   CreateOdometerRequest,
   ExpenseCategory,
+  SavedPlace,
   ServiceZone,
 } from "@shared/types";
 import { isValidIsoDate } from "./date.ts";
+import { parseSavedPlaces } from "./saved-places.ts";
 import { isNonNegInt, isPosInt } from "./runtime-guards.ts";
 
 export type OfflineExpenseKind = "fuel" | "expense";
@@ -22,7 +24,8 @@ export type OfflineQueuePayload =
   | { kind: "fuel"; body: CreateExpenseRequest }
   | { kind: "expense"; body: CreateExpenseRequest }
   | { kind: "odometer"; body: CreateOdometerRequest }
-  | ({ kind: "symptom" } & OfflineSymptomBody);
+  | ({ kind: "symptom" } & OfflineSymptomBody)
+  | { kind: "savedPlaces"; places: SavedPlace[]; basePlaces?: SavedPlace[]; revision: number };
 
 export type OfflineQueueState =
   | { status: "pending"; attempts: number; nextAttemptAt: number; lastError?: string }
@@ -58,6 +61,7 @@ const EXPENSE_BODY_KEYS = new Set([
 const ODOMETER_BODY_KEYS = new Set(["odometerKm", "recordedDate"]);
 const BODY_PAYLOAD_KEYS = new Set(["kind", "body"]);
 const SYMPTOM_PAYLOAD_KEYS = new Set(["kind", "note", "date", "odometerKm", "zones"]);
+const SAVED_PLACES_PAYLOAD_KEYS = new Set(["kind", "places", "basePlaces", "revision"]);
 const PENDING_STATE_KEYS = new Set(["status", "attempts", "nextAttemptAt", "lastError"]);
 const FAILED_STATE_KEYS = new Set(["status", "code", "message", "httpStatus", "failedAt"]);
 const SYNCED_STATE_KEYS = new Set(["status", "syncedAt", "resultId"]);
@@ -162,6 +166,15 @@ function parsePayload(raw: unknown): OfflineQueuePayload | null {
     }
     return { kind, note, date: raw.date, odometerKm: raw.odometerKm, zones };
   }
+  if (kind === "savedPlaces") {
+    if (!isStrictRecord(raw, SAVED_PLACES_PAYLOAD_KEYS)) return null;
+    if (!isPosInt(raw.revision)) return null;
+    const places = parseSavedPlaces(raw.places);
+    if (!places) return null;
+    const parsedBase = raw.basePlaces === undefined ? undefined : parseSavedPlaces(raw.basePlaces);
+    if (parsedBase === null) return null;
+    return { kind, places, ...(parsedBase !== undefined ? { basePlaces: parsedBase } : {}), revision: raw.revision };
+  }
   return null;
 }
 
@@ -257,6 +270,8 @@ export function payloadDate(payload: OfflineQueuePayload, fallback: string): str
       return payload.body.recordedDate ?? fallback;
     case "symptom":
       return payload.date;
+    case "savedPlaces":
+      return fallback;
   }
 }
 
@@ -270,6 +285,8 @@ export function operationKindLabel(operation: Pick<OfflineOperation, "payload">)
       return t("offline-queue-model.mileage");
     case "symptom":
       return t("offline-queue-model.symptom");
+    case "savedPlaces":
+      return t("offline-queue-model.savedPlaces");
   }
 }
 

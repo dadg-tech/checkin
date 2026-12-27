@@ -92,10 +92,22 @@ func (s *ExpenseRepo) Expenses(ctx context.Context, month string) ([]domain.Expe
 }
 
 func queryExpenses(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID, month string, limit int) ([]domain.Expense, error) {
-	query := "SELECT " + expenseSelectCols(pg) + " FROM expenses e WHERE e.car_id = ?"
+	coverage := month != "" && limit == 0
+	query := "SELECT " + expenseSelectCols(pg) + " FROM expenses e"
+	if coverage {
+		query = paidWork(pg) + " SELECT " + expenseSelectCols(pg) + `, sl.maintenance_item_id, recurring.template_id
+			FROM expenses e
+			LEFT JOIN paid_work sl ON sl.expense_id = COALESCE(e.refund_of_expense_id, e.id)
+			LEFT JOIN (
+				SELECT c.expense_id, MIN(c.template_id) AS template_id FROM recurring_template_confirmations c
+				JOIN expense_templates t ON t.id = c.template_id WHERE t.car_id = ?1
+				GROUP BY c.expense_id
+			) recurring ON recurring.expense_id = COALESCE(e.refund_of_expense_id, e.id)`
+	}
+	query += " WHERE e.car_id = ?1"
 	args := []any{carID}
 	if month != "" {
-		query += " AND e.entry_date BETWEEN ? AND ?"
+		query += " AND e.entry_date BETWEEN ?2 AND ?3"
 		args = append(args, month+"-01", month+"-31")
 	}
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
@@ -108,7 +120,20 @@ func queryExpenses(ctx context.Context, db rowsQuerier, pg bool, carID domain.Ca
 		return nil, err
 	}
 	defer rows.Close()
-	return scanExpenseList(rows)
+	if !coverage {
+		return scanExpenseList(rows)
+	}
+	items := make([]domain.Expense, 0)
+	for rows.Next() {
+		var maintenanceID, templateID *int64
+		e, err := scanExpenseWithCount(rows, &maintenanceID, &templateID)
+		if err != nil {
+			return nil, err
+		}
+		e.BudgetMaintenanceID, e.BudgetTemplateID = maintenanceID, templateID
+		items = append(items, e)
+	}
+	return items, rows.Err()
 }
 
 func scanExpenseList(rows *sql.Rows) ([]domain.Expense, error) {
@@ -197,15 +222,8 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 	// Check under the write lock. A concurrent import may have committed
 	// since preview. A replay of this same key must still return its receipt.
 	if inserted && expectedServicePayments != nil {
-		var count int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses
-			WHERE car_id = ? AND category = 'service' AND entry_date = ? AND amount_kopecks = ? AND id <> ?
-			  AND refund_of_expense_id IS NULL`,
-			s.scope.CarID, e.Date, e.Amount, e.ID).Scan(&count); err != nil {
+		if err := s.checkMatchingServicePayments(ctx, tx, e, *expectedServicePayments); err != nil {
 			return domain.Expense{}, false, err
-		}
-		if count != *expectedServicePayments {
-			return domain.Expense{}, false, ErrServicePaymentsChanged
 		}
 	}
 	if inserted && file != nil {
@@ -225,6 +243,19 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 		return domain.Expense{}, false, err
 	}
 	return e, inserted, nil
+}
+
+func (s *carCore) checkMatchingServicePayments(ctx context.Context, tx *sql.Tx, e domain.Expense, expected int) error {
+	var count int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses
+		WHERE car_id = ? AND category = 'service' AND entry_date = ? AND amount_kopecks = ? AND id <> ?
+		  AND refund_of_expense_id IS NULL`, s.scope.CarID, e.Date, e.Amount, e.ID).Scan(&count); err != nil {
+		return err
+	}
+	if count != expected {
+		return ErrServicePaymentsChanged
+	}
+	return nil
 }
 
 // An owner may link a family editor's payment to a visit or a project.
@@ -380,6 +411,18 @@ func (s *ExpenseRepo) DeleteExpenseWithAttachments(ctx context.Context, id int64
 func (s *carCore) requireExpenseDeletion(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return err
+	}
+	var confirmed bool
+	err := tx.QueryRowContext(ctx, `SELECT `+expenseHasRecurringConfirmation+`
+		FROM expenses WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&confirmed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if confirmed {
+		return &domain.ValidationError{Field: "expenseId", Message: "Расход связан с регулярным платежом."}
 	}
 	return s.requireIncomingLinkAuthors(ctx, tx, "expense", id)
 }

@@ -1,5 +1,5 @@
 import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
-import type { CreateServiceLogResponse } from "../../shared/types.ts";
+import type { CarsResponse, CreateServiceLogResponse, HistoryTransferPreview, ServiceBookResponse, SessionResponse } from "../../shared/types.ts";
 
 const filename = `Заказ-наряд-${"д".repeat(100)}.pdf`;
 const price = /12\s?345,67\s?₽/;
@@ -86,6 +86,25 @@ test("сервисная книжка показывает подтвержде�
 
   await hidePrices.press("Space");
   await expect(report.getByText(price)).toBeVisible();
+  await page.context().addInitScript(() => {
+    window.print = () => {
+      const readings = document.querySelector<HTMLDetailsElement>(".readings");
+      window.dispatchEvent(new Event("beforeprint"));
+      document.documentElement.dataset.printedReadings = String(readings?.open);
+      window.dispatchEvent(new Event("afterprint"));
+    };
+  });
+  const disclosurePopup = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Предпросмотр ссылки для покупателя" }).click();
+  const disclosure = await disclosurePopup;
+  await expect(disclosure.getByRole("main")).not.toContainText(price);
+  await expect(disclosure.getByText("Ремонт стартера")).toBeVisible();
+  await expect(disclosure.locator(".readings")).toHaveJSProperty("open", false);
+  await disclosure.getByRole("button", { name: "Печать / PDF" }).click();
+  await expect(disclosure.locator("html")).toHaveAttribute("data-printed-readings", "true");
+  await expect(disclosure.locator(".readings")).toHaveJSProperty("open", false);
+  await disclosure.close();
+  await expect(page.getByRole("textbox", { name: "Ссылка на досье" })).toHaveCount(0);
   await share.click();
   const link = page.getByRole("textbox", { name: "Ссылка на досье" });
   await expect(link).toBeVisible();
@@ -167,34 +186,107 @@ test("Mini App повторяет загрузку после ошибки и д
   await page.getByRole("button", { name: "Отозвать ссылку", exact: true }).click();
 });
 
-test("одноразовую ссылку можно создать отдельно и отменить до принятия", async ({ page }) => {
+test("выборочная передача доступна только выбранному покупателю и требует подтверждения", async ({ page, browser, baseURL, request }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   const telegramId = 783910000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
   const { car, path } = await getActiveCar(page.request);
   await expect(await page.request.put(`${path}/onboarding`, { data: { name: "Volvo V60", odometerKm: 68000 } })).toBeOK();
-  await page.goto("/");
-  await openServiceSection(page, "История");
-  const opener = page.getByRole("button", { name: /^Сервисная книжка/ });
-  await opener.click();
-  const transfer = page.getByRole("button", { name: "Передать историю покупателю" });
-  await transfer.click();
-  await expect(page.getByText(/течение 7 дней/)).toBeVisible();
-  const singleUse = page.getByRole("textbox", { name: "Одноразовая ссылка для покупателя" });
-  await expect(singleUse).toHaveCount(0);
-  await page.getByRole("button", { name: "Создать одноразовую ссылку" }).click();
-  await expect(singleUse).toHaveValue(/\/#transfer=[a-zA-Z0-9_-]+$/);
-  await expect(page.getByRole("textbox", { name: "Ссылка на досье" })).toHaveCount(0);
-  expect((await getActiveCar(page.request)).car.id).toBe(car.id);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await expect(await page.request.post(`${path}/service-logs`, {
+    data: { kind: "repair", title: "Приватное название", doneDate: "2024-06-21", odometerKm: 67500,
+      amountKopecks: 8712357, comment: "Личная заметка" },
+  })).toBeOK();
+  const tokenResponse = await page.request.post(`${path}/automation-tokens`, {
+    data: { name: "Private sensor", scope: "odometer" },
+  });
+  await expect(tokenResponse).toBeOK();
+  const { token: sensorToken } = await tokenResponse.json();
+  const observedAt = new Date(Date.now() + 1000).toISOString();
+  await expect(await page.request.post("/api/v1/hooks/odometer", {
+    headers: { Authorization: `Bearer ${sensorToken}`, "Idempotency-Key": "private-handover-sensor" },
+    data: { odometerKm: "68400", observedAt },
+  })).toBeOK();
+  await expect(await page.request.post(`${path}/service-book/transfer`)).toBeOK();
+  const buyer = await browser.newContext({ baseURL, serviceWorkers: "block" });
+  try {
+    const login = await buyer.request.post("/api/v1/auth/dev-login", { data: { telegramId: telegramId + 113_000 } });
+    await expect(login).toBeOK();
+    const buyerSession: SessionResponse = await login.json();
+    const before: CarsResponse = await (await buyer.request.get("/api/v1/cars")).json();
+    const buyerPage = await buyer.newPage();
+    await buyerPage.route("https://telegram.org/**", route => route.abort());
 
-  await page.getByRole("button", { name: "Назад к Сервису" }).click();
-  await opener.click();
-  await page.getByRole("button", { name: "Передача ожидает подтверждения" }).click();
-  await expect(singleUse).toHaveCount(0);
-  await page.getByRole("button", { name: "Отменить передачу" }).click();
-  await expect(transfer).toBeVisible();
-  expect((await getActiveCar(page.request)).car.id).toBe(car.id);
+    await page.goto("/");
+    await openServiceSection(page, "История");
+    await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
+    const transfer = page.getByRole("button", { name: "Передать историю покупателю" });
+    const create = page.getByRole("button", { name: "Создать одноразовую ссылку" });
+    const singleUse = page.getByRole("textbox", { name: "Одноразовая ссылка для покупателя" });
+
+    async function prepareOffer() {
+      await page.getByRole("textbox", { name: "Номер аккаунта Чек-ин покупателя" }).fill(String(buyerSession.user!.id));
+      await page.getByRole("checkbox", { name: /Ремонт/ }).check();
+      await page.getByRole("checkbox", { name: /Из расхода/ }).check();
+      await page.getByRole("checkbox", { name: /Home Assistant/ }).check();
+      await page.getByRole("button", { name: "Проверить выбранные записи" }).click();
+      await expect(page.getByRole("list").filter({ hasText: "Home Assistant" })).toContainText("Из расхода");
+      await expect(singleUse).toHaveCount(0);
+      await create.click();
+      await expect(singleUse).toHaveValue(/\/#transfer=[a-zA-Z0-9_-]+$/);
+      return singleUse.inputValue();
+    }
+
+    await page.getByRole("button", { name: "Передача ожидает подтверждения" }).click();
+    await expect(page.getByText(/Первый, кто примет её.*перейдёт в архив/)).toBeVisible();
+    await page.getByRole("button", { name: "Отменить передачу" }).click();
+    await expect(transfer).toBeVisible();
+    await expect(page.getByText(/есть 7 дней/)).toBeVisible();
+    const revoked = await prepareOffer();
+    const payload = (url: string) => ({ token: new URLSearchParams(new URL(url).hash.slice(1)).get("transfer") });
+    const previewPath = "/api/v1/history-transfers/preview";
+    await page.getByRole("button", { name: "Отменить передачу" }).click();
+    expect((await buyer.request.post(previewPath, { data: payload(revoked) })).status()).toBe(404);
+    await expect(transfer).toBeVisible();
+    const link = await prepareOffer();
+    await expect(page.getByRole("textbox", { name: "Ссылка на досье" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+    const signedOut: HistoryTransferPreview = await (await request.post(previewPath, { data: payload(link) })).json();
+    expect(signedOut).toEqual({ signIn: true });
+    expect((await page.request.post(previewPath, { data: payload(link) })).status()).toBe(404);
+
+    await buyerPage.goto(link);
+    const offeredRecords = buyerPage.getByRole("list", { name: "Проверить выбранные записи" });
+    await expect(offeredRecords).toContainText(/Ремонт.*Из архива владельца/);
+    await expect(offeredRecords).toContainText("Из расхода");
+    await expect(offeredRecords).toContainText("Home Assistant");
+    const preview: HistoryTransferPreview = await (await buyer.request.post(previewPath, { data: payload(link) })).json();
+    expect(JSON.stringify(preview)).not.toContain(observedAt);
+    expect(JSON.stringify(preview)).not.toContain("private-handover-sensor");
+    await expect(buyerPage.locator("main")).not.toContainText(/Приватное название|Личная заметка|8712357/);
+    const afterPreview: CarsResponse = await (await buyer.request.get("/api/v1/cars")).json();
+    expect(afterPreview.cars).toEqual(before.cars);
+    await buyerPage.getByRole("button", { name: "Принять историю" }).click();
+    await expect(buyerPage).toHaveURL(/\/\?car=\d+$/);
+    const buyerPath = (await getActiveCar(buyer.request)).path;
+    const after: ServiceBookResponse = await (await buyer.request.get(`${buyerPath}/service-book`)).json();
+    expect(after.works).toMatchObject([{ kind: "repair", amountKopecks: null, comment: "", attachments: [], archived: true }]);
+    expect(after.readings).toMatchObject([
+      { odometerKm: 68400, captureSource: "home_assistant" },
+      { odometerKm: 67500, source: "expense" },
+    ]);
+    expect(after.readings[0]).not.toHaveProperty("observedAt");
+    expect((await page.request.get(buyerPath)).status()).toBe(404);
+    expect((await buyer.request.get(path)).status()).toBe(404);
+    expect((await getActiveCar(page.request)).car.id).toBe(car.id);
+    const sellerBook: ServiceBookResponse = await (await page.request.get(`${path}/service-book`)).json();
+    expect(sellerBook.works).toMatchObject([{ title: "Приватное название", amountKopecks: 8712357, comment: "Личная заметка" }]);
+    expect((await buyer.request.post(previewPath, { data: payload(link) })).status()).toBe(404);
+    await page.getByRole("button", { name: "Отменить передачу" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Предложение уже недоступно" })).toBeVisible();
+    await expect(page.getByText("Передача отменена. История остаётся у вас.")).toHaveCount(0);
+  } finally {
+    await buyer.close();
+  }
 });
 
 test("отдельная ссылка для СТО собирает выбранный контекст и отзывается", async ({ page }) => {

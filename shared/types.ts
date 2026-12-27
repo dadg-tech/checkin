@@ -30,7 +30,10 @@ export type ExpenseLink = { type: string } & (
 export type CarPhotoStyle = "cover" | "studio";
 export type CoverSource = "catalog" | "custom" | "default";
 
+export type RecurringPaymentCandidate = Pick<Expense, "id" | "date" | "comment" | "source">;
+
 export interface ApiErrorBody {
+  paymentCandidates?: RecurringPaymentCandidate[];
   access?: SubscriptionAccess;
   error: {
     code: string;
@@ -48,6 +51,7 @@ export interface NotificationSettings {
   aiInsights?: boolean;
   missedFuel: boolean;
   weatherAlerts?: boolean;
+  recommendations?: boolean;
 }
 
 export type AccessStatus = "club_member" | "invited_guest" | "read_only";
@@ -723,6 +727,8 @@ export interface OdometerReading {
   odometerKm: number;
   recordedDate: string;
   source: "manual" | "expense" | "service";
+  captureSource?: "home_assistant";
+  observedAt?: string;
   expenseId: number | null;
   serviceLogId: number | null;
   createdBy?: RecordAuthor;
@@ -803,6 +809,8 @@ export interface Expense {
   refundReason?: string;
   isRefund?: boolean;
   links?: ExpenseLink[];
+  budgetMaintenanceId?: number;
+  budgetTemplateId?: number;
   attachmentCount: number;
   createdBy?: RecordAuthor;
   createdAt: string;
@@ -810,6 +818,55 @@ export interface Expense {
 }
 
 export type ParkingCityCode = "" | "msk" | "spb" | "kzn";
+
+export type SavedPlaceCategory = "fuel" | "service" | "parking";
+
+export interface SavedPlaceParking {
+  cityCode: ParkingCityCode;
+  zoneCode: string;
+  hourlyRateKopecks: number | null;
+}
+
+export interface SavedPlace {
+  id: string;
+  name: string;
+  category: SavedPlaceCategory;
+  address: string;
+  note: string;
+  latitude: number;
+  longitude: number;
+  favorite: boolean;
+  expenseIds: number[];
+  serviceLogIds: number[];
+  parking?: SavedPlaceParking;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type SavedPlaceConflictReason =
+  | "edited_both"
+  | "deleted_locally_edited_server"
+  | "edited_locally_deleted_server"
+  | "added_both";
+
+export interface SavedPlaceConflict {
+  id: string;
+  name: string;
+  reason: SavedPlaceConflictReason;
+  local: SavedPlace | null;
+  server: SavedPlace | null;
+}
+
+export interface SavedPlacesRequest {
+  places: SavedPlace[];
+  basePlaces?: SavedPlace[];
+}
+
+export interface SavedPlacesResponse {
+  places: SavedPlace[];
+  updatedAt: string | null;
+  conflicts?: SavedPlaceConflict[];
+}
 
 export interface ParkingSession {
   id: number;
@@ -1031,6 +1088,8 @@ export interface MonthlySummaryResponse {
   recentExpenses?: Expense[];
   monthlyNorm?: {
     recurringKopecks?: number;
+    budgetFuelKopecks?: number;
+    budgetOtherRunningKopecks?: number;
     backtest?: {
       months: number;
       meanAbsoluteErrorKopecks: number;
@@ -1245,6 +1304,7 @@ export interface ServiceMapResponse {
 export interface ServiceBookLinks {
   shareActive: boolean;
   transferActive: boolean;
+  transferLegacy?: boolean;
 }
 
 export interface DossierShareRequest {
@@ -1307,8 +1367,25 @@ export interface HistoryTransferRequest {
   token: string;
 }
 
+export interface HistorySelectionRequest {
+  recipientId: number;
+  workIds: number[];
+  readingIds: number[];
+}
+
+export interface HistoryRecord {
+  kind: "service" | "repair" | "odometer";
+  date: string;
+  odometerKm: number | null;
+  source: ServiceBookResponse["works"][number]["evidence"] | OdometerReading["source"] | "home_assistant";
+  archived: boolean;
+}
+
 export interface HistoryTransferPreview {
-  name: string;
+  name?: string;
+  records?: HistoryRecord[];
+  signIn?: boolean;
+  expiresAt?: number;
 }
 
 export interface ServiceBookResponse {
@@ -1329,6 +1406,7 @@ export interface ServiceBookResponse {
     Pick<ServiceLog, "id" | "title" | "doneDate" | "odometerKm" | "amountKopecks" | "comment" | "supplies"> & {
       kind: Exclude<ServiceLogKind, "document">;
       expenseId?: number;
+      handoverEligible?: boolean;
       operation?: PriceBreakdown["operation"];
       archived: boolean;
       evidence: "qr" | "receipt" | "attachment" | "none";
@@ -1336,7 +1414,7 @@ export interface ServiceBookResponse {
       attachments: Pick<Attachment, "id" | "originalName">[];
     }
   )[];
-  readings: (Pick<OdometerReading, "id" | "odometerKm" | "recordedDate" | "source"> & { archived: boolean })[];
+  readings: (Pick<OdometerReading, "id" | "odometerKm" | "recordedDate" | "source" | "captureSource" | "observedAt"> & { archived: boolean })[];
 }
 
 export interface CreateServiceLogRequest extends WorkInput {
@@ -1599,6 +1677,110 @@ export interface MonthlyAnalyticsResponse {
   months: MonthlyExpensePoint[];
 }
 
+export interface PeriodCoverage {
+  fromDate?: string;
+  toDate?: string;
+  complete: boolean;
+}
+
+export interface MonthlyFuel {
+  fillCount: number;
+  missingVolumeCount: number;
+  totalLiters: number;
+  consumptionLitersPer100Km?: number;
+  consumptionIntervals: number;
+}
+
+export interface MonthlyExpenseItem {
+  expenseId: number;
+  date: string;
+  category: ExpenseCategory;
+  amountKopecks: number;
+  comment?: string;
+}
+
+export interface MonthlyReportHistoryEntry {
+  month: string;
+  totalKopecks: number;
+  entryCount: number;
+  sent: boolean;
+}
+
+export interface MonthlyPlanItem {
+  date: string;
+  end?: string;
+  title: string;
+  amountKopecks?: number;
+  targetType?: string;
+  targetId?: number;
+  season?: "summer" | "winter";
+}
+
+export interface MonthlyPlan {
+  asOf: string;
+  items: MonthlyPlanItem[];
+  knownKopecks: number;
+  unknownCount: number;
+}
+
+export interface MonthlyReportResponse {
+  month: string;
+  completedMonth: string;
+  currency: string;
+  carName: string;
+  current: PeriodTotals;
+  previous: PeriodTotals;
+  categoryChanges: CategoryComparison[];
+  distanceKm: number | null;
+  distanceCoverage: PeriodCoverage;
+  fuel: MonthlyFuel;
+  largest: MonthlyExpenseItem[];
+  forecast: ForecastResult & { asOf: string };
+  plan: MonthlyPlan;
+  norm?: MonthlySummaryResponse["monthlyNorm"];
+  history: MonthlyReportHistoryEntry[];
+}
+
+export type RecommendationKind = "overdue" | "upcoming" | "stale_mileage" | "seasonal" | "warranty" | "insurance";
+export type RecommendationSeverity = "urgent" | "warning" | "notice" | "info";
+export type RecommendationAction = "done" | "snooze" | "dismiss";
+
+export interface Recommendation {
+  key: string;
+  carId?: number;
+  kind: RecommendationKind;
+  severity: RecommendationSeverity;
+  title: string;
+  dueDate?: string;
+  daysRemaining?: number;
+  dueOdometerKm?: number;
+  kmRemaining?: number;
+  estimatedDate?: string;
+  odometerKm?: number;
+  odometerUpdatedAt?: string;
+  daysSinceOdometer?: number;
+  windowStart?: string;
+  windowEnd?: string;
+  season?: "summer" | "winter";
+  endDate?: string;
+  endKm?: number;
+  policyKind?: "osago" | "kasko" | "other";
+  company?: string;
+  policyNumber?: string;
+  amountKopecks?: number;
+  targetType?: string;
+  targetId?: number;
+  targetKey?: string;
+}
+
+export interface RecommendationListResponse {
+  asOf: string;
+  carId?: number;
+  carName?: string;
+  currency?: string;
+  items: Recommendation[];
+}
+
 export interface FuelCompletion extends Expense {
   category: "fuel";
   missing: "liters" | "odometer" | "both";
@@ -1725,6 +1907,8 @@ export interface ExpenseTemplate extends ExpenseTemplateScheduleInput {
 
 export interface ExpenseTemplateListResponse {
   items: ExpenseTemplate[];
+  serverDay?: string;
+  serverDayRemainingMs?: number;
 }
 
 export interface CreateExpenseTemplateRequest extends ExpenseTemplateScheduleInput {
@@ -1736,6 +1920,7 @@ export interface CreateExpenseTemplateRequest extends ExpenseTemplateScheduleInp
 }
 
 export interface UpdateExpenseTemplateRequest extends ExpenseTemplateScheduleInput {
+  postpone?: { dueDate: string; until: string };
   name?: string;
   category?: ExpenseCategory;
   amountKopecks?: number | null;
@@ -1745,6 +1930,7 @@ export interface UpdateExpenseTemplateRequest extends ExpenseTemplateScheduleInp
 
 export interface RecurringTemplateActionRequest {
   dueDate?: string;
+  existingExpenseId?: number;
 }
 
 export interface SkipRecurringTemplateRequest {
@@ -1822,6 +2008,8 @@ export type AutomationFuelHookRequest = (
 
 export interface AutomationOdometerHookRequest {
   odometerKm: string;
+  /** RFC 3339 observation time for the Home Assistant mileage pilot. */
+  observedAt?: string;
   /** Defaults to the server date on creation and reuses the saved date on retry. */
   date?: string;
 }
@@ -2442,8 +2630,11 @@ export interface EstimateDraft {
   aiMetricId?: number;
 }
 
+export type EstimateSource = "entered" | "document" | "ai";
+
 export interface SaveEstimateRequest {
   text: string;
+  source?: EstimateSource;
   aiMetricId?: number;
   maintenanceItemId?: number;
   issueId?: number;
@@ -2451,6 +2642,7 @@ export interface SaveEstimateRequest {
 
 export interface AgreedEstimate {
   text: string;
+  source?: EstimateSource;
   id: number;
   maintenanceItemId: number | null;
   issueId: number | null;
@@ -2471,6 +2663,24 @@ export interface WorkOrderLine {
   supplies?: SupplyUse[];
 }
 
+export interface VisitDecision {
+  line: number;
+  title: string;
+  status: "approved" | "deferred";
+}
+
+export interface VisitRevision {
+  text: string;
+  decisions: VisitDecision[];
+}
+
+export interface VisitPlan {
+  symptoms: string;
+  questions: string;
+  revisions: VisitRevision[];
+  followUpIds?: number[];
+}
+
 export interface CommitWorkOrderRequest {
   aiMetricId?: number;
   expenseId: number;
@@ -2481,6 +2691,8 @@ export interface CommitWorkOrderRequest {
   odometerKm?: number | null;
   works: WorkOrderLine[];
   warranty?: { title: string; months: number; distanceKm?: number | null };
+  newPayment?: { currency: string; comment: string; expectedMatches?: number };
+  visit?: VisitPlan;
 }
 
 export interface WorkOrderResult {
@@ -2493,6 +2705,7 @@ export interface WorkOrderRecord extends WorkOrderResult {
   estimateId: number | null;
   text: string;
   createdAt: string;
+  visit?: VisitPlan;
 }
 
 export type ClientErrorSource = "web" | "miniapp";
@@ -2828,7 +3041,8 @@ export interface TelemetryIngestRequest extends TelemetryEvent {
   carId: number;
 }
 
-export interface StoredTelemetryEvent extends TelemetryEvent {
+export interface StoredTelemetryEvent extends Omit<TelemetryEvent, "source"> {
+  source: TelemetrySource | "home_assistant";
   id: number;
   carId: number;
   createdAt: string;

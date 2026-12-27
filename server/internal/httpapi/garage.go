@@ -24,6 +24,7 @@ type carRequestScope struct {
 	sharing       sharingCarRepo
 	integrations  integrationsCarRepo
 	mobileRecords mobileRecordsRepo
+	savedPlaces   savedPlacesRepo
 }
 
 func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestScope {
@@ -37,6 +38,7 @@ func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestS
 		sharing:       repo,
 		integrations:  repo,
 		mobileRecords: repo,
+		savedPlaces:   repo,
 	}
 }
 
@@ -49,6 +51,8 @@ func isRecordPath(method, rest string) bool {
 	case rest == "/templates" || strings.HasPrefix(rest, "/templates/"):
 		return true
 	case rest == "/parking" || strings.HasPrefix(rest, "/parking/"):
+		return true
+	case rest == "/saved-places" && method == http.MethodPut:
 		return true
 	case strings.HasPrefix(rest, "/recall-checks/") && (method == http.MethodPut || method == http.MethodDelete):
 		return true

@@ -23,6 +23,7 @@ import type {
   ResolveIssueResponse,
   ServiceBookResponse,
   DossierShareRequest,
+  HistorySelectionRequest,
   ServiceBookLink,
   ServiceBookLinks,
   StoLink,
@@ -205,14 +206,17 @@ export function createCarMaintenanceApi(path: string) {
     getBookLinks(signal: AbortSignal) {
       return request<ServiceBookLinks>(`${path}/service-book/links`, { signal });
     },
+    dossierPreviewPath(hideAmounts: boolean) {
+      return `${path}/service-book/share-preview?hideAmounts=${hideAmounts}`;
+    },
     shareDossier(body: DossierShareRequest) {
       return jsonRequest<ServiceBookLink>(`${path}/service-book/share`, "POST", body);
     },
     revokeDossier() {
       return request<void>(`${path}/service-book/share`, { method: "DELETE" });
     },
-    createHistoryTransfer() {
-      return request<ServiceBookLink>(`${path}/service-book/transfer`, { method: "POST" });
+    createHistoryTransfer(input: HistorySelectionRequest) {
+      return jsonRequest<ServiceBookLink>(`${path}/service-book/transfer`, "POST", input);
     },
     revokeHistoryTransfer() {
       return request<void>(`${path}/service-book/transfer`, { method: "DELETE" });

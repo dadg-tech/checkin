@@ -1,6 +1,6 @@
 import { t } from '../../lib/i18n.ts';
 import { useMemo } from "react";
-import type { EstimateReview } from "../../lib/estimate.ts";
+import { estimateArithmeticLines, type EstimateReview } from "../../lib/estimate.ts";
 import { currentCurrency, formatWrappableKopecks as money } from "../../lib/money.ts";
 import { compareOrder } from "../../lib/work-order.ts";
 
@@ -8,6 +8,7 @@ interface Props {
   estimateText?: string;
   orderText: string;
   paidKopecks: number | null;
+  useLedgerCurrency?: boolean;
 }
 
 function signed(amount: number) {
@@ -15,8 +16,7 @@ function signed(amount: number) {
 }
 
 function DocumentTotal({ label, review, total }: { label: string; review: EstimateReview; total: number | null }) {
-  const check = review.rows.filter(row => row.inferredColumns ||
-    (row.calculatedKopecks != null && row.calculatedKopecks !== row.amountKopecks));
+  const check = estimateArithmeticLines(review);
   return (
     <div>
       <div className="own-row">
@@ -28,7 +28,7 @@ function DocumentTotal({ label, review, total }: { label: string; review: Estima
         <p className="own-error">{t("OrderComparison.lineItemSubtotal")} {money(review.totalKopecks)} {t("OrderComparison.differsFromTheDocumentTotal")}</p>}
       {review.skipped.length > 0 &&
         <p className="own-note">{t("OrderComparison.excludedLines")} {review.skipped.slice(0, 10).join(", ")}{review.skipped.length > 10 && "…"}</p>}
-      {check.length > 0 && <p className="own-error">{t("OrderComparison.checkTheQuantityAndPriceInLines")} {check.map(r => r.line).join(", ")}.</p>}
+      {check.length > 0 && <p className="own-error">{t("OrderComparison.checkTheQuantityAndPriceInLines")} {check.join(", ")}.</p>}
     </div>
   );
 }
@@ -52,10 +52,10 @@ function Row({ row: { before, after, delta } }: { row: ComparisonRow }) {
   );
 }
 
-export function OrderComparison({ estimateText = "", orderText, paidKopecks }: Props) {
-  const { estimate, order, estimated, ordered, difference, paymentDifference, rows } = useMemo(
+export function OrderComparison({ estimateText = "", orderText, paidKopecks, useLedgerCurrency = false }: Props) {
+  const { estimate, order, estimated, ordered, difference, paymentDifference, rows, provisional } = useMemo(
     () => compareOrder(estimateText, orderText, paidKopecks), [estimateText, orderText, paidKopecks]);
-  if (currentCurrency() !== "RUB" || (!estimate && !order)) return null;
+  if ((!useLedgerCurrency && currentCurrency() !== "RUB") || (!estimate && !order)) return null;
   const needsReview = (r: ComparisonRow) => r.delta !== 0 || r.before?.lines.length !== 1 || r.after?.lines.length !== 1;
   const changes = rows.filter(needsReview);
   const same = rows.filter(row => !needsReview(row));
@@ -63,10 +63,12 @@ export function OrderComparison({ estimateText = "", orderText, paidKopecks }: P
     <section className="own-card own-stack" aria-label={t("OrderComparison.compareTotals")}>
       {difference != null && (
         <div className="own-value" role="status">
-          {difference === 0 ? (ordered == null ? t("OrderComparison.paymentMatchesEstimate") : t("OrderComparison.workOrderTotalMatchesEstimate")) :
+          {difference === 0 ? (provisional ? t("OrderComparison.recognizedTotalsMatch") :
+            ordered == null ? t("OrderComparison.paymentMatchesEstimate") : t("OrderComparison.workOrderTotalMatchesEstimate")) :
             (difference > 0 ? t("OrderComparison.overEstimateBy") : t("OrderComparison.underEstimateBy")) + money(Math.abs(difference))}
         </div>
       )}
+      {provisional && <p className="own-note">{t("OrderComparison.provisional")}</p>}
       {estimate && <DocumentTotal label={t("OrderComparison.estimate")} review={estimate} total={estimated} />}
       {order && <DocumentTotal label={t("OrderComparison.workOrder")} review={order} total={ordered} />}
       {paidKopecks != null && <div className="own-row"><span>{t("OrderComparison.paid")}</span><strong>{money(paidKopecks)}</strong></div>}

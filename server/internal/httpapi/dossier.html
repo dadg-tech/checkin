@@ -168,10 +168,11 @@
     <details class="readings">
       <summary>Все замеры ({{len $.Readings}})</summary>
       <table>
-        <thead><tr><th>Дата замера</th><th>Пробег</th><th>Внесено</th></tr></thead>
+        <thead><tr><th>Дата замера</th><th>Пробег</th><th>Источник</th><th>Внесено</th></tr></thead>
         <tbody>{{range $.Readings}}
           <tr>
             <td>{{shortDate .RecordedDate}}</td><td>{{km .OdometerKm}}</td>
+            <td>{{if eq .Source "expense"}}Из расхода{{else if eq .Source "service"}}Из записи о работе{{else if eq .Source "home_assistant"}}Home Assistant{{else}}Ручной замер{{end}}</td>
             <td>{{with .CreatedDate}}{{shortDate .}}{{end}}{{if .Archived}}<span class="archive">Из архива владельца</span>{{end}}</td>
           </tr>
         {{end}}</tbody>
@@ -226,5 +227,17 @@
   </div>
   <footer><a href="/" rel="noreferrer">Собрано в Чек-ине</a><span>Данные на {{date .Today}}</span></footer>
 </main>
+{{if .Preview}}<script nonce="{{.Nonce}}">
+  document.getElementById("print").addEventListener("click", () => window.print());
+  const readings = document.querySelector(".readings");
+  if (readings) {
+    let expanded;
+    window.addEventListener("beforeprint", () => {
+      expanded = readings.open;
+      readings.open = true;
+    });
+    window.addEventListener("afterprint", () => { readings.open = expanded; });
+  }
+</script>{{end}}
 </body>
 </html>

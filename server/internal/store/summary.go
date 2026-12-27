@@ -278,53 +278,71 @@ func queryServiceVisitCount(ctx context.Context, tx *sql.Tx, carID domain.CarID,
 }
 
 func queryDistance(ctx context.Context, tx *sql.Tx, carID domain.CarID, dates, baseline summaryDates) (*int64, error) {
-	endKm, ok, err := querySummaryOdometer(ctx, tx, carID, dates, true)
+	distance, _, err := queryDistanceCoverage(ctx, tx, carID, dates, baseline)
+	return distance, err
+}
+
+func queryDistanceCoverage(ctx context.Context, tx *sql.Tx, carID domain.CarID, dates, baseline summaryDates) (*int64, domain.PeriodCoverage, error) {
+	var coverage domain.PeriodCoverage
+	endKm, endDate, ok, err := querySummaryOdometerReading(ctx, tx, carID, dates, true)
 	if err != nil || !ok {
-		return nil, err
+		return nil, coverage, err
 	}
+	coverage.ToDate = endDate
 
 	var startKm int64
+	var startDate string
+	var startOK bool
 	if baseline.first != "" {
-		startKm, ok, err = querySummaryOdometer(ctx, tx, carID, baseline, true)
+		startKm, startDate, startOK, err = querySummaryOdometerReading(ctx, tx, carID, baseline, true)
 		if err != nil {
-			return nil, err
+			return nil, coverage, err
 		}
 	}
-	if baseline.first == "" || !ok {
-		startKm, _, err = querySummaryOdometer(ctx, tx, carID, dates, false)
+	if baseline.first == "" || !startOK {
+		startKm, startDate, startOK, err = querySummaryOdometerReading(ctx, tx, carID, dates, false)
 		if err != nil {
-			return nil, err
+			return nil, coverage, err
 		}
 	}
-
-	if endKm <= startKm {
-		return nil, nil
+	if startOK {
+		coverage.FromDate = startDate
 	}
+	if !startOK || endKm <= startKm {
+		return nil, coverage, nil
+	}
+	coverage.Complete = true
 	delta := endKm - startKm
-	return &delta, nil
+	return &delta, coverage, nil
 }
 
 func querySummaryOdometer(ctx context.Context, tx *sql.Tx, carID domain.CarID, dates summaryDates, latest bool) (int64, bool, error) {
+	km, _, ok, err := querySummaryOdometerReading(ctx, tx, carID, dates, latest)
+	return km, ok, err
+}
+
+func querySummaryOdometerReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, dates summaryDates, latest bool) (int64, string, bool, error) {
 	order := "ASC"
 	if latest {
 		order = "DESC"
 	}
 	query := fmt.Sprintf(`
-		SELECT odometer_km
+		SELECT odometer_km, recorded_date
 		FROM odometer_readings
 		WHERE car_id = ? AND recorded_date BETWEEN ? AND ?
 		ORDER BY recorded_date %s, odometer_km %s, id %s
 		LIMIT 1`, order, order, order)
 
 	var km int64
-	err := tx.QueryRowContext(ctx, query, carID, dates.first, dates.last).Scan(&km)
+	var recorded string
+	err := tx.QueryRowContext(ctx, query, carID, dates.first, dates.last).Scan(&km, &recorded)
 	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
+		return 0, "", false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("query summary odometer: %w", err)
+		return 0, "", false, fmt.Errorf("query summary odometer: %w", err)
 	}
-	return km, true, nil
+	return km, recorded, true, nil
 }
 
 func queryExpenseSummary(ctx context.Context, tx *sql.Tx, carID domain.CarID, dates summaryDates, today string, days int64) (domain.Summary, error) {

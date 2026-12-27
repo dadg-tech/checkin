@@ -13,6 +13,8 @@ test("sample quote works before login and opens a real blank review after sign-i
   await expect(page.getByText(/за что ещё 100 ₽/)).toBeVisible();
   await page.getByRole("checkbox", { name: /утилизацию/ }).check();
   await expect(page.getByText(/Смета сходится/)).toBeVisible();
+  await page.getByRole("checkbox", { name: /вторую строку/ }).check();
+  await expect(page.getByText(/Фильтр указан дважды/)).toBeVisible();
   await page.getByRole("button", { name: "Спланировать расходы" }).click();
   await expect(page).toHaveURL(/action=forecast/);
   await page.getByRole("button", { name: "Открыть паспорт машины" }).click();

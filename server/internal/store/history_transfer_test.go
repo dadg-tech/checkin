@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -110,7 +111,7 @@ func TestHistoryTransferSeparationAndGuestAccess(t *testing.T) {
 	if _, err := db.Dossier(ctx, public, domain.Today()); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("public dossier retained: %v", err)
 	}
-	if active, err := db.HistoryTransferActive(ctx, seller.UserID, seller.CarID); err != nil || active {
+	if active, _, err := db.HistoryTransferState(ctx, seller.UserID, seller.CarID); err != nil || active {
 		t.Fatalf("transfer still active: %v %v", active, err)
 	}
 	if _, err := db.AcceptHistoryTransfer(ctx, buyerID, token); !errors.Is(err, ErrNotFound) {
@@ -218,7 +219,7 @@ func TestHistoryTransferLifecycle(t *testing.T) {
 	if _, err := db.AcceptHistoryTransfer(ctx, buyer.ID, token); !errors.Is(err, ErrCarLimit) {
 		t.Fatalf("overwrote nonempty car: %v", err)
 	}
-	if active, err := db.HistoryTransferActive(ctx, seller.UserID, seller.CarID); err != nil || !active {
+	if active, _, err := db.HistoryTransferState(ctx, seller.UserID, seller.CarID); err != nil || !active {
 		t.Fatalf("rolled-back transfer: %v %v", active, err)
 	}
 	if u, err := db.User(ctx, buyer.ID); err != nil || u.Access.AllowsWrite() {
@@ -334,7 +335,7 @@ func TestSubscriptionHistoryTransferPermissions(t *testing.T) {
 	}
 	token := offerHistory(t, db, seller)
 	db.SetOwnerTelegramID(202)
-	if id, err := db.HistoryTransferOwnerID(ctx, token); err != nil || id != seller.UserID {
+	if id, err := db.HistoryTransferOwnerID(ctx, token, 0); err != nil || id != seller.UserID {
 		t.Fatalf("transfer owner = %d, %v", id, err)
 	}
 	owner, err := db.EnsureUserWithDefaultCar(ctx, 202, "Владелец")
@@ -379,5 +380,135 @@ func TestSubscriptionHistoryTransferPermissions(t *testing.T) {
 	}
 	if _, err := db.AcceptHistoryTransfer(ctx, owner.ID, token); err != nil {
 		t.Fatalf("owner could not accept after renewal: %v", err)
+	}
+}
+
+func TestSelectiveHistoryTransfer(t *testing.T) {
+	t.Parallel()
+	db, seller := historySeller(t)
+	ctx := t.Context()
+	buyer, err := db.EnsureDevGuest(ctx, 202, "Buyer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrationExec(t, db, `
+		INSERT INTO service_logs (id, car_id, kind, title, amount_kopecks, comment, done_date, created_at, updated_at)
+		VALUES (10, 1, 'repair', 'private-title', 66000, 'private-note', '2024-03-01', '2024-03-02', '2024-03-02'),
+		       (11, 1, 'service', 'unselected', NULL, '', '2024-04-01', '2024-04-02', '2024-04-02');
+		INSERT INTO attachments (car_id, service_log_id, file_path, original_name, content_type, size_bytes, created_at)
+		VALUES (1, 10, 'private-path', 'private-name', 'application/pdf', 100, '2024-03-02');
+		INSERT INTO odometer_readings (id, car_id, odometer_km, recorded_date, source, created_at)
+		VALUES (20, 1, 51500, '2024-03-03', 'manual', '2024-03-03'),
+		       (21, 1, 52500, '2024-04-03', 'manual', '2024-04-03'),
+		       (22, 1, 51600, '2024-03-04', 'service', '2024-03-04'),
+		       (23, 1, 51700, '2024-03-05', 'manual', '2024-03-05T14:16:00Z');
+		UPDATE odometer_readings SET service_log_id = 10 WHERE id = 22;
+		UPDATE odometer_readings SET mcp_request_key = 'private-sensor-key' WHERE id = 23;
+		INSERT INTO car_telemetry_events (car_id, source, observed_at, odometer_km, dtc_codes, external_id, created_at)
+		VALUES (1, 'home_assistant', '2024-03-05T14:15:00.000000000Z', 51700, '[]', 'private-sensor-key', '2024-03-05T14:16:00Z');`)
+	input := HistorySelectionInput{RecipientID: buyer.ID, WorkIDs: []int64{10}, ReadingIDs: []int64{20, 22, 23}}
+	offer := func() string {
+		t.Helper()
+		token, err := db.CreateSelectiveHistoryTransfer(ctx, seller.UserID, seller.CarID, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	unavailable := func(token string) {
+		t.Helper()
+		if _, err := db.PreviewHistoryTransfer(ctx, token, buyer.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("preview of invalid offer: %v", err)
+		}
+		if _, err := db.AcceptHistoryTransfer(ctx, buyer.ID, token); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("acceptance of invalid offer: %v", err)
+		}
+	}
+	old := offer()
+	replacement := offer()
+	if active, legacy, err := db.HistoryTransferState(ctx, seller.UserID, seller.CarID); err != nil || !active || legacy {
+		t.Fatalf("selected pending offer: %t %t %v", active, legacy, err)
+	}
+	unavailable(old)
+	if err := db.RevokeHistoryTransfer(ctx, seller.UserID, seller.CarID); err != nil {
+		t.Fatal(err)
+	}
+	unavailable(replacement)
+	expired := offer()
+	migrationExec(t, db, "UPDATE history_transfers SET expires_at = ?", time.Now().Unix()-1)
+	unavailable(expired)
+	if err := db.RevokeHistoryTransfer(ctx, seller.UserID, seller.CarID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expired offer reported canceled: %v", err)
+	}
+
+	token := offer()
+	if preview, err := db.PreviewHistoryTransfer(ctx, token, 0); err != nil || !preview.SignIn || preview.Name != "" || len(preview.Records) != 0 {
+		t.Fatalf("anonymous preview: %+v, %v", preview, err)
+	}
+	if _, err := db.PreviewHistoryTransfer(ctx, token, seller.UserID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("wrong account preview: %v", err)
+	}
+	if _, err := db.AcceptHistoryTransfer(ctx, seller.UserID, token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("wrong account accept: %v", err)
+	}
+	if _, _, err := db.AcceptGuestHistoryTransfer(ctx, 202, "Buyer", token); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("legacy guest accepted a bound offer: %v", err)
+	}
+	preview, err := db.PreviewHistoryTransfer(ctx, token, buyer.ID)
+	if err != nil || len(preview.Records) != 4 || preview.Records[0].Source != "home_assistant" ||
+		preview.Records[1].Source != "service" || preview.Records[2].Source != "manual" ||
+		preview.Records[3].Kind != "repair" || preview.Records[3].Source != "attachment" ||
+		preview.Records[0].Archived || preview.Records[3].Archived {
+		t.Fatalf("recipient preview: %+v, %v", preview, err)
+	}
+	previewJSON, err := json.Marshal(preview)
+	if err != nil || strings.Contains(string(previewJSON), "private-sensor-key") || strings.Contains(string(previewJSON), "14:15") {
+		t.Fatalf("recipient preview leaked capture metadata: %s, %v", previewJSON, err)
+	}
+	migrationExec(t, db, "UPDATE service_logs SET done_date = '2024-03-02' WHERE id = 10")
+	if n := migrationValue[int](t, db, "SELECT COUNT(*) FROM service_logs WHERE car_id <> 1"); n != 0 {
+		t.Fatalf("preview created %d records", n)
+	}
+	car, err := db.AcceptHistoryTransfer(ctx, buyer.ID, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unavailable(token)
+	if err := db.RevokeHistoryTransfer(ctx, seller.UserID, seller.CarID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("accepted offer reported canceled: %v", err)
+	}
+	scope, err := db.AuthorizeCar(ctx, buyer.ID, car.ID, PermRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	book, err := db.ForCar(scope).ServiceBook(ctx)
+	if err != nil || len(book.Works) != 1 || book.Works[0].DoneDate != "2024-03-01" ||
+		book.Works[0].Title == "private-title" || book.Works[0].Comment != "" ||
+		book.Works[0].AmountKopecks != nil || len(book.Works[0].Attachments) != 0 || book.Works[0].Archived ||
+		len(book.Readings) != 3 || book.Readings[0].OdometerKm != 51700 || book.Readings[0].Archived ||
+		book.Readings[0].CaptureSource != domain.TelemetryHomeAssistant || book.Readings[0].ObservedAt != "" ||
+		book.Readings[1].Source != "service" || book.Readings[2].Source != "manual" || book.Car.VIN != "" || book.Car.Plate != "" {
+		t.Fatalf("recipient copy: %+v, %v", book, err)
+	}
+	readings, err := db.ForCar(scope).Readings(ctx)
+	if err != nil || len(readings) != 3 || readings[0].CaptureSource != domain.TelemetryHomeAssistant ||
+		readings[0].ObservedAt != "" || strings.Contains(readings[0].CreatedAt, "14:16") ||
+		readings[1].Source != "service" || readings[1].ServiceLogID != nil || readings[2].Source != "manual" {
+		t.Fatalf("recipient journal: %+v, %v", readings, err)
+	}
+	if _, err := db.AuthorizeCar(ctx, seller.UserID, car.ID, PermRead); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("seller can access recipient car: %v", err)
+	}
+	if _, err := db.AuthorizeCar(ctx, buyer.ID, seller.CarID, PermRead); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("recipient can access seller car: %v", err)
+	}
+	if n := migrationValue[int](t, db, "SELECT COUNT(*) FROM cars WHERE id = 1 AND archived_at IS NULL"); n != 1 {
+		t.Fatal("seller car was archived")
+	}
+	if n := migrationValue[int](t, db, "SELECT COUNT(*) FROM service_logs WHERE car_id = 1"); n != 2 {
+		t.Fatal("seller works changed")
+	}
+	if n := migrationValue[int](t, db, "SELECT COUNT(*) FROM attachments WHERE car_id = 1"); n != 1 {
+		t.Fatal("seller attachment changed")
 	}
 }

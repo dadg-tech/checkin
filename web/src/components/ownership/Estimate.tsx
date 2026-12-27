@@ -3,7 +3,7 @@ import { locale, t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { AgreedEstimate, BmwClubReport, EstimateAIItem, EstimateDraft, Expense, SaveEstimateRequest } from "@shared/types";
+import type { AgreedEstimate, BmwClubReport, EstimateAIItem, EstimateDraft, EstimateSource, Expense, SaveEstimateRequest } from "@shared/types";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { formatDateRu, formatMonthRu } from "../../lib/date.ts";
@@ -20,6 +20,8 @@ import { matchOperation, operations, operationTitle, suggestOperation } from "..
 import { formatAdvisorMessage } from "../../lib/advisor-message.ts";
 import { zoneNames } from "../../lib/service-map.ts";
 import { estimateAIText, estimateAIWorks, prefillWorkOrderFromEstimate, type WorkOrderPrefill } from "../../lib/work-order-prefill.ts";
+import { readWorkshopDraft, workshopDraftKey, writeWorkshopDraft } from "../../lib/visit-draft.ts";
+import { uncertainOrderTotal } from "../../lib/work-order.ts";
 import { useAssistantStatusQuery, useBmwClubQuery, useCarQuery, useExpenseQuery, useEstimatesQuery, useServiceBookQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import { FriendInvitePrompt } from "../FriendInvitePrompt.tsx";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
@@ -32,13 +34,25 @@ interface EstimateProps {
   today: string;
   initialText?: string;
   initialEstimateId?: number;
+  fromAssistant?: boolean;
   onVisit: (estimate: AgreedEstimate, payment?: Expense, prefill?: WorkOrderPrefill) => void;
+  onPlanVisit?: (estimate: AgreedEstimate) => void;
   onAsk?: (summary: string) => void;
   onEdit?: () => void;
 }
 
 type SaveAttempt = { body: SaveEstimateRequest; idempotencyKey: string };
 type ChooseMaterials = (row: EstimateRow, included?: boolean) => void;
+interface ReviewDraft {
+  text: string;
+  checked: boolean;
+  target: string;
+  selected?: AgreedEstimate;
+  materials: Record<string, boolean | undefined>;
+  discussed: string[];
+  source?: EstimateSource;
+  attempt?: SaveAttempt;
+}
 
 function priceKey(row: EstimateRow) {
   return [row.line, row.amountKopecks, row.name].join("/");
@@ -50,17 +64,25 @@ function estimateTarget(estimate?: AgreedEstimate) {
   return "";
 }
 
-export function Estimate({ today, initialText = "", initialEstimateId, onVisit, onAsk, onEdit }: EstimateProps) {
+export function Estimate(props: EstimateProps) {
+  const scope = useCarScope();
+  const kind = props.initialEstimateId ? `estimate:${props.initialEstimateId}` as const : props.fromAssistant ? "estimate:assistant" : "estimate";
+  const storageKey = workshopDraftKey(scope, kind);
+  return <EstimateEditor key={storageKey} storageKey={storageKey} {...props} />;
+}
+
+function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, onPlanVisit, onAsk, onEdit, storageKey }: EstimateProps & { storageKey: string }) {
   const { api, key, carId, currency } = useCarScope();
   const client = useQueryClient();
   const { readOnly, editor, manageCar, canChangeRecord } = useGarageAccess();
+  const [local] = useState(() => !initialText && !readOnly ? readWorkshopDraft<ReviewDraft>(storageKey) : undefined);
   const assistant = useAssistantStatusQuery(manageCar && !readOnly);
   const estimates = useEstimatesQuery();
   const { calendar, open, parts, items, issues } = useVisitTargets();
-  const [selected, setSelected] = useState<AgreedEstimate>();
-  const [target, setTarget] = useState("");
+  const [selected, setSelected] = useState(local?.selected);
+  const [target, setTarget] = useState(local?.target ?? "");
   const restore = useRef(initialEstimateId);
-  const attempt = useRef<SaveAttempt | null>(null);
+  const attempt = useRef<SaveAttempt | null>(local?.attempt ?? null);
   const save = useMutation({
     networkMode: "always",
     gcTime: 0,
@@ -72,7 +94,9 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
   const upload = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const visionInput = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(initialText);
+  const [text, setText] = useState(local?.text ?? initialText);
+  const [source, setSource] = useState<EstimateSource | undefined>(local ? local.source : initialText ? undefined : "entered");
+  const [discussed, setDiscussed] = useState<string[]>(local?.discussed ?? []);
   const [tenderMode, setTenderMode] = useState(false);
   const [tenderSeed, setTenderSeed] = useState<string>();
   const [sourceFile, setSourceFile] = useState<File | null>(null);
@@ -82,13 +106,13 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
   const aiItems = aiDraft?.aiItems;
   const reviewedText = aiItems ? estimateAIText(aiItems, aiDraft.aiTotalKopecks) : text;
   const [error, setError] = useState("");
-  const [checked, setChecked] = useState(Boolean(initialText));
+  const [checked, setChecked] = useState(local?.checked ?? Boolean(initialText));
   const [inviteMoment, setInviteMoment] = useState<FriendInviteMoment | null>(() =>
     (initialText.trim() ? "estimate_review" : null));
   const [flow, setFlow] = useState(createEstimateReview);
   // Keep the choice when appending another job, never transfer it to a
   // modified line, a different estimate or the work order's sharing form.
-  const [materials, setMaterials] = useState<Record<string, boolean | undefined>>({});
+  const [materials, setMaterials] = useState<Record<string, boolean | undefined>>(local?.materials ?? {});
   const busy = uploading || parsing || save.isPending;
   const records = estimates.data?.items ?? [];
   const saved = records.find(item => item.id === selected?.id) ?? selected;
@@ -105,6 +129,17 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
   for (const row of review?.rows ?? []) row.withMaterials ??= materials[priceKey(row)];
 
   useEffect(() => () => upload.current?.abort(), []);
+  function saveLocal(nextAttempt?: SaveAttempt) {
+    if (readOnly) return;
+    const draft: ReviewDraft = {
+      text: unknownCurrency ? text : reviewedText, checked: checked && !unknownCurrency, target,
+      materials, discussed, source, selected, attempt: nextAttempt,
+    };
+    writeWorkshopDraft(storageKey, draft.text.trim() ? draft : undefined);
+  }
+  useEffect(() => {
+    saveLocal(attempt.current ?? undefined);
+  }, [readOnly, storageKey, text, reviewedText, checked, unknownCurrency, target, selected, materials, discussed, source]);
   const hasText = Boolean(text.trim());
   const reportShown = !tenderMode && Boolean(review?.rows.length);
   useEffect(() => {
@@ -129,6 +164,7 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
       return;
     }
     setText(estimate.text);
+    setSource(estimate.source);
     setSelected(estimate);
     setTarget(estimateTarget(estimate));
     setChecked(true);
@@ -141,6 +177,7 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
     setText(value);
     setAIDraft(undefined);
     setSourceFile(null);
+    setSource("entered");
     setError("");
     setChecked(false);
     setInviteMoment(null);
@@ -170,6 +207,8 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
   function openEstimate(estimate?: AgreedEstimate) {
     edit(estimate?.text ?? "", true);
     setMaterials({});
+    setDiscussed([]);
+    if (estimate) setSource(estimate.source);
     setChecked(!!estimate);
     setSelected(estimate);
     setTarget(estimateTarget(estimate));
@@ -185,14 +224,18 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
     const [kind, id] = target.split(":");
     const body: SaveEstimateRequest = {
       text: reviewedText.trim(),
+      source,
       aiMetricId: aiDraft?.aiMetricId,
       maintenanceItemId: kind === "maintenance" ? Number(id) : undefined,
       issueId: kind === "issue" ? Number(id) : undefined,
     };
     // Retrying the same draft after an interrupted request must reuse its key.
-    if (!attempt.current || JSON.stringify(attempt.current.body) !== JSON.stringify(body)) {
+    const matchingBody = { ...body, aiMetricId: body.aiMetricId ?? attempt.current?.body.aiMetricId };
+    if (attempt.current && !attempt.current.body.source) delete matchingBody.source;
+    if (!attempt.current || JSON.stringify(attempt.current.body) !== JSON.stringify(matchingBody)) {
       attempt.current = { body, idempotencyKey: generateIdempotencyKey() };
     }
+    saveLocal(attempt.current);
     save.mutate(attempt.current, { onSuccess: estimate => {
       const confirmed = flow.observe(carId, "estimate_save_confirmed");
       if (confirmed) api.recordRetentionEvent(confirmed);
@@ -225,6 +268,7 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
         setSourceFile(file);
         setText(lines);
         setAIDraft(draft);
+        setSource("ai");
         setChecked(true);
         return;
       }
@@ -240,6 +284,7 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
       }
       edit(next);
       setSourceFile(file);
+      setSource("document");
     } catch (reason) {
       if (!controller.signal.aborted) {
         setError(reason instanceof ApiError && (vision || reason.code.startsWith("estimate_")) ? reason.message : getErrorMessage(reason));
@@ -264,6 +309,7 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
         return;
       }
       setAIDraft(draft);
+      setSource("ai");
       setChecked(true);
     } catch (reason) {
       if (!controller.signal.aborted) setError(getErrorMessage(reason));
@@ -369,6 +415,7 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
             }}>{t("Estimate.retryLoading")}</button>
           </div>}
           <EstimateResults key={flow.draftId} review={review} aiItems={aiItems} today={today} onAsk={pending || unavailable || busy ? undefined : onAsk}
+            source={source} discussed={discussed} onDiscussed={setDiscussed}
             onMaterials={(row, included) => setMaterials(prev => ({ ...prev, [priceKey(row)]: included }))}>
             {unchanged && saved?.expenseId && (visit.isError
               ? <p role="alert">{t("Estimate.couldNotOpenTheVisit")} <button type="button" onClick={() => void visit.refetch()}>{t("Estimate.retry")}</button></p>
@@ -399,6 +446,8 @@ export function Estimate({ today, initialText = "", initialEstimateId, onVisit, 
               {unchanged && saved && <span role="status" className="own-note">
                 {saved.expenseId != null ? t("Estimate.aVisitHasAlreadyBeenRecordedForThis") : t("Estimate.estimateSavedNoExpenseWasCreated")}
               </span>}
+              {unchanged && saved && saved.expenseId == null && canChangeRecord(saved.createdBy) && onPlanVisit &&
+                <button type="button" disabled={busy} onClick={() => onPlanVisit(saved)}>{t("ServiceVisit.open")}</button>}
               {!unchanged && <button type="button" className="own-primary" disabled={busy || missingTarget}
                 onClick={() => persist(false)}>
                 {save.isPending ? t("Estimate.saving") : saved ? t("Estimate.saveAsANewEstimate") : t("Estimate.saveEstimate")}
@@ -488,20 +537,17 @@ function CopyForAdvisor({ review, today }: { review: EstimateReview; today: stri
   </div>;
 }
 
-function WorkshopQuestions({ findings }: { findings: WorkshopFinding[] }) {
+function WorkshopQuestions({ findings, discussed, onDiscussed }: {
+  findings: WorkshopFinding[]; discussed: string[]; onDiscussed: (values: string[]) => void;
+}) {
   const [notice, setNotice] = useState("");
-  const [discussed, setDiscussed] = useState(() => new Set<string>());
   const checklist = workshopChecklist(findings);
   const questions = checklist.map(item => item.question);
-  const done = questions.filter(question => discussed.has(question)).length;
+  const done = questions.filter(question => discussed.includes(question)).length;
   const rows = checklist.map(({ question, evidence }) => (
     <label key={question}>
-      <input type="checkbox" checked={discussed.has(question)} onChange={event => {
-        const next = new Set(discussed);
-        if (event.target.checked) next.add(question);
-        else next.delete(question);
-        setDiscussed(next);
-      }} />
+      <input type="checkbox" checked={discussed.includes(question)} onChange={event =>
+        onDiscussed(event.target.checked ? [...discussed, question] : discussed.filter(value => value !== question))} />
       <span>{question}{evidence && <><br /><span className="own-note">{evidence}</span></>}</span>
     </label>
   ));
@@ -584,12 +630,15 @@ function QuotePrices({ row, report, onMaterials }: {
   </section>;
 }
 
-function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children }: {
+function EstimateResults({ review, aiItems, today, onAsk, onMaterials, source, discussed, onDiscussed, children }: {
   review: EstimateReview;
   aiItems?: EstimateAIItem[];
   today: string;
   onAsk?: EstimateProps["onAsk"];
   onMaterials: ChooseMaterials;
+  source?: EstimateSource;
+  discussed: string[];
+  onDiscussed: (values: string[]) => void;
   children: ReactNode;
 }) {
   const byLine = new Map(review.rows.map(row => [row.line, row]));
@@ -604,6 +653,9 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children 
     <>
       <div className="own-card own-stack">
         <div className="own-stack" role="status">
+          <p className="own-note">{source === "ai" ? t("EstimateReview.aiSource") :
+            source === "document" ? t("EstimateReview.documentSource") :
+              source === "entered" ? t("EstimateReview.enteredSource") : t("EstimateReview.unknownSource")}</p>
           {review.warning && <p className="own-error">{review.warning}</p>}
           {review.skipped.length > 0 && <p className="own-error">{t("Estimate.excludedLines")} {review.skipped.slice(0, 10).join(", ")}{review.skipped.length > 10 ? "…" : ""}{t("Estimate.checkThatAllItemsAreIncluded")}</p>}
           {review.rows.length > 0 && (
@@ -614,7 +666,8 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children 
             </div>
           )}
           {review.quotedKopecks != null && <div className="own-row"><span>{t("Estimate.inEstimate")}</span><strong>{money(review.quotedKopecks)}</strong></div>}
-          {diff != null && review.rows.length > 0 && (diff === 0 ? <span>{t("Estimate.theAmountsMatch")}</span> :
+          {diff != null && review.rows.length > 0 && (diff === 0 ? <span>{uncertainOrderTotal(review)
+            ? t("OrderComparison.recognizedTotalsMatch") : t("Estimate.theAmountsMatch")}</span> :
             <strong className="own-error">{t("Estimate.theEstimateAmountIs")} {diff > 0 ? t("Estimate.higher") : t("Estimate.lower")} {t("Estimate.by")} {money(Math.abs(diff))}.</strong>)}
         </div>
         {compare && club.isError && <p className="own-note">{t("Estimate.bmwClubPricesAreUnavailable")}{" "}
@@ -625,7 +678,7 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, children 
         {review.rows.length > 0 && onAsk && <button type="button" onClick={() => onAsk(formatEstimateReview(review))}>{t("Estimate.discussWithAssistant")}</button>}
         {review.rows.length > 0 && <CopyForAdvisor review={review} today={today} />}
       </div>
-      {review.rows.length > 0 && <WorkshopQuestions findings={findings} />}
+      {review.rows.length > 0 && <WorkshopQuestions findings={findings} discussed={discussed} onDiscussed={onDiscussed} />}
       {aiItems?.map((item, index) => {
         const row = byLine.get(index + 1);
         return (

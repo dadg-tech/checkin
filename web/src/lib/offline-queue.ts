@@ -7,6 +7,9 @@ import {
 } from "./api.ts";
 import { OfflineStorageUnavailableError } from "./offline-storage-error.ts";
 import {
+  clearSavedPlacesPending, loadSavedPlaceConflicts, saveSavedPlaceConflicts, saveSavedPlaces,
+} from "./saved-places.ts";
+import {
   markOperationFailed,
   markOperationRetry,
   markOperationSynced,
@@ -383,6 +386,18 @@ export async function sendOfflineOperation(operation: OfflineOperation): Promise
         ...(payload.odometerKm !== null ? { odometerKm: payload.odometerKm } : {}),
       }, operation.id);
       return { resultId: saved.id };
+    }
+    case "savedPlaces": {
+      const response = await carApi.putSavedPlaces(payload.places, payload.basePlaces);
+      if (response.conflicts?.length) {
+        const existing = loadSavedPlaceConflicts(operation.userId, operation.carId);
+        const byID = new Map(existing.map(conflict => [conflict.id, conflict]));
+        for (const conflict of response.conflicts) byID.set(conflict.id, conflict);
+        saveSavedPlaceConflicts(operation.userId, operation.carId, [...byID.values()]);
+      }
+      saveSavedPlaces(operation.userId, operation.carId, response.places);
+      clearSavedPlacesPending(operation.userId, operation.carId, payload.revision);
+      return {};
     }
   }
 }

@@ -23,7 +23,7 @@ func (a *sharingAPI) bookLinks(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	active, err := a.store.HistoryTransferActive(r.Context(), scope.UserID, scope.CarID)
+	active, legacy, err := a.store.HistoryTransferState(r.Context(), scope.UserID, scope.CarID)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -31,7 +31,8 @@ func (a *sharingAPI) bookLinks(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, struct {
 		ShareActive    bool `json:"shareActive"`
 		TransferActive bool `json:"transferActive"`
-	}{shared, active})
+		TransferLegacy bool `json:"transferLegacy,omitempty"`
+	}{shared, active, legacy})
 }
 
 func (a *sharingAPI) shareDossier(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +65,17 @@ func (a *sharingAPI) revokeDossier(w http.ResponseWriter, r *http.Request) {
 
 func (a *sharingAPI) createHistoryTransfer(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	token, err := a.store.CreateHistoryTransfer(r.Context(), scope.UserID, scope.CarID)
+	var token string
+	var err error
+	if r.ContentLength == 0 {
+		token, err = a.store.CreateHistoryTransfer(r.Context(), scope.UserID, scope.CarID)
+	} else {
+		var input store.HistorySelectionInput
+		if !decodeJSON(w, r, &input) {
+			return
+		}
+		token, err = a.store.CreateSelectiveHistoryTransfer(r.Context(), scope.UserID, scope.CarID, input)
+	}
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -95,14 +106,17 @@ func (a *sharingAPI) previewHistoryTransfer(w http.ResponseWriter, r *http.Reque
 	if !decodeJSON(w, r, &input) {
 		return
 	}
-	name, err := a.store.HistoryTransferName(r.Context(), input.Token)
+	ctx := r.Context()
+	if err := a.auth.CheckSession(ctx); err != nil {
+		internalError(w, r, err)
+		return
+	}
+	preview, err := a.store.PreviewHistoryTransfer(ctx, input.Token, a.auth.UserID(ctx))
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	sendJSON(w, http.StatusOK, struct {
-		Name string `json:"name"`
-	}{name})
+	sendJSON(w, http.StatusOK, preview)
 }
 
 func (a *sharingAPI) acceptHistoryTransfer(w http.ResponseWriter, r *http.Request) {
@@ -111,9 +125,10 @@ func (a *sharingAPI) acceptHistoryTransfer(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	ctx := r.Context()
-	// Acceptance archives the seller's car as well as creating the buyer's.
+	buyerID := a.auth.UserID(ctx)
+	// Refresh the seller’s access before accepting the offer.
 	if gate := a.auth.Gate(); gate != nil {
-		seller, err := a.store.HistoryTransferOwnerID(ctx, input.Token)
+		seller, err := a.store.HistoryTransferOwnerID(ctx, input.Token, buyerID)
 		if err == nil {
 			err = gate.EnsureFresh(ctx, seller)
 		}
@@ -124,7 +139,7 @@ func (a *sharingAPI) acceptHistoryTransfer(w http.ResponseWriter, r *http.Reques
 	}
 	var car domain.CarOption
 	var err error
-	if buyerID := a.auth.UserID(ctx); buyerID > 0 {
+	if buyerID > 0 {
 		car, err = a.store.AcceptHistoryTransfer(ctx, buyerID, input.Token)
 	} else if telegramID, name := a.auth.PendingTransfer(ctx); telegramID > 0 {
 		var id domain.UserID

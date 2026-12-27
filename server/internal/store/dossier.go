@@ -44,9 +44,9 @@ type DossierPart struct {
 }
 
 type DossierReading struct {
-	RecordedDate, CreatedDate string
-	OdometerKm                int64
-	Archived                  bool
+	RecordedDate, CreatedDate, Source string
+	OdometerKm                        int64
+	Archived                          bool
 }
 
 type DossierWarranty struct {
@@ -126,15 +126,46 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 	}
 	defer tx.Rollback()
 
-	var d Dossier
 	var carID domain.CarID
-	var vin, plate string
 	cutoff := time.Now().UTC().Add(-30 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err = tx.QueryRowContext(ctx, `
-        SELECT c.id, c.name, c.spec, c.vin, c.plate, c.odometer_km
-        FROM dossier_shares ds JOIN cars c ON c.id = ds.car_id
-        WHERE ds.token = ? AND c.archived_at IS NULL AND ds.created_at > ?`, linkDigest(token), cutoff).
-		Scan(&carID, &d.Name, &d.Spec, &vin, &plate, &d.OdometerKm)
+		SELECT c.id FROM dossier_shares ds JOIN cars c ON c.id = ds.car_id
+		WHERE ds.token = ? AND c.archived_at IS NULL AND ds.created_at > ?`, linkDigest(token), cutoff).Scan(&carID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Dossier{}, ErrNotFound
+	}
+	if err != nil {
+		return Dossier{}, err
+	}
+	d, err := loadDossier(ctx, tx, s.IsPostgres(), carID, today, showAmounts)
+	if err != nil {
+		return Dossier{}, err
+	}
+	return d, tx.Commit()
+}
+
+func (s *DossierRepo) PreviewDossier(ctx context.Context, today string, showAmounts bool) (Dossier, error) {
+	if err := s.requireOwner(ctx); err != nil {
+		return Dossier{}, err
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return Dossier{}, err
+	}
+	defer tx.Rollback()
+	d, err := loadDossier(ctx, tx, s.account.IsPostgres(), s.scope.CarID, today, showAmounts)
+	if err != nil {
+		return Dossier{}, err
+	}
+	return d, tx.Commit()
+}
+
+func loadDossier(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, today string, showAmounts bool) (Dossier, error) {
+	var d Dossier
+	var vin, plate string
+	err := tx.QueryRowContext(ctx, `
+		SELECT name, spec, vin, plate, odometer_km FROM cars WHERE id = ? AND archived_at IS NULL`, carID).
+		Scan(&d.Name, &d.Spec, &vin, &plate, &d.OdometerKm)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Dossier{}, ErrNotFound
 	}
@@ -147,7 +178,7 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 	redact := redactCarIdentifiers(vin, plate)
 	d.Name, d.Spec = redact(d.Name), redact(d.Spec)
 
-	works, _, err := queryServiceBookWorks(ctx, tx, s.IsPostgres(), carID, today, false, showAmounts)
+	works, _, err := queryServiceBookWorks(ctx, tx, pg, carID, today, false, showAmounts)
 	if err != nil {
 		return Dossier{}, err
 	}
@@ -163,7 +194,7 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 		}
 		d.Works = append(d.Works, work.DossierWork)
 	}
-	if err = tx.QueryRowContext(ctx, technicalReceiptCount(s.IsPostgres()), carID).Scan(&d.ReceiptCount); err != nil {
+	if err = tx.QueryRowContext(ctx, technicalReceiptCount(pg), carID).Scan(&d.ReceiptCount); err != nil {
 		return Dossier{}, err
 	}
 	readings, err := queryServiceBookReadings(ctx, tx, carID, today)
@@ -173,16 +204,16 @@ func (s *SharingRepo) Dossier(ctx context.Context, token, today string) (Dossier
 	for _, r := range readings {
 		d.observe(r.createdDate, r.Archived)
 		d.Readings = append(d.Readings, DossierReading{
-			RecordedDate: r.RecordedDate, CreatedDate: r.createdDate, OdometerKm: r.OdometerKm, Archived: r.Archived,
+			RecordedDate: r.RecordedDate, CreatedDate: r.createdDate, Source: r.provenance(), OdometerKm: r.OdometerKm, Archived: r.Archived,
 		})
 	}
-	if err = d.activeWarranties(ctx, tx, s.IsPostgres(), carID, today, redact); err != nil {
+	if err = d.activeWarranties(ctx, tx, pg, carID, today, redact); err != nil {
 		return Dossier{}, err
 	}
 	if err = d.tireSets(ctx, tx, carID, redact); err != nil {
 		return Dossier{}, err
 	}
-	return d, tx.Commit()
+	return d, nil
 }
 
 // One order can cover multiple works or be split into several expenses.

@@ -15,7 +15,9 @@ import {
   INTERFACE_TOUR_VERSION,
   trackOnboardingEvent,
   type AhaActionKey,
+  type ChecklistAction,
 } from "../lib/onboarding.ts";
+import { ActivationGoalPanel, type GoalActivationProps } from "./ProgressiveOnboarding.tsx";
 import { useMarkInterfaceTourMutation, useOnboardingMutation } from "../lib/queries.ts";
 import { isTelegramMiniApp, syncTelegramBackButton } from "../lib/telegram.ts";
 import { normalizeVin } from "../lib/vin.ts";
@@ -28,13 +30,14 @@ import "./OnboardingSheet.css";
 
 type Step = "setup" | "aha" | "tour";
 type SetupField = "name" | "current" | "vin";
-type OnboardingAction = AhaActionKey | "maintenance_plan" | "passport" | "tires";
+type OnboardingAction = ChecklistAction | AhaActionKey | "tires";
 
 interface Props {
   car: CarResponse;
   initialStep: Step;
   botUsername?: string;
   tgReadyTick: number;
+  goalActivation?: Omit<GoalActivationProps, "onAction" | "compact">;
   onClose: () => void;
   onAction: (action: OnboardingAction) => void;
 }
@@ -53,7 +56,7 @@ function tourHighlightIcon(id: string): "receipt" | "calendar" | "layers" {
   return "layers";
 }
 
-export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, onClose, onAction }: Props) {
+export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, goalActivation, onClose, onAction }: Props) {
   const { manageCar, readOnly } = useGarageAccess();
   const { isOnline } = useOfflineQueue();
   const [step, setStep] = useState<Step>(initialStep);
@@ -169,7 +172,6 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
   }
 
   function selectAhaAction(action: AhaActionKey) {
-    trackOnboardingEvent({ step: "aha_prompt", outcome: "action_selected", detail: action });
     onAction(action);
   }
 
@@ -377,6 +379,9 @@ export function OnboardingSheet({ car, initialStep, botUsername, tgReadyTick, on
               <button type="button" className="sheet-primary-btn" onClick={() => selectAhaAction("manual")}>
                 {t("OnboardingSheet.enterExpenseManually")}
               </button>
+              {goalActivation && (
+                <ActivationGoalPanel {...goalActivation} compact onAction={onAction} />
+              )}
             </>
           ) : <p>{t("UserProfile.readOnly")}</p>}
 

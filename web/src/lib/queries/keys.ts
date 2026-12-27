@@ -10,6 +10,7 @@ import type {
   SessionResponse,
 } from "@shared/types";
 import { carsKey, useCarScope } from "../car-scope.ts";
+import { clearWorkshopDrafts } from "../visit-draft.ts";
 
 const analyticsKey = ["analytics"] as const;
 
@@ -35,6 +36,7 @@ export const queryKeys = {
   retrofitProjects: ["retrofitProjects"] as const,
   calendarFeed: ["calendarFeed"] as const,
   inboundEmail: ["inboundEmail"] as const,
+  savedPlaces: ["saved-places"] as const,
   expenses: (month?: string) => (month ? (["expenses", month] as const) : (["expenses"] as const)),
   expenseHistory: ["expenses", "history"] as const,
   expense: (id: number | null) => ["expenses", "detail", id] as const,
@@ -45,6 +47,8 @@ export const queryKeys = {
       case "all": return ["summary", "all"] as const;
     }
   },
+  monthlyReport: (month?: string) => ["monthlyReport", month ?? "latest"] as const,
+  recommendations: ["recommendations"] as const,
   maintenance: ["maintenance"] as const,
   supplies: ["supplies"] as const,
   pilot: ["pilot"] as const,
@@ -82,6 +86,8 @@ export function isActiveUser(qc: QueryClient, userId: number | undefined): boole
 }
 
 export function clearAccountQueries(qc: QueryClient) {
+  const userId = qc.getQueryData<SessionResponse>(queryKeys.session)?.user?.id;
+  if (userId) clearWorkshopDrafts(userId);
   qc.removeQueries({ queryKey: ["account"] });
 }
 
@@ -126,6 +132,7 @@ export const odometerQueries = [queryKeys.history, queryKeys.car, queryKeys.odom
 
 export const expenseQueries = [
   ...odometerQueries, queryKeys.serviceMap, queryKeys.retrofitProjects, queryKeys.expenses(), queryKeys.trips, ["search"], queryKeys.analytics,
+  ["monthlyReport"], queryKeys.recommendations,
 ];
 export const deleteExpenseQueries = [...expenseQueries, queryKeys.serviceLogs, queryKeys.supplies, queryKeys.tires, queryKeys.serviceBook, ["estimates"], queryKeys.parts, ["workOrders"]];
 
@@ -148,7 +155,7 @@ export const workQueries = [
   queryKeys.reminders,
 ];
 
-export const maintenanceQueries = [queryKeys.maintenance, queryKeys.reminders, ["summary"]];
+export const maintenanceQueries = [queryKeys.maintenance, queryKeys.reminders, ["summary"], queryKeys.recommendations];
 export const attachmentQueries = [["attachments"], queryKeys.history, queryKeys.serviceBook, queryKeys.warranties, queryKeys.expenses(), ["summary"], queryKeys.serviceLogs, ["search"]];
 
 export const bankQueries = [...expenseQueries, ["bankImports"]];

@@ -73,6 +73,11 @@ func activeCar(t *testing.T, db *store.Store, telegramID int64) (domain.CarScope
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Test accounts carry an explicit opt-in so monthly-report tests exercise
+	// delivery rather than the new account default.
+	if _, err := db.UpdateNotifications(ctx, scope.UserID, domain.NotificationSettingsPatch{MonthlyReport: new(true)}); err != nil {
+		t.Fatal(err)
+	}
 	return scope, db.ForCar(scope)
 }
 

@@ -28,9 +28,10 @@ const (
 	RetentionEstimateReportShown   = "estimate_report_shown"
 	RetentionEstimateSaveConfirmed = "estimate_save_confirmed"
 
-	RetentionMissedFuel    = "missed_fuel"
-	RetentionMaintenance   = "maintenance"
-	RetentionMonthlyReport = "monthly_report"
+	RetentionMissedFuel       = "missed_fuel"
+	RetentionMaintenance      = "maintenance"
+	RetentionMonthlyReport    = "monthly_report"
+	RetentionRecommendations  = "recommendations"
 )
 
 type retentionFlowKey struct{}

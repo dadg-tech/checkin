@@ -25,7 +25,13 @@ func templateJSON(r *http.Request, t domain.ExpenseTemplate) templateResponse {
 		CanManage: scope.WritesAllowed && (scope.ActorID == scope.UserID || own)}
 }
 
+type postponeTemplate struct {
+	DueDate string `json:"dueDate"`
+	Until   string `json:"until"`
+}
+
 type templatePatch struct {
+	Postpone        *postponeTemplate             `json:"postpone"`
 	RecurrenceKind  *string                       `json:"recurrenceKind"`
 	RecurrenceDay   nullableField[int]            `json:"recurrenceDay"`
 	RecurrenceMonth nullableField[int]            `json:"recurrenceMonth"`
@@ -37,6 +43,29 @@ type templatePatch struct {
 }
 
 func (p templatePatch) apply(t *domain.ExpenseTemplate) error {
+	if postpone := p.Postpone; postpone != nil {
+		if p != (templatePatch{Postpone: postpone}) {
+			return &domain.ValidationError{Field: "postpone", Message: "Перенесите платёж отдельным запросом."}
+		}
+		if err := domain.ValidateDate("postpone.until", postpone.Until); err != nil {
+			return err
+		}
+		today := domain.Today()
+		if t.NextDueDate == nil || *t.NextDueDate != postpone.DueDate || postpone.DueDate > today {
+			return store.ErrTemplateOccurrenceUnavailable
+		}
+		due, err := time.Parse(time.DateOnly, postpone.DueDate)
+		if err != nil {
+			return err
+		}
+		next := t.RecurrenceOnOrAfter(due.AddDate(0, 0, 1))
+		if postpone.Until <= today || postpone.Until >= next {
+			return &domain.ValidationError{Field: "postpone.until", Message: "Выберите будущую дату до следующего платежа."}
+		}
+		t.NextDueDate = &postpone.Until
+		t.LastRemindedDate = nil
+		return nil
+	}
 	applyValue(&t.Name, p.Name)
 	applyValue(&t.Category, p.Category)
 	applyValue(&t.Comment, p.Comment)
@@ -64,7 +93,13 @@ func (a *maintenanceAPI) templates(w http.ResponseWriter, r *http.Request) {
 	for _, t := range items {
 		response = append(response, templateJSON(r, t))
 	}
-	sendJSON(w, http.StatusOK, itemList[templateResponse]{response})
+	now := time.Now()
+	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, now.Location())
+	sendJSON(w, http.StatusOK, struct {
+		itemList[templateResponse]
+		ServerDay            string `json:"serverDay"`
+		ServerDayRemainingMs int64  `json:"serverDayRemainingMs"`
+	}{itemList[templateResponse]{response}, now.Format(time.DateOnly), tomorrow.Sub(now).Milliseconds()})
 }
 
 func (a *maintenanceAPI) createTemplate(w http.ResponseWriter, r *http.Request) {
@@ -153,11 +188,40 @@ func (a *maintenanceAPI) confirmRecurringTemplate(w http.ResponseWriter, r *http
 		sendError(w, http.StatusBadRequest, "validation_error", "Укажите ключ записи до 128 символов.", "Idempotency-Key")
 		return
 	}
-	dueDate, ok := recurringTemplateDueDate(w, r, false)
-	if !ok {
+	var input struct {
+		DueDate           *string `json:"dueDate"`
+		ExistingExpenseID *int64  `json:"existingExpenseId"`
+	}
+	if r.ContentLength != 0 && !decodeJSON(w, r, &input) {
 		return
 	}
-	expenseID, created, err := carRequest(r).maintenance.ConfirmRecurringTemplate(r.Context(), id, key, dueDate, "", time.Now())
+	var dueDate string
+	if input.DueDate != nil {
+		dueDate = *input.DueDate
+	}
+	if input.DueDate != nil || input.ExistingExpenseID != nil {
+		if err := domain.ValidateDate("dueDate", dueDate); err != nil {
+			handleError(w, r, err)
+			return
+		}
+	}
+	var selections []int64
+	if input.ExistingExpenseID != nil {
+		if *input.ExistingExpenseID < 0 {
+			handleError(w, r, &domain.ValidationError{Field: "existingExpenseId", Message: "Выберите расход."})
+			return
+		}
+		selections = append(selections, *input.ExistingExpenseID)
+	}
+	expenseID, created, err := carRequest(r).maintenance.ConfirmRecurringTemplate(r.Context(), id, key, dueDate, "", time.Now(), selections...)
+	var match *store.RecurringPaymentMatchError
+	if errors.As(err, &match) {
+		sendJSON(w, http.StatusConflict, struct {
+			Error      errorDetail                       `json:"error"`
+			Candidates []store.RecurringPaymentCandidate `json:"paymentCandidates"`
+		}{errorDetail{Code: "recurring_payment_match", Field: "dueDate", Message: "Выберите расход или запишите отдельный платёж."}, match.Candidates})
+		return
+	}
 	if errors.Is(err, store.ErrIdempotencyConflict) {
 		sendError(w, http.StatusConflict, "idempotency_conflict", "Ключ уже использован для другой даты платежа.", "Idempotency-Key")
 		return

@@ -204,9 +204,22 @@
 [data-layout="compact"] .home-dashboard .auto-start { border: 0; padding-top: var(--space-1); }
 [data-layout="compact"] .auto-head .auto-id h1 > button { display: inline-flex; align-items: center; text-align: start; }
 [data-layout="compact"] .home-dashboard .home-first {
-  padding: var(--space-4) var(--space-4) var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
   background: var(--grouped-row);
   border-radius: var(--r-card);
+}
+[data-platform] .home-first .goal-activation,
+[data-platform] .home-first .goal-activation-resume {
+  margin-top: var(--space-3);
+}
+[data-platform] .home-goal-standalone .goal-activation,
+[data-platform] .home-goal-standalone .goal-activation-resume {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+[data-platform] .home-readonly-empty p {
+  margin-top: var(--space-1);
 }
 [data-layout="compact"] .home-first p { margin-top: var(--space-1); text-wrap: pretty; }
 [data-layout="compact"] .home-first .home-start-actions {

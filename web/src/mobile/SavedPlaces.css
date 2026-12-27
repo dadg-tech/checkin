@@ -1,0 +1,514 @@
+[data-platform] .road-places {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+[data-platform] .saved-places-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2px;
+}
+
+[data-platform] .saved-places-filters button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 9px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-platform] .saved-places-filters button[aria-pressed="true"] {
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+  background: var(--surface-2);
+}
+
+[data-platform] .saved-places-filters .ic {
+  width: 14px;
+  height: 14px;
+}
+
+[data-platform] .saved-places-fav-filter[aria-pressed="true"] .ic {
+  fill: currentColor;
+}
+
+[data-platform] .saved-places-map,
+[data-platform] .saved-map-pick {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 340 / 240;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  isolation: isolate;
+  background-color: var(--surface-2);
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 30px 30px;
+}
+
+[data-platform] .saved-map-pick {
+  display: block;
+  padding: 0;
+  border: 1px solid var(--line);
+  color: var(--ink-1);
+  cursor: crosshair;
+}
+
+[data-platform] :is(.saved-places-map, .saved-map-pick) img {
+  pointer-events: none;
+  position: absolute;
+  width: calc(25600% / 340);
+  height: calc(25600% / 240);
+  max-width: none;
+}
+
+[data-platform] .saved-place-picker {
+  position: relative;
+}
+
+[data-platform] .saved-map-consent {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+  color: var(--ink-2);
+  font-size: var(--fs-13);
+  text-align: center;
+}
+
+[data-platform] .saved-map-consent p {
+  margin: 0;
+  max-width: 30ch;
+  line-height: 1.4;
+}
+
+[data-platform] .saved-place-pin {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-1);
+}
+
+[data-platform] .saved-place-pin .ic {
+  width: 28px;
+  height: 28px;
+  padding: 5px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-sheet);
+  box-shadow: var(--elev-1);
+}
+
+[data-platform] .saved-place-pin.fuel .ic { color: var(--cat-fuel); }
+[data-platform] .saved-place-pin.service .ic { color: var(--cat-service); }
+[data-platform] .saved-place-pin.parking .ic { color: var(--cat-parking); }
+
+[data-platform] .saved-map-marker {
+  position: absolute;
+  translate: -50% -100%;
+  width: 18px;
+  height: 18px;
+  rotate: -45deg;
+  border-radius: 50% 50% 50% 0;
+  border: 2px solid var(--on-accent);
+  background: var(--brand);
+  box-shadow: var(--elev-1);
+  pointer-events: none;
+}
+
+[data-platform] .saved-map-attribution {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: var(--fs-11);
+  color: var(--ink-2);
+}
+
+[data-platform] .saved-map-attribution a,
+[data-platform] .saved-place-links a {
+  color: var(--ink-1);
+}
+
+[data-platform] .saved-place-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  position: relative;
+}
+
+[data-platform] .saved-place-row + .saved-place-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+[data-platform] .saved-place-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  text-align: left;
+}
+
+[data-platform] .saved-place-open .op-ico {
+  width: 34px;
+  height: 34px;
+}
+
+[data-platform] .saved-place-open .chev {
+  color: var(--ink-3);
+  flex: none;
+}
+
+[data-platform] .saved-place-fav {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+[data-platform] .saved-place-fav.on {
+  color: var(--brand);
+}
+
+[data-platform] .saved-place-fav.on .ic {
+  fill: currentColor;
+}
+
+[data-platform] .saved-place-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-11);
+  line-height: 1.4;
+}
+
+[data-platform] .saved-place-privacy .ic {
+  margin-top: 1px;
+}
+
+[data-platform] .saved-place-detail,
+[data-platform] .saved-place-detail section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+[data-platform] .saved-place-detail {
+  color: var(--ink-1);
+  font-size: var(--fs-13);
+  overflow-wrap: anywhere;
+}
+
+[data-platform] .saved-place-detail h3 {
+  margin: 0;
+  font-size: var(--fs-15);
+  font-weight: var(--weight-semibold);
+}
+
+[data-platform] .saved-place-detail p {
+  margin: 0;
+}
+
+[data-platform] .saved-place-detail-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+[data-platform] .saved-place-detail-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+[data-platform] .saved-place-summary {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+
+[data-platform] .saved-place-price {
+  color: var(--ink-1);
+  font-weight: var(--weight-semibold);
+}
+
+[data-platform] .saved-place-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-platform] .saved-place-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap-size);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-3);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+}
+
+[data-platform] .saved-place-records-section,
+[data-platform] .saved-place-link-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+[data-platform] .saved-place-records {
+  list-style: none;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+[data-platform] .saved-place-records li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  position: relative;
+}
+
+[data-platform] .saved-place-records li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+[data-platform] .saved-place-record {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-1);
+  text-align: left;
+}
+
+[data-platform] .saved-place-record .chev {
+  color: var(--ink-3);
+  flex: none;
+}
+
+[data-platform] .saved-place-link-btn,
+[data-platform] .saved-place-unlink {
+  flex: none;
+  min-height: var(--tap-size);
+  min-width: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-3);
+  color: var(--ink-1);
+  font-size: var(--fs-11);
+  font-weight: var(--weight-bold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-platform] .saved-place-empty-history {
+  color: var(--ink-2);
+}
+
+[data-platform] .saved-place-link-section label {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: var(--fs-13);
+}
+
+[data-platform] .saved-places-actions,
+[data-platform] .saved-place-picker-actions,
+[data-platform] .saved-map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-platform] .saved-map-controls button,
+[data-platform] .saved-place-picker-actions > button {
+  min-height: var(--tap-size);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-3);
+  color: var(--ink-1);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+}
+
+[data-platform] .saved-map-controls button:disabled {
+  opacity: .5;
+  pointer-events: none;
+}
+
+[data-platform] .saved-place-confirm,
+[data-platform] .saved-place-conflict {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+
+[data-platform] .saved-place-conflict p {
+  margin: 0;
+  color: var(--ink-1);
+  font-size: var(--fs-13);
+  line-height: 1.4;
+}
+
+[data-platform] .saved-places-actions .saved-place-danger {
+  color: var(--danger);
+}
+
+[data-platform] .saved-places-sheet .saved-place-form {
+  gap: 14px;
+}
+
+[data-platform] .saved-place-category-field {
+  display: grid;
+  gap: 6px;
+}
+
+[data-platform] .saved-place-category-field > span {
+  color: var(--ink-2);
+  font-size: var(--fs-13);
+}
+
+[data-platform] .saved-place-category-field .segmented {
+  flex-wrap: wrap;
+}
+
+[data-platform] .saved-place-coordinates {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+[data-platform] .saved-place-coordinates legend {
+  padding: 0;
+  margin-bottom: 4px;
+  color: var(--ink-2);
+  font-size: var(--fs-13);
+}
+
+[data-platform] .saved-place-coordinate-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+[data-platform] .saved-places-check {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap-size);
+}
+
+[data-platform] .saved-places-check input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+[data-platform] .saved-places-sheet .parking-capture {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-platform] .saved-places-sheet .parking-capture button {
+  min-height: var(--tap-size);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--surface-3);
+  color: var(--ink-1);
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+}
+
+[data-platform] .saved-places-sheet .parking-capture small {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: var(--fs-11);
+}
+
+[data-layout="wide"] .view .road-overview .road-places {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+}
+
+[data-layout="wide"] .view .saved-places-sheet.panel-sheet {
+  width: min(100%, 640px);
+}

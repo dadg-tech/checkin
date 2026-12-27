@@ -1,6 +1,43 @@
 import { expect, getActiveCar, openQuickActions, test } from "./garage.ts";
 import { todayIso } from "../src/lib/date.ts";
 
+test("estimate lines and discussed questions recover in the originating tab", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 783870000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
+  const open = async () => {
+    await page.goto("/?action=estimate");
+    return page.getByRole("dialog", { name: "Проверка сметы", exact: true });
+  };
+  let dialog = await open();
+  const text = "Фильтр 1400\nФильтр 1400\nИтого 2900";
+  await dialog.getByLabel("Строки сметы").fill(text);
+  await dialog.getByRole("button", { name: "Проверить смету", exact: true }).click();
+  await dialog.getByRole("checkbox", { name: /Что объясняет разницу/ }).check();
+  dialog = await open();
+  await expect(dialog.getByLabel("Строки сметы")).toHaveValue(text);
+  await expect(dialog.getByRole("checkbox", { name: /Что объясняет разницу/ })).toBeChecked();
+  await expect(dialog.getByText(/Источник: введённые строки/)).toBeVisible();
+});
+
+test("a cold account change removes the departed account's workshop drafts", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 783890000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
+  await page.goto("/?action=estimate");
+  const dialog = page.getByRole("dialog", { name: "Проверка сметы", exact: true });
+  await dialog.getByLabel("Строки сметы").fill("Приватная смета 1900");
+  const drafts = () => page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith("checkin:workshop-draft:")));
+  await expect.poll(drafts).toHaveLength(1);
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: telegramId + 10000 } })).toBeOK();
+  await page.reload();
+  await expect.poll(drafts).toHaveLength(0);
+});
+
 test("согласованная смета из PDF сохраняется к проблеме один раз без расхода и работ", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   const telegramId = 783800000 + page.viewportSize()!.width;
@@ -73,6 +110,7 @@ test("согласованная смета из PDF сохраняется к �
   await expect(saved.locator("option")).toHaveCount(2);
   await saved.selectOption({ index: 1 });
   await expect(lines).toHaveValue(corrected);
+  await expect(dialog.getByText(/Источник: введённые строки/)).toBeVisible();
   await expect(target).toHaveValue(`issue:${id}`);
   await expect(dialog.getByRole("button", { name: "Провести визит" })).toBeEnabled();
   await expect(save).toHaveCount(0);

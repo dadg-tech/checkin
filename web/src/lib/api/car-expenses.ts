@@ -26,10 +26,13 @@ import type {
   ExpenseTemplateListResponse,
   FuelHistoryResponse,
   MonthlyAnalyticsResponse,
+  MonthlyReportResponse,
   MonthlySummaryResponse,
   QRReceiptDraft,
   ReceiptDraft,
   ReceiptAIRequest,
+  RecommendationAction,
+  RecommendationListResponse,
   ReceiptAIResult,
   SearchResponse,
   SearchScope,
@@ -110,6 +113,19 @@ export function createCarExpensesApi(path: string) {
       const params = new URLSearchParams({ month });
       if (period !== "month") params.set("period", period);
       return request<MonthlySummaryResponse>(`${path}/summary?${params}`, { signal });
+    },
+
+    getMonthlyReport(month: string | undefined, signal: AbortSignal): Promise<MonthlyReportResponse> {
+      const query = month ? "?" + new URLSearchParams({ month }) : "";
+      return request<MonthlyReportResponse>(`${path}/monthly-report${query}`, { signal });
+    },
+
+    getRecommendations(signal: AbortSignal): Promise<RecommendationListResponse> {
+      return request<RecommendationListResponse>(`${path}/recommendations`, { signal });
+    },
+
+    actRecommendation(key: string, action: RecommendationAction): Promise<RecommendationListResponse> {
+      return jsonRequest<RecommendationListResponse>(`${path}/recommendations/action`, "POST", { key, action });
     },
 
     attachmentDownloadUrl: (id: number) => `${path}/attachments/${id}/file?download=1`,

@@ -9,6 +9,10 @@ import (
 
 // These predicates correlate to the outer expenses row. Bank undo checks
 // the entire batch in one DELETE, while MCP checks each row before archiving.
+const expenseHasRecurringConfirmation = `EXISTS (
+	SELECT 1 FROM recurring_template_confirmations c WHERE c.expense_id = expenses.id
+)`
+
 const expenseHasDependents = `EXISTS (
 	SELECT 1 FROM service_logs WHERE car_id = expenses.car_id AND expense_id = expenses.id
 	UNION ALL SELECT 1 FROM work_orders WHERE car_id = expenses.car_id AND expense_id = expenses.id
@@ -59,7 +63,7 @@ func (s *carCore) requireStandaloneExpense(ctx context.Context, tx *sql.Tx, id i
 func (s *carCore) checkExpenseLinks(ctx context.Context, tx *sql.Tx, id int64, archive bool) error {
 	var linked, attached bool
 	err := tx.QueryRowContext(ctx, `
-		SELECT (`+mcpLinkedPayment(s.isPG())+`) OR (?3 AND (`+expenseHasOutgoingLinks+`)),
+		SELECT (`+mcpLinkedPayment(s.isPG())+`) OR (?3 AND ((`+expenseHasOutgoingLinks+`) OR (`+expenseHasRecurringConfirmation+`))),
 		       ?3 AND (`+expenseHasAttachments+`)
 		FROM expenses WHERE car_id = ?1 AND id = ?2`, s.scope.CarID, id, archive).Scan(&linked, &attached)
 	if err == sql.ErrNoRows {

@@ -121,7 +121,8 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   const session = finished ?? active;
   const viewing = !!photo && photo.id === active?.id;
   const forbidden = mutation.error instanceof ApiError && mutation.error.status === 403;
-  const canStart = !readOnly && !isArchived && !forbidden;
+  const canSavePlace = !readOnly && !isArchived;
+  const canStart = canSavePlace && !forbidden;
   const ownsSession = finished ? !editor || finished.authorId === user.id : !!active && canChangeRecord(active.createdBy);
   const canEdit = canStart && ownsSession && isOnline;
   const close = () => {
@@ -175,7 +176,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
         <ParkingExpense key={session.id} session={session} mutation={mutation} writable={canEdit}
           onFinish={finished ? dismiss : () => onFinish(false)} onSaved={onExpenseSaved} />
       </>}
-      {active && !finished && <ActiveParkingTools key={active.id} session={active} car={car} canEdit={canEdit} mutation={mutation}
+      {active && !finished && <ActiveParkingTools key={active.id} session={active} car={car} canEdit={canEdit} canSavePlace={canSavePlace} mutation={mutation}
         onPhoto={url => setPhoto({ id: active.id, url })} onFinishLater={() => onFinish(true)} />}
       {parking.data && !session && (canStart ? <MobileParkingStart mutation={mutation} writable={isOnline} onStarted={onClose} />
         : <p>{t("ParkingSheet.noActiveParking")}</p>)}

@@ -1,10 +1,12 @@
 import { createContext, useContext, type RefObject } from "react";
-import type { CarOption, CarResponse, ExpenseCategory, ServiceZone, User } from "@shared/types";
+import type { CarOption, CarResponse, ExpenseCategory, ExpenseTemplate, ServiceZone, User } from "@shared/types";
+import type { GoalActivationProps } from "../components/ProgressiveOnboarding.tsx";
 import type { ExpenseForms } from "../features/expenses/useExpenseForms.ts";
 import type { useExpenseJournal } from "../features/expenses/useExpenseJournal.ts";
 import type { GarageSheetsState } from "../features/garage/useGarageSheets.ts";
 import type { useGarageMaintenance } from "../features/maintenance/useGarageMaintenance.ts";
 import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
+import type { ChecklistAction } from "../lib/onboarding.ts";
 import type { ThemePreference } from "../lib/theme.ts";
 
 export type MobilePage = "garage" | "service" | "assistant" | "expenses" | "journal" | "more" | "road" | "market" | "profile";
@@ -34,6 +36,8 @@ export interface MobileWorkspace {
   maintenance: ReturnType<typeof useGarageMaintenance>;
   forms: MaintenanceForms;
   sheets: GarageSheetsState;
+  goalActivation: Omit<GoalActivationProps, "onAction" | "compact">;
+  runOnboardingAction: (action: ChecklistAction | "manual" | "passport" | "tires") => void;
   navigate: (page: MobilePage) => void;
   back: () => void;
   openHistory: () => void;
@@ -46,8 +50,14 @@ export interface MobileWorkspace {
   openServiceBook: () => void;
   openComposer: (source?: ComposeSource) => void;
   openExpense: (tripId?: number) => void;
+  openExpenseCategory: (category: ExpenseCategory) => void;
+  openExpenseTemplate: (template: ExpenseTemplate) => void;
   openSetup?: () => void;
   openBank?: () => void;
+  openCsvImport?: () => void;
+  openReceipt?: () => void;
+  openLastOrder?: () => void;
+  openEstimate?: () => void;
   notify: (message: string) => void;
 }
 

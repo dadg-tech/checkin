@@ -78,6 +78,8 @@ type financeCarRepo interface {
 	ImportBankStatement(ctx context.Context, key string, items []domain.BankItem, review *domain.BankReconciliation) (domain.BankResult, error)
 	ImportExpenses(ctx context.Context, items []domain.Expense, skipDuplicates bool) (domain.CSVImportResult, error)
 	MonthlyExpenses(ctx context.Context, month time.Time) ([]domain.MonthlyExpensePoint, error)
+	MonthlyReport(ctx context.Context, month, now time.Time) (*store.MonthlyReport, error)
+	MonthlyReportHistory(ctx context.Context, through time.Time) ([]domain.MonthlyReportHistoryEntry, error)
 	MonthlyOverview(ctx context.Context, month string) (domain.Summary, []domain.Expense, error)
 	PreviewCSV(ctx context.Context, file domain.CSVFile) (domain.CSVPreview, error)
 	Search(ctx context.Context, filter domain.SearchFilter) (domain.SearchResult, error)
@@ -91,7 +93,7 @@ type financeCarRepo interface {
 type maintenanceCarRepo interface {
 	CommitWorkOrder(ctx context.Context, input store.WorkOrderInput, key, today string) (store.WorkOrderResult, bool, error)
 	CompleteMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (store.CompleteMaintenanceResult, bool, error)
-	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time) (expenseID int64, created bool, err error)
+	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time, selections ...int64) (expenseID int64, created bool, err error)
 	CreateInspection(ctx context.Context, t domain.InspectionTemplate, failed []int, key string) (domain.Inspection, bool, error)
 	CreateInspectionTemplate(ctx context.Context, checklist domain.Checklist, key string) (domain.InspectionTemplate, bool, error)
 	CreateInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error)
@@ -124,6 +126,8 @@ type maintenanceCarRepo interface {
 	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)
 	PatchWorkshop(ctx context.Context, id int64, apply func(*domain.WorkshopInput)) (domain.WorkshopSummary, error)
 	PostponeMaintenance(ctx context.Context, id int64, input domain.PostponeMaintenanceInput, today string) (domain.MaintenanceItem, error)
+	ActRecommendation(ctx context.Context, key string, action domain.RecommendationAction, now time.Time) error
+	Recommendations(ctx context.Context, now time.Time) (domain.RecommendationList, error)
 	ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error)
 	ResolveIssue(ctx context.Context, id int64, input domain.ResolveIssueInput, key, today string) (store.ResolveIssueResult, bool, error)
 	RetrofitProjects(ctx context.Context) ([]store.RetrofitProject, error)
@@ -173,6 +177,7 @@ type aiCarRepo interface {
 type sharingCarRepo interface {
 	CreateStoLink(ctx context.Context, input store.StoLinkInput) (store.StoLink, error)
 	DossierActive(ctx context.Context) (bool, error)
+	PreviewDossier(ctx context.Context, today string, showAmounts bool) (store.Dossier, error)
 	RevokeDossier(ctx context.Context) error
 	RevokeStoLink(ctx context.Context) error
 	ShareDossierWithAmounts(ctx context.Context, showAmounts bool) (string, error)
@@ -189,6 +194,7 @@ type integrationsCarRepo interface {
 	ConfirmWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) (store.WatchReceipt, error)
 	CreateAutomationFuel(ctx context.Context, e domain.Expense, key string) (domain.Expense, bool, error)
 	CreateAutomationReading(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error)
+	CaptureHomeAssistantMileage(ctx context.Context, km int64, observedAt time.Time, key string) (domain.Reading, bool, error)
 	Currency(ctx context.Context) (string, error)
 	DeleteMarketWatch(ctx context.Context) error
 	DismissInboundDraft(ctx context.Context, id int64) error
@@ -207,6 +213,11 @@ type integrationsCarRepo interface {
 	WithdrawClubIssueMileage(ctx context.Context) error
 }
 
+type savedPlacesRepo interface {
+	SavedPlaces(context.Context) (domain.SavedPlaces, error)
+	SaveSavedPlaces(context.Context, []domain.SavedPlace, []domain.SavedPlace, bool) (domain.SavedPlaces, error)
+}
+
 // carRepositories is the set of narrow car-scoped ports provided by the store
 // for one authorized vehicle.
 type carRepositories interface {
@@ -218,4 +229,5 @@ type carRepositories interface {
 	sharingCarRepo
 	integrationsCarRepo
 	mobileRecordsRepo
+	savedPlacesRepo
 }

@@ -21,7 +21,7 @@ func TestNotificationSettings(t *testing.T) {
 	requireStatus(t, request(api, "PATCH", notificationsPath, `{"dueSoon":false}`, owner, "Origin", "https://evil.example"), http.StatusForbidden)
 	for _, body := range []string{
 		`{}`, `null`, `[]`, `{"dueSoon":null}`, `{"dueSoon":0}`, `{"overdue":"true"}`, `{"monthlyReport":null}`, `{"missedFuel":null}`, `{"missedFuel":1}`, `{"weeklyDigest":null}`, `{"weeklyDigest":1}`,
-		`{"dueSoon":false,"userId":202}`, `{"DueSoon":false}`, `{"overdue":false,"dueSoon":null}`, `{"overdue":false} {}`,
+		`{"dueSoon":false,"userId":202}`, `{"DueSoon":false}`, `{"overdue":false,"dueSoon":null}`, `{"overdue":false} {}`, `{"recommendations":null}`, `{"recommendations":1}`,
 	} {
 		if w := request(api, "PATCH", notificationsPath, body, owner); w.Code != http.StatusBadRequest {
 			t.Fatalf("patch %s returned %d: %s", body, w.Code, w.Body.String())
@@ -34,31 +34,37 @@ func TestNotificationSettings(t *testing.T) {
 			t.Fatalf("user = %+v, want notifications %+v", session.User, want)
 		}
 	}
-	defaults := domain.NotificationSettings{DueSoon: true, Overdue: true, MonthlyReport: true, MissedFuel: true, WeeklyDigest: true}
+	defaults := domain.NotificationSettings{DueSoon: true, Overdue: true, MissedFuel: true, WeeklyDigest: true}
 	checkSession(owner, defaults)
+	state := map[string]bool{
+		"dueSoon": true, "overdue": true, "monthlyReport": false, "missedFuel": true,
+		"weeklyDigest": true, "weatherAlerts": false, "aiInsights": false, "recommendations": false,
+	}
 	for _, patch := range []struct {
 		body string
-		want map[string]bool
+		set  map[string]bool
 	}{
-		{`{"dueSoon":false}`, map[string]bool{"dueSoon": false, "overdue": true, "monthlyReport": true, "missedFuel": true}},
-		{`{"overdue":false}`, map[string]bool{"dueSoon": false, "overdue": false, "monthlyReport": true, "missedFuel": true}},
-		{`{"monthlyReport":false}`, map[string]bool{"dueSoon": false, "overdue": false, "monthlyReport": false, "missedFuel": true}},
-		{`{"dueSoon":true,"overdue":false}`, map[string]bool{"dueSoon": true, "overdue": false, "monthlyReport": false, "missedFuel": true}},
-		{`{"missedFuel":false}`, map[string]bool{"dueSoon": true, "overdue": false, "monthlyReport": false, "missedFuel": false}},
-		{`{"weeklyDigest":false}`, map[string]bool{"dueSoon": true, "overdue": false, "monthlyReport": false, "missedFuel": false}},
+		{`{"dueSoon":false}`, map[string]bool{"dueSoon": false}},
+		{`{"overdue":false}`, map[string]bool{"overdue": false}},
+		{`{"monthlyReport":true}`, map[string]bool{"monthlyReport": true}},
+		{`{"dueSoon":true,"overdue":false}`, map[string]bool{"dueSoon": true}},
+		{`{"monthlyReport":false}`, map[string]bool{"monthlyReport": false}},
+		{`{"missedFuel":false}`, map[string]bool{"missedFuel": false}},
+		{`{"weeklyDigest":false}`, map[string]bool{"weeklyDigest": false}},
+		{`{"recommendations":true}`, map[string]bool{"recommendations": true}},
 	} {
 		got := response[map[string]bool](t, request(api, "PATCH", notificationsPath, patch.body, owner), http.StatusOK)
-		patch.want["weatherAlerts"] = false
-		patch.want["aiInsights"] = false
-		patch.want["weeklyDigest"] = patch.body != `{"weeklyDigest":false}`
-		if !maps.Equal(got, patch.want) {
-			t.Fatalf("patch %s returned %v, want %v", patch.body, got, patch.want)
+		for key, value := range patch.set {
+			state[key] = value
+		}
+		if !maps.Equal(got, state) {
+			t.Fatalf("patch %s returned %v, want %v", patch.body, got, state)
 		}
 	}
 	checkSession(other, defaults)
 	garage.close()
 	api = openGarage(t, dir, devConfig(), "").handler
-	checkSession(loginAs(t, api, 101), domain.NotificationSettings{DueSoon: true})
+	checkSession(loginAs(t, api, 101), domain.NotificationSettings{DueSoon: true, Recommendations: true})
 }
 
 func TestWeatherNotificationProfile(t *testing.T) {

@@ -268,6 +268,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
                   inMiniApp={inMiniApp}
                   redactionGuarantees={readModel.redactionGuarantees}
                   maskedVin={readModel.maskedVin}
+                  report={report}
                 />
               </section>
             )}
@@ -397,7 +398,7 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
                           </td>
                           <td className="tnum">{formatOdometerKm(reading.odometerKm)}</td>
                           <td>
-                            {READING_SOURCE_LABELS[reading.source]}
+                            {reading.captureSource === "home_assistant" ? "Home Assistant" : READING_SOURCE_LABELS[reading.source]}
                             {reading.archived && <span className="service-book-archive">{t("ServiceBook.fromTheOwnerSArchive")}</span>}
                           </td>
                         </tr>

@@ -548,3 +548,140 @@
   justify-content: flex-start;
   margin-top: 0;
 }
+
+/* Goal-based activation panel (shared across Home, OnboardingSheet & ActivationChecklist) */
+.goal-activation {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-strong);
+  min-width: 0;
+}
+
+.goal-activation.compact {
+  padding-top: var(--space-2);
+  border-top-color: var(--line);
+}
+
+.goal-activation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.goal-activation-head h3 {
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-1);
+}
+
+.goal-activation-selected-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.goal-activation-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.goal-activation-head-actions .onboarding-dismiss-btn {
+  margin: 0;
+}
+
+.goal-activation-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-2);
+}
+
+.goal-activation-choice {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-size);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  background: var(--surface-2);
+  color: var(--ink-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.goal-activation-choice > svg:last-child {
+  flex: none;
+  color: var(--ink-3);
+}
+
+.goal-activation-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--ink-1);
+}
+
+.goal-activation-choice-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.goal-activation-choice-copy strong {
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-1);
+}
+
+.goal-activation-choice-copy small {
+  font-size: var(--text-caption);
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.goal-unknown-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-size);
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.goal-unknown-toggle input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--brand);
+}
+
+.goal-activation-resume {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .goal-activation-choice:hover {
+    background: var(--surface-3);
+  }
+}

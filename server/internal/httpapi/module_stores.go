@@ -31,7 +31,7 @@ type garageStore interface {
 	CreateCarWithDetails(ctx context.Context, userID domain.UserID, input domain.CarSetup) (domain.CarOption, error)
 	DeleteCar(ctx context.Context, userID domain.UserID, carID domain.CarID) ([]string, error)
 	GarageOverview(ctx context.Context, userID domain.UserID, q store.GarageOverviewQuery) (domain.GarageOverview, error)
-	LatestTelemetry(ctx context.Context, scope domain.CarScope) (*domain.StoredTelemetryEvent, error)
+	LatestTelemetry(ctx context.Context, scope domain.CarScope, mileageOnly ...bool) (*domain.StoredTelemetryEvent, error)
 	RecordOnboardingEvent(ctx context.Context, userID domain.UserID, input domain.OnboardingEventInput, now time.Time) error
 	SetInterfaceTourVersion(ctx context.Context, userID domain.UserID, version string) error
 	UnarchiveCar(ctx context.Context, userID domain.UserID, carID domain.CarID) error
@@ -53,9 +53,10 @@ type sharingStore interface {
 	AcceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error)
 	CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (string, error)
 	Dossier(ctx context.Context, token, today string) (store.Dossier, error)
-	HistoryTransferActive(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (bool, error)
-	HistoryTransferName(ctx context.Context, token string) (string, error)
-	HistoryTransferOwnerID(ctx context.Context, token string) (domain.UserID, error)
+	HistoryTransferState(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (active, legacy bool, err error)
+	PreviewHistoryTransfer(ctx context.Context, token string, buyerID domain.UserID) (store.HistoryTransferPreview, error)
+	CreateSelectiveHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, input store.HistorySelectionInput) (string, error)
+	HistoryTransferOwnerID(ctx context.Context, token string, buyerID domain.UserID) (domain.UserID, error)
 	RevokeHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error
 	StoDossier(ctx context.Context, token string) (store.StoDossier, error)
 	StoMedia(ctx context.Context, token string, symptomID int64) (string, string, error)
