@@ -70,7 +70,7 @@
   [data-layout="compact"] .m-chart .chart-col:nth-of-type(even) .chart-month { bottom: -1.85rem; }
 }
 @container expenses-trend (width < 13rem) {
-  [data-layout="compact"] .m-chart .chart-plot { margin-inline-end: .3rem; }
+  [data-layout="compact"] .m-chart .chart-plot { margin-inline-end: .5rem; }
 }
 [data-platform] .m-chart .chart-col { border-radius: var(--radius-xs); }
 [data-platform] .m-chart .chart-col:is(:focus, :hover) { z-index: 2; }

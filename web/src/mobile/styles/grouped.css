@@ -99,6 +99,8 @@
 
 /* Keep the amount and category above optional attachments. */
 .app-viewport[data-layout="compact"] .mobile-record-sheet #record-form {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   padding-bottom: max(var(--space-2), var(--safe-bottom));
 }
@@ -147,8 +149,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
   [data-layout="compact"] .mobile-record-sheet .cat-pick-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
   }
+  [data-layout="compact"] .mobile-record-sheet .cat-pick { height: auto; overflow-wrap: anywhere; }
   [data-layout="compact"] .mobile-record-sheet .cat-pick .ic { display: none; }
 }
 @container expense-entry (width < 11rem) {

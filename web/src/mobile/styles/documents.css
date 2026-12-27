@@ -108,6 +108,8 @@
 }
 [data-layout="compact"] :is(.mobile-doc-cards, .mobile-documents-list):has(.mobile-doc-status) { container: documents / inline-size; }
 @container documents (width < 18rem) {
+  [data-layout="compact"] .mobile-doc-card .mobile-doc-arrow { grid-row: 1; }
+  [data-layout="compact"] .mobile-doc-card-date { grid-column: 2 / -1; }
   [data-layout="compact"] .mobile-doc-card .mobile-doc-status {
     grid-area: 3 / 2 / 4 / 4;
     justify-self: start;

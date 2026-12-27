@@ -583,7 +583,7 @@ test("document expiry returns focus to the row and then the garage", async ({ pa
 
 test("vehicle picker keeps large titles readable and restores focus", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact garage only");
-  await seedGarage(page, 749420000 + page.viewportSize()!.width, true);
+  await seedGarage(page, 749428000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   const trigger = page.locator(".auto-id button");
   await trigger.press("Enter");
