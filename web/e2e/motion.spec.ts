@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { CDPSession, Locator } from "@playwright/test";
 import { expect, getActiveCar, openProfile, test } from "./garage.ts";
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -117,7 +117,16 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
-test("touch gestures keep car, month and journal actions separate from tab navigation", async ({ page }, info) => {
+async function swipe(cdp: CDPSession, x: number, y: number, dx: number, dy = 0) {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 6; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove",
+      touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+test("touch gestures keep car and month actions separate from tab navigation", async ({ page }, info) => {
   test.skip(info.project.name !== "chromium-320", "Native multi-event touch input requires Chromium CDP");
   await page.route("https://telegram.org/**", route => route.abort());
   await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
@@ -137,14 +146,6 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   const photo = page.locator(".auto-photo");
   await expect(photo).toBeVisible();
   const cdp = await page.context().newCDPSession(page);
-  async function swipe(x: number, y: number, dx: number, dy = 0) {
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    for (let i = 1; i <= 6; i++) {
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove",
-        touchPoints: [{ x: x + dx * i / 6, y: y + dy * i / 6 }] });
-    }
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  }
   const car = (await photo.boundingBox())!;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
     touchPoints: [{ x: car.x + car.width / 2, y: car.y + car.height / 2 }] });
@@ -192,16 +193,16 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.getByRole("button", { name: "Сбросить масштаб" }).tap();
   await expect(diagram).toHaveCSS("transform", "none");
-  await swipe(22, 150, 155);
+  await swipe(cdp, 22, 150, 155);
   await expect(photo).toBeVisible();
 
   const active = page.getByRole("tablist", { name: "Разделы гаража" }).getByRole("tab", { selected: true });
-  await swipe(220, 165, -120);
+  await swipe(cdp, 220, 165, -120);
   await expect(active).toHaveAccessibleName("Сервис");
   await settle(page.locator("#mobile-view"));
   await page.locator("#tab-assistant").tap();
   await expect(page.locator(".chat-scroll")).toBeVisible();
-  await swipe(220, 158, -125);
+  await swipe(cdp, 220, 158, -125);
   await expect(active).toHaveAccessibleName("Расходы");
 
   const month = page.locator(".expense-month");
@@ -212,7 +213,7 @@ test("touch gestures keep car, month and journal actions separate from tab navig
     // Swipe the heading, clear of the native month picker and screen edges.
     const title = (await header.locator(".m-title").boundingBox())!;
     const distance = direction * Math.min(110, title.width * .6);
-    await swipe(title.x + (title.width - distance) / 2, title.y + title.height / 2, distance);
+    await swipe(cdp, title.x + (title.width - distance) / 2, title.y + title.height / 2, distance);
     await expect(month).toHaveValue(period);
     await expect(total).toContainText(amount);
     await Promise.all([settle(header), settle(total)]);
@@ -221,6 +222,24 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   await expect(total).toContainText("520");
   await swipeMonth(1, "2026-11", "370");
   await swipeMonth(-1, "2026-12", "520");
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  await expect(page.locator(".app-viewport")).toHaveAttribute("data-route", "journal");
+  await expect(page.locator(".op-row[data-op]")).toContainText("520");
+});
+
+test("touch gestures open the journal and reveal actions without changing tabs", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-320", "Native multi-event touch input requires Chromium CDP");
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749922320 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { date: "2026-12-11", category: "wash", amountKopecks: 52000 },
+  })).toBeOK();
+  const cdp = await page.context().newCDPSession(page);
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Расходы", exact: true }).tap();
+  await expect(page.locator(".mobile-month-total")).toContainText("520");
   await page.getByRole("button", { name: "Журнал операций" }).tap();
   await expect(page.locator(".app-viewport")).toHaveAttribute("data-route", "journal");
   const row = page.locator(".op-row[data-op]").first();
@@ -250,7 +269,7 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   async function revealActions() {
     await row.scrollIntoViewIfNeeded();
     const box = (await row.boundingBox())!;
-    await swipe(238, box.y + box.height / 2, -122);
+    await swipe(cdp, 238, box.y + box.height / 2, -122);
     await expect(page.getByRole("button", { name: "Изменить", exact: true })).toBeVisible();
   }
   await revealActions();
