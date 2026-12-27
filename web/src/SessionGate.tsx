@@ -9,8 +9,8 @@ import {
   useState,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { LazyPanel } from "./components/ChunkBoundary.tsx";
 import { AuthScreen } from "./components/AuthScreen.tsx";
-import { HistoryTransfer } from "./components/HistoryTransfer.tsx";
 import { UpdateNotice } from "./components/UpdateNotice.tsx";
 import { OfflineBanner } from "./components/OfflineBanner.tsx";
 import {
@@ -46,6 +46,8 @@ import {
   SessionOfflineView,
 } from "./app/SessionGateViews.tsx";
 
+const loadHistoryTransfer = () =>
+  import("./components/HistoryTransfer.tsx").then(m => ({ default: m.HistoryTransfer }));
 const AdminPanel = lazy(() => import("./components/AdminPanel.tsx"));
 
 type MiniAppAuthState =
@@ -221,15 +223,22 @@ export function SessionGate() {
   }
   if (transferToken !== null) {
     return (
-      <HistoryTransfer
-        token={transferToken}
-        session={sessionData}
-        verified={Boolean(user || (sessionData.transferPending && (!needsSignedLaunch || verifiedLaunch)))}
-        inMiniApp={inMiniApp}
-        busy={miniAppAuth.status === "authenticating" || devLoginMutation.isPending}
-        error={authError}
-        onMiniAppLogin={() => void runMiniAppLogin(getMiniAppInitData())}
-        onDevLogin={devLogin}
+      <LazyPanel
+        load={loadHistoryTransfer}
+        loading={<SessionLoadingView />}
+        errorMessage={t("HistoryTransfer.couldNotLoadHistoryTransfer")}
+        closeLabel={user ? t("HistoryTransfer.goToGarage") : t("HistoryTransfer.close")}
+        onClose={() => clearTransfer(true)}
+        componentProps={{
+          token: transferToken,
+          session: sessionData,
+          verified: Boolean(user || (sessionData.transferPending && (!needsSignedLaunch || verifiedLaunch))),
+          inMiniApp,
+          busy: miniAppAuth.status === "authenticating" || devLoginMutation.isPending,
+          error: authError,
+          onMiniAppLogin: () => void runMiniAppLogin(getMiniAppInitData()),
+          onDevLogin: devLogin,
+        }}
       />
     );
   }

@@ -61,6 +61,18 @@ void Promise.all([import("react-dom/client"), import("./SessionGate.tsx")]).then
       </ErrorBoundary>
     </StrictMode>,
   );
+
+  // Sample each page independently and let the first paint finish before loading observers.
+  if (Math.random() < 0.1) {
+    const loadVitals = () => {
+      void import("./infrastructure/web-vitals.ts").then(({ startWebVitals }) => startWebVitals()).catch(() => {});
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(loadVitals, { timeout: 2_000 });
+    } else {
+      window.setTimeout(loadVitals, 1_000);
+    }
+  }
 }).catch(() => {
   window.removeEventListener("storage", discardSession);
   const retry = document.createElement("button");

@@ -335,6 +335,7 @@ type ipWindow struct {
 
 const (
 	clientErrorLimitPerMin = 20
+	webVitalLimitPerMin    = 60
 	clientErrorMaxBody     = 8 << 10
 	clientErrorMaxIPs      = 1024
 )
@@ -368,13 +369,8 @@ func (l *requestWindowLimiter) allow(key string, now time.Time, limit int) bool 
 }
 
 func (a *opsAPI) reportClientError(w http.ResponseWriter, r *http.Request) {
-	if !a.clientErrLimit.allow(clientIP(r), time.Now(), clientErrorLimitPerMin) {
-		w.Header().Set("Retry-After", "60")
-		sendError(w, http.StatusTooManyRequests, "rate_limited", "Слишком много отчётов об ошибках.", "")
-		return
-	}
-
 	var input struct {
+		ops.WebVital
 		Source string `json:"source"`
 		Kind   string `json:"kind"`
 
@@ -387,6 +383,28 @@ func (a *opsAPI) reportClientError(w http.ResponseWriter, r *http.Request) {
 		TgVersion json.RawMessage `json:"tgVersion"`
 	}
 	if !decodeJSONReader(w, http.MaxBytesReader(w, r.Body, clientErrorMaxBody), &input) {
+		return
+	}
+
+	if input.Name != "" || input.Value != nil || input.Rating != "" || input.RuntimeMode != "" {
+		if !a.webVitalLimit.allow(clientIP(r), time.Now(), webVitalLimitPerMin) {
+			w.Header().Set("Retry-After", "60")
+			sendError(w, http.StatusTooManyRequests, "rate_limited", "Слишком много метрик производительности.", "")
+			return
+		}
+		if input.Source != "" || input.Kind != "" || input.Message != nil || input.Stack != nil ||
+			input.Route != nil || input.Release != nil || input.Platform != nil || input.TgVersion != nil ||
+			!a.metrics.RecordWebVital(input.WebVital) {
+			sendError(w, http.StatusBadRequest, "validation_error", "Некорректная метрика производительности.", "")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	if !a.clientErrLimit.allow(clientIP(r), time.Now(), clientErrorLimitPerMin) {
+		w.Header().Set("Retry-After", "60")
+		sendError(w, http.StatusTooManyRequests, "rate_limited", "Слишком много отчётов об ошибках.", "")
 		return
 	}
 

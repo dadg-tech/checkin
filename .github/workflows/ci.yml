@@ -121,6 +121,9 @@ jobs:
       - run: node --test scripts/*.test.ts
       - working-directory: web
         run: npm ci && npm run lint && npm run lint:arch && node scripts/i18n.ts --check && npm run lint:colors && npm run typecheck:scripts && npm run typecheck && npm run test:unit
+      - name: Build and enforce startup bundle budgets
+        working-directory: web
+        run: npm run build && npm run check:bundle
       - working-directory: web
         run: npm run build:mcp && git diff --exit-code ../server/internal/garagemcp/garage.html
 

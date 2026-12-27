@@ -29,9 +29,13 @@ interface LazyPanelProps<P extends object> {
   loading: ReactNode;
   errorMessage: string;
   onClose?: () => void;
+  closeLabel?: string;
 }
 
-export function LazyPanel<P extends object>({ load, componentProps, loading, errorMessage, onClose }: LazyPanelProps<P>) {
+export function LazyPanel<P extends object>({
+  load, componentProps, loading, errorMessage, onClose, closeLabel = t("LazySheet.close"),
+}: LazyPanelProps<P>) {
+  "use no memo";
   const [attempt, setAttempt] = useState(0);
   return (
     <ChunkErrorBoundary
@@ -44,7 +48,7 @@ export function LazyPanel<P extends object>({ load, componentProps, loading, err
           </button>
           {onClose && (
             <button type="button" className="sheet-retry-btn" onClick={onClose}>
-              {t("LazySheet.close")}
+              {closeLabel}
             </button>
           )}
         </div>

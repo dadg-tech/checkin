@@ -18,7 +18,7 @@ import {
 } from "../lib/offline-envelope.ts";
 import { clearOfflineQueueExceptUser, deleteOfflineQueueDatabase } from "../lib/offline-queue.ts";
 import { queryKeys } from "../lib/queries.ts";
-import { hasTransferOIDCResume } from "../components/HistoryTransfer.tsx";
+import { hasTransferOIDCResume } from "../lib/history-transfer-location.ts";
 
 interface UseBrowserAccountSyncOptions {
   sessionQuery: UseQueryResult<SessionResponse, Error>;
