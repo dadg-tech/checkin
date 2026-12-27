@@ -5,7 +5,7 @@ test("Home reserve itemizes bills for the active car and reports missing data", 
   if (!isMobile) await page.addInitScript(() => localStorage.setItem("checkin.language", "en"));
   const label = (ru: string, en: string) => isMobile ? ru : en;
   await page.clock.setFixedTime(new Date("2027-02-01T12:00:00Z"));
-  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 987654321 } })).toBeOK();
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 987654331 } })).toBeOK();
   const first = await getActiveCar(page.request);
   await expect(await page.request.put(first.path + "/onboarding", {
     data: { name: "City car", odometerKm: 60_000 },

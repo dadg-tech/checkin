@@ -55,6 +55,27 @@ for (const size of sizes) {
       const prefix = width + "-" + colorScheme;
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
       await seedGarage(page, 749210000 + width * 2 + Number(colorScheme === "dark"));
+      if (referenceScreens.has(prefix + "-expenses")) {
+        // The server's latest completed month uses its own clock.
+        await page.route("**/monthly-report", async route => {
+          const url = new URL(route.request().url());
+          url.searchParams.set("month", "2026-11");
+          const response = await route.fetch({ url: url.href });
+          if (!response.ok()) {
+            await route.fulfill({ response });
+            return;
+          }
+          const report = await response.json();
+          await route.fulfill({
+            response,
+            json: {
+              ...report,
+              completedMonth: report.month,
+              history: report.history.filter((entry: { month: string }) => entry.month <= report.month),
+            },
+          });
+        });
+      }
       await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
       const root = page.locator(".app-viewport");
       await expect(root).toHaveAttribute("data-layout", width < 768 ? "compact" : "wide");
@@ -72,6 +93,8 @@ for (const size of sizes) {
         await checkWidth(page);
         const screen = prefix + "-" + name;
         if (!referenceScreens.has(screen)) return;
+        if (name === "garage") await page.getByText("План ТО пока не задан", { exact: true }).waitFor();
+        if (name === "expenses") await page.locator(".monthly-report-summary").waitFor();
         const suffix = process.platform === "darwin" ? "-darwin" : "";
         await expect(page).toHaveScreenshot(["mvp", screen + suffix + ".png"], {
           stylePath: visualStyle, maxDiffPixelRatio: 0.015,

@@ -25,7 +25,8 @@ if [ "${2:-}" = performance ]; then
 elif [ "${2:-}" = admin ]; then
   set -- OWNER_TELEGRAM_ID=987654321 WHITELIST_TELEGRAM_IDS=987654322 TELEGRAM_BOT_USERNAME=checkin_test_bot
 else
-  set -- WHITELIST_TELEGRAM_IDS=987654321,987654322,987654323
+  # A worker reuses one garage database across onboarding and reserve tests.
+  set -- WHITELIST_TELEGRAM_IDS=987654321,987654322,987654323,987654331
 fi
 
 # Ignore deployment settings and tokens from the caller's environment.
