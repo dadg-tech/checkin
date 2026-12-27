@@ -1,4 +1,5 @@
 [data-platform] .home-reserve {
+  container: home-reserve / inline-size;
   display: grid;
   gap: var(--space-2);
   min-width: 0;
@@ -39,6 +40,8 @@
 }
 [data-platform] .home-reserve-link {
   flex: none;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   min-height: var(--tap-size);
   padding: 0 var(--space-1);
   border: 0;
@@ -133,3 +136,11 @@ button.home-reserve-row { cursor: pointer; }
 [data-platform] .home-reserve-warning > span { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 [data-platform] .home-reserve-warning > span > .ic { width: 18px; height: 18px; color: var(--warning); }
 [data-platform] .home-reserve-warning .home-reserve-link { padding-inline: 0; }
+
+@container home-reserve (width < 13rem) {
+  [data-platform] :is(.home-reserve-head, .home-reserve-state, .home-reserve-warning) {
+    flex-direction: column;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+  }
+}

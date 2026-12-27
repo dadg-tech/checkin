@@ -686,6 +686,10 @@ test("compact screens reflow at double text size", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact layout only");
   await seedGarage(page, 749418000 + page.viewportSize()!.width, true);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await expect(page.getByText("План ТО пока не задан", { exact: true })).toBeVisible();
+  await page.addStyleTag({ content: ".home-reserve-link { letter-spacing: 0.12em; }" });
+  const reserve = page.locator(".home-reserve");
+  expect(await reserve.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await checkWidth(page);
   await expect(page.locator(".garage-bar .m-title")).toHaveCSS("font-size", "68px");
   await expect(page.locator(".auto-mileage strong")).toContainText(/84\s312\s*км/);
