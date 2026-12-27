@@ -84,15 +84,14 @@ async function openSecondDevice(browser: Browser, baseURL: string | undefined, t
   return { context, page };
 }
 
-async function holdFirstSavedPlacesPut(page: Page) {
+async function holdSavedPlacesPut(page: Page, ordinal = 1) {
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => { release = resolve; });
   let startedResolve: () => void = () => undefined;
   const started = new Promise<void>((resolve) => { startedResolve = resolve; });
-  let held = false;
+  let puts = 0;
   await page.route("**/saved-places", async (route) => {
-    if (route.request().method() === "PUT" && !held) {
-      held = true;
+    if (route.request().method() === "PUT" && ++puts === ordinal) {
       startedResolve();
       await gate;
     }
@@ -543,20 +542,28 @@ test("последовательные офлайн-добавление и уд
   await context.setOffline(true);
   await addPlace(page, "Исчезающая точка", "55.77", "37.63");
   await expect(section).toContainText("Исчезающая точка");
-  await deletePlace(page, "Исчезающая точка");
+  await editPlace(page, "Исчезающая точка", "Исчезающая точка — правка");
+  await deletePlace(page, "Исчезающая точка — правка");
   await expect(section).not.toContainText("Исчезающая точка");
 
   const deviceB = await openSecondDevice(browser, baseURL, telegramId);
+  const upload = await holdSavedPlacesPut(page, 2);
   try {
     const remote = apiPlace("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Точка с другого устройства", 55.78, 37.64);
     await expect(await deviceB.page.request.put(`${path}/saved-places`, { data: { places: [remote], basePlaces: [] } })).toBeOK();
 
     await context.setOffline(false);
+    await upload.started;
+    await expect(section).toContainText("Пока нет сохранённых мест");
+    await expect(section.getByRole("button", { name: /Исчезающая точка/ })).toHaveCount(0);
+    upload.release();
     await expect.poll(() => serverPlaceNames(page, path)).toEqual(["Точка с другого устройства"]);
     await expect(section).toContainText("Точка с другого устройства");
     await expect(section).not.toContainText("Исчезающая точка");
     await expect(section.locator(".saved-place-conflict")).toHaveCount(0);
   } finally {
+    upload.release();
+    await upload.unroute().catch(() => undefined);
     await deviceB.context.close();
   }
 });
@@ -573,7 +580,7 @@ test("последовательные офлайн-добавление и пр
   await openRoad(page);
   const section = page.locator(".road-places");
   await expect(section).toContainText("Пока нет сохранённых мест");
-  const upload = await holdFirstSavedPlacesPut(page);
+  const upload = await holdSavedPlacesPut(page);
   const deviceB = await openSecondDevice(browser, baseURL, telegramId);
   try {
     await context.setOffline(true);
@@ -612,7 +619,7 @@ test("последовательные офлайн-добавление и уд
   await openRoad(page);
   const section = page.locator(".road-places");
   await expect(section).toContainText("Пока нет сохранённых мест");
-  const upload = await holdFirstSavedPlacesPut(page);
+  const upload = await holdSavedPlacesPut(page);
   const deviceB = await openSecondDevice(browser, baseURL, telegramId);
   try {
     await context.setOffline(true);

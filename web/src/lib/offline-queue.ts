@@ -7,7 +7,7 @@ import {
 } from "./api.ts";
 import { OfflineStorageUnavailableError } from "./offline-storage-error.ts";
 import {
-  clearSavedPlacesPending, loadSavedPlaceConflicts, saveSavedPlaceConflicts, saveSavedPlaces,
+  clearSavedPlacesPending, loadSavedPlaceConflicts, loadSavedPlacesPending, saveSavedPlaceConflicts, saveSavedPlaces,
 } from "./saved-places.ts";
 import {
   markOperationFailed,
@@ -395,8 +395,11 @@ export async function sendOfflineOperation(operation: OfflineOperation): Promise
         for (const conflict of response.conflicts) byID.set(conflict.id, conflict);
         saveSavedPlaceConflicts(operation.userId, operation.carId, [...byID.values()]);
       }
-      saveSavedPlaces(operation.userId, operation.carId, response.places);
-      clearSavedPlacesPending(operation.userId, operation.carId, payload.revision);
+      const pendingRevision = loadSavedPlacesPending(operation.userId, operation.carId);
+      if (pendingRevision === null || pendingRevision <= payload.revision) {
+        saveSavedPlaces(operation.userId, operation.carId, response.places);
+        clearSavedPlacesPending(operation.userId, operation.carId, payload.revision);
+      }
       return {};
     }
   }
