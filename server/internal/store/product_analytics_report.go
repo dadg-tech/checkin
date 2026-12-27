@@ -91,10 +91,17 @@ type ProductAnalyticsChannelActivation struct {
 }
 
 type ProductAnalyticsEstimateReviews struct {
-	Reviews         int      `json:"reviews"`
-	Reviewers       int      `json:"reviewers"`
-	RepeatReviewers int      `json:"repeatReviewers"`
-	RepeatRate      *float64 `json:"repeatRate"`
+	Started               int      `json:"started"`
+	Checked               int      `json:"checked"`
+	ReportsShown          int      `json:"reportsShown"`
+	SavesConfirmed        int      `json:"savesConfirmed"`
+	CheckoutStarts        int      `json:"checkoutStarts"`
+	PurchaseConfirmations int      `json:"purchaseConfirmations"`
+	PaidReportsShown      int      `json:"paidReportsShown"`
+	Reviews               int      `json:"reviews"`
+	Reviewers             int      `json:"reviewers"`
+	RepeatReviewers       int      `json:"repeatReviewers"`
+	RepeatRate            *float64 `json:"repeatRate"`
 }
 
 type ProductAnalyticsResponse struct {
@@ -366,27 +373,40 @@ func analyticsChannelActivation(ctx context.Context, tx *sql.Tx, pg bool, args [
 func analyticsEstimateReviews(ctx context.Context, tx *sql.Tx, pg bool, args []any) (ProductAnalyticsEstimateReviews, error) {
 	var result ProductAnalyticsEstimateReviews
 	err := tx.QueryRowContext(ctx, productAnalyticsAudience(pg)+`
-	SELECT COUNT(*),
-	       COUNT(DISTINCT r.user_id),
-	       COUNT(DISTINCT CASE WHEN r.user_id IN (
-	           SELECT user_id FROM (
-	               SELECT r2.user_id
-	               FROM retention_events r2
-	               JOIN audience u ON u.id = r2.user_id
-	               WHERE r2.event = 'estimate_reviewed'
-	                 AND r2.occurred_at >= ?1 AND r2.occurred_at < ?2
-	                 AND `+sqlTimestamp(pg, "r2.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
-	                 AND (?3 = 'all' OR r2.surface = ?3)
-	               GROUP BY r2.user_id
-	               HAVING COUNT(*) > 1
-	           )
-	       ) THEN r.user_id END)
-	FROM retention_events r
-	JOIN audience u ON u.id = r.user_id
-	WHERE r.event = 'estimate_reviewed'
-	  AND r.occurred_at >= ?1 AND r.occurred_at < ?2
-	  AND `+sqlTimestamp(pg, "r.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
-	  AND (?3 = 'all' OR r.surface = ?3)`, args...).Scan(&result.Reviews, &result.Reviewers, &result.RepeatReviewers)
+	, estimate_flows AS (
+	    SELECT r.user_id, r.car_id, r.surface, r.flow_key,
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_started') AS starts,
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_reviewed') AS checks,
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_report_shown') AS shown,
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_save_confirmed') AS saves,
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_checkout_started') AS checkouts,
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_purchase_confirmed') AS purchases,
+	           COUNT(*) FILTER (WHERE r.event = 'estimate_paid_report_shown') AS delivered
+	    FROM retention_events r
+	    JOIN audience u ON u.id = r.user_id
+	    WHERE r.event IN ('estimate_started', 'estimate_reviewed', 'estimate_report_shown', 'estimate_save_confirmed',
+	                      'estimate_checkout_started', 'estimate_purchase_confirmed', 'estimate_paid_report_shown')
+	      AND r.occurred_at >= ?1 AND r.occurred_at < ?2
+	      AND `+sqlTimestamp(pg, "r.occurred_at", 0)+` <= `+sqlTimestamp(pg, "?5", 0)+`
+	      AND (?3 = 'all' OR r.surface = ?3)
+	    GROUP BY r.user_id, r.car_id, r.surface, r.flow_key
+	), estimate_users AS (
+	    SELECT user_id, SUM(checks) AS reviews,
+	           COUNT(*) FILTER (WHERE starts > 0) AS started,
+	           COUNT(*) FILTER (WHERE starts > 0 AND checks > 0) AS checked,
+	           COUNT(*) FILTER (WHERE starts > 0 AND checks > 0 AND shown > 0) AS reports,
+	           COUNT(*) FILTER (WHERE starts > 0 AND checks > 0 AND shown > 0 AND saves > 0) AS confirmed,
+	           COUNT(*) FILTER (WHERE checkouts > 0) AS checkout_starts,
+	           COUNT(*) FILTER (WHERE purchases > 0) AS purchase_confirmations,
+	           COUNT(*) FILTER (WHERE delivered > 0) AS paid_reports
+	    FROM estimate_flows GROUP BY user_id
+	)
+	SELECT COALESCE(SUM(reviews), 0), COUNT(*) FILTER (WHERE reviews > 0), COUNT(*) FILTER (WHERE reviews > 1),
+	       COALESCE(SUM(started), 0), COALESCE(SUM(checked), 0), COALESCE(SUM(reports), 0), COALESCE(SUM(confirmed), 0),
+	       COALESCE(SUM(checkout_starts), 0), COALESCE(SUM(purchase_confirmations), 0), COALESCE(SUM(paid_reports), 0)
+	FROM estimate_users`, args...).Scan(&result.Reviews, &result.Reviewers, &result.RepeatReviewers,
+		&result.Started, &result.Checked, &result.ReportsShown, &result.SavesConfirmed,
+		&result.CheckoutStarts, &result.PurchaseConfirmations, &result.PaidReportsShown)
 	if err != nil {
 		return result, err
 	}

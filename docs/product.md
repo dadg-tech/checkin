@@ -1,5 +1,13 @@
 # Working with your vehicle history
 
+## Review a repair or plan a budget
+
+Open `/?action=estimate` in a writable garage to review a quote. Add `&car=42` to target a car you can access. Use the checklist to mark questions as discussed. Copying questions omits private supporting evidence. Saving the estimate alone creates no expense.
+
+Open `/?action=forecast`, select 12 months and expand the budget. Enter a monthly fuel, wash and parking amount or use available history. The range changes that recurring amount by 10% in each direction. Insurance and taxes count only when scheduled. Unknown prices, depreciation and unexpected repairs can leave the forecast below actual spending.
+
+The [review purchase pilot](commercial-pilot.md) is limited to local development.
+
 ## Move expenses between Check-in and a spreadsheet
 
 The Expenses tab produces readable reports for review. For a file you can import, use the transfer format instead. Open **Car details** in garage settings. Choose **Download expense spreadsheet** for CSV or expand the advanced options for Excel and **Upload expense spreadsheet**.

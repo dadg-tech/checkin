@@ -18,6 +18,12 @@ test("согласованная смета из PDF сохраняется к �
     return [(await expenses.json()).items, (await service.json()).items];
   };
   const before = await journal();
+  const observations: { event: string; draftId: string }[] = [];
+  page.on("response", response => {
+    if (response.status() !== 204 || !response.url().endsWith(path + "/analytics/events")) return;
+    const body = response.request().postDataJSON();
+    if (body.event.startsWith("estimate_")) observations.push(body);
+  });
   await page.goto("/");
   const open = async () => {
     await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
@@ -56,6 +62,11 @@ test("согласованная смета из PDF сохраняется к �
   await expect(dialog.getByRole("alert")).toContainText("Нет связи с сервером");
   await save.click();
   await expect(dialog.getByText(/Смета сохранена/)).toBeVisible();
+  await expect.poll(() => observations.filter(item => item.event === "estimate_save_confirmed")).toHaveLength(1);
+  const flow = observations.find(item => item.event === "estimate_save_confirmed")!.draftId;
+  await expect.poll(() => observations.filter(item => item.draftId === flow).map(item => item.event).sort())
+    .toEqual(["estimate_report_shown", "estimate_reviewed", "estimate_save_confirmed", "estimate_started"]);
+  await expect.poll(() => new Set(observations.map(item => item.draftId)).size).toBe(2);
   await page.reload();
   await open();
   const saved = dialog.getByLabel("Сохранённые сметы");
@@ -68,4 +79,24 @@ test("согласованная смета из PDF сохраняется к �
   await dialog.getByRole("button", { name: "Очистить", exact: true }).click();
   await expect(lines).toHaveValue("");
   expect(await journal()).toEqual(before);
+});
+
+test("estimate links open the selected garage once without writing an expense", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  const telegramId = 783810000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path, car } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 320Li", odometerKm: 65000 } })).toBeOK();
+  const expenses = () => page.request.get(path + "/expenses?month=" + todayIso().slice(0, 7)).then(r => r.json());
+  const before = await expenses();
+  await page.goto("/?car=" + car.id + "&action=estimate");
+  const dialog = page.getByRole("dialog", { name: "Проверка сметы", exact: true });
+  await expect(dialog.getByLabel("Строки сметы")).toBeVisible();
+  await expect(page).not.toHaveURL(/action=estimate/);
+  await page.reload();
+  await expect(page.locator(".app-viewport[data-platform]")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.goto("/?action=forecast");
+  await expect(page.getByRole("dialog", { name: "Прогноз расходов", exact: true })).toBeVisible();
+  expect(await expenses()).toEqual(before);
 });

@@ -19,6 +19,11 @@ const payIssuer = "https://identity.example"
 const billingPath = "/api/v1/billing"
 
 type billingView struct {
+	Entitlements *struct {
+		MaxCars        int       `json:"maxCars"`
+		ReportInsights bool      `json:"reportInsights"`
+		ValidUntil     time.Time `json:"validUntil"`
+	} `json:"entitlements"`
 	Linked          bool      `json:"linked"`
 	PremiumUntil    time.Time `json:"premiumUntil"`
 	ConnectURL      string    `json:"connectUrl"`
@@ -130,7 +135,7 @@ func TestDADGPayBindingSnapshot(t *testing.T) {
 	}
 	phase.Store(1)
 	state = response[billingView](t, refresh(), http.StatusOK)
-	if !state.PremiumUntil.Equal(boundary) || !state.CanCheckout || state.CanStartTrial {
+	if state.Entitlements != nil || !state.PremiumUntil.Equal(boundary) || !state.CanCheckout || state.CanStartTrial {
 		t.Fatalf("wrong Premium boundary or checkout options: %+v", state)
 	}
 	other := devLoginAs(t, api, ownerID+1)
@@ -326,7 +331,11 @@ func TestDADGPayQuotaAndConcurrentRevocation(t *testing.T) {
 	refresh := func() *httptest.ResponseRecorder {
 		return request(api, "POST", billingPath, `{"action":"refresh"}`, guest)
 	}
-	requireStatus(t, refresh(), 200)
+	rights := response[billingView](t, refresh(), 200)
+	if rights.Entitlements == nil || rights.Entitlements.MaxCars != 5 || !rights.Entitlements.ReportInsights ||
+		!rights.Entitlements.ValidUntil.Equal(rights.PremiumUntil) {
+		t.Fatalf("wrong paid entitlements: %+v", rights.Entitlements)
+	}
 	if current := session(); current.User.CarLimit != 5 || current.Access.Status != domain.AccessInvitedGuest {
 		t.Fatalf("paid limit or admission mismatch: %+v", current)
 	}
@@ -349,7 +358,9 @@ func TestDADGPayQuotaAndConcurrentRevocation(t *testing.T) {
 	phase.Store(2)
 	requireStatus(t, refresh(), 200)
 	close(release)
-	requireStatus(t, <-revoked, 200)
+	if revokedView := response[billingView](t, <-revoked, 200); revokedView.Entitlements != nil {
+		t.Fatalf("revoked entitlements remain: %+v", revokedView.Entitlements)
+	}
 	if current := session(); current.User.CarLimit != 1 || len(current.Cars) != 5 {
 		t.Fatalf("late higher revision did not revoke quota or hid existing cars: %+v", current)
 	}

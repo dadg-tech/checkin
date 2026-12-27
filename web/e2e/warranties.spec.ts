@@ -96,3 +96,34 @@ test("гарантия в расходе не дублируется при по
     await page.request.delete(`${path}/expenses/${id}`);
   }
 });
+
+test("review attached service documents before creating a warranty", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 784109129 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const service = await page.request.post(path + "/service-logs", {
+    data: { title: "Стартер", kind: "repair", doneDate: "2024-08-31", odometerKm: 42100 },
+  });
+  await expect(service).toBeOK();
+  const { log } = await service.json();
+  await expect(await page.request.post(path + "/attachments", {
+    multipart: {
+      serviceLogId: String(log.id),
+      file: { name: "order.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nreceipt") },
+    },
+  })).toBeOK();
+  await page.goto("/");
+  await openServiceSection(page, "История");
+  const vault = page.getByRole("region", { name: "Гарантии", exact: true });
+  await vault.getByRole("button", { name: "Добавить гарантию" }).click();
+  await vault.getByRole("button", { name: /Записи с файлами без гарантии/ }).click();
+  await expect(vault.getByRole("button", { name: "Показать все записи" })).toBeVisible();
+  await vault.getByRole("button", { name: /Стартер/ }).click();
+  await expect(vault.getByText("order.pdf")).toBeVisible();
+  await vault.getByLabel("Срок, мес.").fill("36");
+  await vault.getByRole("button", { name: "Сохранить гарантию" }).click();
+  await expect(vault.getByRole("button", { name: /Стартер/ })).toBeVisible();
+  await vault.getByRole("button", { name: "Добавить гарантию" }).click();
+  await expect(vault.locator(".warranty-choices").getByRole("button", { name: /Стартер/ })).toBeVisible();
+  await expect(vault.getByRole("button", { name: /Записи с файлами без гарантии/ })).toHaveCount(0);
+});

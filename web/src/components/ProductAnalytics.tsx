@@ -378,6 +378,18 @@ function AnalyticsReport({ data, fetching }: { data: ProductAnalyticsResponse; f
     <section className="analytics-section" aria-label={t("ProductAnalytics.estimateReviews")}>
       <h3>{t("ProductAnalytics.estimateReviews")}</h3>
       <p className="analytics-note">{t("ProductAnalytics.repeatingTheSameReviewSessionCountsOnceA")}</p>
+      {data.estimateReviews.started > 0 && <p className="analytics-note">{t("ProductAnalytics.estimateFunnel", {
+        started: number.format(data.estimateReviews.started),
+        checked: number.format(data.estimateReviews.checked),
+        shown: number.format(data.estimateReviews.reportsShown),
+        saved: number.format(data.estimateReviews.savesConfirmed),
+      })}</p>}
+      {(data.estimateReviews.checkoutStarts > 0 || data.estimateReviews.purchaseConfirmations > 0 || data.estimateReviews.paidReportsShown > 0) &&
+        <p className="analytics-note">{t("ProductAnalytics.purchaseSessions", {
+          started: number.format(data.estimateReviews.checkoutStarts),
+          confirmed: number.format(data.estimateReviews.purchaseConfirmations),
+          shown: number.format(data.estimateReviews.paidReportsShown),
+        })}</p>}
       <dl className="analytics-retention">
         <div>
           <dt>{t("ProductAnalytics.reviews")}</dt>

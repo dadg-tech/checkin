@@ -283,6 +283,7 @@ export type BillingAction = "refresh" | "checkout" | "trial";
 
 export interface BillingResponse {
   linked: boolean;
+  entitlements?: { validUntil: string; maxCars: number; reportInsights: boolean };
   premiumUntil?: string;
   connectUrl?: string;
   canCheckout?: boolean;
@@ -346,7 +347,13 @@ export type RetentionDraftEvent =
   | "expense_dismissed"
   | "expense_cancelled"
   | "expense_save_failed"
-  | "estimate_reviewed";
+  | "estimate_started"
+  | "estimate_reviewed"
+  | "estimate_report_shown"
+  | "estimate_save_confirmed"
+  | "estimate_checkout_started"
+  | "estimate_purchase_confirmed"
+  | "estimate_paid_report_shown";
 
 export type RetentionEventRequest =
   | { event: RetentionDraftEvent; draftId: string }
@@ -401,6 +408,13 @@ export interface ProductAnalyticsChannelActivation {
 }
 
 export interface ProductAnalyticsEstimateReviews {
+  started: number;
+  checked: number;
+  reportsShown: number;
+  savesConfirmed: number;
+  checkoutStarts: number;
+  purchaseConfirmations: number;
+  paidReportsShown: number;
   reviews: number;
   reviewers: number;
   repeatReviewers: number;
@@ -1007,6 +1021,7 @@ export interface MonthlySummaryResponse {
   /** Latest five expenses for period=month, omitted for year and all. */
   recentExpenses?: Expense[];
   monthlyNorm?: {
+    recurringKopecks?: number;
     regularKopecks: number;
     reserveKopecks: number;
     oneOffKopecks: number;

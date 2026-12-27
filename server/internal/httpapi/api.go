@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"checkin/server/internal/access"
@@ -70,8 +71,9 @@ type Config struct {
 // API is the composition root: it embeds feature modules and route-level
 // middleware so the HTTP mux can address handlers as a single value.
 type API struct {
-	billingStore billingStore
-	dadgPay      *DADGPay
+	reviewInProgress sync.Map
+	billingStore     billingStore
+	dadgPay          *DADGPay
 	*accessGate
 	*opsAPI
 	*sharingAPI
@@ -337,6 +339,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/receipts/recognize", route{"POST", a.recognizeReceipt})
 	registerCar("/receipts/recognize-ai", route{"POST", a.recognizeReceiptAI})
 	registerCar("/estimates/audit", route{"POST", a.auditEstimate})
+	registerCar("/estimates/review", route{"GET", a.reviewOrder}, route{"POST", a.reviewOrder})
 	registerCar("/receipts/parse-qr", route{"POST", a.parseReceiptQR})
 	registerCar("/receipts/expenses", route{"POST", a.createReceiptExpenses})
 	registerCar("/bank-imports/categorize-ai", route{"POST", a.categorizeBankAI})

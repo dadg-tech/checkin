@@ -31,6 +31,7 @@ for (const lang of ["ru", "en"] as const) {
       book.works = Array.from({ length: 72 }, (_, i) => ({
         ...work,
         id: 90000 + i,
+        evidence: i === 0 ? "qr" : i === 1 ? "receipt" : i === 2 ? "attachment" : "none",
         doneDate: new Date(Date.UTC(2025, 5 - i, 15)).toISOString().slice(0, 10),
         odometerKm: 56789 - 500 * i,
       }));
@@ -56,6 +57,9 @@ for (const lang of ["ru", "en"] as const) {
       await expect(printable).toContainText(/56\s?[,\s]?789/);
       await expect(printable).not.toContainText(/PrivatePhone|PrivateNote/);
       await expect(printable.locator("table").last().locator("tbody tr")).toHaveCount(en ? 72 : 1);
+      for (const label of en ? ["QR scan", "Receipt", "Attachment"] : ["Нет отметки"]) {
+        await expect(printable.getByRole("cell", { name: label, exact: true })).toBeVisible();
+      }
       if (mode === "owner") {
         await expect(printable).toContainText("PrivateOwner");
         await expect(printable).toContainText("WVGZZZ5NZKW123456");

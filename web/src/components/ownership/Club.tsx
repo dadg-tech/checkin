@@ -106,11 +106,14 @@ function Average({ label, sample, format = formatWrappableKopecks }: {
   );
 }
 
-function OperationPrices({ prices }: Pick<BmwClubReport, "prices">) {
+function OperationPrices({ prices }: { prices: NonNullable<BmwClubReport["prices"]> }) {
+  const jobs = new Set(prices.map(price => price.operation)).size;
+  const cityJobs = new Set(prices.filter(price => price.city).map(price => price.operation)).size;
   return <section className="own-card own-stack">
     <strong>{t("Club.pricesByJob")}</strong>
-    {prices?.length ? <>
+    {prices.length ? <>
       <p className="own-note">
+        {t("Club.priceCoverage", { jobs, cityJobs })}{" "}
         {t("Club.theTypicalRangeCoversTheMiddleHalfOf")}
       </p>
       {prices.map(price => {
@@ -145,6 +148,9 @@ function OperationPrices({ prices }: Pick<BmwClubReport, "prices">) {
 
 function ClubStats({ report, ...forecast }: ForecastProps) {
   const variant = variants.find(v => variantId(v) === report.variant);
+  const prices = (report.prices ?? []).filter(price =>
+    price.owners >= 10 && (!price.city || price.city === report.city) &&
+    operations.some(operation => operation.code === price.operation));
   const hasCosts = report.monthlyKopecks || report.serviceKopecks || report.cityServiceKopecks || report.fuelTenths;
   const hasStats = hasCosts || report.issues?.length || report.repairs?.length || report.parts?.length;
   return (
@@ -154,13 +160,13 @@ function ClubStats({ report, ...forecast }: ForecastProps) {
         <p className="own-note">{report.city && report.city + " · "}{t("Club.participationEnabled")}</p>
         <p className="own-note">{formatMonthRu(report.from.slice(0, 7))} — {formatMonthRu(report.to.slice(0, 7))}</p>
       </div>
-      {!hasStats && !report.prices?.length && (
+      {!hasStats && !prices.length && (
         <div className="own-card own-stack">
           <strong>{t("Club.waitingForOwnerData")}</strong>
           <p>{t("Club.eachAggregateMetricRequiresDataFromAtLeast")}</p>
         </div>
       )}
-      <OperationPrices prices={report.prices} />
+      <OperationPrices prices={prices} />
       {hasCosts && (
         <section className="own-card own-stack">
           <strong>{t("Club.averages")}</strong>

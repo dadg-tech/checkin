@@ -130,6 +130,7 @@ var transferTableOrder = []string{
 	"supply_uses",
 	"installed_parts",
 	"agreed_estimates",
+	"review_orders",
 	"service_log_payments",
 	"pilot_additional_payments",
 	"work_orders",

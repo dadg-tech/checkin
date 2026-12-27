@@ -35,8 +35,11 @@ func (a *opsAPI) retentionEvent(w http.ResponseWriter, r *http.Request) {
 	valid := false
 	switch input.Event {
 	case store.RetentionExpenseStarted, store.RetentionExpenseDraftShown, store.RetentionExpenseDismissed,
-		store.RetentionExpenseCancelled, store.RetentionExpenseSaveFailed, store.RetentionEstimateReviewed:
-		// estimate_reviewed reuses the draft id as one review session. The route
+		store.RetentionExpenseCancelled, store.RetentionExpenseSaveFailed,
+		store.RetentionEstimateStarted, store.RetentionEstimateReviewed,
+		store.RetentionEstimateReportShown, store.RetentionEstimateSaveConfirmed,
+		store.RetentionEstimateCheckoutStarted, store.RetentionEstimatePurchaseConfirmed, store.RetentionEstimatePaidReportShown:
+		// Estimate events reuse the draft id as one review session. The route
 		// is read-scoped, so a read-only viewer can record a check without editing the car.
 		valid = retentionDraftID.MatchString(input.DraftID) && input.Month == "" && input.Notification == ""
 	case store.RetentionMaintenanceViewed:

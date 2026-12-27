@@ -29,8 +29,16 @@ test("resale document is a closed projection with no source IDs or owner-control
       { year: 2026, min: 42500, max: 42500, count: 1 },
       { year: 2025, min: 41000, max: 41234, count: 2 },
     ],
-    works: [{ kind: "repair", date: "2025-04", odometerKm: 41123, documented: true }],
+    works: [{ kind: "repair", date: "2025-04", odometerKm: 41123, evidence: "receipt" }],
   });
+});
+
+test("buyer preview identifies recorded evidence without exposing files or inferring proof from attachments", () => {
+  const origins = ["qr", "receipt", "attachment", "none"] as const;
+  const works = origins.map(evidence => ({ ...report.works[0]!, evidence }));
+  const output = resalePrint({ ...report, works });
+  assert.deepEqual(output.works.map(row => row.evidence), origins);
+  assert.doesNotMatch(JSON.stringify(output), /PRIVATE-MARKER|originalName|attachments/);
 });
 
 test("invalid values cannot enter resale output through a date, type, mileage or proof label", () => {
@@ -40,7 +48,7 @@ test("invalid values cannot enter resale output through a date, type, mileage or
   invalid.readings[0].recordedDate = marker;
   invalid.car.odometerKm = marker;
   const output = resalePrint(invalid);
-  assert.deepEqual(output.works, [{ kind: "repair", date: null, odometerKm: null, documented: false }]);
+  assert.deepEqual(output.works, [{ kind: "repair", date: null, odometerKm: null, evidence: "none" }]);
   assert.equal(output.odometerKm, null);
   assert.doesNotMatch(JSON.stringify(output), /PRIVATE-MARKER/);
 });

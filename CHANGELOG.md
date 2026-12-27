@@ -4,6 +4,10 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Migration 119 adds review orders for saved estimates. A local sandbox pilot tests one-time report checkout and recovery without changing Club audit permissions.
+- Link directly to an estimate or forecast, review workshop questions with supporting evidence, and plan a year of expenses. Warranty suggestions require confirmation. Printed passports describe the source of supporting evidence.
+- Show verified Pro benefits and measure estimate review sessions in product analytics.
+
 ### Changes
 
 - The mobile garage keeps service map details clear of the tabs. The assistant input and navigation now transition together and respect reduced motion.

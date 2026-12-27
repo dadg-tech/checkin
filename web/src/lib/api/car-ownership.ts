@@ -40,6 +40,14 @@ import type {
   Wave2AIConsent
 } from "@shared/types";
 
+export interface EstimatePurchaseResponse {
+  status: "available" | "pending" | "succeeded" | "canceled" | "ready" | "disabled";
+  checkoutUrl?: string;
+  priceKopecks?: number;
+  report?: EstimateAuditResult;
+  provider?: string;
+}
+
 export function createCarOwnershipApi(path: string) {
   return {
     getWorkshops(signal: AbortSignal): Promise<WorkshopsResponse> {
@@ -182,6 +190,14 @@ export function createCarOwnershipApi(path: string) {
       if (selection) return jsonRequest(`${path}/market`, "PUT", selection);
       await request<void>(`${path}/market`, { method: "DELETE" });
       return { watch: null };
+    },
+
+    getEstimatePurchase(estimateId: number, signal: AbortSignal): Promise<EstimatePurchaseResponse> {
+      return request(`${path}/estimates/review?estimateId=${estimateId}`, { signal });
+    },
+
+    requestEstimatePurchase(estimateId: number, action: "checkout" | "generate", signal: AbortSignal): Promise<EstimatePurchaseResponse> {
+      return jsonRequest(`${path}/estimates/review`, "POST", { estimateId, action, consent: true }, undefined, signal, 30_000);
     },
 
     auditEstimate(body: EstimateAuditRequest, signal: AbortSignal): Promise<EstimateAuditResult> {

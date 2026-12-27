@@ -26,6 +26,7 @@ type DADGPay struct {
 	api, public          *url.URL
 	issuer, appID, token string
 	priceID, policyID    string
+	reviewPriceID        string
 	client               *http.Client
 }
 
@@ -52,11 +53,12 @@ func DADGPayFromEnv(getenv func(string) string) (*DADGPay, error) {
 	p := &DADGPay{
 		renewalSlots: make(chan struct{}, 8),
 		api:          api, public: public,
-		issuer:   strings.TrimRight(strings.TrimSpace(getenv("DADG_ID_ISSUER")), "/"),
-		appID:    strings.TrimSpace(getenv("DADG_PAY_APP_ID")),
-		token:    strings.TrimSpace(getenv("DADG_PAY_APP_TOKEN")),
-		priceID:  strings.TrimSpace(getenv("DADG_PAY_PRICE_ID")),
-		policyID: strings.TrimSpace(getenv("DADG_PAY_TRIAL_POLICY_ID")),
+		issuer:        strings.TrimRight(strings.TrimSpace(getenv("DADG_ID_ISSUER")), "/"),
+		appID:         strings.TrimSpace(getenv("DADG_PAY_APP_ID")),
+		token:         strings.TrimSpace(getenv("DADG_PAY_APP_TOKEN")),
+		priceID:       strings.TrimSpace(getenv("DADG_PAY_PRICE_ID")),
+		reviewPriceID: strings.TrimSpace(getenv("DADG_PAY_REVIEW_PRICE_ID")),
+		policyID:      strings.TrimSpace(getenv("DADG_PAY_TRIAL_POLICY_ID")),
 		client: &http.Client{
 			Timeout:       4 * time.Second,
 			Transport:     transport,
@@ -100,16 +102,33 @@ func billingOrigin(raw string) *url.URL {
 	return u
 }
 
+type billingEntitlements struct {
+	ValidUntil     time.Time `json:"validUntil"`
+	MaxCars        int       `json:"maxCars"`
+	ReportInsights bool      `json:"reportInsights"`
+}
+
+func (state *billingStatus) applyRights(link store.BillingLink) {
+	state.PremiumUntil = link.PremiumUntil()
+	state.Entitlements = nil
+	if time.Now().Before(link.ValidUntil) && (link.MaxCars > 0 || link.Analytics) {
+		state.Entitlements = &billingEntitlements{
+			ValidUntil: link.ValidUntil, MaxCars: link.MaxCars, ReportInsights: link.Analytics,
+		}
+	}
+}
+
 type billingStatus struct {
-	CheckoutScope   string     `json:"checkoutScope,omitempty"`
-	CheckoutSettled bool       `json:"checkoutSettled,omitempty"`
-	Linked          bool       `json:"linked"`
-	PremiumUntil    *time.Time `json:"premiumUntil,omitempty"`
-	ConnectURL      string     `json:"connectUrl,omitempty"`
-	CanCheckout     bool       `json:"canCheckout,omitempty"`
-	CanStartTrial   bool       `json:"canStartTrial,omitempty"`
-	CheckoutURL     string     `json:"checkoutUrl,omitempty"`
-	CheckoutPending bool       `json:"checkoutPending,omitempty"`
+	Entitlements    *billingEntitlements `json:"entitlements,omitempty"`
+	CheckoutScope   string               `json:"checkoutScope,omitempty"`
+	CheckoutSettled bool                 `json:"checkoutSettled,omitempty"`
+	Linked          bool                 `json:"linked"`
+	PremiumUntil    *time.Time           `json:"premiumUntil,omitempty"`
+	ConnectURL      string               `json:"connectUrl,omitempty"`
+	CanCheckout     bool                 `json:"canCheckout,omitempty"`
+	CanStartTrial   bool                 `json:"canStartTrial,omitempty"`
+	CheckoutURL     string               `json:"checkoutUrl,omitempty"`
+	CheckoutPending bool                 `json:"checkoutPending,omitempty"`
 }
 
 type paySnapshot struct {
@@ -230,7 +249,7 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 	}
 	miniApp := a.authAPI.auth.IsMiniAppSession(ctx)
 	state := billingStatus{Linked: link.ID != ""}
-	state.PremiumUntil = link.PremiumUntil()
+	state.applyRights(link)
 	if state.Linked && !miniApp && p.priceID != "" {
 		state.CheckoutScope = p.checkoutScope(userID, link)
 		state.CanCheckout = time.Now().Before(link.ValidUntil)
@@ -283,7 +302,7 @@ func (a *API) billing(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusConflict, "billing_link_changed", "Привязка изменилась. Обновите страницу.", "")
 		return
 	}
-	state.PremiumUntil = current.PremiumUntil()
+	state.applyRights(current)
 	if status != http.StatusOK {
 		state.CanCheckout = false
 		if !miniApp {
@@ -396,7 +415,7 @@ func (a *API) refreshAfterBillingWrite(w http.ResponseWriter, r *http.Request, p
 		sendError(w, http.StatusConflict, "billing_link_changed", "Привязка изменилась. Обновите страницу.", "")
 		return false
 	}
-	state.PremiumUntil = current.PremiumUntil()
+	state.applyRights(current)
 	return true
 }
 

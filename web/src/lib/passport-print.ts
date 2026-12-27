@@ -5,7 +5,7 @@ type Work = {
   date: string | null;
   odometerKm: number | null;
   kind: "service" | "repair";
-  documented: boolean;
+  evidence: ServiceBookResponse["works"][number]["evidence"];
 };
 
 function mileage(value: number | null) {
@@ -22,7 +22,8 @@ function workRow(work: ServiceBookResponse["works"][number]): Work | null {
     date: date(work.doneDate)?.slice(0, 7) ?? null,
     kind: work.kind,
     odometerKm: mileage(work.odometerKm),
-    documented: work.evidence === "qr" || work.evidence === "receipt" || work.evidence === "attachment",
+    evidence: work.evidence === "qr" || work.evidence === "receipt" || work.evidence === "attachment"
+      ? work.evidence : "none",
   };
 }
 

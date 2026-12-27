@@ -57,6 +57,7 @@ func TestMonthlyNormAnnualInsuranceContributesTwelfth(t *testing.T) {
 	}
 	norm := summary.MonthlyNorm
 	if norm == nil || norm.HistoryMonths != 3 || norm.RegularKopecks.String() != "1150000" ||
+		norm.RecurringKopecks.String() != "1000000" ||
 		norm.ReserveKopecks.Sign() != 0 || norm.OneOffKopecks.String() != "600000" ||
 		norm.TotalKopecks.String() != "1150000" || norm.Reason != nil {
 		t.Fatalf("norm = %+v", norm)

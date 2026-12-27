@@ -92,18 +92,19 @@ func queryMonthlyNorm(ctx context.Context, tx *sql.Tx, pg bool, carID domain.Car
 		return robustMedian(values)
 	}
 	annualPerMonth := domain.CostPerUnit(annual, 12)
-	regular := median("")
-	regular.Add(regular, annualPerMonth)
+	recurring := median("")
+	regular := new(big.Int).Add(recurring, annualPerMonth)
 	reserve := new(big.Int)
 	if summary.Forecast != nil && summary.Forecast.MonthlyReserveKopecks != nil {
 		reserve.Set(summary.Forecast.MonthlyReserveKopecks)
 	}
 	norm := &domain.MonthlyNorm{
-		RegularKopecks: regular,
-		ReserveKopecks: reserve,
-		OneOffKopecks:  oneOff,
-		TotalKopecks:   new(big.Int).Add(regular, reserve),
-		HistoryMonths:  len(history),
+		RecurringKopecks: recurring,
+		RegularKopecks:   regular,
+		ReserveKopecks:   reserve,
+		OneOffKopecks:    oneOff,
+		TotalKopecks:     new(big.Int).Add(regular, reserve),
+		HistoryMonths:    len(history),
 	}
 	regularActual := new(big.Int)
 	for _, amount := range current {

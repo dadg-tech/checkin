@@ -5,6 +5,8 @@ import { parseMaintenanceDeepLink } from "./maintenance-format.ts";
 export type GarageDeepLinkAction =
   | "setup"
   | "receipt"
+  | "estimate"
+  | "forecast"
   | "order"
   | "bank"
   | "maintenance_plan"
@@ -26,6 +28,8 @@ export type GarageDeepLink = {
 const VALID_ACTIONS = new Set<GarageDeepLinkAction>([
   "setup",
   "receipt",
+  "estimate",
+  "forecast",
   "order",
   "bank",
   "maintenance_plan",

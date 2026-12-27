@@ -31,6 +31,7 @@ export function BillingSection({ isOnline }: { isOnline: boolean }) {
           ...current,
           ...data,
           premiumUntil: data.premiumUntil,
+          entitlements: data.entitlements,
           checkoutScope: data.checkoutScope,
           canCheckout: data.canCheckout,
         }));
@@ -38,7 +39,7 @@ export function BillingSection({ isOnline }: { isOnline: boolean }) {
       } catch {
         if (controller.signal.aborted) return;
         if (expiresAt && Date.parse(expiresAt) <= Date.now()) {
-          setStatus((current) => current ? { ...current, premiumUntil: undefined } : current);
+          setStatus((current) => current ? { ...current, premiumUntil: undefined, entitlements: undefined } : current);
           void queryClient.invalidateQueries({ queryKey: queryKeys.session });
         }
       }
@@ -47,7 +48,7 @@ export function BillingSection({ isOnline }: { isOnline: boolean }) {
     timer = window.setTimeout(
       () => {
         if (isOnline) void reload();
-        else setStatus((current) => current ? { ...current, premiumUntil: undefined } : current);
+        else setStatus((current) => current ? { ...current, premiumUntil: undefined, entitlements: undefined } : current);
       },
       isOnline ? Math.max(0, Math.min(remaining, 30_000)) : Math.max(0, remaining),
     );
@@ -87,10 +88,21 @@ export function BillingSection({ isOnline }: { isOnline: boolean }) {
   }
 
   const disabled = busy || !isOnline;
+  const active = expiresAt && Date.parse(expiresAt) > Date.now();
+  const benefits = status?.entitlements;
   return (
     <section className="form-group" aria-label="DADG Pay">
       <div className="form-cell" role="status">
-        {expiresAt && Date.parse(expiresAt) > Date.now() ? t("BillingSection.premium") : t("BillingSection.title")}
+        {active ? t("BillingSection.premium") : t("BillingSection.title")}
+      </div>
+      <div className="pwa-hint-cell">
+        {active ? (
+          <>
+            {benefits?.maxCars ? t("BillingSection.cars", { count: benefits.maxCars }) : null}
+            {benefits?.reportInsights && <> {t("BillingSection.insights")}</>}
+          </>
+        ) : t("BillingSection.benefits")}
+        {" "}{t("BillingSection.expiration")}
       </div>
       {status?.linked === false && <div className="form-cell">{t("BillingSection.linkRequired")}</div>}
       <button className="disclosure-btn" type="button" disabled={disabled} onClick={() => void perform("refresh")}>

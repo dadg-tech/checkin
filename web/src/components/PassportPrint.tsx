@@ -12,6 +12,12 @@ function reading(km: number | null) {
 }
 
 function PrintPage({ data, onPrint }: { data: PassportPrint; onPrint: () => void }) {
+  const evidence = {
+    qr: t("PassportPrint.qr"),
+    receipt: t("PassportPrint.receipt"),
+    attachment: t("PassportPrint.attachment"),
+    none: t("PassportPrint.none"),
+  };
   const privateRows = data.mode === "owner" ? [
     [t("PassportPrint.vehicle"), data.name],
     [t("PassportPrint.variant"), data.spec],
@@ -65,7 +71,7 @@ function PrintPage({ data, onPrint }: { data: PassportPrint; onPrint: () => void
           <td>{!work.date ? "—" : data.mode === "owner" ? formatDateRu(work.date, 0) : formatMonthRu(work.date)}</td>
           <td>{"title" in work ? work.title : work.kind === "service" ? t("PassportPrint.service") : t("PassportPrint.repair")}</td>
           <td>{reading(work.odometerKm)}</td>
-          <td>{work.documented ? t("PassportPrint.yes") : t("PassportPrint.no")}</td>
+          <td>{evidence[work.evidence]}</td>
           {"amountKopecks" in work && <td>{work.amountKopecks === null ? "—" : formatKopecks(work.amountKopecks)}</td>}
         </tr>)}</tbody>
       </table> : <p>{t("PassportPrint.noWorkRecorded")}</p>}

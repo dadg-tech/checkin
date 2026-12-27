@@ -195,12 +195,13 @@ type NormReason struct {
 }
 
 type MonthlyNorm struct {
-	RegularKopecks *big.Int    `json:"regularKopecks"`
-	ReserveKopecks *big.Int    `json:"reserveKopecks"`
-	OneOffKopecks  *big.Int    `json:"oneOffKopecks"`
-	TotalKopecks   *big.Int    `json:"totalKopecks"`
-	HistoryMonths  int         `json:"historyMonths"`
-	Reason         *NormReason `json:"reason,omitempty"`
+	RecurringKopecks *big.Int    `json:"recurringKopecks,omitempty"`
+	RegularKopecks   *big.Int    `json:"regularKopecks"`
+	ReserveKopecks   *big.Int    `json:"reserveKopecks"`
+	OneOffKopecks    *big.Int    `json:"oneOffKopecks"`
+	TotalKopecks     *big.Int    `json:"totalKopecks"`
+	HistoryMonths    int         `json:"historyMonths"`
+	Reason           *NormReason `json:"reason,omitempty"`
 }
 
 // OwnershipCost contains accrued costs over the tracked part of the period.
