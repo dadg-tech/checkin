@@ -19,7 +19,7 @@ func (p *DADGPay) reviewPrice(ctx context.Context, priceID string) (int64, bool,
 		return 0, false, err
 	}
 	for _, price := range catalog.Prices {
-		if price.ID != priceID || price.Currency != "RUB" || price.Amount <= 0 || price.Amount > 9007199254740991 {
+		if price.ID != priceID || price.Duration.Kind != "one_time" || price.Currency != "RUB" || price.Amount <= 0 || price.Amount > 9007199254740991 {
 			continue
 		}
 		for _, plan := range catalog.Plans {

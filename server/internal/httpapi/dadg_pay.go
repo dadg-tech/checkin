@@ -70,6 +70,9 @@ func DADGPayFromEnv(getenv func(string) string) (*DADGPay, error) {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
+	if p.reviewPriceID == "" {
+		p.reviewPriceID = "checkin.review.rub.v1"
+	}
 	if p.issuer == "" || p.appID == "" || p.token == "" ||
 		strings.TrimSpace(getenv("DADG_ID_REDIRECT_URL")) == "" {
 		return nil, errors.New("DADG Pay requires DADG ID configuration, DADG_PAY_APP_ID and DADG_PAY_APP_TOKEN")
