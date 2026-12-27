@@ -294,7 +294,8 @@ test("touch gestures open the journal and reveal actions without changing tabs",
     await remove.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.locator("[data-confirm-delete]")).toContainText("520");
-    await dialog.getByRole("button", { name: confirm ? "Удалить" : "Оставить", exact: true }).tap();
+    await settle(dialog);
+    await dialog.getByRole("button", { name: confirm ? "Удалить" : "Оставить", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(row).toHaveCount(confirm ? 0 : 1);
   }
