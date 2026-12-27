@@ -17,7 +17,6 @@
         "noDuplicateProperties": "off",
         "noRedeclare": "off",
         "noShorthandPropertyOverrides": "off",
-        "noTsIgnore": "off",
         "useIterableCallbackReturn": "off"
       },
       "a11y": {

@@ -1,10 +1,8 @@
-import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Expense } from "@shared/types";
 import { getCategoryMeta } from "../lib/categories.ts";
-import { currentMonthIso } from "../lib/date.ts";
 import { formatKopecks } from "../lib/money.ts";
-import { monthlyComparison } from "../lib/monthly-norm.ts";
-import { useSummaryQuery, useUploadAttachmentMutation } from "../lib/queries.ts";
+import { useUploadAttachmentMutation } from "../lib/queries.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import type { ToastState } from "./ToastPill.tsx";
 
@@ -17,6 +15,25 @@ export interface ReceiptUpload {
 
 type Confirmation = ToastState & { saved?: Pick<Expense, "date" | "id"> };
 
+function createFeedbackStore() {
+  const listeners = new Set<() => void>();
+  const messages: Record<"toast" | "upload", Confirmation | null> = { toast: null, upload: null };
+  return {
+    getSnapshot: () => messages.toast ?? messages.upload,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    set(kind: keyof typeof messages, message: Confirmation | null) {
+      if (messages[kind] === message) return;
+      messages[kind] = message;
+      listeners.forEach(listener => listener());
+    },
+  };
+}
+
+export type ExpenseFeedbackStore = Pick<ReturnType<typeof createFeedbackStore>, "getSnapshot" | "subscribe">;
+
 interface AttachmentJob extends ReceiptUpload {
   expense: Expense;
   failed: boolean;
@@ -26,15 +43,15 @@ interface AttachmentJob extends ReceiptUpload {
 // Saving an expense and attaching its receipt have separate outcomes. Keep the
 // file only in this car's live workspace until success or explicit dismissal.
 export function useExpenseFeedback(edit: (expense: Expense) => void) {
-  const [toast, setToast] = useState<Confirmation | null>(null);
+  const [feedback] = useState(createFeedbackStore);
   const revision = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   const showToast = useCallback((next: ToastState | null, duration = 2600) => {
     revision.current++;
     window.clearTimeout(timer.current);
-    setToast(next);
-    if (next) timer.current = window.setTimeout(() => setToast(null), duration);
-  }, []);
+    feedback.set("toast", next);
+    if (next) timer.current = window.setTimeout(() => feedback.set("toast", null), duration);
+  }, [feedback]);
   const [jobs, setJobs] = useState<AttachmentJob[]>([]);
   const [freshId, setFreshId] = useState<number | null>(null);
   const upload = useUploadAttachmentMutation();
@@ -118,20 +135,18 @@ export function useExpenseFeedback(edit: (expense: Expense) => void) {
   }
 
   const active = jobs.find((job) => job.failed) ?? jobs[0];
-  const uploadStatus: ToastState | null = !active ? null : active.failed ? {
-    message: `Расход записан. Чек не прикрепился · ${formatKopecks(active.expense.amountKopecks)}`,
-    actionLabel: "Повторить",
-    onAction: () => void attach({ ...active, failed: false }),
-    onDismiss: () => remove(active),
-  } : { message: "Расход записан. Прикрепляем чек…" };
-  // Reuse the overview's refresh without blocking the success message or
-  // restarting its timer. Older, backdated rows may miss the recent five.
-  const month = currentMonthIso();
-  const compare = toast?.saved?.date.slice(0, 7) === month;
-  const summary = useSummaryQuery(month, compare);
-  const comparison = compare && summary.data &&
-    (!summary.isStale || summary.data.recentExpenses?.some((row) => row.id === toast?.saved?.id))
-    ? monthlyComparison(summary.data) : null;
-  const feedback = toast && comparison ? { ...toast, message: `${toast.message} · ${comparison}` } : toast;
-  return { freshId, confirm, forgetExpense, showToast, toast: feedback ?? uploadStatus };
+  const uploadStatus = useMemo<ToastState | null>(() => {
+    if (!active) return null;
+    if (!active.failed) return { message: "Расход записан. Прикрепляем чек…" };
+    return {
+      message: `Расход записан. Чек не прикрепился · ${formatKopecks(active.expense.amountKopecks)}`,
+      actionLabel: "Повторить",
+      onAction: () => void attach({ ...active, failed: false }),
+      onDismiss: () => remove(active),
+    };
+  }, [active]);
+  useLayoutEffect(() => {
+    feedback.set("upload", uploadStatus);
+  }, [feedback, uploadStatus]);
+  return { freshId, confirm, forgetExpense, showToast, feedback };
 }

@@ -187,6 +187,7 @@ const collectShell: Plugin = {
       "/src/components/TireSets.tsx",
       "/src/components/SymptomsSheet.tsx",
       "/src/components/MaintenanceTab.tsx",
+      "/src/components/GaragePanel.tsx",
       "/src/components/MileageRadar.tsx",
       "/src/components/JournalTab.tsx",
     ];
