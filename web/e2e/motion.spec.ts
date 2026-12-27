@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { expect, getActiveCar, openProfile, test } from "./garage.ts";
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -156,12 +157,18 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
+  async function settle(target: Locator) {
+    await target.evaluate(async el => {
+      await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
+    });
+  }
   async function hold(selector: string, name: string) {
     const box = (await page.locator(selector).boundingBox())!;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
       touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
     const menu = page.getByRole("dialog", { name });
     await expect(menu).toBeVisible();
+    await settle(menu);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     return menu;
   }
@@ -191,9 +198,7 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   const active = page.getByRole("tablist", { name: "Разделы гаража" }).getByRole("tab", { selected: true });
   await swipe(220, 165, -120);
   await expect(active).toHaveAccessibleName("Сервис");
-  await page.locator("#mobile-view").evaluate(async el => {
-    await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
-  });
+  await settle(page.locator("#mobile-view"));
   await page.locator("#tab-assistant").tap();
   await expect(page.locator(".chat-scroll")).toBeVisible();
   await swipe(220, 158, -125);
@@ -206,6 +211,8 @@ test("touch gestures keep car, month and journal actions separate from tab navig
   await expect(page.locator(".mobile-month-total")).toContainText("520");
   await swipe(130, 82, -90);
   await expect(month).toHaveValue("2026-12");
+  await expect(page.locator(".mobile-month-total")).toContainText("520");
+  await settle(page.locator(".m-head-main"));
   await page.getByRole("button", { name: "Журнал операций" }).tap();
   const row = page.locator(".op-row[data-op]").first();
   await expect(row).toBeVisible();
