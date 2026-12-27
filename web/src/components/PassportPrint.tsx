@@ -121,6 +121,13 @@ export function PassportPrintActions({ report, passport }: { report: ServiceBook
     queryKey: ["passport-plan", session?.user?.id],
     queryFn: ({ signal }) => api.billingStatus(signal),
     enabled: Boolean(session?.billingEnabled && session.user),
+    refetchInterval: ({ state }) => {
+      const until = Date.parse(state.data?.premiumUntil ?? "");
+      if (!Number.isFinite(until)) return false;
+      if (state.error || until <= Date.now()) return 30_000;
+      // Pay renews leases during their last ten seconds.
+      return Math.max(5_000, until - Date.now() - 8_000);
+    },
     retry: false,
     gcTime: 0,
   });

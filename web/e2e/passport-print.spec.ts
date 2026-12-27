@@ -96,15 +96,25 @@ test("hosted buyer PDF survives plan expiry while the annual work summary follow
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...await response.json(), billingEnabled: true } });
   });
+  await page.clock.install();
   for (const active of [true, false]) {
-    await page.route("**/api/v1/billing", route => route.fulfill({
-      json: { linked: true, premiumUntil: new Date(Date.now() + (active ? 60000 : -60000)).toISOString() },
-    }), { times: 1 });
+    const now = await page.evaluate(() => Date.now());
+    let reads = 0;
+    await page.route("**/api/v1/billing", route => {
+      const first = ++reads === 1;
+      const premiumUntil = first || active ? new Date(now + (first ? 300_000 : 600_000)).toISOString() : undefined;
+      return route.fulfill({ json: { linked: true, premiumUntil } });
+    }, { times: 2 });
     await page.goto("/");
     await openServiceSection(page, "История");
     const plan = page.waitForResponse("**/api/v1/billing");
     await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
     await (await plan).finished();
+    await expect(page.getByRole("button", { name: "Паспорт для покупателя" })).toBeVisible();
+    const renewal = page.waitForResponse("**/api/v1/billing");
+    await page.clock.fastForward(293_000);
+    await (await renewal).finished();
+    await page.clock.fastForward(10_000);
     const popup = page.waitForEvent("popup");
     await page.getByRole("button", { name: "Паспорт для покупателя" }).click();
     const preview = await popup;
