@@ -63,6 +63,13 @@ test("сервисная книжка показывает подтвержде�
   const share = page.getByRole("button", { name: shareTitle });
   const hidePrices = page.getByRole("checkbox", { name: "Скрыть цены" });
   await expect(share).toBeEnabled();
+  if (page.viewportSize()!.width < 768) {
+    const buyer = report.getByRole("button", { name: "Паспорт для покупателя" });
+    await expect(buyer).toBeVisible();
+    const box = (await buyer.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(page.viewportSize()!.width - 52);
+    expect(box.height).toBeLessThanOrEqual(56);
+  }
   await expect(report.getByText("Volvo V60", { exact: false })).toBeVisible();
   await expect(report.getByText("Ремонт стартера", { exact: true })).toBeVisible();
   await expect(report.getByText("Заменены ролики и натяжитель")).toBeVisible();

@@ -2,7 +2,8 @@ import { displayCarName, storedCarName } from "../lib/car-name.ts";
 import { PwaPanel } from "./PwaPanel.tsx";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { SheetHost } from "./SheetHost.ts";
+import { useContext, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CarResponse, OdometerListResponse, StudioCoverPreviewResponse, StudioLight } from "@shared/types";
 import type { CarSheetFocus } from "../features/garage/useCarDetails.ts";
@@ -64,6 +65,8 @@ export function CarSheet({
   const { readOnly, manageCar, editor } = useGarageAccess();
   const { currency } = useCarScope();
   const queue = useOfflineQueue();
+  const compact = useContext(SheetHost)?.viewport?.dataset.layout === "compact";
+  const mileageOnly = compact && focusSection === "odometer";
   const carReadOnly = readOnly || Boolean(car.archivedAt);
   const carLocked = carReadOnly || !manageCar || !queue.isOnline;
   const visualPanelId = useId();
@@ -150,11 +153,14 @@ export function CarSheet({
   return (
     <DraggableSheet
       open={open}
-      formLayout
+      formLayout={!mileageOnly}
       focusOnOpen
       title={t("CarSheet.car")}
       onClose={onClose}
-      bottomAction={
+      rightAction={compact && <button type="button" className="sheet-nav-btn sheet-glass-btn" onClick={onClose} aria-label={t("CarSheet.done")}>
+        <Icon name="close" size={18} />
+      </button>}
+      bottomAction={!compact &&
         <button type="button" className="sheet-primary-btn" onClick={onClose}>
           {t("CarSheet.done")}
         </button>
@@ -180,6 +186,7 @@ export function CarSheet({
           onNotify={onNotify}
         />
 
+        {!mileageOnly && <>
         <CarProfileSection
           form={{
             name,
@@ -249,15 +256,15 @@ export function CarSheet({
           </div>
         </section>
 
-        <CarDataSection
+        {!compact && <CarDataSection
           open={open}
           focusSection={focusSection}
           car={car}
           carLocked={carLocked}
           onImportCsv={onImportCsv}
-        />
+        />}
 
-        <CarAppearanceSection themePref={themePref} onChangeTheme={onChangeTheme} />
+        {!compact && <CarAppearanceSection themePref={themePref} onChangeTheme={onChangeTheme} />}
 
         <PwaPanel install={installState} online={queue.isOnline} />
 
@@ -283,6 +290,7 @@ export function CarSheet({
             <Icon name="next" size={16} />
           </button>
         </div>
+        </>}
       </div>
     </DraggableSheet>
   );

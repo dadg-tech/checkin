@@ -14,6 +14,14 @@
   padding-block: 0;
 }
 
+[data-layout="compact"] .mobile-parking-content .parking-actions button[aria-pressed="true"] {
+  color: var(--brand);
+  background: var(--selection-fill);
+  border-color: var(--brand);
+  font-weight: var(--fw-semibold);
+  box-shadow: var(--control-shadow);
+}
+
 [data-platform] .mobile-parking-content .parking-sheet[open] > :last-child {
   margin-top: 12px;
 }

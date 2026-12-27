@@ -1,4 +1,4 @@
-import { expect, getActiveCar, openAnalytics, openCarTab, test } from "./garage.ts";
+import { chooseCostMode, expect, getActiveCar, openAnalytics, openCarTab, test } from "./garage.ts";
 
 test("износ шин заменяет покупку в TCO, а цены объявлений учитываются по выбору", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2025-04-28T12:00:00Z"));
@@ -41,7 +41,7 @@ test("износ шин заменяет покупку в TCO, а цены об
   await openAnalytics(page);
   const summary = page.getByRole("region", { name: "Итог за месяц" });
   await expect(summary).toContainText("45 500 ₽");
-  await summary.getByRole("button", { name: /Стоимость владения/ }).click();
+  await chooseCostMode(page, "ownership");
   await expect(summary).toContainText("Шины 1 000 ₽");
   await expect(summary).toContainText("6,50 ₽/км");
   const checkbox = summary.getByRole("checkbox", { name: /Изменение цены авто/ });
@@ -51,7 +51,7 @@ test("износ шин заменяет покупку в TCO, а цены об
   await expect(summary).toContainText("416,67 ₽/день");
   await expect(summary).toContainText("12 500 ₽");
   expect(await page.getByRole("main").evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
-  await summary.getByRole("button", { name: "По оплате" }).click();
+  await chooseCostMode(page, "cash");
   await expect(summary).toContainText("45 500 ₽");
   expect(marketRequests).toBe(1);
 });

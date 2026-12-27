@@ -51,16 +51,24 @@ test("первая запись: заметка с файлом, права и �
 
 test("карта узлов без OBD, разовая задача и выполненная работа без повторного платежа", async ({ page }) => {
   await start(page, 749510000);
-  await page.locator(".auto-photo").click();
-  const viewer = page.getByRole("dialog", { name: "BMW 530i" });
-  await viewer.getByRole("button", { name: "Карта", exact: true }).click();
-  await expect(viewer.locator(".map-node")).toHaveCount(4);
-  const battery = viewer.getByRole("button", { name: /АКБ/ });
-  await battery.click();
-  await expect(battery).toHaveAttribute("aria-pressed", "true");
-  await viewer.getByRole("button", { name: "Карта в инструментах" }).click();
-  await expect(page.getByRole("group", { name: "Карта узлов BMW" })).toBeInViewport();
+  await page.getByRole("button", { name: /Открыть узлы автомобиля.*BMW 530i/ }).click();
+  const diagram = page.getByRole("group", { name: "Карта узлов BMW" });
+  await expect(diagram).toBeInViewport();
+  await expect(diagram.getByRole("button")).toHaveCount(8);
+  if (page.viewportSize()!.width < 768) {
+    const heading = page.getByRole("heading", { level: 1, name: "BMW 530i" });
+    await expect(heading).toBeVisible();
+    const title = (await heading.boundingBox())!;
+    const mileage = (await page.locator(".hero-odometer").boundingBox())!;
+    expect(Math.abs(title.y + title.height / 2 - mileage.y - mileage.height / 2)).toBeLessThan(2);
+    const rows = await diagram.getByRole("button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    for (let i = 2; i < rows.length; i++) expect(rows[i].top - rows[i - 2].bottom).toBeGreaterThanOrEqual(8);
+  }
   await expect(page.getByRole("button", { name: "Карта", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const electrical = diagram.getByRole("button", { name: "Электрика" });
+  await electrical.click();
+  await expect(electrical).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Рентген", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Сервис", exact: true }).click();
   await page.getByRole("tab", { name: "Диагностика" }).click();
   await expect(page.getByText(/Нет данных с автомобиля/)).toBeVisible();

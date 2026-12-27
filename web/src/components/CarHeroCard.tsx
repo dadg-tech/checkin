@@ -42,6 +42,7 @@ const standardModes: DisplayMode[] = [
 
 interface CarHeroCardProps {
   car: CarResponse;
+  onBack?: () => void;
   summary: SummarySnapshot | undefined;
   summaryError: unknown;
   month: string;
@@ -66,11 +67,12 @@ interface CarHeroCardProps {
 }
 
 export function CarHeroCard({
-  car, summary, summaryError, month, maintenance, issues, isBmw = false, showBmwVisuals = false,
+  car, onBack, summary, summaryError, month, maintenance, issues, isBmw = false, showBmwVisuals = false,
   onOpenMaintenanceItem, onOpenIssue, onOpenOdometer, onOpenServiceBook, onOpenCheatSheet,
   onOpenCarSheet, onOpenExpenses, onSetup, service, studioPending, homeMode = false, onOpenCarTab, children,
 }: CarHeroCardProps) {
   const home = homeMode;
+  const Heading = onBack ? "h1" : "h2";
   const [mode, setMode] = useTabFilter("garageView", "overview");
   const [selected, onSelect] = useTabFilter("garageZone", null);
   const [pendingMode, setPendingMode] = useState<GarageView | null>(null);
@@ -139,11 +141,11 @@ export function CarHeroCard({
     : undefined;
 
   function startSwipe(event: PointerEvent<HTMLElement>) {
-    if (!event.isPrimary || event.button !== 0) return;
-    swipeCompleted.current = false;
     swipeStart.current = null;
+    if (!event.isPrimary || event.button !== 0 || event.clientX <= 42 && event.currentTarget.closest("[data-back-gesture]")) return;
+    swipeCompleted.current = false;
     if (home || !service || !(event.target instanceof Element) || !event.target.closest(".garage-stage") ||
-      event.target.closest(".studio-hotspot, .studio-popover, .hero-camera, .hero-light, .car-cover-chip, canvas, input, select")) return;
+      event.target.closest(".studio-hotspot, .studio-popover, .hero-camera, .hero-light, .car-cover-chip, canvas, input, select, [data-swipe]")) return;
     swipeStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
   }
 
@@ -252,13 +254,16 @@ export function CarHeroCard({
         }
       }}
     >
-      <div className="hero-top">
+      <div className="hero-top" data-vehicle-header={onBack ? "" : undefined}>
+        {onBack && <button type="button" className="hero-back" aria-label={t("ui.back")} onClick={onBack}>
+          <Icon name="previous" size={22} />
+        </button>}
         <div className="hero-identity">
-          <h2 className="car-name">
+          <Heading className="car-name">
             <button type="button" onClick={carAction} aria-haspopup={home ? undefined : "dialog"}>
-              {displayCarName(car.name)}<ChevronRightIcon size={14} />
+              <span>{displayCarName(car.name)}</span><ChevronRightIcon size={14} />
             </button>
-          </h2>
+          </Heading>
           {car.accessRole === "editor" ? (
             <div className="car-sub-line">{t("CarHeroCard.family")}{car.ownerDisplayName ? ` · ${car.ownerDisplayName}` : ""}</div>
           ) : null}

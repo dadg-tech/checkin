@@ -42,13 +42,18 @@ export function selectServicePlan() {
   showResult("plan");
 }
 
-function Status({ pending, error, retry, empty }: { pending: boolean; error: boolean; retry: () => void; empty?: string }) {
+function Status({ pending, error, retry, empty, icon = "history" }: { pending: boolean; error: boolean; retry: () => void; empty?: string; icon?: string }) {
+  const { platform } = useMobile();
   if (error) return <p className="mobile-empty" role="status">
     {t("Service.couldNotLoadData")} {" "}
     <button type="button" className="link" onClick={retry}>{t("Service.retry")}</button>
   </p>;
   if (pending) return <p className="mobile-empty" role="status">{t("Service.loading")}</p>;
-  return empty ? <p className="mobile-empty">{empty}</p> : null;
+  if (platform !== "mobile") return empty ? <p className="mobile-empty">{empty}</p> : null;
+  return empty ? <div className="plan-empty">
+    <div aria-hidden="true"><Glyph name={icon} /></div>
+    <p>{empty}</p>
+  </div> : null;
 }
 
 function Row({ title, meta, right, warn, soft, tint, icon, onOpen }: {
@@ -155,7 +160,7 @@ function Diagnostics() {
         {reading.fuelPct != null && <div><dt>{t("Service.fuel")}</dt><dd>{telemetryNumber.format(reading.fuelPct)}%</dd></div>}
         {!!reading.dtcCodes?.length && <div><dt>{t("Service.faultCodes")}</dt><dd>{reading.dtcCodes.join(", ")}</dd></div>}
       </dl> : <Status pending={telemetry.isPending} error={telemetry.isError} retry={() => void telemetry.refetch()}
-        empty={t("Service.noVehicleDataConnectAnOBDAdapterTo")} />}
+        icon="gauge" empty={t("Service.noVehicleDataConnectAnOBDAdapterTo")} />}
     </section>
     {(remarks.length > 0 || issues.length > 0 || records.isError || maintenance.issuesQuery.isError) && <section className="auto-section service-remarks">
       <div className="auto-section-title"><h2>{t("Service.remarks")}</h2></div>
@@ -289,7 +294,8 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
   const choosing = useRef(false);
   const viewport = host?.viewport;
   const register = host?.registerOpenSheet;
-  const wide = useMobile().platform !== "mobile";
+  const { platform, openTools } = useMobile();
+  const wide = platform !== "mobile";
   useLayoutEffect(() => {
     const anchor = viewport?.querySelector<HTMLElement>(opener);
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -344,8 +350,12 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
         } else if (["Tab", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
           event.preventDefault();
           const buttons = panel.current?.querySelectorAll("button");
-          const next = event.key === "Home" ? 0 : event.key === "End" || document.activeElement === buttons?.[0] ? 1 : 0;
-          buttons?.[next]?.focus({ preventScroll: true });
+          if (!buttons?.length) return;
+          const current = Array.from(buttons).findIndex(button => button === document.activeElement);
+          const direction = event.key === "ArrowUp" || event.shiftKey ? -1 : 1;
+          const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+            : (current + direction + buttons.length) % buttons.length;
+          buttons[next]?.focus({ preventScroll: true });
         }
       }}>
       <button type="button" data-action="add-service" onClick={() => { choosing.current = true; choose("work"); }}>
@@ -354,6 +364,13 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
       <button type="button" data-action="add-plan" onClick={() => { choosing.current = true; choose("plan"); }}>
         <Glyph name="calendar" />{t("Service.addTask")}
       </button>
+      {!wide && <button type="button" onClick={() => {
+        choosing.current = true;
+        onClose();
+        openTools("maintenance");
+      }}>
+        <Glyph name="sliders" />{t("Service.serviceTools")}
+      </button>}
     </section>
   </div>, viewport);
 }

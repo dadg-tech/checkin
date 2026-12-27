@@ -129,7 +129,7 @@ export async function isMobileGarage(page: Page) {
   return await viewport.getAttribute("data-platform") === "mobile";
 }
 
-type Section = "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "calendar" | "mail";
+type Section = "export" | "backup" | "security" | "garage" | "family" | "invite" | "reminders" | "language" | "region" | "mcp" | "calendar" | "mail";
 
 async function openMobileMore(page: Page) {
   if (await page.locator('.mobile-profile-sheet[data-open="true"]').isVisible()) await page.keyboard.press("Escape");
@@ -188,6 +188,9 @@ export async function openTools(page: Page, tab: "overview" | "maintenance" | "j
     if (tab === "journal") {
       await page.getByRole("button", { name: /^(Журнал операций|Operations journal)$/ }).click();
       await page.getByRole("button", { name: /^(Инструменты журнала|Journal tools)$/ }).click();
+      if (await page.locator('.app-viewport[data-layout="compact"]').count()) {
+        await page.getByRole("button", { name: /^(Поиск расходов и ремонтов|Search expenses and repairs)$/ }).click();
+      }
     } else await page.getByRole("button", { name: /^(Расширенная аналитика|Advanced analytics)$/ }).click();
   }
   await expect(page.locator('.mobile-tools .tab-panel[data-tab="' + tab + '"]')).toBeVisible();
@@ -195,6 +198,18 @@ export async function openTools(page: Page, tab: "overview" | "maintenance" | "j
 
 export const openJournal = (page: Page) => openTools(page, "journal");
 export const openAnalytics = (page: Page) => openTools(page, "expenses");
+
+export async function chooseCostMode(page: Page, mode: "cash" | "ownership") {
+  if (await page.locator('.app-viewport[data-layout="compact"]').count()) {
+    const picker = page.getByRole("combobox", { name: /^(Расчёт расходов|Expense calculation)$/ });
+    await picker.selectOption(mode);
+    await expect(picker).toHaveValue(mode);
+  } else {
+    const button = page.getByRole("button", { name: mode === "cash" ? /^(По оплате|Payments)$/ : /^(Стоимость владения|Ownership cost)$/, exact: true });
+    await button.press("Enter");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+}
 
 export function expenseAmount(page: Page) {
   return page.getByRole("dialog").getByRole("textbox", { name: /^(?:Сумма(?: в рублях)?|Amount(?: in rubles)?)(?: \([^)]+\)|, .*)?$/i });

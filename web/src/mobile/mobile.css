@@ -10,6 +10,8 @@
 @import "./styles/compose.css";
 @import "./styles/dictation.css";
 @import "./styles/assistant.css";
+@import "./styles/compact.css";
+@import "./styles/grouped.css";
 
 .app-viewport[data-platform] {
   --mobile-vv-height: var(--app-height, 100dvh);
@@ -166,10 +168,10 @@
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  [data-platform] :is(.tabs,.panel-sheet,.events-trigger) { background: var(--surface-sheet); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .app-viewport[data-platform] :is(.tabs,.panel-sheet,.events-trigger) { background: var(--surface-sheet); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
-  [data-platform] { --ink-2: var(--ink-1); --ink-3: var(--ink-1); --line: var(--ink-1); }
+  :root .app-viewport[data-platform] { --ink-2: var(--ink-1); --ink-3: var(--ink-1); --line: var(--ink-1); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -1,5 +1,6 @@
 import { t } from "../../lib/i18n.ts";
-import { useId, type CSSProperties } from "react";
+import { usePinchZoom } from "./usePinchZoom.ts";
+import { useId, useRef, type CSSProperties } from "react";
 import type { ServiceZone } from "@shared/types";
 import partsImage from "../../assets/bmw-g30-parts.webp";
 import carImage from "../../assets/bmw-g30-top.webp";
@@ -45,9 +46,11 @@ function Highlight({ zone }: { zone: ServiceZone }) {
 
 export function BmwDiagram({ selected, onSelect, stats }: ZoneViewProps) {
   const id = useId();
+  const stage = useRef<HTMLDivElement>(null);
+  const { zoomed, resetZoom } = usePinchZoom(stage);
   return (
     <div className="bmw-diagram" role="group" aria-label={t("BmwDiagram.bmwSystemsMap")}>
-      <div className="bmw-diagram-stage">
+      <div className="bmw-diagram-stage" ref={stage}>
         <img className="bmw-car" src={carImage} alt="" draggable={false} />
         <svg className="bmw-overhead" viewBox="0 0 360 360" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {callouts.map(({ zone, x, y, line, hit }) => (
@@ -71,6 +74,7 @@ export function BmwDiagram({ selected, onSelect, stats }: ZoneViewProps) {
               type="button"
               key={zone}
               className="bmw-callout"
+              data-status={status}
               data-side={index % 2 === 0 ? "left" : "right"}
               style={{ "--callout-row": Math.floor(index / 2) } as CSSProperties}
               aria-pressed={zone === selected}
@@ -97,6 +101,7 @@ export function BmwDiagram({ selected, onSelect, stats }: ZoneViewProps) {
           );
         })}
       </div>
+      {zoomed && <button className="bmw-zoom-reset" type="button" aria-label={t("BmwDiagram.resetZoom")} onClick={resetZoom}>1×</button>}
     </div>
   );
 }

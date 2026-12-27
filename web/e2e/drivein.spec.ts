@@ -201,7 +201,7 @@ test("режим просмотра сохраняет все машины и э
   await page.getByRole("tab", { name: "Расходы", exact: true }).click();
   await expect(add).toBeEnabled();
   await openServiceSection(page);
-  await serviceSections.getByRole("button", { name: "План", exact: true }).click();
+  await serviceSections.getByRole("button", { name: /^(Регламент ТО|План)$/ }).click();
   await expect(addService).toBeEnabled();
   await page.getByRole("button", { name: "Назад", exact: true }).click();
   await page.route("**/api/v1/invites", route => route.fulfill({ json: { quota: 2, remaining: 0 } }));

@@ -13,13 +13,16 @@ import { loadingShell } from "../app/GarageEmptyState.tsx";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { t } from "../lib/i18n.ts";
 import { useTripsQuery } from "../lib/queries.ts";
-import { telegramHaptic } from "../lib/telegram.ts";
+import { selectionHaptic, telegramHaptic } from "../lib/telegram.ts";
 import { type ComposeSource, useMobile } from "./context.ts";
-import { Glyph, MobileHead } from "./ui.tsx";
+import { useLongPress } from "./useLongPress.ts";
+import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import Home from "./Home.tsx";
 import Composer from "./Composer.tsx";
 import Expenses from "./Expenses.tsx";
-import Journal from "./Journal.tsx";
+
+const Journal = lazy(() => import("./Journal.tsx"));
 
 const Service = lazy(() => import("./Service.tsx"));
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
@@ -79,7 +82,13 @@ const TabFace = memo(function TabFace({ icon, selected, dockPill }: {
 });
 
 function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
-  const { page, navigate, platform, maintenance } = useMobile();
+  const mobile = useMobile();
+  const { page, navigate, platform, maintenance, scrollRef } = mobile;
+  const [quick, setQuick] = useState<typeof tabs[number] | null>(null);
+  const hold = useLongPress(target => {
+    const item = tabs.find(tab => target.id === "tab-" + tab.id);
+    if (item) { selectionHaptic(); setQuick(item); }
+  });
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = sectionFor(page);
@@ -88,8 +97,14 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   function select(index: number) {
     const tab = tabs[index];
     if (!tab) return;
+    const pane = scrollRef.current;
+    if (!wide && tab.page === page && pane && !pane.classList.contains("mobile-tools")) {
+      const content = pane.querySelector("[data-chat-scroll]") ?? pane;
+      content.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+      return;
+    }
     const request = ++selection.current;
-    if (tab.page !== page) telegramHaptic("selection");
+    if (tab.page !== page) selectionHaptic();
     const root = document.documentElement;
     // Compact tabs use the panel animation below. Capturing the scroll surface
     // for a View Transition stalls the dock for several frames on mobile.
@@ -118,11 +133,11 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
     select(next);
     refs.current[next]?.focus({ preventScroll: true });
   }
-  return <div className={wide ? "rail-tabs" : "tabs"} role="tablist" aria-label={t("App.garageSections")}
+  return <><div className={wide ? "rail-tabs" : "tabs"} role="tablist" aria-label={t("App.garageSections")}
       aria-orientation={wide ? "vertical" : "horizontal"}>
       {tabs.map(({ id, page: destination, name, icon }, index) => {
         const selected = current === destination;
-        return <button key={id} id={"tab-" + id} ref={el => {
+        return <button {...(!wide && hold)} key={id} id={"tab-" + id} ref={el => {
           refs.current[index] = el;
           if (id !== "more" && id !== "assistant") tabRefs.current[id] = el;
         }} className={"tab-item" + (id === "assistant" ? " tab-helper" : "") + (selected ? " on" : "")}
@@ -132,10 +147,42 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
           data-route={destination === "more" ? "trips" : destination} tabIndex={selected ? 0 : -1}
           onClick={() => select(index)} onKeyDown={event => onKey(event, index)}>
           <TabFace icon={icon} selected={selected} dockPill={wide ? undefined : pill} />
-          {wide && <span>{name}</span>}
+          <span className="tab-label">{name}</span>
         </button>;
       })}
-    </div>;
+    </div>
+    {quick && <MobileSheet title={quick.name} onClose={() => setQuick(null)}>
+      <div className="car-actions">
+        {quick.page === "garage" && <>
+          {action("car", t("Home.chooseVehicle"), mobile.openGarage)}
+          {action("gauge", t("Home.mileage"), () => mobile.sheets.handleOpenCarSheet("odometer"))}
+        </>}
+        {quick.page === "service" && <>
+          {action("layers", t("ServiceMap.map"), () => mobile.openVehicleView("diagram", null))}
+          {action("wrench", t("Workspace.tools"), () => mobile.openTools("maintenance"))}
+        </>}
+        {quick.page === "assistant" && <>
+          {action("sparkles", t("Assistant.askAboutYourCar"), () => navigate("assistant"))}
+          {!mobile.readOnly && action("compose", t("Workspace.newRecord"), () => mobile.openComposer())}
+          {!mobile.readOnly && mobile.isOnline && action("camera", t("Workspace.camera"), () => mobile.openComposer("camera"))}
+        </>}
+        {quick.page === "expenses" && <>
+          {action("receipt", t("Workspace.journal"), () => mobile.openJournal())}
+          {!mobile.readOnly && action("plus", t("Workspace.newExpense"), () => mobile.openExpense())}
+        </>}
+        {quick.page === "more" && <>
+          {action("map", t("Workspace.onTheRoad"), () => navigate("road"))}
+          {action("sliders", t("Workspace.settings"), mobile.openProfile)}
+        </>}
+      </div>
+    </MobileSheet>}
+  </>;
+
+  function action(icon: string, label: string, run: () => void) {
+    return <button className="auto-row" type="button" onClick={() => { setQuick(null); run(); }}>
+      <Glyph name={icon} /><span>{label}</span><Glyph name="chevron-right" className="sm" />
+    </button>;
+  }
 }
 
 interface WorkspaceProps {
@@ -155,7 +202,7 @@ interface WorkspaceProps {
   closeComposer: () => void;
   showLinkError: boolean;
   tools?: ReactNode;
-  showHistory: boolean;
+  toolsHaveHeader: boolean;
 }
 
 function Page({ renderProfile, botUsername, canInvite, onImportCsv, cars, onSelectCar }: WorkspaceProps) {
@@ -174,23 +221,37 @@ function Page({ renderProfile, botUsername, canInvite, onImportCsv, cars, onSele
 export default function Workspace(props: WorkspaceProps) {
   useWorkspaceMotion();
   const { page, scrollRef, back, navigate, maintenance, platform, readOnly, journalRevision } = useMobile();
-  const { tabRefs, sheetOpen, showHistory, source, tools, showLinkError } = props;
+  const { tabRefs, sheetOpen, toolsHaveHeader, source, tools, showLinkError } = props;
   const tab = tabs.find(item => item.page === sectionFor(page));
   const wide = platform !== "mobile";
   const panel = useRef<HTMLDivElement>(null);
   const index = tabs.findIndex(item => item.page === sectionFor(page));
-  const previous = useRef({ index, page });
+  const canSwipe = !wide && !tools && !sheetOpen && !source && !props.garageOpen && tab?.page === page;
+  const swipe = useHorizontalSwipe(canSwipe, step => {
+    const next = tabs[index + step];
+    if (!next) return;
+    selectionHaptic();
+    navigate(next.page);
+  }, true);
+  const canBack = !wide && !sheetOpen && !source && !props.garageOpen && (!!tools || tab?.page !== page);
+  const edge = useHorizontalSwipe(canBack, () => { selectionHaptic(); back(); }, true, "back");
+  const nested = !!tools || tab?.page !== page;
+  const inTools = !!tools;
+  const previous = useRef({ index, page, nested, inTools });
   useLayoutEffect(() => {
     const last = previous.current;
-    previous.current = { index, page };
-    if (last.page === page || !panel.current || prefersReducedMotion() || document.documentElement.hasAttribute("data-page-vt")) return;
-    const direction = Math.sign(index - last.index) || (page === "journal" || page === "profile" ? 1 : -1);
+    previous.current = { index, page, nested, inTools };
+    if ((last.page === page && last.inTools === inTools) || !panel.current || prefersReducedMotion() ||
+        document.documentElement.matches("[data-page-vt], [data-vehicle-transition], [data-garage-vt]")) return;
+    const stack = !wide && (nested || last.nested);
+    const pop = last.inTools && !inTools || last.nested && !nested;
+    const offset = stack ? (pop ? -32 : 64) : Math.sign(index - last.index) * 18;
     const animation = panel.current.animate([
-      { opacity: page === "journal" ? 1 : 0, transform: wide ? "translateY(6px)" : `translateX(${16 * direction}px)` },
+      { opacity: stack ? .48 : 0, transform: wide ? "translateY(6px)" : `translateX(${offset}px)` },
       { opacity: 1, transform: "none" },
-    ], { duration: 220, easing: "cubic-bezier(.22,1,.36,1)" });
+    ], { duration: stack ? 310 : 220, easing: "cubic-bezier(.2,.8,.2,1)" });
     return () => animation.cancel();
-  }, [index, page, wide]);
+  }, [index, page, wide, nested, inTools]);
   const focused = useRef(false);
   useEffect(() => {
     if (!props.focusAfterSelection || focused.current) return;
@@ -201,7 +262,9 @@ export default function Workspace(props: WorkspaceProps) {
   }, [props.focusAfterSelection, wide]);
   const pencil = !readOnly && (page === "garage" || page === "service" || page === "expenses" || page === "journal" || page === "road")
     ? <Pencil key={page} disabled={sheetOpen} /> : null;
-  const title = tools ? t("Workspace.tools") : page === "profile" ? t("Workspace.settings")
+  const toolTitle = wide ? t("Workspace.tools") : page === "expenses" ? t("ExpensesTab.expenseAnalytics")
+    : page === "journal" ? t("JournalTab.expensesAndRepairs") : page === "service" ? t("Service.serviceTools") : t("More.vehicleTools");
+  const title = tools ? toolTitle : page === "profile" ? t("Workspace.settings")
     : page === "road" ? t("Workspace.onTheRoad") : page === "market" ? t("Workspace.marketplace")
     : page === "journal" ? t("Workspace.journal") : tab?.name;
   useEffect(() => {
@@ -219,14 +282,20 @@ export default function Workspace(props: WorkspaceProps) {
     <div className="work">
       {wide && <WorkspaceToolbar disabled={sheetOpen || Boolean(source)}>{pencil}</WorkspaceToolbar>}
       <main className={(wide ? "view-scroll" : "mobile-scroll") + (tools ? " mobile-tools" : "")}
-        id="garage-content" tabIndex={-1} ref={scrollRef}>
-        <div ref={panel}
+        id="garage-content" tabIndex={-1} ref={scrollRef}
+        onScroll={wide ? undefined : event => {
+          const pane = event.currentTarget;
+          // Keep a shrinking header from repeatedly crossing its own threshold.
+          if (pane.scrollTop > 24) pane.setAttribute("data-scrolled", "");
+          else if (pane.scrollTop < 6) pane.removeAttribute("data-scrolled");
+        }}>
+        <div ref={panel} {...(canBack ? edge : swipe)}
           className={tools ? "mobile-tool-content" : wide ? "m-view view" : "m-view"} id="mobile-view"
           key={tools ? "tools" : page === "journal" ? page + journalRevision : page}
           role={tab && (wide || page !== "profile") ? "tabpanel" : undefined}
           aria-labelledby={tab && (wide || page !== "profile") ? "tab-" + tab.id : undefined}>
           {showLinkError && <p className="garage-notice" role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p>}
-          {tools ? <>{!showHistory && <MobileHead title={title ?? ""} onBack={back} />}{tools}</> : (
+          {tools ? <>{!toolsHaveHeader && <MobileHead title={title ?? ""} onBack={back} />}{tools}</> : (
             <Suspense fallback={loadingShell}><Page {...props} /></Suspense>
           )}
         </div>

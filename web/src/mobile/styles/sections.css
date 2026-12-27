@@ -1,7 +1,7 @@
 .app-viewport[data-platform]:is([data-route="expenses"], [data-route="service"], [data-route="journal"], [data-route="trips"], [data-route="profile"]) .m-view {
   gap: 8px;
-  padding-inline: 3px;
 }
+.app-viewport[data-layout="wide"]:is([data-route="expenses"], [data-route="service"], [data-route="journal"], [data-route="trips"], [data-route="profile"]) .m-view { padding-inline: 3px; }
 [data-platform] .m-title-row > div { min-width: 0; }
 [data-platform] .m-title-row .m-back.icon-only { flex: none; justify-content: center; padding: 0; margin-block: 0; }
 [data-platform] .m-title-row .m-back .ic { width: 22px; height: 22px; }

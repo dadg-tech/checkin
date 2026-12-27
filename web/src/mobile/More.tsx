@@ -99,7 +99,7 @@ function Market() {
         if (!input.current) return;
         input.current.value = (label + " " + name).slice(0, 120);
         input.current.focus();
-      }}>{label}</button>)}</div>
+      }}><Glyph name="search" className="sm market-icon" />{label}</button>)}</div>
       <button type="submit" className="btn-primary">{t("More.searchYandexMarket")} <Glyph name="arrow-up-right" className="sm" /></button>
       <p>{t("More.anExternalSiteWillOpenCheckThePart")}</p>
     </form>
@@ -121,7 +121,7 @@ function tokenCount(count: number) {
 }
 
 function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MoreProps) {
-  const { user, selectedCar, isOnline, isArchived, car, manageCar, back, themePref, onChangeTheme } = useMobile();
+  const { user, selectedCar, isOnline, isArchived, car, manageCar, back, platform, themePref, onChangeTheme } = useMobile();
   const [section, setSection] = useState<Row>();
   const owner = !isArchived && selectedCar.accessRole === "owner";
   const mail = useInboundEmailQuery(car.id, owner && isOnline);
@@ -178,7 +178,7 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
       {id === "language" && <p className="mobile-info">{t("More.currentLanguageEnglishSwitchTo")}</p>}
       {id === "invite" && !canInvite && <p className="mobile-info">{t("More.appInvitationsAreUnavailableForThisAccountYou")}</p>}
       {renderProfile(close, id === "invite" && !canInvite ? "family" : id)}
-      {id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
+      {platform !== "mobile" && id === "security" && <button type="button" className="auto-row" aria-pressed={themePref === "system"} onClick={() => onChangeTheme("system")}>
         <Glyph name="sliders" /><span>{t("More.useSystemAppearance")}</span>{themePref === "system" && <Glyph name="check" />}
       </button>}
     </>;
@@ -230,10 +230,10 @@ export default function More(props: MoreProps) {
       <button type="button" className="more-road" onClick={() => navigate("road")}>
         <Glyph name="map" /><b>{t("More.onTheRoad")}</b><small>{t("More.parkingAndTrips")}</small><Glyph name="chevron-right" className="sm" />
       </button>
-      <button type="button" onClick={() => navigate("market")}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small></button>
-      <button type="button" data-action="garage-list" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small></button>
-      <button type="button" data-report="family" onClick={() => setFamily(true)}><Glyph name="users" /><b>{t("More.family")}</b><small>{t("More.sharing")}</small></button>
-      <button type="button" data-route="profile" onClick={openProfile}><Glyph name="sliders" /><b>{t("More.settings")}</b><small>{t("More.profileAndConnections")}</small></button>
+      <button type="button" onClick={() => navigate("market")}><Glyph name="tag" /><b>{t("More.marketplace")}</b><small>{t("More.findProducts")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" data-action="garage-list" onClick={openGarage}><Glyph name="car" /><b>{t("More.myCars")}</b><small>{t("More.garage")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" data-report="family" onClick={() => setFamily(true)}><Glyph name="users" /><b>{t("More.family")}</b><small>{t("More.sharing")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
+      <button type="button" data-route="profile" onClick={openProfile}><Glyph name="sliders" /><b>{t("More.settings")}</b><small>{t("More.profileAndConnections")}</small><Glyph name="chevron-right" className="sm more-arrow" /></button>
     </div>
     {family && <MobileSheet className="mobile-profile-sheet" title={t("More.family")} onClose={close}>{props.renderProfile(close, "family")}</MobileSheet>}
   </>;

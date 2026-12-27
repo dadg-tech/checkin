@@ -58,7 +58,11 @@ test("справочник BMW подбирает G28 и создаёт реал
   await page.getByRole("button", { name: "Карта", exact: true }).click();
   await page.getByRole("button", { name: "Коробка", exact: true }).click();
   await page.getByRole("button", { name: "Трансмиссия в справочнике BMW" }).click();
-  await expect(button("Трансмиссия")).toHaveAttribute("aria-pressed", "true");
+  if (await page.locator('.app-viewport[data-layout="compact"]').count()) {
+    await expect(page.getByRole("combobox", { name: "Агрегаты" })).toHaveValue("transmission");
+  } else {
+    await expect(button("Трансмиссия")).toHaveAttribute("aria-pressed", "true");
+  }
   await expect(sheet.getByText(/ZF 8HP51 · 320Li LCI/)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();

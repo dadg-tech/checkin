@@ -2,7 +2,8 @@ import { t } from "../lib/i18n.ts";
 import { EmptyExpenseActions, type EmptyExpenseActionsProps } from "./EmptyExpenseActions.tsx";
 import type { SummarySnapshot } from "../lib/queries.ts";
 import { useTabFilter } from "../lib/tab-memory.ts";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { MobileContext } from "../mobile/context.ts";
+import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Expense, ExpenseCategory, ServiceLog } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -232,6 +233,7 @@ export function JournalTab({
   onAddExpense,
   onRetry,
 }: JournalTabProps) {
+  const compact = useContext(MobileContext)?.platform === "mobile";
   const [searchInput, setSearchInput] = useTabFilter("search", "");
   const term = searchInput.trim();
   const [debouncedQuery, setDebouncedQuery] = useState(term);
@@ -330,6 +332,8 @@ export function JournalTab({
         : undefined;
   const searchUnavailable = ready && (isOffline || searchQuery.isError || searchQuery.isPaused);
   const searchHasData = searchQuery.data !== undefined;
+  const picker = <MonthPicker month={month} maxMonth={maxMonth} availableMonths={summary?.availableMonths}
+    onChange={onChangeMonth} rightText={compact ? undefined : monthRightText} />;
 
   return (
     <div className="journal-layout">
@@ -368,6 +372,7 @@ export function JournalTab({
           </button>
         </div>
 
+        {compact && !isSearching && picker}
         <label className="journal-filter">
           <span>{t("JournalTab.filterByCategory")}</span>
           <select value={activeFilter} onChange={(event) => {
@@ -471,13 +476,9 @@ export function JournalTab({
           </>
         ) : (
           <>
-            <MonthPicker
-              month={month}
-              maxMonth={maxMonth}
-              availableMonths={summary?.availableMonths}
-              onChange={onChangeMonth}
-              rightText={monthRightText}
-            />
+            {compact ? monthRightText && <div className="mobile-journal-summary">
+              <span>{t("MonthPicker.total")}</span><b className="tnum">{monthRightText}</b>
+            </div> : picker}
 
             {loadError ? (
               <div className="journal-notice" role="status">

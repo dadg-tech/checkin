@@ -93,7 +93,7 @@ test("в гараже BMW связаны обзор, схема, список и
   await modes.getByRole("button", { name: "Рентген" }).click();
   if (browserName === "chromium") {
     await expect(history.getByRole("slider", { name: "Прозрачность кузова" })).toHaveValue("76");
-    await expect(history.getByRole("button", { name: /Тормоза, записей/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(history.getByRole("combobox", { name: "Узлы автомобиля" })).toHaveValue("brakes");
   } else {
     await expect(history.getByRole("slider").or(history.getByText(/3D недоступно/))).toBeVisible();
   }

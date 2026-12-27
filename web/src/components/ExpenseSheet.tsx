@@ -1130,14 +1130,15 @@ export function ExpenseSheet({
       });
       document.getElementById(mobileFieldIds.comment)?.focus();
     }
+    const microphone = <button type="button" id="rec-mic" className="record-mic" aria-label={t("ExpenseSheet.dictateExpense")}
+      disabled={isBusy || canRetry} onClick={startDictating}><Glyph name="mic" className="sm" /></button>;
     return <MobileSheet title={isEdit ? t("ExpenseSheet.editExpense") : t("ExpenseSheet.newExpense")}
       registered className="mobile-record-sheet" footerClassName="stack" onClose={requestClose} busy={isBusy}
-      headerAction={<button type="button" id="rec-mic" className="record-mic" aria-label={t("ExpenseSheet.dictateExpense")}
-        disabled={isBusy || canRetry} onClick={startDictating}><Glyph name="mic" className="sm" /></button>}
-      footer={<>{feedback}<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
+      headerAction={microphone} footer={feedback}
+      submitAction={<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
         disabled={!canSubmit} aria-busy={saving} onMouseDown={keepFocusUntilValidation}>
         {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> <AnimatedNumber value={parsedAmount} format={formatKopecks} /></>}</>}
-      </button></>}>
+      </button>}>
       <form id={formId} className="record-form" autoComplete="off" onSubmit={handleFormSubmit} noValidate>
         <fieldset className="record-fields" disabled={isBusy || (canRetry && isAdd)}>
           <input type="hidden" name="cat" id="rec-cat" value={draft.category} />
@@ -1147,6 +1148,7 @@ export function ExpenseSheet({
               <div className="chat-context" id={carLabelId}>
                 <span className="ci"><Glyph name="car" className="sm" /></span><b>{carName}</b>
                 {carOdometerKm > 0 && <span>· {formatOdometerKm(carOdometerKm)}</span>}
+                {mobile.platform === "mobile" && microphone}
               </div>
             </div>
             <div className="amount-input">
@@ -1187,6 +1189,44 @@ export function ExpenseSheet({
               </button>}
             </div>
           </div>
+          {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
+            {recordCategories.map(({ id, icon, label }) => (
+              <button key={id} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
+                data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
+                {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
+                <Glyph name={icon} className="xs" />{label}
+              </button>
+            ))}
+            {draft.category === "tires" && <button type="button" className="cat-pick on" aria-pressed="true">{selectedCategory.label}</button>}
+          </div></div>}
+          {mobileFuel && <div className="record-fuel" id="rec-fuel">
+            <div className="record-fuel-fields">
+              <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
+                <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder="0"
+                  aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
+                  className="input"
+                  inputMode="decimal" enterKeyHint="next" onChange={(e) => changeMobileLiters(e.target.value)} />
+              </div>
+              <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
+                <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder="0"
+                  aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
+                  className="input"
+                  readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => changePrice(e.target.value)}
+                  onFocus={(e) => { if (!priceDriven) e.currentTarget.select(); }} />
+              </div>
+            </div>
+            <p id="rec-fuel-hint">{priceDriven
+              ? amountInput ? t("ExpenseSheet.totalCalculatedFromVolumeAndPrice")
+                : t("ExpenseSheet.enterVolumeAndPriceToCalculateTheTotal")
+              : priceInput ? t("ExpenseSheet.priceCalculatedFromTotalAndVolume")
+                : t("ExpenseSheet.youCanEnterJustTheTotal")}</p>
+          </div>}
+          {showFuelInsight && fuelInsight && <ExpenseFuelInsight insight={fuelInsight} parsedDraftLiters={parsedDraftLiters} />}
+          {fresh && local.offers.length > 0 && <ExpenseDraftOffer key={sheetState.idempotencyKey} offers={local.offers}
+            cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={resumeStored} onDelete={(entry) => {
+              if (removeExpenseDraft(entry)) carApi.recordRetentionEvent({ event: "expense_cancelled", draftId: entry.idempotencyKey });
+              else setErrorText(t("ExpenseSheet.couldNotRemoveDraftFromThisDevice"));
+            }} />}
           <div className="record-shortcuts">
             <button type="button" id="rec-presets-toggle" hidden={!!workLinked} aria-expanded={templatesOpen} aria-controls="rec-presets"
               onClick={() => setRecordPanel(templatesOpen ? null : "templates")}>{t("ExpenseSheet.templates")}</button>
@@ -1240,44 +1280,6 @@ export function ExpenseSheet({
               </details>
             </>}
           </section>
-          {!workLinked && <div className="field"><div className="cat-pick-row" role="group" aria-label={t("ExpenseSheet.category")}>
-            {recordCategories.map(({ id, icon, label }) => (
-              <button key={id} type="button" className={`cat-pick${draft.category === id ? " on" : ""}`}
-                data-cat-pick={id === "other" ? "expense" : id} aria-pressed={draft.category === id} onMouseDown={keepAmountFocus} onClick={() => changeCategory(id)}>
-                {draft.category === id && <span ref={categoryPill} className="selection-pill" aria-hidden="true" />}
-                <Glyph name={icon} className="xs" />{label}
-              </button>
-            ))}
-            {draft.category === "tires" && <button type="button" className="cat-pick on" aria-pressed="true">{selectedCategory.label}</button>}
-          </div></div>}
-          {mobileFuel && <div className="record-fuel" id="rec-fuel">
-            <div className="record-fuel-fields">
-              <div className="field"><label htmlFor={mobileFieldIds.liters}>{t("ExpenseSheet.volume")}, {volumeUnit(volume)}</label>
-                <input {...fieldProps("liters", "fuelPrice")} name="liters" value={displayedLiters} type="text" placeholder="0"
-                  aria-describedby={issue?.field === "liters" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                  className="input"
-                  inputMode="decimal" enterKeyHint="next" onChange={(e) => changeMobileLiters(e.target.value)} />
-              </div>
-              <div className="field"><label htmlFor={mobileFieldIds.fuelPrice}>{t("ExpenseSheet.price2")}, {symbol}/{volumeUnit(volume)}</label>
-                <input {...fieldProps("fuelPrice", "amount")} name="price" value={priceInput} type="text" placeholder="0"
-                  aria-describedby={issue?.field === "fuelPrice" ? "rec-error rec-fuel-hint" : "rec-fuel-hint"}
-                  className="input"
-                  readOnly={!!draft.exchange} inputMode="decimal" enterKeyHint="next" onChange={(e) => changePrice(e.target.value)}
-                  onFocus={(e) => { if (!priceDriven) e.currentTarget.select(); }} />
-              </div>
-            </div>
-            <p id="rec-fuel-hint">{priceDriven
-              ? amountInput ? t("ExpenseSheet.totalCalculatedFromVolumeAndPrice")
-                : t("ExpenseSheet.enterVolumeAndPriceToCalculateTheTotal")
-              : priceInput ? t("ExpenseSheet.priceCalculatedFromTotalAndVolume")
-                : t("ExpenseSheet.youCanEnterJustTheTotal")}</p>
-          </div>}
-          {showFuelInsight && fuelInsight && <ExpenseFuelInsight insight={fuelInsight} parsedDraftLiters={parsedDraftLiters} />}
-          {fresh && local.offers.length > 0 && <ExpenseDraftOffer key={sheetState.idempotencyKey} offers={local.offers}
-            cachedKey={paused?.idempotencyKey} dirty={dirty} onResume={resumeStored} onDelete={(entry) => {
-              if (removeExpenseDraft(entry)) carApi.recordRetentionEvent({ event: "expense_cancelled", draftId: entry.idempotencyKey });
-              else setErrorText(t("ExpenseSheet.couldNotRemoveDraftFromThisDevice"));
-            }} />}
           {canResume && paused && <div className="draft-resume">
             <button type="button" onClick={() => { onOpen(paused); setPaused(null); }}>
               <Icon name="history" size={18} /><span>{t("ExpenseSheet.restoreDraft")} {getCategoryMeta(paused.category).label}</span>

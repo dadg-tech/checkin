@@ -36,6 +36,7 @@ export interface MobileWorkspace {
   sheets: GarageSheetsState;
   navigate: (page: MobilePage) => void;
   back: () => void;
+  openHistory: () => void;
   openJournal: (category?: ExpenseCategory) => void;
   openTools: (section: ToolsPage) => void;
   openVehicleView: (view: "xray" | "diagram", zone: ServiceZone | null) => void;

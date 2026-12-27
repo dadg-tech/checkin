@@ -1,5 +1,4 @@
 [data-platform] .service-tabs { margin-bottom: var(--space-4); }
-[data-platform] .service-tabs button:active { opacity: .65; }
 [data-platform] .service-panel > .auto-section:first-child { border: none; padding-top: 0; }
 [data-platform] .service-panel .r-row { min-height: 44px; }
 [data-platform] .service-panel .mobile-metrics { margin-top: 4px; }
@@ -51,6 +50,12 @@
   border-radius: 50%;
 }
 [data-platform] .plan-empty .btn-primary { padding-inline: var(--space-6); }
+[data-layout="compact"] .plan-empty {
+  --panel-soft: var(--grouped-row);
+  --panel-ink: var(--brand);
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-17);
+}
 [data-platform] .plan-progress:not(:empty) { display: block; width: min(100%, 140px); height: 3px; background: var(--surface-3); margin-block: 5px; }
 [data-platform] .plan-progress i { display: block; height: 100%; transform-origin: left; background: var(--brand); }
 [data-platform] .plan-progress:is([data-status="due_soon"],[data-status="overdue"])::before { content: ""; float: right; width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
@@ -59,15 +64,15 @@
   [data-platform] .service-panel { overflow-x: clip; }
   [data-platform] .plan-empty .ic + .ic {
     transform-origin: 30% 75%;
-    animation: adjust-wrench .52s var(--ease-out) .14s backwards;
+    animation: adjust-wrench .32s var(--ease-out) backwards;
   }
   @keyframes adjust-wrench {
-    from { opacity: 0; transform: rotate(-32deg) scale(.8); }
-    55% { transform: rotate(9deg); }
+    from { opacity: 0; transform: rotate(-16deg) scale(.94); }
+    55% { transform: rotate(4deg); }
   }
-  [data-platform] .service-panel:not([hidden]) > * { animation: segment-in .22s var(--ease-out); }
-  [data-platform] .service-panel[data-back] { --segment-x: -16px; }
-  @keyframes segment-in { from { opacity: 0; transform: translateX(var(--segment-x,16px)); } }
+  [data-platform] .service-panel:not([hidden]) { animation: segment-in .22s var(--ease-out); }
+  [data-platform] .service-panel[data-back] { --segment-x: -10px; }
+  @keyframes segment-in { from { opacity: 0; transform: translateX(var(--segment-x,10px)); } }
   [data-platform] .plan-progress i { animation: plan-fill .32s var(--ease-out); }
   @keyframes plan-fill { from { transform: scaleX(0); } }
 }
