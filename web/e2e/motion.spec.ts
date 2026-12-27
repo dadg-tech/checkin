@@ -117,6 +117,12 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
+async function settle(target: Locator) {
+  await target.evaluate(async el => {
+    await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
+  });
+}
+
 async function swipe(cdp: CDPSession, x: number, y: number, dx: number, dy = 0) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   for (let i = 1; i <= 6; i++) {
@@ -158,11 +164,6 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  async function settle(target: Locator) {
-    await target.evaluate(async el => {
-      await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
-    });
-  }
   async function hold(selector: string, name: string) {
     const box = (await page.locator(selector).boundingBox())!;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
@@ -270,7 +271,10 @@ test("touch gestures open the journal and reveal actions without changing tabs",
     await row.scrollIntoViewIfNeeded();
     const box = (await row.boundingBox())!;
     await swipe(cdp, 238, box.y + box.height / 2, -122);
-    await expect(page.getByRole("button", { name: "Изменить", exact: true })).toBeVisible();
+    const actions = page.locator(".journal-item[data-revealed] .journal-actions");
+    await expect(actions).toBeVisible();
+    await Promise.all([settle(row), settle(actions)]);
+    await expect(page.getByRole("button", { name: "Изменить", exact: true })).toBeInViewport({ ratio: 1 });
   }
   await revealActions();
   await expect(row).toContainText("520");
@@ -279,14 +283,15 @@ test("touch gestures open the journal and reveal actions without changing tabs",
     const target = await action.boundingBox();
     expect(Math.min(target!.width, target!.height)).toBeGreaterThanOrEqual(44);
   }
-  await page.getByRole("button", { name: "Изменить", exact: true }).tap();
+  // Use a separate pointer for activation after the CDP touch stream.
+  await page.getByRole("button", { name: "Изменить", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Изменить расход" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const remove = page.getByRole("button", { name: "Удалить", exact: true });
   for (const confirm of [false, true]) {
     await revealActions();
-    await remove.tap();
+    await remove.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.locator("[data-confirm-delete]")).toContainText("520");
     await dialog.getByRole("button", { name: confirm ? "Удалить" : "Оставить", exact: true }).tap();
