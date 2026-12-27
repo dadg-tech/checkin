@@ -1,5 +1,17 @@
 # Working with your vehicle history
 
+## Review a repair or plan a budget
+
+Open `/?action=estimate` in a writable garage to review a quote. Add `&car=42` to target a car you can access. Use the checklist to mark questions as discussed. Copying questions omits private supporting evidence. Saving the estimate alone creates no expense.
+
+Open `/?action=forecast`, select 12 months and expand the budget. Enter a monthly fuel, wash and parking amount or use available history. The range changes that recurring amount by 10% in each direction. Insurance and taxes count only when scheduled. Unknown prices, depreciation and unexpected repairs can leave the forecast below actual spending.
+
+The document inbox groups files by expense or service record. It also lists notes with files, open estimates, device-local drafts and upcoming warranty deadlines. Marking a document reviewed only affects your own queue. A later attachment puts the record back in the queue.
+
+The recurring budget includes a historical comparison where there is enough data. It reconstructs prior predictions from the current journal. Editing old records changes the comparison. The one-year keep-or-replace option can use a complete service schedule instead of historical service and tire costs. Include tire work in that schedule.
+
+Create a buyer link to show its QR code. The code is rendered on the device. Anyone with a copy may open the link until it expires or you revoke it.
+
 ## Move expenses between Check-in and a spreadsheet
 
 The Expenses tab produces readable reports for review. For a file you can import, use the transfer format instead. Open **Car details** in garage settings. Choose **Download expense spreadsheet** for CSV or expand the advanced options for Excel and **Upload expense spreadsheet**.

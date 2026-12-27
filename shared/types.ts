@@ -281,8 +281,24 @@ export interface SessionResponse {
 
 export type BillingAction = "refresh" | "checkout" | "trial";
 
+export interface BillingDuration {
+  kind: "fixed" | "calendar";
+  unit: "day" | "month" | "year";
+  count: number;
+}
+
+export interface BillingOffer {
+  checkoutScope: string;
+  priceKopecks: number;
+  duration: BillingDuration;
+}
+
 export interface BillingResponse {
+  manageUrl?: string;
+  offers?: BillingOffer[];
+  trialDuration?: BillingDuration;
   linked: boolean;
+  entitlements?: { validUntil: string; maxCars: number; reportInsights: boolean };
   premiumUntil?: string;
   connectUrl?: string;
   canCheckout?: boolean;
@@ -346,11 +362,14 @@ export type RetentionDraftEvent =
   | "expense_dismissed"
   | "expense_cancelled"
   | "expense_save_failed"
-  | "estimate_reviewed";
+  | "estimate_started"
+  | "estimate_reviewed"
+  | "estimate_report_shown"
+  | "estimate_save_confirmed";
 
 export type RetentionEventRequest =
   | { event: RetentionDraftEvent; draftId: string }
-  | { event: "maintenance_viewed" }
+  | { event: "maintenance_viewed" | "login_goal_estimate" | "login_goal_forecast" | "login_goal_passport" }
   | { event: "monthly_summary_viewed"; month: string }
   | { event: "notification_opened"; notification: string };
 
@@ -401,6 +420,10 @@ export interface ProductAnalyticsChannelActivation {
 }
 
 export interface ProductAnalyticsEstimateReviews {
+  started: number;
+  checked: number;
+  reportsShown: number;
+  savesConfirmed: number;
   reviews: number;
   reviewers: number;
   repeatReviewers: number;
@@ -1007,6 +1030,14 @@ export interface MonthlySummaryResponse {
   /** Latest five expenses for period=month, omitted for year and all. */
   recentExpenses?: Expense[];
   monthlyNorm?: {
+    recurringKopecks?: number;
+    backtest?: {
+      months: number;
+      meanAbsoluteErrorKopecks: number;
+      lastMonth: string;
+      expectedKopecks: number;
+      actualKopecks: number;
+    };
     regularKopecks: number;
     reserveKopecks: number;
     oneOffKopecks: number;
@@ -2357,6 +2388,7 @@ export interface BmwClubReport {
   from: string;
   to: string;
   monthlyKopecks?: BmwClubMean;
+  annualKopecks?: BmwClubMean;
   serviceKopecks?: BmwClubMean;
   cityServiceKopecks?: BmwClubMean;
   prices?: ClubPrice[];
@@ -2813,6 +2845,11 @@ export interface CarNote extends CreateCarNoteRequest {
   createdAt: string;
   fileName: string;
   mimeType: string;
+}
+
+export interface DocumentInboxResponse {
+  expenses: { expense: Expense; attachmentId: number }[];
+  serviceLogs: { serviceLog: ServiceLog; attachmentId: number }[];
 }
 
 export interface MobileRecords {

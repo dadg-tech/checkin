@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CarPassport, ServiceBookResponse } from "@shared/types";
-import { ownerPrint, resalePrint } from "./passport-print.ts";
+import { ownerPrint, resalePrint, workByYear } from "./passport-print.ts";
 
 const marker = "PRIVATE-MARKER";
 const report: ServiceBookResponse = {
@@ -29,8 +29,29 @@ test("resale document is a closed projection with no source IDs or owner-control
       { year: 2026, min: 42500, max: 42500, count: 1 },
       { year: 2025, min: 41000, max: 41234, count: 2 },
     ],
-    works: [{ kind: "repair", date: "2025-04", odometerKm: 41123, documented: true }],
+    works: [{ kind: "repair", date: "2025-04", odometerKm: 41123, evidence: "receipt" }],
   });
+});
+
+test("buyer preview identifies recorded evidence without exposing files or inferring proof from attachments", () => {
+  const origins = ["qr", "receipt", "attachment", "none"] as const;
+  const works = origins.map(evidence => ({ ...report.works[0]!, evidence }));
+  const output = resalePrint({ ...report, works });
+  assert.deepEqual(output.works.map(row => row.evidence), origins);
+  assert.doesNotMatch(JSON.stringify(output), /PRIVATE-MARKER|originalName|attachments/);
+});
+
+test("yearly presentation counts each work once and keeps unknown dates separate", () => {
+  const source = report.works[0]!;
+  const copy = resalePrint({ ...report, works: [
+    source, { ...source, kind: "service", evidence: "none" },
+    { ...source, doneDate: marker }, { ...source, doneDate: "2026-01-01", evidence: "qr" },
+  ] });
+  assert.deepEqual(workByYear(copy.works), [
+    { year: "2026", service: 0, repair: 1, withEvidence: 1 },
+    { year: "2025", service: 1, repair: 1, withEvidence: 1 },
+    { year: "—", service: 0, repair: 1, withEvidence: 1 },
+  ]);
 });
 
 test("invalid values cannot enter resale output through a date, type, mileage or proof label", () => {
@@ -40,7 +61,7 @@ test("invalid values cannot enter resale output through a date, type, mileage or
   invalid.readings[0].recordedDate = marker;
   invalid.car.odometerKm = marker;
   const output = resalePrint(invalid);
-  assert.deepEqual(output.works, [{ kind: "repair", date: null, odometerKm: null, documented: false }]);
+  assert.deepEqual(output.works, [{ kind: "repair", date: null, odometerKm: null, evidence: "none" }]);
   assert.equal(output.odometerKm, null);
   assert.doesNotMatch(JSON.stringify(output), /PRIVATE-MARKER/);
 });

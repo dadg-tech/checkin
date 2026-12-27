@@ -783,7 +783,7 @@ func sanitizeLaunchQuery(values url.Values) url.Values {
 	if values.Get("transfer") == "1" {
 		launch.Set("transfer", "1")
 	}
-	for _, key := range []string{"car", "tab", "item", "expense", "symptoms", "action", "bank", "month"} {
+	for _, key := range []string{"car", "tab", "item", "expense", "symptoms", "action", "bank", "month", "estimateId"} {
 		if value := values.Get(key); value != "" {
 			launch.Set(key, value)
 		}

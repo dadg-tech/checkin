@@ -52,8 +52,28 @@ func TestRetentionEventsUseVerifiedSurfaceAndCar(t *testing.T) {
 		requireStatus(t, request(api, "POST", path+"/analytics/events", opened, ownerCookie), 204)
 	}
 	webCookie := devLogin(t, api)
+	for _, goal := range []string{"estimate", "forecast", "passport"} {
+		event := "login_goal_" + goal
+		for range 2 {
+			requireStatus(t, request(api, "POST", path+"/analytics/events", fmt.Sprintf(`{"event":%q}`, event), webCookie), 204)
+		}
+		var count int
+		if err := db.DB.QueryRowContext(t.Context(), `SELECT count(*) FROM retention_events WHERE event=? AND surface='web' AND flow_key IS NULL`, event).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("%s count = %d, err %v", event, count, err)
+		}
+	}
 	requireStatus(t, request(api, "POST", path+"/analytics/events", `{"event":"maintenance_viewed"}`, webCookie), 204)
 	const review = "12345678-1234-4234-9234-123456789abd"
+	for _, event := range []string{"estimate_started", "estimate_report_shown", "estimate_save_confirmed"} {
+		requireStatus(t, request(api, "POST", path+"/analytics/events", fmt.Sprintf(`{"event":%q}`, event), ownerCookie), 400)
+		for range 2 {
+			requireStatus(t, request(api, "POST", path+"/analytics/events", fmt.Sprintf(`{"event":%q,"draftId":%q}`, event, review), ownerCookie), 204)
+		}
+		var count int
+		if err := db.DB.QueryRowContext(t.Context(), `SELECT count(*) FROM retention_events WHERE event=? AND surface='miniapp' AND flow_key IS NOT NULL AND flow_key<>?`, event, review).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("%s count = %d, err %v", event, count, err)
+		}
+	}
 	reviewed := fmt.Sprintf(`{"event":"estimate_reviewed","draftId":%q}`, review)
 	requireStatus(t, request(api, "POST", path+"/analytics/events", `{"event":"estimate_reviewed"}`, ownerCookie), 400)
 	requireStatus(t, request(api, "POST", path+"/analytics/events", reviewed, otherCookie), 404)

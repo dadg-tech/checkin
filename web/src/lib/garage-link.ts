@@ -5,6 +5,8 @@ import { parseMaintenanceDeepLink } from "./maintenance-format.ts";
 export type GarageDeepLinkAction =
   | "setup"
   | "receipt"
+  | "estimate"
+  | "forecast"
   | "order"
   | "bank"
   | "maintenance_plan"
@@ -20,12 +22,14 @@ export type GarageDeepLink = {
   | { tab: "maintenance"; itemId: number | null; symptoms?: boolean; action?: "maintenance_plan" }
   | { tab: "expenses"; bank: true; month?: string }
   | { tab: "journal"; expenseId: number | null }
-  | { tab: null; action?: Exclude<GarageDeepLinkAction, "bank" | "maintenance_plan"> }
+  | { tab: null; estimateId?: number; action?: Exclude<GarageDeepLinkAction, "bank" | "maintenance_plan"> }
 );
 
 const VALID_ACTIONS = new Set<GarageDeepLinkAction>([
   "setup",
   "receipt",
+  "estimate",
+  "forecast",
   "order",
   "bank",
   "maintenance_plan",
@@ -88,6 +92,10 @@ export function parseGarageDeepLink(
     }
     const maintenance = parseMaintenanceDeepLink(search);
     if (maintenance) return { carId, ...maintenance, ...retained };
+  }
+  if (queryAction === "estimate" && carId && params.has("estimateId")) {
+    const estimateId = parseId(params.get("estimateId"));
+    if (estimateId) return { carId, tab: null, action: "estimate", estimateId, ...retained };
   }
   if (queryAction !== null) {
     return { ...normalizeActionLink(carId, queryAction, params.get("month")), ...retained };
@@ -179,7 +187,7 @@ export function setGarageURL(carId: number | null) {
   const url = new URL(window.location.href);
   if (carId === null) url.searchParams.delete("car");
   else url.searchParams.set("car", String(carId));
-  for (const key of ["tab", "item", "expense", "symptoms", "bank", "month", "notification", "action"]) url.searchParams.delete(key);
+  for (const key of ["tab", "item", "expense", "symptoms", "bank", "month", "notification", "action", "estimateId"]) url.searchParams.delete(key);
   if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
 }
 

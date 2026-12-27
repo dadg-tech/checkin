@@ -10,7 +10,6 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LazyPanel } from "./components/ChunkBoundary.tsx";
-import { AuthScreen } from "./components/AuthScreen.tsx";
 import { UpdateNotice } from "./components/UpdateNotice.tsx";
 import { OfflineBanner } from "./components/OfflineBanner.tsx";
 import {
@@ -48,6 +47,7 @@ import {
 
 const loadHistoryTransfer = () =>
   import("./components/HistoryTransfer.tsx").then(m => ({ default: m.HistoryTransfer }));
+const AuthScreen = lazy(() => import("./components/AuthScreen.tsx").then(m => ({ default: m.AuthScreen })));
 const AdminPanel = lazy(() => import("./components/AdminPanel.tsx"));
 
 type MiniAppAuthState =
@@ -255,24 +255,26 @@ export function SessionGate() {
               onRetry={handleRetryConnection}
             />
             <UpdateNotice deferred={hasConnectionIssue || inMiniApp} />
-            <AuthScreen
-              authModes={sessionData.authModes}
-              isMiniApp={inMiniApp}
-              hasMiniAppInitData={miniAppInitData !== ""}
-              isMiniAppLoggingIn={miniAppAuth.status === "authenticating"}
-              isDevLoggingIn={devLoginMutation.isPending}
-              closedBeta={browserLoginResult === "closed_beta" || (miniAppError instanceof ApiError && miniAppError.code === "closed_beta")}
-              accessRequired={inMiniApp ? miniAppError instanceof ApiError && miniAppError.code === "access_required" : browserLoginResult === "access_required"}
-              canSubscribe={canSubscribe}
-              error={authError}
-              onMiniAppLogin={() => {
-                const latestInitData = getMiniAppInitData();
-                if (latestInitData) {
-                  void runMiniAppLogin(latestInitData);
-                }
-              }}
-              onDevLogin={devLogin}
-            />
+            <Suspense fallback={<SessionLoadingView />}>
+              <AuthScreen
+                authModes={sessionData.authModes}
+                isMiniApp={inMiniApp}
+                hasMiniAppInitData={miniAppInitData !== ""}
+                isMiniAppLoggingIn={miniAppAuth.status === "authenticating"}
+                isDevLoggingIn={devLoginMutation.isPending}
+                closedBeta={browserLoginResult === "closed_beta" || (miniAppError instanceof ApiError && miniAppError.code === "closed_beta")}
+                accessRequired={inMiniApp ? miniAppError instanceof ApiError && miniAppError.code === "access_required" : browserLoginResult === "access_required"}
+                canSubscribe={canSubscribe}
+                error={authError}
+                onMiniAppLogin={() => {
+                  const latestInitData = getMiniAppInitData();
+                  if (latestInitData) {
+                    void runMiniAppLogin(latestInitData);
+                  }
+                }}
+                onDevLogin={devLogin}
+              />
+            </Suspense>
           </div>
         </div>
       </div>

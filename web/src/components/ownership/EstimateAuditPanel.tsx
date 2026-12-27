@@ -24,7 +24,6 @@ export function EstimateAuditPanel({ text, provider }: { text: string; provider?
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<EstimateAuditResult>();
-  const [notice, setNotice] = useState("");
   useEffect(() => () => request.current?.abort(), []);
 
   async function send() {
@@ -37,7 +36,6 @@ export function EstimateAuditPanel({ text, provider }: { text: string; provider?
       const next = await api.auditEstimate({ consent: true, estimateText: text }, controller.signal);
       if (controller.signal.aborted) return;
       setResult(next);
-      setNotice("");
       setReviewing(false);
     } catch (error) {
       if (!controller.signal.aborted) setError(error instanceof ApiError ? error.message : getErrorMessage(error));
@@ -61,19 +59,24 @@ export function EstimateAuditPanel({ text, provider }: { text: string; provider?
       </div>
       {error && <p className="own-error" role="alert">{error}</p>}
     </div>}
-    {result && <>
-      <p className="own-card" role="status">{result.summary}</p>
-      <AuditFlags title={t("EstimateAuditPanel.duplicatesAndWarranties")} flags={result.duplicates} />
-      <AuditFlags title={t("EstimateAuditPanel.pricesAndExtraWork")} flags={result.priceAndScopeFlags} />
-      <section className="own-card own-stack">
-        <h3>{t("EstimateAuditPanel.questionsForYourMechanic")}</h3>
-        <ul>{result.questionsForMaster.map((question, index) => <li key={index}>{question}</li>)}</ul>
-        <button type="button" onClick={async () => {
-          const copied = await copyText(result.questionsForMaster.join("\n"));
-          setNotice(copied ? t("EstimateAuditPanel.questionsCopied") : t("EstimateAuditPanel.selectTheQuestionsAndCopyThemManually"));
-        }}>{t("EstimateAuditPanel.copyQuestions")}</button>
-        {notice && <p role="status">{notice}</p>}
-      </section>
-    </>}
+    {result && <EstimateAuditReport result={result} />}
   </div>;
+}
+
+function EstimateAuditReport({ result }: { result: EstimateAuditResult }) {
+  const [notice, setNotice] = useState("");
+  return <>
+    <p className="own-card" role="status">{result.summary}</p>
+    <AuditFlags title={t("EstimateAuditPanel.duplicatesAndWarranties")} flags={result.duplicates} />
+    <AuditFlags title={t("EstimateAuditPanel.pricesAndExtraWork")} flags={result.priceAndScopeFlags} />
+    <section className="own-card own-stack">
+      <h3>{t("EstimateAuditPanel.questionsForYourMechanic")}</h3>
+      <ul>{result.questionsForMaster.map((question, index) => <li key={index}>{question}</li>)}</ul>
+      <button type="button" onClick={async () => {
+        const copied = await copyText(result.questionsForMaster.join("\n"));
+        setNotice(copied ? t("EstimateAuditPanel.questionsCopied") : t("EstimateAuditPanel.selectTheQuestionsAndCopyThemManually"));
+      }}>{t("EstimateAuditPanel.copyQuestions")}</button>
+      {notice && <p role="status">{notice}</p>}
+    </section>
+  </>;
 }

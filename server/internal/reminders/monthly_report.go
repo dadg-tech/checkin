@@ -131,6 +131,12 @@ func monthlyReportText(r *store.MonthlyReport, currency string) string {
 		cost := domain.CostPerUnit(r.Current.TotalKopecks, *r.DistanceKm)
 		summary = append(summary, fmt.Sprintf("Пробег · %d км · %s/км", *r.DistanceKm, formatTotal(cost, currency)))
 	}
+	if r.Norm != nil {
+		if replay := r.Norm.Backtest; replay != nil && replay.LastMonth == r.Month.Format("2006-01") {
+			summary = append(summary, fmt.Sprintf("Поездки · по истории %s, по записям %s",
+				formatTotal(replay.ExpectedKopecks, currency), formatTotal(replay.ActualKopecks, currency)))
+		}
+	}
 	text.WriteString(strings.Join(summary, "\n"))
 	text.WriteString("</blockquote>")
 	writeMonthlyPlan(&text, r.Plan, currency)
@@ -140,6 +146,11 @@ func monthlyReportText(r *store.MonthlyReport, currency string) string {
 	text.WriteString("</b>\n<blockquote>")
 	var planLines []string
 	plan := r.Forecast
+	if n := r.Norm; n != nil && n.RecurringKopecks.Sign() >= 0 {
+		monthly := new(big.Int).Add(n.RecurringKopecks, plan.MonthlyReserveKopecks)
+		planLines = append(planLines, fmt.Sprintf("Ориентир с резервом · %s, из них на топливо, мойку и парковку · %s",
+			formatTotal(monthly, currency), formatTotal(n.RecurringKopecks, currency)))
+	}
 	if plan.MonthlyReserveKopecks.Sign() > 0 {
 		planLines = append(planLines, fmt.Sprintf("Отложите в этом месяце %s на ТО и документы", formatTotal(plan.MonthlyReserveKopecks, currency)))
 		planLines = append(planLines, fmt.Sprintf("Среднее за 3 месяца по плану до %s", domain.FormatDateRU(plan.Until)))

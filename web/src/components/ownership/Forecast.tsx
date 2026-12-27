@@ -2,8 +2,9 @@ import { t } from '../../lib/i18n.ts';
 import { useMemo, useState } from "react";
 import type { ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
 import { formatDateRu, formatMonthRu } from "../../lib/date.ts";
-import { buildForecast, type ForecastEntry, type ForecastMonths } from "../../lib/forecast.ts";
-import { formatWrappableKopecks as money } from "../../lib/money.ts";
+import { annualBudget, buildForecast, type ForecastEntry, type ForecastMonths } from "../../lib/forecast.ts";
+import { useSummaryQuery } from "../../lib/queries.ts";
+import { currentCurrency, formatWrappableKopecks as money, kopecksToInputString, parseRublesToKopecks } from "../../lib/money.ts";
 import "./Forecast.css";
 
 interface ForecastProps {
@@ -75,6 +76,7 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
           </div>
         )}
       </div>
+      {months === 12 && <AnnualBudget plan={plan} today={today} />}
       {groups.map(([month, group]) => (
         <section key={month} className="own-card own-stack">
           <div>
@@ -105,5 +107,63 @@ export function Forecast({ initial, items, readings, today }: ForecastProps) {
         {t("Forecast.weUseWhicheverIsDueFirstTheDate")}
       </p>
     </div>
+  );
+}
+
+function AnnualBudget({ today, plan }: { today: string; plan: ForecastResult }) {
+  const month = today.slice(0, 7);
+  const summary = useSummaryQuery(month);
+  const norm = summary.data?.month === month && !summary.isPlaceholderData ? summary.data.monthlyNorm : undefined;
+  const base = norm?.recurringKopecks;
+  const estimate = base != null && base >= 0 ? base : null;
+  const [input, setInput] = useState("");
+  const amount = !input.trim() ? estimate : /^0+([.,]0{1,2})?$/.test(input.trim()) ? 0 : parseRublesToKopecks(input);
+  const invalid = Boolean(input.trim()) && amount == null;
+  const budget = amount == null ? null : annualBudget(today, plan, amount);
+  return (
+    <details className="own-card">
+      <summary>{t("ForecastBudget.title")}</summary>
+      <div className="own-stack">
+        <label>
+          {t("ForecastBudget.running")} · {currentCurrency()}
+          <input inputMode="decimal" value={input} onChange={e => setInput(e.target.value)}
+            placeholder={estimate == null ? undefined : kopecksToInputString(estimate)} aria-invalid={invalid} />
+        </label>
+        {invalid && <p role="alert" className="own-error">{t("ForecastBudget.invalid")}</p>}
+        <p className="own-note">
+          {estimate != null
+            ? t("ForecastBudget.history", { months: norm?.historyMonths, amount: money(estimate) })
+            : summary.isLoading ? t("ForecastBudget.loading") : t("ForecastBudget.manual")}
+        </p>
+        {norm?.backtest && <p className="own-note">
+          {t("ForecastBudget.backtest", {
+            month: formatMonthRu(norm.backtest.lastMonth),
+            expected: money(norm.backtest.expectedKopecks),
+            actual: money(norm.backtest.actualKopecks),
+            count: norm.backtest.months,
+            error: money(norm.backtest.meanAbsoluteErrorKopecks),
+          })}
+        </p>}
+        <p className="own-note">{t("ForecastBudget.scope")}</p>
+        {budget && <>
+          <div role="status">
+            <div className="own-value">{money(budget.totalKopecks)}</div>
+            <div>{t("ForecastBudget.monthly")} {money(budget.monthlyKopecks)}</div>
+            {plan.incomplete && <p className="own-note">{t("ForecastBudget.incomplete")}</p>}
+          </div>
+          {budget.higherKopecks > budget.lowerKopecks && (
+            <p className="own-note">{t("ForecastBudget.range", {
+              low: money(budget.lowerKopecks), high: money(budget.higherKopecks),
+            })}</p>
+          )}
+          {budget.periods.map(period => (
+            <div key={period.from} className="own-row">
+              <span>{formatDateRu(period.from)} – {formatDateRu(period.until)}</span>
+              <strong>{money(period.totalKopecks)}{period.unknownCount > 0 && " + ?"}</strong>
+            </div>
+          ))}
+        </>}
+      </div>
+    </details>
   );
 }

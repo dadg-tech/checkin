@@ -25,6 +25,7 @@
     "fflate": "0.8.4",
     "motion": "15.0.3",
     "pdfjs-dist": "6.5.438",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.94.0",

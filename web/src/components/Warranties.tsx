@@ -8,6 +8,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu, todayIso } from "../lib/date.ts";
+import { documentsWithoutWarranty, warrantyFollowUp, warrantySourceKey as sourceKey } from "../lib/warranty-review.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { nextMaintenanceDate, warrantyEnd } from "../lib/maintenance-format.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
@@ -32,11 +33,8 @@ function sourceFor(w: Warranty): Source {
   };
 }
 
-function sourceKey(target: WarrantyTarget) {
-  return "expenseId" in target ? "expense-" + target.expenseId : "log-" + target.serviceLogId;
-}
-
-function WarrantyPicker({ onPick }: { onPick: (source: Source) => void }) {
+function WarrantyPicker({ onPick, warranties }: { onPick: (source: Source) => void; warranties?: Warranty[] }) {
+  const [documentsOnly, setDocumentsOnly] = useState(false);
   const [query, setQuery] = useState("");
   const results = useSearchQuery({ q: useDeferredValue(query.trim()) }, true);
   const choices = [
@@ -49,14 +47,23 @@ function WarrantyPicker({ onPick }: { onPick: (source: Source) => void }) {
       date: expense.date, km: expense.odometerKm, kind: t("Warranties.expense"), amount: expense.amountKopecks, count: expense.attachmentCount,
     })),
   ].sort((a, b) => b.date.localeCompare(a.date));
+  const pending = warranties && documentsWithoutWarranty(choices, warranties);
+  const filtering = documentsOnly && !!pending;
+  const visible = filtering ? pending : choices;
 
   return (
     <div className="warranty-panel">
       <label>{t("Warranties.chooseAnExpenseOrService")}
         <input type="search" placeholder={t("Warranties.searchByNameOrNote")} value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
+      {pending && (documentsOnly || pending.length > 0) && (
+        <button type="button" className="section-action" onClick={() => setDocumentsOnly(!documentsOnly)}>
+          {documentsOnly ? t("Warranties.showAllRecords") : t("Warranties.reviewDocuments") + " · " + pending.length}
+        </button>
+      )}
+      {filtering && !pending.length && choices.length > 0 && <p role="status" className="maintenance-meta">{t("Warranties.noDocuments")}</p>}
       <div className="warranty-choices">
-        {choices.map((entry) => (
+        {visible.map((entry) => (
           <button type="button" className="ios-row" key={sourceKey(entry.target)} onClick={() => onPick(entry)}>
             <span className="maintenance-row-text">
               <span className="maintenance-row-title">{entry.title}</span>
@@ -149,6 +156,14 @@ function WarrantyEditor({ source, item, onClose }: {
   );
 }
 
+function WarrantyAction({ item }: { item: Warranty }) {
+  const action = warrantyFollowUp(item);
+  if (!action) return null;
+  return <p className="warranty-panel maintenance-meta">
+    {action === "reviewTerms" ? t("Warranties.reviewTerms") : action === "findReceipt" ? t("Warranties.findReceipt") : t("Warranties.attachReceipt")}
+  </p>;
+}
+
 export function Warranties({ source, onNotify, reminders }: {
   source?: Source;
   onNotify?: (notice: string) => void;
@@ -184,7 +199,7 @@ export function Warranties({ source, onNotify, reminders }: {
         </button>}
       </div>
       <div className={source ? "form-group" : "ios-group"}>
-        {!manageCar ? null : adding === "pick" ? <WarrantyPicker onPick={setAdding} /> : adding ? (
+        {!manageCar ? null : adding === "pick" ? <WarrantyPicker onPick={setAdding} warranties={query.isError ? undefined : query.data?.items} /> : adding ? (
           <>
             <WarrantyEditor source={adding} onClose={close} />
             {!source && <AttachmentSection target={adding.target} onNotify={onNotify} />}
@@ -220,6 +235,7 @@ export function Warranties({ source, onNotify, reminders }: {
             </button>
             {expanded === w.id && (
               <>
+                {manageCar && <WarrantyAction item={w} />}
                 {!source && <AttachmentSection target={sourceFor(w).target} onNotify={onNotify} />}
                 {manageCar ? <WarrantyEditor source={sourceFor(w)} item={w} onClose={close} /> : (
                   <p className="warranty-panel maintenance-meta">

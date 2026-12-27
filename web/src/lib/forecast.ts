@@ -108,3 +108,28 @@ export function buildForecast(
     incomplete: unknownCount > 0 || missingTarget.length > 0 || unscheduled.length > 0 || calendarOnly.length > 0,
   };
 }
+
+// Anchor each period to the original day so a short February cannot shift the rest of the year.
+export function annualBudget(today: string, plan: ForecastResult, recurringKopecks: number) {
+  const periods = Array.from({ length: 12 }, (_, index) => ({
+    from: nextMaintenanceDate(today, index)!,
+    until: addDays(nextMaintenanceDate(today, index + 1)!, -1),
+    totalKopecks: recurringKopecks,
+    unknownCount: 0,
+  }));
+  for (const entry of plan.entries) {
+    const period = periods.find(p => entry.date >= p.from && entry.date <= p.until);
+    if (!period) continue;
+    if (entry.amountKopecks == null) period.unknownCount++;
+    else period.totalKopecks += entry.amountKopecks;
+  }
+  const totalKopecks = periods.reduce((sum, p) => sum + p.totalKopecks, 0);
+  const variation = Math.round(recurringKopecks * 12 / 10);
+  return {
+    periods,
+    totalKopecks,
+    monthlyKopecks: Math.ceil(totalKopecks / 12),
+    lowerKopecks: totalKopecks - variation,
+    higherKopecks: totalKopecks + variation,
+  };
+}

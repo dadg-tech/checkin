@@ -175,6 +175,7 @@ const collectShell: Plugin = {
     // Optional heavy screens (Admin, BankImport, PDF/OCR, ServiceMap) stay out.
     const offlineModules = [
       "/src/SessionGate.tsx",
+      "/src/components/AuthScreen.tsx",
       "/src/App.tsx",
       "/src/lib/motion/features.tsx",
       "/src/mobile/Workspace.tsx",

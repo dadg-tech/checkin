@@ -130,15 +130,16 @@
     {{if .Period}}
     <strong>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6z"/><path d="m8 11 3 3 5-5"/></svg>
-      Верифицированная хроника Чек-ин
+      Хроника Чек-ин по датам записей
     </strong>
-    <p>Записи в реальном времени за {{.Period}} · с {{date .LiveSince}} по {{date .LiveUntil}}</p>
+    <p>Период наблюдений — {{.Period}} · с {{date .LiveSince}} по {{date .LiveUntil}}</p>
     {{else if .LiveCount}}
     <strong>Хроника Чек-ин</strong>
     <p>Пока все своевременные записи внесены в один день — {{date .LiveSince}}.</p>
     {{else if .Total}}<strong>Из архива владельца</strong>{{else}}<strong>Хроника пока пуста</strong>{{end}}
     {{if .Total}}<p>В срок до 30 дней внесено {{.LiveCount}} из {{.Total}}.</p>{{end}}
     <p class="counts"><span>{{.Measurements}}</span><span>{{.Receipts}}</span>{{with .Attachments}}<span>{{.}}</span>{{end}}</p>
+    {{if .Works}}<p>Работы с отметкой о чеке, QR-коде или файле — {{.RecordedEvidence}} из {{len .Works}}. Сами документы скрыты. Чек-ин не проверяет выполнение работ.</p>{{end}}
     <details>
       <summary>Как проверяется хроника</summary>
       <p>Чек-ин сравнивает дату работы или замера с датой добавления на сервере.

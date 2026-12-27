@@ -92,12 +92,12 @@ function JoinClub({ car, vin, cities, pending, submit }: ClubProps & {
   );
 }
 
-function Average({ label, sample, format = formatWrappableKopecks }: {
+function Average({ label, sample, format = (value: number) => formatWrappableKopecks(value, { currency: "RUB" }) }: {
   label: string;
   sample?: BmwClubMean;
   format?: (value: number) => string;
 }) {
-  if (!sample) return null;
+  if (!sample || sample.owners < 10) return null;
   return (
     <div className="own-row">
       <div>{label}<div className="own-note">{t("Club.ownersOwners", { owners: sample.owners })}</div></div>
@@ -106,11 +106,14 @@ function Average({ label, sample, format = formatWrappableKopecks }: {
   );
 }
 
-function OperationPrices({ prices }: Pick<BmwClubReport, "prices">) {
+function OperationPrices({ prices }: { prices: NonNullable<BmwClubReport["prices"]> }) {
+  const jobs = new Set(prices.map(price => price.operation)).size;
+  const cityJobs = new Set(prices.filter(price => price.city).map(price => price.operation)).size;
   return <section className="own-card own-stack">
     <strong>{t("Club.pricesByJob")}</strong>
-    {prices?.length ? <>
+    {prices.length ? <>
       <p className="own-note">
+        {t("Club.priceCoverage", { jobs, cityJobs })}{" "}
         {t("Club.theTypicalRangeCoversTheMiddleHalfOf")}
       </p>
       {prices.map(price => {
@@ -145,7 +148,11 @@ function OperationPrices({ prices }: Pick<BmwClubReport, "prices">) {
 
 function ClubStats({ report, ...forecast }: ForecastProps) {
   const variant = variants.find(v => variantId(v) === report.variant);
-  const hasCosts = report.monthlyKopecks || report.serviceKopecks || report.cityServiceKopecks || report.fuelTenths;
+  const prices = (report.prices ?? []).filter(price =>
+    price.owners >= 10 && (!price.city || price.city === report.city) &&
+    operations.some(operation => operation.code === price.operation));
+  const hasCosts = [report.monthlyKopecks, report.annualKopecks, report.serviceKopecks, report.cityServiceKopecks, report.fuelTenths]
+    .some(sample => sample && sample.owners >= 10);
   const hasStats = hasCosts || report.issues?.length || report.repairs?.length || report.parts?.length;
   return (
     <div className="own-stack">
@@ -154,16 +161,20 @@ function ClubStats({ report, ...forecast }: ForecastProps) {
         <p className="own-note">{report.city && report.city + " · "}{t("Club.participationEnabled")}</p>
         <p className="own-note">{formatMonthRu(report.from.slice(0, 7))} — {formatMonthRu(report.to.slice(0, 7))}</p>
       </div>
-      {!hasStats && !report.prices?.length && (
+      {!hasStats && !prices.length && (
         <div className="own-card own-stack">
           <strong>{t("Club.waitingForOwnerData")}</strong>
           <p>{t("Club.eachAggregateMetricRequiresDataFromAtLeast")}</p>
         </div>
       )}
-      <OperationPrices prices={report.prices} />
+      <OperationPrices prices={prices} />
       {hasCosts && (
         <section className="own-card own-stack">
           <strong>{t("Club.averages")}</strong>
+          {report.annualKopecks && report.annualKopecks.owners >= 10 && <>
+            <Average label={t("Club.annual")} sample={report.annualKopecks} />
+            <p className="own-note">{t("Club.annualScope")}</p>
+          </>}
           <Average label={t("Club.monthWithExpenses")} sample={report.monthlyKopecks} />
           <Average label={t("Club.serviceDay")} sample={report.serviceKopecks} />
           <Average label={t("Club.servicePerDayCity", { city: report.city })} sample={report.cityServiceKopecks} />

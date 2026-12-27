@@ -19,6 +19,7 @@ type MonthlyReport struct {
 	DistanceKm      *int64
 	Forecast        domain.Forecast
 	Plan            domain.MonthlyPlan
+	Norm            *domain.MonthlyNorm
 	claimedAt       int64
 }
 
@@ -76,6 +77,14 @@ func (s *ReminderRepo) ClaimMonthlyReport(ctx context.Context, now time.Time) (*
 	// Unpriced reminders alone should not trigger another, empty financial report.
 	if report.Current.EntryCount == 0 && report.Previous.EntryCount == 0 && report.DistanceKm == nil && report.Forecast.MonthlyReserveKopecks.Sign() == 0 && len(report.Plan.Items) == 0 {
 		return nil, nil
+	}
+
+	next := month.AddDate(0, 1, 0)
+	report.Norm, err = queryMonthlyNorm(ctx, tx, s.isPG(), carID, next, domain.Summary{
+		Month: next.Format("2006-01"), Forecast: &report.Forecast,
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	_, err = tx.ExecContext(ctx, `

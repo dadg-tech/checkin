@@ -230,6 +230,12 @@ func TestProductAnalyticsEstimateReviews(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := db.DB.ExecContext(t.Context(), `INSERT INTO retention_events (event_key, user_id, event, surface, occurred_at, flow_key) VALUES
+		('s1', 10, 'estimate_started', 'web', '2026-11-03T11:59:00Z', 'a'),
+		('s2', 10, 'estimate_started', 'web', '2026-11-04T11:59:00Z', 'b'),
+		('s3', 11, 'estimate_started', 'miniapp', '2026-11-05T11:59:00Z', 'abandoned'),
+		('shown', 10, 'estimate_report_shown', 'web', '2026-11-03T12:00:01Z', 'a'),
+		('saved', 10, 'estimate_save_confirmed', 'web', '2026-11-03T12:00:02Z', 'a'),
+		('other', 11, 'estimate_report_shown', 'miniapp', '2026-11-04T12:00:01Z', 'b'),
 		('r1', 10, 'estimate_reviewed', 'web', '2026-11-03T12:00:00.000000000Z', 'a'),
 		('r2', 10, 'estimate_reviewed', 'web', '2026-11-04T12:00:00.000000000Z', 'b'),
 		('r3', 11, 'estimate_reviewed', 'miniapp', '2026-11-05T12:00:00.000000000Z', 'c'),
@@ -238,6 +244,9 @@ func TestProductAnalyticsEstimateReviews(t *testing.T) {
 	}
 	report := productReport(t, db, now, "all", "all")
 	got := report.EstimateReviews
+	if got.Started != 3 || got.Checked != 2 || got.ReportsShown != 1 || got.SavesConfirmed != 1 {
+		t.Fatalf("estimate funnel = %+v", got)
+	}
 	if got.Reviews != 3 || got.Reviewers != 2 || got.RepeatReviewers != 1 {
 		t.Fatalf("estimate reviews = %+v", got)
 	}
@@ -248,6 +257,9 @@ func TestProductAnalyticsEstimateReviews(t *testing.T) {
 	}
 	assertAnalyticsRate(t, web.EstimateReviews.RepeatRate, 100)
 	mini := productReport(t, db, now, "miniapp", "all")
+	if mini.EstimateReviews.Started != 1 || mini.EstimateReviews.Checked != 0 {
+		t.Fatalf("miniapp funnel includes a different draft: %+v", mini.EstimateReviews)
+	}
 	if mini.EstimateReviews.Reviews != 1 || mini.EstimateReviews.Reviewers != 1 || mini.EstimateReviews.RepeatReviewers != 0 {
 		t.Fatalf("miniapp reviews = %+v", mini.EstimateReviews)
 	}

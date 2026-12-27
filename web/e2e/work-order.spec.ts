@@ -75,6 +75,11 @@ test("оплата PDF и сверка после перезагрузки со�
   await expect(dialog.getByText(/Только в наряде/)).toHaveCount(1);
   await expect(dialog.getByLabel("Обновить срок ТО").first()).toHaveValue(String(item.id));
   await expect(dialog.getByLabel("Артикул", { exact: true })).toHaveValue("MANN W712");
+  await dialog.getByLabel("Строки наряда").fill(recognized + "\nГарантия: 6 мес.");
+  await expect(dialog.getByLabel("Гарантия на весь наряд")).toHaveValue("");
+  await dialog.getByRole("button", { name: /Применить ко всему наряду/ }).click();
+  await expect(dialog.getByLabel("Гарантия на весь наряд")).toHaveValue("6");
+  await dialog.getByLabel("Строки наряда").fill(recognized);
   await dialog.getByLabel("Пробег при визите").fill("65001");
   await dialog.getByLabel("Закрыть проблему").first().selectOption(String(issue.id));
   await dialog.getByLabel("Списать со склада").first().selectOption(String(stock.id));

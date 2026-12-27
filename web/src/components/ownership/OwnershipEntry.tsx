@@ -11,6 +11,7 @@ export type OwnershipAction = {
   forecast?: MonthlySummaryResponse["forecast"];
   expense?: Expense;
   estimateText?: string;
+  estimateId?: number;
 };
 
 interface Props {

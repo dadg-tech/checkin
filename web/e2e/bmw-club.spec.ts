@@ -38,8 +38,27 @@ test("BMW Club требует согласия, скрывает малую вы
   expect(report.variant).toBe("G28/320LI/B48");
   expect(report.city).toBe("Казань");
   expect(report.monthlyKopecks).toBeUndefined();
+  const range = { lowKopecks: 100000, medianKopecks: 120000, highKopecks: 150000 };
+  const job = {
+    operation: "engine_oil", owners: 10, city: "", withMaterials: false,
+    total: range, labor: range, materials: range,
+  } as const;
+  const prices: BmwClubReport["prices"] = [
+    job,
+    { ...job, city: "Казань" },
+    { ...job, withMaterials: true },
+    { ...job, operation: "front_pads", owners: 9 },
+    { ...job, operation: "rear_pads", city: "Москва" },
+  ];
+  await page.route("**" + path + "/bmw-club", route => route.fulfill({
+    json: { ...report, prices, annualKopecks: { owners: 10, value: 14500000 } },
+  }), { times: 1 });
   await openClub();
   await expect(dialog.getByText(/Участие включено/)).toBeVisible();
+  await expect(dialog.getByText(/Виды работ с ценами — 1. Из них по городу — 1/)).toBeVisible();
+  await expect(dialog.getByText(/145\s?000\s?₽/)).toBeVisible();
+  await expect(dialog.locator("summary").filter({ hasText: "Замена моторного масла" })).toHaveCount(3);
+  await expect(dialog.getByText(/Замена (передних|задних) тормозных колодок/)).toHaveCount(0);
   await dialog.getByRole("button", { name: "Отозвать согласие" }).click();
   await expect(dialog.getByText(/Согласие отозвано/)).toBeVisible();
   await expect(agreement).not.toBeChecked();

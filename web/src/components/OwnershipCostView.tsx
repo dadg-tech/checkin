@@ -13,6 +13,7 @@ import type {
 import { buildCostReadModel, type ForecastMonths, type RealizedCost, type ReserveCost } from "../lib/cost-read-model.ts";
 import { formatDateRu, formatMonthRu, todayIso } from "../lib/date.ts";
 import { buildForecast } from "../lib/forecast.ts";
+import { plannedServiceCost } from "../lib/ownership-comparison.ts";
 import { formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { useAssistantStatusQuery, useMaintenanceQuery, useOdometerQuery } from "../lib/queries.ts";
@@ -415,6 +416,7 @@ function UnifiedCostScreen({
       />}
       <TcoSimulatorPanel
         cost={cost}
+        plannedServiceKopecks={plannedServiceCost(twelveMonthReserve, items)}
         fuelStats={fuelStats}
         annualTaxKopecks={tax?.annualTaxKopecks}
       />

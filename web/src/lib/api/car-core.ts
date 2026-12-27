@@ -2,6 +2,7 @@ import { jsonRequest, postWithAttachment, request, UPLOAD_TIMEOUT_MS } from "./h
 import type {
   CarNote,
   CreateCarNoteRequest,
+  DocumentInboxResponse,
   MobileRecords,
   CarRecallCheck,
   RecallCheckListResponse,
@@ -50,6 +51,10 @@ export function createCarCoreApi(path: string) {
 
     getCar(signal: AbortSignal): Promise<CarResponse> {
       return request<CarResponse>(path, { signal });
+    },
+
+    getDocumentInbox(signal: AbortSignal): Promise<DocumentInboxResponse> {
+      return request<DocumentInboxResponse>(`${path}/mobile-records/inbox`, { signal });
     },
 
     getMobileRecords(signal?: AbortSignal): Promise<MobileRecords> {

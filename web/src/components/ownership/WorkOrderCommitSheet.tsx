@@ -18,6 +18,7 @@ import {
   queryKeys, useAttachmentsQuery, useCommitWorkOrderMutation, useEstimatesQuery, useServiceMapQuery,
   useUploadAttachmentMutation, useWorkOrderQuery,
 } from "../../lib/queries.ts";
+import { suggestedWarrantyMonths } from "../../lib/warranty-review.ts";
 import { supplementWorks } from "../../lib/visit-works.ts";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
@@ -199,6 +200,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const unavailable = selected && estimates.data?.items.some(item => item.id === selected.id && item.expenseId != null);
   const subtotal = works.reduce((sum, line) => sum + (line.amountKopecks ?? 0), 0);
   const odometerKm = parseOdometerKm(km);
+  const suggestedMonths = !months && !replacement && text.trim() !== handedText ? suggestedWarrantyMonths(text) : null;
   const distanceKm = months ? parseOdometerKm(distance) : null;
   const validation = unavailable ? t("WorkOrderCommitSheet.anotherVisitHasAlreadyBeenRecordedForThis") :
     changed ? t("WorkOrderCommitSheet.theLinesOrEstimateChangedChooseWhichJobs") :
@@ -371,6 +373,9 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
             {[1, 3, 6, 12, 24, 36].map(n => <option value={n} key={n}>{n} {t("WorkOrderCommitSheet.mo")}</option>)}
           </select>
         </label>
+        {suggestedMonths && <button type="button" disabled={reading} onClick={() => setMonths(String(suggestedMonths))}>
+          {t("WorkOrderCommitSheet.warrantySuggestion", { months: suggestedMonths })}
+        </button>}
         {months && (!intake || odometerKm) && <label>{distanceLabel(t("WorkOrderCommitSheet.warrantyLimitKm"))}
           <ReadingInput unit={regional.distance} inputMode="numeric" placeholder={t("WorkOrderCommitSheet.optional")} value={distance} onReading={reading => setDistance(reading)} />
         </label>}

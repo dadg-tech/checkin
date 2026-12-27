@@ -1,5 +1,7 @@
+import { allowLoginGoal } from "../lib/login-goals.ts";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
+import { LoginGoals } from "./LoginGoals.tsx";
 import { LocalLogin } from "./LocalLogin.tsx";
 import { useAppInfo } from "../lib/app-info.ts";
 import garageCover from "../assets/garage.webp";
@@ -38,6 +40,8 @@ export function AuthScreen({
   onDevLogin,
 }: AuthScreenProps) {
   const communityUrl = useAppInfo()?.communityUrl;
+  const showGoals = !isMiniApp && !accessRequired && !closedBeta && !currentAdminSection() &&
+    allowLoginGoal(new URLSearchParams(window.location.search));
 
   function handleTelegramOidcLogin() {
     const section = currentAdminSection();
@@ -155,6 +159,7 @@ export function AuthScreen({
             </div>
           ) : null}
           <div className="auth-links">
+            {showGoals && <LoginGoals />}
             {!isMiniAppLoggingIn && communityUrl && <TelegramLink className="support-link" href={communityUrl}>{t("AuthScreen.checkInChannel")}</TelegramLink>}
             <SupportLink source="login" />
           </div>

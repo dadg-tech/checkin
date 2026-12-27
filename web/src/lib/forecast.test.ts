@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { MaintenanceItem, OdometerReading } from "@shared/types";
 import fixture from "../../../shared/forecast.fixture.json" with { type: "json" };
-import { buildForecast } from "./forecast.ts";
+import { annualBudget, buildForecast } from "./forecast.ts";
 
 function plan(fields: Partial<MaintenanceItem>): MaintenanceItem {
   return {
@@ -117,4 +117,27 @@ test("flag edited recurring plans without a first deadline separately from compl
   assert.equal(forecast.totalKopecks, 0);
   assert.equal(forecast.incomplete, true);
   assert.equal(buildForecast([completed], [], "2027-01-01", 3).incomplete, false);
+});
+
+test("annual budget anchors 12 periods to the starting day and includes scheduled bills exactly once", () => {
+  const today = "2028-01-31";
+  const forecast = buildForecast([
+    plan({ dueDate: "2028-02-28", expectedAmountKopecks: 1 }),
+    plan({ id: 2, dueDate: "2028-02-29", expectedAmountKopecks: 100 }),
+    plan({ id: 3, dueDate: "2028-03-30" }),
+    plan({ id: 4, dueDate: "2029-01-30", kind: "document", expectedAmountKopecks: 500 }),
+    plan({ id: 5, dueDate: "2029-01-31", expectedAmountKopecks: 2000 }),
+  ], [], today, 12);
+  const budget = annualBudget(today, forecast, 1000);
+  assert.equal(budget.periods.length, 12);
+  assert.deepEqual(budget.periods.slice(0, 2), [
+    { from: today, until: "2028-02-28", totalKopecks: 1001, unknownCount: 0 },
+    { from: "2028-02-29", until: "2028-03-30", totalKopecks: 1100, unknownCount: 1 },
+  ]);
+  assert.equal(budget.periods.at(-1)?.totalKopecks, 1500);
+  assert.equal(budget.totalKopecks, 12601);
+  assert.equal(budget.monthlyKopecks, 1051);
+  assert.equal(budget.lowerKopecks, 11401);
+  assert.equal(budget.higherKopecks, 13801);
+  assert.equal(annualBudget(today, forecast, 0).totalKopecks, forecast.totalKopecks);
 });

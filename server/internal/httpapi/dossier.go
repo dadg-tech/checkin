@@ -38,6 +38,7 @@ type dossierPage struct {
 	Nonce, Origin, Path, Today                  string
 	Period, Measurements, Receipts, Attachments string
 	Total                                       int
+	RecordedEvidence                            int
 	Graph                                       *mileageGraph
 }
 
@@ -73,6 +74,12 @@ func (a *sharingAPI) publicDossier(publicURL string) http.HandlerFunc {
 			Measurements: countLabel(len(d.Readings), "замер", "замера", "замеров") + " пробега",
 			Receipts:     fmt.Sprintf("Чеки, заказ-наряды и QR — %d", d.ReceiptCount),
 			Graph:        plotMileage(d.Readings),
+		}
+		for _, work := range d.Works {
+			switch work.Evidence {
+			case "qr", "receipt", "attachment":
+				page.RecordedEvidence++
+			}
 		}
 		if n := d.AttachmentCount; n > 0 {
 			page.Attachments = countLabel(n, "работа", "работы", "работ") + " с файлом"
