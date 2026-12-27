@@ -61,4 +61,4 @@ Run commands from `deploy/templates` with the same file as before, replacing `na
 3. Run `docker compose -f nas.yaml config --quiet` and `docker compose -f nas.yaml up -d --wait`. Verify the health endpoint, sign-in, vehicle records and an attachment.
 4. For rollback after a migration, stop the service and restore the matching backup and configuration with the previous release. Avoid `down -v`, which deletes named volumes.
 
-To validate both templates without starting services, run `node --test scripts/templates.test.mjs` from the repository root with Node.js 24 and Docker Compose installed. The tests supply temporary values and ignore your private configuration.
+To validate both templates without starting services, run `node --test scripts/templates.test.ts` from the repository root with Node.js 24 and Docker Compose installed. The tests supply temporary values and ignore your private configuration.

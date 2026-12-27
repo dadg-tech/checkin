@@ -30,7 +30,7 @@ export interface MobileWorkspace {
   onChangeTheme: (theme: ThemePreference) => void;
   scrollRef: RefObject<HTMLElement | null>;
   journal: ReturnType<typeof useExpenseJournal>;
-  expenses: ExpenseForms;
+  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense">;
   maintenance: ReturnType<typeof useGarageMaintenance>;
   forms: MaintenanceForms;
   sheets: GarageSheetsState;

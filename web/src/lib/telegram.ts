@@ -217,7 +217,10 @@ type HapticKind = "selection" | "light" | "success" | "error";
 let lastHaptic: { kind: HapticKind; at: number } | undefined;
 
 export function selectionHaptic(): void {
-  if (isTelegramMiniApp()) return telegramHaptic("selection");
+  if (isTelegramMiniApp()) {
+    telegramHaptic("selection");
+    return;
+  }
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate?.(12);
 }
 

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Page } from "@playwright/test";
+import type { Page, Response } from "@playwright/test";
 import { expenseAmount, expenseSave, expect, getActiveCar, isMobileGarage, openAnalytics, openExpense, openJournal, openQuickActions, openTools, openVehicleView, test } from "./garage.ts";
 import type { AttachmentListResponse, CompleteMaintenanceResponse, Expense, MaintenanceItem, MonthlySummaryResponse } from "../../shared/types.ts";
 import { formatKopecks } from "../src/lib/money.ts";
@@ -446,7 +446,7 @@ test("закрывает ТО с заказ-нарядом и повторяет
   }
   const firstResponse = simulateLostResponse ? null : waitForPost(page, endpoint);
   await dialog.getByRole("button", { name: "Записать" }).click();
-  let response;
+  let response: Response;
   if (firstResponse) {
     response = await firstResponse;
     expect(response.status()).toBe(201);

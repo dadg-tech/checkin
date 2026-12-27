@@ -19,10 +19,10 @@ For bulk migrations, write static `t("Гараж", "Garage")` pairs and run the 
 From the repository root, install web dependencies with `npm ci --prefix web`. Work on a clean branch before running the extractor, which edits source and both dictionaries.
 
 ```sh
-node web/scripts/i18n.mjs --audit
-node web/scripts/i18n.mjs --audit components/CalendarFeedSection.tsx
-node web/scripts/i18n.mjs --write
-node web/scripts/i18n.mjs --check
+node web/scripts/i18n.ts --audit
+node web/scripts/i18n.ts --audit components/CalendarFeedSection.tsx
+node web/scripts/i18n.ts --write
+node web/scripts/i18n.ts --check
 npm run typecheck --prefix web
 npm test --prefix web
 (cd web && npm run build && npx playwright test language.spec --project chromium-320)

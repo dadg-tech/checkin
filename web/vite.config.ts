@@ -2,8 +2,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 import { VitePWA } from "vite-plugin-pwa";
-import { compileRadarPacks } from "../scripts/radar-compiler.mjs";
+import { compileRadarPacks } from "../scripts/radar-compiler.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -154,6 +155,8 @@ const collectShell: Plugin = {
   },
   generateBundle(_, bundle) {
     shell.clear();
+    const telemetry = Object.values(bundle).find(chunk =>
+      chunk.type === "chunk" && chunk.facadeModuleId?.endsWith("/src/infrastructure/web-vitals.ts"));
     function include(file: string) {
       const chunk = bundle[file];
       if (chunk?.type !== "chunk" || shell.has(file)) return;
@@ -164,7 +167,9 @@ const collectShell: Plugin = {
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk" || !chunk.isEntry || chunk.name === "parts") continue;
       include(chunk.fileName);
-      chunk.dynamicImports.forEach(include);
+      for (const file of chunk.dynamicImports) {
+        if (file !== telemetry?.fileName) include(file);
+      }
     }
     // The minimal offline garage opens these sheets without a network request.
     // Optional heavy screens (Admin, BankImport, PDF/OCR, ServiceMap) stay out.
@@ -187,8 +192,11 @@ const collectShell: Plugin = {
       "/src/components/TireSets.tsx",
       "/src/components/SymptomsSheet.tsx",
       "/src/components/MaintenanceTab.tsx",
+      "/src/components/GaragePanel.tsx",
       "/src/components/MileageRadar.tsx",
       "/src/components/JournalTab.tsx",
+      "/src/components/RegionalSettings.tsx",
+      "/src/components/BillingSection.tsx",
     ];
     for (const chunk of Object.values(bundle)) {
       if (chunk.type !== "chunk") continue;
@@ -201,6 +209,11 @@ const collectShell: Plugin = {
 export default defineConfig({
   plugins: [
     react(),
+    babel({
+      include: /\/src\/(?:features\/expenses\/.*|mobile\/Composer|components\/ExpenseSheet)\.tsx?$/,
+      exclude: /\.test\.tsx?$/,
+      plugins: [fileURLToPath(import.meta.resolve("babel-plugin-react-compiler"))],
+    }),
     collectShell,
     radarPacksPlugin(),
     VitePWA({

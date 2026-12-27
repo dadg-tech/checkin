@@ -1,3 +1,4 @@
+import { useFeedbackVisible } from "../app/WorkspaceNotifications.tsx";
 import { flushSync } from "react-dom";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMotion, useWorkspaceMotion } from "../lib/motion/MotionProvider.tsx";
@@ -36,6 +37,7 @@ type TabRefs = RefObject<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>
 
 function Pencil({ disabled }: { disabled: boolean }) {
   const { page, user, expenses, isOnline, openComposer, openExpense } = useMobile();
+  const feedbackVisible = useFeedbackVisible(expenses.feedback);
   const [menu, setMenu] = useState<"service" | "start" | null>(null);
   const trips = useTripsQuery(false, page === "road");
   const trip = trips.data?.items.find(item => !item.endDate);
@@ -53,7 +55,7 @@ function Pencil({ disabled }: { disabled: boolean }) {
   return <>
     <RecordButton label={label} service={page === "service"} userId={user.id}
       disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline}
-      freshId={expenses.freshId} feedbackVisible={!!expenses.toast} onAdd={add} onSource={openComposer} />
+      freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer} />
     <Suspense fallback={null}>
       {menu === "service" && <ServiceMenu onClose={() => setMenu(null)} />}
       {menu === "start" && <TripStart onClose={() => setMenu(null)} />}

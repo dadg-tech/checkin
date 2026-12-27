@@ -31,8 +31,8 @@ Within `chassis`, `engines`, and `models`, any single match suffices; all specif
 From the repository root with Node.js 24, run the commands below. Running without an argument validates the data in memory; pass a new output path to export (requires SQLite with FTS5).
 
 ```sh
-node scripts/bmw-knowledge.mjs
-node scripts/bmw-knowledge.mjs BMW-2006-2026.sqlite
+node scripts/bmw-knowledge.ts
+node scripts/bmw-knowledge.ts BMW-2006-2026.sqlite
 cd web && npm run typecheck && npm test && npm run build
 ```
 

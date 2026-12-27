@@ -16,10 +16,11 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
+    "erasableSyntaxOnly": true,
     "noUncheckedIndexedAccess": true,
     "paths": {
       "@shared/*": ["../shared/*"]
     }
   },
-  "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts", "../shared/types.ts"]
+  "include": ["src", "e2e", "scripts", "vite.config.ts", "vite.mcp.config.ts", "playwright.config.ts", "../shared/types.ts"]
 }

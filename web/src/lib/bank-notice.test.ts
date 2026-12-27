@@ -6,7 +6,7 @@ import { prepareReview, summarizeSelection } from "./bank-review.ts";
 const day = "2026-12-11";
 
 test("pasted bank pushes produce only purchase fields in preview and save payload", async () => {
-  let firstFingerprint;
+  let firstFingerprint: string | undefined;
   for (const raw of [
     "ВТБ Онлайн\nОплата 1 250,50 ₽\nАвтомойка\n4276 **** 1234\nДоступный остаток 50 000 ₽",
     "Сбербанк\nПокупка МИР-1234: 1 250,50 ₽ Автомойка\nОстаток 99 500 ₽",

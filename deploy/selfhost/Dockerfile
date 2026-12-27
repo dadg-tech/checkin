@@ -27,7 +27,7 @@ WORKDIR /build/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY shared/ /build/shared/
-COPY scripts/radar-compiler.mjs /build/scripts/
+COPY scripts/radar-compiler.ts /build/scripts/
 COPY server/internal/banknotice/merchants.json /build/server/internal/banknotice/
 COPY server/internal/domain/operations.json /build/server/internal/domain/
 COPY web/ ./

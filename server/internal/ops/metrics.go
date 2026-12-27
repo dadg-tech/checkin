@@ -61,10 +61,11 @@ type Metrics struct {
 	clientErrorsWeb    atomic.Uint64
 	clientErrorsMini   atomic.Uint64
 
-	mu       sync.Mutex
-	requests map[statusKey]uint64
-	latency  map[routeMetricKey]*routeLatency
-	sli      [sliWindowBuckets]sliMinuteBucket
+	mu        sync.Mutex
+	requests  map[statusKey]uint64
+	latency   map[routeMetricKey]*routeLatency
+	sli       [sliWindowBuckets]sliMinuteBucket
+	webVitals map[webVitalLabels]webVitalTotal
 }
 
 func NewMetrics(clock func() time.Time) *Metrics {
@@ -76,6 +77,7 @@ func NewMetrics(clock func() time.Time) *Metrics {
 		clock:     clock,
 		requests:  make(map[statusKey]uint64),
 		latency:   make(map[routeMetricKey]*routeLatency),
+		webVitals: make(map[webVitalLabels]webVitalTotal),
 	}
 }
 
@@ -417,6 +419,7 @@ func (m *Metrics) WritePrometheus(w io.Writer, db *sql.DB, workers []WorkerStatu
 	fmt.Fprintf(w, "# TYPE checkin_client_errors_total counter\n")
 	fmt.Fprintf(w, "checkin_client_errors_total{source=\"web\"} %d\n", snap.ClientErrors["web"])
 	fmt.Fprintf(w, "checkin_client_errors_total{source=\"miniapp\"} %d\n", snap.ClientErrors["miniapp"])
+	m.writeWebVitals(w)
 
 	fmt.Fprintf(w, "# HELP checkin_http_in_flight_requests Current in-flight HTTP requests.\n")
 	fmt.Fprintf(w, "# TYPE checkin_http_in_flight_requests gauge\n")

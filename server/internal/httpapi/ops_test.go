@@ -220,6 +220,42 @@ func TestClientErrorTrackingAndAdminOpsEndpoints(t *testing.T) {
 	_ = db
 }
 
+func TestClientWebVitals(t *testing.T) {
+	_, handler := openBetaAdmin(t)
+	const vital = `"name":"LCP","value":2345,"rating":"good","runtimeMode":"telegram"`
+	for _, sample := range []struct {
+		body string
+		code int
+	}{
+		{`{` + vital + `}`, http.StatusNoContent},
+		{`{` + vital + `,"userId":42}`, http.StatusBadRequest},
+		{`{` + vital + `,"stack":"private"}`, http.StatusBadRequest},
+		{`{"name":"LCP","rating":"good","runtimeMode":"telegram"}`, http.StatusBadRequest},
+		{`{"name":"LCP","value":1,"rating":"good","runtimeMode":"arbitrary"}`, http.StatusBadRequest},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/client-errors", strings.NewReader(sample.body))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != sample.code {
+			t.Fatalf("client-errors returned %d instead of %d: %s", rec.Code, sample.code, rec.Body.String())
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/metrics", nil)
+	req.RemoteAddr = "127.0.0.1:44444"
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	for _, want := range []string{
+		`checkin_web_vital_reports_total{name="LCP",rating="good",runtime_mode="telegram"} 1`,
+		`checkin_web_vital_value_total{name="LCP",rating="good",runtime_mode="telegram"} 2345.000`,
+		`checkin_client_errors_total{source="miniapp"} 0`,
+	} {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("metrics status %d, expected %q", rec.Code, want)
+		}
+	}
+}
+
 func TestClientErrorRateLimitIgnoresSpoofedForwardedAddresses(t *testing.T) {
 	t.Parallel()
 	_, handler := openBetaAdmin(t)
@@ -245,6 +281,36 @@ func TestClientErrorRateLimitIgnoresSpoofedForwardedAddresses(t *testing.T) {
 	}
 	if got := post("127.0.0.1:1234", "192.0.2.1, 203.0.113.1"); got != http.StatusNoContent {
 		t.Fatalf("proxy chain was incorrectly trusted: %d", got)
+	}
+}
+
+func TestWebVitalQuotaDoesNotConsumeClientErrorQuota(t *testing.T) {
+	t.Parallel()
+	_, handler := openBetaAdmin(t)
+	post := func(body string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/client-errors", strings.NewReader(body))
+		req.RemoteAddr = "192.0.2.1:1234"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	const vital = `{"name":"LCP","value":1234,"rating":"good","runtimeMode":"browser"}`
+	limited := false
+	for i := 0; i < 500; i++ {
+		code := post(vital)
+		if code == http.StatusTooManyRequests {
+			limited = true
+			break
+		}
+		if code != http.StatusNoContent {
+			t.Fatalf("web vital request %d: HTTP %d", i+1, code)
+		}
+	}
+	if !limited {
+		t.Fatal("web vitals quota was never enforced")
+	}
+	if code := post(`{"source":"web","kind":"api_5xx"}`); code != http.StatusNoContent {
+		t.Fatalf("client error rejected after exhausting web vitals quota: HTTP %d", code)
 	}
 }
 

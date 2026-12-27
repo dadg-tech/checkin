@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compileRadarPacks } from "../../../scripts/radar-compiler.mjs";
+import { compileRadarPacks } from "../../../scripts/radar-compiler.ts";
 import { matchOperation, operations } from "./operations.ts";
 import { estimatePartWear } from "./part-wear.ts";
 import operationLabels from "./locales/operations.en.json" with { type: "json" };

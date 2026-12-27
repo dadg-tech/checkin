@@ -9,7 +9,7 @@
 !shared/radar/**
 !shared/recalls/**
 !shared/weather-cities.ts
-!scripts/radar-compiler.mjs
+!scripts/radar-compiler.ts
 !web/package.json
 !web/package-lock.json
 !web/index.html

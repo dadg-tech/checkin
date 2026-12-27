@@ -1,5 +1,3 @@
-import { BillingSection } from "./BillingSection.tsx";
-import { RegionalSettings } from "./RegionalSettings.tsx";
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
@@ -14,11 +12,14 @@ import { draftConsent, observeExpenseDrafts, setDraftConsent } from "../lib/expe
 import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
 import { weatherAlertsPatch, weatherCitySelection } from "../lib/weather-city.ts";
+import { LazyPanel } from "./ChunkBoundary.tsx";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 import { ChevronRightIcon, Icon, SlidersIcon } from "./Icons.tsx";
 import { SupportLink, TelegramLink } from "./TelegramLink.tsx";
 import "./UserProfile.css";
 
+const loadBillingSection = () => import("./BillingSection.tsx").then(m => ({ default: m.BillingSection }));
+const loadRegionalSettings = () => import("./RegionalSettings.tsx").then(m => ({ default: m.RegionalSettings }));
 const AutomationAccessSection = lazy(() =>
   import("./AutomationAccessSection.tsx").then((m) => ({ default: m.AutomationAccessSection })),
 );
@@ -318,7 +319,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
       {(show("language") || section === "region" || section === "security") && <ProfileGroup title={t("UserProfile.deviceSettings")}>
         {section !== "security" && <div className="form-group profile-actions">
           {show("language") && <LanguageSwitch className="disclosure-btn" />}
-          {show("region") && <RegionalSettings />}
+          {show("region") && <LazyPanel
+            load={loadRegionalSettings}
+            componentProps={{}}
+            loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
+            errorMessage={t("UserProfile.couldNotLoadRegionalSettings")}
+          />}
         </div>}
         {show("security") && <ExpenseDraftPreference userId={user.id} />}
       </ProfileGroup>}
@@ -393,7 +399,12 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
             </a>
           )}
           {dadgLinkError && <div className="sheet-error-box" role="alert">{dadgLinkError}</div>}
-          {billingEnabled && <BillingSection isOnline={isOnline} />}
+          {billingEnabled && <LazyPanel
+            load={loadBillingSection}
+            componentProps={{ isOnline }}
+            loading={<div className="sheet-section-note" role="status">{t("App.loading")}</div>}
+            errorMessage={t("UserProfile.couldNotLoadBilling")}
+          />}
           <SupportLink source="profile" />
           {onOpenAdmin && (
             <button type="button" ref={adminButtonRef} className="disclosure-btn" onClick={onOpenAdmin}>

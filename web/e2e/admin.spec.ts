@@ -683,7 +683,17 @@ isolatedTest("система показывает только админист�
     } } });
   });
   await page.route("**/api/v1/admin/errors?*", route => route.fulfill({ status: 503, json: {} }));
-  const captured = page.waitForResponse(r => r.url().endsWith("/api/v1/client-errors") && r.ok());
+  const captured = page.waitForResponse(r => {
+    if (!r.url().endsWith("/api/v1/client-errors") || !r.ok()) return false;
+    const body = r.request().postData();
+    if (body === null) return false;
+    try {
+      const payload: unknown = JSON.parse(body);
+      return typeof payload === "object" && payload !== null && "kind" in payload && payload.kind === "api_5xx";
+    } catch {
+      return false;
+    }
+  });
   await page.reload();
   await captured;
   await expect(page.getByText("Подтверждена")).toBeVisible();

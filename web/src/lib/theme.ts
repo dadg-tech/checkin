@@ -1,3 +1,4 @@
+import { browserStorage } from "../infrastructure/browserStorage.ts";
 import {
   getTelegramWebApp,
   isTelegramMiniApp,
@@ -9,23 +10,12 @@ export type ThemePreference = "system" | "light" | "dark";
 const STORAGE_KEY = "checkin_theme_pref";
 
 export function loadThemePreference(): ThemePreference {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw === "light" || raw === "dark" || raw === "system") {
-      return raw;
-    }
-  } catch {
-    // Ignore storage access errors in private contexts
-  }
-  return "light";
+  const raw = browserStorage.getItem(STORAGE_KEY);
+  return raw === "light" || raw === "dark" || raw === "system" ? raw : "light";
 }
 
 export function saveThemePreference(pref: ThemePreference): void {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, pref);
-  } catch {
-    // Ignore storage access errors
-  }
+  browserStorage.setItem(STORAGE_KEY, pref);
 }
 
 function resolveDarkTheme(pref: ThemePreference): boolean {

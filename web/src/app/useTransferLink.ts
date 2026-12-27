@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { clearPendingTransfer, transferFromLocation } from "../components/HistoryTransfer.tsx";
+import { clearPendingTransfer, transferFromLocation } from "../lib/history-transfer-location.ts";
 
 export function useTransferLink() {
   const [transferToken, setTransferToken] = useState(transferFromLocation);
