@@ -4,10 +4,16 @@ import { chromium } from "playwright";
 import globalSetup from "./global-setup.ts";
 import { withGarageServer } from "./garage.ts";
 
+declare global {
+  interface Window {
+    queueElapsed?: number;
+  }
+}
+
 const samples = 20;
-function p95(values) {
+function p95(values: number[]): number {
   assert.equal(values.length, samples);
-  return values.toSorted((a, b) => a - b)[Math.ceil(samples * 0.95) - 1];
+  return values.toSorted((a, b) => a - b)[Math.ceil(samples * 0.95) - 1]!;
 }
 
 await globalSetup();
@@ -26,12 +32,13 @@ await withGarageServer(Number(process.env.CHECKIN_E2E_BASE_PORT ?? 18441), "gara
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
     const form = page.getByRole("dialog", { name: "Новый расход" });
     const amount = form.getByLabel(/Сумма в рублях/);
-    const warm = [], queued = [];
+    const warm: number[] = [], queued: number[] = [];
     for (let i = 0; i < samples; i++) {
       await page.reload({ waitUntil: "domcontentloaded" });
       await wash.tap();
       await amount.waitFor();
       warm.push(await amount.evaluate(input => {
+        if (!(input instanceof HTMLInputElement)) throw new Error("Amount is not editable");
         if (input.disabled || input.readOnly) throw new Error("Amount is not editable");
         return performance.now();
       }));
@@ -61,7 +68,7 @@ await withGarageServer(Number(process.env.CHECKIN_E2E_BASE_PORT ?? 18441), "gara
       await save.tap();
       await form.waitFor({ state: "hidden" });
       await page.waitForFunction(() => window.queueElapsed !== undefined);
-      queued.push(await page.evaluate(() => window.queueElapsed));
+      queued.push(await page.evaluate(() => window.queueElapsed!));
     }
     console.log({ samples, warmFormP95ms: p95(warm), offlineConfirmationP95ms: p95(queued) });
   } finally {

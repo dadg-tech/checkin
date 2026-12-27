@@ -18,12 +18,12 @@ test("each message resolves in both supported languages", () => {
 test("catalog extraction preserves aliases, nested calls, whitespace and unrelated functions", context => {
   const dir = mkdtempSync(fileURLToPath(new URL("../../.i18n-test-", import.meta.url)));
   context.after(() => rmSync(dir, { recursive: true, force: true }));
-  const script = join(dir, "scripts/i18n.mjs");
+  const script = join(dir, "scripts/i18n.ts");
   const input = join(dir, "src/Card.tsx");
   const locales = join(dir, "src/lib/locales");
   mkdirSync(join(dir, "scripts"));
   mkdirSync(locales, { recursive: true });
-  copyFileSync(new URL("../../scripts/i18n.mjs", import.meta.url), script);
+  copyFileSync(new URL("../../scripts/i18n.ts", import.meta.url), script);
   for (const lang of ["en", "ru"]) writeFileSync(join(locales, lang + ".json"), "{}");
   writeFileSync(input, `import { t as label } from "./lib/i18n.ts";
     const title = <div>{label(" Гараж ", " Garage ")}</div>;

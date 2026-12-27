@@ -120,7 +120,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: node --test scripts/*.test.mjs
       - working-directory: web
-        run: npm ci && node scripts/i18n.mjs --check && npm run lint:colors && npm run typecheck && npm run test:unit
+        run: npm ci && npm run lint && node scripts/i18n.ts --check && npm run lint:colors && npm run typecheck && npm run test:unit
 
   browser:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'

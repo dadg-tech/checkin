@@ -24,7 +24,7 @@ Use `--line` for hairlines, `--line-strong` for separators and `--focus-ring` fo
 - Use the local variable Manrope family for headings, text and amounts. The Cyrillic, Latin and ruble subsets share the same weight range and ship with the existing Manrope license.
 - Draw shared icons on a 24-unit grid. Render navigation at 24 px with a 2 px stroke. Keep small controls simple and use a single tint for details.
 - Use the 4 px spacing scale, role-based text and radius tokens, tabular numerals for changing amounts and a minimum 44 px touch target. Test long translations and enlarged text.
-- Avoid literal component colors, retired aliases and custom shadows. Run `npm run lint:colors` from `web/`. Preview proposed substitutions with `node scripts/migrate-tokens.mjs --diff` and review each change before using `--write`.
+- Avoid literal component colors, retired aliases and custom shadows. Run `npm run lint:colors` from `web/`. Preview proposed substitutions with `node scripts/migrate-tokens.ts --diff` and review each change before using `--write`.
 - Keep print and exported share cards independent of screen appearance.
 
 ## Theme and browser chrome

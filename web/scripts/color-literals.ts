@@ -15,7 +15,8 @@ for (const path of globSync("src/**/*.{css,ts,tsx}", { exclude: exceptions }).so
   const source = readFileSync(path, "utf8");
   const matches = [...source.matchAll(path.endsWith(".css") ? cssLiteral : literal)];
   if (matches.length) {
-    const line = source.slice(0, matches[0].index).split("\n").length;
+    const first = matches[0]!;
+    const line = source.slice(0, first.index!).split("\n").length;
     process.exitCode = 1;
     console.error(`${path}:${line} - ${matches.length} color literals outside the theme`);
   }

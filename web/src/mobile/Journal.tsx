@@ -117,14 +117,14 @@ export default function Journal() {
     function dismiss(event: PointerEvent) {
       if (!(event.target instanceof Element) || !event.target.closest(".journal-item[data-revealed]")) setRevealed(null);
     }
-    function escape(event: KeyboardEvent) {
+    function closeOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") setRevealed(null);
     }
     document.addEventListener("pointerdown", dismiss, true);
-    document.addEventListener("keydown", escape);
+    document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", dismiss, true);
-      document.removeEventListener("keydown", escape);
+      document.removeEventListener("keydown", closeOnEscape);
     };
   }, [revealed]);
   const [linkedTrip, setLinkedTrip] = useState<number | null>(null);

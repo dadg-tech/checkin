@@ -8,20 +8,20 @@ From `web/`, you need Node with TypeScript execution support, Go, and full Playw
 npm ci
 npx playwright install chromium
 npm run build
-OUT=.e2e-bin/before node e2e/performance.mjs
+OUT=.e2e-bin/before node e2e/performance.ts
 # After code changes
 npm run build
-OUT=.e2e-bin/after node e2e/performance.mjs
-node e2e/performance-report.mjs .e2e-bin/before .e2e-bin/after
+OUT=.e2e-bin/after node e2e/performance.ts
+node e2e/performance-report.ts .e2e-bin/before .e2e-bin/after
 ```
 
 To compare prebuilt outputs, set `PERF_DIST` to the absolute path of the static bundle directory. Each series defaults to 8 pairs per mode (`RUNS` overrides pair count; `MODES=browser,pwa,telegram` controls selection and order). Raw request timings, frame intervals, and interaction durations are saved to `samples.json`. Capture diagnostics separately so trace/screenshot overhead does not skew timings:
 
 ```sh
-SHOTS=1 TRACE=1 OUT=.e2e-bin/dark node e2e/performance.mjs
-SHOTS=1 THEME=light REDUCE=1 OUT=.e2e-bin/light node e2e/performance.mjs
+SHOTS=1 TRACE=1 OUT=.e2e-bin/dark node e2e/performance.ts
+SHOTS=1 THEME=light REDUCE=1 OUT=.e2e-bin/light node e2e/performance.ts
 # Additional shared-bandwidth check, run separately per build
-COLD_CDP=1 MODES=browser,telegram RUNS=4 OUT=.e2e-bin/cold node e2e/performance.mjs
+COLD_CDP=1 MODES=browser,telegram RUNS=4 OUT=.e2e-bin/cold node e2e/performance.ts
 ```
 
 ## Test conditions and boundaries
@@ -50,7 +50,7 @@ p75 targets (ms) fixed after baseline runs, shown as `cold / repeat`:
 
 Use the same harness for both builds. The Expenses tab has its own 350 ms sample window before opening the amount sheet. `tabSlowFrames` counts frame intervals over 25 ms overlapping that window. The older `tab` metric measures the subsequent journal navigation.
 
-Run `node e2e/performance-report.mjs --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
+Run `node e2e/performance-report.ts --check .e2e-bin/before .e2e-bin/after` to enforce all six p75 budgets and compare total slow tab intervals per scenario. The gate requires at least eight pairs per mode with matching sample counts. A regular report also supports older samples without tab intervals. Keep diagnostic runs separate from gate runs.
 
 ## Monochrome workspace
 

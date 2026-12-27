@@ -81,6 +81,7 @@ test("владелец выпускает токен, пишет через MCP 
     const manifest = JSON.parse(Buffer.from(files[".cursor-plugin/plugin.json"]!).toString());
     expect(manifest.variables.required).toEqual(["CHECKIN_MCP_URL"]);
     const config = JSON.parse(Buffer.from(files["mcp.json"]!).toString());
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal placeholder written to the generated config
     expect(config.mcpServers.checkin).toEqual({ url: "${CHECKIN_MCP_URL}" });
   }
   await picker.getByRole("button", { name: "ГигаЧат" }).click();

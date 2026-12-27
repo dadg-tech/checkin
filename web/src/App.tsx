@@ -341,14 +341,14 @@ function CarWorkspace({
 
   useEffect(() => {
     if (anySheetOpen || sheets.anySheetOpen || showHistory || serviceBookOpen || (!route.previous && !showTools && page !== "journal")) return;
-    const escape = (event: KeyboardEvent) => {
+    const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || document.querySelector('dialog[open], [role="menu"]')) return;
       event.preventDefault();
       back();
     };
-    window.addEventListener("keydown", escape);
+    window.addEventListener("keydown", closeOnEscape);
     const unsubscribe = syncTelegramBackButton(true, back);
-    return () => { unsubscribe(); window.removeEventListener("keydown", escape); };
+    return () => { unsubscribe(); window.removeEventListener("keydown", closeOnEscape); };
   }, [anySheetOpen, sheets.anySheetOpen, showHistory, serviceBookOpen, routeOverride, showTools, page, tgReadyTick]);
 
   function openHistory() {
