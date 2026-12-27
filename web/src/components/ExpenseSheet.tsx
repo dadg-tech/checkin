@@ -10,7 +10,7 @@ import { Glyph, MobileSheet } from "../mobile/ui.tsx";
 import { Dictation } from "../mobile/Dictation.tsx";
 import { ExchangeAmount } from "./ExchangeAmount.tsx";
 import { locale, t } from "../lib/i18n.ts";
-import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { lazy, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelStats, RetentionDraftEvent } from "@shared/types";
 import { ApiError, getErrorMessage, isConnectionError, isRetryableWriteError } from "../lib/api.ts";
@@ -61,7 +61,8 @@ import { useExpenseDrafts } from "./useExpenseDrafts.ts";
 import { CategoryIcon, ChevronRightIcon, Icon } from "./Icons.tsx";
 import { ReceiptBankMatch } from "./ReceiptBankMatch.tsx";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
-import { ReceiptExpensesSheet, type SplitDraft } from "./ReceiptExpensesSheet.tsx";
+import { LazySheet } from "./LazySheet.tsx";
+import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
 import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile, type RecognizedReceiptFields, type ReceiptStatus } from "./ReceiptFilePicker.tsx";
 import { Warranties } from "./Warranties.tsx";
 import {
@@ -93,6 +94,7 @@ import "../features/expenses/sheet/ExpenseMobileEntry.css";
 
 export type { ExpensePreset, ExpenseSheetState, PausedExpense };
 
+const ReceiptExpensesSheet = lazy(() => import("./ReceiptExpensesSheet.tsx").then(m => ({ default: m.ReceiptExpensesSheet })));
 const fuelReadingFormat = readingFormat(locale);
 const mobileFieldIds = { ...fieldIds, amount: "rec-amount", liters: "rec-liters", fuelPrice: "rec-price", date: "rec-day", comment: "rec-note" };
 const recordCategories = [
@@ -896,26 +898,28 @@ export function ExpenseSheet({
 
   if (splitReceipt && sheetState?.mode === "add") {
     return (
-      <ReceiptExpensesSheet
-        back={back}
-        resume={splitDraft}
-        draft={draft}
-        fields={receipt.status.kind === "review" ? receipt.status.fields : undefined}
-        file={pendingFile}
-        idempotencyKey={sheetState.idempotencyKey}
-        onBack={() => {
-          setSplitDraft(undefined);
-          setSplitReceipt(false);
-        }}
-        onClose={closeDraft}
-        tripId={addTripId}
-        onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
-        onSaveFailed={() => trackDraft("expense_save_failed")}
-        onSaved={(...args) => {
-          local.session.current?.discard();
-          onSaved(...args);
-        }}
-      />
+      <LazySheet open title={t("ReceiptExpensesSheet.receiptDetails")} onClose={closeDraft}>
+        <ReceiptExpensesSheet
+          back={back}
+          resume={splitDraft}
+          draft={draft}
+          fields={receipt.status.kind === "review" ? receipt.status.fields : undefined}
+          file={pendingFile}
+          idempotencyKey={sheetState.idempotencyKey}
+          onBack={() => {
+            setSplitDraft(undefined);
+            setSplitReceipt(false);
+          }}
+          onClose={closeDraft}
+          tripId={addTripId}
+          onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
+          onSaveFailed={() => trackDraft("expense_save_failed")}
+          onSaved={(...args) => {
+            local.session.current?.discard();
+            onSaved(...args);
+          }}
+        />
+      </LazySheet>
     );
   }
 
