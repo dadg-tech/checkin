@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,6 +33,10 @@ func TestWorkshopHandoffsMigrationUpDown(t *testing.T) {
 	migrationExec(t, db, `UPDATE workshop_handoffs SET invoice_ref = 'INV-1' WHERE id = 1`)
 	if _, err := db.DB.ExecContext(ctx, `UPDATE workshop_handoffs SET invoice_ref = 'INV-1' WHERE id = 2`); err == nil {
 		t.Fatal("duplicate car/workshop/invoice_ref accepted")
+	}
+	migrationExec(t, db, `UPDATE workshop_handoffs SET idempotency_key = 'KEY-1' WHERE id = 1`)
+	if _, err := db.DB.ExecContext(ctx, `UPDATE workshop_handoffs SET idempotency_key = 'KEY-1' WHERE id = 2`); err == nil {
+		t.Fatal("duplicate car/idempotency_key accepted")
 	}
 	assertMigrationForeignKeys(t, db)
 	if _, err := provider.DownTo(ctx, 134); err != nil {
@@ -101,21 +106,21 @@ func TestWorkshopHandoffFlowAndAtomicConfirmation(t *testing.T) {
 	if got := strings.Join(handoff.UnapprovedLineIDs, ","); got != "labor,parts,extra" {
 		t.Fatalf("unapproved = %s", got)
 	}
-	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "confirm-1", nil, now); !errors.Is(err, domain.ErrHandoffReapprovalRequired) {
+	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "confirm-1", nil, handoff.InvoiceDigest, now); !errors.Is(err, domain.ErrHandoffReapprovalRequired) {
 		t.Fatalf("confirm without reapproval = %v", err)
 	}
 	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM service_logs WHERE car_id = ?", car.scope.CarID); count != 0 {
 		t.Fatalf("rejected confirmation created %d logs", count)
 	}
-	confirmation, created, err := car.ConfirmHandoff(ctx, handoff.ID, "confirm-1", handoff.UnapprovedLineIDs, now)
+	confirmation, created, err := car.ConfirmHandoff(ctx, handoff.ID, "confirm-1", handoff.UnapprovedLineIDs, handoff.InvoiceDigest, now)
 	if err != nil || !created {
 		t.Fatalf("confirm: %+v, %v", confirmation, err)
 	}
 	if confirmation.Handoff.Status != domain.HandoffConfirmed || confirmation.Handoff.ServiceLogID == nil || confirmation.Handoff.ExpenseID == nil ||
 		confirmation.Expense == nil || confirmation.Expense.Amount != 1315000 || confirmation.Expense.Category != domain.Service ||
-		confirmation.Log.ExpenseID == nil || *confirmation.Log.ExpenseID != confirmation.Expense.ID ||
-		confirmation.Log.Kind != domain.LogRepair || confirmation.Log.Title != "Engine oil & filter service; Replacement oil and filter; Drain plug crush washer" ||
-		confirmation.Log.Comment != "Workshop ref: KZN-42" || confirmation.Log.DoneDate != "2026-12-27" {
+		confirmation.ServiceLog == nil || confirmation.ServiceLog.ExpenseID == nil || *confirmation.ServiceLog.ExpenseID != confirmation.Expense.ID ||
+		confirmation.ServiceLog.Kind != domain.LogRepair || confirmation.ServiceLog.Title != "Engine oil & filter service; Replacement oil and filter; Drain plug crush washer" ||
+		confirmation.ServiceLog.Comment != "Workshop ref: KZN-42" || confirmation.ServiceLog.DoneDate != "2026-12-27" {
 		t.Fatalf("unexpected confirmation: %+v", confirmation)
 	}
 	for _, table := range []string{"service_logs", "expenses"} {
@@ -123,9 +128,9 @@ func TestWorkshopHandoffFlowAndAtomicConfirmation(t *testing.T) {
 			t.Fatalf("%s count = %d, want 1", table, count)
 		}
 	}
-	replay, created, err := car.ConfirmHandoff(ctx, handoff.ID, "confirm-1", nil, now)
+	replay, created, err := car.ConfirmHandoff(ctx, handoff.ID, "confirm-1", nil, "", now)
 	if err != nil || created || replay.Handoff.ServiceLogID == nil || *replay.Handoff.ServiceLogID != *confirmation.Handoff.ServiceLogID ||
-		replay.Expense == nil || replay.Expense.ID != confirmation.Expense.ID {
+		replay.ServiceLog == nil || replay.ServiceLog.ID != confirmation.ServiceLog.ID || replay.Expense == nil || replay.Expense.ID != confirmation.Expense.ID {
 		t.Fatalf("replay: %+v, created=%v, err=%v", replay, created, err)
 	}
 	for _, table := range []string{"service_logs", "expenses"} {
@@ -133,8 +138,13 @@ func TestWorkshopHandoffFlowAndAtomicConfirmation(t *testing.T) {
 			t.Fatalf("%s count after replay = %d, want 1", table, count)
 		}
 	}
-	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "confirm-2", nil, now); !errors.Is(err, domain.ErrHandoffAlreadyConfirmed) {
+	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "confirm-2", nil, "", now); !errors.Is(err, domain.ErrHandoffAlreadyConfirmed) {
 		t.Fatalf("different key replay = %v", err)
+	}
+	migrationExec(t, db, "DELETE FROM service_logs WHERE car_id = ? AND id = ?", car.scope.CarID, confirmation.ServiceLog.ID)
+	replayDeleted, created, err := car.ConfirmHandoff(ctx, handoff.ID, "confirm-1", nil, "", now)
+	if err != nil || created || replayDeleted.ServiceLog != nil || replayDeleted.Handoff.ServiceLogID != nil || replayDeleted.Expense == nil || replayDeleted.Expense.ID != confirmation.Expense.ID {
+		t.Fatalf("replay after deleted log: %+v, created=%v, err=%v", replayDeleted, created, err)
 	}
 
 	other := provisionTestCar(t, db, 99141)
@@ -142,7 +152,7 @@ func TestWorkshopHandoffFlowAndAtomicConfirmation(t *testing.T) {
 	if _, err = other.Handoff(otherCtx, handoff.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-car handoff read = %v", err)
 	}
-	if _, _, err = other.ConfirmHandoff(otherCtx, handoff.ID, "confirm-1", nil, now); !errors.Is(err, ErrNotFound) {
+	if _, _, err = other.ConfirmHandoff(otherCtx, handoff.ID, "confirm-1", nil, "", now); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-car confirm = %v", err)
 	}
 }
@@ -170,10 +180,122 @@ func TestWorkshopHandoffRevokeBlocksConfirmation(t *testing.T) {
 	if handoff, err = car.RevokeHandoff(ctx, handoff.ID, now); err != nil || handoff.Status != domain.HandoffRevoked {
 		t.Fatalf("revoke: %+v, %v", handoff, err)
 	}
-	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "revoked-key", nil, now); !errors.Is(err, domain.ErrHandoffRevoked) {
+	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "revoked-key", nil, handoff.InvoiceDigest, now); !errors.Is(err, domain.ErrHandoffRevoked) {
 		t.Fatalf("confirm after revoke = %v", err)
 	}
 	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM service_logs WHERE car_id = ?", car.scope.CarID); count != 0 {
 		t.Fatalf("revoked confirmation created %d logs", count)
+	}
+}
+
+func TestWorkshopHandoffStaleInvoiceDigestRejected(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 99143)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	now := time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)
+	handoff, err := car.CreateHandoff(ctx, domain.CreateHandoffInput{WorkshopName: "PitStop"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := domain.HandoffLine{LineID: "line-1", Kind: domain.HandoffLineLabor, Title: "Work", AmountKopecks: 200}
+	if handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, []domain.HandoffLine{line}, now); err != nil {
+		t.Fatal(err)
+	}
+	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, now); err != nil {
+		t.Fatal(err)
+	}
+	handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, "INV-1", []domain.HandoffLine{line}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reviewedDigest := handoff.InvoiceDigest
+	if reviewedDigest == "" {
+		t.Fatal("invoice digest missing")
+	}
+	repriced := line
+	repriced.AmountKopecks = 900
+	handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, "INV-1", []domain.HandoffLine{repriced}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if handoff.InvoiceDigest == reviewedDigest {
+		t.Fatal("invoice digest did not change after reprice")
+	}
+	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "stale-key", []string{"line-1"}, reviewedDigest, now); !errors.Is(err, domain.ErrHandoffInvoiceChanged) {
+		t.Fatalf("stale confirmation = %v", err)
+	}
+	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM service_logs WHERE car_id = ?", car.scope.CarID); count != 0 {
+		t.Fatalf("stale confirmation created %d logs", count)
+	}
+	confirmation, created, err := car.ConfirmHandoff(ctx, handoff.ID, "fresh-key", []string{"line-1"}, handoff.InvoiceDigest, now)
+	if err != nil || !created || confirmation.ServiceLog == nil || confirmation.ServiceLog.Amount == nil || *confirmation.ServiceLog.Amount != 900 {
+		t.Fatalf("fresh confirmation: %+v, created=%v, err=%v", confirmation, created, err)
+	}
+}
+
+func TestWorkshopHandoffConcurrentConfirmationSharesIdempotencyScope(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 99144)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	now := time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)
+	ids := make([]int64, 0, 2)
+	digests := make([]string, 0, 2)
+	for i, ref := range []string{"INV-A", "INV-B"} {
+		handoff, err := car.CreateHandoff(ctx, domain.CreateHandoffInput{WorkshopName: "PitStop"}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := domain.HandoffLine{LineID: "work", Kind: domain.HandoffLineLabor, Title: "Work", AmountKopecks: int64(100 + i)}
+		if handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, []domain.HandoffLine{line}, now); err != nil {
+			t.Fatal(err)
+		}
+		if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"work": domain.HandoffApprove}, now); err != nil {
+			t.Fatal(err)
+		}
+		if handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, ref, []domain.HandoffLine{line}, now); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, handoff.ID)
+		digests = append(digests, handoff.InvoiceDigest)
+	}
+	type outcome struct {
+		created bool
+		err     error
+	}
+	outcomes := make(chan outcome, len(ids))
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, created, err := car.ConfirmHandoff(ctx, id, "shared-key", nil, digests[i], now)
+			outcomes <- outcome{created: created, err: err}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(outcomes)
+	createdCount, conflictCount := 0, 0
+	for result := range outcomes {
+		switch {
+		case result.err == nil && result.created:
+			createdCount++
+		case errors.Is(result.err, domain.ErrHandoffIdempotencyConflict):
+			conflictCount++
+		default:
+			t.Fatalf("unexpected concurrent confirmation result: created=%v err=%v", result.created, result.err)
+		}
+	}
+	if createdCount != 1 || conflictCount != 1 {
+		t.Fatalf("created=%d conflict=%d, want 1 and 1", createdCount, conflictCount)
+	}
+	for _, table := range []string{"service_logs", "expenses"} {
+		if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM "+table+" WHERE car_id = ?", car.scope.CarID); count != 1 {
+			t.Fatalf("%s count = %d, want 1", table, count)
+		}
 	}
 }

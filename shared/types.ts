@@ -2710,6 +2710,7 @@ export interface WorkshopHandoff {
   approvedTotalKopecks: number;
   invoiceTotalKopecks: number;
   invoiceVarianceKopecks: number;
+  invoiceDigest?: string;
   unapprovedLineIds?: string[];
 }
 
@@ -2732,9 +2733,14 @@ export interface HandoffDecisionInput {
   rejectedLineIds?: string[];
 }
 
+export interface HandoffConfirmInput {
+  acceptUnapprovedLineIds?: string[];
+  expectedInvoiceDigest: string;
+}
+
 export interface HandoffConfirmResult {
   handoff: WorkshopHandoff;
-  log: ServiceLog;
+  serviceLog: ServiceLog | null;
   expense: Expense | null;
   replayed: boolean;
 }

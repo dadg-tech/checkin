@@ -12,10 +12,10 @@ import (
 )
 
 type handoffConfirmResponse struct {
-	Handoff  domain.Handoff    `json:"handoff"`
-	Log      domain.ServiceLog `json:"log"`
-	Expense  *domain.Expense   `json:"expense"`
-	Replayed bool              `json:"replayed"`
+	Handoff    domain.Handoff     `json:"handoff"`
+	ServiceLog *domain.ServiceLog `json:"serviceLog"`
+	Expense    *domain.Expense    `json:"expense"`
+	Replayed   bool               `json:"replayed"`
 }
 
 func TestWorkshopHandoffHTTPFlow(t *testing.T) {
@@ -71,31 +71,37 @@ func TestWorkshopHandoffHTTPFlow(t *testing.T) {
 		{"lineId":"extra","kind":"parts","title":"Drain plug crush washer","amountKopecks":165000}]}`
 	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/invoice", handoff.ID), invoiceBody, owner), http.StatusOK)
 	if handoff.Status != domain.HandoffInvoiced || handoff.InvoiceTotalKopecks != 1315000 ||
-		strings.Join(handoff.UnapprovedLineIDs, ",") != "labor,parts,extra" {
+		strings.Join(handoff.UnapprovedLineIDs, ",") != "labor,parts,extra" || handoff.InvoiceDigest == "" {
 		t.Fatalf("invoice: %+v", handoff)
 	}
 	confirmPath := path + fmt.Sprintf("/%d/confirm", handoff.ID)
 	requireErrorCode(t, request(api, "POST", confirmPath, `{}`, owner, "Idempotency-Key", "confirm-1"), 409, "reapproval_required", "acceptUnapprovedLineIds")
-	confirmed := response[handoffConfirmResponse](t, request(api, "POST", confirmPath,
-		`{"acceptUnapprovedLineIds":["labor","parts","extra"]}`, owner, "Idempotency-Key", "confirm-1"), http.StatusCreated)
-	if confirmed.Replayed || confirmed.Handoff.Status != domain.HandoffConfirmed || confirmed.Expense == nil ||
-		confirmed.Expense.Amount != 1315000 || confirmed.Log.ExpenseID == nil || *confirmed.Log.ExpenseID != confirmed.Expense.ID ||
-		confirmed.Handoff.ServiceLogID == nil || *confirmed.Handoff.ServiceLogID != confirmed.Log.ID ||
+	confirmBody := fmt.Sprintf(`{"acceptUnapprovedLineIds":["labor","parts","extra"],"expectedInvoiceDigest":%q}`, handoff.InvoiceDigest)
+	confirmed := response[handoffConfirmResponse](t, request(api, "POST", confirmPath, confirmBody, owner, "Idempotency-Key", "confirm-1"), http.StatusCreated)
+	if confirmed.Replayed || confirmed.Handoff.Status != domain.HandoffConfirmed || confirmed.Expense == nil || confirmed.ServiceLog == nil ||
+		confirmed.Expense.Amount != 1315000 || confirmed.ServiceLog.ExpenseID == nil || *confirmed.ServiceLog.ExpenseID != confirmed.Expense.ID ||
+		confirmed.Handoff.ServiceLogID == nil || *confirmed.Handoff.ServiceLogID != confirmed.ServiceLog.ID ||
 		confirmed.Handoff.ExpenseID == nil || *confirmed.Handoff.ExpenseID != confirmed.Expense.ID {
 		t.Fatalf("confirmation: %+v", confirmed)
 	}
 	replay := response[handoffConfirmResponse](t, request(api, "POST", confirmPath,
 		`{}`, owner, "Idempotency-Key", "confirm-1"), http.StatusOK)
-	if !replay.Replayed || replay.Log.ID != confirmed.Log.ID || replay.Expense == nil || replay.Expense.ID != confirmed.Expense.ID {
+	if !replay.Replayed || replay.ServiceLog == nil || replay.ServiceLog.ID != confirmed.ServiceLog.ID || replay.Expense == nil || replay.Expense.ID != confirmed.Expense.ID {
 		t.Fatalf("replay: %+v", replay)
 	}
 	requireErrorCode(t, request(api, "POST", confirmPath, `{}`, owner, "Idempotency-Key", "confirm-2"), 409, "order_already_confirmed", "")
 
 	logs := response[struct{ Items []domain.ServiceLog }](t, request(api, "GET", carPath(carID)+"/service-logs", "", owner), http.StatusOK)
 	expenses := response[struct{ Items []domain.Expense }](t, request(api, "GET", carPath(carID)+"/expenses/export/all", "", owner), http.StatusOK)
-	if len(logs.Items) != 1 || len(expenses.Items) != 1 || logs.Items[0].ID != confirmed.Log.ID ||
+	if len(logs.Items) != 1 || len(expenses.Items) != 1 || logs.Items[0].ID != confirmed.ServiceLog.ID ||
 		expenses.Items[0].ID != confirmed.Expense.ID || expenses.Items[0].Category != domain.Service {
 		t.Fatalf("history/expenses after replay: logs=%+v expenses=%+v", logs.Items, expenses.Items)
+	}
+	requireStatus(t, request(api, "DELETE", carPath(carID)+fmt.Sprintf("/service-logs/%d", confirmed.ServiceLog.ID), "", owner), http.StatusNoContent)
+	replayDeleted := response[handoffConfirmResponse](t, request(api, "POST", confirmPath,
+		`{}`, owner, "Idempotency-Key", "confirm-1"), http.StatusOK)
+	if !replayDeleted.Replayed || replayDeleted.ServiceLog != nil || replayDeleted.Handoff.ServiceLogID != nil || replayDeleted.Expense == nil || replayDeleted.Expense.ID != confirmed.Expense.ID {
+		t.Fatalf("replay after deleted log: %+v", replayDeleted)
 	}
 
 	revokePath := path + fmt.Sprintf("/%d/revoke", handoff.ID)
@@ -126,6 +132,34 @@ func TestWorkshopHandoffRevokedConsentBlocksConfirmAndOptIn(t *testing.T) {
 		t.Fatalf("revoke: %+v", handoff)
 	}
 	requireErrorCode(t, request(api, "POST", path+fmt.Sprintf("/%d/confirm", handoff.ID), `{}`, owner, "Idempotency-Key", "revoked-key"), 409, "consent_revoked", "")
+}
+
+func TestWorkshopHandoffHTTPRejectsStaleInvoiceDigest(t *testing.T) {
+	t.Parallel()
+	f := openGarage(t, t.TempDir(), devConfig(), "")
+	api := f.handler
+	owner := loginAs(t, api, 712)
+	carID := listCars(t, api, owner)[0].ID
+	path := carPath(carID) + "/handoffs"
+	handoff := response[domain.Handoff](t, request(api, "POST", path, `{"workshopName":"PitStop"}`, owner), http.StatusCreated)
+	line200 := `{"lines":[{"lineId":"line-1","kind":"labor","title":"Work","amountKopecks":200}]}`
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/estimate", handoff.ID), line200, owner), http.StatusOK)
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/approve", handoff.ID), `{"decisions":{"line-1":"approved"}}`, owner), http.StatusOK)
+	invoice200 := `{"invoiceRef":"INV-200","lines":[{"lineId":"line-1","kind":"labor","title":"Work","amountKopecks":200}]}`
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/invoice", handoff.ID), invoice200, owner), http.StatusOK)
+	reviewedDigest := handoff.InvoiceDigest
+	invoice900 := `{"invoiceRef":"INV-200","lines":[{"lineId":"line-1","kind":"labor","title":"Work","amountKopecks":900}]}`
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/invoice", handoff.ID), invoice900, owner), http.StatusOK)
+	if handoff.InvoiceDigest == "" || handoff.InvoiceDigest == reviewedDigest {
+		t.Fatalf("digest did not change: %+v", handoff)
+	}
+	confirmPath := path + fmt.Sprintf("/%d/confirm", handoff.ID)
+	staleBody := fmt.Sprintf(`{"acceptUnapprovedLineIds":["line-1"],"expectedInvoiceDigest":%q}`, reviewedDigest)
+	requireErrorCode(t, request(api, "POST", confirmPath, staleBody, owner, "Idempotency-Key", "stale-key"), 409, "invoice_changed", "expectedInvoiceDigest")
+	logs := response[struct{ Items []domain.ServiceLog }](t, request(api, "GET", carPath(carID)+"/service-logs", "", owner), http.StatusOK)
+	if len(logs.Items) != 0 {
+		t.Fatalf("stale confirmation created logs: %+v", logs.Items)
+	}
 }
 
 func TestEstimateAuditIncludesDeterministicDuplicateAndMarkupFlags(t *testing.T) {

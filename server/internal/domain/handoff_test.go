@@ -122,32 +122,47 @@ func TestValidateHandoffConfirmation(t *testing.T) {
 		ApprovedLines: []HandoffLine{{LineID: "a", Kind: HandoffLineLabor, Title: "Work", AmountKopecks: 100}},
 		InvoiceLines:  []HandoffLine{{LineID: "a", Kind: HandoffLineLabor, Title: "Work", AmountKopecks: 150}},
 	}
-	if err := ValidateHandoffConfirmation(base, nil); !errors.Is(err, ErrHandoffReapprovalRequired) {
+	digest := HandoffInvoiceDigest(base.InvoiceRef, base.InvoiceLines)
+	if err := ValidateHandoffConfirmation(base, nil, digest); !errors.Is(err, ErrHandoffReapprovalRequired) {
 		t.Fatalf("reprice without acceptance = %v", err)
 	}
-	if err := ValidateHandoffConfirmation(base, []string{"a"}); err != nil {
+	if err := ValidateHandoffConfirmation(base, []string{"a"}, "sha256:stale"); !errors.Is(err, ErrHandoffInvoiceChanged) {
+		t.Fatalf("stale digest = %v", err)
+	}
+	if err := ValidateHandoffConfirmation(base, []string{"a"}, ""); !errors.Is(err, ErrHandoffInvoiceChanged) {
+		t.Fatalf("missing digest = %v", err)
+	}
+	if err := ValidateHandoffConfirmation(base, []string{"a"}, digest); err != nil {
 		t.Fatalf("accepted reprice = %v", err)
 	}
 	revoked := base
 	revoked.Status = HandoffRevoked
-	if err := ValidateHandoffConfirmation(revoked, []string{"a"}); !errors.Is(err, ErrHandoffRevoked) {
+	if err := ValidateHandoffConfirmation(revoked, []string{"a"}, digest); !errors.Is(err, ErrHandoffRevoked) {
 		t.Fatalf("revoked = %v", err)
 	}
 	confirmed := base
 	confirmed.Status = HandoffConfirmed
-	if err := ValidateHandoffConfirmation(confirmed, []string{"a"}); !errors.Is(err, ErrHandoffAlreadyConfirmed) {
+	if err := ValidateHandoffConfirmation(confirmed, []string{"a"}, digest); !errors.Is(err, ErrHandoffAlreadyConfirmed) {
 		t.Fatalf("confirmed = %v", err)
 	}
 	noInvoice := base
 	noInvoice.Status = HandoffApproved
-	if err := ValidateHandoffConfirmation(noInvoice, []string{"a"}); !errors.Is(err, ErrHandoffConflict) {
+	if err := ValidateHandoffConfirmation(noInvoice, []string{"a"}, digest); !errors.Is(err, ErrHandoffConflict) {
 		t.Fatalf("approval without invoice = %v", err)
 	}
 	zero := base
 	zero.InvoiceLines = []HandoffLine{{LineID: "a", Kind: HandoffLineLabor, Title: "Work", AmountKopecks: 0}}
 	zero.ApprovedLines = zero.InvoiceLines
-	if err := ValidateHandoffConfirmation(zero, nil); err == nil {
+	if err := ValidateHandoffConfirmation(zero, nil, HandoffInvoiceDigest(zero.InvoiceRef, zero.InvoiceLines)); err == nil {
 		t.Fatal("zero invoice accepted")
+	}
+	stale := base
+	stale.InvoiceLines = []HandoffLine{{LineID: "a", Kind: HandoffLineLabor, Title: "Work", AmountKopecks: 900}}
+	if err := ValidateHandoffConfirmation(stale, []string{"a"}, digest); !errors.Is(err, ErrHandoffInvoiceChanged) {
+		t.Fatalf("repriced line with old digest = %v", err)
+	}
+	if HandoffInvoiceDigest(base.InvoiceRef, base.InvoiceLines) == HandoffInvoiceDigest(stale.InvoiceRef, stale.InvoiceLines) {
+		t.Fatal("digest did not change with price")
 	}
 }
 
@@ -179,9 +194,9 @@ func TestEstimateDuplicateWork(t *testing.T) {
 	t.Parallel()
 	estimate := ParseEstimate("Замена масла 8500\nЗамена тормозных колодок 12000")
 	logs := []ServiceLog{
-		{ID: 1, Title: "Замена масла", DoneDate: "2026-12-01", OdometerKm: int64Ptr(90000)},
-		{ID: 2, Title: "Замена масла", DoneDate: "2026-06-01", OdometerKm: int64Ptr(95000)},
-		{ID: 3, Title: "Замена тормозных колодок", DoneDate: "2026-03-01", OdometerKm: int64Ptr(79000)},
+		{ID: 1, Kind: LogService, Title: "Замена масла", DoneDate: "2026-12-01", OdometerKm: int64Ptr(90000)},
+		{ID: 2, Kind: LogService, Title: "Замена масла", DoneDate: "2026-06-01", OdometerKm: int64Ptr(95000)},
+		{ID: 3, Kind: LogRepair, Title: "Замена тормозных колодок", DoneDate: "2026-03-01", OdometerKm: int64Ptr(79000)},
 	}
 	flags := EstimateDuplicateWork(estimate, logs, "2026-12-28", 96000)
 	if len(flags) != 1 || flags[0].Code != "duplicate_recent_work" || flags[0].Line != 1 || flags[0].Severity != "high" {
@@ -191,20 +206,23 @@ func TestEstimateDuplicateWork(t *testing.T) {
 		t.Fatalf("window details = %+v", flags[0])
 	}
 	// Old date and far mileage must not match.
-	if old := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 4, Title: "Замена масла", DoneDate: "2026-06-01", OdometerKm: int64Ptr(80000)}}, "2026-12-28", 96000); len(old) != 0 {
+	if old := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 4, Kind: LogService, Title: "Замена масла", DoneDate: "2026-06-01", OdometerKm: int64Ptr(80000)}}, "2026-12-28", 96000); len(old) != 0 {
 		t.Fatalf("outside window matched: %+v", old)
 	}
 	// Either recent date or low mileage is enough.
-	if byKm := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 5, Title: "Замена масла", DoneDate: "2025-01-01", OdometerKm: int64Ptr(85000)}}, "2026-12-28", 96000); len(byKm) != 1 || byKm[0].Severity != "medium" {
+	if byKm := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 5, Kind: LogService, Title: "Замена масла", DoneDate: "2025-01-01", OdometerKm: int64Ptr(85000)}}, "2026-12-28", 96000); len(byKm) != 1 || byKm[0].Severity != "medium" {
 		t.Fatalf("km window = %+v", byKm)
 	}
-	if byDate := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 6, Title: "Замена масла", DoneDate: "2026-07-01", OdometerKm: int64Ptr(1000)}}, "2026-12-28", 96000); len(byDate) != 1 {
+	if byDate := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 6, Kind: LogService, Title: "Замена масла", DoneDate: "2026-07-01", OdometerKm: int64Ptr(1000)}}, "2026-12-28", 96000); len(byDate) != 1 {
 		t.Fatalf("date window = %+v", byDate)
 	}
-	if future := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 7, Title: "Замена масла", DoneDate: "2027-01-01"}}, "2026-12-28", 96000); len(future) != 0 {
+	if future := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 7, Kind: LogService, Title: "Замена масла", DoneDate: "2027-01-01", OdometerKm: int64Ptr(95000)}}, "2026-12-28", 96000); len(future) != 0 {
 		t.Fatalf("future log matched: %+v", future)
 	}
-	if unrelated := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 8, Title: "Шиномонтаж", DoneDate: "2026-12-20"}}, "2026-12-28", 96000); len(unrelated) != 0 {
+	if document := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 9, Kind: LogDocument, Title: "Замена масла", DoneDate: "2026-12-20", OdometerKm: int64Ptr(95000)}}, "2026-12-28", 96000); len(document) != 0 {
+		t.Fatalf("document log matched: %+v", document)
+	}
+	if unrelated := EstimateDuplicateWork(estimate, []ServiceLog{{ID: 8, Kind: LogService, Title: "Шиномонтаж", DoneDate: "2026-12-20"}}, "2026-12-28", 96000); len(unrelated) != 0 {
 		t.Fatalf("unrelated log matched: %+v", unrelated)
 	}
 }

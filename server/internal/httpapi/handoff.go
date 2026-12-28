@@ -19,7 +19,7 @@ type handoffRepo interface {
 	SubmitHandoffEstimate(ctx context.Context, id int64, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error)
 	ApproveHandoff(ctx context.Context, id int64, decisions map[string]domain.HandoffLineDecision, now time.Time) (domain.Handoff, error)
 	SubmitHandoffInvoice(ctx context.Context, id int64, invoiceRef string, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error)
-	ConfirmHandoff(ctx context.Context, id int64, idempotencyKey string, acceptUnapproved []string, now time.Time) (store.HandoffConfirmation, bool, error)
+	ConfirmHandoff(ctx context.Context, id int64, idempotencyKey string, acceptUnapproved []string, expectedInvoiceDigest string, now time.Time) (store.HandoffConfirmation, bool, error)
 	RevokeHandoff(ctx context.Context, id int64, now time.Time) (domain.Handoff, error)
 }
 
@@ -39,6 +39,8 @@ func (a *handoffAPI) fail(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "reapproval_required", "В счёте есть новые или изменённые позиции. Подтвердите их явно.", "acceptUnapprovedLineIds")
 	case errors.Is(err, domain.ErrHandoffIdempotencyConflict):
 		sendError(w, http.StatusConflict, "idempotency_conflict", "Ключ уже использован для другого подтверждения.", "Idempotency-Key")
+	case errors.Is(err, domain.ErrHandoffInvoiceChanged):
+		sendError(w, http.StatusConflict, "invoice_changed", "Счёт изменился после проверки. Обновите данные и подтвердите актуальные позиции.", "expectedInvoiceDigest")
 	case errors.Is(err, domain.ErrHandoffAlreadyConfirmed):
 		sendError(w, http.StatusConflict, "order_already_confirmed", "Заказ уже подтверждён с другим ключом.", "")
 	case errors.Is(err, domain.ErrHandoffConflict):
@@ -153,6 +155,7 @@ func (a *handoffAPI) confirmHandoff(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		AcceptUnapprovedLineIDs   []string `json:"acceptUnapprovedLineIds"`
 		AcceptedUnapprovedLineIDs []string `json:"acceptedUnapprovedLineIds"`
+		ExpectedInvoiceDigest     string   `json:"expectedInvoiceDigest"`
 		IdempotencyKey            string   `json:"idempotencyKey"`
 	}
 	if !ok || !decodeJSON(w, r, &input) {
@@ -166,17 +169,17 @@ func (a *handoffAPI) confirmHandoff(w http.ResponseWriter, r *http.Request) {
 	if len(accept) == 0 {
 		accept = input.AcceptedUnapprovedLineIDs
 	}
-	confirmation, created, err := a.repo(r).ConfirmHandoff(r.Context(), id, key, accept, time.Now())
+	confirmation, created, err := a.repo(r).ConfirmHandoff(r.Context(), id, key, accept, input.ExpectedInvoiceDigest, time.Now())
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	sendJSON(w, creationStatus(created), struct {
-		Handoff  domain.Handoff    `json:"handoff"`
-		Log      domain.ServiceLog `json:"log"`
-		Expense  *domain.Expense   `json:"expense"`
-		Replayed bool              `json:"replayed"`
-	}{Handoff: confirmation.Handoff, Log: confirmation.Log, Expense: confirmation.Expense, Replayed: !created})
+		Handoff    domain.Handoff     `json:"handoff"`
+		ServiceLog *domain.ServiceLog `json:"serviceLog"`
+		Expense    *domain.Expense    `json:"expense"`
+		Replayed   bool               `json:"replayed"`
+	}{Handoff: confirmation.Handoff, ServiceLog: confirmation.ServiceLog, Expense: confirmation.Expense, Replayed: !created})
 }
 
 func (a *handoffAPI) revokeHandoff(w http.ResponseWriter, r *http.Request) {

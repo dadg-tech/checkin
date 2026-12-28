@@ -244,7 +244,8 @@ func duplicateWorkKey(label string) string {
 }
 
 // EstimateDuplicateWork reports estimate lines whose normalized operation
-// already appears in the car's service history within 180 days or 15,000 km.
+// already appears in completed service or repair history within 180 days or
+// 15,000 km. Documents and future or undated entries are ignored.
 func EstimateDuplicateWork(estimate Estimate, logs []ServiceLog, today string, odometerKm int64) []DuplicateWorkFlag {
 	todayTime, todayErr := time.Parse(time.DateOnly, today)
 	type historyWork struct {
@@ -255,18 +256,19 @@ func EstimateDuplicateWork(estimate Estimate, logs []ServiceLog, today string, o
 	}
 	history := make([]historyWork, 0, len(logs))
 	for _, log := range logs {
-		key := duplicateWorkKey(log.Title)
-		if key == "" {
+		if log.Kind == LogDocument || (log.Kind != LogService && log.Kind != LogRepair) {
 			continue
 		}
-		days, daysOK := 0, false
-		if todayErr == nil {
-			if done, err := time.Parse(time.DateOnly, log.DoneDate); err == nil && !done.After(todayTime) {
-				days = int(todayTime.Sub(done).Hours() / 24)
-				daysOK = true
-			}
+		key := duplicateWorkKey(log.Title)
+		if key == "" || todayErr != nil {
+			continue
 		}
-		history = append(history, historyWork{key: key, log: log, days: days, ok: daysOK})
+		done, err := time.Parse(time.DateOnly, log.DoneDate)
+		if err != nil || done.After(todayTime) {
+			continue
+		}
+		days := int(todayTime.Sub(done).Hours() / 24)
+		history = append(history, historyWork{key: key, log: log, days: days, ok: true})
 	}
 	var flags []DuplicateWorkFlag
 	for _, row := range estimate.Rows {

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,6 +53,7 @@ var (
 	ErrHandoffReapprovalRequired  = errors.New("workshop handoff reapproval required")
 	ErrHandoffAlreadyConfirmed    = errors.New("workshop handoff already confirmed")
 	ErrHandoffIdempotencyConflict = errors.New("workshop handoff idempotency conflict")
+	ErrHandoffInvoiceChanged      = errors.New("workshop handoff invoice changed")
 )
 
 // HandoffConsentScope is persisted in consent_scope_json. Only fields listed
@@ -124,6 +126,7 @@ type Handoff struct {
 	ApprovedTotalKopecks   int64               `json:"approvedTotalKopecks"`
 	InvoiceTotalKopecks    int64               `json:"invoiceTotalKopecks"`
 	InvoiceVarianceKopecks int64               `json:"invoiceVarianceKopecks"`
+	InvoiceDigest          string              `json:"invoiceDigest,omitempty"`
 	UnapprovedLineIDs      []string            `json:"unapprovedLineIds,omitempty"`
 }
 
@@ -324,6 +327,18 @@ func orDefaultLines(lines []HandoffLine) []HandoffLine {
 	return lines
 }
 
+// HandoffInvoiceDigest fingerprints the exact invoice snapshot the owner
+// reviewed. Confirmation must echo it so a later invoice edit cannot reuse an
+// earlier approval, even when line IDs stay the same.
+func HandoffInvoiceDigest(invoiceRef string, lines []HandoffLine) string {
+	payload, _ := json.Marshal(struct {
+		InvoiceRef string        `json:"invoiceRef"`
+		Lines      []HandoffLine `json:"lines"`
+	}{InvoiceRef: invoiceRef, Lines: orDefaultLines(lines)})
+	sum := sha256.Sum256(payload)
+	return fmt.Sprintf("sha256:%x", sum)
+}
+
 // UnapprovedInvoiceLineIDs lists invoice lines that were not explicitly
 // approved with the same id, kind, title and amount. Added, repriced or
 // replaced lines require a new owner decision.
@@ -342,7 +357,7 @@ func UnapprovedInvoiceLineIDs(approved, invoice []HandoffLine) []string {
 	return unapproved
 }
 
-func ValidateHandoffConfirmation(handoff Handoff, acceptUnapproved []string) error {
+func ValidateHandoffConfirmation(handoff Handoff, acceptUnapproved []string, expectedInvoiceDigest string) error {
 	switch handoff.Status {
 	case HandoffRevoked:
 		return ErrHandoffRevoked
@@ -370,6 +385,9 @@ func ValidateHandoffConfirmation(handoff Handoff, acceptUnapproved []string) err
 		if !accepted[id] {
 			return ErrHandoffReapprovalRequired
 		}
+	}
+	if strings.TrimSpace(expectedInvoiceDigest) != HandoffInvoiceDigest(handoff.InvoiceRef, handoff.InvoiceLines) {
+		return ErrHandoffInvoiceChanged
 	}
 	return nil
 }

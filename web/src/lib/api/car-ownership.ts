@@ -37,6 +37,7 @@ import type {
   SymptomDraftRequest,
   SymptomDraftResult,
   CreateHandoffInput,
+  HandoffConfirmInput,
   HandoffConfirmResult,
   HandoffDecisionInput,
   HandoffLine,
@@ -215,7 +216,7 @@ export function createCarOwnershipApi(path: string) {
 
     confirmHandoff(
       id: number,
-      body: { acceptUnapprovedLineIds?: string[] },
+      body: HandoffConfirmInput,
       idempotencyKey: string,
     ): Promise<HandoffConfirmResult> {
       return jsonRequest(`${path}/handoffs/${id}/confirm`, "POST", body, { "Idempotency-Key": idempotencyKey });

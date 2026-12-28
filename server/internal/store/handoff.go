@@ -13,9 +13,9 @@ import (
 )
 
 type HandoffConfirmation struct {
-	Handoff domain.Handoff
-	Log     domain.ServiceLog
-	Expense *domain.Expense
+	Handoff    domain.Handoff
+	ServiceLog *domain.ServiceLog
+	Expense    *domain.Expense
 }
 
 const handoffColumns = `id, car_id, workshop_name, consent_scope_json, status,
@@ -67,6 +67,9 @@ func scanHandoff(row scanner) (domain.Handoff, error) {
 	h.ApprovedTotalKopecks = domain.HandoffLinesTotal(h.ApprovedLines)
 	h.InvoiceTotalKopecks = domain.HandoffLinesTotal(h.InvoiceLines)
 	h.InvoiceVarianceKopecks = h.InvoiceTotalKopecks - h.ApprovedTotalKopecks
+	if h.InvoiceRef != "" || len(h.InvoiceLines) > 0 {
+		h.InvoiceDigest = domain.HandoffInvoiceDigest(h.InvoiceRef, h.InvoiceLines)
+	}
 	if h.Status == domain.HandoffInvoiced || h.Status == domain.HandoffConfirmed {
 		h.UnapprovedLineIDs = domain.UnapprovedInvoiceLineIDs(h.ApprovedLines, h.InvoiceLines)
 	}
@@ -309,24 +312,26 @@ type handoffQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func (s *carCore) handoffLinkedRecords(ctx context.Context, tx handoffQueryer, h domain.Handoff) (domain.ServiceLog, *domain.Expense, error) {
-	var log domain.ServiceLog
+func (s *carCore) handoffLinkedRecords(ctx context.Context, tx handoffQueryer, h domain.Handoff) (*domain.ServiceLog, *domain.Expense, error) {
+	var log *domain.ServiceLog
 	var expense *domain.Expense
 	if h.ServiceLogID != nil {
 		loaded, err := scanServiceLogWithCount(tx.QueryRowContext(ctx,
 			"SELECT "+logSelectCols(s.isPG())+" FROM service_logs sl WHERE sl.car_id = ? AND sl.id = ?",
 			s.scope.CarID, *h.ServiceLogID))
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return log, nil, err
+			return nil, nil, err
 		}
-		log = loaded
+		if err == nil {
+			log = &loaded
+		}
 	}
 	if h.ExpenseID != nil {
 		loaded, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
 			"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?",
 			s.scope.CarID, *h.ExpenseID))
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return log, nil, err
+			return nil, nil, err
 		}
 		if err == nil {
 			expense = &loaded
@@ -335,7 +340,7 @@ func (s *carCore) handoffLinkedRecords(ctx context.Context, tx handoffQueryer, h
 	return log, expense, nil
 }
 
-func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey string, acceptUnapproved []string, now time.Time) (HandoffConfirmation, bool, error) {
+func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey string, acceptUnapproved []string, expectedInvoiceDigest string, now time.Time) (HandoffConfirmation, bool, error) {
 	key := strings.TrimSpace(idempotencyKey)
 	if err := domain.ValidateHandoffIdempotencyKey(key); err != nil {
 		return HandoffConfirmation{}, false, err
@@ -345,6 +350,9 @@ func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey s
 		return HandoffConfirmation{}, false, err
 	}
 	defer tx.Rollback()
+	if err = s.lockCarForWrite(ctx, tx); err != nil {
+		return HandoffConfirmation{}, false, err
+	}
 	h, err := s.handoffForUpdate(ctx, tx, id)
 	if err != nil {
 		return HandoffConfirmation{}, false, err
@@ -363,9 +371,9 @@ func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey s
 		if err != nil {
 			return HandoffConfirmation{}, false, err
 		}
-		return HandoffConfirmation{Handoff: h, Log: log, Expense: expense}, false, nil
+		return HandoffConfirmation{Handoff: h, ServiceLog: log, Expense: expense}, false, nil
 	}
-	if err = domain.ValidateHandoffConfirmation(h, acceptUnapproved); err != nil {
+	if err = domain.ValidateHandoffConfirmation(h, acceptUnapproved, expectedInvoiceDigest); err != nil {
 		return HandoffConfirmation{}, false, err
 	}
 	var sameKey int64
@@ -392,6 +400,9 @@ func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey s
 		SET status = 'confirmed', service_log_id = ?, expense_id = ?, idempotency_key = ?, updated_at = ?
 		WHERE car_id = ? AND id = ?`,
 		logID, expenseID, key, updated, s.scope.CarID, id); err != nil {
+		if handoffUniqueViolation(err) {
+			return HandoffConfirmation{}, false, domain.ErrHandoffIdempotencyConflict
+		}
 		return HandoffConfirmation{}, false, err
 	}
 	if err = tx.Commit(); err != nil {
@@ -403,7 +414,8 @@ func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey s
 	h.IdempotencyKey = key
 	h.UpdatedAt = updated
 	h.UnapprovedLineIDs = domain.UnapprovedInvoiceLineIDs(h.ApprovedLines, h.InvoiceLines)
-	return HandoffConfirmation{Handoff: h, Log: result.Log, Expense: result.Expense}, true, nil
+	createdLog := result.Log
+	return HandoffConfirmation{Handoff: h, ServiceLog: &createdLog, Expense: result.Expense}, true, nil
 }
 
 func (s *carCore) RevokeHandoff(ctx context.Context, id int64, now time.Time) (domain.Handoff, error) {
