@@ -58,7 +58,7 @@ export function QrScannerPanel({ onDetected, onCancel }: {
       if (element && element.readyState >= 2) {
         try {
           const codes = await detector.detect(element);
-          if (cancelled || submittedRef.current) return;
+          if (cancelled || submittedRef.current || video.current !== element || !element.isConnected) return;
           const text = codes.find(code => typeof code.rawValue === "string" && code.rawValue.trim())?.rawValue?.trim();
           if (text) {
             submittedRef.current = true;
