@@ -383,24 +383,35 @@ func TestBotVoiceIntakeAndUndo(t *testing.T) {
 	update.Message.Voice = &models.Voice{FileID: "voice-1", MimeType: "audio/ogg"}
 	svc.HandleUpdate(ctx, update)
 	card := messenger.lastMessage()
-	if !strings.Contains(card.Text, "Заправка записана") || !strings.Contains(card.Text, "45 л") ||
-		!strings.Contains(card.Text, "Декабрь 2026 · всего 2 800 ₽") ||
-		!strings.Contains(card.Text, "91\u202f200 км") || callbackForText(card, "Отменить запись") == "" {
-		t.Fatalf("unexpected voice confirmation: %+v", card)
+	if !strings.Contains(card.Text, "Черновик расхода") || !strings.Contains(card.Text, "45 л") ||
+		!strings.Contains(card.Text, "91\u202f200 км") || callbackForText(card, "Сохранить") == "" ||
+		callbackForText(card, "Отмена") == "" {
+		t.Fatalf("unexpected voice confirmation card: %+v", card)
+	}
+	if expenses, err := db.Expenses(ctx, "2026-12"); err != nil || len(expenses) != 0 {
+		t.Fatalf("voice preview saved before confirmation: %+v, err = %v", expenses, err)
+	}
+	if _, err := os.Stat(pendingFile); !os.IsNotExist(err) {
+		t.Fatalf("voice preview left the discarded draft file: %v", err)
+	}
+	before := len(messenger.sent)
+	svc.HandleUpdate(ctx, update)
+	if len(messenger.sent) != before {
+		t.Fatalf("voice redelivery duplicated the preview: %+v", messenger.sent)
+	}
+	svc.HandleUpdate(ctx, callbackUpdate(777, 777, callbackForText(card, "Сохранить")))
+	saved := messenger.lastMessage()
+	if !strings.Contains(saved.Text, "Заправка записана") || !strings.Contains(saved.Text, "45 л") ||
+		!strings.Contains(saved.Text, "Декабрь 2026 · всего 2 800 ₽") ||
+		!strings.Contains(saved.Text, "91\u202f200 км") || callbackForText(saved, "Отменить запись") == "" {
+		t.Fatalf("unexpected voice save confirmation: %+v", saved)
 	}
 	expenses, err := db.Expenses(ctx, "2026-12")
 	if err != nil || len(expenses) != 1 || expenses[0].Source != domain.Voice || expenses[0].Amount != 280000 ||
 		expenses[0].OdometerKm == nil || *expenses[0].OdometerKm != 91200 {
 		t.Fatalf("voice expenses = %+v, err = %v", expenses, err)
 	}
-	if _, err := os.Stat(pendingFile); !os.IsNotExist(err) {
-		t.Fatalf("saving voice left the discarded draft file: %v", err)
-	}
-	svc.HandleUpdate(ctx, update)
-	if len(msgSentWithText(messenger.sent, "Заправка записана")) != 1 {
-		t.Fatalf("voice redelivery created a duplicate: %+v", messenger.sent)
-	}
-	svc.HandleUpdate(ctx, callbackUpdate(777, 777, callbackForText(card, "Отменить запись")))
+	svc.HandleUpdate(ctx, callbackUpdate(777, 777, callbackForText(saved, "Отменить запись")))
 	expenses, _ = db.Expenses(ctx, "2026-12")
 	car, _ := db.Car(ctx)
 	if len(expenses) != 0 || car.OdometerKm != 0 {

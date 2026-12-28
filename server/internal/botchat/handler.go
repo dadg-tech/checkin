@@ -649,6 +649,17 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		s.handleBankText(ctx, text, msg.ID) || s.answerRequest(ctx, text, msg.ID) {
 		return
 	}
+	today := s.clock().Format(time.DateOnly)
+	if consentKey != "" && s.canUseClubAI() && s.ai != nil && s.ai.HasAssistant() {
+		if car, err := s.car.Car(ctx); err == nil {
+			if drafts, err := s.ai.ParseVoiceExpenses(ctx, s.aiScope(), text, car.OdometerKm, today); err == nil && len(drafts) > 0 {
+				s.showVoiceExpenseDraft(ctx, chatID, msg.ID, voiceExpenseDrafts(drafts)...)
+				return
+			} else if err != nil {
+				slog.Warn("parse voice expenses with ai", "error", err)
+			}
+		}
+	}
 	parsed := intake.ParseLocal(text, domain.Voice, s.clock())
 	parsed.Transcript = text
 	if parsed.IsItemizedReceipt() {
@@ -667,7 +678,7 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 				input.Comment = ""
 			}
 		}
-		if parsed.Date != s.clock().Format(time.DateOnly) {
+		if parsed.Date != today {
 			input.Date = parsed.Date
 		}
 		if s.state.PendingFilePath == nil {
@@ -680,7 +691,44 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		s.sendExamples(ctx, "Не расслышал сумму, работу или пробег. Повторите или напишите текстом.")
 		return
 	}
+	if !parsed.IsWorkOrder && len(parsed.Works) == 0 && len(parsed.Parts) == 0 && len(parsed.MatchedMaintenanceIDs) == 0 &&
+		parsed.Amount > 0 && parsed.Category.Valid() {
+		s.showVoiceExpenseDraft(ctx, chatID, msg.ID, ParsedExpense{
+			Category: parsed.Category, Amount: parsed.Amount, LitersML: parsed.LitersML,
+			OdometerKm: parsed.OdometerKm, Date: parsed.Date, Comment: parsed.Comment, Source: domain.Voice,
+		})
+		return
+	}
 	s.saveIntake(ctx, chatID, msg.ID, parsed, nil)
+}
+
+func voiceExpenseDrafts(items []domain.BatchExpenseDraft) []ParsedExpense {
+	drafts := make([]ParsedExpense, 0, len(items))
+	for _, item := range items {
+		drafts = append(drafts, ParsedExpense{
+			Category: item.Category, Amount: item.AmountKopecks, LitersML: item.LitersML,
+			OdometerKm: item.OdometerKm, FullTank: item.FullTank, Date: item.Date,
+			Place: item.Place, Comment: item.Comment, Source: domain.Voice,
+		})
+	}
+	return drafts
+}
+
+func (s *chatSession) showVoiceExpenseDraft(ctx context.Context, chatID int64, messageID int, drafts ...ParsedExpense) bool {
+	if len(drafts) == 0 || !s.allowRubleInput(ctx) {
+		return false
+	}
+	state := s.state.WithoutDraft()
+	if previous := s.state.PendingFilePath; previous != nil {
+		s.removeFile(*previous)
+	}
+	draft := drafts[0]
+	draft.Source = domain.Voice
+	draft.PromptMessageID = 0
+	if len(drafts) > 1 {
+		draft.Queued = append([]ParsedExpense(nil), drafts[1:]...)
+	}
+	return s.publishExpensePreview(ctx, state, draft, "", messageID)
 }
 
 func (s *chatSession) saveIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) bool {
@@ -1486,12 +1534,36 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	}
 
 	s.publish(ctx, state.ChatID, draft.PromptMessageID, s.expenseSaved(ctx, created))
+	if len(draft.Queued) > 0 {
+		next := draft.Queued[0]
+		next.Queued = draft.Queued[1:]
+		s.publishExpensePreview(ctx, state.WithoutDraft(), next, "", 0)
+	}
 	return true
+}
+
+func expenseDraftComment(place, comment string) string {
+	place, comment = strings.TrimSpace(place), strings.TrimSpace(comment)
+	if place == "" {
+		return comment
+	}
+	if comment == "" {
+		return place
+	}
+	if strings.Contains(strings.ToLower(comment), strings.ToLower(place)) {
+		return comment
+	}
+	combined := place + " · " + comment
+	if runes := []rune(combined); len(runes) > 500 {
+		combined = string(runes[:500])
+	}
+	return combined
 }
 
 func telegramExpenseDraft(date string, draft ParsedExpense, hasReceipt bool) expenses.Draft {
 	return expenses.Draft{DefaultDate: date, Apply: func(expense *domain.Expense) error {
-		expense.Category, expense.Amount, expense.Comment = draft.Category, draft.Amount, draft.Comment
+		expense.Category, expense.Amount = draft.Category, draft.Amount
+		expense.Comment = expenseDraftComment(draft.Place, draft.Comment)
 		expense.LitersML, expense.OdometerKm = draft.LitersML, draft.OdometerKm
 		if draft.BankNotice {
 			expense.IsFullTank = draft.FullTank

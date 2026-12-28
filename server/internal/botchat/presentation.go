@@ -581,6 +581,9 @@ func (s *chatSession) expensePreview(ctx context.Context, state domain.TelegramC
 		fields = append(fields, odometerLabel(*draft.OdometerKm))
 	}
 	block := []string{details, strings.Join(fields, " · ")}
+	if draft.Place != "" {
+		block = append(block, "Место: "+escapeHTML(draft.Place))
+	}
 	if draft.Comment != "" {
 		block = append(block, escapeHTML(draft.Comment))
 	}

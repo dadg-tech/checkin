@@ -1152,6 +1152,7 @@ type BatchExpenseDraft struct {
 	OdometerKm    *int64
 	FullTank      bool
 	Date          string
+	Place         string
 	Comment       string
 	Warnings      []string
 }
