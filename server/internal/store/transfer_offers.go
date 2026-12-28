@@ -517,6 +517,16 @@ func (src historyVehicle) copyOffer(ctx context.Context, tx *sql.Tx, pg bool, bu
 	if err != nil {
 		return car, err
 	}
+	if scope.IncludeAmounts {
+		var currency string
+		if err = tx.QueryRowContext(ctx, `SELECT currency FROM cars WHERE id = ?`, src.id).Scan(&currency); err != nil {
+			return car, err
+		}
+		if _, err = tx.ExecContext(ctx, `UPDATE cars SET currency = ? WHERE id = ?`, currency, car.ID); err != nil {
+			return car, err
+		}
+		car.Currency = currency
+	}
 	var items map[int64]int64
 	if scope.IncludeMaintenancePlan {
 		items, err = src.copyOfferMaintenance(ctx, tx, car.ID, scope.IncludeNotes, scope.IncludeAmounts)

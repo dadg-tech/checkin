@@ -287,7 +287,7 @@ func (s *ClubRepo) Benchmarks(ctx context.Context, now time.Time) (BenchmarkRepo
 			}
 		}
 		if refund {
-			cost.total = max(0, cost.total-min(amount, capMinor))
+			cost.total = max(-capMinor, cost.total-min(amount, capMinor))
 		} else {
 			cost.total = min(cost.total+min(amount, capMinor), capMinor)
 		}

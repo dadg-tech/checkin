@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"checkin/server/internal/domain"
 )
 
 func boolPtr(v bool) *bool { return &v }
@@ -197,6 +199,79 @@ func TestTransferOfferCopiesIncludedScope(t *testing.T) {
 		t.Fatal("buyer car copied identity fields")
 	}
 	assertMigrationForeignKeys(t, db)
+}
+
+func TestTransferOfferPreservesSourceCurrencyWithAmounts(t *testing.T) {
+	t.Parallel()
+	setup := func(t *testing.T) (*Store, domain.CarScope) {
+		t.Helper()
+		db, seller := historySeller(t)
+		seedTransferOfferHistory(t, db)
+		migrationExec(t, db, `UPDATE cars SET name = 'BMW X3', currency = 'USD' WHERE id = ?`, seller.CarID)
+		return db, seller
+	}
+	assertCurrencyAndAmounts := func(t *testing.T, db *Store, car domain.CarOption) {
+		t.Helper()
+		if car.Currency != "USD" || migrationValue[string](t, db, `SELECT currency FROM cars WHERE id = ?`, car.ID) != "USD" {
+			t.Fatalf("buyer currency = %q (car %+v)", car.Currency, car)
+		}
+		if n := migrationValue[int](t, db, `SELECT COUNT(*) FROM service_logs WHERE car_id = ? AND amount_kopecks = 120000`, car.ID); n != 1 {
+			t.Fatalf("service log amount not copied: %d", n)
+		}
+		if n := migrationValue[int](t, db, `SELECT COUNT(*) FROM maintenance_items WHERE car_id = ? AND expected_amount_kopecks = 50000`, car.ID); n != 1 {
+			t.Fatalf("maintenance amount not copied: %d", n)
+		}
+	}
+
+	t.Run("new_car", func(t *testing.T) {
+		t.Parallel()
+		db, seller := setup(t)
+		ctx := t.Context()
+		buyerID := migrationValue[domain.UserID](t, db, `
+			INSERT INTO users(telegram_id, display_name, created_at, updated_at)
+			VALUES (?, 'Новый покупатель', '2026-01-01', '2026-01-01') RETURNING id`, 405)
+		buyer, err := db.EnsureDevGuest(ctx, 405, "Новый покупатель")
+		if err != nil || buyer.ID != buyerID {
+			t.Fatalf("buyer = %+v, %v", buyer, err)
+		}
+		created, err := db.CreateTransferOffer(ctx, seller.UserID, seller.CarID, TransferOfferInput{
+			IncludeMaintenancePlan: boolPtr(true), IncludeAmounts: boolPtr(true),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		car, err := db.AcceptTransferOffer(ctx, buyer.ID, created.Token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertCurrencyAndAmounts(t, db, car)
+	})
+
+	t.Run("reused_placeholder", func(t *testing.T) {
+		t.Parallel()
+		db, seller := setup(t)
+		ctx := t.Context()
+		buyer, err := db.EnsureDevGuest(ctx, 402, "Покупатель")
+		if err != nil {
+			t.Fatal(err)
+		}
+		placeholderID := migrationValue[domain.CarID](t, db, `
+			SELECT id FROM cars WHERE user_id = ? AND archived_at IS NULL`, buyer.ID)
+		created, err := db.CreateTransferOffer(ctx, seller.UserID, seller.CarID, TransferOfferInput{
+			IncludeMaintenancePlan: boolPtr(true), IncludeAmounts: boolPtr(true),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		car, err := db.AcceptTransferOffer(ctx, buyer.ID, created.Token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if car.ID != placeholderID {
+			t.Fatalf("placeholder not reused: car=%d placeholder=%d", car.ID, placeholderID)
+		}
+		assertCurrencyAndAmounts(t, db, car)
+	})
 }
 
 func TestTransferOfferRevocationExpiryAndDoubleAcceptRace(t *testing.T) {

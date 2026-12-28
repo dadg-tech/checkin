@@ -10,6 +10,13 @@ import (
 	"checkin/server/internal/store"
 )
 
+func transferOfferExec(t *testing.T, db *store.Store, query string, args ...any) {
+	t.Helper()
+	if _, err := db.DB.ExecContext(t.Context(), query, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func transferOfferQueryInt(t *testing.T, db *store.Store, query string, args ...any) int {
 	t.Helper()
 	var n int
@@ -61,17 +68,17 @@ func TestTransferOfferHTTPRejectsArbitraryOFDKey(t *testing.T) {
 	owner := loginAs(t, api, 110)
 	ownerCar := listCars(t, api, owner)[0]
 	car := carPath(ownerCar.ID)
-	if _, err := f.db.DB.ExecContext(t.Context(), `
-		UPDATE cars SET name='BMW X3', spec='G01', odometer_km=21000, onboarding_state=NULL WHERE id = ?;
+	transferOfferExec(t, f.db, `
+		UPDATE cars SET name='BMW X3', spec='G01', odometer_km=21000, onboarding_state=NULL WHERE id = ?`, ownerCar.ID)
+	transferOfferExec(t, f.db, `
 		INSERT INTO expenses (id,car_id,entry_date,category,amount_kopecks,comment,source,ofd_fiscal_key,created_at,updated_at)
-		VALUES (10,?,'2024-04-10','service',120000,'private','qr','fiscal-1','2024-05-01','2024-05-01');
+		VALUES (10,?,'2024-04-10','service',120000,'private','qr','fiscal-1','2024-05-01','2024-05-01')`, ownerCar.ID)
+	transferOfferExec(t, f.db, `
 		INSERT INTO service_logs (id,car_id,kind,title,done_date,odometer_km,amount_kopecks,comment,expense_id,created_at,updated_at)
-		VALUES (31,?,'service','Замена масла','2024-04-10',21000,120000,'private',10,'2024-05-01','2024-05-01');
+		VALUES (31,?,'service','Замена масла','2024-04-10',21000,120000,'private',10,'2024-05-01','2024-05-01')`, ownerCar.ID)
+	transferOfferExec(t, f.db, `
 		INSERT INTO odometer_readings (car_id,odometer_km,recorded_date,source,expense_id,created_at)
-		VALUES (?,21000,'2024-04-10','expense',10,'2024-05-01');`,
-		ownerCar.ID, ownerCar.ID, ownerCar.ID, ownerCar.ID); err != nil {
-		t.Fatal(err)
-	}
+		VALUES (?,21000,'2024-04-10','expense',10,'2024-05-01')`, ownerCar.ID)
 	created := response[createdOfferResponse](t, request(api, "POST", car+"/transfer-offers", "", owner), http.StatusCreated)
 	preview := response[offerPreviewResponse](t, request(api, "GET", "/api/v1/transfer-offers/"+created.Token, "", nil), 200)
 	if preview.TransparencyIndex.Total != 2 || preview.TransparencyIndex.Breakdown.VerifiedOFD != 0 ||
@@ -100,20 +107,21 @@ func TestTransferOfferHTTPFlow(t *testing.T) {
 	car := carPath(ownerCar.ID)
 	grantCarEditor(t, f, ownerCar.ID, 100, 103)
 
-	if _, err := f.db.DB.ExecContext(t.Context(), `
+	transferOfferExec(t, f.db, `
 		UPDATE cars SET name='BMW X3 А123ВС77 buyer@example.com', spec='G01 +7 999 123-45-67', vin='1HGCM82650A000000',
-			plate='А123ВС77', odometer_km=24000, photo_path='private.jpg', onboarding_state=NULL WHERE id = ?;
+			plate='А123ВС77', odometer_km=24000, photo_path='private.jpg', onboarding_state=NULL WHERE id = ?`, ownerCar.ID)
+	transferOfferExec(t, f.db, `
 		INSERT INTO expenses (id,car_id,entry_date,category,amount_kopecks,comment,source,ofd_fiscal_key,created_at,updated_at)
-		VALUES (10,?,'2024-04-10','service',120000,'private-expense-note','qr','9960440300123456:12345:987654321','2024-05-01','2024-05-01');
+		VALUES (10,?,'2024-04-10','service',120000,'private-expense-note','qr','9960440300123456:12345:987654321','2024-05-01','2024-05-01')`, ownerCar.ID)
+	transferOfferExec(t, f.db, `
 		INSERT INTO service_logs (id,car_id,kind,title,done_date,odometer_km,amount_kopecks,comment,expense_id,created_at,updated_at)
-		VALUES (31,?,'service','Замена масла 1HGCM82650A000000','2024-04-10',21000,120000,'private-service-note',10,'2024-05-01','2024-05-01');
+		VALUES (31,?,'service','Замена масла 1HGCM82650A000000','2024-04-10',21000,120000,'private-service-note',10,'2024-05-01','2024-05-01')`, ownerCar.ID)
+	transferOfferExec(t, f.db, `
 		INSERT INTO attachments (car_id,service_log_id,file_path,original_name,content_type,size_bytes,created_at)
-		VALUES (?,31,'private-file.pdf','private-file.pdf','application/pdf',100,'2024-05-01');
+		VALUES (?,31,'private-file.pdf','private-file.pdf','application/pdf',100,'2024-05-01')`, ownerCar.ID)
+	transferOfferExec(t, f.db, `
 		INSERT INTO odometer_readings (car_id,odometer_km,recorded_date,source,expense_id,created_at)
-		VALUES (?,24000,'2024-07-20','manual',NULL,'2024-07-20');`,
-		ownerCar.ID, ownerCar.ID, ownerCar.ID, ownerCar.ID, ownerCar.ID); err != nil {
-		t.Fatal(err)
-	}
+		VALUES (?,24000,'2024-07-20','manual',NULL,'2024-07-20')`, ownerCar.ID)
 	passport := response[struct {
 		TransparencyIndex domain.TransparencyIndex `json:"transparencyIndex"`
 	}](t, request(api, "GET", car+"/passport", "", owner), 200)

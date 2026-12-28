@@ -271,6 +271,37 @@ func TestBenchmarksKAnonymityAndCohorts(t *testing.T) {
 	}
 }
 
+func TestBenchmarksCostSumsRefundBeforeClamping(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	now := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	consent := BenchmarkConsent{Consent: true, Make: "BMW", Model: "3 Series", Generation: "G20", YearBand: "2020-2024", Engine: "B48", FuelType: "petrol"}
+	var owner *CarStore
+	for i := 0; i < 10; i++ {
+		car := provisionTestCar(t, db, int64(500+i))
+		if i == 0 {
+			owner = car
+		}
+		if err := car.JoinBenchmarks(ctx, consent); err != nil {
+			t.Fatal(err)
+		}
+		expenseID := migrationValue[int64](t, db, `
+			INSERT INTO expenses(car_id, entry_date, category, amount_kopecks, odometer_km, created_at, updated_at)
+			VALUES (?, '2026-10-10', 'service', 10000, 2000, '', '') RETURNING id`, car.scope.CarID)
+		migrationExec(t, db, `
+			INSERT INTO expenses(car_id, entry_date, category, amount_kopecks, odometer_km, refund_of_expense_id, created_at, updated_at)
+			VALUES (?, '2026-10-01', 'service', 10000, 1000, ?, '', '')`, car.scope.CarID, expenseID)
+	}
+	report, err := owner.Benchmarks(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.MedianCostPerKmMinor == nil || *report.MedianCostPerKmMinor != 0 {
+		t.Fatalf("median cost per km = %v, want 0 (report %+v)", report.MedianCostPerKmMinor, report)
+	}
+}
+
 func TestDeleteCarReturnsIncidentCaseFiles(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
