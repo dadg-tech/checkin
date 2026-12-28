@@ -668,7 +668,11 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 	today := s.clock().Format(time.DateOnly)
 	if consentKey != "" && s.canUseClubAI() && s.ai != nil && s.ai.HasAssistant() {
 		if drafts, err := s.ai.ParseVoiceExpenses(ctx, s.aiScope(), aiTranscript, 0, today); err == nil && len(drafts) > 0 {
-			s.showVoiceExpenseDraft(ctx, chatID, msg.ID, voiceExpenseDrafts(drafts)...)
+			parsedDrafts := voiceExpenseDrafts(drafts)
+			if strings.TrimSpace(msg.Caption) != "" {
+				parsedDrafts = reconcileVoiceCaption(parsedDrafts, msg.Caption, today, s.clock())
+			}
+			s.showVoiceExpenseDraft(ctx, chatID, msg.ID, parsedDrafts...)
 			return
 		} else if err != nil {
 			slog.Warn("parse voice expenses with ai", "error", err)
@@ -726,6 +730,34 @@ func voiceExpenseDrafts(items []domain.BatchExpenseDraft) []ParsedExpense {
 			OdometerKm: item.OdometerKm, FullTank: item.FullTank, Date: item.Date,
 			Place: item.Place, Comment: item.Comment, Source: domain.Voice,
 		})
+	}
+	return drafts
+}
+
+// reconcileVoiceCaption fills fields the AI transcript missed from the local
+// caption parser. The caption itself must never reach external AI requests.
+func reconcileVoiceCaption(drafts []ParsedExpense, caption, today string, now time.Time) []ParsedExpense {
+	local := intake.ParseLocal(caption, domain.Voice, now)
+	for i := range drafts {
+		draft := &drafts[i]
+		if (draft.OdometerKm == nil || *draft.OdometerKm == 0) && local.OdometerKm != nil {
+			km := *local.OdometerKm
+			draft.OdometerKm = &km
+		}
+		if (draft.LitersML == nil || *draft.LitersML == 0) && local.LitersML != nil {
+			ml := *local.LitersML
+			draft.LitersML = &ml
+		}
+		if local.Date != "" && local.Date != today {
+			draft.Date = local.Date
+		}
+		if localComment := strings.TrimSpace(local.Comment); localComment != "" && !strings.Contains(draft.Comment, localComment) {
+			if draft.Comment == "" {
+				draft.Comment = localComment
+			} else {
+				draft.Comment += " · " + localComment
+			}
+		}
 	}
 	return drafts
 }

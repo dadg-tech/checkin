@@ -120,8 +120,37 @@ func TestVoiceAIMultiFieldConfirmationCard(t *testing.T) {
 		expense.LitersML == nil || *expense.LitersML != 52000 ||
 		expense.OdometerKm == nil || *expense.OdometerKm != 91200 ||
 		!expense.IsFullTank || expense.TankStatus != domain.TankFull ||
-		expense.Comment != "Лукойл · заправка" || expense.Date != "2026-12-11" {
+		expense.Comment != "Лукойл · заправка · Секретная подпись клиента" || expense.Date != "2026-12-11" {
 		t.Fatalf("AI voice expense fields = %+v", expense)
+	}
+}
+
+func TestVoiceAICaptionReconciledLocally(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	svc, db, messenger, _ := setupBotTest(t)
+	if err := db.account.GrantWhitelist(ctx, 777); err != nil {
+		t.Fatal(err)
+	}
+	const caption = "пробег 91200"
+	var externalBody []byte
+	voiceAITestProvider(t, svc, db,
+		"Заправка 3400",
+		`{"items":[{"category":"fuel","amountKopecks":340000,"date":"2026-12-11","comment":"АЗС"}]}`,
+		func(body []byte) { externalBody = append([]byte(nil), body...) })
+
+	voiceConsentUpdate(t, svc, messenger, "voice-caption", caption)
+	if strings.Contains(string(externalBody), "91200") || strings.Contains(string(externalBody), caption) {
+		t.Fatalf("caption leaked into external AI request: %s", externalBody)
+	}
+	card := messenger.lastMessage()
+	if !strings.Contains(card.Text, "91\u202f200 км") {
+		t.Fatalf("caption odometer was not reconciled onto confirmation card: %+v", card)
+	}
+	svc.HandleUpdate(ctx, callbackUpdate(777, 777, callbackForText(card, "Сохранить")))
+	expenses, err := db.Expenses(ctx, "2026-12")
+	if err != nil || len(expenses) != 1 || expenses[0].OdometerKm == nil || *expenses[0].OdometerKm != 91200 {
+		t.Fatalf("saved caption odometer = %+v, err = %v", expenses, err)
 	}
 }
 
