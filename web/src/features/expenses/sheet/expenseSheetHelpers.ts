@@ -66,8 +66,9 @@ export function applyRecognizedDraft(
       ? recognized.amountKopecks
       : null;
   const date = current.date === baselineDate ? recognized.date : null;
+  const fiscalKey = recognized.source === "qr" ? recognized.ofdFiscalKey : undefined;
   if (amount === null && date === null) {
-    return current;
+    return fiscalKey && fiscalKey !== current.ofdFiscalKey ? { ...current, ofdFiscalKey: fiscalKey } : current;
   }
   return {
     ...current,
