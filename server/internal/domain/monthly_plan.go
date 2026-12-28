@@ -29,6 +29,7 @@ type MonthlyPlanItem struct {
 	TargetType string     `json:"targetType,omitempty"`
 	TargetID   int64      `json:"targetId,omitempty"`
 	Season     TireSeason `json:"season,omitempty"`
+	Estimated  bool       `json:"estimated,omitempty"`
 }
 
 // Tire changeover windows follow the usual Russian seasons: summer tires after
@@ -45,7 +46,7 @@ var tireChangeoverWindows = []struct {
 // BuildMonthlyPlan lists maintenance due by EstimatedDueDate, OSAGO/KASKO
 // renewals, and a seasonal tire changeover when a real tire set exists.
 // Prices stay empty when the garage has no recorded cost.
-func BuildMonthlyPlan(today string, items []MaintenanceItem, policies []InsurancePolicy, tires Tires) MonthlyPlan {
+func BuildMonthlyPlan(today string, items []MaintenanceItem, policies []InsurancePolicy, tires Tires, obligations ...EstimatedObligation) MonthlyPlan {
 	plan := MonthlyPlan{AsOf: today, Items: []MonthlyPlanItem{}, KnownKopecks: new(big.Int)}
 	if ValidateDate("today", today) != nil {
 		return plan
@@ -85,6 +86,16 @@ func BuildMonthlyPlan(today string, items []MaintenanceItem, policies []Insuranc
 		})
 	}
 	plan.addTireChangeover(today, until, tires)
+	for _, obligation := range obligations {
+		if obligation.Date < today || obligation.Date > until || obligation.AmountKopecks <= 0 {
+			continue
+		}
+		amount := obligation.AmountKopecks
+		plan.add(MonthlyPlanItem{
+			Date: obligation.Date, Title: obligation.Title, Amount: &amount,
+			TargetType: obligation.Kind, Estimated: true,
+		})
+	}
 	slices.SortFunc(plan.Items, func(a, b MonthlyPlanItem) int {
 		return cmp.Or(cmp.Compare(a.sortDate(today), b.sortDate(today)), cmp.Compare(a.Title, b.Title))
 	})

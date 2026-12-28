@@ -1042,8 +1042,8 @@ export interface ForecastEntry {
   title: string;
   date: string;
   amountKopecks: number | null;
-  source: "plan" | "history" | "unknown";
-  reason: "overdue" | "date" | "mileage";
+  source: "plan" | "history" | "unknown" | "estimated";
+  reason: "overdue" | "date" | "mileage" | "estimated";
 }
 
 export interface ForecastResult {
@@ -1720,6 +1720,7 @@ export interface MonthlyPlanItem {
   targetType?: string;
   targetId?: number;
   season?: "summer" | "winter";
+  estimated?: boolean;
 }
 
 export interface MonthlyPlan {
@@ -3111,4 +3112,74 @@ export interface MobileRecords {
   licenseExpiry: string | null;
   osagoExpiry: string | null;
   readEvents: string[];
+}
+export type FineKind = "fine" | "toll";
+export type FineStatus = "unpaid" | "paid" | "dismissed";
+
+export interface FineInput {
+  kind: FineKind;
+  uin: string;
+  amountKopecks: number;
+  discountAmountKopecks: number | null;
+  discountUntil: string | null;
+  issuedOn: string;
+  notes: string;
+}
+
+export interface Fine extends FineInput {
+  id: number;
+  status: FineStatus;
+  paidExpenseId: number | null;
+  createdAt: string;
+  updatedAt: string;
+  discountEligible: boolean;
+  discountDaysLeft: number | null;
+  payableKopecks: number;
+}
+
+export interface FineChanges {
+  kind?: FineKind;
+  uin?: string;
+  amountKopecks?: number;
+  discountAmountKopecks?: number;
+  discountUntil?: string;
+  issuedOn?: string;
+  notes?: string;
+  status?: FineStatus;
+  clearDiscount?: boolean;
+}
+
+export interface FineListResponse {
+  items: Fine[];
+}
+
+export interface PayFineResponse {
+  fine: Fine;
+  expense: Expense;
+}
+
+export interface FinesSyncResponse {
+  provider: string;
+  enabled: boolean;
+  imported: number;
+}
+
+export interface TaxProfileInput {
+  regionCode: string;
+  horsepower: number;
+  luxuryCoeff: number;
+  ownershipMonths: number;
+  kbmClass: number;
+}
+
+export interface TaxProfile extends TaxProfileInput {
+  regionLabel: string;
+  kbmMultiplier: number;
+  estimatedTaxKopecks: number;
+  monthlyTaxKopecks: number;
+  updatedAt: string;
+}
+
+export interface TaxProfileResponse {
+  profile: TaxProfile | null;
 }

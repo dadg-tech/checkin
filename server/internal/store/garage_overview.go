@@ -511,7 +511,11 @@ func queryForecastWithPace(ctx context.Context, tx *sql.Tx, carID domain.CarID, 
 		return domain.Forecast{}, domain.MileageForecast{}, err
 	}
 	domain.SortMaintenance(items)
-	return domain.BuildForecast(items, pace, today), pace, nil
+	obligations, err := queryEstimatedObligations(ctx, tx, carID, today, items)
+	if err != nil {
+		return domain.Forecast{}, domain.MileageForecast{}, err
+	}
+	return domain.BuildForecast(items, pace, today, obligations...), pace, nil
 }
 
 func queryTireUsageForCalendar(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, today string) (*domain.TireSeason, []domain.TireUsageSummary, error) {

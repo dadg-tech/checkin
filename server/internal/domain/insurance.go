@@ -200,3 +200,32 @@ func (c InsurancePolicyChanges) Apply(in *InsurancePolicyInput) error {
 	}
 	return in.Normalize()
 }
+
+// OSAGO bonus-malus classes and their premium multipliers in hundredths.
+// Class 3 is the initial class; each accident-free year moves one class up.
+var kbmHundredths = map[int]int64{
+	1: 155, 2: 140, 3: 100, 4: 95, 5: 90, 6: 85, 7: 80,
+	8: 75, 9: 70, 10: 65, 11: 60, 12: 55, 13: 50,
+}
+
+// KBMForClass returns the OSAGO/KASKO bonus-malus multiplier for a driver class.
+func KBMForClass(class int) (float64, bool) {
+	factor, ok := kbmHundredths[class]
+	if !ok {
+		return 0, false
+	}
+	return float64(factor) / 100, true
+}
+
+// ApplyKBMToPremium scales a base premium by the class multiplier, rounding
+// to the nearest kopeck. KASKO insurers may use the same driving-history scale.
+func ApplyKBMToPremium(basePremium Kopecks, class int) (Kopecks, error) {
+	if basePremium <= 0 {
+		return 0, &ValidationError{"premiumKopecks", "Укажите базовую премию больше нуля."}
+	}
+	factor, ok := kbmHundredths[class]
+	if !ok {
+		return 0, &ValidationError{"kbmClass", fmt.Sprintf("Укажите класс КБМ от %d до %d.", MinKBMClass, MaxKBMClass)}
+	}
+	return Kopecks((int64(basePremium)*factor + 50) / 100), nil
+}

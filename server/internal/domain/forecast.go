@@ -31,11 +31,19 @@ type ForecastEntry struct {
 }
 
 // BuildForecast expects items evaluated against the car's current odometer.
-func BuildForecast(items []MaintenanceItem, pace MileageForecast, today string) Forecast {
-	const months = 3
+// Estimated obligations (for example transport tax) join the same 90-day plan.
+func BuildForecast(items []MaintenanceItem, pace MileageForecast, today string, obligations ...EstimatedObligation) Forecast {
+	return BuildForecastMonths(items, pace, today, 3, obligations...)
+}
+
+// BuildForecastMonths projects the plan over an arbitrary month horizon.
+func BuildForecastMonths(items []MaintenanceItem, pace MileageForecast, today string, months int, obligations ...EstimatedObligation) Forecast {
+	if months < 1 {
+		months = 3
+	}
 	plan := Forecast{
 		AsOf:          today,
-		Until:         AddCalendarDays(AddCalendarMonths(today, months), -1),
+		Until:         AddCalendarDays(AddCalendarMonths(today, int64(months)), -1),
 		Entries:       []ForecastEntry{},
 		TotalKopecks:  new(big.Int),
 		MissingTarget: []string{},
@@ -45,13 +53,34 @@ func BuildForecast(items []MaintenanceItem, pace MileageForecast, today string) 
 	for _, item := range items {
 		plan.project(item, pace)
 	}
+	for _, obligation := range obligations {
+		plan.addObligation(obligation)
+	}
 	slices.SortFunc(plan.Entries, func(a, b ForecastEntry) int {
-		return cmp.Or(cmp.Compare(a.Date, b.Date), cmp.Compare(a.ItemID, b.ItemID))
+		return cmp.Or(cmp.Compare(a.Date, b.Date), cmp.Compare(a.ItemID, b.ItemID), cmp.Compare(a.Title, b.Title))
 	})
-	reserve := new(big.Int).Add(plan.TotalKopecks, big.NewInt(months-1))
-	plan.MonthlyReserveKopecks = reserve.Quo(reserve, big.NewInt(months))
+	reserve := new(big.Int).Add(plan.TotalKopecks, big.NewInt(int64(months-1)))
+	plan.MonthlyReserveKopecks = reserve.Quo(reserve, big.NewInt(int64(months)))
 	plan.Incomplete = plan.UnknownCount+len(plan.MissingTarget)+len(plan.Unscheduled)+len(plan.CalendarOnly) > 0
 	return plan
+}
+
+func (plan *Forecast) addObligation(obligation EstimatedObligation) {
+	if obligation.Date == "" || obligation.Date < plan.AsOf || obligation.Date > plan.Until || obligation.AmountKopecks <= 0 {
+		return
+	}
+	amount := obligation.AmountKopecks
+	source, reason := obligation.Source, obligation.Reason
+	if source == "" {
+		source = "estimated"
+	}
+	if reason == "" {
+		reason = "estimated"
+	}
+	plan.Entries = append(plan.Entries, ForecastEntry{
+		Title: obligation.Title, Date: obligation.Date, AmountKopecks: &amount, Source: source, Reason: reason,
+	})
+	plan.TotalKopecks.Add(plan.TotalKopecks, big.NewInt(int64(amount)))
 }
 
 func (plan *Forecast) project(item MaintenanceItem, pace MileageForecast) {
