@@ -17,6 +17,7 @@ const (
 	RecommendationOverdue      RecommendationKind = "overdue"
 	RecommendationUpcoming     RecommendationKind = "upcoming"
 	RecommendationStaleMileage RecommendationKind = "stale_mileage"
+	RecommendationFillRhythm   RecommendationKind = "fill_rhythm"
 	RecommendationSeasonal     RecommendationKind = "seasonal"
 	RecommendationWarranty     RecommendationKind = "warranty"
 	RecommendationInsurance    RecommendationKind = "insurance"
@@ -46,33 +47,34 @@ func (a RecommendationAction) Valid() bool {
 // Recommendation is a derived, explainable suggestion for one car. The state
 // overlay (done, snoozed, dismissed) lives in the store, keyed by Key.
 type Recommendation struct {
-	Key               string                 `json:"key"`
-	CarID             CarID                  `json:"carId,omitempty"`
-	Kind              RecommendationKind     `json:"kind"`
-	Severity          RecommendationSeverity `json:"severity"`
-	Title             string                 `json:"title"`
-	DueDate           *string                `json:"dueDate,omitempty"`
-	DaysRemaining     *int64                 `json:"daysRemaining,omitempty"`
-	DueOdometerKm     *int64                 `json:"dueOdometerKm,omitempty"`
-	KmRemaining       *int64                 `json:"kmRemaining,omitempty"`
-	EstimatedDate     *string                `json:"estimatedDate,omitempty"`
-	OdometerKm        *int64                 `json:"odometerKm,omitempty"`
-	OdometerUpdatedAt *string                `json:"odometerUpdatedAt,omitempty"`
-	DaysSinceOdometer *int64                 `json:"daysSinceOdometer,omitempty"`
-	WindowStart       *string                `json:"windowStart,omitempty"`
-	WindowEnd         *string                `json:"windowEnd,omitempty"`
-	Season            TireSeason             `json:"season,omitempty"`
-	EndDate           *string                `json:"endDate,omitempty"`
-	EndKm             *int64                 `json:"endKm,omitempty"`
-	PolicyKind        InsurancePolicyKind    `json:"policyKind,omitempty"`
-	Company           string                 `json:"company,omitempty"`
-	PolicyNumber      string                 `json:"policyNumber,omitempty"`
-	AmountKopecks     *Kopecks               `json:"amountKopecks,omitempty"`
-	TargetType        string                 `json:"targetType,omitempty"`
-	TargetID          int64                  `json:"targetId,omitempty"`
-	TargetKey         string                 `json:"targetKey,omitempty"`
-	NotifiedAt        int64                  `json:"-"`
-	SnoozedUntil      int64                  `json:"-"`
+	Key                string                 `json:"key"`
+	CarID              CarID                  `json:"carId,omitempty"`
+	Kind               RecommendationKind     `json:"kind"`
+	Severity           RecommendationSeverity `json:"severity"`
+	Title              string                 `json:"title"`
+	DueDate            *string                `json:"dueDate,omitempty"`
+	DaysRemaining      *int64                 `json:"daysRemaining,omitempty"`
+	DueOdometerKm      *int64                 `json:"dueOdometerKm,omitempty"`
+	KmRemaining        *int64                 `json:"kmRemaining,omitempty"`
+	EstimatedDate      *string                `json:"estimatedDate,omitempty"`
+	OdometerKm         *int64                 `json:"odometerKm,omitempty"`
+	OdometerUpdatedAt  *string                `json:"odometerUpdatedAt,omitempty"`
+	DaysSinceOdometer  *int64                 `json:"daysSinceOdometer,omitempty"`
+	MedianIntervalDays *int64                 `json:"medianIntervalDays,omitempty"`
+	WindowStart        *string                `json:"windowStart,omitempty"`
+	WindowEnd          *string                `json:"windowEnd,omitempty"`
+	Season             TireSeason             `json:"season,omitempty"`
+	EndDate            *string                `json:"endDate,omitempty"`
+	EndKm              *int64                 `json:"endKm,omitempty"`
+	PolicyKind         InsurancePolicyKind    `json:"policyKind,omitempty"`
+	Company            string                 `json:"company,omitempty"`
+	PolicyNumber       string                 `json:"policyNumber,omitempty"`
+	AmountKopecks      *Kopecks               `json:"amountKopecks,omitempty"`
+	TargetType         string                 `json:"targetType,omitempty"`
+	TargetID           int64                  `json:"targetId,omitempty"`
+	TargetKey          string                 `json:"targetKey,omitempty"`
+	NotifiedAt         int64                  `json:"-"`
+	SnoozedUntil       int64                  `json:"-"`
 }
 
 type RecommendationList struct {
@@ -84,14 +86,99 @@ type RecommendationList struct {
 	LastNotifiedAt int64            `json:"-"`
 }
 
+// OdometerRecord is one dated odometer or fill-up reading.
+type OdometerRecord struct {
+	Date       string
+	OdometerKm int64
+}
+
 // RecommendationInput is the car history snapshot used to derive suggestions.
 type RecommendationInput struct {
-	Today      string
-	Car        Car
-	Items      []MaintenanceItem
-	Policies   []InsurancePolicy
-	Warranties []Warranty
-	Seasonal   []MonthlyPlanItem
+	Today           string
+	Car             Car
+	Items           []MaintenanceItem
+	Policies        []InsurancePolicy
+	Warranties      []Warranty
+	Seasonal        []MonthlyPlanItem
+	OdometerRecords []OdometerRecord
+}
+
+const (
+	fillRhythmMinRecords = 6
+	fillRhythmMaxRecords = 10
+	fillRhythmMinElapsed = 4
+	fillRhythmMaxElapsed = 90
+)
+
+// FillUpRhythm detects a break in the usual fill-up or odometer entry rhythm.
+// It considers the last 6-10 dated records and triggers only when the elapsed
+// time since the newest record exceeds 1.4x the median interval.
+func FillUpRhythm(records []OdometerRecord, today string) (Recommendation, bool) {
+	if today == "" {
+		return Recommendation{}, false
+	}
+	dates := make([]string, 0, len(records))
+	for _, record := range records {
+		date := strings.TrimSpace(record.Date)
+		if date == "" || date > today || ValidateDate("date", date) != nil {
+			continue
+		}
+		dates = append(dates, date)
+	}
+	if len(dates) == 0 {
+		return Recommendation{}, false
+	}
+	slices.Sort(dates)
+	unique := dates[:0]
+	for _, date := range dates {
+		if len(unique) == 0 || unique[len(unique)-1] != date {
+			unique = append(unique, date)
+		}
+	}
+	if len(unique) > fillRhythmMaxRecords {
+		unique = unique[len(unique)-fillRhythmMaxRecords:]
+	}
+	if len(unique) < fillRhythmMinRecords {
+		return Recommendation{}, false
+	}
+	last := unique[len(unique)-1]
+	elapsed := daysBetween(last, today)
+	if elapsed < fillRhythmMinElapsed || elapsed > fillRhythmMaxElapsed {
+		return Recommendation{}, false
+	}
+	intervals := make([]int64, 0, len(unique)-1)
+	for i := 1; i < len(unique); i++ {
+		days := daysBetween(unique[i-1], unique[i])
+		if days <= 0 {
+			continue
+		}
+		intervals = append(intervals, days)
+	}
+	if len(intervals) < fillRhythmMinRecords-1 {
+		return Recommendation{}, false
+	}
+	slices.Sort(intervals)
+	n := len(intervals)
+	medianTimes2 := intervals[n/2] * 2
+	if n%2 == 0 {
+		medianTimes2 = intervals[n/2-1] + intervals[n/2]
+	}
+	// Strict elapsed > 1.4 * median, using integer arithmetic:
+	// elapsed > 14/10 * medianTimes2/2  <=>  elapsed*10 > medianTimes2*7.
+	if medianTimes2 <= 0 || elapsed*10 <= medianTimes2*7 {
+		return Recommendation{}, false
+	}
+	medianDays := (medianTimes2 + 1) / 2
+	return Recommendation{
+		Key:                "fill_rhythm:" + last,
+		Kind:               RecommendationFillRhythm,
+		Severity:           RecommendationNotice,
+		Title:              "Пробег",
+		OdometerUpdatedAt:  &last,
+		DaysSinceOdometer:  &elapsed,
+		MedianIntervalDays: &medianDays,
+		TargetType:         "odometer",
+	}, true
 }
 
 // BuildRecommendations derives open suggestions from evaluated car history.
@@ -132,6 +219,14 @@ func BuildRecommendations(in RecommendationInput) []Recommendation {
 			OdometerKm: &km, OdometerUpdatedAt: &updated, DaysSinceOdometer: &days,
 			TargetType: "odometer",
 		})
+	}
+	if rec, ok := FillUpRhythm(in.OdometerRecords, in.Today); ok {
+		rec.CarID = CarID(in.Car.ID)
+		if rec.OdometerKm == nil {
+			km := in.Car.OdometerKm
+			rec.OdometerKm = &km
+		}
+		out = append(out, rec)
 	}
 	for _, item := range in.Seasonal {
 		if item.Season == "" || item.Date == "" {
@@ -264,7 +359,7 @@ func RecommendationToken(key string) string {
 // RecommendationTitleRU returns a readable Russian subject for a recommendation.
 func RecommendationTitleRU(r Recommendation) string {
 	switch r.Kind {
-	case RecommendationStaleMileage:
+	case RecommendationStaleMileage, RecommendationFillRhythm:
 		return "Обновить пробег"
 	case RecommendationInsurance:
 		label := r.PolicyKind.LabelRU()
@@ -323,6 +418,16 @@ func RecommendationReasonRU(r Recommendation) string {
 			days = fmt.Sprintf(" (%d дн.)", *r.DaysSinceOdometer)
 		}
 		return "Пробег не обновлялся" + when + days + " — прогноз по пробегу может быть неточным"
+	case RecommendationFillRhythm:
+		median := int64(0)
+		if r.MedianIntervalDays != nil {
+			median = *r.MedianIntervalDays
+		}
+		elapsed := int64(0)
+		if r.DaysSinceOdometer != nil {
+			elapsed = *r.DaysSinceOdometer
+		}
+		return fmt.Sprintf("Обычно пробег обновляется раз в ~%d дн., а с последней записи прошло %d дн. — запишите пробег, чтобы прогноз оставался точным", median, elapsed)
 	case RecommendationSeasonal:
 		window := ""
 		if r.WindowStart != nil && r.WindowEnd != nil {

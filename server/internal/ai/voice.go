@@ -16,7 +16,10 @@ const (
 	maxVoiceLitersML      = int64(1_000_000)
 	maxVoiceOdometerKm    = int64(9_999_999)
 	maxVoiceCommentRunes  = 500
+	maxVoicePlaceRunes    = 120
 )
+
+const voiceExpensesPrompt = voicePrompt + "\nЕсли во фразе названо место (АЗС, мойка, сервис, магазин), передай его в поле place отдельно от комментария."
 
 func (s *Service) ParseVoiceExpenses(ctx context.Context, scope Scope, transcript string, odometerKm int64, today string) ([]domain.BatchExpenseDraft, error) {
 	if !s.HasAssistant() {
@@ -38,7 +41,7 @@ func (s *Service) ParseVoiceExpenses(ctx context.Context, scope Scope, transcrip
 		timeout: 8 * time.Second, fallback: true,
 	}
 	var drafts []domain.BatchExpenseDraft
-	_, err := s.chatJSON(ctx, scope, spec, voicePrompt, string(excerpt), 1400, func(raw []byte) error {
+	_, err := s.chatJSON(ctx, scope, spec, voiceExpensesPrompt, string(excerpt), 1400, func(raw []byte) error {
 		var payload voiceAIPayload
 		if json.Unmarshal(raw, &payload) != nil || len(payload.Items) == 0 || len(payload.Items) > maxVoiceItems {
 			return ErrUpstream
@@ -60,6 +63,7 @@ type voiceAIItem struct {
 	OdometerKm    *int64 `json:"odometerKm"`
 	FullTank      bool   `json:"fullTank"`
 	Date          string `json:"date"`
+	Place         string `json:"place"`
 	Comment       string `json:"comment"`
 }
 
@@ -96,6 +100,7 @@ func validateVoiceAIItems(items []voiceAIItem, today string) ([]domain.BatchExpe
 			OdometerKm:    item.OdometerKm,
 			FullTank:      item.FullTank,
 			Date:          date,
+			Place:         capVoiceRunes(strings.TrimSpace(item.Place), maxVoicePlaceRunes),
 			Comment:       capVoiceRunes(strings.TrimSpace(item.Comment), maxVoiceCommentRunes),
 		})
 	}

@@ -102,7 +102,7 @@ func recommendationAllowed(rec domain.Recommendation, settings domain.Notificati
 		return settings.Overdue
 	case domain.RecommendationUpcoming:
 		return settings.DueSoon
-	case domain.RecommendationStaleMileage:
+	case domain.RecommendationStaleMileage, domain.RecommendationFillRhythm:
 		return settings.DueSoon || settings.Overdue
 	case domain.RecommendationWarranty, domain.RecommendationInsurance:
 		return settings.DueSoon

@@ -635,8 +635,14 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		return
 	}
 	var text string
+	aiTranscript := ""
 	if consentKey != "" {
-		text, err = s.intake.TranscribeExternalVoice(ctx, consentKey, data, contentType, msg.Caption, s.ai.RecordExternalMetric)
+		raw, transcribeErr := s.intake.TranscribeExternalVoice(ctx, consentKey, data, contentType, "", s.ai.RecordExternalMetric)
+		if transcribeErr == nil {
+			aiTranscript = strings.TrimSpace(raw)
+			text = appendLocalCaption(aiTranscript, msg.Caption)
+		}
+		err = transcribeErr
 	} else {
 		text, err = s.intake.TranscribeVoice(ctx, data, contentType, msg.Caption)
 	}
@@ -655,6 +661,23 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		s.saveIntake(ctx, chatID, msg.ID, parsed, nil)
 		return
 	}
+	if parsed.IsWorkOrder || len(parsed.Works) > 0 || len(parsed.Parts) > 0 {
+		s.saveIntake(ctx, chatID, msg.ID, parsed, nil)
+		return
+	}
+	today := s.clock().Format(time.DateOnly)
+	if consentKey != "" && s.canUseClubAI() && s.ai != nil && s.ai.HasAssistant() {
+		if drafts, err := s.ai.ParseVoiceExpenses(ctx, s.aiScope(), aiTranscript, 0, today); err == nil && len(drafts) > 0 {
+			parsedDrafts := voiceExpenseDrafts(drafts)
+			if strings.TrimSpace(msg.Caption) != "" {
+				parsedDrafts = reconcileVoiceCaption(parsedDrafts, msg.Caption, today, s.clock())
+			}
+			s.showVoiceExpenseDraft(ctx, chatID, msg.ID, parsedDrafts...)
+			return
+		} else if err != nil {
+			slog.Warn("parse voice expenses with ai", "error", err)
+		}
+	}
 	partial := (parsed.Amount > 0) != parsed.Category.Valid()
 	if partial && !parsed.IsWorkOrder && len(parsed.Works) == 0 && len(parsed.Parts) == 0 {
 		input := ParsedExpense{
@@ -667,7 +690,7 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 				input.Comment = ""
 			}
 		}
-		if parsed.Date != s.clock().Format(time.DateOnly) {
+		if parsed.Date != today {
 			input.Date = parsed.Date
 		}
 		if s.state.PendingFilePath == nil {
@@ -680,7 +703,80 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		s.sendExamples(ctx, "Не расслышал сумму, работу или пробег. Повторите или напишите текстом.")
 		return
 	}
+	if !parsed.IsWorkOrder && len(parsed.Works) == 0 && len(parsed.Parts) == 0 && len(parsed.MatchedMaintenanceIDs) == 0 &&
+		parsed.Amount > 0 && parsed.Category.Valid() {
+		s.showVoiceExpenseDraft(ctx, chatID, msg.ID, ParsedExpense{
+			Category: parsed.Category, Amount: parsed.Amount, LitersML: parsed.LitersML,
+			OdometerKm: parsed.OdometerKm, Date: parsed.Date, Comment: parsed.Comment, Source: domain.Voice,
+		})
+		return
+	}
 	s.saveIntake(ctx, chatID, msg.ID, parsed, nil)
+}
+
+func appendLocalCaption(text, caption string) string {
+	text, caption = strings.TrimSpace(text), strings.TrimSpace(caption)
+	if caption == "" {
+		return text
+	}
+	return strings.TrimSpace(text + "\n" + caption)
+}
+
+func voiceExpenseDrafts(items []domain.BatchExpenseDraft) []ParsedExpense {
+	drafts := make([]ParsedExpense, 0, len(items))
+	for _, item := range items {
+		drafts = append(drafts, ParsedExpense{
+			Category: item.Category, Amount: item.AmountKopecks, LitersML: item.LitersML,
+			OdometerKm: item.OdometerKm, FullTank: item.FullTank, Date: item.Date,
+			Place: item.Place, Comment: item.Comment, Source: domain.Voice,
+		})
+	}
+	return drafts
+}
+
+// reconcileVoiceCaption fills fields the AI transcript missed from the local
+// caption parser. The caption itself must never reach external AI requests.
+func reconcileVoiceCaption(drafts []ParsedExpense, caption, today string, now time.Time) []ParsedExpense {
+	local := intake.ParseLocal(caption, domain.Voice, now)
+	for i := range drafts {
+		draft := &drafts[i]
+		if (draft.OdometerKm == nil || *draft.OdometerKm == 0) && local.OdometerKm != nil {
+			km := *local.OdometerKm
+			draft.OdometerKm = &km
+		}
+		if (draft.LitersML == nil || *draft.LitersML == 0) && local.LitersML != nil {
+			ml := *local.LitersML
+			draft.LitersML = &ml
+		}
+		if local.Date != "" && local.Date != today {
+			draft.Date = local.Date
+		}
+		if localComment := strings.TrimSpace(local.Comment); localComment != "" && !strings.Contains(draft.Comment, localComment) {
+			if draft.Comment == "" {
+				draft.Comment = localComment
+			} else {
+				draft.Comment += " · " + localComment
+			}
+		}
+	}
+	return drafts
+}
+
+func (s *chatSession) showVoiceExpenseDraft(ctx context.Context, chatID int64, messageID int, drafts ...ParsedExpense) bool {
+	if len(drafts) == 0 || !s.allowRubleInput(ctx) {
+		return false
+	}
+	state := s.state.WithoutDraft()
+	if previous := s.state.PendingFilePath; previous != nil {
+		s.removeFile(*previous)
+	}
+	draft := drafts[0]
+	draft.Source = domain.Voice
+	draft.PromptMessageID = 0
+	if len(drafts) > 1 {
+		draft.Queued = append([]ParsedExpense(nil), drafts[1:]...)
+	}
+	return s.publishExpensePreview(ctx, state, draft, "", messageID)
 }
 
 func (s *chatSession) saveIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) bool {
@@ -1459,6 +1555,16 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	}
 	flow := expenseFlow(draft, messageID)
 	ctx = s.startExpenseTracking(ctx, flow)
+	var next *ParsedExpense
+	var nextState domain.TelegramChatState
+	var nextStateArg *domain.TelegramChatState
+	if len(draft.Queued) > 0 {
+		queued := draft.Queued[0]
+		queued.Queued = draft.Queued[1:]
+		next = &queued
+		nextState = prepareQueuedExpenseDraft(state, next)
+		nextStateArg = &nextState
+	}
 	cmd := expenses.Command{
 		Draft:      telegramExpenseDraft(date, draft, receipt != nil),
 		Key:        draft.TemplateKey,
@@ -1469,7 +1575,7 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	attempted := false
 	created, _, err := expenses.CreateExpense(ctx, cmd, func(ctx context.Context, expense domain.Expense) (domain.Expense, bool, error) {
 		attempted = true
-		return s.car.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, cmd.Key, cmd.TemplateID, receipt)
+		return s.car.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, cmd.Key, cmd.TemplateID, receipt, nextStateArg)
 	})
 	if err != nil {
 		if !attempted {
@@ -1486,12 +1592,53 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	}
 
 	s.publish(ctx, state.ChatID, draft.PromptMessageID, s.expenseSaved(ctx, created))
+	if next != nil {
+		nextState.LastExpenseID = &created.ID
+		nextState.LastAttachmentID = nil
+		nextState.LastIntakeBatchID = nil
+		s.trackRetention(ctx, store.RetentionExpenseStarted, next.AnalyticsID, "")
+		msg := s.expensePreview(ctx, nextState, *next, "")
+		s.publishPreview(ctx, nextState, *next, msg)
+	}
 	return true
+}
+
+func prepareQueuedExpenseDraft(state domain.TelegramChatState, draft *ParsedExpense) domain.TelegramChatState {
+	if draft.TemplateKey == "" {
+		draft.TemplateKey = "telegram-template:" + rand.Text()
+	}
+	draft.PreviewID = rand.Text()[:16]
+	draft.AnalyticsID = expenseFlow(*draft, 0)
+	draft.PromptMessageID = 0
+	raw, _ := json.Marshal(*draft)
+	next := state.WithoutDraft()
+	next.Mode = domain.ChatModeConfirmTemplate
+	next.DraftJSON = string(raw)
+	return next
+}
+
+func expenseDraftComment(place, comment string) string {
+	place, comment = strings.TrimSpace(place), strings.TrimSpace(comment)
+	if place == "" {
+		return comment
+	}
+	if comment == "" {
+		return place
+	}
+	if strings.Contains(strings.ToLower(comment), strings.ToLower(place)) {
+		return comment
+	}
+	combined := place + " · " + comment
+	if runes := []rune(combined); len(runes) > 500 {
+		combined = string(runes[:500])
+	}
+	return combined
 }
 
 func telegramExpenseDraft(date string, draft ParsedExpense, hasReceipt bool) expenses.Draft {
 	return expenses.Draft{DefaultDate: date, Apply: func(expense *domain.Expense) error {
-		expense.Category, expense.Amount, expense.Comment = draft.Category, draft.Amount, draft.Comment
+		expense.Category, expense.Amount = draft.Category, draft.Amount
+		expense.Comment = expenseDraftComment(draft.Place, draft.Comment)
 		expense.LitersML, expense.OdometerKm = draft.LitersML, draft.OdometerKm
 		if draft.BankNotice {
 			expense.IsFullTank = draft.FullTank
@@ -1506,6 +1653,12 @@ func telegramExpenseDraft(date string, draft ParsedExpense, hasReceipt bool) exp
 		}
 		if draft.Source == domain.Voice {
 			expense.Source = domain.Voice
+			if draft.Category == domain.Fuel {
+				expense.IsFullTank, expense.TankStatus = draft.FullTank, domain.TankPartial
+				if draft.FullTank {
+					expense.TankStatus = domain.TankFull
+				}
+			}
 		}
 
 		if draft.Source == domain.QR {

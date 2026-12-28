@@ -95,3 +95,72 @@ func TestBuildRecommendationsExplainsEachKind(t *testing.T) {
 		t.Fatalf("empty today = %+v", got)
 	}
 }
+
+func TestFillUpRhythmRecommendation(t *testing.T) {
+	t.Parallel()
+	dates := []string{"2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06"}
+	records := make([]OdometerRecord, 0, len(dates))
+	for i, date := range dates {
+		records = append(records, OdometerRecord{Date: date, OdometerKm: int64(10000 + i*500)})
+	}
+	rec, ok := FillUpRhythm(records, "2026-12-17")
+	if !ok || rec.Kind != RecommendationFillRhythm || rec.Severity != RecommendationNotice ||
+		rec.DaysSinceOdometer == nil || *rec.DaysSinceOdometer != 11 ||
+		rec.MedianIntervalDays == nil || *rec.MedianIntervalDays != 7 ||
+		!strings.Contains(RecommendationReasonRU(rec), "11 дн.") ||
+		!strings.Contains(RecommendationReasonRU(rec), "7 дн.") {
+		t.Fatalf("rhythm recommendation = %+v, ok=%t, reason=%q", rec, ok, RecommendationReasonRU(rec))
+	}
+	if _, ok := FillUpRhythm(records, "2026-12-15"); ok {
+		t.Fatal("elapsed 9 days must stay within 1.4x of a 7-day median")
+	}
+	if _, ok := FillUpRhythm(records, "2026-12-09"); ok {
+		t.Fatal("elapsed 3 days must respect the 4-day minimum guard")
+	}
+	if _, ok := FillUpRhythm(records[:5], "2026-12-17"); ok {
+		t.Fatal("five records are below the minimum sample")
+	}
+	if _, ok := FillUpRhythm(records, "2027-03-20"); ok {
+		t.Fatal("elapsed 104 days must respect the maximum guard")
+	}
+
+	recent := "2026-12-06"
+	built := BuildRecommendations(RecommendationInput{
+		Today: "2026-12-17", Car: Car{ID: 7, OdometerKm: 12500, OdometerUpdatedAt: &recent},
+		OdometerRecords: records,
+	})
+	if len(built) != 1 || built[0].Kind != RecommendationFillRhythm || built[0].CarID != 7 {
+		t.Fatalf("built rhythm = %+v", built)
+	}
+	old := "2026-11-01"
+	withStale := BuildRecommendations(RecommendationInput{
+		Today: "2026-12-17", Car: Car{ID: 7, OdometerKm: 12500, OdometerUpdatedAt: &old},
+		OdometerRecords: records,
+	})
+	kinds := map[RecommendationKind]int{}
+	for _, rec := range withStale {
+		kinds[rec.Kind]++
+	}
+	if kinds[RecommendationStaleMileage] != 1 || kinds[RecommendationFillRhythm] != 1 {
+		t.Fatalf("stale + rhythm recommendations = %+v", withStale)
+	}
+}
+
+func TestFillUpRhythmExactBoundary(t *testing.T) {
+	t.Parallel()
+	const today = "2026-12-28"
+	makeRecords := func(elapsed int64) []OdometerRecord {
+		last := AddCalendarDays(today, -elapsed)
+		records := make([]OdometerRecord, 0, 6)
+		for i := int64(5); i >= 0; i-- {
+			records = append(records, OdometerRecord{Date: AddCalendarDays(last, -i*45), OdometerKm: 10000 + i*500})
+		}
+		return records
+	}
+	if _, ok := FillUpRhythm(makeRecords(63), today); ok {
+		t.Fatal("elapsed exactly 1.4x of a 45-day median must not trigger")
+	}
+	if rec, ok := FillUpRhythm(makeRecords(64), today); !ok || rec.MedianIntervalDays == nil || *rec.MedianIntervalDays != 45 {
+		t.Fatalf("elapsed one day past the 45-day median boundary = %+v, ok=%t", rec, ok)
+	}
+}

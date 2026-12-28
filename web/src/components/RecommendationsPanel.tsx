@@ -67,6 +67,11 @@ function recommendationReason(rec: Recommendation): string {
         date: rec.odometerUpdatedAt ? formatFullDateRu(rec.odometerUpdatedAt) : "—",
         days: rec.daysSinceOdometer ?? 0,
       });
+    case "fill_rhythm":
+      return t("Recommendations.reason.fillRhythm", {
+        median: rec.medianIntervalDays ?? rec.daysSinceOdometer ?? 0,
+        days: rec.daysSinceOdometer ?? 0,
+      });
     case "seasonal":
       if (rec.windowStart && rec.windowEnd) {
         return t("Recommendations.reason.seasonalWindow", { start: formatDateRu(rec.windowStart), end: formatDateRu(rec.windowEnd) });

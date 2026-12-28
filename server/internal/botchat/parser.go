@@ -24,7 +24,9 @@ type ParsedExpense struct {
 	LitersML        *int64               `json:"litersMl,omitempty"`
 	OdometerKm      *int64               `json:"odometerKm,omitempty"`
 	Date            string               `json:"date,omitempty"`
+	Place           string               `json:"place,omitempty"`
 	Comment         string               `json:"comment,omitempty"`
+	Queued          []ParsedExpense      `json:"queued,omitempty"`
 	Source          domain.EntrySource   `json:"source,omitempty"`
 	TemplateID      *int64               `json:"templateId,omitempty"`
 	TemplateName    string               `json:"templateName,omitempty"`
@@ -332,6 +334,9 @@ func MergeDraft(base, addition ParsedExpense) ParsedExpense {
 	if addition.Source != "" {
 		out.Source = addition.Source
 	}
+	if addition.Place != "" {
+		out.Place = addition.Place
+	}
 	if addition.Comment != "" {
 		if out.Comment == "" {
 			out.Comment = addition.Comment
@@ -362,6 +367,9 @@ func ApplyTemplateEdit(base, edit ParsedExpense) ParsedExpense {
 	}
 	if edit.Date != "" {
 		out.Date = edit.Date
+	}
+	if edit.Place != "" {
+		out.Place = edit.Place
 	}
 	if edit.Comment != "" {
 		out.Comment = edit.Comment

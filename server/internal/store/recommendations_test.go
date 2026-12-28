@@ -195,3 +195,34 @@ func TestSnoozedRecommendationDeliveryAndSundayCooldown(t *testing.T) {
 		t.Fatal("Saturday is still inside the weekly cooldown")
 	}
 }
+
+func TestRecommendationOdometerRecordsSkipMonthPrecision(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := provisionTestCar(t, openStoreForCarTest(t), 404)
+	monthOdometer := int64(50000)
+	addTestExpense(t, car, domain.Expense{
+		Date: "2026-11-01", Category: domain.Fuel, Amount: 100000,
+		OdometerKm: &monthOdometer, DatePrecision: domain.DateMonth, Source: domain.Manual, TankStatus: domain.TankFull,
+	})
+	addTestExpense(t, car, domain.Expense{
+		Date: "2026-11-15", Category: domain.Fuel, Amount: 100000,
+		Source: domain.Manual, TankStatus: domain.TankFull,
+	})
+	var derived int
+	if err := car.DB.QueryRowContext(ctx, "SELECT count(*) FROM odometer_readings WHERE car_id = ? AND recorded_date = '2026-11-01'", car.scope.CarID).Scan(&derived); err != nil || derived != 1 {
+		t.Fatalf("month-precision expense did not derive odometer row: count=%d err=%v", derived, err)
+	}
+	tx, err := car.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	records, err := recommendationOdometerRecords(ctx, tx, car.scope.CarID, "2026-12-17")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || records[0].Date != "2026-11-15" {
+		t.Fatalf("odometer records included month-precision fuel: %+v", records)
+	}
+}

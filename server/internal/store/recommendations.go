@@ -173,9 +173,13 @@ func recommendationData(ctx context.Context, tx *sql.Tx, carID domain.CarID, now
 	if err != nil {
 		return domain.RecommendationList{}, nil, err
 	}
+	odometerRecords, err := recommendationOdometerRecords(ctx, tx, carID, today)
+	if err != nil {
+		return domain.RecommendationList{}, nil, err
+	}
 	built := domain.BuildRecommendations(domain.RecommendationInput{
 		Today: today, Car: car, Items: items, Policies: policies, Warranties: warranties,
-		Seasonal: domain.BuildSeasonalTirePlan(today, tires),
+		Seasonal: domain.BuildSeasonalTirePlan(today, tires), OdometerRecords: odometerRecords,
 	})
 	states, err := recommendationStates(ctx, tx, carID)
 	if err != nil {
@@ -208,6 +212,37 @@ func recommendationData(ctx context.Context, tx *sql.Tx, carID domain.CarID, now
 		}
 	}
 	return list, keys, nil
+}
+
+func recommendationOdometerRecords(ctx context.Context, tx *sql.Tx, carID domain.CarID, today string) ([]domain.OdometerRecord, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT day FROM (
+			SELECT o.recorded_date AS day
+			FROM odometer_readings o
+			WHERE o.car_id = ? AND o.recorded_date <= ?
+			  AND NOT EXISTS (
+			    SELECT 1 FROM expenses e
+			    WHERE e.car_id = o.car_id AND e.id = o.expense_id
+			      AND COALESCE(e.date_precision, 'day') = 'month'
+			  )
+			UNION
+			SELECT entry_date AS day FROM expenses
+			WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL
+			  AND COALESCE(date_precision, 'day') <> 'month' AND entry_date <= ?
+		) days ORDER BY day DESC LIMIT 10`, carID, today, carID, today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	records := make([]domain.OdometerRecord, 0, 10)
+	for rows.Next() {
+		var record domain.OdometerRecord
+		if err := rows.Scan(&record.Date); err != nil {
+			return nil, err
+		}
+		records = append(records, record)
+	}
+	return records, rows.Err()
 }
 
 func recommendationStates(ctx context.Context, tx *sql.Tx, carID domain.CarID) (map[string]recommendationState, error) {
