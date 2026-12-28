@@ -510,9 +510,14 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			return false
 		})
 	}
+	webhookCipher, err := webhooks.ParseKey(getenv("WEBHOOK_SECRET_KEY"))
+	if err != nil {
+		return err
+	}
 	runReminders := jobs.interval > 0 && reminderService.Available()
-	if command == "worker" && !runReminders && len(pilotRuntime.partners) == 0 {
-		return errors.New("worker has no jobs: configure a positive REMINDER_CHECK_INTERVAL or enable partner notifications")
+	runWebhooks := mode.jobs && webhookCipher != nil
+	if command == "worker" && !runReminders && len(pilotRuntime.partners) == 0 && !runWebhooks {
+		return errors.New("worker has no jobs: configure a positive REMINDER_CHECK_INTERVAL, enable partner notifications or configure WEBHOOK_SECRET_KEY")
 	}
 	if runReminders {
 		workers.Go(func() {
@@ -570,10 +575,14 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		watchdog.Register("telegram_poller", false, 0, 0)
 	}
 
-	if botPolling || runReminders {
+	if runWebhooks {
+		webhookWorker := webhooks.NewWorker(db, webhookCipher, nil)
+		workers.Go(func() { webhookWorker.Run(ctx, 15*time.Second) })
+	}
+	if botPolling || runReminders || runWebhooks {
 		workers.Go(func() { watchdog.Run(ctx) })
 	}
-	slog.Info("process started", "mode", command, "telegramPolling", botPolling, "reminderLoop", runReminders)
+	slog.Info("process started", "mode", command, "telegramPolling", botPolling, "reminderLoop", runReminders, "webhookLoop", runWebhooks)
 	if !mode.http {
 		if sharedHealth {
 			workers.Go(func() {
@@ -590,14 +599,6 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	var fuelCheckoutAdapter pilot.FuelCheckoutAdapter
 	if features.FuelCheckout {
 		fuelCheckoutAdapter = pilot.NewSandboxFuelCheckout()
-	}
-	webhookCipher, err := webhooks.ParseKey(getenv("WEBHOOK_SECRET_KEY"))
-	if err != nil {
-		return err
-	}
-	if webhookCipher != nil {
-		worker := webhooks.NewWorker(db, webhookCipher, nil)
-		workers.Go(func() { worker.Run(ctx, 15*time.Second) })
 	}
 	server := &http.Server{
 		Addr: env("ADDR", ":8080"),

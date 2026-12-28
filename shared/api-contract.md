@@ -581,4 +581,3 @@ Owner-scoped endpoints; each webhook belongs to the signed-in user and is never 
 - `GET /api/v1/webhooks/{id}/deliveries`: `200` `{ items: WebhookDelivery[] }` newest first (up to 100), with `status`, `attempts`, `nextAttemptAt`, `lastStatusCode`, `lastError`, `deliveredAt`, and the JSON event envelope `payload`.
 
 URLs must be public HTTPS: userinfo, fragments, `localhost`, private/loopback/link-local/cloud-metadata IPs are rejected at creation and every resolved IP is re-checked at dial time, so DNS rebinding cannot reach internal networks. Redirects are never followed. Delivery POSTs carry `X-Checkin-Signature: sha256=<hex>` (HMAC-SHA256 of the exact body with the decrypted webhook secret), `X-Checkin-Event` and `X-Checkin-Delivery`. The outbox worker retries non-2xx/network failures with bounded exponential backoff (30s base, max 1h) up to 5 attempts, then marks the delivery `failed`.
-

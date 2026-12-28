@@ -77,6 +77,11 @@ func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
 	if _, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, changed, "key-1", now); !errors.Is(err, ErrIdempotencyConflict) {
 		t.Fatalf("changed init = %v, want idempotency conflict", err)
 	}
+	changedVolume := input
+	changedVolume.VolumeML = 55000
+	if _, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, changedVolume, "key-1", now); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("changed volume replay = %v, want idempotency conflict", err)
+	}
 
 	completed := pilot.FuelCheckoutObservation{Status: pilot.FuelCheckoutStatusCompleted, SettledMinor: 240000, VolumeML: 48000, OFDFiscalKey: "fiscal-1"}
 	reconciled, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, order.ID, &completed, now)
@@ -173,5 +178,31 @@ func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
 	}
 	if event != domain.WebhookEventFuelCheckoutCompleted || !strings.Contains(payload, order.ExternalOrderID) || !strings.Contains(payload, "fuel_checkout.completed") {
 		t.Fatalf("first delivery = %q %s", event, payload)
+	}
+}
+
+func TestFuelCheckoutSettlesNonRUBLedger(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 97103)
+	ctx = WithActor(ctx, car.scope.UserID)
+	migrationExec(t, db, "UPDATE cars SET currency = 'USD' WHERE id = ?", car.scope.CarID)
+	adapter := pilot.NewSandboxFuelCheckout()
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	order, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, pilot.FuelCheckoutInit{
+		StationName: "Benzuber Sandbox", FuelGrade: "95", AuthorizedMinor: 5000, VolumeML: 10000,
+	}, "usd-1", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obs := pilot.FuelCheckoutObservation{Status: pilot.FuelCheckoutStatusCompleted, SettledMinor: 4800, VolumeML: 10000}
+	reconciled, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, order.ID, &obs, now)
+	if err != nil || reconciled.LinkedExpenseID == nil {
+		t.Fatalf("reconcile USD = %+v, %v", reconciled, err)
+	}
+	var currency string
+	if err := db.DB.QueryRowContext(ctx, "SELECT ledger_currency FROM expenses WHERE id = ?", *reconciled.LinkedExpenseID).Scan(&currency); err != nil || currency != "USD" {
+		t.Fatalf("expense currency = %q, %v", currency, err)
 	}
 }

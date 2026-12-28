@@ -152,14 +152,16 @@ func response(status int, req *http.Request) *http.Response {
 	return &http.Response{StatusCode: status, Status: http.StatusText(status), Body: io.NopCloser(strings.NewReader("ok")), Header: make(http.Header), Request: req}
 }
 
-func insertDueDelivery(t *testing.T, db *store.Store, webhookID int64, event, payload string, at time.Time) {
+func insertDueDelivery(t *testing.T, db *store.Store, webhookID int64, event, payload string, at time.Time) int64 {
 	t.Helper()
-	if _, err := db.DB.ExecContext(t.Context(), `
+	var id int64
+	if err := db.DB.QueryRowContext(t.Context(), `
 		INSERT INTO webhook_deliveries (webhook_id, event_type, payload_json, status, attempts, next_attempt_at, created_at)
-		VALUES (?, ?, ?, 'pending', 0, ?, ?)`,
-		webhookID, event, payload, store.WebhookTime(at), store.WebhookTime(at)); err != nil {
+		VALUES (?, ?, ?, 'pending', 0, ?, ?) RETURNING id`,
+		webhookID, event, payload, store.WebhookTime(at), store.WebhookTime(at)).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
+	return id
 }
 
 func TestWorkerDeliversSignedAndRetries(t *testing.T) {

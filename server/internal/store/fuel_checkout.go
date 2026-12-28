@@ -64,8 +64,12 @@ func (s PilotStore) InitFuelCheckout(ctx context.Context, adapter pilot.FuelChec
 	}
 	existing, err := scanFuelCheckoutOrder(tx.QueryRowContext(ctx, fuelCheckoutSelect+` WHERE car_id = ? AND idempotency_key = ?`, s.car.scope.CarID, key))
 	if err == nil {
-		if existing.Provider == input.Provider && existing.StationName == input.StationName &&
-			existing.FuelGrade == input.FuelGrade && existing.AuthorizedMinor == input.AuthorizedMinor {
+		same := existing.Provider == input.Provider && existing.StationName == input.StationName &&
+			existing.FuelGrade == input.FuelGrade && existing.AuthorizedMinor == input.AuthorizedMinor
+		if same && (existing.Status == pilot.FuelCheckoutStatusPending || existing.Status == pilot.FuelCheckoutStatusAuthorized) {
+			same = existing.VolumeML == input.VolumeML
+		}
+		if same {
 			return existing, false, nil
 		}
 		return pilot.FuelCheckoutOrder{}, false, ErrIdempotencyConflict
@@ -223,6 +227,10 @@ func (s PilotStore) createFuelCheckoutExpense(ctx context.Context, tx *sql.Tx, o
 	liters := order.VolumeML
 	amount := domain.Kopecks(order.SettledMinor)
 	comment := strings.TrimSpace(order.StationName + " " + order.FuelGrade)
+	currency, err := s.car.currency(ctx, tx)
+	if err != nil {
+		return domain.Expense{}, err
+	}
 	tank := domain.TankPartial
 	if order.Status == pilot.FuelCheckoutStatusCompleted {
 		tank = domain.TankFull
@@ -230,6 +238,7 @@ func (s PilotStore) createFuelCheckoutExpense(ctx context.Context, tx *sql.Tx, o
 	expense := domain.Expense{
 		Date:                  now.Format(time.DateOnly),
 		Category:              domain.Fuel,
+		LedgerCurrency:        currency,
 		Amount:                amount,
 		LitersML:              &liters,
 		TankStatus:            tank,

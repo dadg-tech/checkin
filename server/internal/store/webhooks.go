@@ -47,6 +47,7 @@ type WebhookDeliveryJob struct {
 type WebhookDeliveryResult struct {
 	Status         string
 	Attempts       int
+	LeaseUntil     string
 	NextAttemptAt  *string
 	LastStatusCode *int
 	LastError      string
@@ -416,7 +417,7 @@ func (s *WebhookRepo) FinishWebhookDelivery(ctx context.Context, id int64, updat
 	_, err := s.DB.ExecContext(ctx, `
 		UPDATE webhook_deliveries
 		SET status = ?, attempts = ?, next_attempt_at = ?, last_status_code = ?, last_error = ?, delivered_at = ?
-		WHERE id = ? AND status = 'pending'`,
-		update.Status, update.Attempts, next, statusCode, update.LastError, delivered, id)
+		WHERE id = ? AND status = 'pending' AND next_attempt_at = ?`,
+		update.Status, update.Attempts, next, statusCode, update.LastError, delivered, id, update.LeaseUntil)
 	return err
 }

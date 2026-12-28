@@ -78,14 +78,14 @@ func (w *Worker) DeliverDue(ctx context.Context, limit int) (int, error) {
 	if limit <= 0 {
 		limit = 50
 	}
-	now := w.now().UTC()
-	jobs, err := w.store.DueWebhookDeliveries(ctx, store.WebhookTime(now), limit)
+	batchNow := w.now().UTC()
+	jobs, err := w.store.DueWebhookDeliveries(ctx, store.WebhookTime(batchNow), limit)
 	if err != nil {
 		return 0, err
 	}
 	processed := 0
 	for _, job := range jobs {
-		if err := w.deliver(ctx, job, now); err != nil {
+		if err := w.deliver(ctx, job); err != nil {
 			return processed, err
 		}
 		processed++
@@ -93,7 +93,10 @@ func (w *Worker) DeliverDue(ctx context.Context, limit int) (int, error) {
 	return processed, nil
 }
 
-func (w *Worker) deliver(ctx context.Context, job store.WebhookDeliveryJob, now time.Time) error {
+func (w *Worker) deliver(ctx context.Context, job store.WebhookDeliveryJob) error {
+	// Each claim gets a fresh clock so a slow earlier request cannot start a
+	// later delivery with an already-expired lease.
+	now := w.now().UTC()
 	nowText := store.WebhookTime(now)
 	lease := store.WebhookTime(now.Add(deliveryLeaseTime))
 	claimed, err := w.store.ClaimWebhookDelivery(ctx, job.ID, nowText, lease)
@@ -105,12 +108,12 @@ func (w *Worker) deliver(ctx context.Context, job store.WebhookDeliveryJob, now 
 		message = truncateError(message)
 		if attempts >= MaxAttempts {
 			return w.store.FinishWebhookDelivery(ctx, job.ID, store.WebhookDeliveryResult{
-				Status: "failed", Attempts: attempts, LastStatusCode: statusCode, LastError: message,
+				Status: "failed", Attempts: attempts, LeaseUntil: lease, LastStatusCode: statusCode, LastError: message,
 			})
 		}
 		next := store.WebhookTime(now.Add(RetryDelay(attempts)))
 		return w.store.FinishWebhookDelivery(ctx, job.ID, store.WebhookDeliveryResult{
-			Status: "pending", Attempts: attempts, NextAttemptAt: &next, LastStatusCode: statusCode, LastError: message,
+			Status: "pending", Attempts: attempts, LeaseUntil: lease, NextAttemptAt: &next, LastStatusCode: statusCode, LastError: message,
 		})
 	}
 	if w.cipher == nil {
@@ -141,7 +144,7 @@ func (w *Worker) deliver(ctx context.Context, job store.WebhookDeliveryJob, now 
 		deliveredAt := store.WebhookTime(now)
 		code := resp.StatusCode
 		return w.store.FinishWebhookDelivery(ctx, job.ID, store.WebhookDeliveryResult{
-			Status: "delivered", Attempts: attempts, LastStatusCode: &code, DeliveredAt: &deliveredAt,
+			Status: "delivered", Attempts: attempts, LeaseUntil: lease, LastStatusCode: &code, DeliveredAt: &deliveredAt,
 		})
 	}
 	code := resp.StatusCode
