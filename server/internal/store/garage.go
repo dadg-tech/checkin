@@ -560,6 +560,9 @@ func (s *GarageRepo) DeleteCar(ctx context.Context, userID domain.UserID, carID 
 		return nil, err
 	}
 	defer tx.Rollback()
+	if err = lockCarIDForWrite(ctx, tx, s.IsPostgres(), carID); err != nil {
+		return nil, err
+	}
 	archivedAt, err := carArchiveTime(ctx, tx, userID, carID)
 	if err != nil {
 		return nil, err

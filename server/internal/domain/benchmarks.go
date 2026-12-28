@@ -60,12 +60,8 @@ func NormalizeBenchmarkCohort(makeName, model, generation, yearBand, engine, fue
 	if c.FuelType, err = normalizeBenchmarkField("fuelType", fuelType, false); err != nil {
 		return c, err
 	}
-	parts := make([]string, 0, 6)
-	for _, part := range []string{c.Make, c.Model, c.Generation, c.YearBand, c.Engine, c.FuelType} {
-		if part != "" {
-			parts = append(parts, part)
-		}
-	}
-	c.Key = strings.Join(parts, "/")
+	// Keep every positional field, including empty optional slots. An explicit
+	// delimiter prevents distinct tuples from collapsing into the same cohort.
+	c.Key = strings.Join([]string{c.Make, c.Model, c.Generation, c.YearBand, c.Engine, c.FuelType}, "|")
 	return c, nil
 }

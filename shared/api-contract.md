@@ -262,7 +262,7 @@ Only fields for the selected kind may contain values. A token can have one unack
 - `DELETE /api/v1/cars/{carId}/incidents/{id}`: owner-only `204`; removes attached upload files.
 - `GET /api/v1/cars/{carId}/incidents/{id}/export`: owner-only `200` `IncidentDossier` with incident details, policy reference, checklist progress, attached file list, and linked expense/service summaries only (no unrelated car notes).
 - `GET /api/v1/cars/{carId}/incidents/{id}/files`: owner-only `200` `IncidentCaseFileListResponse`.
-- `POST /api/v1/cars/{carId}/incidents/{id}/files`: owner-only multipart `file` upload (JPEG/PNG/WebP/PDF, max 10 MB, encrypted at rest), returns `201` `IncidentCaseFile`.
+- `POST /api/v1/cars/{carId}/incidents/{id}/files`: owner-only multipart `file` upload (JPEG/PNG/WebP/PDF, max 10 MB) stored through the standard upload store (encrypted at rest when upload encryption keys are configured, matching symptom and receipt uploads), returns `201` `IncidentCaseFile`.
 - `GET /api/v1/cars/{carId}/incidents/{id}/files/{fileId}`: owner-only authenticated download of the stored file.
 - `DELETE /api/v1/cars/{carId}/incidents/{id}/files/{fileId}`: owner-only `204`; removes the record and upload file.
 - `GET /api/v1/cars/{carId}/passport`: `200` `CarPassport` (only route returning VIN).

@@ -79,7 +79,7 @@ func carPerm(r *http.Request) store.CarPerm {
 	// Owners can still revoke external access after their subscription ends.
 	// The handlers also check ownership, as PermRead includes family editors.
 	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || rest == "/sto-link" ||
-		rest == "/inbound-email" ||
+		rest == "/inbound-email" || rest == "/benchmarks" ||
 		strings.HasPrefix(rest, "/family/members/") || strings.HasPrefix(rest, "/automation-tokens/")) {
 		return store.PermRead
 	}

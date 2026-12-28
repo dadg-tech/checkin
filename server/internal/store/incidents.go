@@ -115,6 +115,9 @@ func (s *MaintenanceRepo) CreateIncidentCase(ctx context.Context, input domain.I
 		return domain.IncidentCase{}, err
 	}
 	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.IncidentCase{}, err
+	}
 	carID := s.scope.CarID
 	if err = validateIncidentLinks(ctx, tx, input, carID); err != nil {
 		return domain.IncidentCase{}, err
@@ -163,6 +166,9 @@ func (s *MaintenanceRepo) UpdateIncidentCase(ctx context.Context, id int64, inpu
 		return domain.IncidentCase{}, err
 	}
 	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.IncidentCase{}, err
+	}
 	carID := s.scope.CarID
 	if err = validateIncidentLinks(ctx, tx, input, carID); err != nil {
 		return domain.IncidentCase{}, err
@@ -214,6 +220,9 @@ func (s *MaintenanceRepo) DeleteIncidentCase(ctx context.Context, id int64) ([]s
 		return nil, err
 	}
 	defer tx.Rollback()
+	if err = s.lockCarForWrite(ctx, tx); err != nil {
+		return nil, err
+	}
 	carID := s.scope.CarID
 	var exists int
 	err = tx.QueryRowContext(ctx, "SELECT 1 FROM incident_cases WHERE id = ? AND car_id = ? AND user_id = ?",
@@ -294,6 +303,9 @@ func (s *MaintenanceRepo) AddIncidentCaseFile(ctx context.Context, caseID int64,
 		return domain.IncidentCaseFile{}, err
 	}
 	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.IncidentCaseFile{}, err
+	}
 	carID := s.scope.CarID
 	if err = requireIncidentCase(ctx, tx, carID, s.scope.UserID, caseID); err != nil {
 		return domain.IncidentCaseFile{}, err
@@ -324,6 +336,9 @@ func (s *MaintenanceRepo) DeleteIncidentCaseFile(ctx context.Context, caseID, fi
 		return "", err
 	}
 	defer tx.Rollback()
+	if err = s.lockCarForWrite(ctx, tx); err != nil {
+		return "", err
+	}
 	var path string
 	err = tx.QueryRowContext(ctx, `
 		DELETE FROM incident_case_files

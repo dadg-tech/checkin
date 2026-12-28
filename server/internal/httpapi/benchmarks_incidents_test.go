@@ -83,6 +83,54 @@ func TestBenchmarksHTTPKAnonymityAndOwnerOnly(t *testing.T) {
 	}
 }
 
+func TestBenchmarkWithdrawalAllowedInReadOnlyMode(t *testing.T) {
+	t.Parallel()
+	g := openGarage(t, t.TempDir(), devConfig(), "")
+	api := g.handler
+	owner := devLogin(t, api)
+	carID := domain.CarID(listCars(t, api, owner)[0].ID)
+	path := carPath(carID) + "/benchmarks"
+	const consent = `{"consent":true,"make":"BMW","model":"3 Series"}`
+	requireStatus(t, request(api, "PUT", path, consent, owner), http.StatusNoContent)
+	if _, err := g.db.DB.ExecContext(t.Context(), `DELETE FROM beta_invites`); err != nil {
+		t.Fatal(err)
+	}
+	requireErrorCode(t, request(api, "PUT", path, consent, owner), http.StatusForbidden, "READ_ONLY", "")
+	before := response[store.BenchmarkReport](t, request(api, "GET", path, "", owner), http.StatusOK)
+	if !before.OptedIn {
+		t.Fatalf("read-only owner lost benchmark consent: %+v", before)
+	}
+	requireStatus(t, request(api, "DELETE", path, "", owner), http.StatusNoContent)
+	after := response[store.BenchmarkReport](t, request(api, "GET", path, "", owner), http.StatusOK)
+	if after.OptedIn || !after.InsufficientSample || after.UniqueOwners != 0 {
+		t.Fatalf("withdrawal in read-only mode failed: %+v", after)
+	}
+}
+
+func TestIncidentArchivedCarCannotUploadFiles(t *testing.T) {
+	t.Parallel()
+	g := openGarage(t, t.TempDir(), devConfig(), "")
+	api := g.handler
+	owner := loginAs(t, api, 811)
+	carID := domain.CarID(listCars(t, api, owner)[0].ID)
+	base := carPath(carID) + "/incidents"
+	created := response[domain.IncidentCase](t, request(api, "POST", base,
+		`{"incidentDate":"2026-12-01","incidentType":"glass","title":"Скол"}`, owner), http.StatusCreated)
+	itemPath := fmt.Sprintf("%s/%d", base, created.ID)
+	if _, err := g.db.DB.ExecContext(t.Context(), `UPDATE cars SET archived_at = '2026-12-02' WHERE id = ?`, carID); err != nil {
+		t.Fatal(err)
+	}
+	requireStatus(t, multipartRequest(t, api, itemPath+"/files", owner, "file", "act.pdf", []byte("%PDF-1.4 archived"), nil), http.StatusNotFound)
+	files := response[struct {
+		Items []domain.IncidentCaseFile `json:"items"`
+	}](t, request(api, "GET", itemPath+"/files", "", owner), http.StatusOK)
+	if len(files.Items) != 0 {
+		t.Fatalf("archived car accepted incident upload: %+v", files.Items)
+	}
+	requireStatus(t, request(api, "POST", base,
+		`{"incidentDate":"2026-12-01","incidentType":"glass","title":"Скрытый"}`, owner), http.StatusNotFound)
+}
+
 func TestIncidentCaseHTTPLifecycleFilesAndDossier(t *testing.T) {
 	t.Parallel()
 	g := openGarage(t, t.TempDir(), devConfig(), "")

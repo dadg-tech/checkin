@@ -111,6 +111,21 @@ func TestIncidentCaseLifecycleAndIsolation(t *testing.T) {
 	if _, err = owner.IncidentCaseFile(ctx, created.ID, file.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("file after delete = %v", err)
 	}
+
+	migrationExec(t, db, "UPDATE cars SET archived_at = '2026-12-02' WHERE id = ?", carID)
+	if _, err = owner.CreateIncidentCase(ctx, input); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived incident create = %v", err)
+	}
+	if _, err = owner.UpdateIncidentCase(ctx, created.ID, update); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived incident update = %v", err)
+	}
+	if _, err = owner.AddIncidentCaseFile(ctx, created.ID, domain.IncidentCaseFile{
+		FilePath: "users/1/cars/1/attachments/archived.pdf", OriginalName: "archived.pdf", MimeType: "application/pdf", SizeBytes: 10,
+	}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("archived incident upload = %v", err)
+	}
+	migrationExec(t, db, "UPDATE cars SET archived_at = NULL WHERE id = ?", carID)
+
 	_, err = owner.AddIncidentCaseFile(ctx, created.ID, domain.IncidentCaseFile{
 		FilePath: "users/1/cars/1/attachments/incident2.pdf", OriginalName: "act2.pdf", MimeType: "application/pdf", SizeBytes: 10,
 	})

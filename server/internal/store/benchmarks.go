@@ -115,7 +115,11 @@ func (s *ClubRepo) Benchmarks(ctx context.Context, now time.Time) (BenchmarkRepo
 		count    int
 		sum      int64
 	}
-	tx, err := s.summaryDB().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	opts := &sql.TxOptions{ReadOnly: true}
+	if s.isPG() {
+		opts.Isolation = sql.LevelRepeatableRead
+	}
+	tx, err := s.summaryDB().BeginTx(ctx, opts)
 	if err != nil {
 		return BenchmarkReport{}, err
 	}
