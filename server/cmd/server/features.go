@@ -34,5 +34,9 @@ func moduleFeatures(getenv func(string) string) (httpapi.ModuleFeatures, error) 
 	if err != nil {
 		return httpapi.ModuleFeatures{}, err
 	}
-	return httpapi.ModuleFeatures{BMW: bmw, Club: club, Pilot: pilot}, nil
+	fuelCheckout, err := moduleFlag(getenv, "FUEL_CHECKOUT_SANDBOX", false)
+	if err != nil {
+		return httpapi.ModuleFeatures{}, err
+	}
+	return httpapi.ModuleFeatures{BMW: bmw, Club: club, Pilot: pilot, FuelCheckout: fuelCheckout}, nil
 }
