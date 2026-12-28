@@ -9,6 +9,8 @@ const (
 
 type WeatherTrigger struct {
 	Kind, SeasonKey, CityCode, LocalDate string
+	// Detail explains the forecast rule that fired for digest copy.
+	Detail string
 }
 
 func (w WeatherTrigger) Key() string {

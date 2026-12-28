@@ -3,10 +3,16 @@ package httpapi_test
 import (
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/httpapi"
+	"checkin/server/internal/reminders"
+	"checkin/server/internal/storetest"
+	"checkin/server/internal/weather"
 )
 
 func TestTirePurchaseLink(t *testing.T) {
@@ -127,4 +133,126 @@ func TestTiresChangeovers(t *testing.T) {
 	if car.OdometerUpdatedAt != nil || car.OdometerKm != 0 {
 		t.Fatalf("changeovers changed car odometer: %+v", car)
 	}
+}
+
+type tireForecast struct {
+	dates []string
+	min   []*float64
+}
+
+func (f tireForecast) Forecast(code string, now time.Time) weather.Daily {
+	return weather.Daily{Dates: f.dates, Min: f.min}
+}
+
+func TestTiresTrackingTreadRotationAndWeather(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	db := storetest.Open(t, filepath.Join(dir, "checkin.sqlite"))
+	now := time.Now()
+	city, _ := weather.Lookup("kazan")
+	local := city.LocalTime(now)
+	dates := make([]string, 6)
+	for i := range dates {
+		dates[i] = local.AddDate(0, 0, i).Format(time.DateOnly)
+	}
+	f := func(value float64) *float64 { return &value }
+	globals := func(v float64) []*float64 {
+		out := make([]*float64, len(dates))
+		for i := range out {
+			out[i] = f(v)
+		}
+		return out
+	}
+	svc, err := reminders.New(db, nil, "", func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetWeatherForecast(tireForecast{dates: dates, min: globals(3.0)})
+	api := openGarageWithDB(t, db, devConfig(), httpapi.Config{DataDir: dir, Reminders: svc}).handler
+	alice, bob := loginAs(t, api, 101), loginAs(t, api, 202)
+	var aliceUserID domain.UserID
+	if err := db.DB.QueryRowContext(t.Context(), "SELECT id FROM users WHERE telegram_id = 101").Scan(&aliceUserID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.UpdateNotifications(t.Context(), aliceUserID, domain.NotificationSettingsPatch{CityCode: new("kazan")}); err != nil {
+		t.Fatal(err)
+	}
+	a := fmt.Sprintf("%s/%d", carsPath, listCars(t, api, alice)[0].ID)
+	b := fmt.Sprintf("%s/%d", carsPath, listCars(t, api, bob)[0].ID)
+	requireStatus(t, request(api, "GET", a+"/tires/tread-logs", "", nil), http.StatusUnauthorized)
+	requireStatus(t, request(api, "POST", a+"/tires/rotate", "{}", nil), http.StatusUnauthorized)
+	requireStatus(t, request(api, "POST", a+"/tires/changeovers",
+		"{\"season\":\"summer\",\"date\":\"2026-01-01\",\"odometerKm\":20000}", alice), http.StatusNoContent)
+	initial := response[domain.Tires](t, request(api, "GET", a+"/tires", "", alice), http.StatusOK)
+	summer := initial.Sets[0]
+	if summer.Season != domain.SummerTires || summer.AccruedKm != 0 || summer.LastOdometerKm == nil || *summer.LastOdometerKm != 20000 {
+		t.Fatalf("initial summer = %+v", summer)
+	}
+	if !initial.WeatherChangeover.ChangeRecommended || initial.WeatherChangeover.TargetSeason != domain.WinterTires || initial.WeatherChangeover.ConsecutiveDays < 5 {
+		t.Fatalf("cold weather = %+v", initial.WeatherChangeover)
+	}
+	requireStatus(t, request(api, "POST", a+"/odometer", "{\"odometerKm\":25000,\"recordedDate\":\"2026-01-02\"}", alice), http.StatusCreated)
+	accrued := response[domain.Tires](t, request(api, "GET", a+"/tires", "", alice), http.StatusOK)
+	if got := accrued.Sets[0]; got.AccruedKm != 5000 || got.LastOdometerKm == nil || *got.LastOdometerKm != 25000 {
+		t.Fatalf("accrued summer = %+v", got)
+	}
+	for _, body := range []string{
+		"{\"season\":\"all\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":30,\"frMmTenths\":30,\"rlMmTenths\":30,\"rrMmTenths\":30,\"odometerKm\":25000}",
+		"{\"season\":\"summer\",\"measuredOn\":\"2999-01-03\",\"flMmTenths\":30,\"frMmTenths\":30,\"rlMmTenths\":30,\"rrMmTenths\":30,\"odometerKm\":25000}",
+		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":301,\"frMmTenths\":30,\"rlMmTenths\":30,\"rrMmTenths\":30,\"odometerKm\":25000}",
+		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":30,\"frMmTenths\":30,\"rlMmTenths\":30,\"rrMmTenths\":30,\"odometerKm\":0}",
+		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":30,\"frMmTenths\":30,\"rlMmTenths\":30,\"odometerKm\":25000}",
+	} {
+		requireStatus(t, request(api, "POST", a+"/tires/tread-logs", body, alice), http.StatusBadRequest)
+	}
+	created := response[domain.TireTreadLog](t, request(api, "POST", a+"/tires/tread-logs",
+		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":29,\"frMmTenths\":45,\"rlMmTenths\":46,\"rrMmTenths\":44,\"odometerKm\":25000,\"note\":\" check \"}", alice), http.StatusCreated)
+	if created.ID == 0 || created.Season != domain.SummerTires || created.Note != "check" || created.CreatedAt == "" {
+		t.Fatalf("created tread log = %+v", created)
+	}
+	logs := response[domain.TireTreadLogs](t, request(api, "GET", a+"/tires/tread-logs", "", alice), http.StatusOK)
+	if len(logs.Logs) != 1 || logs.Logs[0].ID != created.ID || logs.Logs[0].FLMmTenths != 29 {
+		t.Fatalf("logs = %+v", logs)
+	}
+	withTread := response[domain.Tires](t, request(api, "GET", a+"/tires", "", alice), http.StatusOK)
+	if got := withTread.Sets[0]; got.MinTreadTenths == nil || *got.MinTreadTenths != 29 || !got.TreadWarning || len(withTread.TreadLogs) != 1 {
+		t.Fatalf("tread status = %+v", got)
+	}
+	otherLogs := response[domain.TireTreadLogs](t, request(api, "GET", b+"/tires/tread-logs", "", bob), http.StatusOK)
+	if len(otherLogs.Logs) != 0 {
+		t.Fatalf("cross-car logs leaked: %+v", otherLogs)
+	}
+	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/tires/tread-logs/%d", b, created.ID), "", bob), http.StatusNotFound)
+	requireStatus(t, request(api, "POST", a+"/tires/rotate", "{}", alice), http.StatusNoContent)
+	rotated := response[domain.Tires](t, request(api, "GET", a+"/tires", "", alice), http.StatusOK)
+	if got := rotated.Sets[0]; got.RotationDue || got.LastRotationKm == nil || *got.LastRotationKm != 25000 {
+		t.Fatalf("rotated summer = %+v", got)
+	}
+	requireStatus(t, request(api, "POST", a+"/odometer", "{\"odometerKm\":36000,\"recordedDate\":\"2026-01-04\"}", alice), http.StatusCreated)
+	due := response[domain.Tires](t, request(api, "GET", a+"/tires", "", alice), http.StatusOK)
+	if got := due.Sets[0]; !got.RotationDue || got.AccruedKm != 16000 {
+		t.Fatalf("rotation due summer = %+v", got)
+	}
+	svc.SetWeatherForecast(tireForecast{dates: dates, min: globals(12.0)})
+	requireStatus(t, request(api, "POST", a+"/tires/changeovers",
+		"{\"season\":\"winter\",\"date\":\"2026-01-05\",\"odometerKm\":36000}", alice), http.StatusNoContent)
+	winter := response[domain.Tires](t, request(api, "GET", a+"/tires", "", alice), http.StatusOK)
+	if winter.WeatherChangeover.CurrentSeason != domain.WinterTires || !winter.WeatherChangeover.ChangeRecommended ||
+		winter.WeatherChangeover.TargetSeason != domain.SummerTires {
+		t.Fatalf("warm weather = %+v", winter.WeatherChangeover)
+	}
+	if got := winter.Sets[1]; got.Season != domain.WinterTires || got.LastOdometerKm == nil || *got.LastOdometerKm != 36000 {
+		t.Fatalf("winter baseline = %+v", got)
+	}
+	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/tires/tread-logs/%d", a, created.ID), "", alice), http.StatusNoContent)
+	empty := response[domain.TireTreadLogs](t, request(api, "GET", a+"/tires/tread-logs", "", alice), http.StatusOK)
+	if len(empty.Logs) != 0 {
+		t.Fatalf("logs after delete = %+v", empty)
+	}
+	zero := response[domain.TireTreadLog](t, request(api, "POST", a+"/tires/tread-logs",
+		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-04\",\"flMmTenths\":0,\"frMmTenths\":50,\"rlMmTenths\":50,\"rrMmTenths\":50,\"odometerKm\":36000,\"note\":\"worn\"}", alice), http.StatusCreated)
+	if zero.FLMmTenths != 0 {
+		t.Fatalf("explicit zero tread = %+v", zero)
+	}
+	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/tires/tread-logs/%d", a, zero.ID), "", alice), http.StatusNoContent)
 }

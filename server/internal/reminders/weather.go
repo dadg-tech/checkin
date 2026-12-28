@@ -16,6 +16,22 @@ func (s *Service) SetWeatherForecast(forecast weatherForecast) {
 	s.weather = forecast
 }
 
+// TireWeatherStatus evaluates the cached forecast for the user's city against
+// the currently installed tire season.
+func (s *Service) TireWeatherStatus(cityCode string, season domain.TireSeason, now time.Time) domain.TireWeatherChangeover {
+	status := domain.TireWeatherChangeover{CurrentSeason: season}
+	if s == nil || s.weather == nil || !season.Valid() {
+		return status
+	}
+	city, ok := weather.Lookup(cityCode)
+	if !ok {
+		return status
+	}
+	localNow := city.LocalTime(now)
+	daily := s.weather.Forecast(cityCode, now)
+	return domain.EvaluateTireWeatherChangeover(season, localNow.Format(time.DateOnly), daily.Dates, daily.Min)
+}
+
 func (s *Service) weatherTriggers(user domain.User, now time.Time) []domain.WeatherTrigger {
 	if s.weather == nil || !user.Notifications.WeatherAlerts {
 		return nil
@@ -67,10 +83,19 @@ func forecastTriggers(code string, localNow time.Time, forecast weather.Daily) [
 		cooling = cooling || coolingDays >= 3
 	}
 
+	coldChange := domain.EvaluateTireWeatherChangeover(domain.SummerTires, today, forecast.Dates, forecast.Min).ChangeRecommended
+
 	var triggers []domain.WeatherTrigger
-	if autumn && cooling {
+	if autumn && (cooling || coldChange) {
+		detail := "В прогнозе три дня подряд до +5 °C или холоднее"
+		switch {
+		case cooling && coldChange:
+			detail = "В прогнозе три дня подряд до +5 °C и пять дней подряд ниже +7 °C"
+		case coldChange:
+			detail = "В прогнозе пять дней подряд ниже +7 °C"
+		}
 		triggers = append(triggers, domain.WeatherTrigger{
-			Kind: domain.ColdTires, SeasonKey: strconv.Itoa(localNow.Year()) + "-autumn", CityCode: code, LocalDate: today,
+			Kind: domain.ColdTires, SeasonKey: strconv.Itoa(localNow.Year()) + "-autumn", CityCode: code, LocalDate: today, Detail: detail,
 		})
 	}
 	if frostSeason && frost {
@@ -82,7 +107,10 @@ func forecastTriggers(code string, localNow time.Time, forecast weather.Daily) [
 }
 
 func weatherDigestLine(trigger domain.WeatherTrigger) digestLine {
-	detail := "В прогнозе три дня подряд до +5 °C или холоднее"
+	detail := trigger.Detail
+	if detail == "" {
+		detail = "В прогнозе похолодание для зимних шин"
+	}
 	if trigger.Kind == domain.FrostBattery {
 		detail = "Сильный мороз в ближайшие три дня"
 	}

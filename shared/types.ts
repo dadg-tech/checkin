@@ -770,6 +770,15 @@ export interface TireSetDetails {
 
 export interface TireSet extends TireSetDetails {
   season: TireSeason;
+  accruedKm?: number;
+  lastOdometerKm?: number | null;
+  rotationIntervalKm?: number | null;
+  lastRotationKm?: number | null;
+  lastRotationTrackedKm?: number | null;
+  minTreadTenths?: number | null;
+  treadWarning?: boolean;
+  rotationDue?: boolean;
+  rotationKmRemaining?: number;
 }
 
 export interface TireChangeoverInput {
@@ -782,9 +791,42 @@ export interface TireChangeover extends TireChangeoverInput {
   id: number;
 }
 
+export interface TireTreadLogInput {
+  season: TireSeason;
+  measuredOn: string;
+  flMmTenths: number;
+  frMmTenths: number;
+  rlMmTenths: number;
+  rrMmTenths: number;
+  odometerKm: number;
+  note: string;
+}
+
+export interface TireTreadLog extends TireTreadLogInput {
+  id: number;
+  createdAt: string;
+}
+
+export interface TireTreadLogsResponse {
+  logs: TireTreadLog[];
+}
+
+export interface TireRotationInput {
+  season?: TireSeason;
+}
+
+export interface TireWeatherChangeover {
+  currentSeason: TireSeason;
+  changeRecommended: boolean;
+  targetSeason?: TireSeason;
+  consecutiveDays: number;
+}
+
 export interface TiresResponse {
   sets: TireSet[];
   changeovers: TireChangeover[];
+  treadLogs?: TireTreadLog[];
+  weatherChangeover?: TireWeatherChangeover;
 }
 
 export interface ExpenseExchange {

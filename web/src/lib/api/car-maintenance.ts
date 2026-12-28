@@ -42,8 +42,12 @@ import type {
   Supply,
   Symptom,
   TireChangeoverInput,
+  TireRotationInput,
   TireSeason,
   TireSetDetails,
+  TireTreadLog,
+  TireTreadLogInput,
+  TireTreadLogsResponse,
   TiresResponse,
   WarrantyInput,
   WarrantyListResponse,
@@ -65,6 +69,22 @@ export function createCarMaintenanceApi(path: string) {
       return id === undefined
         ? jsonRequest(`${path}/tires/changeovers`, "POST", body)
         : jsonRequest(`${path}/tires/changeovers/${id}`, "PUT", body);
+    },
+
+    getTireTreadLogs(signal?: AbortSignal): Promise<TireTreadLogsResponse> {
+      return request<TireTreadLogsResponse>(`${path}/tires/tread-logs`, { signal });
+    },
+
+    createTireTreadLog(body: TireTreadLogInput): Promise<TireTreadLog> {
+      return jsonRequest<TireTreadLog>(`${path}/tires/tread-logs`, "POST", body);
+    },
+
+    deleteTireTreadLog(id: number): Promise<void> {
+      return request<void>(`${path}/tires/tread-logs/${id}`, { method: "DELETE" });
+    },
+
+    rotateTires(body: TireRotationInput = {}): Promise<void> {
+      return jsonRequest(`${path}/tires/rotate`, "POST", body);
     },
 
     getMaintenance(signal: AbortSignal): Promise<MaintenanceOverviewResponse> {
