@@ -34,7 +34,7 @@ func (a *financeAPI) createReceiptExpenses(w http.ResponseWriter, r *http.Reques
 	inputs := make([]createExpenseInput, len(body.Items))
 	expenses := make([]domain.Expense, len(body.Items))
 	for i, raw := range body.Items {
-		if !decodeJSONReader(w, bytes.NewReader(raw), &inputs[i], "liters", "odometerKm", "templateId") {
+		if !decodeJSONReader(w, bytes.NewReader(raw), &inputs[i], "liters", "odometerKm", "templateId", "ofdFiscalKey") {
 			return
 		}
 		if inputs[i].TemplateID != nil {

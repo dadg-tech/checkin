@@ -132,7 +132,8 @@ func TestParseReceiptQR(t *testing.T) {
 	if err := json.Unmarshal(okRecorder.Body.Bytes(), &gotBody); err != nil {
 		t.Fatalf("decode ok response: %v", err)
 	}
-	if gotBody["amountKopecks"] != float64(123456) || gotBody["date"] != "2026-12-10" || gotBody["source"] != "qr" || len(gotBody) != 3 {
+	if gotBody["amountKopecks"] != float64(123456) || gotBody["date"] != "2026-12-10" || gotBody["source"] != "qr" ||
+		gotBody["ofdFiscalKey"] != "9960440300123456:12345:987654321" || len(gotBody) != 4 {
 		t.Fatalf("unexpected parse-qr body: %s", okRecorder.Body.String())
 	}
 
@@ -186,6 +187,60 @@ func TestParseReceiptQR(t *testing.T) {
 				t.Fatalf("error code = %q, want %q (%s)", errBody.Error.Code, tc.code, rec.Body.String())
 			}
 		})
+	}
+}
+
+func TestParseReceiptQRDeduplicatesFiscalKey(t *testing.T) {
+	t.Parallel()
+	const expensesPath = "/api/v1/cars/1/expenses"
+	const qrPath = "/api/v1/cars/1/receipts/parse-qr"
+	const qr = "t=20261210T1734&s=1234.56&fn=9960440300123456&i=12345&fp=987654321&n=1"
+	const key = "9960440300123456:12345:987654321"
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	cookie := devLogin(t, api)
+
+	first := request(api, http.MethodPost, expensesPath,
+		`{"category":"other","amountKopecks":123456,"date":"2026-12-10","source":"qr","ofdFiscalKey":"`+key+`"}`, cookie)
+	requireStatus(t, first, http.StatusCreated)
+	var created struct {
+		ID           int64  `json:"id"`
+		OFDFiscalKey string `json:"ofdFiscalKey"`
+	}
+	if err := json.Unmarshal(first.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if created.ID <= 0 || created.OFDFiscalKey != key {
+		t.Fatalf("created expense = %+v body=%s", created, first.Body.String())
+	}
+
+	parsed := request(api, http.MethodPost, qrPath, `{"text":"`+qr+`"}`, cookie)
+	requireStatus(t, parsed, http.StatusOK)
+	var parsedBody map[string]any
+	if err := json.Unmarshal(parsed.Body.Bytes(), &parsedBody); err != nil {
+		t.Fatal(err)
+	}
+	if parsedBody["ofdFiscalKey"] != key || parsedBody["duplicateExpenseId"] != float64(created.ID) {
+		t.Fatalf("parse-qr duplicate body = %s", parsed.Body.String())
+	}
+
+	replay := request(api, http.MethodPost, expensesPath,
+		`{"category":"other","amountKopecks":123456,"date":"2026-12-10","source":"qr","ofdFiscalKey":"`+key+`"}`, cookie)
+	requireStatus(t, replay, http.StatusOK)
+	var replayed struct {
+		ID int64 `json:"id"`
+	}
+	if err := json.Unmarshal(replay.Body.Bytes(), &replayed); err != nil {
+		t.Fatal(err)
+	}
+	if replayed.ID != created.ID {
+		t.Fatalf("replayed id = %d, want %d", replayed.ID, created.ID)
+	}
+
+	conflict := request(api, http.MethodPost, expensesPath,
+		`{"category":"other","amountKopecks":999900,"date":"2026-12-10","source":"qr","ofdFiscalKey":"`+key+`"}`, cookie)
+	errBody := response[receiptErrorEnvelope](t, conflict, http.StatusBadRequest)
+	if errBody.Error.Code != "validation_error" || errBody.Error.Field != "ofdFiscalKey" {
+		t.Fatalf("conflict body = %+v", errBody)
 	}
 }
 

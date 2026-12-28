@@ -101,8 +101,29 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 			return domain.Expense{}, false, err
 		}
 	}
+	if e.OFDFiscalKey != "" {
+		existing, err := b.expenseByFiscalKey(ctx, e.OFDFiscalKey)
+		if err == nil {
+			if (e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID)) || !domain.SameExpenseFields(existing, e) {
+				return domain.Expense{}, false, ofdFiscalKeyConflict()
+			}
+			return existing, false, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return domain.Expense{}, false, err
+		}
+	}
 
 	e, err := b.insertNormalized(ctx, e, key)
+	if err != nil && e.OFDFiscalKey != "" && IsConstraintError(err) {
+		// A concurrent writer may have claimed the fiscal key between our lookup and insert.
+		if existing, lookupErr := b.expenseByFiscalKey(ctx, e.OFDFiscalKey); lookupErr == nil {
+			if (e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID)) || !domain.SameExpenseFields(existing, e) {
+				return domain.Expense{}, false, ofdFiscalKeyConflict()
+			}
+			return existing, false, nil
+		}
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		e, err = expenseByKey(ctx, tx, b.car.isPG(), carID, key)
 		return e, false, err
@@ -111,6 +132,17 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 		return domain.Expense{}, false, err
 	}
 	return e, true, nil
+}
+
+func (b *expenseBatch) expenseByFiscalKey(ctx context.Context, key string) (domain.Expense, error) {
+	return scanExpenseWithCount(b.tx.QueryRowContext(ctx, `
+		SELECT `+expenseSelectCols(b.car.isPG())+` FROM expenses e
+		WHERE e.car_id = ? AND e.ofd_fiscal_key = ? AND e.deleted_at IS NULL`,
+		b.car.scope.CarID, key))
+}
+
+func ofdFiscalKeyConflict() error {
+	return &domain.ValidationError{Field: "ofdFiscalKey", Message: "Чек с этим фискальным ключом уже записан."}
 }
 
 func (s *carCore) insertExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, key string) (domain.Expense, error) {
@@ -159,13 +191,13 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO expenses (car_id, entry_date, category, subcategory, amount_kopecks, liters_ml, odometer_km,
 		    is_full_tank, tank_status, missed_previous, date_precision, line_items, refund_of_expense_id, refund_reason,
-		    ledger_currency, exchange_json, external_transaction_id, comment, source, idempotency_key, created_by_user_id, created_at, updated_at, trip_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
+		    ledger_currency, exchange_json, external_transaction_id, ofd_fiscal_key, comment, source, idempotency_key, created_by_user_id, created_at, updated_at, trip_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
 		ON CONFLICT (car_id, idempotency_key) DO NOTHING
 		RETURNING id`,
 		carID, e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
 		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems, refundOf, e.RefundReason,
-		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt, e.TripID).Scan(&e.ID)
+		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.OFDFiscalKey, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt, e.TripID).Scan(&e.ID)
 	if err != nil {
 		return domain.Expense{}, err
 	}

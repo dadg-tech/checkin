@@ -72,6 +72,7 @@ type financeCarRepo interface {
 	Currency(ctx context.Context) (string, error)
 	DeleteExpenseWithAttachments(ctx context.Context, id int64) ([]string, error)
 	ExpenseByID(ctx context.Context, id int64) (domain.Expense, error)
+	ExpenseIDByOFDFiscalKey(ctx context.Context, key string) (int64, bool, error)
 	Expenses(ctx context.Context, month string) ([]domain.Expense, error)
 	ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error)
 	FuelHistory(ctx context.Context, from, to string) (domain.FuelHistory, error)

@@ -50,7 +50,7 @@ import {
   useWorkOrderQuery,
   useUpdateExpenseMutation,
 } from "../lib/queries.ts";
-import { isTelegramQrScannerSupported, telegramHaptic } from "../lib/telegram.ts";
+import { telegramHaptic } from "../lib/telegram.ts";
 import { validateTemplateDraft } from "../lib/templates.ts";
 import { tripDates } from "../lib/trips.ts";
 import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
@@ -888,7 +888,7 @@ export function ExpenseSheet({
     draft.comment || hasDraftInput(draft, createEmptyDraft(sheetState.category)));
   const canResume = fresh && paused && !paused.resume?.stored && !dirty;
 
-  const canScanQr = sheetState?.mode === "add" && isTelegramQrScannerSupported();
+  const canScanQr = sheetState?.mode === "add";
   const captureExpanded = Boolean(templateKey || pendingFile || receipt.selectionError || receipt.status.kind !== "idle");
 
   if (sheetState?.mode === "add" && bankMatches.length) {

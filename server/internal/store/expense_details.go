@@ -107,6 +107,18 @@ func (s *carCore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain
 			return err
 		}
 	}
+	if e.OFDFiscalKey != "" {
+		var existing int64
+		err := tx.QueryRowContext(ctx, `
+			SELECT id FROM expenses WHERE car_id = ? AND ofd_fiscal_key = ? AND deleted_at IS NULL AND id <> ?`,
+			carID, e.OFDFiscalKey, e.ID).Scan(&existing)
+		if err == nil {
+			return &domain.ValidationError{Field: "ofdFiscalKey", Message: "Чек с этим фискальным ключом уже записан."}
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
 	if err := expenses.ValidateRefund(ctx, expenseTx{s, tx}, *e); err != nil {
 		return err
 	}

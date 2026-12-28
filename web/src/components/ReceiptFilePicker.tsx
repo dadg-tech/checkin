@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n.ts";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReceiptAIResult, ReceiptDraft } from "@shared/types";
 import { ApiError, getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -9,6 +9,7 @@ import { openTelegramQrScanner } from "../lib/telegram.ts";
 import { Icon, PaperclipIcon } from "./Icons.tsx";
 import { MobileExpenseReceiptActions } from "../features/expenses/sheet/MobileExpenseReceiptActions.tsx";
 
+const QrScannerPanel = lazy(() => import("../features/expenses/sheet/QrScannerPanel.tsx").then(m => ({ default: m.QrScannerPanel })));
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 
@@ -43,6 +44,7 @@ function normalizeRecognizedFields(
         : null,
     date: draft.date !== null && isValidIsoDate(draft.date) ? draft.date : null,
     source: draft.source === "qr" ? "qr" : fallbackSource,
+    ofdFiscalKey: draft.ofdFiscalKey,
     items: draft.items,
     needsReview: draft.needsReview,
     ocrText: draft.ocrText,
@@ -57,6 +59,7 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
   const aiStatus = useAssistantStatusQuery(canRefine);
   const aiAvailable = enableAI && aiStatus.data?.receiptAIAvailable === true;
   const [selectionError, setSelectionError] = useState("");
+  const [qrFallback, setQrFallback] = useState<{ apply: ApplyReceipt; controller: AbortController } | null>(null);
   const scan = useRef<AbortController | null>(null);
 
   const cancel = useCallback(() => {
@@ -66,6 +69,7 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
 
   const clear = useCallback(() => {
     cancel();
+    setQrFallback(null);
     setFile(null);
     setStatus({ kind: "idle" });
     setSelectionError("");
@@ -154,21 +158,33 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
 
   function scanQr(apply: ApplyReceipt) {
     cancel();
+    setQrFallback(null);
     const controller = new AbortController();
     scan.current = controller;
     setSelectionError("");
     setStatus((current) => current.kind === "failed" ? { kind: "idle" } : current);
 
     const opened = openTelegramQrScanner((text) => {
-      void recognize("qr", controller, (signal) => api.parseReceiptQr(text, signal), apply);
+      void recognize("qr", controller, (signal) => api.parseReceiptQR(text, signal), apply);
     });
     if (!opened) {
-      cancel();
-      setStatus({
-        kind: "failed",
-        message: t("ReceiptFilePicker.qrScannerUnavailableUploadAReceiptPhotoOr"),
-      });
+      // Browser and desktop fallback: lazy-loaded BarcodeDetector camera with a manual QR text input.
+      setQrFallback({ apply, controller });
     }
+  }
+
+  function submitQrFallback(text: string) {
+    const pending = qrFallback;
+    if (!pending) return;
+    setQrFallback(null);
+    if (!pending.controller.signal.aborted) {
+      void recognize("qr", pending.controller, (signal) => api.parseReceiptQR(text, signal), pending.apply);
+    }
+  }
+
+  function cancelQrFallback() {
+    setQrFallback(null);
+    cancel();
   }
 
   async function refine(text: string, apply: ApplyReceipt) {
@@ -201,7 +217,7 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
     setSelectionError("");
   }
 
-  return { file, status, selectionError, clear, select, scanQr, restore, refine, aiAvailable, aiProvider: aiStatus.data?.provider };
+  return { file, status, selectionError, clear, select, scanQr, qrFallback, submitQrFallback, cancelQrFallback, restore, refine, aiAvailable, aiProvider: aiStatus.data?.provider };
 }
 
 async function inspectDocument(file: File) {
@@ -294,11 +310,8 @@ export function ReceiptFilePicker({
     <div className={mobileRecord ? "field record-receipt" : "form-group expense-photo-entry"}>
       {mobileRecord ? <>
         <div className="field-label">{t("ReceiptFilePicker.receiptOrFile")}</div>
-        <MobileExpenseReceiptActions disabled={disabled} onSelect={onSelect} />
-        {onScanQr && <button type="button" className="record-template-link" aria-describedby={statusId}
-          disabled={disabled || receipt.status.kind === "reading"} onClick={onScanQr}>
-          {t("ReceiptFilePicker.scanReceiptQRCode")}
-        </button>}
+        <MobileExpenseReceiptActions disabled={disabled} onSelect={onSelect} onScanQr={onScanQr}
+          scanDisabled={receipt.status.kind === "reading"} />
         <div className="record-receipt-selection">
           <span id="rec-receipt-name" role="status">{receipt.file?.name ?? (receipt.status.kind === "unverified" ? receipt.status.localFile.name : "")}</span>
           <button type="button" id="rec-receipt-remove" hidden={!receipt.file && receipt.status.kind !== "unverified"}
@@ -364,6 +377,11 @@ export function ReceiptFilePicker({
           {t("ReceiptFilePicker.splitReceipt")}
         </button>
       ) : null}
+      {receipt.qrFallback && (
+        <Suspense fallback={null}>
+          <QrScannerPanel onDetected={receipt.submitQrFallback} onCancel={receipt.cancelQrFallback} />
+        </Suspense>
+      )}
     </div>
   );
 }

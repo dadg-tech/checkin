@@ -148,7 +148,7 @@ export function createCarExpensesApi(path: string) {
       return jsonRequest(`${path}/receipts/recognize-ai`, "POST", body, undefined, signal, 20_000);
     },
 
-    parseReceiptQr(text: string, signal: AbortSignal): Promise<QRReceiptDraft> {
+    parseReceiptQR(text: string, signal: AbortSignal): Promise<QRReceiptDraft> {
       return jsonRequest<QRReceiptDraft>(`${path}/receipts/parse-qr`, "POST", { text }, undefined, signal);
     },
 

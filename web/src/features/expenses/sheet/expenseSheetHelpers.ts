@@ -74,6 +74,7 @@ export function applyRecognizedDraft(
     amountInput: amount === null ? current.amountInput : kopecksToInputString(amount),
     date: date ?? current.date,
     source: recognized.source === "qr" ? "qr" : current.source,
+    ...(recognized.source === "qr" ? { ofdFiscalKey: recognized.ofdFiscalKey } : {}),
   };
 }
 

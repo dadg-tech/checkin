@@ -245,6 +245,14 @@ func NormalizeExpense(e *Expense) error {
 		}
 	}
 
+	e.OFDFiscalKey = strings.TrimSpace(e.OFDFiscalKey)
+	if err := ValidateLength("ofdFiscalKey", e.OFDFiscalKey, 120); err != nil {
+		return err
+	}
+	if strings.ContainsAny(e.OFDFiscalKey, "\r\n\x00") {
+		return &ValidationError{"ofdFiscalKey", "Укажите фискальный ключ чека без переводов строк."}
+	}
+
 	if len(e.LineItems) > 100 {
 		return &ValidationError{"lineItems", "Укажите не более 100 позиций расхода."}
 	}

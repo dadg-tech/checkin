@@ -804,6 +804,7 @@ export interface Expense {
   comment: string;
   source: EntrySource;
   externalTransactionId?: string | null;
+  ofdFiscalKey?: string;
   lineItems?: ExpenseLineItem[] | null;
   refundOfExpenseId?: number | null;
   refundReason?: string;
@@ -947,6 +948,8 @@ export interface CreateExpenseRequest {
   comment?: string;
   source?: EntrySource;
   externalTransactionId?: string | null;
+  /** Canonical FNS receipt identity (fn:i:fp), set on create from a scanned QR. */
+  ofdFiscalKey?: string;
   lineItems?: ExpenseLineItem[] | null;
   refundOfExpenseId?: number | null;
   refundReason?: string | null;
@@ -1588,6 +1591,7 @@ export interface ReceiptDraft {
   amountKopecks: number | null;
   date: string | null;
   source?: "qr";
+  ofdFiscalKey?: string;
   items?: ReceiptItem[];
   needsReview?: boolean;
   ocrText?: string;
@@ -1612,6 +1616,8 @@ export interface QRReceiptDraft extends ReceiptDraft {
   amountKopecks: number;
   date: string;
   source: "qr";
+  /** Existing expense recorded for this car with the same fiscal key. */
+  duplicateExpenseId?: number;
 }
 
 // Attachments, search, comparison analytics, and CSV import/export
