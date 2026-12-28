@@ -231,18 +231,13 @@ func (s PilotStore) createFuelCheckoutExpense(ctx context.Context, tx *sql.Tx, o
 	if err != nil {
 		return domain.Expense{}, err
 	}
-	tank := domain.TankPartial
-	if order.Status == pilot.FuelCheckoutStatusCompleted {
-		tank = domain.TankFull
-	}
 	expense := domain.Expense{
 		Date:                  now.Format(time.DateOnly),
 		Category:              domain.Fuel,
 		LedgerCurrency:        currency,
 		Amount:                amount,
 		LitersML:              &liters,
-		TankStatus:            tank,
-		IsFullTank:            tank == domain.TankFull,
+		TankStatus:            domain.TankUnknown,
 		Comment:               comment,
 		Source:                domain.Manual,
 		ExternalTransactionID: &external,

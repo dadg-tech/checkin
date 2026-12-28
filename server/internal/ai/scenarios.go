@@ -652,6 +652,7 @@ func scenarioForecastFacts(expenses []ScenarioExpense, today string) (months int
 	}
 	recentStart := current.AddDate(-1, 0, 0).Format(time.DateOnly)
 	priorStart := current.AddDate(-2, 0, 0).Format(time.DateOnly)
+	tomorrow := current.AddDate(0, 0, 1).Format(time.DateOnly)
 	recent, prior := map[string]bool{}, map[string]bool{}
 	counts := map[domain.Category]int{}
 	for _, expense := range expenses {
@@ -686,7 +687,7 @@ func scenarioForecastFacts(expenses []ScenarioExpense, today string) (months int
 	for i := 0; i < len(ordered) && i < 3; i++ {
 		categories = append(categories, string(ordered[i].name))
 	}
-	recentTotal := scenarioNetTotal(expenses, recentStart, today)
+	recentTotal := scenarioNetTotal(expenses, recentStart, tomorrow)
 	priorTotal := scenarioNetTotal(expenses, priorStart, recentStart)
 	switch {
 	case priorTotal > 0 && recentTotal > priorTotal*105/100:
@@ -722,7 +723,8 @@ func buildTwoYearForecast(result *ScenarioResult, input ScenarioContext) {
 	}
 	recentStart := current.AddDate(-1, 0, 0).Format(time.DateOnly)
 	priorStart := current.AddDate(-2, 0, 0).Format(time.DateOnly)
-	recentTotal := scenarioNetTotal(input.Expenses, recentStart, today)
+	tomorrow := current.AddDate(0, 0, 1).Format(time.DateOnly)
+	recentTotal := scenarioNetTotal(input.Expenses, recentStart, tomorrow)
 	priorTotal := scenarioNetTotal(input.Expenses, priorStart, recentStart)
 	latest := latestExpenseOfCategoryAny(input.Expenses)
 	source := carSource(input)

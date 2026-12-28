@@ -100,7 +100,7 @@ func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
 		FROM expenses WHERE car_id = ? AND id = ?`, car.scope.CarID, expenseID).Scan(&amount, &liters, &category, &tank, &full, &ofd, &source); err != nil {
 		t.Fatal(err)
 	}
-	if amount != 240000 || liters != 48000 || category != "fuel" || tank != "full" || full != 1 || ofd != "fiscal-1" || source != "manual" {
+	if amount != 240000 || liters != 48000 || category != "fuel" || tank != "unknown" || full != 0 || ofd != "fiscal-1" || source != "manual" {
 		t.Fatalf("expense = amount %d liters %d category %q tank %q full %d ofd %q source %q", amount, liters, category, tank, full, ofd, source)
 	}
 	again, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, order.ID, &completed, now)
@@ -151,7 +151,7 @@ func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
 	if _, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, partialOrder.ID, &partialObs, now); err != nil {
 		t.Fatalf("partial replay: %v", err)
 	}
-	if err := db.DB.QueryRowContext(ctx, `SELECT tank_status, is_full_tank FROM expenses WHERE car_id = ? AND id = ?`, car.scope.CarID, *partial.LinkedExpenseID).Scan(&tank, &full); err != nil || tank != "partial" || full != 0 {
+	if err := db.DB.QueryRowContext(ctx, `SELECT tank_status, is_full_tank FROM expenses WHERE car_id = ? AND id = ?`, car.scope.CarID, *partial.LinkedExpenseID).Scan(&tank, &full); err != nil || tank != "unknown" || full != 0 {
 		t.Fatalf("partial expense tank = %q full=%d err=%v", tank, full, err)
 	}
 	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM expenses WHERE car_id = ?", car.scope.CarID); count != 2 {

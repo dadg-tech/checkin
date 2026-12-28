@@ -159,3 +159,22 @@ func TestAnnualWrappedShareRequiresOwnerAndActiveCar(t *testing.T) {
 		t.Fatalf("archived car share error = %v", err)
 	}
 }
+
+func TestAnnualWrappedInputPreservesPriorYearBaselineReading(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 14104)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	migrationExec(t, db, "INSERT INTO odometer_readings (car_id, odometer_km, recorded_date, source, created_at) VALUES (?1, 10000, '2024-12-31', 'manual', ''), (?1, 20000, '2025-12-31', 'manual', '')", car.scope.CarID)
+	input, err := car.AnnualWrappedInput(ctx, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(input.Readings) != 2 {
+		t.Fatalf("readings = %+v, want both prior-year baseline and previous-year reading", input.Readings)
+	}
+	report := domain.BuildAnnualWrapped(input, domain.AnnualWrappedOptions{})
+	if report.YearOverYear == nil || report.YearOverYear.PreviousDistanceKm == nil || *report.YearOverYear.PreviousDistanceKm != 10000 {
+		t.Fatalf("year-over-year = %+v, want previous-year distance 10000 km", report.YearOverYear)
+	}
+}

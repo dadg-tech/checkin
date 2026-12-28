@@ -260,3 +260,16 @@ func TestRunScenarioRedactsOutputAndRejectsUngroundedSources(t *testing.T) {
 		t.Fatalf("invalid output error = %v", err)
 	}
 }
+
+func TestTwoYearForecastIncludesExpensesDatedToday(t *testing.T) {
+	t.Parallel()
+	input := ScenarioContext{
+		Today: "2026-12-28", CarID: 42, Currency: "RUB",
+		Expenses: []ScenarioExpense{{ID: 1, Date: "2026-12-28", Category: domain.Fuel, AmountKopecks: 100000}},
+	}
+	result := ScenarioResult{}
+	buildTwoYearForecast(&result, input)
+	if !strings.Contains(result.Summary, "1000,00 ₽") || !strings.Contains(result.Summary, "2000,00 ₽") {
+		t.Fatalf("summary = %q, want non-zero 12 and 24 month forecast from today's expense", result.Summary)
+	}
+}

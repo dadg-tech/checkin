@@ -109,7 +109,7 @@ func (s *WrappedRepo) AnnualWrappedInput(ctx context.Context, year int) (domain.
 		input.Expenses = append(input.Expenses, item)
 	}
 	for _, reading := range readings {
-		if len(reading.RecordedDate) < 4 || (reading.RecordedDate[:4] != formatYear(year-1) && reading.RecordedDate[:4] != formatYear(year)) {
+		if len(reading.RecordedDate) < 4 || reading.RecordedDate > formatYearEnd(year) {
 			continue
 		}
 		input.Readings = append(input.Readings, domain.AnnualWrappedReading{ID: reading.ID, Date: reading.RecordedDate, OdometerKm: reading.OdometerKm})
