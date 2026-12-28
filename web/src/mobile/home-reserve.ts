@@ -1,5 +1,5 @@
 import type { ForecastEntry, ForecastResult, MaintenanceItem, OdometerReading } from "@shared/types";
-import { buildForecast, projectRecurringPayments, reviewForecastOverlap, type BudgetPaymentTemplate } from "../lib/forecast.ts";
+import { buildForecast, mergeEstimatedObligations, projectRecurringPayments, reviewForecastOverlap, type BudgetPaymentTemplate } from "../lib/forecast.ts";
 import { homeReserveUntil } from "./home-reserve-range.ts";
 
 export { HOME_RESERVE_DAYS, homeReserveUntil } from "./home-reserve-range.ts";
@@ -58,11 +58,18 @@ function horizonEntries(entries: HomeReserveEntry[], today: string, until: strin
 export function buildHomeReserve({ serverForecast, items, readings, templates, today }: HomeReserveInput): HomeReserveModel {
   const until = homeReserveUntil(today);
   const live = items !== undefined && (readings !== undefined || serverForecast === undefined);
-  const liveForecast = live ? buildForecast(uniqueItems(items), readings ?? [], today, 3, until) : undefined;
+  const liveForecast = live
+    ? mergeEstimatedObligations(buildForecast(uniqueItems(items), readings ?? [], today, 3, until), serverForecast, today, 3)
+    : undefined;
   const forecast = liveForecast ?? serverForecast;
   const source: HomeReserveSource = liveForecast ? "live" : serverForecast ? "server" : "none";
   const datedEntries = horizonEntries([
-    ...(forecast?.entries ?? []).map(entry => ({ ...entry, key: `maintenance:${entry.itemId}:${entry.date}` })),
+    ...(forecast?.entries ?? []).map(entry => ({
+      ...entry,
+      key: entry.source === "estimated"
+        ? `estimated:${entry.date}:${entry.title}`
+        : `maintenance:${entry.itemId}:${entry.date}`,
+    })),
     ...projectRecurringPayments(templates ?? [], today, 6).map(entry => ({ ...entry, source: "recurring" as const })),
   ], today, until);
   const overlaps = reviewForecastOverlap(

@@ -6,7 +6,7 @@ import type {
   OdometerReading,
   OwnershipCost,
 } from "@shared/types";
-import { buildForecast, type ForecastMonths } from "./forecast.ts";
+import { buildForecast, mergeEstimatedObligations, type ForecastMonths } from "./forecast.ts";
 import { nextMaintenanceDate } from "./maintenance-format.ts";
 import { marketCost, ownershipRates } from "./ownership-cost.ts";
 
@@ -160,7 +160,7 @@ function buildReserve({
   // loaded every horizon is rebuilt from the same plan (including 6 and 12).
   const liveLoaded = items !== undefined && readings !== undefined;
   const forecast: ForecastResult | undefined = liveLoaded
-    ? buildForecast(items, readings, today, months)
+    ? mergeEstimatedObligations(buildForecast(items, readings, today, months), serverForecast, today, months)
     : months === 3 ? serverForecast : undefined;
 
   const entries = forecast

@@ -18,6 +18,7 @@ import (
 	"checkin/server/internal/auth"
 	"checkin/server/internal/bmwcover"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/fines"
 	"checkin/server/internal/garagemcp"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/market"
@@ -45,6 +46,7 @@ type Config struct {
 	Partners             []pilot.Partner
 	WashDay              func() string
 	Market               MarketSource
+	FineProvider         fines.Provider
 	DataDir              string
 	Files                uploads.Store
 	WebDistDir           string
@@ -72,6 +74,7 @@ type Config struct {
 type API struct {
 	billingStore billingStore
 	dadgPay      *DADGPay
+	fineProvider fines.Provider
 	*accessGate
 	*opsAPI
 	*sharingAPI
@@ -150,9 +153,14 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		},
 	}
 	presenter := carPresenter{partners: config.Partners, assetsBase: config.AssetsBaseURL}
+	fineProvider := config.FineProvider
+	if fineProvider == nil {
+		fineProvider = fines.Default()
+	}
 	a := &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,
+		fineProvider: fineProvider,
 		accessGate:   accessGateService,
 		aiAPI: &aiAPI{
 			aiAccess:   aiAccessService,
@@ -329,6 +337,11 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/tires/sets/{season}", route{"PUT", a.updateTireSet})
 	registerCar("/tires/changeovers", route{"POST", a.saveTireChangeover})
 	registerCar("/tires/changeovers/{id}", route{"PUT", a.saveTireChangeover})
+	registerCar("/fines", route{"GET", a.fines}, route{"POST", a.createFine})
+	registerCar("/fines-import", route{"POST", a.syncFines})
+	registerCar("/fines/{fineId}", route{"PATCH", a.updateFine}, route{"DELETE", a.deleteFine})
+	registerCar("/fines/{fineId}/pay", route{"POST", a.payFine})
+	registerCar("/tax-profile", route{"GET", a.getTaxProfile}, route{"PUT", a.saveTaxProfile})
 	registerCar("/pilot", route{"GET", moduleRoute(config.Features == nil || features.Pilot, a.pilotBoard)}, route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.createPilot)})
 	registerCar("/pilot/{id}/{action}", route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.pilotAction)})
 	registerCar("/supplies", route{"GET", a.supplies}, route{"POST", a.createSupply})

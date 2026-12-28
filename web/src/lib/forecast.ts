@@ -109,6 +109,58 @@ export function buildForecast(
   };
 }
 
+function obligationKey(entry: ForecastEntry): string {
+  return `${entry.source}:${entry.date}:${entry.title}:${entry.itemId}`;
+}
+
+/** Preserve non-maintenance server obligations (for example transport tax) when live maintenance rebuilds the plan. */
+export function mergeEstimatedObligations(
+  forecast: ForecastResult,
+  serverForecast: ForecastResult | undefined,
+  today: string,
+  months: ForecastMonths,
+): ForecastResult {
+  if (!serverForecast) return forecast;
+  const keys = new Set(forecast.entries.map(obligationKey));
+  const candidates: ForecastEntry[] = [
+    ...(serverForecast.estimatedObligations ?? []).map(obligation => ({
+      itemId: 0,
+      title: obligation.title,
+      date: obligation.date,
+      amountKopecks: obligation.amountKopecks,
+      source: "estimated" as const,
+      reason: "estimated" as const,
+    })),
+    ...serverForecast.entries.filter(entry => entry.source === "estimated"),
+  ];
+  const added: ForecastEntry[] = [];
+  for (const entry of candidates) {
+    if (entry.date < today || entry.date > forecast.until) continue;
+    const key = obligationKey(entry);
+    if (keys.has(key)) continue;
+    keys.add(key);
+    added.push(entry);
+  }
+  if (!added.length) return forecast;
+  const entries = [...forecast.entries, ...added].sort((a, b) =>
+    a.date.localeCompare(b.date) || a.itemId - b.itemId || a.title.localeCompare(b.title));
+  let totalKopecks = forecast.totalKopecks;
+  let unknownCount = forecast.unknownCount;
+  for (const entry of added) {
+    if (entry.amountKopecks == null) unknownCount += 1;
+    else totalKopecks += entry.amountKopecks;
+  }
+  const monthlyReserveKopecks = Number((BigInt(totalKopecks) + BigInt(months - 1)) / BigInt(months));
+  return {
+    ...forecast,
+    entries,
+    totalKopecks,
+    monthlyReserveKopecks,
+    unknownCount,
+    incomplete: forecast.incomplete || unknownCount > 0,
+  };
+}
+
 type PaymentSchedule = Pick<ExpenseTemplate, "recurrenceKind" | "recurrenceDay" | "recurrenceMonth">;
 
 // Match the server calendar, including quarterly anchors and short months.

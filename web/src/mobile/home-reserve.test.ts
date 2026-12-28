@@ -110,6 +110,30 @@ test("live data replaces the server forecast instead of adding both", () => {
   assert.deepEqual(model.entries.map(entry => entry.title), ["Живой план"]);
 });
 
+test("live rebuild preserves server estimated obligations", () => {
+  const taxEntry = {
+    itemId: 0, title: "Транспортный налог за 2026 год (оценка)", date: "2027-02-15",
+    amountKopecks: 600_000, source: "estimated" as const, reason: "estimated" as const,
+  };
+  const withTax: ForecastResult = {
+    ...serverForecast,
+    entries: [...serverForecast.entries, taxEntry],
+    totalKopecks: 700_000,
+    monthlyReserveKopecks: 233_334,
+  };
+  const model = buildHomeReserve({
+    today: "2027-01-01",
+    serverForecast: withTax,
+    items: [plan({ id: 1, title: "Живой план", dueDate: "2027-02-01", expectedAmountKopecks: 200_000 })],
+    readings: [],
+  });
+  assert.equal(model.source, "live");
+  assert.deepEqual(model.entries.map(entry => entry.title), ["Живой план", taxEntry.title]);
+  assert.equal(model.entries[1]?.key, `estimated:${taxEntry.date}:${taxEntry.title}`);
+  assert.equal(model.totalKopecks, 800_000);
+  assert.equal(model.monthlyReserveKopecks, 266_667);
+});
+
 test("unknown prices and missing mileage are gaps, not zero-cost items", () => {
   const model = buildHomeReserve({
     today: "2027-01-01",
