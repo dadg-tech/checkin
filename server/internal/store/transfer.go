@@ -53,6 +53,7 @@ var transferTableOrder = []string{
 	"cars",
 	"user_webhooks",
 	"webhook_deliveries",
+	"fleet_profiles",
 	"car_tax_profiles",
 	"beta_invites",
 	"privacy_consents",

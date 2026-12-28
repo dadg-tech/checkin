@@ -224,8 +224,11 @@ func (p *DADGPay) refresh(ctx context.Context, db billingStore, userID domain.Us
 		Premium:    bytes.Equal(features["checkin.premium"], []byte("true")),
 		Analytics:  bytes.Equal(features["checkin.analytics"], []byte("true")),
 	}
-	if raw := features["checkin.max_cars"]; bytes.Equal(raw, []byte("5")) {
+	switch string(features["checkin.max_cars"]) {
+	case "5":
 		rights.MaxCars = domain.ClubCarLimit
+	case "20":
+		rights.MaxCars = domain.FleetCarLimit
 	}
 	if nextChange != nil && nextChange.Before(rights.ValidUntil) {
 		rights.ValidUntil = *nextChange

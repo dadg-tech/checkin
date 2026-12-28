@@ -66,11 +66,11 @@ func (d payDuration) supported() bool {
 		d.Kind == "calendar" && (d.Unit == "month" && d.Count <= 120 || d.Unit == "year" && d.Count <= 10)
 }
 
-func (c payCatalog) proPlan(id string) bool {
+func (c payCatalog) paidPlan(id string) bool {
 	for _, plan := range c.Plans {
 		if id != "" && plan.ID == id && plan.AppID == "checkin" &&
 			string(plan.Features["checkin.premium"]) == "true" &&
-			string(plan.Features["checkin.max_cars"]) == "5" &&
+			(string(plan.Features["checkin.max_cars"]) == "5" || string(plan.Features["checkin.max_cars"]) == "20") &&
 			string(plan.Features["checkin.analytics"]) == "true" {
 			return true
 		}
@@ -81,14 +81,14 @@ func (c payCatalog) proPlan(id string) bool {
 func (p *DADGPay) subscriptionOffers(c payCatalog, userID domain.UserID, link store.BillingLink) ([]billingOffer, *payDuration) {
 	var planID string
 	for _, price := range c.Prices {
-		if p.priceID != "" && price.ID == p.priceID && c.proPlan(price.PlanID) {
+		if p.priceID != "" && price.ID == p.priceID && c.paidPlan(price.PlanID) {
 			planID = price.PlanID
 			break
 		}
 	}
 	var trial *payDuration
 	for _, policy := range c.Trials {
-		if p.policyID != "" && policy.ID == p.policyID && policy.Duration.supported() && c.proPlan(policy.PlanID) &&
+		if p.policyID != "" && policy.ID == p.policyID && policy.Duration.supported() && c.paidPlan(policy.PlanID) &&
 			(p.priceID == "" || policy.PlanID == planID) {
 			trial = &policy.Duration
 			break
