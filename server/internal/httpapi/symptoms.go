@@ -24,7 +24,7 @@ import (
 )
 
 type symptomMediaStore interface {
-	UpdateSymptom(ctx context.Context, entry domain.Symptom) (domain.Symptom, error)
+	UpdateSymptom(ctx context.Context, id int64, patch store.SymptomPatch) (domain.Symptom, error)
 	DeleteSymptomMedia(ctx context.Context, id int64) ([]string, error)
 	SymptomAttachments(ctx context.Context, symptomID int64) ([]domain.SymptomAttachment, error)
 	SymptomAttachmentsForCar(ctx context.Context) ([]domain.SymptomAttachment, error)
@@ -251,11 +251,19 @@ func (a *garageAPI) createSymptom(w http.ResponseWriter, r *http.Request) {
 type symptomRequestFingerprint struct {
 	Note              string   `json:"note"`
 	Date              *string  `json:"date"`
-	OdometerKm        *int64   `json:"odometerKm"`
-	AmbientTempC      *int     `json:"ambientTempC"`
-	DrivingConditions []string `json:"drivingConditions"`
+	OdometerKm        *int64   `json:"odometerKm,omitempty"`
+	AmbientTempC      *int     `json:"ambientTempC,omitempty"`
+	DrivingConditions []string `json:"drivingConditions,omitempty"`
 	Zones             []string `json:"zones"`
 	FileDigest        []byte   `json:"fileDigest"`
+}
+
+type legacySymptomRequestFingerprint struct {
+	Note       string   `json:"note"`
+	Date       *string  `json:"date"`
+	OdometerKm *int64   `json:"odometerKm"`
+	Zones      []string `json:"zones"`
+	FileDigest []byte   `json:"fileDigest"`
 }
 
 func symptomRequestDigest(entry domain.Symptom, providedDate *string, providedOdometer *int64, zones []domain.ServiceZone) [32]byte {
@@ -269,8 +277,20 @@ func symptomRequestDigest(entry domain.Symptom, providedDate *string, providedOd
 		conditions[i] = string(condition)
 	}
 	sort.Strings(conditions)
+	note := strings.TrimSpace(entry.Note)
+	// Requests that omit the new optional context keep the exact pre-004
+	// fingerprint layout, including the explicit null odometer.
+	if entry.AmbientTempC == nil && len(conditions) == 0 {
+		return requestDigest(legacySymptomRequestFingerprint{
+			Note:       note,
+			Date:       providedDate,
+			OdometerKm: providedOdometer,
+			Zones:      sortedZones,
+			FileDigest: entry.FileDigest,
+		})
+	}
 	return requestDigest(symptomRequestFingerprint{
-		Note:              strings.TrimSpace(entry.Note),
+		Note:              note,
 		Date:              providedDate,
 		OdometerKm:        providedOdometer,
 		AmbientTempC:      entry.AmbientTempC,
@@ -298,37 +318,33 @@ func (a *garageAPI) updateSymptom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := carRequest(r)
-	entry, err := scope.garage.Symptom(r.Context(), id)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
-	if patch.Note != nil {
-		entry.Note = *patch.Note
-	}
-	if patch.Date != nil {
-		entry.Date = *patch.Date
-	}
+	apply := store.SymptomPatch{Note: patch.Note, Date: patch.Date}
 	if patch.OdometerKm != nil {
-		if strings.TrimSpace(string(patch.OdometerKm)) == "null" {
-			entry.OdometerKm = nil
-		} else if err := json.Unmarshal(patch.OdometerKm, &entry.OdometerKm); err != nil {
-			handleError(w, r, &domain.ValidationError{Field: "odometerKm", Message: "Укажите целый пробег."})
-			return
+		apply.SetOdometerKm = true
+		if strings.TrimSpace(string(patch.OdometerKm)) != "null" {
+			var km int64
+			if err := json.Unmarshal(patch.OdometerKm, &km); err != nil {
+				handleError(w, r, &domain.ValidationError{Field: "odometerKm", Message: "Укажите целый пробег."})
+				return
+			}
+			apply.OdometerKm = &km
 		}
 	}
 	if patch.AmbientTempC != nil {
-		if strings.TrimSpace(string(patch.AmbientTempC)) == "null" {
-			entry.AmbientTempC = nil
-		} else if err := json.Unmarshal(patch.AmbientTempC, &entry.AmbientTempC); err != nil {
-			handleError(w, r, &domain.ValidationError{Field: "ambientTempC", Message: "Укажите целую температуру воздуха."})
-			return
+		apply.SetAmbientTempC = true
+		if strings.TrimSpace(string(patch.AmbientTempC)) != "null" {
+			var temp int
+			if err := json.Unmarshal(patch.AmbientTempC, &temp); err != nil {
+				handleError(w, r, &domain.ValidationError{Field: "ambientTempC", Message: "Укажите целую температуру воздуха."})
+				return
+			}
+			apply.AmbientTempC = &temp
 		}
 	}
 	if patch.DrivingConditions != nil {
-		if strings.TrimSpace(string(patch.DrivingConditions)) == "null" {
-			entry.DrivingConditions = []domain.DrivingCondition{}
-		} else {
+		apply.SetDrivingConditions = true
+		apply.DrivingConditions = []domain.DrivingCondition{}
+		if strings.TrimSpace(string(patch.DrivingConditions)) != "null" {
 			var values []string
 			if err := json.Unmarshal(patch.DrivingConditions, &values); err != nil {
 				handleError(w, r, &domain.ValidationError{Field: "drivingConditions", Message: "Передайте список условий движения."})
@@ -339,19 +355,15 @@ func (a *garageAPI) updateSymptom(w http.ResponseWriter, r *http.Request) {
 				handleError(w, r, err)
 				return
 			}
-			entry.DrivingConditions = conditions
+			apply.DrivingConditions = conditions
 		}
-	}
-	if err := domain.ValidateSymptom(entry); err != nil {
-		handleError(w, r, err)
-		return
 	}
 	repo, ok := symptomMediaRepo(r)
 	if !ok {
 		internalError(w, r, errors.New("symptom repository is unavailable"))
 		return
 	}
-	saved, err := repo.UpdateSymptom(r.Context(), entry)
+	saved, err := repo.UpdateSymptom(r.Context(), id, apply)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -748,11 +760,12 @@ func (a *garageAPI) mechanicBrief(w http.ResponseWriter, r *http.Request) {
 			FileURL:     fmt.Sprintf("%s/symptoms/%d/attachments/%d/file", carURL(scope.CarID), item.SymptomID, item.ID),
 		})
 	}
+	redact := store.RedactCarText(car.VIN, car.Plate, !includeVIN, !includeCosts)
 	brief := mechanicBrief{
 		GeneratedAt: domain.Timestamp(),
 		Car: mechanicBriefCar{
-			Name:       car.Name,
-			Spec:       car.Spec,
+			Name:       redact(car.Name),
+			Spec:       redact(car.Spec),
 			OdometerKm: car.OdometerKm,
 			Powertrain: string(car.Powertrain),
 		},
@@ -776,7 +789,7 @@ func (a *garageAPI) mechanicBrief(w http.ResponseWriter, r *http.Request) {
 			ID:                entry.ID,
 			Date:              entry.Date,
 			OdometerKm:        entry.OdometerKm,
-			Note:              entry.Note,
+			Note:              redact(entry.Note),
 			AmbientTempC:      entry.AmbientTempC,
 			DrivingConditions: conditions,
 			Attachments:       items,

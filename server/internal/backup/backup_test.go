@@ -255,6 +255,18 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	symptomAttachment := carDir + "/symptoms/cough.webm"
+	symptomAttachmentData := []byte("symptom attachment bytes")
+	if err := os.WriteFile(filepath.Join(srcDir, "uploads", filepath.FromSlash(symptomAttachment)), symptomAttachmentData, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := car.CreateSymptomAttachment(ctx, domain.SymptomAttachment{
+		SymptomID: entry.ID, MediaKind: "audio", ContentType: "audio/webm",
+		FilePath: symptomAttachment, FileDigest: make([]byte, 32), DurationSec: new(1.5),
+		SizeBytes: int64(len(symptomAttachmentData)),
+	}); err != nil {
+		t.Fatal(err)
+	}
 	if err := uploads.MarkEncryptionEnabled(filepath.Join(srcDir, "uploads")); err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +302,7 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RestoreArchive: %v", err)
 	}
-	if !report.DBRestored || report.FilesRestored != 5 || report.AttachmentsVerified != 1 {
+	if !report.DBRestored || report.FilesRestored != 6 || report.AttachmentsVerified != 2 {
 		t.Fatalf("unexpected restore report: %+v", report)
 	}
 
@@ -355,6 +367,14 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	if err != nil || !bytes.Equal(gotAudio, data) {
 		t.Fatalf("restored recording mismatch: %v", err)
 	}
+	restoredAttachments, err := restoredCar.SymptomAttachments(ctx, entry.ID)
+	if err != nil || len(restoredAttachments) != 1 || restoredAttachments[0].FilePath != symptomAttachment {
+		t.Fatalf("restored symptom attachments = %+v, err = %v", restoredAttachments, err)
+	}
+	gotSymptomAttachment, err := os.ReadFile(filepath.Join(dstDir, "uploads", filepath.FromSlash(symptomAttachment)))
+	if err != nil || !bytes.Equal(gotSymptomAttachment, symptomAttachmentData) {
+		t.Fatalf("restored symptom attachment mismatch: %v", err)
+	}
 	due, err := restoredCar.DueReminders(ctx, today)
 	if err != nil || len(due) != 1 || due[0].ID != pending {
 		t.Fatalf("restored reminders = %+v, err = %v", due, err)
@@ -387,6 +407,11 @@ func TestBackupAndRestoreCleanInstance(t *testing.T) {
 	copyArchiveWithout(t, archivePath, missingAudio, "uploads/"+recording)
 	if _, err := restoreFile(t, ctx, missingAudio, dstDir, true, registry); err == nil {
 		t.Fatal("restore accepted an archive missing a symptom recording")
+	}
+	missingSymptomAttachment := filepath.Join(t.TempDir(), "missing-symptom-attachment.tar.gz")
+	copyArchiveWithout(t, archivePath, missingSymptomAttachment, "uploads/"+symptomAttachment)
+	if _, err := restoreFile(t, ctx, missingSymptomAttachment, dstDir, true, registry); err == nil {
+		t.Fatal("restore accepted an archive missing a symptom attachment")
 	}
 	incompleteArchive := filepath.Join(t.TempDir(), "incomplete.tar.gz")
 	copyArchiveWithout(t, archivePath, incompleteArchive, "uploads/"+otherPhoto)

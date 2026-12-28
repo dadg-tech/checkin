@@ -43,6 +43,9 @@ func TestSymptomAttachmentMediaType(t *testing.T) {
 	webmAudio = append(webmAudio, []byte("A_OPUS")...)
 	webmVideo := append(append([]byte{}, ebml...), []byte("webm")...)
 	webmVideo = append(webmVideo, []byte("V_VP9")...)
+	webmAV := append(append([]byte{}, ebml...), []byte("webm")...)
+	webmAV = append(webmAV, []byte("V_VP9A_OPUS")...)
+	webmNoDocType := append(append([]byte{}, ebml...), []byte("A_OPUS")...)
 	mp4 := func(brand string) []byte {
 		return []byte{0, 0, 0, 24, 'f', 't', 'y', 'p', brand[0], brand[1], brand[2], brand[3], 0, 0, 0, 0}
 	}
@@ -64,9 +67,13 @@ func TestSymptomAttachmentMediaType(t *testing.T) {
 		{"m4a", mp4("M4A "), "", "audio", "audio/mp4", ".m4a"},
 		{"mp4 audio hint", mp4("isom"), "audio/mp4", "audio", "audio/mp4", ".m4a"},
 		{"mp4 video", mp4("isom"), "", "video", "video/mp4", ".mp4"},
+		{"mp4 mp42", mp4("mp42"), "", "video", "video/mp4", ".mp4"},
 		{"quicktime", mp4("qt  "), "", "video", "video/quicktime", ".mov"},
 		{"webm audio", webmAudio, "", "audio", "audio/webm", ".webm"},
 		{"webm video", webmVideo, "", "video", "video/webm", ".webm"},
+		{"webm vp9 opus video wins", webmAV, "audio/webm", "video", "video/webm", ".webm"},
+		{"webm missing doctype rejected", webmNoDocType, "video/webm", "", "", ""},
+		{"unrecognized ftyp rejected", mp4("avif"), "video/mp4", "", "", ""},
 		{"html rejected", []byte("<html><script>alert(1)</script>"), "", "", "", ""},
 		{"empty rejected", nil, "audio/mpeg", "", "", ""},
 		{"unknown container rejected", []byte("not a media file"), "audio/mpeg", "", "", ""},

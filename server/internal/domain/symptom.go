@@ -163,22 +163,25 @@ func SymptomAttachmentMediaType(data []byte, hint string) (string, string, strin
 		return "", "", ""
 	}
 	hint = strings.ToLower(hint)
-	// ISO Base Media (MP4/M4A) and QuickTime share the ftyp box.
+	// ISO Base Media (MP4/M4A) and QuickTime share the ftyp box. Only known
+	// brands are accepted; arbitrary or spoofed brands are rejected.
 	if len(data) >= 12 && bytes.Equal(data[4:8], []byte("ftyp")) {
 		brand := string(data[8:12])
 		switch brand {
 		case "qt  ":
 			return "video", "video/quicktime", ".mov"
-		case "M4A ", "M4B ", "M4P ":
+		case "M4A ":
 			return "audio", "audio/mp4", ".m4a"
+		case "M4V ":
+			return "video", "video/mp4", ".mp4"
+		case "isom", "iso2", "iso5", "iso6", "mp41", "mp42", "avc1":
+			if strings.Contains(hint, "audio") || strings.Contains(hint, ".m4a") {
+				return "audio", "audio/mp4", ".m4a"
+			}
+			return "video", "video/mp4", ".mp4"
+		default:
+			return "", "", ""
 		}
-		if strings.Contains(hint, "audio") || strings.Contains(hint, ".m4a") {
-			return "audio", "audio/mp4", ".m4a"
-		}
-		if strings.Contains(hint, "quicktime") || strings.Contains(hint, ".mov") {
-			return "video", "video/quicktime", ".mov"
-		}
-		return "video", "video/mp4", ".mp4"
 	}
 	if len(data) >= 8 {
 		atom := string(data[4:8])
@@ -186,16 +189,19 @@ func SymptomAttachmentMediaType(data []byte, hint string) (string, string, strin
 			return "video", "video/quicktime", ".mov"
 		}
 	}
-	// EBML/WebM. The DocType marker distinguishes WebM from other Matroska.
+	// EBML/WebM. The DocType marker distinguishes WebM from other Matroska;
+	// the client hint never substitutes for a missing DocType. Video markers
+	// win when a WebM container carries both video and audio streams.
 	if len(data) >= 4 && bytes.Equal(data[:4], []byte{0x1a, 0x45, 0xdf, 0xa3}) {
-		if !bytes.Contains(data, []byte("webm")) && !strings.Contains(hint, "webm") {
+		if !bytes.Contains(data, []byte("webm")) {
 			return "", "", ""
+		}
+		if bytes.Contains(data, []byte("V_VP8")) || bytes.Contains(data, []byte("V_VP9")) ||
+			bytes.Contains(data, []byte("V_AV1")) || bytes.Contains(data, []byte("V_MPEG4")) {
+			return "video", "video/webm", ".webm"
 		}
 		if bytes.Contains(data, []byte("A_OPUS")) || bytes.Contains(data, []byte("A_VORBIS")) || bytes.Contains(data, []byte("A_AAC")) {
 			return "audio", "audio/webm", ".webm"
-		}
-		if bytes.Contains(data, []byte("V_VP8")) || bytes.Contains(data, []byte("V_VP9")) || bytes.Contains(data, []byte("V_AV1")) {
-			return "video", "video/webm", ".webm"
 		}
 		if strings.Contains(hint, "audio") {
 			return "audio", "audio/webm", ".webm"
@@ -216,16 +222,6 @@ func SymptomAttachmentMediaType(data []byte, hint string) (string, string, strin
 		return "audio", "audio/mpeg", ".mp3"
 	case "audio/wave", "audio/wav", "audio/x-wav":
 		return "audio", "audio/wav", ".wav"
-	case "video/mp4":
-		if strings.Contains(hint, "audio") {
-			return "audio", "audio/mp4", ".m4a"
-		}
-		return "video", "video/mp4", ".mp4"
-	case "video/webm":
-		if strings.Contains(hint, "audio") {
-			return "audio", "audio/webm", ".webm"
-		}
-		return "video", "video/webm", ".webm"
 	}
 	if len(data) >= 12 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WAVE")) {
 		return "audio", "audio/wav", ".wav"

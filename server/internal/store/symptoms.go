@@ -64,11 +64,18 @@ func (s *carCore) symptomByID(ctx context.Context, db rowQuerier, id int64) (dom
 	return scanSymptom(db.QueryRowContext(ctx, "SELECT "+symptomColumns+" FROM symptoms WHERE car_id = ? AND id = ?", s.scope.CarID, id))
 }
 
-func (s *SymptomRepo) UpdateSymptom(ctx context.Context, entry domain.Symptom) (domain.Symptom, error) {
-	entry.Note = strings.TrimSpace(entry.Note)
-	if err := domain.ValidateSymptom(entry); err != nil {
-		return domain.Symptom{}, err
-	}
+type SymptomPatch struct {
+	Note                 *string
+	Date                 *string
+	OdometerKm           *int64
+	SetOdometerKm        bool
+	AmbientTempC         *int
+	SetAmbientTempC      bool
+	DrivingConditions    []domain.DrivingCondition
+	SetDrivingConditions bool
+}
+
+func (s *SymptomRepo) UpdateSymptom(ctx context.Context, id int64, patch SymptomPatch) (domain.Symptom, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Symptom{}, err
@@ -77,13 +84,38 @@ func (s *SymptomRepo) UpdateSymptom(ctx context.Context, entry domain.Symptom) (
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return domain.Symptom{}, err
 	}
+	entry, err := s.symptomByID(ctx, tx, id)
+	if err != nil {
+		return domain.Symptom{}, err
+	}
+	if patch.Note != nil {
+		entry.Note = strings.TrimSpace(*patch.Note)
+	}
+	if patch.Date != nil {
+		entry.Date = strings.TrimSpace(*patch.Date)
+	}
+	if patch.SetOdometerKm {
+		entry.OdometerKm = patch.OdometerKm
+	}
+	if patch.SetAmbientTempC {
+		entry.AmbientTempC = patch.AmbientTempC
+	}
+	if patch.SetDrivingConditions {
+		entry.DrivingConditions = patch.DrivingConditions
+		if entry.DrivingConditions == nil {
+			entry.DrivingConditions = []domain.DrivingCondition{}
+		}
+	}
+	if err := domain.ValidateSymptom(entry); err != nil {
+		return domain.Symptom{}, err
+	}
 	saved, err := scanSymptom(tx.QueryRowContext(ctx, `
 		UPDATE symptoms
 		SET recorded_date = ?, odometer_km = ?, note = ?, ambient_temp_c = ?, driving_conditions_json = ?
 		WHERE car_id = ? AND id = ?
 		RETURNING `+symptomColumns,
 		entry.Date, entry.OdometerKm, entry.Note, entry.AmbientTempC, symptomDrivingJSON(entry.DrivingConditions),
-		s.scope.CarID, entry.ID))
+		s.scope.CarID, id))
 	if err != nil {
 		return domain.Symptom{}, err
 	}

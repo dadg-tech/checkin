@@ -222,6 +222,7 @@ func symptomAttachmentSamples(t *testing.T) []struct {
 	ebml := []byte{0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01}
 	webmAudio := append(append([]byte{}, ebml...), []byte("webmA_OPUS")...)
 	webmVideo := append(append([]byte{}, ebml...), []byte("webmV_VP9")...)
+	webmAV := append(append([]byte{}, ebml...), []byte("webmV_VP9A_OPUS")...)
 	mp4 := func(brand string) []byte {
 		return []byte{0, 0, 0, 24, 'f', 't', 'y', 'p', brand[0], brand[1], brand[2], brand[3], 0, 0, 0, 0}
 	}
@@ -239,6 +240,7 @@ func symptomAttachmentSamples(t *testing.T) []struct {
 		{"voice.wav", []byte("RIFF$\x00\x00\x00WAVEfmt "), "audio", "audio/wav", ".wav"},
 		{"clip.mp4", mp4("isom"), "video", "video/mp4", ".mp4"},
 		{"clip.webm", webmVideo, "video", "video/webm", ".webm"},
+		{"clip-av.webm", webmAV, "video", "video/webm", ".webm"},
 		{"clip.mov", mp4("qt  "), "video", "video/quicktime", ".mov"},
 		{"photo.jpg", jpegWithMetadata(t, privateJPEGMarker), "photo", "image/jpeg", ".jpg"},
 	}
@@ -332,6 +334,9 @@ func TestSymptomAttachmentsMediaEncryptionAndCleanup(t *testing.T) {
 	}
 	requireErrorCode(t, upload(attachmentsPath, owner, "note.html", []byte("<html><script>alert(1)</script>")), 415, "invalid_attachment", "file")
 	requireErrorCode(t, upload(attachmentsPath, owner, "fake.mp3", []byte("not an mp3 file"), struct{ k, v string }{"durationSec", "1"}), 415, "invalid_attachment", "file")
+	webmWithoutDocType := []byte{0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01, 'A', '_', 'O', 'P', 'U', 'S'}
+	requireErrorCode(t, upload(attachmentsPath, owner, "spoof.webm", webmWithoutDocType), 415, "invalid_attachment", "file")
+	requireErrorCode(t, upload(attachmentsPath, owner, "spoof.mp4", []byte{0, 0, 0, 24, 'f', 't', 'y', 'p', 'a', 'v', 'i', 'f', 0, 0, 0, 0}), 415, "invalid_attachment", "file")
 	requireErrorCode(t, upload(attachmentsPath, owner, "voice.mp3", []byte("ID3\x03\x00\x00\x00voice"), struct{ k, v string }{"durationSec", "-1"}), 400, "validation_error", "durationSec")
 	requireErrorCode(t, upload(attachmentsPath, owner, "big.mp4", make([]byte, domain.MaxAttachmentBytes+1)), 413, "attachment_too_large", "file")
 
@@ -416,13 +421,16 @@ func TestSymptomMechanicBriefRedactsPrivateData(t *testing.T) {
 	owner, other, memberCookie := loginAs(t, api, 401), loginAs(t, api, 402), loginAs(t, api, 403)
 	carID := listCars(t, api, owner)[0].ID
 	car := carPath(carID)
+	const vin, plate = "WBA12345678901234", "А123ВС77"
 	if _, err := garage.db.DB.Exec(
-		"UPDATE cars SET vin = 'VIN-SECRET-123', plate = 'PLATE-SECRET' WHERE id = ?", int64(carID)); err != nil {
+		"UPDATE cars SET vin = ?, plate = ?, name = ?, spec = ? WHERE id = ?",
+		vin, plate, "BMW "+vin, plate+" Touring", int64(carID)); err != nil {
 		t.Fatal(err)
 	}
 	symptom := response[testSymptom](t, multipartCompleteRequest(t, api, car+"/symptoms", owner,
 		[]struct{ k, v string }{
-			{"note", "Публичное описание симптома"}, {"ambientTempC", "-7"},
+			{"note", "VIN " + vin + ", номер " + plate + ", заплатил 9 000 ₽. Публичное описание симптома"},
+			{"ambientTempC", "-7"},
 			{"drivingConditions", "cold_start"}, {"drivingConditions", "idle"},
 		}, nil, "Idempotency-Key", "brief-symptom"), 201)
 	attachment := response[testSymptomAttachment](t, multipartCompleteRequest(t, api,
@@ -436,7 +444,7 @@ func TestSymptomMechanicBriefRedactsPrivateData(t *testing.T) {
 	brief := request(api, "GET", car+"/symptoms/mechanic-brief", "", owner)
 	requireStatus(t, brief, 200)
 	body := brief.Body.String()
-	for _, forbidden := range []string{"VIN-SECRET-123", "PLATE-SECRET", "PRIVATE-COMMENT", `"costs"`, `"privateNotes"`, `"vin"`} {
+	for _, forbidden := range []string{vin, plate, "9 000 ₽", "BMW " + vin, "PLATE-SECRET", "PRIVATE-COMMENT", `"costs"`, `"privateNotes"`, `"vin"`} {
 		if strings.Contains(body, forbidden) {
 			t.Fatalf("mechanic brief leaked %q: %s", forbidden, body)
 		}
@@ -452,7 +460,7 @@ func TestSymptomMechanicBriefRedactsPrivateData(t *testing.T) {
 	full := request(api, "GET", car+"/symptoms/mechanic-brief?include=vin,costs,notes", "", owner)
 	requireStatus(t, full, 200)
 	fullBody := full.Body.String()
-	for _, required := range []string{"VIN-SECRET-123", "PRIVATE-COMMENT", `"totalKopecks":987654`, `"costs"`, `"privateNotes"`} {
+	for _, required := range []string{vin, plate, "9 000 ₽", "BMW " + vin, "PRIVATE-COMMENT", `"totalKopecks":987654`, `"costs"`, `"privateNotes"`} {
 		if !strings.Contains(fullBody, required) {
 			t.Fatalf("explicit mechanic brief missing %q: %s", required, fullBody)
 		}

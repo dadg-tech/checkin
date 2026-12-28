@@ -3,6 +3,8 @@ package store
 import (
 	"errors"
 	"fmt"
+	"slices"
+	"sync"
 	"testing"
 
 	"checkin/server/internal/domain"
@@ -138,13 +140,18 @@ func TestSymptomContextAndAttachments(t *testing.T) {
 		t.Fatalf("created symptom = %+v, err = %v", saved, err)
 	}
 	km := int64(42000)
-	updated, err := car.UpdateSymptom(ctx, domain.Symptom{
-		ID: saved.ID, Date: "2026-12-02", OdometerKm: &km, Note: "Стук справа",
-		DrivingConditions: []domain.DrivingCondition{domain.DrivingHighway},
+	note, date := "Стук справа", "2026-12-02"
+	updated, err := car.UpdateSymptom(ctx, saved.ID, SymptomPatch{
+		Date: &date, OdometerKm: &km, SetOdometerKm: true, Note: &note,
+		DrivingConditions: []domain.DrivingCondition{domain.DrivingHighway}, SetDrivingConditions: true,
 	})
-	if err != nil || updated.Note != "Стук справа" || updated.AmbientTempC != nil ||
+	if err != nil || updated.Note != note || updated.AmbientTempC == nil || *updated.AmbientTempC != -5 ||
 		len(updated.DrivingConditions) != 1 || updated.DrivingConditions[0] != domain.DrivingHighway {
 		t.Fatalf("updated symptom = %+v, err = %v", updated, err)
+	}
+	cleared, err := car.UpdateSymptom(ctx, saved.ID, SymptomPatch{SetAmbientTempC: true})
+	if err != nil || cleared.AmbientTempC != nil || cleared.Note != note || cleared.OdometerKm == nil || *cleared.OdometerKm != km {
+		t.Fatalf("cleared symptom = %+v, err = %v", cleared, err)
 	}
 	attachment := domain.SymptomAttachment{
 		SymptomID: saved.ID, MediaKind: "audio", ContentType: "audio/webm",
@@ -181,5 +188,80 @@ func TestSymptomContextAndAttachments(t *testing.T) {
 	}
 	if items, err := car.SymptomAttachments(ctx, saved.ID); !errors.Is(err, ErrNotFound) || len(items) != 0 {
 		t.Fatalf("attachments after symptom delete = %+v, err = %v", items, err)
+	}
+}
+func TestSymptomPatchConcurrentDisjointFields(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := migrationCar(t, db, 99204)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	note := "Обновлённая заметка"
+	temp := -17
+	for i := 0; i < 10; i++ {
+		saved, _, err := car.CreateSymptom(ctx, domain.Symptom{Date: "2026-12-01", Note: fmt.Sprintf("old-%d", i)}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := make(chan struct{})
+		errs := make(chan error, 2)
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := car.UpdateSymptom(ctx, saved.ID, SymptomPatch{Note: &note})
+			errs <- err
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := car.UpdateSymptom(ctx, saved.ID, SymptomPatch{AmbientTempC: &temp, SetAmbientTempC: true})
+			errs <- err
+		}()
+		close(start)
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		final, err := car.Symptom(ctx, saved.ID)
+		if err != nil || final.Note != note || final.AmbientTempC == nil || *final.AmbientTempC != temp {
+			t.Fatalf("lost concurrent patch: %+v, err = %v", final, err)
+		}
+	}
+}
+
+func TestSymptomAttachmentPathsCleanedOnCarDelete(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	user, err := db.EnsureUserWithDefaultCar(t.Context(), 99301, "Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := db.ActiveCarScope(t.Context(), user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	car := db.ForCar(scope)
+	ctx := WithActor(t.Context(), user.ID)
+	saved, _, err := car.CreateSymptom(ctx, domain.Symptom{Date: "2026-12-01", Note: "Стук"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	attPath := fmt.Sprintf("users/%d/cars/%d/symptoms/voice.webm", scope.UserID, scope.CarID)
+	if _, err := car.CreateSymptomAttachment(ctx, domain.SymptomAttachment{
+		SymptomID: saved.ID, MediaKind: "audio", ContentType: "audio/webm",
+		FilePath: attPath, FileDigest: make([]byte, 32), SizeBytes: 100,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.ArchiveCar(ctx, user.ID, scope.CarID); err != nil {
+		t.Fatal(err)
+	}
+	paths, err := db.DeleteCar(ctx, user.ID, scope.CarID)
+	if err != nil || !slices.Contains(paths, attPath) {
+		t.Fatalf("car delete paths = %v, err = %v", paths, err)
 	}
 }

@@ -1638,7 +1638,7 @@ export interface CarHistoryResponse {
   changeovers: TireChangeover[];
 }
 
-export type DrivingCondition = "cold_start" | "bumps" | "under_load" | "braking" | "idle" | "highway";
+export type SymptomDrivingCondition = "cold_start" | "bumps" | "under_load" | "braking" | "idle" | "highway";
 
 export type SymptomMediaKind = "audio" | "video" | "photo";
 
@@ -1648,7 +1648,7 @@ export interface Symptom {
   odometerKm: number | null;
   note: string;
   ambientTempC?: number | null;
-  drivingConditions?: DrivingCondition[];
+  drivingConditions?: SymptomDrivingCondition[];
   contentType?: string;
   fileUrl?: string;
 }
@@ -1670,7 +1670,7 @@ export interface CreateSymptomRequest {
   date?: string;
   odometerKm?: number | null;
   ambientTempC?: number | null;
-  drivingConditions?: DrivingCondition[];
+  drivingConditions?: SymptomDrivingCondition[];
   file?: File;
 }
 
@@ -1679,7 +1679,7 @@ export interface UpdateSymptomRequest {
   date?: string;
   odometerKm?: number | null;
   ambientTempC?: number | null;
-  drivingConditions?: DrivingCondition[];
+  drivingConditions?: SymptomDrivingCondition[] | null;
 }
 
 export interface CreateSymptomAttachmentRequest {
@@ -1703,7 +1703,7 @@ export interface MechanicBriefSymptom {
   odometerKm: number | null;
   note: string;
   ambientTempC: number | null;
-  drivingConditions: DrivingCondition[];
+  drivingConditions: SymptomDrivingCondition[];
   attachments: MechanicBriefAttachment[];
 }
 
