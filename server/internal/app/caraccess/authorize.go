@@ -13,9 +13,10 @@ var ErrCarForbidden = errors.New("car action forbidden")
 type Permission string
 
 const (
-	Read   Permission = "read"
-	Record Permission = "record"
-	Manage Permission = "manage"
+	Read       Permission = "read"
+	Record     Permission = "record"
+	RecordFuel Permission = "record_fuel"
+	Manage     Permission = "manage"
 )
 
 // CheckScope applies to a verified owner or active member only.
@@ -26,7 +27,13 @@ func CheckScope(scope domain.CarScope, perm Permission) (domain.CarScope, error)
 	if !scope.WritesAllowed {
 		return domain.CarScope{}, domain.ErrAccessReadOnly
 	}
-	if perm == Record || (perm == Manage && scope.Role == string(domain.RoleOwner)) {
+	if scope.Role == string(domain.RoleFuelOnly) {
+		if perm == RecordFuel {
+			return scope, nil
+		}
+		return domain.CarScope{}, ErrCarForbidden
+	}
+	if perm == Record || perm == RecordFuel || (perm == Manage && scope.Role == string(domain.RoleOwner)) {
 		return scope, nil
 	}
 	return domain.CarScope{}, ErrCarForbidden

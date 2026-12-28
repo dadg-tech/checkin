@@ -69,6 +69,7 @@ var transferTableOrder = []string{
 	"mcp_action_receipts",
 	"receipt_expense_batches",
 	"car_members",
+	"car_family_budgets",
 	"saved_places",
 	"garage_member_invites",
 	"car_passport_items",

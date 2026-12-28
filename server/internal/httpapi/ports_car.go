@@ -237,10 +237,18 @@ type savedPlacesRepo interface {
 	SaveSavedPlaces(context.Context, []domain.SavedPlace, []domain.SavedPlace, bool) (domain.SavedPlaces, error)
 }
 
+// familyCarRepo is the shared budget and driver settlement persistence port.
+type familyCarRepo interface {
+	FamilyBudget(ctx context.Context) (domain.FamilyBudget, error)
+	FamilySettlement(ctx context.Context, from, to string) (domain.FamilySettlement, error)
+	SaveFamilyBudget(ctx context.Context, input domain.FamilyBudgetInput) (domain.FamilyBudget, error)
+}
+
 // carRepositories is the set of narrow car-scoped ports provided by the store
 // for one authorized vehicle.
 type carRepositories interface {
 	carVehicleRepo
+	familyCarRepo
 	garageCarRepo
 	financeCarRepo
 	maintenanceCarRepo

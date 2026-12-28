@@ -33,6 +33,28 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dest any, nullable ...st
 	return decodeJSONReader(w, http.MaxBytesReader(w, r.Body, maxJSONBodyBytes), dest, nullable...)
 }
 
+// decodeOptionalJSON accepts an empty body (including chunked requests with
+// unknown length) as no-op and otherwise validates JSON like decodeJSON.
+func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dest any, nullable ...string) bool {
+	if r.Body == nil {
+		return true
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			sendError(w, http.StatusRequestEntityTooLarge, "body_too_large", "Запрос слишком большой. Сократите текст или уменьшите файл и попробуйте снова.", "")
+		} else {
+			sendError(w, http.StatusBadRequest, "invalid_json", "Не удалось прочитать переданные данные. Обновите страницу и повторите действие.", "")
+		}
+		return false
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		return true
+	}
+	return decodeJSONReader(w, bytes.NewReader(body), dest, nullable...)
+}
+
 func decodeJSONReader(w http.ResponseWriter, src io.Reader, dest any, nullable ...string) bool {
 	var raw json.RawMessage
 	in := json.NewDecoder(src)

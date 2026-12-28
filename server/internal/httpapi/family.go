@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 
@@ -27,8 +28,21 @@ func (a *authAPI) createFamilyInvite(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	var input struct {
+		Role string `json:"role"`
+	}
+	if !decodeOptionalJSON(w, r, &input) {
+		return
+	}
+	role := input.Role
+	if role == "" {
+		role = string(domain.RoleEditor)
+	}
 	scope := carRequest(r)
-	invite, status, err := invitations.IssueFamily(r.Context(), scope.CarScope, a.invitations.Username(), key, a.store.CreateFamilyInvite)
+	write := func(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (store.FamilyInvite, store.FamilyStatus, error) {
+		return a.store.CreateFamilyInviteRole(ctx, ownerID, carID, key, role)
+	}
+	invite, status, err := invitations.IssueFamily(r.Context(), scope.CarScope, a.invitations.Username(), key, write)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -83,6 +97,42 @@ func (a *authAPI) redeemFamilyInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *authAPI) familyBudget(w http.ResponseWriter, r *http.Request) {
+	budget, err := carRequest(r).family.FamilyBudget(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, budget)
+}
+
+func (a *authAPI) saveFamilyBudget(w http.ResponseWriter, r *http.Request) {
+	if err := invitations.RequireOwner(carRequest(r).CarScope); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	var input domain.FamilyBudgetInput
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	budget, err := carRequest(r).family.SaveFamilyBudget(r.Context(), input)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, budget)
+}
+
+func (a *authAPI) familySettlement(w http.ResponseWriter, r *http.Request) {
+	query := r.URL.Query()
+	settlement, err := carRequest(r).family.FamilySettlement(r.Context(), query.Get("from"), query.Get("to"))
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	sendJSON(w, http.StatusOK, settlement)
 }
 
 func (a *authAPI) familyLinksAvailable() bool {

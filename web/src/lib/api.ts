@@ -4,9 +4,11 @@ import {
   getErrorMessage,
   isConnectionError,
   isRetryableWriteError,
+  jsonRequest,
+  request,
   setUnauthorizedHandler,
+  UPLOAD_TIMEOUT_MS,
 } from "./api/http.ts";
-import { jsonRequest, request, UPLOAD_TIMEOUT_MS } from "./api/http.ts";
 import type {
   BenchmarkConsentRequest,
   BenchmarkReport,
@@ -14,6 +16,9 @@ import type {
   IncidentCaseFile,
   IncidentCaseInput,
   IncidentDossier,
+  FamilyBudget,
+  FamilyBudgetInput,
+  FamilySettlement,
 } from "@shared/types";
 import { api } from "./api/account.ts";
 import { createCarCoreApi, getCarCheatSheet, saveCarCheatSheet } from "./api/car-core.ts";
@@ -50,6 +55,7 @@ export function createCarApi(carId: number) {
     ...createCarPlacesApi(base),
     ...createCarFinesTaxApi(base),
     ...createCarTelemetryApi(base),
+
     getBenchmarks(signal?: AbortSignal): Promise<BenchmarkReport> {
       return request<BenchmarkReport>(`${base}/benchmarks`, { signal });
     },
@@ -94,6 +100,16 @@ export function createCarApi(carId: number) {
     },
     exportIncidentCase(id: number, signal?: AbortSignal): Promise<IncidentDossier> {
       return request<IncidentDossier>(`${base}/incidents/${id}/export`, { signal });
+    },
+    getFamilyBudget(signal?: AbortSignal): Promise<FamilyBudget> {
+      return request<FamilyBudget>(`${base}/family/budget`, { signal });
+    },
+    saveFamilyBudget(body: FamilyBudgetInput): Promise<FamilyBudget> {
+      return jsonRequest<FamilyBudget>(`${base}/family/budget`, "PUT", body);
+    },
+    getFamilySettlement(from: string, to: string, signal?: AbortSignal): Promise<FamilySettlement> {
+      const query = `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+      return request<FamilySettlement>(`${base}/family/settlement${query}`, { signal });
     },
   };
 }

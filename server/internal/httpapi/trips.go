@@ -80,13 +80,6 @@ func (a *garageAPI) updateTrip(w http.ResponseWriter, r *http.Request) {
 	sendJSON(w, http.StatusOK, trip)
 }
 
-func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dest any) bool {
-	if r.Body == nil || r.ContentLength == 0 {
-		return true
-	}
-	return decodeJSON(w, r, dest)
-}
-
 func (a *garageAPI) autoStartTrip(w http.ResponseWriter, r *http.Request) {
 	key, ok := requestIdempotencyKey(w, r)
 	var input store.StartTripInput

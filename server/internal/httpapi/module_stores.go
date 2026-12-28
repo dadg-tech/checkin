@@ -16,6 +16,7 @@ type authStore interface {
 	RenewDADGPay(context.Context, domain.UserID)
 	AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error)
 	CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (store.FamilyInvite, store.FamilyStatus, error)
+	CreateFamilyInviteRole(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key, role string) (store.FamilyInvite, store.FamilyStatus, error)
 	FamilyStatus(ctx context.Context, ownerID domain.UserID) (store.FamilyStatus, error)
 	RecordAnalyticsActivity(ctx context.Context, userID domain.UserID, now time.Time) error
 	RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time)

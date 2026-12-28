@@ -30,7 +30,7 @@ func (p carPresenter) carJSON(ctx context.Context, car domain.Car) carResponse {
 	if scope, ok := ctx.Value(carRequestKey{}).(carRequestScope); ok {
 		out.AccessRole = scope.Role
 		out.WritesAllowed = scope.WritesAllowed
-		if scope.Role == string(domain.RoleEditor) {
+		if scope.IsMember() {
 			out.PilotEnabled = false
 			out.OwnerDisplayName = scope.OwnerName
 		}

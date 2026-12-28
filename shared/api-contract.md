@@ -77,12 +77,16 @@ Invitations expire after 7 days. Expired family invites free a slot. Friend invi
 - `GET /api/v1/invites`: `200` `InviteStatus` (`quota`: `null` owner, `2` lifetime for a subscriber, `0` whitelist/guest/read-only) with an `invites` array of the account’s own `FriendInvite` records without codes or recipient data. `503 invites_unavailable` if bot links unavailable.
 - `POST /api/v1/invites`: requires `Idempotency-Key`. Returns `201` `IssuedInvite` (same status and link for a replay; `409 invite_revoked|invite_quota`; `503 invites_unavailable`).
 - `GET /api/v1/family`: `200` `FamilyAccess` (`limit: 3` distinct active members + pending links across owner's cars).
-- `POST /api/v1/cars/{carId}/family/invites`: requires `Idempotency-Key` and active owned car. Returns `201` `IssuedFamilyInvite` (`fam_{code}` link). Errors: `404`, `409 invite_revoked|family_limit`, `503 invites_unavailable`.
+- `POST /api/v1/cars/{carId}/family/invites`: requires `Idempotency-Key` and active owned car. Optional body `{ role: "editor" | "fuel_only" }` (default `editor`). Returns `201` `IssuedFamilyInvite` (`fam_{code}` link). Errors: `404`, `409 invite_revoked|family_limit`, `503 invites_unavailable`.
 - `DELETE /api/v1/family/invites/{id}`: revokes unused invite (`204`; `409 invite_redeemed`).
 - `DELETE /api/v1/cars/{carId}/family/members/{userId}`: owner-only, revokes editor grant on that car (`204`). History and `createdBy` remain.
 - `POST /api/v1/family/redeem`: accepts `{ code }` (raw, `fam_{code}`, or full `t.me` link; rejects `inv_` with `400 invite_invalid`), returns `204`.
 
-`AuthorizeCar` applies uniformly to REST, bot and MCP: editors can read shared cars and add records, edit/delete only records they authored (`403 forbidden` otherwise, including linked maintenance/issues), and cannot manage cars or family grants. Archiving a car revokes pending family invites.
+`AuthorizeCar` applies uniformly to REST, bot and MCP: editors can read shared cars and add records, edit/delete only records they authored (`403 forbidden` otherwise, including linked maintenance/issues), and cannot manage cars or family grants. Fuel-only members can read shared cars and create/edit/delete only their own fuel or charging expenses (odometer updates attached to those expenses and all-fuel receipt batches included); other writes, mixed receipt batches, standalone odometer updates, managing cars or family grants and other actors' records return `403 forbidden`. Archiving a car revokes pending family invites.
+
+- `GET /api/v1/cars/{carId}/family/budget`: `200` `FamilyBudget` (`monthlyLimitMinor` in minor units, `splitMode` `equal|custom`, `customShares` as ActorID → basis points, currency, updatedAt). Readable by owner and active members; returns an equal-split default before the first save.
+- `PUT /api/v1/cars/{carId}/family/budget`: owner-only, active writable car. Accepts `FamilyBudgetInput`; custom shares must be active participant ActorIDs in basis points summing to `10000` (100%). Returns `200` `FamilyBudget`. Errors: `400 validation_error`, `403 forbidden|READ_ONLY`, `404`.
+- `GET /api/v1/cars/{carId}/family/settlement?from=YYYY-MM-DD&to=YYYY-MM-DD`: `200` `FamilySettlement` with per-ActorID paid, share and net balances in kopecks and minimal pairwise transfers settling every balance to zero. Refunds reduce totals. Equal split distributes remainders in ascending ActorID order; custom split uses largest-remainder rounding at 10000 bps. Errors: `400 validation_error`.
 
 ## Beta administration
 

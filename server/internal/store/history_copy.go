@@ -76,6 +76,7 @@ func (src historyVehicle) destination(ctx context.Context, tx *sql.Tx, buyer dom
 				AND NOT EXISTS (SELECT 1 FROM retrofit_projects WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM car_valuations WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM car_financing WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM car_family_budgets WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM part_candidates WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM dossier_shares WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM history_transfers WHERE car_id = c.id)
