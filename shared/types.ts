@@ -3093,6 +3093,8 @@ export interface TelemetryEvent {
   odometerKm?: number;
   batteryV?: number;
   fuelPct?: number;
+  socPct?: number;
+  sohPct?: number;
   dtcCodes?: string[];
   externalId?: string;
 }
@@ -3107,6 +3109,66 @@ export interface StoredTelemetryEvent extends Omit<TelemetryEvent, "source"> {
   carId: number;
   createdAt: string;
   createdBy?: RecordAuthor;
+}
+
+export type TelemetryConnectorProvider = "starline" | "pandora" | "wican" | "obd2";
+
+export interface TelemetryConnector {
+  id: number;
+  carId: number;
+  provider: TelemetryConnectorProvider;
+  label: string;
+  enabled: boolean;
+  hasCredentials: boolean;
+  lastSyncAt: string | null;
+  lastError: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TelemetryConnectorInput {
+  provider: TelemetryConnectorProvider;
+  label: string;
+  enabled?: boolean;
+  credentials?: Record<string, string>;
+}
+
+export interface TelemetryConnectorListResponse {
+  items: TelemetryConnector[];
+}
+
+export interface TelemetryConnectorSyncResponse {
+  connector: TelemetryConnector;
+  fetched: number;
+  created: number;
+}
+
+export type DTCDraftStatus = "open" | "promoted" | "dismissed";
+export type DTCDraftSeverity = "low" | "medium" | "high";
+
+export interface DTCDraft {
+  id: number;
+  carId: number;
+  dtcCode: string;
+  title: string;
+  severity: DTCDraftSeverity;
+  status: DTCDraftStatus;
+  symptomId: number | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export interface DTCDraftListResponse {
+  items: DTCDraft[];
+}
+
+export interface PromoteDTCDraftResponse {
+  draft: DTCDraft;
+  symptom: Symptom;
+}
+
+export interface DismissDTCDraftResponse {
+  draft: DTCDraft;
 }
 
 export interface CreateCarNoteRequest {

@@ -28,6 +28,7 @@ import (
 	"checkin/server/internal/receipts"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
+	"checkin/server/internal/telemetry"
 	"checkin/server/internal/uploads"
 )
 
@@ -69,6 +70,9 @@ type Config struct {
 	InboundEmailSecret   string
 	InboundEmailNotifier InboundEmailNotifier
 	FXSource             fxrates.Source
+	// TelemetryCredentialsKey is a base64-encoded 32-byte AES key for connector
+	// credentials. When empty, TELEMETRY_CREDENTIALS_KEY is used.
+	TelemetryCredentialsKey string
 }
 
 // API is the composition root: it embeds feature modules and route-level
@@ -86,7 +90,8 @@ type API struct {
 	*integrationsAPI
 	*garageAPI
 	*authAPI
-	fx *fxAPI
+	fx        *fxAPI
+	telemetry *telemetryService
 }
 
 type route struct {
@@ -163,6 +168,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	if fineProvider == nil {
 		fineProvider = fines.Default()
 	}
+	telemetryKey := strings.TrimSpace(config.TelemetryCredentialsKey)
+	if telemetryKey == "" {
+		telemetryKey = strings.TrimSpace(os.Getenv("TELEMETRY_CREDENTIALS_KEY"))
+	}
 	a := &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,
@@ -227,7 +236,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			invitations:    config.Invitations,
 			billingEnabled: config.DADGPay != nil,
 		},
-		fx: &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
+		fx:        &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
+		telemetry: newTelemetryService(telemetryKey),
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})
@@ -336,6 +346,12 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/telemetry/ingest", route{"POST", a.ingestTelemetry})
 	registerCar("/telemetry", route{"POST", a.ingestCarTelemetry})
 	registerCar("/telemetry/latest", route{"GET", a.latestTelemetry})
+	registerCar("/dtc-drafts", route{"GET", a.listDTCDrafts})
+	register(mux, prefix+"/cars/{carId}/dtc-drafts/{id}/promote", route{"POST", a.withExplicitCarPerm(store.PermRecord, a.promoteDTCDraft)})
+	register(mux, prefix+"/cars/{carId}/dtc-drafts/{id}/dismiss", route{"POST", a.withExplicitCarPerm(store.PermRecord, a.dismissDTCDraft)})
+	registerCar("/telemetry-connectors", route{"GET", a.listTelemetryConnectors}, route{"POST", a.createTelemetryConnector})
+	registerCar("/telemetry-connectors/{id}", route{"DELETE", a.deleteTelemetryConnector})
+	registerCar("/telemetry-connectors/{id}/sync", route{"POST", a.syncTelemetryConnector})
 	registerCar("/odometer", route{"GET", a.readings}, route{"POST", a.createReading})
 	registerCar("/trips", route{"GET", a.trips}, route{"POST", a.startTrip})
 	registerCar("/trips/{id}/expenses", route{"GET", a.tripExpenses})
@@ -1154,6 +1170,22 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "draft_closed", "Этот черновик чека уже обработан или скрыт.", "")
 	case errors.Is(err, reminders.ErrUnavailable):
 		sendError(w, http.StatusServiceUnavailable, "bot_unavailable", "Бот для напоминаний не настроен.", "")
+	case errors.Is(err, store.ErrDTCDraftPromoted):
+		sendError(w, http.StatusConflict, "dtc_draft_promoted", "Черновик уже преобразован в запись.", "")
+	case errors.Is(err, store.ErrDTCDraftDismissed):
+		sendError(w, http.StatusConflict, "dtc_draft_dismissed", "Черновик отклонён и не может быть преобразован.", "")
+	case errors.Is(err, telemetry.ErrKeyMissing):
+		sendError(w, http.StatusServiceUnavailable, "telemetry_unavailable", "Хранилище ключей телеметрии не настроено.", "")
+	case errors.Is(err, telemetry.ErrCiphertextInvalid):
+		sendError(w, http.StatusServiceUnavailable, "telemetry_unavailable", "Не удалось расшифровать данные подключения.", "")
+	case errors.Is(err, telemetry.ErrUnconfigured):
+		sendError(w, http.StatusBadRequest, "validation_error", "Подключение не настроено: укажите учётные данные.", "credentials")
+	case errors.Is(err, telemetry.ErrUnsupportedProvider):
+		sendError(w, http.StatusBadRequest, "validation_error", "Этот провайдер телеметрии пока не поддерживает синхронизацию.", "provider")
+	case errors.Is(err, telemetry.ErrFetchFailed):
+		sendError(w, http.StatusBadGateway, "telemetry_unavailable", "Не удалось получить данные от провайдера телеметрии. Проверьте подключение и повторите попытку.", "")
+	case errors.Is(err, telemetry.ErrInvalidResponse):
+		sendError(w, http.StatusBadGateway, "telemetry_unavailable", "Провайдер телеметрии вернул некорректные данные.", "")
 	default:
 		internalError(w, r, err)
 	}

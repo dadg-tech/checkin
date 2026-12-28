@@ -14,6 +14,7 @@ import { createCarOwnershipApi } from "./api/car-ownership.ts";
 import { createCarMobilityApi } from "./api/car-mobility.ts";
 import { createCarPlacesApi } from "./api/car-places.ts";
 import { createCarFinesTaxApi } from "./api/fines-tax.ts";
+import { createCarTelemetryApi } from "./api/telemetry.ts";
 import { getFXRate } from "./api/fx.ts";
 
 export {
@@ -39,5 +40,6 @@ export function createCarApi(carId: number) {
     ...createCarMobilityApi(base),
     ...createCarPlacesApi(base),
     ...createCarFinesTaxApi(base),
+    ...createCarTelemetryApi(base),
   };
 }
