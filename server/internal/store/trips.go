@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -317,10 +318,12 @@ func (s *CarRepo) StartTrip(ctx context.Context, input StartTripInput, key strin
 
 	var id int64
 	var matches bool
+	// Purpose and source are user-editable via PATCH, so idempotency compares
+	// only the immutable fields captured when the trip was created.
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, name = ? AND purpose = ? AND source = ? AND start_odometer_km = ? AND budget_kopecks IS NOT DISTINCT FROM ? AND created_by_user_id IS NOT DISTINCT FROM ?
+		SELECT id, name = ? AND start_odometer_km = ? AND budget_kopecks IS NOT DISTINCT FROM ? AND created_by_user_id IS NOT DISTINCT FROM ?
 		FROM trips WHERE car_id = ? AND request_key = ?`,
-		input.Name, input.Purpose, input.Source, input.OdometerKm, input.BudgetKopecks, actorArg(ctx), s.scope.CarID, key).Scan(&id, &matches)
+		input.Name, input.OdometerKm, input.BudgetKopecks, actorArg(ctx), s.scope.CarID, key).Scan(&id, &matches)
 	if err == nil {
 		if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
 			return Trip{}, false, err
@@ -353,9 +356,37 @@ func (s *CarRepo) StartTrip(ctx context.Context, input StartTripInput, key strin
 	return trip, err == nil, err
 }
 
-// AutoStartTrip is idempotent for automation: an active trip is returned as-is.
-// Otherwise a new auto-sourced trip starts from the supplied odometer or the car's current reading.
-func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput) (Trip, bool, error) {
+func tripAutoStartHash(input StartTripInput) [32]byte {
+	offset, budget := "-", "-"
+	if input.UTCOffsetMinutes != nil {
+		offset = fmt.Sprintf("%d", *input.UTCOffsetMinutes)
+	}
+	if input.BudgetKopecks != nil {
+		budget = fmt.Sprintf("%d", *input.BudgetKopecks)
+	}
+	return sha256.Sum256([]byte(fmt.Sprintf("start|%s|%s|%s|%d|%s|%s",
+		input.Name, input.Purpose, input.Source, input.OdometerKm, budget, offset)))
+}
+
+func tripAutoFinishHash(km int64, offsetMinutes *int) [32]byte {
+	offset := "-"
+	if offsetMinutes != nil {
+		offset = fmt.Sprintf("%d", *offsetMinutes)
+	}
+	return sha256.Sum256([]byte(fmt.Sprintf("finish|%d|%s", km, offset)))
+}
+
+// AutoStartTrip is idempotent for automation. A caller-supplied key is bound to
+// the trip the first request returned, even after that trip is finished. Without
+// a key, an active trip is returned as-is and otherwise a new auto-sourced trip
+// starts from the supplied odometer or the car's current reading.
+func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput, key string) (Trip, bool, error) {
+	key = strings.TrimSpace(key)
+	if key != "" {
+		if err := domain.ValidateIdempotencyKey(key); err != nil {
+			return Trip{}, false, err
+		}
+	}
 	input.Source = domain.TripSourceAuto
 	if strings.TrimSpace(input.Name) == "" {
 		input.Name = "Автопоездка"
@@ -373,8 +404,25 @@ func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput) (Trip
 		return Trip{}, false, err
 	}
 	now := time.Now()
+	var receiptHash [32]byte
+	if key != "" {
+		receiptHash = tripAutoStartHash(input)
+		receipt, found, err := s.lookupIdempotencyReceipt(ctx, tx, IdempotencyTripAutoStart, key, receiptHash)
+		if err != nil {
+			return Trip{}, false, err
+		}
+		if found {
+			trip, err := s.commitTrip(ctx, tx, receipt.RecordID, now)
+			return trip, false, err
+		}
+	}
 	if row, activeErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID)); activeErr == nil {
-		trip, err := s.readTrip(ctx, tx, row, now)
+		if key != "" {
+			if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyTripAutoStart, key, receiptHash, row.trip.ID, false); err != nil {
+				return Trip{}, false, err
+			}
+		}
+		trip, err := s.commitTrip(ctx, tx, row.trip.ID, now)
 		return trip, false, err
 	} else if !errors.Is(activeErr, ErrNotFound) {
 		return Trip{}, false, activeErr
@@ -388,19 +436,28 @@ func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput) (Trip
 	if err != nil {
 		return Trip{}, false, err
 	}
-	key := fmt.Sprintf("auto:%d", now.UnixNano())
+	requestKey := fmt.Sprintf("auto:%d", now.UnixNano())
+	if key != "" {
+		digest := sha256.Sum256([]byte(key))
+		requestKey = fmt.Sprintf("auto-start:%x", digest[:])
+	}
 	var id int64
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO trips (car_id, name, purpose, source, budget_kopecks, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
 		VALUES (?, ?, ?, ?, ?, ?, ?, `+expenseSequence(s.isPG())+`, ?, ?)
 		ON CONFLICT (car_id) WHERE finished_at IS NULL DO NOTHING RETURNING id`,
-		s.scope.CarID, input.Name, input.Purpose, input.Source, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), key).Scan(&id)
+		s.scope.CarID, input.Name, input.Purpose, input.Source, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), requestKey).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		row, activeErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID))
 		if activeErr != nil {
 			return Trip{}, false, activeErr
 		}
-		trip, err := s.readTrip(ctx, tx, row, now)
+		if key != "" {
+			if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyTripAutoStart, key, receiptHash, row.trip.ID, false); err != nil {
+				return Trip{}, false, err
+			}
+		}
+		trip, err := s.commitTrip(ctx, tx, row.trip.ID, now)
 		return trip, false, err
 	}
 	if err != nil {
@@ -408,6 +465,11 @@ func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput) (Trip
 	}
 	if err = s.recordTripOdometer(ctx, tx, input.OdometerKm, now); err != nil {
 		return Trip{}, false, err
+	}
+	if key != "" {
+		if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyTripAutoStart, key, receiptHash, id, true); err != nil {
+			return Trip{}, false, err
+		}
 	}
 	trip, err := s.commitTrip(ctx, tx, id, now)
 	return trip, err == nil, err
@@ -428,46 +490,62 @@ func (s *CarRepo) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *i
 	return s.finishTripTx(ctx, tx, id, km, offsetMinutes)
 }
 
-func (s *carCore) finishTripTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (Trip, error) {
+func (s *carCore) finishTripStateTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (time.Time, error) {
 	var start int64
 	var end *int64
 	err := tx.QueryRowContext(ctx, `
 		SELECT start_odometer_km, end_odometer_km FROM trips
 		WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&start, &end)
 	if errors.Is(err, sql.ErrNoRows) {
-		return Trip{}, ErrNotFound
+		return time.Time{}, ErrNotFound
 	}
 	if err != nil {
-		return Trip{}, err
+		return time.Time{}, err
 	}
 	now, err := tripTime(km, offsetMinutes)
 	if err != nil {
-		return Trip{}, err
+		return time.Time{}, err
 	}
 	if end != nil {
 		if km != *end {
-			return Trip{}, ErrTripConflict
+			return time.Time{}, ErrTripConflict
 		}
-		return s.commitTrip(ctx, tx, id, now)
+		return now, nil
 	}
 	if km < start {
-		return Trip{}, odometerDecrease()
+		return time.Time{}, odometerDecrease()
 	}
 	if err = s.recordTripOdometer(ctx, tx, km, now); err != nil {
-		return Trip{}, err
+		return time.Time{}, err
 	}
 	_, err = tx.ExecContext(ctx, `
 		UPDATE trips SET finished_at = ?, end_odometer_km = ?, end_expense_seq = `+expenseSequence(s.isPG())+`
 		WHERE car_id = ? AND id = ?`, now.Format(time.RFC3339Nano), km, s.scope.CarID, id)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return now, nil
+}
+
+func (s *carCore) finishTripTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (Trip, error) {
+	now, err := s.finishTripStateTx(ctx, tx, id, km, offsetMinutes)
 	if err != nil {
 		return Trip{}, err
 	}
 	return s.commitTrip(ctx, tx, id, now)
 }
 
-// AutoFinishTrip closes the active trip, or returns the latest closed trip when
-// an automation retries after the trip has already ended.
-func (s *CarRepo) AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *int) (Trip, error) {
+// AutoFinishTrip closes the active trip. A caller-supplied key binds all
+// replays to the trip closed by the first request, even if a newer trip is
+// active. Without a key, closing an already-finished state returns the latest
+// closed trip.
+func (s *CarRepo) AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *int, key string) (Trip, error) {
+	key = strings.TrimSpace(key)
+	if key != "" {
+		if err := domain.ValidateIdempotencyKey(key); err != nil {
+			return Trip{}, err
+		}
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return Trip{}, err
@@ -477,10 +555,24 @@ func (s *CarRepo) AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *i
 		return Trip{}, err
 	}
 	now := time.Now()
+	var receiptHash [32]byte
+	if key != "" {
+		receiptHash = tripAutoFinishHash(km, offsetMinutes)
+		receipt, found, err := s.lookupIdempotencyReceipt(ctx, tx, IdempotencyTripAutoFinish, key, receiptHash)
+		if err != nil {
+			return Trip{}, err
+		}
+		if found {
+			return s.commitTrip(ctx, tx, receipt.RecordID, now)
+		}
+	}
 	var activeID int64
 	err = tx.QueryRowContext(ctx, `
 		SELECT id FROM trips WHERE car_id = ? AND finished_at IS NULL ORDER BY id DESC LIMIT 1`, s.scope.CarID).Scan(&activeID)
 	if errors.Is(err, sql.ErrNoRows) {
+		if key != "" {
+			return Trip{}, ErrNotFound
+		}
 		row, latestErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` ORDER BY t.id DESC LIMIT 1`, s.scope.CarID))
 		if latestErr != nil {
 			return Trip{}, latestErr
@@ -501,7 +593,16 @@ func (s *CarRepo) AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *i
 			return Trip{}, err
 		}
 	}
-	return s.finishTripTx(ctx, tx, activeID, km, offsetMinutes)
+	finishedAt, err := s.finishTripStateTx(ctx, tx, activeID, km, offsetMinutes)
+	if err != nil {
+		return Trip{}, err
+	}
+	if key != "" {
+		if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyTripAutoFinish, key, receiptHash, activeID, true); err != nil {
+			return Trip{}, err
+		}
+	}
+	return s.commitTrip(ctx, tx, activeID, finishedAt)
 }
 
 func (s *CarRepo) UpdateTrip(ctx context.Context, id int64, input TripUpdateInput) (Trip, error) {
@@ -609,7 +710,11 @@ func (s *CarRepo) TripReport(ctx context.Context, purpose domain.TripPurpose, fr
 		report.TotalKm += trip.DistanceKm
 
 		_, expRows, err := s.tripExpenseRows(ctx, tx, row, now,
-			"category, amount_kopecks, energy_wh, charging_type, refund_of_expense_id IS NOT NULL", "e.id")
+			`CASE WHEN e.refund_of_expense_id IS NULL THEN e.category
+				ELSE COALESCE((SELECT o.category FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id), e.category) END,
+			e.amount_kopecks, e.energy_wh, e.charging_type, e.refund_of_expense_id IS NOT NULL,
+			(SELECT o.energy_wh FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id),
+			(SELECT o.charging_type FROM expenses o WHERE o.car_id = e.car_id AND o.id = e.refund_of_expense_id)`, "e.id")
 		if err != nil {
 			return TripReport{}, err
 		}
@@ -619,7 +724,9 @@ func (s *CarRepo) TripReport(ctx context.Context, purpose domain.TripPurpose, fr
 			var wh *int64
 			var charging *domain.ChargingType
 			var refund bool
-			if err = expRows.Scan(&category, &amount, &wh, &charging, &refund); err != nil {
+			var originalWh *int64
+			var originalCharging *domain.ChargingType
+			if err = expRows.Scan(&category, &amount, &wh, &charging, &refund, &originalWh, &originalCharging); err != nil {
 				expRows.Close()
 				return TripReport{}, err
 			}
@@ -627,7 +734,13 @@ func (s *CarRepo) TripReport(ctx context.Context, purpose domain.TripPurpose, fr
 			if refund {
 				signed = -signed
 			}
-			if wh != nil || charging != nil {
+			electric := wh != nil || charging != nil
+			if refund {
+				// Monetary refunds follow the linked original expense's
+				// category and EV classification.
+				electric = originalWh != nil || originalCharging != nil
+			}
+			if electric {
 				report.EnergyCostKopecks.Add(report.EnergyCostKopecks, big.NewInt(signed))
 				if wh != nil {
 					if refund {
@@ -687,19 +800,20 @@ func (s *CarRepo) EVSummary(ctx context.Context, from, to string) (EVSummary, er
 	if err != nil {
 		return EVSummary{}, err
 	}
-	query := `SELECT entry_date, category, amount_kopecks, energy_wh, charging_type, battery_soh_pct, odometer_km,
-		refund_of_expense_id IS NOT NULL
-		FROM expenses WHERE car_id = ?`
+	query := `SELECT e.entry_date, e.category, e.amount_kopecks, e.energy_wh, e.charging_type, e.battery_soh_pct, e.odometer_km,
+		e.refund_of_expense_id IS NOT NULL, o.entry_date, o.category, o.energy_wh, o.charging_type
+		FROM expenses e LEFT JOIN expenses o ON o.car_id = e.car_id AND o.id = e.refund_of_expense_id
+		WHERE e.car_id = ?`
 	args := []any{s.scope.CarID}
 	if from != "" {
-		query += " AND entry_date >= ?"
+		query += " AND e.entry_date >= ?"
 		args = append(args, from)
 	}
 	if to != "" {
-		query += " AND entry_date <= ?"
+		query += " AND e.entry_date <= ?"
 		args = append(args, to)
 	}
-	query += " ORDER BY entry_date, id"
+	query += " ORDER BY e.entry_date, e.id"
 	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return EVSummary{}, err
@@ -708,10 +822,11 @@ func (s *CarRepo) EVSummary(ctx context.Context, from, to string) (EVSummary, er
 	entries := make([]domain.EVStatsEntry, 0)
 	for rows.Next() {
 		var entry domain.EVStatsEntry
-		var energyWh, odometer sql.NullInt64
-		var chargingType sql.NullString
+		var energyWh, odometer, originalEnergyWh sql.NullInt64
+		var chargingType, originalChargingType, originalCategory, originalDate sql.NullString
 		var soh sql.NullFloat64
-		if err = rows.Scan(&entry.Date, &entry.Category, &entry.AmountKopecks, &energyWh, &chargingType, &soh, &odometer, &entry.Refund); err != nil {
+		if err = rows.Scan(&entry.Date, &entry.Category, &entry.AmountKopecks, &energyWh, &chargingType, &soh, &odometer,
+			&entry.Refund, &originalDate, &originalCategory, &originalEnergyWh, &originalChargingType); err != nil {
 			return EVSummary{}, err
 		}
 		if energyWh.Valid {
@@ -729,6 +844,23 @@ func (s *CarRepo) EVSummary(ctx context.Context, from, to string) (EVSummary, er
 		if odometer.Valid {
 			value := odometer.Int64
 			entry.OdometerKm = &value
+		}
+		if entry.Refund {
+			if originalDate.Valid {
+				entry.OriginalDate = originalDate.String
+			}
+			if originalCategory.Valid {
+				value := domain.Category(originalCategory.String)
+				entry.OriginalCategory = &value
+			}
+			if originalEnergyWh.Valid {
+				value := originalEnergyWh.Int64
+				entry.OriginalEnergyWh = &value
+			}
+			if originalChargingType.Valid && originalChargingType.String != "" {
+				value := domain.ChargingType(originalChargingType.String)
+				entry.OriginalChargingType = &value
+			}
 		}
 		entries = append(entries, entry)
 	}

@@ -88,11 +88,12 @@ func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, dest any) bool {
 }
 
 func (a *garageAPI) autoStartTrip(w http.ResponseWriter, r *http.Request) {
+	key, ok := requestIdempotencyKey(w, r)
 	var input store.StartTripInput
-	if !decodeOptionalJSON(w, r, &input) {
+	if !ok || !decodeOptionalJSON(w, r, &input) {
 		return
 	}
-	trip, created, err := carRequest(r).garage.AutoStartTrip(r.Context(), input)
+	trip, created, err := carRequest(r).garage.AutoStartTrip(r.Context(), input, key)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -101,14 +102,15 @@ func (a *garageAPI) autoStartTrip(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *garageAPI) autoFinishTrip(w http.ResponseWriter, r *http.Request) {
+	key, ok := requestIdempotencyKey(w, r)
 	var input struct {
 		OdometerKm       int64 `json:"odometerKm"`
 		UTCOffsetMinutes *int  `json:"utcOffsetMinutes"`
 	}
-	if !decodeOptionalJSON(w, r, &input) {
+	if !ok || !decodeOptionalJSON(w, r, &input) {
 		return
 	}
-	trip, err := carRequest(r).garage.AutoFinishTrip(r.Context(), input.OdometerKm, input.UTCOffsetMinutes)
+	trip, err := carRequest(r).garage.AutoFinishTrip(r.Context(), input.OdometerKm, input.UTCOffsetMinutes, key)
 	if err != nil {
 		handleError(w, r, err)
 		return

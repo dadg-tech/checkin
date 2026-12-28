@@ -1,7 +1,9 @@
 package store
 
 import (
+	"errors"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -72,19 +74,124 @@ func TestMigration133TripPurposeAndEVColumnsUpDown(t *testing.T) {
 	assertMigrationForeignKeys(t, db)
 }
 
+func TestAutoTripIdempotencyKeysBindToOriginalTrip(t *testing.T) {
+	car := openMigratedStore(t)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	first, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1000}, "auto-start-key")
+	if err != nil || !created {
+		t.Fatalf("auto start = %+v, created=%v, err=%v", first, created, err)
+	}
+	finished, err := car.AutoFinishTrip(ctx, 1100, nil, "auto-finish-key")
+	if err != nil || finished.ID != first.ID {
+		t.Fatalf("auto finish = %+v, %v", finished, err)
+	}
+	replayedStart, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1000}, "auto-start-key")
+	if err != nil || created || replayedStart.ID != first.ID {
+		t.Fatalf("auto start replay = %+v, created=%v, err=%v", replayedStart, created, err)
+	}
+	if _, _, err = car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1001}, "auto-start-key"); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("changed auto-start replay err = %v", err)
+	}
+	second, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1200}, "auto-start-key-2")
+	if err != nil || !created || second.ID == first.ID {
+		t.Fatalf("second auto start = %+v, created=%v, err=%v", second, created, err)
+	}
+	replayedFinish, err := car.AutoFinishTrip(ctx, 1100, nil, "auto-finish-key")
+	if err != nil || replayedFinish.ID != first.ID || replayedFinish.EndOdometerKm == nil || *replayedFinish.EndOdometerKm != 1100 {
+		t.Fatalf("auto finish replay = %+v, %v", replayedFinish, err)
+	}
+	active, err := car.Trips(ctx, true)
+	if err != nil || len(active) != 1 || active[0].ID != second.ID {
+		t.Fatalf("newer active trip was disturbed by finish replay: %+v, %v", active, err)
+	}
+	replayedStart, created, err = car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1000}, "auto-start-key")
+	if err != nil || created || replayedStart.ID != first.ID {
+		t.Fatalf("auto start replay while newer trip active = %+v, created=%v, err=%v", replayedStart, created, err)
+	}
+}
+
+func TestManualTripReplaySurvivesPurposeAndSourcePatch(t *testing.T) {
+	car := openMigratedStore(t)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	input := StartTripInput{Name: "Деловая", OdometerKm: 500, Purpose: domain.TripPurposePersonal}
+	started, created, err := car.StartTrip(ctx, input, "manual-patch-key")
+	if err != nil || !created {
+		t.Fatalf("manual start = %+v, created=%v, err=%v", started, created, err)
+	}
+	if _, err = car.UpdateTrip(ctx, started.ID, TripUpdateInput{
+		Purpose: newPtr(domain.TripPurposeBusiness),
+		Source:  newPtr(domain.TripSourceAuto),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	replayed, created, err := car.StartTrip(ctx, input, "manual-patch-key")
+	if err != nil || created || replayed.ID != started.ID || replayed.Purpose != domain.TripPurposeBusiness || replayed.Source != domain.TripSourceAuto {
+		t.Fatalf("manual replay after patch = %+v, created=%v, err=%v", replayed, created, err)
+	}
+}
+
+func TestChargingRefundUsesOriginalExpenseForReportAndEVSummary(t *testing.T) {
+	car := openMigratedStore(t)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	today := domain.Today()
+	yesterday := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
+	started, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1000}, "")
+	if err != nil || !created {
+		t.Fatalf("auto start = %+v, created=%v, err=%v", started, created, err)
+	}
+	if _, err = car.UpdateTrip(ctx, started.ID, TripUpdateInput{Purpose: newPtr(domain.TripPurposeBusiness)}); err != nil {
+		t.Fatal(err)
+	}
+	charging, _, err := car.CreateExpenseWithTemplate(ctx, domain.Expense{
+		Date: yesterday, Category: domain.Fuel, Amount: 25000, TripID: &started.ID,
+		OdometerKm: newPtr(int64(1000)), EnergyWh: newPtr(int64(10000)),
+		ChargingType: newPtr(domain.ChargingHomeNight),
+	}, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = car.CreateExpenseWithTemplate(ctx, domain.Expense{
+		Date: today, Category: domain.Fuel, Amount: 50000, TripID: &started.ID,
+		OdometerKm: newPtr(int64(1100)),
+	}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = car.CreateExpenseWithTemplate(ctx, domain.Expense{
+		Date: today, Category: domain.Other, Amount: 10000,
+		RefundOfExpenseID: newPtr(charging.ID), RefundReason: "Возврат за зарядку",
+	}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	report, err := car.TripReport(ctx, domain.TripPurposeBusiness, today, today)
+	if err != nil || report.TripCount != 1 || report.TotalKm != 100 || report.EnergyKwh != 10 ||
+		report.EnergyCostKopecks.Int64() != 15000 || report.FuelCostKopecks.Int64() != 50000 ||
+		report.TotalCostKopecks.Int64() != 65000 {
+		t.Fatalf("business report with charging refund = %+v, %v", report, err)
+	}
+	summary, err := car.EVSummary(ctx, "", "")
+	if err != nil || summary.TotalEnergyWh != 10000 || summary.TotalChargingKopecks != 15000 ||
+		summary.TotalFuelKopecks != 50000 || summary.CostPerKwhKopecks == nil || *summary.CostPerKwhKopecks != 1500 ||
+		len(summary.Tariffs) != 1 || summary.Tariffs[0].ChargingType != domain.ChargingHomeNight ||
+		summary.Tariffs[0].CostKopecks != 15000 {
+		t.Fatalf("ev summary with charging refund = %+v, %v", summary, err)
+	}
+}
+
 func TestAutoTripLifecyclePurposeReportAndEVSummary(t *testing.T) {
 	car := openMigratedStore(t)
 	ctx := WithActor(t.Context(), car.scope.UserID)
-	started, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1000})
+	started, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1000}, "")
 	if err != nil || !created || started.Purpose != domain.TripPurposePersonal || started.Source != domain.TripSourceAuto {
 		t.Fatalf("auto start = %+v, created=%v, err=%v", started, created, err)
 	}
-	again, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1200})
+	again, created, err := car.AutoStartTrip(ctx, StartTripInput{OdometerKm: 1200}, "")
 	if err != nil || created || again.ID != started.ID || again.StartOdometerKm != 1000 {
 		t.Fatalf("auto start retry = %+v, created=%v, err=%v", again, created, err)
 	}
+	today := domain.Today()
+	yesterday := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
 	charging := domain.Expense{
-		Date: domain.Today(), Category: domain.Fuel, Amount: 25000, TripID: &started.ID,
+		Date: yesterday, Category: domain.Fuel, Amount: 25000, TripID: &started.ID,
 		OdometerKm: newPtr(int64(1000)), EnergyWh: newPtr(int64(10000)),
 		ChargingType: newPtr(domain.ChargingHomeNight), BatterySoHPct: newPtr(88.0),
 	}
@@ -95,14 +202,14 @@ func TestAutoTripLifecyclePurposeReportAndEVSummary(t *testing.T) {
 		t.Fatalf("charging expense = %+v, %v", savedCharging, err)
 	}
 	if _, _, err = car.CreateExpenseWithTemplate(ctx, domain.Expense{
-		Date: domain.Today(), Category: domain.Fuel, Amount: 30000, TripID: &started.ID,
+		Date: today, Category: domain.Fuel, Amount: 30000, TripID: &started.ID,
 		OdometerKm: newPtr(int64(1050)), EnergyWh: newPtr(int64(5000)),
 		ChargingType: newPtr(domain.ChargingDCFast),
 	}, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err = car.CreateExpenseWithTemplate(ctx, domain.Expense{
-		Date: domain.Today(), Category: domain.Fuel, Amount: 50000, TripID: &started.ID,
+		Date: today, Category: domain.Fuel, Amount: 50000, TripID: &started.ID,
 		OdometerKm: newPtr(int64(1100)),
 	}, "", nil); err != nil {
 		t.Fatal(err)
@@ -111,11 +218,11 @@ func TestAutoTripLifecyclePurposeReportAndEVSummary(t *testing.T) {
 	if err != nil || updated.Purpose != domain.TripPurposeBusiness {
 		t.Fatalf("updated trip = %+v, %v", updated, err)
 	}
-	finished, err := car.AutoFinishTrip(ctx, 1100, nil)
+	finished, err := car.AutoFinishTrip(ctx, 1100, nil, "")
 	if err != nil || finished.EndOdometerKm == nil || *finished.EndOdometerKm != 1100 || finished.DistanceKm != 100 {
 		t.Fatalf("auto finish = %+v, %v", finished, err)
 	}
-	closed, err := car.AutoFinishTrip(ctx, 1100, nil)
+	closed, err := car.AutoFinishTrip(ctx, 1100, nil, "")
 	if err != nil || closed.ID != finished.ID || closed.DistanceKm != 100 {
 		t.Fatalf("auto finish retry = %+v, %v", closed, err)
 	}
@@ -140,7 +247,7 @@ func TestAutoTripLifecyclePurposeReportAndEVSummary(t *testing.T) {
 	summary, err := car.EVSummary(ctx, "", "")
 	if err != nil || summary.Powertrain != domain.PowertrainEV || summary.BatteryCapacityKwh == nil ||
 		*summary.BatteryCapacityKwh != 60 || summary.TotalEnergyWh != 15000 || summary.AverageKwhPer100Km == nil ||
-		*summary.AverageKwhPer100Km != 15 || summary.LatestBatterySoHPct == nil || *summary.LatestBatterySoHPct != 88 ||
+		*summary.AverageKwhPer100Km != 5 || summary.LatestBatterySoHPct == nil || *summary.LatestBatterySoHPct != 88 ||
 		summary.ElectricCostPerKmKopecks == nil || *summary.ElectricCostPerKmKopecks != 550 ||
 		summary.FuelCostPerKmKopecks == nil || *summary.FuelCostPerKmKopecks != 500 {
 		t.Fatalf("ev summary = %+v, %v", summary, err)

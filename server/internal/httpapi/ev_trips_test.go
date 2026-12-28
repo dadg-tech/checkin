@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -65,6 +66,7 @@ func TestTripPurposeAutoEndpointsReportAndEVSummaryHTTP(t *testing.T) {
 	owner := devLogin(t, api)
 	car := carPath(listCars(t, api, owner)[0].ID)
 	today := domain.Today()
+	yesterday := time.Now().AddDate(0, 0, -1).Format(time.DateOnly)
 
 	requireStatus(t, request(api, "POST", car+"/trips/auto-start", `{}`, nil), http.StatusUnauthorized)
 	start := response[evTrip](t, request(api, "POST", car+"/trips/auto-start", `{"odometerKm":1000}`, owner), http.StatusCreated)
@@ -77,15 +79,15 @@ func TestTripPurposeAutoEndpointsReportAndEVSummaryHTTP(t *testing.T) {
 	}
 
 	charges := response[domain.Expense](t, request(api, "POST", car+"/expenses",
-		`{"category":"fuel","amountKopecks":25000,"odometerKm":1000,"energyWh":10000,"chargingType":"home_night","batterySohPct":88}`, owner), http.StatusCreated)
+		fmt.Sprintf(`{"category":"fuel","amountKopecks":25000,"date":"%s","odometerKm":1000,"energyWh":10000,"chargingType":"home_night","batterySohPct":88,"tripId":%d}`, yesterday, start.ID), owner), http.StatusCreated)
 	if charges.EnergyWh == nil || *charges.EnergyWh != 10000 || charges.ChargingType == nil ||
 		*charges.ChargingType != domain.ChargingHomeNight || charges.BatterySoHPct == nil || *charges.BatterySoHPct != 88 {
 		t.Fatalf("charging expense = %+v", charges)
 	}
 	response[domain.Expense](t, request(api, "POST", car+"/expenses",
-		`{"category":"fuel","amountKopecks":30000,"odometerKm":1050,"energyWh":5000,"chargingType":"dc_fast"}`, owner), http.StatusCreated)
+		fmt.Sprintf(`{"category":"fuel","amountKopecks":30000,"date":"%s","odometerKm":1050,"energyWh":5000,"chargingType":"dc_fast","tripId":%d}`, today, start.ID), owner), http.StatusCreated)
 	legacyResp := request(api, "POST", car+"/expenses",
-		`{"category":"fuel","amountKopecks":50000,"odometerKm":1100}`, owner)
+		fmt.Sprintf(`{"category":"fuel","amountKopecks":50000,"odometerKm":1100,"tripId":%d}`, start.ID), owner)
 	legacy := response[domain.Expense](t, legacyResp, http.StatusCreated)
 	if legacy.EnergyWh != nil || legacy.ChargingType != nil || legacy.BatterySoHPct != nil {
 		t.Fatalf("legacy expense gained EV fields: %+v", legacy)
@@ -128,7 +130,7 @@ func TestTripPurposeAutoEndpointsReportAndEVSummaryHTTP(t *testing.T) {
 
 	summary := response[evSummaryResponse](t, request(api, "GET", car+"/ev-summary", "", owner), http.StatusOK)
 	if summary.Powertrain != "ice" || summary.ChargingCount != 2 || summary.TotalEnergyWh != 15000 ||
-		summary.TotalKwh != 15 || summary.AverageKwhPer100Km == nil || *summary.AverageKwhPer100Km != 15 ||
+		summary.TotalKwh != 15 || summary.AverageKwhPer100Km == nil || *summary.AverageKwhPer100Km != 5 ||
 		summary.TotalChargingKopecks != 55000 || summary.TotalFuelKopecks != 50000 ||
 		summary.CostPerKwhKopecks == nil || *summary.CostPerKwhKopecks != 3667 ||
 		summary.ElectricCostPerKmKopecks == nil || *summary.ElectricCostPerKmKopecks != 550 ||
@@ -156,6 +158,57 @@ func TestTripPurposeAutoEndpointsReportAndEVSummaryHTTP(t *testing.T) {
 	}
 	requireErrorCode(t, request(api, "PATCH", car, `{"powertrain":"diesel"}`, owner), http.StatusBadRequest, "validation_error", "powertrain")
 	requireErrorCode(t, request(api, "PATCH", car, `{"batteryCapacityKwh":0}`, owner), http.StatusBadRequest, "validation_error", "batteryCapacityKwh")
+}
+
+func TestTripIdempotencyBindingsHTTP(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := devLogin(t, api)
+	car := carPath(listCars(t, api, owner)[0].ID)
+
+	start := response[evTrip](t, request(api, "POST", car+"/trips/auto-start", `{"odometerKm":1000}`, owner,
+		"Idempotency-Key", "auto-start-key"), http.StatusCreated)
+	finished := response[evTrip](t, request(api, "POST", car+"/trips/auto-finish", `{"odometerKm":1100}`, owner,
+		"Idempotency-Key", "auto-finish-key"), http.StatusOK)
+	if finished.ID != start.ID || finished.EndOdometerKm == nil || *finished.EndOdometerKm != 1100 {
+		t.Fatalf("auto finish = %+v", finished)
+	}
+	replayedStart := response[evTrip](t, request(api, "POST", car+"/trips/auto-start", `{"odometerKm":1000}`, owner,
+		"Idempotency-Key", "auto-start-key"), http.StatusOK)
+	if replayedStart.ID != start.ID {
+		t.Fatalf("auto start replay = %+v", replayedStart)
+	}
+	second := response[evTrip](t, request(api, "POST", car+"/trips/auto-start", `{"odometerKm":1200}`, owner,
+		"Idempotency-Key", "auto-start-key-2"), http.StatusCreated)
+	if second.ID == start.ID {
+		t.Fatalf("second auto start reused first trip: %+v", second)
+	}
+	replayedFinish := response[evTrip](t, request(api, "POST", car+"/trips/auto-finish", `{"odometerKm":1100}`, owner,
+		"Idempotency-Key", "auto-finish-key"), http.StatusOK)
+	if replayedFinish.ID != start.ID || replayedFinish.EndOdometerKm == nil || *replayedFinish.EndOdometerKm != 1100 {
+		t.Fatalf("auto finish replay = %+v", replayedFinish)
+	}
+	requireErrorCode(t, request(api, "POST", car+"/trips/auto-start", `{"odometerKm":1001}`, owner,
+		"Idempotency-Key", "auto-start-key"), http.StatusBadRequest, "validation_error", "Idempotency-Key")
+	active := response[struct{ Items []evTrip }](t, request(api, "GET", car+"/trips?active=1", "", owner), http.StatusOK)
+	if len(active.Items) != 1 || active.Items[0].ID != second.ID {
+		t.Fatalf("active trip disturbed by finish replay = %+v", active.Items)
+	}
+	response[evTrip](t, request(api, "POST", car+"/trips/auto-finish", `{"odometerKm":1200}`, owner,
+		"Idempotency-Key", "auto-finish-second"), http.StatusOK)
+
+	manualBody := `{"name":"Деловая","odometerKm":1300,"purpose":"business"}`
+	manual := response[evTrip](t, request(api, "POST", car+"/trips", manualBody, owner,
+		"Idempotency-Key", "manual-patch-key"), http.StatusCreated)
+	updated := response[evTrip](t, request(api, "PATCH", fmt.Sprintf("%s/trips/%d", car, manual.ID), `{"purpose":"personal"}`, owner), http.StatusOK)
+	if updated.Purpose != "personal" {
+		t.Fatalf("trip patch = %+v", updated)
+	}
+	replayedManual := response[evTrip](t, request(api, "POST", car+"/trips", manualBody, owner,
+		"Idempotency-Key", "manual-patch-key"), http.StatusOK)
+	if replayedManual.ID != manual.ID || replayedManual.Purpose != "personal" {
+		t.Fatalf("manual replay after patch = %+v", replayedManual)
+	}
 }
 
 func TestAutoTripEmptyFinishAndAccessHTTP(t *testing.T) {

@@ -116,6 +116,11 @@ type EVStatsEntry struct {
 	OdometerKm    *int64
 	BatterySoHPct *float64
 	Refund        bool
+	// Original expense fields for monetary refund classification.
+	OriginalDate         string
+	OriginalCategory     *Category
+	OriginalEnergyWh     *int64
+	OriginalChargingType *ChargingType
 }
 
 type EVTariffCost struct {
@@ -140,8 +145,36 @@ type EVStats struct {
 	LatestBatterySoHPct      *float64       `json:"latestBatterySohPct"`
 }
 
+func (e EVStatsEntry) hasLinkedOriginal() bool {
+	return e.Refund && (e.OriginalDate != "" || e.OriginalCategory != nil || e.OriginalEnergyWh != nil || e.OriginalChargingType != nil)
+}
+
 func (e EVStatsEntry) electric() bool {
+	if e.hasLinkedOriginal() {
+		return e.OriginalEnergyWh != nil || e.OriginalChargingType != nil
+	}
 	return e.EnergyWh != nil || e.ChargingType != nil
+}
+
+func (e EVStatsEntry) effectiveCategory() Category {
+	if e.hasLinkedOriginal() && e.OriginalCategory != nil {
+		return *e.OriginalCategory
+	}
+	return e.Category
+}
+
+func (e EVStatsEntry) tariffType() *ChargingType {
+	if e.hasLinkedOriginal() {
+		return e.OriginalChargingType
+	}
+	return e.ChargingType
+}
+
+func (e EVStatsEntry) coverageDate() string {
+	if e.Refund && e.OriginalDate != "" {
+		return e.OriginalDate
+	}
+	return e.Date
 }
 
 func CalculateEVStats(entries []EVStatsEntry) EVStats {
@@ -153,21 +186,43 @@ func CalculateEVStats(entries []EVStatsEntry) EVStats {
 	buckets := make(map[ChargingType]*bucket)
 	var minOdo, maxOdo int64
 	hasOdo := false
-	latestSoHDate := ""
+	for _, entry := range entries {
+		if entry.OdometerKm == nil || *entry.OdometerKm <= 0 {
+			continue
+		}
+		odo := *entry.OdometerKm
+		if !hasOdo || odo < minOdo {
+			minOdo = odo
+		}
+		if !hasOdo || odo > maxOdo {
+			maxOdo = odo
+		}
+		hasOdo = true
+	}
+	minOdoDate, maxOdoDate := "", ""
+	if hasOdo {
+		for _, entry := range entries {
+			if entry.OdometerKm == nil {
+				continue
+			}
+			if *entry.OdometerKm == minOdo && (minOdoDate == "" || entry.Date < minOdoDate) {
+				minOdoDate = entry.Date
+			}
+			if *entry.OdometerKm == maxOdo && (maxOdoDate == "" || entry.Date > maxOdoDate) {
+				maxOdoDate = entry.Date
+			}
+		}
+	}
+	if hasOdo && maxOdo > minOdo {
+		stats.DistanceKm = maxOdo - minOdo
+	}
 
+	var coveredEnergyWh int64
+	latestSoHDate := ""
 	for _, entry := range entries {
 		signedAmount := int64(entry.AmountKopecks)
 		if entry.Refund {
 			signedAmount = -signedAmount
-		}
-		if entry.OdometerKm != nil && *entry.OdometerKm > 0 {
-			if !hasOdo || *entry.OdometerKm < minOdo {
-				minOdo = *entry.OdometerKm
-			}
-			if !hasOdo || *entry.OdometerKm > maxOdo {
-				maxOdo = *entry.OdometerKm
-			}
-			hasOdo = true
 		}
 		if entry.BatterySoHPct != nil && (stats.LatestBatterySoHPct == nil || entry.Date >= latestSoHDate) {
 			latestSoHDate = entry.Date
@@ -186,27 +241,30 @@ func CalculateEVStats(entries []EVStatsEntry) EVStats {
 			}
 			stats.TotalChargingKopecks += signedAmount
 			stats.TotalEnergyWh += signedWh
-			if entry.ChargingType != nil && entry.ChargingType.Valid() {
-				b := buckets[*entry.ChargingType]
+			if stats.DistanceKm > 0 {
+				coveredDate := entry.coverageDate()
+				if coveredDate > minOdoDate && coveredDate <= maxOdoDate {
+					coveredEnergyWh += signedWh
+				}
+			}
+			if chargingType := entry.tariffType(); chargingType != nil && chargingType.Valid() {
+				b := buckets[*chargingType]
 				if b == nil {
 					b = &bucket{}
-					buckets[*entry.ChargingType] = b
+					buckets[*chargingType] = b
 				}
 				b.wh += signedWh
 				b.cost += signedAmount
 			}
-		} else if entry.Category == Fuel {
+		} else if entry.effectiveCategory() == Fuel {
 			stats.TotalFuelKopecks += signedAmount
 		}
 	}
 
-	if hasOdo && maxOdo > minOdo {
-		stats.DistanceKm = maxOdo - minOdo
-	}
 	stats.TotalKwh = float64(stats.TotalEnergyWh) / 1000
 	if stats.DistanceKm > 0 {
-		if stats.TotalEnergyWh > 0 {
-			avg := math.Round((float64(stats.TotalEnergyWh)/10/float64(stats.DistanceKm))*100) / 100
+		if coveredEnergyWh > 0 {
+			avg := math.Round((float64(coveredEnergyWh)/10/float64(stats.DistanceKm))*100) / 100
 			stats.AverageKwhPer100Km = &avg
 		}
 		stats.ElectricCostPerKmKopecks = kopecksPerUnit(stats.TotalChargingKopecks, stats.DistanceKm)

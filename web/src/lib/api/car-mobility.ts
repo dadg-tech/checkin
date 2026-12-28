@@ -83,12 +83,12 @@ export function createCarMobilityApi(path: string) {
       return jsonRequest(`${path}/trips/${id}`, "PATCH", body);
     },
 
-    autoStartTrip(body: AutoStartTripRequest = {}): Promise<Trip> {
-      return jsonRequest(`${path}/trips/auto-start`, "POST", body);
+    autoStartTrip(body: AutoStartTripRequest = {}, key?: string): Promise<Trip> {
+      return jsonRequest(`${path}/trips/auto-start`, "POST", body, key ? { "Idempotency-Key": key } : undefined);
     },
 
-    autoFinishTrip(body: AutoFinishTripRequest = {}): Promise<Trip> {
-      return jsonRequest(`${path}/trips/auto-finish`, "POST", body);
+    autoFinishTrip(body: AutoFinishTripRequest = {}, key?: string): Promise<Trip> {
+      return jsonRequest(`${path}/trips/auto-finish`, "POST", body, key ? { "Idempotency-Key": key } : undefined);
     },
 
     getTripReport(params: { purpose?: TripPurpose; from?: string; to?: string }, signal?: AbortSignal): Promise<TripReport> {
