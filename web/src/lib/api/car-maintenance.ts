@@ -9,6 +9,7 @@ import type {
   CreateServiceLogRequest,
   CreateServiceLogResponse,
   CreateSupplyRequest,
+  CreateSymptomAttachmentRequest,
   CreateSymptomRequest,
   Inspection,
   InspectionTemplate,
@@ -17,6 +18,7 @@ import type {
   IssueStatus,
   MaintenanceItem,
   MaintenanceOverviewResponse,
+  MechanicBrief,
   PostponeMaintenanceRequest,
   RemindersStatusResponse,
   ResolveIssueRequest,
@@ -41,6 +43,7 @@ import type {
   SuppliesResponse,
   Supply,
   Symptom,
+  SymptomAttachment,
   TireChangeoverInput,
   TireRotationInput,
   TireSeason,
@@ -52,7 +55,8 @@ import type {
   WarrantyInput,
   WarrantyListResponse,
   UpdateIssueRequest,
-  UpdateMaintenanceItemRequest
+  UpdateMaintenanceItemRequest,
+  UpdateSymptomRequest
 } from "@shared/types";
 
 export function createCarMaintenanceApi(path: string) {
@@ -166,18 +170,44 @@ export function createCarMaintenanceApi(path: string) {
       return request(`${path}/symptoms`, { signal });
     },
 
-    createSymptom({ note, file, zones, date, odometerKm }: CreateSymptomRequest, key: string): Promise<Symptom> {
+    createSymptom({ note, file, zones, date, odometerKm, ambientTempC, drivingConditions }: CreateSymptomRequest, key: string): Promise<Symptom> {
       const body = new FormData();
       body.set("note", note);
       for (const zone of zones ?? []) body.append("zone", zone);
+      for (const condition of drivingConditions ?? []) body.append("drivingConditions", condition);
       if (date) body.set("date", date);
       if (odometerKm != null) body.set("odometerKm", String(odometerKm));
+      if (ambientTempC != null) body.set("ambientTempC", String(ambientTempC));
       if (file) body.set("file", file);
       return request(`${path}/symptoms`, { method: "POST", body, headers: { "Idempotency-Key": key } });
     },
 
+    updateSymptom(id: number, body: UpdateSymptomRequest): Promise<Symptom> {
+      return jsonRequest<Symptom>(`${path}/symptoms/${id}`, "PATCH", body);
+    },
+
     deleteSymptom(id: number): Promise<void> {
       return request(`${path}/symptoms/${id}`, { method: "DELETE" });
+    },
+
+    getSymptomAttachments(symptomId: number, signal?: AbortSignal): Promise<{ items: SymptomAttachment[] }> {
+      return request(`${path}/symptoms/${symptomId}/attachments`, { signal });
+    },
+
+    uploadSymptomAttachment(symptomId: number, { file, durationSec }: CreateSymptomAttachmentRequest): Promise<SymptomAttachment> {
+      const body = new FormData();
+      body.set("file", file);
+      if (durationSec != null) body.set("durationSec", String(durationSec));
+      return request(`${path}/symptoms/${symptomId}/attachments`, { method: "POST", body });
+    },
+
+    deleteSymptomAttachment(symptomId: number, attachmentId: number): Promise<void> {
+      return request(`${path}/symptoms/${symptomId}/attachments/${attachmentId}`, { method: "DELETE" });
+    },
+
+    getMechanicBrief(include?: ("vin" | "costs" | "notes")[], signal?: AbortSignal): Promise<MechanicBrief> {
+      const query = include?.length ? `?include=${encodeURIComponent(include.join(","))}` : "";
+      return request(`${path}/symptoms/mechanic-brief${query}`, { signal });
     },
 
     symptomReportUrl: `${path}/symptom-report`,

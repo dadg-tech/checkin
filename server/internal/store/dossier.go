@@ -64,25 +64,39 @@ type DossierTireSet struct {
 // Technical labels can repeat the VIN or plate, sometimes with spaces or
 // hyphens. Redact those occurrences as well as explicitly labelled prices.
 func redactCarIdentifiers(vin, plate string) func(string) string {
-	patterns := []string{domain.RublesPattern + `[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.)`}
-	for _, id := range []string{vin, plate} {
-		var letters []string
-		for _, r := range id {
-			if unicode.IsLetter(r) || unicode.IsDigit(r) {
-				letter := string(r)
-				// Russian plates are often retyped with Latin letters.
-				for _, pair := range []string{"AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР", "CС", "TТ", "YУ", "XХ"} {
-					if strings.ContainsRune(pair, unicode.ToUpper(r)) {
-						letter = "[" + pair + "]"
-						break
+	return RedactCarText(vin, plate, true, true)
+}
+
+// RedactCarText masks the car's VIN/plate and/or explicitly labelled ruble
+// amounts, matching the workshop export redaction rules.
+func RedactCarText(vin, plate string, identifiers, amounts bool) func(string) string {
+	patterns := make([]string, 0, 3)
+	if amounts {
+		patterns = append(patterns, domain.RublesPattern+`[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.)`)
+	}
+	if identifiers {
+		for _, id := range []string{vin, plate} {
+			var letters []string
+			for _, r := range id {
+				if unicode.IsLetter(r) || unicode.IsDigit(r) {
+					letter := string(r)
+					// Russian plates are often retyped with Latin letters.
+					for _, pair := range []string{"AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР", "CС", "TТ", "YУ", "XХ"} {
+						if strings.ContainsRune(pair, unicode.ToUpper(r)) {
+							letter = "[" + pair + "]"
+							break
+						}
 					}
+					letters = append(letters, letter)
 				}
-				letters = append(letters, letter)
+			}
+			if len(letters) > 0 {
+				patterns = append(patterns, strings.Join(letters, `[^\p{L}\p{N}]*`))
 			}
 		}
-		if len(letters) > 0 {
-			patterns = append(patterns, strings.Join(letters, `[^\p{L}\p{N}]*`))
-		}
+	}
+	if len(patterns) == 0 {
+		return func(s string) string { return s }
 	}
 	re := regexp.MustCompile("(?i)" + strings.Join(patterns, "|"))
 	// Keep the result within the original field's length limit for transfers.

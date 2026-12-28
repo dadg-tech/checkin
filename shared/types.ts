@@ -1638,13 +1638,30 @@ export interface CarHistoryResponse {
   changeovers: TireChangeover[];
 }
 
+export type SymptomDrivingCondition = "cold_start" | "bumps" | "under_load" | "braking" | "idle" | "highway";
+
+export type SymptomMediaKind = "audio" | "video" | "photo";
+
 export interface Symptom {
   id: number;
   date: string;
   odometerKm: number | null;
   note: string;
+  ambientTempC?: number | null;
+  drivingConditions?: SymptomDrivingCondition[];
   contentType?: string;
   fileUrl?: string;
+}
+
+export interface SymptomAttachment {
+  id: number;
+  symptomId: number;
+  mediaKind: SymptomMediaKind;
+  contentType: string;
+  durationSec: number | null;
+  sizeBytes: number;
+  createdAt: string;
+  fileUrl: string;
 }
 
 export interface CreateSymptomRequest {
@@ -1652,7 +1669,68 @@ export interface CreateSymptomRequest {
   zones?: ServiceZone[];
   date?: string;
   odometerKm?: number | null;
+  ambientTempC?: number | null;
+  drivingConditions?: SymptomDrivingCondition[];
   file?: File;
+}
+
+export interface UpdateSymptomRequest {
+  note?: string;
+  date?: string;
+  odometerKm?: number | null;
+  ambientTempC?: number | null;
+  drivingConditions?: SymptomDrivingCondition[] | null;
+}
+
+export interface CreateSymptomAttachmentRequest {
+  file: File;
+  durationSec?: number | null;
+}
+
+export interface MechanicBriefAttachment {
+  id: number;
+  mediaKind: SymptomMediaKind;
+  contentType: string;
+  durationSec: number | null;
+  sizeBytes: number;
+  createdAt: string;
+  fileUrl: string;
+}
+
+export interface MechanicBriefSymptom {
+  id: number;
+  date: string;
+  odometerKm: number | null;
+  note: string;
+  ambientTempC: number | null;
+  drivingConditions: SymptomDrivingCondition[];
+  attachments: MechanicBriefAttachment[];
+}
+
+export interface MechanicBrief {
+  generatedAt: string;
+  car: {
+    name: string;
+    spec: string;
+    odometerKm: number;
+    powertrain?: string;
+    vin?: string;
+  };
+  symptoms: MechanicBriefSymptom[];
+  totals: {
+    symptomCount: number;
+    attachmentCount: number;
+    earliestDate?: string;
+    latestDate?: string;
+  };
+  costs?: {
+    totalKopecks: number;
+    expenseCount: number;
+  };
+  privateNotes?: {
+    date: string;
+    text: string;
+  }[];
 }
 
 export interface CreateIssueRequest {
