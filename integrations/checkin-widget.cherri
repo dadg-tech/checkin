@@ -1,5 +1,6 @@
 #include 'actions/text'
 #include 'actions/web'
+#include 'actions/math'
 
 #define name Чек-ин • Виджет
 #define color blue
@@ -28,7 +29,8 @@ if reason {
 const carName = getValue(summary, "carName")
 const odometer = getValue(summary, "odometerKm")
 const month = getValue(summary, "month")
-const spend = getValue(summary, "monthSpendKopecks")
+const spendKopecks = number(getValue(summary, "monthSpendKopecks"))
+const spend = round(spendKopecks / 100, "Hundredths")
 const currency = getValue(summary, "currency")
 @text = "{carName}\nПробег: {odometer} км\nРасходы за {month}: {spend} {currency}"
 const nextDue = getValue(summary, "nextDue")
@@ -38,7 +40,7 @@ if nextDue {
     const title = getValue(due, "title")
     const date = getValue(due, "date")
     const km = getValue(due, "odometerKm")
-    const amount = getValue(due, "amountKopecks")
+    const amountKopecks = getValue(due, "amountKopecks")
     @label = "Обслуживание"
     if kind == "payment" {
         @label = "Платёж"
@@ -50,7 +52,8 @@ if nextDue {
     if km {
         @text = "{@text} · {km} км"
     }
-    if amount {
+    if amountKopecks {
+        const amount = round(number(amountKopecks) / 100, "Hundredths")
         @text = "{@text} · {amount} {currency}"
     }
 }

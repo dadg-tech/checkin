@@ -453,7 +453,7 @@ func compactWidgetTitle(raw string) string {
 	return string(runes[:119]) + "…"
 }
 
-func pickWidgetNextDue(items []domain.MaintenanceItem, templates []domain.ExpenseTemplate, odometerKm int64) *widgetNextDue {
+func pickWidgetNextDue(items []domain.MaintenanceItem, templates []domain.ExpenseTemplate, odometerKm int64, today string) *widgetNextDue {
 	var best *widgetNextDue
 	var bestDate string
 	var bestHasDate bool
@@ -470,13 +470,21 @@ func pickWidgetNextDue(items []domain.MaintenanceItem, templates []domain.Expens
 		if hasRemaining {
 			rem = *remaining
 		}
+		// A mileage-only overdue service is due now, not after every future
+		// dated payment or maintenance item.
+		if !hasDate && hasRemaining && rem <= 0 {
+			hasDate = true
+			date = today
+		}
 		better := best == nil
 		if !better {
 			switch {
 			case hasDate != bestHasDate:
 				better = hasDate
 			case hasDate:
-				better = date < bestDate || (date == bestDate && candidate.Kind < best.Kind)
+				better = date < bestDate ||
+					(date == bestDate && (candidate.Kind < best.Kind ||
+						(candidate.Kind == best.Kind && hasRemaining && bestHasRemaining && rem < bestRemaining)))
 			case hasRemaining && bestHasRemaining:
 				better = rem < bestRemaining || (rem == bestRemaining && candidate.Kind < best.Kind)
 			case hasRemaining != bestHasRemaining:
@@ -587,7 +595,7 @@ func (a *integrationsAPI) hookWidgetSummary(w http.ResponseWriter, r *http.Reque
 		Month:             month,
 		MonthSpendKopecks: total,
 		Currency:          currency,
-		NextDue:           pickWidgetNextDue(items, templates, car.OdometerKm),
+		NextDue:           pickWidgetNextDue(items, templates, car.OdometerKm, today),
 	})
 }
 
