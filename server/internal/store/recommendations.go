@@ -217,7 +217,14 @@ func recommendationData(ctx context.Context, tx *sql.Tx, carID domain.CarID, now
 func recommendationOdometerRecords(ctx context.Context, tx *sql.Tx, carID domain.CarID, today string) ([]domain.OdometerRecord, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT day FROM (
-			SELECT recorded_date AS day FROM odometer_readings WHERE car_id = ? AND recorded_date <= ?
+			SELECT o.recorded_date AS day
+			FROM odometer_readings o
+			WHERE o.car_id = ? AND o.recorded_date <= ?
+			  AND NOT EXISTS (
+			    SELECT 1 FROM expenses e
+			    WHERE e.car_id = o.car_id AND e.id = o.expense_id
+			      AND COALESCE(e.date_precision, 'day') = 'month'
+			  )
 			UNION
 			SELECT entry_date AS day FROM expenses
 			WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL

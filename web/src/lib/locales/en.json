@@ -6681,6 +6681,7 @@
   "Recommendations.reason.odometer": "Due at {{at}}",
   "Recommendations.reason.estimated": "Estimated {{date}}",
   "Recommendations.reason.staleMileage": "Odometer last updated {{date}} ({{days}} days ago) — mileage forecast may be inaccurate",
+  "Recommendations.reason.fillRhythm": "Odometer is usually updated about every {{median}} days, but {{days}} days have passed since the last entry — record the odometer to keep forecasts accurate",
   "Recommendations.reason.seasonalWindow": "Tyre change window: {{start}} — {{end}}",
   "Recommendations.reason.seasonalStart": "Tyre change window from {{start}}",
   "Recommendations.reason.insuranceToday": "ends today, {{date}}",

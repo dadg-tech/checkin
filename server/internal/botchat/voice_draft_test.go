@@ -250,10 +250,39 @@ func TestVoiceQueueAdvancePreservesUndo(t *testing.T) {
 
 	voiceConsentUpdate(t, svc, messenger, "voice-queue")
 	firstCard := messenger.lastMessage()
+	type persistedBeforeSend struct {
+		seen   bool
+		mode   domain.TelegramChatMode
+		amount domain.Kopecks
+		last   int64
+	}
+	var observed persistedBeforeSend
+	messenger.mu.Lock()
+	messenger.onOutgoing = func(OutgoingMessage) {
+		if observed.seen {
+			return
+		}
+		st, err := db.account.TelegramState(ctx, 777)
+		if err != nil {
+			return
+		}
+		var pending ParsedExpense
+		_ = json.Unmarshal([]byte(st.DraftJSON), &pending)
+		observed.seen = true
+		observed.mode = st.Mode
+		observed.amount = pending.Amount
+		if st.LastExpenseID != nil {
+			observed.last = *st.LastExpenseID
+		}
+	}
+	messenger.mu.Unlock()
 	svc.HandleUpdate(ctx, callbackUpdate(777, 777, callbackForText(firstCard, "Сохранить")))
 	expenses, err := db.Expenses(ctx, "2026-12")
 	if err != nil || len(expenses) != 1 || expenses[0].Amount != 90000 {
 		t.Fatalf("first queued expense = %+v, err = %v", expenses, err)
+	}
+	if !observed.seen || observed.mode != domain.ChatModeConfirmTemplate || observed.amount != 50000 || observed.last != expenses[0].ID {
+		t.Fatalf("next draft was not persisted before Telegram acknowledgment: %+v, expense=%+v", observed, expenses[0])
 	}
 	state, err := db.account.TelegramState(ctx, 777)
 	if err != nil || state.Mode != domain.ChatModeConfirmTemplate || state.LastExpenseID == nil || *state.LastExpenseID != expenses[0].ID {

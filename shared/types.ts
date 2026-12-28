@@ -1741,7 +1741,7 @@ export interface MonthlyReportResponse {
   history: MonthlyReportHistoryEntry[];
 }
 
-export type RecommendationKind = "overdue" | "upcoming" | "stale_mileage" | "seasonal" | "warranty" | "insurance";
+export type RecommendationKind = "overdue" | "upcoming" | "stale_mileage" | "fill_rhythm" | "seasonal" | "warranty" | "insurance";
 export type RecommendationSeverity = "urgent" | "warning" | "notice" | "info";
 export type RecommendationAction = "done" | "snooze" | "dismiss";
 
@@ -1759,6 +1759,7 @@ export interface Recommendation {
   odometerKm?: number;
   odometerUpdatedAt?: string;
   daysSinceOdometer?: number;
+  medianIntervalDays?: number;
   windowStart?: string;
   windowEnd?: string;
   season?: "summer" | "winter";

@@ -116,14 +116,19 @@ type fakeMessenger struct {
 	commands   map[int64][]models.BotCommand
 	files      map[string][]byte
 	fileNames  map[string]string
+	onOutgoing func(OutgoingMessage)
 }
 
 func (f *fakeMessenger) Send(_ context.Context, _ int64, msg OutgoingMessage) (int, error) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.sent = append(f.sent, msg)
 	f.nextID++
-	return f.nextID, nil
+	id, hook := f.nextID, f.onOutgoing
+	f.mu.Unlock()
+	if hook != nil {
+		hook(msg)
+	}
+	return id, nil
 }
 
 func (f *fakeMessenger) SendDocument(ctx context.Context, chatID int64, name string, data io.Reader, caption OutgoingMessage) error {
@@ -141,9 +146,13 @@ func (f *fakeMessenger) SendDocument(ctx context.Context, chatID int64, name str
 
 func (f *fakeMessenger) Edit(_ context.Context, _ int64, messageID int, msg OutgoingMessage) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	f.sent = append(f.sent, msg)
 	f.edited = append(f.edited, messageID)
+	hook := f.onOutgoing
+	f.mu.Unlock()
+	if hook != nil {
+		hook(msg)
+	}
 	return nil
 }
 

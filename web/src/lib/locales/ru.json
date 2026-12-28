@@ -6681,6 +6681,7 @@
   "Recommendations.reason.odometer": "Пробег {{at}}",
   "Recommendations.reason.estimated": "Ориентировочно {{date}}",
   "Recommendations.reason.staleMileage": "Пробег не обновлялся с {{date}} ({{days}} дн.) — прогноз по пробегу может быть неточным",
+  "Recommendations.reason.fillRhythm": "Обычно пробег обновляется раз в ~{{median}} дн., а с последней записи прошло {{days}} дн. — запишите пробег, чтобы прогноз оставался точным",
   "Recommendations.reason.seasonalWindow": "Окно переобувки: {{start}} — {{end}}",
   "Recommendations.reason.seasonalStart": "Окно переобувки с {{start}}",
   "Recommendations.reason.insuranceToday": "заканчивается сегодня, {{date}}",

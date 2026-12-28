@@ -1523,6 +1523,16 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	}
 	flow := expenseFlow(draft, messageID)
 	ctx = s.startExpenseTracking(ctx, flow)
+	var next *ParsedExpense
+	var nextState domain.TelegramChatState
+	var nextStateArg *domain.TelegramChatState
+	if len(draft.Queued) > 0 {
+		queued := draft.Queued[0]
+		queued.Queued = draft.Queued[1:]
+		next = &queued
+		nextState = prepareQueuedExpenseDraft(state, next)
+		nextStateArg = &nextState
+	}
 	cmd := expenses.Command{
 		Draft:      telegramExpenseDraft(date, draft, receipt != nil),
 		Key:        draft.TemplateKey,
@@ -1533,7 +1543,7 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	attempted := false
 	created, _, err := expenses.CreateExpense(ctx, cmd, func(ctx context.Context, expense domain.Expense) (domain.Expense, bool, error) {
 		attempted = true
-		return s.car.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, cmd.Key, cmd.TemplateID, receipt)
+		return s.car.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, cmd.Key, cmd.TemplateID, receipt, nextStateArg)
 	})
 	if err != nil {
 		if !attempted {
@@ -1550,19 +1560,29 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	}
 
 	s.publish(ctx, state.ChatID, draft.PromptMessageID, s.expenseSaved(ctx, created))
-	if len(draft.Queued) > 0 {
-		next := draft.Queued[0]
-		next.Queued = draft.Queued[1:]
-		nextState := state.WithoutDraft()
-		if loaded, loadErr := s.store.TelegramState(ctx, state.ChatID); loadErr == nil {
-			nextState = loaded.WithoutDraft()
-		} else {
-			nextState.LastExpenseID = &created.ID
-			slog.Warn("reload telegram state before queue advance", "error", loadErr)
-		}
-		s.publishExpensePreview(ctx, nextState, next, "", 0)
+	if next != nil {
+		nextState.LastExpenseID = &created.ID
+		nextState.LastAttachmentID = nil
+		nextState.LastIntakeBatchID = nil
+		s.trackRetention(ctx, store.RetentionExpenseStarted, next.AnalyticsID, "")
+		msg := s.expensePreview(ctx, nextState, *next, "")
+		s.publishPreview(ctx, nextState, *next, msg)
 	}
 	return true
+}
+
+func prepareQueuedExpenseDraft(state domain.TelegramChatState, draft *ParsedExpense) domain.TelegramChatState {
+	if draft.TemplateKey == "" {
+		draft.TemplateKey = "telegram-template:" + rand.Text()
+	}
+	draft.PreviewID = rand.Text()[:16]
+	draft.AnalyticsID = expenseFlow(*draft, 0)
+	draft.PromptMessageID = 0
+	raw, _ := json.Marshal(*draft)
+	next := state.WithoutDraft()
+	next.Mode = domain.ChatModeConfirmTemplate
+	next.DraftJSON = string(raw)
+	return next
 }
 
 func expenseDraftComment(place, comment string) string {

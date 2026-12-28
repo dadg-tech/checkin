@@ -130,12 +130,14 @@ func (s *TelegramRepo) SaveTelegramDraft(ctx context.Context, state domain.Teleg
 }
 
 func (s *TelegramRepo) SaveTelegramExpense(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, error) {
-	saved, _, err := s.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, key, templateID, receipt)
+	saved, _, err := s.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, key, templateID, receipt, nil)
 	return saved, err
 }
 
 // SaveTelegramExpenseWithStatus reports template replays separately from a new expense.
-func (s *TelegramRepo) SaveTelegramExpenseWithStatus(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment) (domain.Expense, bool, error) {
+// When next is non-nil, the pending draft state is persisted in the same transaction
+// as the expense and its undo pointer so an interruption cannot drop a queued draft.
+func (s *TelegramRepo) SaveTelegramExpenseWithStatus(ctx context.Context, state domain.TelegramChatState, messageID int, expense domain.Expense, key string, templateID *int64, receipt *domain.Attachment, next *domain.TelegramChatState) (domain.Expense, bool, error) {
 	var saved domain.Expense
 	var inserted bool
 	if state.UserID != s.scope.UserID || (receipt != nil && state.ActiveCarID != s.scope.CarID) {
@@ -166,11 +168,14 @@ func (s *TelegramRepo) SaveTelegramExpenseWithStatus(ctx context.Context, state 
 		if state.ActiveCarID != s.scope.CarID {
 			return nil // A car name in the message routes this expense only.
 		}
-		idle := state.WithoutDraft()
-		idle.LastExpenseID = &created.ID
-		idle.LastAttachmentID = nil
-		idle.LastIntakeBatchID = nil
-		return saveTelegramState(ctx, tx, idle)
+		savedState := state.WithoutDraft()
+		if next != nil {
+			savedState = *next
+		}
+		savedState.LastExpenseID = &created.ID
+		savedState.LastAttachmentID = nil
+		savedState.LastIntakeBatchID = nil
+		return saveTelegramState(ctx, tx, savedState)
 	})
 	return saved, inserted && err == nil, err
 }
