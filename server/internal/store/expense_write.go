@@ -115,15 +115,6 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 	}
 
 	e, err := b.insertNormalized(ctx, e, key)
-	if err != nil && e.OFDFiscalKey != "" && IsConstraintError(err) {
-		// A concurrent writer may have claimed the fiscal key between our lookup and insert.
-		if existing, lookupErr := b.expenseByFiscalKey(ctx, e.OFDFiscalKey); lookupErr == nil {
-			if (e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID)) || !domain.SameExpenseFields(existing, e) {
-				return domain.Expense{}, false, ofdFiscalKeyConflict()
-			}
-			return existing, false, nil
-		}
-	}
 	if errors.Is(err, sql.ErrNoRows) {
 		e, err = expenseByKey(ctx, tx, b.car.isPG(), carID, key)
 		return e, false, err
@@ -137,7 +128,7 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 func (b *expenseBatch) expenseByFiscalKey(ctx context.Context, key string) (domain.Expense, error) {
 	return scanExpenseWithCount(b.tx.QueryRowContext(ctx, `
 		SELECT `+expenseSelectCols(b.car.isPG())+` FROM expenses e
-		WHERE e.car_id = ? AND e.ofd_fiscal_key = ? AND e.deleted_at IS NULL`,
+		WHERE e.car_id = ? AND e.ofd_fiscal_key = ?`,
 		b.car.scope.CarID, key))
 }
 

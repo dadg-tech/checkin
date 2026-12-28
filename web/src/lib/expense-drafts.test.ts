@@ -47,6 +47,21 @@ test("only structured changes count, and a free-form note cannot become a fuel t
   assert.deepEqual(draftFields({ ...wash, litersInput: "99", isFullTank: false }), draftFields(wash));
 });
 
+test("persisted drafts round-trip the scanned receipt fiscal key", t => {
+  storage(t);
+  setDraftConsent(scope.userId, true);
+  const key = "9960440300123456:12345:987654321";
+  const draft = { ...createEmptyDraft(), amountInput: "1 234,56", source: "qr" as const, ofdFiscalKey: key };
+  const entry = { ...purchase(), fields: draftFields(draft) };
+  assert.equal(entry.fields.ofdFiscalKey, key);
+  const saved = saveExpenseDraft(entry);
+  assert.ok(saved);
+  assert.equal(saved.fields.ofdFiscalKey, key);
+  const restored = restoreFields(saved);
+  assert.equal(restored.ofdFiscalKey, key);
+  assert.equal(restored.source, "qr");
+});
+
 test("consent and clearing cover one account across cars, including a shared car", t => {
   storage(t);
   const first = purchase();

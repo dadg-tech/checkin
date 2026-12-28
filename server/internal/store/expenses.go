@@ -164,7 +164,7 @@ func (s *ExpenseRepo) ExpenseIDByOFDFiscalKey(ctx context.Context, key string) (
 	}
 	var id int64
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT id FROM expenses WHERE car_id = ? AND ofd_fiscal_key = ? AND deleted_at IS NULL`,
+		SELECT id FROM expenses WHERE car_id = ? AND ofd_fiscal_key = ?`,
 		s.scope.CarID, key).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil

@@ -56,9 +56,9 @@ type expensePatch struct {
 
 type createExpenseInput struct {
 	expensePatch
-	OFDFiscalKey            nullableField[string] `json:"ofdFiscalKey"`
-	TemplateID              *int64                `json:"templateId"`
-	ExpectedServicePayments *int                  `json:"expectedServicePayments"`
+	OFDFiscalKey            *string `json:"ofdFiscalKey,omitempty"`
+	TemplateID              *int64  `json:"templateId"`
+	ExpectedServicePayments *int    `json:"expectedServicePayments"`
 }
 
 func (input createExpenseInput) expense(today string) (domain.Expense, error) {
@@ -69,12 +69,8 @@ func (input createExpenseInput) applyCreate(e *domain.Expense) error {
 	if err := input.expensePatch.apply(e); err != nil {
 		return err
 	}
-	if input.OFDFiscalKey.Set {
-		if input.OFDFiscalKey.Value == nil {
-			e.OFDFiscalKey = ""
-		} else {
-			e.OFDFiscalKey = *input.OFDFiscalKey.Value
-		}
+	if input.OFDFiscalKey != nil {
+		e.OFDFiscalKey = *input.OFDFiscalKey
 	}
 	return nil
 }

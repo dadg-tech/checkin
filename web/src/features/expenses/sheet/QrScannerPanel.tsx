@@ -30,7 +30,7 @@ export function QrScannerPanel({ onDetected, onCancel }: {
   const video = useRef<HTMLVideoElement>(null);
   const onDetectedRef = useRef(onDetected);
   onDetectedRef.current = onDetected;
-  const detected = useRef(false);
+  const submittedRef = useRef(false);
   const headingId = useId();
   const [manual, setManual] = useState("");
   const [camera, setCamera] = useState<"starting" | "scanning" | "unavailable">("starting");
@@ -53,14 +53,15 @@ export function QrScannerPanel({ onDetected, onCancel }: {
       return;
     }
     const tick = async () => {
-      if (cancelled || detected.current) return;
+      if (cancelled || submittedRef.current) return;
       const element = video.current;
       if (element && element.readyState >= 2) {
         try {
           const codes = await detector.detect(element);
+          if (cancelled || submittedRef.current) return;
           const text = codes.find(code => typeof code.rawValue === "string" && code.rawValue.trim())?.rawValue?.trim();
           if (text) {
-            detected.current = true;
+            submittedRef.current = true;
             onDetectedRef.current(text);
             return;
           }
@@ -68,6 +69,7 @@ export function QrScannerPanel({ onDetected, onCancel }: {
           // A single failed frame (for example while the camera focuses) is retried below.
         }
       }
+      if (cancelled || submittedRef.current) return;
       timer = window.setTimeout(() => void tick(), 180);
     };
     void (async () => {
@@ -100,14 +102,14 @@ export function QrScannerPanel({ onDetected, onCancel }: {
 
   function submitManual() {
     const text = manual.trim();
-    if (!text || detected.current) return;
-    detected.current = true;
+    if (!text || submittedRef.current) return;
+    submittedRef.current = true;
     onDetected(text);
   }
 
   function cancel() {
-    if (detected.current) return;
-    detected.current = true;
+    if (submittedRef.current) return;
+    submittedRef.current = true;
     onCancel();
   }
 

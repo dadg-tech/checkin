@@ -230,6 +230,7 @@ export function useExpenseForms(
                   tankStatus: deleted.tankStatus,
                   missedPrevious: deleted.missedPrevious,
                   externalTransactionId: deleted.externalTransactionId,
+                  ofdFiscalKey: deleted.ofdFiscalKey,
                   lineItems: deleted.lineItems,
                   refundOfExpenseId: deleted.refundOfExpenseId,
                   refundReason: deleted.refundReason,

@@ -106,6 +106,19 @@ test("queued expenses retain explicit trip membership and exclusion", () => {
   })).success, false);
 });
 
+test("queued expenses retain the scanned receipt fiscal key", () => {
+  const key = "9960440300123456:12345:987654321";
+  const restored = parseOfflineOperation(JSON.parse(JSON.stringify(baseOperation({
+    payload: { kind: "fuel", body: { ...fuelBody, source: "qr", ofdFiscalKey: key } },
+  }))));
+  assert.equal(restored.payload.kind, "fuel");
+  assert.equal(restored.payload.body.ofdFiscalKey, key);
+  assert.equal(restored.payload.body.source, "qr");
+  assert.equal(safeParseOfflineOperation(baseOperation({
+    payload: { kind: "fuel", body: { ...fuelBody, ofdFiscalKey: 42 as unknown as string } },
+  })).success, false);
+});
+
 test("operation schema parses valid kinds and rejects corrupt records", () => {
   const fuel = parseOfflineOperation(baseOperation());
   assert.equal(fuel.payload.kind, "fuel");
