@@ -635,8 +635,14 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		return
 	}
 	var text string
+	aiTranscript := ""
 	if consentKey != "" {
-		text, err = s.intake.TranscribeExternalVoice(ctx, consentKey, data, contentType, msg.Caption, s.ai.RecordExternalMetric)
+		raw, transcribeErr := s.intake.TranscribeExternalVoice(ctx, consentKey, data, contentType, "", s.ai.RecordExternalMetric)
+		if transcribeErr == nil {
+			aiTranscript = strings.TrimSpace(raw)
+			text = appendLocalCaption(aiTranscript, msg.Caption)
+		}
+		err = transcribeErr
 	} else {
 		text, err = s.intake.TranscribeVoice(ctx, data, contentType, msg.Caption)
 	}
@@ -649,22 +655,24 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		s.handleBankText(ctx, text, msg.ID) || s.answerRequest(ctx, text, msg.ID) {
 		return
 	}
-	today := s.clock().Format(time.DateOnly)
-	if consentKey != "" && s.canUseClubAI() && s.ai != nil && s.ai.HasAssistant() {
-		if car, err := s.car.Car(ctx); err == nil {
-			if drafts, err := s.ai.ParseVoiceExpenses(ctx, s.aiScope(), text, car.OdometerKm, today); err == nil && len(drafts) > 0 {
-				s.showVoiceExpenseDraft(ctx, chatID, msg.ID, voiceExpenseDrafts(drafts)...)
-				return
-			} else if err != nil {
-				slog.Warn("parse voice expenses with ai", "error", err)
-			}
-		}
-	}
 	parsed := intake.ParseLocal(text, domain.Voice, s.clock())
 	parsed.Transcript = text
 	if parsed.IsItemizedReceipt() {
 		s.saveIntake(ctx, chatID, msg.ID, parsed, nil)
 		return
+	}
+	if parsed.IsWorkOrder || len(parsed.Works) > 0 || len(parsed.Parts) > 0 {
+		s.saveIntake(ctx, chatID, msg.ID, parsed, nil)
+		return
+	}
+	today := s.clock().Format(time.DateOnly)
+	if consentKey != "" && s.canUseClubAI() && s.ai != nil && s.ai.HasAssistant() {
+		if drafts, err := s.ai.ParseVoiceExpenses(ctx, s.aiScope(), aiTranscript, 0, today); err == nil && len(drafts) > 0 {
+			s.showVoiceExpenseDraft(ctx, chatID, msg.ID, voiceExpenseDrafts(drafts)...)
+			return
+		} else if err != nil {
+			slog.Warn("parse voice expenses with ai", "error", err)
+		}
 	}
 	partial := (parsed.Amount > 0) != parsed.Category.Valid()
 	if partial && !parsed.IsWorkOrder && len(parsed.Works) == 0 && len(parsed.Parts) == 0 {
@@ -700,6 +708,14 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 		return
 	}
 	s.saveIntake(ctx, chatID, msg.ID, parsed, nil)
+}
+
+func appendLocalCaption(text, caption string) string {
+	text, caption = strings.TrimSpace(text), strings.TrimSpace(caption)
+	if caption == "" {
+		return text
+	}
+	return strings.TrimSpace(text + "\n" + caption)
 }
 
 func voiceExpenseDrafts(items []domain.BatchExpenseDraft) []ParsedExpense {
@@ -1537,7 +1553,14 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	if len(draft.Queued) > 0 {
 		next := draft.Queued[0]
 		next.Queued = draft.Queued[1:]
-		s.publishExpensePreview(ctx, state.WithoutDraft(), next, "", 0)
+		nextState := state.WithoutDraft()
+		if loaded, loadErr := s.store.TelegramState(ctx, state.ChatID); loadErr == nil {
+			nextState = loaded.WithoutDraft()
+		} else {
+			nextState.LastExpenseID = &created.ID
+			slog.Warn("reload telegram state before queue advance", "error", loadErr)
+		}
+		s.publishExpensePreview(ctx, nextState, next, "", 0)
 	}
 	return true
 }
@@ -1578,6 +1601,12 @@ func telegramExpenseDraft(date string, draft ParsedExpense, hasReceipt bool) exp
 		}
 		if draft.Source == domain.Voice {
 			expense.Source = domain.Voice
+			if draft.Category == domain.Fuel {
+				expense.IsFullTank, expense.TankStatus = draft.FullTank, domain.TankPartial
+				if draft.FullTank {
+					expense.TankStatus = domain.TankFull
+				}
+			}
 		}
 
 		if draft.Source == domain.QR {

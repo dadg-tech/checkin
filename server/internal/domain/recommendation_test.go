@@ -145,3 +145,22 @@ func TestFillUpRhythmRecommendation(t *testing.T) {
 		t.Fatalf("stale + rhythm recommendations = %+v", withStale)
 	}
 }
+
+func TestFillUpRhythmExactBoundary(t *testing.T) {
+	t.Parallel()
+	const today = "2026-12-28"
+	makeRecords := func(elapsed int64) []OdometerRecord {
+		last := AddCalendarDays(today, -elapsed)
+		records := make([]OdometerRecord, 0, 6)
+		for i := int64(5); i >= 0; i-- {
+			records = append(records, OdometerRecord{Date: AddCalendarDays(last, -i*45), OdometerKm: 10000 + i*500})
+		}
+		return records
+	}
+	if _, ok := FillUpRhythm(makeRecords(63), today); ok {
+		t.Fatal("elapsed exactly 1.4x of a 45-day median must not trigger")
+	}
+	if rec, ok := FillUpRhythm(makeRecords(64), today); !ok || rec.MedianIntervalDays == nil || *rec.MedianIntervalDays != 45 {
+		t.Fatalf("elapsed one day past the 45-day median boundary = %+v, ok=%t", rec, ok)
+	}
+}

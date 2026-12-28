@@ -195,3 +195,29 @@ func TestSnoozedRecommendationDeliveryAndSundayCooldown(t *testing.T) {
 		t.Fatal("Saturday is still inside the weekly cooldown")
 	}
 }
+
+func TestRecommendationOdometerRecordsSkipMonthPrecision(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := provisionTestCar(t, openStoreForCarTest(t), 404)
+	addTestExpense(t, car, domain.Expense{
+		Date: "2026-11-01", Category: domain.Fuel, Amount: 100000,
+		DatePrecision: domain.DateMonth, Source: domain.Manual, TankStatus: domain.TankFull,
+	})
+	addTestExpense(t, car, domain.Expense{
+		Date: "2026-11-15", Category: domain.Fuel, Amount: 100000,
+		Source: domain.Manual, TankStatus: domain.TankFull,
+	})
+	tx, err := car.DB.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	records, err := recommendationOdometerRecords(ctx, tx, car.scope.CarID, "2026-12-17")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 1 || records[0].Date != "2026-11-15" {
+		t.Fatalf("odometer records included month-precision fuel: %+v", records)
+	}
+}

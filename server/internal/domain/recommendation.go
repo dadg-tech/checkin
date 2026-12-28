@@ -104,11 +104,10 @@ type RecommendationInput struct {
 }
 
 const (
-	fillRhythmMinRecords    = 6
-	fillRhythmMaxRecords    = 10
-	fillRhythmMinElapsed    = 4
-	fillRhythmMaxElapsed    = 90
-	fillRhythmTriggerFactor = 1.4
+	fillRhythmMinRecords = 6
+	fillRhythmMaxRecords = 10
+	fillRhythmMinElapsed = 4
+	fillRhythmMaxElapsed = 90
 )
 
 // FillUpRhythm detects a break in the usual fill-up or odometer entry rhythm.
@@ -160,14 +159,16 @@ func FillUpRhythm(records []OdometerRecord, today string) (Recommendation, bool)
 	}
 	slices.Sort(intervals)
 	n := len(intervals)
-	median := float64(intervals[n/2])
+	medianTimes2 := intervals[n/2] * 2
 	if n%2 == 0 {
-		median = float64(intervals[n/2-1]+intervals[n/2]) / 2
+		medianTimes2 = intervals[n/2-1] + intervals[n/2]
 	}
-	if median <= 0 || float64(elapsed) <= fillRhythmTriggerFactor*median {
+	// Strict elapsed > 1.4 * median, using integer arithmetic:
+	// elapsed > 14/10 * medianTimes2/2  <=>  elapsed*10 > medianTimes2*7.
+	if medianTimes2 <= 0 || elapsed*10 <= medianTimes2*7 {
 		return Recommendation{}, false
 	}
-	medianDays := int64(median + 0.5)
+	medianDays := (medianTimes2 + 1) / 2
 	return Recommendation{
 		Key:                "fill_rhythm:" + last,
 		Kind:               RecommendationFillRhythm,

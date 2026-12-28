@@ -220,7 +220,8 @@ func recommendationOdometerRecords(ctx context.Context, tx *sql.Tx, carID domain
 			SELECT recorded_date AS day FROM odometer_readings WHERE car_id = ? AND recorded_date <= ?
 			UNION
 			SELECT entry_date AS day FROM expenses
-			WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL AND entry_date <= ?
+			WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL
+			  AND COALESCE(date_precision, 'day') <> 'month' AND entry_date <= ?
 		) days ORDER BY day DESC LIMIT 10`, carID, today, carID, today)
 	if err != nil {
 		return nil, err

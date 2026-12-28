@@ -580,6 +580,13 @@ func (s *chatSession) expensePreview(ctx context.Context, state domain.TelegramC
 	if draft.OdometerKm != nil {
 		fields = append(fields, odometerLabel(*draft.OdometerKm))
 	}
+	if draft.Source == domain.Voice && draft.Category == domain.Fuel {
+		tank := "неполный бак (частичная заправка)"
+		if draft.FullTank {
+			tank = "полный бак"
+		}
+		fields = append(fields, tank)
+	}
 	block := []string{details, strings.Join(fields, " · ")}
 	if draft.Place != "" {
 		block = append(block, "Место: "+escapeHTML(draft.Place))

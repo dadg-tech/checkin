@@ -2,6 +2,8 @@ package botchat
 
 import (
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,11 +16,14 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-func voiceConsentUpdate(t *testing.T, svc *Service, msg *fakeMessenger, fileID string) {
+func voiceConsentUpdate(t *testing.T, svc *Service, msg *fakeMessenger, fileID string, caption ...string) {
 	t.Helper()
 	update := textUpdate(777, 777, "")
 	update.Message.ID = 91
 	update.Message.Voice = &models.Voice{FileID: fileID, MimeType: "audio/ogg"}
+	if len(caption) > 0 {
+		update.Message.Caption = caption[0]
+	}
 	msg.files[fileID] = []byte("ogg-audio")
 	svc.HandleUpdate(t.Context(), update)
 	prompt := msg.lastMessage()
@@ -39,6 +44,11 @@ func TestVoiceAIMultiFieldConfirmationCard(t *testing.T) {
 	if err := db.account.GrantWhitelist(ctx, 777); err != nil {
 		t.Fatal(err)
 	}
+	const storedOdometer = "654321"
+	const localCaption = "Секретная подпись клиента"
+	if _, _, err := db.CreateReading(ctx, 654321, "2026-12-01"); err != nil {
+		t.Fatal(err)
+	}
 	var chatCalls, transcribeCalls atomic.Int32
 	provider := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -49,11 +59,17 @@ func TestVoiceAIMultiFieldConfirmationCard(t *testing.T) {
 			})
 		case "/v1/chat/completions":
 			chatCalls.Add(1)
+			body, readErr := io.ReadAll(r.Body)
+			if readErr != nil || !strings.Contains(string(body), "91 200") ||
+				strings.Contains(string(body), storedOdometer) || strings.Contains(string(body), localCaption) {
+				t.Errorf("voice AI request leaked caption or stored odometer: body=%s err=%v", body, readErr)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			var request struct {
 				Messages []struct{ Content json.RawMessage } `json:"messages"`
 			}
-			if err := json.NewDecoder(r.Body).Decode(&request); err != nil || len(request.Messages) != 2 ||
-				!strings.Contains(string(request.Messages[1].Content), "91 200") {
+			if err := json.Unmarshal(body, &request); err != nil || len(request.Messages) != 2 {
 				t.Errorf("unexpected voice AI request: %+v, %v", request, err)
 				w.WriteHeader(http.StatusBadRequest)
 				return
@@ -79,7 +95,7 @@ func TestVoiceAIMultiFieldConfirmationCard(t *testing.T) {
 	}
 	svc.SetIntake(intake.NewEngine(nil, nil, remote))
 
-	voiceConsentUpdate(t, svc, messenger, "voice-ai")
+	voiceConsentUpdate(t, svc, messenger, "voice-ai", localCaption)
 	card := messenger.lastMessage()
 	if chatCalls.Load() != 1 || transcribeCalls.Load() != 1 {
 		t.Fatalf("calls chat=%d transcribe=%d", chatCalls.Load(), transcribeCalls.Load())
@@ -87,6 +103,7 @@ func TestVoiceAIMultiFieldConfirmationCard(t *testing.T) {
 	if !strings.Contains(card.Text, "Черновик расхода") || !strings.Contains(card.Text, "Лукойл") ||
 		!strings.Contains(card.Text, "заправка") || !strings.Contains(card.Text, "52 л") ||
 		!strings.Contains(card.Text, "91\u202f200 км") || !strings.Contains(card.Text, "3 400 ₽") ||
+		!strings.Contains(card.Text, "полный бак") ||
 		callbackForText(card, "Сохранить") == "" || callbackForText(card, "Отмена") == "" {
 		t.Fatalf("unexpected AI voice card: %+v", card)
 	}
@@ -102,6 +119,7 @@ func TestVoiceAIMultiFieldConfirmationCard(t *testing.T) {
 	if expense.Source != domain.Voice || expense.Category != domain.Fuel || expense.Amount != 340000 ||
 		expense.LitersML == nil || *expense.LitersML != 52000 ||
 		expense.OdometerKm == nil || *expense.OdometerKm != 91200 ||
+		!expense.IsFullTank || expense.TankStatus != domain.TankFull ||
 		expense.Comment != "Лукойл · заправка" || expense.Date != "2026-12-11" {
 		t.Fatalf("AI voice expense fields = %+v", expense)
 	}
@@ -156,5 +174,138 @@ func TestVoicePIIFallbackStaysLocalAndCancelDiscards(t *testing.T) {
 	state, err := db.account.TelegramState(ctx, 777)
 	if err != nil || state.Mode != domain.ChatModeIdle {
 		t.Fatalf("cancelled voice state = %+v, %v", state, err)
+	}
+}
+
+func voiceAITestProvider(t *testing.T, svc *Service, db botTestGarage, transcript, content string, inspect func([]byte)) *atomic.Int32 {
+	t.Helper()
+	calls := &atomic.Int32{}
+	provider := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/audio/transcriptions":
+			_ = json.NewEncoder(w).Encode(map[string]string{"text": transcript})
+		case "/v1/chat/completions":
+			calls.Add(1)
+			body, _ := io.ReadAll(r.Body)
+			if inspect != nil {
+				inspect(body)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"choices": []any{map[string]any{"message": map[string]string{"content": content}}},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(provider.Close)
+	svc.ai = ai.New(ai.Config{
+		BaseURL: provider.URL + "/v1", APIKey: "test-key", AssistantModel: "fast-test", FastModel: "fast-test",
+		HTTPClient: provider.Client(), TextMonthlyLimit: 5, Now: svc.clock,
+	}, db.account, db.account)
+	remote, err := intake.NewOpenAI(intake.OpenAIConfig{
+		BaseURL: provider.URL + "/v1", TranscribeModel: "whisper-1", APIKey: "test-key", HTTPClient: provider.Client(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetIntake(intake.NewEngine(nil, nil, remote))
+	return calls
+}
+
+func TestVoicePartialTankPersistsAndRenders(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	svc, db, messenger, _ := setupBotTest(t)
+	if err := db.account.GrantWhitelist(ctx, 777); err != nil {
+		t.Fatal(err)
+	}
+	voiceAITestProvider(t, svc, db,
+		"Заправился на 2000, 30 литров",
+		`{"items":[{"category":"fuel","amountKopecks":200000,"litersMl":30000,"odometerKm":91200,"fullTank":false,"date":"2026-12-11","place":"АЗС","comment":"заправка"}]}`,
+		nil)
+
+	voiceConsentUpdate(t, svc, messenger, "voice-partial")
+	card := messenger.lastMessage()
+	if !strings.Contains(card.Text, "неполный бак") || !strings.Contains(card.Text, "частичная заправка") {
+		t.Fatalf("partial tank status missing from confirmation card: %+v", card)
+	}
+	svc.HandleUpdate(ctx, callbackUpdate(777, 777, callbackForText(card, "Сохранить")))
+	expenses, err := db.Expenses(ctx, "2026-12")
+	if err != nil || len(expenses) != 1 || expenses[0].IsFullTank || expenses[0].TankStatus != domain.TankPartial {
+		t.Fatalf("partial tank expense = %+v, err = %v", expenses, err)
+	}
+}
+
+func TestVoiceQueueAdvancePreservesUndo(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	svc, db, messenger, _ := setupBotTest(t)
+	if err := db.account.GrantWhitelist(ctx, 777); err != nil {
+		t.Fatal(err)
+	}
+	voiceAITestProvider(t, svc, db,
+		"Мойка 900 и парковка 500",
+		`{"items":[{"category":"wash","amountKopecks":90000,"date":"2026-12-11","comment":"мойка"},{"category":"parking","amountKopecks":50000,"date":"2026-12-11","comment":"парковка"}]}`,
+		nil)
+
+	voiceConsentUpdate(t, svc, messenger, "voice-queue")
+	firstCard := messenger.lastMessage()
+	svc.HandleUpdate(ctx, callbackUpdate(777, 777, callbackForText(firstCard, "Сохранить")))
+	expenses, err := db.Expenses(ctx, "2026-12")
+	if err != nil || len(expenses) != 1 || expenses[0].Amount != 90000 {
+		t.Fatalf("first queued expense = %+v, err = %v", expenses, err)
+	}
+	state, err := db.account.TelegramState(ctx, 777)
+	if err != nil || state.Mode != domain.ChatModeConfirmTemplate || state.LastExpenseID == nil || *state.LastExpenseID != expenses[0].ID {
+		t.Fatalf("queue advance lost undo pointer: state=%+v, err=%v", state, err)
+	}
+	var pending ParsedExpense
+	if err := json.Unmarshal([]byte(state.DraftJSON), &pending); err != nil || pending.Amount != 50000 || pending.Comment != "парковка" {
+		t.Fatalf("next queued draft = %+v, err=%v", pending, err)
+	}
+
+	svc.HandleUpdate(ctx, textUpdate(777, 777, "/undo"))
+	prompt := messenger.lastMessage()
+	if !strings.Contains(prompt.Text, "Отменить расход?") ||
+		callbackForText(prompt, "Удалить расход") != fmt.Sprintf("%s:undo:exp:%d", callbackCarKey(db.scope.CarID), expenses[0].ID) {
+		t.Fatalf("/undo did not target the saved first item: %+v", prompt)
+	}
+}
+
+func TestVoiceAIBypassForWorkOrderAndItemizedReceipt(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name       string
+		transcript string
+	}{
+		{name: "work order", transcript: "Ремонт: замена масла 5000"},
+		{name: "itemized receipt", transcript: "Бензин 2400\nОмывайка 350"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			svc, db, messenger, _ := setupBotTest(t)
+			if err := db.account.GrantWhitelist(ctx, 777); err != nil {
+				t.Fatal(err)
+			}
+			calls := voiceAITestProvider(t, svc, db, tc.transcript,
+				`{"items":[{"category":"service","amountKopecks":500000,"date":"2026-12-11","comment":"ремонт"}]}`, nil)
+
+			voiceConsentUpdate(t, svc, messenger, "voice-local-"+tc.name)
+			if calls.Load() != 0 {
+				t.Fatalf("local intake pattern reached external AI: %d calls", calls.Load())
+			}
+			if strings.Contains(messenger.lastMessage().Text, "Черновик расхода") {
+				t.Fatalf("local intake pattern produced an AI expense card: %+v", messenger.lastMessage())
+			}
+			if tc.name == "work order" {
+				logs, err := db.ServiceLogs(ctx)
+				if err != nil || len(logs) != 1 {
+					t.Fatalf("work order service logs = %+v, err = %v", logs, err)
+				}
+			} else if expenses := readBotExpenses(t, db.CarStore); len(expenses) == 0 {
+				t.Fatalf("itemized receipt saved no expenses")
+			}
+		})
 	}
 }
