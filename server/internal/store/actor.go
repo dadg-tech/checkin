@@ -77,7 +77,7 @@ func loadActor(ctx context.Context, db rowQuerier) *domain.RecordAuthor {
 
 func (s *carCore) requireOwner(ctx context.Context) error {
 	actor, ok := actorID(ctx)
-	if s.scope.Role == string(domain.RoleEditor) ||
+	if s.scope.IsMember() ||
 		s.scope.ActorID != 0 && s.scope.ActorID != s.scope.UserID ||
 		ok && actor != s.scope.UserID {
 		return ErrCarForbidden
@@ -94,7 +94,7 @@ func (s *carCore) requireAuthor(ctx context.Context, db *sql.Tx, table string, i
 	default:
 		return errors.New("unknown record table")
 	}
-	if s.scope.Role != string(domain.RoleEditor) {
+	if !s.scope.IsMember() {
 		return nil
 	}
 	author, err := recordAuthorColumn(ctx, db, table, s.scope.CarID, id)
@@ -119,7 +119,7 @@ func (s *carCore) requireRecordAuthor(author sql.NullInt64) error {
 	if author.Valid {
 		owner = domain.UserID(author.Int64)
 	}
-	if s.scope.Role == string(domain.RoleEditor) && owner != s.scope.ActorID {
+	if s.scope.IsMember() && owner != s.scope.ActorID {
 		return ErrRecordForbidden
 	}
 	return nil
@@ -129,10 +129,20 @@ func (s *carCore) requireRecordAuthor(author sql.NullInt64) error {
 // Uses the same transaction-scoped advisory lock everywhere so concurrent
 // writes to one car never deadlock against row locks on cars.
 func (s *carCore) lockCarForWrite(ctx context.Context, tx *sql.Tx) error {
-	if !s.isPG() || s.scope.CarID <= 0 {
+	return s.account.lockCarForWrite(ctx, tx, s.scope.CarID)
+}
+
+// lockCarForWrite takes the per-car transaction advisory lock used by every
+// account-level write that spans offers or related rows.
+func (s *storeCore) lockCarForWrite(ctx context.Context, tx *sql.Tx, carID domain.CarID) error {
+	return lockCarIDForWrite(ctx, tx, s.IsPostgres(), carID)
+}
+
+func lockCarIDForWrite(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID) error {
+	if !pg || carID <= 0 {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?)", int64(s.scope.CarID))
+	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?)", int64(carID))
 	return err
 }
 
@@ -155,7 +165,7 @@ func (s *carCore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (s *carCore) requireCarTx(ctx context.Context, tx *sql.Tx, activeOnly bool) error {
-	if s.scope.Role != string(domain.RoleEditor) {
+	if !s.scope.IsMember() {
 		if activeOnly {
 			return s.requireActiveOwnerTx(ctx, tx)
 		}
@@ -172,7 +182,7 @@ func (s *carCore) requireCarTx(ctx context.Context, tx *sql.Tx, activeOnly bool)
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM car_members m JOIN cars c ON c.id = m.car_id AND c.user_id = m.owner_user_id
 		WHERE c.id = ? AND c.user_id = ? AND (NOT ? OR c.archived_at IS NULL) AND m.member_user_id = ?
-		AND m.revoked_at IS NULL AND m.role = 'editor')`, s.scope.CarID, s.scope.UserID, activeOnly, s.scope.ActorID).Scan(&allowed)
+		AND m.revoked_at IS NULL AND m.role = ?)`, s.scope.CarID, s.scope.UserID, activeOnly, s.scope.ActorID, s.scope.Role).Scan(&allowed)
 	if err != nil {
 		return err
 	}
@@ -191,7 +201,7 @@ func (s *carCore) deleteLinkedRecord(ctx context.Context, table string, id int64
 	if err := s.requireAuthor(ctx, tx, table, id); err != nil {
 		return err
 	}
-	if s.scope.Role == string(domain.RoleEditor) {
+	if s.scope.IsMember() {
 		column := "issue_id"
 		extra := ""
 		if table == "maintenance_items" {

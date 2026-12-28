@@ -36,6 +36,7 @@ type CarPassport struct {
 	Ownership         CarOwnership      `json:"ownership"`
 	InsurancePolicies []InsurancePolicy `json:"insurancePolicies"`
 	Items             []CarPassportItem `json:"items"`
+	TransparencyIndex TransparencyIndex `json:"transparencyIndex"`
 }
 
 type CarPassportItem struct {

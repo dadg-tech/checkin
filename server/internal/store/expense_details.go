@@ -194,7 +194,7 @@ func replaceExpenseLinks(ctx context.Context, tx *sql.Tx, carID domain.CarID, ex
 }
 
 func (s *carCore) requireIncomingLinkAuthors(ctx context.Context, tx *sql.Tx, target string, id int64) error {
-	if s.scope.Role != string(domain.RoleEditor) {
+	if !s.scope.IsMember() {
 		return nil
 	}
 	var forbidden bool

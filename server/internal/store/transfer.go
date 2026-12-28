@@ -69,6 +69,7 @@ var transferTableOrder = []string{
 	"mcp_action_receipts",
 	"receipt_expense_batches",
 	"car_members",
+	"car_family_budgets",
 	"saved_places",
 	"garage_member_invites",
 	"car_passport_items",
@@ -83,6 +84,7 @@ var transferTableOrder = []string{
 	"bmw_club_consent",
 	"dossier_shares",
 	"history_transfers",
+	"car_transfer_offers",
 	"sto_shares",
 	"csv_imports",
 	"idempotency_receipts",
@@ -155,6 +157,8 @@ var transferTableOrder = []string{
 	"pilot_declines",
 	"pilot_notifications",
 	"expense_links",
+	"incident_cases",
+	"incident_case_files",
 }
 
 // tablesSeededByTriggers are tables where parent inserts fire triggers that

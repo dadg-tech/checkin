@@ -78,10 +78,16 @@ func carPerm(r *http.Request) store.CarPerm {
 	rest = "/" + rest
 	// Owners can still revoke external access after their subscription ends.
 	// The handlers also check ownership, as PermRead includes family editors.
-	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || rest == "/sto-link" ||
-		rest == "/inbound-email" ||
+	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || strings.HasPrefix(rest, "/transfer-offers/") || rest == "/sto-link" ||
+		rest == "/inbound-email" || rest == "/benchmarks" ||
 		strings.HasPrefix(rest, "/family/members/") || strings.HasPrefix(rest, "/automation-tokens/")) {
 		return store.PermRead
+	}
+	if (rest == "/expenses" && r.Method == http.MethodPost) ||
+		(rest == "/receipts/expenses" && r.Method == http.MethodPost) ||
+		(strings.HasPrefix(rest, "/expenses/") && !strings.Contains(rest, "/csv/") &&
+			(r.Method == http.MethodPatch || r.Method == http.MethodDelete)) {
+		return store.PermRecordFuel
 	}
 	if isRecordPath(r.Method, rest) {
 		return store.PermRecord

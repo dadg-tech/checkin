@@ -16,6 +16,7 @@ type authStore interface {
 	RenewDADGPay(context.Context, domain.UserID)
 	AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error)
 	CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (store.FamilyInvite, store.FamilyStatus, error)
+	CreateFamilyInviteRole(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key, role string) (store.FamilyInvite, store.FamilyStatus, error)
 	FamilyStatus(ctx context.Context, ownerID domain.UserID) (store.FamilyStatus, error)
 	RecordAnalyticsActivity(ctx context.Context, userID domain.UserID, now time.Time) error
 	RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time)
@@ -51,7 +52,12 @@ type maintenanceStore interface {
 type sharingStore interface {
 	AcceptGuestHistoryTransfer(ctx context.Context, telegramID int64, name, token string) (domain.UserID, domain.CarOption, error)
 	AcceptHistoryTransfer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error)
+	AcceptTransferOffer(ctx context.Context, buyerID domain.UserID, token string) (domain.CarOption, error)
 	CreateHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (string, error)
+	CreateTransferOffer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, input store.TransferOfferInput) (store.TransferOfferCreated, error)
+	TransferOffers(ctx context.Context, ownerID domain.UserID, carID domain.CarID) ([]store.TransferOffer, error)
+	TransferOfferPreview(ctx context.Context, token string) (store.TransferOfferPreview, error)
+	RevokeTransferOffer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, offerID int64) error
 	Dossier(ctx context.Context, token, today string) (store.Dossier, error)
 	HistoryTransferState(ctx context.Context, ownerID domain.UserID, carID domain.CarID) (active, legacy bool, err error)
 	PreviewHistoryTransfer(ctx context.Context, token string, buyerID domain.UserID) (store.HistoryTransferPreview, error)

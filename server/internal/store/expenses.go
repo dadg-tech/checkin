@@ -291,8 +291,21 @@ func (s *carCore) checkMatchingServicePayments(ctx context.Context, tx *sql.Tx, 
 // An owner may link a family editor's payment to a visit or a project.
 // Editing or deleting that payment would also change the owner's records.
 func (s *carCore) requirePaymentAuthor(ctx context.Context, tx *sql.Tx, id int64) error {
-	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil || s.scope.Role != string(domain.RoleEditor) {
+	if err := s.requireAuthor(ctx, tx, "expenses", id); err != nil || !s.scope.IsMember() {
 		return err
+	}
+	if s.scope.IsFuelOnly() {
+		var category string
+		err := tx.QueryRowContext(ctx, `SELECT category FROM expenses WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&category)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if domain.Category(category) != domain.Fuel {
+			return ErrCarForbidden
+		}
 	}
 	var forbidden bool
 	err := tx.QueryRowContext(ctx, `
@@ -376,6 +389,9 @@ func (s expenseTx) LinkedPayment(ctx context.Context, id int64) (bool, error) {
 }
 
 func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (domain.Expense, error) {
+	if s.scope.IsFuelOnly() && e.Category != domain.Fuel {
+		return domain.Expense{}, ErrCarForbidden
+	}
 	tx, id := s.tx, original.ID
 	if !sameTripAssignment(e.TripID, original.TripID) {
 		if err := s.validateTripAssignment(ctx, tx, e.TripID, false); err != nil {

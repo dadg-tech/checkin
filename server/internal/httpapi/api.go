@@ -347,6 +347,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("", route{"GET", a.car}, route{"PATCH", a.updateCar}, route{"DELETE", a.deleteCar})
 	registerCar("/family/invites", route{"POST", a.createFamilyInvite})
 	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember})
+	registerCar("/family/budget", route{"GET", a.familyBudget}, route{"PUT", a.saveFamilyBudget})
+	registerCar("/family/settlement", route{"GET", a.familySettlement})
 	registerCar("/onboarding", route{"PUT", a.onboarding})
 	registerCar("/passport", route{"GET", a.carPassport}, route{"PUT", a.updateCarPassport})
 	registerCar("/passport/ownership", route{"PUT", a.updateOwnership})
@@ -355,6 +357,12 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/recall-checks/{campaignId}", route{"PUT", a.saveRecallCheck}, route{"DELETE", a.deleteRecallCheck})
 	registerCar("/insurance-policies", route{"GET", a.insurancePolicies}, route{"POST", a.createInsurancePolicy})
 	registerCar("/insurance-policies/{id}", route{"PUT", a.updateInsurancePolicy})
+	registerCar("/benchmarks", route{"GET", a.benchmarkReport}, route{"PUT", a.joinBenchmarks}, route{"DELETE", a.leaveBenchmarks})
+	registerCar("/incidents", route{"GET", a.incidentCases}, route{"POST", a.createIncidentCase})
+	registerCar("/incidents/{id}", route{"GET", a.incidentCase}, route{"PUT", a.updateIncidentCase}, route{"DELETE", a.deleteIncidentCase})
+	registerCar("/incidents/{id}/export", route{"GET", a.exportIncidentCase})
+	registerCar("/incidents/{id}/files", route{"GET", a.incidentCaseFiles}, route{"POST", a.uploadIncidentCaseFile})
+	registerCar("/incidents/{id}/files/{fileId}", route{"GET", a.incidentCaseFile}, route{"DELETE", a.deleteIncidentCaseFile})
 	registerCar("/market/models", route{"GET", a.marketModels})
 	registerCar("/market", route{"GET", a.marketWatch}, route{"PUT", a.saveMarketWatch}, route{"DELETE", a.deleteMarketWatch})
 	registerCar("/archive", route{"POST", a.archiveCar})
@@ -471,8 +479,11 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/service-book/share-preview", route{"GET", a.previewDossier(config.PublicURL)})
 	registerCar("/service-book/share", route{"POST", a.shareDossier}, route{"DELETE", a.revokeDossier})
 	registerCar("/service-book/transfer", route{"POST", a.createHistoryTransfer}, route{"DELETE", a.revokeHistoryTransfer})
+	registerCar("/transfer-offers", route{"POST", a.createTransferOffer}, route{"GET", a.listTransferOffers})
+	registerCar("/transfer-offers/{offerId}", route{"DELETE", a.revokeTransferOffer})
 	registerCar("/sto-link", route{"GET", a.stoLinkState}, route{"POST", a.createStoLink}, route{"DELETE", a.revokeStoLink})
 	register(mux, prefix+"/history-transfers/accept", route{"POST", a.acceptHistoryTransfer})
+	register(mux, prefix+"/transfer-offers/{token}/accept", route{"POST", a.acceptTransferOffer})
 	registerCar("/service-map", route{"GET", a.serviceMap})
 	registerCar("/service-map/{target}/{id}", route{"PUT", a.setServiceZones})
 	registerCar("/reminders", route{"GET", a.reminderStatus})
@@ -521,6 +532,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(public, prefix+"/sto-share", route{"GET", a.publicStoLink(config.PublicURL)})
 	register(public, prefix+"/sto-share/media/{symptomId}", route{"GET", a.publicStoMedia})
 	register(public, prefix+"/history-transfers/preview", route{"POST", authService.Sessions.LoadAndSave(http.HandlerFunc(a.previewHistoryTransfer)).ServeHTTP})
+	register(public, prefix+"/transfer-offers/{token}", route{"GET", a.publicTransferOfferPreview})
 	register(public, prefix+"/mcp/cover", route{"POST", a.uploadMCPCover})
 	register(public, prefix+"/mcp/attachments", route{"POST", a.uploadMCPAttachment})
 	register(public, prefix+"/mcp/attachments/preview/{token}", route{"GET", a.previewMCPAttachment})
@@ -558,7 +570,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		publicSto := strings.HasPrefix(r.URL.Path, "/sto/") || r.URL.Path == prefix+"/sto-share" || strings.HasPrefix(r.URL.Path, prefix+"/sto-share/media/")
 		publicCalendar := strings.HasPrefix(r.URL.Path, "/cal/")
-		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || r.URL.Path == prefix+"/history-transfers/preview" {
+		publicTransferOffer := strings.HasPrefix(r.URL.Path, prefix+"/transfer-offers/") && !strings.HasSuffix(r.URL.Path, "/accept")
+		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || r.URL.Path == prefix+"/history-transfers/preview" || publicTransferOffer {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
@@ -750,7 +763,7 @@ func skipsActorWriteGate(r *http.Request) bool {
 	if strings.HasPrefix(path, prefix+"/cars/") {
 		return true
 	}
-	if r.Method == http.MethodPost && (path == prefix+"/billing" || path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events") {
+	if r.Method == http.MethodPost && (path == prefix+"/billing" || path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events" || (strings.HasPrefix(path, prefix+"/transfer-offers/") && strings.HasSuffix(path, "/accept"))) {
 		return true
 	}
 	if r.Method == http.MethodPut && path == prefix+"/onboarding/tour" {
@@ -839,7 +852,7 @@ func needsFreshLogin(r *http.Request) bool {
 		return true
 	}
 	return strings.HasSuffix(path, "/family/invites") || strings.HasSuffix(path, "/service-book/share") ||
-		strings.HasSuffix(path, "/service-book/transfer") || strings.HasSuffix(path, "/sto-link") ||
+		strings.HasSuffix(path, "/service-book/transfer") || strings.HasSuffix(path, "/transfer-offers") || strings.HasSuffix(path, "/sto-link") ||
 		strings.HasSuffix(path, "/automation-tokens") || strings.HasSuffix(path, "/inbound-email")
 }
 
@@ -1177,6 +1190,8 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "history_empty", "У машины пока нет технической истории для передачи.", "")
 	case errors.Is(err, store.ErrHistoryTransferred):
 		sendError(w, http.StatusConflict, "history_transferred", "Покупатель уже принял историю этой машины.", "")
+	case errors.Is(err, store.ErrTransferOfferUnavailable):
+		sendError(w, http.StatusConflict, "transfer_offer_unavailable", "Предложение о передаче уже недоступно. Запросите новую ссылку у владельца.", "")
 	case errors.Is(err, store.ErrOnboardingClosed):
 		sendError(w, http.StatusConflict, "onboarding_closed", "Настройка уже завершена или машина в архиве. Обновите страницу.", "")
 	case errors.Is(err, store.ErrCarNotArchived):

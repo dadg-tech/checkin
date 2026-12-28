@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 
 	"checkin/server/internal/domain"
@@ -9,12 +10,43 @@ import (
 
 func discardCredentials(ctx context.Context, db credentialStore) error {
 	// A restored instance must wait for its own bot and worker to report.
-	for _, table := range []string{"process_health", "sessions", "mcp_oauth_codes", "mcp_used_refresh", "mcp_tokens", "automation_tokens", "car_inbound_emails", "inbound_email_drafts", "mcp_cover_uploads", "dossier_shares", "calendar_feeds", "history_transfers", "sto_shares"} {
+	for _, table := range []string{"process_health", "sessions", "mcp_oauth_codes", "mcp_used_refresh", "mcp_tokens", "automation_tokens", "car_inbound_emails", "inbound_email_drafts", "mcp_cover_uploads", "dossier_shares", "calendar_feeds", "history_transfers", "car_transfer_offers", "sto_shares"} {
 		exists, err := tableExists(ctx, db, table)
 		if err != nil {
 			return err
 		}
 		if !exists {
+			continue
+		}
+		if table == "car_transfer_offers" {
+			rows, err := db.Database().QueryContext(ctx, "SELECT id FROM car_transfer_offers")
+			if err != nil {
+				return fmt.Errorf("%s: %w", table, err)
+			}
+			var ids []int64
+			for rows.Next() {
+				var id int64
+				if err := rows.Scan(&id); err != nil {
+					rows.Close()
+					return fmt.Errorf("%s: %w", table, err)
+				}
+				ids = append(ids, id)
+			}
+			if err := rows.Close(); err != nil {
+				return fmt.Errorf("%s: %w", table, err)
+			}
+			now := domain.Timestamp()
+			for _, id := range ids {
+				digest := sha256.Sum256([]byte(fmt.Sprintf("backup-revoked:%d", id)))
+				if _, err := db.Database().ExecContext(ctx, `
+					UPDATE car_transfer_offers
+					SET token_hash = ?,
+					    status = CASE WHEN status = 'active' THEN 'revoked' ELSE status END,
+					    revoked_at = CASE WHEN status = 'active' THEN COALESCE(revoked_at, ?) ELSE revoked_at END
+					WHERE id = ?`, digest[:], now, id); err != nil {
+					return fmt.Errorf("%s: %w", table, err)
+				}
+			}
 			continue
 		}
 		query := "DELETE FROM " + table

@@ -305,7 +305,7 @@ func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.C
 		    FROM cars c WHERE c.user_id = ?1
 		    UNION ALL
 		    SELECT c.id, c.name, c.currency, c.archived_at, FALSE,
-		           'editor', u.display_name, u.id,
+		           m.role, u.display_name, u.id,
 		           u.telegram_id, u.whitelisted, u.channel_member,
 		           `+activeGuestSQL+`,
 		           0
@@ -488,6 +488,13 @@ func (s *GarageRepo) ArchiveCar(ctx context.Context, userID domain.UserID, carID
 	if count == 0 {
 		return ErrNotFound
 	}
+	// Revoke active transfer links so unarchiving this car never revives a
+	// previously shared ownership offer.
+	if _, err = tx.ExecContext(ctx, `
+		UPDATE car_transfer_offers SET status = 'revoked', revoked_at = ?
+		WHERE car_id = ? AND status = 'active'`, now, carID); err != nil {
+		return err
+	}
 	// Revoke the inbound email alias and drafts so the old address cannot
 	// deliver mail even if the car is later restored from the archive.
 	if err = deleteInboundEmailDataTx(ctx, tx, carID); err != nil {
@@ -560,6 +567,9 @@ func (s *GarageRepo) DeleteCar(ctx context.Context, userID domain.UserID, carID 
 		return nil, err
 	}
 	defer tx.Rollback()
+	if err = lockCarIDForWrite(ctx, tx, s.IsPostgres(), carID); err != nil {
+		return nil, err
+	}
 	archivedAt, err := carArchiveTime(ctx, tx, userID, carID)
 	if err != nil {
 		return nil, err
@@ -609,7 +619,10 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
             UNION SELECT uploaded_path FROM mcp_attachment_uploads WHERE car_id = ?1
 		    UNION
 		    SELECT file_path FROM symptoms WHERE car_id = ?1
+
 		    UNION SELECT file_path FROM symptom_attachments WHERE car_id = ?1
+		    UNION SELECT file_path FROM incident_case_files WHERE car_id = ?1
+
 		    UNION SELECT photo_path FROM parking_sessions WHERE car_id = ?1
 		    UNION
 		    SELECT attachments.file_path
@@ -624,7 +637,10 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
 		  AND NOT EXISTS (SELECT 1 FROM cars WHERE photo_path = path AND id <> ?1)
 		  AND NOT EXISTS (SELECT 1 FROM attachments WHERE file_path = path AND car_id <> ?1)
 		  AND NOT EXISTS (SELECT 1 FROM symptoms WHERE file_path = path AND car_id <> ?1)
+
 		  AND NOT EXISTS (SELECT 1 FROM symptom_attachments WHERE file_path = path AND car_id <> ?1)
+		  AND NOT EXISTS (SELECT 1 FROM incident_case_files WHERE file_path = path AND car_id <> ?1)
+
 		  AND NOT EXISTS (
 		      SELECT 1 FROM telegram_intake_batches
 		      JOIN attachments ON attachments.id = telegram_intake_batches.attachment_id

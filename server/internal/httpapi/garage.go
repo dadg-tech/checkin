@@ -17,6 +17,7 @@ type carRequestKey struct{}
 type carRequestScope struct {
 	domain.CarScope
 	vehicle       carVehicleRepo
+	family        familyCarRepo
 	garage        garageCarRepo
 	finance       financeCarRepo
 	maintenance   maintenanceCarRepo
@@ -31,6 +32,7 @@ func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestS
 	return carRequestScope{
 		CarScope:      scope,
 		vehicle:       repo,
+		family:        repo,
 		garage:        repo,
 		finance:       repo,
 		maintenance:   repo,

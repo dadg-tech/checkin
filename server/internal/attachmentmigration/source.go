@@ -25,6 +25,7 @@ WITH refs(kind, car, key, size, owner) AS (
  UNION ALL SELECT 'symptom_attachment', car_id, file_path, size_bytes, NULL FROM symptom_attachments
  UNION ALL SELECT 'telegram', active_car_id, pending_file_path, pending_size_bytes, COALESCE(user_id, 0) FROM telegram_chat_state
  UNION ALL SELECT 'mcp', car_id, uploaded_path, uploaded_size_bytes, NULL FROM mcp_attachment_uploads
+ UNION ALL SELECT 'incident', car_id, file_path, size_bytes, NULL FROM incident_case_files
 )
 SELECT kind, car, key, size, cars.user_id,
  EXISTS(SELECT 1 FROM account_deletion_files WHERE path = refs.key)
@@ -54,7 +55,7 @@ func validKey(kind string, e entry) bool {
 		return dir == base+"symptoms/"
 	case "mcp":
 		return dir == base+"attachments/"
-	case "attachment", "telegram":
+	case "attachment", "telegram", "incident":
 		return dir == base+"attachments/" || dir == "attachments/" || dir == ""
 	}
 	return false

@@ -125,7 +125,9 @@ export interface User {
   notifications: NotificationSettings;
 }
 
-export type AccessRole = "owner" | "editor";
+export type AccessRole = "owner" | "editor" | "fuel_only";
+
+export type FamilyMemberRole = "editor" | "fuel_only";
 
 export interface RecordAuthor {
   id: number;
@@ -333,13 +335,14 @@ export interface FamilyMember {
   userId: number;
   carId: number;
   displayName: string;
-  role: "editor";
+  role: FamilyMemberRole;
   createdAt: string;
 }
 
 export interface FamilyInvite {
   id: number;
   carId: number;
+  role: FamilyMemberRole;
   url?: string;
   shareUrl?: string;
   createdAt: string;
@@ -360,6 +363,49 @@ export interface IssuedFamilyInvite extends FamilyInvite {
   shareUrl: string;
   remaining: number;
   limit: number;
+}
+
+export type FamilySplitMode = "equal" | "custom";
+
+export interface FamilyBudget {
+  carId: number;
+  monthlyLimitMinor: number;
+  splitMode: FamilySplitMode;
+  customShares: Record<string, number>;
+  currency: string;
+  updatedAt: string;
+}
+
+export interface FamilyBudgetInput {
+  monthlyLimitMinor: number;
+  splitMode: FamilySplitMode;
+  customShares?: Record<string, number>;
+}
+
+export interface DriverSettlement {
+  actorId: number;
+  displayName: string;
+  paidKopecks: number;
+  shareKopecks: number;
+  netKopecks: number;
+  expenseCount: number;
+}
+
+export interface SettlementTransfer {
+  fromActorId: number;
+  toActorId: number;
+  amountKopecks: number;
+}
+
+export interface FamilySettlement {
+  from: string;
+  to: string;
+  currency: string;
+  monthlyLimitMinor: number;
+  splitMode: FamilySplitMode;
+  totalKopecks: number;
+  drivers: DriverSettlement[];
+  transfers: SettlementTransfer[];
 }
 
 export type RetentionDraftEvent =
@@ -616,11 +662,157 @@ export interface InsurancePolicyListResponse {
   items: InsurancePolicy[];
 }
 
+export type IncidentType = "accident" | "glass" | "theft" | "vandalism" | "weather" | "other";
+
+export type ClaimStatus = "draft" | "reported" | "adjuster" | "approved" | "paid" | "repaired" | "closed";
+
+export interface IncidentChecklistItem {
+  key: string;
+  label: string;
+  done: boolean;
+}
+
+export interface IncidentCaseInput {
+  incidentDate: string;
+  incidentType: IncidentType;
+  title: string;
+  locationNote: string;
+  insurancePolicyId: number | null;
+  claimNumber: string;
+  claimStatus: ClaimStatus;
+  estimatedDamageMinor: number | null;
+  payoutMinor: number | null;
+  checklist: IncidentChecklistItem[];
+  notes: string;
+  linkedExpenseId: number | null;
+  linkedServiceLogId: number | null;
+}
+
+export interface IncidentCase extends IncidentCaseInput {
+  id: number;
+  carId: number;
+  userId: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IncidentCaseFile {
+  id: number;
+  caseId: number;
+  carId: number;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface IncidentCaseListResponse {
+  items: IncidentCase[];
+}
+
+export interface IncidentCaseFileListResponse {
+  items: IncidentCaseFile[];
+}
+
+export interface IncidentChecklistProgress {
+  done: number;
+  total: number;
+  items: IncidentChecklistItem[];
+}
+
+export interface IncidentPolicyRef {
+  id: number;
+  company: string;
+  policyNumber: string;
+  kind: InsurancePolicyKind;
+  startDate: string;
+  endDate: string;
+}
+
+export interface IncidentExpenseSummary {
+  id: number;
+  entryDate: string;
+  category: string;
+  amountKopecks: number;
+  ledgerCurrency: string;
+}
+
+export interface IncidentServiceSummary {
+  id: number;
+  kind: string;
+  title: string;
+  doneDate: string;
+  odometerKm: number | null;
+  amountKopecks: number | null;
+}
+
+export interface IncidentDossier {
+  generatedAt: string;
+  incident: IncidentCase;
+  policy?: IncidentPolicyRef;
+  checklistProgress: IncidentChecklistProgress;
+  files: IncidentCaseFile[];
+  linkedExpense?: IncidentExpenseSummary;
+  linkedService?: IncidentServiceSummary;
+}
+
+export interface BenchmarkConsentRequest {
+  consent: boolean;
+  make: string;
+  model: string;
+  generation?: string;
+  yearBand?: string;
+  engine?: string;
+  fuelType?: string;
+}
+
+export interface BenchmarkRepair {
+  mileageBand: string;
+  zone: string;
+  owners: number;
+}
+
+export interface BenchmarkReport {
+  optedIn: boolean;
+  cohortKey?: string;
+  from?: string;
+  to?: string;
+  currency?: string;
+  insufficientSample: boolean;
+  uniqueOwners: number;
+  medianFuelConsumptionTenths: number | null;
+  medianCostPerKmMinor: number | null;
+  repairs?: BenchmarkRepair[];
+}
+
 export interface CarOwnershipDetails {
   purchaseDate: string;
   purchasePriceKopecks: number | null;
   initialOdometerKm: number | null;
   receivedDate: string;
+}
+
+export type VerificationLevel =
+  | "verified_ofd"
+  | "verified_bank"
+  | "verified_partner"
+  | "verified_photo_odo"
+  | "self_reported";
+
+export interface TransparencyBreakdown {
+  verifiedOfd: number;
+  verifiedBank: number;
+  verifiedPartner: number;
+  verifiedPhotoOdo: number;
+  selfReported: number;
+}
+
+export interface TransparencyIndex {
+  score: number;
+  total: number;
+  timely: number;
+  verified: number;
+  breakdown: TransparencyBreakdown;
 }
 
 export interface CarPassport {
@@ -635,6 +827,7 @@ export interface CarPassport {
   ownership: CarOwnershipDetails;
   insurancePolicies: InsurancePolicy[];
   items: CarPassportItem[];
+  transparencyIndex?: TransparencyIndex;
 }
 
 export interface SaveCarPassportRequest {
@@ -1530,6 +1723,63 @@ export interface HistoryTransferPreview {
   records?: HistoryRecord[];
   signIn?: boolean;
   expiresAt?: number;
+}
+
+export interface TransferOfferScope {
+  includeServiceHistory: boolean;
+  includeMaintenancePlan: boolean;
+  includeParts: boolean;
+  includeWarranties: boolean;
+  includeAmounts: boolean;
+  includeNotes: boolean;
+}
+
+export interface TransferOfferRequest {
+  includeServiceHistory?: boolean;
+  includeMaintenancePlan?: boolean;
+  includeParts?: boolean;
+  includeWarranties?: boolean;
+  includeAmounts?: boolean;
+  includeNotes?: boolean;
+}
+
+export interface TransferOffer extends TransferOfferScope {
+  id: number;
+  carId: number;
+  status: "active" | "accepted" | "revoked" | "expired";
+  buyerUserId?: number;
+  acceptedCarId?: number;
+  createdAt: string;
+  expiresAt: string;
+  acceptedAt?: string;
+  revokedAt?: string;
+}
+
+export interface TransferOfferCreated extends TransferOffer {
+  token: string;
+}
+
+export interface TransferOfferListResponse {
+  offers: TransferOffer[];
+}
+
+export interface TransferOfferPreview {
+  car: {
+    name: string;
+    spec: string;
+    odometerKm: number;
+    maskedVin: string;
+  };
+  scope: TransferOfferScope;
+  status: string;
+  createdAt: string;
+  expiresAt: string;
+  transparencyIndex: TransparencyIndex;
+  totalAmountKopecks?: number;
+}
+
+export interface TransferOfferAcceptResponse {
+  car: CarOption;
 }
 
 export interface ServiceBookResponse {
