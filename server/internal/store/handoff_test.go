@@ -234,6 +234,42 @@ func TestWorkshopHandoffStaleInvoiceDigestRejected(t *testing.T) {
 	}
 }
 
+func TestWorkshopHandoffArchivedCarCannotConfirm(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 99146)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	now := time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)
+	handoff, err := car.CreateHandoff(ctx, domain.CreateHandoffInput{WorkshopName: "PitStop"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := domain.HandoffLine{LineID: "work", Kind: domain.HandoffLineLabor, Title: "Work", AmountKopecks: 100000}
+	if handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, []domain.HandoffLine{line}, now); err != nil {
+		t.Fatal(err)
+	}
+	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"work": domain.HandoffApprove}, handoff.EstimateDigest, now); err != nil {
+		t.Fatal(err)
+	}
+	if handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, "INV-ARCHIVED", []domain.HandoffLine{line}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.ArchiveCar(ctx, car.scope.UserID, car.scope.CarID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = car.ConfirmHandoff(ctx, handoff.ID, "archived-key", nil, handoff.InvoiceDigest, now); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("confirm on archived car = %v, want ErrNotFound", err)
+	}
+	for _, table := range []string{"service_logs", "expenses"} {
+		if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM "+table+" WHERE car_id = ?", car.scope.CarID); count != 0 {
+			t.Fatalf("archived confirmation created %d %s", count, table)
+		}
+	}
+	if status := migrationValue[string](t, db, "SELECT status FROM workshop_handoffs WHERE id = ?", handoff.ID); status != string(domain.HandoffInvoiced) {
+		t.Fatalf("handoff status after archived confirmation = %q", status)
+	}
+}
+
 func TestWorkshopHandoffConcurrentConfirmationSharesIdempotencyScope(t *testing.T) {
 	t.Parallel()
 	db := openStoreForCarTest(t)

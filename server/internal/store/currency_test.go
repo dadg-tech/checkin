@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -69,6 +70,12 @@ func TestCurrencyChangeGuardIncludesValuationsAndFinancing(t *testing.T) {
 				if _, err := car.CreatePartQuote(ctx, domain.PartQuoteInput{
 					OEMNumber: "AB  12", PartNumber: "PN-1", Kind: domain.PartQuoteOEM, PriceKopecks: 10_000,
 				}); err != nil {
+					t.Fatal(err)
+				}
+			case "handoff":
+				if _, err := car.CreateHandoff(ctx, domain.CreateHandoffInput{
+					WorkshopName: "PitStop",
+				}, time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)); err != nil {
 					t.Fatal(err)
 				}
 			}

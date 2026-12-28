@@ -361,7 +361,7 @@ func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey s
 		return HandoffConfirmation{}, false, err
 	}
 	defer tx.Rollback()
-	if err = s.lockCarForWrite(ctx, tx); err != nil {
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
 		return HandoffConfirmation{}, false, err
 	}
 	h, err := s.handoffForUpdate(ctx, tx, id)
