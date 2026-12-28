@@ -14,25 +14,62 @@ func scanChangeover(row scanner) (domain.TireChangeover, error) {
 	return change, err
 }
 
+func nullableInt64(value sql.NullInt64) *int64 {
+	if !value.Valid {
+		return nil
+	}
+	v := value.Int64
+	return &v
+}
+
+func scanTireSet(row scanner) (domain.TireSet, error) {
+	var set domain.TireSet
+	var lastOdometer, rotationInterval, lastRotation sql.NullInt64
+	err := row.Scan(&set.Season, &set.Model, &set.Size, &set.PurchaseDate, &set.StorageLocation,
+		&set.PurchaseExpenseID, &set.LifespanKm, &set.AccruedKm, &lastOdometer, &rotationInterval, &lastRotation)
+	set.LastOdometerKm = nullableInt64(lastOdometer)
+	set.RotationIntervalKm = nullableInt64(rotationInterval)
+	set.LastRotationKm = nullableInt64(lastRotation)
+	return set, err
+}
+
+func scanTreadLog(row scanner) (domain.TireTreadLog, error) {
+	var log domain.TireTreadLog
+	err := row.Scan(&log.ID, &log.Season, &log.MeasuredOn, &log.FLMmTenths, &log.FRMmTenths,
+		&log.RLMmTenths, &log.RRMmTenths, &log.OdometerKm, &log.Note, &log.CreatedAt)
+	return log, err
+}
+
 func (s *MaintenanceRepo) Tires(ctx context.Context) (domain.Tires, error) {
-	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Tires{}, err
 	}
 	defer tx.Rollback()
 
-	tires := domain.Tires{Sets: make([]domain.TireSet, 0, 2)}
+	var odometerKm int64
+	if err := tx.QueryRowContext(ctx, `SELECT odometer_km FROM cars WHERE id = ?`, s.scope.CarID).Scan(&odometerKm); err != nil {
+		return domain.Tires{}, err
+	}
+	if err := s.accrueActiveTireSetTx(ctx, tx, odometerKm); err != nil {
+		return domain.Tires{}, err
+	}
+
+	tires := domain.Tires{
+		Sets:      make([]domain.TireSet, 0, 2),
+		TreadLogs: make([]domain.TireTreadLog, 0),
+	}
 	sets, err := tx.QueryContext(ctx, `
-		SELECT season, model, size, purchase_date, storage_location, purchase_expense_id, lifespan_km
+		SELECT season, model, size, purchase_date, storage_location, purchase_expense_id, lifespan_km,
+		       tracked_km, last_odometer_km, rotation_interval_km, last_rotation_km
 		FROM tire_sets WHERE car_id = ? ORDER BY season`, s.scope.CarID)
 	if err != nil {
 		return domain.Tires{}, err
 	}
 	defer sets.Close()
 	for sets.Next() {
-		var set domain.TireSet
-		if err := sets.Scan(&set.Season, &set.Model, &set.Size, &set.PurchaseDate, &set.StorageLocation,
-			&set.PurchaseExpenseID, &set.LifespanKm); err != nil {
+		set, err := scanTireSet(sets)
+		if err != nil {
 			return domain.Tires{}, err
 		}
 		tires.Sets = append(tires.Sets, set)
@@ -47,7 +84,69 @@ func (s *MaintenanceRepo) Tires(ctx context.Context) (domain.Tires, error) {
 	if err != nil {
 		return domain.Tires{}, err
 	}
+	tires.TreadLogs, err = queryItems(ctx, tx, scanTreadLog, `
+		SELECT id, tire_set_id, measured_on, fl_mm_tenths, fr_mm_tenths, rl_mm_tenths, rr_mm_tenths,
+		       odometer_km, note, created_at
+		FROM tire_tread_logs WHERE car_id = ? ORDER BY measured_on DESC, id DESC`, s.scope.CarID)
+	if err != nil {
+		return domain.Tires{}, err
+	}
+
+	latestTread := make(map[domain.TireSeason]domain.TireTreadLog)
+	for _, log := range tires.TreadLogs {
+		if _, ok := latestTread[log.Season]; !ok {
+			latestTread[log.Season] = log
+		}
+	}
+	for i := range tires.Sets {
+		set := &tires.Sets[i]
+		if log, ok := latestTread[set.Season]; ok {
+			minTread := domain.TireTreadMin(log)
+			set.MinTreadTenths = &minTread
+			set.TreadWarning = domain.TireTreadWarning(set.Season, minTread)
+		}
+		rotation := domain.TireRotationDue(set.RotationIntervalKm, set.LastRotationKm, odometerKm)
+		set.RotationDue = rotation.Due
+		set.RotationKmRemaining = rotation.KmRemaining
+	}
 	return tires, tx.Commit()
+}
+
+func (s *carCore) accrueActiveTireSetTx(ctx context.Context, tx *sql.Tx, odometerKm int64) error {
+	var season domain.TireSeason
+	err := tx.QueryRowContext(ctx, `
+		SELECT season FROM tire_changeovers WHERE car_id = ?
+		ORDER BY date DESC, odometer_km DESC LIMIT 1`, s.scope.CarID).Scan(&season)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.accrueTireSetToTx(ctx, tx, season, odometerKm)
+}
+
+func (s *carCore) accrueTireSetToTx(ctx context.Context, tx *sql.Tx, season domain.TireSeason, odometerKm int64) error {
+	var tracked int64
+	var last sql.NullInt64
+	err := tx.QueryRowContext(ctx, `
+		SELECT tracked_km, last_odometer_km FROM tire_sets
+		WHERE car_id = ? AND season = ?`, s.scope.CarID, season).Scan(&tracked, &last)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	lastPtr := nullableInt64(last)
+	newTracked, newLast, gained := domain.AccrueTireMileage(tracked, lastPtr, odometerKm)
+	if newLast == nil || (gained == 0 && lastPtr != nil) {
+		return nil
+	}
+	_, err = tx.ExecContext(ctx, `
+		UPDATE tire_sets SET tracked_km = ?, last_odometer_km = ?
+		WHERE car_id = ? AND season = ?`, newTracked, *newLast, s.scope.CarID, season)
+	return err
 }
 
 func (s *MaintenanceRepo) UpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails) error {
@@ -155,15 +254,189 @@ func (s *carCore) saveTireChangeoverTx(ctx context.Context, tx *sql.Tx, id int64
 		return 0, false, &domain.ValidationError{Field: "odometerKm", Message: "Пробег не согласуется с датами других переобувок."}
 	}
 
+	var previousSeason *domain.TireSeason
+	var previous domain.TireSeason
+	err = tx.QueryRowContext(ctx, `
+		SELECT season FROM tire_changeovers WHERE car_id = ?
+		ORDER BY date DESC, odometer_km DESC LIMIT 1`, s.scope.CarID).Scan(&previous)
+	if err == nil {
+		previousSeason = &previous
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return 0, false, err
+	}
+
+	created := false
 	if id == 0 {
 		err = tx.QueryRowContext(ctx, `
 			INSERT INTO tire_changeovers (car_id, season, date, odometer_km)
 			VALUES (?, ?, ?, ?) RETURNING id`, s.scope.CarID, change.Season, change.Date, change.OdometerKm).Scan(&id)
-		return id, err == nil, err
+		if err != nil {
+			return 0, false, err
+		}
+		created = true
+	} else {
+		_, err = tx.ExecContext(ctx, `
+			UPDATE tire_changeovers SET season = ?, date = ?, odometer_km = ?
+			WHERE car_id = ? AND id = ?`,
+			change.Season, change.Date, change.OdometerKm, s.scope.CarID, id)
+		if err != nil {
+			return 0, false, err
+		}
 	}
-	_, err = tx.ExecContext(ctx, `
-		UPDATE tire_changeovers SET season = ?, date = ?, odometer_km = ?
-		WHERE car_id = ? AND id = ?`,
-		change.Season, change.Date, change.OdometerKm, s.scope.CarID, id)
-	return id, false, err
+
+	if previousSeason != nil && *previousSeason != change.Season {
+		if err := s.accrueTireSetToTx(ctx, tx, *previousSeason, change.OdometerKm); err != nil {
+			return 0, false, err
+		}
+	}
+	var latestSeason domain.TireSeason
+	var latestOdometer int64
+	err = tx.QueryRowContext(ctx, `
+		SELECT season, odometer_km FROM tire_changeovers WHERE car_id = ?
+		ORDER BY date DESC, odometer_km DESC LIMIT 1`, s.scope.CarID).Scan(&latestSeason, &latestOdometer)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, false, err
+	}
+	if err == nil && latestSeason == change.Season && latestOdometer == change.OdometerKm {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE tire_sets SET last_odometer_km = CASE
+				WHEN last_odometer_km IS NULL OR last_odometer_km < ? THEN ? ELSE last_odometer_km END
+			WHERE car_id = ? AND season = ?`,
+			change.OdometerKm, change.OdometerKm, s.scope.CarID, change.Season); err != nil {
+			return 0, false, err
+		}
+	}
+	return id, created, nil
+}
+
+func (s *MaintenanceRepo) TreadLogs(ctx context.Context) ([]domain.TireTreadLog, error) {
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	logs, err := queryItems(ctx, tx, scanTreadLog, `
+		SELECT id, tire_set_id, measured_on, fl_mm_tenths, fr_mm_tenths, rl_mm_tenths, rr_mm_tenths,
+		       odometer_km, note, created_at
+		FROM tire_tread_logs WHERE car_id = ? ORDER BY measured_on DESC, id DESC`, s.scope.CarID)
+	if err != nil {
+		return nil, err
+	}
+	if logs == nil {
+		logs = []domain.TireTreadLog{}
+	}
+	return logs, tx.Commit()
+}
+
+func (s *MaintenanceRepo) CreateTreadLog(ctx context.Context, input domain.TireTreadLogInput) (domain.TireTreadLog, error) {
+	if err := input.Normalize(); err != nil {
+		return domain.TireTreadLog{}, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return domain.TireTreadLog{}, err
+	}
+	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return domain.TireTreadLog{}, err
+	}
+	var exists int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT 1 FROM tire_sets WHERE car_id = ? AND season = ?`, s.scope.CarID, input.Season).Scan(&exists); errors.Is(err, sql.ErrNoRows) {
+		return domain.TireTreadLog{}, ErrNotFound
+	} else if err != nil {
+		return domain.TireTreadLog{}, err
+	}
+	stamp := domain.Timestamp()
+	log := domain.TireTreadLog{
+		Season: input.Season, MeasuredOn: input.MeasuredOn,
+		FLMmTenths: input.FLMmTenths, FRMmTenths: input.FRMmTenths,
+		RLMmTenths: input.RLMmTenths, RRMmTenths: input.RRMmTenths,
+		OdometerKm: input.OdometerKm, Note: input.Note, CreatedAt: stamp,
+	}
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO tire_tread_logs (car_id, tire_set_id, measured_on, fl_mm_tenths, fr_mm_tenths,
+		                            rl_mm_tenths, rr_mm_tenths, odometer_km, note, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		s.scope.CarID, input.Season, input.MeasuredOn, input.FLMmTenths, input.FRMmTenths,
+		input.RLMmTenths, input.RRMmTenths, input.OdometerKm, input.Note, stamp).Scan(&log.ID)
+	if err != nil {
+		return domain.TireTreadLog{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.TireTreadLog{}, err
+	}
+	return log, nil
+}
+
+func (s *MaintenanceRepo) DeleteTreadLog(ctx context.Context, id int64) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `DELETE FROM tire_tread_logs WHERE car_id = ? AND id = ?`, s.scope.CarID, id)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return tx.Commit()
+}
+
+func (s *MaintenanceRepo) RotateTires(ctx context.Context, season domain.TireSeason) error {
+	if season != "" && !season.Valid() {
+		return &domain.ValidationError{Field: "season", Message: "Выберите летний или зимний комплект."}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return err
+	}
+	var odometerKm int64
+	if err := tx.QueryRowContext(ctx, `SELECT odometer_km FROM cars WHERE id = ?`, s.scope.CarID).Scan(&odometerKm); err != nil {
+		return err
+	}
+	if odometerKm < 1 || odometerKm > 9999999 {
+		return &domain.ValidationError{Field: "odometerKm", Message: "Сначала укажите текущий пробег автомобиля."}
+	}
+	if season == "" {
+		err := tx.QueryRowContext(ctx, `
+			SELECT season FROM tire_changeovers WHERE car_id = ?
+			ORDER BY date DESC, odometer_km DESC LIMIT 1`, s.scope.CarID).Scan(&season)
+		if errors.Is(err, sql.ErrNoRows) {
+			return &domain.ValidationError{Field: "season", Message: "Сначала запишите переобувку, чтобы определить активный комплект."}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if err := s.accrueTireSetToTx(ctx, tx, season, odometerKm); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `
+		UPDATE tire_sets SET last_rotation_km = ?
+		WHERE car_id = ? AND season = ?`, odometerKm, s.scope.CarID, season)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
+	return tx.Commit()
 }

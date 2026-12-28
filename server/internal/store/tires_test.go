@@ -1,6 +1,11 @@
 package store
 
-import "testing"
+import (
+	"errors"
+	"testing"
+
+	"checkin/server/internal/domain"
+)
 
 func TestTirePurchaseMigration(t *testing.T) {
 	t.Parallel()
@@ -42,4 +47,165 @@ func TestTirePurchaseMigration(t *testing.T) {
 		t.Fatalf("re-upgraded purchase amount = %d", amount)
 	}
 	assertMigrationForeignKeys(t, db)
+}
+
+func TestTireMileageAndTreadMigrationUpDown(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, provider := migrationDB(t, 131)
+	if _, err := provider.DownTo(ctx, 131); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 134); err != nil {
+		t.Fatal(err)
+	}
+	car := migrationCar(t, db, 99001)
+	migrationExec(t, db, "UPDATE tire_sets SET tracked_km = 1200, last_odometer_km = 22100, last_rotation_km = 20000 WHERE car_id = ? AND season = 'summer'", car.scope.CarID)
+	migrationExec(t, db, "INSERT INTO tire_tread_logs (car_id, tire_set_id, measured_on, fl_mm_tenths, fr_mm_tenths, rl_mm_tenths, rr_mm_tenths, odometer_km, note, created_at) VALUES (?, 'summer', '2026-05-01', 45, 44, 46, 43, 22100, 'check', '2026-05-01')", car.scope.CarID)
+	assertMigrationForeignKeys(t, db)
+	if got := migrationValue[int64](t, db, "SELECT rotation_interval_km FROM tire_sets WHERE car_id = ? AND season = 'summer'", car.scope.CarID); got != 10000 {
+		t.Fatalf("default rotation interval = %d", got)
+	}
+	if _, err := provider.DownTo(ctx, 131); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DB.ExecContext(ctx, "SELECT 1 FROM tire_tread_logs LIMIT 1"); err == nil {
+		t.Fatal("tire_tread_logs survived down migration")
+	}
+	if _, err := db.DB.ExecContext(ctx, "SELECT tracked_km FROM tire_sets LIMIT 1"); err == nil {
+		t.Fatal("tracked_km column survived down migration")
+	}
+	if _, err := provider.UpTo(ctx, 134); err != nil {
+		t.Fatal(err)
+	}
+	assertMigrationForeignKeys(t, db)
+}
+
+func TestTireMileageTreadRotationAndIsolation(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := migrationCar(t, db, 99002)
+	other := migrationCar(t, db, 99003)
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 10000 WHERE id = ?", car.scope.CarID)
+	if err := car.SaveTireChangeover(ctx, 0, domain.TireChangeoverInput{Season: domain.SummerTires, Date: "2026-04-01", OdometerKm: 10000}); err != nil {
+		t.Fatal(err)
+	}
+	tires, err := car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	summer := tireSetForTest(t, tires, domain.SummerTires)
+	if summer.AccruedKm != 0 || summer.LastOdometerKm == nil || *summer.LastOdometerKm != 10000 {
+		t.Fatalf("initial set = %+v", summer)
+	}
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 13500 WHERE id = ?", car.scope.CarID)
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summer = tireSetForTest(t, tires, domain.SummerTires); summer.AccruedKm != 3500 || *summer.LastOdometerKm != 13500 {
+		t.Fatalf("accrued set = %+v", summer)
+	}
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 12000 WHERE id = ?", car.scope.CarID)
+	if tires, err = car.Tires(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if summer = tireSetForTest(t, tires, domain.SummerTires); summer.AccruedKm != 3500 || *summer.LastOdometerKm != 13500 {
+		t.Fatalf("rollback changed accrued = %+v", summer)
+	}
+	// Switching seasons accrues the outgoing set up to the changeover reading.
+	if err := car.SaveTireChangeover(ctx, 0, domain.TireChangeoverInput{Season: domain.WinterTires, Date: "2026-10-01", OdometerKm: 14000}); err != nil {
+		t.Fatal(err)
+	}
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summer = tireSetForTest(t, tires, domain.SummerTires); summer.AccruedKm != 4000 {
+		t.Fatalf("switch accrued = %+v", summer)
+	}
+	winter := tireSetForTest(t, tires, domain.WinterTires)
+	if winter.LastOdometerKm == nil || *winter.LastOdometerKm != 14000 {
+		t.Fatalf("winter baseline = %+v", winter)
+	}
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 15500 WHERE id = ?", car.scope.CarID)
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if winter = tireSetForTest(t, tires, domain.WinterTires); winter.AccruedKm != 1500 {
+		t.Fatalf("winter accrued = %+v", winter)
+	}
+
+	// Tread logs and thresholds.
+	log, err := car.CreateTreadLog(ctx, domain.TireTreadLogInput{
+		Season: domain.WinterTires, MeasuredOn: "2026-10-15", FLMmTenths: 45, FRMmTenths: 50, RLMmTenths: 48, RRMmTenths: 47,
+		OdometerKm: 15500, Note: " measured ",
+	})
+	if err != nil || log.ID == 0 || log.Note != "measured" {
+		t.Fatalf("create tread log = %+v, %v", log, err)
+	}
+	if _, err := car.CreateTreadLog(ctx, domain.TireTreadLogInput{
+		Season: domain.SummerTires, MeasuredOn: "2026-10-16", FLMmTenths: 29, FRMmTenths: 50, RLMmTenths: 50, RRMmTenths: 50,
+		OdometerKm: 15600,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if winter = tireSetForTest(t, tires, domain.WinterTires); winter.MinTreadTenths == nil || *winter.MinTreadTenths != 45 || winter.TreadWarning {
+		t.Fatalf("winter tread = %+v", winter)
+	}
+	if summer = tireSetForTest(t, tires, domain.SummerTires); summer.MinTreadTenths == nil || *summer.MinTreadTenths != 29 || !summer.TreadWarning {
+		t.Fatalf("summer tread = %+v", summer)
+	}
+
+	// Rotation is recorded at the current odometer and resets the countdown.
+	if err := car.RotateTires(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if winter = tireSetForTest(t, tires, domain.WinterTires); winter.RotationDue || winter.LastRotationKm == nil || *winter.LastRotationKm != 15500 {
+		t.Fatalf("rotated winter = %+v", winter)
+	}
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 25600 WHERE id = ?", car.scope.CarID)
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if winter = tireSetForTest(t, tires, domain.WinterTires); !winter.RotationDue || winter.RotationKmRemaining != 0 || winter.AccruedKm != 11600 {
+		t.Fatalf("due winter = %+v", winter)
+	}
+
+	// Cross-car isolation.
+	if err := other.DeleteTreadLog(ctx, log.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("cross-car delete = %v", err)
+	}
+	otherTires, err := other.Tires(ctx)
+	if err != nil || len(otherTires.TreadLogs) != 0 || len(otherTires.Changeovers) != 0 {
+		t.Fatalf("other car tires = %+v, %v", otherTires, err)
+	}
+	if err := car.DeleteTreadLog(ctx, log.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := car.DeleteTreadLog(ctx, log.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("repeat delete = %v", err)
+	}
+}
+
+func tireSetForTest(t *testing.T, tires domain.Tires, season domain.TireSeason) domain.TireSet {
+	t.Helper()
+	for _, set := range tires.Sets {
+		if set.Season == season {
+			return set
+		}
+	}
+	t.Fatalf("missing %s set in %+v", season, tires.Sets)
+	return domain.TireSet{}
 }

@@ -16,6 +16,22 @@ func (s *Service) SetWeatherForecast(forecast weatherForecast) {
 	s.weather = forecast
 }
 
+// TireWeatherStatus evaluates the cached forecast for the user's city against
+// the currently installed tire season.
+func (s *Service) TireWeatherStatus(cityCode string, season domain.TireSeason, now time.Time) domain.TireWeatherChangeover {
+	status := domain.TireWeatherChangeover{CurrentSeason: season}
+	if s == nil || s.weather == nil || !season.Valid() {
+		return status
+	}
+	city, ok := weather.Lookup(cityCode)
+	if !ok {
+		return status
+	}
+	localNow := city.LocalTime(now)
+	daily := s.weather.Forecast(cityCode, now)
+	return domain.EvaluateTireWeatherChangeover(season, localNow.Format(time.DateOnly), daily.Dates, daily.Min)
+}
+
 func (s *Service) weatherTriggers(user domain.User, now time.Time) []domain.WeatherTrigger {
 	if s.weather == nil || !user.Notifications.WeatherAlerts {
 		return nil
@@ -65,6 +81,10 @@ func forecastTriggers(code string, localNow time.Time, forecast weather.Daily) [
 			frostDays = 0
 		}
 		cooling = cooling || coolingDays >= 3
+	}
+
+	if domain.EvaluateTireWeatherChangeover(domain.SummerTires, today, forecast.Dates, forecast.Min).ChangeRecommended {
+		cooling = true
 	}
 
 	var triggers []domain.WeatherTrigger
