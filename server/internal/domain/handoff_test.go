@@ -227,4 +227,45 @@ func TestEstimateDuplicateWork(t *testing.T) {
 	}
 }
 
+func TestHandoffLinesDigestTracksStageAndValues(t *testing.T) {
+	t.Parallel()
+	lines := []HandoffLine{{LineID: "line-1", Kind: HandoffLineLabor, Title: "Work", AmountKopecks: 200}}
+	repriced := []HandoffLine{{LineID: "line-1", Kind: HandoffLineLabor, Title: "Work", AmountKopecks: 900}}
+	if EstimateLinesDigest(lines) == EstimateLinesDigest(repriced) || InvoiceLinesDigest(lines) == InvoiceLinesDigest(repriced) {
+		t.Fatal("line digest did not change with amount")
+	}
+	if EstimateLinesDigest(lines) == InvoiceLinesDigest(lines) {
+		t.Fatal("estimate and invoice digests must differ")
+	}
+}
+
+func TestEstimateDuplicateWorkMatchesMultiLineHandoffHistory(t *testing.T) {
+	t.Parallel()
+	estimate := ParseEstimate("Замена масла 8500\nЗамена салонного фильтра 12000")
+	logs := []ServiceLog{{
+		ID: 1, Kind: LogRepair, Title: "Замена масла; Замена салонного фильтра", DoneDate: "2026-12-20",
+	}}
+	flags := EstimateDuplicateWork(estimate, logs, "2026-12-28", 0)
+	if len(flags) != 2 || flags[0].Line != 1 || flags[1].Line != 2 {
+		t.Fatalf("multi-line handoff history flags = %+v", flags)
+	}
+	if flags[0].Message == "" || !strings.Contains(flags[0].Message, "Замена масла") ||
+		!strings.Contains(flags[1].Message, "Замена салонного фильтра") {
+		t.Fatalf("flags should name the matched operation: %+v", flags)
+	}
+}
+
+func TestEstimateDuplicateWorkPreservesDiagnosisIntent(t *testing.T) {
+	t.Parallel()
+	estimate := ParseEstimate("Ремонт подвески 12000")
+	diagnosis := []ServiceLog{{ID: 1, Kind: LogRepair, Title: "Диагностика подвески", DoneDate: "2026-12-20"}}
+	if flags := EstimateDuplicateWork(estimate, diagnosis, "2026-12-28", 0); len(flags) != 0 {
+		t.Fatalf("diagnosis falsely matched repair: %+v", flags)
+	}
+	repair := []ServiceLog{{ID: 2, Kind: LogRepair, Title: "Ремонт подвески", DoneDate: "2026-12-20"}}
+	if flags := EstimateDuplicateWork(estimate, repair, "2026-12-28", 0); len(flags) != 1 {
+		t.Fatalf("repair history did not match repair estimate: %+v", flags)
+	}
+}
+
 func int64Ptr(v int64) *int64 { return &v }

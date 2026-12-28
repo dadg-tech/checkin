@@ -83,12 +83,12 @@ func TestWorkshopHandoffFlowAndAtomicConfirmation(t *testing.T) {
 	if err != nil || handoff.Status != domain.HandoffEstimated || handoff.EstimateTotalKopecks != 1100000 {
 		t.Fatalf("estimate: %+v, %v", handoff, err)
 	}
-	if _, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"labor": domain.HandoffApprove}, now); err == nil {
+	if _, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"labor": domain.HandoffApprove}, handoff.EstimateDigest, now); err == nil {
 		t.Fatal("partial approval accepted")
 	}
 	handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{
 		"labor": domain.HandoffApprove, "parts": domain.HandoffApprove,
-	}, now)
+	}, handoff.EstimateDigest, now)
 	if err != nil || handoff.Status != domain.HandoffApproved || len(handoff.ApprovedLines) != 2 {
 		t.Fatalf("approval: %+v, %v", handoff, err)
 	}
@@ -171,7 +171,7 @@ func TestWorkshopHandoffRevokeBlocksConfirmation(t *testing.T) {
 	if handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, lines, now); err != nil {
 		t.Fatal(err)
 	}
-	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"a": domain.HandoffApprove}, now); err != nil {
+	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"a": domain.HandoffApprove}, handoff.EstimateDigest, now); err != nil {
 		t.Fatal(err)
 	}
 	if handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, "INV-R", lines, now); err != nil {
@@ -202,7 +202,7 @@ func TestWorkshopHandoffStaleInvoiceDigestRejected(t *testing.T) {
 	if handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, []domain.HandoffLine{line}, now); err != nil {
 		t.Fatal(err)
 	}
-	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, now); err != nil {
+	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, handoff.EstimateDigest, now); err != nil {
 		t.Fatal(err)
 	}
 	handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, "INV-1", []domain.HandoffLine{line}, now)
@@ -251,7 +251,7 @@ func TestWorkshopHandoffConcurrentConfirmationSharesIdempotencyScope(t *testing.
 		if handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, []domain.HandoffLine{line}, now); err != nil {
 			t.Fatal(err)
 		}
-		if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"work": domain.HandoffApprove}, now); err != nil {
+		if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"work": domain.HandoffApprove}, handoff.EstimateDigest, now); err != nil {
 			t.Fatal(err)
 		}
 		if handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, ref, []domain.HandoffLine{line}, now); err != nil {
@@ -297,5 +297,64 @@ func TestWorkshopHandoffConcurrentConfirmationSharesIdempotencyScope(t *testing.
 		if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM "+table+" WHERE car_id = ?", car.scope.CarID); count != 1 {
 			t.Fatalf("%s count = %d, want 1", table, count)
 		}
+	}
+}
+
+func TestWorkshopHandoffStaleApprovalDigestRejected(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 99145)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	now := time.Date(2026, 12, 27, 15, 0, 0, 0, time.UTC)
+	handoff, err := car.CreateHandoff(ctx, domain.CreateHandoffInput{WorkshopName: "PitStop"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line200 := domain.HandoffLine{LineID: "line-1", Kind: domain.HandoffLineLabor, Title: "Work", AmountKopecks: 200}
+	if handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, []domain.HandoffLine{line200}, now); err != nil {
+		t.Fatal(err)
+	}
+	reviewedEstimate := handoff.EstimateDigest
+	if reviewedEstimate == "" {
+		t.Fatal("estimate digest missing")
+	}
+	line900 := domain.HandoffLine{LineID: "line-1", Kind: domain.HandoffLineLabor, Title: "Replacement work", AmountKopecks: 900}
+	handoff, err = car.SubmitHandoffEstimate(ctx, handoff.ID, []domain.HandoffLine{line900}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if handoff.EstimateDigest == reviewedEstimate {
+		t.Fatal("estimate digest did not change after replacing line")
+	}
+	if _, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, reviewedEstimate, now); !errors.Is(err, domain.ErrHandoffSnapshotChanged) {
+		t.Fatalf("stale estimate approval = %v", err)
+	}
+	if _, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, "", now); !errors.Is(err, domain.ErrHandoffSnapshotChanged) {
+		t.Fatalf("missing estimate digest = %v", err)
+	}
+	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, handoff.EstimateDigest, now); err != nil || handoff.Status != domain.HandoffApproved {
+		t.Fatalf("fresh estimate approval: %+v, %v", handoff, err)
+	}
+
+	if handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, "INV-APPROVE", []domain.HandoffLine{line900}, now); err != nil {
+		t.Fatal(err)
+	}
+	reviewedInvoice := handoff.InvoiceLinesDigest
+	if reviewedInvoice == "" {
+		t.Fatal("invoice lines digest missing")
+	}
+	line1200 := domain.HandoffLine{LineID: "line-1", Kind: domain.HandoffLineLabor, Title: "Replacement work", AmountKopecks: 1200}
+	handoff, err = car.SubmitHandoffInvoice(ctx, handoff.ID, "INV-APPROVE", []domain.HandoffLine{line1200}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if handoff.InvoiceLinesDigest == reviewedInvoice {
+		t.Fatal("invoice lines digest did not change after replacing line")
+	}
+	if _, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, reviewedInvoice, now); !errors.Is(err, domain.ErrHandoffSnapshotChanged) {
+		t.Fatalf("stale invoice approval = %v", err)
+	}
+	if handoff, err = car.ApproveHandoff(ctx, handoff.ID, map[string]domain.HandoffLineDecision{"line-1": domain.HandoffApprove}, handoff.InvoiceLinesDigest, now); err != nil || len(handoff.ApprovedLines) != 1 || handoff.ApprovedLines[0].AmountKopecks != 1200 {
+		t.Fatalf("fresh invoice approval: %+v, %v", handoff, err)
 	}
 }

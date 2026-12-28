@@ -67,6 +67,12 @@ func scanHandoff(row scanner) (domain.Handoff, error) {
 	h.ApprovedTotalKopecks = domain.HandoffLinesTotal(h.ApprovedLines)
 	h.InvoiceTotalKopecks = domain.HandoffLinesTotal(h.InvoiceLines)
 	h.InvoiceVarianceKopecks = h.InvoiceTotalKopecks - h.ApprovedTotalKopecks
+	if len(h.EstimateLines) > 0 {
+		h.EstimateDigest = domain.EstimateLinesDigest(h.EstimateLines)
+	}
+	if len(h.InvoiceLines) > 0 {
+		h.InvoiceLinesDigest = domain.InvoiceLinesDigest(h.InvoiceLines)
+	}
 	if h.InvoiceRef != "" || len(h.InvoiceLines) > 0 {
 		h.InvoiceDigest = domain.HandoffInvoiceDigest(h.InvoiceRef, h.InvoiceLines)
 	}
@@ -206,7 +212,7 @@ func (s *carCore) SubmitHandoffEstimate(ctx context.Context, id int64, lines []d
 	return s.Handoff(ctx, id)
 }
 
-func (s *carCore) ApproveHandoff(ctx context.Context, id int64, decisions map[string]domain.HandoffLineDecision, now time.Time) (domain.Handoff, error) {
+func (s *carCore) ApproveHandoff(ctx context.Context, id int64, decisions map[string]domain.HandoffLineDecision, expectedDigest string, now time.Time) (domain.Handoff, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Handoff{}, err
@@ -226,13 +232,18 @@ func (s *carCore) ApproveHandoff(ctx context.Context, id int64, decisions map[st
 		return domain.Handoff{}, domain.ErrHandoffConflict
 	}
 	target := h.EstimateLines
+	targetDigest := domain.EstimateLinesDigest(target)
 	status := domain.HandoffApproved
 	if h.Status == domain.HandoffInvoiced {
 		target = h.InvoiceLines
+		targetDigest = domain.InvoiceLinesDigest(target)
 		status = domain.HandoffInvoiced
 	}
 	if len(target) == 0 {
 		return domain.Handoff{}, &domain.ValidationError{Field: "decisions", Message: "Сначала отправьте смету или счёт."}
+	}
+	if strings.TrimSpace(expectedDigest) != targetDigest {
+		return domain.Handoff{}, domain.ErrHandoffSnapshotChanged
 	}
 	approved, err := domain.DecideHandoffLines(target, decisions)
 	if err != nil {

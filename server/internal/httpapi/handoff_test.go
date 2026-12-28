@@ -58,9 +58,10 @@ func TestWorkshopHandoffHTTPFlow(t *testing.T) {
 		t.Fatalf("estimate: %+v", handoff)
 	}
 	approvePath := path + fmt.Sprintf("/%d/approve", handoff.ID)
-	requireErrorCode(t, request(api, "POST", approvePath, `{"decisions":{"labor":"approved"}}`, owner), 400, "validation_error", "decisions")
-	handoff = response[domain.Handoff](t, request(api, "POST", approvePath,
-		`{"decisions":{"labor":"approved","parts":"approved"}}`, owner), http.StatusOK)
+	partialApprove := fmt.Sprintf(`{"decisions":{"labor":"approved"},"expectedDigest":%q}`, handoff.EstimateDigest)
+	requireErrorCode(t, request(api, "POST", approvePath, partialApprove, owner), 400, "validation_error", "decisions")
+	approveBody := fmt.Sprintf(`{"decisions":{"labor":"approved","parts":"approved"},"expectedDigest":%q}`, handoff.EstimateDigest)
+	handoff = response[domain.Handoff](t, request(api, "POST", approvePath, approveBody, owner), http.StatusOK)
 	if handoff.Status != domain.HandoffApproved || handoff.ApprovedTotalKopecks != 1100000 {
 		t.Fatalf("approval: %+v", handoff)
 	}
@@ -122,8 +123,8 @@ func TestWorkshopHandoffRevokedConsentBlocksConfirmAndOptIn(t *testing.T) {
 	}
 	lines := `{"lines":[{"lineId":"a","kind":"labor","title":"Work","amountKopecks":100000}]}`
 	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/estimate", handoff.ID), lines, owner), http.StatusOK)
-	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/approve", handoff.ID),
-		`{"decisions":{"a":"approved"}}`, owner), http.StatusOK)
+	approveBody := fmt.Sprintf(`{"decisions":{"a":"approved"},"expectedDigest":%q}`, handoff.EstimateDigest)
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/approve", handoff.ID), approveBody, owner), http.StatusOK)
 	_ = handoff
 	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/invoice", handoff.ID),
 		`{"invoiceRef":"INV-R","lines":[{"lineId":"a","kind":"labor","title":"Work","amountKopecks":100000}]}`, owner), http.StatusOK)
@@ -144,7 +145,8 @@ func TestWorkshopHandoffHTTPRejectsStaleInvoiceDigest(t *testing.T) {
 	handoff := response[domain.Handoff](t, request(api, "POST", path, `{"workshopName":"PitStop"}`, owner), http.StatusCreated)
 	line200 := `{"lines":[{"lineId":"line-1","kind":"labor","title":"Work","amountKopecks":200}]}`
 	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/estimate", handoff.ID), line200, owner), http.StatusOK)
-	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/approve", handoff.ID), `{"decisions":{"line-1":"approved"}}`, owner), http.StatusOK)
+	approveBody := fmt.Sprintf(`{"decisions":{"line-1":"approved"},"expectedDigest":%q}`, handoff.EstimateDigest)
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/approve", handoff.ID), approveBody, owner), http.StatusOK)
 	invoice200 := `{"invoiceRef":"INV-200","lines":[{"lineId":"line-1","kind":"labor","title":"Work","amountKopecks":200}]}`
 	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/invoice", handoff.ID), invoice200, owner), http.StatusOK)
 	reviewedDigest := handoff.InvoiceDigest
@@ -159,6 +161,35 @@ func TestWorkshopHandoffHTTPRejectsStaleInvoiceDigest(t *testing.T) {
 	logs := response[struct{ Items []domain.ServiceLog }](t, request(api, "GET", carPath(carID)+"/service-logs", "", owner), http.StatusOK)
 	if len(logs.Items) != 0 {
 		t.Fatalf("stale confirmation created logs: %+v", logs.Items)
+	}
+}
+
+func TestWorkshopHandoffHTTPRejectsStaleApprovalDigest(t *testing.T) {
+	t.Parallel()
+	f := openGarage(t, t.TempDir(), devConfig(), "")
+	api := f.handler
+	owner := loginAs(t, api, 713)
+	carID := listCars(t, api, owner)[0].ID
+	path := carPath(carID) + "/handoffs"
+	handoff := response[domain.Handoff](t, request(api, "POST", path, `{"workshopName":"PitStop"}`, owner), http.StatusCreated)
+	line200 := `{"lines":[{"lineId":"line-1","kind":"labor","title":"Work","amountKopecks":200}]}`
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/estimate", handoff.ID), line200, owner), http.StatusOK)
+	reviewedDigest := handoff.EstimateDigest
+	if reviewedDigest == "" {
+		t.Fatal("estimate digest missing")
+	}
+	line900 := `{"lines":[{"lineId":"line-1","kind":"labor","title":"Replacement work","amountKopecks":900}]}`
+	handoff = response[domain.Handoff](t, request(api, "POST", path+fmt.Sprintf("/%d/estimate", handoff.ID), line900, owner), http.StatusOK)
+	if handoff.EstimateDigest == reviewedDigest {
+		t.Fatal("estimate digest did not change after replacing line")
+	}
+	approvePath := path + fmt.Sprintf("/%d/approve", handoff.ID)
+	staleBody := fmt.Sprintf(`{"decisions":{"line-1":"approved"},"expectedDigest":%q}`, reviewedDigest)
+	requireErrorCode(t, request(api, "POST", approvePath, staleBody, owner), 409, "snapshot_changed", "expectedDigest")
+	freshBody := fmt.Sprintf(`{"decisions":{"line-1":"approved"},"expectedDigest":%q}`, handoff.EstimateDigest)
+	handoff = response[domain.Handoff](t, request(api, "POST", approvePath, freshBody, owner), http.StatusOK)
+	if handoff.Status != domain.HandoffApproved || len(handoff.ApprovedLines) != 1 || handoff.ApprovedLines[0].AmountKopecks != 900 {
+		t.Fatalf("fresh approval: %+v", handoff)
 	}
 }
 

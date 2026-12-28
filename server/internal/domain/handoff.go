@@ -54,6 +54,7 @@ var (
 	ErrHandoffAlreadyConfirmed    = errors.New("workshop handoff already confirmed")
 	ErrHandoffIdempotencyConflict = errors.New("workshop handoff idempotency conflict")
 	ErrHandoffInvoiceChanged      = errors.New("workshop handoff invoice changed")
+	ErrHandoffSnapshotChanged     = errors.New("workshop handoff snapshot changed")
 )
 
 // HandoffConsentScope is persisted in consent_scope_json. Only fields listed
@@ -126,6 +127,8 @@ type Handoff struct {
 	ApprovedTotalKopecks   int64               `json:"approvedTotalKopecks"`
 	InvoiceTotalKopecks    int64               `json:"invoiceTotalKopecks"`
 	InvoiceVarianceKopecks int64               `json:"invoiceVarianceKopecks"`
+	EstimateDigest         string              `json:"estimateDigest,omitempty"`
+	InvoiceLinesDigest     string              `json:"invoiceLinesDigest,omitempty"`
 	InvoiceDigest          string              `json:"invoiceDigest,omitempty"`
 	UnapprovedLineIDs      []string            `json:"unapprovedLineIds,omitempty"`
 }
@@ -325,6 +328,27 @@ func orDefaultLines(lines []HandoffLine) []HandoffLine {
 		return []HandoffLine{}
 	}
 	return lines
+}
+
+// EstimateLinesDigest fingerprints the estimate line snapshot the owner is
+// approving, including line IDs, titles and amounts.
+func EstimateLinesDigest(lines []HandoffLine) string {
+	return handoffLinesDigest("estimate", lines)
+}
+
+// InvoiceLinesDigest fingerprints the invoice line snapshot the owner is
+// approving, including line IDs, titles and amounts.
+func InvoiceLinesDigest(lines []HandoffLine) string {
+	return handoffLinesDigest("invoice", lines)
+}
+
+func handoffLinesDigest(stage string, lines []HandoffLine) string {
+	payload, _ := json.Marshal(struct {
+		Stage string        `json:"stage"`
+		Lines []HandoffLine `json:"lines"`
+	}{Stage: stage, Lines: orDefaultLines(lines)})
+	sum := sha256.Sum256(payload)
+	return fmt.Sprintf("sha256:%x", sum)
 }
 
 // HandoffInvoiceDigest fingerprints the exact invoice snapshot the owner

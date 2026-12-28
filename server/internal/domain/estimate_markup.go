@@ -207,13 +207,22 @@ func duplicateWorkKey(label string) string {
 		return "op:" + operation
 	}
 	words := duplicateWorkWords.FindAllString(name, -1)
-	words = slices.DeleteFunc(words, func(word string) bool {
-		switch word {
-		case "замена", "работа", "работы", "по", "ремонт", "диагностика", "установка", "выполнить", "выполнена":
-			return true
+	action := ""
+	filtered := make([]string, 0, len(words))
+	for _, word := range words {
+		if wordAction := duplicateWorkAction(word); wordAction != "" {
+			if action == "" {
+				action = wordAction
+			}
+			continue
 		}
-		return false
-	})
+		switch word {
+		case "работа", "работы", "по", "выполнить", "выполнена":
+			continue
+		}
+		filtered = append(filtered, word)
+	}
+	words = filtered
 	for i, word := range words {
 		switch word {
 		case "масла":
@@ -235,12 +244,38 @@ func duplicateWorkKey(label string) string {
 		}
 	}
 	if len(words) == 0 {
-		return ""
+		return action
 	}
 	if !strings.ContainsAny(name, "0123456789") {
 		slices.Sort(words)
 	}
-	return strings.Join(words, " ")
+	key := strings.Join(words, " ")
+	if action == "" {
+		return key
+	}
+	return action + ":" + key
+}
+
+// duplicateWorkAction preserves the operation intent so a prior diagnosis does
+// not match a proposed repair or replacement for the same part.
+func duplicateWorkAction(word string) string {
+	switch {
+	case strings.HasPrefix(word, "диагност"):
+		return "диагностика"
+	case strings.HasPrefix(word, "ремонт"):
+		return "ремонт"
+	case strings.HasPrefix(word, "замен"):
+		return "замена"
+	case strings.HasPrefix(word, "установ"):
+		return "установка"
+	case strings.HasPrefix(word, "обслужив"):
+		return "обслуживание"
+	case strings.HasPrefix(word, "провер"):
+		return "проверка"
+	case strings.HasPrefix(word, "регулир"):
+		return "регулировка"
+	}
+	return ""
 }
 
 // EstimateDuplicateWork reports estimate lines whose normalized operation
@@ -249,18 +284,18 @@ func duplicateWorkKey(label string) string {
 func EstimateDuplicateWork(estimate Estimate, logs []ServiceLog, today string, odometerKm int64) []DuplicateWorkFlag {
 	todayTime, todayErr := time.Parse(time.DateOnly, today)
 	type historyWork struct {
-		key  string
-		log  ServiceLog
-		days int
-		ok   bool
+		key   string
+		title string
+		log   ServiceLog
+		days  int
+		ok    bool
 	}
 	history := make([]historyWork, 0, len(logs))
 	for _, log := range logs {
 		if log.Kind == LogDocument || (log.Kind != LogService && log.Kind != LogRepair) {
 			continue
 		}
-		key := duplicateWorkKey(log.Title)
-		if key == "" || todayErr != nil {
+		if todayErr != nil {
 			continue
 		}
 		done, err := time.Parse(time.DateOnly, log.DoneDate)
@@ -268,7 +303,14 @@ func EstimateDuplicateWork(estimate Estimate, logs []ServiceLog, today string, o
 			continue
 		}
 		days := int(todayTime.Sub(done).Hours() / 24)
-		history = append(history, historyWork{key: key, log: log, days: days, ok: true})
+		for _, raw := range strings.Split(log.Title, ";") {
+			title := strings.TrimSpace(raw)
+			key := duplicateWorkKey(title)
+			if key == "" {
+				continue
+			}
+			history = append(history, historyWork{key: key, title: title, log: log, days: days, ok: true})
+		}
 	}
 	var flags []DuplicateWorkFlag
 	for _, row := range estimate.Rows {
@@ -306,14 +348,14 @@ func EstimateDuplicateWork(estimate Estimate, logs []ServiceLog, today string, o
 		if (best.ok && best.days <= 90) || (bestKm != nil && *bestKm <= 5000) {
 			severity = "high"
 		}
-		details := fmt.Sprintf("В истории уже есть «%s» от %s.", best.log.Title, best.log.DoneDate)
+		details := fmt.Sprintf("В истории уже есть «%s» от %s.", best.title, best.log.DoneDate)
 		if bestKm != nil {
 			details += fmt.Sprintf(" С тех пор пройдено %d км.", *bestKm)
 		}
 		flags = append(flags, DuplicateWorkFlag{
 			Code: "duplicate_recent_work", Severity: severity, Line: row.Line, Item: row.Name,
 			Message:      details,
-			Question:     fmt.Sprintf("Строка %d. Работа «%s» уже выполнялась %s. Почему её предлагают повторить?", row.Line, best.log.Title, best.log.DoneDate),
+			Question:     fmt.Sprintf("Строка %d. Работа «%s» уже выполнялась %s. Почему её предлагают повторить?", row.Line, best.title, best.log.DoneDate),
 			PreviousDate: best.log.DoneDate, PreviousOdometerKm: best.log.OdometerKm,
 			DaysAgo: best.days, KmSince: bestKm,
 		})

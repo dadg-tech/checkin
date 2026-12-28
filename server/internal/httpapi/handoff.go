@@ -17,7 +17,7 @@ type handoffRepo interface {
 	Handoffs(ctx context.Context) ([]domain.Handoff, error)
 	CreateHandoff(ctx context.Context, input domain.CreateHandoffInput, now time.Time) (domain.Handoff, error)
 	SubmitHandoffEstimate(ctx context.Context, id int64, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error)
-	ApproveHandoff(ctx context.Context, id int64, decisions map[string]domain.HandoffLineDecision, now time.Time) (domain.Handoff, error)
+	ApproveHandoff(ctx context.Context, id int64, decisions map[string]domain.HandoffLineDecision, expectedDigest string, now time.Time) (domain.Handoff, error)
 	SubmitHandoffInvoice(ctx context.Context, id int64, invoiceRef string, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error)
 	ConfirmHandoff(ctx context.Context, id int64, idempotencyKey string, acceptUnapproved []string, expectedInvoiceDigest string, now time.Time) (store.HandoffConfirmation, bool, error)
 	RevokeHandoff(ctx context.Context, id int64, now time.Time) (domain.Handoff, error)
@@ -39,6 +39,8 @@ func (a *handoffAPI) fail(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "reapproval_required", "В счёте есть новые или изменённые позиции. Подтвердите их явно.", "acceptUnapprovedLineIds")
 	case errors.Is(err, domain.ErrHandoffIdempotencyConflict):
 		sendError(w, http.StatusConflict, "idempotency_conflict", "Ключ уже использован для другого подтверждения.", "Idempotency-Key")
+	case errors.Is(err, domain.ErrHandoffSnapshotChanged):
+		sendError(w, http.StatusConflict, "snapshot_changed", "Позиции изменились после проверки. Обновите данные и согласуйте актуальную версию.", "expectedDigest")
 	case errors.Is(err, domain.ErrHandoffInvoiceChanged):
 		sendError(w, http.StatusConflict, "invoice_changed", "Счёт изменился после проверки. Обновите данные и подтвердите актуальные позиции.", "expectedInvoiceDigest")
 	case errors.Is(err, domain.ErrHandoffAlreadyConfirmed):
@@ -100,6 +102,7 @@ func (a *handoffAPI) approveHandoff(w http.ResponseWriter, r *http.Request) {
 		ApprovedLineIDs []string                              `json:"approvedLineIds"`
 		DeferredLineIDs []string                              `json:"deferredLineIds"`
 		RejectedLineIDs []string                              `json:"rejectedLineIds"`
+		ExpectedDigest  string                                `json:"expectedDigest"`
 	}
 	if !ok || !decodeJSON(w, r, &input) {
 		return
@@ -120,7 +123,7 @@ func (a *handoffAPI) approveHandoff(w http.ResponseWriter, r *http.Request) {
 	if decisions == nil {
 		decisions = map[string]domain.HandoffLineDecision{}
 	}
-	handoff, err := a.repo(r).ApproveHandoff(r.Context(), id, decisions, time.Now())
+	handoff, err := a.repo(r).ApproveHandoff(r.Context(), id, decisions, input.ExpectedDigest, time.Now())
 	if err != nil {
 		a.fail(w, r, err)
 		return
