@@ -1638,13 +1638,30 @@ export interface CarHistoryResponse {
   changeovers: TireChangeover[];
 }
 
+export type SymptomDrivingCondition = "cold_start" | "bumps" | "under_load" | "braking" | "idle" | "highway";
+
+export type SymptomMediaKind = "audio" | "video" | "photo";
+
 export interface Symptom {
   id: number;
   date: string;
   odometerKm: number | null;
   note: string;
+  ambientTempC?: number | null;
+  drivingConditions?: SymptomDrivingCondition[];
   contentType?: string;
   fileUrl?: string;
+}
+
+export interface SymptomAttachment {
+  id: number;
+  symptomId: number;
+  mediaKind: SymptomMediaKind;
+  contentType: string;
+  durationSec: number | null;
+  sizeBytes: number;
+  createdAt: string;
+  fileUrl: string;
 }
 
 export interface CreateSymptomRequest {
@@ -1652,7 +1669,68 @@ export interface CreateSymptomRequest {
   zones?: ServiceZone[];
   date?: string;
   odometerKm?: number | null;
+  ambientTempC?: number | null;
+  drivingConditions?: SymptomDrivingCondition[];
   file?: File;
+}
+
+export interface UpdateSymptomRequest {
+  note?: string;
+  date?: string;
+  odometerKm?: number | null;
+  ambientTempC?: number | null;
+  drivingConditions?: SymptomDrivingCondition[] | null;
+}
+
+export interface CreateSymptomAttachmentRequest {
+  file: File;
+  durationSec?: number | null;
+}
+
+export interface MechanicBriefAttachment {
+  id: number;
+  mediaKind: SymptomMediaKind;
+  contentType: string;
+  durationSec: number | null;
+  sizeBytes: number;
+  createdAt: string;
+  fileUrl: string;
+}
+
+export interface MechanicBriefSymptom {
+  id: number;
+  date: string;
+  odometerKm: number | null;
+  note: string;
+  ambientTempC: number | null;
+  drivingConditions: SymptomDrivingCondition[];
+  attachments: MechanicBriefAttachment[];
+}
+
+export interface MechanicBrief {
+  generatedAt: string;
+  car: {
+    name: string;
+    spec: string;
+    odometerKm: number;
+    powertrain?: string;
+    vin?: string;
+  };
+  symptoms: MechanicBriefSymptom[];
+  totals: {
+    symptomCount: number;
+    attachmentCount: number;
+    earliestDate?: string;
+    latestDate?: string;
+  };
+  costs?: {
+    totalKopecks: number;
+    expenseCount: number;
+  };
+  privateNotes?: {
+    date: string;
+    text: string;
+  }[];
 }
 
 export interface CreateIssueRequest {
@@ -2640,11 +2718,112 @@ export interface EstimateAuditFlag {
   severity: "high" | "medium" | "low";
 }
 
+export interface EstimateMarkupFlag {
+  code: string;
+  severity: string;
+  line: number;
+  message: string;
+  question: string;
+}
+
+export interface EstimateDuplicateWorkFlag {
+  code: string;
+  severity: "high" | "medium" | "low";
+  line: number;
+  item: string;
+  message: string;
+  question: string;
+  previousDate: string;
+  previousOdometerKm?: number;
+  daysAgo: number;
+  kmSince?: number;
+}
+
 export interface EstimateAuditResult {
   summary: string;
   duplicates: EstimateAuditFlag[];
   priceAndScopeFlags: EstimateAuditFlag[];
   questionsForMaster: string[];
+  markupFlags?: EstimateMarkupFlag[];
+  duplicateWork?: EstimateDuplicateWorkFlag[];
+}
+
+export type HandoffStatus = "requested" | "estimated" | "approved" | "invoiced" | "confirmed" | "revoked";
+export type HandoffConsentField = "symptoms" | "selected_tasks" | "vehicle_model_hint" | "vin" | "plate";
+export type HandoffLineKind = "labor" | "parts";
+export type HandoffLineDecision = "approved" | "deferred" | "rejected";
+
+export interface HandoffConsentScope {
+  scope: HandoffConsentField[];
+  modelHint?: string;
+  vin?: string;
+  plate?: string;
+  symptoms?: string[];
+  selectedTasks?: string[];
+}
+
+export interface HandoffLine {
+  lineId: string;
+  kind: HandoffLineKind;
+  title: string;
+  amountKopecks: number;
+}
+
+export interface WorkshopHandoff {
+  id: number;
+  carId: number;
+  workshopName: string;
+  consentScope: HandoffConsentScope;
+  status: HandoffStatus;
+  estimateLines: HandoffLine[];
+  approvedLines: HandoffLine[];
+  invoiceLines: HandoffLine[];
+  invoiceRef: string;
+  serviceLogId: number | null;
+  expenseId: number | null;
+  idempotencyKey?: string;
+  createdAt: string;
+  updatedAt: string;
+  estimateTotalKopecks: number;
+  approvedTotalKopecks: number;
+  invoiceTotalKopecks: number;
+  invoiceVarianceKopecks: number;
+  estimateDigest?: string;
+  invoiceLinesDigest?: string;
+  invoiceDigest?: string;
+  unapprovedLineIds?: string[];
+}
+
+export interface CreateHandoffInput {
+  workshopName: string;
+  consentScope: HandoffConsentField[];
+  vehicleModelHint?: string;
+  vin?: string;
+  plate?: string;
+  symptoms?: string[];
+  selectedTasks?: string[];
+  privateNotes?: string;
+  historicalPriceKopecks?: number;
+}
+
+export interface HandoffDecisionInput {
+  decisions?: Record<string, HandoffLineDecision>;
+  approvedLineIds?: string[];
+  deferredLineIds?: string[];
+  rejectedLineIds?: string[];
+  expectedDigest: string;
+}
+
+export interface HandoffConfirmInput {
+  acceptUnapprovedLineIds?: string[];
+  expectedInvoiceDigest: string;
+}
+
+export interface HandoffConfirmResult {
+  handoff: WorkshopHandoff;
+  serviceLog: ServiceLog | null;
+  expense: Expense | null;
+  replayed: boolean;
 }
 
 export interface AssistantTurn {
@@ -3510,4 +3689,113 @@ export interface EarlyPayoffSimulation {
   interestSavedKopecks: number;
   totalPaidSavedKopecks: number;
   monthsReduced: number;
+}
+
+export interface MaintenanceTemplateItem {
+  kind: MaintenanceKind;
+  title: string;
+  notes: string;
+  normalIntervalMonths: number;
+  normalIntervalKm: number;
+  severeIntervalMonths: number;
+  severeIntervalKm: number;
+}
+
+export interface MaintenanceTemplateCatalog {
+  make: string;
+  aliases: string[];
+  templates: MaintenanceTemplateItem[];
+}
+
+export interface MaintenanceTemplatesResponse {
+  make?: string;
+  makes: string[];
+  catalogs: MaintenanceTemplateCatalog[];
+  templates?: MaintenanceTemplateItem[];
+}
+
+export interface VINDecodeResponse {
+  vin: string;
+  wmi: string;
+  make: string;
+  country: string;
+  modelYear: number;
+  modelYearCode: string;
+  checkDigit: string;
+  checkDigitValid: boolean;
+}
+
+export interface ApplyMaintenanceTemplateRequest {
+  make: string;
+  severe?: boolean;
+  service?: "normal" | "severe";
+}
+
+export interface ApplyMaintenanceTemplateResponse {
+  make: string;
+  severe: boolean;
+  created: MaintenanceItem[];
+  skipped: string[];
+}
+
+export type PartQuoteKind = "oem" | "aftermarket";
+
+export interface PartQuoteInput {
+  partPlanId?: string | null;
+  oemNumber: string;
+  brand?: string;
+  partNumber: string;
+  kind: PartQuoteKind;
+  seller?: string;
+  priceKopecks: number;
+  currency?: string;
+  url?: string;
+  quotedOn?: string;
+}
+
+export interface PartPriceQuote {
+  id: number;
+  partPlanId: string | null;
+  oemNumber: string;
+  brand: string;
+  partNumber: string;
+  kind: PartQuoteKind;
+  seller: string;
+  priceKopecks: number;
+  currency: string;
+  url: string;
+  quotedOn: string;
+  createdAt: string;
+}
+
+export interface PartQuoteListResponse {
+  items: PartPriceQuote[];
+}
+
+export interface PartCrossRefInput {
+  oemNumber: string;
+  analogBrand: string;
+  analogNumber: string;
+  note?: string;
+}
+
+export interface PartCrossRef {
+  id: number;
+  oemNumber: string;
+  analogBrand: string;
+  analogNumber: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface PartCrossRefListResponse {
+  items: PartCrossRef[];
+}
+
+export interface PartComparisonResponse {
+  oemNumber: string;
+  currency: string;
+  bestOem: PartPriceQuote | null;
+  bestAftermarket: PartPriceQuote | null;
+  savingsMinor: number | null;
 }

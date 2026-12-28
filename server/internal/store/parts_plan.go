@@ -104,6 +104,9 @@ func (s *MaintenanceRepo) DeletePartCandidate(ctx context.Context, id string) er
 		if !partID.MatchString(id) {
 			return &domain.ValidationError{Field: "id", Message: "Некорректный идентификатор детали."}
 		}
+		if _, err := tx.ExecContext(ctx, "UPDATE part_price_quotes SET part_plan_id = NULL WHERE car_id = ? AND part_plan_id = ?", s.scope.CarID, id); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(ctx, "DELETE FROM part_candidates WHERE car_id = ? AND id = ?", s.scope.CarID, id)
 		return err
 	})

@@ -486,6 +486,10 @@ func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []stri
 	if err != nil {
 		return 0, err
 	}
+	symptomAttachments, err := optionalFilePaths(ctx, db, "symptom_attachments", "SELECT file_path FROM symptom_attachments WHERE file_path IS NOT NULL")
+	if err != nil {
+		return 0, err
+	}
 	parkingPhotos, err := optionalFilePaths(ctx, db, "parking_sessions", "SELECT photo_path FROM parking_sessions WHERE photo_path <> ''")
 	if err != nil {
 		return 0, err
@@ -503,6 +507,7 @@ func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []stri
 		{"car note file", noteFiles},
 		{"pending Telegram photo", pendingPhotos},
 		{"symptom recording", recordings},
+		{"symptom attachment", symptomAttachments},
 		{"parking photo", parkingPhotos},
 	} {
 		for _, rel := range group.paths {
@@ -514,7 +519,7 @@ func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []stri
 			}
 		}
 	}
-	return len(attachments), nil
+	return len(attachments) + len(symptomAttachments), nil
 }
 
 func tableExists(ctx context.Context, db databaseTableStore, name string) (bool, error) {

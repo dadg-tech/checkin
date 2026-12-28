@@ -36,7 +36,30 @@ func (a *financeAPI) auditEstimate(w http.ResponseWriter, r *http.Request) {
 		sendDocumentAIError(w, err, "estimateText")
 		return
 	}
-	sendJSON(w, http.StatusOK, result)
+	car, err := carRequest(r).aiCar.Car(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	logs, err := carRequest(r).aiCar.RecentServiceLogs(r.Context(), 100)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	estimate := domain.ParseEstimate(text)
+	markupFlags := domain.EstimateMarkupFlags(estimate)
+	if markupFlags == nil {
+		markupFlags = []domain.EstimateMarkupFlag{}
+	}
+	duplicateWork := domain.EstimateDuplicateWork(estimate, logs, domain.Today(), car.OdometerKm)
+	if duplicateWork == nil {
+		duplicateWork = []domain.DuplicateWorkFlag{}
+	}
+	sendJSON(w, http.StatusOK, struct {
+		ai.EstimateAuditResult
+		MarkupFlags   []domain.EstimateMarkupFlag `json:"markupFlags"`
+		DuplicateWork []domain.DuplicateWorkFlag  `json:"duplicateWork"`
+	}{EstimateAuditResult: result, MarkupFlags: markupFlags, DuplicateWork: duplicateWork})
 }
 
 func validateDocumentAIText(w http.ResponseWriter, consent bool, text, field string, limit int) (string, bool) {

@@ -91,6 +91,7 @@ type API struct {
 	*maintenanceAPI
 	*integrationsAPI
 	*garageAPI
+	*handoffAPI
 	*authAPI
 	fx        *fxAPI
 	telemetry *telemetryService
@@ -203,6 +204,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			store:        db,
 			reminders:    config.Reminders,
 		},
+		handoffAPI: &handoffAPI{
+			forCar: func(scope domain.CarScope) handoffRepo { return db.ForCar(scope) },
+		},
 		garageAPI: &garageAPI{
 			carPresenter: presenter,
 			fileInput:    fileInputService,
@@ -297,6 +301,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/fx/rate", route{"GET", a.fx.rate})
 	mux.Handle(prefix+"/admin/", a.adminHandler())
 	register(mux, prefix+"/cars", route{"GET", a.cars}, route{"POST", a.createCar})
+	register(mux, prefix+"/maintenance-templates", route{"GET", a.maintenanceTemplates})
+	register(mux, prefix+"/vin/decode", route{"GET", a.vinDecode})
 	register(mux, prefix+"/garage/overview", route{"GET", a.garageOverview})
 	register(mux, prefix+"/onboarding/events", route{"POST", a.recordOnboardingEvent})
 	register(mux, prefix+"/onboarding/tour", route{"PUT", a.saveInterfaceTour})
@@ -313,11 +319,18 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			methods := http.NewServeMux()
 			register(methods, pattern, routes...)
 			mux.Handle(pattern, methods)
+		case "/parts/quotes", "/parts/cross-refs", "/parts/compare", "/maintenance/apply-template":
+			// Literal paths overlap the {id} wildcard above. Register only their
+			// methods so Go 1.22 ServeMux does not see a method/path ambiguity.
+			for _, r := range routes {
+				mux.HandleFunc(r.method+" "+pattern, r.handler)
+			}
 		default:
 			register(mux, pattern, routes...)
 		}
 	}
 	a.registerParts(registerCar)
+	a.registerMultibrandParts(registerCar)
 	registerCar("/parts-plan/compare-ai", route{"POST", a.comparePartsAI})
 	registerCar("/analytics/repair-vs-sell-ai", route{"POST", a.repairVsSellAI})
 	registerCar("/retrofit-projects", route{"GET", a.retrofitProjects}, route{"POST", a.createRetrofitProject})
@@ -388,6 +401,12 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/receipts/recognize", route{"POST", a.recognizeReceipt})
 	registerCar("/receipts/recognize-ai", route{"POST", a.recognizeReceiptAI})
 	registerCar("/estimates/audit", route{"POST", a.auditEstimate})
+	registerCar("/handoffs", route{"GET", a.handoffs}, route{"POST", a.createHandoff})
+	registerCar("/handoffs/{id}/estimate", route{"POST", a.submitHandoffEstimate})
+	registerCar("/handoffs/{id}/approve", route{"POST", a.approveHandoff})
+	registerCar("/handoffs/{id}/invoice", route{"POST", a.submitHandoffInvoice})
+	registerCar("/handoffs/{id}/confirm", route{"POST", a.confirmHandoff})
+	registerCar("/handoffs/{id}/revoke", route{"POST", a.revokeHandoff})
 	registerCar("/receipts/parse-qr", route{"POST", a.parseReceiptQR})
 	registerCar("/receipts/expenses", route{"POST", a.createReceiptExpenses})
 	registerCar("/bank-imports/categorize-ai", route{"POST", a.categorizeBankAI})
@@ -436,9 +455,13 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/parking/{id}/finish", route{"POST", a.finishParking})
 	registerCar("/symptoms/draft-ai", route{"POST", a.draftSymptomAI})
 	registerCar("/symptoms/workshop-brief-ai", route{"POST", a.workshopBriefAI})
+	registerCar("/symptoms/mechanic-brief", route{"GET", a.mechanicBrief})
 	registerCar("/symptoms", route{"GET", a.symptoms}, route{"POST", a.createSymptom})
-	registerCar("/symptoms/{id}", route{"DELETE", a.deleteSymptom})
+	registerCar("/symptoms/{id}", route{"DELETE", a.deleteSymptom}, route{"PATCH", a.updateSymptom})
 	registerCar("/symptoms/{id}/file", route{"GET", a.symptomFile})
+	registerCar("/symptoms/{id}/attachments", route{"GET", a.symptomAttachments}, route{"POST", a.uploadSymptomAttachment})
+	registerCar("/symptoms/{id}/attachments/{attachmentId}", route{"DELETE", a.deleteSymptomAttachment})
+	registerCar("/symptoms/{id}/attachments/{attachmentId}/file", route{"GET", a.symptomAttachmentFile})
 	registerCar("/symptom-report", route{"GET", a.symptomReport})
 	registerCar("/service-logs", route{"GET", a.serviceLogs}, route{"POST", a.createServiceLog})
 	registerCar("/service-logs/{id}", route{"DELETE", a.deleteServiceLog})

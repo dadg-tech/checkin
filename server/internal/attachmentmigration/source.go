@@ -22,6 +22,7 @@ WITH refs(kind, car, key, size, owner) AS (
  SELECT 'cover', id, photo_path, NULL, user_id FROM cars WHERE photo_path <> ''
  UNION ALL SELECT 'attachment', car_id, file_path, size_bytes, NULL FROM attachments
  UNION ALL SELECT 'symptom', car_id, file_path, NULL, NULL FROM symptoms
+ UNION ALL SELECT 'symptom_attachment', car_id, file_path, size_bytes, NULL FROM symptom_attachments
  UNION ALL SELECT 'telegram', active_car_id, pending_file_path, pending_size_bytes, COALESCE(user_id, 0) FROM telegram_chat_state
  UNION ALL SELECT 'mcp', car_id, uploaded_path, uploaded_size_bytes, NULL FROM mcp_attachment_uploads
 )
@@ -49,7 +50,7 @@ func validKey(kind string, e entry) bool {
 	switch kind {
 	case "cover":
 		return (dir == base || dir == "") && (name == "car.jpg" || strings.HasPrefix(name, "car-"))
-	case "symptom":
+	case "symptom", "symptom_attachment":
 		return dir == base+"symptoms/"
 	case "mcp":
 		return dir == base+"attachments/"
