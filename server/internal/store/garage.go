@@ -488,6 +488,13 @@ func (s *GarageRepo) ArchiveCar(ctx context.Context, userID domain.UserID, carID
 	if count == 0 {
 		return ErrNotFound
 	}
+	// Revoke active transfer links so unarchiving this car never revives a
+	// previously shared ownership offer.
+	if _, err = tx.ExecContext(ctx, `
+		UPDATE car_transfer_offers SET status = 'revoked', revoked_at = ?
+		WHERE car_id = ? AND status = 'active'`, now, carID); err != nil {
+		return err
+	}
 	// Revoke the inbound email alias and drafts so the old address cannot
 	// deliver mail even if the car is later restored from the archive.
 	if err = deleteInboundEmailDataTx(ctx, tx, carID); err != nil {

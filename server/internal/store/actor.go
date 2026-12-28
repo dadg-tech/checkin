@@ -129,10 +129,16 @@ func (s *carCore) requireRecordAuthor(author sql.NullInt64) error {
 // Uses the same transaction-scoped advisory lock everywhere so concurrent
 // writes to one car never deadlock against row locks on cars.
 func (s *carCore) lockCarForWrite(ctx context.Context, tx *sql.Tx) error {
-	if !s.isPG() || s.scope.CarID <= 0 {
+	return s.account.lockCarForWrite(ctx, tx, s.scope.CarID)
+}
+
+// lockCarForWrite takes the per-car transaction advisory lock used by every
+// account-level write that spans offers or related rows.
+func (s *storeCore) lockCarForWrite(ctx context.Context, tx *sql.Tx, carID domain.CarID) error {
+	if !s.IsPostgres() || carID <= 0 {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?)", int64(s.scope.CarID))
+	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?)", int64(carID))
 	return err
 }
 

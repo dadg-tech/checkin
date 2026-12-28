@@ -396,6 +396,20 @@ func (s *SharingRepo) AcceptTransferOffer(ctx context.Context, buyerID domain.Us
 		return domain.CarOption{}, err
 	}
 	defer tx.Rollback()
+	digest := sha256.Sum256([]byte(token))
+	var offerCarID domain.CarID
+	err = tx.QueryRowContext(ctx, `SELECT car_id FROM car_transfer_offers WHERE token_hash = ?`, digest[:]).Scan(&offerCarID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.CarOption{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.CarOption{}, err
+	}
+	// Serialize all acceptance work per source car before reading the offer or
+	// revoking sibling offers, so two tokens for one car share one lock order.
+	if err = s.lockCarForWrite(ctx, tx, offerCarID); err != nil {
+		return domain.CarOption{}, err
+	}
 	offer, err := loadTransferOfferByToken(ctx, tx, token)
 	if err != nil {
 		return domain.CarOption{}, err
@@ -465,6 +479,10 @@ func (s *SharingRepo) AcceptTransferOffer(ctx context.Context, buyerID domain.Us
 	}
 	src.spec = redact(offer.spec)
 	car, err := src.copyOffer(ctx, tx, s.IsPostgres(), buyer, offer.scope)
+	if err != nil {
+		return domain.CarOption{}, err
+	}
+	car, err = transferOfferCarOption(ctx, tx, car.ID, buyerID)
 	if err != nil {
 		return domain.CarOption{}, err
 	}

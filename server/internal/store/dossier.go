@@ -67,7 +67,13 @@ type DossierTireSet struct {
 // Technical labels can repeat the VIN or plate, sometimes with spaces or
 // hyphens. Redact those occurrences as well as explicitly labelled prices.
 func redactCarIdentifiers(vin, plate string) func(string) string {
-	patterns := []string{domain.RublesPattern + `[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.)`}
+	patterns := []string{
+		domain.RublesPattern + `[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.)`,
+		`[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,}`,
+		`\+?7[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
+		`8[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
+		`\+?\d{10,15}`,
+	}
 	for _, id := range []string{vin, plate} {
 		var letters []string
 		for _, r := range id {
