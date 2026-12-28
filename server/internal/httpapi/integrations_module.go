@@ -17,6 +17,7 @@ type integrationsAPI struct {
 	features                  ModuleFeatures
 	directory                 []store.ClubService
 	partners                  []pilot.Partner
+	fuelCheckout              pilot.FuelCheckoutAdapter
 	washDay                   func() string
 	market                    MarketSource
 	inboundEmailDomain        string

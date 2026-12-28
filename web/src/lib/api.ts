@@ -15,6 +15,8 @@ import { createCarMobilityApi } from "./api/car-mobility.ts";
 import { createCarPlacesApi } from "./api/car-places.ts";
 import { createCarFinesTaxApi } from "./api/fines-tax.ts";
 import { createCarTelemetryApi } from "./api/telemetry.ts";
+import { createCarFuelCheckoutApi } from "./api/fuel-checkout.ts";
+import { webhooksApi } from "./api/webhooks.ts";
 import { getFXRate } from "./api/fx.ts";
 
 export {
@@ -28,6 +30,7 @@ export {
   getCarCheatSheet,
   saveCarCheatSheet,
   getFXRate,
+  webhooksApi,
 };
 
 export function createCarApi(carId: number) {
@@ -41,5 +44,6 @@ export function createCarApi(carId: number) {
     ...createCarPlacesApi(base),
     ...createCarFinesTaxApi(base),
     ...createCarTelemetryApi(base),
+    ...createCarFuelCheckoutApi(base),
   };
 }

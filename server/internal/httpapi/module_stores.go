@@ -92,6 +92,15 @@ type integrationsStore interface {
 	UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedCreated, error)
 }
 
+// webhookStore is the user webhook persistence port consumed by its handlers.
+type webhookStore interface {
+	CreateWebhook(ctx context.Context, userID domain.UserID, input store.WebhookInput, encryptedSecret string) (domain.Webhook, error)
+	Webhooks(ctx context.Context, userID domain.UserID) ([]domain.Webhook, error)
+	UpdateWebhook(ctx context.Context, userID domain.UserID, id int64, patch store.WebhookPatch) (domain.Webhook, error)
+	DeleteWebhook(ctx context.Context, userID domain.UserID, id int64) error
+	WebhookDeliveries(ctx context.Context, userID domain.UserID, webhookID int64) ([]domain.WebhookDelivery, error)
+}
+
 // opsStore is the operations persistence port consumed by its handlers.
 type opsStore interface {
 	AdminInvites(ctx context.Context, offset, limit int) ([]store.AdminInvite, error)

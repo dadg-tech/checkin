@@ -51,6 +51,8 @@ var transferTableOrder = []string{
 	// User-owned tables
 	"dadg_identities",
 	"cars",
+	"user_webhooks",
+	"webhook_deliveries",
 	"car_tax_profiles",
 	"beta_invites",
 	"privacy_consents",
@@ -120,6 +122,7 @@ var transferTableOrder = []string{
 	"reminder_deliveries",
 	"reminder_snoozes",
 	"expenses",
+	"fuel_checkout_orders",
 	"car_fines",
 	"tire_sets",
 	"tire_changeovers",

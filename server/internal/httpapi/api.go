@@ -30,6 +30,7 @@ import (
 	"checkin/server/internal/store"
 	"checkin/server/internal/telemetry"
 	"checkin/server/internal/uploads"
+	"checkin/server/internal/webhooks"
 )
 
 const prefix = "/api/v1"
@@ -75,6 +76,11 @@ type Config struct {
 	TelemetryCredentialsKey string
 	// TelemetryRegistry overrides provider adapters (tests only).
 	TelemetryRegistry *telemetry.Registry
+	// FuelCheckout enables the sandbox fuel checkout adapter when non-nil.
+	FuelCheckout pilot.FuelCheckoutAdapter
+	// WebhookSecretKey is a base64-encoded 32-byte AES key for webhook secrets.
+	// When empty, WEBHOOK_SECRET_KEY is used.
+	WebhookSecretKey string
 }
 
 // API is the composition root: it embeds feature modules and route-level
@@ -94,6 +100,7 @@ type API struct {
 	*authAPI
 	fx        *fxAPI
 	telemetry *telemetryService
+	webhooks  *webhooksAPI
 }
 
 type route struct {
@@ -178,6 +185,11 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	if telemetryRegistry == nil {
 		telemetryRegistry = telemetry.DefaultRegistry()
 	}
+	webhookKey := strings.TrimSpace(config.WebhookSecretKey)
+	if webhookKey == "" {
+		webhookKey = strings.TrimSpace(os.Getenv("WEBHOOK_SECRET_KEY"))
+	}
+	webhookCipher, _ := webhooks.ParseKey(webhookKey)
 	a := &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,
@@ -221,6 +233,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			features:                  features,
 			directory:                 config.ClubDirectory,
 			partners:                  config.Partners,
+			fuelCheckout:              config.FuelCheckout,
 			washDay:                   config.WashDay,
 			market:                    config.Market,
 			inboundEmailDomain:        strings.ToLower(strings.TrimPrefix(strings.TrimSpace(config.InboundEmailDomain), "@")),
@@ -244,6 +257,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		},
 		fx:        &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
 		telemetry: newTelemetryService(telemetryKey, telemetryRegistry),
+		webhooks:  &webhooksAPI{store: db, auth: authService, cipher: webhookCipher},
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})
@@ -266,6 +280,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/calendar/feed", route{"GET", a.calendarFeed}, route{"POST", a.createCalendarFeed}, route{"PATCH", a.updateCalendarFeed}, route{"DELETE", a.revokeCalendarFeed})
 	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken})
 	register(mux, prefix+"/settings/mcp-tokens/{id}", route{"DELETE", a.revokeMCPToken})
+	register(mux, prefix+"/webhooks", route{"GET", a.webhooks.list}, route{"POST", a.webhooks.create})
+	register(mux, prefix+"/webhooks/{id}", route{"PATCH", a.webhooks.update}, route{"DELETE", a.webhooks.remove})
+	register(mux, prefix+"/webhooks/{id}/deliveries", route{"GET", a.webhooks.deliveries})
 	oauth := mcpOAuth{authAPI: a.authAPI, store: db, issuer: issuer, sitesRedirect: sitesRedirect}
 	oauthPublic := oauth.publicEndpoints()
 	register(mux, prefix+"/auth/mcp/authorize", route{"GET", oauth.authorize}, route{"POST", oauth.authorize})
@@ -382,6 +399,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/tax-profile", route{"GET", a.getTaxProfile}, route{"PUT", a.saveTaxProfile})
 	registerCar("/pilot", route{"GET", moduleRoute(config.Features == nil || features.Pilot, a.pilotBoard)}, route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.createPilot)})
 	registerCar("/pilot/{id}/{action}", route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.pilotAction)})
+	registerCar("/fuel-checkout/init", route{"POST", a.fuelCheckoutGuard(a.fuelCheckoutInit)})
+	registerCar("/fuel-checkout/orders", route{"GET", a.fuelCheckoutGuard(a.fuelCheckoutOrders)})
+	registerCar("/fuel-checkout/orders/{id}/reconcile", route{"POST", a.fuelCheckoutGuard(a.fuelCheckoutReconcile)})
 	registerCar("/supplies", route{"GET", a.supplies}, route{"POST", a.createSupply})
 	registerCar("/expenses", route{"GET", a.expenses}, route{"POST", a.createExpense})
 	registerCar("/expenses/export/all", route{"GET", a.exportExpenses})
@@ -1162,6 +1182,10 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "cheat_sheet_conflict", "Шпаргалка была изменена в другой вкладке. Обновите данные перед сохранением.", "")
 	case errors.Is(err, pilot.ErrConflict):
 		sendError(w, http.StatusConflict, "pilot_conflict", "Условия заявки изменились. Обновите предложения и проверьте остатки.", "")
+	case errors.Is(err, pilot.ErrFuelCheckoutConflict):
+		sendError(w, http.StatusConflict, "fuel_checkout_conflict", "Заказ заправки уже завершён с другим результатом.", "")
+	case errors.Is(err, pilot.ErrFuelCheckoutUnavailable):
+		sendError(w, http.StatusBadGateway, "fuel_checkout_unavailable", "Провайдер заправки временно недоступен.", "")
 	case errors.Is(err, store.ErrAlreadyResolved):
 		sendError(w, http.StatusConflict, "already_resolved", "Проблема уже закрыта.", "")
 	case errors.Is(err, store.ErrWorkOrderConflict):

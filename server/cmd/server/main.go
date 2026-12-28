@@ -28,12 +28,14 @@ import (
 	"checkin/server/internal/httpapi"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/ops"
+	"checkin/server/internal/pilot"
 	"checkin/server/internal/processhealth"
 	"checkin/server/internal/receipts"
 	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
 	"checkin/server/internal/uploads"
 	"checkin/server/internal/weather"
+	"checkin/server/internal/webhooks"
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 )
@@ -585,6 +587,18 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		<-ctx.Done()
 		return nil
 	}
+	var fuelCheckoutAdapter pilot.FuelCheckoutAdapter
+	if features.FuelCheckout {
+		fuelCheckoutAdapter = pilot.NewSandboxFuelCheckout()
+	}
+	webhookCipher, err := webhooks.ParseKey(getenv("WEBHOOK_SECRET_KEY"))
+	if err != nil {
+		return err
+	}
+	if webhookCipher != nil {
+		worker := webhooks.NewWorker(db, webhookCipher, nil)
+		workers.Go(func() { worker.Run(ctx, 15*time.Second) })
+	}
 	server := &http.Server{
 		Addr: env("ADDR", ":8080"),
 		Handler: httpapi.New(db, authService, httpapi.Config{
@@ -595,7 +609,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			CommunityURL:        os.Getenv("COMMUNITY_TELEGRAM_URL"),
 			MCPSitesRedirectURL: os.Getenv("MCP_SITES_REDIRECT_URL"),
 			ClubDirectory:       clubDirectory,
-			Partners:            pilotRuntime.partners, WashDay: pilotRuntime.forecast.WashDay,
+			Partners:            pilotRuntime.partners, FuelCheckout: fuelCheckoutAdapter, WashDay: pilotRuntime.forecast.WashDay,
 			DataDir: dataDir, Files: files, WebDistDir: os.Getenv("WEB_DIST_DIR"), Reminders: reminderService,
 			BMWCoversDir:      env("BMW_COVERS_DIR", filepath.Join(dataDir, "bmw-covers")),
 			AssetsBaseURL:     os.Getenv("ASSETS_BASE_URL"),
@@ -607,6 +621,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 			InboundEmailDomain:   os.Getenv("INBOUND_EMAIL_DOMAIN"),
 			InboundEmailSecret:   os.Getenv("INBOUND_EMAIL_WEBHOOK_SECRET"),
 			InboundEmailNotifier: inboundNotifier,
+			WebhookSecretKey:     os.Getenv("WEBHOOK_SECRET_KEY"),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       45 * time.Second,

@@ -259,6 +259,7 @@ export interface ModuleFeatures {
   bmw: boolean;
   club: boolean;
   pilot: boolean;
+  fuelCheckout?: boolean;
 }
 
 export interface SessionResponse {
@@ -2470,6 +2471,96 @@ export interface PilotBoard {
   partners: PilotPartner[];
   requests: PilotRequest[];
   washDay?: string;
+}
+
+export type FuelCheckoutStatus = "pending" | "authorized" | "dispensing" | "completed" | "partial" | "cancelled" | "failed";
+
+export interface FuelCheckoutInitRequest {
+  provider?: string;
+  stationName: string;
+  fuelGrade: string;
+  authorizedMinor: number;
+  volumeMl: number;
+}
+
+export interface FuelCheckoutReconcileRequest {
+  status?: "pending" | "authorized" | "dispensing" | "completed" | "partial" | "cancelled" | "failed";
+  settledMinor?: number;
+  volumeMl?: number;
+  ofdFiscalKey?: string;
+}
+
+export interface FuelCheckoutOrder {
+  id: number;
+  carId: number;
+  provider: string;
+  externalOrderId: string;
+  status: FuelCheckoutStatus;
+  authorizedMinor: number;
+  settledMinor: number;
+  volumeMl: number;
+  fuelGrade: string;
+  stationName: string;
+  ofdFiscalKey?: string;
+  linkedExpenseId?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FuelCheckoutOrderListResponse {
+  items: FuelCheckoutOrder[];
+}
+
+export type WebhookEvent = "fuel_checkout.completed" | "fuel_checkout.partial" | "fuel_checkout.cancelled" | "fuel_checkout.failed";
+
+export interface WebhookInput {
+  carId?: number;
+  url: string;
+  events: WebhookEvent[];
+  enabled?: boolean;
+}
+
+export interface WebhookPatch {
+  url?: string;
+  events?: WebhookEvent[];
+  enabled?: boolean;
+}
+
+export interface Webhook {
+  id: number;
+  carId?: number;
+  url: string;
+  events: WebhookEvent[];
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WebhookCreateResponse {
+  webhook: Webhook;
+  secret: string;
+}
+
+export interface WebhookListResponse {
+  items: Webhook[];
+}
+
+export interface WebhookDelivery {
+  id: number;
+  webhookId: number;
+  eventType: WebhookEvent;
+  payload: unknown;
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  nextAttemptAt?: string;
+  lastStatusCode?: number;
+  lastError?: string;
+  createdAt: string;
+  deliveredAt?: string;
+}
+
+export interface WebhookDeliveryListResponse {
+  items: WebhookDelivery[];
 }
 
 export interface RetrofitItem {
