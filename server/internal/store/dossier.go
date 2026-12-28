@@ -73,11 +73,14 @@ func redactCarIdentifiers(vin, plate string) func(string) string {
 // RedactCarText masks the car's VIN/plate, contact details, and/or explicitly
 // labelled ruble amounts, matching the workshop export redaction rules.
 func RedactCarText(vin, plate string, identifiers, amounts bool) func(string) string {
-	patterns := []string{
-		`[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,}`,
-		`\+?7[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
-		`8[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
-		`\+?\d{10,15}`,
+	patterns := make([]string, 0, 8)
+	if identifiers || amounts {
+		patterns = append(patterns,
+			`[\p{L}\p{N}._%+\-]+@[\p{L}\p{N}.\-]+\.[\p{L}]{2,}`,
+			`\+?7[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
+			`8[\s().\-]*\d{3}[\s().\-]*\d{3}[\s().\-]*\d{2}[\s().\-]*\d{2}`,
+			`\+?\d{10,15}`,
+		)
 	}
 	if amounts {
 		patterns = append(patterns, domain.RublesPattern+`[\s\p{Zs}]*(?:₽|руб(?:лей|ля|ль|\.)?|р\.)`)
