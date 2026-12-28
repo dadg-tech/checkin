@@ -135,7 +135,11 @@ func (s *carCore) lockCarForWrite(ctx context.Context, tx *sql.Tx) error {
 // lockCarForWrite takes the per-car transaction advisory lock used by every
 // account-level write that spans offers or related rows.
 func (s *storeCore) lockCarForWrite(ctx context.Context, tx *sql.Tx, carID domain.CarID) error {
-	if !s.IsPostgres() || carID <= 0 {
+	return lockCarIDForWrite(ctx, tx, s.IsPostgres(), carID)
+}
+
+func lockCarIDForWrite(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID) error {
+	if !pg || carID <= 0 {
 		return nil
 	}
 	_, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(?)", int64(carID))

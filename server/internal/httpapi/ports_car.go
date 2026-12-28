@@ -125,6 +125,16 @@ type maintenanceCarRepo interface {
 	InspectionTemplates(ctx context.Context) ([]domain.InspectionTemplate, error)
 	Inspections(ctx context.Context) ([]domain.Inspection, error)
 	InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error)
+	IncidentCase(ctx context.Context, id int64) (domain.IncidentCase, error)
+	IncidentCases(ctx context.Context) ([]domain.IncidentCase, error)
+	IncidentCaseFiles(ctx context.Context, caseID int64) ([]domain.IncidentCaseFile, error)
+	IncidentCaseFile(ctx context.Context, caseID, fileID int64) (domain.IncidentCaseFile, error)
+	IncidentDossier(ctx context.Context, id int64) (domain.IncidentDossier, error)
+	AddIncidentCaseFile(ctx context.Context, caseID int64, file domain.IncidentCaseFile) (domain.IncidentCaseFile, error)
+	CreateIncidentCase(ctx context.Context, input domain.IncidentCaseInput) (domain.IncidentCase, error)
+	DeleteIncidentCase(ctx context.Context, id int64) ([]string, error)
+	DeleteIncidentCaseFile(ctx context.Context, caseID, fileID int64) (string, error)
+	UpdateIncidentCase(ctx context.Context, id int64, input domain.IncidentCaseInput) (domain.IncidentCase, error)
 	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
 	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
 	MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error)
@@ -195,6 +205,7 @@ type sharingCarRepo interface {
 type integrationsCarRepo interface {
 	ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, now time.Time) (*string, bool, error)
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
+	Benchmarks(ctx context.Context, now time.Time) (store.BenchmarkReport, error)
 	CloseWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) error
 	ConfirmInboundDraft(ctx context.Context, id int64) (domain.Expense, bool, error)
 	ConfirmWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) (store.WatchReceipt, error)
@@ -207,7 +218,9 @@ type integrationsCarRepo interface {
 	FinishMCPAttachmentUpload(ctx context.Context, ticketDigest, fileHash []byte, path, contentType string, sizeBytes int64, now time.Time) (bool, error)
 	InboundEmailDrafts(ctx context.Context) ([]store.InboundEmailDraft, error)
 	JoinBMWClub(ctx context.Context, consent store.BMWClubConsent) error
+	JoinBenchmarks(ctx context.Context, consent store.BenchmarkConsent) error
 	LeaveBMWClub(ctx context.Context) error
+	LeaveBenchmarks(ctx context.Context) error
 	MarketWatch(ctx context.Context) (*store.MarketWatch, error)
 	PendingWatchEntry(ctx context.Context, tokenID int64, now time.Time) (*store.WatchPending, error)
 	Pilot(partners []pilot.Partner) store.PilotStore

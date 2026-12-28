@@ -567,6 +567,9 @@ func (s *GarageRepo) DeleteCar(ctx context.Context, userID domain.UserID, carID 
 		return nil, err
 	}
 	defer tx.Rollback()
+	if err = lockCarIDForWrite(ctx, tx, s.IsPostgres(), carID); err != nil {
+		return nil, err
+	}
 	archivedAt, err := carArchiveTime(ctx, tx, userID, carID)
 	if err != nil {
 		return nil, err
@@ -616,7 +619,10 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
             UNION SELECT uploaded_path FROM mcp_attachment_uploads WHERE car_id = ?1
 		    UNION
 		    SELECT file_path FROM symptoms WHERE car_id = ?1
+
 		    UNION SELECT file_path FROM symptom_attachments WHERE car_id = ?1
+		    UNION SELECT file_path FROM incident_case_files WHERE car_id = ?1
+
 		    UNION SELECT photo_path FROM parking_sessions WHERE car_id = ?1
 		    UNION
 		    SELECT attachments.file_path
@@ -631,7 +637,10 @@ func carUploadPaths(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID
 		  AND NOT EXISTS (SELECT 1 FROM cars WHERE photo_path = path AND id <> ?1)
 		  AND NOT EXISTS (SELECT 1 FROM attachments WHERE file_path = path AND car_id <> ?1)
 		  AND NOT EXISTS (SELECT 1 FROM symptoms WHERE file_path = path AND car_id <> ?1)
+
 		  AND NOT EXISTS (SELECT 1 FROM symptom_attachments WHERE file_path = path AND car_id <> ?1)
+		  AND NOT EXISTS (SELECT 1 FROM incident_case_files WHERE file_path = path AND car_id <> ?1)
+
 		  AND NOT EXISTS (
 		      SELECT 1 FROM telegram_intake_batches
 		      JOIN attachments ON attachments.id = telegram_intake_batches.attachment_id

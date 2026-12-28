@@ -616,6 +616,129 @@ export interface InsurancePolicyListResponse {
   items: InsurancePolicy[];
 }
 
+export type IncidentType = "accident" | "glass" | "theft" | "vandalism" | "weather" | "other";
+
+export type ClaimStatus = "draft" | "reported" | "adjuster" | "approved" | "paid" | "repaired" | "closed";
+
+export interface IncidentChecklistItem {
+  key: string;
+  label: string;
+  done: boolean;
+}
+
+export interface IncidentCaseInput {
+  incidentDate: string;
+  incidentType: IncidentType;
+  title: string;
+  locationNote: string;
+  insurancePolicyId: number | null;
+  claimNumber: string;
+  claimStatus: ClaimStatus;
+  estimatedDamageMinor: number | null;
+  payoutMinor: number | null;
+  checklist: IncidentChecklistItem[];
+  notes: string;
+  linkedExpenseId: number | null;
+  linkedServiceLogId: number | null;
+}
+
+export interface IncidentCase extends IncidentCaseInput {
+  id: number;
+  carId: number;
+  userId: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IncidentCaseFile {
+  id: number;
+  caseId: number;
+  carId: number;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface IncidentCaseListResponse {
+  items: IncidentCase[];
+}
+
+export interface IncidentCaseFileListResponse {
+  items: IncidentCaseFile[];
+}
+
+export interface IncidentChecklistProgress {
+  done: number;
+  total: number;
+  items: IncidentChecklistItem[];
+}
+
+export interface IncidentPolicyRef {
+  id: number;
+  company: string;
+  policyNumber: string;
+  kind: InsurancePolicyKind;
+  startDate: string;
+  endDate: string;
+}
+
+export interface IncidentExpenseSummary {
+  id: number;
+  entryDate: string;
+  category: string;
+  amountKopecks: number;
+  ledgerCurrency: string;
+}
+
+export interface IncidentServiceSummary {
+  id: number;
+  kind: string;
+  title: string;
+  doneDate: string;
+  odometerKm: number | null;
+  amountKopecks: number | null;
+}
+
+export interface IncidentDossier {
+  generatedAt: string;
+  incident: IncidentCase;
+  policy?: IncidentPolicyRef;
+  checklistProgress: IncidentChecklistProgress;
+  files: IncidentCaseFile[];
+  linkedExpense?: IncidentExpenseSummary;
+  linkedService?: IncidentServiceSummary;
+}
+
+export interface BenchmarkConsentRequest {
+  consent: boolean;
+  make: string;
+  model: string;
+  generation?: string;
+  yearBand?: string;
+  engine?: string;
+  fuelType?: string;
+}
+
+export interface BenchmarkRepair {
+  mileageBand: string;
+  zone: string;
+  owners: number;
+}
+
+export interface BenchmarkReport {
+  optedIn: boolean;
+  cohortKey?: string;
+  from?: string;
+  to?: string;
+  currency?: string;
+  insufficientSample: boolean;
+  uniqueOwners: number;
+  medianFuelConsumptionTenths: number | null;
+  medianCostPerKmMinor: number | null;
+  repairs?: BenchmarkRepair[];
+}
+
 export interface CarOwnershipDetails {
   purchaseDate: string;
   purchasePriceKopecks: number | null;
