@@ -14,6 +14,7 @@ import { createCarOwnershipApi } from "./api/car-ownership.ts";
 import { createCarMobilityApi } from "./api/car-mobility.ts";
 import { createCarPlacesApi } from "./api/car-places.ts";
 import { createCarFinesTaxApi } from "./api/fines-tax.ts";
+import { getFXRate } from "./api/fx.ts";
 
 export {
   ApiError,
@@ -25,6 +26,7 @@ export {
   api,
   getCarCheatSheet,
   saveCarCheatSheet,
+  getFXRate,
 };
 
 export function createCarApi(carId: number) {
