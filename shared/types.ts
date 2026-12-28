@@ -785,6 +785,14 @@ export interface ExpenseExchange {
   rateMicros: number;
 }
 
+export interface FXRateResponse {
+  base: string;
+  quote: string;
+  date: string;
+  rateMicros: number;
+  source: "cbr" | "ecb";
+}
+
 export interface Expense {
   /** Omitted uses legacy trip matching; 0 opts out; a positive ID explicitly selects a trip. */
   tripId?: number;

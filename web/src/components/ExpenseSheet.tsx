@@ -962,6 +962,7 @@ export function ExpenseSheet({
     <ExchangeAmount
       key={sheetState.mode === "add" ? sheetState.idempotencyKey : sheetState.expense.id}
       ledgerCurrency={currency}
+      date={draft.date}
       value={draft.exchange}
       apply={(amountInput, exchange) => {
         setDraft(prev => ({ ...prev, amountInput, exchange, fuelPriceInput: null }));

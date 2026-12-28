@@ -19,6 +19,7 @@ import (
 	"checkin/server/internal/bmwcover"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/fines"
+	"checkin/server/internal/fxrates"
 	"checkin/server/internal/garagemcp"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/market"
@@ -67,6 +68,7 @@ type Config struct {
 	InboundEmailDomain   string
 	InboundEmailSecret   string
 	InboundEmailNotifier InboundEmailNotifier
+	FXSource             fxrates.Source
 }
 
 // API is the composition root: it embeds feature modules and route-level
@@ -84,6 +86,7 @@ type API struct {
 	*integrationsAPI
 	*garageAPI
 	*authAPI
+	fx *fxAPI
 }
 
 type route struct {
@@ -118,6 +121,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	}
 	if config.Market == nil {
 		config.Market = market.NewClient()
+	}
+	if config.FXSource == nil {
+		config.FXSource = fxrates.NewClient()
 	}
 	coversDir := strings.TrimSpace(config.BMWCoversDir)
 	if coversDir == "" {
@@ -221,6 +227,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			invitations:    config.Invitations,
 			billingEnabled: config.DADGPay != nil,
 		},
+		fx: &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})
@@ -271,6 +278,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/family", route{"GET", a.familyStatus})
 	register(mux, prefix+"/family/invites/{id}", route{"DELETE", a.revokeFamilyInvite})
 	register(mux, prefix+"/family/redeem", route{"POST", a.redeemFamilyInvite})
+	register(mux, prefix+"/fx/rate", route{"GET", a.fx.rate})
 	mux.Handle(prefix+"/admin/", a.adminHandler())
 	register(mux, prefix+"/cars", route{"GET", a.cars}, route{"POST", a.createCar})
 	register(mux, prefix+"/garage/overview", route{"GET", a.garageOverview})
