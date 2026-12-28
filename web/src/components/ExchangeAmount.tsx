@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ExpenseExchange } from "@shared/types";
 import { getFXRate } from "../lib/api.ts";
 import { todayIso } from "../lib/date.ts";
+import { LatestFXRequest } from "../lib/fx-lookup.ts";
 import { currencies, convertedMinor, readExchange } from "../lib/exchange.ts";
 import { formatKopecks, kopecksToInputString } from "../lib/money.ts";
 import { t } from "../lib/i18n.ts";
@@ -23,23 +24,32 @@ export function ExchangeAmount({ ledgerCurrency, date, value, apply }: {
   const [rate, setRate] = useState(value ? String(value.rateMicros / 1e6) : "");
   const [officialRateLoading, setOfficialRateLoading] = useState(false);
   const [officialRateError, setOfficialRateError] = useState(false);
-  const requestId = useRef(0);
+  const lookupKey = `${currency}|${ledgerCurrency}|${date ?? ""}`;
+  const guardRef = useRef<LatestFXRequest | null>(null);
+  if (!guardRef.current) guardRef.current = new LatestFXRequest(lookupKey);
+  guardRef.current.updateKey(lookupKey);
+  useEffect(() => {
+    guardRef.current?.invalidate();
+    setOfficialRateLoading(false);
+    setOfficialRateError(false);
+    return () => guardRef.current?.invalidate();
+  }, [lookupKey]);
   const exchange = readExchange(currency, amount, rate);
   const converted = exchange && convertedMinor(exchange);
 
   async function useOfficialRate() {
     if (officialRateLoading) return;
-    const currentRequest = ++requestId.current;
+    const currentRequest = guardRef.current!.start(lookupKey);
     setOfficialRateLoading(true);
     setOfficialRateError(false);
     try {
       const official = await getFXRate({ from: currency, to: ledgerCurrency, date: date ?? todayIso() });
-      if (requestId.current !== currentRequest) return;
+      if (!guardRef.current!.isCurrent(currentRequest, lookupKey)) return;
       setRate(rateInputValue(official.rateMicros));
     } catch {
-      if (requestId.current === currentRequest) setOfficialRateError(true);
+      if (guardRef.current!.isCurrent(currentRequest, lookupKey)) setOfficialRateError(true);
     } finally {
-      if (requestId.current === currentRequest) setOfficialRateLoading(false);
+      if (guardRef.current!.isCurrent(currentRequest, lookupKey)) setOfficialRateLoading(false);
     }
   }
 

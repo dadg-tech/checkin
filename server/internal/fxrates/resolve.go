@@ -83,6 +83,10 @@ func (s *Service) Rate(ctx context.Context, from, to, date string) (Rate, error)
 		if len(fetched) == 0 {
 			continue
 		}
+		fetched = withinWindow(fetched, start, date)
+		if len(fetched) == 0 {
+			continue
+		}
 		now := s.now().UTC()
 		for i := range fetched {
 			if fetched[i].FetchedAt.IsZero() {
@@ -93,7 +97,9 @@ func (s *Service) Rate(ctx context.Context, from, to, date string) (Rate, error)
 			return Rate{}, err
 		}
 		cached = mergeQuotes(cached, fetched)
-		if rate, ok := resolveNearest(cached, from, to, date); ok {
+		// Keep trying remaining providers for an exact-date quote before
+		// falling back to a prior day from an earlier provider.
+		if rate, ok := resolveForDate(cached, from, to, date); ok {
 			return rate, nil
 		}
 	}
@@ -113,6 +119,16 @@ func shiftDate(date string, days int) (string, error) {
 		return "", err
 	}
 	return parsed.AddDate(0, 0, days).Format("2006-01-02"), nil
+}
+
+func withinWindow(quotes []Quote, start, date string) []Quote {
+	kept := make([]Quote, 0, len(quotes))
+	for _, q := range quotes {
+		if q.Date >= start && q.Date <= date {
+			kept = append(kept, q)
+		}
+	}
+	return kept
 }
 
 func mergeQuotes(existing, fetched []Quote) []Quote {

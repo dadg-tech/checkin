@@ -117,6 +117,40 @@ func TestServiceCrossRateViaEUR(t *testing.T) {
 	}
 }
 
+func TestServiceExactDateFromRemainingProviderWins(t *testing.T) {
+	cache := &memoryCache{}
+	source := &fakeSource{
+		ecb: []Quote{{Date: "2025-03-07", Base: "EUR", Quote: "GBP", RateMicros: 850_000, Source: "ecb"}},
+		cbr: []Quote{
+			{Date: "2025-03-10", Base: "EUR", Quote: "RUB", RateMicros: 100_000_000, Source: "cbr"},
+			{Date: "2025-03-10", Base: "GBP", Quote: "RUB", RateMicros: 120_000_000, Source: "cbr"},
+		},
+	}
+	service := NewService(cache, source)
+	rate, err := service.Rate(t.Context(), "EUR", "GBP", "2025-03-10")
+	if err != nil || rate.Date != "2025-03-10" || rate.RateMicros != 833_333 || rate.Source != "cbr" {
+		t.Fatalf("exact date rate = %+v, err = %v", rate, err)
+	}
+	if source.ecbCalls != 1 || source.cbrCalls != 1 {
+		t.Fatalf("ecb = %d cbr = %d", source.ecbCalls, source.cbrCalls)
+	}
+}
+
+func TestServiceRejectsFetchedQuotesOutsideWindow(t *testing.T) {
+	cache := &memoryCache{}
+	source := &fakeSource{cbr: []Quote{
+		{Date: "2025-03-01", Base: "EUR", Quote: "RUB", RateMicros: 99_000_000, Source: "cbr"},
+		{Date: "2025-03-11", Base: "EUR", Quote: "RUB", RateMicros: 101_000_000, Source: "cbr"},
+	}}
+	service := NewService(cache, source)
+	if _, err := service.Rate(t.Context(), "EUR", "RUB", "2025-03-10"); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("expected fetched stale/future quotes rejected, got %v", err)
+	}
+	if len(cache.quotes) != 0 || cache.saves != 0 {
+		t.Fatalf("out-of-window quotes cached: %+v saves=%d", cache.quotes, cache.saves)
+	}
+}
+
 func TestServiceOfflineFallsBackToNearestPriorDay(t *testing.T) {
 	cache := &memoryCache{quotes: []Quote{{Date: "2025-02-28", Base: "EUR", Quote: "RUB", RateMicros: 99_000_000, Source: "cbr"}}}
 	source := &fakeSource{cbrErr: errors.New("offline"), ecbErr: errors.New("offline")}
