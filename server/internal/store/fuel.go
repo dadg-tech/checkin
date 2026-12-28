@@ -49,13 +49,15 @@ func (i *fuelInterval) add(fill fuelFill) (value *float64, point bool) {
 const ambiguousFuelFill = `e.tank_status = 'unknown' OR e.date_precision = 'month' OR EXISTS (
 	SELECT 1 FROM expenses m
 	WHERE m.car_id = e.car_id AND m.category = 'fuel' AND m.refund_of_expense_id IS NULL
+	  AND NOT (m.energy_wh IS NOT NULL AND m.liters_ml IS NULL)
 	  AND m.entry_date = substr(e.entry_date, 1, 7) || '-01' AND m.date_precision = 'month'
 	  AND (m.odometer_km IS NULL OR e.odometer_km IS NULL OR m.odometer_km >= e.odometer_km)
 )`
 
 const fuelFills = `SELECT id, entry_date, amount_kopecks, odometer_km, liters_ml, is_full_tank,
 	` + ambiguousFuelFill + `, missed_previous
-	FROM expenses e WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL`
+	FROM expenses e WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL
+	AND NOT (e.energy_wh IS NOT NULL AND e.liters_ml IS NULL)`
 
 func scanFuelFills(rows *sql.Rows, visit func(fuelFill, *float64, bool)) error {
 	defer rows.Close()
@@ -74,6 +76,7 @@ func scanFuelFills(rows *sql.Rows, visit func(fuelFill, *float64, bool)) error {
 func latestFuelConsumption(ctx context.Context, db rowsQuerier, carID domain.CarID) (*float64, error) {
 	rows, err := db.QueryContext(ctx, `WITH anchors AS (
 		SELECT entry_date, id FROM expenses WHERE car_id = ? AND category = 'fuel' AND is_full_tank = 1 AND tank_status = 'full' AND refund_of_expense_id IS NULL
+		AND NOT (energy_wh IS NOT NULL AND liters_ml IS NULL)
 		ORDER BY entry_date DESC, id DESC LIMIT 2
 	) `+fuelFills+`
 		AND (entry_date, id) >= (SELECT entry_date, id FROM anchors ORDER BY entry_date, id LIMIT 1)
@@ -93,7 +96,8 @@ func latestFuelConsumption(ctx context.Context, db rowsQuerier, carID domain.Car
 func baseline90dFuelConsumption(ctx context.Context, db carQuerier, carID domain.CarID, latest *float64) (*float64, error) {
 	var latestDate sql.NullString
 	err := db.QueryRowContext(ctx, `SELECT MAX(entry_date)
-        FROM expenses WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL`, carID).Scan(&latestDate)
+        FROM expenses WHERE car_id = ? AND category = 'fuel' AND refund_of_expense_id IS NULL
+        AND NOT (energy_wh IS NOT NULL AND liters_ml IS NULL)`, carID).Scan(&latestDate)
 	if err != nil || !latestDate.Valid || len(latestDate.String) < 10 {
 		return nil, err
 	}
@@ -102,6 +106,7 @@ func baseline90dFuelConsumption(ctx context.Context, db carQuerier, carID domain
         AND entry_date >= COALESCE((
             SELECT entry_date FROM expenses WHERE car_id = ? AND category = 'fuel'
                 AND is_full_tank = 1 AND tank_status = 'full' AND refund_of_expense_id IS NULL AND entry_date < ?
+                AND NOT (energy_wh IS NOT NULL AND liters_ml IS NULL)
             ORDER BY entry_date DESC, id DESC LIMIT 1
         ), ?)
         ORDER BY entry_date, id`, carID, carID, cutoff, cutoff)
@@ -146,6 +151,7 @@ func (s *carCore) fuelHistory(ctx context.Context, tx *sql.Tx, from, to string) 
 	rows, err := tx.QueryContext(ctx, fuelFills+`
 		AND entry_date <= ? AND entry_date >= COALESCE((
 			SELECT entry_date FROM expenses WHERE car_id = ? AND category = 'fuel' AND is_full_tank = 1 AND tank_status = 'full' AND refund_of_expense_id IS NULL AND entry_date < ?
+			AND NOT (energy_wh IS NOT NULL AND liters_ml IS NULL)
 			ORDER BY entry_date DESC, id DESC LIMIT 1
 		), ?)
 		ORDER BY entry_date, id`, s.scope.CarID, to, s.scope.CarID, from, from)

@@ -130,6 +130,43 @@ func TestManualTripReplaySurvivesPurposeAndSourcePatch(t *testing.T) {
 	}
 }
 
+func TestPHEVChargingDoesNotBreakPetrolConsumption(t *testing.T) {
+	car := openMigratedStore(t)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	first := domain.Expense{
+		Date: "2026-01-01", Category: domain.Fuel, Amount: 50000,
+		LitersML: newPtr(int64(10000)), OdometerKm: newPtr(int64(10000)), IsFullTank: true,
+	}
+	if _, _, err := car.CreateExpenseWithTemplate(ctx, first, "petrol-1", nil); err != nil {
+		t.Fatal(err)
+	}
+	charge := domain.Expense{
+		Date: "2026-01-05", Category: domain.Fuel, Amount: 12000,
+		OdometerKm: newPtr(int64(10500)), EnergyWh: newPtr(int64(10000)),
+		ChargingType: newPtr(domain.ChargingHomeNight), IsFullTank: true,
+	}
+	if _, _, err := car.CreateExpenseWithTemplate(ctx, charge, "phev-charge", nil); err != nil {
+		t.Fatal(err)
+	}
+	second := domain.Expense{
+		Date: "2026-01-10", Category: domain.Fuel, Amount: 250000,
+		LitersML: newPtr(int64(50000)), OdometerKm: newPtr(int64(11000)), IsFullTank: true,
+	}
+	if _, _, err := car.CreateExpenseWithTemplate(ctx, second, "petrol-2", nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := car.Car(ctx)
+	if err != nil || got.FuelStats.AvgLitersPer100Km == nil || *got.FuelStats.AvgLitersPer100Km != 5 ||
+		got.FuelStats.Baseline90dLitersPer100Km == nil || *got.FuelStats.Baseline90dLitersPer100Km != 5 {
+		t.Fatalf("petrol consumption broken by charging: %+v err=%v", got.FuelStats, err)
+	}
+	history, err := car.FuelHistory(ctx, "2026-01-01", "2026-01-31")
+	if err != nil || len(history.Prices) != 2 || len(history.Consumption) != 2 ||
+		history.Consumption[1].LitersPer100Km == nil || *history.Consumption[1].LitersPer100Km != 5 {
+		t.Fatalf("petrol history broken by charging: %+v err=%v", history, err)
+	}
+}
+
 func TestChargingRefundUsesOriginalExpenseForReportAndEVSummary(t *testing.T) {
 	car := openMigratedStore(t)
 	ctx := WithActor(t.Context(), car.scope.UserID)
