@@ -33,6 +33,8 @@ export interface ExpenseDraft {
   odometerInput: string;
   comment: string;
   source: EntrySource;
+  /** Canonical fiscal key of a scanned receipt QR, sent only when creating that expense. */
+  ofdFiscalKey?: string;
 }
 
 type DraftValidationResult =
@@ -68,6 +70,7 @@ export function draftFromExpense(expense: Expense): ExpenseDraft {
     litersInput: expense.liters !== null ? String(expense.liters) : "",
     odometerInput: expense.odometerKm !== null ? String(expense.odometerKm) : "",
     comment: expense.comment,
+    ...(expense.ofdFiscalKey ? { ofdFiscalKey: expense.ofdFiscalKey } : {}),
   };
 }
 
@@ -159,6 +162,7 @@ export function validateExpenseDraft(draft: ExpenseDraft, ledgerCurrency?: strin
     category: draft.category,
     amountKopecks,
     source: draft.source,
+    ...(draft.ofdFiscalKey ? { ofdFiscalKey: draft.ofdFiscalKey } : {}),
   };
 
   return { ok: true, payload, updatePayload };

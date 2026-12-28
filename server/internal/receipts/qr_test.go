@@ -29,18 +29,21 @@ func TestParseQRValid(t *testing.T) {
 		input      string
 		wantAmount domain.Kopecks
 		wantDate   string
+		wantKey    string
 	}{
 		{
 			name:       "full bare receipt",
 			input:      "t=20261210T1734&s=1234.56&fn=9960440300123456&i=12345&fp=987654321&n=1",
 			wantAmount: 123456,
 			wantDate:   "2026-12-10",
+			wantKey:    "9960440300123456:12345:987654321",
 		},
 		{
 			name:       "reordered fields with optional seconds",
 			input:      "n=1&fp=987654321&s=999.05&i=12345&t=20261210T173459&fn=9960440300123456",
 			wantAmount: 99905,
 			wantDate:   "2026-12-10",
+			wantKey:    "9960440300123456:12345:987654321",
 		},
 		{
 			name:       "minimal required fields integer amount",
@@ -71,6 +74,13 @@ func TestParseQRValid(t *testing.T) {
 			input:      "  \nt=20261210T1734&s=100&fn=abc&i=1&fp=2&fd=3\r\n ",
 			wantAmount: 10000,
 			wantDate:   "2026-12-10",
+			wantKey:    "abc:1:2",
+		},
+		{
+			name:       "partial fiscal identity has no key",
+			input:      "t=20261210T1734&s=100&fn=9960440300123456&i=12345",
+			wantAmount: 10000,
+			wantDate:   "2026-12-10",
 		},
 	}
 
@@ -88,6 +98,9 @@ func TestParseQRValid(t *testing.T) {
 			}
 			if got.Source != domain.QR {
 				t.Fatalf("Source = %q, want %q", got.Source, domain.QR)
+			}
+			if got.OFDFiscalKey != tc.wantKey {
+				t.Fatalf("OFDFiscalKey = %q, want %q", got.OFDFiscalKey, tc.wantKey)
 			}
 		})
 	}
@@ -250,7 +263,7 @@ func TestScannerQRAndOCRFallback(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if string(raw) != `{"amountKopecks":123456,"date":"2026-12-10","source":"qr"}` {
+		if string(raw) != `{"amountKopecks":123456,"date":"2026-12-10","source":"qr","ofdFiscalKey":"9960440300123456:12345:987654321"}` {
 			t.Fatalf("JSON = %s", raw)
 		}
 	})

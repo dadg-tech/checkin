@@ -19,14 +19,14 @@ func expenseLinksSQL(pg bool, alias string) string {
 func expenseCols(pg bool) string {
 	return `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
 	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
-	trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
+	ofd_fiscal_key, trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
 	created_at, updated_at` + authorColumn
 }
 
 func expenseSigCols(pg bool) string {
 	return `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
 	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
-	e.trip_id, ` + expenseLinksSQL(pg, "e")
+	e.ofd_fiscal_key, e.trip_id, ` + expenseLinksSQL(pg, "e")
 }
 
 func expenseSelectCols(pg bool) string {
@@ -55,9 +55,9 @@ func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (do
 	var author, refundReason, external, exchange sql.NullString
 	var tankStatus, datePrecision, subcategory, lineItems, links string
 	var refundOf sql.NullInt64
-	columns := make([]any, 0, 25+len(extra))
+	columns := make([]any, 0, 26+len(extra))
 	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.LedgerCurrency, &exchange, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
-		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.TripID, &links)
+		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.OFDFiscalKey, &e.TripID, &links)
 	if withCount {
 		columns = append(columns, &e.AttachmentCount)
 	}
@@ -154,6 +154,22 @@ func expenseByKey(ctx context.Context, db rowQuerier, pg bool, carID domain.CarI
 
 func (s *ExpenseRepo) ExpenseByKey(ctx context.Context, key string) (domain.Expense, error) {
 	return expenseByKey(ctx, s.DB, s.isPG(), s.scope.CarID, key)
+}
+
+// ExpenseIDByOFDFiscalKey returns the active expense recorded for a canonical
+// FNS receipt identity on this car.
+func (s *ExpenseRepo) ExpenseIDByOFDFiscalKey(ctx context.Context, key string) (int64, bool, error) {
+	if key == "" {
+		return 0, false, nil
+	}
+	var id int64
+	err := s.DB.QueryRowContext(ctx, `
+		SELECT id FROM expenses WHERE car_id = ? AND ofd_fiscal_key = ?`,
+		s.scope.CarID, key).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return id, err == nil, err
 }
 
 func (s *ExpenseRepo) CreateExpenseWithTemplate(ctx context.Context, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {

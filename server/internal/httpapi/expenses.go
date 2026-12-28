@@ -56,12 +56,23 @@ type expensePatch struct {
 
 type createExpenseInput struct {
 	expensePatch
-	TemplateID              *int64 `json:"templateId"`
-	ExpectedServicePayments *int   `json:"expectedServicePayments"`
+	OFDFiscalKey            *string `json:"ofdFiscalKey,omitempty"`
+	TemplateID              *int64  `json:"templateId"`
+	ExpectedServicePayments *int    `json:"expectedServicePayments"`
 }
 
 func (input createExpenseInput) expense(today string) (domain.Expense, error) {
-	return expenses.Draft{DefaultDate: today, Apply: input.apply}.Prepare()
+	return expenses.Draft{DefaultDate: today, Apply: input.applyCreate}.Prepare()
+}
+
+func (input createExpenseInput) applyCreate(e *domain.Expense) error {
+	if err := input.expensePatch.apply(e); err != nil {
+		return err
+	}
+	if input.OFDFiscalKey != nil {
+		e.OFDFiscalKey = *input.OFDFiscalKey
+	}
+	return nil
 }
 
 func (p expensePatch) apply(e *domain.Expense) error {
@@ -148,7 +159,7 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input createExpenseInput
-	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
+	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "ofdFiscalKey", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
 	if !ok {
 		return
 	}
@@ -161,7 +172,7 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 	cmd := expenses.Command{
-		Draft: expenses.Draft{DefaultDate: domain.Today(), Apply: input.apply},
+		Draft: expenses.Draft{DefaultDate: domain.Today(), Apply: input.applyCreate},
 		Key:   key, TemplateID: input.TemplateID, Attachment: staged,
 		ExpectedServicePayments: input.ExpectedServicePayments,
 	}
@@ -188,6 +199,7 @@ type expenseRequestFingerprint struct {
 	Subcategory           string                   `json:"subcategory"`
 	TankStatus            domain.TankStatus        `json:"tankStatus"`
 	ExternalTransactionID *string                  `json:"externalTransactionId"`
+	OFDFiscalKey          string                   `json:"ofdFiscalKey,omitempty"`
 	LineItems             []domain.ExpenseLineItem `json:"lineItems"`
 	RefundOfExpenseID     *int64                   `json:"refundOfExpenseId"`
 	RefundReason          string                   `json:"refundReason"`
@@ -223,6 +235,7 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 		Subcategory:           normalized.Subcategory,
 		TankStatus:            normalized.TankStatus,
 		ExternalTransactionID: normalized.ExternalTransactionID,
+		OFDFiscalKey:          normalized.OFDFiscalKey,
 		LineItems:             normalized.LineItems,
 		RefundOfExpenseID:     normalized.RefundOfExpenseID,
 		RefundReason:          normalized.RefundReason,

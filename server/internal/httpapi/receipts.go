@@ -143,7 +143,21 @@ func (a *financeAPI) parseReceiptQR(w http.ResponseWriter, r *http.Request) {
 		sendError(w, http.StatusUnprocessableEntity, "invalid_receipt_qr", "Не удалось прочитать QR-код чека.", "text")
 		return
 	}
-	sendJSON(w, http.StatusOK, draft)
+	var duplicateID *int64
+	if draft.OFDFiscalKey != "" {
+		id, found, err := carRequest(r).finance.ExpenseIDByOFDFiscalKey(r.Context(), draft.OFDFiscalKey)
+		if err != nil {
+			handleError(w, r, err)
+			return
+		}
+		if found {
+			duplicateID = &id
+		}
+	}
+	sendJSON(w, http.StatusOK, struct {
+		receipts.Draft
+		DuplicateExpenseID *int64 `json:"duplicateExpenseId,omitempty"`
+	}{draft, duplicateID})
 }
 
 func receiptRecognitionBusy(w http.ResponseWriter) {

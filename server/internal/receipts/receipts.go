@@ -29,6 +29,7 @@ type Draft struct {
 	LitersML      *int64               `json:"-"`
 	Comment       string               `json:"-"`
 	OCRText       string               `json:"-"`
+	OFDFiscalKey  string               `json:"ofdFiscalKey,omitempty"`
 	Kind          DocumentKind         `json:"-"`
 	// Rejected marks refunds, foreign-currency documents and negative bank
 	// amounts. Free-text intake must not recover an amount from these.

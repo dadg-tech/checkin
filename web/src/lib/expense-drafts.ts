@@ -50,6 +50,7 @@ const schema = z.strictObject({
     missedPrevious: z.boolean(),
     fuelType: grade.nullable(),
     source: z.enum(["manual", "qr", "photo", "voice", "sber", "tbank", "alfa", "vtb", "ozon", "yandex_pay", "raiffeisen", "notice", "bank"]),
+    ofdFiscalKey: z.string().min(1).max(120).optional(),
   }),
 });
 
@@ -75,6 +76,7 @@ export function draftFields(draft: ExpenseDraft): StoredExpenseDraft["fields"] {
     odometerInput: draft.odometerInput,
     fuelType,
     source: draft.source,
+    ...(draft.ofdFiscalKey && { ofdFiscalKey: draft.ofdFiscalKey }),
   };
 }
 

@@ -26,7 +26,7 @@ func SameExpenseFields(a, b Expense) bool {
 		sameOptionalValue(a.LitersML, b.LitersML) && sameOptionalValue(a.OdometerKm, b.OdometerKm) &&
 		a.IsFullTank == b.IsFullTank && a.TankStatus == b.TankStatus && a.MissedPrevious == b.MissedPrevious &&
 		a.Comment == b.Comment && a.Source == b.Source &&
-		sameOptionalValue(a.ExternalTransactionID, b.ExternalTransactionID) &&
+		sameOptionalValue(a.ExternalTransactionID, b.ExternalTransactionID) && a.OFDFiscalKey == b.OFDFiscalKey &&
 		reflect.DeepEqual(a.LineItems, b.LineItems) &&
 		sameOptionalValue(a.RefundOfExpenseID, b.RefundOfExpenseID) && a.RefundReason == b.RefundReason &&
 		a.IsRefund == b.IsRefund && sameExpenseLinks(a.Links, b.Links)

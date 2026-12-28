@@ -63,6 +63,7 @@ type Expense struct {
 	Comment               string            `json:"comment"`
 	Source                EntrySource       `json:"source"`
 	ExternalTransactionID *string           `json:"externalTransactionId"`
+	OFDFiscalKey          string            `json:"ofdFiscalKey,omitempty"`
 	LineItems             []ExpenseLineItem `json:"lineItems"`
 	RefundOfExpenseID     *int64            `json:"refundOfExpenseId"`
 	RefundReason          string            `json:"refundReason,omitempty"`
