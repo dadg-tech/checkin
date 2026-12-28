@@ -72,6 +72,8 @@ export function ExchangeAmount({ ledgerCurrency, date, value, apply }: {
       <div className="form-cell">
         <label>{ledgerCurrency} / {currency}
           <input inputMode="decimal" value={rate} maxLength={15} onChange={e => {
+            guardRef.current?.invalidate();
+            setOfficialRateLoading(false);
             setRate(e.target.value);
             setOfficialRateError(false);
           }} />

@@ -117,6 +117,24 @@ func TestServiceCrossRateViaEUR(t *testing.T) {
 	}
 }
 
+func TestServicePrefersECBCrossWhenBothCached(t *testing.T) {
+	cache := &memoryCache{quotes: []Quote{
+		{Date: "2025-03-01", Base: "EUR", Quote: "USD", RateMicros: 1_100_000, Source: "ecb"},
+		{Date: "2025-03-01", Base: "EUR", Quote: "GBP", RateMicros: 850_000, Source: "ecb"},
+		{Date: "2025-03-01", Base: "USD", Quote: "RUB", RateMicros: 90_000_000, Source: "cbr"},
+		{Date: "2025-03-01", Base: "GBP", Quote: "RUB", RateMicros: 100_000_000, Source: "cbr"},
+	}}
+	source := &fakeSource{cbrErr: errors.New("offline"), ecbErr: errors.New("offline")}
+	service := NewService(cache, source)
+	rate, err := service.Rate(t.Context(), "USD", "GBP", "2025-03-01")
+	if err != nil || rate.RateMicros != 772_727 || rate.Source != "ecb" {
+		t.Fatalf("cross rate = %+v, err = %v", rate, err)
+	}
+	if source.ecbCalls != 0 || source.cbrCalls != 0 {
+		t.Fatalf("cached cross should not fetch: ecb = %d cbr = %d", source.ecbCalls, source.cbrCalls)
+	}
+}
+
 func TestServiceExactDateFromRemainingProviderWins(t *testing.T) {
 	cache := &memoryCache{}
 	source := &fakeSource{

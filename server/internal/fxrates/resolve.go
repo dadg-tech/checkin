@@ -193,17 +193,19 @@ func resolveQuotes(quotes []Quote, from, to, date string) (Rate, bool) {
 			}
 		}
 	}
-	if fromMicros, okFrom := rubFactor(quotes, from); okFrom {
-		if toMicros, okTo := rubFactor(quotes, to); okTo {
-			if micros, ok := ratioMicros(fromMicros, toMicros); ok {
-				return Rate{Base: from, Quote: to, Date: date, RateMicros: micros, Source: "cbr"}, true
-			}
-		}
-	}
+	// For non-RUB crosses prefer the ECB path through EUR to match the ECB
+	// provider preference; RUB pairs fall through to CBR.
 	if fromMicros, okFrom := eurFactor(quotes, from); okFrom {
 		if toMicros, okTo := eurFactor(quotes, to); okTo {
 			if micros, ok := ratioMicros(toMicros, fromMicros); ok {
 				return Rate{Base: from, Quote: to, Date: date, RateMicros: micros, Source: "ecb"}, true
+			}
+		}
+	}
+	if fromMicros, okFrom := rubFactor(quotes, from); okFrom {
+		if toMicros, okTo := rubFactor(quotes, to); okTo {
+			if micros, ok := ratioMicros(fromMicros, toMicros); ok {
+				return Rate{Base: from, Quote: to, Date: date, RateMicros: micros, Source: "cbr"}, true
 			}
 		}
 	}
