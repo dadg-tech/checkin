@@ -157,10 +157,8 @@ func ComputeDepreciation(in DepreciationInput) DepreciationSummary {
 		date := trimmed
 		summary.PurchaseDate = &date
 	}
-	if initial := in.InitialOdometerKm; initial != nil && in.CurrentOdometerKm > *initial {
+	if initial := in.InitialOdometerKm; initial != nil && *initial > 0 && in.CurrentOdometerKm > *initial {
 		summary.OwnedDistanceKm = in.CurrentOdometerKm - *initial
-	} else if initial == nil && in.CurrentOdometerKm > 0 {
-		summary.OwnedDistanceKm = in.CurrentOdometerKm
 	}
 
 	latest := latestValuation(in.Valuations)
@@ -398,6 +396,16 @@ func ratPow(base *big.Rat, exponent int) *big.Rat {
 	return result
 }
 
+func ratCeil(value *big.Rat) int64 {
+	numerator := new(big.Int).Set(value.Num())
+	denominator := new(big.Int).Set(value.Denom())
+	quotient, remainder := new(big.Int).QuoRem(numerator, denominator, new(big.Int))
+	if remainder.Sign() > 0 {
+		quotient.Add(quotient, big.NewInt(1))
+	}
+	return quotient.Int64()
+}
+
 func ratRoundHalfUp(value *big.Rat) int64 {
 	numerator := new(big.Int).Set(value.Num())
 	denominator := new(big.Int).Set(value.Denom())
@@ -417,7 +425,7 @@ func ratRoundHalfUp(value *big.Rat) int64 {
 
 func annuityPayment(principal, annualRateBps int64, termMonths int) int64 {
 	if annualRateBps == 0 {
-		payment := roundRatioHalfUp(principal, int64(termMonths))
+		payment := ratCeil(new(big.Rat).SetFrac(big.NewInt(principal), big.NewInt(int64(termMonths))))
 		if payment < 1 {
 			payment = 1
 		}
@@ -430,7 +438,11 @@ func annuityPayment(principal, annualRateBps int64, termMonths int) int64 {
 	numerator.Mul(numerator, growth)
 	denominator := new(big.Rat).Sub(growth, big.NewRat(1, 1))
 	numerator.Quo(numerator, denominator)
-	payment := ratRoundHalfUp(numerator)
+	payment := ratCeil(numerator)
+	minimum := monthlyInterestKopecks(principal, annualRateBps) + 1
+	if payment < minimum {
+		payment = minimum
+	}
 	if payment < 1 {
 		payment = 1
 	}

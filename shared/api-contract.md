@@ -483,7 +483,7 @@ Check-in journal transfer sends `?mode=journal-transfer` on both requests. The m
 - `GET /api/v1/cars/{carId}/financing`: `200` `FinancingResponse` with nullable `financing` and computed `schedule`. `Cache-Control: private, no-store`.
 - `PUT /api/v1/cars/{carId}/financing`: replaces the car's financing with `FinancingInput` (`kind`: `loan|lease`, `principalKopecks` positive, `annualRateBps` 0..10000, `termMonths` 1..600, `startDate` not in the future, `scheduleType`: `annuity|differentiated`, optional `extraPayments` with 1-based `month`, positive `amountKopecks` and `recurring`). Returns `200` `FinancingResponse` including the integer-kopeck amortization schedule.
 - `DELETE /api/v1/cars/{carId}/financing`: idempotently removes financing (`204`).
-- `POST /api/v1/cars/{carId}/financing/simulate`: requires saved financing. Accepts `EarlyPayoffSimulationRequest` (`lumpSumKopecks` + optional 1-based `lumpSumMonth`, `recurringExtraKopecks` + optional 1-based `recurringStartMonth`). Returns `200` `EarlyPayoffSimulation` with baseline and simulated schedules, `interestSavedKopecks`, `totalPaidSavedKopecks` and `monthsReduced`.
+- `POST /api/v1/cars/{carId}/financing/simulate`: requires saved financing. Accepts `EarlyPayoffSimulationRequest` (`lumpSumKopecks` + optional 1-based `lumpSumMonth`, `recurringExtraKopecks` + optional 1-based `recurringStartMonth`). Returns `200` `EarlyPayoffSimulation` with baseline and simulated schedules, `interestSavedKopecks`, `totalPaidSavedKopecks` and `monthsReduced`; the simulation compares against the no-extra-payment contractual baseline.
 
 ## BMW Assistant, estimates, work orders, and BMW Club
 

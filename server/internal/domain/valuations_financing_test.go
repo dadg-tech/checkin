@@ -51,7 +51,8 @@ func TestComputeDepreciationAndTco(t *testing.T) {
 	})
 	if noValuation.DepreciationKopecks != nil || noValuation.AnnualizedDepreciationKopecks != nil ||
 		noValuation.DepreciationPerKmKopecks != nil || noValuation.TcoWithDepreciationKopecks != nil ||
-		noValuation.TcoWithoutDepreciationKopecks != 0 || noValuation.OwnedDistanceKm != 10_000 {
+		noValuation.TcoWithoutDepreciationKopecks != 0 || noValuation.OwnedDistanceKm != 0 ||
+		noValuation.TcoPerKmWithoutDepreciationKopecks != nil {
 		t.Fatalf("missing valuation summary = %+v", noValuation)
 	}
 
@@ -60,6 +61,53 @@ func TestComputeDepreciationAndTco(t *testing.T) {
 	})
 	if noPrice.DepreciationKopecks != nil || noPrice.LatestValuationKopecks == nil || noPrice.PurchasePriceKopecks != nil {
 		t.Fatalf("missing purchase price summary = %+v", noPrice)
+	}
+}
+
+func TestDepreciationRequiresInitialOdometerBaseline(t *testing.T) {
+	t.Parallel()
+	price := int64(30_000_000)
+	valuations := []CarValuation{{ID: 1, ValuedOn: "2026-01-01", AmountKopecks: 24_000_000}}
+	zero := int64(0)
+	for _, tc := range []struct {
+		name    string
+		initial *int64
+	}{
+		{"unset", nil},
+		{"zero", &zero},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			summary := ComputeDepreciation(DepreciationInput{
+				PurchaseDate:          "2024-01-01",
+				PurchasePriceKopecks:  &price,
+				InitialOdometerKm:     tc.initial,
+				CurrentOdometerKm:     90_000,
+				Valuations:            valuations,
+				OperatingCostsKopecks: 1_000_000,
+			})
+			if summary.OwnedDistanceKm != 0 || summary.DepreciationPerKmKopecks != nil ||
+				summary.TcoPerKmWithoutDepreciationKopecks != nil ||
+				summary.TcoPerKmWithDepreciationKopecks != nil {
+				t.Fatalf("missing baseline should leave per-km unset: %+v", summary)
+			}
+			if summary.DepreciationKopecks == nil || *summary.DepreciationKopecks != 6_000_000 ||
+				summary.TcoWithDepreciationKopecks == nil || *summary.TcoWithDepreciationKopecks != 7_000_000 {
+				t.Fatalf("totals without baseline = %+v", summary)
+			}
+		})
+	}
+	initial := int64(50_000)
+	summary := ComputeDepreciation(DepreciationInput{
+		PurchaseDate:         "2024-01-01",
+		PurchasePriceKopecks: &price,
+		InitialOdometerKm:    &initial,
+		CurrentOdometerKm:    90_000,
+		Valuations:           valuations,
+	})
+	if summary.OwnedDistanceKm != 40_000 || summary.DepreciationPerKmKopecks == nil ||
+		*summary.DepreciationPerKmKopecks != 150 || summary.TcoPerKmWithoutDepreciationKopecks == nil ||
+		summary.TcoPerKmWithDepreciationKopecks == nil || *summary.TcoPerKmWithDepreciationKopecks != 150 {
+		t.Fatalf("valid baseline summary = %+v", summary)
 	}
 }
 
@@ -184,8 +232,8 @@ func TestDifferentiatedSchedulePrecision(t *testing.T) {
 		t.Fatal(err)
 	}
 	if zeroSchedule.TotalInterestKopecks != 0 || zeroSchedule.TotalPaidKopecks != 100_000 ||
-		zeroSchedule.PayoffMonths != 12 || zeroSchedule.MonthlyPaymentKopecks != 8333 ||
-		zeroSchedule.LastPaymentKopecks != 8337 {
+		zeroSchedule.PayoffMonths != 12 || zeroSchedule.MonthlyPaymentKopecks != 8334 ||
+		zeroSchedule.LastPaymentKopecks != 8326 {
 		t.Fatalf("zero-rate schedule = %+v", zeroSchedule)
 	}
 }
@@ -225,6 +273,44 @@ func TestEarlyPayoffSimulationSavings(t *testing.T) {
 	}
 	if none.InterestSavedKopecks != 0 || none.TotalPaidSavedKopecks != 0 || none.MonthsReduced != 0 {
 		t.Fatalf("zero simulation = %+v", none)
+	}
+}
+
+func TestHighAprLongTermAnnuityHasNoBalloon(t *testing.T) {
+	t.Parallel()
+	fin := FinancingInput{
+		Kind: FinancingLoan, PrincipalKopecks: 100_000_000, AnnualRateBps: 10_000,
+		TermMonths: 240, StartDate: "2026-01-01", ScheduleType: ScheduleAnnuity,
+	}
+	schedule, err := BuildAmortizationSchedule(fin, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(schedule.Entries) == 0 || len(schedule.Entries) > fin.TermMonths {
+		t.Fatalf("entries = %d", len(schedule.Entries))
+	}
+	previous := fin.PrincipalKopecks
+	var principalSum int64
+	for _, entry := range schedule.Entries {
+		if entry.PrincipalKopecks <= 0 {
+			t.Fatalf("interest-only month %d: %+v", entry.Month, entry)
+		}
+		if entry.BalanceKopecks >= previous {
+			t.Fatalf("balance did not decrease at month %d: %d -> %d", entry.Month, previous, entry.BalanceKopecks)
+		}
+		if entry.PaymentKopecks != entry.InterestKopecks+entry.PrincipalKopecks ||
+			entry.TotalPaidKopecks != entry.PaymentKopecks+entry.ExtraKopecks {
+			t.Fatalf("inconsistent entry %+v", entry)
+		}
+		principalSum += entry.PrincipalKopecks
+		previous = entry.BalanceKopecks
+	}
+	last := schedule.Entries[len(schedule.Entries)-1]
+	if previous != 0 || last.BalanceKopecks != 0 || principalSum != fin.PrincipalKopecks ||
+		last.PaymentKopecks > schedule.MonthlyPaymentKopecks ||
+		schedule.TotalPaidKopecks != fin.PrincipalKopecks+schedule.TotalInterestKopecks {
+		t.Fatalf("high-APR schedule has a balloon: last=%+v monthly=%d principalSum=%d totalPaid=%d",
+			last, schedule.MonthlyPaymentKopecks, principalSum, schedule.TotalPaidKopecks)
 	}
 }
 
