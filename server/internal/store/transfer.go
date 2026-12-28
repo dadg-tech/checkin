@@ -128,6 +128,7 @@ var transferTableOrder = []string{
 	"tire_tread_logs",
 	"car_issues",
 	"service_logs",
+	"workshop_handoffs",
 	"odometer_readings",
 	"attachments",
 	"mcp_attachment_previews",

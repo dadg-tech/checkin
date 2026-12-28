@@ -91,6 +91,7 @@ type API struct {
 	*maintenanceAPI
 	*integrationsAPI
 	*garageAPI
+	*handoffAPI
 	*authAPI
 	fx        *fxAPI
 	telemetry *telemetryService
@@ -202,6 +203,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			aiAccess:     aiAccessService,
 			store:        db,
 			reminders:    config.Reminders,
+		},
+		handoffAPI: &handoffAPI{
+			forCar: func(scope domain.CarScope) handoffRepo { return db.ForCar(scope) },
 		},
 		garageAPI: &garageAPI{
 			carPresenter: presenter,
@@ -397,6 +401,12 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/receipts/recognize", route{"POST", a.recognizeReceipt})
 	registerCar("/receipts/recognize-ai", route{"POST", a.recognizeReceiptAI})
 	registerCar("/estimates/audit", route{"POST", a.auditEstimate})
+	registerCar("/handoffs", route{"GET", a.handoffs}, route{"POST", a.createHandoff})
+	registerCar("/handoffs/{id}/estimate", route{"POST", a.submitHandoffEstimate})
+	registerCar("/handoffs/{id}/approve", route{"POST", a.approveHandoff})
+	registerCar("/handoffs/{id}/invoice", route{"POST", a.submitHandoffInvoice})
+	registerCar("/handoffs/{id}/confirm", route{"POST", a.confirmHandoff})
+	registerCar("/handoffs/{id}/revoke", route{"POST", a.revokeHandoff})
 	registerCar("/receipts/parse-qr", route{"POST", a.parseReceiptQR})
 	registerCar("/receipts/expenses", route{"POST", a.createReceiptExpenses})
 	registerCar("/bank-imports/categorize-ai", route{"POST", a.categorizeBankAI})
