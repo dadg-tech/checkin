@@ -366,3 +366,54 @@ func TestRunnerSyncCountsAndPropagatesValidation(t *testing.T) {
 		t.Fatalf("nil connector error = %v", err)
 	}
 }
+
+func TestDefaultRegistryUsesSSRFSafeClient(t *testing.T) {
+	registry := DefaultRegistry()
+	for _, provider := range []string{"starline", "pandora"} {
+		connector, ok := registry.Get(provider)
+		if !ok {
+			t.Fatalf("%s missing from default registry", provider)
+		}
+		var client *http.Client
+		switch typed := connector.(type) {
+		case *StarLineConnector:
+			client = typed.httpAdapter.client
+		case *PandoraConnector:
+			client = typed.httpAdapter.client
+		default:
+			t.Fatalf("%s unexpected connector type %T", provider, connector)
+		}
+		if client == nil {
+			t.Fatalf("%s default connector has nil client", provider)
+		}
+		transport, ok := client.Transport.(*http.Transport)
+		if !ok || transport.DialContext == nil || transport.Proxy != nil {
+			t.Fatalf("%s default client is not the SSRF-safe transport: %#v", provider, client.Transport)
+		}
+		for _, target := range []string{"127.0.0.1:443", "[::1]:443", "10.0.0.5:443", "169.254.169.254:443"} {
+			if _, err := transport.DialContext(t.Context(), "tcp", target); !errors.Is(err, ErrUnsafeEndpoint) {
+				t.Fatalf("%s safe dialer allowed %s: %v", provider, target, err)
+			}
+		}
+	}
+}
+
+func TestBridgeEndpointEscapesDeviceIDOnce(t *testing.T) {
+	var gotEscapedPath string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotEscapedPath = r.URL.EscapedPath()
+		_, _ = w.Write([]byte(`{"observedAt":"2026-12-20T09:30:00Z","odometerKm":1,"externalId":"escaped-event"}`))
+	}))
+	defer server.Close()
+	adapter := testHTTPAdapter("starline", domain.TelemetryStarLine, server.Client())
+	events, err := adapter.Fetch(t.Context(), Credentials{
+		"device_id": "garage 1/unit A", "token": "t", "base_url": server.URL + "/bridge",
+	})
+	if err != nil || len(events) != 1 {
+		t.Fatalf("fetch = %+v, %v", events, err)
+	}
+	want := "/bridge/api/v1/devices/garage%201%2Funit%20A/telemetry"
+	if gotEscapedPath != want || strings.Contains(gotEscapedPath, "%25") {
+		t.Fatalf("escaped path = %q, want %q", gotEscapedPath, want)
+	}
+}

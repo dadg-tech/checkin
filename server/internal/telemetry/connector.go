@@ -2,8 +2,6 @@ package telemetry
 
 import (
 	"context"
-	"net/http"
-	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -37,7 +35,7 @@ func NewRegistry(connectors ...TelematicsConnector) *Registry {
 }
 
 func DefaultRegistry() *Registry {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := newSafeHTTPClient(nil)
 	return NewRegistry(NewStarLineConnector(client), NewPandoraConnector(client))
 }
 

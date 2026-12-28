@@ -168,8 +168,13 @@ func (a httpAdapter) Fetch(ctx context.Context, credentials Credentials) ([]doma
 		return nil, err
 	}
 	endpointURL := *baseURL
-	endpointURL.Path = strings.TrimRight(baseURL.Path, "/") + "/api/v1/devices/" + url.PathEscape(deviceID) + "/telemetry"
-	endpointURL.RawPath = ""
+	escapedPath := strings.TrimRight(baseURL.EscapedPath(), "/") + "/api/v1/devices/" + url.PathEscape(deviceID) + "/telemetry"
+	decodedPath, err := url.PathUnescape(escapedPath)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid endpoint", ErrFetchFailed)
+	}
+	endpointURL.Path = decodedPath
+	endpointURL.RawPath = escapedPath
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpointURL.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: invalid endpoint", ErrFetchFailed)
