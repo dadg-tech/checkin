@@ -79,7 +79,8 @@ var vinWMICountries = map[string]string{
 	"WAU": "Germany", "WA1": "Germany", "WUA": "Germany",
 	"WBA": "Germany", "WBS": "Germany", "WBY": "Germany", "WBX": "Germany",
 	"WDB": "Germany", "WDD": "Germany", "W1K": "Germany", "W1N": "Germany", "W1V": "Germany", "WDC": "Germany", "WDF": "Germany",
-	"YV1": "Sweden", "YV2": "Sweden", "YV4": "Sweden", "LYV": "Sweden", "7JR": "Sweden",
+	"YV1": "Sweden", "YV2": "Sweden", "YV4": "Sweden",
+	"LYV": "China", "7JR": "USA",
 	"1VW": "USA", "1V1": "USA", "3VW": "Mexico", "3VX": "Mexico", "XW8": "Russia", "XW7": "Russia",
 	"XTA": "Russia", "XTT": "Russia", "X9L": "Russia", "X7L": "Russia", "X3L": "Russia",
 }
@@ -119,16 +120,25 @@ func VINCheckDigit(vin string) string {
 	return string(rune('0' + remainder))
 }
 
-func decodeModelYear(yearCode, seventh byte) (int, bool) {
+func usesNorthAmericanYearCycle(vin, expectedCheckDigit string) bool {
+	switch vin[0] {
+	case '1', '2', '3', '4', '5', '7':
+		return true
+	}
+	return expectedCheckDigit != "" && expectedCheckDigit == string(vin[8])
+}
+
+func decodeModelYear(yearCode, seventh byte, northAmerican bool) (int, bool) {
 	index := strings.IndexByte(vinYearCodes, yearCode)
 	if index < 0 {
 		return 0, false
 	}
-	// 49 CFR 565.15: a numeric 7th character selects the 1980-2009 cycle;
-	// an alphabetic 7th character selects the 2010-2039 cycle.
-	start := 1980
-	if seventh >= 'A' && seventh <= 'Z' {
-		start = 2010
+	// The 49 CFR 565.15 7th-character cycle only applies to North American
+	// VINs. Other markets use the modern 2010-2039 cycle because position 7 is
+	// part of the model designation there.
+	start := 2010
+	if northAmerican && seventh >= '0' && seventh <= '9' {
+		start = 1980
 	}
 	return start + index, true
 }
@@ -153,7 +163,7 @@ func DecodeVIN(raw string) (VINDecode, error) {
 	if !ok {
 		country = vinCountryByFirst[vin[0]]
 	}
-	year, ok := decodeModelYear(vin[9], vin[6])
+	year, ok := decodeModelYear(vin[9], vin[6], usesNorthAmericanYearCycle(vin, expected))
 	if !ok {
 		return VINDecode{}, &ValidationError{Field: "vin", Message: "Не удалось определить год выпуска по 10-му символу VIN."}
 	}

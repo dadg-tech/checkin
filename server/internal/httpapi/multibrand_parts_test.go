@@ -46,11 +46,11 @@ func TestMaintenanceTemplatesAndVINEndpoints(t *testing.T) {
 		t.Fatalf("vin decode = %+v", decoded)
 	}
 	european := response[domain.VINDecode](t, request(api, "GET", "/api/v1/vin/decode?vin=WVWZZZ1JZXW000001", "", owner), http.StatusOK)
-	if european.Make != "Volkswagen" || european.ModelYear != 1999 || european.CheckDigit != "Z" || european.CheckDigitValid {
+	if european.Make != "Volkswagen" || european.ModelYear != 2029 || european.CheckDigit != "Z" || european.CheckDigitValid {
 		t.Fatalf("european vin decode = %+v", european)
 	}
 	badCheck := response[domain.VINDecode](t, request(api, "GET", "/api/v1/vin/decode?vin=JH4KA7561PC008260", "", owner), http.StatusOK)
-	if badCheck.CheckDigitValid || badCheck.ModelYear != 1993 {
+	if badCheck.CheckDigitValid || badCheck.ModelYear != 2023 {
 		t.Fatalf("bad check digit decode = %+v", badCheck)
 	}
 	requireErrorCode(t, request(api, "GET", "/api/v1/vin/decode", "", owner), http.StatusBadRequest, "validation_error", "vin")

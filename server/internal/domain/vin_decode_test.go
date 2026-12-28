@@ -28,9 +28,8 @@ func TestVINDecodeWMIYearCycleAndCheckDigit(t *testing.T) {
 	}{
 		{"WBA", 'A', "BMW", "Germany", 'S', 2025},
 		{"WVW", 'A', "Volkswagen", "Germany", 'P', 2023},
-		{"WAU", '1', "Audi", "Germany", 'Y', 2000},
+		{"WAU", 'A', "Audi", "Germany", 'S', 2025},
 		{"TMB", 'A', "Škoda", "Czech Republic", 'T', 2026},
-		{"TMB", '1', "Škoda", "Czech Republic", '1', 2001},
 		{"JTD", 'A', "Toyota", "Japan", 'S', 2025},
 		{"JTH", 'A', "Lexus", "Japan", 'T', 2026},
 		{"KMH", 'A', "Hyundai", "South Korea", 'R', 2024},
@@ -60,12 +59,12 @@ func TestVINDecodeWMIYearCycleAndCheckDigit(t *testing.T) {
 			t.Fatalf("%s decode = %+v", vin, decoded)
 		}
 	}
-	// The 7th character switches the 30-year cycle: numeric 1980-2009,
-	// alphabetic 2010-2039. Year code P is 1993 or 2023.
-	if decoded, err := domain.DecodeVIN(testVIN("WBA", '0', 'P')); err != nil || decoded.ModelYear != 1993 {
+	// For North American VINs the 7th character switches the 30-year cycle:
+	// numeric 1980-2009, alphabetic 2010-2039. Year code P is 1993 or 2023.
+	if decoded, err := domain.DecodeVIN(testVIN("1HG", '0', 'P')); err != nil || decoded.ModelYear != 1993 {
 		t.Fatalf("numeric 7th char year = %+v, %v", decoded, err)
 	}
-	if decoded, err := domain.DecodeVIN(testVIN("WBA", 'A', 'P')); err != nil || decoded.ModelYear != 2023 {
+	if decoded, err := domain.DecodeVIN(testVIN("1HG", 'A', 'P')); err != nil || decoded.ModelYear != 2023 {
 		t.Fatalf("alphabetic 7th char year = %+v, %v", decoded, err)
 	}
 }
@@ -85,7 +84,7 @@ func TestVINDecodeKnownAndEuropeanNonChecksumVINs(t *testing.T) {
 	// Valid European VIN with a Z filler in position 9 and no North American checksum.
 	european, err := domain.DecodeVIN("WVWZZZ1JZXW000001")
 	if err != nil || european.WMI != "WVW" || european.Make != "Volkswagen" ||
-		european.Country != "Germany" || european.ModelYear != 1999 ||
+		european.Country != "Germany" || european.ModelYear != 2029 ||
 		european.CheckDigit != "Z" || european.CheckDigitValid {
 		t.Fatalf("european decode = %+v, %v", european, err)
 	}
@@ -126,5 +125,48 @@ func TestVINDecodeValidation(t *testing.T) {
 	}
 	if got := domain.VINCheckDigit("1M8GDM9AXKP042788"); got != "X" {
 		t.Fatalf("known check digit = %q", got)
+	}
+}
+
+func TestDecodeVINEuropeanMarketYearCycle(t *testing.T) {
+	t.Parallel()
+	// European-market Passat: position 7 belongs to the model designation, so a
+	// numeric character must not move the year code into the 1980-2009 cycle.
+	decoded, err := domain.DecodeVIN("WVWZZZ3CZCE131258")
+	if err != nil || decoded.WMI != "WVW" || decoded.Make != "Volkswagen" ||
+		decoded.Country != "Germany" || decoded.ModelYear != 2012 ||
+		decoded.ModelYearCode != "C" || decoded.CheckDigit != "Z" || decoded.CheckDigitValid {
+		t.Fatalf("european market decode = %+v, %v", decoded, err)
+	}
+}
+
+func TestDecodeVINNorthAmericanYearCycle(t *testing.T) {
+	t.Parallel()
+	pre := testVIN("1HG", '7', 'K')
+	decoded, err := domain.DecodeVIN(pre)
+	if err != nil || decoded.ModelYear != 1989 {
+		t.Fatalf("pre-2010 NA VIN %s = %+v, %v", pre, decoded, err)
+	}
+	post := testVIN("1HG", 'A', 'P')
+	decoded, err = domain.DecodeVIN(post)
+	if err != nil || decoded.ModelYear != 2023 {
+		t.Fatalf("post-2010 NA VIN %s = %+v, %v", post, decoded, err)
+	}
+}
+
+func TestDecodeVINVolvoWMICountries(t *testing.T) {
+	t.Parallel()
+	china, err := domain.DecodeVIN("LYV402FK0GB089801")
+	if err != nil || china.WMI != "LYV" || china.Make != "Volvo" ||
+		china.Country != "China" || china.ModelYear != 2016 {
+		t.Fatalf("LYV decode = %+v, %v", china, err)
+	}
+	usa, err := domain.DecodeVIN(testVIN("7JR", 'A', 'G'))
+	if err != nil || usa.WMI != "7JR" || usa.Make != "Volvo" || usa.Country != "USA" || usa.ModelYear != 2016 {
+		t.Fatalf("7JR decode = %+v, %v", usa, err)
+	}
+	sweden, err := domain.DecodeVIN(testVIN("YV4", 'A', 'G'))
+	if err != nil || sweden.Make != "Volvo" || sweden.Country != "Sweden" || sweden.ModelYear != 2016 {
+		t.Fatalf("YV4 decode = %+v, %v", sweden, err)
 	}
 }
