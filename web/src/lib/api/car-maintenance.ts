@@ -26,6 +26,9 @@ import type {
   HistorySelectionRequest,
   ServiceBookLink,
   ServiceBookLinks,
+  TransferOfferCreated,
+  TransferOfferListResponse,
+  TransferOfferRequest,
   StoLink,
   StoLinkState,
   CreateStoLinkRequest,
@@ -240,6 +243,15 @@ export function createCarMaintenanceApi(path: string) {
     },
     revokeHistoryTransfer() {
       return request<void>(`${path}/service-book/transfer`, { method: "DELETE" });
+    },
+    createTransferOffer(body: TransferOfferRequest) {
+      return jsonRequest<TransferOfferCreated>(`${path}/transfer-offers`, "POST", body);
+    },
+    getTransferOffers(signal?: AbortSignal) {
+      return request<TransferOfferListResponse>(`${path}/transfer-offers`, { signal });
+    },
+    revokeTransferOffer(offerId: number) {
+      return request<void>(`${path}/transfer-offers/${offerId}`, { method: "DELETE" });
     },
     getStoLink(signal: AbortSignal) {
       return request<StoLinkState>(`${path}/sto-link`, { signal });

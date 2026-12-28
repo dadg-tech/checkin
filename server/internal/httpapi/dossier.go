@@ -24,6 +24,20 @@ var dossierTemplate = template.Must(template.New("dossier").Funcs(template.FuncM
 	"date":   domain.FormatDateRU,
 	"rubles": domain.FormatRublesRU,
 	"km":     domain.FormatOdometerRU,
+	"verification": func(level domain.VerificationLevel) string {
+		switch level {
+		case domain.VerificationOFD:
+			return "чек ОФД"
+		case domain.VerificationBank:
+			return "банковская операция"
+		case domain.VerificationPartner:
+			return "подтверждённый сервис"
+		case domain.VerificationPhotoOdo:
+			return "фото или файл"
+		default:
+			return "со слов владельца"
+		}
+	},
 	"shortDate": func(s string) string {
 		t, err := time.Parse(time.DateOnly, s)
 		if err != nil {

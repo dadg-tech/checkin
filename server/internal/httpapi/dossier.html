@@ -139,6 +139,7 @@
     {{else if .Total}}<strong>Из архива владельца</strong>{{else}}<strong>Хроника пока пуста</strong>{{end}}
     {{if .Total}}<p>В срок до 30 дней внесено {{.LiveCount}} из {{.Total}}.</p>{{end}}
     <p class="counts"><span>{{.Measurements}}</span><span>{{.Receipts}}</span>{{with .Attachments}}<span>{{.}}</span>{{end}}</p>
+    {{if .TransparencyIndex.Total}}<p>Индекс прозрачности — {{.TransparencyIndex.Score}} из 100. Подтверждено записей: {{.TransparencyIndex.Verified}} из {{.TransparencyIndex.Total}}, своевременных — {{.TransparencyIndex.Timely}}.</p>{{end}}
     {{if .Works}}<p>Работы с отметкой о чеке, QR-коде или файле — {{.RecordedEvidence}} из {{len .Works}}. Сами документы скрыты. Чек-ин не проверяет выполнение работ.</p>{{end}}
     <details>
       <summary>Как проверяется хроника</summary>
@@ -172,7 +173,7 @@
         <tbody>{{range $.Readings}}
           <tr>
             <td>{{shortDate .RecordedDate}}</td><td>{{km .OdometerKm}}</td>
-            <td>{{if eq .Source "expense"}}Из расхода{{else if eq .Source "service"}}Из записи о работе{{else if eq .Source "home_assistant"}}Home Assistant{{else}}Ручной замер{{end}}</td>
+            <td>{{if eq .Source "expense"}}Из расхода{{else if eq .Source "service"}}Из записи о работе{{else if eq .Source "home_assistant"}}Home Assistant{{else}}Ручной замер{{end}}{{if ne .Verification "self_reported"}} · подтверждено: {{verification .Verification}}{{end}}</td>
             <td>{{with .CreatedDate}}{{shortDate .}}{{end}}{{if .Archived}}<span class="archive">Из архива владельца</span>{{end}}</td>
           </tr>
         {{end}}</tbody>
@@ -199,6 +200,7 @@
             {{else if eq .Evidence "receipt"}}<span class="proof">Из чека или заказ-наряда</span>
             {{else if eq .Evidence "attachment"}}Файл прикреплён
             {{else}}Без подтверждения{{end}}
+            {{if ne .Verification "self_reported"}} · подтверждено: {{verification .Verification}}{{end}}
             {{with .CreatedDate}} · внесено {{shortDate .}}{{end}}
           </p>
           {{if .Archived}}<p class="tag archive">Из архива владельца</p>{{end}}

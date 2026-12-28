@@ -19,6 +19,7 @@ type Dossier struct {
 	OdometerKm                               int64
 	LiveSince, LiveUntil                     string
 	LiveCount, AttachmentCount, ReceiptCount int
+	TransparencyIndex                        domain.TransparencyIndex `json:"transparencyIndex"`
 	Works                                    []DossierWork
 	Readings                                 []DossierReading
 	Warranties                               []DossierWarranty
@@ -26,15 +27,16 @@ type Dossier struct {
 }
 
 type DossierWork struct {
-	PublishedAmount *domain.Kopecks       `json:"-"`
-	Kind            domain.ServiceLogKind `json:"kind"`
-	Title           string                `json:"title"`
-	DoneDate        string                `json:"doneDate"`
-	OdometerKm      *int64                `json:"odometerKm"`
-	Archived        bool                  `json:"archived"`
-	Evidence        string                `json:"evidence"`
-	Parts           []DossierPart         `json:"parts"`
-	CreatedDate     string                `json:"-"`
+	PublishedAmount *domain.Kopecks          `json:"-"`
+	Kind            domain.ServiceLogKind    `json:"kind"`
+	Title           string                   `json:"title"`
+	DoneDate        string                   `json:"doneDate"`
+	OdometerKm      *int64                   `json:"odometerKm"`
+	Archived        bool                     `json:"archived"`
+	Evidence        string                   `json:"evidence"`
+	Verification    domain.VerificationLevel `json:"-"`
+	Parts           []DossierPart            `json:"parts"`
+	CreatedDate     string                   `json:"-"`
 }
 
 type DossierPart struct {
@@ -47,6 +49,7 @@ type DossierReading struct {
 	RecordedDate, CreatedDate, Source string
 	OdometerKm                        int64
 	Archived                          bool
+	Verification                      domain.VerificationLevel
 }
 
 type DossierWarranty struct {
@@ -185,6 +188,7 @@ func loadDossier(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, t
 	for _, work := range works {
 		work.Title = redact(work.Title)
 		work.PublishedAmount = work.AmountKopecks
+		work.DossierWork.Verification = work.verification
 		for i, p := range work.Parts {
 			work.Parts[i] = DossierPart{Name: redact(p.Name), SKU: redact(p.SKU)}
 		}
@@ -205,6 +209,7 @@ func loadDossier(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, t
 		d.observe(r.createdDate, r.Archived)
 		d.Readings = append(d.Readings, DossierReading{
 			RecordedDate: r.RecordedDate, CreatedDate: r.createdDate, Source: r.provenance(), OdometerKm: r.OdometerKm, Archived: r.Archived,
+			Verification: r.verification,
 		})
 	}
 	if err = d.activeWarranties(ctx, tx, pg, carID, today, redact); err != nil {
@@ -213,6 +218,14 @@ func loadDossier(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, t
 	if err = d.tireSets(ctx, tx, carID, redact); err != nil {
 		return Dossier{}, err
 	}
+	entries := make([]domain.VerificationEntry, 0, len(d.Works)+len(d.Readings))
+	for _, work := range d.Works {
+		entries = append(entries, domain.VerificationEntry{Level: work.Verification, Archived: work.Archived})
+	}
+	for _, reading := range d.Readings {
+		entries = append(entries, domain.VerificationEntry{Level: reading.Verification, Archived: reading.Archived})
+	}
+	d.TransparencyIndex = domain.ComputeTransparencyIndex(entries)
 	return d, nil
 }
 
