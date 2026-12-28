@@ -784,6 +784,17 @@ func (a *garageAPI) mechanicBrief(w http.ResponseWriter, r *http.Request) {
 		if items == nil {
 			items = []mechanicBriefAttachment{}
 		}
+		if entry.FilePath != "" && entry.ContentType != "" {
+			if mediaKind, ok := domain.SymptomMediaKindForContentType(entry.ContentType); ok {
+				items = append(items, mechanicBriefAttachment{
+					ID:          entry.ID,
+					MediaKind:   mediaKind,
+					ContentType: entry.ContentType,
+					CreatedAt:   entry.Date,
+					FileURL:     fmt.Sprintf("%s/symptoms/%d/file", carURL(scope.CarID), entry.ID),
+				})
+			}
+		}
 		attachmentCount += len(items)
 		brief.Symptoms = append(brief.Symptoms, mechanicBriefSymptom{
 			ID:                entry.ID,
@@ -821,6 +832,9 @@ func (a *garageAPI) mechanicBrief(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			handleError(w, r, err)
 			return
+		}
+		for i := range notes {
+			notes[i].Text = redact(notes[i].Text)
 		}
 		brief.PrivateNotes = notes
 	}

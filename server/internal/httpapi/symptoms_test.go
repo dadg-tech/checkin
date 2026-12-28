@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"image"
 	"io"
@@ -437,8 +438,12 @@ func TestSymptomMechanicBriefRedactsPrivateData(t *testing.T) {
 		fmt.Sprintf("%s/symptoms/%d/attachments", car, symptom.ID), owner,
 		[]struct{ k, v string }{{"durationSec", "2"}},
 		[]multipartFile{{field: "file", name: "voice.ogg", content: []byte("OggS\x00brief")}}), 201)
+	legacy := response[testSymptom](t, multipartCompleteRequest(t, api, car+"/symptoms", owner,
+		[]struct{ k, v string }{{"note", "Старое голосовое сообщение"}, {"date", "2026-12-02"}},
+		[]multipartFile{{field: "file", name: "legacy.ogg", content: []byte("OggS\x00legacy")}},
+		"Idempotency-Key", "brief-legacy-recording"), 201)
 	requireStatus(t, request(api, "POST", car+"/expenses",
-		`{"category":"wash","amountKopecks":987654,"date":"2026-12-01","comment":"PRIVATE-COMMENT"}`,
+		`{"category":"wash","amountKopecks":987654,"date":"2026-12-01","comment":"PRIVATE-COMMENT VIN `+vin+` `+plate+` 9 000 ₽"}`,
 		owner), 201)
 
 	brief := request(api, "GET", car+"/symptoms/mechanic-brief", "", owner)
@@ -451,12 +456,63 @@ func TestSymptomMechanicBriefRedactsPrivateData(t *testing.T) {
 	}
 	for _, required := range []string{
 		"Публичное описание симптома", `"ambientTempC":-7`, `"drivingConditions":["cold_start","idle"]`,
-		attachment.ContentType, `"mediaKind":"audio"`, `"symptomCount":1`, `"attachmentCount":1`,
+		attachment.ContentType, `"mediaKind":"audio"`, `"symptomCount":2`, `"attachmentCount":2`,
 	} {
 		if !strings.Contains(body, required) {
 			t.Fatalf("mechanic brief missing %q: %s", required, body)
 		}
 	}
+	var decoded struct {
+		Symptoms []struct {
+			ID          int64 `json:"id"`
+			Attachments []struct {
+				MediaKind   string `json:"mediaKind"`
+				ContentType string `json:"contentType"`
+				FileURL     string `json:"fileUrl"`
+			} `json:"attachments"`
+		} `json:"symptoms"`
+		Totals struct {
+			AttachmentCount int `json:"attachmentCount"`
+		} `json:"totals"`
+	}
+	if err := json.Unmarshal(brief.Body.Bytes(), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded.Totals.AttachmentCount != 2 {
+		t.Fatalf("brief attachment count = %d", decoded.Totals.AttachmentCount)
+	}
+	legacyFound := false
+	for _, item := range decoded.Symptoms {
+		if item.ID != legacy.ID {
+			continue
+		}
+		for _, att := range item.Attachments {
+			if att.FileURL == legacy.FileURL && att.ContentType == "audio/ogg" && att.MediaKind == "audio" {
+				legacyFound = true
+			}
+		}
+	}
+	if !legacyFound {
+		t.Fatalf("legacy recording %q missing from brief: %s", legacy.FileURL, body)
+	}
+
+	notesOnly := request(api, "GET", car+"/symptoms/mechanic-brief?include=notes", "", owner)
+	requireStatus(t, notesOnly, 200)
+	notesBody := notesOnly.Body.String()
+	if strings.Contains(notesBody, `"costs"`) {
+		t.Fatalf("notes-only brief unexpectedly included costs: %s", notesBody)
+	}
+	for _, forbidden := range []string{vin, plate, "9 000 ₽"} {
+		if strings.Contains(notesBody, forbidden) {
+			t.Fatalf("notes-only brief leaked %q: %s", forbidden, notesBody)
+		}
+	}
+	for _, required := range []string{`"privateNotes"`, "PRIVATE-COMMENT", "…"} {
+		if !strings.Contains(notesBody, required) {
+			t.Fatalf("notes-only brief missing %q: %s", required, notesBody)
+		}
+	}
+
 	full := request(api, "GET", car+"/symptoms/mechanic-brief?include=vin,costs,notes", "", owner)
 	requireStatus(t, full, 200)
 	fullBody := full.Body.String()
