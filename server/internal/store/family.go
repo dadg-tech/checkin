@@ -25,9 +25,10 @@ var (
 type CarPerm = caraccess.Permission
 
 const (
-	PermRead   = caraccess.Read
-	PermRecord = caraccess.Record
-	PermManage = caraccess.Manage
+	PermRead       = caraccess.Read
+	PermRecord     = caraccess.Record
+	PermRecordFuel = caraccess.RecordFuel
+	PermManage     = caraccess.Manage
 )
 
 type FamilyMember struct {
@@ -41,6 +42,7 @@ type FamilyMember struct {
 type FamilyInvite struct {
 	CarID      domain.CarID `json:"carId"`
 	ID         int64        `json:"id"`
+	Role       string       `json:"role"`
 	URL        string       `json:"url,omitempty"`
 	ShareURL   string       `json:"shareUrl,omitempty"`
 	CreatedAt  string       `json:"createdAt"`
@@ -59,9 +61,12 @@ type FamilyStatus struct {
 
 func (s *AccountRepo) AuthorizeCar(ctx context.Context, actorID domain.UserID, carID domain.CarID, perm CarPerm) (domain.CarScope, error) {
 	var ownerID domain.UserID
-	var ownerName string
+	var ownerName, memberRole string
 	const authQuery = `
-		SELECT c.user_id, u.display_name
+		SELECT c.user_id, u.display_name,
+		  COALESCE((SELECT m.role FROM car_members m
+		    WHERE m.owner_user_id = c.user_id AND m.car_id = c.id
+		      AND m.member_user_id = ?2 AND m.revoked_at IS NULL), '')
 		FROM cars c JOIN users u ON u.id = c.user_id
 		WHERE c.id = ?1 AND ` + claimedUserSQL + `
 		  AND (c.user_id = ?2 OR EXISTS (
@@ -69,10 +74,10 @@ func (s *AccountRepo) AuthorizeCar(ctx context.Context, actorID domain.UserID, c
 		      WHERE m.owner_user_id = c.user_id AND m.car_id = c.id
 		        AND m.member_user_id = ?2 AND m.revoked_at IS NULL
 		  ))`
-	err := s.DB.QueryRowContext(ctx, authQuery, carID, actorID).Scan(&ownerID, &ownerName)
+	err := s.DB.QueryRowContext(ctx, authQuery, carID, actorID).Scan(&ownerID, &ownerName, &memberRole)
 	if err != nil && strings.Contains(err.Error(), "dadg_identities") {
 		legacy := strings.Replace(authQuery, claimedUserSQL, "u.telegram_id IS NOT NULL", 1)
-		err = s.DB.QueryRowContext(ctx, legacy, carID, actorID).Scan(&ownerID, &ownerName)
+		err = s.DB.QueryRowContext(ctx, legacy, carID, actorID).Scan(&ownerID, &ownerName, &memberRole)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.CarScope{}, ErrNotFound
@@ -82,7 +87,10 @@ func (s *AccountRepo) AuthorizeCar(ctx context.Context, actorID domain.UserID, c
 	}
 	role := domain.RoleOwner
 	if ownerID != actorID {
-		role = domain.RoleEditor
+		role = domain.AccessRole(memberRole)
+		if role == "" {
+			role = domain.RoleEditor
+		}
 	}
 	owner, err := s.owner.User(ctx, ownerID)
 	if err != nil {
@@ -186,6 +194,13 @@ func (s *AccountRepo) FamilyStatus(ctx context.Context, ownerID domain.UserID) (
 }
 
 func (s *AccountRepo) CreateFamilyInvite(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key string) (FamilyInvite, FamilyStatus, error) {
+	return s.CreateFamilyInviteRole(ctx, ownerID, carID, key, string(domain.RoleEditor))
+}
+
+func (s *AccountRepo) CreateFamilyInviteRole(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key, role string) (FamilyInvite, FamilyStatus, error) {
+	if !domain.ValidMemberRole(role) {
+		return FamilyInvite{}, FamilyStatus{}, &domain.ValidationError{Field: "role", Message: "Выберите роль участника: editor или fuel_only."}
+	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return FamilyInvite{}, FamilyStatus{}, err
@@ -205,14 +220,14 @@ func (s *AccountRepo) CreateFamilyInvite(ctx context.Context, ownerID domain.Use
 	if !user.Access.AllowsWrite() {
 		return FamilyInvite{}, FamilyStatus{}, domain.ErrAccessReadOnly
 	}
-	invite := FamilyInvite{CarID: carID}
+	invite := FamilyInvite{CarID: carID, Role: role}
 	var stored string
 	var expired bool
 	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, code, created_at, redeemed_at, revoked_at, created_at <= ?
+		SELECT id, code, role, created_at, redeemed_at, revoked_at, created_at <= ?
 		FROM garage_member_invites WHERE owner_user_id = ? AND car_id = ? AND request_key = ?`, cutoff, ownerID, carID, key).
-		Scan(&invite.ID, &stored, &invite.CreatedAt, &invite.RedeemedAt, &invite.RevokedAt, &expired)
+		Scan(&invite.ID, &stored, &invite.Role, &invite.CreatedAt, &invite.RedeemedAt, &invite.RevokedAt, &expired)
 	if err == nil {
 		invite.code = s.inviteCode(ownerID, carID, key, invite.CreatedAt)
 		if invite.RevokedAt != nil || expired || linkDigest(invite.code) != stored {
@@ -237,9 +252,9 @@ func (s *AccountRepo) CreateFamilyInvite(ctx context.Context, ownerID domain.Use
 	now := domain.Timestamp()
 	invite.code = s.inviteCode(ownerID, carID, key, now)
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO garage_member_invites (code, owner_user_id, car_id, request_key, created_at)
-		VALUES (?, ?, ?, ?, ?) RETURNING id, created_at`,
-		linkDigest(invite.code), ownerID, carID, key, now).Scan(&invite.ID, &invite.CreatedAt)
+		INSERT INTO garage_member_invites (code, owner_user_id, car_id, role, request_key, created_at)
+		VALUES (?, ?, ?, ?, ?, ?) RETURNING id, role, created_at`,
+		linkDigest(invite.code), ownerID, carID, role, key, now).Scan(&invite.ID, &invite.Role, &invite.CreatedAt)
 	if err != nil {
 		return FamilyInvite{}, FamilyStatus{}, err
 	}
@@ -316,6 +331,7 @@ func (s *AccountRepo) AdmitGarageMember(ctx context.Context, telegramID int64, n
 func redeemFamilyInviteTx(ctx context.Context, tx *sql.Tx, memberID domain.UserID, code string) error {
 	var ownerID domain.UserID
 	var carID domain.CarID
+	var role string
 	now := domain.Timestamp()
 	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	err := tx.QueryRowContext(ctx, `
@@ -323,19 +339,22 @@ func redeemFamilyInviteTx(ctx context.Context, tx *sql.Tx, memberID domain.UserI
 		WHERE code = ? AND owner_user_id <> ? AND redeemed_at IS NULL AND revoked_at IS NULL AND created_at > ?
 		  AND EXISTS (SELECT 1 FROM cars c WHERE c.id = garage_member_invites.car_id
 		              AND c.user_id = garage_member_invites.owner_user_id AND c.archived_at IS NULL)
-		RETURNING owner_user_id, car_id`, memberID, now, linkDigest(code), memberID, cutoff).Scan(&ownerID, &carID)
+		RETURNING owner_user_id, car_id, role`, memberID, now, linkDigest(code), memberID, cutoff).Scan(&ownerID, &carID, &role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrInviteInvalid
 	}
 	if err != nil {
 		return err
 	}
+	if !domain.ValidMemberRole(role) {
+		role = string(domain.RoleEditor)
+	}
 	_, err = tx.ExecContext(ctx, `
-		INSERT INTO car_members (owner_user_id, member_user_id, car_id, created_at)
-		VALUES (?, ?, ?, ?)
+		INSERT INTO car_members (owner_user_id, member_user_id, car_id, role, created_at)
+		VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (owner_user_id, member_user_id, car_id) DO UPDATE SET
-			revoked_at = NULL, created_at = excluded.created_at
+			revoked_at = NULL, created_at = excluded.created_at, role = excluded.role
 		WHERE car_members.revoked_at IS NOT NULL`,
-		ownerID, memberID, carID, now)
+		ownerID, memberID, carID, role, now)
 	return err
 }

@@ -305,7 +305,7 @@ func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.C
 		    FROM cars c WHERE c.user_id = ?1
 		    UNION ALL
 		    SELECT c.id, c.name, c.currency, c.archived_at, FALSE,
-		           'editor', u.display_name, u.id,
+		           m.role, u.display_name, u.id,
 		           u.telegram_id, u.whitelisted, u.channel_member,
 		           `+activeGuestSQL+`,
 		           0

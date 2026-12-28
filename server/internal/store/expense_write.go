@@ -73,6 +73,9 @@ func (b *expenseBatch) create(ctx context.Context, e domain.Expense, key string)
 	if err := domain.NormalizeExpense(&e); err != nil {
 		return domain.Expense{}, false, err
 	}
+	if b.car.scope.IsFuelOnly() && e.Category != domain.Fuel {
+		return domain.Expense{}, false, ErrCarForbidden
+	}
 	if key != "" {
 		var claimed bool
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS (
@@ -157,6 +160,9 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	tx, carID := b.tx, b.car.scope.CarID
 	if err := domain.ValidateExpense(e); err != nil {
 		return domain.Expense{}, err
+	}
+	if b.car.scope.IsFuelOnly() && e.Category != domain.Fuel {
+		return domain.Expense{}, ErrCarForbidden
 	}
 	if err := b.car.validateTripAssignment(ctx, tx, e.TripID, b.activeTripOnly); err != nil {
 		return domain.Expense{}, err

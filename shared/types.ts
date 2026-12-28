@@ -125,7 +125,9 @@ export interface User {
   notifications: NotificationSettings;
 }
 
-export type AccessRole = "owner" | "editor";
+export type AccessRole = "owner" | "editor" | "fuel_only";
+
+export type FamilyMemberRole = "editor" | "fuel_only";
 
 export interface RecordAuthor {
   id: number;
@@ -333,13 +335,14 @@ export interface FamilyMember {
   userId: number;
   carId: number;
   displayName: string;
-  role: "editor";
+  role: FamilyMemberRole;
   createdAt: string;
 }
 
 export interface FamilyInvite {
   id: number;
   carId: number;
+  role: FamilyMemberRole;
   url?: string;
   shareUrl?: string;
   createdAt: string;
@@ -360,6 +363,49 @@ export interface IssuedFamilyInvite extends FamilyInvite {
   shareUrl: string;
   remaining: number;
   limit: number;
+}
+
+export type FamilySplitMode = "equal" | "custom";
+
+export interface FamilyBudget {
+  carId: number;
+  monthlyLimitMinor: number;
+  splitMode: FamilySplitMode;
+  customShares: Record<string, number>;
+  currency: string;
+  updatedAt: string;
+}
+
+export interface FamilyBudgetInput {
+  monthlyLimitMinor: number;
+  splitMode: FamilySplitMode;
+  customShares?: Record<string, number>;
+}
+
+export interface DriverSettlement {
+  actorId: number;
+  displayName: string;
+  paidKopecks: number;
+  shareKopecks: number;
+  netKopecks: number;
+  expenseCount: number;
+}
+
+export interface SettlementTransfer {
+  fromActorId: number;
+  toActorId: number;
+  amountKopecks: number;
+}
+
+export interface FamilySettlement {
+  from: string;
+  to: string;
+  currency: string;
+  monthlyLimitMinor: number;
+  splitMode: FamilySplitMode;
+  totalKopecks: number;
+  drivers: DriverSettlement[];
+  transfers: SettlementTransfer[];
 }
 
 export type RetentionDraftEvent =

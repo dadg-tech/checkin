@@ -10,8 +10,9 @@ const FamilyMemberLimit = 3
 type AccessRole string
 
 const (
-	RoleOwner  AccessRole = "owner"
-	RoleEditor AccessRole = "editor"
+	RoleOwner    AccessRole = "owner"
+	RoleEditor   AccessRole = "editor"
+	RoleFuelOnly AccessRole = "fuel_only"
 )
 
 // RecordAuthor is the person who added a garage record.
@@ -28,6 +29,16 @@ type CarScope struct {
 	Role          string
 	OwnerName     string
 	WritesAllowed bool
+}
+
+// IsMember reports whether the actor is a granted family member rather than
+// the car owner. Empty roles are legacy owner scopes.
+func (s CarScope) IsMember() bool {
+	return s.Role == string(RoleEditor) || s.Role == string(RoleFuelOnly)
+}
+
+func (s CarScope) IsFuelOnly() bool {
+	return s.Role == string(RoleFuelOnly)
 }
 
 type User struct {
