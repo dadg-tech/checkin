@@ -255,11 +255,11 @@ func buildFleetComplianceRow(car FleetCarSnapshot, currency, asOf string) FleetC
 		evaluated := EvaluateMaintenance(item, car.OdometerKm, asOf)
 		entry := FleetComplianceItem{
 			ID:            fmt.Sprintf("maintenance:%d", item.ID),
-			Title:         item.Title,
-			DueDate:       item.DueDate,
-			DueOdometerKm: item.DueOdometerKm,
-			DaysRemaining: item.DaysRemaining,
-			KmRemaining:   item.KmRemaining,
+			Title:         evaluated.Title,
+			DueDate:       evaluated.DueDate,
+			DueOdometerKm: evaluated.DueOdometerKm,
+			DaysRemaining: evaluated.DaysRemaining,
+			KmRemaining:   evaluated.KmRemaining,
 			Status:        fleetMaintenanceStatus(evaluated.Status),
 		}
 		if item.Kind == MaintenanceDocument {
@@ -271,42 +271,20 @@ func buildFleetComplianceRow(car FleetCarSnapshot, currency, asOf string) FleetC
 	}
 
 	insurance := make([]FleetComplianceItem, 0)
-	latestByKind := make(map[InsurancePolicyKind]InsurancePolicy)
-	for _, policy := range car.Insurance {
-		previous, ok := latestByKind[policy.Kind]
-		if !ok || policy.EndDate > previous.EndDate || (policy.EndDate == previous.EndDate && policy.ID > previous.ID) {
-			latestByKind[policy.Kind] = policy
-		}
-	}
-	policies := make([]InsurancePolicy, 0, len(latestByKind))
-	for _, policy := range latestByKind {
-		policies = append(policies, policy)
-	}
-	slices.SortFunc(policies, func(a, b InsurancePolicy) int {
-		if a.EndDate != b.EndDate {
-			return strings.Compare(a.EndDate, b.EndDate)
-		}
-		return int(a.ID - b.ID)
-	})
-	for _, policy := range policies {
-		days := CalendarDaysBetween(asOf, policy.EndDate)
-		status := FleetComplianceDueSoon
-		if policy.EndDate < asOf {
-			status = FleetComplianceOverdue
-		} else if days > FleetInsuranceDueSoonDays {
-			status = FleetComplianceOK
-		}
-		endDate := policy.EndDate
+	for _, selection := range selectFleetInsuranceCoverage(car.Insurance, asOf) {
+		policy := selection.policy
 		title := policy.Company
 		if label := policy.Kind.LabelRU(); label != "" {
 			title = label + " · " + policy.Company
 		}
+		dueDate := selection.dueDate
+		days := selection.daysRemaining
 		insurance = append(insurance, FleetComplianceItem{
 			ID:            fmt.Sprintf("insurance:%d", policy.ID),
 			Title:         title,
-			DueDate:       &endDate,
+			DueDate:       &dueDate,
 			DaysRemaining: &days,
-			Status:        status,
+			Status:        selection.status,
 		})
 	}
 
@@ -323,6 +301,71 @@ func buildFleetComplianceRow(car FleetCarSnapshot, currency, asOf string) FleetC
 		Insurance:   insuranceGroup,
 		Documents:   documentsGroup,
 	}
+}
+
+type fleetInsuranceSelection struct {
+	policy        InsurancePolicy
+	dueDate       string
+	daysRemaining int64
+	status        FleetComplianceStatus
+}
+
+func selectFleetInsuranceCoverage(policies []InsurancePolicy, asOf string) []fleetInsuranceSelection {
+	byKind := make(map[InsurancePolicyKind][]InsurancePolicy)
+	for _, policy := range policies {
+		byKind[policy.Kind] = append(byKind[policy.Kind], policy)
+	}
+	selections := make([]fleetInsuranceSelection, 0, len(byKind))
+	for _, kindPolicies := range byKind {
+		var active, expired, future *InsurancePolicy
+		for i := range kindPolicies {
+			policy := &kindPolicies[i]
+			switch {
+			case policy.StartDate <= asOf && policy.EndDate >= asOf:
+				if active == nil || policy.EndDate > active.EndDate || (policy.EndDate == active.EndDate && policy.ID > active.ID) {
+					active = policy
+				}
+			case policy.EndDate < asOf:
+				if expired == nil || policy.EndDate > expired.EndDate || (policy.EndDate == expired.EndDate && policy.ID > expired.ID) {
+					expired = policy
+				}
+			default:
+				if future == nil || policy.StartDate < future.StartDate ||
+					(policy.StartDate == future.StartDate && policy.ID < future.ID) {
+					future = policy
+				}
+			}
+		}
+		switch {
+		case active != nil:
+			days := CalendarDaysBetween(asOf, active.EndDate)
+			status := FleetComplianceOK
+			if days <= FleetInsuranceDueSoonDays {
+				status = FleetComplianceDueSoon
+			}
+			selections = append(selections, fleetInsuranceSelection{
+				policy: *active, dueDate: active.EndDate, daysRemaining: days, status: status,
+			})
+		case expired != nil:
+			// A future renewal does not close a coverage gap today.
+			selections = append(selections, fleetInsuranceSelection{
+				policy: *expired, dueDate: expired.EndDate,
+				daysRemaining: CalendarDaysBetween(asOf, expired.EndDate), status: FleetComplianceOverdue,
+			})
+		case future != nil:
+			selections = append(selections, fleetInsuranceSelection{
+				policy: *future, dueDate: future.StartDate,
+				daysRemaining: CalendarDaysBetween(asOf, future.StartDate), status: FleetComplianceOverdue,
+			})
+		}
+	}
+	slices.SortFunc(selections, func(a, b fleetInsuranceSelection) int {
+		if a.dueDate != b.dueDate {
+			return strings.Compare(a.dueDate, b.dueDate)
+		}
+		return int(a.policy.ID - b.policy.ID)
+	})
+	return selections
 }
 
 func fleetMaintenanceStatus(status MaintenanceStatus) FleetComplianceStatus {
@@ -383,18 +426,34 @@ func EscapeCSVFormula(value string) string {
 	if value == "" {
 		return value
 	}
-	switch value[0] {
-	case '=', '+', '-', '@', '\t', '\r':
+	if value[0] == '\t' || value[0] == '\r' {
 		return "'" + value
-	default:
+	}
+	for _, r := range value {
+		if unicode.IsSpace(r) {
+			continue
+		}
+		switch r {
+		case '=', '+', '-', '@':
+			return "'" + value
+		}
+		break
+	}
+	return value
+}
+
+func normalizeFleetCSVLineEndings(value string) string {
+	if !strings.Contains(value, "\r") {
 		return value
 	}
+	value = strings.ReplaceAll(value, "\r\n", "\n")
+	return strings.ReplaceAll(value, "\r", "\n")
 }
 
 func escapeFleetCSVRow(cells []string) []string {
 	escaped := make([]string, len(cells))
 	for i, cell := range cells {
-		escaped[i] = EscapeCSVFormula(cell)
+		escaped[i] = normalizeFleetCSVLineEndings(EscapeCSVFormula(cell))
 	}
 	return escaped
 }

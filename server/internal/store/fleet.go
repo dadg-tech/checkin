@@ -18,7 +18,7 @@ type FleetExportFilter struct {
 
 func (s *GarageRepo) FleetProfile(ctx context.Context, userID domain.UserID) (domain.FleetProfile, error) {
 	var profile domain.FleetProfile
-	var enabled bool
+	var enabled int
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT enabled, base_currency, company_name, tax_id, updated_at
 		FROM fleet_profiles WHERE user_id = ?`, userID).
@@ -29,7 +29,7 @@ func (s *GarageRepo) FleetProfile(ctx context.Context, userID domain.UserID) (do
 	if err != nil {
 		return domain.FleetProfile{}, err
 	}
-	profile.Enabled = enabled
+	profile.Enabled = enabled != 0
 	profile.BaseCurrency = domain.LedgerCurrency(profile.BaseCurrency)
 	return profile, nil
 }
@@ -39,7 +39,11 @@ func (s *AccountRepo) SaveFleetProfile(ctx context.Context, userID domain.UserID
 		return domain.FleetProfile{}, err
 	}
 	var profile domain.FleetProfile
-	var enabled bool
+	var enabled int
+	enabledValue := 0
+	if input.Enabled {
+		enabledValue = 1
+	}
 	err := s.DB.QueryRowContext(ctx, `
 		INSERT INTO fleet_profiles (user_id, enabled, base_currency, company_name, tax_id, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)
@@ -50,12 +54,12 @@ func (s *AccountRepo) SaveFleetProfile(ctx context.Context, userID domain.UserID
 			tax_id = excluded.tax_id,
 			updated_at = excluded.updated_at
 		RETURNING enabled, base_currency, company_name, tax_id, updated_at`,
-		userID, input.Enabled, input.BaseCurrency, input.CompanyName, input.TaxID, domain.Timestamp()).
+		userID, enabledValue, input.BaseCurrency, input.CompanyName, input.TaxID, domain.Timestamp()).
 		Scan(&enabled, &profile.BaseCurrency, &profile.CompanyName, &profile.TaxID, &profile.UpdatedAt)
 	if err != nil {
 		return domain.FleetProfile{}, err
 	}
-	profile.Enabled = enabled
+	profile.Enabled = enabled != 0
 	profile.BaseCurrency = domain.LedgerCurrency(profile.BaseCurrency)
 	return profile, nil
 }

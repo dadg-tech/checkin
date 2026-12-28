@@ -21,7 +21,7 @@ func TestFleetTierMigrationUpDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	migrationExec(t, db, `INSERT INTO fleet_profiles (user_id, enabled, base_currency, company_name, tax_id, updated_at)
-		VALUES (?, TRUE, 'USD', 'Fleet', 'TAX-1', '')`, car.scope.UserID)
+		VALUES (?, 1, 'USD', 'Fleet', 'TAX-1', '')`, car.scope.UserID)
 	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM fleet_profiles WHERE user_id = ?", car.scope.UserID); count != 1 {
 		t.Fatalf("profile rows = %d", count)
 	}
@@ -78,6 +78,9 @@ func TestFleetOverviewProfileAndExportIsolation(t *testing.T) {
 	reloaded, err := db.FleetProfile(ctx, owner.ID)
 	if err != nil || reloaded != saved {
 		t.Fatalf("reloaded profile = %+v, %v", reloaded, err)
+	}
+	if stored := migrationValue[int](t, db, "SELECT enabled FROM fleet_profiles WHERE user_id = ?", owner.ID); stored != 1 {
+		t.Fatalf("stored enabled = %d, want integer 1", stored)
 	}
 
 	migrationExec(t, db, `INSERT INTO maintenance_items
@@ -166,5 +169,12 @@ func TestFleetOverviewProfileAndExportIsolation(t *testing.T) {
 	otherRows, err := db.FleetExpensesForExport(ctx, other.ID, FleetExportFilter{})
 	if err != nil || len(otherRows) != 1 || otherRows[0].CarID != otherCar {
 		t.Fatalf("other user rows = %+v, %v", otherRows, err)
+	}
+	disabled, err := db.SaveFleetProfile(ctx, owner.ID, domain.FleetProfileInput{Enabled: false, BaseCurrency: "USD"})
+	if err != nil || disabled.Enabled {
+		t.Fatalf("disabled profile = %+v, %v", disabled, err)
+	}
+	if stored := migrationValue[int](t, db, "SELECT enabled FROM fleet_profiles WHERE user_id = ?", owner.ID); stored != 0 {
+		t.Fatalf("stored disabled enabled = %d, want integer 0", stored)
 	}
 }

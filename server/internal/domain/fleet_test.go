@@ -19,7 +19,7 @@ func TestBuildFleetOverviewComplianceAndCurrencySeparation(t *testing.T) {
 				OdometerKm: 50000, DistanceKm: 1000,
 				Maintenance: []MaintenanceItem{
 					{ID: 1, Kind: MaintenanceService, Title: "Oil", DueDate: new("2026-12-10"), RemindDaysBefore: 14},
-					{ID: 2, Kind: MaintenanceService, Title: "Brakes", DueDate: new("2026-12-30"), RemindDaysBefore: 14},
+					{ID: 2, Kind: MaintenanceService, Title: "Brakes", DueDate: new("2026-12-30"), DueOdometerKm: new(int64(52000)), RemindDaysBefore: 14},
 					{ID: 3, Kind: MaintenanceDocument, Title: "STS", DueDate: new("2026-12-01"), RemindDaysBefore: 14},
 					{ID: 4, Kind: MaintenanceDocument, Title: "License", DueDate: new("2026-12-28"), RemindDaysBefore: 14},
 				},
@@ -58,6 +58,13 @@ func TestBuildFleetOverviewComplianceAndCurrencySeparation(t *testing.T) {
 	}
 	if len(row.Maintenance.Items) != 2 || len(row.Documents.Items) != 2 || len(row.Insurance.Items) != 2 {
 		t.Fatalf("compliance items = %+v", row)
+	}
+	if item := row.Maintenance.Items[1]; item.Status != FleetComplianceDueSoon || item.DaysRemaining == nil || *item.DaysRemaining != 10 ||
+		item.KmRemaining == nil || *item.KmRemaining != 2000 {
+		t.Fatalf("evaluated due-soon remaining = %+v", item)
+	}
+	if item := row.Documents.Items[0]; item.Status != FleetComplianceOverdue || item.DaysRemaining == nil || *item.DaysRemaining != -19 {
+		t.Fatalf("evaluated overdue document remaining = %+v", item)
 	}
 	if overview.Matrix[1].Overall != FleetComplianceOK || overview.Matrix[1].Currency != "USD" {
 		t.Fatalf("second row = %+v", overview.Matrix[1])
@@ -181,5 +188,98 @@ func TestWriteFleetExpenseCSVFormulaInjectionAndRFC4180(t *testing.T) {
 	if second[1] != "Safe, Car" || second[3] != "month" || second[6] != "5.00" ||
 		second[10] != "line1,\"quoted\"\nline2" || second[12] != "false" {
 		t.Fatalf("second row = %v", second)
+	}
+}
+
+func TestFleetInsuranceCoverageGapNotMaskedByFutureRenewal(t *testing.T) {
+	t.Parallel()
+	overview := BuildFleetOverview(FleetOverviewInput{
+		AsOf: "2026-12-20",
+		Cars: []FleetCarSnapshot{{
+			ID: 1, Name: "BMW", Currency: "RUB",
+			Insurance: []InsurancePolicy{
+				{ID: 1, InsurancePolicyInput: InsurancePolicyInput{Kind: InsuranceOSAGO, Company: "Alpha", StartDate: "2025-12-20", EndDate: "2026-12-19"}},
+				{ID: 2, InsurancePolicyInput: InsurancePolicyInput{Kind: InsuranceOSAGO, Company: "Future", StartDate: "2027-01-01", EndDate: "2027-12-31"}},
+				{ID: 3, InsurancePolicyInput: InsurancePolicyInput{Kind: InsuranceKASKO, Company: "Beta", StartDate: "2026-01-01", EndDate: "2026-12-25"}},
+			},
+		}},
+	})
+	row := overview.Matrix[0]
+	if row.Insurance.Status != FleetComplianceOverdue || row.Insurance.Overdue != 1 || row.Insurance.DueSoon != 1 || row.Insurance.OK != 0 {
+		t.Fatalf("coverage gap group = %+v", row.Insurance)
+	}
+	var osago, kasko *FleetComplianceItem
+	for i := range row.Insurance.Items {
+		switch row.Insurance.Items[i].Title {
+		case "ОСАГО · Alpha":
+			osago = &row.Insurance.Items[i]
+		case "КАСКО · Beta":
+			kasko = &row.Insurance.Items[i]
+		}
+	}
+	if osago == nil || osago.Status != FleetComplianceOverdue || osago.ID != "insurance:1" ||
+		osago.DueDate == nil || *osago.DueDate != "2026-12-19" || osago.DaysRemaining == nil || *osago.DaysRemaining != -1 {
+		t.Fatalf("expired policy = %+v", osago)
+	}
+	if kasko == nil || kasko.Status != FleetComplianceDueSoon || kasko.DaysRemaining == nil || *kasko.DaysRemaining != 5 {
+		t.Fatalf("active policy = %+v", kasko)
+	}
+
+	futureOnly := BuildFleetOverview(FleetOverviewInput{
+		AsOf: "2026-12-20",
+		Cars: []FleetCarSnapshot{{
+			ID: 2, Name: "DW", Currency: "RUB",
+			Insurance: []InsurancePolicy{
+				{ID: 4, InsurancePolicyInput: InsurancePolicyInput{Kind: InsuranceOSAGO, Company: "Future", StartDate: "2027-01-01", EndDate: "2027-12-31"}},
+			},
+		}},
+	})
+	if got := futureOnly.Matrix[0].Insurance; got.Status != FleetComplianceOverdue || got.Overdue != 1 || len(got.Items) != 1 ||
+		got.Items[0].Status != FleetComplianceOverdue {
+		t.Fatalf("future-only coverage group = %+v", got)
+	}
+}
+
+func TestEscapeCSVFormulaLeadingWhitespace(t *testing.T) {
+	t.Parallel()
+	for input, want := range map[string]string{
+		"  +1":     "'  +1",
+		" \t=CMD":  "' \t=CMD",
+		"\t=CMD":   "'\t=CMD",
+		"\tplain":  "'\tplain",
+		"\rplain":  "'\rplain",
+		"\n=1":     "'\n=1",
+		"  @cmd":   "'  @cmd",
+		"   plain": "   plain",
+		"  -1":     "'  -1",
+	} {
+		if got := EscapeCSVFormula(input); got != want {
+			t.Errorf("EscapeCSVFormula(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestFleetCSVStandaloneCRPreserved(t *testing.T) {
+	t.Parallel()
+	rows := []FleetExportRow{{
+		CarID: 1, CarName: "a\r\nb", Currency: "RUB", Date: "2026-12-01",
+		DatePrecision: DateDay, Category: Other, Amount: 100, Comment: "foo\rbar", Source: Manual,
+	}}
+	var buf bytes.Buffer
+	if err := WriteFleetExpenseCSV(&buf, rows); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "foobar") {
+		t.Fatalf("standalone CR stripped and words joined: %q", buf.String())
+	}
+	records, err := csv.NewReader(strings.NewReader(buf.String())).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := records[1][10]; got != "foo\nbar" {
+		t.Fatalf("comment = %q, want line break between words", got)
+	}
+	if got := records[1][1]; got != "a\nb" {
+		t.Fatalf("car name = %q, want normalized line break", got)
 	}
 }
