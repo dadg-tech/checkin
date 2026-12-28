@@ -42,28 +42,32 @@ func TestCurrencyChangeGuardIncludesValuationsAndFinancing(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := openStoreForCarTest(t)
-	for _, kind := range []string{"valuation", "financing"} {
+	for i, kind := range []string{"valuation", "financing", "quote"} {
 		t.Run(kind, func(t *testing.T) {
-			telegramID := int64(301)
-			if kind == "financing" {
-				telegramID = 302
-			}
+			telegramID := int64(301 + i)
 			user, err := db.EnsureDevGuest(ctx, telegramID, "Владелец")
 			if err != nil {
 				t.Fatal(err)
 			}
 			scope := migrationActiveCar(t, db, user.ID)
 			car := db.ForCar(scope)
-			if kind == "valuation" {
+			switch kind {
+			case "valuation":
 				if _, err := car.SaveValuation(ctx, domain.ValuationInput{
 					ValuedOn: "2026-01-15", AmountKopecks: 2_500_000, Source: domain.ValuationManual,
 				}); err != nil {
 					t.Fatal(err)
 				}
-			} else {
+			case "financing":
 				if _, err := car.SaveFinancing(ctx, domain.FinancingInput{
 					Kind: domain.FinancingLoan, PrincipalKopecks: 1_000_000, AnnualRateBps: 1200,
 					TermMonths: 12, StartDate: "2026-01-01", ScheduleType: domain.ScheduleAnnuity,
+				}); err != nil {
+					t.Fatal(err)
+				}
+			case "quote":
+				if _, err := car.CreatePartQuote(ctx, domain.PartQuoteInput{
+					OEMNumber: "AB  12", PartNumber: "PN-1", Kind: domain.PartQuoteOEM, PriceKopecks: 10_000,
 				}); err != nil {
 					t.Fatal(err)
 				}

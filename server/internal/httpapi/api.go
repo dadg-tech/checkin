@@ -297,6 +297,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/fx/rate", route{"GET", a.fx.rate})
 	mux.Handle(prefix+"/admin/", a.adminHandler())
 	register(mux, prefix+"/cars", route{"GET", a.cars}, route{"POST", a.createCar})
+	register(mux, prefix+"/maintenance-templates", route{"GET", a.maintenanceTemplates})
+	register(mux, prefix+"/vin/decode", route{"GET", a.vinDecode})
 	register(mux, prefix+"/garage/overview", route{"GET", a.garageOverview})
 	register(mux, prefix+"/onboarding/events", route{"POST", a.recordOnboardingEvent})
 	register(mux, prefix+"/onboarding/tour", route{"PUT", a.saveInterfaceTour})
@@ -313,11 +315,18 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			methods := http.NewServeMux()
 			register(methods, pattern, routes...)
 			mux.Handle(pattern, methods)
+		case "/parts/quotes", "/parts/cross-refs", "/parts/compare", "/maintenance/apply-template":
+			// Literal paths overlap the {id} wildcard above. Register only their
+			// methods so Go 1.22 ServeMux does not see a method/path ambiguity.
+			for _, r := range routes {
+				mux.HandleFunc(r.method+" "+pattern, r.handler)
+			}
 		default:
 			register(mux, pattern, routes...)
 		}
 	}
 	a.registerParts(registerCar)
+	a.registerMultibrandParts(registerCar)
 	registerCar("/parts-plan/compare-ai", route{"POST", a.comparePartsAI})
 	registerCar("/analytics/repair-vs-sell-ai", route{"POST", a.repairVsSellAI})
 	registerCar("/retrofit-projects", route{"GET", a.retrofitProjects}, route{"POST", a.createRetrofitProject})

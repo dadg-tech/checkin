@@ -96,6 +96,8 @@ var transferTableOrder = []string{
 	"missed_fuel_reminders",
 	"ai_digest_insights",
 	"part_candidates",
+	"part_price_quotes",
+	"part_cross_refs",
 	"insurance_policies",
 	"inspection_templates",
 	"inspections",
