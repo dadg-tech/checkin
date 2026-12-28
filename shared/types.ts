@@ -3207,6 +3207,70 @@ export interface GarageOverviewResponse {
   comparison: GarageTcoComparison;
 }
 
+export type FleetComplianceStatus = "ok" | "due_soon" | "overdue";
+
+export interface FleetComplianceItem {
+  id: string;
+  title: string;
+  dueDate?: string;
+  dueOdometerKm?: number;
+  daysRemaining?: number;
+  kmRemaining?: number;
+  status: FleetComplianceStatus;
+}
+
+export interface FleetComplianceGroup {
+  status: FleetComplianceStatus;
+  overdue: number;
+  dueSoon: number;
+  ok: number;
+  items: FleetComplianceItem[];
+}
+
+export interface FleetComplianceRow {
+  carId: number;
+  carName: string;
+  currency: string;
+  accessRole: AccessRole;
+  overall: FleetComplianceStatus;
+  maintenance: FleetComplianceGroup;
+  insurance: FleetComplianceGroup;
+  documents: FleetComplianceGroup;
+}
+
+export interface FleetProfile {
+  enabled: boolean;
+  baseCurrency: string;
+  companyName: string;
+  taxId: string;
+  updatedAt?: string;
+}
+
+export interface FleetProfileInput {
+  enabled: boolean;
+  baseCurrency: string;
+  companyName: string;
+  taxId: string;
+}
+
+export interface FleetCurrencySummary {
+  currency: string;
+  carCount: number;
+  totalKopecks: number;
+  distanceKm: number;
+  costPerKmKopecks: number | null;
+  byCategory: CategorySummary[];
+}
+
+export interface FleetOverviewResponse {
+  asOf: string;
+  fleetModeEligible: boolean;
+  activeCarCount: number;
+  profile: FleetProfile;
+  matrix: FleetComplianceRow[];
+  currencies: FleetCurrencySummary[];
+}
+
 export type TelemetrySource = "obd2" | "wican" | "starline" | "pandora" | "shortcut" | "manual";
 
 export interface TelemetryEvent {

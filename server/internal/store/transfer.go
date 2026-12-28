@@ -51,6 +51,7 @@ var transferTableOrder = []string{
 	// User-owned tables
 	"dadg_identities",
 	"cars",
+	"fleet_profiles",
 	"car_tax_profiles",
 	"beta_invites",
 	"privacy_consents",

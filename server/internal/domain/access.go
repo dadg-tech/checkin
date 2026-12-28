@@ -35,6 +35,7 @@ const (
 const (
 	UnlimitedCarLimit = -1
 	ClubCarLimit      = 5
+	FleetCarLimit     = 20
 	GuestCarLimit     = 1
 	ClubInviteQuota   = 2
 )

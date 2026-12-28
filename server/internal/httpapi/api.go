@@ -91,6 +91,7 @@ type API struct {
 	*maintenanceAPI
 	*integrationsAPI
 	*garageAPI
+	*fleetAPI
 	*authAPI
 	fx        *fxAPI
 	telemetry *telemetryService
@@ -213,6 +214,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			coversDir:    coversDir,
 			manifest:     manifest,
 		},
+		fleetAPI: &fleetAPI{
+			store: db,
+			auth:  authService,
+		},
 		integrationsAPI: &integrationsAPI{
 			accessGate:                accessGateService,
 			fileInput:                 fileInputService,
@@ -298,6 +303,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	mux.Handle(prefix+"/admin/", a.adminHandler())
 	register(mux, prefix+"/cars", route{"GET", a.cars}, route{"POST", a.createCar})
 	register(mux, prefix+"/garage/overview", route{"GET", a.garageOverview})
+	register(mux, prefix+"/fleet/overview", route{"GET", a.fleetOverview})
+	register(mux, prefix+"/fleet/profile", route{"GET", a.getFleetProfile}, route{"PUT", a.saveFleetProfile})
+	register(mux, prefix+"/fleet/export.csv", route{"GET", a.exportFleetCSV})
 	register(mux, prefix+"/onboarding/events", route{"POST", a.recordOnboardingEvent})
 	register(mux, prefix+"/onboarding/tour", route{"PUT", a.saveInterfaceTour})
 	register(mux, prefix+"/bmw-covers", route{"GET", moduleRoute(features.BMW, a.bmwCovers)})
@@ -803,7 +811,7 @@ func (a *authAPI) refreshAccess(w http.ResponseWriter, r *http.Request) {
 func needsFreshLogin(r *http.Request) bool {
 	path := r.URL.Path
 	if r.Method == http.MethodGet {
-		return strings.HasSuffix(path, "/expenses/csv/export") || strings.HasSuffix(path, "/expenses/export/all")
+		return strings.HasSuffix(path, "/expenses/csv/export") || strings.HasSuffix(path, "/expenses/export/all") || path == prefix+"/fleet/export.csv"
 	}
 	if strings.HasPrefix(path, prefix+"/admin/") && r.Method != http.MethodHead {
 		return true
