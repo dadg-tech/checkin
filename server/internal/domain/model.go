@@ -64,6 +64,9 @@ type Expense struct {
 	Source                EntrySource       `json:"source"`
 	ExternalTransactionID *string           `json:"externalTransactionId"`
 	OFDFiscalKey          string            `json:"ofdFiscalKey,omitempty"`
+	EnergyWh              *int64            `json:"energyWh,omitempty"`
+	ChargingType          *ChargingType     `json:"chargingType,omitempty"`
+	BatterySoHPct         *float64          `json:"batterySohPct,omitempty"`
 	LineItems             []ExpenseLineItem `json:"lineItems"`
 	RefundOfExpenseID     *int64            `json:"refundOfExpenseId"`
 	RefundReason          string            `json:"refundReason,omitempty"`
@@ -98,25 +101,27 @@ type StudioLight struct {
 }
 
 type Car struct {
-	Currency          string        `json:"currency,omitempty"`
-	ID                int64         `json:"id"`
-	Name              string        `json:"name"`
-	Spec              string        `json:"spec"`
-	Plate             string        `json:"plate"`
-	OdometerKm        int64         `json:"odometerKm"`
-	OdometerUpdatedAt *string       `json:"odometerUpdatedAt"`
-	VIN               string        `json:"-"`
-	PhotoPath         *string       `json:"-"`
-	PhotoUpdatedAt    *string       `json:"-"`
-	PhotoFocalY       int64         `json:"photoFocalY"`
-	PhotoStyle        PhotoStyle    `json:"photoStyle"`
-	StudioLights      []StudioLight `json:"studioLights,omitempty"`
-	BodyCode          string        `json:"bodyCode"`
-	CoverCatalogID    string        `json:"coverCatalogId"`
-	CoverSource       string        `json:"coverSource"`
-	CoverPinned       bool          `json:"-"`
-	ArchivedAt        *string       `json:"archivedAt"`
-	FuelStats         FuelStats     `json:"fuelStats"`
+	Currency           string        `json:"currency,omitempty"`
+	ID                 int64         `json:"id"`
+	Name               string        `json:"name"`
+	Spec               string        `json:"spec"`
+	Plate              string        `json:"plate"`
+	OdometerKm         int64         `json:"odometerKm"`
+	OdometerUpdatedAt  *string       `json:"odometerUpdatedAt"`
+	VIN                string        `json:"-"`
+	PhotoPath          *string       `json:"-"`
+	PhotoUpdatedAt     *string       `json:"-"`
+	PhotoFocalY        int64         `json:"photoFocalY"`
+	PhotoStyle         PhotoStyle    `json:"photoStyle"`
+	StudioLights       []StudioLight `json:"studioLights,omitempty"`
+	BodyCode           string        `json:"bodyCode"`
+	CoverCatalogID     string        `json:"coverCatalogId"`
+	CoverSource        string        `json:"coverSource"`
+	CoverPinned        bool          `json:"-"`
+	ArchivedAt         *string       `json:"archivedAt"`
+	Powertrain         Powertrain    `json:"powertrain"`
+	BatteryCapacityKwh *float64      `json:"batteryCapacityKwh,omitempty"`
+	FuelStats          FuelStats     `json:"fuelStats"`
 }
 
 type FuelStats struct {

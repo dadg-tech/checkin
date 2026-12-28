@@ -445,11 +445,15 @@ func (s *storeCore) createCarTx(ctx context.Context, tx *sql.Tx, userID domain.U
 		return domain.CarOption{}, err
 	}
 	now := domain.Timestamp()
+	powertrain := input.Powertrain
+	if powertrain == "" {
+		powertrain = domain.PowertrainICE
+	}
 	car := domain.CarOption{Name: input.Name, Currency: domain.LedgerCurrency(input.Currency)}
 	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO cars (user_id, name, currency, spec, vin, plate, created_at, updated_at)
-		VALUES (?, ?, ?, COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, ''), ?, ?) RETURNING id`,
-		userID, car.Name, car.Currency, input.Spec, input.VIN, input.Plate, now, now).Scan(&car.ID); err != nil {
+		INSERT INTO cars (user_id, name, currency, spec, vin, plate, powertrain, battery_capacity_kwh, created_at, updated_at)
+		VALUES (?, ?, ?, COALESCE(?, ''), COALESCE(?, ''), COALESCE(?, ''), ?, ?, ?, ?) RETURNING id`,
+		userID, car.Name, car.Currency, input.Spec, input.VIN, input.Plate, powertrain, input.BatteryCapacityKwh, now, now).Scan(&car.ID); err != nil {
 		return domain.CarOption{}, err
 	}
 	if err = syncCover(ctx, tx, s.covers, car.ID, explicitCover(input.CoverCatalogID)); err != nil {

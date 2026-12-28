@@ -48,6 +48,9 @@ type expensePatch struct {
 	MissedPrevious        *bool                                   `json:"missedPrevious"`
 	Source                *domain.EntrySource                     `json:"source"`
 	ExternalTransactionID nullableField[string]                   `json:"externalTransactionId"`
+	EnergyWh              nullableField[int64]                    `json:"energyWh"`
+	ChargingType          nullableField[domain.ChargingType]      `json:"chargingType"`
+	BatterySoHPct         nullableField[float64]                  `json:"batterySohPct"`
 	LineItems             nullableField[[]domain.ExpenseLineItem] `json:"lineItems"`
 	RefundOfExpenseID     nullableField[int64]                    `json:"refundOfExpenseId"`
 	RefundReason          nullableField[string]                   `json:"refundReason"`
@@ -86,6 +89,9 @@ func (p expensePatch) apply(e *domain.Expense) error {
 		IsFullTank: p.IsFullTank, TankStatus: p.TankStatus, MissedPrevious: p.MissedPrevious,
 		OdometerKm:            domain.ExpenseField[int64](p.OdometerKm),
 		ExternalTransactionID: domain.ExpenseField[string](p.ExternalTransactionID),
+		EnergyWh:              domain.ExpenseField[int64](p.EnergyWh),
+		ChargingType:          domain.ExpenseField[domain.ChargingType](p.ChargingType),
+		BatterySoHPct:         domain.ExpenseField[float64](p.BatterySoHPct),
 		LineItems:             domain.ExpenseField[[]domain.ExpenseLineItem](p.LineItems),
 		RefundOfExpenseID:     domain.ExpenseField[int64](p.RefundOfExpenseID),
 		RefundReason:          domain.ExpenseField[string](p.RefundReason),
@@ -159,7 +165,7 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input createExpenseInput
-	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "ofdFiscalKey", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
+	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "ofdFiscalKey", "energyWh", "chargingType", "batterySohPct", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
 	if !ok {
 		return
 	}
@@ -200,6 +206,9 @@ type expenseRequestFingerprint struct {
 	TankStatus            domain.TankStatus        `json:"tankStatus"`
 	ExternalTransactionID *string                  `json:"externalTransactionId"`
 	OFDFiscalKey          string                   `json:"ofdFiscalKey,omitempty"`
+	EnergyWh              *int64                   `json:"energyWh,omitempty"`
+	ChargingType          *domain.ChargingType     `json:"chargingType,omitempty"`
+	BatterySoHPct         *float64                 `json:"batterySohPct,omitempty"`
 	LineItems             []domain.ExpenseLineItem `json:"lineItems"`
 	RefundOfExpenseID     *int64                   `json:"refundOfExpenseId"`
 	RefundReason          string                   `json:"refundReason"`
@@ -236,6 +245,9 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 		TankStatus:            normalized.TankStatus,
 		ExternalTransactionID: normalized.ExternalTransactionID,
 		OFDFiscalKey:          normalized.OFDFiscalKey,
+		EnergyWh:              normalized.EnergyWh,
+		ChargingType:          normalized.ChargingType,
+		BatterySoHPct:         normalized.BatterySoHPct,
 		LineItems:             normalized.LineItems,
 		RefundOfExpenseID:     normalized.RefundOfExpenseID,
 		RefundReason:          normalized.RefundReason,
@@ -274,7 +286,7 @@ func (a *financeAPI) updateExpense(w http.ResponseWriter, r *http.Request) {
 		expensePatch
 		FuelCompletion *domain.FuelCompletionCheck `json:"fuelCompletion"`
 	}
-	if !decodeJSON(w, r, &input, "liters", "odometerKm", "externalTransactionId", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange") {
+	if !decodeJSON(w, r, &input, "liters", "odometerKm", "externalTransactionId", "energyWh", "chargingType", "batterySohPct", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange") {
 		return
 	}
 	e, err := carRequest(r).finance.UpdateExpenseChecked(r.Context(), id, input.FuelCompletion, input.apply)

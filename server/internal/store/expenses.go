@@ -19,14 +19,14 @@ func expenseLinksSQL(pg bool, alias string) string {
 func expenseCols(pg bool) string {
 	return `id, entry_date, category, ledger_currency, exchange_json, amount_kopecks, liters_ml, odometer_km, is_full_tank, missed_previous, comment, source,
 	tank_status, date_precision, subcategory, line_items, refund_of_expense_id, refund_reason, external_transaction_id,
-	ofd_fiscal_key, trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
+	ofd_fiscal_key, energy_wh, charging_type, battery_soh_pct, trip_id, ` + expenseLinksSQL(pg, "expenses") + `,
 	created_at, updated_at` + authorColumn
 }
 
 func expenseSigCols(pg bool) string {
 	return `e.id, e.entry_date, e.category, e.ledger_currency, e.exchange_json, e.amount_kopecks, e.liters_ml, e.odometer_km, e.is_full_tank, e.missed_previous, e.comment, e.source,
 	e.tank_status, e.date_precision, e.subcategory, e.line_items, e.refund_of_expense_id, e.refund_reason, e.external_transaction_id,
-	e.ofd_fiscal_key, e.trip_id, ` + expenseLinksSQL(pg, "e")
+	e.ofd_fiscal_key, e.energy_wh, e.charging_type, e.battery_soh_pct, e.trip_id, ` + expenseLinksSQL(pg, "e")
 }
 
 func expenseSelectCols(pg bool) string {
@@ -52,12 +52,14 @@ func scanExpenseWithCount(row scanner, extra ...any) (domain.Expense, error) {
 
 func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (domain.Expense, error) {
 	var e domain.Expense
-	var author, refundReason, external, exchange sql.NullString
+	var author, refundReason, external, exchange, chargingType sql.NullString
 	var tankStatus, datePrecision, subcategory, lineItems, links string
-	var refundOf sql.NullInt64
-	columns := make([]any, 0, 26+len(extra))
+	var refundOf, energyWh sql.NullInt64
+	var batterySoHPct sql.NullFloat64
+	columns := make([]any, 0, 29+len(extra))
 	columns = append(columns, &e.ID, &e.Date, &e.Category, &e.LedgerCurrency, &exchange, &e.Amount, &e.LitersML, &e.OdometerKm, &e.IsFullTank, &e.MissedPrevious,
-		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.OFDFiscalKey, &e.TripID, &links)
+		&e.Comment, &e.Source, &tankStatus, &datePrecision, &subcategory, &lineItems, &refundOf, &refundReason, &external, &e.OFDFiscalKey,
+		&energyWh, &chargingType, &batterySoHPct, &e.TripID, &links)
 	if withCount {
 		columns = append(columns, &e.AttachmentCount)
 	}
@@ -79,6 +81,18 @@ func scanExpenseRow(row scanner, withMetadata, withCount bool, extra ...any) (do
 	e.CreatedBy = decodeAuthor(author)
 	if err := decodeExpenseExtras(&e, tankStatus, datePrecision, subcategory, lineItems, refundOf, refundReason.String, external, links); err != nil {
 		return e, err
+	}
+	if energyWh.Valid {
+		value := energyWh.Int64
+		e.EnergyWh = &value
+	}
+	if chargingType.Valid && chargingType.String != "" {
+		value := domain.ChargingType(chargingType.String)
+		e.ChargingType = &value
+	}
+	if batterySoHPct.Valid {
+		value := batterySoHPct.Float64
+		e.BatterySoHPct = &value
 	}
 	return e, nil
 }
@@ -380,18 +394,26 @@ func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (do
 	if e.RefundOfExpenseID != nil {
 		refundOf = *e.RefundOfExpenseID
 	}
+	var energyWh any
+	if e.EnergyWh != nil {
+		energyWh = *e.EnergyWh
+	}
+	var chargingType any
+	if e.ChargingType != nil {
+		chargingType = string(*e.ChargingType)
+	}
 	e.UpdatedAt = domain.Timestamp()
 	_, err = tx.ExecContext(ctx, `
 		UPDATE expenses
 		SET entry_date = ?, category = ?, subcategory = ?, exchange_json = ?, amount_kopecks = ?, liters_ml = ?, odometer_km = ?,
 		    is_full_tank = ?, tank_status = ?, missed_previous = ?, date_precision = ?, line_items = ?,
 		    refund_of_expense_id = ?, refund_reason = ?, external_transaction_id = NULLIF(?, ''), comment = ?, source = ?,
-		    trip_id = ?, updated_at = ?
+		    energy_wh = ?, charging_type = ?, battery_soh_pct = ?, trip_id = ?, updated_at = ?
 		WHERE car_id = ? AND id = ?`,
 		e.Date, e.Category, e.Subcategory, encodeExchange(e.Exchange), e.Amount, e.LitersML, e.OdometerKm,
 		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems,
 		refundOf, e.RefundReason, external, e.Comment, e.Source,
-		e.TripID, e.UpdatedAt, s.scope.CarID, id)
+		energyWh, chargingType, e.BatterySoHPct, e.TripID, e.UpdatedAt, s.scope.CarID, id)
 	if err != nil {
 		return domain.Expense{}, err
 	}

@@ -307,7 +307,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		}
 		pattern := prefix + "/cars/{carId}" + path
 		switch path {
-		case "/bank-imports/{id}", "/parts-plan/{id}", "/symptoms/{id}":
+		case "/bank-imports/{id}", "/parts-plan/{id}", "/symptoms/{id}", "/trips/{id}":
 			// Resolve the path before the method so literal draft endpoints take
 			// precedence over a journal record ID for every method.
 			methods := http.NewServeMux()
@@ -360,9 +360,14 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/telemetry-connectors/{id}/sync", route{"POST", a.syncTelemetryConnector})
 	registerCar("/odometer", route{"GET", a.readings}, route{"POST", a.createReading})
 	registerCar("/trips", route{"GET", a.trips}, route{"POST", a.startTrip})
+	registerCar("/trips/auto-start", route{"POST", a.autoStartTrip})
+	registerCar("/trips/auto-finish", route{"POST", a.autoFinishTrip})
+	registerCar("/trips/report", route{"GET", a.tripReport})
 	registerCar("/trips/{id}/expenses", route{"GET", a.tripExpenses})
 	registerCar("/trips/{id}/split", route{"GET", a.tripSplit}, route{"PUT", a.tripSplit})
 	registerCar("/trips/{id}/finish", route{"POST", a.finishTrip})
+	registerCar("/trips/{id}", route{"PATCH", a.updateTrip})
+	registerCar("/ev-summary", route{"GET", a.evSummary})
 	registerCar("/tires", route{"GET", a.tires})
 	registerCar("/tires/sets/{season}", route{"PUT", a.updateTireSet})
 	registerCar("/tires/changeovers", route{"POST", a.saveTireChangeover})

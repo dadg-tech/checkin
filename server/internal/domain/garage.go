@@ -126,9 +126,11 @@ func (in CarProfileInput) validateWithPlate(plate *string) error {
 type CarSetup struct {
 	Currency string `json:"currency,omitempty"`
 	CarProfileInput
-	VIN            *string `json:"vin,omitempty"`
-	CoverCatalogID *string `json:"coverCatalogId,omitempty"`
-	Plate          *string `json:"plate,omitempty"`
+	VIN                *string    `json:"vin,omitempty"`
+	CoverCatalogID     *string    `json:"coverCatalogId,omitempty"`
+	Plate              *string    `json:"plate,omitempty"`
+	Powertrain         Powertrain `json:"powertrain,omitempty"`
+	BatteryCapacityKwh *float64   `json:"batteryCapacityKwh,omitempty"`
 }
 
 func (in *CarSetup) Normalize() error {
@@ -143,7 +145,14 @@ func (in *CarSetup) Normalize() error {
 		}
 		in.VIN = &vin
 	}
-	return nil
+	if in.Powertrain != "" {
+		powertrain, err := NormalizePowertrain(Powertrain(strings.ToLower(strings.TrimSpace(string(in.Powertrain)))))
+		if err != nil {
+			return err
+		}
+		in.Powertrain = powertrain
+	}
+	return ValidateBatteryCapacityKwh(in.BatteryCapacityKwh)
 }
 
 func (in CarSetup) Validate() error {

@@ -47,15 +47,17 @@ func (a *garageAPI) car(w http.ResponseWriter, r *http.Request) {
 
 func (a *garageAPI) updateCar(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Name           *string               `json:"name"`
-		Spec           *string               `json:"spec"`
-		Plate          *string               `json:"plate"`
-		PhotoFocalY    *int64                `json:"photoFocalY"`
-		PhotoStyle     *domain.PhotoStyle    `json:"photoStyle"`
-		CoverCatalogID nullableField[string] `json:"coverCatalogId"`
-		StudioLights   *[]domain.StudioLight `json:"studioLights"`
+		Name               *string                `json:"name"`
+		Spec               *string                `json:"spec"`
+		Plate              *string                `json:"plate"`
+		PhotoFocalY        *int64                 `json:"photoFocalY"`
+		PhotoStyle         *domain.PhotoStyle     `json:"photoStyle"`
+		CoverCatalogID     nullableField[string]  `json:"coverCatalogId"`
+		StudioLights       *[]domain.StudioLight  `json:"studioLights"`
+		Powertrain         *domain.Powertrain     `json:"powertrain"`
+		BatteryCapacityKwh nullableField[float64] `json:"batteryCapacityKwh"`
 	}
-	if !decodeJSON(w, r, &input, "coverCatalogId") {
+	if !decodeJSON(w, r, &input, "coverCatalogId", "batteryCapacityKwh") {
 		return
 	}
 	explicit := input.CoverCatalogID.Value
@@ -71,10 +73,18 @@ func (a *garageAPI) updateCar(w http.ResponseWriter, r *http.Request) {
 		}
 		lights = &sanitized
 	}
-	car, err := garage.UpdateCar(r.Context(), carRequest(r).garage, garage.ProfilePatch{
+	patch := garage.ProfilePatch{
 		Name: input.Name, Spec: input.Spec, Plate: input.Plate, PhotoFocalY: input.PhotoFocalY,
-		PhotoStyle: input.PhotoStyle, CoverCatalogID: explicit, StudioLights: lights,
-	})
+		PhotoStyle: input.PhotoStyle, CoverCatalogID: explicit, StudioLights: lights, Powertrain: input.Powertrain,
+	}
+	if input.BatteryCapacityKwh.Set {
+		if input.BatteryCapacityKwh.Value == nil {
+			patch.ClearBatteryCapacity = true
+		} else {
+			patch.BatteryCapacityKwh = input.BatteryCapacityKwh.Value
+		}
+	}
+	car, err := garage.UpdateCar(r.Context(), carRequest(r).garage, patch)
 	if err != nil {
 		handleError(w, r, err)
 		return

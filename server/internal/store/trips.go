@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"math/big"
 	"strings"
 	"time"
@@ -40,15 +41,24 @@ func (s *carCore) validateTripAssignment(ctx context.Context, tx *sql.Tx, id *in
 }
 
 type StartTripInput struct {
-	Name             string          `json:"name"`
-	OdometerKm       int64           `json:"odometerKm"`
-	BudgetKopecks    *domain.Kopecks `json:"budgetKopecks"`
-	UTCOffsetMinutes *int            `json:"utcOffsetMinutes"`
+	Name             string             `json:"name"`
+	OdometerKm       int64              `json:"odometerKm"`
+	BudgetKopecks    *domain.Kopecks    `json:"budgetKopecks"`
+	UTCOffsetMinutes *int               `json:"utcOffsetMinutes"`
+	Purpose          domain.TripPurpose `json:"purpose"`
+	Source           domain.TripSource  `json:"source"`
+}
+
+type TripUpdateInput struct {
+	Purpose *domain.TripPurpose `json:"purpose"`
+	Source  *domain.TripSource  `json:"source"`
 }
 
 type Trip struct {
 	ID               int64                    `json:"id"`
 	Name             string                   `json:"name"`
+	Purpose          domain.TripPurpose       `json:"purpose"`
+	Source           domain.TripSource        `json:"source"`
 	BudgetKopecks    *domain.Kopecks          `json:"budgetKopecks"`
 	StartDate        string                   `json:"startDate"`
 	EndDate          *string                  `json:"endDate"`
@@ -76,7 +86,7 @@ func expenseSequence(pg bool) string {
 
 func tripSelect(pg bool) string {
 	return `
-	SELECT t.id, t.name, t.budget_kopecks, t.started_at, t.finished_at,
+	SELECT t.id, t.name, t.purpose, t.source, t.budget_kopecks, t.started_at, t.finished_at,
 		t.start_odometer_km, t.end_odometer_km, COALESCE(t.end_odometer_km, c.odometer_km),
 		t.start_expense_seq, COALESCE(t.end_expense_seq, ` + expenseSequence(pg) + `)` + authorByID + `t.created_by_user_id)
 	FROM trips t JOIN cars c ON c.id = t.car_id WHERE t.car_id = ?`
@@ -132,7 +142,7 @@ type tripRow struct {
 
 func scanTrip(row scanner) (tripRow, error) {
 	var r tripRow
-	err := row.Scan(&r.trip.ID, &r.trip.Name, &r.trip.BudgetKopecks, &r.startedAt, &r.finishedAt,
+	err := row.Scan(&r.trip.ID, &r.trip.Name, &r.trip.Purpose, &r.trip.Source, &r.trip.BudgetKopecks, &r.startedAt, &r.finishedAt,
 		&r.trip.StartOdometerKm, &r.trip.EndOdometerKm, &r.km, &r.after, &r.through, &r.author)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
@@ -258,6 +268,29 @@ func (s *carCore) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64, 
 	return err
 }
 
+func normalizeTripStart(input StartTripInput) (StartTripInput, error) {
+	input.Name = strings.TrimSpace(input.Name)
+	if input.Name == "" || strings.ContainsRune(input.Name, 0) {
+		return StartTripInput{}, &domain.ValidationError{Field: "name", Message: "Укажите название поездки."}
+	}
+	if err := domain.ValidateLength("name", input.Name, 80); err != nil {
+		return StartTripInput{}, err
+	}
+	if b := input.BudgetKopecks; b != nil && (*b < 1 || *b > 10_000_000_000) {
+		return StartTripInput{}, &domain.ValidationError{Field: "budgetKopecks", Message: "Укажите бюджет от 1 копейки до 100 000 000 ₽."}
+	}
+	purpose, err := domain.NormalizeTripPurpose(input.Purpose)
+	if err != nil {
+		return StartTripInput{}, err
+	}
+	source, err := domain.NormalizeTripSource(input.Source)
+	if err != nil {
+		return StartTripInput{}, err
+	}
+	input.Purpose, input.Source = purpose, source
+	return input, nil
+}
+
 func (s *CarRepo) StartTrip(ctx context.Context, input StartTripInput, key string) (Trip, bool, error) {
 	if strings.TrimSpace(key) == "" {
 		return Trip{}, false, &domain.ValidationError{Field: "Idempotency-Key", Message: "Укажите ключ записи."}
@@ -265,15 +298,9 @@ func (s *CarRepo) StartTrip(ctx context.Context, input StartTripInput, key strin
 	if err := domain.ValidateIdempotencyKey(key); err != nil {
 		return Trip{}, false, err
 	}
-	input.Name = strings.TrimSpace(input.Name)
-	if input.Name == "" || strings.ContainsRune(input.Name, 0) {
-		return Trip{}, false, &domain.ValidationError{Field: "name", Message: "Укажите название поездки."}
-	}
-	if err := domain.ValidateLength("name", input.Name, 80); err != nil {
+	input, err := normalizeTripStart(input)
+	if err != nil {
 		return Trip{}, false, err
-	}
-	if b := input.BudgetKopecks; b != nil && (*b < 1 || *b > 10_000_000_000) {
-		return Trip{}, false, &domain.ValidationError{Field: "budgetKopecks", Message: "Укажите бюджет от 1 копейки до 100 000 000 ₽."}
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -291,9 +318,9 @@ func (s *CarRepo) StartTrip(ctx context.Context, input StartTripInput, key strin
 	var id int64
 	var matches bool
 	err = tx.QueryRowContext(ctx, `
-		SELECT id, name = ? AND start_odometer_km = ? AND budget_kopecks IS NOT DISTINCT FROM ? AND created_by_user_id IS NOT DISTINCT FROM ?
+		SELECT id, name = ? AND purpose = ? AND source = ? AND start_odometer_km = ? AND budget_kopecks IS NOT DISTINCT FROM ? AND created_by_user_id IS NOT DISTINCT FROM ?
 		FROM trips WHERE car_id = ? AND request_key = ?`,
-		input.Name, input.OdometerKm, input.BudgetKopecks, actorArg(ctx), s.scope.CarID, key).Scan(&id, &matches)
+		input.Name, input.Purpose, input.Source, input.OdometerKm, input.BudgetKopecks, actorArg(ctx), s.scope.CarID, key).Scan(&id, &matches)
 	if err == nil {
 		if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
 			return Trip{}, false, err
@@ -309,12 +336,72 @@ func (s *CarRepo) StartTrip(ctx context.Context, input StartTripInput, key strin
 	}
 
 	err = tx.QueryRowContext(ctx, `
-		INSERT INTO trips (car_id, name, budget_kopecks, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
-		VALUES (?, ?, ?, ?, ?, `+expenseSequence(s.isPG())+`, ?, ?)
+		INSERT INTO trips (car_id, name, purpose, source, budget_kopecks, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
+		VALUES (?, ?, ?, ?, ?, ?, ?, `+expenseSequence(s.isPG())+`, ?, ?)
 		ON CONFLICT (car_id) WHERE finished_at IS NULL DO NOTHING RETURNING id`,
-		s.scope.CarID, input.Name, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), key).Scan(&id)
+		s.scope.CarID, input.Name, input.Purpose, input.Source, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), key).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Trip{}, false, ErrTripConflict
+	}
+	if err != nil {
+		return Trip{}, false, err
+	}
+	if err = s.recordTripOdometer(ctx, tx, input.OdometerKm, now); err != nil {
+		return Trip{}, false, err
+	}
+	trip, err := s.commitTrip(ctx, tx, id, now)
+	return trip, err == nil, err
+}
+
+// AutoStartTrip is idempotent for automation: an active trip is returned as-is.
+// Otherwise a new auto-sourced trip starts from the supplied odometer or the car's current reading.
+func (s *CarRepo) AutoStartTrip(ctx context.Context, input StartTripInput) (Trip, bool, error) {
+	input.Source = domain.TripSourceAuto
+	if strings.TrimSpace(input.Name) == "" {
+		input.Name = "Автопоездка"
+	}
+	input, err := normalizeTripStart(input)
+	if err != nil {
+		return Trip{}, false, err
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Trip{}, false, err
+	}
+	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return Trip{}, false, err
+	}
+	now := time.Now()
+	if row, activeErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID)); activeErr == nil {
+		trip, err := s.readTrip(ctx, tx, row, now)
+		return trip, false, err
+	} else if !errors.Is(activeErr, ErrNotFound) {
+		return Trip{}, false, activeErr
+	}
+	if input.OdometerKm == 0 {
+		if err = tx.QueryRowContext(ctx, "SELECT odometer_km FROM cars WHERE id = ?", s.scope.CarID).Scan(&input.OdometerKm); err != nil {
+			return Trip{}, false, err
+		}
+	}
+	now, err = tripTime(input.OdometerKm, input.UTCOffsetMinutes)
+	if err != nil {
+		return Trip{}, false, err
+	}
+	key := fmt.Sprintf("auto:%d", now.UnixNano())
+	var id int64
+	err = tx.QueryRowContext(ctx, `
+		INSERT INTO trips (car_id, name, purpose, source, budget_kopecks, started_at, start_odometer_km, start_expense_seq, created_by_user_id, request_key)
+		VALUES (?, ?, ?, ?, ?, ?, ?, `+expenseSequence(s.isPG())+`, ?, ?)
+		ON CONFLICT (car_id) WHERE finished_at IS NULL DO NOTHING RETURNING id`,
+		s.scope.CarID, input.Name, input.Purpose, input.Source, input.BudgetKopecks, now.Format(time.RFC3339Nano), input.OdometerKm, actorArg(ctx), key).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		row, activeErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.finished_at IS NULL ORDER BY t.id DESC LIMIT 1`, s.scope.CarID))
+		if activeErr != nil {
+			return Trip{}, false, activeErr
+		}
+		trip, err := s.readTrip(ctx, tx, row, now)
+		return trip, false, err
 	}
 	if err != nil {
 		return Trip{}, false, err
@@ -338,9 +425,13 @@ func (s *CarRepo) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *i
 	if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
 		return Trip{}, err
 	}
+	return s.finishTripTx(ctx, tx, id, km, offsetMinutes)
+}
+
+func (s *carCore) finishTripTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (Trip, error) {
 	var start int64
 	var end *int64
-	err = tx.QueryRowContext(ctx, `
+	err := tx.QueryRowContext(ctx, `
 		SELECT start_odometer_km, end_odometer_km FROM trips
 		WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&start, &end)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -372,4 +463,278 @@ func (s *CarRepo) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *i
 		return Trip{}, err
 	}
 	return s.commitTrip(ctx, tx, id, now)
+}
+
+// AutoFinishTrip closes the active trip, or returns the latest closed trip when
+// an automation retries after the trip has already ended.
+func (s *CarRepo) AutoFinishTrip(ctx context.Context, km int64, offsetMinutes *int) (Trip, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Trip{}, err
+	}
+	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return Trip{}, err
+	}
+	now := time.Now()
+	var activeID int64
+	err = tx.QueryRowContext(ctx, `
+		SELECT id FROM trips WHERE car_id = ? AND finished_at IS NULL ORDER BY id DESC LIMIT 1`, s.scope.CarID).Scan(&activeID)
+	if errors.Is(err, sql.ErrNoRows) {
+		row, latestErr := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` ORDER BY t.id DESC LIMIT 1`, s.scope.CarID))
+		if latestErr != nil {
+			return Trip{}, latestErr
+		}
+		if km > 0 && row.trip.EndOdometerKm != nil && *row.trip.EndOdometerKm != km {
+			return Trip{}, ErrTripConflict
+		}
+		return s.readTrip(ctx, tx, row, now)
+	}
+	if err != nil {
+		return Trip{}, err
+	}
+	if err = s.requireAuthor(ctx, tx, "trips", activeID); err != nil {
+		return Trip{}, err
+	}
+	if km == 0 {
+		if err = tx.QueryRowContext(ctx, "SELECT odometer_km FROM cars WHERE id = ?", s.scope.CarID).Scan(&km); err != nil {
+			return Trip{}, err
+		}
+	}
+	return s.finishTripTx(ctx, tx, activeID, km, offsetMinutes)
+}
+
+func (s *CarRepo) UpdateTrip(ctx context.Context, id int64, input TripUpdateInput) (Trip, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Trip{}, err
+	}
+	defer tx.Rollback()
+	if err = s.requireActiveCarTx(ctx, tx); err != nil {
+		return Trip{}, err
+	}
+	if err = s.requireAuthor(ctx, tx, "trips", id); err != nil {
+		return Trip{}, err
+	}
+	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+` AND t.id = ?`, s.scope.CarID, id))
+	if err != nil {
+		return Trip{}, err
+	}
+	purpose, source := row.trip.Purpose, row.trip.Source
+	if input.Purpose != nil {
+		purpose, err = domain.NormalizeTripPurpose(*input.Purpose)
+		if err != nil {
+			return Trip{}, err
+		}
+	}
+	if input.Source != nil {
+		source, err = domain.NormalizeTripSource(*input.Source)
+		if err != nil {
+			return Trip{}, err
+		}
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE trips SET purpose = ?, source = ? WHERE car_id = ? AND id = ?`,
+		purpose, source, s.scope.CarID, id); err != nil {
+		return Trip{}, err
+	}
+	return s.commitTrip(ctx, tx, id, time.Now())
+}
+
+type TripReport struct {
+	Purpose           domain.TripPurpose `json:"purpose,omitempty"`
+	From              string             `json:"from,omitempty"`
+	To                string             `json:"to,omitempty"`
+	TripCount         int                `json:"tripCount"`
+	TotalKm           int64              `json:"totalKm"`
+	EnergyKwh         float64            `json:"energyKwh"`
+	FuelCostKopecks   *big.Int           `json:"fuelCostKopecks"`
+	EnergyCostKopecks *big.Int           `json:"energyCostKopecks"`
+	TotalCostKopecks  *big.Int           `json:"totalCostKopecks"`
+}
+
+// TripReport totals distance and reimbursement costs for trips matching the
+// purpose and started-date window. Refunds net against their category.
+func (s *CarRepo) TripReport(ctx context.Context, purpose domain.TripPurpose, from, to string) (TripReport, error) {
+	if purpose != "" && !purpose.Valid() {
+		return TripReport{}, &domain.ValidationError{Field: "purpose", Message: "Укажите назначение поездки: personal или business."}
+	}
+	if from != "" {
+		if err := domain.ValidateDate("from", from); err != nil {
+			return TripReport{}, err
+		}
+	}
+	if to != "" {
+		if err := domain.ValidateDate("to", to); err != nil {
+			return TripReport{}, err
+		}
+	}
+	if from != "" && to != "" && from > to {
+		return TripReport{}, &domain.ValidationError{Field: "from", Message: "Дата начала диапазона не может быть позже даты окончания."}
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return TripReport{}, err
+	}
+	defer tx.Rollback()
+	query := tripSelect(s.isPG())
+	args := []any{s.scope.CarID}
+	if purpose != "" {
+		query += " AND t.purpose = ?"
+		args = append(args, string(purpose))
+	}
+	if from != "" {
+		query += " AND substr(t.started_at, 1, 10) >= ?"
+		args = append(args, from)
+	}
+	if to != "" {
+		query += " AND substr(t.started_at, 1, 10) <= ?"
+		args = append(args, to)
+	}
+	rows, err := queryItems(ctx, tx, scanTrip, query+" ORDER BY t.id", args...)
+	if err != nil {
+		return TripReport{}, err
+	}
+	report := TripReport{
+		Purpose: purpose, From: from, To: to,
+		FuelCostKopecks: new(big.Int), EnergyCostKopecks: new(big.Int), TotalCostKopecks: new(big.Int),
+	}
+	now := time.Now()
+	var energyWh int64
+	for _, row := range rows {
+		trip, err := s.readTrip(ctx, tx, row, now)
+		if err != nil {
+			return TripReport{}, err
+		}
+		report.TripCount++
+		report.TotalKm += trip.DistanceKm
+
+		_, expRows, err := s.tripExpenseRows(ctx, tx, row, now,
+			"category, amount_kopecks, energy_wh, charging_type, refund_of_expense_id IS NOT NULL", "e.id")
+		if err != nil {
+			return TripReport{}, err
+		}
+		for expRows.Next() {
+			var category domain.Category
+			var amount int64
+			var wh *int64
+			var charging *domain.ChargingType
+			var refund bool
+			if err = expRows.Scan(&category, &amount, &wh, &charging, &refund); err != nil {
+				expRows.Close()
+				return TripReport{}, err
+			}
+			signed := amount
+			if refund {
+				signed = -signed
+			}
+			if wh != nil || charging != nil {
+				report.EnergyCostKopecks.Add(report.EnergyCostKopecks, big.NewInt(signed))
+				if wh != nil {
+					if refund {
+						energyWh -= *wh
+					} else {
+						energyWh += *wh
+					}
+				}
+			} else if category == domain.Fuel {
+				report.FuelCostKopecks.Add(report.FuelCostKopecks, big.NewInt(signed))
+			}
+		}
+		if err = expRows.Err(); err != nil {
+			expRows.Close()
+			return TripReport{}, err
+		}
+		expRows.Close()
+	}
+	report.EnergyKwh = float64(energyWh) / 1000
+	report.TotalCostKopecks.Add(report.FuelCostKopecks, report.EnergyCostKopecks)
+	return report, nil
+}
+
+type EVSummary struct {
+	Powertrain         domain.Powertrain `json:"powertrain"`
+	BatteryCapacityKwh *float64          `json:"batteryCapacityKwh"`
+	domain.EVStats
+}
+
+// EVSummary aggregates charging energy, consumption, tariff costs and battery
+// health from the journal, bounded optionally by expense entry date.
+func (s *CarRepo) EVSummary(ctx context.Context, from, to string) (EVSummary, error) {
+	if from != "" {
+		if err := domain.ValidateDate("from", from); err != nil {
+			return EVSummary{}, err
+		}
+	}
+	if to != "" {
+		if err := domain.ValidateDate("to", to); err != nil {
+			return EVSummary{}, err
+		}
+	}
+	if from != "" && to != "" && from > to {
+		return EVSummary{}, &domain.ValidationError{Field: "from", Message: "Дата начала диапазона не может быть позже даты окончания."}
+	}
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return EVSummary{}, err
+	}
+	defer tx.Rollback()
+	summary := EVSummary{}
+	err = tx.QueryRowContext(ctx, `SELECT powertrain, battery_capacity_kwh FROM cars WHERE id = ?`, s.scope.CarID).
+		Scan(&summary.Powertrain, &summary.BatteryCapacityKwh)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EVSummary{}, ErrNotFound
+	}
+	if err != nil {
+		return EVSummary{}, err
+	}
+	query := `SELECT entry_date, category, amount_kopecks, energy_wh, charging_type, battery_soh_pct, odometer_km,
+		refund_of_expense_id IS NOT NULL
+		FROM expenses WHERE car_id = ?`
+	args := []any{s.scope.CarID}
+	if from != "" {
+		query += " AND entry_date >= ?"
+		args = append(args, from)
+	}
+	if to != "" {
+		query += " AND entry_date <= ?"
+		args = append(args, to)
+	}
+	query += " ORDER BY entry_date, id"
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return EVSummary{}, err
+	}
+	defer rows.Close()
+	entries := make([]domain.EVStatsEntry, 0)
+	for rows.Next() {
+		var entry domain.EVStatsEntry
+		var energyWh, odometer sql.NullInt64
+		var chargingType sql.NullString
+		var soh sql.NullFloat64
+		if err = rows.Scan(&entry.Date, &entry.Category, &entry.AmountKopecks, &energyWh, &chargingType, &soh, &odometer, &entry.Refund); err != nil {
+			return EVSummary{}, err
+		}
+		if energyWh.Valid {
+			value := energyWh.Int64
+			entry.EnergyWh = &value
+		}
+		if chargingType.Valid && chargingType.String != "" {
+			value := domain.ChargingType(chargingType.String)
+			entry.ChargingType = &value
+		}
+		if soh.Valid {
+			value := soh.Float64
+			entry.BatterySoHPct = &value
+		}
+		if odometer.Valid {
+			value := odometer.Int64
+			entry.OdometerKm = &value
+		}
+		entries = append(entries, entry)
+	}
+	if err = rows.Err(); err != nil {
+		return EVSummary{}, err
+	}
+	summary.EVStats = domain.CalculateEVStats(entries)
+	return summary, nil
 }
