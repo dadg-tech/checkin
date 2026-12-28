@@ -29,7 +29,8 @@ const carName = getValue(summary, "carName")
 const odometer = getValue(summary, "odometerKm")
 const month = getValue(summary, "month")
 const spend = getValue(summary, "monthSpendKopecks")
-@text = "{carName}\nПробег: {odometer} км\nРасходы за {month}: {spend} коп."
+const currency = getValue(summary, "currency")
+@text = "{carName}\nПробег: {odometer} км\nРасходы за {month}: {spend} {currency}"
 const nextDue = getValue(summary, "nextDue")
 if nextDue {
     const due = getDictionary(nextDue)
@@ -50,7 +51,7 @@ if nextDue {
         @text = "{@text} · {km} км"
     }
     if amount {
-        @text = "{@text} · {amount} коп."
+        @text = "{@text} · {amount} {currency}"
     }
 }
 show("{@text}")

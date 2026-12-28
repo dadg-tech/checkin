@@ -69,7 +69,7 @@ export function InboundEmailSection(props: Props) {
 
   if (car.accessRole !== "owner") return null;
 
-  if (!status?.available) return null;
+  if (!status || (!status.available && status.pendingDrafts.length === 0)) return null;
 
   function clearFeedback() {
     setError("");
@@ -164,7 +164,7 @@ export function InboundEmailSection(props: Props) {
           <div className="mcp-panel automation-panel">
             <p><strong dir="auto">{car.name}</strong> {t("InboundEmailSection.receiptsFromEmail")}</p>
             {!isOnline && <p role="status">{t("InboundEmailSection.youReOfflineConnectToTheInternetTo")}</p>}
-            {status.address ? (
+            {status.available && (status.address ? (
               <>
                 <CopyField label={t("InboundEmailSection.receiptForwardingAddress")} value={status.address} onFeedback={setNotice} />
                 <p>{t("InboundEmailSection.forwardReceiptsFromFiscalDataOperatorsYandexFuel")}</p>
@@ -229,7 +229,7 @@ export function InboundEmailSection(props: Props) {
                   </button>
                 )}
               </>
-            )}
+            ))}
             {notice && <p role="status">{notice}</p>}
             {error && <div role="alert" className="sheet-error-box">{error}</div>}
             <h3>{t("InboundEmailSection.pendingApproval")}</h3>

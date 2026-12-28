@@ -321,10 +321,14 @@ type bankNoticeHookResponse struct {
 }
 
 func bankNoticeFingerprint(text string, notice banknotice.Notice, carID domain.CarID) string {
+	noticeDate := ""
+	if banknotice.HasExplicitDate(text) {
+		noticeDate = notice.Date
+	}
 	seed := strings.Join([]string{
 		"bank-notice",
 		strconv.FormatInt(int64(carID), 10),
-		notice.Date,
+		noticeDate,
 		strconv.FormatInt(int64(notice.Amount), 10),
 		string(notice.Category),
 		notice.Merchant,
@@ -332,21 +336,6 @@ func bankNoticeFingerprint(text string, notice banknotice.Notice, carID domain.C
 	}, "\n")
 	sum := sha256.Sum256([]byte(seed))
 	return hex.EncodeToString(sum[:])
-}
-
-func (a *integrationsAPI) ensureInboundDraftAlias(ctx context.Context, scope domain.CarScope) (string, error) {
-	alias, err := a.store.InboundEmailAlias(ctx, scope)
-	if err == nil {
-		return alias.LocalPart, nil
-	}
-	if !errors.Is(err, store.ErrNotFound) {
-		return "", err
-	}
-	issued, err := a.store.IssueInboundEmailAlias(ctx, scope, fmt.Sprintf("notice-%d", scope.CarID), time.Now())
-	if err != nil {
-		return "", err
-	}
-	return issued.LocalPart, nil
 }
 
 func (a *integrationsAPI) hookBankNotice(w http.ResponseWriter, r *http.Request) {
@@ -396,6 +385,9 @@ func (a *integrationsAPI) hookBankNotice(w http.ResponseWriter, r *http.Request)
 		sendJSON(w, http.StatusOK, bankNoticeHookResponse{Ignored: "not_bank_notice", Message: "Это не уведомление о покупке."})
 		return
 	}
+	// Fingerprint only what the notice itself contains. An undated notice must
+	// keep the same fingerprint when the same text is reposted on a later day.
+	fingerprint := bankNoticeFingerprint(text, notice, carRequest(r).CarID)
 	if notice.Date == "" {
 		notice.Date = parseAt.Format(time.DateOnly)
 	}
@@ -407,20 +399,14 @@ func (a *integrationsAPI) hookBankNotice(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	scope := carRequest(r).CarScope
-	localPart, err := a.ensureInboundDraftAlias(r.Context(), scope)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
 	category := notice.Category
 	if !category.Valid() {
 		category = domain.Other
 	}
-	draft, created, err := a.store.CreateInboundEmailDraft(r.Context(), store.InboundEmailDraftInput{
+	draft, created, err := a.store.CreateBankNoticeDraft(r.Context(), store.InboundEmailDraftInput{
 		CarID:         scope.CarID,
 		UserID:        scope.UserID,
-		LocalPart:     localPart,
-		Fingerprint:   bankNoticeFingerprint(text, notice, scope.CarID),
+		Fingerprint:   fingerprint,
 		Date:          notice.Date,
 		AmountKopecks: notice.Amount,
 		Category:      category,
