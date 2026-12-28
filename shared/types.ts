@@ -3511,3 +3511,112 @@ export interface EarlyPayoffSimulation {
   totalPaidSavedKopecks: number;
   monthsReduced: number;
 }
+
+export interface MaintenanceTemplateItem {
+  kind: MaintenanceKind;
+  title: string;
+  notes: string;
+  normalIntervalMonths: number;
+  normalIntervalKm: number;
+  severeIntervalMonths: number;
+  severeIntervalKm: number;
+}
+
+export interface MaintenanceTemplateCatalog {
+  make: string;
+  aliases: string[];
+  templates: MaintenanceTemplateItem[];
+}
+
+export interface MaintenanceTemplatesResponse {
+  make?: string;
+  makes: string[];
+  catalogs: MaintenanceTemplateCatalog[];
+  templates?: MaintenanceTemplateItem[];
+}
+
+export interface VINDecodeResponse {
+  vin: string;
+  wmi: string;
+  make: string;
+  country: string;
+  modelYear: number;
+  modelYearCode: string;
+  checkDigit: string;
+  checkDigitValid: boolean;
+}
+
+export interface ApplyMaintenanceTemplateRequest {
+  make: string;
+  severe?: boolean;
+  service?: "normal" | "severe";
+}
+
+export interface ApplyMaintenanceTemplateResponse {
+  make: string;
+  severe: boolean;
+  created: MaintenanceItem[];
+  skipped: string[];
+}
+
+export type PartQuoteKind = "oem" | "aftermarket";
+
+export interface PartQuoteInput {
+  partPlanId?: string | null;
+  oemNumber: string;
+  brand?: string;
+  partNumber: string;
+  kind: PartQuoteKind;
+  seller?: string;
+  priceKopecks: number;
+  currency?: string;
+  url?: string;
+  quotedOn?: string;
+}
+
+export interface PartPriceQuote {
+  id: number;
+  partPlanId: string | null;
+  oemNumber: string;
+  brand: string;
+  partNumber: string;
+  kind: PartQuoteKind;
+  seller: string;
+  priceKopecks: number;
+  currency: string;
+  url: string;
+  quotedOn: string;
+  createdAt: string;
+}
+
+export interface PartQuoteListResponse {
+  items: PartPriceQuote[];
+}
+
+export interface PartCrossRefInput {
+  oemNumber: string;
+  analogBrand: string;
+  analogNumber: string;
+  note?: string;
+}
+
+export interface PartCrossRef {
+  id: number;
+  oemNumber: string;
+  analogBrand: string;
+  analogNumber: string;
+  note: string;
+  createdAt: string;
+}
+
+export interface PartCrossRefListResponse {
+  items: PartCrossRef[];
+}
+
+export interface PartComparisonResponse {
+  oemNumber: string;
+  currency: string;
+  bestOem: PartPriceQuote | null;
+  bestAftermarket: PartPriceQuote | null;
+  savingsMinor: number | null;
+}
