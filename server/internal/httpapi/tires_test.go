@@ -201,6 +201,7 @@ func TestTiresTrackingTreadRotationAndWeather(t *testing.T) {
 		"{\"season\":\"summer\",\"measuredOn\":\"2999-01-03\",\"flMmTenths\":30,\"frMmTenths\":30,\"rlMmTenths\":30,\"rrMmTenths\":30,\"odometerKm\":25000}",
 		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":301,\"frMmTenths\":30,\"rlMmTenths\":30,\"rrMmTenths\":30,\"odometerKm\":25000}",
 		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":30,\"frMmTenths\":30,\"rlMmTenths\":30,\"rrMmTenths\":30,\"odometerKm\":0}",
+		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-03\",\"flMmTenths\":30,\"frMmTenths\":30,\"rlMmTenths\":30,\"odometerKm\":25000}",
 	} {
 		requireStatus(t, request(api, "POST", a+"/tires/tread-logs", body, alice), http.StatusBadRequest)
 	}
@@ -248,4 +249,10 @@ func TestTiresTrackingTreadRotationAndWeather(t *testing.T) {
 	if len(empty.Logs) != 0 {
 		t.Fatalf("logs after delete = %+v", empty)
 	}
+	zero := response[domain.TireTreadLog](t, request(api, "POST", a+"/tires/tread-logs",
+		"{\"season\":\"summer\",\"measuredOn\":\"2026-01-04\",\"flMmTenths\":0,\"frMmTenths\":50,\"rlMmTenths\":50,\"rrMmTenths\":50,\"odometerKm\":36000,\"note\":\"worn\"}", alice), http.StatusCreated)
+	if zero.FLMmTenths != 0 {
+		t.Fatalf("explicit zero tread = %+v", zero)
+	}
+	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/tires/tread-logs/%d", a, zero.ID), "", alice), http.StatusNoContent)
 }

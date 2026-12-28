@@ -774,6 +774,7 @@ export interface TireSet extends TireSetDetails {
   lastOdometerKm?: number | null;
   rotationIntervalKm?: number | null;
   lastRotationKm?: number | null;
+  lastRotationTrackedKm?: number | null;
   minTreadTenths?: number | null;
   treadWarning?: boolean;
   rotationDue?: boolean;

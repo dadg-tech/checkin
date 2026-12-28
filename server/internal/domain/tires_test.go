@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestAccrueTireMileageMonotonic(t *testing.T) {
 	t.Parallel()
@@ -46,8 +49,11 @@ func TestTireTreadWarningThresholds(t *testing.T) {
 
 func TestTireRotationDue(t *testing.T) {
 	t.Parallel()
-	if status := TireRotationDue(nil, nil, 15000); status.Due || status.IntervalKm != 10000 || status.KmRemaining != 10000 {
-		t.Fatalf("unseeded rotation = %+v", status)
+	if status := TireRotationDue(nil, nil, 0); status.Due || status.IntervalKm != 10000 || status.KmRemaining != 10000 {
+		t.Fatalf("fresh set rotation = %+v", status)
+	}
+	if status := TireRotationDue(nil, nil, 15000); !status.Due || status.KmSinceRotation != 15000 {
+		t.Fatalf("never-rotated set = %+v", status)
 	}
 	last := int64(20000)
 	if status := TireRotationDue(nil, &last, 25000); status.Due || status.KmSinceRotation != 5000 || status.KmRemaining != 5000 {
@@ -56,16 +62,40 @@ func TestTireRotationDue(t *testing.T) {
 	if status := TireRotationDue(nil, &last, 30000); !status.Due || status.KmSinceRotation != 10000 || status.KmRemaining != 0 {
 		t.Fatalf("due rotation = %+v", status)
 	}
-	if status := TireRotationDue(nil, &last, 18000); status.Due || status.KmSinceRotation != 0 {
+	if status := TireRotationDue(nil, &last, 18000); status.Due || status.KmSinceRotation != 0 || status.KmRemaining != 10000 {
 		t.Fatalf("rollback rotation = %+v", status)
 	}
 	interval := int64(5000)
 	if status := TireRotationDue(&interval, &last, 25000); !status.Due || status.IntervalKm != 5000 {
 		t.Fatalf("custom interval = %+v", status)
 	}
-	zero := int64(0)
-	if status := TireRotationDue(&zero, &last, 90000); status.Due {
+	zeroInterval := int64(0)
+	if status := TireRotationDue(&zeroInterval, &last, 90000); status.Due {
 		t.Fatalf("zero interval = %+v", status)
+	}
+}
+
+func TestTireTreadLogInputRequiresAllWheels(t *testing.T) {
+	t.Parallel()
+	ptr := func(v int) *int { return &v }
+	valid := TireTreadLogInput{
+		Season: SummerTires, MeasuredOn: "2026-05-01",
+		FLMmTenths: ptr(0), FRMmTenths: ptr(30), RLMmTenths: ptr(40), RRMmTenths: ptr(50),
+		OdometerKm: 1000,
+	}
+	if err := valid.Normalize(); err != nil {
+		t.Fatalf("explicit zero must be accepted: %v", err)
+	}
+	missing := valid
+	missing.FRMmTenths = nil
+	var validation *ValidationError
+	if err := missing.Normalize(); !errors.As(err, &validation) || validation.Field != "frMmTenths" {
+		t.Fatalf("missing wheel error = %v", err)
+	}
+	negative := valid
+	negative.RLMmTenths = ptr(-1)
+	if err := negative.Normalize(); !errors.As(err, &validation) || validation.Field != "rlMmTenths" {
+		t.Fatalf("negative wheel error = %v", err)
 	}
 }
 

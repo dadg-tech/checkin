@@ -73,14 +73,15 @@ func (details *TireSetDetails) Validate() error {
 type TireSet struct {
 	Season TireSeason `json:"season"`
 	TireSetDetails
-	AccruedKm           int64  `json:"accruedKm"`
-	LastOdometerKm      *int64 `json:"lastOdometerKm"`
-	RotationIntervalKm  *int64 `json:"rotationIntervalKm"`
-	LastRotationKm      *int64 `json:"lastRotationKm"`
-	MinTreadTenths      *int   `json:"minTreadTenths"`
-	TreadWarning        bool   `json:"treadWarning"`
-	RotationDue         bool   `json:"rotationDue"`
-	RotationKmRemaining int64  `json:"rotationKmRemaining"`
+	AccruedKm             int64  `json:"accruedKm"`
+	LastOdometerKm        *int64 `json:"lastOdometerKm"`
+	RotationIntervalKm    *int64 `json:"rotationIntervalKm"`
+	LastRotationKm        *int64 `json:"lastRotationKm"`
+	LastRotationTrackedKm *int64 `json:"lastRotationTrackedKm"`
+	MinTreadTenths        *int   `json:"minTreadTenths"`
+	TreadWarning          bool   `json:"treadWarning"`
+	RotationDue           bool   `json:"rotationDue"`
+	RotationKmRemaining   int64  `json:"rotationKmRemaining"`
 }
 
 type TireChangeoverInput struct {
@@ -113,10 +114,10 @@ type TireChangeover struct {
 type TireTreadLogInput struct {
 	Season     TireSeason `json:"season"`
 	MeasuredOn string     `json:"measuredOn"`
-	FLMmTenths int        `json:"flMmTenths"`
-	FRMmTenths int        `json:"frMmTenths"`
-	RLMmTenths int        `json:"rlMmTenths"`
-	RRMmTenths int        `json:"rrMmTenths"`
+	FLMmTenths *int       `json:"flMmTenths"`
+	FRMmTenths *int       `json:"frMmTenths"`
+	RLMmTenths *int       `json:"rlMmTenths"`
+	RRMmTenths *int       `json:"rrMmTenths"`
 	OdometerKm int64      `json:"odometerKm"`
 	Note       string     `json:"note"`
 }
@@ -133,14 +134,17 @@ func (in *TireTreadLogInput) Normalize() error {
 	}
 	for _, field := range []struct {
 		name  string
-		value int
+		value *int
 	}{
 		{"flMmTenths", in.FLMmTenths},
 		{"frMmTenths", in.FRMmTenths},
 		{"rlMmTenths", in.RLMmTenths},
 		{"rrMmTenths", in.RRMmTenths},
 	} {
-		if field.value < 0 || field.value > TireTreadMaxTenths {
+		if field.value == nil {
+			return &ValidationError{field.name, "Укажите глубину протектора для каждого колеса."}
+		}
+		if *field.value < 0 || *field.value > TireTreadMaxTenths {
 			return &ValidationError{field.name, "Укажите глубину протектора от 0 до 30.0 мм с шагом 0.1 мм."}
 		}
 	}
@@ -238,7 +242,7 @@ type TireRotationStatus struct {
 	KmRemaining     int64 `json:"kmRemaining"`
 }
 
-func TireRotationDue(intervalKm, lastRotationKm *int64, currentOdometerKm int64) TireRotationStatus {
+func TireRotationDue(intervalKm, lastRotationTrackedKm *int64, trackedKm int64) TireRotationStatus {
 	interval := DefaultTireRotationInterval
 	if intervalKm != nil {
 		interval = *intervalKm
@@ -247,12 +251,15 @@ func TireRotationDue(intervalKm, lastRotationKm *int64, currentOdometerKm int64)
 	if interval <= 0 {
 		return status
 	}
-	if lastRotationKm == nil || currentOdometerKm <= 0 {
-		status.KmRemaining = interval
-		return status
+	if trackedKm < 0 {
+		trackedKm = 0
 	}
-	if currentOdometerKm > *lastRotationKm {
-		status.KmSinceRotation = currentOdometerKm - *lastRotationKm
+	baseline := int64(0)
+	if lastRotationTrackedKm != nil && *lastRotationTrackedKm > 0 {
+		baseline = *lastRotationTrackedKm
+	}
+	if trackedKm > baseline {
+		status.KmSinceRotation = trackedKm - baseline
 	}
 	if status.KmSinceRotation >= interval {
 		status.Due = true
