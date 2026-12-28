@@ -5,12 +5,18 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/storetest"
 )
 
 func testCipher(t *testing.T) *Cipher {
@@ -20,6 +26,22 @@ func testCipher(t *testing.T) *Cipher {
 		t.Fatal(err)
 	}
 	return cipher
+}
+
+func testHTTPAdapter(provider string, source domain.TelemetrySource, client *http.Client) httpAdapter {
+	return httpAdapter{provider: provider, source: source, client: client, allowInsecureTest: true}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func jsonResponse(status int, body string) *http.Response {
+	return &http.Response{
+		StatusCode: status,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}
 }
 
 func TestCipherRoundTripAndFailures(t *testing.T) {
@@ -83,7 +105,7 @@ func TestProviderAdapters(t *testing.T) {
 	}))
 	defer server.Close()
 
-	starline := NewStarLineConnector(server.Client())
+	starline := testHTTPAdapter("starline", domain.TelemetryStarLine, server.Client())
 	events, err := starline.Fetch(t.Context(), Credentials{
 		"device_id": "dev-1", "login": "user", "password": "pass", "base_url": server.URL,
 	})
@@ -100,7 +122,7 @@ func TestProviderAdapters(t *testing.T) {
 		t.Fatalf("starline event = %+v", event)
 	}
 
-	pandora := NewPandoraConnector(server.Client())
+	pandora := testHTTPAdapter("pandora", domain.TelemetryPandora, server.Client())
 	events, err = pandora.Fetch(t.Context(), Credentials{"device_id": "dev-2", "token": "token-1", "base_url": server.URL})
 	if err != nil || len(events) != 1 || events[0].Source != domain.TelemetryPandora {
 		t.Fatalf("pandora fetch = %+v, %v", events, err)
@@ -120,6 +142,164 @@ func TestProviderAdapters(t *testing.T) {
 	}
 }
 
+func TestProviderRequiresVerifiedBridgeEndpoint(t *testing.T) {
+	for _, connector := range []TelematicsConnector{NewStarLineConnector(nil), NewPandoraConnector(nil)} {
+		_, err := connector.Fetch(t.Context(), Credentials{"device_id": "d", "token": "t"})
+		if !errors.Is(err, ErrProviderNotConfigured) {
+			t.Fatalf("%s without bridge endpoint error = %v", connector.Provider(), err)
+		}
+	}
+}
+
+func TestSSRFAndHTTPSValidation(t *testing.T) {
+	var calls atomic.Int32
+	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls.Add(1)
+		return jsonResponse(http.StatusOK, `{"observedAt":"2026-12-20T09:30:00Z","odometerKm":10}`), nil
+	})
+	resolver := func(_ context.Context, host string) ([]netip.Addr, error) {
+		switch host {
+		case "private.example":
+			return []netip.Addr{netip.MustParseAddr("10.0.0.5")}, nil
+		case "linklocal.example":
+			return []netip.Addr{netip.MustParseAddr("169.254.169.254")}, nil
+		case "public.example":
+			return []netip.Addr{netip.MustParseAddr("93.184.216.34")}, nil
+		default:
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		}
+	}
+	adapter := httpAdapter{
+		provider: "starline", source: domain.TelemetryStarLine,
+		client: &http.Client{Transport: transport}, resolver: resolver,
+	}
+	baseCreds := Credentials{"device_id": "d", "token": "t"}
+	for _, raw := range []string{
+		"http://public.example",
+		"https://127.0.0.1",
+		"https://10.1.2.3",
+		"https://169.254.169.254",
+		"https://[::1]",
+		"https://0.0.0.0",
+		"https://private.example",
+		"https://linklocal.example",
+		"https://localhost",
+		"https://user:pass@public.example",
+		"https://public.example?query=1",
+		"https://public.example#fragment",
+	} {
+		creds := Credentials{"device_id": "d", "token": "t", "base_url": raw}
+		if _, err := adapter.Fetch(t.Context(), creds); !errors.Is(err, ErrUnsafeEndpoint) {
+			t.Errorf("base_url %q error = %v, want ErrUnsafeEndpoint", raw, err)
+		}
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("blocked endpoint reached transport %d times", calls.Load())
+	}
+	creds := Credentials{}
+	for k, v := range baseCreds {
+		creds[k] = v
+	}
+	creds["base_url"] = "https://public.example/bridge"
+	events, err := adapter.Fetch(t.Context(), creds)
+	if err != nil || len(events) != 1 || calls.Load() != 1 {
+		t.Fatalf("public endpoint fetch = %+v, %v calls=%d", events, err, calls.Load())
+	}
+}
+
+func TestRedirectsAreNotFollowed(t *testing.T) {
+	var calls atomic.Int32
+	transport := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		calls.Add(1)
+		response := jsonResponse(http.StatusFound, "")
+		response.Header.Set("Location", "https://evil.example/next")
+		return response, nil
+	})
+	adapter := httpAdapter{
+		provider: "starline", source: domain.TelemetryStarLine,
+		client: &http.Client{Transport: transport},
+		resolver: func(context.Context, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("93.184.216.34")}, nil
+		},
+	}
+	_, err := adapter.Fetch(t.Context(), Credentials{
+		"device_id": "d", "token": "t", "base_url": "https://public.example",
+	})
+	if !errors.Is(err, ErrFetchFailed) || calls.Load() != 1 {
+		t.Fatalf("redirect error = %v, calls = %d", err, calls.Load())
+	}
+}
+
+func TestOpaqueExternalIDNeverLeaksDeviceID(t *testing.T) {
+	const deviceID = "device-secret-123"
+	var payload string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+	payload = `{"observedAt":"2026-12-20T09:30:00Z","odometerKm":1000,"dtcCodes":["P0171"]}`
+	adapter := testHTTPAdapter("starline", domain.TelemetryStarLine, server.Client())
+	creds := Credentials{"device_id": deviceID, "token": "t", "base_url": server.URL}
+	first, err := adapter.Fetch(t.Context(), creds)
+	if err != nil || len(first) != 1 {
+		t.Fatalf("first fetch = %+v, %v", first, err)
+	}
+	second, err := adapter.Fetch(t.Context(), creds)
+	if err != nil || len(second) != 1 {
+		t.Fatalf("second fetch = %+v, %v", second, err)
+	}
+	externalID := first[0].ExternalID
+	if externalID == "" || externalID != second[0].ExternalID || strings.Contains(externalID, deviceID) {
+		t.Fatalf("opaque externalId = %q / %q", externalID, second[0].ExternalID)
+	}
+	marshaled, err := json.Marshal(first[0])
+	if err != nil || strings.Contains(string(marshaled), deviceID) {
+		t.Fatalf("event leaked device id: %s, %v", marshaled, err)
+	}
+
+	db := storetest.Open(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
+	ctx := t.Context()
+	user, err := db.EnsureUserWithDefaultCar(ctx, 777001, "Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := db.ActiveCarScope(ctx, user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	car := db.ForCar(scope)
+	stored, created, err := car.IngestTelemetry(ctx, first[0])
+	if err != nil || !created {
+		t.Fatalf("ingest = %+v, %v, %v", stored, created, err)
+	}
+	latest, err := db.LatestTelemetry(ctx, scope)
+	if err != nil || latest == nil {
+		t.Fatalf("latest = %+v, %v", latest, err)
+	}
+	var rawExternalID string
+	if err := db.DB.QueryRowContext(ctx, `SELECT external_id FROM car_telemetry_events WHERE id = ?`, stored.ID).Scan(&rawExternalID); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]string{
+		"stored":   string(mustJSON(t, stored)),
+		"latest":   string(mustJSON(t, latest)),
+		"external": rawExternalID,
+	} {
+		if strings.Contains(value, deviceID) {
+			t.Fatalf("%s leaked raw device_id: %s", name, value)
+		}
+	}
+}
+
+func mustJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
 func TestProviderAdapterInvalidResponseAndRegistry(t *testing.T) {
 	status := http.StatusInternalServerError
 	var body string
@@ -128,7 +308,7 @@ func TestProviderAdapterInvalidResponseAndRegistry(t *testing.T) {
 		_, _ = w.Write([]byte(body))
 	}))
 	defer server.Close()
-	adapter := NewStarLineConnector(server.Client())
+	adapter := testHTTPAdapter("starline", domain.TelemetryStarLine, server.Client())
 	creds := Credentials{"device_id": "d", "token": "t", "base_url": server.URL}
 	if _, err := adapter.Fetch(t.Context(), creds); !errors.Is(err, ErrFetchFailed) {
 		t.Fatalf("status error = %v", err)
@@ -163,7 +343,7 @@ func TestRunnerSyncCountsAndPropagatesValidation(t *testing.T) {
 		})
 	}))
 	defer server.Close()
-	adapter := NewStarLineConnector(server.Client())
+	adapter := testHTTPAdapter("starline", domain.TelemetryStarLine, server.Client())
 	creds := Credentials{"device_id": "d", "token": "t", "base_url": server.URL}
 	var ingested []domain.TelemetryEvent
 	result, err := Sync(t.Context(), adapter, creds, func(ctx context.Context, event domain.TelemetryEvent) (*domain.StoredTelemetryEvent, bool, error) {

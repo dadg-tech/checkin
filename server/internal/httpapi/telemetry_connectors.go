@@ -32,13 +32,16 @@ type telemetryService struct {
 	registry *telemetry.Registry
 }
 
-func newTelemetryService(keySpec string) *telemetryService {
+func newTelemetryService(keySpec string, registry *telemetry.Registry) *telemetryService {
 	cipher, err := telemetry.ParseKey(keySpec)
 	if err != nil {
 		slog.Warn("telemetry credentials key is invalid; connector secrets disabled", "error", err)
 		cipher = nil
 	}
-	return &telemetryService{cipher: cipher, registry: telemetry.DefaultRegistry()}
+	if registry == nil {
+		registry = telemetry.DefaultRegistry()
+	}
+	return &telemetryService{cipher: cipher, registry: registry}
 }
 
 func (a *API) listTelemetryConnectors(w http.ResponseWriter, r *http.Request) {

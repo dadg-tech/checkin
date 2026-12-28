@@ -1,17 +1,19 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
 	"checkin/server/internal/httpapi"
+	"checkin/server/internal/telemetry"
 )
 
 type dtcDraftListResponse struct {
@@ -20,7 +22,7 @@ type dtcDraftListResponse struct {
 
 type dtcDraftMutationResponse struct {
 	Draft   domain.DTCDraft `json:"draft"`
-	Symptom domain.Symptom  `json:"symptom"`
+	Symptom *domain.Symptom `json:"symptom"`
 }
 
 type telemetryConnectorListResponse struct {
@@ -33,17 +35,49 @@ type telemetryConnectorSyncResponse struct {
 	Created   int                       `json:"created"`
 }
 
-func telemetryTestConfig() httpapi.Config {
-	return httpapi.Config{
-		DataDir:                 "",
-		TelemetryCredentialsKey: base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef")),
+func telemetryTestKey() string {
+	return base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+}
+
+type fakeTelemetryConnector struct {
+	mu                sync.Mutex
+	provider          string
+	requireCredential string
+	events            []domain.TelemetryEvent
+	err               error
+	calls             int
+	lastCredentials   telemetry.Credentials
+}
+
+func (f *fakeTelemetryConnector) Provider() string { return f.provider }
+
+func (f *fakeTelemetryConnector) Fetch(_ context.Context, credentials telemetry.Credentials) ([]domain.TelemetryEvent, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	copied := telemetry.Credentials{}
+	for key, value := range credentials {
+		copied[key] = value
 	}
+	f.lastCredentials = copied
+	if f.requireCredential != "" && credentials[f.requireCredential] == "" {
+		return nil, telemetry.ErrUnconfigured
+	}
+	if f.err != nil {
+		return nil, f.err
+	}
+	return append([]domain.TelemetryEvent(nil), f.events...), nil
+}
+
+func (f *fakeTelemetryConnector) set(events []domain.TelemetryEvent, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events = events
+	f.err = err
 }
 
 func TestDTCDraftHTTPPromoteDismissAndIsolation(t *testing.T) {
-	dir := t.TempDir()
-	cfg := telemetryTestConfig()
-	cfg.DataDir = dir
+	cfg := httpapi.Config{DataDir: t.TempDir(), TelemetryCredentialsKey: telemetryTestKey()}
 	fixture := openGarageWithConfig(t, devConfig(), cfg)
 	api := fixture.handler
 	alice, bob := loginAs(t, api, 9511), loginAs(t, api, 9512)
@@ -77,13 +111,23 @@ func TestDTCDraftHTTPPromoteDismissAndIsolation(t *testing.T) {
 
 	promotePath := fmt.Sprintf("%s/dtc-drafts/%d/promote", aliceCar, p0171.ID)
 	first := response[dtcDraftMutationResponse](t, request(api, "POST", promotePath, "", alice), http.StatusCreated)
-	if first.Draft.Status != domain.DTCDraftPromoted || first.Draft.SymptomID == nil ||
+	if first.Symptom == nil || first.Draft.Status != domain.DTCDraftPromoted || first.Draft.SymptomID == nil ||
 		*first.Draft.SymptomID != first.Symptom.ID || first.Symptom.Note != p0171.Title {
 		t.Fatalf("first promote = %+v", first)
 	}
+	symptomID := first.Symptom.ID
 	replay := response[dtcDraftMutationResponse](t, request(api, "POST", promotePath, "", alice), http.StatusOK)
-	if replay.Symptom.ID != first.Symptom.ID || replay.Draft.SymptomID == nil || *replay.Draft.SymptomID != first.Symptom.ID {
+	if replay.Symptom == nil || replay.Symptom.ID != symptomID || replay.Draft.SymptomID == nil || *replay.Draft.SymptomID != symptomID {
 		t.Fatalf("promote replay = %+v", replay)
+	}
+	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/symptoms/%d", aliceCar, symptomID), "", alice), http.StatusNoContent)
+	afterDelete := response[dtcDraftMutationResponse](t, request(api, "POST", promotePath, "", alice), http.StatusOK)
+	if afterDelete.Symptom != nil || afterDelete.Draft.Status != domain.DTCDraftPromoted || afterDelete.Draft.SymptomID != nil {
+		t.Fatalf("promote after symptom deletion = %+v", afterDelete)
+	}
+	var symptomCount int
+	if err := fixture.db.Database().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM symptoms WHERE car_id = ?`, carID).Scan(&symptomCount); err != nil || symptomCount != 0 {
+		t.Fatalf("replacement symptom count = %d, %v", symptomCount, err)
 	}
 	requireErrorCode(t, request(api, "POST", fmt.Sprintf("%s/dtc-drafts/%d/dismiss", aliceCar, p0171.ID), "", alice),
 		http.StatusConflict, "dtc_draft_promoted", "")
@@ -101,7 +145,7 @@ func TestDTCDraftHTTPPromoteDismissAndIsolation(t *testing.T) {
 	requireErrorCode(t, request(api, "POST", fmt.Sprintf("%s/dtc-drafts/%d/promote", aliceCar, c0035.ID), "", alice),
 		http.StatusConflict, "dtc_draft_dismissed", "")
 
-	// Family editors keep record-level access to promote drafts.
+	// Family editors can read drafts but draft mutations are owner-only.
 	grantCarEditor(t, fixture, carID, 9511, 9513)
 	editor := loginAs(t, api, 9513)
 	editorBody := `{"source":"obd2","observedAt":"2026-12-20T10:30:00Z","dtcCodes":["P0300"],"externalId":"dtc-editor"}`
@@ -116,35 +160,30 @@ func TestDTCDraftHTTPPromoteDismissAndIsolation(t *testing.T) {
 	if p0300.ID == 0 {
 		t.Fatalf("editor drafts = %+v", editorDrafts.Items)
 	}
+	requireErrorCode(t, request(api, "POST", fmt.Sprintf("%s/dtc-drafts/%d/promote", aliceCar, p0300.ID), "", editor),
+		http.StatusForbidden, "forbidden", "")
+	requireErrorCode(t, request(api, "POST", fmt.Sprintf("%s/dtc-drafts/%d/dismiss", aliceCar, p0300.ID), "", editor),
+		http.StatusForbidden, "forbidden", "")
 	promoted := response[dtcDraftMutationResponse](t,
-		request(api, "POST", fmt.Sprintf("%s/dtc-drafts/%d/promote", aliceCar, p0300.ID), "", editor), http.StatusCreated)
-	if promoted.Draft.Status != domain.DTCDraftPromoted || promoted.Symptom.ID == 0 {
-		t.Fatalf("editor promote = %+v", promoted)
+		request(api, "POST", fmt.Sprintf("%s/dtc-drafts/%d/promote", aliceCar, p0300.ID), "", alice), http.StatusCreated)
+	if promoted.Symptom == nil || promoted.Draft.Status != domain.DTCDraftPromoted || promoted.Symptom.ID == 0 {
+		t.Fatalf("owner promote = %+v", promoted)
 	}
 }
 
 func TestTelemetryConnectorHTTPCRUDSyncAndIsolation(t *testing.T) {
-	var mu sync.Mutex
-	payload := `{"observedAt":"2026-12-20T09:30:00Z","odometerKm":1500,"batteryV":12.6,"fuelPct":60,"socPct":80,"sohPct":96,"dtcCodes":["P0300"],"externalId":"starline-evt-1"}`
-	statusCode := http.StatusOK
-	authHeader := ""
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		body, code := payload, statusCode
-		authHeader = r.Header.Get("Authorization")
-		mu.Unlock()
-		if r.URL.Path != "/api/v1/devices/dev-1/telemetry" {
-			http.NotFound(w, r)
-			return
-		}
-		w.WriteHeader(code)
-		_, _ = w.Write([]byte(body))
-	}))
-	defer server.Close()
-
-	dir := t.TempDir()
-	cfg := telemetryTestConfig()
-	cfg.DataDir = dir
+	observedAt := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+	successEvents := []domain.TelemetryEvent{{
+		Source: domain.TelemetryStarLine, ObservedAt: observedAt, OdometerKm: new(int64(1500)),
+		BatteryV: new(12.6), FuelPct: new(60.0), SocPct: new(80.0), SohPct: new(96.0),
+		DTCCodes: []string{"P0300"}, ExternalID: "starline-evt-1",
+	}}
+	starline := &fakeTelemetryConnector{provider: "starline", requireCredential: "device_id", events: successEvents}
+	pandora := &fakeTelemetryConnector{provider: "pandora", requireCredential: "token"}
+	cfg := httpapi.Config{
+		DataDir: t.TempDir(), TelemetryCredentialsKey: telemetryTestKey(),
+		TelemetryRegistry: telemetry.NewRegistry(starline, pandora),
+	}
 	fixture := openGarageWithConfig(t, devConfig(), cfg)
 	api := fixture.handler
 	alice, bob := loginAs(t, api, 9521), loginAs(t, api, 9522)
@@ -153,9 +192,9 @@ func TestTelemetryConnectorHTTPCRUDSyncAndIsolation(t *testing.T) {
 
 	requireStatus(t, request(api, "GET", connectorsPath, "", nil), http.StatusUnauthorized)
 	createBody, err := json.Marshal(map[string]any{
-		"provider": "starline", "label": "StarLine",
+		"provider": "starline",
 		"credentials": map[string]string{
-			"device_id": "dev-1", "login": "user", "password": "secret", "base_url": server.URL,
+			"device_id": "dev-1", "login": "user", "password": "secret", "base_url": "https://bridge.example.com",
 		},
 	})
 	if err != nil {
@@ -163,7 +202,7 @@ func TestTelemetryConnectorHTTPCRUDSyncAndIsolation(t *testing.T) {
 	}
 	createdResponse := request(api, "POST", connectorsPath, string(createBody), alice)
 	connector := response[domain.TelemetryConnector](t, createdResponse, http.StatusCreated)
-	if connector.ID <= 0 || connector.Provider != domain.TelemetryConnectorStarLine || connector.Label != "StarLine" ||
+	if connector.ID <= 0 || connector.Provider != domain.TelemetryConnectorStarLine || connector.Label != "starline" ||
 		!connector.Enabled || !connector.HasCredentials || connector.LastSyncAt != nil {
 		t.Fatalf("created connector = %+v", connector)
 	}
@@ -196,11 +235,12 @@ func TestTelemetryConnectorHTTPCRUDSyncAndIsolation(t *testing.T) {
 	if synced.Fetched != 1 || synced.Created != 1 || synced.Connector.LastSyncAt == nil || synced.Connector.LastError != "" {
 		t.Fatalf("sync = %+v", synced)
 	}
-	mu.Lock()
-	gotAuth := authHeader
-	mu.Unlock()
-	if gotAuth != "Basic dXNlcjpzZWNyZXQ=" {
-		t.Fatalf("provider auth header = %q", gotAuth)
+	starline.mu.Lock()
+	gotCredentials := starline.lastCredentials
+	calls := starline.calls
+	starline.mu.Unlock()
+	if calls != 1 || gotCredentials["password"] != "secret" || gotCredentials["device_id"] != "dev-1" {
+		t.Fatalf("decrypted credentials passed to adapter = %+v calls=%d", gotCredentials, calls)
 	}
 	latest := response[domain.StoredTelemetryEvent](t, request(api, "GET", aliceCar+"/telemetry/latest", "", alice), http.StatusOK)
 	if latest.Source != domain.TelemetryStarLine || latest.OdometerKm == nil || *latest.OdometerKm != 1500 ||
@@ -228,9 +268,9 @@ func TestTelemetryConnectorHTTPCRUDSyncAndIsolation(t *testing.T) {
 	}
 
 	// Invalid provider odometer keeps domain validation authoritative.
-	mu.Lock()
-	payload = `{"observedAt":"2026-12-20T09:30:00Z","odometerKm":-1,"externalId":"bad-odometer"}`
-	mu.Unlock()
+	starline.set([]domain.TelemetryEvent{{
+		Source: domain.TelemetryStarLine, ObservedAt: observedAt, OdometerKm: new(int64(-1)), ExternalID: "bad-odometer",
+	}}, nil)
 	requireErrorCode(t, request(api, "POST", syncPath, "", alice), http.StatusBadRequest, "validation_error", "odometerKm")
 	afterValidation := response[telemetryConnectorListResponse](t, request(api, "GET", connectorsPath, "", alice), http.StatusOK)
 	if len(afterValidation.Items) != 1 || afterValidation.Items[0].LastError == "" ||
@@ -239,10 +279,7 @@ func TestTelemetryConnectorHTTPCRUDSyncAndIsolation(t *testing.T) {
 		t.Fatalf("connector after validation failure = %+v", afterValidation.Items)
 	}
 
-	mu.Lock()
-	payload = `{"observedAt":"2026-12-20T09:30:00Z","odometerKm":1500}`
-	statusCode = http.StatusInternalServerError
-	mu.Unlock()
+	starline.set(nil, telemetry.ErrFetchFailed)
 	requireErrorCode(t, request(api, "POST", syncPath, "", alice), http.StatusBadGateway, "telemetry_unavailable", "")
 
 	// Missing provider credentials fail gracefully and record the connector error.
@@ -273,6 +310,42 @@ func TestTelemetryConnectorHTTPCRUDSyncAndIsolation(t *testing.T) {
 	requireErrorCode(t, request(api, "DELETE", fmt.Sprintf("%s/%d", connectorsPath, connector.ID), "", alice),
 		http.StatusNotFound, "not_found", "")
 	requireErrorCode(t, request(api, "POST", syncPath, "", alice), http.StatusNotFound, "not_found", "")
+}
+
+func TestTelemetryConnectorRejectsUnsafeBridgeEndpoint(t *testing.T) {
+	cfg := httpapi.Config{DataDir: t.TempDir(), TelemetryCredentialsKey: telemetryTestKey()}
+	api := openGarageWithConfig(t, devConfig(), cfg).handler
+	alice := loginAs(t, api, 9541)
+	connectorsPath := carPath(listCars(t, api, alice)[0].ID) + "/telemetry-connectors"
+
+	for _, tc := range []struct {
+		name        string
+		credentials map[string]string
+	}{
+		{"plain-http", map[string]string{"device_id": "d", "token": "t", "base_url": "http://127.0.0.1:9"}},
+		{"loopback", map[string]string{"device_id": "d", "token": "t", "base_url": "https://127.0.0.1"}},
+		{"link-local", map[string]string{"device_id": "d", "token": "t", "base_url": "https://169.254.169.254"}},
+		{"private", map[string]string{"device_id": "d", "token": "t", "base_url": "https://10.0.0.5"}},
+		{"missing-bridge", map[string]string{"device_id": "d", "token": "t"}},
+	} {
+		body, err := json.Marshal(map[string]any{"provider": "starline", "credentials": tc.credentials})
+		if err != nil {
+			t.Fatal(err)
+		}
+		connector := response[domain.TelemetryConnector](t, request(api, "POST", connectorsPath, string(body), alice), http.StatusCreated)
+		requireErrorCode(t, request(api, "POST", fmt.Sprintf("%s/%d/sync", connectorsPath, connector.ID), "", alice),
+			http.StatusBadRequest, "validation_error", "credentials")
+		listed := response[telemetryConnectorListResponse](t, request(api, "GET", connectorsPath, "", alice), http.StatusOK)
+		found := false
+		for _, item := range listed.Items {
+			if item.ID == connector.ID {
+				found = item.LastError != "" && item.LastSyncAt == nil
+			}
+		}
+		if !found {
+			t.Fatalf("%s connector after rejected sync = %+v", tc.name, listed.Items)
+		}
+	}
 }
 
 func TestTelemetryConnectorWithoutEncryptionKey(t *testing.T) {

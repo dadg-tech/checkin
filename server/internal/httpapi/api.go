@@ -73,6 +73,8 @@ type Config struct {
 	// TelemetryCredentialsKey is a base64-encoded 32-byte AES key for connector
 	// credentials. When empty, TELEMETRY_CREDENTIALS_KEY is used.
 	TelemetryCredentialsKey string
+	// TelemetryRegistry overrides provider adapters (tests only).
+	TelemetryRegistry *telemetry.Registry
 }
 
 // API is the composition root: it embeds feature modules and route-level
@@ -172,6 +174,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	if telemetryKey == "" {
 		telemetryKey = strings.TrimSpace(os.Getenv("TELEMETRY_CREDENTIALS_KEY"))
 	}
+	telemetryRegistry := config.TelemetryRegistry
+	if telemetryRegistry == nil {
+		telemetryRegistry = telemetry.DefaultRegistry()
+	}
 	a := &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,
@@ -237,7 +243,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			billingEnabled: config.DADGPay != nil,
 		},
 		fx:        &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
-		telemetry: newTelemetryService(telemetryKey),
+		telemetry: newTelemetryService(telemetryKey, telemetryRegistry),
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})
@@ -347,8 +353,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/telemetry", route{"POST", a.ingestCarTelemetry})
 	registerCar("/telemetry/latest", route{"GET", a.latestTelemetry})
 	registerCar("/dtc-drafts", route{"GET", a.listDTCDrafts})
-	register(mux, prefix+"/cars/{carId}/dtc-drafts/{id}/promote", route{"POST", a.withExplicitCarPerm(store.PermRecord, a.promoteDTCDraft)})
-	register(mux, prefix+"/cars/{carId}/dtc-drafts/{id}/dismiss", route{"POST", a.withExplicitCarPerm(store.PermRecord, a.dismissDTCDraft)})
+	registerCar("/dtc-drafts/{id}/promote", route{"POST", a.promoteDTCDraft})
+	registerCar("/dtc-drafts/{id}/dismiss", route{"POST", a.dismissDTCDraft})
 	registerCar("/telemetry-connectors", route{"GET", a.listTelemetryConnectors}, route{"POST", a.createTelemetryConnector})
 	registerCar("/telemetry-connectors/{id}", route{"DELETE", a.deleteTelemetryConnector})
 	registerCar("/telemetry-connectors/{id}/sync", route{"POST", a.syncTelemetryConnector})
@@ -1180,6 +1186,10 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusServiceUnavailable, "telemetry_unavailable", "Не удалось расшифровать данные подключения.", "")
 	case errors.Is(err, telemetry.ErrUnconfigured):
 		sendError(w, http.StatusBadRequest, "validation_error", "Подключение не настроено: укажите учётные данные.", "credentials")
+	case errors.Is(err, telemetry.ErrProviderNotConfigured):
+		sendError(w, http.StatusBadRequest, "validation_error", "Укажите проверенный HTTPS-адрес моста подключения.", "credentials")
+	case errors.Is(err, telemetry.ErrUnsafeEndpoint):
+		sendError(w, http.StatusBadRequest, "validation_error", "Адрес подключения должен быть публичным HTTPS-адресом.", "credentials")
 	case errors.Is(err, telemetry.ErrUnsupportedProvider):
 		sendError(w, http.StatusBadRequest, "validation_error", "Этот провайдер телеметрии пока не поддерживает синхронизацию.", "provider")
 	case errors.Is(err, telemetry.ErrFetchFailed):

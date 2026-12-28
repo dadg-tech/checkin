@@ -137,17 +137,28 @@ func TestDTCDraftDedupPromoteAndIsolation(t *testing.T) {
 	}
 
 	promoted, symptom, created, err := s.PromoteDTCDraft(ctx, p0171.ID)
-	if err != nil || !created || promoted.Status != domain.DTCDraftPromoted ||
+	if err != nil || !created || symptom == nil || promoted.Status != domain.DTCDraftPromoted ||
 		promoted.SymptomID == nil || *promoted.SymptomID != symptom.ID || symptom.Note != p0171.Title {
 		t.Fatalf("promote = %+v, %+v, %v, %v", promoted, symptom, created, err)
 	}
+	symptomID := symptom.ID
 	replayed, symptomAgain, created, err := s.PromoteDTCDraft(ctx, p0171.ID)
-	if err != nil || created || replayed.SymptomID == nil || *replayed.SymptomID != symptom.ID || symptomAgain.ID != symptom.ID {
+	if err != nil || created || symptomAgain == nil || replayed.SymptomID == nil || *replayed.SymptomID != symptomID || symptomAgain.ID != symptomID {
 		t.Fatalf("promote replay = %+v, %+v, %v, %v", replayed, symptomAgain, created, err)
 	}
 	symptoms, err := s.Symptoms(ctx)
 	if err != nil || len(symptoms) != 1 {
 		t.Fatalf("symptoms after promote replay = %+v, %v", symptoms, err)
+	}
+	if _, err := s.DeleteSymptom(ctx, symptomID); err != nil {
+		t.Fatal(err)
+	}
+	deletedReplay, deletedSymptom, created, err := s.PromoteDTCDraft(ctx, p0171.ID)
+	if err != nil || created || deletedSymptom != nil || deletedReplay.Status != domain.DTCDraftPromoted || deletedReplay.SymptomID != nil {
+		t.Fatalf("promote after symptom deletion = %+v, %+v, %v, %v", deletedReplay, deletedSymptom, created, err)
+	}
+	if symptoms, err = s.Symptoms(ctx); err != nil || len(symptoms) != 0 {
+		t.Fatalf("replacement symptom created = %+v, %v", symptoms, err)
 	}
 	if _, _, err := s.DismissDTCDraft(ctx, p0171.ID); !errors.Is(err, ErrDTCDraftPromoted) {
 		t.Fatalf("dismiss promoted error = %v", err)
@@ -184,7 +195,7 @@ func TestDTCDraftDedupPromoteAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	} else {
 		for _, draft := range again {
-			if draft.ID == p0171.ID && (draft.Status != domain.DTCDraftPromoted || draft.SymptomID == nil || *draft.SymptomID != symptom.ID) {
+			if draft.ID == p0171.ID && (draft.Status != domain.DTCDraftPromoted || draft.SymptomID != nil) {
 				t.Fatalf("cross-car promotion mutated draft: %+v", draft)
 			}
 		}

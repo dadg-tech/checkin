@@ -177,38 +177,42 @@ func (s *CarRepo) dtcDraftByID(ctx context.Context, tx *sql.Tx, id int64) (domai
 }
 
 // PromoteDTCDraft creates a symptom once and links it to the draft. Replaying
-// an already promoted draft returns the original symptom.
-func (s *CarRepo) PromoteDTCDraft(ctx context.Context, id int64) (domain.DTCDraft, domain.Symptom, bool, error) {
+// an already promoted draft returns the original symptom, or nil when that
+// symptom was deleted, without creating a replacement.
+func (s *CarRepo) PromoteDTCDraft(ctx context.Context, id int64) (domain.DTCDraft, *domain.Symptom, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return domain.DTCDraft{}, domain.Symptom{}, false, err
+		return domain.DTCDraft{}, nil, false, err
 	}
 	defer tx.Rollback()
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.DTCDraft{}, domain.Symptom{}, false, err
+		return domain.DTCDraft{}, nil, false, err
 	}
 	draft, err := s.dtcDraftByID(ctx, tx, id)
 	if err != nil {
-		return domain.DTCDraft{}, domain.Symptom{}, false, err
+		return domain.DTCDraft{}, nil, false, err
 	}
 	if draft.Status == domain.DTCDraftDismissed {
-		return domain.DTCDraft{}, domain.Symptom{}, false, ErrDTCDraftDismissed
+		return domain.DTCDraft{}, nil, false, ErrDTCDraftDismissed
 	}
-	if draft.Status == domain.DTCDraftPromoted && draft.SymptomID != nil {
-		symptom, err := s.symptomByID(ctx, tx, *draft.SymptomID)
-		if err == nil {
-			if err := tx.Commit(); err != nil {
-				return domain.DTCDraft{}, domain.Symptom{}, false, err
+	if draft.Status == domain.DTCDraftPromoted {
+		var symptom *domain.Symptom
+		if draft.SymptomID != nil {
+			existing, err := s.symptomByID(ctx, tx, *draft.SymptomID)
+			if err == nil {
+				symptom = &existing
+			} else if !errors.Is(err, ErrNotFound) {
+				return domain.DTCDraft{}, nil, false, err
 			}
-			return draft, symptom, false, nil
 		}
-		if !errors.Is(err, ErrNotFound) {
-			return domain.DTCDraft{}, domain.Symptom{}, false, err
+		if err := tx.Commit(); err != nil {
+			return domain.DTCDraft{}, nil, false, err
 		}
+		return draft, symptom, false, nil
 	}
 	var odometer *int64
 	if err := tx.QueryRowContext(ctx, "SELECT NULLIF(odometer_km, 0) FROM cars WHERE id = ?", s.scope.CarID).Scan(&odometer); err != nil {
-		return domain.DTCDraft{}, domain.Symptom{}, false, err
+		return domain.DTCDraft{}, nil, false, err
 	}
 	note := strings.TrimSpace(draft.Title)
 	if note == "" {
@@ -216,18 +220,18 @@ func (s *CarRepo) PromoteDTCDraft(ctx context.Context, id int64) (domain.DTCDraf
 	}
 	symptom, _, err := s.insertSymptom(ctx, tx, domain.Symptom{Date: domain.Today(), OdometerKm: odometer, Note: note}, "")
 	if err != nil {
-		return domain.DTCDraft{}, domain.Symptom{}, false, err
+		return domain.DTCDraft{}, nil, false, err
 	}
 	draft, err = scanDTCDraft(tx.QueryRowContext(ctx, `
 		UPDATE dtc_symptom_drafts SET status = 'promoted', symptom_id = ?
 		WHERE car_id = ? AND id = ? RETURNING `+dtcDraftColumns, symptom.ID, s.scope.CarID, id))
 	if err != nil {
-		return domain.DTCDraft{}, domain.Symptom{}, false, err
+		return domain.DTCDraft{}, nil, false, err
 	}
 	if err := tx.Commit(); err != nil {
-		return domain.DTCDraft{}, domain.Symptom{}, false, err
+		return domain.DTCDraft{}, nil, false, err
 	}
-	return draft, symptom, true, nil
+	return draft, &symptom, true, nil
 }
 
 // DismissDTCDraft closes an open draft. Repeating dismiss is a no-op; a draft

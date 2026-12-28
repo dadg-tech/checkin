@@ -3128,7 +3128,7 @@ export interface TelemetryConnector {
 
 export interface TelemetryConnectorInput {
   provider: TelemetryConnectorProvider;
-  label: string;
+  label?: string;
   enabled?: boolean;
   credentials?: Record<string, string>;
 }
@@ -3164,7 +3164,7 @@ export interface DTCDraftListResponse {
 
 export interface PromoteDTCDraftResponse {
   draft: DTCDraft;
-  symptom: Symptom;
+  symptom: Symptom | null;
 }
 
 export interface DismissDTCDraftResponse {

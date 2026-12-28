@@ -54,7 +54,7 @@ func (a *garageAPI) latestTelemetry(w http.ResponseWriter, r *http.Request) {
 
 type telemetryDraftStore interface {
 	DTCDrafts(ctx context.Context) ([]domain.DTCDraft, error)
-	PromoteDTCDraft(ctx context.Context, id int64) (domain.DTCDraft, domain.Symptom, bool, error)
+	PromoteDTCDraft(ctx context.Context, id int64) (domain.DTCDraft, *domain.Symptom, bool, error)
 	DismissDTCDraft(ctx context.Context, id int64) (domain.DTCDraft, bool, error)
 }
 
@@ -66,19 +66,6 @@ func telemetryDraftRepo(r *http.Request) (telemetryDraftStore, bool) {
 func pathID(r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	return id, err == nil && id > 0
-}
-
-// withExplicitCarPerm authorizes a car route with an explicit permission so
-// record-level actions outside isRecordPath keep family-editor access.
-func (a *API) withExplicitCarPerm(perm store.CarPerm, handler http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id, err := strconv.ParseInt(r.PathValue("carId"), 10, 64)
-		if err != nil || id <= 0 {
-			handleError(w, r, store.ErrNotFound)
-			return
-		}
-		a.withAuthorizedCar(w, r, domain.CarID(id), perm, handler)
-	}
 }
 
 func (a *API) listDTCDrafts(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +100,7 @@ func (a *API) promoteDTCDraft(w http.ResponseWriter, r *http.Request) {
 	}
 	sendJSON(w, creationStatus(created), struct {
 		Draft   domain.DTCDraft `json:"draft"`
-		Symptom domain.Symptom  `json:"symptom"`
+		Symptom *domain.Symptom `json:"symptom"`
 	}{Draft: draft, Symptom: symptom})
 }
 
