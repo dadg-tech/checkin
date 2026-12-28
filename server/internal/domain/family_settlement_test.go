@@ -121,6 +121,25 @@ func TestFamilySettlementRefundsAndNegativeTotal(t *testing.T) {
 	}
 }
 
+func TestFamilySettlementCustomSharesLargeTotalDoesNotOverflow(t *testing.T) {
+	t.Parallel()
+	const total = int64(1000000000000000)
+	report, err := BuildFamilySettlement(FamilySettlementInput{
+		From: "2026-12-01", To: "2026-12-31", Currency: "RUB", SplitMode: FamilySplitCustom,
+		CustomShares: map[UserID]int{1: 10000},
+		Participants: []SettlementParticipant{{1, "Ann"}},
+		Expenses:     []FamilySettlementExpense{{ActorID: 1, Date: "2026-12-01", AmountKopecks: total}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.TotalKopecks != total || len(report.Drivers) != 1 ||
+		report.Drivers[0].ShareKopecks != total || report.Drivers[0].NetKopecks != 0 ||
+		settlementNetSum(report) != 0 || len(report.Transfers) != 0 {
+		t.Fatalf("large custom settlement = %+v", report)
+	}
+}
+
 func TestFamilyBudgetAndSettlementValidation(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

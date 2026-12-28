@@ -173,7 +173,7 @@ func (s *AccountRepo) FamilyStatus(ctx context.Context, ownerID domain.UserID) (
 	}
 	cutoff := time.Now().UTC().Add(-7 * 24 * time.Hour).Format(time.RFC3339Nano)
 	invites, err := tx.QueryContext(ctx, `
-		SELECT car_id, id, created_at FROM garage_member_invites
+		SELECT car_id, id, role, created_at FROM garage_member_invites
 		WHERE owner_user_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND created_at > ?
 		ORDER BY id`, ownerID, cutoff)
 	if err != nil {
@@ -182,7 +182,7 @@ func (s *AccountRepo) FamilyStatus(ctx context.Context, ownerID domain.UserID) (
 	defer invites.Close()
 	for invites.Next() {
 		var invite FamilyInvite
-		if err = invites.Scan(&invite.CarID, &invite.ID, &invite.CreatedAt); err != nil {
+		if err = invites.Scan(&invite.CarID, &invite.ID, &invite.Role, &invite.CreatedAt); err != nil {
 			return FamilyStatus{}, err
 		}
 		status.Invites = append(status.Invites, invite)
@@ -230,6 +230,9 @@ func (s *AccountRepo) CreateFamilyInviteRole(ctx context.Context, ownerID domain
 		Scan(&invite.ID, &stored, &invite.Role, &invite.CreatedAt, &invite.RedeemedAt, &invite.RevokedAt, &expired)
 	if err == nil {
 		invite.code = s.inviteCode(ownerID, carID, key, invite.CreatedAt)
+		if invite.Role != role {
+			return FamilyInvite{}, FamilyStatus{}, ErrIdempotencyConflict
+		}
 		if invite.RevokedAt != nil || expired || linkDigest(invite.code) != stored {
 			return FamilyInvite{}, FamilyStatus{}, ErrInviteRevoked
 		}

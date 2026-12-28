@@ -56,7 +56,7 @@ func (b *expenseBatch) createWithTemplate(ctx context.Context, e domain.Expense,
 	if err = b.reconcile(ctx); err != nil {
 		return domain.Expense{}, false, err
 	}
-	if templateID != nil && *templateID > 0 {
+	if templateID != nil && *templateID > 0 && !b.car.scope.IsFuelOnly() {
 		if _, err = tx.ExecContext(ctx, `
 			UPDATE expense_templates
 			SET use_count = use_count + 1, last_used_at = ?, updated_at = ?

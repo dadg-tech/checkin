@@ -30,6 +30,17 @@ func TestFamilyBudgetAndRolesMigrationUpDown(t *testing.T) {
 		t.Fatalf("invite default role = %q", role)
 	}
 	migrationExec(t, db, `UPDATE garage_member_invites SET role = 'fuel_only' WHERE id = ?`, inviteID)
+	deletedInviteID := migrationValue[int64](t, db, `INSERT INTO garage_member_invites (owner_user_id, car_id, code, request_key, role, created_at)
+		VALUES (?, ?, 'code-deleted', 'key-deleted', 'editor', '2026-01-01') RETURNING id`, car.scope.UserID, car.scope.CarID)
+	migrationExec(t, db, `DELETE FROM garage_member_invites WHERE id = ?`, deletedInviteID)
+	var sqliteSeqBefore int64
+	if !db.IsPostgres() {
+		sqliteSeqBefore = migrationValue[int64](t, db, "SELECT seq FROM sqlite_sequence WHERE name = 'garage_member_invites'")
+		migrationExec(t, db, `INSERT INTO garage_member_invites (owner_user_id, car_id, code, request_key, role, created_at)
+			VALUES (?, ?, 'code-deleted-2', 'key-deleted-2', 'editor', '2026-01-01')`, car.scope.UserID, car.scope.CarID)
+		migrationExec(t, db, "DELETE FROM garage_member_invites WHERE code = 'code-deleted-2'")
+		sqliteSeqBefore = migrationValue[int64](t, db, "SELECT seq FROM sqlite_sequence WHERE name = 'garage_member_invites'")
+	}
 	migrationExec(t, db, `INSERT INTO car_family_budgets (car_id, monthly_limit_minor, split_mode, custom_shares_json, currency, updated_at)
 		VALUES (?, 500000, 'custom', ?, 'RUB', '2026-01-01')`, car.scope.CarID, `{"1":10000}`)
 	assertMigrationForeignKeys(t, db)
@@ -37,8 +48,25 @@ func TestFamilyBudgetAndRolesMigrationUpDown(t *testing.T) {
 	if _, err := provider.DownTo(ctx, 134); err != nil {
 		t.Fatal(err)
 	}
-	if role := migrationValue[string](t, db, `SELECT role FROM car_members WHERE car_id = ? AND member_user_id = ?`, car.scope.CarID, memberID); role != "editor" {
-		t.Fatalf("fuel_only role after downgrade = %q", role)
+	var role string
+	var revokedAt *string
+	if err := db.DB.QueryRowContext(ctx, `SELECT role, revoked_at FROM car_members WHERE car_id = ? AND member_user_id = ?`, car.scope.CarID, memberID).Scan(&role, &revokedAt); err != nil {
+		t.Fatal(err)
+	}
+	if role != "editor" || revokedAt == nil {
+		t.Fatalf("fuel_only membership after downgrade = role %q, revoked_at %v", role, revokedAt)
+	}
+	var inviteRevokedAt *string
+	if err := db.DB.QueryRowContext(ctx, `SELECT revoked_at FROM garage_member_invites WHERE id = ?`, inviteID).Scan(&inviteRevokedAt); err != nil {
+		t.Fatal(err)
+	}
+	if inviteRevokedAt == nil {
+		t.Fatal("pending fuel_only invite stayed redeemable after downgrade")
+	}
+	if !db.IsPostgres() {
+		if seq := migrationValue[int64](t, db, "SELECT seq FROM sqlite_sequence WHERE name = 'garage_member_invites'"); seq < sqliteSeqBefore {
+			t.Fatalf("garage_member_invites seq rewound from %d to %d", sqliteSeqBefore, seq)
+		}
 	}
 	if _, err := db.DB.ExecContext(ctx, "SELECT 1 FROM car_family_budgets LIMIT 1"); err == nil {
 		t.Fatal("car_family_budgets survived down migration")
@@ -214,5 +242,45 @@ func TestFamilyBudgetAndSettlementStore(t *testing.T) {
 	}
 	if _, err := ownerCar.FamilySettlement(ctx, "2026-12-31", "2026-12-01"); err == nil {
 		t.Fatal("reversed settlement range accepted")
+	}
+
+	amount := domain.Kopecks(6000)
+	template, _, err := ownerCar.CreateTemplateWithKey(ownerCtx, domain.ExpenseTemplate{
+		Name: "Заправка", Category: domain.Fuel, Amount: &amount,
+	}, "fuel-template")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := fuelCar.CreateExpenseWithTemplate(fuelCtx, domain.Expense{
+		Date: "2027-01-01", Category: domain.Fuel, Amount: 6000, Source: domain.Manual,
+	}, "fuel-from-template", &template.ID); err != nil {
+		t.Fatalf("fuel_only template expense = %v", err)
+	}
+	untouched, err := ownerCar.TemplateByID(ctx, template.ID)
+	if err != nil || untouched.UseCount != 0 || untouched.LastUsedAt != nil || untouched.UpdatedAt != template.UpdatedAt {
+		t.Fatalf("fuel_only mutated template = %+v, err = %v", untouched, err)
+	}
+	if _, _, err := ownerCar.CreateExpenseWithTemplate(ownerCtx, domain.Expense{
+		Date: "2027-01-02", Category: domain.Fuel, Amount: 6000, Source: domain.Manual,
+	}, "owner-from-template", &template.ID); err != nil {
+		t.Fatalf("owner template expense = %v", err)
+	}
+	used, err := ownerCar.TemplateByID(ctx, template.ID)
+	if err != nil || used.UseCount != 1 || used.LastUsedAt == nil {
+		t.Fatalf("owner template use = %+v, err = %v", used, err)
+	}
+	if status, err := db.FamilyStatus(ctx, ownerID); err != nil || len(status.Members) != 2 {
+		t.Fatalf("family status = %+v, err = %v", status, err)
+	}
+	pending, _, err := db.CreateFamilyInviteRole(ctx, ownerID, ownerScope.CarID, "family:pending-fuel", string(domain.RoleFuelOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := db.FamilyStatus(ctx, ownerID)
+	if err != nil || len(status.Invites) != 1 || status.Invites[0].ID != pending.ID || status.Invites[0].Role != string(domain.RoleFuelOnly) {
+		t.Fatalf("family status invite role = %+v, err = %v", status.Invites, err)
+	}
+	if _, _, err := db.CreateFamilyInviteRole(ctx, ownerID, ownerScope.CarID, "family:pending-fuel", string(domain.RoleEditor)); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("invite role mismatch = %v", err)
 	}
 }

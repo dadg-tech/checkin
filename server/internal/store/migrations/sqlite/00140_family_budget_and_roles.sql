@@ -69,6 +69,15 @@ CREATE TABLE car_family_budgets (
 -- +goose Down
 DROP TABLE car_family_budgets;
 
+-- Rolling back must never widen fuel_only grants or pending invites to editor.
+UPDATE garage_member_invites
+SET revoked_at = COALESCE(revoked_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+WHERE role = 'fuel_only' AND redeemed_at IS NULL;
+
+CREATE TABLE _garage_member_invites_seq (seq INTEGER NOT NULL);
+INSERT INTO _garage_member_invites_seq (seq)
+SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'garage_member_invites'), 0);
+
 DROP TRIGGER IF EXISTS cars_revoke_family_invites;
 CREATE TABLE garage_member_invites_old (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -91,6 +100,14 @@ SELECT id, owner_user_id, car_id, code, request_key, redeemed_by, created_at, re
 
 DROP TABLE garage_member_invites;
 ALTER TABLE garage_member_invites_old RENAME TO garage_member_invites;
+DELETE FROM sqlite_sequence WHERE name IN ('garage_member_invites', 'garage_member_invites_old');
+INSERT INTO sqlite_sequence (name, seq)
+SELECT 'garage_member_invites', MAX(seq) FROM (
+    SELECT seq FROM _garage_member_invites_seq
+    UNION ALL
+    SELECT COALESCE(MAX(id), 0) AS seq FROM garage_member_invites
+);
+DROP TABLE _garage_member_invites_seq;
 
 -- +goose StatementBegin
 CREATE TRIGGER cars_revoke_family_invites
@@ -117,6 +134,10 @@ CREATE TABLE car_members_old (
     FOREIGN KEY (owner_user_id, car_id) REFERENCES cars(user_id, id) ON DELETE CASCADE,
     CHECK (owner_user_id != member_user_id)
 );
+
+UPDATE car_members
+SET revoked_at = COALESCE(revoked_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+WHERE role = 'fuel_only';
 
 INSERT INTO car_members_old (owner_user_id, car_id, member_user_id, role, created_at, revoked_at)
 SELECT owner_user_id, car_id, member_user_id, CASE WHEN role = 'fuel_only' THEN 'editor' ELSE role END, created_at, revoked_at FROM car_members;

@@ -3,9 +3,14 @@ package httpapi_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"checkin/server/internal/auth"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/httpapi"
+	"checkin/server/internal/store"
 )
 
 func TestFamilyBudgetSettlementAndFuelOnlyRoleHTTP(t *testing.T) {
@@ -90,6 +95,18 @@ func TestFamilyBudgetSettlementAndFuelOnlyRoleHTTP(t *testing.T) {
 	extraFuel := response[domain.Expense](t, request(api, "POST", car+"/expenses", `{"category":"fuel","amountKopecks":500,"date":"2026-12-04"}`, fuelCookie, "Idempotency-Key", "fuel-extra"), http.StatusCreated)
 	requireStatus(t, request(api, "DELETE", car+"/expenses/"+fmt.Sprint(extraFuel.ID), "", fuelCookie), http.StatusNoContent)
 
+	receiptFuel := `{"items":[{"category":"fuel","amountKopecks":700,"date":"2026-11-28"},{"category":"fuel","amountKopecks":800,"date":"2026-11-28"}]}`
+	receiptItems := response[expensesList](t, request(api, "POST", car+"/receipts/expenses", receiptFuel, fuelCookie, "Idempotency-Key", "fuel-receipt"), http.StatusCreated).Items
+	if len(receiptItems) != 2 || receiptItems[0].Category != domain.Fuel || receiptItems[1].Category != domain.Fuel {
+		t.Fatalf("fuel_only receipt batch = %+v", receiptItems)
+	}
+	receiptMixed := `{"items":[{"category":"fuel","amountKopecks":900,"date":"2026-11-29"},{"category":"wash","amountKopecks":1000,"date":"2026-11-29"}]}`
+	requireErrorCode(t, request(api, "POST", car+"/receipts/expenses", receiptMixed, fuelCookie, "Idempotency-Key", "mixed-receipt"), http.StatusForbidden, "forbidden", "")
+	var mixedCount int
+	if err := base.db.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM expenses WHERE car_id = ? AND entry_date = '2026-11-29'`, carID).Scan(&mixedCount); err != nil || mixedCount != 0 {
+		t.Fatalf("mixed receipt rolled back count = %d, err = %v", mixedCount, err)
+	}
+
 	settlement := response[domain.FamilySettlement](t, request(api, "GET", car+"/family/settlement?from=2026-12-01&to=2026-12-31", "", fuelCookie), http.StatusOK)
 	if settlement.TotalKopecks != 32000 || settlement.SplitMode != domain.FamilySplitCustom || len(settlement.Drivers) != 3 {
 		t.Fatalf("settlement = %+v", settlement)
@@ -114,4 +131,43 @@ func TestFamilyBudgetSettlementAndFuelOnlyRoleHTTP(t *testing.T) {
 	}
 	requireErrorCode(t, request(api, "GET", car+"/family/settlement?from=2026-12-31&to=2026-12-01", "", ownerCookie), http.StatusBadRequest, "validation_error", "from")
 	requireStatus(t, request(api, "GET", car+"/family/settlement?from=2026-12-01&to=2026-12-31", "", editorCookie), http.StatusOK)
+}
+
+func TestFamilyInviteRoleStreamingAndIdempotencyHTTP(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	base := openGarage(t, dir, devConfig(), "")
+	invites, err := store.NewInvitations(base.db, ownerID, "garage_bot")
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := httpapi.New(base.db, auth.New(base.db, auth.Config{DevBypass: true, Invitations: invites}), httpapi.Config{
+		DataDir: dir, Invitations: invites,
+	})
+	ownerCookie := loginAs(t, api, 6110)
+	car := carPath(listCars(t, api, ownerCookie)[0].ID)
+	postChunked := func(key, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest("POST", car+"/family/invites", strings.NewReader(body))
+		r.ContentLength = -1
+		r.Header.Set("Content-Type", "application/json; charset=utf-8")
+		r.Header.Set("Idempotency-Key", key)
+		r.AddCookie(ownerCookie)
+		w := httptest.NewRecorder()
+		api.ServeHTTP(w, r)
+		return w
+	}
+	invite := response[store.FamilyInvite](t, postChunked("chunked-fuel", `{"role":"fuel_only"}`), http.StatusCreated)
+	if invite.Role != string(domain.RoleFuelOnly) {
+		t.Fatalf("streamed fuel_only invite role = %q", invite.Role)
+	}
+	status := response[store.FamilyStatus](t, request(api, "GET", "/api/v1/family", "", ownerCookie), http.StatusOK)
+	if len(status.Invites) != 1 || status.Invites[0].ID != invite.ID || status.Invites[0].Role != string(domain.RoleFuelOnly) {
+		t.Fatalf("family invites role = %+v", status.Invites)
+	}
+	requireErrorCode(t, postChunked("chunked-fuel", `{"role":"editor"}`), http.StatusBadRequest, "validation_error", "Idempotency-Key")
+	empty := response[store.FamilyInvite](t, postChunked("chunked-empty", ""), http.StatusCreated)
+	if empty.Role != string(domain.RoleEditor) {
+		t.Fatalf("empty streamed invite role = %q", empty.Role)
+	}
 }

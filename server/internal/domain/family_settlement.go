@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"math/big"
 	"sort"
 	"time"
 )
@@ -209,8 +210,7 @@ func BuildFamilySettlement(input FamilySettlementInput) (FamilySettlement, error
 		remainders := make([]remainder, 0, len(ids))
 		var assigned int64
 		for _, id := range ids {
-			weight := int64(input.CustomShares[id])
-			q, r := floorDivRem(total*weight, ShareBasisPoints)
+			q, r := splitBasisPoints(total, input.CustomShares[id])
 			shares[id] = q
 			assigned += q
 			remainders = append(remainders, remainder{id: id, r: r})
@@ -283,6 +283,21 @@ func BuildFamilySettlement(input FamilySettlementInput) (FamilySettlement, error
 		MonthlyLimitMinor: input.MonthlyLimitMinor, SplitMode: mode,
 		TotalKopecks: total, Drivers: drivers, Transfers: transfers,
 	}, nil
+}
+
+// splitBasisPoints multiplies in big.Int so large totals never overflow
+// before dividing by the basis-point denominator.
+func splitBasisPoints(total int64, weight int) (int64, int64) {
+	var product, divisor, quotient, remainder big.Int
+	product.SetInt64(total)
+	product.Mul(&product, big.NewInt(int64(weight)))
+	divisor.SetInt64(ShareBasisPoints)
+	quotient.QuoRem(&product, &divisor, &remainder)
+	if remainder.Sign() < 0 {
+		quotient.Sub(&quotient, big.NewInt(1))
+		remainder.Add(&remainder, &divisor)
+	}
+	return quotient.Int64(), remainder.Int64()
 }
 
 // floorDivRem returns q = floor(a/b) and r in [0, b) for positive b.

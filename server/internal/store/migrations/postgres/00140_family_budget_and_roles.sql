@@ -14,8 +14,15 @@ CREATE TABLE car_family_budgets (
 );
 
 -- +goose Down
+-- Rolling back must never widen fuel_only grants or pending invites to editor.
+UPDATE garage_member_invites
+SET revoked_at = COALESCE(revoked_at, to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+WHERE role = 'fuel_only' AND redeemed_at IS NULL;
+UPDATE car_members
+SET revoked_at = COALESCE(revoked_at, to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+WHERE role = 'fuel_only';
+UPDATE car_members SET role = 'editor' WHERE role = 'fuel_only';
 DROP TABLE car_family_budgets;
 ALTER TABLE garage_member_invites DROP COLUMN IF EXISTS role;
-UPDATE car_members SET role = 'editor' WHERE role = 'fuel_only';
 ALTER TABLE car_members DROP CONSTRAINT IF EXISTS car_members_role_check;
 ALTER TABLE car_members ADD CONSTRAINT car_members_role_check CHECK (role = 'editor');
