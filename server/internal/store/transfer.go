@@ -83,6 +83,7 @@ var transferTableOrder = []string{
 	"bmw_club_consent",
 	"dossier_shares",
 	"history_transfers",
+	"car_transfer_offers",
 	"sto_shares",
 	"csv_imports",
 	"idempotency_receipts",

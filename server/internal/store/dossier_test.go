@@ -202,6 +202,9 @@ func TestDossierLabelRedaction(t *testing.T) {
 	if got := redactCarIdentifiers("", "1")("A1"); got != "A…" {
 		t.Fatalf("short identifier expanded label: %q", got)
 	}
+	if got := redact("BMW owner@example.com +7 (999) 123-45-67 8 800 555-35-35"); got != "BMW … … …" {
+		t.Fatalf("PII redaction = %q", got)
+	}
 }
 
 func TestDossierExcludesPrivateServiceSources(t *testing.T) {

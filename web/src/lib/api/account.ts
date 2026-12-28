@@ -34,6 +34,8 @@ import type {
   OnboardingEventRequest,
   HistoryTransferRequest,
   HistoryTransferPreview,
+  TransferOfferAcceptResponse,
+  TransferOfferPreview,
   SessionResponse,
   SetWhitelistRequest,
   TelegramMiniAppLoginRequest
@@ -146,6 +148,14 @@ export const api = {
 
   acceptHistoryTransfer(input: HistoryTransferRequest) {
     return jsonRequest<CreateCarResponse>("/api/v1/history-transfers/accept", "POST", input);
+  },
+
+  previewTransferOffer(token: string, signal?: AbortSignal) {
+    return request<TransferOfferPreview>(`/api/v1/transfer-offers/${encodeURIComponent(token)}`, { signal });
+  },
+
+  acceptTransferOffer(token: string) {
+    return jsonRequest<TransferOfferAcceptResponse>(`/api/v1/transfer-offers/${encodeURIComponent(token)}/accept`, "POST", {});
   },
 
   miniAppLogin(initData: string, transfer = false): Promise<SessionResponse> {

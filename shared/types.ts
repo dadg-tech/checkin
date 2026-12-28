@@ -623,6 +623,29 @@ export interface CarOwnershipDetails {
   receivedDate: string;
 }
 
+export type VerificationLevel =
+  | "verified_ofd"
+  | "verified_bank"
+  | "verified_partner"
+  | "verified_photo_odo"
+  | "self_reported";
+
+export interface TransparencyBreakdown {
+  verifiedOfd: number;
+  verifiedBank: number;
+  verifiedPartner: number;
+  verifiedPhotoOdo: number;
+  selfReported: number;
+}
+
+export interface TransparencyIndex {
+  score: number;
+  total: number;
+  timely: number;
+  verified: number;
+  breakdown: TransparencyBreakdown;
+}
+
 export interface CarPassport {
   vin: string;
   plate: string;
@@ -635,6 +658,7 @@ export interface CarPassport {
   ownership: CarOwnershipDetails;
   insurancePolicies: InsurancePolicy[];
   items: CarPassportItem[];
+  transparencyIndex?: TransparencyIndex;
 }
 
 export interface SaveCarPassportRequest {
@@ -1530,6 +1554,63 @@ export interface HistoryTransferPreview {
   records?: HistoryRecord[];
   signIn?: boolean;
   expiresAt?: number;
+}
+
+export interface TransferOfferScope {
+  includeServiceHistory: boolean;
+  includeMaintenancePlan: boolean;
+  includeParts: boolean;
+  includeWarranties: boolean;
+  includeAmounts: boolean;
+  includeNotes: boolean;
+}
+
+export interface TransferOfferRequest {
+  includeServiceHistory?: boolean;
+  includeMaintenancePlan?: boolean;
+  includeParts?: boolean;
+  includeWarranties?: boolean;
+  includeAmounts?: boolean;
+  includeNotes?: boolean;
+}
+
+export interface TransferOffer extends TransferOfferScope {
+  id: number;
+  carId: number;
+  status: "active" | "accepted" | "revoked" | "expired";
+  buyerUserId?: number;
+  acceptedCarId?: number;
+  createdAt: string;
+  expiresAt: string;
+  acceptedAt?: string;
+  revokedAt?: string;
+}
+
+export interface TransferOfferCreated extends TransferOffer {
+  token: string;
+}
+
+export interface TransferOfferListResponse {
+  offers: TransferOffer[];
+}
+
+export interface TransferOfferPreview {
+  car: {
+    name: string;
+    spec: string;
+    odometerKm: number;
+    maskedVin: string;
+  };
+  scope: TransferOfferScope;
+  status: string;
+  createdAt: string;
+  expiresAt: string;
+  transparencyIndex: TransparencyIndex;
+  totalAmountKopecks?: number;
+}
+
+export interface TransferOfferAcceptResponse {
+  car: CarOption;
 }
 
 export interface ServiceBookResponse {

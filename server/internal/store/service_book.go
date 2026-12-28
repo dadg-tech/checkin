@@ -42,6 +42,7 @@ type ServiceBookWork struct {
 	Supplies         []domain.UsedSupply     `json:"supplies,omitempty"`
 	Attachments      []ServiceBookAttachment `json:"attachments"`
 	createdAt        string
+	verification     domain.VerificationLevel
 }
 
 type ServiceBookAttachment struct {
@@ -59,6 +60,7 @@ type ServiceBookReading struct {
 	ObservedAt    string                 `json:"observedAt,omitempty"`
 	createdDate   string
 	createdAt     string
+	verification  domain.VerificationLevel
 }
 
 func (r ServiceBookReading) provenance() string {
@@ -149,9 +151,96 @@ func serviceBookHistory(pg bool) string {
 	        ELSE 'none'
 	    END,
 	    (SELECT ` + sqlJSONAgg(pg, sqlJSONObj(pg, "'name', p.name, 'sku', p.sku, 'manufacturer', p.manufacturer")+" ORDER BY p.name, p.sku") + `
-	     FROM installed_parts p WHERE p.car_id = sl.car_id AND p.service_log_id = sl.id)`
-
+	     FROM installed_parts p WHERE p.car_id = sl.car_id AND p.service_log_id = sl.id),
+	    ` + workVerificationSQL(pg) + `,
+	    ` + workFallbackVerificationSQL(pg) + `,
+	    COALESCE(e.ofd_fiscal_key, '') `
 }
+
+func workVerificationSQL(pg bool) string {
+	return `CASE
+	    WHEN e.ofd_fiscal_key <> '' OR e.source = 'qr' THEN 'ofd'
+	    ` + workFallbackVerificationCase(pg) + `
+	    ELSE 'self_reported'
+	END`
+}
+
+func workFallbackVerificationSQL(pg bool) string {
+	return `CASE
+	    ` + workFallbackVerificationCase(pg) + `
+	    ELSE 'self_reported'
+	END`
+}
+
+func workFallbackVerificationCase(pg bool) string {
+	return `WHEN e.source IN ('sber','tbank','alfa','vtb','ozon','yandex_pay','raiffeisen','bank') THEN 'bank'
+	    WHEN EXISTS (SELECT 1 FROM pilot_requests pr WHERE pr.car_id = sl.car_id AND pr.log_id = sl.id AND pr.state IN ('confirmed', 'reported')) THEN 'partner'
+	    WHEN (e.source = 'photo' AND i.attachment_id IS NOT NULL)
+	         OR e.id IN (SELECT ids.value FROM receipt_expense_batches b
+	                     JOIN ` + sqlJSONEachInts(pg, "b.expense_ids", "ids") + ` ON TRUE WHERE b.car_id = ?1)
+	         OR i.attachment_id IS NOT NULL
+	         OR EXISTS (SELECT 1 FROM attachments a WHERE a.car_id = sl.car_id AND a.service_log_id = sl.id AND a.deleted_at IS NULL)
+	         OR EXISTS (SELECT 1 FROM attachments a WHERE a.car_id = sl.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL) THEN 'photo_odo'`
+}
+
+const readingVerificationSQL = `CASE
+	WHEN (` + handoverCaptureSourceSQL + `) IS NOT NULL THEN 'photo_odo'
+	WHEN source = 'expense' AND EXISTS (
+	    SELECT 1 FROM expenses e WHERE e.car_id = odometer_readings.car_id AND e.id = odometer_readings.expense_id
+	    AND (e.ofd_fiscal_key <> '' OR e.source = 'qr')) THEN 'ofd'
+	WHEN source = 'expense' AND EXISTS (
+	    SELECT 1 FROM expenses e WHERE e.car_id = odometer_readings.car_id AND e.id = odometer_readings.expense_id
+	    AND e.source IN ('sber','tbank','alfa','vtb','ozon','yandex_pay','raiffeisen','bank')) THEN 'bank'
+	WHEN source = 'service' AND EXISTS (
+	    SELECT 1 FROM service_logs sl JOIN expenses e ON e.car_id = sl.car_id AND e.id = sl.expense_id
+	    WHERE sl.car_id = odometer_readings.car_id AND sl.id = odometer_readings.service_log_id
+	    AND (e.ofd_fiscal_key <> '' OR e.source = 'qr')) THEN 'ofd'
+	WHEN source = 'service' AND EXISTS (
+	    SELECT 1 FROM service_logs sl JOIN expenses e ON e.car_id = sl.car_id AND e.id = sl.expense_id
+	    WHERE sl.car_id = odometer_readings.car_id AND sl.id = odometer_readings.service_log_id
+	    AND e.source IN ('sber','tbank','alfa','vtb','ozon','yandex_pay','raiffeisen','bank')) THEN 'bank'
+	WHEN source = 'service' AND EXISTS (
+	    SELECT 1 FROM pilot_requests pr WHERE pr.car_id = odometer_readings.car_id
+	    AND pr.log_id = odometer_readings.service_log_id AND pr.state IN ('confirmed', 'reported')) THEN 'partner'
+	WHEN source = 'service' AND EXISTS (
+	    SELECT 1 FROM attachments a WHERE a.car_id = odometer_readings.car_id
+	    AND a.service_log_id = odometer_readings.service_log_id AND a.deleted_at IS NULL) THEN 'photo_odo'
+	WHEN source = 'expense' AND EXISTS (
+	    SELECT 1 FROM expenses e WHERE e.car_id = odometer_readings.car_id AND e.id = odometer_readings.expense_id
+	    AND e.source = 'photo') THEN 'photo_odo'
+	ELSE 'self_reported'
+END`
+
+const readingFallbackVerificationSQL = `CASE
+	WHEN source = 'expense' AND EXISTS (
+	    SELECT 1 FROM expenses e WHERE e.car_id = odometer_readings.car_id AND e.id = odometer_readings.expense_id
+	    AND e.source IN ('sber','tbank','alfa','vtb','ozon','yandex_pay','raiffeisen','bank')) THEN 'bank'
+	WHEN source = 'service' AND EXISTS (
+	    SELECT 1 FROM service_logs sl JOIN expenses e ON e.car_id = sl.car_id AND e.id = sl.expense_id
+	    WHERE sl.car_id = odometer_readings.car_id AND sl.id = odometer_readings.service_log_id
+	    AND e.source IN ('sber','tbank','alfa','vtb','ozon','yandex_pay','raiffeisen','bank')) THEN 'bank'
+	WHEN source = 'service' AND EXISTS (
+	    SELECT 1 FROM pilot_requests pr WHERE pr.car_id = odometer_readings.car_id
+	    AND pr.log_id = odometer_readings.service_log_id AND pr.state IN ('confirmed', 'reported')) THEN 'partner'
+	WHEN source = 'service' AND EXISTS (
+	    SELECT 1 FROM attachments a WHERE a.car_id = odometer_readings.car_id
+	    AND a.service_log_id = odometer_readings.service_log_id AND a.deleted_at IS NULL) THEN 'photo_odo'
+	WHEN source = 'expense' AND EXISTS (
+	    SELECT 1 FROM expenses e WHERE e.car_id = odometer_readings.car_id AND e.id = odometer_readings.expense_id
+	    AND e.source = 'photo') THEN 'photo_odo'
+	ELSE 'self_reported'
+END`
+
+const readingOFDKeySQL = `COALESCE(CASE
+	WHEN source = 'expense' THEN (
+	    SELECT e.ofd_fiscal_key FROM expenses e
+	    WHERE e.car_id = odometer_readings.car_id AND e.id = odometer_readings.expense_id)
+	WHEN source = 'service' THEN (
+	    SELECT e.ofd_fiscal_key FROM service_logs sl
+	    JOIN expenses e ON e.car_id = sl.car_id AND e.id = sl.expense_id
+	    WHERE sl.car_id = odometer_readings.car_id AND sl.id = odometer_readings.service_log_id)
+	ELSE ''
+END, '')`
 
 func queryServiceBookWorks(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID, today string, private, showAmounts bool) ([]ServiceBookWork, map[int64]int, error) {
 	query, filter := serviceBookHistory(pg), technicalServiceLog(pg)
@@ -180,7 +269,8 @@ func queryServiceBookWorks(ctx context.Context, db rowsQuerier, pg bool, carID d
 	for rows.Next() {
 		var work ServiceBookWork
 		var parts, supplies []byte
-		fields := []any{&work.ID, &work.Kind, &work.Title, &work.DoneDate, &work.OdometerKm, &work.createdAt, &work.Evidence, &parts}
+		var verification, fallback, ofdKey string
+		fields := []any{&work.ID, &work.Kind, &work.Title, &work.DoneDate, &work.OdometerKm, &work.createdAt, &work.Evidence, &parts, &verification, &fallback, &ofdKey}
 		if private {
 			fields = append(fields, &work.ExpenseID, &work.Operation, &work.Comment, &supplies, &work.HandoverEligible)
 		}
@@ -189,6 +279,10 @@ func queryServiceBookWorks(ctx context.Context, db rowsQuerier, pg bool, carID d
 		}
 		if err = rows.Scan(fields...); err != nil {
 			return nil, nil, err
+		}
+		work.verification = domain.VerificationLevelFor(verification)
+		if work.verification == domain.VerificationOFD && !domain.ValidOFDFiscalKey(ofdKey) {
+			work.verification = domain.VerificationLevelFor(fallback)
 		}
 		if err = json.Unmarshal(parts, &work.Parts); err != nil {
 			return nil, nil, err
@@ -240,7 +334,8 @@ func attachServiceBookFiles(ctx context.Context, db rowsQuerier, carID domain.Ca
 
 func queryServiceBookReadings(ctx context.Context, db rowsQuerier, carID domain.CarID, today string) ([]ServiceBookReading, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT id, odometer_km, recorded_date, source, created_at, (`+mileageObservationSQL+`), `+handoverCaptureSourceSQL+`
+		SELECT id, odometer_km, recorded_date, source, created_at, (`+mileageObservationSQL+`), `+handoverCaptureSourceSQL+`,
+		       (`+readingVerificationSQL+`), (`+readingFallbackVerificationSQL+`), (`+readingOFDKeySQL+`)
 		FROM odometer_readings
 		WHERE car_id = ?
 		ORDER BY recorded_date DESC, odometer_km DESC, id DESC`, carID)
@@ -253,8 +348,13 @@ func queryServiceBookReadings(ctx context.Context, db rowsQuerier, carID domain.
 	for rows.Next() {
 		var r ServiceBookReading
 		var observedAt, handoverSource sql.NullString
-		if err = rows.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &r.createdAt, &observedAt, &handoverSource); err != nil {
+		var verification, fallback, ofdKey string
+		if err = rows.Scan(&r.ID, &r.OdometerKm, &r.RecordedDate, &r.Source, &r.createdAt, &observedAt, &handoverSource, &verification, &fallback, &ofdKey); err != nil {
 			return nil, err
+		}
+		r.verification = domain.VerificationLevelFor(verification)
+		if r.verification == domain.VerificationOFD && !domain.ValidOFDFiscalKey(ofdKey) {
+			r.verification = domain.VerificationLevelFor(fallback)
 		}
 		if observedAt.Valid || handoverSource.Valid {
 			r.CaptureSource = domain.TelemetryHomeAssistant

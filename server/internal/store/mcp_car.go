@@ -65,7 +65,7 @@ func (s *MCPRepo) MCPUpdateCar(ctx context.Context, patch MCPCarChanges, key str
 			return 0, err
 		}
 		if len(change.Items) > 0 {
-			passport, err := queryCarPassport(ctx, tx, id)
+			passport, err := queryCarPassport(ctx, tx, s.isPG(), id)
 			if err != nil {
 				return 0, err
 			}

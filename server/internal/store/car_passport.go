@@ -9,10 +9,10 @@ import (
 )
 
 func (s *CarRepo) CarPassport(ctx context.Context) (domain.CarPassport, error) {
-	return queryCarPassport(ctx, s.DB, s.scope.CarID)
+	return queryCarPassport(ctx, s.DB, s.isPG(), s.scope.CarID)
 }
 
-func queryCarPassport(ctx context.Context, db carQuerier, id domain.CarID) (domain.CarPassport, error) {
+func queryCarPassport(ctx context.Context, db carQuerier, pg bool, id domain.CarID) (domain.CarPassport, error) {
 	var passport domain.CarPassport
 	err := db.QueryRowContext(ctx, `
 		SELECT vin, plate, passport_engine, passport_engine_number, passport_trim,
@@ -48,6 +48,11 @@ func queryCarPassport(ctx context.Context, db carQuerier, id domain.CarID) (doma
 		policies = []domain.InsurancePolicy{}
 	}
 	passport.InsurancePolicies = policies
+	transparency, err := historyTransparency(ctx, db, pg, id)
+	if err != nil {
+		return domain.CarPassport{}, err
+	}
+	passport.TransparencyIndex = transparency
 	return passport, nil
 }
 

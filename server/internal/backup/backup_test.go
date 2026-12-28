@@ -704,6 +704,50 @@ func TestRestoreLegacyBackupWithoutAutomationTokens(t *testing.T) {
 	}
 }
 
+func TestDiscardCredentialsRevokesTransferOffers(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := storetest.Open(t, filepath.Join(t.TempDir(), "backup.sqlite"))
+	owner, err := db.EnsureDevGuest(ctx, 801, "Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := db.ActiveCarScope(ctx, owner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	offer, err := db.CreateTransferOffer(ctx, owner.ID, scope.CarID, store.TransferOfferInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before []byte
+	if err := db.DB.QueryRowContext(ctx, `SELECT token_hash FROM car_transfer_offers WHERE id = ?`, offer.ID).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if err := discardCredentials(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var status string
+	var after []byte
+	var revokedAt *string
+	if err := db.DB.QueryRowContext(ctx, `SELECT status, token_hash, revoked_at FROM car_transfer_offers WHERE id = ?`, offer.ID).Scan(&status, &after, &revokedAt); err != nil {
+		t.Fatal(err)
+	}
+	if status != "revoked" || revokedAt == nil || bytes.Equal(before, after) {
+		t.Fatalf("restored offer status=%q revokedAt=%v tokenHashChanged=%v", status, revokedAt, !bytes.Equal(before, after))
+	}
+	if _, err := db.TransferOfferPreview(ctx, offer.Token); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("restored transfer offer preview err = %v", err)
+	}
+	buyer, err := db.EnsureDevGuest(ctx, 802, "Buyer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.AcceptTransferOffer(ctx, buyer.ID, offer.Token); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("restored transfer offer accept err = %v", err)
+	}
+}
+
 func TestDiscardCredentialsBeforeCarGrantsAndInviteRevocation(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
