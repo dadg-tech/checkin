@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -274,8 +275,16 @@ func TestTireGetIsReadOnly(t *testing.T) {
 	migrationExec(t, db, "UPDATE cars SET odometer_km = 13500 WHERE id = ?", car.scope.CarID)
 	db.DB.SetMaxOpenConns(1)
 	t.Cleanup(func() { db.DB.SetMaxOpenConns(0) })
-	if _, err := db.DB.ExecContext(ctx, "PRAGMA query_only=ON"); err != nil {
-		t.Fatal(err)
+	if db.IsPostgres() {
+		if _, err := db.DB.ExecContext(ctx, "SET default_transaction_read_only = on"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = db.DB.ExecContext(context.Background(), "SET default_transaction_read_only = off") })
+	} else {
+		if _, err := db.DB.ExecContext(ctx, "PRAGMA query_only=ON"); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _, _ = db.DB.ExecContext(context.Background(), "PRAGMA query_only=OFF") })
 	}
 	tires, err := car.Tires(ctx)
 	if err != nil {
@@ -285,7 +294,11 @@ func TestTireGetIsReadOnly(t *testing.T) {
 	if summer.AccruedKm != 3500 || summer.LastOdometerKm == nil || *summer.LastOdometerKm != 13500 {
 		t.Fatalf("in-memory accrual = %+v", summer)
 	}
-	if _, err := db.DB.ExecContext(ctx, "PRAGMA query_only=OFF"); err != nil {
+	if db.IsPostgres() {
+		if _, err := db.DB.ExecContext(ctx, "SET default_transaction_read_only = off"); err != nil {
+			t.Fatal(err)
+		}
+	} else if _, err := db.DB.ExecContext(ctx, "PRAGMA query_only=OFF"); err != nil {
 		t.Fatal(err)
 	}
 	if tracked := migrationValue[int64](t, db, "SELECT tracked_km FROM tire_sets WHERE car_id = ? AND season = 'summer'", car.scope.CarID); tracked != 0 {
