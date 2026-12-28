@@ -73,6 +73,7 @@ type integrationsStore interface {
 	CarScope(ctx context.Context, userID domain.UserID, carID domain.CarID) (domain.CarScope, error)
 	ClubPoll(ctx context.Context, userID domain.UserID, vote *string) (store.ClubPoll, error)
 	ClubServices(ctx context.Context, userID domain.UserID, directory []store.ClubService, serviceID string, review *store.ServiceReview) ([]store.RatedService, error)
+	CreateBankNoticeDraft(ctx context.Context, input store.InboundEmailDraftInput, now time.Time) (store.InboundEmailDraft, bool, error)
 	CreateInboundEmailDraft(ctx context.Context, input store.InboundEmailDraftInput, now time.Time) (store.InboundEmailDraft, bool, error)
 	InboundEmailAlias(ctx context.Context, scope domain.CarScope) (store.InboundEmailAlias, error)
 	InboundEmailAliasByLocalPart(ctx context.Context, localPart string) (store.InboundEmailAliasTarget, error)

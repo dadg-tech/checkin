@@ -7,12 +7,15 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"checkin/server/internal/banknotice"
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 )
@@ -32,7 +35,9 @@ func isAutomationHookPath(path string) bool {
 		prefix + "/hooks/watch/prepare",
 		prefix + "/hooks/watch/confirm",
 		prefix + "/hooks/watch/close",
-		prefix + "/hooks/inbound-email":
+		prefix + "/hooks/inbound-email",
+		prefix + "/hooks/bank-notice",
+		prefix + "/hooks/widget-summary":
 		return true
 	}
 	return false
@@ -103,7 +108,7 @@ func (a *integrationsAPI) issueAutomationToken(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if !input.Scope.Valid() {
-		sendError(w, http.StatusBadRequest, "validation_error", "Выберите заправки, пробег или Apple Watch.", "scope")
+		sendError(w, http.StatusBadRequest, "validation_error", "Выберите тип подключения.", "scope")
 		return
 	}
 	token, digest := generateAutomationToken()
@@ -305,6 +310,292 @@ func (a *integrationsAPI) hookOdometer(w http.ResponseWriter, r *http.Request) {
 		ID:      reading.ID,
 		Created: created,
 		Message: msg,
+	})
+}
+
+type bankNoticeHookResponse struct {
+	Created bool                       `json:"created"`
+	Draft   *inboundEmailDraftResponse `json:"draft,omitempty"`
+	Ignored string                     `json:"ignored,omitempty"`
+	Message string                     `json:"message"`
+}
+
+func bankNoticeFingerprint(text string, notice banknotice.Notice, carID domain.CarID) string {
+	noticeDate := ""
+	if banknotice.HasExplicitDate(text) {
+		noticeDate = notice.Date
+	}
+	seed := strings.Join([]string{
+		"bank-notice",
+		strconv.FormatInt(int64(carID), 10),
+		noticeDate,
+		strconv.FormatInt(int64(notice.Amount), 10),
+		string(notice.Category),
+		notice.Merchant,
+		normalizeInboundText(text),
+	}, "\n")
+	sum := sha256.Sum256([]byte(seed))
+	return hex.EncodeToString(sum[:])
+}
+
+func (a *integrationsAPI) hookBankNotice(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Text string  `json:"text"`
+		Date *string `json:"date"`
+	}
+	if !decodeJSONReader(w, http.MaxBytesReader(w, r.Body, maxHookJSONBodyBytes), &input) {
+		return
+	}
+	text := strings.TrimSpace(input.Text)
+	if text == "" {
+		sendError(w, http.StatusBadRequest, "validation_error", "Вставьте текст уведомления банка.", "text")
+		return
+	}
+	if utf8.RuneCountInString(text) > 2048 {
+		sendError(w, http.StatusBadRequest, "validation_error", "Текст уведомления слишком длинный.", "text")
+		return
+	}
+	date, ok := parseHookDate(w, r, input.Date)
+	if !ok {
+		return
+	}
+	now := time.Now()
+	parseAt := now
+	if date != "" {
+		parsed, err := time.Parse(time.DateOnly, date)
+		if err != nil {
+			handleError(w, r, &domain.ValidationError{Field: "date", Message: "Дата указана неверно."})
+			return
+		}
+		parseAt = parsed
+	}
+	notice := banknotice.Parse(text, parseAt)
+	switch notice.Kind {
+	case banknotice.Purchase:
+	case banknotice.Statement:
+		sendJSON(w, http.StatusOK, bankNoticeHookResponse{Ignored: "statement", Message: "Выписка не создаёт черновик."})
+		return
+	case banknotice.Skip:
+		sendJSON(w, http.StatusOK, bankNoticeHookResponse{Ignored: "skip", Message: "Это не покупка. Черновик не создан."})
+		return
+	case banknotice.Clarify:
+		sendJSON(w, http.StatusOK, bankNoticeHookResponse{Ignored: "clarify", Message: "Не удалось определить одну покупку с суммой и продавцом."})
+		return
+	default:
+		sendJSON(w, http.StatusOK, bankNoticeHookResponse{Ignored: "not_bank_notice", Message: "Это не уведомление о покупке."})
+		return
+	}
+	// Fingerprint only what the notice itself contains. An undated notice must
+	// keep the same fingerprint when the same text is reposted on a later day.
+	fingerprint := bankNoticeFingerprint(text, notice, carRequest(r).CarID)
+	if notice.Date == "" {
+		notice.Date = parseAt.Format(time.DateOnly)
+	}
+	if notice.Date > domain.MaxClientToday() {
+		sendError(w, http.StatusBadRequest, "validation_error", "Дата не может быть в будущем.", "text")
+		return
+	}
+	if !requireRUBSource(w, r) {
+		return
+	}
+	scope := carRequest(r).CarScope
+	category := notice.Category
+	if !category.Valid() {
+		category = domain.Other
+	}
+	draft, created, err := a.store.CreateBankNoticeDraft(r.Context(), store.InboundEmailDraftInput{
+		CarID:         scope.CarID,
+		UserID:        scope.UserID,
+		Fingerprint:   fingerprint,
+		Date:          notice.Date,
+		AmountKopecks: notice.Amount,
+		Category:      category,
+		Merchant:      notice.Merchant,
+		SourceLabel:   "Уведомление банка",
+	}, now)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	mapped := inboundDraftJSON(draft)
+	status := http.StatusOK
+	message := "Это уведомление уже ждёт подтверждения."
+	if created {
+		status = http.StatusCreated
+		message = "Черновик создан. Подтвердите или скройте его в разделе чеков."
+	}
+	sendJSON(w, status, bankNoticeHookResponse{Created: created, Draft: &mapped, Message: message})
+}
+
+type widgetNextDue struct {
+	Kind          string          `json:"kind"`
+	Title         string          `json:"title"`
+	Date          *string         `json:"date,omitempty"`
+	OdometerKm    *int64          `json:"odometerKm,omitempty"`
+	AmountKopecks *domain.Kopecks `json:"amountKopecks,omitempty"`
+}
+
+type widgetSummaryResponse struct {
+	CarName           string         `json:"carName"`
+	OdometerKm        int64          `json:"odometerKm"`
+	Month             string         `json:"month"`
+	MonthSpendKopecks *big.Int       `json:"monthSpendKopecks"`
+	Currency          string         `json:"currency"`
+	NextDue           *widgetNextDue `json:"nextDue"`
+}
+
+func compactWidgetTitle(raw string) string {
+	title := strings.Join(strings.Fields(raw), " ")
+	if utf8.RuneCountInString(title) <= 120 {
+		return title
+	}
+	runes := []rune(title)
+	return string(runes[:119]) + "…"
+}
+
+func pickWidgetNextDue(items []domain.MaintenanceItem, templates []domain.ExpenseTemplate, odometerKm int64, today string) *widgetNextDue {
+	var best *widgetNextDue
+	var bestDate string
+	var bestHasDate bool
+	var bestRemaining int64
+	var bestHasRemaining bool
+	consider := func(candidate widgetNextDue, remaining *int64) {
+		hasDate := candidate.Date != nil && *candidate.Date != ""
+		date := ""
+		if hasDate {
+			date = *candidate.Date
+		}
+		hasRemaining := remaining != nil
+		rem := int64(0)
+		if hasRemaining {
+			rem = *remaining
+		}
+		// A mileage-only overdue service is due now, not after every future
+		// dated payment or maintenance item.
+		if !hasDate && hasRemaining && rem <= 0 {
+			hasDate = true
+			date = today
+		}
+		better := best == nil
+		if !better {
+			switch {
+			case hasDate != bestHasDate:
+				better = hasDate
+			case hasDate:
+				better = date < bestDate ||
+					(date == bestDate && (candidate.Kind < best.Kind ||
+						(candidate.Kind == best.Kind && hasRemaining && bestHasRemaining && rem < bestRemaining)))
+			case hasRemaining && bestHasRemaining:
+				better = rem < bestRemaining || (rem == bestRemaining && candidate.Kind < best.Kind)
+			case hasRemaining != bestHasRemaining:
+				better = hasRemaining
+			}
+		}
+		if better {
+			copyCandidate := candidate
+			best = &copyCandidate
+			bestDate = date
+			bestHasDate = hasDate
+			bestRemaining = rem
+			bestHasRemaining = hasRemaining
+		}
+	}
+	for _, item := range items {
+		if item.Kind != domain.MaintenanceService {
+			continue
+		}
+		title := compactWidgetTitle(item.Title)
+		if title == "" {
+			continue
+		}
+		var date *string
+		for _, value := range []*string{item.DueDate, item.EstimatedDueDate} {
+			if value != nil && *value != "" {
+				copied := *value
+				date = &copied
+				break
+			}
+		}
+		if date == nil && item.DueOdometerKm == nil {
+			continue
+		}
+		var odometer *int64
+		if item.DueOdometerKm != nil {
+			copied := *item.DueOdometerKm
+			odometer = &copied
+		}
+		var amount *domain.Kopecks
+		for _, value := range []*domain.Kopecks{item.ExpectedAmountKopecks, item.LastAmountKopecks} {
+			if value != nil && *value > 0 {
+				copied := *value
+				amount = &copied
+				break
+			}
+		}
+		var remaining *int64
+		if item.KmRemaining != nil {
+			copied := *item.KmRemaining
+			remaining = &copied
+		} else if item.DueOdometerKm != nil {
+			copied := *item.DueOdometerKm - odometerKm
+			remaining = &copied
+		}
+		consider(widgetNextDue{Kind: "maintenance", Title: title, Date: date, OdometerKm: odometer, AmountKopecks: amount}, remaining)
+	}
+	for _, template := range templates {
+		if template.RecurrenceKind == "" || template.NextDueDate == nil || *template.NextDueDate == "" {
+			continue
+		}
+		title := compactWidgetTitle(template.Name)
+		if title == "" {
+			continue
+		}
+		date := *template.NextDueDate
+		var amount *domain.Kopecks
+		if template.Amount != nil && *template.Amount > 0 {
+			copied := *template.Amount
+			amount = &copied
+		}
+		consider(widgetNextDue{Kind: "payment", Title: title, Date: &date, AmountKopecks: amount}, nil)
+	}
+	return best
+}
+
+func (a *integrationsAPI) hookWidgetSummary(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	today := domain.Today()
+	car, items, err := carRequest(r).maintenance.Maintenance(ctx, today)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	templates, err := carRequest(r).maintenance.Templates(ctx)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	month := domain.CurrentMonth()
+	summary, err := carRequest(r).finance.SummaryForPeriod(ctx, month, domain.SummaryMonth)
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
+	total := summary.TotalKopecks
+	if total == nil {
+		total = new(big.Int)
+	}
+	currency := car.Currency
+	if currency == "" {
+		currency = "RUB"
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	sendJSON(w, http.StatusOK, widgetSummaryResponse{
+		CarName:           car.Name,
+		OdometerKm:        car.OdometerKm,
+		Month:             month,
+		MonthSpendKopecks: total,
+		Currency:          currency,
+		NextDue:           pickWidgetNextDue(items, templates, car.OdometerKm, today),
 	})
 }
 

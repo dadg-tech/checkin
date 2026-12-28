@@ -23,11 +23,19 @@ const integrations = {
     file: "/checkin-odometer.yaml", filename: "checkin-odometer.yaml",
     download: t("AutomationAccessSection.downloadHomeAssistantConfiguration"), issue: t("AutomationAccessSection.createOdometerKey"),
   },
+  notice: {
+    name: t("AutomationAccessSection.bankNotifications"), access: t("AutomationAccessSection.bankNotificationsAccess"),
+    file: "", filename: "", download: "", issue: t("AutomationAccessSection.createNoticeKey"),
+  },
+  widget: {
+    name: t("AutomationAccessSection.widget"), access: t("AutomationAccessSection.widgetAccess"),
+    file: "", filename: "", download: "", issue: t("AutomationAccessSection.createWidgetKey"),
+  },
 } as const satisfies Record<AutomationTokenScope, {
   name: string; access: string; file: string; filename: string; download: string; issue: string;
 }>;
 
-const integrationScopes = ["fuel", "watch", "odometer"] as const;
+const integrationScopes = ["fuel", "watch", "odometer", "notice", "widget"] as const;
 
 interface Props {
   car: CarOption;
@@ -73,7 +81,9 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const config = integrations[scope];
   const fuel = scope === "fuel";
-  const endpoint = new URL(`/api/v1/hooks/${scope}`, window.location.origin).href;
+  const downloadable = fuel || scope === "watch" || scope === "odometer";
+  const hookPath = scope === "notice" ? "bank-notice" : scope === "widget" ? "widget-summary" : scope;
+  const endpoint = new URL(`/api/v1/hooks/${hookPath}`, window.location.origin).href;
   const items = list && "items" in list ? list.items : null;
 
   useEffect(() => {
@@ -154,6 +164,10 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
         <p>{t("AutomationAccessSection.createAKeyAndCopyTheConfigurationPaste")}</p>
       ) : scope === "watch" ? (
         <p>{t("AutomationAccessSection.createAKeyAndCopyTheConfigurationPaste2")}</p>
+      ) : scope === "notice" ? (
+        <p>{t("AutomationAccessSection.createANoticeKeyAndCopyTheEndpointAndToken")}</p>
+      ) : scope === "widget" ? (
+        <p>{t("AutomationAccessSection.createAWidgetKeyAndCopyTheEndpointAndToken")}</p>
       ) : (
         <>
           <p>{t("AutomationAccessSection.createAKeyDownloadTheHomeAssistantConfiguration")}</p>
@@ -179,6 +193,16 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
             </>
           ) : scope === "watch" ? (
             <CopyField label={t("AutomationAccessSection.appleWatchConfiguration")} value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
+          ) : scope === "notice" || scope === "widget" ? (
+            <>
+              <CopyField label={t("AutomationAccessSection.iosShortcutConfiguration")} value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
+              <details>
+                <summary>{t("AutomationAccessSection.forYourOwnApp")}</summary>
+                <CopyField label={scope === "notice" ? t("AutomationAccessSection.bankNoticeURL") : t("AutomationAccessSection.widgetSummaryURL")}
+                  value={endpoint} onFeedback={setNotice} />
+                <CopyField label={t("AutomationAccessSection.accessKey")} value={issued.token} onFeedback={setNotice} />
+              </details>
+            </>
           ) : (
             <>
               <CopyField label={t("AutomationAccessSection.odometerKey")} value={issued.token} onFeedback={setNotice} />
@@ -199,17 +223,19 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <div role="alert" className="sheet-error-box">{error}</div>}
-      <a className="automation-download" href={config.file} download={config.filename}
-        onClick={(event) => {
-          const telegram = getTelegramWebApp();
-          if (isTelegramMiniApp() && telegram?.openLink) {
-            telegram.openLink(event.currentTarget.href);
-            event.preventDefault();
-          }
-        }}>
-        {config.download}
-        <span aria-hidden="true">v1</span>
-      </a>
+      {downloadable && (
+        <a className="automation-download" href={config.file} download={config.filename}
+          onClick={(event) => {
+            const telegram = getTelegramWebApp();
+            if (isTelegramMiniApp() && telegram?.openLink) {
+              telegram.openLink(event.currentTarget.href);
+              event.preventDefault();
+            }
+          }}>
+          {config.download}
+          <span aria-hidden="true">v1</span>
+        </a>
+      )}
       {fuel && <p>{t("AutomationAccessSection.openTheFileInShortcutsInstallUpdatesManually")}</p>}
       {scope === "watch" && <p>{t("AutomationAccessSection.openTheFileInShortcutsOnYourIPhone")}</p>}
       <h3 ref={headingRef} tabIndex={-1}>{t("AutomationAccessSection.activeConnections")}</h3>

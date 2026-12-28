@@ -30,6 +30,18 @@ Requires internet. If the response is lost, re-enter the same numbers and fill-u
 
 Never share a configured shortcut or token string. Issue a separate token for another phone and import the clean shared file.
 
+## Send bank purchase notifications
+
+1. Select **Банковские уведомления** and create a notice token.
+2. Copy the iOS configuration (server URL and token separated by a space) and add [checkin-notice.cherri](checkin-notice.cherri) to Shortcuts after building it.
+3. Paste the notification text from an SMS or push. Only a parsed purchase becomes a pending draft in the electronic receipts inbox; codes, card numbers, balances, transfers and statements are ignored or rejected by parsing and never stored. Confirm or hide the draft in the profile like an email receipt.
+
+## Show the widget summary
+
+1. Select **Виджет** and create a widget token.
+2. Copy the iOS configuration and add [checkin-widget.cherri](checkin-widget.cherri) to Shortcuts after building it.
+3. The shortcut fetches car name, latest odometer, current month spend, and the next due maintenance or recurring payment. It is read-only and omits VIN, plate, contacts, comments and private notes.
+
 ## Record fill-ups from Home Assistant
 
 Install the [fuel package](home-assistant/README.md) to send confirmed purchases in the selected car’s ledger currency. Use a separate fuel token for this script.
@@ -63,7 +75,7 @@ Install [Cherri CLI 2.4.0](https://github.com/electrikmilk/cherri/releases/tag/v
 sh integrations/build-shortcut.sh
 ```
 
-Pass `checkin-watch` or `checkin-fuel` to rebuild a single shortcut.
+Pass `checkin-fuel`, `checkin-watch`, `checkin-notice`, or `checkin-widget` to rebuild a single shortcut.
 
 Keep the import setup empty in the [Apple Watch](checkin-watch.cherri) and [iPhone](checkin-fuel.cherri) sources. [Apple's signing tool](https://support.apple.com/en-gb/guide/shortcuts-mac/apd455c82f02/mac) submits the template for notarization. After rebuilding, test import and bump the version number in Profile.
 

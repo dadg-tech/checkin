@@ -1,0 +1,60 @@
+#include 'actions/text'
+#include 'actions/web'
+#include 'actions/math'
+
+#define name Чек-ин • Виджет
+#define color blue
+#define glyph car
+#define version 18
+
+#question connection "Вставьте настройки iOS из профиля Чек-ина. Откройте «Команды и вебхуки» и скопируйте настройки iOS." ""
+const setup = text(connection)
+const settings = trimWhitespace(setup)
+const valid = matchText('^https://[A-Za-z0-9.-]+(:[0-9]+)?/api/v1/hooks/widget-summary cka_[a-f0-9]{64}$', settings)
+if !valid {
+    show("Проверьте настройки iOS в профиле Чек-ина. Нужны адрес HTTPS и токен виджета через пробел.")
+    stop()
+}
+const fields = splitText(settings, " ")
+const endpoint = getFirstItem(fields)
+const token = getLastItem(fields)
+
+const response = downloadURL("{endpoint}", {"Authorization": "Bearer {token}"})
+const summary = getDictionary(response)
+const reason = getValue(summary, "error.message")
+if reason {
+    show("{reason}")
+    stop()
+}
+const carName = getValue(summary, "carName")
+const odometer = getValue(summary, "odometerKm")
+const month = getValue(summary, "month")
+const spendKopecks = number(getValue(summary, "monthSpendKopecks"))
+const spend = round(spendKopecks / 100, "Hundredths")
+const currency = getValue(summary, "currency")
+@text = "{carName}\nПробег: {odometer} км\nРасходы за {month}: {spend} {currency}"
+const nextDue = getValue(summary, "nextDue")
+if nextDue {
+    const due = getDictionary(nextDue)
+    const kind = getValue(due, "kind")
+    const title = getValue(due, "title")
+    const date = getValue(due, "date")
+    const km = getValue(due, "odometerKm")
+    const amountKopecks = getValue(due, "amountKopecks")
+    @label = "Обслуживание"
+    if kind == "payment" {
+        @label = "Платёж"
+    }
+    @text = "{@text}\n{@label}: {title}"
+    if date {
+        @text = "{@text} · {date}"
+    }
+    if km {
+        @text = "{@text} · {km} км"
+    }
+    if amountKopecks {
+        const amount = round(number(amountKopecks) / 100, "Hundredths")
+        @text = "{@text} · {amount} {currency}"
+    }
+}
+show("{@text}")

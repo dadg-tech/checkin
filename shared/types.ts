@@ -1976,7 +1976,7 @@ export interface CreateMcpTokenResponse {
   item: McpToken;
 }
 
-export type AutomationTokenScope = "fuel" | "odometer" | "watch";
+export type AutomationTokenScope = "fuel" | "odometer" | "watch" | "notice" | "widget";
 
 export type AutomationFuelTank = "full" | "partial";
 
@@ -2025,6 +2025,39 @@ export interface AutomationHookResponse {
   id: number;
   created: boolean;
   message: string;
+}
+
+export interface AutomationBankNoticeHookRequest {
+  /** Raw bank SMS or push notification text. Card/account details are never stored. */
+  text: string;
+  /** Optional non-future YYYY-MM-DD date used when the notification has no date. */
+  date?: string;
+}
+
+export interface AutomationBankNoticeHookResponse {
+  created: boolean;
+  draft?: InboundEmailDraft;
+  ignored?: string;
+  message: string;
+}
+
+export type AutomationWidgetNextDueKind = "maintenance" | "payment";
+
+export interface AutomationWidgetNextDue {
+  kind: AutomationWidgetNextDueKind;
+  title: string;
+  date?: string;
+  odometerKm?: number;
+  amountKopecks?: number;
+}
+
+export interface AutomationWidgetSummaryResponse {
+  carName: string;
+  odometerKm: number;
+  month: string;
+  monthSpendKopecks: number;
+  currency: string;
+  nextDue: AutomationWidgetNextDue | null;
 }
 
 export type InboundEmailDraftStatus = "pending" | "saved" | "dismissed";

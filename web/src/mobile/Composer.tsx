@@ -51,7 +51,7 @@ function kindLabel(kind: ComposeKind) {
   return "";
 }
 
-interface Props { source: ComposeSource; onClose: () => void }
+interface Props { source: ComposeSource; initialKind?: ComposeKind | null; onClose: () => void }
 type Draft = ReturnType<typeof parseComposeDraft>;
 type WorkSheetComponent = typeof import("./Service.tsx")["ServiceWorkSheet"];
 type WorkData = NonNullable<Parameters<WorkSheetComponent>[0]["draft"]>;
@@ -73,14 +73,15 @@ export default function Composer(props: Props) {
   return createPortal(<ComposerEntry {...props} />, viewport);
 }
 
-function ComposerEntry({ source, onClose }: Props) {
+function ComposerEntry({ source, initialKind, onClose }: Props) {
   const mobile = useMobile();
   const [now] = useState(() => new Date());
   const [date] = useState(todayIso);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
-  const [review, setReview] = useState<{ draft: Draft; kind: ComposeKind; repeated?: boolean } | null>(null);
+  const [review, setReview] = useState<{ draft: Draft; kind: ComposeKind; repeated?: boolean } | null>(
+    initialKind ? { draft: parseComposeDraft(""), kind: initialKind } : null);
   const [manual, setManual] = useState<ComposeKind | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [voice, setVoice] = useState(source === "voice");

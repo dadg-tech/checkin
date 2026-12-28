@@ -171,7 +171,7 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
       if (!owner) return <p className="mobile-info">{t("More.onlyTheOwnerOfAnActiveCarCan")}</p>;
       if (!isOnline) return <p role="status">{offline}</p>;
       if (mail.isError) return <div role="alert">{getErrorMessage(mail.error)} <button type="button" className="btn-ghost" onClick={() => void mail.refetch()}>{t("App.retry")}</button></div>;
-      if (!mail.data?.available) return <p role="status">{mail.isLoading ? t("More.loading") : t("More.receiptEmailIsNotConfiguredOnThisServer")}</p>;
+      if (!mail.data?.available && !mail.data?.pendingDrafts.length) return <p role="status">{mail.isLoading ? t("More.loading") : t("More.receiptEmailIsNotConfiguredOnThisServer")}</p>;
     }
     return <>
       {id === "region" && <p className="mobile-info">{t("More.vehicleCurrency")} · {selectedCar.currency ?? "RUB"}</p>}

@@ -155,7 +155,19 @@ func scanInboundEmailDraft(row scanner) (InboundEmailDraft, error) {
 	return draft, nil
 }
 
+// CreateInboundEmailDraft stores a pending draft from the active receipt email
+// alias and stamps that alias as the last receiver.
 func (s *IntegrationRepo) CreateInboundEmailDraft(ctx context.Context, input InboundEmailDraftInput, now time.Time) (InboundEmailDraft, bool, error) {
+	return s.createInboundDraft(ctx, input, now, true)
+}
+
+// CreateBankNoticeDraft stores a pending draft from a bank notification
+// without reading or updating any user email alias.
+func (s *IntegrationRepo) CreateBankNoticeDraft(ctx context.Context, input InboundEmailDraftInput, now time.Time) (InboundEmailDraft, bool, error) {
+	return s.createInboundDraft(ctx, input, now, false)
+}
+
+func (s *IntegrationRepo) createInboundDraft(ctx context.Context, input InboundEmailDraftInput, now time.Time, validateAlias bool) (InboundEmailDraft, bool, error) {
 	callbackToken, err := newInboundCallbackToken()
 	if err != nil {
 		return InboundEmailDraft{}, false, err
@@ -166,23 +178,37 @@ func (s *IntegrationRepo) CreateInboundEmailDraft(ctx context.Context, input Inb
 	}
 	defer tx.Rollback()
 
-	// Verify the exact address that received the message is still active and
-	// update only that alias, so a rotation race cannot stamp the new address.
-	result, err := tx.ExecContext(ctx, `
-		UPDATE car_inbound_emails SET last_received_at = ?
-		WHERE car_id = ? AND local_part = ? AND EXISTS (
-			SELECT 1 FROM cars c
-			WHERE c.id = car_inbound_emails.car_id AND c.user_id = ? AND c.archived_at IS NULL AND c.currency = 'RUB'
-		)`, now.Unix(), input.CarID, input.LocalPart, input.UserID)
-	if err != nil {
-		return InboundEmailDraft{}, false, err
-	}
-	updated, err := result.RowsAffected()
-	if err != nil {
-		return InboundEmailDraft{}, false, err
-	}
-	if updated != 1 {
-		return InboundEmailDraft{}, false, ErrNotFound
+	if validateAlias {
+		// Verify the exact address that received the message is still active and
+		// update only that alias, so a rotation race cannot stamp the new address.
+		result, err := tx.ExecContext(ctx, `
+			UPDATE car_inbound_emails SET last_received_at = ?
+			WHERE car_id = ? AND local_part = ? AND EXISTS (
+				SELECT 1 FROM cars c
+				WHERE c.id = car_inbound_emails.car_id AND c.user_id = ? AND c.archived_at IS NULL AND c.currency = 'RUB'
+			)`, now.Unix(), input.CarID, input.LocalPart, input.UserID)
+		if err != nil {
+			return InboundEmailDraft{}, false, err
+		}
+		updated, err := result.RowsAffected()
+		if err != nil {
+			return InboundEmailDraft{}, false, err
+		}
+		if updated != 1 {
+			return InboundEmailDraft{}, false, ErrNotFound
+		}
+	} else {
+		var active int
+		err := tx.QueryRowContext(ctx, `
+			SELECT 1 FROM cars
+			WHERE id = ? AND user_id = ? AND archived_at IS NULL AND currency = 'RUB'`,
+			input.CarID, input.UserID).Scan(&active)
+		if errors.Is(err, sql.ErrNoRows) {
+			return InboundEmailDraft{}, false, ErrNotFound
+		}
+		if err != nil {
+			return InboundEmailDraft{}, false, err
+		}
 	}
 	draft := InboundEmailDraft{
 		CarID:         input.CarID,
