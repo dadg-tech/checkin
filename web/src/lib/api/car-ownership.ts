@@ -36,6 +36,11 @@ import type {
   PartsCompareResult,
   SymptomDraftRequest,
   SymptomDraftResult,
+  CreateHandoffInput,
+  HandoffConfirmResult,
+  HandoffDecisionInput,
+  HandoffLine,
+  WorkshopHandoff,
   WorkshopBriefResult,
   Wave2AIConsent
 } from "@shared/types";
@@ -186,6 +191,38 @@ export function createCarOwnershipApi(path: string) {
 
     auditEstimate(body: EstimateAuditRequest, signal: AbortSignal): Promise<EstimateAuditResult> {
       return jsonRequest(`${path}/estimates/audit`, "POST", body, undefined, signal, 30_000);
+    },
+
+    getHandoffs(signal: AbortSignal): Promise<{ items: WorkshopHandoff[] }> {
+      return request(`${path}/handoffs`, { signal });
+    },
+
+    createHandoff(body: CreateHandoffInput): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs`, "POST", body);
+    },
+
+    submitHandoffEstimate(id: number, lines: HandoffLine[]): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/estimate`, "POST", { lines });
+    },
+
+    approveHandoff(id: number, body: HandoffDecisionInput): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/approve`, "POST", body);
+    },
+
+    submitHandoffInvoice(id: number, invoiceRef: string, lines: HandoffLine[]): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/invoice`, "POST", { invoiceRef, lines });
+    },
+
+    confirmHandoff(
+      id: number,
+      body: { acceptUnapprovedLineIds?: string[] },
+      idempotencyKey: string,
+    ): Promise<HandoffConfirmResult> {
+      return jsonRequest(`${path}/handoffs/${id}/confirm`, "POST", body, { "Idempotency-Key": idempotencyKey });
+    },
+
+    revokeHandoff(id: number): Promise<WorkshopHandoff> {
+      return jsonRequest(`${path}/handoffs/${id}/revoke`, "POST", {});
     },
 
     draftSymptomAI(body: SymptomDraftRequest): Promise<SymptomDraftResult> {

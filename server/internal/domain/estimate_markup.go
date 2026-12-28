@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 type EstimateMarkupFlag struct {
@@ -174,6 +175,146 @@ func EstimateMarkupFlags(estimate Estimate) []EstimateMarkupFlag {
 				})
 			}
 		}
+	}
+	return flags
+}
+
+type DuplicateWorkFlag struct {
+	Code               string `json:"code"`
+	Severity           string `json:"severity"`
+	Line               int    `json:"line"`
+	Item               string `json:"item"`
+	Message            string `json:"message"`
+	Question           string `json:"question"`
+	PreviousDate       string `json:"previousDate"`
+	PreviousOdometerKm *int64 `json:"previousOdometerKm,omitempty"`
+	DaysAgo            int    `json:"daysAgo"`
+	KmSince            *int64 `json:"kmSince,omitempty"`
+}
+
+const (
+	duplicateWorkDays = 180
+	duplicateWorkKm   = 15000
+)
+
+var duplicateWorkWords = regexp.MustCompile(`[\p{L}\d]+`)
+
+// duplicateWorkKey normalizes a workshop operation so free-form estimate rows
+// and service history titles can be compared without relying on AI.
+func duplicateWorkKey(label string) string {
+	name := strings.ReplaceAll(strings.ToLower(label), "ё", "е")
+	if operation := SuggestOperation(name); operation != "" {
+		return "op:" + operation
+	}
+	words := duplicateWorkWords.FindAllString(name, -1)
+	words = slices.DeleteFunc(words, func(word string) bool {
+		switch word {
+		case "замена", "работа", "работы", "по", "ремонт", "диагностика", "установка", "выполнить", "выполнена":
+			return true
+		}
+		return false
+	})
+	for i, word := range words {
+		switch word {
+		case "масла":
+			words[i] = "масло"
+		case "фильтра", "фильтры":
+			words[i] = "фильтр"
+		case "колодок":
+			words[i] = "колодки"
+		case "свечей":
+			words[i] = "свечи"
+		case "передних":
+			words[i] = "передние"
+		case "задних":
+			words[i] = "задние"
+		case "тормозных":
+			words[i] = "тормозные"
+		case "моторного":
+			words[i] = "моторное"
+		}
+	}
+	if len(words) == 0 {
+		return ""
+	}
+	if !strings.ContainsAny(name, "0123456789") {
+		slices.Sort(words)
+	}
+	return strings.Join(words, " ")
+}
+
+// EstimateDuplicateWork reports estimate lines whose normalized operation
+// already appears in the car's service history within 180 days or 15,000 km.
+func EstimateDuplicateWork(estimate Estimate, logs []ServiceLog, today string, odometerKm int64) []DuplicateWorkFlag {
+	todayTime, todayErr := time.Parse(time.DateOnly, today)
+	type historyWork struct {
+		key  string
+		log  ServiceLog
+		days int
+		ok   bool
+	}
+	history := make([]historyWork, 0, len(logs))
+	for _, log := range logs {
+		key := duplicateWorkKey(log.Title)
+		if key == "" {
+			continue
+		}
+		days, daysOK := 0, false
+		if todayErr == nil {
+			if done, err := time.Parse(time.DateOnly, log.DoneDate); err == nil && !done.After(todayTime) {
+				days = int(todayTime.Sub(done).Hours() / 24)
+				daysOK = true
+			}
+		}
+		history = append(history, historyWork{key: key, log: log, days: days, ok: daysOK})
+	}
+	var flags []DuplicateWorkFlag
+	for _, row := range estimate.Rows {
+		key := duplicateWorkKey(row.Name)
+		if key == "" {
+			continue
+		}
+		var best *historyWork
+		var bestKm *int64
+		for i := range history {
+			item := &history[i]
+			if item.key != key {
+				continue
+			}
+			var kmSince *int64
+			if item.log.OdometerKm != nil && odometerKm > 0 && *item.log.OdometerKm > 0 && *item.log.OdometerKm <= odometerKm {
+				value := odometerKm - *item.log.OdometerKm
+				kmSince = &value
+			}
+			withinDays := item.ok && item.days <= duplicateWorkDays
+			withinKm := kmSince != nil && *kmSince <= duplicateWorkKm
+			if !withinDays && !withinKm {
+				continue
+			}
+			if best == nil || item.log.DoneDate > best.log.DoneDate ||
+				(item.log.DoneDate == best.log.DoneDate && item.log.ID > best.log.ID) {
+				best = item
+				bestKm = kmSince
+			}
+		}
+		if best == nil {
+			continue
+		}
+		severity := "medium"
+		if (best.ok && best.days <= 90) || (bestKm != nil && *bestKm <= 5000) {
+			severity = "high"
+		}
+		details := fmt.Sprintf("В истории уже есть «%s» от %s.", best.log.Title, best.log.DoneDate)
+		if bestKm != nil {
+			details += fmt.Sprintf(" С тех пор пройдено %d км.", *bestKm)
+		}
+		flags = append(flags, DuplicateWorkFlag{
+			Code: "duplicate_recent_work", Severity: severity, Line: row.Line, Item: row.Name,
+			Message:      details,
+			Question:     fmt.Sprintf("Строка %d. Работа «%s» уже выполнялась %s. Почему её предлагают повторить?", row.Line, best.log.Title, best.log.DoneDate),
+			PreviousDate: best.log.DoneDate, PreviousOdometerKm: best.log.OdometerKm,
+			DaysAgo: best.days, KmSince: bestKm,
+		})
 	}
 	return flags
 }

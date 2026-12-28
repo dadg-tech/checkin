@@ -2640,11 +2640,103 @@ export interface EstimateAuditFlag {
   severity: "high" | "medium" | "low";
 }
 
+export interface EstimateMarkupFlag {
+  code: string;
+  severity: string;
+  line: number;
+  message: string;
+  question: string;
+}
+
+export interface EstimateDuplicateWorkFlag {
+  code: string;
+  severity: "high" | "medium" | "low";
+  line: number;
+  item: string;
+  message: string;
+  question: string;
+  previousDate: string;
+  previousOdometerKm?: number;
+  daysAgo: number;
+  kmSince?: number;
+}
+
 export interface EstimateAuditResult {
   summary: string;
   duplicates: EstimateAuditFlag[];
   priceAndScopeFlags: EstimateAuditFlag[];
   questionsForMaster: string[];
+  markupFlags?: EstimateMarkupFlag[];
+  duplicateWork?: EstimateDuplicateWorkFlag[];
+}
+
+export type HandoffStatus = "requested" | "estimated" | "approved" | "invoiced" | "confirmed" | "revoked";
+export type HandoffConsentField = "symptoms" | "selected_tasks" | "vehicle_model_hint" | "vin" | "plate";
+export type HandoffLineKind = "labor" | "parts";
+export type HandoffLineDecision = "approved" | "deferred" | "rejected";
+
+export interface HandoffConsentScope {
+  scope: HandoffConsentField[];
+  modelHint?: string;
+  vin?: string;
+  plate?: string;
+  symptoms?: string[];
+  selectedTasks?: string[];
+}
+
+export interface HandoffLine {
+  lineId: string;
+  kind: HandoffLineKind;
+  title: string;
+  amountKopecks: number;
+}
+
+export interface WorkshopHandoff {
+  id: number;
+  carId: number;
+  workshopName: string;
+  consentScope: HandoffConsentScope;
+  status: HandoffStatus;
+  estimateLines: HandoffLine[];
+  approvedLines: HandoffLine[];
+  invoiceLines: HandoffLine[];
+  invoiceRef: string;
+  serviceLogId: number | null;
+  expenseId: number | null;
+  idempotencyKey?: string;
+  createdAt: string;
+  updatedAt: string;
+  estimateTotalKopecks: number;
+  approvedTotalKopecks: number;
+  invoiceTotalKopecks: number;
+  invoiceVarianceKopecks: number;
+  unapprovedLineIds?: string[];
+}
+
+export interface CreateHandoffInput {
+  workshopName: string;
+  consentScope: HandoffConsentField[];
+  vehicleModelHint?: string;
+  vin?: string;
+  plate?: string;
+  symptoms?: string[];
+  selectedTasks?: string[];
+  privateNotes?: string;
+  historicalPriceKopecks?: number;
+}
+
+export interface HandoffDecisionInput {
+  decisions?: Record<string, HandoffLineDecision>;
+  approvedLineIds?: string[];
+  deferredLineIds?: string[];
+  rejectedLineIds?: string[];
+}
+
+export interface HandoffConfirmResult {
+  handoff: WorkshopHandoff;
+  log: ServiceLog;
+  expense: Expense | null;
+  replayed: boolean;
 }
 
 export interface AssistantTurn {
