@@ -195,3 +195,54 @@ func TestWidgetSummaryRedactsPrivateCarData(t *testing.T) {
 		t.Fatalf("unexpected month spend: %d", summary.MonthSpendKopecks)
 	}
 }
+func TestWidgetSummaryPaymentWinsAndRedactsPrivateComment(t *testing.T) {
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	api := garage.handler
+	owner := devLogin(t, api)
+	if err := garage.db.GrantWhitelist(t.Context(), ownerID); err != nil {
+		t.Fatal(err)
+	}
+	car := listCars(t, api, owner)[0]
+	widget := issueAutomationTokenFor(t, api, owner, car.ID, "widget")
+
+	const secretMaintenanceNote = "СЕКРЕТНАЯ_ЗАМЕТКА_ОБСЛУЖИВАНИЯ"
+	const secretPaymentComment = "СЕКРЕТНЫЙ_КОММЕНТАРИЙ_ПЛАТЕЖА"
+	now := time.Now().UTC().Format(time.RFC3339)
+	maintenanceDue := time.Now().AddDate(0, 0, 5).Format(time.DateOnly)
+	paymentDue := time.Now().AddDate(0, 0, 2).Format(time.DateOnly)
+	if _, err := garage.db.DB.ExecContext(t.Context(), `
+		INSERT INTO maintenance_items (car_id, kind, title, notes, due_date, remind_days_before, remind_km_before, created_at, updated_at)
+		VALUES (?, 'service', 'Замена масла', ?, ?, 7, 500, ?, ?)`,
+		car.ID, secretMaintenanceNote, maintenanceDue, now, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := garage.db.DB.ExecContext(t.Context(), `
+		INSERT INTO expense_templates (car_id, name, category, amount_kopecks, comment, recurrence_kind, recurrence_day, next_due_date, created_at, updated_at)
+		VALUES (?, 'Страховка', 'insurance', 450000, ?, 'yearly', ?, ?, ?, ?)`,
+		car.ID, secretPaymentComment, time.Now().Day(), paymentDue, now, now); err != nil {
+		t.Fatal(err)
+	}
+	rec := hookRequest(api, "GET", "/api/v1/hooks/widget-summary", "", widget)
+	requireStatus(t, rec, http.StatusOK)
+	body := rec.Body.String()
+	for _, secret := range []string{secretMaintenanceNote, secretPaymentComment} {
+		if strings.Contains(body, secret) {
+			t.Fatalf("widget summary leaked %q: %s", secret, body)
+		}
+	}
+	var summary struct {
+		NextDue *struct {
+			Kind          string `json:"kind"`
+			Title         string `json:"title"`
+			Date          string `json:"date"`
+			AmountKopecks int64  `json:"amountKopecks"`
+		} `json:"nextDue"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &summary); err != nil {
+		t.Fatal(err)
+	}
+	if summary.NextDue == nil || summary.NextDue.Kind != "payment" || summary.NextDue.Title != "Страховка" ||
+		summary.NextDue.Date != paymentDue || summary.NextDue.AmountKopecks != 450000 {
+		t.Fatalf("payment nextDue = %+v", summary.NextDue)
+	}
+}
