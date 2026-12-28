@@ -308,9 +308,10 @@ func (s *carCore) saveTireChangeoverTx(ctx context.Context, tx *sql.Tx, id int64
 	}
 	if err == nil && latestSeason == change.Season && latestOdometer == change.OdometerKm {
 		if _, err := tx.ExecContext(ctx, `
-			UPDATE tire_sets SET last_odometer_km = ?
+			UPDATE tire_sets SET last_odometer_km = CASE
+				WHEN last_odometer_km IS NULL OR last_odometer_km < ? THEN ? ELSE last_odometer_km END
 			WHERE car_id = ? AND season = ?`,
-			change.OdometerKm, s.scope.CarID, change.Season); err != nil {
+			change.OdometerKm, change.OdometerKm, s.scope.CarID, change.Season); err != nil {
 			return 0, false, err
 		}
 	}

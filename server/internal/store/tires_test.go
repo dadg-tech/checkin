@@ -292,3 +292,85 @@ func TestTireGetIsReadOnly(t *testing.T) {
 		t.Fatalf("GET persisted tracked_km = %d", tracked)
 	}
 }
+
+func TestTireResavingChangeoverDoesNotRewindMileage(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := migrationCar(t, db, 99006)
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 10000 WHERE id = ?", car.scope.CarID)
+	if err := car.SaveTireChangeover(ctx, 0, domain.TireChangeoverInput{Season: domain.SummerTires, Date: "2026-04-01", OdometerKm: 10000}); err != nil {
+		t.Fatal(err)
+	}
+	tires, err := car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changeID := tires.Changeovers[0].ID
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 15000 WHERE id = ?", car.scope.CarID)
+	if err := car.RotateTires(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summer := tireSetForTest(t, tires, domain.SummerTires); summer.AccruedKm != 5000 || summer.LastOdometerKm == nil || *summer.LastOdometerKm != 15000 {
+		t.Fatalf("post-rotation set = %+v", summer)
+	}
+	// Re-saving the unchanged original changeover must not rewind the baseline.
+	if err := car.SaveTireChangeover(ctx, changeID, domain.TireChangeoverInput{Season: domain.SummerTires, Date: "2026-04-01", OdometerKm: 10000}); err != nil {
+		t.Fatal(err)
+	}
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summer := tireSetForTest(t, tires, domain.SummerTires); summer.AccruedKm != 5000 || summer.LastOdometerKm == nil || *summer.LastOdometerKm != 15000 {
+		t.Fatalf("resaved changeover rewound mileage = %+v", summer)
+	}
+	if tracked := migrationValue[int64](t, db, "SELECT tracked_km FROM tire_sets WHERE car_id = ? AND season = 'summer'", car.scope.CarID); tracked != 5000 {
+		t.Fatalf("persisted tracked_km after resave = %d", tracked)
+	}
+	// Moving the changeover forward accrues only the newly driven delta.
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 16000 WHERE id = ?", car.scope.CarID)
+	if err := car.SaveTireChangeover(ctx, changeID, domain.TireChangeoverInput{Season: domain.SummerTires, Date: "2026-04-01", OdometerKm: 16000}); err != nil {
+		t.Fatal(err)
+	}
+	tires, err = car.Tires(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summer := tireSetForTest(t, tires, domain.SummerTires); summer.AccruedKm != 6000 || summer.LastOdometerKm == nil || *summer.LastOdometerKm != 16000 {
+		t.Fatalf("moved changeover set = %+v", summer)
+	}
+}
+
+func TestTireMileageMigrationBackfillsActiveSet(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, provider := migrationDB(t, 131)
+	if _, err := provider.DownTo(ctx, 131); err != nil {
+		t.Fatal(err)
+	}
+	car := migrationCar(t, db, 99007)
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 25000 WHERE id = ?", car.scope.CarID)
+	migrationExec(t, db, "INSERT INTO tire_changeovers (car_id, season, date, odometer_km) VALUES (?, 'winter', '2025-11-01', 18000), (?, 'summer', '2026-04-01', 21000)", car.scope.CarID, car.scope.CarID)
+	noChanges := migrationCar(t, db, 99008)
+	migrationExec(t, db, "UPDATE cars SET odometer_km = 33000 WHERE id = ?", noChanges.scope.CarID)
+	if _, err := provider.UpTo(ctx, 134); err != nil {
+		t.Fatal(err)
+	}
+	if got := migrationValue[int64](t, db, "SELECT last_odometer_km FROM tire_sets WHERE car_id = ? AND season = 'summer'", car.scope.CarID); got != 21000 {
+		t.Fatalf("active summer baseline = %d, want 21000", got)
+	}
+	if got := migrationValue[int](t, db, "SELECT COUNT(*) FROM tire_sets WHERE car_id = ? AND season = 'winter' AND last_odometer_km IS NOT NULL", car.scope.CarID); got != 0 {
+		t.Fatalf("inactive winter baseline was backfilled: count = %d", got)
+	}
+	for _, season := range []string{"summer", "winter"} {
+		if got := migrationValue[int64](t, db, "SELECT last_odometer_km FROM tire_sets WHERE car_id = ? AND season = ?", noChanges.scope.CarID, season); got != 33000 {
+			t.Fatalf("no-changeover %s baseline = %d, want 33000", season, got)
+		}
+	}
+	assertMigrationForeignKeys(t, db)
+}

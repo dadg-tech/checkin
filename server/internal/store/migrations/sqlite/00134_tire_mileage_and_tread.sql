@@ -6,6 +6,28 @@ ALTER TABLE tire_sets ADD COLUMN rotation_interval_km INTEGER DEFAULT 10000 CHEC
 ALTER TABLE tire_sets ADD COLUMN last_rotation_km INTEGER CHECK (last_rotation_km IS NULL OR last_rotation_km >= 0);
 ALTER TABLE tire_sets ADD COLUMN last_rotation_tracked_km INTEGER CHECK (last_rotation_tracked_km IS NULL OR last_rotation_tracked_km >= 0);
 
+-- Backfill the active (latest changeover) tire set from its recorded odometer.
+UPDATE tire_sets SET last_odometer_km = (
+    SELECT tc.odometer_km FROM tire_changeovers tc
+    WHERE tc.car_id = tire_sets.car_id
+    ORDER BY tc.date DESC, tc.odometer_km DESC
+    LIMIT 1
+)
+WHERE last_odometer_km IS NULL
+  AND season = (
+    SELECT tc.season FROM tire_changeovers tc
+    WHERE tc.car_id = tire_sets.car_id
+    ORDER BY tc.date DESC, tc.odometer_km DESC
+    LIMIT 1
+);
+
+-- Cars without any changeover history start both seeded sets at the car odometer.
+UPDATE tire_sets SET last_odometer_km = (
+    SELECT c.odometer_km FROM cars c WHERE c.id = tire_sets.car_id
+)
+WHERE last_odometer_km IS NULL
+  AND NOT EXISTS (SELECT 1 FROM tire_changeovers tc WHERE tc.car_id = tire_sets.car_id);
+
 CREATE TABLE tire_tread_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     car_id INTEGER NOT NULL REFERENCES cars(id) ON DELETE CASCADE,
