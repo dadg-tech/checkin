@@ -104,7 +104,7 @@ func loadScenarioContext(r *http.Request) (ai.ScenarioContext, error) {
 		return withoutCarIdentifiers(text, car.Name, car.VIN, car.Plate)
 	}
 	input := ai.ScenarioContext{
-		Today: today, CarID: int64(car.ID), CarSpec: sanitize(car.Spec),
+		Today: today, CarID: int64(car.ID), CarName: car.Name, CarSpec: sanitize(car.Spec),
 		OdometerKm: car.OdometerKm, Powertrain: string(car.Powertrain),
 		Currency: car.Currency, FuelStats: car.FuelStats,
 	}

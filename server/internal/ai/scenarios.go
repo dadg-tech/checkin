@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -145,6 +146,7 @@ type ScenarioServiceLog struct {
 type ScenarioContext struct {
 	Today       string
 	CarID       int64
+	CarName     string
 	CarSpec     string
 	OdometerKm  int64
 	Powertrain  string
@@ -186,6 +188,15 @@ type scenarioAIOutput struct {
 	Insights []scenarioAIInsight `json:"insights"`
 }
 
+// RunLocalScenario returns the deterministic self-hosted scenario summary.
+// It never calls an external provider.
+func RunLocalScenario(scenario ScenarioID, input ScenarioContext) (ScenarioResult, error) {
+	if !ValidScenarioID(scenario) {
+		return ScenarioResult{}, ErrScenarioUnknown
+	}
+	return buildLocalScenario(scenario, input), nil
+}
+
 func (s *Service) RunScenario(ctx context.Context, scope Scope, scenario ScenarioID, input ScenarioContext) (ScenarioResult, int64, error) {
 	if !ValidScenarioID(scenario) {
 		return ScenarioResult{}, 0, ErrScenarioUnknown
@@ -202,7 +213,7 @@ func (s *Service) RunScenario(ctx context.Context, scope Scope, scenario Scenari
 	if err != nil {
 		return ScenarioResult{}, 0, ErrUpstream
 	}
-	if ContainsDocumentPII(string(encoded)) {
+	if ContainsDocumentPII(string(encoded)) || containsScenarioCarName(string(encoded), input.CarName) {
 		return ScenarioResult{}, 0, ErrPIIRejected
 	}
 	spec := callSpec{
@@ -215,19 +226,23 @@ func (s *Service) RunScenario(ctx context.Context, scope Scope, scenario Scenari
 		if decodeDocumentJSON(raw, &parsed) != nil {
 			return ErrUpstream
 		}
-		parsed.Summary = sanitizeScenarioOutputText(parsed.Summary)
-		if !validScenarioText(parsed.Summary, 600) || len(parsed.Insights) == 0 || len(parsed.Insights) > 5 {
+		parsed.Summary = sanitizeScenarioOutputText(parsed.Summary, input.CarName)
+		if !validScenarioText(parsed.Summary, 600, input.CarName) || len(parsed.Insights) == 0 || len(parsed.Insights) > 5 {
 			return ErrUpstream
 		}
 		insights := make([]ScenarioInsight, 0, len(parsed.Insights))
 		for _, item := range parsed.Insights {
-			text := sanitizeScenarioOutputText(item.Text)
-			if !validScenarioText(text, 300) {
+			text := sanitizeScenarioOutputText(item.Text, input.CarName)
+			if !validScenarioText(text, 300, input.CarName) {
 				return ErrUpstream
 			}
 			source, ok := allowed[scenarioSourceKey(item.SourceType, item.SourceID)]
 			if !ok {
 				return ErrUpstream
+			}
+			source.Label = sanitizeScenarioOutputText(source.Label, input.CarName)
+			if source.Label == "" {
+				source.Label = source.SourceType
 			}
 			insights = append(insights, ScenarioInsight{Text: text, Source: source})
 		}
@@ -235,7 +250,7 @@ func (s *Service) RunScenario(ctx context.Context, scope Scope, scenario Scenari
 			ScenarioID: scenario, Title: scenarioDefinition(scenario).Title,
 			Summary: parsed.Summary, Insights: insights, Provider: "ai",
 		}
-		result.Sources = collectScenarioSources(insights)
+		result = sanitizeScenarioResult(result, input.CarName)
 		return nil
 	})
 	if err != nil {
@@ -253,7 +268,7 @@ func buildScenarioAIInput(scenario ScenarioID, input ScenarioContext) (scenarioA
 	aiInput := scenarioAIInput{Scenario: string(scenario), Today: today}
 	allowed := map[string]ScenarioSource{}
 	addSource := func(kind string, id int64, label string) ScenarioSource {
-		safeLabel := sanitizeScenarioOutputText(label)
+		safeLabel := sanitizeScenarioOutputText(label, input.CarName)
 		if safeLabel == "" {
 			safeLabel = kind
 		}
@@ -264,17 +279,19 @@ func buildScenarioAIInput(scenario ScenarioID, input ScenarioContext) (scenarioA
 	}
 	carLabel := "Данные автомобиля"
 	addSource("car", input.CarID, carLabel)
+	// Free-text titles and notes stay local; external providers receive only
+	// anonymized structured references.
 	for i, item := range input.Maintenance {
 		if i >= 30 {
 			break
 		}
-		addSource("maintenance", item.ID, item.Title)
+		addSource("maintenance", item.ID, anonymizedMaintenanceLabel(item))
 	}
 	for i, item := range input.Issues {
 		if i >= 30 {
 			break
 		}
-		addSource("issue", item.ID, item.Title)
+		addSource("issue", item.ID, anonymizedIssueLabel(item.ID))
 	}
 	for i, item := range input.Expenses {
 		if i >= 20 {
@@ -292,11 +309,11 @@ func buildScenarioAIInput(scenario ScenarioID, input ScenarioContext) (scenarioA
 		if i >= 20 {
 			break
 		}
-		addSource("service_log", item.ID, item.Title)
+		addSource("service_log", item.ID, anonymizedServiceLogLabel(item))
 	}
 
 	fact := func(text string) {
-		text = sanitizeScenarioOutputText(text)
+		text = sanitizeScenarioOutputText(text, input.CarName)
 		if text != "" {
 			aiInput.Facts = append(aiInput.Facts, text)
 		}
@@ -328,11 +345,11 @@ func buildScenarioAIInput(scenario ScenarioID, input ScenarioContext) (scenarioA
 			if item.Status != "overdue" && item.Status != "due_soon" {
 				continue
 			}
-			fact(fmt.Sprintf("Работа «%s»: статус %s, срок %s", item.Title, item.Status, scenarioDueLabel(item)))
+			fact(fmt.Sprintf("Работа «%s»: статус %s, срок %s", anonymizedMaintenanceLabel(item), item.Status, scenarioDueLabel(item)))
 		}
 		for _, issue := range input.Issues {
 			if issue.Status == "open" {
-				fact(fmt.Sprintf("Открытая проблема «%s», важность %s", issue.Title, issue.Severity))
+				fact(fmt.Sprintf("Открытая проблема «%s», важность %s", anonymizedIssueLabel(issue.ID), issue.Severity))
 			}
 		}
 	case ScenarioFuelSpike:
@@ -399,6 +416,24 @@ func expenseSourceLabel(item ScenarioExpense) string {
 	return label
 }
 
+func anonymizedMaintenanceLabel(item ScenarioMaintenance) string {
+	if domain.MaintenanceKind(item.Kind) == domain.MaintenanceDocument {
+		return fmt.Sprintf("Документ #%d", item.ID)
+	}
+	return fmt.Sprintf("Работа обслуживания #%d", item.ID)
+}
+
+func anonymizedIssueLabel(id int64) string {
+	return fmt.Sprintf("Проблема #%d", id)
+}
+
+func anonymizedServiceLogLabel(item ScenarioServiceLog) string {
+	if domain.ServiceLogKind(item.Kind) == domain.LogRepair {
+		return fmt.Sprintf("Ремонт #%d", item.ID)
+	}
+	return fmt.Sprintf("Работа обслуживания #%d", item.ID)
+}
+
 func scenarioToday(input ScenarioContext) string {
 	if t, err := time.Parse(time.DateOnly, input.Today); err == nil {
 		return t.Format(time.DateOnly)
@@ -423,6 +458,18 @@ func buildLocalScenario(scenario ScenarioID, input ScenarioContext) ScenarioResu
 		buildTwoYearForecast(&result, input)
 	case ScenarioResaleReadiness:
 		buildResaleReadiness(&result, input)
+	}
+	return sanitizeScenarioResult(result, input.CarName)
+}
+
+func sanitizeScenarioResult(result ScenarioResult, carName string) ScenarioResult {
+	result.Summary = sanitizeScenarioOutputText(result.Summary, carName)
+	for i := range result.Insights {
+		result.Insights[i].Text = sanitizeScenarioOutputText(result.Insights[i].Text, carName)
+		result.Insights[i].Source.Label = sanitizeScenarioOutputText(result.Insights[i].Source.Label, carName)
+		if result.Insights[i].Source.Label == "" {
+			result.Insights[i].Source.Label = result.Insights[i].Source.SourceType
+		}
 	}
 	result.Sources = collectScenarioSources(result.Insights)
 	return result
@@ -826,10 +873,13 @@ func scenarioMoney(amount domain.Kopecks, currency string) string {
 	return fmt.Sprintf("%d,%02d %s", whole, fraction, currency)
 }
 
-func sanitizeScenarioOutputText(text string) string {
+func sanitizeScenarioOutputText(text string, identifiers ...string) string {
 	text = strings.Join(strings.Fields(text), " ")
 	if text == "" {
 		return ""
+	}
+	for _, identifier := range identifiers {
+		text = redactScenarioLiteral(text, identifier)
 	}
 	text = RedactPII(text)
 	var builder strings.Builder
@@ -843,7 +893,32 @@ func sanitizeScenarioOutputText(text string) string {
 	return strings.TrimSpace(strings.Join(strings.Fields(builder.String()), " "))
 }
 
-func validScenarioText(text string, limit int) bool {
+func redactScenarioLiteral(text, literal string) string {
+	fields := strings.Fields(literal)
+	if len(fields) == 0 {
+		return text
+	}
+	parts := make([]string, len(fields))
+	for i, field := range fields {
+		parts[i] = regexp.QuoteMeta(field)
+	}
+	re, err := regexp.Compile("(?i)" + strings.Join(parts, `\s+`))
+	if err != nil {
+		return strings.ReplaceAll(text, literal, "[скрыто]")
+	}
+	return re.ReplaceAllString(text, "[скрыто]")
+}
+
+func containsScenarioCarName(text, carName string) bool {
+	trimmed := strings.TrimSpace(carName)
+	if trimmed == "" {
+		return false
+	}
+	return redactScenarioLiteral(text, trimmed) != text
+}
+
+func validScenarioText(text string, limit int, carName string) bool {
 	trimmed := strings.TrimSpace(text)
-	return trimmed != "" && utf8.RuneCountInString(trimmed) <= limit && !ContainsDocumentPII(trimmed)
+	return trimmed != "" && utf8.RuneCountInString(trimmed) <= limit &&
+		!ContainsDocumentPII(trimmed) && !containsScenarioCarName(trimmed, carName)
 }

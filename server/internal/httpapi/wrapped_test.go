@@ -98,4 +98,15 @@ func TestAnnualWrappedHTTPReportShareAndPublicCard(t *testing.T) {
 	}
 	requireStatus(t, request(garage.handler, "GET", carBase+"/wrapped/2026", "", nil), http.StatusUnauthorized)
 	requireStatus(t, request(garage.handler, "GET", fmt.Sprintf("/api/v1/cars/%d/wrapped/2026", carID+999), "", owner), http.StatusNotFound)
+
+	// Archiving the car immediately revokes the public card.
+	requireStatus(t, request(garage.handler, "POST", carBase+"/archive", "", owner), http.StatusNoContent)
+	requireStatus(t, request(garage.handler, "GET", "/api/v1/wrapped/"+reShare.Token, "", nil), http.StatusNotFound)
+	var left int
+	if err := garage.db.DB.QueryRowContext(ctx, "SELECT COUNT(*) FROM annual_wrapped_snapshots WHERE car_id = ?", carID).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 0 {
+		t.Fatalf("archived car snapshots left = %d", left)
+	}
 }

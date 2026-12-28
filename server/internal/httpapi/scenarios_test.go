@@ -68,6 +68,30 @@ func TestAssistantScenariosLocalFallbackSelfHost(t *testing.T) {
 	requireStatus(t, request(garage.handler, "GET", path, "", nil), http.StatusUnauthorized)
 }
 
+func TestAssistantScenariosReadOnlyActors(t *testing.T) {
+	t.Parallel()
+	garage := openOpenAIGarage(t, nil)
+	owner := devLogin(t, garage.handler)
+	carID := int64(listCars(t, garage.handler, owner)[0].ID)
+	seedScenarioData(t, garage, carID)
+	path := fmt.Sprintf("/api/v1/cars/%d/assistant/scenarios/trip_prep/run", carID)
+
+	editor := loginAs(t, garage.handler, 991123)
+	grantCarEditor(t, garage, domain.CarID(carID), ownerID, 991123)
+	editorResult := response[ai.ScenarioResult](t, request(garage.handler, "POST", path, "", editor), http.StatusOK)
+	if editorResult.Provider != "local" || editorResult.Summary == "" || len(editorResult.Insights) == 0 {
+		t.Fatalf("family editor result = %+v", editorResult)
+	}
+
+	if _, err := garage.db.DB.ExecContext(t.Context(), `UPDATE users SET whitelisted = 0, channel_member = 0, has_joined_channel = 1 WHERE telegram_id = ?`, ownerID); err != nil {
+		t.Fatal(err)
+	}
+	ownerResult := response[ai.ScenarioResult](t, request(garage.handler, "POST", path, "", owner), http.StatusOK)
+	if ownerResult.Provider != "local" || ownerResult.Summary == "" || len(ownerResult.Insights) == 0 {
+		t.Fatalf("read-only owner result = %+v", ownerResult)
+	}
+}
+
 func TestAssistantScenariosExternalAIRequiresConsentAndRedacts(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32

@@ -68,6 +68,29 @@ func TestBuildAnnualWrappedAggregatesYearAndComparison(t *testing.T) {
 	}
 }
 
+func TestBuildAnnualWrappedUsesPriorYearEndBaseline(t *testing.T) {
+	t.Parallel()
+	report := BuildAnnualWrapped(AnnualWrappedInput{
+		Year:     2026,
+		Currency: "RUB",
+		Expenses: []AnnualWrappedExpense{{ID: 1, Date: "2026-06-01", Category: Other, AmountKopecks: 100000}},
+		Readings: []AnnualWrappedReading{
+			{ID: 1, Date: "2025-12-31", OdometerKm: 10000},
+			{ID: 2, Date: "2026-11-01", OdometerKm: 18000},
+			{ID: 3, Date: "2026-12-27", OdometerKm: 20000},
+		},
+	}, AnnualWrappedOptions{IncludeAmounts: true})
+	if report.DistanceKm == nil || *report.DistanceKm != 10000 {
+		t.Fatalf("distance = %v, want 10000", report.DistanceKm)
+	}
+	if report.CostPerKmKopecks == nil || *report.CostPerKmKopecks != 10 {
+		t.Fatalf("cost per km = %v, want 10", report.CostPerKmKopecks)
+	}
+	if report.YearOverYear == nil || report.YearOverYear.DistanceKm == nil || *report.YearOverYear.DistanceKm != 10000 {
+		t.Fatalf("yoy distance = %+v", report.YearOverYear)
+	}
+}
+
 func TestBuildAnnualWrappedShareableRedactsPrivateLabelsAndDefaultAmounts(t *testing.T) {
 	t.Parallel()
 	amount := Kopecks(500000)

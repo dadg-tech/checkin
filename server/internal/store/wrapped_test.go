@@ -29,6 +29,13 @@ func TestAnnualWrappedMigration141UpDown(t *testing.T) {
 	if got := migrationValue[int](t, db, "SELECT include_amounts FROM annual_wrapped_snapshots WHERE car_id = ?", car.scope.CarID); got != 0 {
 		t.Fatalf("include_amounts default = %d", got)
 	}
+	migrationExec(t, db, "UPDATE annual_wrapped_snapshots SET include_amounts = 1 WHERE car_id = ?", car.scope.CarID)
+	if got := migrationValue[int](t, db, "SELECT include_amounts FROM annual_wrapped_snapshots WHERE car_id = ?", car.scope.CarID); got != 1 {
+		t.Fatalf("include_amounts integer write = %d", got)
+	}
+	if _, err := db.DB.ExecContext(ctx, "UPDATE annual_wrapped_snapshots SET include_amounts = 2 WHERE car_id = ?", car.scope.CarID); err == nil {
+		t.Fatal("include_amounts accepted a non-boolean integer")
+	}
 	if _, err := db.DB.ExecContext(ctx, "INSERT INTO annual_wrapped_snapshots (car_id, user_id, year, payload_json, created_at, updated_at) VALUES (?, ?, 2026, ?, '', '')", car.scope.CarID, car.scope.UserID, payload); err == nil {
 		t.Fatal("duplicate car/year snapshot accepted")
 	}
@@ -101,7 +108,6 @@ func TestAnnualWrappedStoreAggregatesSharesAndResolvesToken(t *testing.T) {
 	if _, err := db.AnnualWrappedByToken(ctx, "invalid-token-value-that-is-long-enough"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown token error = %v", err)
 	}
-
 	// Opt-in amounts keep identifying labels redacted, and re-sharing rotates token.
 	report = domain.BuildAnnualWrapped(input, domain.AnnualWrappedOptions{Shareable: true, IncludeAmounts: true})
 	payload, _ = json.Marshal(report)
@@ -121,6 +127,16 @@ func TestAnnualWrappedStoreAggregatesSharesAndResolvesToken(t *testing.T) {
 	}
 	if withAmounts.TotalKopecks == nil || *withAmounts.TotalKopecks != 950000 || withAmounts.TopFuelBrand != "" || withAmounts.TopFuelStation != "" || withAmounts.BiggestRepair == nil || withAmounts.BiggestRepair.Title != "" {
 		t.Fatalf("opt-in public card = %+v", withAmounts)
+	}
+	// Archiving invalidates the public token and deletes stored snapshots.
+	if err := db.ArchiveCar(ctx, car.scope.UserID, car.scope.CarID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.AnnualWrappedByToken(ctx, rotated); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("token after archive = %v", err)
+	}
+	if left := migrationValue[int](t, db, "SELECT COUNT(*) FROM annual_wrapped_snapshots WHERE car_id = ?", car.scope.CarID); left != 0 {
+		t.Fatalf("archived car snapshots left = %d", left)
 	}
 }
 

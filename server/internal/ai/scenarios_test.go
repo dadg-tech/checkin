@@ -166,6 +166,59 @@ func TestRunScenarioExternalAIPromptHasNoPIIOrAmountsAndResolvesSources(t *testi
 	}
 }
 
+func TestRunScenarioRedactsCarNameAndFreeTextTitlesBeforeProvider(t *testing.T) {
+	t.Parallel()
+	var captured string
+	service := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		var payload struct {
+			Messages []struct{ Role, Content string }
+		}
+		_ = json.Unmarshal(raw, &payload)
+		if len(payload.Messages) == 2 {
+			captured = payload.Messages[1].Content
+		}
+		fmt.Fprint(w, providerResponse(t, map[string]any{
+			"summary": "Владелец Иван Петров, звонить +7 (999) 555-55-55, адрес: Москва, ул. Тверская 1",
+			"insights": []map[string]any{
+				{"text": "Владелец Иван Петров; адрес: Москва, ул. Тверская 1", "sourceType": "maintenance", "sourceId": 5},
+			},
+		}))
+	}))
+	defer service.Close()
+	aiService := New(Config{BaseURL: service.URL + "/v1/", APIKey: "test-key", AssistantModel: "test-model"}, scenarioQuota{}, scenarioMetrics{})
+	input := sampleScenarioContext()
+	input.CarName = "Иван Петров"
+	input.CarSpec = "BMW X5, Иван Петров"
+	input.Maintenance[0].Title = "Замена масла Иван Петров, адрес: Москва, ул. Тверская 1, +7 (999) 555-55-55"
+	input.Issues[0].Title = "Стук в подвеске, Иван Петров"
+	input.ServiceLogs[0].Title = "Замена радиатора Иван Петров"
+	result, _, err := aiService.RunScenario(t.Context(), Scope{UserID: 1, CarID: 42}, ScenarioTripPrep, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, secret := range []string{"Иван Петров", "Замена масла", "Тверская", "555-55-55", "Замена радиатора", "Стук в подвеске", "адрес:"} {
+		if strings.Contains(captured, secret) {
+			t.Fatalf("AI prompt leaked free text or PII %q: %s", secret, captured)
+		}
+	}
+	if ContainsDocumentPII(captured) {
+		t.Fatalf("AI prompt contains PII: %s", captured)
+	}
+	raw, _ := json.Marshal(result)
+	for _, secret := range []string{"Иван Петров", "Замена масла", "Тверская", "555-55-55", "адрес:"} {
+		if strings.Contains(string(raw), secret) {
+			t.Fatalf("AI response leaked %q: %s", secret, raw)
+		}
+	}
+	if ContainsDocumentPII(result.Summary) || ContainsDocumentPII(result.Insights[0].Text) {
+		t.Fatalf("AI response retains PII: %+v", result)
+	}
+	if result.Insights[0].Source.Label != "Работа обслуживания #5" {
+		t.Fatalf("source label = %q", result.Insights[0].Source.Label)
+	}
+}
+
 func TestRunScenarioRedactsOutputAndRejectsUngroundedSources(t *testing.T) {
 	t.Parallel()
 	var reply any

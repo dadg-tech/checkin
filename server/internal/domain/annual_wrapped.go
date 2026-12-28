@@ -198,25 +198,46 @@ func topLabel(counts map[string]int64) string {
 func distanceForYear(readings []AnnualWrappedReading, year int) *int64 {
 	var minimum, maximum int64
 	found := false
-	for _, r := range readings {
-		if yearOf(r.Date) != year || r.OdometerKm <= 0 {
+	var baseline *AnnualWrappedReading
+	for i := range readings {
+		r := readings[i]
+		if r.OdometerKm <= 0 {
 			continue
 		}
-		if !found {
-			minimum, maximum, found = r.OdometerKm, r.OdometerKm, true
+		readingYear := yearOf(r.Date)
+		if readingYear == year {
+			if !found {
+				minimum, maximum, found = r.OdometerKm, r.OdometerKm, true
+			} else {
+				if r.OdometerKm < minimum {
+					minimum = r.OdometerKm
+				}
+				if r.OdometerKm > maximum {
+					maximum = r.OdometerKm
+				}
+			}
 			continue
 		}
-		if r.OdometerKm < minimum {
-			minimum = r.OdometerKm
-		}
-		if r.OdometerKm > maximum {
-			maximum = r.OdometerKm
+		if readingYear > 0 && readingYear < year {
+			if baseline == nil || r.Date > baseline.Date || (r.Date == baseline.Date && r.ID > baseline.ID) {
+				candidate := r
+				baseline = &candidate
+			}
 		}
 	}
-	if !found || maximum <= minimum {
+	if !found {
 		return nil
 	}
-	distance := maximum - minimum
+	start := minimum
+	// A reading on or before December 31 of year-1 is the true year-start
+	// baseline. Without it, only in-year readings can bound the distance.
+	if baseline != nil && baseline.OdometerKm <= maximum {
+		start = baseline.OdometerKm
+	}
+	if maximum <= start {
+		return nil
+	}
+	distance := maximum - start
 	return &distance
 }
 

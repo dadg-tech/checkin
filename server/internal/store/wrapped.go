@@ -160,6 +160,10 @@ func (s *WrappedRepo) ShareAnnualWrapped(ctx context.Context, year int, payload 
 	}
 	hash := linkDigest(token)
 	now := domain.Timestamp()
+	includeValue := 0
+	if includeAmounts {
+		includeValue = 1
+	}
 	var id int64
 	err = s.DB.QueryRowContext(ctx, `
 		INSERT INTO annual_wrapped_snapshots
@@ -172,7 +176,7 @@ func (s *WrappedRepo) ShareAnnualWrapped(ctx context.Context, year int, payload 
 			include_amounts = excluded.include_amounts,
 			updated_at = excluded.updated_at
 		RETURNING id`,
-		s.scope.UserID, year, string(payload), hash, includeAmounts, now, now,
+		s.scope.UserID, year, string(payload), hash, includeValue, now, now,
 		s.scope.CarID, s.scope.UserID).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
@@ -186,13 +190,13 @@ func (s *WrappedRepo) ShareAnnualWrapped(ctx context.Context, year int, payload 
 func (s *WrappedRepo) AnnualWrappedSnapshot(ctx context.Context, year int) (*AnnualWrappedSnapshot, error) {
 	var snapshot AnnualWrappedSnapshot
 	var hash sql.NullString
-	var includeRaw any
+	var includeValue int64
 	err := s.DB.QueryRowContext(ctx, `
 		SELECT id, car_id, user_id, year, payload_json, share_token_hash, include_amounts, created_at, updated_at
 		FROM annual_wrapped_snapshots WHERE car_id = ? AND year = ?`,
 		s.scope.CarID, year).Scan(
 		&snapshot.ID, &snapshot.CarID, &snapshot.UserID, &snapshot.Year, &snapshot.PayloadJSON,
-		&hash, &includeRaw, &snapshot.CreatedAt, &snapshot.UpdatedAt)
+		&hash, &includeValue, &snapshot.CreatedAt, &snapshot.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -202,14 +206,7 @@ func (s *WrappedRepo) AnnualWrappedSnapshot(ctx context.Context, year int) (*Ann
 	if hash.Valid {
 		snapshot.ShareTokenHash = &hash.String
 	}
-	switch value := includeRaw.(type) {
-	case bool:
-		snapshot.IncludeAmounts = value
-	case int64:
-		snapshot.IncludeAmounts = value != 0
-	case int32:
-		snapshot.IncludeAmounts = value != 0
-	}
+	snapshot.IncludeAmounts = includeValue != 0
 	return &snapshot, nil
 }
 
@@ -221,7 +218,10 @@ func (s *SharingRepo) AnnualWrappedByToken(ctx context.Context, token string) (d
 	}
 	var payload string
 	err := s.DB.QueryRowContext(ctx, `
-		SELECT payload_json FROM annual_wrapped_snapshots WHERE share_token_hash = ?`,
+		SELECT s.payload_json
+		FROM annual_wrapped_snapshots s
+		JOIN cars c ON c.id = s.car_id
+		WHERE s.share_token_hash = ? AND c.archived_at IS NULL`,
 		linkDigest(token)).Scan(&payload)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.AnnualWrappedReport{}, ErrNotFound

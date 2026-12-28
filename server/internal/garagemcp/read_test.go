@@ -52,7 +52,7 @@ func TestMCPReadTools(t *testing.T) {
 
 	session := newScopedTestSession(t, db, owner.UserID, store.MCPRead|store.MCPPassport)
 	tools, err := session.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 31 {
+	if err != nil || len(tools.Tools) != 33 {
 		t.Fatalf("tool discovery: %+v, %v", tools, err)
 	}
 	for _, tool := range tools.Tools {
