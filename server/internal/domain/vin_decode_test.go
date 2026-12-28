@@ -7,8 +7,8 @@ import (
 	"checkin/server/internal/domain"
 )
 
-func testVIN(wmi, yearCode string) string {
-	raw := []byte(wmi + "3B110" + "0" + yearCode + "A" + "123456")
+func testVIN(wmi string, seventh, yearCode byte) string {
+	raw := []byte(wmi + "3B1" + string(seventh) + "10" + string(yearCode) + "A123456")
 	digit := domain.VINCheckDigit(string(raw))
 	if digit == "" {
 		panic("invalid test VIN")
@@ -17,79 +17,104 @@ func testVIN(wmi, yearCode string) string {
 	return string(raw)
 }
 
-func TestVINDecodeWMIYearAndCheckDigit(t *testing.T) {
+func TestVINDecodeWMIYearCycleAndCheckDigit(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		wmi, make, country, yearCode string
-		year                         int
+		wmi           string
+		seventh       byte
+		make, country string
+		yearCode      byte
+		year          int
 	}{
-		{"WBA", "BMW", "Germany", "S", 2025},
-		{"WVW", "Volkswagen", "Germany", "P", 2023},
-		{"WAU", "Audi", "Germany", "Y", 2000},
-		{"TMB", "Skoda", "Europe", "1", 2001},
-		{"JTD", "Toyota", "Japan", "S", 2025},
-		{"JTH", "Lexus", "Japan", "T", 2026},
-		{"KMH", "Hyundai", "South Korea", "R", 2024},
-		{"KNA", "Kia", "South Korea", "P", 2023},
-		{"WDB", "Mercedes", "Germany", "A", 2010},
-		{"L6T", "Geely", "China", "N", 2022},
-		{"LVV", "Chery", "China", "M", 2021},
-		{"LGW", "Haval", "China", "L", 2020},
-		{"JM1", "Mazda", "Japan", "K", 2019},
-		{"JN1", "Nissan", "Japan", "J", 2018},
-		{"JHM", "Honda", "Japan", "H", 2017},
-		{"JF1", "Subaru", "Japan", "G", 2016},
-		{"YV1", "Volvo", "Sweden/Finland", "F", 2015},
-		{"XTA", "Lada", "Russia", "E", 2014},
+		{"WBA", 'A', "BMW", "Germany", 'S', 2025},
+		{"WVW", 'A', "Volkswagen", "Germany", 'P', 2023},
+		{"WAU", '1', "Audi", "Germany", 'Y', 2000},
+		{"TMB", 'A', "Škoda", "Czech Republic", 'T', 2026},
+		{"TMB", '1', "Škoda", "Czech Republic", '1', 2001},
+		{"JTD", 'A', "Toyota", "Japan", 'S', 2025},
+		{"JTH", 'A', "Lexus", "Japan", 'T', 2026},
+		{"KMH", 'A', "Hyundai", "South Korea", 'R', 2024},
+		{"KNA", 'A', "Kia", "South Korea", 'P', 2023},
+		{"LBE", 'A', "Hyundai", "China", 'N', 2022},
+		{"WDB", 'A', "Mercedes", "Germany", 'A', 2010},
+		{"L6T", 'A', "Geely", "China", 'N', 2022},
+		{"LVV", 'A', "Chery", "China", 'M', 2021},
+		{"LGW", 'A', "Haval", "China", 'L', 2020},
+		{"JM1", 'A', "Mazda", "Japan", 'K', 2019},
+		{"JN1", 'A', "Nissan", "Japan", 'J', 2018},
+		{"JHM", 'A', "Honda", "Japan", 'H', 2017},
+		{"JF1", 'A', "Subaru", "Japan", 'G', 2016},
+		{"YV1", 'A', "Volvo", "Sweden", 'F', 2015},
+		{"XTA", 'A', "Lada", "Russia", 'E', 2014},
 	}
 	for _, tc := range cases {
-		vin := testVIN(tc.wmi, tc.yearCode)
-		decoded, err := domain.DecodeVIN(" "+vin+" ", 2026)
+		vin := testVIN(tc.wmi, tc.seventh, tc.yearCode)
+		decoded, err := domain.DecodeVIN(" " + vin + " ")
 		if err != nil {
-			t.Fatalf("%s decode: %v", tc.wmi, err)
+			t.Fatalf("%s decode: %v", vin, err)
 		}
 		if decoded.VIN != vin || decoded.WMI != tc.wmi || decoded.Make != tc.make ||
 			decoded.Country != tc.country || decoded.ModelYear != tc.year ||
-			decoded.ModelYearCode != tc.yearCode || !decoded.CheckDigitValid ||
+			decoded.ModelYearCode != string(tc.yearCode) || !decoded.CheckDigitValid ||
 			decoded.CheckDigit != domain.VINCheckDigit(vin) {
 			t.Fatalf("%s decode = %+v", vin, decoded)
 		}
 	}
-	for _, vin := range []string{"1M8GDM9AXKP042788", "JH4KA7561PC008269"} {
-		decoded, err := domain.DecodeVIN(vin, 2026)
-		if err != nil || !decoded.CheckDigitValid {
-			t.Fatalf("known valid %s = %+v, %v", vin, decoded, err)
-		}
+	// The 7th character switches the 30-year cycle: numeric 1980-2009,
+	// alphabetic 2010-2039. Year code P is 1993 or 2023.
+	if decoded, err := domain.DecodeVIN(testVIN("WBA", '0', 'P')); err != nil || decoded.ModelYear != 1993 {
+		t.Fatalf("numeric 7th char year = %+v, %v", decoded, err)
 	}
-	known, err := domain.DecodeVIN("1M8GDM9AXKP042788", 2026)
-	if err != nil || known.WMI != "1M8" || known.Country != "USA" || known.ModelYear != 2019 || known.CheckDigit != "X" {
+	if decoded, err := domain.DecodeVIN(testVIN("WBA", 'A', 'P')); err != nil || decoded.ModelYear != 2023 {
+		t.Fatalf("alphabetic 7th char year = %+v, %v", decoded, err)
+	}
+}
+
+func TestVINDecodeKnownAndEuropeanNonChecksumVINs(t *testing.T) {
+	t.Parallel()
+	known, err := domain.DecodeVIN("1M8GDM9AXKP042788")
+	if err != nil || known.WMI != "1M8" || known.Country != "USA" || known.ModelYear != 1989 ||
+		known.CheckDigit != "X" || !known.CheckDigitValid {
 		t.Fatalf("known decode = %+v, %v", known, err)
 	}
-	honda, err := domain.DecodeVIN("JH4KA7561PC008269", 2026)
-	if err != nil || honda.Make != "Honda" || honda.Country != "Japan" || honda.ModelYear != 2023 {
-		t.Fatalf("honda decode = %+v, %v", honda, err)
+	acura, err := domain.DecodeVIN("JH4KA7561PC008269")
+	if err != nil || acura.WMI != "JH4" || acura.Make != "Acura" || acura.Country != "Japan" ||
+		acura.ModelYear != 1993 || acura.CheckDigit != "1" || !acura.CheckDigitValid {
+		t.Fatalf("acura decode = %+v, %v", acura, err)
+	}
+	// Valid European VIN with a Z filler in position 9 and no North American checksum.
+	european, err := domain.DecodeVIN("WVWZZZ1JZXW000001")
+	if err != nil || european.WMI != "WVW" || european.Make != "Volkswagen" ||
+		european.Country != "Germany" || european.ModelYear != 1999 ||
+		european.CheckDigit != "Z" || european.CheckDigitValid {
+		t.Fatalf("european decode = %+v, %v", european, err)
 	}
 }
 
 func TestVINDecodeValidation(t *testing.T) {
 	t.Parallel()
-	valid := testVIN("WBA", "S")
+	valid := testVIN("WBA", 'A', 'S')
 	badCheck := []byte(valid)
 	if badCheck[8] == '0' {
 		badCheck[8] = '1'
 	} else {
 		badCheck[8] = '0'
 	}
+	decoded, err := domain.DecodeVIN(string(badCheck))
+	if err != nil || decoded.CheckDigitValid {
+		t.Fatalf("bad check digit decode = %+v, %v; want success with checkDigitValid=false", decoded, err)
+	}
+	badYear := []byte(valid)
+	badYear[9] = 'U'
 	for _, tc := range []struct {
 		name, vin string
 	}{
 		{"short", "WBA3B11000A12345"},
 		{"forbidden letter", "WBA3B11I00A123456"},
-		{"bad check digit", string(badCheck)},
-		{"invalid year code", string([]byte(valid[:9])[0:9]) + "0" + valid[10:]},
+		{"invalid year code", string(badYear)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := domain.DecodeVIN(tc.vin, 2026)
+			_, err := domain.DecodeVIN(tc.vin)
 			var validation *domain.ValidationError
 			if !errors.As(err, &validation) || validation.Field != "vin" {
 				t.Fatalf("decode %q error = %v", tc.vin, err)

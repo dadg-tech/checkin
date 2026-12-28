@@ -25,7 +25,8 @@ var vinTranslation = map[byte]int{
 
 var vinWeights = [17]int{8, 7, 6, 5, 4, 3, 2, 10, 0, 9, 8, 7, 6, 5, 4, 3, 2}
 
-// Model year code order per ISO 3779, repeated every 30 years starting 1980.
+// Model year code order per ISO 3779 / 49 CFR 565.15. The 7th character selects
+// the 1980-2009 (numeric) or 2010-2039 (alphabetic) cycle.
 const vinYearCodes = "ABCDEFGHJKLMNPRSTVWXY123456789"
 
 var vinWMIMakes = map[string]string{
@@ -35,19 +36,19 @@ var vinWMIMakes = map[string]string{
 	"WVW": "Volkswagen", "WV1": "Volkswagen", "WV2": "Volkswagen", "1VW": "Volkswagen", "1V1": "Volkswagen",
 	"3VW": "Volkswagen", "3VX": "Volkswagen", "XW8": "Volkswagen", "XW7": "Volkswagen", "WVG": "Volkswagen",
 	"WAU": "Audi", "WA1": "Audi", "WUA": "Audi", "TRU": "Audi", "93A": "Audi",
-	"TMB": "Skoda", "TMP": "Skoda",
+	"TMB": "Škoda", "TMP": "Škoda",
 	// Toyota / Lexus
 	"JTD": "Toyota", "JTM": "Toyota", "JT2": "Toyota", "JT3": "Toyota", "JT4": "Toyota", "JTE": "Toyota",
 	"4T1": "Toyota", "4T3": "Toyota", "5TD": "Toyota", "5TF": "Toyota", "SB1": "Toyota", "NMT": "Toyota",
 	"JTH": "Lexus", "JTJ": "Lexus", "JT6": "Lexus", "JTB": "Lexus", "2T2": "Lexus", "58A": "Lexus",
 	// Hyundai / Kia
-	"KMH": "Hyundai", "KM8": "Hyundai", "KMJ": "Hyundai", "5NP": "Hyundai", "5NM": "Hyundai", "TMA": "Hyundai", "NLH": "Hyundai",
+	"KMH": "Hyundai", "KM8": "Hyundai", "KMJ": "Hyundai", "5NP": "Hyundai", "5NM": "Hyundai", "TMA": "Hyundai", "NLH": "Hyundai", "LBE": "Hyundai",
 	"KNA": "Kia", "KND": "Kia", "KNM": "Kia", "KNJ": "Kia", "5XX": "Kia", "5XY": "Kia",
 	// Mercedes
 	"WDB": "Mercedes", "WDD": "Mercedes", "W1K": "Mercedes", "W1N": "Mercedes", "W1V": "Mercedes",
 	"4JG": "Mercedes", "55S": "Mercedes", "WDC": "Mercedes", "WDF": "Mercedes",
 	// Geely
-	"L6T": "Geely", "LZE": "Geely", "LBE": "Geely", "LB3": "Geely", "Y4K": "Geely",
+	"L6T": "Geely", "LZE": "Geely", "LB3": "Geely", "Y4K": "Geely",
 	// Chery
 	"LVV": "Chery", "LFP": "Chery", "LVR": "Chery", "Y6D": "Chery",
 	// Haval / Great Wall
@@ -57,15 +58,30 @@ var vinWMIMakes = map[string]string{
 	// Nissan
 	"JN1": "Nissan", "JN6": "Nissan", "JN8": "Nissan", "1N4": "Nissan", "1N6": "Nissan",
 	"3N1": "Nissan", "5N1": "Nissan", "5N6": "Nissan", "SJN": "Nissan", "VSK": "Nissan", "Z8N": "Nissan",
-	// Honda
+	// Honda / Acura
 	"1HG": "Honda", "2HG": "Honda", "3HG": "Honda", "2HK": "Honda", "1HT": "Honda",
-	"JHM": "Honda", "JHL": "Honda", "JH4": "Honda", "5FN": "Honda", "5J6": "Honda", "SHH": "Honda", "19X": "Honda",
+	"JHM": "Honda", "JHL": "Honda", "5FN": "Honda", "5J6": "Honda", "SHH": "Honda", "19X": "Honda",
+	"JH4": "Acura",
 	// Subaru
 	"JF1": "Subaru", "JF2": "Subaru", "JF4": "Subaru", "4S3": "Subaru", "4S4": "Subaru",
 	// Volvo
 	"YV1": "Volvo", "YV2": "Volvo", "YV4": "Volvo", "LYV": "Volvo", "7JR": "Volvo",
 	// Lada / AvtoVAZ
 	"XTA": "Lada", "XTT": "Lada", "X9L": "Lada", "X7L": "Lada", "X3L": "Lada",
+}
+
+// Explicit WMI country overrides take precedence over the first-character
+// region table so European and Czech plants are reported accurately.
+var vinWMICountries = map[string]string{
+	"TMB": "Czech Republic", "TMP": "Czech Republic", "TMA": "Czech Republic",
+	"TRU": "Hungary",
+	"WVW": "Germany", "WVG": "Germany", "WV1": "Germany", "WV2": "Germany",
+	"WAU": "Germany", "WA1": "Germany", "WUA": "Germany",
+	"WBA": "Germany", "WBS": "Germany", "WBY": "Germany", "WBX": "Germany",
+	"WDB": "Germany", "WDD": "Germany", "W1K": "Germany", "W1N": "Germany", "W1V": "Germany", "WDC": "Germany", "WDF": "Germany",
+	"YV1": "Sweden", "YV2": "Sweden", "YV4": "Sweden", "LYV": "Sweden", "7JR": "Sweden",
+	"1VW": "USA", "1V1": "USA", "3VW": "Mexico", "3VX": "Mexico", "XW8": "Russia", "XW7": "Russia",
+	"XTA": "Russia", "XTT": "Russia", "X9L": "Russia", "X7L": "Russia", "X3L": "Russia",
 }
 
 var vinCountryByFirst = map[byte]string{
@@ -103,27 +119,25 @@ func VINCheckDigit(vin string) string {
 	return string(rune('0' + remainder))
 }
 
-func decodeModelYear(code byte, currentYear int) (int, bool) {
-	index := strings.IndexByte(vinYearCodes, code)
+func decodeModelYear(yearCode, seventh byte) (int, bool) {
+	index := strings.IndexByte(vinYearCodes, yearCode)
 	if index < 0 {
 		return 0, false
 	}
-	base := 1980 + index
-	latest := base + 30
-	limit := currentYear + 1
-	switch {
-	case latest <= limit:
-		return latest, true
-	case base <= limit:
-		return base, true
-	default:
-		return base, true
+	// 49 CFR 565.15: a numeric 7th character selects the 1980-2009 cycle;
+	// an alphabetic 7th character selects the 2010-2039 cycle.
+	start := 1980
+	if seventh >= 'A' && seventh <= 'Z' {
+		start = 2010
 	}
+	return start + index, true
 }
 
-// DecodeVIN validates format and check digit, then resolves the WMI make,
-// country and model year. currentYear disambiguates the 30-year year cycle.
-func DecodeVIN(raw string, currentYear int) (VINDecode, error) {
+// DecodeVIN validates format and resolves the WMI make, country and model year
+// using the 7th-character year-cycle rule. The North American check digit is
+// reported as a boolean because many valid European VINs use a filler in
+// position 9 instead of the checksum.
+func DecodeVIN(raw string) (VINDecode, error) {
 	vin := strings.ToUpper(strings.TrimSpace(raw))
 	if len(vin) != 17 {
 		return VINDecode{}, &ValidationError{Field: "vin", Message: "Укажите VIN из 17 латинских букв и цифр."}
@@ -135,20 +149,20 @@ func DecodeVIN(raw string, currentYear int) (VINDecode, error) {
 	}
 	expected := VINCheckDigit(vin)
 	actual := string(vin[8])
-	decoded := VINDecode{
-		VIN: vin, WMI: vin[:3], CheckDigit: actual,
-		CheckDigitValid: expected == actual,
-		Make:            vinWMIMakes[vin[:3]],
-		Country:         vinCountryByFirst[vin[0]],
-		ModelYearCode:   string(vin[9]),
+	country, ok := vinWMICountries[vin[:3]]
+	if !ok {
+		country = vinCountryByFirst[vin[0]]
 	}
-	year, ok := decodeModelYear(vin[9], currentYear)
+	year, ok := decodeModelYear(vin[9], vin[6])
 	if !ok {
 		return VINDecode{}, &ValidationError{Field: "vin", Message: "Не удалось определить год выпуска по 10-му символу VIN."}
 	}
-	decoded.ModelYear = year
-	if !decoded.CheckDigitValid {
-		return VINDecode{}, &ValidationError{Field: "vin", Message: "Контрольная цифра VIN не совпадает. Проверьте номер."}
-	}
-	return decoded, nil
+	return VINDecode{
+		VIN: vin, WMI: vin[:3], CheckDigit: actual,
+		CheckDigitValid: expected != "" && expected == actual,
+		Make:            vinWMIMakes[vin[:3]],
+		Country:         country,
+		ModelYear:       year,
+		ModelYearCode:   string(vin[9]),
+	}, nil
 }

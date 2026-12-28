@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"sync"
 	"testing"
 
 	"checkin/server/internal/domain"
@@ -180,5 +181,115 @@ func TestPartsCompareStoreCrudCurrencyAndIsolation(t *testing.T) {
 	}
 	if quotes, err = first.PartQuotes(ctx); err != nil || len(quotes) != 1 {
 		t.Fatalf("quotes after delete = %+v, %v", quotes, err)
+	}
+}
+
+func TestPartsCompareOEMWhitespaceNormalization(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 99607)
+	ownerCtx := WithActor(ctx, car.scope.UserID)
+	created, err := car.CreatePartQuote(ownerCtx, domain.PartQuoteInput{
+		OEMNumber: " ab   12 ", PartNumber: "PN-1", Kind: domain.PartQuoteAftermarket,
+		PriceKopecks: 5000, QuotedOn: "2026-12-20",
+	})
+	if err != nil || created.OEMNumber != "AB 12" {
+		t.Fatalf("normalized quote = %+v, %v", created, err)
+	}
+	comparison, err := car.ComparePartQuotes(ctx, "  ab   12  ")
+	if err != nil || comparison.OEMNumber != "AB 12" || comparison.BestAftermarket == nil ||
+		comparison.BestAftermarket.ID != created.ID {
+		t.Fatalf("comparison with extra whitespace = %+v, %v", comparison, err)
+	}
+	ref, err := car.CreatePartCrossRef(ownerCtx, domain.PartCrossRefInput{
+		OEMNumber: " ab   12 ", AnalogBrand: "Brembo", AnalogNumber: " p   06 ",
+	})
+	if err != nil || ref.OEMNumber != "AB 12" || ref.AnalogNumber != "P 06" {
+		t.Fatalf("normalized cross ref = %+v, %v", ref, err)
+	}
+}
+
+func TestDeletePartCandidateClearsQuotePlanLink(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 99608)
+	ownerCtx := WithActor(ctx, car.scope.UserID)
+	const planID = "12345678-1234-4321-8123-123456789abc"
+	if err := car.SavePartCandidate(ownerCtx, planID, PartCandidateInput{
+		Zone: "brakes", Name: "Колодки", SKU: "34116850568", Manufacturer: "BMW",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	planLink := planID
+	quote, err := car.CreatePartQuote(ownerCtx, domain.PartQuoteInput{
+		PartPlanID: &planLink, OEMNumber: "34116850568", PartNumber: "34116850568",
+		Kind: domain.PartQuoteOEM, PriceKopecks: 900000, QuotedOn: "2026-12-20",
+	})
+	if err != nil || quote.PartPlanID == nil {
+		t.Fatalf("quote with plan = %+v, %v", quote, err)
+	}
+	if err := car.DeletePartCandidate(ownerCtx, planID); err != nil {
+		t.Fatal(err)
+	}
+	quotes, err := car.PartQuotes(ctx)
+	if err != nil || len(quotes) != 1 || quotes[0].PartPlanID != nil {
+		t.Fatalf("quotes after candidate delete = %+v, %v", quotes, err)
+	}
+}
+
+func TestApplyMaintenanceTemplateConcurrent(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 99609)
+	ownerCtx := WithActor(ctx, car.scope.UserID)
+	catalog, ok := domain.MaintenanceTemplateCatalogForMake("BMW")
+	if !ok {
+		t.Fatal("BMW catalog missing")
+	}
+	const workers = 6
+	start := make(chan struct{})
+	type applied struct {
+		created, skipped int
+		err              error
+	}
+	results := make(chan applied, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			created, skipped, err := car.ApplyMaintenanceTemplate(ownerCtx, "BMW", false, "2026-12-28")
+			results <- applied{len(created), len(skipped), err}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+	totalCreated, totalSkipped := 0, 0
+	for result := range results {
+		if result.err != nil {
+			t.Fatalf("concurrent apply: %v", result.err)
+		}
+		totalCreated += result.created
+		totalSkipped += result.skipped
+	}
+	if totalCreated != len(catalog.Templates) || totalSkipped != (workers-1)*len(catalog.Templates) {
+		t.Fatalf("concurrent apply created=%d skipped=%d, want created=%d skipped=%d",
+			totalCreated, totalSkipped, len(catalog.Templates), (workers-1)*len(catalog.Templates))
+	}
+	_, items, err := car.Maintenance(ctx, "2026-12-28")
+	if err != nil || len(items) != len(catalog.Templates) {
+		t.Fatalf("maintenance after concurrent apply = %d items, err %v", len(items), err)
+	}
+	seen := make(map[string]bool, len(items))
+	for _, item := range items {
+		if seen[item.Title] {
+			t.Fatalf("duplicate maintenance title %q", item.Title)
+		}
+		seen[item.Title] = true
 	}
 }

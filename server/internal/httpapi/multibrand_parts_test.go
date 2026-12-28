@@ -1,8 +1,10 @@
 package httpapi_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"sync"
 	"testing"
 
 	"checkin/server/internal/domain"
@@ -39,11 +41,18 @@ func TestMaintenanceTemplatesAndVINEndpoints(t *testing.T) {
 	requireErrorCode(t, request(api, "GET", "/api/v1/maintenance-templates?make=Unknown", "", owner), http.StatusBadRequest, "validation_error", "make")
 
 	decoded := response[domain.VINDecode](t, request(api, "GET", "/api/v1/vin/decode?vin=%20jh4ka7561pc008269%20", "", owner), http.StatusOK)
-	if decoded.VIN != "JH4KA7561PC008269" || decoded.WMI != "JH4" || decoded.Make != "Honda" ||
-		decoded.Country != "Japan" || decoded.ModelYear != 2023 || decoded.CheckDigit != "1" || !decoded.CheckDigitValid {
+	if decoded.VIN != "JH4KA7561PC008269" || decoded.WMI != "JH4" || decoded.Make != "Acura" ||
+		decoded.Country != "Japan" || decoded.ModelYear != 1993 || decoded.CheckDigit != "1" || !decoded.CheckDigitValid {
 		t.Fatalf("vin decode = %+v", decoded)
 	}
-	requireErrorCode(t, request(api, "GET", "/api/v1/vin/decode?vin=JH4KA7561PC008260", "", owner), http.StatusBadRequest, "validation_error", "vin")
+	european := response[domain.VINDecode](t, request(api, "GET", "/api/v1/vin/decode?vin=WVWZZZ1JZXW000001", "", owner), http.StatusOK)
+	if european.Make != "Volkswagen" || european.ModelYear != 1999 || european.CheckDigit != "Z" || european.CheckDigitValid {
+		t.Fatalf("european vin decode = %+v", european)
+	}
+	badCheck := response[domain.VINDecode](t, request(api, "GET", "/api/v1/vin/decode?vin=JH4KA7561PC008260", "", owner), http.StatusOK)
+	if badCheck.CheckDigitValid || badCheck.ModelYear != 1993 {
+		t.Fatalf("bad check digit decode = %+v", badCheck)
+	}
 	requireErrorCode(t, request(api, "GET", "/api/v1/vin/decode", "", owner), http.StatusBadRequest, "validation_error", "vin")
 }
 
@@ -196,4 +205,57 @@ func TestPartsQuotesCrossRefsCompareAndAuth(t *testing.T) {
 	requireStatus(t, request(api, "POST", refsPath,
 		`{"oemNumber":"A","analogBrand":"B","analogNumber":"N"}`, owner), http.StatusNotFound)
 	requireStatus(t, request(api, "GET", quotesPath, "", owner), http.StatusOK)
+}
+
+func TestApplyMaintenanceTemplateConcurrent(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	owner := loginAs(t, api, 814)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	path := car + "/maintenance/apply-template"
+	catalog, ok := domain.MaintenanceTemplateCatalogForMake("BMW")
+	if !ok {
+		t.Fatal("BMW catalog missing")
+	}
+	const workers = 6
+	start := make(chan struct{})
+	errs := make(chan string, workers)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			w := request(api, "POST", path, `{"make":"BMW"}`, owner)
+			if w.Code != http.StatusOK {
+				errs <- fmt.Sprintf("status %d: %s", w.Code, w.Body.String())
+				return
+			}
+			var result applyTemplateResult
+			if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+				errs <- err.Error()
+				return
+			}
+			if len(result.Created)+len(result.Skipped) != len(catalog.Templates) {
+				errs <- fmt.Sprintf("created=%d skipped=%d, want total %d", len(result.Created), len(result.Skipped), len(catalog.Templates))
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for msg := range errs {
+		t.Fatal(msg)
+	}
+	overview := response[domain.MaintenanceOverview](t, request(api, "GET", car+"/maintenance", "", owner), http.StatusOK)
+	if len(overview.Items) != len(catalog.Templates) {
+		t.Fatalf("maintenance after concurrent apply = %d items, want %d", len(overview.Items), len(catalog.Templates))
+	}
+	seen := make(map[string]bool, len(overview.Items))
+	for _, item := range overview.Items {
+		if seen[item.Title] {
+			t.Fatalf("duplicate maintenance title %q", item.Title)
+		}
+		seen[item.Title] = true
+	}
 }

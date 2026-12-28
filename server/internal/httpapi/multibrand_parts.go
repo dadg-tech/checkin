@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -65,12 +64,16 @@ func (a *maintenanceAPI) maintenanceTemplates(w http.ResponseWriter, r *http.Req
 
 func (a *maintenanceAPI) vinDecode(w http.ResponseWriter, r *http.Request) {
 	vin := strings.TrimSpace(r.URL.Query().Get("vin"))
-	decoded, err := domain.DecodeVIN(vin, time.Now().Year())
+	decoded, err := domain.DecodeVIN(vin)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
 	sendJSON(w, http.StatusOK, decoded)
+}
+
+type maintenanceTemplateApplyStore interface {
+	ApplyMaintenanceTemplate(ctx context.Context, makeName string, severe bool, today string) ([]domain.MaintenanceItem, []string, error)
 }
 
 type applyMaintenanceTemplateInput struct {
@@ -105,34 +108,15 @@ func (a *maintenanceAPI) applyMaintenanceTemplate(w http.ResponseWriter, r *http
 		handleError(w, r, &domain.ValidationError{Field: "make", Message: "Выберите марку из каталога шаблонов ТО."})
 		return
 	}
-	today := domain.Today()
-	repo := carRequest(r).maintenance
-	car, items, err := repo.Maintenance(r.Context(), today)
+	repo, ok := any(carRequest(r).maintenance).(maintenanceTemplateApplyStore)
+	if !ok {
+		handleError(w, r, errors.New("maintenance template store is unavailable"))
+		return
+	}
+	created, skipped, err := repo.ApplyMaintenanceTemplate(r.Context(), catalog.Make, input.Severe, domain.Today())
 	if err != nil {
 		handleError(w, r, err)
 		return
-	}
-	titles := make([]string, 0, len(items))
-	for _, item := range items {
-		titles = append(titles, item.Title)
-	}
-	planned, skipped, err := domain.ApplyMaintenanceTemplate(catalog.Make, input.Severe, titles)
-	if err != nil {
-		handleError(w, r, err)
-		return
-	}
-	created := make([]domain.MaintenanceItem, 0, len(planned))
-	for _, item := range planned {
-		if car.OdometerKm <= 0 && item.IntervalKm != nil && item.DueOdometerKm == nil {
-			next := *item.IntervalKm
-			item.DueOdometerKm = &next
-		}
-		saved, err := repo.CreateMaintenance(r.Context(), item, today)
-		if err != nil {
-			handleError(w, r, err)
-			return
-		}
-		created = append(created, saved)
 	}
 	sendJSON(w, http.StatusOK, ApplyMaintenanceTemplateResponse{
 		Make: catalog.Make, Severe: input.Severe, Created: created, Skipped: skipped,

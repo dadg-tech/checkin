@@ -68,8 +68,8 @@ type PartQuoteComparison struct {
 	SavingsMinor    *int64          `json:"savingsMinor"`
 }
 
-func normalizePartNumber(value string) string {
-	return strings.ToUpper(strings.TrimSpace(value))
+func NormalizePartNumber(value string) string {
+	return strings.ToUpper(strings.Join(strings.Fields(value), " "))
 }
 
 func cleanPartLine(field, value string, max int, required bool) (string, error) {
@@ -106,7 +106,7 @@ func (in *PartQuoteInput) Normalize(today string) error {
 	if in.OEMNumber, err = cleanPartLine("oemNumber", in.OEMNumber, 80, true); err != nil {
 		return err
 	}
-	in.OEMNumber = normalizePartNumber(in.OEMNumber)
+	in.OEMNumber = NormalizePartNumber(in.OEMNumber)
 	if in.Brand, err = cleanPartLine("brand", in.Brand, 80, false); err != nil {
 		return err
 	}
@@ -159,14 +159,14 @@ func (in *PartCrossRefInput) Normalize() error {
 	if in.OEMNumber, err = cleanPartLine("oemNumber", in.OEMNumber, 80, true); err != nil {
 		return err
 	}
-	in.OEMNumber = normalizePartNumber(in.OEMNumber)
+	in.OEMNumber = NormalizePartNumber(in.OEMNumber)
 	if in.AnalogBrand, err = cleanPartLine("analogBrand", in.AnalogBrand, 80, true); err != nil {
 		return err
 	}
 	if in.AnalogNumber, err = cleanPartLine("analogNumber", in.AnalogNumber, 80, true); err != nil {
 		return err
 	}
-	in.AnalogNumber = normalizePartNumber(in.AnalogNumber)
+	in.AnalogNumber = NormalizePartNumber(in.AnalogNumber)
 	if in.Note, err = cleanPartLine("note", in.Note, 500, false); err != nil {
 		return err
 	}
@@ -186,11 +186,11 @@ func betterPartQuote(candidate, current PartPriceQuote) bool {
 // ComparePartQuotes picks the cheapest quote of each kind for the requested
 // OEM number in the given ledger currency.
 func ComparePartQuotes(quotes []PartPriceQuote, oemNumber, currency string) PartQuoteComparison {
-	oem := normalizePartNumber(oemNumber)
+	oem := NormalizePartNumber(oemNumber)
 	currency = strings.ToUpper(strings.TrimSpace(currency))
 	result := PartQuoteComparison{OEMNumber: oem, Currency: currency}
 	for _, quote := range quotes {
-		if normalizePartNumber(quote.OEMNumber) != oem || strings.ToUpper(strings.TrimSpace(quote.Currency)) != currency {
+		if NormalizePartNumber(quote.OEMNumber) != oem || strings.ToUpper(strings.TrimSpace(quote.Currency)) != currency {
 			continue
 		}
 		copy := quote

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"strings"
 
 	"checkin/server/internal/domain"
 )
@@ -170,7 +169,7 @@ func (s *MaintenanceRepo) deleteOwnedPartRow(ctx context.Context, table string, 
 }
 
 func (s *MaintenanceRepo) ComparePartQuotes(ctx context.Context, oemNumber string) (domain.PartQuoteComparison, error) {
-	oem := strings.ToUpper(strings.TrimSpace(oemNumber))
+	oem := domain.NormalizePartNumber(oemNumber)
 	if oem == "" {
 		return domain.PartQuoteComparison{}, &domain.ValidationError{Field: "oem", Message: "Укажите OEM-номер детали для сравнения."}
 	}
@@ -191,4 +190,60 @@ func (s *MaintenanceRepo) ComparePartQuotes(ctx context.Context, oemNumber strin
 		return domain.PartQuoteComparison{}, err
 	}
 	return domain.ComparePartQuotes(quotes, oem, currency), nil
+}
+
+// ApplyMaintenanceTemplate resolves and inserts template items inside one
+// locked per-car transaction so concurrent requests cannot duplicate titles.
+func (s *MaintenanceRepo) ApplyMaintenanceTemplate(ctx context.Context, makeName string, severe bool, today string) ([]domain.MaintenanceItem, []string, error) {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer tx.Rollback()
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return nil, nil, err
+	}
+	rows, err := tx.QueryContext(ctx, "SELECT title FROM maintenance_items WHERE car_id = ?", s.scope.CarID)
+	if err != nil {
+		return nil, nil, err
+	}
+	titles := make([]string, 0)
+	for rows.Next() {
+		var title string
+		if err := rows.Scan(&title); err != nil {
+			rows.Close()
+			return nil, nil, err
+		}
+		titles = append(titles, title)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	planned, skipped, err := domain.ApplyMaintenanceTemplate(makeName, severe, titles)
+	if err != nil {
+		return nil, nil, err
+	}
+	car, err := queryCar(ctx, tx, s.scope.CarID)
+	if err != nil {
+		return nil, nil, err
+	}
+	created := make([]domain.MaintenanceItem, 0, len(planned))
+	for _, item := range planned {
+		if car.OdometerKm <= 0 && item.IntervalKm != nil && item.DueOdometerKm == nil {
+			next := *item.IntervalKm
+			item.DueOdometerKm = &next
+		}
+		saved, err := s.createMaintenanceTx(ctx, tx, item, today, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		created = append(created, saved)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, nil, err
+	}
+	return created, skipped, nil
 }
