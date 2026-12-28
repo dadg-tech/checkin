@@ -143,6 +143,12 @@ func ValidateCar(c Car) error {
 	if c.PhotoStyle != Cover && c.PhotoStyle != Studio {
 		return &ValidationError{"photoStyle", "Выберите допустимый стиль фотографии."}
 	}
+	if c.Powertrain != "" && !c.Powertrain.Valid() {
+		return &ValidationError{"powertrain", "Укажите тип силовой установки: ice, hybrid, phev или ev."}
+	}
+	if err := ValidateBatteryCapacityKwh(c.BatteryCapacityKwh); err != nil {
+		return err
+	}
 	return nil
 }
 

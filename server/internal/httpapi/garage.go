@@ -58,9 +58,12 @@ func isRecordPath(method, rest string) bool {
 		return true
 	case method == http.MethodPut && strings.HasPrefix(rest, "/trips/") && strings.HasSuffix(rest, "/split"):
 		return true
+	case method == http.MethodPatch && strings.HasPrefix(rest, "/trips/"):
+		return true
 	case (rest == "/odometer" || rest == "/telemetry") && method == http.MethodPost:
 		return true
-	case (rest == "/trips" || strings.HasPrefix(rest, "/trips/") && strings.HasSuffix(rest, "/finish")) && method == http.MethodPost:
+	case (rest == "/trips" || rest == "/trips/auto-start" || rest == "/trips/auto-finish" ||
+		strings.HasPrefix(rest, "/trips/") && strings.HasSuffix(rest, "/finish")) && method == http.MethodPost:
 		return true
 	case rest == "/expenses" && method == http.MethodPost:
 		return true

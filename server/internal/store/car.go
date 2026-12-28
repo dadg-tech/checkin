@@ -71,13 +71,13 @@ func queryCar(ctx context.Context, db carQuerier, carID domain.CarID) (domain.Ca
 		)
 		SELECT id, name, currency, spec, plate, vin, odometer_km, odometer_updated_at, photo_path,
 		       photo_updated_at, photo_focal_y, photo_style, studio_lights_json, archived_at,
-		       body_code, cover_catalog_id, cover_source, cover_pinned,
+		       body_code, cover_catalog_id, cover_source, cover_pinned, powertrain, battery_capacity_kwh,
 		       (SELECT amount_kopecks FROM priced), (SELECT liters_ml FROM priced),
                (SELECT data_json FROM car_cheat_sheets WHERE car_id = cars.id)
 		FROM cars WHERE id = ?`, carID, carID).Scan(
 		&car.ID, &car.Name, &car.Currency, &car.Spec, &car.Plate, &car.VIN, &car.OdometerKm, &car.OdometerUpdatedAt,
 		&car.PhotoPath, &car.PhotoUpdatedAt, &car.PhotoFocalY, &car.PhotoStyle, &lightsJSON, &car.ArchivedAt,
-		&car.BodyCode, &car.CoverCatalogID, &car.CoverSource, &pinned, &amount, &priceML, &cheatSheetJSON)
+		&car.BodyCode, &car.CoverCatalogID, &car.CoverSource, &pinned, &car.Powertrain, &car.BatteryCapacityKwh, &amount, &priceML, &cheatSheetJSON)
 	car.CoverPinned = pinned == 1
 	if lightsJSON.Valid && lightsJSON.String != "" {
 		var lights []domain.StudioLight
@@ -155,8 +155,8 @@ func (s *CarRepo) UpdateCarWithLights(ctx context.Context, explicit *string, lig
 }
 
 func (s *carCore) writeCarProfile(ctx context.Context, tx *sql.Tx, car domain.Car, explicitCover, vin *string) error {
-	const update = "UPDATE cars SET name = ?, spec = ?, plate = ?, updated_at = ?, "
-	args := []any{car.Name, car.Spec, car.Plate, domain.Timestamp()}
+	const update = "UPDATE cars SET name = ?, spec = ?, plate = ?, powertrain = ?, battery_capacity_kwh = ?, updated_at = ?, "
+	args := []any{car.Name, car.Spec, car.Plate, car.Powertrain, car.BatteryCapacityKwh, domain.Timestamp()}
 	var err error
 	if vin != nil {
 		_, err = tx.ExecContext(ctx, update+"vin = ? WHERE id = ? AND user_id = ?",

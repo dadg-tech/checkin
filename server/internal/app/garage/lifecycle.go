@@ -62,11 +62,14 @@ func DeleteCar(ctx context.Context, scope domain.CarScope, write DeleteWriter, c
 }
 
 type ProfilePatch struct {
-	Name, Spec, Plate *string
-	PhotoFocalY       *int64
-	PhotoStyle        *domain.PhotoStyle
-	CoverCatalogID    *string // nil preserves the cover, empty clears it
-	StudioLights      *[]domain.StudioLight
+	Name, Spec, Plate    *string
+	PhotoFocalY          *int64
+	PhotoStyle           *domain.PhotoStyle
+	CoverCatalogID       *string // nil preserves the cover, empty clears it
+	StudioLights         *[]domain.StudioLight
+	Powertrain           *domain.Powertrain
+	BatteryCapacityKwh   *float64 // nil preserves unless ClearBatteryCapacity
+	ClearBatteryCapacity bool
 }
 
 type ProfileWriter interface {
@@ -92,6 +95,19 @@ func UpdateCar(ctx context.Context, repo ProfileWriter, patch ProfilePatch) (dom
 		}
 		if patch.PhotoStyle != nil {
 			car.PhotoStyle = *patch.PhotoStyle
+		}
+		if patch.Powertrain != nil {
+			powertrain, err := domain.NormalizePowertrain(*patch.Powertrain)
+			if err != nil {
+				return err
+			}
+			car.Powertrain = powertrain
+		}
+		if patch.ClearBatteryCapacity {
+			car.BatteryCapacityKwh = nil
+		}
+		if patch.BatteryCapacityKwh != nil {
+			car.BatteryCapacityKwh = patch.BatteryCapacityKwh
 		}
 		return domain.ValidateCar(*car)
 	})

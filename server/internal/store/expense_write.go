@@ -176,19 +176,29 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	if e.RefundOfExpenseID != nil {
 		refundOf = *e.RefundOfExpenseID
 	}
+	var energyWh any
+	if e.EnergyWh != nil {
+		energyWh = *e.EnergyWh
+	}
+	var chargingType any
+	if e.ChargingType != nil {
+		chargingType = string(*e.ChargingType)
+	}
 	e.LedgerCurrency = domain.LedgerCurrency(e.LedgerCurrency)
 	e.CreatedAt = domain.Timestamp()
 	e.UpdatedAt = e.CreatedAt
 	err = tx.QueryRowContext(ctx, `
 		INSERT INTO expenses (car_id, entry_date, category, subcategory, amount_kopecks, liters_ml, odometer_km,
 		    is_full_tank, tank_status, missed_previous, date_precision, line_items, refund_of_expense_id, refund_reason,
-		    ledger_currency, exchange_json, external_transaction_id, ofd_fiscal_key, comment, source, idempotency_key, created_by_user_id, created_at, updated_at, trip_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
+		    ledger_currency, exchange_json, external_transaction_id, ofd_fiscal_key, energy_wh, charging_type, battery_soh_pct,
+		    comment, source, idempotency_key, created_by_user_id, created_at, updated_at, trip_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?)
 		ON CONFLICT (car_id, idempotency_key) DO NOTHING
 		RETURNING id`,
 		carID, e.Date, e.Category, e.Subcategory, e.Amount, e.LitersML, e.OdometerKm,
 		flagInt(e.IsFullTank), e.TankStatus, flagInt(e.MissedPrevious), e.DatePrecision, lineItems, refundOf, e.RefundReason,
-		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.OFDFiscalKey, e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt, e.TripID).Scan(&e.ID)
+		e.LedgerCurrency, encodeExchange(e.Exchange), external, e.OFDFiscalKey, energyWh, chargingType, e.BatterySoHPct,
+		e.Comment, e.Source, key, actorArg(ctx), e.CreatedAt, e.UpdatedAt, e.TripID).Scan(&e.ID)
 	if err != nil {
 		return domain.Expense{}, err
 	}

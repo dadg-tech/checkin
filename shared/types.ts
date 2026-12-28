@@ -167,6 +167,8 @@ export interface CreateCarRequest {
   spec?: string;
   plate?: string;
   coverCatalogId?: string;
+  powertrain?: Powertrain;
+  batteryCapacityKwh?: number | null;
 }
 
 export interface BmwCoverBody {
@@ -549,8 +551,12 @@ export interface StudioCoverPreviewResponse {
   studioLights: StudioLight[];
 }
 
+export type Powertrain = "ice" | "hybrid" | "phev" | "ev";
+
 export interface CarResponse extends Omit<CarOption, "onboardingPending"> {
   pilotEnabled?: boolean;
+  powertrain?: Powertrain;
+  batteryCapacityKwh?: number | null;
   spec: string;
   plate: string;
   odometerKm: number;
@@ -573,6 +579,8 @@ export interface UpdateCarRequest {
   name?: string;
   spec?: string;
   plate?: string;
+  powertrain?: Powertrain;
+  batteryCapacityKwh?: number | null;
   photoFocalY?: number;
   photoStyle?: CarPhotoStyle;
   /** Empty string clears a manual body choice and runs automatic matching again. */
@@ -793,6 +801,8 @@ export interface FXRateResponse {
   source: "cbr" | "ecb";
 }
 
+export type ChargingType = "home_day" | "home_night" | "dc_fast" | "ac_public";
+
 export interface Expense {
   /** Omitted uses legacy trip matching; 0 opts out; a positive ID explicitly selects a trip. */
   tripId?: number;
@@ -813,6 +823,9 @@ export interface Expense {
   source: EntrySource;
   externalTransactionId?: string | null;
   ofdFiscalKey?: string;
+  energyWh?: number | null;
+  chargingType?: ChargingType | null;
+  batterySohPct?: number | null;
   lineItems?: ExpenseLineItem[] | null;
   refundOfExpenseId?: number | null;
   refundReason?: string;
@@ -958,6 +971,9 @@ export interface CreateExpenseRequest {
   externalTransactionId?: string | null;
   /** Canonical FNS receipt identity (fn:i:fp), set on create from a scanned QR. */
   ofdFiscalKey?: string;
+  energyWh?: number | null;
+  chargingType?: ChargingType | null;
+  batterySohPct?: number | null;
   lineItems?: ExpenseLineItem[] | null;
   refundOfExpenseId?: number | null;
   refundReason?: string | null;
@@ -983,6 +999,9 @@ export interface UpdateExpenseRequest {
   comment?: string;
   source?: EntrySource;
   externalTransactionId?: string | null;
+  energyWh?: number | null;
+  chargingType?: ChargingType | null;
+  batterySohPct?: number | null;
   lineItems?: ExpenseLineItem[] | null;
   refundOfExpenseId?: number | null;
   refundReason?: string | null;
@@ -997,16 +1016,39 @@ export interface CategorySummary {
   sharePercent: number;
 }
 
+export type TripPurpose = "personal" | "business";
+export type TripSource = "manual" | "auto";
+
 export interface StartTripRequest {
   name: string;
   odometerKm: number;
   budgetKopecks?: number;
   utcOffsetMinutes?: number;
+  purpose?: TripPurpose;
+  source?: TripSource;
+}
+
+export interface AutoStartTripRequest {
+  name?: string;
+  odometerKm?: number;
+  budgetKopecks?: number;
+  utcOffsetMinutes?: number;
+  purpose?: TripPurpose;
 }
 
 export interface FinishTripRequest {
   odometerKm: number;
   utcOffsetMinutes?: number;
+}
+
+export interface AutoFinishTripRequest {
+  odometerKm?: number;
+  utcOffsetMinutes?: number;
+}
+
+export interface UpdateTripRequest {
+  purpose?: TripPurpose;
+  source?: TripSource;
 }
 
 export interface TripPayment {
@@ -1028,6 +1070,8 @@ export interface TripSplitReport extends TripSplitInput {
 export interface Trip {
   id: number;
   name: string;
+  purpose: TripPurpose;
+  source: TripSource;
   startDate: string;
   endDate: string | null;
   startOdometerKm: number;
@@ -1041,6 +1085,42 @@ export interface Trip {
   totalLiters: number;
   byCategory: CategorySummary[];
   createdBy?: RecordAuthor;
+}
+
+export interface TripReport {
+  purpose?: TripPurpose;
+  from?: string;
+  to?: string;
+  tripCount: number;
+  totalKm: number;
+  energyKwh: number;
+  fuelCostKopecks: number;
+  energyCostKopecks: number;
+  totalCostKopecks: number;
+}
+
+export interface EVTariffCost {
+  chargingType: ChargingType;
+  energyKwh: number;
+  costKopecks: number;
+  costPerKwhKopecks: number | null;
+}
+
+export interface EVSummary {
+  powertrain: Powertrain;
+  batteryCapacityKwh: number | null;
+  chargingCount: number;
+  totalEnergyWh: number;
+  totalKwh: number;
+  distanceKm: number;
+  averageKwhPer100Km: number | null;
+  totalChargingKopecks: number;
+  totalFuelKopecks: number;
+  costPerKwhKopecks: number | null;
+  tariffs: EVTariffCost[];
+  electricCostPerKmKopecks: number | null;
+  fuelCostPerKmKopecks: number | null;
+  latestBatterySohPct: number | null;
 }
 
 export type ExpenseSummaryPeriod = "month" | "year" | "all";

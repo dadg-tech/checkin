@@ -16,7 +16,13 @@ import type {
   Expense,
   ExpenseListResponse,
   StartTripRequest,
+  AutoStartTripRequest,
+  AutoFinishTripRequest,
+  UpdateTripRequest,
   Trip,
+  TripPurpose,
+  TripReport,
+  EVSummary,
   TripSplitInput,
   TripSplitReport
 } from "@shared/types";
@@ -71,6 +77,35 @@ export function createCarMobilityApi(path: string) {
 
     finishTrip(id: number, body: FinishTripRequest): Promise<Trip> {
       return jsonRequest(`${path}/trips/${id}/finish`, "POST", body);
+    },
+
+    updateTrip(id: number, body: UpdateTripRequest): Promise<Trip> {
+      return jsonRequest(`${path}/trips/${id}`, "PATCH", body);
+    },
+
+    autoStartTrip(body: AutoStartTripRequest = {}, key?: string): Promise<Trip> {
+      return jsonRequest(`${path}/trips/auto-start`, "POST", body, key ? { "Idempotency-Key": key } : undefined);
+    },
+
+    autoFinishTrip(body: AutoFinishTripRequest = {}, key?: string): Promise<Trip> {
+      return jsonRequest(`${path}/trips/auto-finish`, "POST", body, key ? { "Idempotency-Key": key } : undefined);
+    },
+
+    getTripReport(params: { purpose?: TripPurpose; from?: string; to?: string }, signal?: AbortSignal): Promise<TripReport> {
+      const query = new URLSearchParams();
+      if (params.purpose) query.set("purpose", params.purpose);
+      if (params.from) query.set("from", params.from);
+      if (params.to) query.set("to", params.to);
+      const search = query.toString();
+      return request(`${path}/trips/report${search ? `?${search}` : ""}`, { signal });
+    },
+
+    getEvSummary(signal?: AbortSignal, range?: { from?: string; to?: string }): Promise<EVSummary> {
+      const query = new URLSearchParams();
+      if (range?.from) query.set("from", range.from);
+      if (range?.to) query.set("to", range.to);
+      const search = query.toString();
+      return request(`${path}/ev-summary${search ? `?${search}` : ""}`, { signal });
     },
 
     getAutomationTokens(signal?: AbortSignal): Promise<AutomationTokenListResponse> {
