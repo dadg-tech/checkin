@@ -490,6 +490,10 @@ func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []stri
 	if err != nil {
 		return 0, err
 	}
+	incidentFiles, err := optionalFilePaths(ctx, db, "incident_case_files", "SELECT file_path FROM incident_case_files WHERE file_path IS NOT NULL")
+	if err != nil {
+		return 0, err
+	}
 	files := make(map[string]struct{}, len(uploadFiles))
 	for _, name := range uploadFiles {
 		files[name] = struct{}{}
@@ -504,6 +508,7 @@ func verifyReferences(ctx context.Context, db referenceStore, uploadFiles []stri
 		{"pending Telegram photo", pendingPhotos},
 		{"symptom recording", recordings},
 		{"parking photo", parkingPhotos},
+		{"incident file", incidentFiles},
 	} {
 		for _, rel := range group.paths {
 			if !fs.ValidPath(rel) || rel == "." || strings.Contains(rel, "\\") {

@@ -151,6 +151,8 @@ var transferTableOrder = []string{
 	"pilot_declines",
 	"pilot_notifications",
 	"expense_links",
+	"incident_cases",
+	"incident_case_files",
 }
 
 // tablesSeededByTriggers are tables where parent inserts fire triggers that

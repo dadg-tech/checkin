@@ -253,6 +253,18 @@ Only fields for the selected kind may contain values. A token can have one unack
 - `GET /api/v1/cars/{carId}/insurance-policies` returns `InsurancePolicyListResponse` ordered by end date, newest first.
 - `POST /api/v1/cars/{carId}/insurance-policies` accepts `InsurancePolicyInput` and returns 201 with `InsurancePolicy`.
 - `PUT /api/v1/cars/{carId}/insurance-policies/{id}` replaces a policy with `InsurancePolicyInput` and returns 200 with `InsurancePolicy`.
+- `GET /api/v1/cars/{carId}/benchmarks`: owner-only `200` `BenchmarkReport` for the car's opted-in cohort. Cohort metrics (unique owners banded by 10, median fuel consumption in tenths of L/100km, median cost per km in minor units of the ledger currency, and common repair zones by mileage band) are published only when at least 10 unique owners share the cohort; otherwise `insufficientSample: true` with zeroed/omitted aggregate values.
+- `PUT /api/v1/cars/{carId}/benchmarks` and `DELETE /api/v1/cars/{carId}/benchmarks`: opt in with `BenchmarkConsentRequest` (`consent: true`, required `make` and `model`, optional `generation`, `yearBand`, `engine`, `fuelType`; `204`) or withdraw (`204`). Owner-only; archived cars cannot opt in.
+- `GET /api/v1/cars/{carId}/incidents`: owner-only `200` `IncidentCaseListResponse` newest incident first.
+- `POST /api/v1/cars/{carId}/incidents`: owner-only create from `IncidentCaseInput`; validates type/status/date, links to a policy/expense/service log on the same car, and fills missing emergency checklist items server-side. Returns `201` `IncidentCase`.
+- `GET /api/v1/cars/{carId}/incidents/{id}`: owner-only `200` `IncidentCase`.
+- `PUT /api/v1/cars/{carId}/incidents/{id}`: owner-only full replace from `IncidentCaseInput`, returning `200` `IncidentCase`.
+- `DELETE /api/v1/cars/{carId}/incidents/{id}`: owner-only `204`; removes attached upload files.
+- `GET /api/v1/cars/{carId}/incidents/{id}/export`: owner-only `200` `IncidentDossier` with incident details, policy reference, checklist progress, attached file list, and linked expense/service summaries only (no unrelated car notes).
+- `GET /api/v1/cars/{carId}/incidents/{id}/files`: owner-only `200` `IncidentCaseFileListResponse`.
+- `POST /api/v1/cars/{carId}/incidents/{id}/files`: owner-only multipart `file` upload (JPEG/PNG/WebP/PDF, max 10 MB, encrypted at rest), returns `201` `IncidentCaseFile`.
+- `GET /api/v1/cars/{carId}/incidents/{id}/files/{fileId}`: owner-only authenticated download of the stored file.
+- `DELETE /api/v1/cars/{carId}/incidents/{id}/files/{fileId}`: owner-only `204`; removes the record and upload file.
 - `GET /api/v1/cars/{carId}/passport`: `200` `CarPassport` (only route returning VIN).
 - `PUT /api/v1/cars/{carId}/passport`: `SaveCarPassportRequest` (replaces VIN and up to 12 unique `key`/`value` rows; optional `profile` updates `name` + `spec` atomically). Optional structured fields include plate, engine, engineNumber, trim, color, productionDate and country. Omitted details are retained. Supplying ownership replaces that object. Returns `200` `CarPassport` including insurance policies.
 - `GET /api/v1/cars/{carId}/cheat-sheet`: `200` `CarCheatSheet` (offline car reference: `fluids` including optional `fuelTankLiters`, `wheels`, `wipers`, `battery`, `bulbs`; empty groups when not filled, optional `updatedAt`; readable by owner and family editor).

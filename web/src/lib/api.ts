@@ -6,6 +6,15 @@ import {
   isRetryableWriteError,
   setUnauthorizedHandler,
 } from "./api/http.ts";
+import { jsonRequest, request, UPLOAD_TIMEOUT_MS } from "./api/http.ts";
+import type {
+  BenchmarkConsentRequest,
+  BenchmarkReport,
+  IncidentCase,
+  IncidentCaseFile,
+  IncidentCaseInput,
+  IncidentDossier,
+} from "@shared/types";
 import { api } from "./api/account.ts";
 import { createCarCoreApi, getCarCheatSheet, saveCarCheatSheet } from "./api/car-core.ts";
 import { createCarExpensesApi } from "./api/car-expenses.ts";
@@ -41,5 +50,50 @@ export function createCarApi(carId: number) {
     ...createCarPlacesApi(base),
     ...createCarFinesTaxApi(base),
     ...createCarTelemetryApi(base),
+    getBenchmarks(signal?: AbortSignal): Promise<BenchmarkReport> {
+      return request<BenchmarkReport>(`${base}/benchmarks`, { signal });
+    },
+    joinBenchmarks(body: BenchmarkConsentRequest): Promise<void> {
+      return jsonRequest<void>(`${base}/benchmarks`, "PUT", body);
+    },
+    leaveBenchmarks(): Promise<void> {
+      return request<void>(`${base}/benchmarks`, { method: "DELETE" });
+    },
+    getIncidentCases(signal?: AbortSignal): Promise<{ items: IncidentCase[] }> {
+      return request<{ items: IncidentCase[] }>(`${base}/incidents`, { signal });
+    },
+    getIncidentCase(id: number, signal?: AbortSignal): Promise<IncidentCase> {
+      return request<IncidentCase>(`${base}/incidents/${id}`, { signal });
+    },
+    createIncidentCase(body: IncidentCaseInput): Promise<IncidentCase> {
+      return jsonRequest<IncidentCase>(`${base}/incidents`, "POST", body);
+    },
+    updateIncidentCase(id: number, body: IncidentCaseInput): Promise<IncidentCase> {
+      return jsonRequest<IncidentCase>(`${base}/incidents/${id}`, "PUT", body);
+    },
+    deleteIncidentCase(id: number): Promise<void> {
+      return request<void>(`${base}/incidents/${id}`, { method: "DELETE" });
+    },
+    getIncidentCaseFiles(id: number, signal?: AbortSignal): Promise<{ items: IncidentCaseFile[] }> {
+      return request<{ items: IncidentCaseFile[] }>(`${base}/incidents/${id}/files`, { signal });
+    },
+    uploadIncidentCaseFile(id: number, file: File): Promise<IncidentCaseFile> {
+      const formData = new FormData();
+      formData.append("file", file);
+      return request<IncidentCaseFile>(`${base}/incidents/${id}/files`, {
+        method: "POST",
+        body: formData,
+        timeoutMs: UPLOAD_TIMEOUT_MS,
+      });
+    },
+    incidentCaseFileUrl(id: number, fileId: number): string {
+      return `${base}/incidents/${id}/files/${fileId}`;
+    },
+    deleteIncidentCaseFile(id: number, fileId: number): Promise<void> {
+      return request<void>(`${base}/incidents/${id}/files/${fileId}`, { method: "DELETE" });
+    },
+    exportIncidentCase(id: number, signal?: AbortSignal): Promise<IncidentDossier> {
+      return request<IncidentDossier>(`${base}/incidents/${id}/export`, { signal });
+    },
   };
 }
