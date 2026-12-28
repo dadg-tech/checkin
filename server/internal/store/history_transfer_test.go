@@ -252,6 +252,30 @@ func TestHistoryTransferLifecycle(t *testing.T) {
 	if err := db.ForCar(pending).DeletePartCandidate(ctx, id); err != nil {
 		t.Fatal(err)
 	}
+	valuation, err := db.ForCar(pending).SaveValuation(ctx, domain.ValuationInput{
+		ValuedOn: "2026-01-10", AmountKopecks: 2_000_000, Source: domain.ValuationManual,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.AcceptHistoryTransfer(ctx, buyer.ID, token); !errors.Is(err, ErrCarLimit) {
+		t.Fatalf("reused car with a valuation: %v", err)
+	}
+	if err := db.ForCar(pending).DeleteValuation(ctx, valuation.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ForCar(pending).SaveFinancing(ctx, domain.FinancingInput{
+		Kind: domain.FinancingLoan, PrincipalKopecks: 1_000_000, AnnualRateBps: 1200,
+		TermMonths: 12, StartDate: "2026-01-01", ScheduleType: domain.ScheduleAnnuity,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.AcceptHistoryTransfer(ctx, buyer.ID, token); !errors.Is(err, ErrCarLimit) {
+		t.Fatalf("reused car with financing: %v", err)
+	}
+	if err := db.ForCar(pending).DeleteFinancing(ctx); err != nil {
+		t.Fatal(err)
+	}
 	car, err := db.AcceptHistoryTransfer(ctx, buyer.ID, token)
 	if err != nil || car.ID != pending.CarID || car.OnboardingPending {
 		t.Fatalf("empty pending car reuse: %+v %v", car, err)

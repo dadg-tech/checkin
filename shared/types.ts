@@ -3124,6 +3124,7 @@ export interface MobileRecords {
   osagoExpiry: string | null;
   readEvents: string[];
 }
+
 export type FineKind = "fine" | "toll";
 export type FineStatus = "unpaid" | "paid" | "dismissed";
 
@@ -3199,4 +3200,122 @@ export interface TaxProfile {
 
 export interface TaxProfileResponse {
   profile: TaxProfile | null;
+}
+export type ValuationSource = "manual" | "market";
+
+export interface ValuationInput {
+  valuedOn: string;
+  amountKopecks: number;
+  source?: ValuationSource;
+  note?: string;
+}
+
+export interface CarValuation {
+  id: number;
+  valuedOn: string;
+  amountKopecks: number;
+  source: ValuationSource;
+  note: string;
+  createdAt: string;
+}
+
+export interface DepreciationSummary {
+  purchasePriceKopecks: number | null;
+  purchaseDate: string | null;
+  latestValuationKopecks: number | null;
+  latestValuedOn: string | null;
+  latestValuationSource: ValuationSource | null;
+  valuationCount: number;
+  depreciationKopecks: number | null;
+  annualizedDepreciationKopecks: number | null;
+  ownershipDays: number;
+  ownedDistanceKm: number;
+  depreciationPerKmKopecks: number | null;
+  operatingCostsKopecks: number;
+  tcoWithoutDepreciationKopecks: number;
+  tcoWithDepreciationKopecks: number | null;
+  tcoPerKmWithoutDepreciationKopecks: number | null;
+  tcoPerKmWithDepreciationKopecks: number | null;
+}
+
+export interface ValuationsResponse {
+  items: CarValuation[];
+  summary: DepreciationSummary;
+}
+
+export type FinancingKind = "loan" | "lease";
+export type AmortizationScheduleType = "annuity" | "differentiated";
+
+export interface FinancingExtraPayment {
+  month: number;
+  amountKopecks: number;
+  recurring: boolean;
+}
+
+export interface FinancingInput {
+  kind: FinancingKind;
+  principalKopecks: number;
+  annualRateBps: number;
+  termMonths: number;
+  startDate: string;
+  scheduleType: AmortizationScheduleType;
+  extraPayments?: FinancingExtraPayment[];
+}
+
+export interface CarFinancing {
+  kind: FinancingKind;
+  principalKopecks: number;
+  annualRateBps: number;
+  termMonths: number;
+  startDate: string;
+  scheduleType: AmortizationScheduleType;
+  extraPayments: FinancingExtraPayment[];
+  updatedAt: string;
+}
+
+export interface AmortizationEntry {
+  month: number;
+  date: string;
+  paymentKopecks: number;
+  interestKopecks: number;
+  principalKopecks: number;
+  extraKopecks: number;
+  totalPaidKopecks: number;
+  balanceKopecks: number;
+}
+
+export interface AmortizationSchedule {
+  scheduleType: AmortizationScheduleType;
+  principalKopecks: number;
+  annualRateBps: number;
+  termMonths: number;
+  startDate: string;
+  monthlyPaymentKopecks: number;
+  firstPaymentKopecks: number;
+  lastPaymentKopecks: number;
+  totalInterestKopecks: number;
+  totalPaidKopecks: number;
+  payoffMonths: number;
+  payoffDate: string;
+  entries: AmortizationEntry[];
+}
+
+export interface FinancingResponse {
+  financing: CarFinancing | null;
+  schedule: AmortizationSchedule | null;
+}
+
+export interface EarlyPayoffSimulationRequest {
+  lumpSumKopecks?: number;
+  lumpSumMonth?: number;
+  recurringExtraKopecks?: number;
+  recurringStartMonth?: number;
+}
+
+export interface EarlyPayoffSimulation {
+  baseline: AmortizationSchedule;
+  simulated: AmortizationSchedule;
+  interestSavedKopecks: number;
+  totalPaidSavedKopecks: number;
+  monthsReduced: number;
 }
