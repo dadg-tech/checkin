@@ -400,6 +400,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/expenses/{id}", route{"GET", a.expense}, route{"PATCH", a.updateExpense}, route{"DELETE", a.deleteExpense})
 	registerCar("/summary", route{"GET", a.summary})
 	registerCar("/monthly-report", route{"GET", a.monthlyReport})
+	registerCar("/wrapped/{year}", route{"GET", a.annualWrapped})
+	registerCar("/wrapped/{year}/share", route{"POST", a.shareAnnualWrapped})
 	registerCar("/recommendations", route{"GET", a.recommendations})
 	registerCar("/recommendations/action", route{"POST", a.actRecommendation})
 	registerCar("/search", route{"GET", a.search})
@@ -496,6 +498,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	public.HandleFunc("GET /sto/{$}", stoEntry)
 	public.HandleFunc("GET /cal/{file}", a.publicCalendarFeed)
 	register(public, prefix+"/sto-share", route{"GET", a.publicStoLink(config.PublicURL)})
+	register(public, prefix+"/wrapped/{token}", route{"GET", a.publicAnnualWrapped})
 	register(public, prefix+"/sto-share/media/{symptomId}", route{"GET", a.publicStoMedia})
 	register(public, prefix+"/history-transfers/preview", route{"POST", authService.Sessions.LoadAndSave(http.HandlerFunc(a.previewHistoryTransfer)).ServeHTTP})
 	register(public, prefix+"/mcp/cover", route{"POST", a.uploadMCPCover})
@@ -535,7 +538,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		publicSto := strings.HasPrefix(r.URL.Path, "/sto/") || r.URL.Path == prefix+"/sto-share" || strings.HasPrefix(r.URL.Path, prefix+"/sto-share/media/")
 		publicCalendar := strings.HasPrefix(r.URL.Path, "/cal/")
-		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || r.URL.Path == prefix+"/history-transfers/preview" {
+		publicWrapped := strings.HasPrefix(r.URL.Path, prefix+"/wrapped/")
+		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || publicWrapped || r.URL.Path == prefix+"/history-transfers/preview" {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")

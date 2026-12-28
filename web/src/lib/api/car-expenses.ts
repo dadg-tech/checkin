@@ -4,6 +4,9 @@ import type {
   BankItem,
   BankReconciliation,
   BankResult,
+  AnnualWrappedReport,
+  AnnualWrappedShareRequest,
+  AnnualWrappedShareResponse,
   Attachment,
   AttachmentListResponse,
   UploadAttachmentRequest,
@@ -118,6 +121,14 @@ export function createCarExpensesApi(path: string) {
     getMonthlyReport(month: string | undefined, signal: AbortSignal): Promise<MonthlyReportResponse> {
       const query = month ? "?" + new URLSearchParams({ month }) : "";
       return request<MonthlyReportResponse>(`${path}/monthly-report${query}`, { signal });
+    },
+
+    getAnnualWrapped(year: number, signal: AbortSignal): Promise<AnnualWrappedReport> {
+      return request<AnnualWrappedReport>(`${path}/wrapped/${year}`, { signal });
+    },
+
+    shareAnnualWrapped(year: number, body: AnnualWrappedShareRequest = {}): Promise<AnnualWrappedShareResponse> {
+      return jsonRequest<AnnualWrappedShareResponse>(`${path}/wrapped/${year}/share`, "POST", body);
     },
 
     getRecommendations(signal: AbortSignal): Promise<RecommendationListResponse> {

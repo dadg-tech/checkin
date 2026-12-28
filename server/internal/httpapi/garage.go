@@ -21,6 +21,7 @@ type carRequestScope struct {
 	finance       financeCarRepo
 	maintenance   maintenanceCarRepo
 	aiCar         aiCarRepo
+	wrapped       wrappedCarRepo
 	sharing       sharingCarRepo
 	integrations  integrationsCarRepo
 	mobileRecords mobileRecordsRepo
@@ -35,6 +36,7 @@ func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestS
 		finance:       repo,
 		maintenance:   repo,
 		aiCar:         repo,
+		wrapped:       repo,
 		sharing:       repo,
 		integrations:  repo,
 		mobileRecords: repo,

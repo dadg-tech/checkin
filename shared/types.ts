@@ -1889,6 +1889,76 @@ export interface MonthlyReportResponse {
   history: MonthlyReportHistoryEntry[];
 }
 
+export interface AnnualWrappedCategory {
+  category: ExpenseCategory;
+  totalKopecks?: number;
+  count: number;
+  sharePercent: number;
+}
+
+export interface AnnualWrappedRepair {
+  sourceId?: number;
+  title?: string;
+  amountKopecks?: number;
+}
+
+export interface AnnualWrappedWin {
+  category: ExpenseCategory;
+  changePercent: number;
+  savedKopecks?: number;
+}
+
+export interface AnnualWrappedComparison {
+  previousYear: number;
+  available: boolean;
+  distanceKm?: number;
+  previousDistanceKm?: number;
+  entryCount: number;
+  previousEntryCount: number;
+  fuelCount: number;
+  previousFuelCount: number;
+  totalLiters: number;
+  previousTotalLiters: number;
+  serviceVisitCount: number;
+  previousServiceVisitCount: number;
+  totalKopecks?: number;
+  previousTotalKopecks?: number;
+  totalChangePercent?: number;
+}
+
+export interface AnnualWrappedReport {
+  year: number;
+  currency: string;
+  shareable: boolean;
+  includeAmounts: boolean;
+  distanceKm?: number;
+  entryCount: number;
+  fuelCount: number;
+  totalLiters: number;
+  serviceVisitCount: number;
+  topFuelBrand?: string;
+  topFuelStation?: string;
+  fuelBrandRedacted?: boolean;
+  topExpenseCategory?: AnnualWrappedCategory;
+  totalKopecks?: number;
+  costPerKmKopecks?: number;
+  categories?: AnnualWrappedCategory[];
+  biggestRepair?: AnnualWrappedRepair;
+  biggestWin?: AnnualWrappedWin;
+  yearOverYear?: AnnualWrappedComparison;
+}
+
+export interface AnnualWrappedShareRequest {
+  includeAmounts?: boolean;
+}
+
+export interface AnnualWrappedShareResponse {
+  token: string;
+  path: string;
+  includeAmounts: boolean;
+  card: AnnualWrappedReport;
+}
+
 export type RecommendationKind = "overdue" | "upcoming" | "stale_mileage" | "fill_rhythm" | "seasonal" | "warranty" | "insurance";
 export type RecommendationSeverity = "urgent" | "warning" | "notice" | "info";
 export type RecommendationAction = "done" | "snooze" | "dismiss";
@@ -2565,6 +2635,44 @@ export interface AssistantStatus {
   receiptAIAvailable?: boolean;
   symptomDraftAvailable?: boolean;
   ownerDraftsAvailable?: boolean;
+}
+
+export type AssistantScenarioId = "trip_prep" | "fuel_spike_analysis" | "two_year_forecast" | "resale_readiness";
+
+export interface AssistantScenarioDefinition {
+  id: AssistantScenarioId;
+  title: string;
+  description: string;
+}
+
+export interface AssistantScenariosResponse {
+  scenarios: AssistantScenarioDefinition[];
+  aiAvailable: boolean;
+  provider?: string;
+}
+
+export interface AssistantScenarioRunRequest {
+  consent?: boolean;
+}
+
+export interface AssistantScenarioSource {
+  sourceType: string;
+  sourceId: number;
+  label: string;
+}
+
+export interface AssistantScenarioInsight {
+  text: string;
+  source: AssistantScenarioSource;
+}
+
+export interface AssistantScenarioResult {
+  scenarioId: AssistantScenarioId;
+  title: string;
+  summary: string;
+  insights: AssistantScenarioInsight[];
+  sources: AssistantScenarioSource[];
+  provider: "local" | "ai";
 }
 
 export interface Wave2AIConsent {

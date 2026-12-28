@@ -169,13 +169,22 @@ type aiCarRepo interface {
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
 	Car(ctx context.Context) (domain.Car, error)
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
+	ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error)
 	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
+	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
 	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)
+	Readings(ctx context.Context) ([]domain.Reading, error)
 	RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error)
 	ServiceBook(ctx context.Context) (store.ServiceBook, error)
 	ServiceMap(ctx context.Context) (store.ServiceMap, error)
 	Symptoms(ctx context.Context) ([]domain.Symptom, error)
 	Warranties(ctx context.Context, today string) ([]domain.Warranty, error)
+}
+
+// wrappedCarRepo is the persistence port consumed by annual wrapped handlers.
+type wrappedCarRepo interface {
+	AnnualWrappedInput(ctx context.Context, year int) (domain.AnnualWrappedInput, error)
+	ShareAnnualWrapped(ctx context.Context, year int, payload []byte, includeAmounts bool) (string, error)
 }
 
 // sharingCarRepo is the sharing persistence port consumed by dossier and
@@ -232,6 +241,7 @@ type carRepositories interface {
 	financeCarRepo
 	maintenanceCarRepo
 	aiCarRepo
+	wrappedCarRepo
 	sharingCarRepo
 	integrationsCarRepo
 	mobileRecordsRepo
