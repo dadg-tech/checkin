@@ -261,6 +261,7 @@ export interface ModuleFeatures {
   bmw: boolean;
   club: boolean;
   pilot: boolean;
+  fuelCheckout?: boolean;
 }
 
 export interface SessionResponse {
@@ -2217,6 +2218,76 @@ export interface MonthlyReportResponse {
   history: MonthlyReportHistoryEntry[];
 }
 
+export interface AnnualWrappedCategory {
+  category: ExpenseCategory;
+  totalKopecks?: number;
+  count: number;
+  sharePercent: number;
+}
+
+export interface AnnualWrappedRepair {
+  sourceId?: number;
+  title?: string;
+  amountKopecks?: number;
+}
+
+export interface AnnualWrappedWin {
+  category: ExpenseCategory;
+  changePercent: number;
+  savedKopecks?: number;
+}
+
+export interface AnnualWrappedComparison {
+  previousYear: number;
+  available: boolean;
+  distanceKm?: number;
+  previousDistanceKm?: number;
+  entryCount: number;
+  previousEntryCount: number;
+  fuelCount: number;
+  previousFuelCount: number;
+  totalLiters: number;
+  previousTotalLiters: number;
+  serviceVisitCount: number;
+  previousServiceVisitCount: number;
+  totalKopecks?: number;
+  previousTotalKopecks?: number;
+  totalChangePercent?: number;
+}
+
+export interface AnnualWrappedReport {
+  year: number;
+  currency: string;
+  shareable: boolean;
+  includeAmounts: boolean;
+  distanceKm?: number;
+  entryCount: number;
+  fuelCount: number;
+  totalLiters: number;
+  serviceVisitCount: number;
+  topFuelBrand?: string;
+  topFuelStation?: string;
+  fuelBrandRedacted?: boolean;
+  topExpenseCategory?: AnnualWrappedCategory;
+  totalKopecks?: number;
+  costPerKmKopecks?: number;
+  categories?: AnnualWrappedCategory[];
+  biggestRepair?: AnnualWrappedRepair;
+  biggestWin?: AnnualWrappedWin;
+  yearOverYear?: AnnualWrappedComparison;
+}
+
+export interface AnnualWrappedShareRequest {
+  includeAmounts?: boolean;
+}
+
+export interface AnnualWrappedShareResponse {
+  token: string;
+  path: string;
+  includeAmounts: boolean;
+  card: AnnualWrappedReport;
+}
+
 export type RecommendationKind = "overdue" | "upcoming" | "stale_mileage" | "fill_rhythm" | "seasonal" | "warranty" | "insurance";
 export type RecommendationSeverity = "urgent" | "warning" | "notice" | "info";
 export type RecommendationAction = "done" | "snooze" | "dismiss";
@@ -2800,6 +2871,96 @@ export interface PilotBoard {
   washDay?: string;
 }
 
+export type FuelCheckoutStatus = "pending" | "authorized" | "dispensing" | "completed" | "partial" | "cancelled" | "failed";
+
+export interface FuelCheckoutInitRequest {
+  provider?: string;
+  stationName: string;
+  fuelGrade: string;
+  authorizedMinor: number;
+  volumeMl: number;
+}
+
+export interface FuelCheckoutReconcileRequest {
+  status?: "pending" | "authorized" | "dispensing" | "completed" | "partial" | "cancelled" | "failed";
+  settledMinor?: number;
+  volumeMl?: number;
+  ofdFiscalKey?: string;
+}
+
+export interface FuelCheckoutOrder {
+  id: number;
+  carId: number;
+  provider: string;
+  externalOrderId: string;
+  status: FuelCheckoutStatus;
+  authorizedMinor: number;
+  settledMinor: number;
+  volumeMl: number;
+  fuelGrade: string;
+  stationName: string;
+  ofdFiscalKey?: string;
+  linkedExpenseId?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FuelCheckoutOrderListResponse {
+  items: FuelCheckoutOrder[];
+}
+
+export type WebhookEvent = "fuel_checkout.completed" | "fuel_checkout.partial" | "fuel_checkout.cancelled" | "fuel_checkout.failed";
+
+export interface WebhookInput {
+  carId?: number;
+  url: string;
+  events: WebhookEvent[];
+  enabled?: boolean;
+}
+
+export interface WebhookPatch {
+  url?: string;
+  events?: WebhookEvent[];
+  enabled?: boolean;
+}
+
+export interface Webhook {
+  id: number;
+  carId?: number;
+  url: string;
+  events: WebhookEvent[];
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WebhookCreateResponse {
+  webhook: Webhook;
+  secret: string;
+}
+
+export interface WebhookListResponse {
+  items: Webhook[];
+}
+
+export interface WebhookDelivery {
+  id: number;
+  webhookId: number;
+  eventType: WebhookEvent;
+  payload: unknown;
+  status: "pending" | "delivered" | "failed";
+  attempts: number;
+  nextAttemptAt?: string;
+  lastStatusCode?: number;
+  lastError?: string;
+  createdAt: string;
+  deliveredAt?: string;
+}
+
+export interface WebhookDeliveryListResponse {
+  items: WebhookDelivery[];
+}
+
 export interface RetrofitItem {
   kind: "part" | "work";
   title: string;
@@ -2893,6 +3054,44 @@ export interface AssistantStatus {
   receiptAIAvailable?: boolean;
   symptomDraftAvailable?: boolean;
   ownerDraftsAvailable?: boolean;
+}
+
+export type AssistantScenarioId = "trip_prep" | "fuel_spike_analysis" | "two_year_forecast" | "resale_readiness";
+
+export interface AssistantScenarioDefinition {
+  id: AssistantScenarioId;
+  title: string;
+  description: string;
+}
+
+export interface AssistantScenariosResponse {
+  scenarios: AssistantScenarioDefinition[];
+  aiAvailable: boolean;
+  provider?: string;
+}
+
+export interface AssistantScenarioRunRequest {
+  consent?: boolean;
+}
+
+export interface AssistantScenarioSource {
+  sourceType: string;
+  sourceId: number;
+  label: string;
+}
+
+export interface AssistantScenarioInsight {
+  text: string;
+  source: AssistantScenarioSource;
+}
+
+export interface AssistantScenarioResult {
+  scenarioId: AssistantScenarioId;
+  title: string;
+  summary: string;
+  insights: AssistantScenarioInsight[];
+  sources: AssistantScenarioSource[];
+  provider: "local" | "ai";
 }
 
 export interface Wave2AIConsent {
@@ -3634,6 +3833,70 @@ export interface GarageOverviewResponse {
   portfolio: GaragePortfolioRollup;
   calendar: GarageUnifiedCalendar;
   comparison: GarageTcoComparison;
+}
+
+export type FleetComplianceStatus = "ok" | "due_soon" | "overdue";
+
+export interface FleetComplianceItem {
+  id: string;
+  title: string;
+  dueDate?: string;
+  dueOdometerKm?: number;
+  daysRemaining?: number;
+  kmRemaining?: number;
+  status: FleetComplianceStatus;
+}
+
+export interface FleetComplianceGroup {
+  status: FleetComplianceStatus;
+  overdue: number;
+  dueSoon: number;
+  ok: number;
+  items: FleetComplianceItem[];
+}
+
+export interface FleetComplianceRow {
+  carId: number;
+  carName: string;
+  currency: string;
+  accessRole: AccessRole;
+  overall: FleetComplianceStatus;
+  maintenance: FleetComplianceGroup;
+  insurance: FleetComplianceGroup;
+  documents: FleetComplianceGroup;
+}
+
+export interface FleetProfile {
+  enabled: boolean;
+  baseCurrency: string;
+  companyName: string;
+  taxId: string;
+  updatedAt?: string;
+}
+
+export interface FleetProfileInput {
+  enabled: boolean;
+  baseCurrency: string;
+  companyName: string;
+  taxId: string;
+}
+
+export interface FleetCurrencySummary {
+  currency: string;
+  carCount: number;
+  totalKopecks: number;
+  distanceKm: number;
+  costPerKmKopecks: number | null;
+  byCategory: CategorySummary[];
+}
+
+export interface FleetOverviewResponse {
+  asOf: string;
+  fleetModeEligible: boolean;
+  activeCarCount: number;
+  profile: FleetProfile;
+  matrix: FleetComplianceRow[];
+  currencies: FleetCurrencySummary[];
 }
 
 export type TelemetrySource = "obd2" | "wican" | "starline" | "pandora" | "shortcut" | "manual";

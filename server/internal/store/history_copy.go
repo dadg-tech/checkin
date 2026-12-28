@@ -79,9 +79,12 @@ func (src historyVehicle) destination(ctx context.Context, tx *sql.Tx, buyer dom
 				AND NOT EXISTS (SELECT 1 FROM car_family_budgets WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM part_candidates WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM dossier_shares WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM annual_wrapped_snapshots WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM history_transfers WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM car_transfer_offers WHERE car_id = c.id)
 				AND NOT EXISTS (SELECT 1 FROM sto_shares WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM fuel_checkout_orders WHERE car_id = c.id)
+				AND NOT EXISTS (SELECT 1 FROM user_webhooks WHERE car_id = c.id)
 				LIMIT 1
 			) RETURNING id`, src.name, src.spec, now, buyer.ID, defaultCarName).Scan(&car.ID)
 		if !errors.Is(err, sql.ErrNoRows) {

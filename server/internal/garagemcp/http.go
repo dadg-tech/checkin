@@ -100,6 +100,7 @@ func (a *adapter) transport(scopes store.MCPScopes) http.Handler {
 		{store.MCPRead, a.registerReadTools},
 		{store.MCPRead, registerBMW},
 		{store.MCPRead, a.registerInsights},
+		{store.MCPRead, a.registerAssistantScenarios},
 		{store.MCPPassport, a.registerPassportTool},
 		{store.MCPManage, a.registerActionTools},
 		{store.MCPManageRecords, a.registerManagement},

@@ -34,6 +34,7 @@ type garageCarStore interface {
 	CreateServiceLog(ctx context.Context, input domain.CreateServiceLogInput, key string) (store.ServiceLogResult, bool, error)
 	Currency(ctx context.Context) (string, error)
 	Expenses(ctx context.Context, month string) ([]domain.Expense, error)
+	ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error)
 	FinishOnboarding(ctx context.Context, input domain.OnboardingInput, today, latestDate string) error
 	ForecastAt(ctx context.Context, today string) (domain.Forecast, error)
 	FuelHistory(ctx context.Context, from, to string) (domain.FuelHistory, error)
@@ -111,6 +112,7 @@ type garageCarReadStore interface {
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
 	CompareExpenses(ctx context.Context, from, to, compareFrom, compareTo string, categoryFilter *domain.Category) (domain.CompareResult, error)
 	Currency(ctx context.Context) (string, error)
+	ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error)
 	ForecastAt(ctx context.Context, today string) (domain.Forecast, error)
 	FuelHistory(ctx context.Context, from, to string) (domain.FuelHistory, error)
 	Inspections(ctx context.Context) ([]domain.Inspection, error)

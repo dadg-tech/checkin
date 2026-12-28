@@ -64,6 +64,7 @@ type sharingStore interface {
 	CreateSelectiveHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, input store.HistorySelectionInput) (string, error)
 	HistoryTransferOwnerID(ctx context.Context, token string, buyerID domain.UserID) (domain.UserID, error)
 	RevokeHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error
+	AnnualWrappedByToken(ctx context.Context, token string) (domain.AnnualWrappedReport, error)
 	StoDossier(ctx context.Context, token string) (store.StoDossier, error)
 	StoMedia(ctx context.Context, token string, symptomID int64) (string, string, error)
 }
@@ -96,6 +97,15 @@ type integrationsStore interface {
 	RevokeMCPToken(ctx context.Context, userID domain.UserID, id int64) error
 	UpdateCalendarFeedFilters(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedState, error)
 	UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedCreated, error)
+}
+
+// webhookStore is the user webhook persistence port consumed by its handlers.
+type webhookStore interface {
+	CreateWebhook(ctx context.Context, userID domain.UserID, input store.WebhookInput, encryptedSecret string) (domain.Webhook, error)
+	Webhooks(ctx context.Context, userID domain.UserID) ([]domain.Webhook, error)
+	UpdateWebhook(ctx context.Context, userID domain.UserID, id int64, patch store.WebhookPatch) (domain.Webhook, error)
+	DeleteWebhook(ctx context.Context, userID domain.UserID, id int64) error
+	WebhookDeliveries(ctx context.Context, userID domain.UserID, webhookID int64) ([]domain.WebhookDelivery, error)
 }
 
 // opsStore is the operations persistence port consumed by its handlers.

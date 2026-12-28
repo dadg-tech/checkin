@@ -30,6 +30,7 @@ import (
 	"checkin/server/internal/store"
 	"checkin/server/internal/telemetry"
 	"checkin/server/internal/uploads"
+	"checkin/server/internal/webhooks"
 )
 
 const prefix = "/api/v1"
@@ -75,6 +76,11 @@ type Config struct {
 	TelemetryCredentialsKey string
 	// TelemetryRegistry overrides provider adapters (tests only).
 	TelemetryRegistry *telemetry.Registry
+	// FuelCheckout enables the sandbox fuel checkout adapter when non-nil.
+	FuelCheckout pilot.FuelCheckoutAdapter
+	// WebhookSecretKey is a base64-encoded 32-byte AES key for webhook secrets.
+	// When empty, WEBHOOK_SECRET_KEY is used.
+	WebhookSecretKey string
 }
 
 // API is the composition root: it embeds feature modules and route-level
@@ -92,9 +98,11 @@ type API struct {
 	*integrationsAPI
 	*garageAPI
 	*handoffAPI
+	*fleetAPI
 	*authAPI
 	fx        *fxAPI
 	telemetry *telemetryService
+	webhooks  *webhooksAPI
 }
 
 type route struct {
@@ -179,6 +187,11 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	if telemetryRegistry == nil {
 		telemetryRegistry = telemetry.DefaultRegistry()
 	}
+	webhookKey := strings.TrimSpace(config.WebhookSecretKey)
+	if webhookKey == "" {
+		webhookKey = strings.TrimSpace(os.Getenv("WEBHOOK_SECRET_KEY"))
+	}
+	webhookCipher, _ := webhooks.ParseKey(webhookKey)
 	a := &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,
@@ -217,6 +230,10 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			coversDir:    coversDir,
 			manifest:     manifest,
 		},
+		fleetAPI: &fleetAPI{
+			store: db,
+			auth:  authService,
+		},
 		integrationsAPI: &integrationsAPI{
 			accessGate:                accessGateService,
 			fileInput:                 fileInputService,
@@ -225,6 +242,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 			features:                  features,
 			directory:                 config.ClubDirectory,
 			partners:                  config.Partners,
+			fuelCheckout:              config.FuelCheckout,
 			washDay:                   config.WashDay,
 			market:                    config.Market,
 			inboundEmailDomain:        strings.ToLower(strings.TrimPrefix(strings.TrimSpace(config.InboundEmailDomain), "@")),
@@ -248,6 +266,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		},
 		fx:        &fxAPI{rates: fxrates.NewService(fxCache{store: db}, config.FXSource)},
 		telemetry: newTelemetryService(telemetryKey, telemetryRegistry),
+		webhooks:  &webhooksAPI{store: db, auth: authService, cipher: webhookCipher},
 	}
 	mux := http.NewServeMux()
 	register(mux, prefix+"/health", route{"GET", health})
@@ -270,6 +289,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/calendar/feed", route{"GET", a.calendarFeed}, route{"POST", a.createCalendarFeed}, route{"PATCH", a.updateCalendarFeed}, route{"DELETE", a.revokeCalendarFeed})
 	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken})
 	register(mux, prefix+"/settings/mcp-tokens/{id}", route{"DELETE", a.revokeMCPToken})
+	register(mux, prefix+"/webhooks", route{"GET", a.webhooks.list}, route{"POST", a.webhooks.create})
+	register(mux, prefix+"/webhooks/{id}", route{"PATCH", a.webhooks.update}, route{"DELETE", a.webhooks.remove})
+	register(mux, prefix+"/webhooks/{id}/deliveries", route{"GET", a.webhooks.deliveries})
 	oauth := mcpOAuth{authAPI: a.authAPI, store: db, issuer: issuer, sitesRedirect: sitesRedirect}
 	oauthPublic := oauth.publicEndpoints()
 	register(mux, prefix+"/auth/mcp/authorize", route{"GET", oauth.authorize}, route{"POST", oauth.authorize})
@@ -304,6 +326,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(mux, prefix+"/maintenance-templates", route{"GET", a.maintenanceTemplates})
 	register(mux, prefix+"/vin/decode", route{"GET", a.vinDecode})
 	register(mux, prefix+"/garage/overview", route{"GET", a.garageOverview})
+	register(mux, prefix+"/fleet/overview", route{"GET", a.fleetOverview})
+	register(mux, prefix+"/fleet/profile", route{"GET", a.getFleetProfile}, route{"PUT", a.saveFleetProfile})
+	register(mux, prefix+"/fleet/export.csv", route{"GET", a.exportFleetCSV})
 	register(mux, prefix+"/onboarding/events", route{"POST", a.recordOnboardingEvent})
 	register(mux, prefix+"/onboarding/tour", route{"PUT", a.saveInterfaceTour})
 	register(mux, prefix+"/bmw-covers", route{"GET", moduleRoute(features.BMW, a.bmwCovers)})
@@ -403,6 +428,9 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/tax-profile", route{"GET", a.getTaxProfile}, route{"PUT", a.saveTaxProfile})
 	registerCar("/pilot", route{"GET", moduleRoute(config.Features == nil || features.Pilot, a.pilotBoard)}, route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.createPilot)})
 	registerCar("/pilot/{id}/{action}", route{"POST", moduleRoute(config.Features == nil || features.Pilot, a.pilotAction)})
+	registerCar("/fuel-checkout/init", route{"POST", a.fuelCheckoutGuard(a.fuelCheckoutInit)})
+	registerCar("/fuel-checkout/orders", route{"GET", a.fuelCheckoutGuard(a.fuelCheckoutOrders)})
+	registerCar("/fuel-checkout/orders/{id}/reconcile", route{"POST", a.fuelCheckoutGuard(a.fuelCheckoutReconcile)})
 	registerCar("/supplies", route{"GET", a.supplies}, route{"POST", a.createSupply})
 	registerCar("/expenses", route{"GET", a.expenses}, route{"POST", a.createExpense})
 	registerCar("/expenses/export/all", route{"GET", a.exportExpenses})
@@ -427,6 +455,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/expenses/{id}", route{"GET", a.expense}, route{"PATCH", a.updateExpense}, route{"DELETE", a.deleteExpense})
 	registerCar("/summary", route{"GET", a.summary})
 	registerCar("/monthly-report", route{"GET", a.monthlyReport})
+	registerCar("/wrapped/{year}", route{"GET", a.annualWrapped})
+	registerCar("/wrapped/{year}/share", route{"POST", a.shareAnnualWrapped})
 	registerCar("/recommendations", route{"GET", a.recommendations})
 	registerCar("/recommendations/action", route{"POST", a.actRecommendation})
 	registerCar("/search", route{"GET", a.search})
@@ -530,6 +560,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	public.HandleFunc("GET /sto/{$}", stoEntry)
 	public.HandleFunc("GET /cal/{file}", a.publicCalendarFeed)
 	register(public, prefix+"/sto-share", route{"GET", a.publicStoLink(config.PublicURL)})
+	register(public, prefix+"/wrapped/{token}", route{"GET", a.publicAnnualWrapped})
 	register(public, prefix+"/sto-share/media/{symptomId}", route{"GET", a.publicStoMedia})
 	register(public, prefix+"/history-transfers/preview", route{"POST", authService.Sessions.LoadAndSave(http.HandlerFunc(a.previewHistoryTransfer)).ServeHTTP})
 	register(public, prefix+"/transfer-offers/{token}", route{"GET", a.publicTransferOfferPreview})
@@ -571,7 +602,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		publicSto := strings.HasPrefix(r.URL.Path, "/sto/") || r.URL.Path == prefix+"/sto-share" || strings.HasPrefix(r.URL.Path, prefix+"/sto-share/media/")
 		publicCalendar := strings.HasPrefix(r.URL.Path, "/cal/")
 		publicTransferOffer := strings.HasPrefix(r.URL.Path, prefix+"/transfer-offers/") && !strings.HasSuffix(r.URL.Path, "/accept")
-		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || r.URL.Path == prefix+"/history-transfers/preview" || publicTransferOffer {
+		publicWrapped := strings.HasPrefix(r.URL.Path, prefix+"/wrapped/")
+		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || publicWrapped || r.URL.Path == prefix+"/history-transfers/preview" || publicTransferOffer {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			w.Header().Set("X-Robots-Tag", "noindex, nofollow, noarchive")
@@ -839,7 +871,7 @@ func (a *authAPI) refreshAccess(w http.ResponseWriter, r *http.Request) {
 func needsFreshLogin(r *http.Request) bool {
 	path := r.URL.Path
 	if r.Method == http.MethodGet {
-		return strings.HasSuffix(path, "/expenses/csv/export") || strings.HasSuffix(path, "/expenses/export/all")
+		return strings.HasSuffix(path, "/expenses/csv/export") || strings.HasSuffix(path, "/expenses/export/all") || path == prefix+"/fleet/export.csv"
 	}
 	if strings.HasPrefix(path, prefix+"/admin/") && r.Method != http.MethodHead {
 		return true
@@ -1200,6 +1232,10 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "cheat_sheet_conflict", "Шпаргалка была изменена в другой вкладке. Обновите данные перед сохранением.", "")
 	case errors.Is(err, pilot.ErrConflict):
 		sendError(w, http.StatusConflict, "pilot_conflict", "Условия заявки изменились. Обновите предложения и проверьте остатки.", "")
+	case errors.Is(err, pilot.ErrFuelCheckoutConflict):
+		sendError(w, http.StatusConflict, "fuel_checkout_conflict", "Заказ заправки уже завершён с другим результатом.", "")
+	case errors.Is(err, pilot.ErrFuelCheckoutUnavailable):
+		sendError(w, http.StatusBadGateway, "fuel_checkout_unavailable", "Провайдер заправки временно недоступен.", "")
 	case errors.Is(err, store.ErrAlreadyResolved):
 		sendError(w, http.StatusConflict, "already_resolved", "Проблема уже закрыта.", "")
 	case errors.Is(err, store.ErrWorkOrderConflict):

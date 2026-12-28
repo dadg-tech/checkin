@@ -76,6 +76,11 @@ func carPerm(r *http.Request) store.CarPerm {
 		return store.PermManage
 	}
 	rest = "/" + rest
+	// Running a read-only proactive scenario is a read action: family editors
+	// and read-only owners can use the local deterministic fallback.
+	if r.Method == http.MethodPost && strings.HasPrefix(rest, "/assistant/scenarios/") && strings.HasSuffix(rest, "/run") {
+		return store.PermRead
+	}
 	// Owners can still revoke external access after their subscription ends.
 	// The handlers also check ownership, as PermRead includes family editors.
 	if r.Method == http.MethodDelete && (rest == "/service-book/share" || rest == "/service-book/transfer" || strings.HasPrefix(rest, "/transfer-offers/") || rest == "/sto-link" ||

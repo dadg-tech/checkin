@@ -4,6 +4,8 @@
 
 **Decision on [issue #57](https://github.com/dadg-tech/checkin/issues/57)**. Hold payment implementation until Benzuber confirms partner eligibility, sandbox access, pilot station coverage and commercial terms. Revisit the decision after an end-to-end sandbox run in mobile browsers and Telegram Mini Apps.
 
+The server ships a gated sandbox adapter only (`FUEL_CHECKOUT_SANDBOX=true`; disabled routes return `503 fuel_checkout_disabled`, see [api-contract.md](api-contract.md)). Reconciliation is idempotent per `(provider, external_order_id)` and logs one fuel expense for a completed or partial fill-up; no live vendor endpoint is called until eligibility and commercial terms are confirmed.
+
 ### Public evidence
 
 | Topic | What the provider documents | Evidence |
