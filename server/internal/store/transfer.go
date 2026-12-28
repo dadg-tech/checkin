@@ -100,6 +100,7 @@ var transferTableOrder = []string{
 	"inspection_templates",
 	"inspections",
 	"symptoms",
+	"symptom_attachments",
 	"dtc_symptom_drafts",
 	"scheduled_reminders",
 	"expense_templates",
