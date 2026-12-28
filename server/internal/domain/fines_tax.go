@@ -221,13 +221,12 @@ func FineExpenseComment(f Fine, payable Kopecks) string {
 }
 
 const (
-	TransportTaxMinHP          = 30
-	TransportTaxMaxHP          = 1500
-	TransportTaxMaxLuxuryCoeff = 10.0
-	DefaultOwnerShipMonths     = 12
-	DefaultKBMClass            = 3
-	MinKBMClass                = 1
-	MaxKBMClass                = 13
+	TransportTaxMinHP      = 30
+	TransportTaxMaxHP      = 1500
+	DefaultOwnerShipMonths = 12
+	DefaultKBMClass        = 3
+	MinKBMClass            = 0
+	MaxKBMClass            = 13
 )
 
 type TransportTaxBracket struct {
@@ -343,10 +342,10 @@ func FindTransportTaxRegion(code string) TransportTaxRegion {
 }
 
 type TransportTaxInput struct {
-	RegionCode      string  `json:"regionCode"`
-	Horsepower      int     `json:"horsepower"`
-	LuxuryCoeff     float64 `json:"luxuryCoeff"`
-	OwnershipMonths int     `json:"ownershipMonths"`
+	RegionCode      string   `json:"regionCode"`
+	Horsepower      int      `json:"horsepower"`
+	LuxuryCoeff     *float64 `json:"luxuryCoeff"`
+	OwnershipMonths *int     `json:"ownershipMonths"`
 }
 
 type TransportTaxResult struct {
@@ -366,19 +365,19 @@ func CalculateTransportTax(in TransportTaxInput) (TransportTaxResult, error) {
 	if in.Horsepower < TransportTaxMinHP || in.Horsepower > TransportTaxMaxHP {
 		return TransportTaxResult{}, &ValidationError{"horsepower", fmt.Sprintf("Укажите мощность от %d до %d л.с.", TransportTaxMinHP, TransportTaxMaxHP)}
 	}
-	coeff := in.LuxuryCoeff
-	if coeff == 0 {
-		coeff = 1
+	coeff := 1.0
+	if in.LuxuryCoeff != nil {
+		coeff = *in.LuxuryCoeff
 	}
-	if math.IsNaN(coeff) || math.IsInf(coeff, 0) || coeff <= 0 || coeff > TransportTaxMaxLuxuryCoeff {
-		return TransportTaxResult{}, &ValidationError{"luxuryCoeff", "Укажите коэффициент роскоши от 1 до 10."}
+	if math.IsNaN(coeff) || math.IsInf(coeff, 0) || (coeff != 1 && coeff != 3) {
+		return TransportTaxResult{}, &ValidationError{"luxuryCoeff", "Укажите коэффициент роскоши 1 или 3."}
 	}
-	months := in.OwnershipMonths
-	if months == 0 {
-		months = DefaultOwnerShipMonths
+	months := DefaultOwnerShipMonths
+	if in.OwnershipMonths != nil {
+		months = *in.OwnershipMonths
 	}
-	if months < 1 || months > 12 {
-		return TransportTaxResult{}, &ValidationError{"ownershipMonths", "Укажите количество месяцев владения от 1 до 12."}
+	if months < 0 || months > 12 {
+		return TransportTaxResult{}, &ValidationError{"ownershipMonths", "Укажите количество полных месяцев владения от 0 до 12."}
 	}
 	region := FindTransportTaxRegion(in.RegionCode)
 	var rate int64
@@ -435,11 +434,11 @@ func roundDivideKopecks(amount int64, divisor int64) Kopecks {
 }
 
 type TaxProfileInput struct {
-	RegionCode      string  `json:"regionCode"`
-	Horsepower      int     `json:"horsepower"`
-	LuxuryCoeff     float64 `json:"luxuryCoeff"`
-	OwnershipMonths int     `json:"ownershipMonths"`
-	KBMClass        int     `json:"kbmClass"`
+	RegionCode      string   `json:"regionCode"`
+	Horsepower      int      `json:"horsepower"`
+	LuxuryCoeff     *float64 `json:"luxuryCoeff"`
+	OwnershipMonths *int     `json:"ownershipMonths"`
+	KBMClass        *int     `json:"kbmClass"`
 }
 
 type TaxProfile struct {
@@ -456,12 +455,13 @@ type TaxProfile struct {
 }
 
 func CalculateTaxProfile(in TaxProfileInput) (TaxProfile, error) {
-	if in.KBMClass == 0 {
-		in.KBMClass = DefaultKBMClass
+	class := DefaultKBMClass
+	if in.KBMClass != nil {
+		class = *in.KBMClass
 	}
-	multiplier, ok := KBMForClass(in.KBMClass)
+	multiplier, ok := KBMForClass(class)
 	if !ok {
-		return TaxProfile{}, &ValidationError{"kbmClass", fmt.Sprintf("Укажите класс КБМ от %d до %d.", MinKBMClass, MaxKBMClass)}
+		return TaxProfile{}, &ValidationError{"kbmClass", fmt.Sprintf("Укажите класс КБМ от %d до %d или M (%d).", MinKBMClass, MaxKBMClass, KBMClassM)}
 	}
 	tax, err := CalculateTransportTax(TransportTaxInput{
 		RegionCode:      in.RegionCode,
@@ -478,7 +478,7 @@ func CalculateTaxProfile(in TaxProfileInput) (TaxProfile, error) {
 		Horsepower:          tax.Horsepower,
 		LuxuryCoeff:         tax.LuxuryCoeff,
 		OwnershipMonths:     tax.OwnershipMonths,
-		KBMClass:            in.KBMClass,
+		KBMClass:            class,
 		KBMMultiplier:       multiplier,
 		EstimatedTaxKopecks: tax.EstimatedTaxKopecks,
 		MonthlyTaxKopecks:   tax.MonthlyTaxKopecks,
@@ -489,17 +489,8 @@ func (p *TaxProfile) Enrich() {
 	region := FindTransportTaxRegion(p.RegionCode)
 	p.RegionCode = region.Code
 	p.RegionLabel = region.Label
-	if p.LuxuryCoeff == 0 {
-		p.LuxuryCoeff = 1
-	}
-	if p.KBMClass == 0 {
-		p.KBMClass = DefaultKBMClass
-	}
 	if multiplier, ok := KBMForClass(p.KBMClass); ok {
 		p.KBMMultiplier = multiplier
-	}
-	if p.OwnershipMonths == 0 {
-		p.OwnershipMonths = DefaultOwnerShipMonths
 	}
 	p.MonthlyTaxKopecks = roundDivideKopecks(int64(p.EstimatedTaxKopecks), 12)
 }
@@ -573,21 +564,91 @@ func HasManualTaxSchedule(items []MaintenanceItem, templates []ExpenseTemplate) 
 	return false
 }
 
-// BuildEstimatedObligations turns the stored tax profile into an explicit
-// yearly obligation unless the owner already scheduled a manual tax payment.
-func BuildEstimatedObligations(today string, profile *TaxProfile, items []MaintenanceItem, templates []ExpenseTemplate) []EstimatedObligation {
-	if profile == nil || profile.EstimatedTaxKopecks <= 0 || HasManualTaxSchedule(items, templates) {
+// assessedTaxYear returns the tax year represented by the current profile.
+// The profile's partial ownership months belong only to this year.
+func assessedTaxYear(profile *TaxProfile, today string) int {
+	reference := today
+	if profile != nil && len(profile.UpdatedAt) >= 10 {
+		candidate := profile.UpdatedAt[:10]
+		if ValidateDate("updatedAt", candidate) == nil {
+			reference = candidate
+		}
+	}
+	return TaxYearForDeadline(NextTaxDeadlineDate(reference))
+}
+
+func fullYearTaxKopecks(profile *TaxProfile) Kopecks {
+	months := DefaultOwnerShipMonths
+	luxury := profile.LuxuryCoeff
+	if luxury == 0 {
+		luxury = 1
+	}
+	tax, err := CalculateTransportTax(TransportTaxInput{
+		RegionCode: profile.RegionCode, Horsepower: profile.Horsepower,
+		LuxuryCoeff: &luxury, OwnershipMonths: &months,
+	})
+	if err != nil {
+		return profile.EstimatedTaxKopecks
+	}
+	return tax.EstimatedTaxKopecks
+}
+
+func estimatedTaxObligations(today string, profile *TaxProfile) []EstimatedObligation {
+	if profile == nil {
 		return nil
 	}
 	deadline := NextTaxDeadlineDate(today)
 	taxYear := TaxYearForDeadline(deadline)
+	amount := profile.EstimatedTaxKopecks
+	if taxYear != assessedTaxYear(profile, today) {
+		amount = fullYearTaxKopecks(profile)
+	}
+	if amount <= 0 {
+		return nil
+	}
 	return []EstimatedObligation{{
 		Key:           "transport_tax:" + deadline,
 		Kind:          EstimatedTransportTaxKind,
 		Title:         fmt.Sprintf("Транспортный налог за %d год (оценка)", taxYear),
 		Date:          deadline,
-		AmountKopecks: profile.EstimatedTaxKopecks,
+		AmountKopecks: amount,
 		Source:        "estimated",
 		Reason:        "estimated",
 	}}
+}
+
+// BuildEstimatedObligations turns the stored tax profile into an explicit
+// yearly obligation unless the owner already scheduled a manual tax payment.
+func BuildEstimatedObligations(today string, profile *TaxProfile, items []MaintenanceItem, templates []ExpenseTemplate) []EstimatedObligation {
+	if profile == nil || HasManualTaxSchedule(items, templates) {
+		return nil
+	}
+	return estimatedTaxObligations(today, profile)
+}
+
+// MonthlyPlanHasScheduledTax reports whether the monthly plan itself will
+// include a scheduled tax payment for the current horizon.
+func MonthlyPlanHasScheduledTax(today string, items []MaintenanceItem) bool {
+	if ValidateDate("today", today) != nil {
+		return false
+	}
+	until := AddCalendarDays(today, MonthlyPlanHorizonDays)
+	for _, item := range items {
+		if item.Kind != MaintenanceService || item.EstimatedDueDate == nil || !IsTaxPaymentTitle(item.Title) {
+			continue
+		}
+		if *item.EstimatedDueDate >= today && *item.EstimatedDueDate <= until {
+			return true
+		}
+	}
+	return false
+}
+
+// BuildMonthlyPlanObligations keeps the estimate unless the monthly plan
+// actually renders a scheduled tax payment of its own.
+func BuildMonthlyPlanObligations(today string, profile *TaxProfile, items []MaintenanceItem) []EstimatedObligation {
+	if profile == nil || MonthlyPlanHasScheduledTax(today, items) {
+		return nil
+	}
+	return estimatedTaxObligations(today, profile)
 }

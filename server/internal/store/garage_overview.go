@@ -511,7 +511,7 @@ func queryForecastWithPace(ctx context.Context, tx *sql.Tx, carID domain.CarID, 
 		return domain.Forecast{}, domain.MileageForecast{}, err
 	}
 	domain.SortMaintenance(items)
-	obligations, err := queryEstimatedObligations(ctx, tx, carID, today, items)
+	obligations, err := queryEstimatedObligations(ctx, tx, carID, today, items, false)
 	if err != nil {
 		return domain.Forecast{}, domain.MileageForecast{}, err
 	}

@@ -22,9 +22,9 @@ CREATE TABLE car_tax_profiles (
     car_id BIGINT PRIMARY KEY REFERENCES cars(id) ON DELETE CASCADE,
     region_code TEXT NOT NULL CHECK (region_code <> ''),
     horsepower BIGINT NOT NULL CHECK (horsepower BETWEEN 30 AND 1500),
-    luxury_coeff DOUBLE PRECISION NOT NULL DEFAULT 1 CHECK (luxury_coeff > 0 AND luxury_coeff <= 10),
-    ownership_months BIGINT NOT NULL DEFAULT 12 CHECK (ownership_months BETWEEN 1 AND 12),
-    kbm_class BIGINT NOT NULL DEFAULT 3 CHECK (kbm_class BETWEEN 1 AND 13),
+    luxury_coeff DOUBLE PRECISION NOT NULL DEFAULT 1 CHECK (luxury_coeff IN (1, 3)),
+    ownership_months BIGINT NOT NULL DEFAULT 12 CHECK (ownership_months BETWEEN 0 AND 12),
+    kbm_class BIGINT NOT NULL DEFAULT 3 CHECK (kbm_class BETWEEN -1 AND 13),
     estimated_tax_kopecks BIGINT NOT NULL CHECK (estimated_tax_kopecks >= 0),
     updated_at TEXT NOT NULL
 );

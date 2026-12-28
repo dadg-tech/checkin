@@ -15,7 +15,7 @@ type finesTaxStore interface {
 	CreateFine(ctx context.Context, input domain.FineInput, today string) (domain.Fine, error)
 	UpdateFine(ctx context.Context, id int64, changes domain.FineChanges, today string) (domain.Fine, error)
 	DeleteFine(ctx context.Context, id int64) error
-	PayFine(ctx context.Context, id int64, today string) (domain.Fine, domain.Expense, error)
+	PayFine(ctx context.Context, id int64, today string) (domain.Fine, *domain.Expense, error)
 	ImportFines(ctx context.Context, inputs []domain.FineInput, today string) (int, error)
 	TaxProfile(ctx context.Context) (domain.TaxProfile, bool, error)
 	SaveTaxProfile(ctx context.Context, input domain.TaxProfileInput) (domain.TaxProfile, error)
@@ -124,8 +124,8 @@ func (a *API) payFine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sendJSON(w, http.StatusOK, struct {
-		Fine    domain.Fine    `json:"fine"`
-		Expense domain.Expense `json:"expense"`
+		Fine    domain.Fine     `json:"fine"`
+		Expense *domain.Expense `json:"expense"`
 	}{Fine: fine, Expense: expense})
 }
 

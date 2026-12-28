@@ -17,8 +17,8 @@ type fineListResponse struct {
 }
 
 type payFineResponse struct {
-	Fine    domain.Fine    `json:"fine"`
-	Expense domain.Expense `json:"expense"`
+	Fine    domain.Fine     `json:"fine"`
+	Expense *domain.Expense `json:"expense"`
 }
 
 type taxProfileResponse struct {
@@ -81,19 +81,30 @@ func TestFinesHTTPCRUDPayAndIsolation(t *testing.T) {
 	requireErrorCode(t, request(api, "PATCH", finePath, `{"status":"paid"}`, alice), http.StatusBadRequest, "validation_error", "status")
 
 	firstPay := response[payFineResponse](t, request(api, "POST", finePath+"/pay", "", alice), http.StatusOK)
-	if firstPay.Fine.Status != domain.FinePaid || firstPay.Fine.PaidExpenseID == nil ||
+	if firstPay.Expense == nil || firstPay.Fine.Status != domain.FinePaid || firstPay.Fine.PaidExpenseID == nil ||
 		*firstPay.Fine.PaidExpenseID != firstPay.Expense.ID || firstPay.Expense.Amount != 250000 ||
 		firstPay.Expense.Category != domain.Other || firstPay.Expense.Comment != "Штраф № 77ABC со скидкой" {
 		t.Fatalf("first pay = %+v", firstPay)
 	}
 	secondPay := response[payFineResponse](t, request(api, "POST", finePath+"/pay", "", alice), http.StatusOK)
-	if secondPay.Expense.ID != firstPay.Expense.ID || secondPay.Fine.PaidExpenseID == nil ||
+	if secondPay.Expense == nil || secondPay.Expense.ID != firstPay.Expense.ID || secondPay.Fine.PaidExpenseID == nil ||
 		*secondPay.Fine.PaidExpenseID != firstPay.Expense.ID {
 		t.Fatalf("second pay = %+v", secondPay)
 	}
+	carID := listCars(t, api, alice)[0].ID
 	var expenseCount int
-	if err := fixture.db.Database().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM expenses WHERE car_id = ? AND category = 'other'", listCars(t, api, alice)[0].ID).Scan(&expenseCount); err != nil || expenseCount != 1 {
+	if err := fixture.db.Database().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM expenses WHERE car_id = ? AND category = 'other'", carID).Scan(&expenseCount); err != nil || expenseCount != 1 {
 		t.Fatalf("linked expense count = %d, %v", expenseCount, err)
+	}
+	if _, err := fixture.db.Database().ExecContext(t.Context(), "DELETE FROM expenses WHERE id = ?", firstPay.Expense.ID); err != nil {
+		t.Fatal(err)
+	}
+	afterDelete := response[payFineResponse](t, request(api, "POST", finePath+"/pay", "", alice), http.StatusOK)
+	if afterDelete.Expense != nil || afterDelete.Fine.Status != domain.FinePaid || afterDelete.Fine.PaidExpenseID != nil {
+		t.Fatalf("pay after expense deletion = %+v", afterDelete)
+	}
+	if err := fixture.db.Database().QueryRowContext(t.Context(), "SELECT COUNT(*) FROM expenses WHERE car_id = ? AND category = 'other'", carID).Scan(&expenseCount); err != nil || expenseCount != 0 {
+		t.Fatalf("deleted expense recreated: count = %d, %v", expenseCount, err)
 	}
 
 	dismissedBody := fmt.Sprintf(`{"kind":"toll","amountKopecks":70000,"issuedOn":"%s"}`, today)
@@ -128,15 +139,18 @@ func TestTaxProfileHTTPAndRegionIsolation(t *testing.T) {
 	requireErrorCode(t, request(api, "PUT", aliceCar+"/tax-profile",
 		`{"regionCode":"moscow","horsepower":29,"luxuryCoeff":1,"ownershipMonths":12,"kbmClass":3}`, alice),
 		http.StatusBadRequest, "validation_error", "horsepower")
+	requireErrorCode(t, request(api, "PUT", aliceCar+"/tax-profile",
+		`{"regionCode":"moscow","horsepower":184,"luxuryCoeff":0.5,"ownershipMonths":12,"kbmClass":3}`, alice),
+		http.StatusBadRequest, "validation_error", "luxuryCoeff")
 	saved := response[taxProfileResponse](t, request(api, "PUT", aliceCar+"/tax-profile",
-		`{"regionCode":"msk","horsepower":184,"luxuryCoeff":1.1,"ownershipMonths":6,"kbmClass":13}`, alice), http.StatusOK)
+		`{"regionCode":"msk","horsepower":184,"luxuryCoeff":3,"ownershipMonths":6,"kbmClass":13}`, alice), http.StatusOK)
 	if saved.Profile == nil || saved.Profile.RegionCode != "moscow" || saved.Profile.RegionLabel != "Москва" ||
-		saved.Profile.EstimatedTaxKopecks != 506000 || saved.Profile.MonthlyTaxKopecks != 42167 ||
-		saved.Profile.KBMMultiplier != 0.5 || saved.Profile.UpdatedAt == "" {
+		saved.Profile.EstimatedTaxKopecks != 1380000 || saved.Profile.MonthlyTaxKopecks != 115000 ||
+		saved.Profile.KBMMultiplier != 0.46 || saved.Profile.UpdatedAt == "" {
 		t.Fatalf("saved profile = %+v", saved.Profile)
 	}
 	loaded := response[taxProfileResponse](t, request(api, "GET", aliceCar+"/tax-profile", "", alice), http.StatusOK)
-	if loaded.Profile == nil || loaded.Profile.EstimatedTaxKopecks != 506000 || loaded.Profile.KBMClass != 13 {
+	if loaded.Profile == nil || loaded.Profile.EstimatedTaxKopecks != 1380000 || loaded.Profile.KBMClass != 13 {
 		t.Fatalf("loaded profile = %+v", loaded.Profile)
 	}
 	bobAbsent := response[taxProfileResponse](t, request(api, "GET", bobCar+"/tax-profile", "", bob), http.StatusOK)
@@ -146,7 +160,7 @@ func TestTaxProfileHTTPAndRegionIsolation(t *testing.T) {
 	defaults := response[taxProfileResponse](t, request(api, "PUT", bobCar+"/tax-profile",
 		`{"regionCode":"kazan","horsepower":249,"ownershipMonths":12}`, bob), http.StatusOK)
 	if defaults.Profile == nil || defaults.Profile.LuxuryCoeff != 1 || defaults.Profile.KBMClass != 3 ||
-		defaults.Profile.EstimatedTaxKopecks != 1867500 {
+		defaults.Profile.KBMMultiplier != 1.17 || defaults.Profile.EstimatedTaxKopecks != 1867500 {
 		t.Fatalf("defaulted profile = %+v", defaults.Profile)
 	}
 	aliceAgain := response[taxProfileResponse](t, request(api, "GET", aliceCar+"/tax-profile", "", alice), http.StatusOK)

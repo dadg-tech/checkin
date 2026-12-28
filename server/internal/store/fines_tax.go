@@ -152,14 +152,14 @@ func (s *MaintenanceRepo) DeleteFine(ctx context.Context, id int64) error {
 	return tx.Commit()
 }
 
-func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (domain.Fine, domain.Expense, error) {
+func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (domain.Fine, *domain.Expense, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return domain.Fine{}, domain.Expense{}, err
+		return domain.Fine{}, nil, err
 	}
 	defer tx.Rollback()
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
-		return domain.Fine{}, domain.Expense{}, err
+		return domain.Fine{}, nil, err
 	}
 	query := `SELECT ` + fineColumns + ` FROM car_fines WHERE car_id = ? AND id = ?`
 	if s.isPG() {
@@ -167,23 +167,28 @@ func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (
 	}
 	fine, err := scanFine(tx.QueryRowContext(ctx, query, s.scope.CarID, id), today)
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.Fine{}, domain.Expense{}, ErrNotFound
+		return domain.Fine{}, nil, ErrNotFound
 	}
 	if err != nil {
-		return domain.Fine{}, domain.Expense{}, err
+		return domain.Fine{}, nil, err
 	}
-	if fine.Status == domain.FinePaid && fine.PaidExpenseID != nil {
-		expense, err := scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, *fine.PaidExpenseID))
-		if err != nil {
-			return domain.Fine{}, domain.Expense{}, err
+	if fine.Status == domain.FinePaid {
+		var expense *domain.Expense
+		if fine.PaidExpenseID != nil {
+			existing, findErr := scanExpenseWithCount(tx.QueryRowContext(ctx, `SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, *fine.PaidExpenseID))
+			if findErr == nil {
+				expense = &existing
+			} else if !errors.Is(findErr, sql.ErrNoRows) {
+				return domain.Fine{}, nil, findErr
+			}
 		}
 		if err := tx.Commit(); err != nil {
-			return domain.Fine{}, domain.Expense{}, err
+			return domain.Fine{}, nil, err
 		}
 		return fine, expense, nil
 	}
 	if fine.Status == domain.FineDismissed {
-		return domain.Fine{}, domain.Expense{}, &domain.ValidationError{Field: "status", Message: "Отменённый штраф нельзя оплатить."}
+		return domain.Fine{}, nil, &domain.ValidationError{Field: "status", Message: "Отменённый штраф нельзя оплатить."}
 	}
 	discount := domain.FineDiscountFor(fine.AmountKopecks, fine.DiscountAmountKopecks, fine.DiscountUntil, domain.FineUnpaid, today)
 	payable := discount.PayableKopecks
@@ -192,7 +197,7 @@ func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (
 	}
 	currency, err := s.currency(ctx, tx)
 	if err != nil {
-		return domain.Fine{}, domain.Expense{}, err
+		return domain.Fine{}, nil, err
 	}
 	expense := domain.Expense{
 		Date: today, Category: domain.Other, Amount: payable, DatePrecision: domain.DateDay,
@@ -200,18 +205,18 @@ func (s *MaintenanceRepo) PayFine(ctx context.Context, id int64, today string) (
 	}
 	expense, _, err = s.createExpenseWithTemplate(WithActor(ctx, s.parkingActor()), tx, expense, "", nil)
 	if err != nil {
-		return domain.Fine{}, domain.Expense{}, err
+		return domain.Fine{}, nil, err
 	}
 	stamp := domain.Timestamp()
 	fine, err = scanFine(tx.QueryRowContext(ctx, `UPDATE car_fines SET status = 'paid', paid_expense_id = ?, updated_at = ?
 		WHERE car_id = ? AND id = ? RETURNING `+fineColumns, expense.ID, stamp, s.scope.CarID, id), today)
 	if err != nil {
-		return domain.Fine{}, domain.Expense{}, err
+		return domain.Fine{}, nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return domain.Fine{}, domain.Expense{}, err
+		return domain.Fine{}, nil, err
 	}
-	return fine, expense, nil
+	return fine, &expense, nil
 }
 
 func (s *MaintenanceRepo) ImportFines(ctx context.Context, inputs []domain.FineInput, today string) (int, error) {
@@ -317,10 +322,20 @@ func scanTaxProfile(row scanner) (domain.TaxProfile, error) {
 	return profile, nil
 }
 
-func queryEstimatedObligations(ctx context.Context, tx *sql.Tx, carID domain.CarID, today string, items []domain.MaintenanceItem) ([]domain.EstimatedObligation, error) {
+func queryEstimatedObligations(ctx context.Context, tx *sql.Tx, carID domain.CarID, today string, items []domain.MaintenanceItem, monthlyPlan bool) ([]domain.EstimatedObligation, error) {
+	var currency string
+	if err := tx.QueryRowContext(ctx, "SELECT currency FROM cars WHERE id = ?", carID).Scan(&currency); err != nil {
+		return nil, err
+	}
+	if domain.LedgerCurrency(currency) != "RUB" {
+		return nil, nil
+	}
 	profile, ok, err := queryTaxProfile(ctx, tx, carID)
 	if err != nil || !ok {
 		return nil, err
+	}
+	if monthlyPlan {
+		return domain.BuildMonthlyPlanObligations(today, &profile, items), nil
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT name, recurrence_kind, next_due_date FROM expense_templates WHERE car_id = ?`, carID)
 	if err != nil {

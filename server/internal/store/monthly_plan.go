@@ -48,7 +48,7 @@ func queryMonthlyPlan(ctx context.Context, tx *sql.Tx, carID domain.CarID, today
 	if err != nil {
 		return domain.MonthlyPlan{}, err
 	}
-	obligations, err := queryEstimatedObligations(ctx, tx, carID, today, items)
+	obligations, err := queryEstimatedObligations(ctx, tx, carID, today, items, true)
 	if err != nil {
 		return domain.MonthlyPlan{}, err
 	}

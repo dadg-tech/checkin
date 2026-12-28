@@ -77,29 +77,44 @@ func TestTransportTaxCalculation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if moscow.RegionCode != "moscow" || moscow.RatePerHpKopecks != 5000 ||
-		moscow.EstimatedTaxKopecks != 920000 || moscow.MonthlyTaxKopecks != 76667 {
+		moscow.EstimatedTaxKopecks != 920000 || moscow.MonthlyTaxKopecks != 76667 ||
+		moscow.LuxuryCoeff != 1 || moscow.OwnershipMonths != 12 {
 		t.Fatalf("moscow tax = %+v", moscow)
 	}
-	luxury, err := CalculateTransportTax(TransportTaxInput{RegionCode: "msk", Horsepower: 184, LuxuryCoeff: 1.1, OwnershipMonths: 6})
+	luxury, err := CalculateTransportTax(TransportTaxInput{
+		RegionCode: "msk", Horsepower: 184, LuxuryCoeff: new(3.0), OwnershipMonths: new(6),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if luxury.RegionCode != "moscow" || luxury.EstimatedTaxKopecks != 506000 {
+	if luxury.RegionCode != "moscow" || luxury.EstimatedTaxKopecks != 1380000 || luxury.MonthlyTaxKopecks != 115000 {
 		t.Fatalf("luxury half-year tax = %+v", luxury)
+	}
+	zeroMonths, err := CalculateTransportTax(TransportTaxInput{
+		RegionCode: "moscow", Horsepower: 184, OwnershipMonths: new(0),
+	})
+	if err != nil || zeroMonths.EstimatedTaxKopecks != 0 || zeroMonths.OwnershipMonths != 0 {
+		t.Fatalf("explicit zero months = %+v, %v", zeroMonths, err)
 	}
 	kazan, err := CalculateTransportTax(TransportTaxInput{RegionCode: "kazan", Horsepower: 249})
 	if err != nil || kazan.RatePerHpKopecks != 7500 || kazan.EstimatedTaxKopecks != 1867500 {
 		t.Fatalf("kazan tax = %+v, %v", kazan, err)
 	}
-	fallback, err := CalculateTransportTax(TransportTaxInput{RegionCode: "unknown", Horsepower: 100, LuxuryCoeff: 1, OwnershipMonths: 12})
+	fallback, err := CalculateTransportTax(TransportTaxInput{
+		RegionCode: "unknown", Horsepower: 100, LuxuryCoeff: new(1.0), OwnershipMonths: new(12),
+	})
 	if err != nil || fallback.RegionCode != RFTransportTaxCode || fallback.EstimatedTaxKopecks != 25000 {
 		t.Fatalf("fallback tax = %+v, %v", fallback, err)
 	}
 	for _, invalid := range []TransportTaxInput{
 		{RegionCode: "moscow", Horsepower: 29},
 		{RegionCode: "moscow", Horsepower: 1501},
-		{RegionCode: "moscow", Horsepower: 100, LuxuryCoeff: -1},
-		{RegionCode: "moscow", Horsepower: 100, OwnershipMonths: 13},
+		{RegionCode: "moscow", Horsepower: 100, LuxuryCoeff: new(0.0)},
+		{RegionCode: "moscow", Horsepower: 100, LuxuryCoeff: new(0.5)},
+		{RegionCode: "moscow", Horsepower: 100, LuxuryCoeff: new(5.0)},
+		{RegionCode: "moscow", Horsepower: 100, LuxuryCoeff: new(-1.0)},
+		{RegionCode: "moscow", Horsepower: 100, OwnershipMonths: new(-1)},
+		{RegionCode: "moscow", Horsepower: 100, OwnershipMonths: new(13)},
 	} {
 		if _, err := CalculateTransportTax(invalid); err == nil {
 			t.Fatalf("expected validation error for %+v", invalid)
@@ -109,30 +124,58 @@ func TestTransportTaxCalculation(t *testing.T) {
 	if len(regions) != 21 || regions[0].Code != "vladivostok" || regions[len(regions)-1].Code != RFTransportTaxCode {
 		t.Fatalf("regions = %d first=%+v last=%+v", len(regions), regions[0], regions[len(regions)-1])
 	}
+
+	profile, err := CalculateTaxProfile(TaxProfileInput{RegionCode: "moscow", Horsepower: 184})
+	if err != nil || profile.KBMClass != DefaultKBMClass || profile.KBMMultiplier != 1.17 ||
+		profile.LuxuryCoeff != 1 || profile.OwnershipMonths != 12 {
+		t.Fatalf("default profile = %+v, %v", profile, err)
+	}
+	mClassProfile, err := CalculateTaxProfile(TaxProfileInput{
+		RegionCode: "moscow", Horsepower: 184, KBMClass: new(KBMClassM), OwnershipMonths: new(0),
+	})
+	if err != nil || mClassProfile.KBMClass != KBMClassM || mClassProfile.KBMMultiplier != 3.92 ||
+		mClassProfile.OwnershipMonths != 0 || mClassProfile.EstimatedTaxKopecks != 0 {
+		t.Fatalf("M class profile = %+v, %v", mClassProfile, err)
+	}
+	if _, err := CalculateTaxProfile(TaxProfileInput{
+		RegionCode: "moscow", Horsepower: 184, LuxuryCoeff: new(1.5),
+	}); err == nil {
+		t.Fatal("expected strict luxury coefficient validation")
+	}
 }
 
 func TestKBMHelpers(t *testing.T) {
 	t.Parallel()
-	cases := map[int]float64{1: 1.55, 3: 1, 4: 0.95, 13: 0.5}
+	cases := map[int]float64{
+		KBMClassM: 3.92, 0: 2.94, 1: 2.25, 2: 1.76, 3: 1.17, 4: 1.00, 5: 0.91,
+		6: 0.83, 7: 0.78, 8: 0.74, 9: 0.68, 10: 0.63, 11: 0.57, 12: 0.52, 13: 0.46,
+	}
 	for class, want := range cases {
 		got, ok := KBMForClass(class)
 		if !ok || got != want {
 			t.Fatalf("class %d = %v, %v", class, got, ok)
 		}
 	}
-	if _, ok := KBMForClass(0); ok {
-		t.Fatal("class 0 should be invalid")
-	}
-	if _, ok := KBMForClass(14); ok {
-		t.Fatal("class 14 should be invalid")
+	for _, invalid := range []int{-2, 14} {
+		if _, ok := KBMForClass(invalid); ok {
+			t.Fatalf("class %d should be invalid", invalid)
+		}
 	}
 	premium, err := ApplyKBMToPremium(100000, 13)
-	if err != nil || premium != 50000 {
-		t.Fatalf("discounted premium = %d, %v", premium, err)
+	if err != nil || premium != 46000 {
+		t.Fatalf("class 13 premium = %d, %v", premium, err)
 	}
-	premium, err = ApplyKBMToPremium(100000, 1)
-	if err != nil || premium != 155000 {
-		t.Fatalf("increased premium = %d, %v", premium, err)
+	premium, err = ApplyKBMToPremium(100000, KBMClassM)
+	if err != nil || premium != 392000 {
+		t.Fatalf("M class premium = %d, %v", premium, err)
+	}
+	premium, err = ApplyKBMToPremium(100000, 0)
+	if err != nil || premium != 294000 {
+		t.Fatalf("class 0 premium = %d, %v", premium, err)
+	}
+	premium, err = ApplyKBMToPremium(100000, 3)
+	if err != nil || premium != 117000 {
+		t.Fatalf("class 3 premium = %d, %v", premium, err)
 	}
 	if _, err := ApplyKBMToPremium(0, 3); err == nil {
 		t.Fatal("zero base premium should fail")
@@ -185,6 +228,35 @@ func TestEstimatedTaxObligationsAndForecast(t *testing.T) {
 	}
 }
 
+func TestPartialOwnershipBindsToAssessedYear(t *testing.T) {
+	t.Parallel()
+	profile := &TaxProfile{
+		RegionCode: "moscow", Horsepower: 184, LuxuryCoeff: 1, OwnershipMonths: 6,
+		EstimatedTaxKopecks: 460000, UpdatedAt: "2026-12-28T12:00:00Z",
+	}
+	current := BuildEstimatedObligations("2027-11-15", profile, nil, nil)
+	if len(current) != 1 || current[0].Date != "2027-12-01" || current[0].AmountKopecks != 460000 ||
+		current[0].Title != "Транспортный налог за 2026 год (оценка)" {
+		t.Fatalf("current assessed year = %+v", current)
+	}
+	subsequent := BuildEstimatedObligations("2028-01-15", profile, nil, nil)
+	if len(subsequent) != 1 || subsequent[0].Date != "2028-12-01" || subsequent[0].AmountKopecks != 920000 ||
+		subsequent[0].Title != "Транспортный налог за 2027 год (оценка)" {
+		t.Fatalf("subsequent year = %+v", subsequent)
+	}
+	zeroCurrent := &TaxProfile{
+		RegionCode: "moscow", Horsepower: 184, LuxuryCoeff: 1, OwnershipMonths: 0,
+		EstimatedTaxKopecks: 0, UpdatedAt: "2026-12-28T12:00:00Z",
+	}
+	if got := BuildEstimatedObligations("2027-11-15", zeroCurrent, nil, nil); len(got) != 0 {
+		t.Fatalf("zero-month assessed year = %+v", got)
+	}
+	later := BuildEstimatedObligations("2028-01-15", zeroCurrent, nil, nil)
+	if len(later) != 1 || later[0].AmountKopecks != 920000 {
+		t.Fatalf("zero-month subsequent year = %+v", later)
+	}
+}
+
 func TestMonthlyPlanIncludesEstimatedObligation(t *testing.T) {
 	t.Parallel()
 	obligations := []EstimatedObligation{{
@@ -199,5 +271,42 @@ func TestMonthlyPlanIncludesEstimatedObligation(t *testing.T) {
 	outside := BuildMonthlyPlan("2027-06-01", nil, nil, Tires{}, obligations...)
 	if len(outside.Items) != 0 {
 		t.Fatalf("obligation outside monthly horizon = %+v", outside.Items)
+	}
+}
+
+func TestMonthlyPlanTaxSuppressionOnlyForIncludedPayment(t *testing.T) {
+	t.Parallel()
+	today := "2027-11-15"
+	deadline := "2027-12-01"
+	profile := &TaxProfile{
+		RegionCode: "moscow", Horsepower: 184, LuxuryCoeff: 1, OwnershipMonths: 12,
+		EstimatedTaxKopecks: 920000, UpdatedAt: "2026-12-28T12:00:00Z",
+	}
+	document := MaintenanceItem{
+		ID: 1, Kind: MaintenanceDocument, Title: "Транспортный налог",
+		DueDate: new(deadline), EstimatedDueDate: new(deadline),
+	}
+	if got := BuildEstimatedObligations(today, profile, []MaintenanceItem{document}, nil); len(got) != 0 {
+		t.Fatalf("forecast should still suppress for dated tax document: %+v", got)
+	}
+	monthly := BuildMonthlyPlanObligations(today, profile, []MaintenanceItem{document})
+	if len(monthly) != 1 || monthly[0].AmountKopecks != 920000 {
+		t.Fatalf("monthly plan omitted document and must keep estimate: %+v", monthly)
+	}
+	plan := BuildMonthlyPlan(today, []MaintenanceItem{document}, nil, Tires{}, monthly...)
+	if len(plan.Items) != 1 || !plan.Items[0].Estimated || plan.Items[0].TargetType != EstimatedTransportTaxKind {
+		t.Fatalf("monthly plan with document = %+v", plan.Items)
+	}
+
+	service := MaintenanceItem{
+		ID: 2, Kind: MaintenanceService, Title: "Транспортный налог",
+		DueDate: new(deadline), EstimatedDueDate: new(deadline),
+	}
+	if got := BuildMonthlyPlanObligations(today, profile, []MaintenanceItem{service}); len(got) != 0 {
+		t.Fatalf("monthly plan includes scheduled tax payment and must suppress estimate: %+v", got)
+	}
+	plan = BuildMonthlyPlan(today, []MaintenanceItem{service}, nil, Tires{})
+	if len(plan.Items) != 1 || plan.Items[0].Estimated || plan.Items[0].TargetType != "maintenance" {
+		t.Fatalf("monthly plan with service tax payment = %+v", plan.Items)
 	}
 }

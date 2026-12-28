@@ -3155,7 +3155,7 @@ export interface FineListResponse {
 
 export interface PayFineResponse {
   fine: Fine;
-  expense: Expense;
+  expense: Expense | null;
 }
 
 export interface FinesSyncResponse {
@@ -3167,13 +3167,19 @@ export interface FinesSyncResponse {
 export interface TaxProfileInput {
   regionCode: string;
   horsepower: number;
+  luxuryCoeff?: number;
+  ownershipMonths?: number;
+  /** 0..13; -1 is the Bank of Russia M class. Omitted defaults to 3. */
+  kbmClass?: number;
+}
+
+export interface TaxProfile {
+  regionCode: string;
+  regionLabel: string;
+  horsepower: number;
   luxuryCoeff: number;
   ownershipMonths: number;
   kbmClass: number;
-}
-
-export interface TaxProfile extends TaxProfileInput {
-  regionLabel: string;
   kbmMultiplier: number;
   estimatedTaxKopecks: number;
   monthlyTaxKopecks: number;

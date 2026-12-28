@@ -150,6 +150,30 @@ test("3-month reserve reuses the server forecast until live plan data loads", ()
   assert.equal(live.reserve.entries.some(e => e.title === "Серверный прогноз"), false);
 });
 
+test("live reserve preserves server estimated obligations instead of dropping them", () => {
+  const taxEntry = {
+    itemId: 0, title: "Транспортный налог за 2026 год (оценка)", date: "2027-02-15",
+    amountKopecks: 600_000, source: "estimated" as const, reason: "estimated" as const,
+  };
+  const withTax: ForecastResult = {
+    ...serverForecast,
+    entries: [...serverForecast.entries, taxEntry],
+    totalKopecks: 723_456,
+    monthlyReserveKopecks: 241_152,
+  };
+  const items = [plan({ dueDate: "2027-02-01", expectedAmountKopecks: 300_000 })];
+  const live = model({ months: 3, serverForecast: withTax, items, readings: [] });
+  assert.deepEqual(live.reserve.entries.map(e => e.title), ["Замена масла", taxEntry.title]);
+  assert.equal(live.reserve.totalKopecks, 900_000);
+  assert.equal(live.reserve.monthlyReserveKopecks, 300_000);
+  assert.equal(live.reserve.entries[1]?.source, "estimated");
+
+  const six = model({ months: 6, serverForecast: withTax, items, readings: [] });
+  assert.deepEqual(six.reserve.entries.map(e => e.title), ["Замена масла", taxEntry.title]);
+  assert.equal(six.reserve.totalKopecks, 900_000);
+  assert.equal(six.reserve.monthlyReserveKopecks, 150_000);
+});
+
 test("6/12-month reserve requires live plan data and uses its own horizon", () => {
   const waiting = model({ months: 6, serverForecast });
   assert.equal(waiting.reserve.hasData, false);
