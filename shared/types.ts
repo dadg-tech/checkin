@@ -1046,9 +1046,20 @@ export interface ForecastEntry {
   reason: "overdue" | "date" | "mileage" | "estimated";
 }
 
+export interface ForecastEstimatedObligation {
+  key?: string;
+  kind?: string;
+  title: string;
+  date: string;
+  amountKopecks: number;
+  source?: string;
+  reason?: string;
+}
+
 export interface ForecastResult {
   until: string;
   entries: ForecastEntry[];
+  estimatedObligations?: ForecastEstimatedObligation[];
   totalKopecks: number;
   monthlyReserveKopecks: number;
   unknownCount: number;

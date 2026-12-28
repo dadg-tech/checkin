@@ -228,6 +228,31 @@ func TestEstimatedTaxObligationsAndForecast(t *testing.T) {
 	}
 }
 
+func TestForecastExposesAnnualEstimatedObligations(t *testing.T) {
+	t.Parallel()
+	profile := &TaxProfile{
+		RegionCode: "moscow", Horsepower: 184, LuxuryCoeff: 1, OwnershipMonths: 12,
+		EstimatedTaxKopecks: 920000, UpdatedAt: "2026-12-28T12:00:00Z",
+	}
+	obligations := BuildEstimatedObligations("2027-01-01", profile, nil, nil)
+	if len(obligations) != 1 || obligations[0].Date != "2027-12-01" {
+		t.Fatalf("obligations = %+v", obligations)
+	}
+	three := BuildForecast(nil, MileageForecast{}, "2027-01-01", obligations...)
+	if len(three.Entries) != 0 || three.TotalKopecks.Sign() != 0 {
+		t.Fatalf("3m forecast included annual obligation = %+v", three)
+	}
+	if len(three.EstimatedObligations) != 1 || three.EstimatedObligations[0].Date != "2027-12-01" ||
+		three.EstimatedObligations[0].AmountKopecks != 920000 {
+		t.Fatalf("3m forecast annual obligations = %+v", three.EstimatedObligations)
+	}
+	year := BuildForecastMonths(nil, MileageForecast{}, "2027-01-01", 12, obligations...)
+	if len(year.Entries) != 1 || year.Entries[0].Date != "2027-12-01" || year.TotalKopecks.String() != "920000" ||
+		len(year.EstimatedObligations) != 1 {
+		t.Fatalf("12m forecast = %+v", year)
+	}
+}
+
 func TestPartialOwnershipBindsToAssessedYear(t *testing.T) {
 	t.Parallel()
 	profile := &TaxProfile{

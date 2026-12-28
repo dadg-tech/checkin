@@ -9,16 +9,17 @@ import (
 // Forecast mirrors buildForecast's default three-month horizon. Both the
 // savings recommendation and this month's planned spending use these entries.
 type Forecast struct {
-	AsOf                  string          `json:"asOf"`
-	Until                 string          `json:"until"`
-	Entries               []ForecastEntry `json:"entries"`
-	TotalKopecks          *big.Int        `json:"totalKopecks"`
-	MonthlyReserveKopecks *big.Int        `json:"monthlyReserveKopecks"`
-	UnknownCount          int             `json:"unknownCount"`
-	MissingTarget         []string        `json:"missingTarget"`
-	Unscheduled           []string        `json:"unscheduled"`
-	CalendarOnly          []string        `json:"calendarOnly"`
-	Incomplete            bool            `json:"incomplete"`
+	AsOf                  string                `json:"asOf"`
+	Until                 string                `json:"until"`
+	Entries               []ForecastEntry       `json:"entries"`
+	EstimatedObligations  []EstimatedObligation `json:"estimatedObligations,omitempty"`
+	TotalKopecks          *big.Int              `json:"totalKopecks"`
+	MonthlyReserveKopecks *big.Int              `json:"monthlyReserveKopecks"`
+	UnknownCount          int                   `json:"unknownCount"`
+	MissingTarget         []string              `json:"missingTarget"`
+	Unscheduled           []string              `json:"unscheduled"`
+	CalendarOnly          []string              `json:"calendarOnly"`
+	Incomplete            bool                  `json:"incomplete"`
 }
 
 type ForecastEntry struct {
@@ -53,7 +54,11 @@ func BuildForecastMonths(items []MaintenanceItem, pace MileageForecast, today st
 	for _, item := range items {
 		plan.project(item, pace)
 	}
+	annualUntil := AddCalendarDays(AddCalendarMonths(today, 12), -1)
 	for _, obligation := range obligations {
+		if obligation.Date != "" && obligation.Date >= today && obligation.Date <= annualUntil && obligation.AmountKopecks > 0 {
+			plan.EstimatedObligations = append(plan.EstimatedObligations, obligation)
+		}
 		plan.addObligation(obligation)
 	}
 	slices.SortFunc(plan.Entries, func(a, b ForecastEntry) int {

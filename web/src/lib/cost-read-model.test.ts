@@ -174,6 +174,32 @@ test("live reserve preserves server estimated obligations instead of dropping th
   assert.equal(six.reserve.monthlyReserveKopecks, 150_000);
 });
 
+test("12-month reserve includes annual estimated obligations beyond the server 3-month window", () => {
+  const taxEntry = {
+    key: "transport_tax:2027-12-01", kind: "transport_tax",
+    title: "Транспортный налог за 2026 год (оценка)", date: "2027-12-01",
+    amountKopecks: 920_000, source: "estimated", reason: "estimated",
+  };
+  const serverWithAnnual: ForecastResult = {
+    ...serverForecast,
+    until: "2027-03-31",
+    estimatedObligations: [taxEntry],
+  };
+  const items = [plan({ dueDate: "2027-02-01", expectedAmountKopecks: 300_000 })];
+
+  const three = model({ today: "2027-01-01", months: 3, serverForecast: serverWithAnnual, items, readings: [] });
+  assert.deepEqual(three.reserve.entries.map(e => e.title), ["Замена масла"]);
+  assert.equal(three.reserve.totalKopecks, 300_000);
+  assert.equal(three.reserve.entries.some(e => e.source === "estimated"), false);
+
+  const twelve = model({ today: "2027-01-01", months: 12, serverForecast: serverWithAnnual, items, readings: [] });
+  assert.deepEqual(twelve.reserve.entries.map(e => e.title), ["Замена масла", taxEntry.title]);
+  assert.deepEqual(twelve.reserve.entries.map(e => e.date), ["2027-02-01", "2027-12-01"]);
+  assert.equal(twelve.reserve.entries[1]?.source, "estimated");
+  assert.equal(twelve.reserve.totalKopecks, 1_220_000);
+  assert.equal(twelve.reserve.monthlyReserveKopecks, 101_667);
+});
+
 test("6/12-month reserve requires live plan data and uses its own horizon", () => {
   const waiting = model({ months: 6, serverForecast });
   assert.equal(waiting.reserve.hasData, false);
