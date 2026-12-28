@@ -1,0 +1,43 @@
+#include 'actions/text'
+#include 'actions/web'
+
+#define name Чек-ин • Уведомление банка
+#define color blue
+#define glyph creditcard
+#define version 18
+
+#question connection "Вставьте настройки iOS из профиля Чек-ина. Откройте «Команды и вебхуки» и скопируйте настройки iOS." ""
+const setup = text(connection)
+const settings = trimWhitespace(setup)
+const valid = matchText('^https://[A-Za-z0-9.-]+(:[0-9]+)?/api/v1/hooks/bank-notice cka_[a-f0-9]{64}$', settings)
+if !valid {
+    show("Проверьте настройки iOS в профиле Чек-ина. Нужны адрес HTTPS и токен уведомлений через пробел.")
+    stop()
+}
+const fields = splitText(settings, " ")
+const endpoint = getFirstItem(fields)
+const token = getLastItem(fields)
+
+const raw = prompt("Вставьте текст уведомления банка", nil, "")
+const notice = trimWhitespace("{raw}")
+if !notice {
+    show("Текст уведомления пуст.")
+    stop()
+}
+const response = jsonRequest("{endpoint}", "POST", {
+    "text": "{notice}"
+}, {
+    "Authorization": "Bearer {token}"
+})
+const result = getDictionary(response)
+const message = getValue(result, "message")
+if message {
+    show("{message}")
+} else {
+    const reason = getValue(result, "error.message")
+    if reason {
+        show("{reason}")
+    } else {
+        show("Сервер не подтвердил уведомление. Проверьте черновики в Чек-ине.")
+    }
+}

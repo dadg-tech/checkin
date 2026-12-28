@@ -1,0 +1,9 @@
+-- +goose Up
+ALTER TABLE automation_tokens DROP CONSTRAINT automation_tokens_scope_check;
+ALTER TABLE automation_tokens ADD CONSTRAINT automation_tokens_scope_check
+    CHECK (scope IN ('fuel', 'odometer', 'watch', 'notice', 'widget'));
+
+-- +goose Down
+ALTER TABLE automation_tokens DROP CONSTRAINT automation_tokens_scope_check;
+ALTER TABLE automation_tokens ADD CONSTRAINT automation_tokens_scope_check
+    CHECK (scope IN ('fuel', 'odometer', 'watch'));

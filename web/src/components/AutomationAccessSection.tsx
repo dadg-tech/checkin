@@ -23,11 +23,21 @@ const integrations = {
     file: "/checkin-odometer.yaml", filename: "checkin-odometer.yaml",
     download: t("AutomationAccessSection.downloadHomeAssistantConfiguration"), issue: t("AutomationAccessSection.createOdometerKey"),
   },
+  notice: {
+    name: t("Уведомления банка", "Bank notifications"), access: t("Только черновики покупок из SMS и push", "Purchase drafts from SMS and push only"),
+    file: "/checkin-notice.shortcut", filename: "checkin-notice.shortcut",
+    download: t("Скачать команду iOS", "Download iOS shortcut"), issue: t("Создать ключ уведомлений", "Create notice key"),
+  },
+  widget: {
+    name: t("Виджет", "Widget"), access: t("Только сводка без личных заметок", "Read-only summary without private notes"),
+    file: "/checkin-widget.shortcut", filename: "checkin-widget.shortcut",
+    download: t("Скачать команду iOS", "Download iOS shortcut"), issue: t("Создать ключ виджета", "Create widget key"),
+  },
 } as const satisfies Record<AutomationTokenScope, {
   name: string; access: string; file: string; filename: string; download: string; issue: string;
 }>;
 
-const integrationScopes = ["fuel", "watch", "odometer"] as const;
+const integrationScopes = ["fuel", "watch", "odometer", "notice", "widget"] as const;
 
 interface Props {
   car: CarOption;
@@ -73,7 +83,9 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const config = integrations[scope];
   const fuel = scope === "fuel";
-  const endpoint = new URL(`/api/v1/hooks/${scope}`, window.location.origin).href;
+  const shortcut = fuel || scope === "watch" || scope === "notice" || scope === "widget";
+  const hookPath = scope === "notice" ? "bank-notice" : scope === "widget" ? "widget-summary" : scope;
+  const endpoint = new URL(`/api/v1/hooks/${hookPath}`, window.location.origin).href;
   const items = list && "items" in list ? list.items : null;
 
   useEffect(() => {
@@ -150,10 +162,8 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
       </div>
       <p><strong dir="auto">{displayCarName(car.name)}</strong> · {config.access} {t("AutomationAccessSection.90Days")}</p>
       {!isOnline && <p role="status">{t("AutomationAccessSection.youReOfflineConnectToTheInternetTo")}</p>}
-      {readOnly ? <p>{t("AutomationAccessSection.automatedLoggingIsPausedUntilAccessIsRestored")}</p> : fuel ? (
+      {readOnly ? <p>{t("AutomationAccessSection.automatedLoggingIsPausedUntilAccessIsRestored")}</p> : shortcut ? (
         <p>{t("AutomationAccessSection.createAKeyAndCopyTheConfigurationPaste")}</p>
-      ) : scope === "watch" ? (
-        <p>{t("AutomationAccessSection.createAKeyAndCopyTheConfigurationPaste2")}</p>
       ) : (
         <>
           <p>{t("AutomationAccessSection.createAKeyDownloadTheHomeAssistantConfiguration")}</p>
@@ -179,6 +189,8 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
             </>
           ) : scope === "watch" ? (
             <CopyField label={t("AutomationAccessSection.appleWatchConfiguration")} value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
+          ) : scope === "notice" || scope === "widget" ? (
+            <CopyField label={t("AutomationAccessSection.iosShortcutConfiguration")} value={`${endpoint} ${issued.token}`} onFeedback={setNotice} />
           ) : (
             <>
               <CopyField label={t("AutomationAccessSection.odometerKey")} value={issued.token} onFeedback={setNotice} />

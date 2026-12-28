@@ -25,6 +25,7 @@ import type { PwaInstallState } from "../lib/pwa.ts";
 import type { TabId } from "../lib/tab-memory.ts";
 import type { ThemePreference } from "../lib/theme.ts";
 import { MobileContext, type ComposeSource, type MobileWorkspace } from "../mobile/context.ts";
+import type { ComposeKind } from "../mobile/draft.ts";
 import MobileShell from "../mobile/Workspace.tsx";
 import { useMileageForecastRefresh } from "../lib/queries/car.ts";
 import { loadingShell } from "./GarageEmptyState.tsx";
@@ -81,6 +82,7 @@ export function CarWorkspace({
   const scrollRef = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<Partial<Record<PrimaryTabId, HTMLButtonElement | null>>>({});
   const [source, setSource] = useState<ComposeSource | null>(null);
+  const [composeKind, setComposeKind] = useState<ComposeKind | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
   const isArchived = selectedCar.archivedAt !== null;
   useMileageForecastRefresh(isOnline && !isArchived);
@@ -93,6 +95,18 @@ export function CarWorkspace({
   // The record form opens synchronously with its draft, before the input receives focus.
   const anySheetOpen = openSheetCount > 0 || sheets.expenseSheet !== null;
   const { serviceBookOpen, handleOpenServiceBook, setLinkedItemId, setOnboarding, rememberSheetOpener } = sheets;
+  const openComposer = useCallback((next: ComposeSource = "text", kind: ComposeKind | null = null) => {
+    if (readOnly) return;
+    rememberSheetOpener();
+    flushSync(() => {
+      setComposeKind(kind);
+      setSource(next);
+    });
+  }, [readOnly, rememberSheetOpener]);
+  const closeComposer = useCallback(() => {
+    setSource(null);
+    setComposeKind(null);
+  }, []);
   const navigation = useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, journal, sheets, anySheetOpen, tgReadyTick });
   const { page, navigate, back, handleTabChange, setAutoOpenMaintenancePlan, setPendingScrollTires } = navigation;
 
@@ -117,7 +131,7 @@ export function CarWorkspace({
     carApi, launchLink, selectedCar, isArchived, manageCar, readOnly, handleTabChange, setLinkedItemId,
     setMaintenanceSheet: maintenance.setMaintenanceSheet, setAutoOpenMaintenancePlan,
     setMonth: journal.setMonth, setBankSession: sheets.setBankSession, setLinkedExpenseId, setOnboarding,
-    openCarSheet, setParkingOpen, setPendingScrollTires,
+    openCarSheet, openComposer: kind => openComposer("text", kind), setParkingOpen, setPendingScrollTires,
   });
 
   const expenseForms = useExpenseForms(sheets, journal, sessionDrafts);
@@ -174,11 +188,7 @@ export function CarWorkspace({
     openGarage: () => setGarageOpen(true),
     openParking,
     openServiceBook: () => openServiceBook(),
-    openComposer: (next = "text") => {
-      if (readOnly) return;
-      rememberSheetOpener();
-      flushSync(() => setSource(next));
-    },
+    openComposer,
     openExpense: tripId => handleOpenAddExpense("fuel", false, undefined, undefined, "full", tripId),
     openExpenseCategory: category => handleOpenAddExpense(category, false, undefined, undefined, "full"),
     openExpenseTemplate: handleSelectTemplate,
@@ -218,7 +228,7 @@ export function CarWorkspace({
                           cars={cars} onSelectCar={onSelectCar} botUsername={botUsername} canInvite={canInvite}
                           focusAfterSelection={focusAfterSelection} onOpenPortfolio={activeCars.length > 1 ? onOpenPortfolio : undefined}
                           onImportCsv={imports.handleImportCsv} showLinkError={showLinkError} tools={tools} toolsHaveHeader={journal.showHistory || !!vehicleBack}
-                          garageOpen={garageOpen} closeGarage={() => setGarageOpen(false)} source={source} closeComposer={() => setSource(null)} />
+                          garageOpen={garageOpen} closeGarage={() => setGarageOpen(false)} source={source} composeKind={composeKind} closeComposer={closeComposer} />
                       </Suspense>
                     ) : (
                       <main className="mobile-scroll" id="garage-content" ref={scrollRef} tabIndex={-1}>

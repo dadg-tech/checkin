@@ -13,7 +13,10 @@ export type GarageDeepLinkAction =
   | "parking"
   | "passport"
   | "tires"
-  | "tour";
+  | "tour"
+  | "fuel"
+  | "expense"
+  | "mileage";
 
 export type GarageDeepLink = {
   carId: number | null | undefined;
@@ -37,6 +40,9 @@ const VALID_ACTIONS = new Set<GarageDeepLinkAction>([
   "passport",
   "tires",
   "tour",
+  "fuel",
+  "expense",
+  "mileage",
 ]);
 
 const BOT_USERNAME_RE = /^[A-Za-z0-9_]{3,64}$/;

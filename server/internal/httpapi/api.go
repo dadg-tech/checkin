@@ -417,6 +417,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(hooksMux, prefix+"/hooks/watch/confirm", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchConfirm)})
 	register(hooksMux, prefix+"/hooks/watch/close", route{"POST", a.withAutomationScope(domain.AutomationWatch, a.hookWatchClose)})
 	register(hooksMux, prefix+"/hooks/inbound-email", route{"POST", a.hookInboundEmail})
+	register(hooksMux, prefix+"/hooks/bank-notice", route{"POST", a.withAutomationScope(domain.AutomationNotice, a.hookBankNotice)})
+	register(hooksMux, prefix+"/hooks/widget-summary", route{"GET", a.withAutomationScope(domain.AutomationWidget, a.hookWidgetSummary)})
 	hooksHandler := protectAutomationHook(hooksMux)
 	opsMux := http.NewServeMux()
 	register(opsMux, prefix+"/health/deep", route{"GET", a.deepHealth})

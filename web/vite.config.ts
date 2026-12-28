@@ -262,6 +262,29 @@ export default defineConfig({
             purpose: "maskable",
           },
         ],
+        shortcuts: [
+          {
+            name: "+ Заправка",
+            short_name: "+ Fuel",
+            description: "Новая заправка",
+            url: "/?action=fuel",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+          },
+          {
+            name: "+ Расход",
+            short_name: "+ Expense",
+            description: "Новый расход",
+            url: "/?action=expense",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+          },
+          {
+            name: "+ Пробег",
+            short_name: "+ Mileage",
+            description: "Новый пробег",
+            url: "/?action=mileage",
+            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+          },
+        ],
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,woff2}"],

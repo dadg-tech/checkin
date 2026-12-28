@@ -5,6 +5,7 @@ import type { GarageDeepLink } from "../lib/garage-link.ts";
 import type { TabId } from "../lib/tab-memory.ts";
 import type { CarSheetFocus } from "../features/garage/useCarDetails.ts";
 import type { MaintenanceSheetState } from "../features/maintenance/useGarageMaintenance.ts";
+import type { ComposeKind } from "../mobile/draft.ts";
 
 interface LaunchLinkEffectOptions {
   carApi: ReturnType<typeof useCarScope>["api"];
@@ -22,6 +23,7 @@ interface LaunchLinkEffectOptions {
   setLinkedExpenseId: (id: number | null) => void;
   setOnboarding: (value: "setup" | "aha" | "tour" | null) => void;
   openCarSheet: (focus: CarSheetFocus) => void;
+  openComposer: (kind: ComposeKind) => void;
   setParkingOpen: (open: boolean) => void;
   setPendingScrollTires: (pending: boolean) => void;
 }
@@ -42,6 +44,7 @@ export function useLaunchLinkEffect({
   setLinkedExpenseId,
   setOnboarding,
   openCarSheet,
+  openComposer,
   setParkingOpen,
   setPendingScrollTires,
 }: LaunchLinkEffectOptions) {
@@ -109,9 +112,18 @@ export function useLaunchLinkEffect({
       case "tour":
         setOnboarding("tour");
         break;
+      case "fuel":
+        if (!readOnly && !isArchived) openComposer("fuel");
+        break;
+      case "expense":
+        if (!readOnly && !isArchived) openComposer("expense");
+        break;
+      case "mileage":
+        if (!readOnly && !isArchived) openComposer("odometer");
+        break;
     }
   }, [
-    launchLink, handleTabChange, openCarSheet, isArchived, manageCar, readOnly,
+    launchLink, handleTabChange, openCarSheet, openComposer, isArchived, manageCar, readOnly,
     selectedCar.onboardingPending, selectedCar.currency,
     setLinkedItemId, setMaintenanceSheet, setAutoOpenMaintenancePlan, setMonth,
     setBankSession, setLinkedExpenseId, setOnboarding, setParkingOpen, setPendingScrollTires,

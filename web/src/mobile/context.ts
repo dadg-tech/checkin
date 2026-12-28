@@ -8,6 +8,7 @@ import type { useGarageMaintenance } from "../features/maintenance/useGarageMain
 import type { MaintenanceForms } from "../features/maintenance/useMaintenanceForms.ts";
 import type { ChecklistAction } from "../lib/onboarding.ts";
 import type { ThemePreference } from "../lib/theme.ts";
+import type { ComposeKind } from "./draft.ts";
 
 export type MobilePage = "garage" | "service" | "assistant" | "expenses" | "journal" | "more" | "road" | "market" | "profile";
 export type ComposeSource = "text" | "voice" | "camera" | "file";
@@ -48,7 +49,7 @@ export interface MobileWorkspace {
   openGarage: () => void;
   openParking: () => void;
   openServiceBook: () => void;
-  openComposer: (source?: ComposeSource) => void;
+  openComposer: (source?: ComposeSource, kind?: ComposeKind | null) => void;
   openExpense: (tripId?: number) => void;
   openExpenseCategory: (category: ExpenseCategory) => void;
   openExpenseTemplate: (template: ExpenseTemplate) => void;

@@ -16,6 +16,7 @@ import { t } from "../lib/i18n.ts";
 import { useTripsQuery } from "../lib/queries.ts";
 import { selectionHaptic, telegramHaptic } from "../lib/telegram.ts";
 import { type ComposeSource, useMobile } from "./context.ts";
+import type { ComposeKind } from "./draft.ts";
 import { useLongPress } from "./useLongPress.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
@@ -201,6 +202,7 @@ interface WorkspaceProps {
   garageOpen: boolean;
   closeGarage: () => void;
   source: ComposeSource | null;
+  composeKind: ComposeKind | null;
   closeComposer: () => void;
   showLinkError: boolean;
   tools?: ReactNode;
@@ -223,7 +225,7 @@ function Page({ renderProfile, botUsername, canInvite, onImportCsv, cars, onSele
 export default function Workspace(props: WorkspaceProps) {
   useWorkspaceMotion();
   const { page, scrollRef, back, navigate, maintenance, platform, readOnly, journalRevision } = useMobile();
-  const { tabRefs, sheetOpen, toolsHaveHeader, source, tools, showLinkError } = props;
+  const { tabRefs, sheetOpen, toolsHaveHeader, source, composeKind, tools, showLinkError } = props;
   const tab = tabs.find(item => item.page === sectionFor(page));
   const wide = platform !== "mobile";
   const panel = useRef<HTMLDivElement>(null);
@@ -331,7 +333,7 @@ export default function Workspace(props: WorkspaceProps) {
         {pencil}<Tabs tabRefs={tabRefs} />
       </nav>}
     </div>
-    {source && <Suspense fallback={null}><Composer source={source} onClose={props.closeComposer} /></Suspense>}
+    {source && <Suspense fallback={null}><Composer source={source} initialKind={composeKind} onClose={props.closeComposer} /></Suspense>}
     {props.garageOpen && <Suspense fallback={null}><CarPicker cars={props.cars} onClose={props.closeGarage} renderProfile={props.renderProfile}
       onSelect={id => { props.closeGarage(); navigate("garage"); props.onSelectCar(id); }} /></Suspense>}
   </div>;

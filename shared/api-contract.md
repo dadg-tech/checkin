@@ -187,11 +187,16 @@ OAuth limits tools, resources, overview and cover requests to the selected owned
 
 - Only the car owner may list, create or revoke automation tokens. Family editors receive `403`.
 - `GET /api/v1/cars/{carId}/automation-tokens`: `200` `AutomationTokenListResponse`.
-- `POST /api/v1/cars/{carId}/automation-tokens`: `CreateAutomationTokenRequest` (`name` `1..80`, `scope`: `fuel|odometer|watch`). Returns `201` `CreateAutomationTokenResponse` (`cka_` secret once, 90-day TTL; `404` on archived car).
+- `POST /api/v1/cars/{carId}/automation-tokens`: `CreateAutomationTokenRequest` (`name` `1..80`, `scope`: `fuel|odometer|watch|notice|widget`). Returns `201` `CreateAutomationTokenResponse` (`cka_` secret once, 90-day TTL; `404` on archived car).
 - `DELETE /api/v1/cars/{carId}/automation-tokens/{id}`: idempotent `204`.
 - `POST /api/v1/hooks/fuel` and `POST /api/v1/hooks/odometer`: `POST` only (`405`), Bearer token matching scope on active car (`401`/`403`), rejects `Origin` or non-TLS non-loopback (`403`), body max 4 KiB of JSON strings, requires `Idempotency-Key` (`409 idempotency_conflict` on mismatch). Monotonic odometer guard (`1..9999999`, `400` if below current). Returns `201`/`200` `AutomationHookResponse`.
   - `/hooks/fuel`: `AutomationFuelHookRequest` (`liters`, `odometerKm`, `tank`: `full|partial`, optional non-future `date`). Send either `ledgerCurrency` matching the car and `amountMinor` as a positive integer string up to `"10000000000"`, or the legacy decimal string `amountRub` on RUB cars only.
   - `/hooks/odometer`: `AutomationOdometerHookRequest` (`odometerKm`, optional non-future `date`).
+- `POST /api/v1/hooks/bank-notice`: Bearer `notice` token on the active car, same origin, TLS, and 4 KiB body rules as other hooks; no `Idempotency-Key` is required. Accepts `AutomationBankNoticeHookRequest` (`text` `1..2048`, optional non-future `date`). Parses the notification with `banknotice.Parse`, stores only the sanitized merchant, amount, and category, and creates a deduplicated pending inbox draft (existing inbound-email inbox) so the user can confirm or dismiss it without touching the ledger. Non-purchase notifications return `200` `AutomationBankNoticeHookResponse` with `ignored` (`statement|skip|clarify|not_bank_notice`). A new draft returns `201`, a duplicate returns `200`, both with `created`, `draft`, and `message`. Requires a RUB car; no email alias setup is required.
+
+### Widget summary
+
+- `GET /api/v1/hooks/widget-summary`: Bearer `widget` token on the active car, same origin and TLS rules. Read-only and compact: returns `200` `AutomationWidgetSummaryResponse` with only `carName`, `odometerKm`, current `month`, `monthSpendKopecks`, ledger `currency`, and `nextDue` (nearest `maintenance` item or `payment` recurring template, or `null`). Never includes VIN, plate, user contact data, private notes, comments, or attachments. Sends `Cache-Control: no-store`.
 
 ### Inbound email receipts
 
