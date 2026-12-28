@@ -35,6 +35,7 @@ type (
 	TelegramRepo    struct{ *carCore }
 	DossierRepo     struct{ *carCore }
 	MCPRepo         struct{ *carCore }
+	WrappedRepo     struct{ *carCore }
 )
 
 // CarStore operates on a car selected through an account lookup.
@@ -52,6 +53,7 @@ type CarStore struct {
 	*TelegramRepo
 	*DossierRepo
 	*MCPRepo
+	*WrappedRepo
 }
 
 func newCarStore(account *Store, scope domain.CarScope) *CarStore {
@@ -76,6 +78,7 @@ func newCarStore(account *Store, scope domain.CarScope) *CarStore {
 		TelegramRepo:    &TelegramRepo{core},
 		DossierRepo:     &DossierRepo{core},
 		MCPRepo:         &MCPRepo{core},
+		WrappedRepo:     &WrappedRepo{core},
 	}
 	core.owner = car
 	return car

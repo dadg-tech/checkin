@@ -64,6 +64,7 @@ type sharingStore interface {
 	CreateSelectiveHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID, input store.HistorySelectionInput) (string, error)
 	HistoryTransferOwnerID(ctx context.Context, token string, buyerID domain.UserID) (domain.UserID, error)
 	RevokeHistoryTransfer(ctx context.Context, ownerID domain.UserID, carID domain.CarID) error
+	AnnualWrappedByToken(ctx context.Context, token string) (domain.AnnualWrappedReport, error)
 	StoDossier(ctx context.Context, token string) (store.StoDossier, error)
 	StoMedia(ctx context.Context, token string, symptomID int64) (string, string, error)
 }

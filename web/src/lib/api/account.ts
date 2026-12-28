@@ -1,5 +1,6 @@
 import { jsonRequest, request } from "./http.ts";
 import type {
+  AnnualWrappedReport,
   BillingAction,
   BillingDuration,
   BillingResponse,
@@ -52,6 +53,10 @@ export const api = {
 
   getSession(signal: AbortSignal): Promise<SessionResponse> {
     return request<SessionResponse>("/api/v1/auth/session", { skipAuthRedirect: true, signal });
+  },
+
+  getWrappedCard(token: string, signal?: AbortSignal): Promise<AnnualWrappedReport> {
+    return request<AnnualWrappedReport>(`/api/v1/wrapped/${encodeURIComponent(token)}`, { skipAuthRedirect: true, signal });
   },
 
   recordOnboardingEvent(body: OnboardingEventRequest): Promise<void> {

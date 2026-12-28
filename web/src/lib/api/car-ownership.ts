@@ -2,6 +2,10 @@ import { jsonRequest, request, UPLOAD_TIMEOUT_MS } from "./http.ts";
 import type {
   AssistantRequest,
   AssistantResponse,
+  AssistantScenariosResponse,
+  AssistantScenarioId,
+  AssistantScenarioResult,
+  AssistantScenarioRunRequest,
   AssistantStatus,
   BmwClubConsent,
   BmwClubMileageConsent,
@@ -110,6 +114,21 @@ export function createCarOwnershipApi(path: string) {
 
     askAssistant(body: AssistantRequest, signal: AbortSignal): Promise<AssistantResponse> {
       return request(`${path}/assistant`, {
+        method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+        signal, timeoutMs: 30_000,
+      });
+    },
+
+    getAssistantScenarios(signal?: AbortSignal): Promise<AssistantScenariosResponse> {
+      return request<AssistantScenariosResponse>(`${path}/assistant/scenarios`, { signal });
+    },
+
+    runAssistantScenario(
+      scenarioId: AssistantScenarioId,
+      body: AssistantScenarioRunRequest,
+      signal?: AbortSignal,
+    ): Promise<AssistantScenarioResult> {
+      return request<AssistantScenarioResult>(`${path}/assistant/scenarios/${encodeURIComponent(scenarioId)}/run`, {
         method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
         signal, timeoutMs: 30_000,
       });

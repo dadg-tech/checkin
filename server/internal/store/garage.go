@@ -500,6 +500,10 @@ func (s *GarageRepo) ArchiveCar(ctx context.Context, userID domain.UserID, carID
 	if err = deleteInboundEmailDataTx(ctx, tx, carID); err != nil {
 		return err
 	}
+	// Public wrapped links must stop resolving as soon as the car is archived.
+	if _, err = tx.ExecContext(ctx, `DELETE FROM annual_wrapped_snapshots WHERE car_id = ?`, carID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

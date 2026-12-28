@@ -83,6 +83,7 @@ var transferTableOrder = []string{
 	"telemetry_connectors",
 	"bmw_club_consent",
 	"dossier_shares",
+	"annual_wrapped_snapshots",
 	"history_transfers",
 	"car_transfer_offers",
 	"sto_shares",
