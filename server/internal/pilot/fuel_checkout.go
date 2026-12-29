@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"checkin/server/internal/domain"
 )
@@ -125,10 +126,10 @@ func NormalizeFuelCheckoutInit(in *FuelCheckoutInit, provider string) error {
 	}
 	in.StationName = strings.TrimSpace(in.StationName)
 	in.FuelGrade = strings.TrimSpace(in.FuelGrade)
-	if in.StationName == "" || len(in.StationName) > 120 || hasControl(in.StationName) {
+	if in.StationName == "" || utf8.RuneCountInString(in.StationName) > 120 || hasControl(in.StationName) {
 		return fuelCheckoutValidation("stationName", "Specify a station name up to 120 characters.")
 	}
-	if in.FuelGrade == "" || len(in.FuelGrade) > 40 || hasControl(in.FuelGrade) {
+	if in.FuelGrade == "" || utf8.RuneCountInString(in.FuelGrade) > 40 || hasControl(in.FuelGrade) {
 		return fuelCheckoutValidation("fuelGrade", "Specify a fuel grade up to 40 characters.")
 	}
 	if in.AuthorizedMinor <= 0 || in.AuthorizedMinor > int64(domain.MaxExpectedAmountKopecks) {

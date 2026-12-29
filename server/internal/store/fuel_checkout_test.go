@@ -183,6 +183,51 @@ func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
 	}
 }
 
+func TestFuelCheckoutIntermediateStatesAndExistingFiscalExpense(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 97104)
+	ctx = WithActor(ctx, car.scope.UserID)
+	adapter := pilot.NewSandboxFuelCheckout()
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+
+	preExisting, inserted, err := car.CreateExpenseWithTemplate(ctx, domain.Expense{
+		Date: "2026-12-01", Category: domain.Fuel, Amount: 123456, Source: domain.Manual,
+		TankStatus: domain.TankUnknown, Comment: "Manual receipt", OFDFiscalKey: "fiscal-shared",
+	}, "manual-ofd", nil)
+	if err != nil || !inserted {
+		t.Fatalf("pre-existing expense = %+v inserted=%v err=%v", preExisting, inserted, err)
+	}
+	order, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, pilot.FuelCheckoutInit{
+		StationName: "Benzuber Sandbox", FuelGrade: "95", AuthorizedMinor: 250000, VolumeML: 50000,
+	}, "existing-fiscal", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dispensing := pilot.FuelCheckoutObservation{Status: pilot.FuelCheckoutStatusDispensing}
+	midway, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, order.ID, &dispensing, now)
+	if err != nil || midway.Status != pilot.FuelCheckoutStatusDispensing || midway.LinkedExpenseID != nil {
+		t.Fatalf("dispensing = %+v, %v", midway, err)
+	}
+	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM expenses WHERE car_id = ?", car.scope.CarID); count != 1 {
+		t.Fatalf("expenses during dispensing = %d, want 1", count)
+	}
+	completed := pilot.FuelCheckoutObservation{
+		Status: pilot.FuelCheckoutStatusCompleted, SettledMinor: 240000, VolumeML: 48000, OFDFiscalKey: "fiscal-shared",
+	}
+	reconciled, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, order.ID, &completed, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reconciled.LinkedExpenseID == nil || *reconciled.LinkedExpenseID != preExisting.ID {
+		t.Fatalf("reconciled = %+v, want linked expense %d", reconciled, preExisting.ID)
+	}
+	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM expenses WHERE car_id = ?", car.scope.CarID); count != 1 {
+		t.Fatalf("expenses after completion = %d, want 1 (linked pre-existing)", count)
+	}
+}
+
 func TestFuelCheckoutSettlesNonRUBLedger(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

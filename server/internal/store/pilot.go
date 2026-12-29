@@ -24,7 +24,7 @@ func (s *ClubRepo) Pilot(partners []pilot.Partner) PilotStore {
 
 // Family members can read the garage, but only its owner talks to partners.
 func (s PilotStore) requireOwner(ctx context.Context, tx *sql.Tx) error {
-	if s.car.scope.Role == string(domain.RoleEditor) || s.car.scope.ActorID != 0 && s.car.scope.ActorID != s.car.scope.UserID {
+	if s.car.scope.IsMember() || (s.car.scope.ActorID != 0 && s.car.scope.ActorID != s.car.scope.UserID) {
 		return ErrCarForbidden
 	}
 	if actor, ok := actorID(ctx); ok && actor != s.car.scope.UserID {

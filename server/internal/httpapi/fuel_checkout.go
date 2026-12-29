@@ -55,10 +55,8 @@ func (a *integrationsAPI) fuelCheckoutReconcile(w http.ResponseWriter, r *http.R
 		VolumeML     int64  `json:"volumeMl"`
 		OFDFiscalKey string `json:"ofdFiscalKey"`
 	}
-	if r.ContentLength != 0 {
-		if !decodeJSON(w, r, &input) {
-			return
-		}
+	if !decodeOptionalJSON(w, r, &input) {
+		return
 	}
 	var observation *pilot.FuelCheckoutObservation
 	if strings.TrimSpace(input.Status) != "" {

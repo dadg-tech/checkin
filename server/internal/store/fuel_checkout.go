@@ -231,6 +231,17 @@ func (s PilotStore) createFuelCheckoutExpense(ctx context.Context, tx *sql.Tx, o
 	if err != nil {
 		return domain.Expense{}, err
 	}
+	if order.OFDFiscalKey != "" {
+		var existingID int64
+		err := tx.QueryRowContext(ctx, `SELECT id FROM expenses WHERE car_id = ? AND ofd_fiscal_key = ? AND category = ?`,
+			s.car.scope.CarID, order.OFDFiscalKey, domain.Fuel).Scan(&existingID)
+		if err == nil {
+			return domain.Expense{ID: existingID}, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return domain.Expense{}, err
+		}
+	}
 	expense := domain.Expense{
 		Date:                  now.Format(time.DateOnly),
 		Category:              domain.Fuel,

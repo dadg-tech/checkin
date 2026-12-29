@@ -38,6 +38,26 @@ func TestNormalizeFuelCheckoutInit(t *testing.T) {
 	}
 }
 
+func TestNormalizeFuelCheckoutInitRuneLimits(t *testing.T) {
+	t.Parallel()
+	station := strings.Repeat("Ж", 120)
+	grade := strings.Repeat("Я", 40)
+	valid := FuelCheckoutInit{StationName: station, FuelGrade: grade, AuthorizedMinor: 250000, VolumeML: 50000}
+	if err := NormalizeFuelCheckoutInit(&valid, FuelCheckoutSandboxProvider); err != nil {
+		t.Fatalf("120-rune station and 40-rune grade = %v", err)
+	}
+	tooLongStation := valid
+	tooLongStation.StationName = strings.Repeat("Ж", 121)
+	if err := NormalizeFuelCheckoutInit(&tooLongStation, FuelCheckoutSandboxProvider); err == nil {
+		t.Fatal("accepted 121-rune station")
+	}
+	tooLongGrade := valid
+	tooLongGrade.FuelGrade = strings.Repeat("Я", 41)
+	if err := NormalizeFuelCheckoutInit(&tooLongGrade, FuelCheckoutSandboxProvider); err == nil {
+		t.Fatal("accepted 41-rune fuel grade")
+	}
+}
+
 func TestFuelCheckoutObservationTransitions(t *testing.T) {
 	t.Parallel()
 	order := FuelCheckoutOrder{Status: FuelCheckoutStatusAuthorized, AuthorizedMinor: 250000, VolumeML: 50000}
