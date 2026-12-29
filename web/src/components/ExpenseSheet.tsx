@@ -950,7 +950,7 @@ export function ExpenseSheet({
     <ExpenseFullTankToggle
       lockedRecord={lockedRecord}
       checked={draft.isFullTank}
-      onChange={(isFullTank) => setDraft((prev) => ({ ...prev, isFullTank }))}
+      onChange={(isFullTank) => setDraft((prev) => ({ ...prev, isFullTank, tankStatus: undefined }))}
     />
   );
 

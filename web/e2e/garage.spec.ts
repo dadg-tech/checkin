@@ -75,8 +75,8 @@ test("выбранная обложка уступает место личном
   await page.reload();
   await openVehicleView(page);
   await card.getByRole("button", { name: "Изменить фото" }).click();
-  await expect(sheet.getByText("Предпросмотр недоступен. Можно скачать оригинал.")).toBeVisible();
-  await expect(sheet.getByRole("link", { name: "Скачать оригинал" })).toHaveAttribute("href", /\/photo\?download=1$/);
+  await expect(sheet.getByText("Предпросмотр недоступен. Можно скачать фото.")).toBeVisible();
+  await expect(sheet.getByRole("link", { name: "Скачать фото" })).toHaveAttribute("href", /\/photo\?download=1$/);
   await page.unroute(photoPreview);
   await sheet.getByRole("button", { name: "Вернуть обложку каталога" }).click();
   await expect(sheet.getByText("Выбрать фото")).toBeVisible();

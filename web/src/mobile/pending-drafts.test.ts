@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { InboundEmailDraft } from "@shared/types";
-import { createEmptyDraft, generateIdempotencyKey } from "../lib/draft.ts";
+import { createEmptyDraft, generateIdempotencyKey, validateExpenseDraft } from "../lib/draft.ts";
 import { draftFields, type StoredExpenseDraft } from "../lib/expense-drafts.ts";
 import {
   inboundDraftComment,
@@ -60,6 +60,15 @@ test("inbound draft prefills amount, category, date, merchant and fuel liters", 
   assert.equal(wash.date, "2026-11-04");
   assert.equal(wash.comment, "Мойка · Лукойл");
   assert.equal(wash.litersInput, "");
+});
+
+test("an edited inbound refuel keeps unknown tank status through save and local recovery", () => {
+  const draft = inboundDraftToExpenseDraft(inbound());
+  const result = validateExpenseDraft({ ...draft, amountInput: "2500" });
+  assert.ok(result.ok);
+  assert.equal(result.payload.tankStatus, "unknown");
+  const recovered = localDraftExpenseRequest(local({ fields: draftFields(draft), inboundDraftId: 1 }));
+  assert.equal(recovered?.tankStatus, "unknown");
 });
 
 test("inbound merchant is added when the source comment omits it", () => {

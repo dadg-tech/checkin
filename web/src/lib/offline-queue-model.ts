@@ -56,7 +56,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 
 const EXPENSE_BODY_KEYS = new Set([
   "ledgerCurrency", "exchange", "category", "amountKopecks", "date", "liters", "odometerKm",
-  "isFullTank", "missedPrevious", "comment", "source", "templateId", "expectedServicePayments", "tripId", "ofdFiscalKey", "inboundDraftId",
+  "isFullTank", "tankStatus", "missedPrevious", "comment", "source", "templateId", "expectedServicePayments", "tripId", "ofdFiscalKey", "inboundDraftId",
 ]);
 const ODOMETER_BODY_KEYS = new Set(["odometerKm", "recordedDate"]);
 const BODY_PAYLOAD_KEYS = new Set(["kind", "body"]);
@@ -99,6 +99,7 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
   if (raw.liters !== undefined && raw.liters !== null && (typeof raw.liters !== "number" || !Number.isFinite(raw.liters) || raw.liters <= 0)) return null;
   if (raw.odometerKm !== undefined && raw.odometerKm !== null && !isPosInt(raw.odometerKm)) return null;
   if (raw.isFullTank !== undefined && typeof raw.isFullTank !== "boolean") return null;
+  if (raw.tankStatus !== undefined && (raw.tankStatus !== "unknown" || raw.category !== "fuel" || raw.isFullTank === true)) return null;
   if (raw.missedPrevious !== undefined && typeof raw.missedPrevious !== "boolean") return null;
   if (raw.comment !== undefined && (typeof raw.comment !== "string" || raw.comment.length > 500)) return null;
   if (raw.source !== undefined && (typeof raw.source !== "string" || !ENTRY_SOURCES.has(raw.source))) return null;
@@ -117,6 +118,7 @@ function parseExpenseBody(raw: unknown): CreateExpenseRequest | null {
     ...(raw.liters !== undefined ? { liters: raw.liters as number | null } : {}),
     ...(raw.odometerKm !== undefined ? { odometerKm: raw.odometerKm as number | null } : {}),
     ...(raw.isFullTank !== undefined ? { isFullTank: raw.isFullTank } : {}),
+    ...(raw.tankStatus !== undefined ? { tankStatus: raw.tankStatus } : {}),
     ...(raw.missedPrevious !== undefined ? { missedPrevious: raw.missedPrevious } : {}),
     ...(raw.comment !== undefined ? { comment: raw.comment } : {}),
     ...(raw.source !== undefined ? { source: raw.source as CreateExpenseRequest["source"] } : {}),

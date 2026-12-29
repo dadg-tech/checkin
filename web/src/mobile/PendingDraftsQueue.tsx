@@ -150,7 +150,7 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
   }
 
   function editLocal(entry: StoredExpenseDraft) {
-    if (!canLocalEdit) return;
+    if (!canLocalEdit || entry.status === "check") return;
     clearFeedback();
     openExpenseDraft(restoreFields(entry), { idempotencyKey: entry.idempotencyKey, stored: entry });
   }
@@ -194,11 +194,14 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
           <span className="r-meta">{[fields.date ? formatDateRu(fields.date, 0) : "", fields.comment, t("PendingDrafts.thisDevice")].filter(Boolean).join(" · ")}</span>
         </span>
       </div>
+      {entry.status === "check" && <p className="pending-drafts-feedback">
+        {t("ExpenseDraftOffer.checkYourLogNoResponseReceivedNoteText")}
+      </p>}
       <div className="pending-draft-actions">
         <button type="button" className="btn-ghost sm" disabled={!canLocalConfirm || !request || Boolean(busy)}
           onClick={() => void confirmLocal(entry, request)}>{t("PendingDrafts.confirm")}</button>
-        <button type="button" className="btn-ghost sm" disabled={!canLocalEdit}
-          onClick={() => editLocal(entry)}>{t("PendingDrafts.edit")}</button>
+        {entry.status !== "check" && <button type="button" className="btn-ghost sm" disabled={!canLocalEdit}
+          onClick={() => editLocal(entry)}>{t("PendingDrafts.edit")}</button>}
         <button type="button" className="btn-ghost sm"
           onClick={() => dismissLocal(entry)}>{t("PendingDrafts.dismiss")}</button>
       </div>

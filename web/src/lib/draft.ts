@@ -29,6 +29,7 @@ export interface ExpenseDraft {
   fuelPriceInput: string | null;
   gallons?: GallonReading;
   isFullTank: boolean;
+  tankStatus?: "unknown";
   missedPrevious: boolean;
   odometerInput: string;
   comment: string;
@@ -154,7 +155,11 @@ export function validateExpenseDraft(draft: ExpenseDraft, ledgerCurrency?: strin
     liters,
     odometerKm,
     comment,
-    ...(draft.category === "fuel" ? { isFullTank: draft.isFullTank, missedPrevious: draft.missedPrevious } : {}),
+    ...(draft.category === "fuel" && {
+      isFullTank: draft.isFullTank,
+      ...(!draft.isFullTank && draft.tankStatus && { tankStatus: draft.tankStatus }),
+      missedPrevious: draft.missedPrevious,
+    }),
   } satisfies UpdateExpenseRequest;
 
   const payload: CreateExpenseRequest = {

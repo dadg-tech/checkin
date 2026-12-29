@@ -17,7 +17,7 @@ export function inboundDraftToExpenseDraft(draft: InboundEmailDraft): ExpenseDra
     ...createEmptyDraft(draft.category, isValidIsoDate(draft.date) ? draft.date : todayIso()),
     amountInput: kopecksToInputString(draft.amountKopecks),
     comment: inboundDraftComment(draft),
-    isFullTank: false,
+    ...(draft.category === "fuel" && { isFullTank: false, tankStatus: "unknown" }),
     litersInput: draft.category === "fuel" && draft.liters !== null ? String(draft.liters) : "",
   };
 }

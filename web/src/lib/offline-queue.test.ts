@@ -106,9 +106,9 @@ test("queued expenses retain explicit trip membership and exclusion", () => {
   })).success, false);
 });
 
-test("queued inbound edits keep the draft ID for the atomic save", () => {
+test("queued inbound edits keep the draft ID and unknown tank status", () => {
   const operation = baseOperation({
-    payload: { kind: "fuel", body: { ...fuelBody, inboundDraftId: 54 } },
+    payload: { kind: "fuel", body: { ...fuelBody, inboundDraftId: 54, isFullTank: false, tankStatus: "unknown" } },
   });
   const restored = parseOfflineOperation(JSON.parse(JSON.stringify(operation)));
   assert.deepEqual(restored.payload, operation.payload);
