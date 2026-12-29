@@ -547,6 +547,15 @@ export function ExpenseSheet({
     if (event.button === 0 && !validation.ok) event.preventDefault();
   }
 
+  function runPostSave(expense: Expense) {
+    if (sheetState?.mode !== "add" || !sheetState.onSaved) return;
+    try {
+      sheetState.onSaved(expense);
+    } catch {
+      // Best-effort cleanup after the expense is already saved.
+    }
+  }
+
   async function submitDraft() {
     if (!sheetState || unchanged || lockedRecord || isBusy || submitting.current || readingReceipt || (mobileEntry && trips.loading)) {
       return;
@@ -615,6 +624,7 @@ export function ExpenseSheet({
           idempotencyKey: sheetState.idempotencyKey,
         });
         session?.discard();
+        runPostSave(created);
         onSaved(created, true, undefined, pendingFile && created.attachmentCount === 0
           ? { file: pendingFile, idempotencyKey: sheetState.idempotencyKey }
           : undefined);
@@ -916,6 +926,7 @@ export function ExpenseSheet({
           onSaveFailed={() => trackDraft("expense_save_failed")}
           onSaved={(...args) => {
             local.session.current?.discard();
+            runPostSave(args[0]);
             onSaved(...args);
           }}
         />

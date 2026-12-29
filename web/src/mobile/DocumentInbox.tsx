@@ -83,7 +83,6 @@ export default function DocumentInbox({ records, close, onNote }: {
   }
   const disclosureId = (id: string) => "document-inbox-warranty-" + id;
   return <section className="mobile-inbox" aria-label={t("DocumentInbox.title")}>
-    <h3>{t("DocumentInbox.title")}</h3>
     {!history && <PendingDraftsQueue embedded onBeforeEdit={close} />}
     <div className="r-list mobile-flat-list">
       {inbox.isLoading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}

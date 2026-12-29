@@ -18,6 +18,7 @@ export type ExpenseSheetState =
       initialReceiptFile?: File;
       tripId?: number;
       repeat?: Expense;
+      onSaved?: (expense: Expense) => void;
       resume?: {
         draft: ExpenseDraft;
         file: File | null;

@@ -62,7 +62,11 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
   const canLocalConfirm = mobile.isOnline && !mobile.readOnly && !mobile.isArchived;
   const canLocalEdit = !mobile.readOnly && !mobile.isArchived;
 
-  function openExpenseDraft(draft: ExpenseDraft, extra?: { idempotencyKey?: string; stored?: StoredExpenseDraft }) {
+  function openExpenseDraft(draft: ExpenseDraft, extra?: {
+    idempotencyKey?: string;
+    stored?: StoredExpenseDraft;
+    onSaved?: (expense: Expense) => void;
+  }) {
     onBeforeEdit?.();
     mobile.sheets.rememberSheetOpener();
     mobile.sheets.handleCloseSheets();
@@ -72,6 +76,7 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
       preset: "full",
       expandDetails: true,
       idempotencyKey: extra?.idempotencyKey ?? generateIdempotencyKey(),
+      ...(extra?.onSaved ? { onSaved: extra.onSaved } : {}),
       resume: {
         draft,
         file: null,
@@ -97,12 +102,21 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
         client.invalidateQueries({ queryKey: key(["summary"]) }),
         client.invalidateQueries({ queryKey: key(queryKeys.inboundEmail) }),
       ]);
-      setNotice(t("PendingDrafts.confirmed", { amount: formatKopecks(draft.amountKopecks) }));
+      setNotice(t("PendingDrafts.confirmed", { amount: formatKopecks(draft.amountKopecks, { currency: "RUB" }) }));
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
       setBusy("");
     }
+  }
+
+  async function dismissEditedInboundDraft(draftId: number) {
+    try {
+      await scope.api.dismissInboundEmailDraft(draftId);
+    } catch {
+      // The saved expense must remain; leave the source draft if cleanup fails.
+    }
+    await client.invalidateQueries({ queryKey: key(queryKeys.inboundEmail) });
   }
 
   async function dismissInbound(draft: InboundEmailDraft) {
@@ -123,7 +137,9 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
   function editInbound(draft: InboundEmailDraft) {
     if (!canInbound) return;
     clearFeedback();
-    openExpenseDraft(inboundDraftToExpenseDraft(draft));
+    openExpenseDraft(inboundDraftToExpenseDraft(draft), {
+      onSaved: () => { void dismissEditedInboundDraft(draft.id); },
+    });
   }
 
   async function confirmLocal(entry: StoredExpenseDraft, body: ReturnType<typeof localDraftExpenseRequest>) {
@@ -160,7 +176,7 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
       <div className="r-row">
         <span className="op-ico tint-teal"><Glyph name="mail" /></span>
         <span className="r-main">
-          <span className="r-title">{getCategoryMeta(draft.category).label} · {formatKopecks(draft.amountKopecks)}</span>
+          <span className="r-title">{getCategoryMeta(draft.category).label} · {formatKopecks(draft.amountKopecks, { currency: "RUB" })}</span>
           <span className="r-meta">{[formatDateRu(draft.date, 0), draft.merchant, inboundSourceLabel(draft)].filter(Boolean).join(" · ")}</span>
         </span>
       </div>
