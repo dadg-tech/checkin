@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"checkin/server/internal/domain"
 )
@@ -449,7 +450,10 @@ func manualReadingByKey(ctx context.Context, tx *sql.Tx, carID domain.CarID, key
 }
 
 func reconcileOdometer(ctx context.Context, tx *sql.Tx, carID domain.CarID) error {
-	_, err := tx.ExecContext(ctx, `
+	var owner domain.UserID
+	var archived *string
+	data := odometerWebhookData{CarID: carID, UpdatedAt: domain.Timestamp()}
+	err := tx.QueryRowContext(ctx, `
 		WITH latest AS (
 		    SELECT odometer_km, recorded_date FROM odometer_readings WHERE car_id = ?
 		    ORDER BY recorded_date DESC, odometer_km DESC, id DESC LIMIT 1
@@ -458,8 +462,17 @@ func reconcileOdometer(ctx context.Context, tx *sql.Tx, carID domain.CarID) erro
 		SET odometer_km = COALESCE((SELECT odometer_km FROM latest), 0),
 		    odometer_updated_at = (SELECT recorded_date FROM latest),
 		    updated_at = ?
-		WHERE id = ?`, carID, domain.Timestamp(), carID)
-	return err
+		WHERE id = ? AND (odometer_km IS DISTINCT FROM COALESCE((SELECT odometer_km FROM latest), 0)
+		    OR odometer_updated_at IS DISTINCT FROM (SELECT recorded_date FROM latest))
+		RETURNING user_id, archived_at, odometer_km, odometer_updated_at`, carID, data.UpdatedAt, carID).
+		Scan(&owner, &archived, &data.OdometerKm, &data.Date)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil || archived != nil {
+		return err
+	}
+	return enqueueWebhookEventTx(ctx, tx, owner, carID, domain.WebhookEventOdometerUpdated, data, time.Now())
 }
 
 // AllCarPhotoPaths enumerates photos for local backup verification.

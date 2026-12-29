@@ -250,6 +250,16 @@ func (s *WebhookRepo) DeleteWebhook(ctx context.Context, userID domain.UserID, i
 	return checkDeleted(result, nil)
 }
 
+// Recheck ownership for account-wide hooks too, including between polling and
+// claiming a job. Legacy sandbox envelopes may not include a car.
+func (s *WebhookRepo) webhookAccessSQL() string {
+	data := sqlJSONExtractText(s.IsPostgres(), "d.payload_json", "data")
+	car := sqlJSONExtractText(s.IsPostgres(), data, "carId")
+	return `((d.event_type LIKE 'fuel_checkout.%' AND ` + car + ` IS NULL) OR EXISTS (
+		SELECT 1 FROM cars c WHERE c.id = CAST(` + car + ` AS BIGINT) AND c.user_id = w.user_id
+		  AND c.archived_at IS NULL AND (w.car_id IS NULL OR w.car_id = c.id)))`
+}
+
 func (s *WebhookRepo) WebhookDeliveries(ctx context.Context, userID domain.UserID, webhookID int64) ([]domain.WebhookDelivery, error) {
 	var exists bool
 	if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (
@@ -261,9 +271,11 @@ func (s *WebhookRepo) WebhookDeliveries(ctx context.Context, userID domain.UserI
 		return nil, ErrNotFound
 	}
 	rows, err := s.DB.QueryContext(ctx, `
-		SELECT id, webhook_id, event_type, payload_json, status, attempts, next_attempt_at,
-		       last_status_code, last_error, created_at, delivered_at
-		FROM webhook_deliveries WHERE webhook_id = ? ORDER BY id DESC LIMIT 100`, webhookID)
+		SELECT d.id, d.webhook_id, d.event_type, d.payload_json, d.status, d.attempts, d.next_attempt_at,
+		       d.last_status_code, d.last_error, d.created_at, d.delivered_at
+		FROM webhook_deliveries d JOIN user_webhooks w ON w.id = d.webhook_id
+		WHERE d.webhook_id = ? AND w.user_id = ? AND `+s.webhookAccessSQL()+`
+		ORDER BY d.id DESC LIMIT 100`, webhookID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +380,7 @@ func (s *WebhookRepo) DueWebhookDeliveries(ctx context.Context, now string, limi
 		       w.url, w.secret_encrypted
 		FROM webhook_deliveries d JOIN user_webhooks w ON w.id = d.webhook_id
 		WHERE d.status = 'pending' AND w.enabled = 1
-		  AND d.next_attempt_at IS NOT NULL AND d.next_attempt_at <= ?
+		  AND d.next_attempt_at IS NOT NULL AND d.next_attempt_at <= ? AND `+s.webhookAccessSQL()+`
 		ORDER BY d.next_attempt_at, d.id LIMIT ?`, now, limit)
 	if err != nil {
 		return nil, err
@@ -392,8 +404,10 @@ func (s *WebhookRepo) DueWebhookDeliveries(ctx context.Context, now string, limi
 
 func (s *WebhookRepo) ClaimWebhookDelivery(ctx context.Context, id int64, now, leaseUntil string) (bool, error) {
 	result, err := s.DB.ExecContext(ctx, `
-		UPDATE webhook_deliveries SET next_attempt_at = ?
-		WHERE id = ? AND status = 'pending' AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?`,
+		UPDATE webhook_deliveries AS d SET next_attempt_at = ?
+		WHERE id = ? AND status = 'pending' AND next_attempt_at IS NOT NULL AND next_attempt_at <= ?
+		  AND EXISTS (SELECT 1 FROM user_webhooks w WHERE w.id = d.webhook_id AND w.enabled = 1
+		      AND `+s.webhookAccessSQL()+`)`,
 		leaseUntil, id, now)
 	if err != nil {
 		return false, err

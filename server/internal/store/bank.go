@@ -242,6 +242,7 @@ func (s *ExpenseRepo) ImportBankStatement(ctx context.Context, key string, items
 	if err != nil {
 		return result, err
 	}
+	ctx = withImportWebhooks(ctx)
 	// Keep the last remembered rule per merchant in input order. PostgreSQL
 	// has no insertion-order key on bank_operations.
 	remembered := make(map[string]string)
@@ -411,6 +412,21 @@ func (s *ExpenseRepo) UndoBank(ctx context.Context, id int64) error {
 	}
 	if last == nil || last.ID != id {
 		return &domain.ValidationError{Field: "batchId", Message: "Отменить можно только последний импорт."}
+	}
+
+	ids, err := queryItems(ctx, tx, func(row scanner) (int64, error) {
+		var expenseID int64
+		err := row.Scan(&expenseID)
+		return expenseID, err
+	}, `SELECT expense_id FROM bank_operations WHERE car_id = ? AND batch_id = ? AND created_expense = 1
+		ORDER BY expense_id LIMIT ?`, carID, id, importWebhookLimit)
+	if err != nil {
+		return err
+	}
+	for _, expenseID := range ids {
+		if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseDeleted, expenseID); err != nil {
+			return err
+		}
 	}
 
 	// Foreign keys clean up the operation for each deleted expense. If any

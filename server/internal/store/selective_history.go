@@ -125,6 +125,7 @@ func (src historyVehicle) copySelection(ctx context.Context, tx *sql.Tx, buyer d
 		return car, err
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
+	ctx = withImportWebhooks(ctx)
 	for _, record := range records {
 		if record.Kind == "odometer" {
 			source := record.Source
@@ -141,9 +142,13 @@ func (src historyVehicle) copySelection(ctx context.Context, tx *sql.Tx, buyer d
 			if record.Kind == "repair" {
 				title = "Repair / Ремонт"
 			}
-			_, err = tx.ExecContext(ctx, `
+			var id int64
+			err = tx.QueryRowContext(ctx, `
 				INSERT INTO service_logs (car_id, kind, title, done_date, odometer_km, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?)`, car.ID, record.Kind, title, record.Date, record.OdometerKm, record.CreatedAt, now)
+				VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`, car.ID, record.Kind, title, record.Date, record.OdometerKm, record.CreatedAt, now).Scan(&id)
+			if err == nil {
+				err = enqueueRecordWebhook(ctx, tx, car.ID, domain.WebhookEventServiceCompleted, id)
+			}
 		}
 		if err != nil {
 			return car, err
