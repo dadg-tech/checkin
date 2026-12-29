@@ -171,7 +171,7 @@ func (s *SymptomRepo) DeleteSymptomMedia(ctx context.Context, id int64) ([]strin
 	return paths, nil
 }
 
-func (s *carCore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.Symptom, key string) (domain.Symptom, bool, error) {
+func (s *carCore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.Symptom, key string, size ...int64) (domain.Symptom, bool, error) {
 	entry.Note = strings.TrimSpace(entry.Note)
 	if err := domain.ValidateSymptom(entry); err != nil {
 		return domain.Symptom{}, false, err
@@ -180,14 +180,18 @@ func (s *carCore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.Sy
 		path.Clean(entry.FilePath) != entry.FilePath) {
 		return domain.Symptom{}, false, ErrNotFound
 	}
+	var sizeBytes *int64
+	if len(size) > 0 && size[0] > 0 && entry.FilePath != "" {
+		sizeBytes = &size[0]
+	}
 	drivingJSON := symptomDrivingJSON(entry.DrivingConditions)
 	saved, err := scanSymptom(tx.QueryRowContext(ctx, `
-		INSERT INTO symptoms (car_id, recorded_date, odometer_km, note, file_path, content_type, file_digest, ambient_temp_c, driving_conditions_json, idempotency_key)
-		SELECT id, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, '')
+		INSERT INTO symptoms (car_id, recorded_date, odometer_km, note, file_path, content_type, file_digest, ambient_temp_c, driving_conditions_json, idempotency_key, file_size_bytes)
+		SELECT id, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?, NULLIF(?, ''), ?
 		FROM cars WHERE id = ? AND user_id = ?
 		ON CONFLICT (car_id, idempotency_key) DO NOTHING
 		RETURNING `+symptomColumns, entry.Date, entry.OdometerKm, entry.Note, entry.FilePath, entry.ContentType, entry.FileDigest,
-		entry.AmbientTempC, drivingJSON, key, s.scope.CarID, s.scope.UserID))
+		entry.AmbientTempC, drivingJSON, key, sizeBytes, s.scope.CarID, s.scope.UserID))
 	if errors.Is(err, ErrNotFound) && key != "" {
 		// A retry can cross midnight or follow a mileage update. Only the
 		// sender's original note, recording and context identify the request.
@@ -200,18 +204,25 @@ func (s *carCore) insertSymptom(ctx context.Context, tx *sql.Tx, entry domain.Sy
 		}
 		return saved, false, err
 	}
+	if err == nil && entry.FilePath != "" {
+		// A newly inserted row is already included in the quota total.
+		err = s.checkMediaQuota(ctx, tx, 0, 0, false)
+		if err != nil {
+			return domain.Symptom{}, false, err
+		}
+	}
 	return saved, err == nil, err
 }
 
 func (s *SymptomRepo) CreateSymptom(ctx context.Context, entry domain.Symptom, key string, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
-	return s.createSymptom(ctx, entry, key, nil, zones...)
+	return s.createSymptom(ctx, entry, key, nil, 0, zones...)
 }
 
-func (s *SymptomRepo) CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
-	return s.createSymptom(ctx, entry, key, &requestHash, zones...)
+func (s *SymptomRepo) CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, size int64, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
+	return s.createSymptom(ctx, entry, key, &requestHash, size, zones...)
 }
 
-func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key string, requestHash *[32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
+func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key string, requestHash *[32]byte, size int64, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Symptom{}, false, err
@@ -253,7 +264,7 @@ func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key s
 			return domain.Symptom{}, false, err
 		}
 	}
-	saved, created, err := s.insertSymptom(ctx, tx, entry, key)
+	saved, created, err := s.insertSymptom(ctx, tx, entry, key, size)
 	if err != nil {
 		return domain.Symptom{}, false, err
 	}
@@ -289,7 +300,10 @@ func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key s
 }
 
 func sameSymptomMedia(a, b domain.Symptom) bool {
-	return a.ContentType == b.ContentType && bytes.Equal(a.FileDigest, b.FileDigest)
+	// Older uploads kept the input image type. Sanitizing can change it.
+	sameType := a.ContentType == b.ContentType ||
+		strings.HasPrefix(a.ContentType, "image/") && strings.HasPrefix(b.ContentType, "image/")
+	return sameType && bytes.Equal(a.FileDigest, b.FileDigest)
 }
 
 func sameSymptomContext(a, b domain.Symptom) bool {
@@ -310,14 +324,14 @@ func sameSymptomContext(a, b domain.Symptom) bool {
 	return true
 }
 
-func (s *SymptomRepo) SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom) (domain.Symptom, error) {
+func (s *SymptomRepo) SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom, size int64) (domain.Symptom, error) {
 	var saved domain.Symptom
 	if state.ActiveCarID != s.scope.CarID || state.UserID != s.scope.UserID {
 		return saved, ErrNotFound
 	}
 	err := s.telegramCarWrite(ctx, state.ChatID, messageID, func(tx *sql.Tx) error {
 		var err error
-		saved, _, err = s.insertSymptom(ctx, tx, entry, "")
+		saved, _, err = s.insertSymptom(ctx, tx, entry, "", size)
 		if err != nil {
 			return err
 		}
@@ -390,6 +404,9 @@ func (s *SymptomRepo) CreateSymptomAttachment(ctx context.Context, item domain.S
 		return domain.SymptomAttachment{}, err
 	}
 	if err := s.requireSymptom(ctx, tx, item.SymptomID); err != nil {
+		return domain.SymptomAttachment{}, err
+	}
+	if err := s.checkMediaQuota(ctx, tx, item.SizeBytes, 1, false); err != nil {
 		return domain.SymptomAttachment{}, err
 	}
 	item.CreatedAt = domain.Timestamp()

@@ -16,15 +16,20 @@ const (
 )
 
 // recordFirstCaptureMilestone records one durable milestone when a user
-// creates their first expense. The event key makes retries idempotent.
-func recordFirstCaptureMilestone(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID domain.CarID, expenseID int64, at string) error {
+// records their first expense, manual reading or service log.
+func recordFirstCaptureMilestone(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID domain.CarID, kind string, id int64, at string) error {
 	if userID <= 0 {
 		return nil
 	}
 	var earlier bool
 	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS (SELECT 1 FROM expenses WHERE created_by_user_id = ? AND id <> ?)`,
-		userID, expenseID).Scan(&earlier); err != nil {
+		SELECT EXISTS (
+			SELECT 1 FROM expenses WHERE created_by_user_id = ?1 AND (?2 <> 'expense' OR id <> ?3)
+			UNION ALL
+			SELECT 1 FROM odometer_readings WHERE created_by_user_id = ?1 AND (?2 <> 'reading' OR id <> ?3)
+			UNION ALL
+			SELECT 1 FROM service_logs WHERE created_by_user_id = ?1 AND (?2 <> 'service' OR id <> ?3)
+		)`, userID, kind, id).Scan(&earlier); err != nil {
 		return err
 	}
 	if earlier {
@@ -39,7 +44,7 @@ func recordFirstCaptureMilestone(ctx context.Context, tx *sql.Tx, userID domain.
 			(event_key, user_id, car_id, event, surface, occurred_at, target)
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(event_key) DO NOTHING`,
-		key, userID, carID, RetentionFirstCapture, analyticsSurface(ctx), at, strconv.FormatInt(expenseID, 10))
+		key, userID, carID, RetentionFirstCapture, analyticsSurface(ctx), at, strconv.FormatInt(id, 10))
 	return err
 }
 

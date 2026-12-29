@@ -169,9 +169,6 @@ func (a *garageAPI) uploadPhoto(w http.ResponseWriter, r *http.Request) { // Lim
 		return
 	}
 	scope := carRequest(r)
-	if !enforceMediaQuota(w, r, a.media, int64(len(data)), 1, true) {
-		return
-	}
 	name := carUploadPath(scope.CarScope, "car-"+rand.Text())
 	if _, err = a.media.put(name, bytes.NewReader(data), maxPhotoSize); err != nil {
 		internalError(w, r, err)
@@ -180,7 +177,7 @@ func (a *garageAPI) uploadPhoto(w http.ResponseWriter, r *http.Request) { // Lim
 
 	var car domain.Car
 	err = a.media.applyPhoto(scope.CarScope, &name, &preview, func() (*string, bool, error) {
-		updated, previous, err := scope.garage.ReplacePhoto(r.Context(), &name, &contentType)
+		updated, previous, err := scope.garage.ReplacePhoto(r.Context(), &name, &contentType, int64(len(data)))
 		car = updated
 		return previous, err == nil, err
 	})

@@ -70,3 +70,45 @@ func TestPruneAnalyticsRetentionDeletesOnlyOldRows(t *testing.T) {
 		t.Fatalf("remaining analytics=%d retention=%d", analytics, retention)
 	}
 }
+
+func TestFirstCaptureCompletedIncludesReadingsAndServiceLogs(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	for i, kind := range []string{"reading", "service"} {
+		t.Run(kind, func(t *testing.T) {
+			car := provisionTestCar(t, db, int64(315+i))
+			ctx := WithActor(t.Context(), car.scope.UserID)
+			if kind == "reading" {
+				if _, _, err := car.CreateReading(ctx, 900, "2026-12-10"); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				_, _, err := car.CreateServiceLog(ctx, domain.CreateServiceLogInput{
+					WorkInput: domain.WorkInput{DoneDate: "2026-12-10"},
+					Title:     "Check brakes",
+					Kind:      domain.LogService,
+				}, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			milestones := func() int64 {
+				return migrationValue[int64](t, db, `SELECT COUNT(*) FROM retention_events WHERE user_id = ? AND event = ?`,
+					car.scope.UserID, RetentionFirstCapture)
+			}
+			if got := milestones(); got != 1 {
+				t.Fatalf("first %s recorded %d milestones", kind, got)
+			}
+			// A business record still prevents a new milestone after the prior
+			// analytics event has aged out.
+			migrationExec(t, db, `DELETE FROM retention_events WHERE user_id = ? AND event = ?`, car.scope.UserID, RetentionFirstCapture)
+			_, _, err := car.CreateExpenseWithTemplate(ctx, domain.Expense{Date: "2026-12-11", Category: domain.Wash, Amount: 1000}, "", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := milestones(); got != 0 {
+				t.Fatalf("expense after %s recorded %d new milestones", kind, got)
+			}
+		})
+	}
+}

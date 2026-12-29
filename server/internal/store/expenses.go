@@ -193,14 +193,17 @@ func (s *ExpenseRepo) CreateExpenseWithTemplate(ctx context.Context, e domain.Ex
 var ErrServicePaymentsChanged = expenses.ErrServicePaymentsChanged
 
 func (s *ExpenseRepo) CreateExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int) (domain.Expense, bool, error) {
-	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, nil)
+	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, nil, nil)
 }
 
-func (s *ExpenseRepo) CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte) (domain.Expense, bool, error) {
-	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, &requestHash)
+func (s *ExpenseRepo) CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte, inboundDraftID *int64) (domain.Expense, bool, error) {
+	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, &requestHash, inboundDraftID)
 }
 
-func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte) (domain.Expense, bool, error) {
+func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte, inboundDraftID *int64) (domain.Expense, bool, error) {
+	if inboundDraftID != nil && *inboundDraftID <= 0 {
+		return domain.Expense{}, false, &domain.ValidationError{Field: "inboundDraftId", Message: "Укажите допустимый ID черновика."}
+	}
 	if err := expenses.ValidateExpectedPayments(e, expectedServicePayments); err != nil {
 		return domain.Expense{}, false, err
 	}
@@ -227,7 +230,7 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 		// Old rows recorded only the unique key on the record itself.
 		existing, err := expenseByKey(ctx, tx, s.isPG(), s.scope.CarID, key)
 		if err == nil {
-			if e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID) {
+			if inboundDraftID != nil || e.TripID != nil && !sameTripAssignment(e.TripID, existing.TripID) {
 				return domain.Expense{}, false, ErrIdempotencyConflict
 			}
 			if requestHash == nil {
@@ -245,6 +248,11 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 			return domain.Expense{}, false, err
 		}
 	}
+	if inboundDraftID != nil {
+		if err := s.requirePendingInboundDraft(ctx, tx, *inboundDraftID); err != nil {
+			return domain.Expense{}, false, err
+		}
+	}
 	e, inserted, err := s.createExpenseWithTemplate(ctx, tx, e, key, templateID)
 	if err != nil {
 		return domain.Expense{}, false, err
@@ -259,10 +267,15 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 	if inserted && file != nil {
 		attachment := *file
 		attachment.ExpenseID = &e.ID
-		if _, err = createAttachment(ctx, tx, s.scope.CarID, attachment); err != nil {
+		if _, err = s.createAttachment(ctx, tx, attachment); err != nil {
 			return domain.Expense{}, false, err
 		}
 		e.AttachmentCount++
+	}
+	if inboundDraftID != nil {
+		if err := s.linkInboundDraftToExpense(ctx, tx, *inboundDraftID, e.ID); err != nil {
+			return domain.Expense{}, false, err
+		}
 	}
 	if requestHash != nil && key != "" {
 		if err = s.saveIdempotencyReceipt(ctx, tx, IdempotencyExpenseCreate, key, *requestHash, e.ID, inserted); err != nil {

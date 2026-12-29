@@ -63,10 +63,6 @@ func (a *integrationsAPI) uploadMCPAttachment(w http.ResponseWriter, r *http.Req
 		sendError(w, http.StatusUnprocessableEntity, "invalid_attachment", "Не удалось обработать изображение.", "file")
 		return
 	}
-	if err := checkCarMediaQuota(ctx, scope, a.forCar(scope), a.media, int64(len(data)), 1, false); err != nil {
-		writeMediaQuotaError(w, r, err)
-		return
-	}
 	name := carUploadPath(scope, "attachments/att-"+rand.Text()+uploads.ExtensionForContentType(contentType))
 	if _, err := a.media.put(name, bytes.NewReader(data), domain.MaxAttachmentBytes); err != nil {
 		if errors.Is(err, uploads.ErrTooLarge) {

@@ -78,7 +78,7 @@ type botchatCar interface {
 	SaveTelegramIntake(ctx context.Context, chatID int64, messageID int, data domain.IntakeData, attachment *domain.Attachment) (domain.IntakeCommitResult, error)
 	SaveTelegramPhotoReading(ctx context.Context, chatID int64, messageID int, km int64, date string, followUp bool) (domain.Reading, domain.Car, error)
 	SaveTelegramReading(ctx context.Context, chatID int64, messageID int, km int64, date string) (domain.Reading, domain.Car, error)
-	SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom) (domain.Symptom, error)
+	SaveTelegramSymptom(ctx context.Context, state domain.TelegramChatState, messageID int, entry domain.Symptom, size int64) (domain.Symptom, error)
 	ServiceLogByID(ctx context.Context, id int64) (domain.ServiceLog, error)
 	ServiceLogs(ctx context.Context) ([]domain.ServiceLog, error)
 	ServiceMap(ctx context.Context) (store.ServiceMap, error)

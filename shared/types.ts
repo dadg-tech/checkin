@@ -1194,6 +1194,7 @@ export interface CreateExpenseRequest {
   category: ExpenseCategory;
   amountKopecks: number;
   expectedServicePayments?: number;
+  inboundDraftId?: number;
   date?: string;
   datePrecision?: DatePrecision;
   subcategory?: string;
@@ -2054,7 +2055,7 @@ export interface ReceiptItem {
 /** Send with a car-scoped Idempotency-Key reserved for this batch across expense creation routes. */
 export interface CreateReceiptExpensesRequest {
   /** A positive tripId may select an active or finished trip on the same car. */
-  items: Omit<CreateExpenseRequest, "templateId">[];
+  items: Omit<CreateExpenseRequest, "templateId" | "inboundDraftId">[];
 }
 
 export interface ReceiptDraft {

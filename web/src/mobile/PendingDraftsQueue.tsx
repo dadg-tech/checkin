@@ -65,7 +65,7 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
   function openExpenseDraft(draft: ExpenseDraft, extra?: {
     idempotencyKey?: string;
     stored?: StoredExpenseDraft;
-    onSaved?: (expense: Expense) => void;
+    inboundDraftId?: number;
   }) {
     onBeforeEdit?.();
     mobile.sheets.rememberSheetOpener();
@@ -76,12 +76,13 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
       preset: "full",
       expandDetails: true,
       idempotencyKey: extra?.idempotencyKey ?? generateIdempotencyKey(),
-      ...(extra?.onSaved ? { onSaved: extra.onSaved } : {}),
+      inboundDraftId: extra?.inboundDraftId ?? extra?.stored?.inboundDraftId,
+      tripId: extra?.stored?.tripId,
       resume: {
         draft,
         file: null,
         status: { kind: "idle" },
-        ...(extra?.stored ? { stored: extra.stored } : {}),
+        ...(extra?.stored ? { stored: extra.stored, templateId: extra.stored.templateId } : {}),
       },
     });
   }
@@ -110,15 +111,6 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
     }
   }
 
-  async function dismissEditedInboundDraft(draftId: number) {
-    try {
-      await scope.api.dismissInboundEmailDraft(draftId);
-    } catch {
-      // The saved expense must remain; leave the source draft if cleanup fails.
-    }
-    await client.invalidateQueries({ queryKey: key(queryKeys.inboundEmail) });
-  }
-
   async function dismissInbound(draft: InboundEmailDraft) {
     if (!canInbound || busy) return;
     clearFeedback();
@@ -138,7 +130,7 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
     if (!canInbound) return;
     clearFeedback();
     openExpenseDraft(inboundDraftToExpenseDraft(draft), {
-      onSaved: () => { void dismissEditedInboundDraft(draft.id); },
+      inboundDraftId: draft.id,
     });
   }
 

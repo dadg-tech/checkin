@@ -17,6 +17,7 @@ export function inboundDraftToExpenseDraft(draft: InboundEmailDraft): ExpenseDra
     ...createEmptyDraft(draft.category, isValidIsoDate(draft.date) ? draft.date : todayIso()),
     amountInput: kopecksToInputString(draft.amountKopecks),
     comment: inboundDraftComment(draft),
+    isFullTank: false,
     litersInput: draft.category === "fuel" && draft.liters !== null ? String(draft.liters) : "",
   };
 }
@@ -24,5 +25,5 @@ export function inboundDraftToExpenseDraft(draft: InboundEmailDraft): ExpenseDra
 export function localDraftExpenseRequest(entry: StoredExpenseDraft, currency?: string): CreateExpenseRequest | null {
   if (entry.status === "check") return null;
   const validation = validateExpenseDraft(restoreFields(entry), currency);
-  return validation.ok ? validation.payload : null;
+  return validation.ok ? { ...validation.payload, templateId: entry.templateId, tripId: entry.tripId, inboundDraftId: entry.inboundDraftId } : null;
 }

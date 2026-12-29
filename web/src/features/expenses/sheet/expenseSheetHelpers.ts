@@ -17,8 +17,8 @@ export type ExpenseSheetState =
       template?: ExpenseTemplate;
       initialReceiptFile?: File;
       tripId?: number;
+      inboundDraftId?: number;
       repeat?: Expense;
-      onSaved?: (expense: Expense) => void;
       resume?: {
         draft: ExpenseDraft;
         file: File | null;

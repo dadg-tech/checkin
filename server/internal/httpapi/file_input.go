@@ -131,12 +131,7 @@ func (a *fileInput) stageAttachmentHeaderRule(w http.ResponseWriter, r *http.Req
 			sendError(w, http.StatusUnprocessableEntity, "invalid_attachment", "Не удалось обработать изображение.", "file")
 			return domain.Attachment{}, false
 		}
-		if !enforceMediaQuota(w, r, a.media, int64(len(data)), 1, false) {
-			return domain.Attachment{}, false
-		}
 		src = bytes.NewReader(data)
-	} else if !enforceMediaQuota(w, r, a.media, header.Size, 1, false) {
-		return domain.Attachment{}, false
 	}
 	relPath := carUploadPath(carRequest(r).CarScope, "attachments/att-"+rand.Text()+uploads.ExtensionForContentType(contentType))
 	sizeBytes, err := a.media.put(relPath, src, domain.MaxAttachmentBytes)

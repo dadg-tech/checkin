@@ -319,7 +319,7 @@ func (s workTx) WriteMaintenance(ctx context.Context, item *domain.MaintenanceIt
 }
 
 func (s workTx) Attach(ctx context.Context, att domain.Attachment) error {
-	_, err := createAttachment(ctx, s.tx, s.scope.CarID, att)
+	_, err := s.createAttachment(ctx, s.tx, att)
 	return err
 }
 

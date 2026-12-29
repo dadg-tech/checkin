@@ -41,6 +41,10 @@ func (a *financeAPI) createReceiptExpenses(w http.ResponseWriter, r *http.Reques
 			sendError(w, http.StatusBadRequest, "validation_error", "Позиции чека записываются без шаблона.", "templateId")
 			return
 		}
+		if inputs[i].InboundDraftID != nil {
+			sendError(w, http.StatusBadRequest, "validation_error", "Черновик можно связать только с одним расходом.", "inboundDraftId")
+			return
+		}
 		e, err := inputs[i].expense(today)
 		if err != nil {
 			handleError(w, r, err)

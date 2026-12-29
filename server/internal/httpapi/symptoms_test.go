@@ -145,8 +145,11 @@ func TestSymptomPhotoIsServedAndEmbeddedInReport(t *testing.T) {
 	if err != nil || disposition != "attachment" || params["filename"] != "recording.jpg" ||
 		download.Header().Get("Content-Type") != "image/jpeg" ||
 		download.Header().Get("Cache-Control") != "private, no-store" ||
-		!bytes.Equal(download.Body.Bytes(), photo) {
+		bytes.Contains(download.Body.Bytes(), []byte(privateJPEGMarker)) {
 		t.Fatalf("bad photo download: %v %v", download.Header(), err)
+	}
+	if _, _, err := image.DecodeConfig(bytes.NewReader(download.Body.Bytes())); err != nil {
+		t.Fatalf("download is not a valid image: %v", err)
 	}
 	report := request(api, "GET", path+"/symptom-report", "", cookie)
 	requireStatus(t, report, 200)
@@ -526,4 +529,39 @@ func TestSymptomMechanicBriefRedactsPrivateData(t *testing.T) {
 	requireStatus(t, request(api, "GET", car+"/symptoms/mechanic-brief", "", other), 404)
 	addSymptomFamilyEditor(t, garage.db, 401, 403, carID)
 	requireStatus(t, request(api, "GET", car+"/symptoms/mechanic-brief", "", memberCookie), 200)
+}
+
+func TestPrimarySymptomPhotoCountsTowardQuotaAndReplays(t *testing.T) {
+	t.Setenv("CHECKIN_MAX_CAR_MEDIA_FILES", "1")
+	t.Setenv("CHECKIN_MAX_CAR_MEDIA_BYTES", "0")
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	cookie := devLogin(t, garage.handler)
+	car := carPath(listCars(t, garage.handler, cookie)[0].ID)
+	data := jpegWithGPS(t, 100, 50)
+	upload := func(key string) *httptest.ResponseRecorder {
+		withKey := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Header.Set("Idempotency-Key", key)
+			garage.handler.ServeHTTP(w, r)
+		})
+		return multipartRequest(t, withKey, car+"/symptoms", cookie, "file", "symptom.jpg", data,
+			map[string]string{"note": "Vibration"})
+	}
+	saved := response[testSymptom](t, upload("symptom"), http.StatusCreated)
+	replay := response[testSymptom](t, upload("symptom"), http.StatusOK)
+	if replay.ID != saved.ID {
+		t.Fatalf("replay ID %d, want %d", replay.ID, saved.ID)
+	}
+	requireErrorCode(t, upload("another-symptom"), http.StatusRequestEntityTooLarge, "media_quota_exceeded", "file")
+	download := request(garage.handler, "GET", saved.FileURL+"?download=1", "", cookie)
+	requireStatus(t, download, http.StatusOK)
+	if bytes.Contains(download.Body.Bytes(), []byte("Exif\x00\x00")) {
+		t.Fatal("primary symptom photo retains EXIF metadata")
+	}
+	var storedSize int64
+	if err := garage.db.DB.QueryRowContext(t.Context(), `SELECT file_size_bytes FROM symptoms WHERE id = ?`, saved.ID).Scan(&storedSize); err != nil {
+		t.Fatal(err)
+	}
+	if storedSize != int64(download.Body.Len()) {
+		t.Fatalf("stored media size %d, download size %d", storedSize, download.Body.Len())
+	}
 }

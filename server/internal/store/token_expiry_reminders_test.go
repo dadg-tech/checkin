@@ -1,11 +1,14 @@
 package store
 
 import (
+	"context"
+	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-func TestClaimTokenExpiryWarningsFiltersAndDeduplicates(t *testing.T) {
+func TestTokenExpiryWarningsRecordOnlySuccessfulDelivery(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := openStoreForCarTest(t)
@@ -45,29 +48,40 @@ func TestClaimTokenExpiryWarningsFiltersAndDeduplicates(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	claimed, err := db.ClaimTokenExpiryWarnings(ctx, now)
-	if err != nil || len(claimed) != 2 {
-		t.Fatalf("claimed = %+v, %v", claimed, err)
+	candidates, err := db.DueTokenExpiryWarnings(ctx, now)
+	if err != nil || len(candidates) != 2 {
+		t.Fatalf("due warnings = %+v, %v", candidates, err)
 	}
-	again, err := db.ClaimTokenExpiryWarnings(ctx, now)
-	if err != nil || len(again) != 0 {
-		t.Fatalf("duplicate claims = %+v, %v", again, err)
+	warning := candidates[0]
+	if warning.Kind != "automation" || warning.TokenID != active.ID || warning.TelegramID != 201 ||
+		warning.Name != "Shortcut" || warning.CarID != car.scope.CarID {
+		t.Fatalf("automation warning = %+v", warning)
 	}
-	var automationWarning TokenExpiryWarning
-	for _, w := range claimed {
-		if w.Kind == "automation" {
-			automationWarning = w
+	failed := errors.New("send failed")
+	if err := db.DeliverTokenExpiryWarning(ctx, warning, now, func(context.Context) error { return failed }); !errors.Is(err, failed) {
+		t.Fatalf("failed send returned %v", err)
+	}
+	count := migrationValue[int64](t, db, `SELECT COUNT(*) FROM retention_events WHERE event = 'token_expiry_warning'`)
+	if count != 0 {
+		t.Fatalf("failed send recorded %d warnings", count)
+	}
+	var sends atomic.Int32
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			results <- db.DeliverTokenExpiryWarning(ctx, warning, now, func(context.Context) error {
+				sends.Add(1)
+				return nil
+			})
+		}()
+	}
+	for range 2 {
+		if err := <-results; err != nil {
+			t.Fatal(err)
 		}
 	}
-	if automationWarning.TokenID != active.ID || automationWarning.TelegramID != 201 ||
-		automationWarning.Name != "Shortcut" || automationWarning.CarID != car.scope.CarID {
-		t.Fatalf("automation warning = %+v", automationWarning)
-	}
-	if err := db.ReleaseTokenExpiryWarning(ctx, automationWarning); err != nil {
-		t.Fatal(err)
-	}
-	retried, err := db.ClaimTokenExpiryWarnings(ctx, now)
-	if err != nil || len(retried) != 1 || retried[0].TokenID != active.ID {
-		t.Fatalf("retried claims = %+v, %v", retried, err)
+	count = migrationValue[int64](t, db, `SELECT COUNT(*) FROM retention_events WHERE event = 'token_expiry_warning'`)
+	if count != 1 || sends.Load() != 1 {
+		t.Fatalf("warning rows = %d, successful sends = %d", count, sends.Load())
 	}
 }

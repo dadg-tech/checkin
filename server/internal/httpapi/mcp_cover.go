@@ -67,17 +67,13 @@ func (a *integrationsAPI) uploadMCPCover(w http.ResponseWriter, r *http.Request)
 		}
 		return
 	}
-	if err := checkCarMediaQuota(ctx, scope, a.forCar(scope), a.media, int64(len(data)), 1, true); err != nil {
-		writeMediaQuotaError(w, r, err)
-		return
-	}
 	name := carUploadPath(scope, studioPhotoPrefix+rand.Text())
 	if _, err := a.media.put(name, bytes.NewReader(data), maxPhotoSize); err != nil {
 		internalError(w, r, err)
 		return
 	}
 	err = a.media.applyPhoto(scope, &name, nil, func() (*string, bool, error) {
-		return a.forCar(scope).ApplyMCPCover(ctx, ticket[:], hash[:], name, mime, time.Now())
+		return a.forCar(scope).ApplyMCPCover(ctx, ticket[:], hash[:], name, mime, int64(len(data)), time.Now())
 	})
 	if err != nil {
 		handleError(w, r, err)

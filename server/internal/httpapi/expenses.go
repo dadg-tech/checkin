@@ -59,6 +59,7 @@ type expensePatch struct {
 
 type createExpenseInput struct {
 	expensePatch
+	InboundDraftID          *int64  `json:"inboundDraftId,omitempty"`
 	OFDFiscalKey            *string `json:"ofdFiscalKey,omitempty"`
 	TemplateID              *int64  `json:"templateId"`
 	ExpectedServicePayments *int    `json:"expectedServicePayments"`
@@ -165,7 +166,7 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var input createExpenseInput
-	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "externalTransactionId", "ofdFiscalKey", "energyWh", "chargingType", "batterySohPct", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
+	staged, ok := a.decodeWithAttachment(w, r, &input, "liters", "odometerKm", "templateId", "inboundDraftId", "externalTransactionId", "ofdFiscalKey", "energyWh", "chargingType", "batterySohPct", "lineItems", "refundOfExpenseId", "refundReason", "links", "exchange")
 	if !ok {
 		return
 	}
@@ -184,8 +185,12 @@ func (a *financeAPI) createExpense(w http.ResponseWriter, r *http.Request) {
 	}
 	e, created, err := expenses.CreateExpense(r.Context(), cmd, func(ctx context.Context, e domain.Expense) (domain.Expense, bool, error) {
 		digest := expenseRequestDigest(input, e, staged)
-		return carRequest(r).finance.CreateExpenseWithReceipt(ctx, e, cmd.Key, cmd.TemplateID, cmd.Attachment, cmd.ExpectedServicePayments, digest)
+		return carRequest(r).finance.CreateExpenseWithReceipt(ctx, e, cmd.Key, cmd.TemplateID, cmd.Attachment, cmd.ExpectedServicePayments, digest, input.InboundDraftID)
 	})
+	if errors.Is(err, store.ErrInboundDraftClosed) {
+		sendError(w, http.StatusConflict, "inbound_draft_closed", "Этот черновик уже обработан.", "inboundDraftId")
+		return
+	}
 	if errors.Is(err, expenses.ErrServicePaymentsChanged) {
 		sendError(w, http.StatusConflict, "service_payments_changed", "Платежи за этот день изменились. Проверьте совпадения ещё раз.", "expectedServicePayments")
 		return
@@ -227,6 +232,7 @@ type expenseRequestFingerprint struct {
 	ExpectedServicePayments *int               `json:"expectedServicePayments"`
 	FileDigest              []byte             `json:"fileDigest"`
 	TripID                  *int64             `json:"tripId,omitempty"`
+	InboundDraftID          *int64             `json:"inboundDraftId,omitempty"`
 }
 
 func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, staged *domain.Attachment) [32]byte {
@@ -263,6 +269,7 @@ func expenseRequestDigest(input createExpenseInput, normalized domain.Expense, s
 		TemplateID:              input.TemplateID,
 		ExpectedServicePayments: input.ExpectedServicePayments,
 		TripID:                  normalized.TripID,
+		InboundDraftID:          input.InboundDraftID,
 	}
 	// Omitted dates must replay even after midnight.
 	if input.Date != nil {

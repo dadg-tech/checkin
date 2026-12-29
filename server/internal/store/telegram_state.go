@@ -159,7 +159,7 @@ func (s *TelegramRepo) SaveTelegramExpenseWithStatus(ctx context.Context, state 
 				return err
 			}
 			if !attached {
-				if _, err := createAttachment(ctx, tx, s.scope.CarID, file); err != nil {
+				if _, err := s.createAttachment(ctx, tx, file); err != nil {
 					return err
 				}
 				saved.AttachmentCount++
@@ -204,7 +204,7 @@ func (s *TelegramRepo) AttachTelegramFile(ctx context.Context, state domain.Tele
 		if err := s.requireAttachmentTarget(ctx, tx, attachment); err != nil {
 			return err
 		}
-		saved, err = createAttachment(ctx, tx, s.scope.CarID, attachment)
+		saved, err = s.createAttachment(ctx, tx, attachment)
 		if err != nil {
 			return err
 		}

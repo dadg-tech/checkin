@@ -16,40 +16,26 @@ func (s *Service) sendTokenExpiryWarnings(ctx context.Context, hours Hours) erro
 	if hours.wait(now) > 0 {
 		return nil
 	}
-	warnings, err := s.store.ClaimTokenExpiryWarnings(ctx, now)
+	warnings, err := s.store.DueTokenExpiryWarnings(ctx, now)
 	if err != nil {
 		return err
 	}
 	var sendErrors error
-	for i, w := range warnings {
+	for _, w := range warnings {
 		if err := ctx.Err(); err != nil {
-			s.releaseTokenExpiryWarnings(warnings[i:])
 			return errors.Join(sendErrors, err)
 		}
-		sendCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		_, sendErr := s.dispatch(sendCtx, w.TelegramID, deliveryMessage{
-			Text: tokenExpiryWarningText(w, now), HTML: true, Silent: true,
+		err := s.store.DeliverTokenExpiryWarning(ctx, w, now, func(ctx context.Context) error {
+			sendCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			_, err := s.dispatch(sendCtx, w.TelegramID, deliveryMessage{
+				Text: tokenExpiryWarningText(w, now), HTML: true, Silent: true,
+			})
+			return err
 		})
-		cancel()
-		if sendErr != nil {
-			releaseCtx, cancelRelease := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			releaseErr := s.store.ReleaseTokenExpiryWarning(releaseCtx, w)
-			cancelRelease()
-			sendErrors = errors.Join(sendErrors, sendErr, releaseErr)
-		}
+		sendErrors = errors.Join(sendErrors, err)
 	}
 	return sendErrors
-}
-
-func (s *Service) releaseTokenExpiryWarnings(warnings []store.TokenExpiryWarning) {
-	if len(warnings) == 0 {
-		return
-	}
-	releaseCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	for _, w := range warnings {
-		_ = s.store.ReleaseTokenExpiryWarning(releaseCtx, w)
-	}
 }
 
 func tokenExpiryKindLabel(kind string) string {

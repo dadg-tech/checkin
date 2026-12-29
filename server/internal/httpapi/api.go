@@ -1200,6 +1200,8 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusNotFound, "not_found", "Запись не найдена.", "")
 	case errors.Is(err, domain.ErrAccessReadOnly):
 		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку и вступите в закрытый канал, чтобы снова менять данные.", "")
+	case errors.Is(err, store.ErrMediaQuotaExceeded):
+		sendError(w, http.StatusRequestEntityTooLarge, "media_quota_exceeded", "Достигнут лимит хранилища для этого автомобиля. Удалите лишние файлы и попробуйте снова.", "file")
 	case errors.Is(err, store.ErrCarForbidden):
 		sendError(w, http.StatusForbidden, "forbidden", "Эту машину может менять только владелец гаража.", "")
 	case errors.Is(err, store.ErrRecordForbidden):

@@ -32,9 +32,8 @@ func tokenExpiryWarningEventKey(w TokenExpiryWarning) string {
 	return "warning:" + tokenExpiryWarningKey(w)
 }
 
-// ClaimTokenExpiryWarnings atomically reserves each due warning in
-// retention_events, so concurrent or repeated checks send it only once.
-func (s *IntegrationRepo) ClaimTokenExpiryWarnings(ctx context.Context, now time.Time) ([]TokenExpiryWarning, error) {
+// DueTokenExpiryWarnings finds warnings for recently used keys nearing expiry.
+func (s *IntegrationRepo) DueTokenExpiryWarnings(ctx context.Context, now time.Time) ([]TokenExpiryWarning, error) {
 	now = now.UTC()
 	activeSince := now.Add(-TokenExpiryActiveWindow).Unix()
 	dueUntil := now.Add(TokenExpiryWarningLead).Unix()
@@ -71,36 +70,42 @@ func (s *IntegrationRepo) ClaimTokenExpiryWarnings(ctx context.Context, now time
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	claimed := make([]TokenExpiryWarning, 0, len(candidates))
-	for _, w := range candidates {
-		var carID any
-		if w.CarID > 0 {
-			carID = w.CarID
-		}
-		result, err := s.DB.ExecContext(ctx, `
-			INSERT INTO retention_events
-				(event_key, user_id, car_id, event, surface, occurred_at, target)
-			VALUES (?, ?, ?, 'token_expiry_warning', 'telegram', ?, ?)
-			ON CONFLICT(event_key) DO NOTHING`,
-			tokenExpiryWarningEventKey(w), w.UserID, carID, retentionTimestamp(now), tokenExpiryWarningKey(w))
-		if err != nil {
-			return nil, err
-		}
-		affected, err := result.RowsAffected()
-		if err != nil {
-			return nil, err
-		}
-		if affected == 1 {
-			claimed = append(claimed, w)
-		}
-	}
-	return claimed, nil
+	return candidates, nil
 }
 
-// ReleaseTokenExpiryWarning lets a failed Telegram delivery retry on the next check.
-func (s *IntegrationRepo) ReleaseTokenExpiryWarning(ctx context.Context, w TokenExpiryWarning) error {
-	_, err := s.DB.ExecContext(ctx, `
-		DELETE FROM retention_events WHERE event_key = ? AND event = 'token_expiry_warning'`,
-		tokenExpiryWarningEventKey(w))
-	return err
+// DeliverTokenExpiryWarning serializes check, send and recording across runners.
+// A failed send leaves the warning due. SQLite starts an immediate transaction;
+// PostgreSQL locks only the current warning.
+func (s *IntegrationRepo) DeliverTokenExpiryWarning(ctx context.Context, w TokenExpiryWarning, now time.Time, send func(context.Context) error) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	key := tokenExpiryWarningEventKey(w)
+	if s.IsPostgres() {
+		if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(hashtext('token_expiry_warning'), hashtext(?))`, key); err != nil {
+			return err
+		}
+	}
+	var delivered bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM retention_events WHERE event_key = ?)`, key).Scan(&delivered); err != nil || delivered {
+		return err
+	}
+	if err := send(ctx); err != nil {
+		return err
+	}
+	var carID any
+	if w.CarID > 0 {
+		carID = w.CarID
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO retention_events
+			(event_key, user_id, car_id, event, surface, occurred_at, target)
+		VALUES (?, ?, ?, 'token_expiry_warning', 'telegram', ?, ?)
+		ON CONFLICT(event_key) DO NOTHING`,
+		key, w.UserID, carID, retentionTimestamp(now), tokenExpiryWarningKey(w)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

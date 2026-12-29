@@ -49,6 +49,7 @@ test("inbound draft prefills amount, category, date, merchant and fuel liters", 
   assert.equal(expense.date, "2026-11-03");
   assert.equal(expense.comment, "Лукойл");
   assert.equal(expense.litersInput, "42.5");
+  assert.equal(expense.isFullTank, false);
 
   const wash = inboundDraftToExpenseDraft(inbound({
     category: "wash", liters: null, amountKopecks: 50000, date: "2026-11-04",
@@ -77,4 +78,13 @@ test("local draft confirms only when complete and not awaiting review", () => {
   assert.equal(localDraftExpenseRequest({ ...entry, status: "check" }, "RUB"), null);
   const empty = { ...entry, fields: draftFields(createEmptyDraft("wash", "2026-11-05")) };
   assert.equal(localDraftExpenseRequest(empty, "RUB"), null);
+});
+
+test("one-tap confirmation keeps the template and explicit trip choice", () => {
+  for (const tripId of [0, 19]) {
+    const request = localDraftExpenseRequest(local({ templateId: 23, tripId, inboundDraftId: 41 }), "RUB");
+    assert.equal(request?.templateId, 23);
+    assert.equal(request?.tripId, tripId);
+    assert.equal(request?.inboundDraftId, 41);
+  }
 });

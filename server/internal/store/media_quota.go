@@ -2,32 +2,96 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"strconv"
+	"strings"
+
+	"checkin/server/internal/uploads"
 )
 
-// MediaUsage is the per-car stored media footprint tracked by the database.
-// PhotoPath carries the current cover path so callers with the upload store can
-// add its on-disk byte size, which the cars table does not record.
+var ErrMediaQuotaExceeded = errors.New("car media quota exceeded")
+
 type MediaUsage struct {
-	Bytes     int64
-	Files     int64
-	PhotoPath string
+	Bytes int64
+	Files int64
 }
 
-// CarMediaUsage sums stored attachment, symptom attachment and incident file
-// bytes and counts, plus the car cover photo path when present.
+// SetMediaFiles supplies the upload store for media predating the size columns.
+// Set it at startup, before serving requests or starting workers.
+func (s *GarageRepo) SetMediaFiles(files uploads.Store) { s.mediaFiles = files }
+
 func (s *carCore) CarMediaUsage(ctx context.Context) (MediaUsage, error) {
+	return s.carMediaUsage(ctx, s.DB, false, true)
+}
+
+const mediaUsageRows = `
+	SELECT size_bytes, NULL AS legacy_path FROM attachments WHERE car_id = ?1 AND deleted_at IS NULL
+	UNION ALL SELECT size_bytes, NULL FROM symptom_attachments WHERE car_id = ?1
+	UNION ALL SELECT size_bytes, NULL FROM incident_case_files WHERE car_id = ?1
+	UNION ALL SELECT file_size_bytes, file_path FROM symptoms WHERE car_id = ?1 AND COALESCE(file_path, '') <> ''
+	UNION ALL SELECT photo_size_bytes, photo_path FROM cars WHERE id = ?1 AND NOT ?2 AND COALESCE(photo_path, '') <> ''`
+
+func (s *carCore) carMediaUsage(ctx context.Context, db carQuerier, replacingCover, includeBytes bool) (MediaUsage, error) {
 	var usage MediaUsage
-	err := s.DB.QueryRowContext(ctx, `
-		SELECT
-			COALESCE((SELECT SUM(size_bytes) FROM attachments WHERE car_id = ? AND deleted_at IS NULL), 0) +
-			COALESCE((SELECT SUM(size_bytes) FROM symptom_attachments WHERE car_id = ?), 0) +
-			COALESCE((SELECT SUM(size_bytes) FROM incident_case_files WHERE car_id = ?), 0),
-			(SELECT COUNT(*) FROM attachments WHERE car_id = ? AND deleted_at IS NULL) +
-			(SELECT COUNT(*) FROM symptom_attachments WHERE car_id = ?) +
-			(SELECT COUNT(*) FROM incident_case_files WHERE car_id = ?) +
-			CASE WHEN COALESCE((SELECT photo_path FROM cars WHERE id = ?), '') <> '' THEN 1 ELSE 0 END,
-			COALESCE((SELECT photo_path FROM cars WHERE id = ?), '')
-	`, s.scope.CarID, s.scope.CarID, s.scope.CarID, s.scope.CarID, s.scope.CarID, s.scope.CarID, s.scope.CarID, s.scope.CarID).
-		Scan(&usage.Bytes, &usage.Files, &usage.PhotoPath)
-	return usage, err
+	var legacy int64
+	err := db.QueryRowContext(ctx, `
+		WITH media AS (`+mediaUsageRows+`)
+		SELECT COALESCE(SUM(size_bytes), 0), COUNT(*), COUNT(*) - COUNT(size_bytes) FROM media
+	`, s.scope.CarID, replacingCover).Scan(&usage.Bytes, &usage.Files, &legacy)
+	if err != nil || legacy == 0 || !includeBytes || s.account.mediaFiles == nil {
+		return usage, err
+	}
+	paths, err := queryItems(ctx, db, func(row scanner) (string, error) {
+		var path string
+		err := row.Scan(&path)
+		return path, err
+	}, `WITH media AS (`+mediaUsageRows+`) SELECT legacy_path FROM media WHERE size_bytes IS NULL`, s.scope.CarID, replacingCover)
+	if err != nil {
+		return usage, err
+	}
+	for _, path := range paths {
+		file, err := s.account.mediaFiles.Open(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return usage, err
+		}
+		size, err := file.Seek(0, io.SeekEnd)
+		file.Close()
+		if err != nil {
+			return usage, err
+		}
+		usage.Bytes += size
+	}
+	return usage, nil
+}
+
+func mediaQuotaLimit(key string) int64 {
+	value, err := strconv.ParseInt(strings.TrimSpace(os.Getenv(key)), 10, 64)
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
+}
+
+// Call under the car write lock, once replay checks have run.
+func (s *carCore) checkMediaQuota(ctx context.Context, tx *sql.Tx, bytes, files int64, replacingCover bool) error {
+	maxBytes := mediaQuotaLimit("CHECKIN_MAX_CAR_MEDIA_BYTES")
+	maxFiles := mediaQuotaLimit("CHECKIN_MAX_CAR_MEDIA_FILES")
+	if maxBytes == 0 && maxFiles == 0 {
+		return nil
+	}
+	usage, err := s.carMediaUsage(ctx, tx, replacingCover, maxBytes > 0)
+	if err != nil {
+		return err
+	}
+	if (maxBytes > 0 && bytes > maxBytes-usage.Bytes) || (maxFiles > 0 && files > maxFiles-usage.Files) {
+		return ErrMediaQuotaExceeded
+	}
+	return nil
 }

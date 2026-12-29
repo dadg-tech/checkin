@@ -7,6 +7,7 @@ import (
 
 	"checkin/server/internal/bmwcover"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/uploads"
 )
 
 // storeCore holds process-wide database handles and configuration shared by
@@ -25,6 +26,7 @@ type storeCore struct {
 	renewBilling    func(context.Context, domain.UserID)
 	envWhitelist    map[int64]bool
 	covers          bmwcover.Manifest
+	mediaFiles      uploads.Store
 	owner           *Store
 }
 
