@@ -153,8 +153,8 @@ func TestSavedPlaceHistoryIncludesOldLinksAndRecentRecords(t *testing.T) {
 	first.ExpenseIDs = []int64{1, 205, 207, 208}
 	first.ServiceLogIDs = []int64{1, 205, 206}
 	second := savedPlaceFixture("22222222-2222-4222-8222-222222222222", "Second pin")
-	second.ExpenseIDs = []int64{1, 2}
-	second.ServiceLogIDs = []int64{1, 2}
+	second.ExpenseIDs = []int64{2}
+	second.ServiceLogIDs = []int64{2}
 	second.DismissedExpenseIDs = []int64{2, 4, 4}
 	saved, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{first, second}, nil, false)
 	if err != nil || !slices.Equal(saved.Places[1].DismissedExpenseIDs, []int64{4}) {
@@ -210,6 +210,9 @@ func TestSavedPlacesMergePreservesIndependentEditsAndDeletions(t *testing.T) {
 	p2 := savedPlaceFixture("22222222-2222-4222-8222-222222222222", "Two")
 	p3 := savedPlaceFixture("33333333-3333-4333-8333-333333333333", "Three")
 	p4 := savedPlaceFixture("44444444-4444-4444-8444-444444444444", "Four")
+	for _, place := range []*domain.SavedPlace{&p1, &p2, &p3, &p4} {
+		place.ExpenseIDs, place.ServiceLogIDs = nil, nil
+	}
 
 	if _, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{p1, p2}, nil, false); err != nil {
 		t.Fatal(err)
@@ -266,5 +269,52 @@ func TestSavedPlacesMergePreservesIndependentEditsAndDeletions(t *testing.T) {
 	resolved, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{p3}, keptServer.Places, true)
 	if err != nil || len(resolved.Conflicts) != 0 || len(resolved.Places) != 1 || resolved.Places[0].ID != p3.ID {
 		t.Fatalf("resolve local deletion: %+v, %v", resolved, err)
+	}
+}
+
+func TestSavedPlacesCrossPinLinkConflictAndResolution(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := provisionTestCar(t, openStoreForCarTest(t), 101)
+	first := savedPlaceFixture("11111111-1111-4111-8111-111111111111", "First")
+	second := savedPlaceFixture("22222222-2222-4222-8222-222222222222", "Second")
+	serverPin, clientPin := first, second
+	first.ExpenseIDs, first.ServiceLogIDs = nil, nil
+	second.ExpenseIDs, second.ServiceLogIDs = nil, nil
+	base := []domain.SavedPlace{first, second}
+	if _, err := car.SaveSavedPlaces(ctx, base, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, linked := range []domain.SavedPlace{
+		{ID: second.ID, Name: second.Name, Category: second.Category, ExpenseIDs: clientPin.ExpenseIDs},
+		{ID: second.ID, Name: second.Name, Category: second.Category, ServiceLogIDs: clientPin.ServiceLogIDs},
+	} {
+		_, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{serverPin, linked}, nil, false)
+		var validation *domain.ValidationError
+		if !errors.As(err, &validation) || validation.Field != "places" {
+			t.Fatalf("direct save with duplicate link: %v", err)
+		}
+	}
+	if _, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{serverPin, second}, base, true); err != nil {
+		t.Fatal(err)
+	}
+	merged, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{first, clientPin}, base, true)
+	if err != nil || len(merged.Conflicts) != 1 || merged.Conflicts[0].ID != second.ID ||
+		merged.Conflicts[0].Local == nil || merged.Conflicts[0].Server == nil {
+		t.Fatalf("merge conflict = %+v, %v", merged, err)
+	}
+	persisted, err := car.SavedPlaces(ctx)
+	if err != nil || len(persisted.Places) != 2 ||
+		!slices.Equal(persisted.Places[0].ExpenseIDs, serverPin.ExpenseIDs) ||
+		!slices.Equal(persisted.Places[0].ServiceLogIDs, serverPin.ServiceLogIDs) ||
+		len(persisted.Places[1].ExpenseIDs) != 0 || len(persisted.Places[1].ServiceLogIDs) != 0 {
+		t.Fatalf("persisted server links = %+v, %v", persisted, err)
+	}
+	resolved, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{first, *merged.Conflicts[0].Local}, persisted.Places, true)
+	if err != nil || len(resolved.Conflicts) != 0 || len(resolved.Places) != 2 ||
+		len(resolved.Places[0].ExpenseIDs) != 0 || len(resolved.Places[0].ServiceLogIDs) != 0 ||
+		!slices.Equal(resolved.Places[1].ExpenseIDs, clientPin.ExpenseIDs) ||
+		!slices.Equal(resolved.Places[1].ServiceLogIDs, clientPin.ServiceLogIDs) {
+		t.Fatalf("resolved links = %+v, %v", resolved, err)
 	}
 }

@@ -107,8 +107,8 @@ func savedPlacePointer(place SavedPlace) *SavedPlace {
 
 // MergeSavedPlaces performs a three-way merge for one private user/car list.
 // Independent additions, edits and deletions from either side are preserved.
-// When both sides changed the same place differently the server version wins
-// locally and the conflict is returned for explicit resolution by the client.
+// The server version wins same-place conflicts, and its links take precedence
+// when two merged places claim the same record.
 func MergeSavedPlaces(base, local, current []SavedPlace) ([]SavedPlace, []SavedPlaceConflict) {
 	baseByID := make(map[string]SavedPlace, len(base))
 	localByID := make(map[string]SavedPlace, len(local))
@@ -192,7 +192,62 @@ func MergeSavedPlaces(base, local, current []SavedPlace) ([]SavedPlace, []SavedP
 			}
 		}
 	}
-	return merged, conflicts
+	return merged, resolveSavedPlaceLinkCollisions(merged, currentByID, localByID, conflicts)
+}
+
+func resolveSavedPlaceLinkCollisions(merged []SavedPlace, current, local map[string]SavedPlace, conflicts []SavedPlaceConflict) []SavedPlaceConflict {
+	expenseOwners := make(map[int64]string)
+	logOwners := make(map[int64]string)
+	for _, place := range merged {
+		server := current[place.ID]
+		claimSavedPlaceLinks(expenseOwners, place.ID, place.ExpenseIDs, server.ExpenseIDs)
+		claimSavedPlaceLinks(logOwners, place.ID, place.ServiceLogIDs, server.ServiceLogIDs)
+	}
+
+	reported := make(map[string]bool, len(conflicts))
+	for _, conflict := range conflicts {
+		reported[conflict.ID] = true
+	}
+	for i := range merged {
+		place := &merged[i]
+		expenseCount, logCount := len(place.ExpenseIDs), len(place.ServiceLogIDs)
+		place.ExpenseIDs = keepOwnedSavedPlaceLinks(expenseOwners, place.ID, place.ExpenseIDs)
+		place.ServiceLogIDs = keepOwnedSavedPlaceLinks(logOwners, place.ID, place.ServiceLogIDs)
+		if len(place.ExpenseIDs) == expenseCount && len(place.ServiceLogIDs) == logCount {
+			continue
+		}
+		if client, ok := local[place.ID]; ok && !reported[place.ID] &&
+			(hasLostSavedPlaceLinks(expenseOwners, place.ID, client.ExpenseIDs) ||
+				hasLostSavedPlaceLinks(logOwners, place.ID, client.ServiceLogIDs)) {
+			conflict := SavedPlaceConflict{ID: place.ID, Name: client.Name, Reason: "edited_both", Local: savedPlacePointer(client)}
+			if server, ok := current[place.ID]; ok {
+				conflict.Server = savedPlacePointer(server)
+			}
+			conflicts = append(conflicts, conflict)
+		}
+	}
+	return conflicts
+}
+
+func claimSavedPlaceLinks(owners map[int64]string, placeID string, links, serverLinks []int64) {
+	for _, id := range links {
+		if owners[id] == "" || slices.Contains(serverLinks, id) {
+			owners[id] = placeID
+		}
+	}
+}
+
+func hasLostSavedPlaceLinks(owners map[int64]string, placeID string, links []int64) bool {
+	return slices.ContainsFunc(links, func(id int64) bool {
+		return owners[id] != "" && owners[id] != placeID
+	})
+}
+
+func keepOwnedSavedPlaceLinks(owners map[int64]string, placeID string, links []int64) []int64 {
+	if !hasLostSavedPlaceLinks(owners, placeID, links) {
+		return links
+	}
+	return slices.DeleteFunc(slices.Clone(links), func(id int64) bool { return owners[id] != placeID })
 }
 
 func NormalizeSavedPlaceIDs(places []SavedPlace) {
@@ -308,6 +363,23 @@ func ValidateSavedPlaces(places []SavedPlace) error {
 		if place.Parking.HourlyRateKopecks != nil &&
 			(*place.Parking.HourlyRateKopecks < 1 || *place.Parking.HourlyRateKopecks > 10_000_000) {
 			return &ValidationError{Field: "hourlyRateKopecks", Message: "Укажите тариф от 1 копейки до 100 000 ₽ в час."}
+		}
+	}
+	return nil
+}
+
+// ValidateSavedPlaceLinks checks ownership in a proposed list. Historical
+// merge bases can contain links saved before ownership was enforced.
+func ValidateSavedPlaceLinks(places []SavedPlace) error {
+	owners := [2]map[int64]string{make(map[int64]string), make(map[int64]string)}
+	for _, place := range places {
+		for kind, links := range [2][]int64{place.ExpenseIDs, place.ServiceLogIDs} {
+			for _, id := range links {
+				if owner := owners[kind][id]; owner != "" && owner != place.ID {
+					return &ValidationError{Field: "places", Message: "Запись можно связать только с одним сохранённым местом."}
+				}
+				owners[kind][id] = place.ID
+			}
 		}
 	}
 	return nil

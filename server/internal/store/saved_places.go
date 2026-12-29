@@ -96,12 +96,15 @@ func querySavedPlaceHistory[T any](ctx context.Context, s *CarRepo, ids []int64,
 
 // SaveSavedPlaces replaces the caller's private list, or performs a three-way
 // merge when base is supplied. Independent edits, additions and deletions are
-// preserved; same-pin conflicts are returned with the server version kept.
+// preserved; conflicts keep the server's pin or record link.
 func (s *CarRepo) SaveSavedPlaces(ctx context.Context, places, base []domain.SavedPlace, merge bool) (domain.SavedPlaces, error) {
 	if places == nil {
 		places = []domain.SavedPlace{}
 	}
 	if err := domain.ValidateSavedPlaces(places); err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	if err := domain.ValidateSavedPlaceLinks(places); err != nil {
 		return domain.SavedPlaces{}, err
 	}
 	domain.NormalizeSavedPlaceIDs(places)

@@ -2,7 +2,9 @@
 
 Set `WEBHOOK_SECRET_KEY` to a stable base64-encoded 32-byte key. Generate it once with `openssl rand -base64 32` and keep it private. With the repository Compose file, put the value in the root `.env` and recreate the app. If you run the API and worker separately, configure the same key on both and restart them. Changing the key prevents decryption of existing signing secrets.
 
-Open **Settings → Connections → MCP and API · Webhooks → Webhooks**. Enter a public HTTPS URL, choose expense, service, odometer or fuel checkout events, and optionally select a car. Copy the signing secret before leaving the panel. If you lose it, delete the webhook and create a new one.
+Open **Settings → Connections → MCP and API · Webhooks → Webhooks**. Enter a public HTTPS URL, choose from the five standard events (`expense.created`, `expense.updated`, `expense.deleted`, `service.completed`, and `odometer.updated`), and optionally select a car. Copy the signing secret before leaving the panel. If you lose it, delete the webhook and create a new one.
+
+The fuel checkout sandbox pilot is disabled by default. Enable it with `FUEL_CHECKOUT_SANDBOX=true` and configure subscriptions to `fuel_checkout.*` events through the HTTP API (`POST /api/v1/webhooks`).
 
 ## Verify deliveries
 

@@ -5,7 +5,7 @@ import { clearBrowserAccount } from "./browser-account.ts";
 import {
   buildSavedPlaceHistory, clearSavedPlaceConflicts, clearSavedPlacesForUser, clearSavedPlacesPending,
   createSavedPlace, filterSavedPlaces, fuelPricePerLiterKopecks, hasPendingSavedPlaces, hasUnresolvedSavedPlaceConflicts,
-  lastSavedPlacePrice, loadSavedPlaceConflicts, loadSavedPlaces, loadSavedPlacesPending, loadSavedPlacesPendingMeta,
+  keepLocalSavedPlaceConflicts, lastSavedPlacePrice, loadSavedPlaceConflicts, loadSavedPlaces, loadSavedPlacesPending, loadSavedPlacesPendingMeta,
   markSavedPlacesPending, parseSavedPlaceConflicts, parseSavedPlaces, saveSavedPlaceConflicts,
   savedPlaceDirections, savedPlaceFromParking, savedPlaceLinkCandidates, savedPlacesConflictsKey, savedPlacesKey,
   savedPlacesPendingKey, saveSavedPlaces, sameSavedPlaceCoordinates, suggestSavedPlaceLinks, updateSavedPlace,
@@ -121,6 +121,24 @@ test("malformed or invalid stored places are ignored and cannot be written", t =
   assert.equal(saveSavedPlaces(7, 12, [{ ...place, latitude: 120 }]), false);
   assert.equal(saveSavedPlaces(0, 12, [place]), false);
   assert.deepEqual(loadSavedPlaces(7, 12), []);
+});
+
+test("keeping the local conflict pin moves its links and preserves unrelated records", () => {
+  const input = { category: "service" as const, latitude: 55.75, longitude: 37.61 };
+  const first = { ...createSavedPlace({ ...input, name: "First" }, 1), expenseIds: [42, 7], serviceLogIds: [7, 42] };
+  const second = createSavedPlace({ ...input, name: "Second" }, 2);
+  const local = { ...second, expenseIds: [42], serviceLogIds: [7] };
+  const places = [first, second];
+  const conflicts = parseSavedPlaceConflicts([
+    { id: second.id, name: second.name, reason: "edited_both", local, server: second },
+  ]);
+  assert.ok(conflicts);
+  assert.deepEqual(keepLocalSavedPlaceConflicts(places, conflicts, 3), [
+    { ...first, expenseIds: [7], serviceLogIds: [42], updatedAt: 3 },
+    local,
+  ]);
+  assert.deepEqual(first.expenseIds, [42, 7]);
+  assert.deepEqual(first.serviceLogIds, [7, 42]);
 });
 
 test("filters by category and favorites while keeping the order deterministic", () => {

@@ -16,6 +16,7 @@ import {
 import {
   SAVED_PLACE_CATEGORIES, SAVED_PLACE_FILTERS, buildSavedPlaceHistory,
   createSavedPlace, filterSavedPlaces, fuelPricePerLiterKopecks, lastSavedPlacePrice,
+  keepLocalSavedPlaceConflicts, loadSavedPlaceConflicts, loadSavedPlaces,
   savedPlaceCategoryLabel, savedPlaceDirections, savedPlaceLinkCandidates,
   suggestSavedPlaceLinks, updateSavedPlace, withSavedPlaceDismissal, withSavedPlaceFavorite, withSavedPlaceLink,
   type SavedPlace, type SavedPlaceCategory, type SavedPlaceFilter, type SavedPlaceFilterState,
@@ -511,7 +512,14 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
   const editingPlace = sheet?.kind === "editor" ? sheet.place : undefined;
 
   async function chooseConflict(mode: "local" | "server") {
-    if (!await resolveConflicts(mode)) notify(t("SavedPlaces.storageError"));
+    if (mode === "server") {
+      if (!await resolveConflicts(mode)) notify(t("SavedPlaces.storageError"));
+      return;
+    }
+    const pending = loadSavedPlaceConflicts(user.id, car.id);
+    if (pending.length === 0) return;
+    const next = keepLocalSavedPlaceConflicts(loadSavedPlaces(user.id, car.id), pending);
+    if (!await save(next, pending)) notify(t("SavedPlaces.storageError"));
   }
 
   async function toggleFavorite(place: SavedPlace) {

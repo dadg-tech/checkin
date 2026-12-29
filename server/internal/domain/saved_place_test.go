@@ -44,3 +44,49 @@ func TestSavedPlaceDismissedIDsNormalizeAndMerge(t *testing.T) {
 		}
 	}
 }
+
+func TestSavedPlaceMergeConflictsOnCrossPinLinks(t *testing.T) {
+	first := SavedPlace{ID: "first", Name: "First"}
+	second := SavedPlace{ID: "second", Name: "Second"}
+	for _, existing := range []bool{true, false} {
+		name := "new client pin"
+		if existing {
+			name = "existing client pin"
+		}
+		t.Run(name, func(t *testing.T) {
+			base, current := []SavedPlace{second}, []SavedPlace{second}
+			current[0].ExpenseIDs = []int64{42}
+			current[0].ServiceLogIDs = []int64{7}
+			if existing {
+				// Check ownership even when the client pin is first in merge order.
+				base = append([]SavedPlace{first}, base...)
+				current = append([]SavedPlace{first}, current...)
+			}
+			client := first
+			client.ExpenseIDs = []int64{42, 7}
+			client.ServiceLogIDs = []int64{7, 42}
+			merged, conflicts := MergeSavedPlaces(base, []SavedPlace{client, second}, current)
+			if err := ValidateSavedPlaceLinks(merged); err != nil {
+				t.Fatal(err)
+			}
+			clientIndex := 1
+			if existing {
+				clientIndex = 0
+			}
+			if len(merged) != 2 ||
+				!slices.Equal(merged[clientIndex].ExpenseIDs, []int64{7}) ||
+				!slices.Equal(merged[clientIndex].ServiceLogIDs, []int64{42}) ||
+				!slices.Equal(merged[1-clientIndex].ExpenseIDs, []int64{42}) ||
+				!slices.Equal(merged[1-clientIndex].ServiceLogIDs, []int64{7}) {
+				t.Fatalf("merged = %+v", merged)
+			}
+			if len(conflicts) != 1 || conflicts[0].ID != first.ID || conflicts[0].Local == nil ||
+				!savedPlaceEqual(*conflicts[0].Local, client) || (conflicts[0].Server != nil) != existing {
+				t.Fatalf("conflicts = %+v", conflicts)
+			}
+			if existing && !savedPlaceEqual(*conflicts[0].Server, first) {
+				t.Fatalf("server pin = %+v", conflicts[0].Server)
+			}
+		})
+	}
+}

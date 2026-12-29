@@ -76,6 +76,28 @@ export function parseSavedPlaceConflicts(value: unknown): SavedPlaceConflict[] |
   return parsed.success ? parsed.data : null;
 }
 
+export function keepLocalSavedPlaceConflicts(
+  places: readonly SavedPlace[],
+  conflicts: readonly SavedPlaceConflict[],
+  now = Date.now(),
+): SavedPlace[] {
+  let next = [...places];
+  for (const { id, local } of conflicts) {
+    next = next.filter(place => place.id !== id);
+    if (!local) continue;
+    const expenses = new Set(local.expenseIds);
+    const logs = new Set(local.serviceLogIds);
+    next = next.map(place => {
+      const expenseIds = place.expenseIds.filter(recordId => !expenses.has(recordId));
+      const serviceLogIds = place.serviceLogIds.filter(recordId => !logs.has(recordId));
+      if (expenseIds.length === place.expenseIds.length && serviceLogIds.length === place.serviceLogIds.length) return place;
+      return { ...place, expenseIds, serviceLogIds, updatedAt: now };
+    });
+    next.push(local);
+  }
+  return next;
+}
+
 export interface SavedPlaceInput {
   name: string;
   category: SavedPlaceCategory;

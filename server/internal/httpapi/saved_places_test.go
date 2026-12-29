@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -167,4 +168,50 @@ func TestSavedPlacesMergeEndpointPreservesIndependentChangesAndReportsConflict(t
 		len(conflicted.Places) != 2 || conflicted.Places[1].Name != "Новая точка — правка" {
 		t.Fatalf("conflicted merge = %+v", conflicted)
 	}
+}
+
+func TestSavedPlacesEndpointMovesConflictingLinksOnlyAfterResolution(t *testing.T) {
+	t.Parallel()
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	api := garage.handler
+	firstDevice, secondDevice := devLogin(t, api), devLogin(t, api)
+	path := carPath(listCars(t, api, firstDevice)[0].ID) + "/saved-places"
+	first := strings.Replace(savedPlaceOwnerJSON, `"expenseIds":[1]`, `"expenseIds":[]`, 1)
+	second := savedPlaceEditorJSON
+	linkRecords := strings.NewReplacer(`"expenseIds":[]`, `"expenseIds":[42]`, `"serviceLogIds":[]`, `"serviceLogIds":[7]`)
+	firstLinked, secondLinked := linkRecords.Replace(first), linkRecords.Replace(second)
+	base := `[` + first + `,` + second + `]`
+	requireStatus(t, request(api, "PUT", path, `{"places":`+base+`}`, firstDevice), http.StatusOK)
+	requireStatus(t, request(api, "PUT", path,
+		`{"places":[`+firstLinked+`,`+second+`],"basePlaces":`+base+`}`, firstDevice), http.StatusOK)
+	requireErrorCode(t, request(api, "PUT", path,
+		`{"places":[`+firstLinked+`,`+secondLinked+`]}`, secondDevice), http.StatusBadRequest, "validation_error", "places")
+
+	merged := response[domain.SavedPlaces](t, request(api, "PUT", path,
+		`{"places":[`+first+`,`+secondLinked+`],"basePlaces":`+base+`}`, secondDevice), http.StatusOK)
+	assertLinks := func(saved domain.SavedPlaces, ownerIndex int) {
+		t.Helper()
+		if len(saved.Places) != 2 ||
+			!slices.Equal(saved.Places[ownerIndex].ExpenseIDs, []int64{42}) ||
+			!slices.Equal(saved.Places[ownerIndex].ServiceLogIDs, []int64{7}) ||
+			len(saved.Places[1-ownerIndex].ExpenseIDs) != 0 || len(saved.Places[1-ownerIndex].ServiceLogIDs) != 0 {
+			t.Fatalf("saved places with link owner at index %d = %+v", ownerIndex, saved)
+		}
+	}
+	assertLinks(merged, 0)
+	if len(merged.Conflicts) != 1 || merged.Conflicts[0].ID != merged.Places[1].ID ||
+		merged.Conflicts[0].Local == nil || merged.Conflicts[0].Server == nil ||
+		!slices.Equal(merged.Conflicts[0].Local.ExpenseIDs, []int64{42}) ||
+		!slices.Equal(merged.Conflicts[0].Local.ServiceLogIDs, []int64{7}) {
+		t.Fatalf("merge conflicts = %+v", merged.Conflicts)
+	}
+	assertLinks(response[domain.SavedPlaces](t, request(api, "GET", path, "", firstDevice), http.StatusOK), 0)
+
+	resolved := response[domain.SavedPlaces](t, request(api, "PUT", path,
+		`{"places":[`+first+`,`+secondLinked+`],"basePlaces":[`+firstLinked+`,`+second+`]}`, secondDevice), http.StatusOK)
+	assertLinks(resolved, 1)
+	if len(resolved.Conflicts) != 0 {
+		t.Fatalf("conflicts after resolution = %+v", resolved.Conflicts)
+	}
+	assertLinks(response[domain.SavedPlaces](t, request(api, "GET", path, "", firstDevice), http.StatusOK), 1)
 }
