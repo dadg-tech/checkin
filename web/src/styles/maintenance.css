@@ -65,7 +65,7 @@
   font-size: var(--text-row);
   overflow-wrap: anywhere;
   border-radius: var(--radius-pill);
-  transition: transform var(--duration-press) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-out);
 }
 
 .maintenance-seg-count {
@@ -95,7 +95,7 @@
 }
 
 .maintenance-tab > .mini-seg button:active {
-  transform: scale(.97);
+  scale: .97;
 }
 
 .maintenance-tab > .mini-seg button[aria-pressed="false"] {
@@ -503,7 +503,7 @@
   gap: 5px;
   line-height: 1.3;
   overflow-wrap: anywhere;
-  transition: opacity var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-out);
+  transition: opacity var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -514,7 +514,7 @@
 
 .maintenance-action:not(:disabled):active {
   opacity: 0.76;
-  transform: scale(.98);
+  scale: .98;
 }
 
 .maintenance-action:disabled {

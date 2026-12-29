@@ -14,8 +14,6 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--n-0) 6%, transparent) 50%, transparent 80%);
-  background-size: 200% 100%;
-  background-position: 100% 0;
 }
 
 .car-cover-open {
@@ -117,8 +115,8 @@ button.car-cover-chip {
 }
 
 @keyframes car-cover-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 @media print {

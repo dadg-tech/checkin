@@ -84,11 +84,11 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .quick-edit-btn {
-    transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
+    transition: scale var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
   }
 
   .quick-edit-btn:active {
-    transform: scale(.94);
+    scale: .94;
     opacity: .72;
   }
 }

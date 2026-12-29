@@ -42,11 +42,11 @@
 
 .recurring-due-actions button {
   min-height: 44px;
-  transition: transform 120ms ease;
+  transition: scale 120ms ease;
 }
 
 .recurring-due-actions button:active:not(:disabled) {
-  transform: scale(0.98);
+  scale: 0.98;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -56,6 +56,6 @@
   }
 
   .recurring-due-actions button:active:not(:disabled) {
-    transform: none;
+    scale: none;
   }
 }

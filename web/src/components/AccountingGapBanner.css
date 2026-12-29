@@ -68,11 +68,11 @@
   line-height: 1.2;
   cursor: pointer;
   overflow-wrap: anywhere;
-  transition: transform var(--duration-press) var(--ease-spring), opacity var(--duration-state) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-spring), opacity var(--duration-state) var(--ease-out);
 }
 
 .accounting-gap-btn:active {
-  transform: scale(0.97);
+  scale: 0.97;
 }
 
 .accounting-gap-btn:focus-visible {
@@ -114,6 +114,6 @@
   }
 
   .accounting-gap-btn:active {
-    transform: none;
+    scale: none;
   }
 }

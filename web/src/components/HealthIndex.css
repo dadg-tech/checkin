@@ -40,7 +40,7 @@
   color: var(--ink-1);
   font: inherit;
   cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-spring);
+  transition: scale var(--duration-press) var(--ease-spring);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -50,7 +50,7 @@
 }
 
 .garage-health-card:active {
-  transform: scale(0.985);
+  scale: 0.985;
 }
 
 .garage-health-body {
@@ -237,6 +237,6 @@
   }
 
   .garage-health-card:active {
-    transform: none;
+    scale: none;
   }
 }

@@ -128,6 +128,8 @@ textarea:focus-visible {
   .toast-pill {
     transform: none !important;
   }
+
+  :is(button, a, [role="button"], .btn-control):active { scale: none !important; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -227,6 +229,26 @@ textarea:focus-visible {
   }
   :where(button, [role="button"], a.card, .row-link):where(:not(:disabled, .tab-plus, [aria-disabled="true"])):active {
     scale: .97;
+  }
+  details::details-content {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity var(--duration-tab) var(--ease-out), transform var(--duration-tab) var(--ease-out);
+  }
+  details[open]::details-content { opacity: 1; transform: none; }
+  :is(.disclosure-btn, .service-book-disclosure)[aria-expanded="true"] + div,
+  .overview-disclosure-body:not([hidden]),
+  .oil-hours-editor,
+  .retrofit-body,
+  .history-inspection,
+  .history-visit {
+    animation: disclosure-in var(--duration-state) var(--ease-out);
+  }
+  @keyframes disclosure-in { from { opacity: 0; } }
+  summary > svg:last-child, summary::before, summary::after,
+  [aria-expanded] > .chevron,
+  :is(.history-row, .overview-row, .retrofit-toggle)[aria-expanded] > svg:last-child {
+    transition: transform var(--duration-state) var(--ease-out);
   }
   :is(.theme-toggle, .workspace-theme) svg { animation: theme-glyph .24s var(--ease-out); }
   @keyframes theme-glyph { from { transform: rotate(-90deg) scale(.6); opacity: 0; } }

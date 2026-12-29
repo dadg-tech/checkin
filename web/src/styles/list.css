@@ -250,7 +250,7 @@
   cursor: pointer;
   display: grid;
   place-items: center;
-  transition: transform var(--duration-press) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -260,7 +260,7 @@
 }
 
 .month-arrow:not(:disabled):active {
-  transform: scale(.94);
+  scale: .94;
 }
 
 .month-arrow:disabled {
@@ -330,7 +330,7 @@
   border-radius: var(--control-radius);
   min-height: var(--tap-size);
   cursor: pointer;
-  transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-press) var(--ease-out);
+  transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-press) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -341,7 +341,7 @@
 
 .empty-cta:active {
   opacity: 0.7;
-  transform: scale(0.97);
+  scale: 0.97;
 }
 
 /* Responsive multi-column tab grids */
@@ -528,7 +528,7 @@
   background: var(--surface-1);
   border: 1px solid var(--line);
   border-radius: var(--radius-pill);
-  transition: transform var(--duration-press) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-out);
   color: var(--ink-1);
   font: inherit;
   font-size: var(--text-meta);
@@ -571,7 +571,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .filter-pill:active {
-    transform: scale(.96);
+    scale: .96;
   }
 }
 

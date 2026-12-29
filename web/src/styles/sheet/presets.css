@@ -86,11 +86,11 @@
   }
 
   .compact-change-btn {
-    transition: transform var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
+    transition: scale var(--duration-press) var(--ease-out), opacity var(--duration-press) var(--ease-out);
   }
 
   .compact-change-btn:active {
-    transform: scale(.96);
+    scale: .96;
   }
 }
 

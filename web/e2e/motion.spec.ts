@@ -335,3 +335,41 @@ test("long mobile sheets stop midway, expand and dismiss", async ({ page }) => {
   await drag(90);
   await expect(panel).toBeHidden();
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`disclosures fade in and press feedback scales once with ${reducedMotion}`, async ({ page }) => {
+    const reduced = reducedMotion === "reduce";
+    await page.emulateMedia({ reducedMotion });
+    await page.route("https://telegram.org/**", route => route.abort());
+    const telegramId = 749930000 + page.viewportSize()!.width + Number(reduced);
+    await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+    await page.goto("/");
+    await page.locator("#tab-assistant").click();
+    await page.locator("#chat-input").fill("Test");
+    const button = page.locator(".ask-form .send-btn");
+    await button.hover();
+    await page.mouse.down();
+    await expect(button).toHaveCSS("scale", reduced ? "none" : "0.95");
+    await expect(button).toHaveCSS("transform", "none");
+    await expect(button.locator("svg")).toHaveCSS("scale", "none");
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+
+    const settings = await openProfile(page, "region");
+    const details = settings.locator("details").filter({ has: page.getByRole("combobox", { includeHidden: true }) });
+    await expect(details.locator("summary")).toBeVisible();
+    const opacity = await details.evaluate(details => {
+      const read = () => Number(getComputedStyle(details, "::details-content").opacity);
+      const closed = read();
+      details.querySelector("summary")!.click();
+      return { closed, opening: read() };
+    });
+    if (reduced) expect(opacity.opening).toBe(1);
+    else {
+      expect(opacity.closed).toBe(0);
+      expect(opacity.opening).toBeLessThan(1);
+    }
+    await expect.poll(() => details.evaluate(el => getComputedStyle(el, "::details-content").opacity)).toBe("1");
+    await expect(details.getByRole("combobox").first()).toBeVisible();
+  });
+}

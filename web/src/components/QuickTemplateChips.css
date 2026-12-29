@@ -44,7 +44,7 @@
   white-space: nowrap;
   cursor: pointer;
   scroll-snap-align: start;
-  transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-state) var(--ease-out);
+  transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-state) var(--ease-out);
 }
 
 .quick-template-chip-icon {
@@ -88,7 +88,7 @@
   box-shadow: var(--glass-specular), var(--glass-ring);
   color: var(--ink-2);
   cursor: pointer;
-  transition: opacity var(--duration-state) var(--ease-out), transform var(--duration-state) var(--ease-out);
+  transition: opacity var(--duration-state) var(--ease-out), scale var(--duration-state) var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -101,7 +101,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .quick-template-chip:active:not(:disabled),
   .quick-template-manage:active {
-    transform: scale(.96);
+    scale: .96;
   }
 }
 
