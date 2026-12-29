@@ -11,7 +11,7 @@ import { todayIso } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
-import { distanceLabel, formatOdometerKm, ledgerLabel, parseOdometerKm } from "../lib/money.ts";
+import { distanceLabel, formatKopecks, formatOdometerKm, ledgerLabel, parseOdometerKm } from "../lib/money.ts";
 import { useExpenseHistoryQuery, useTripsQuery } from "../lib/queries.ts";
 import { regional } from "../lib/regional.ts";
 import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
@@ -22,6 +22,7 @@ import { ComposerDecision, useComposerDialog } from "./ComposerDialog.tsx";
 import { composeAmount, ComposerSaveError, expenseKinds, useComposerSave, type ReviewField, type ReviewFields } from "./ComposerSave.ts";
 import { Dictation } from "./Dictation.tsx";
 import { parseComposeDraft, type ComposeKind } from "./draft.ts";
+import { findLastFuelExpense, fuelRepeatPrefill } from "./fuel-repeat.ts";
 import { isMoneyRefund } from "./MoneyData.ts";
 import { useMobile, type ComposeSource } from "./context.ts";
 import { Glyph } from "./ui.tsx";
@@ -99,6 +100,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const [discard, setDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [anomalyWarnings, setAnomalyWarnings] = useState<{ warnings: ExpenseAnomalyWarning[]; signature: string } | null>(null);
+  const [fuelPriceHint, setFuelPriceHint] = useState<number | null>(null);
   const anomalyConfirmed = useRef<string | null>(null);
   const anomalyBox = useRef<HTMLDivElement>(null);
   const [workSheet, setWorkSheet] = useState<WorkSheet | null>(null);
@@ -120,6 +122,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const frequent = [...quickKinds].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0)).slice(0, 3);
   const repeat = recent.find(expense => expense.amountKopecks > 0 &&
     (expense.ledgerCurrency ?? currency) === currency && repeatKinds.some(kind => expenseKinds[kind] === expense.category));
+  const lastFuel = findLastFuelExpense(recent, currency);
   const trips = useTripsQuery(true);
   const activeTrip = trips.data?.items[0];
   const [tripChoice, setTripChoice] = useState<{ id: number; checked: boolean } | null>(null);
@@ -180,6 +183,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     const draft = parseComposeDraft(raw, date, mobile.car.odometerKm, regional.distance);
     setManual(override);
     setReview({ draft, repeated, kind: override ?? (raw.trim() ? draft.kind : "expense") });
+    setFuelPriceHint(null);
     setMessage("");
     setInvalid(null);
     setAnomalyWarnings(null);
@@ -194,6 +198,15 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     openReview(kind, "", true);
     setEdits({ amount: prefill.amountInput, [editKey(kind, "text")]: prefill.comment,
       [editKey(kind, "liters")]: prefill.litersInput });
+  }
+
+  function repeatLastRefuel() {
+    if (!lastFuel || hasDraft) return;
+    const prefill = fuelRepeatPrefill(lastFuel);
+    openReview("fuel", "", true);
+    setEdits({ amount: prefill.amountInput, [editKey("fuel", "text")]: prefill.comment,
+      [editKey("fuel", "liters")]: prefill.litersInput });
+    setFuelPriceHint(prefill.pricePerLiterKopecks);
   }
 
   function recognized(value: string) {
@@ -285,6 +298,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     if (!review) return;
     setManual(kind);
     setReview({ ...review, kind });
+    if (kind !== "fuel") setFuelPriceHint(null);
     setMessage("");
     setInvalid(null);
     setAnomalyWarnings(null);
@@ -301,6 +315,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       setManual(null);
     }
     setReview(null);
+    setFuelPriceHint(null);
     setMessage("");
     setInvalid(null);
     setAnomalyWarnings(null);
@@ -461,7 +476,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         placeholder={t("Composer.whatHappened")} rows={2} value={text} onChange={(event) => setText(event.target.value)} />
       {!review && <div className="compose-quick" role="group" aria-label={t("Composer.frequentCategories")}>
         {frequent.map(kind => <button type="button" key={kind} onClick={() => openReview(kind)}>{kindLabel(kind)}</button>)}
-        {repeat && !hasDraft &&
+        {lastFuel && !hasDraft &&
+          <button type="button" data-repeat-fuel="" onClick={repeatLastRefuel}>{t("Composer.repeatLastRefuel")}</button>}
+        {repeat && !hasDraft && repeat.id !== lastFuel?.id &&
           <button type="button" onClick={repeatLastExpense}>{t("Composer.repeatLastExpense")}</button>}
       </div>}
       {review && <form className="compose-review" ref={form} onSubmit={(event) => void submit(event)} aria-busy={saving}
@@ -495,6 +512,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
             placeholder: reviewKind === "work" ? t("Composer.noExpense") : undefined,
           })}
           {reviewKind === "fuel" && <>
+            {fuelPriceHint !== null && <p className="compose-fuel-price" role="status">
+              {t("Composer.lastPricePerLiter", { price: formatKopecks(fuelPriceHint, { currency, alwaysShowKopecks: true }) })}
+            </p>}
             {numberField("liters", t("Composer.volumeL"), { min: 0.001, max: 9999.999, step: "0.001" })}
             {line("fuel", t("Composer.fuel"))}{line("station", t("Composer.station"))}
             <label>{t("Composer.tankAfterRefueling")}
