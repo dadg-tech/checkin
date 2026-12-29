@@ -93,8 +93,8 @@ for (const size of sizes) {
         await checkWidth(page);
         const screen = prefix + "-" + name;
         if (!referenceScreens.has(screen)) return;
-        if (name === "garage") await page.getByText("План ТО пока не задан", { exact: true }).waitFor();
-        if (name === "expenses") await page.locator(".monthly-report-summary").waitFor();
+        if (name === "garage") await page.getByText("План ТО не задан", { exact: true }).waitFor();
+        if (name === "expenses") await page.locator(".monthly-report").getByText("За этот месяц расходов нет", { exact: true }).waitFor();
         const suffix = process.platform === "darwin" ? "-darwin" : "";
         await expect(page).toHaveScreenshot(["mvp", screen + suffix + ".png"], {
           stylePath: visualStyle, maxDiffPixelRatio: 0.015,
@@ -685,8 +685,13 @@ test("large text keeps journal rows and expense fields distinct", async ({ page 
 test("compact screens reflow at double text size", async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 768, "Compact layout only");
   await seedGarage(page, 749418000 + page.viewportSize()!.width, true);
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.post(`${path}/maintenance`, {
+    data: { kind: "service", title: "Замена тормозной жидкости", dueDate: "2027-01-10", expectedAmountKopecks: 450000 },
+  })).toBeOK();
+  await page.reload();
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-  await expect(page.getByText("План ТО пока не задан", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Резерв на 90 дней" }).getByRole("listitem")).toHaveCount(1);
   await page.addStyleTag({ content: ".home-reserve-link { letter-spacing: 0.12em; }" });
   const reserve = page.locator(".home-reserve");
   expect(await reserve.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

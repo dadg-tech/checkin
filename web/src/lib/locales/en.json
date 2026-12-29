@@ -2217,6 +2217,7 @@
   "Home.noData": "No data",
   "Home.noEntriesThisMonth": "No entries this month",
   "Home.noMaintenancePlan": "No maintenance plan",
+  "Home.noMaintenancePlanHint": "Add service tasks to see due dates and costs",
   "Home.noRecordsReadOnly": "No records yet",
   "Home.note": "Note",
   "Home.notes": "Notes",

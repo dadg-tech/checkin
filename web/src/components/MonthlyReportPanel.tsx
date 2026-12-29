@@ -85,6 +85,7 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
     ? Math.round(report.current.totalKopecks / report.distanceKm) : null;
   const plan = report.plan;
   const forecast = report.forecast.entries.slice(0, 4);
+  const empty = report.current.entryCount === 0 && report.distanceKm === null;
 
   return <section className={"monthly-report" + (compact ? " monthly-report-compact" : "")} aria-labelledby="monthly-report-heading">
     <header className="monthly-report-head">
@@ -92,7 +93,7 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
         <h3 id="monthly-report-heading" className="section-title">{t("MonthlyReport.title")}</h3>
         <p className="monthly-report-meta">{formatMonthRu(report.month)}</p>
       </div>
-      {history.length > 0 && <label className="monthly-report-picker">
+      {(empty ? history.length > 1 : history.length > 0) && <label className="monthly-report-picker">
         <span>{t("MonthlyReport.history")}</span>
         <select value={selectedValue} aria-label={t("MonthlyReport.history")} onChange={(event) => chooseMonth(event.currentTarget.value)}>
           {history.map((entry) => <option key={entry.month} value={entry.month}>
@@ -102,59 +103,62 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
       </label>}
     </header>
 
-    <div className="monthly-report-summary">
-      <div>
-        <span className="monthly-report-label">{t("MonthlyReport.spent")}</span>
-        <strong className="monthly-report-total tnum">{formatWrappableKopecks(report.current.totalKopecks, { currency })}</strong>
-        <span className="monthly-report-meta">{t("MonthlyReport.entries", { count: report.current.entryCount })}</span>
+    {empty ? <p className="monthly-report-meta">{t("MonthlyReport.noExpenses")}</p> : <>
+      <div className="monthly-report-summary">
+        <div>
+          <span className="monthly-report-label">{t("MonthlyReport.spent")}</span>
+          <strong className="monthly-report-total tnum">{formatWrappableKopecks(report.current.totalKopecks, { currency })}</strong>
+          <span className="monthly-report-meta">{t("MonthlyReport.entries", { count: report.current.entryCount })}</span>
+        </div>
+        <div>
+          {report.previous.entryCount === 0
+            ? <p className="monthly-report-meta">{t("MonthlyReport.noPrevious", { month: formatMonthRu(shiftMonthLabel(report.month)) })}</p>
+            : <>
+              <span className="monthly-report-label">{t("MonthlyReport.previous", { month: formatMonthRu(shiftMonthLabel(report.month)) })}</span>
+              <span className="tnum">{formatKopecks(report.previous.totalKopecks, { currency })}</span>
+              <span className="monthly-report-meta">{delta === 0 ? t("MonthlyReport.unchanged")
+                : t("MonthlyReport.change") + " " + (delta > 0 ? "+" : "") + formatKopecks(delta, { currency })
+                  + (previousPercent !== null && previousPercent !== 0 ? " (" + formatSignedPercent(previousPercent) + ")" : "")}</span>
+            </>}
+        </div>
       </div>
-      <div>
-        {report.previous.entryCount === 0
-          ? <p className="monthly-report-meta">{t("MonthlyReport.noPrevious", { month: formatMonthRu(shiftMonthLabel(report.month)) })}</p>
-          : <>
-            <span className="monthly-report-label">{t("MonthlyReport.previous", { month: formatMonthRu(shiftMonthLabel(report.month)) })}</span>
-            <span className="tnum">{formatKopecks(report.previous.totalKopecks, { currency })}</span>
-            <span className="monthly-report-meta">{delta === 0 ? t("MonthlyReport.unchanged")
-              : t("MonthlyReport.change") + " " + (delta > 0 ? "+" : "") + formatKopecks(delta, { currency })
-                + (previousPercent !== null && previousPercent !== 0 ? " (" + formatSignedPercent(previousPercent) + ")" : "")}</span>
-          </>}
-      </div>
-    </div>
 
-    <div className="monthly-report-metrics">
-      <div>
-        <span className="monthly-report-label">{t("MonthlyReport.mileage")}</span>
-        {report.distanceKm !== null
-          ? <span className="tnum">{formatOdometerKm(report.distanceKm)}</span>
-          : <span className="monthly-report-meta">{t("MonthlyReport.mileageMissing")}</span>}
-        {report.distanceKm !== null && <span className="monthly-report-meta">
-          {t("MonthlyReport.coverage", {
-            from: report.distanceCoverage.fromDate ? formatDateRu(report.distanceCoverage.fromDate) : "—",
-            to: report.distanceCoverage.toDate ? formatDateRu(report.distanceCoverage.toDate) : "—",
-          })}
-          {!report.distanceCoverage.complete && " · " + t("MonthlyReport.coverageIncomplete")}
-        </span>}
+      <div className="monthly-report-metrics">
+        <div>
+          <span className="monthly-report-label">{t("MonthlyReport.mileage")}</span>
+          {report.distanceKm !== null
+            ? <span className="tnum">{formatOdometerKm(report.distanceKm)}</span>
+            : <span className="monthly-report-meta">{t("MonthlyReport.mileageMissing")}</span>}
+          {report.distanceKm !== null && <span className="monthly-report-meta">
+            {t("MonthlyReport.coverage", {
+              from: report.distanceCoverage.fromDate ? formatDateRu(report.distanceCoverage.fromDate) : "—",
+              to: report.distanceCoverage.toDate ? formatDateRu(report.distanceCoverage.toDate) : "—",
+            })}
+            {!report.distanceCoverage.complete && " · " + t("MonthlyReport.coverageIncomplete")}
+          </span>}
+        </div>
+        <div>
+          <span className="monthly-report-label">{t("MonthlyReport.costPerKm")}</span>
+          <span className="tnum">{costPerKm !== null ? formatKopecks(costPerKm, { currency, alwaysShowKopecks: true }) : "—"}</span>
+        </div>
+        <div>
+          <span className="monthly-report-label">{t("MonthlyReport.fuel")}</span>
+          {report.fuel.fillCount > 0 || report.fuel.totalLiters > 0 ? <>
+            <span className="tnum">{t("MonthlyReport.fuelVolumes", { liters: formatLiters(report.fuel.totalLiters), count: report.fuel.fillCount })}</span>
+            {report.fuel.missingVolumeCount > 0 && <span className="monthly-report-meta">{t("MonthlyReport.fuelMissingVolumes", { count: report.fuel.missingVolumeCount })}</span>}
+            {report.fuel.consumptionLitersPer100Km != null
+              ? <span className="monthly-report-meta">
+                {t("MonthlyReport.consumption", { value: formatConsumption(report.fuel.consumptionLitersPer100Km) })}
+                {report.fuel.consumptionIntervals > 0 ? " · " + t("MonthlyReport.consumptionIntervals", { count: report.fuel.consumptionIntervals }) : ""}
+              </span>
+              : <span className="monthly-report-meta">{t("MonthlyReport.consumptionMissing")}</span>}
+          </> : <span className="monthly-report-meta">{t("MonthlyReport.noFuel")}</span>}
+        </div>
       </div>
-      <div>
-        <span className="monthly-report-label">{t("MonthlyReport.costPerKm")}</span>
-        <span className="tnum">{costPerKm !== null ? formatKopecks(costPerKm, { currency, alwaysShowKopecks: true }) : "—"}</span>
-      </div>
-      <div>
-        <span className="monthly-report-label">{t("MonthlyReport.fuel")}</span>
-        {report.fuel.fillCount > 0 || report.fuel.totalLiters > 0 ? <>
-          <span className="tnum">{t("MonthlyReport.fuelVolumes", { liters: formatLiters(report.fuel.totalLiters), count: report.fuel.fillCount })}</span>
-          {report.fuel.missingVolumeCount > 0 && <span className="monthly-report-meta">{t("MonthlyReport.fuelMissingVolumes", { count: report.fuel.missingVolumeCount })}</span>}
-          {report.fuel.consumptionLitersPer100Km != null
-            ? <span className="monthly-report-meta">
-              {t("MonthlyReport.consumption", { value: formatConsumption(report.fuel.consumptionLitersPer100Km) })}
-              {report.fuel.consumptionIntervals > 0 ? " · " + t("MonthlyReport.consumptionIntervals", { count: report.fuel.consumptionIntervals }) : ""}
-            </span>
-            : <span className="monthly-report-meta">{t("MonthlyReport.consumptionMissing")}</span>}
-        </> : <span className="monthly-report-meta">{t("MonthlyReport.noFuel")}</span>}
-      </div>
-    </div>
 
-    {categories.length > 0 && <div className="monthly-report-block">
+    </>}
+
+    {!empty && categories.length > 0 && <div className="monthly-report-block">
       <h4>{t("MonthlyReport.categories")}</h4>
       <ul className="monthly-report-list">
         {categories.map((item) => <li key={item.category}>
@@ -186,7 +190,7 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
       </ul>
     </div>}
 
-    {(plan.items.length > 0 || report.largest.length === 0) && report.current.entryCount === 0 && <p className="monthly-report-meta">{t("MonthlyReport.noExpenses")}</p>}
+    {!empty && (plan.items.length > 0 || report.largest.length === 0) && report.current.entryCount === 0 && <p className="monthly-report-meta">{t("MonthlyReport.noExpenses")}</p>}
 
     {plan.items.length > 0 && <div className="monthly-report-block">
       <h4>{t("MonthlyReport.nextTasks")}</h4>
@@ -227,7 +231,7 @@ export function MonthlyReportPanel({ month, onSelectMonth, isOffline, onOpenExpe
       </ul>
     </div>}
 
-    {history.length > 0 && <details className="monthly-report-history">
+    {!empty && history.length > 0 && <details className="monthly-report-history">
       <summary>{t("MonthlyReport.history")}</summary>
       <ul className="monthly-report-list">
         {history.map((entry) => <li key={entry.month}>
