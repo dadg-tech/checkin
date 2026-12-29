@@ -157,3 +157,18 @@ func TestPilotChangeNotices(t *testing.T) {
 		}
 	}
 }
+
+func TestPilotRequiresOwnerBotForNoticeDelivery(t *testing.T) {
+	t.Parallel()
+	env := testEnv{
+		"PARTNER_BOT_TOKEN": "88:partner",
+		"PILOT_PARTNERS":    `[{"id":"svc","kind":"service","telegramId":123,"name":"СТО","address":"Казань"}]`,
+	}
+	if _, err := readPilotConfig("", env.get); err == nil || !strings.Contains(err.Error(), "require TELEGRAM_BOT_TOKEN") {
+		t.Fatalf("expected startup error for missing owner token, got %v", err)
+	}
+	n := store.PilotNotice{RequestID: 8, ChatID: 11, Event: "offer", State: "open"}
+	if err := sendPilotNotice(t.Context(), n, nil, nil, nil); err == nil {
+		t.Fatal("owner notice was acknowledged without a sender")
+	}
+}

@@ -706,7 +706,7 @@ func (s *GarageRepo) ActiveCarScopes(ctx context.Context) ([]domain.CarScope, er
 	// car doesn't monopolize the owner's three-day delivery allowance.
 	rows, err := s.DB.QueryContext(ctx, `
 		SELECT c.user_id, c.id FROM cars c JOIN users u ON u.id = c.user_id
-		WHERE c.archived_at IS NULL AND u.telegram_id IS NOT NULL
+		WHERE c.archived_at IS NULL AND (u.telegram_id IS NOT NULL OR `+reminderJobHasRecipient+`)
 		ORDER BY c.user_id, COALESCE((SELECT MAX(id) FROM missed_fuel_reminders WHERE car_id = c.id), 0), c.id`)
 	if err != nil {
 		return nil, err

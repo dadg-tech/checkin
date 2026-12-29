@@ -12,6 +12,9 @@ import (
 )
 
 func (s *Service) sendTokenExpiryWarnings(ctx context.Context, hours Hours) error {
+	if s.sender == nil {
+		return nil
+	}
 	s.checkMu.Lock()
 	defer s.checkMu.Unlock()
 
@@ -28,8 +31,13 @@ func (s *Service) sendTokenExpiryWarnings(ctx context.Context, hours Hours) erro
 		if err := ctx.Err(); err != nil {
 			return errors.Join(sendErrors, err)
 		}
+		telegram, err := s.telegramEnabled(ctx, w.UserID)
+		if err != nil || !telegram {
+			sendErrors = errors.Join(sendErrors, err)
+			continue
+		}
 		sendCtx, cancelSend := context.WithTimeout(ctx, 10*time.Second)
-		_, err := s.dispatch(sendCtx, w.TelegramID, deliveryMessage{
+		_, err = s.dispatch(sendCtx, w.TelegramID, deliveryMessage{
 			Text: tokenExpiryWarningText(w, now), HTML: true, Silent: true,
 		})
 		cancelSend()

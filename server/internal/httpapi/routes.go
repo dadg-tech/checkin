@@ -14,6 +14,7 @@ import (
 	"checkin/server/internal/garagemcp"
 	"checkin/server/internal/market"
 	"checkin/server/internal/ops"
+	"checkin/server/internal/reminders"
 	"checkin/server/internal/store"
 	"checkin/server/internal/telemetry"
 	"checkin/server/internal/uploads"
@@ -101,7 +102,12 @@ func buildAPI(db *store.Store, authService *auth.Service, config *Config) *API {
 		telemetryRegistry = telemetry.DefaultRegistry()
 	}
 	webhookCipher, _ := webhooks.ParseKey(strings.TrimSpace(config.WebhookSecretKey))
+	channelService := config.Reminders
+	if channelService == nil {
+		channelService, _ = reminders.New(db, nil, "", nil)
+	}
 	return &API{
+		channels:     &notificationChannelsAPI{store: db.GarageRepo, auth: authService, service: channelService},
 		billingStore: db,
 		dadgPay:      config.DADGPay,
 		accessGate:   accessGateService,
@@ -195,6 +201,19 @@ func registerAccountRoutes(a *API, mux *http.ServeMux, authService *auth.Service
 	register(mux, prefix+"/club/services", route{"GET", moduleRoute(features.Club, a.clubServices)})
 	register(mux, prefix+"/club/services/{serviceId}/review", route{"PUT", moduleRoute(features.Club, a.clubServices)}, route{"DELETE", moduleRoute(features.Club, a.clubServices)})
 	register(mux, prefix+"/settings/notifications", route{"PATCH", a.updateNotifications})
+	channels := a.channels
+	register(mux, prefix+"/notifications/channels", route{"GET", channels.state}, route{"PATCH", channels.patch})
+	register(mux, prefix+"/notifications/channels/web-push/subscriptions", route{"POST", channels.registerDevice})
+	register(mux, prefix+"/notifications/channels/web-push/subscriptions/{id}", route{"DELETE", channels.deleteDevice})
+	register(mux, prefix+"/notifications/channels/web-push/unsubscribe", route{"POST", channels.unsubscribeDevice})
+	register(mux, prefix+"/notifications/channels/web-push/renew", route{"POST", channels.renewDevice})
+	register(mux, prefix+"/notifications/channels/web-push/test", route{"POST", channels.test(domain.ChannelWebPush)})
+	register(mux, prefix+"/notifications/channels/ntfy", route{"PUT", channels.saveNtfy}, route{"DELETE", channels.deleteNtfy})
+	register(mux, prefix+"/notifications/channels/ntfy/test", route{"POST", channels.test(domain.ChannelNtfy)})
+	register(mux, prefix+"/notifications/channels/email/verify-request", route{"POST", channels.requestEmail})
+	register(mux, prefix+"/notifications/channels/email/verify-confirm", route{"POST", channels.confirmEmail})
+	register(mux, prefix+"/notifications/channels/email", route{"DELETE", channels.deleteEmail})
+	register(mux, prefix+"/notifications/channels/email/test", route{"POST", channels.test(domain.ChannelEmail)})
 	register(mux, prefix+"/calendar/feed", route{"GET", a.calendarFeed}, route{"POST", a.createCalendarFeed}, route{"PATCH", a.updateCalendarFeed}, route{"DELETE", a.revokeCalendarFeed})
 	register(mux, prefix+"/settings/mcp-tokens", route{"GET", a.mcpTokens}, route{"POST", a.issueMCPToken})
 	register(mux, prefix+"/settings/mcp-tokens/{id}", route{"DELETE", a.revokeMCPToken})

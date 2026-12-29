@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"checkin/server/internal/app/reminders"
@@ -12,38 +14,70 @@ import (
 
 type ReminderIntent = reminders.ReminderIntent
 
-// A new car lease fences off any previous sender. Its request may have reached
-// Telegram even when there was no opportunity to save the response.
+func reminderOutboxTable(channel domain.NotificationChannel) string {
+	if channel == domain.ChannelTelegram {
+		return "reminder_outbox"
+	}
+	return "notification_channel_outbox"
+}
+
+func reminderOutboxChannel(channel domain.NotificationChannel) string {
+	switch channel {
+	case domain.ChannelTelegram:
+		return "TRUE"
+	case domain.ChannelWebPush:
+		return "channel='web_push'"
+	case domain.ChannelNtfy:
+		return "channel='ntfy'"
+	case domain.ChannelEmail:
+		return "channel='email'"
+	default:
+		return "FALSE"
+	}
+}
+
 func (s *ReminderRepo) RecoverReminderOutbox(ctx context.Context, lease string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_outbox SET state='uncertain', updated_at=?
+	return s.updateReminderOutboxes(ctx, `UPDATE %s SET state='uncertain', updated_at=?
 		WHERE car_id=? AND state='sending' AND EXISTS (
-		SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)`, time.Now().Unix(), s.scope.CarID, s.scope.CarID, lease)
-	return err
+		SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)`,
+		time.Now().Unix(), s.scope.CarID, s.scope.CarID, lease)
 }
 
-// UncertainMileage also covers a prompt bundled with a maintenance message.
-func (s *ReminderRepo) UncertainMileage(ctx context.Context, date string) (bool, error) {
-	var blocked bool
-	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM reminder_outbox
-		WHERE car_id=? AND mileage_for=? AND state='uncertain')`, s.scope.CarID, date).Scan(&blocked)
-	return blocked, err
-}
-
-// Only prune after a complete scan. An old pending event which wasn't
-// selected again is cancelled, deferred or no longer eligible.
+// Keep recently deferred retries and sent rows whose other channels are unfinished.
 func (s *ReminderRepo) PruneReminderOutbox(ctx context.Context, lease string) error {
 	cutoff := time.Now().Add(-30 * 24 * time.Hour).Unix()
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM reminder_outbox WHERE car_id=?
+	return s.updateReminderOutboxes(ctx, `DELETE FROM %s WHERE car_id=? AND updated_at<?
 		AND EXISTS (SELECT 1 FROM reminder_checks WHERE car_id=? AND lease=?)
-		AND ((state='pending' AND attempt<>?) OR (state='sent' AND updated_at<?))`,
-		s.scope.CarID, s.scope.CarID, lease, lease, cutoff)
-	return err
+		AND ((state='pending' AND attempt<>?) OR (state='sent' AND attempt NOT LIKE 'delivered:%%'))`,
+		s.scope.CarID, cutoff, s.scope.CarID, lease, lease)
+}
+
+func (s *ReminderRepo) updateReminderOutboxes(ctx context.Context, query string, args ...any) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{"reminder_outbox", "notification_channel_outbox"} {
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(query, table), args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *ReminderRepo) deliveryRecipient(i ReminderIntent) domain.UserID {
+	if i.RecipientID != 0 {
+		return i.RecipientID
+	}
+	return s.scope.UserID
 }
 
 type ReminderAttempt struct {
-	intent ReminderIntent
-	token  string
-	carID  domain.CarID
+	intent  ReminderIntent
+	token   string
+	carID   domain.CarID
+	channel domain.NotificationChannel
 }
 
 func (a *ReminderAttempt) Intent() ReminderIntent { return a.intent }
@@ -68,7 +102,7 @@ func (a *ReminderAttempt) Key() string {
 // PrepareReminder commits a retryable decision first. The second commit is
 // the point after which a crash must be treated as an ambiguous delivery.
 func (s *ReminderRepo) PrepareReminder(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, i ReminderIntent) (*ReminderAttempt, error) {
-	attempts, err := s.PrepareReminderBatch(ctx, lease, car, chatID, now, []ReminderIntent{i})
+	attempts, err := s.PrepareReminderBatch(ctx, lease, car, domain.ChannelTelegram, chatID, now, []ReminderIntent{i})
 	if err != nil || len(attempts) == 0 {
 		return nil, err
 	}
@@ -77,8 +111,8 @@ func (s *ReminderRepo) PrepareReminder(ctx context.Context, lease string, car do
 
 // PrepareReminderBatch atomically claims all currently eligible intents in one
 // transaction per phase so a partial error never strands earlier rows in sending.
-func (s *ReminderRepo) PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, intents []ReminderIntent) ([]*ReminderAttempt, error) {
-	if car.ID != int64(s.scope.CarID) || chatID == 0 {
+func (s *ReminderRepo) PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, channel domain.NotificationChannel, recipient int64, now time.Time, intents []ReminderIntent) ([]*ReminderAttempt, error) {
+	if car.ID != int64(s.scope.CarID) || recipient <= 0 {
 		return nil, ErrNotFound
 	}
 	if len(intents) == 0 {
@@ -86,16 +120,16 @@ func (s *ReminderRepo) PrepareReminderBatch(ctx context.Context, lease string, c
 	}
 	candidates := make([]*ReminderAttempt, len(intents))
 	for idx, i := range intents {
-		candidates[idx] = &ReminderAttempt{intent: i, token: lease, carID: s.scope.CarID}
+		candidates[idx] = &ReminderAttempt{intent: i, token: lease, carID: s.scope.CarID, channel: channel}
 	}
-	pending, err := s.transitionReminderBatch(ctx, car, now, lease, chatID, candidates, false)
+	pending, err := s.transitionReminderBatch(ctx, car, now, lease, channel, recipient, candidates, false)
 	if err != nil || len(pending) == 0 {
 		return nil, err
 	}
-	return s.transitionReminderBatch(ctx, car, now, lease, chatID, pending, true)
+	return s.transitionReminderBatch(ctx, car, now, lease, channel, recipient, pending, true)
 }
 
-func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.Car, now time.Time, lease string, chatID int64, attempts []*ReminderAttempt, claim bool) ([]*ReminderAttempt, error) {
+func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.Car, now time.Time, lease string, channel domain.NotificationChannel, recipient int64, attempts []*ReminderAttempt, claim bool) ([]*ReminderAttempt, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -110,17 +144,24 @@ func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.C
 	if err != nil {
 		return nil, err
 	}
+	recipientColumn := "u.id"
+	if channel == domain.ChannelTelegram {
+		recipientColumn = "u.telegram_id"
+	}
+	matchRecipient := recipientColumn + "=? AND " + channelReadySQL(channel)
 	err = tx.QueryRowContext(ctx, `SELECT u.notify_due_soon,u.notify_overdue FROM cars c JOIN users u ON u.id=c.user_id
 		WHERE c.id=? AND c.user_id=? AND c.archived_at IS NULL
-        AND (u.telegram_id=? OR ? <> 0)
+        AND ((`+matchRecipient+`) OR ? <> 0)
 		AND c.name=? AND c.odometer_km=? AND c.odometer_updated_at IS NOT DISTINCT FROM ?`,
-		s.scope.CarID, s.scope.UserID, chatID, attempts[0].intent.RecipientID, car.Name, car.OdometerKm, car.OdometerUpdatedAt).Scan(&settings.DueSoon, &settings.Overdue)
+		s.scope.CarID, s.scope.UserID, recipient, attempts[0].intent.RecipientID, car.Name, car.OdometerKm, car.OdometerUpdatedAt).Scan(&settings.DueSoon, &settings.Overdue)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	table := reminderOutboxTable(channel)
+	channelMatch := reminderOutboxChannel(channel)
 	today := now.Format(time.DateOnly)
 	var ready []*ReminderAttempt
 	for _, a := range attempts {
@@ -128,14 +169,29 @@ func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.C
 		if i.MileageFor != "" && (prompted == i.MileageFor || !domain.StaleMileage(car, today) || *car.OdometerUpdatedAt != i.MileageFor) {
 			continue
 		}
+		if i.MileageFor != "" {
+			var uncertain bool
+			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM `+table+`
+				WHERE car_id=? AND mileage_for=? AND `+channelMatch+` AND state='uncertain')`, s.scope.CarID, i.MileageFor).Scan(&uncertain)
+			if err != nil {
+				return nil, err
+			}
+			if uncertain {
+				if i.Item == nil {
+					continue
+				}
+				i.MileageFor = ""
+				a.intent = i
+			}
+		}
 		recipientSettings := settings
 		if i.RecipientID != 0 {
 			err := tx.QueryRowContext(ctx, `SELECT u.notify_due_soon, u.notify_overdue
                 FROM maintenance_items m JOIN car_members a ON a.car_id = m.car_id AND a.owner_user_id = ?
                     AND a.member_user_id = m.assigned_user_id AND a.revoked_at IS NULL
                 JOIN users u ON u.id = a.member_user_id
-                WHERE m.car_id = ? AND m.id = ? AND u.id = ? AND u.telegram_id = ?`,
-				s.scope.UserID, s.scope.CarID, i.Item.ID, i.RecipientID, chatID).Scan(&recipientSettings.DueSoon, &recipientSettings.Overdue)
+                WHERE m.car_id = ? AND m.id = ? AND u.id = ? AND `+matchRecipient,
+				s.scope.UserID, s.scope.CarID, i.Item.ID, i.RecipientID, recipient).Scan(&recipientSettings.DueSoon, &recipientSettings.Overdue)
 			if errors.Is(err, sql.ErrNoRows) {
 				continue
 			}
@@ -143,7 +199,7 @@ func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.C
 				return nil, err
 			}
 		}
-		valid, err := s.reminderCurrent(ctx, tx, car, recipientSettings, now, today, i)
+		valid, err := s.reminderCurrent(ctx, tx, car, recipientSettings, now, today, i, channel)
 		if err != nil {
 			return nil, err
 		}
@@ -151,15 +207,30 @@ func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.C
 			continue
 		}
 		var res sql.Result
+		key := i.Key()
 		if claim {
-			res, err = tx.ExecContext(ctx, `UPDATE reminder_outbox SET state='sending',updated_at=?
-			WHERE car_id=? AND dedup_key=? AND state='pending' AND attempt=?`, nowUnix, s.scope.CarID, i.Key(), a.token)
+			res, err = tx.ExecContext(ctx, `UPDATE `+table+` SET state='sending',updated_at=?
+			WHERE car_id=? AND dedup_key=? AND `+channelMatch+` AND state='pending' AND attempt=?`, nowUnix, s.scope.CarID, key, a.token)
 		} else {
-			// A domain row may explicitly rearm a previously acknowledged cycle.
-			res, err = tx.ExecContext(ctx, `INSERT INTO reminder_outbox(car_id,dedup_key,state,attempt,mileage_for,updated_at) VALUES (?,?,'pending',?,NULLIF(?,''),?)
-			ON CONFLICT(car_id,dedup_key) DO UPDATE SET state='pending',attempt=excluded.attempt,
-			mileage_for=excluded.mileage_for,updated_at=excluded.updated_at,telegram_message_id=NULL
-			WHERE reminder_outbox.state='pending' OR (reminder_outbox.state='sent' AND ?)`, s.scope.CarID, i.Key(), a.token, i.MileageFor, nowUnix, i.Warranty != nil || i.Recurring != nil)
+			columns, values := "car_id,dedup_key", "?,?"
+			args := []any{s.scope.CarID, key}
+			clearTelegramID := ",telegram_message_id=NULL"
+			if channel != domain.ChannelTelegram {
+				columns, values = columns+",channel", values+",?"
+				args = append(args, channel)
+				clearTelegramID = ""
+			}
+			recipientID := s.deliveryRecipient(i)
+			args = append(args, a.token, i.MileageFor, nowUnix, fmt.Sprintf("delivered:%d", recipientID),
+				fmt.Sprintf("completed:%d", recipientID), i.Warranty != nil || i.Recurring != nil)
+			res, err = tx.ExecContext(ctx, `INSERT INTO `+table+`(`+columns+`,state,attempt,mileage_for,updated_at)
+			VALUES (`+values+`,'pending',?,NULLIF(?,''),?)
+			ON CONFLICT(`+columns+`) DO UPDATE SET state='pending',attempt=excluded.attempt,
+			mileage_for=excluded.mileage_for,updated_at=excluded.updated_at`+clearTelegramID+`
+			WHERE `+table+`.state='pending' OR (`+table+`.state='sent'
+				AND ((`+table+`.attempt LIKE 'delivered:%' AND `+table+`.attempt<>?)
+				OR (`+table+`.attempt LIKE 'completed:%' AND `+table+`.attempt<>?)
+				OR (`+table+`.attempt NOT LIKE 'delivered:%' AND ?)))`, args...)
 		}
 		if err != nil {
 			return nil, err
@@ -191,11 +262,11 @@ func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.C
 	return ready, nil
 }
 
-func (s *ReminderRepo) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.Car, settings domain.NotificationSettings, now time.Time, today string, i ReminderIntent) (bool, error) {
+func (s *ReminderRepo) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.Car, settings domain.NotificationSettings, now time.Time, today string, i ReminderIntent, channel domain.NotificationChannel) (bool, error) {
 	var valid bool
 	switch {
 	case i.Weather != nil:
-		return s.weatherReminderCurrent(ctx, tx, *i.Weather, now)
+		return s.weatherReminderCurrent(ctx, tx, *i.Weather, now, channel)
 	case i.Scheduled != nil:
 		r := i.Scheduled
 		weatherFollowUp := 0
@@ -268,22 +339,13 @@ func (s *ReminderRepo) reminderCurrent(ctx context.Context, tx *sql.Tx, car doma
 	}
 }
 
-// FinishReminder commits the Telegram outcome and all domain marks together.
-// An unsuccessful commit leaves sending fenced until recovery.
-func (s *ReminderRepo) FinishReminder(ctx context.Context, a *ReminderAttempt, messageID int64, sentAt string, retry bool) error {
-	return s.FinishReminderBatch(ctx, []*ReminderAttempt{a}, messageID, sentAt, retry)
-}
-
-// FinishReminderBatch commits the shared Telegram outcome for every attempt in
-// a digest inside one SQLite transaction.
-func (s *ReminderRepo) FinishReminderBatch(ctx context.Context, attempts []*ReminderAttempt, messageID int64, sentAt string, retry bool) error {
+// The attempt field holds the lease while delivery is in flight and the
+// recipient after it succeeds. Completed cycles may rearm when the domain
+// permits it, but acknowledgments waiting on other channels are preserved.
+// FinishReminderBatch records the channel outcome before another channel is claimed.
+func (s *ReminderRepo) FinishReminderBatch(ctx context.Context, channel domain.NotificationChannel, attempts []*ReminderAttempt, messageID int64, sentAt string, retry bool) error {
 	if len(attempts) == 0 {
 		return nil
-	}
-	for _, a := range attempts {
-		if a == nil || a.carID != s.scope.CarID {
-			return ErrNotFound
-		}
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -291,30 +353,101 @@ func (s *ReminderRepo) FinishReminderBatch(ctx context.Context, attempts []*Remi
 	}
 	defer tx.Rollback()
 	state := "uncertain"
-	if sentAt != "" {
+	if sentAt != "" && (channel != domain.ChannelTelegram || messageID > 0) {
 		state = "sent"
 	} else if retry {
 		state = "pending"
 	}
-	nowUnix := time.Now().Unix()
+	messageField := ""
+	args := []any{state, time.Now().Unix()}
+	if channel == domain.ChannelTelegram {
+		messageField = ",telegram_message_id=NULLIF(?,0)"
+		args = append(args, messageID)
+	}
 	for _, a := range attempts {
-		i := a.intent
-		res, err := tx.ExecContext(ctx, `UPDATE reminder_outbox SET state=?,updated_at=?,telegram_message_id=NULLIF(?,0)
-			WHERE car_id=? AND dedup_key=? AND attempt=? AND state IN ('sending','uncertain')
-			AND EXISTS (SELECT 1 FROM cars c WHERE c.id=? AND c.user_id=?)`,
-			state, nowUnix, messageID, s.scope.CarID, i.Key(), a.token, s.scope.CarID, s.scope.UserID)
-		if err != nil {
-			return err
-		}
-		n, err := res.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if n != 1 {
+		if a == nil || a.carID != s.scope.CarID || a.channel != channel {
 			return ErrNotFound
 		}
-		if state != "sent" {
+		token := a.token
+		if state == "sent" {
+			token = fmt.Sprintf("delivered:%d", s.deliveryRecipient(a.intent))
+		}
+		err := requireOneOutboxRow(tx.ExecContext(ctx, `UPDATE `+reminderOutboxTable(channel)+` SET state=?,updated_at=?`+messageField+`,attempt=?
+			WHERE car_id=? AND dedup_key=? AND `+reminderOutboxChannel(channel)+` AND attempt=? AND state IN ('sending','uncertain')
+			AND EXISTS (SELECT 1 FROM cars c WHERE c.id=? AND c.user_id=?)`,
+			append(args, token, s.scope.CarID, a.intent.Key(), a.token, s.scope.CarID, s.scope.UserID)...))
+		if err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// FinalizeReminderBatch also handles a sweep that resumes after all channel
+// acknowledgments were saved but before the shared domain marks were committed.
+func (s *ReminderRepo) FinalizeReminderBatch(ctx context.Context, lease string, channels []domain.NotificationChannel, intents []ReminderIntent, now time.Time) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	err = requireOneOutboxRow(tx.ExecContext(ctx, `UPDATE reminder_checks SET lease_until=lease_until
+		WHERE car_id=? AND lease=? AND lease_until>? AND EXISTS (
+			SELECT 1 FROM cars WHERE id=? AND user_id=? AND archived_at IS NULL)`,
+		s.scope.CarID, lease, time.Now().Unix(), s.scope.CarID, s.scope.UserID))
+	if err != nil {
+		return err
+	}
+	sentAt := now.UTC().Format(time.RFC3339Nano)
+	for _, i := range intents {
+		var messageID int64
+		complete := len(channels) > 0
+		mileageDelivered := i.MileageFor != ""
+		recipientID := s.deliveryRecipient(i)
+		deliveryToken := fmt.Sprintf("delivered:%d", recipientID)
+		for _, channel := range channels {
+			var attempt string
+			var mileageFor sql.NullString
+			messageField := "0"
+			if channel == domain.ChannelTelegram {
+				messageField = "COALESCE(telegram_message_id,0)"
+			}
+			var id int64
+			err := tx.QueryRowContext(ctx, `SELECT attempt,mileage_for,`+messageField+` FROM `+reminderOutboxTable(channel)+`
+				WHERE car_id=? AND dedup_key=? AND `+reminderOutboxChannel(channel)+` AND state='sent'`,
+				s.scope.CarID, i.Key()).Scan(&attempt, &mileageFor, &id)
+			if errors.Is(err, sql.ErrNoRows) {
+				complete = false
+				break
+			}
+			if err != nil {
+				return err
+			}
+			if attempt != deliveryToken && (strings.HasPrefix(attempt, "delivered:") ||
+				strings.HasPrefix(attempt, "completed:") || i.Warranty != nil || i.Recurring != nil) {
+				complete = false
+				break
+			}
+			if channel == domain.ChannelTelegram {
+				messageID = id
+			}
+			mileageDelivered = mileageDelivered && mileageFor.String == i.MileageFor
+		}
+		if !complete {
 			continue
+		}
+		if i.RecipientID != 0 {
+			var assigned bool
+			err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM maintenance_items m JOIN car_members a
+				ON a.car_id=m.car_id AND a.member_user_id=m.assigned_user_id
+				WHERE m.car_id=? AND m.id=? AND m.assigned_user_id=? AND a.owner_user_id=? AND a.revoked_at IS NULL)`,
+				s.scope.CarID, i.Item.ID, i.RecipientID, s.scope.UserID).Scan(&assigned)
+			if err != nil {
+				return err
+			}
+			if !assigned {
+				continue
+			}
 		}
 		switch {
 		case i.Weather != nil:
@@ -334,16 +467,24 @@ func (s *ReminderRepo) FinishReminderBatch(ctx context.Context, attempts []*Remi
 		case i.Item != nil:
 			m := i.Item
 			_, err = tx.ExecContext(ctx, `INSERT INTO reminder_deliveries(car_id,maintenance_item_id,stage,dedup_key,due_date,due_odometer_km,telegram_message_id,sent_at)
-			SELECT car_id,id,?,?,?,?,?,? FROM maintenance_items WHERE car_id=? AND id=? AND due_date IS NOT DISTINCT FROM ? AND due_odometer_km IS NOT DISTINCT FROM ?
-			ON CONFLICT(car_id,dedup_key) DO NOTHING`, i.Stage, i.MaintenanceKey, m.DueDate, m.DueOdometerKm, messageID, sentAt, s.scope.CarID, m.ID, m.DueDate, m.DueOdometerKm)
+			SELECT car_id,id,?,?,?,?,NULLIF(?,0),? FROM maintenance_items WHERE car_id=? AND id=? AND due_date IS NOT DISTINCT FROM ? AND due_odometer_km IS NOT DISTINCT FROM ?
+			ON CONFLICT(car_id,dedup_key) DO UPDATE SET telegram_message_id=excluded.telegram_message_id
+			WHERE reminder_deliveries.telegram_message_id IS NULL AND excluded.telegram_message_id IS NOT NULL`, i.Stage, i.MaintenanceKey, m.DueDate, m.DueOdometerKm, messageID, sentAt, s.scope.CarID, m.ID, m.DueDate, m.DueOdometerKm)
 		}
 		if err != nil {
 			return err
 		}
-		if i.MileageFor != "" {
+		if mileageDelivered {
 			_, err = tx.ExecContext(ctx, `UPDATE reminder_checks SET mileage_prompt_for=? WHERE car_id=? AND EXISTS (
 			SELECT 1 FROM cars WHERE id=? AND odometer_updated_at=?)`, i.MileageFor, s.scope.CarID, s.scope.CarID, i.MileageFor)
 			if err != nil {
+				return err
+			}
+		}
+		for _, channel := range channels {
+			if _, err := tx.ExecContext(ctx, `UPDATE `+reminderOutboxTable(channel)+` SET attempt=?
+				WHERE car_id=? AND dedup_key=? AND `+reminderOutboxChannel(channel)+` AND state='sent' AND attempt=?`,
+				fmt.Sprintf("completed:%d", recipientID), s.scope.CarID, i.Key(), deliveryToken); err != nil {
 				return err
 			}
 		}

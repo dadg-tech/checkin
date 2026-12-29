@@ -19,7 +19,7 @@ import (
 	"github.com/go-telegram/bot"
 )
 
-var ErrUnavailable = errors.New("reminder bot unavailable")
+var ErrUnavailable = errors.New("reminder delivery unavailable")
 
 type Sender interface {
 	SendReminder(ctx context.Context, chatID int64, text string, linkURL string) (int64, error)
@@ -61,6 +61,8 @@ type Service struct {
 	weather        weatherForecast
 	sendHours      Hours
 	store          StorePort
+	garage         *store.GarageRepo
+	channels       *Channels
 	forCar         func(domain.CarScope) CarPort
 	sender         Sender
 	publicURL      *url.URL
@@ -98,7 +100,7 @@ func New(db *store.Store, sender Sender, publicURL string, clock func() time.Tim
 		clock = time.Now
 	}
 	return &Service{
-		store:  db,
+		store: db, garage: db.GarageRepo,
 		forCar: func(scope domain.CarScope) CarPort { return db.ForCar(scope) },
 		sender: sender, publicURL: base, clock: clock, sendHours: Hours{end: 24},
 	}, nil
@@ -168,13 +170,13 @@ func (s *Service) SetPilotAvailability(available func(context.Context) bool) {
 }
 
 func (s *Service) Available() bool {
-	return s != nil && s.sender != nil
+	return s != nil && (s.sender != nil || s.channels != nil && (s.channels.push != nil || s.channels.ntfy != nil || s.channels.email != nil))
 }
 
 func (s *Service) Status(ctx context.Context, scope domain.CarScope) (domain.RemindersStatus, error) {
 	deliveries, err := s.forCar(scope).ReminderDeliveries(ctx)
 	return domain.RemindersStatus{
-		BotConfigured: s.Available(), PublicURLConfigured: s.publicURL != nil, RecentDeliveries: deliveries,
+		BotConfigured: s != nil && s.sender != nil, PublicURLConfigured: s.publicURL != nil, RecentDeliveries: deliveries,
 	}, err
 }
 
@@ -292,17 +294,21 @@ func (s *Service) checkJob(ctx context.Context, hours Hours, job store.ReminderJ
 	if ctx.Err() != nil || (scheduled && hours.wait(s.clock()) > 0) {
 		return result, nil, errors.Join(err, ctx.Err())
 	}
-	if reportErr := s.sendMonthlyReport(ctx, scope); reportErr != nil {
-		err = errors.Join(err, fmt.Errorf("monthly report: %w", reportErr))
-	}
-	if digestErr := s.sendWeeklyDigest(ctx, scope); digestErr != nil {
-		err = errors.Join(err, fmt.Errorf("weekly digest: %w", digestErr))
-	}
-	if recErr := s.sendRecommendations(ctx, scope); recErr != nil {
-		err = errors.Join(err, fmt.Errorf("recommendations: %w", recErr))
-	}
-	if fuelErr := s.sendMissedFuel(ctx, scope, hours); fuelErr != nil {
-		err = errors.Join(err, fmt.Errorf("fuel reminder: %w", fuelErr))
+	telegram, telegramErr := s.telegramEnabled(ctx, scope.UserID)
+	err = errors.Join(err, telegramErr)
+	if telegram {
+		if reportErr := s.sendMonthlyReport(ctx, scope); reportErr != nil {
+			err = errors.Join(err, fmt.Errorf("monthly report: %w", reportErr))
+		}
+		if digestErr := s.sendWeeklyDigest(ctx, scope); digestErr != nil {
+			err = errors.Join(err, fmt.Errorf("weekly digest: %w", digestErr))
+		}
+		if recErr := s.sendRecommendations(ctx, scope); recErr != nil {
+			err = errors.Join(err, fmt.Errorf("recommendations: %w", recErr))
+		}
+		if fuelErr := s.sendMissedFuel(ctx, scope, hours); fuelErr != nil {
+			err = errors.Join(err, fmt.Errorf("fuel reminder: %w", fuelErr))
+		}
 	}
 	if !scheduled || err != nil || hours.wait(s.clock()) > 0 {
 		return result, nil, err
@@ -430,7 +436,7 @@ func (s *Service) Run(ctx context.Context, interval time.Duration, hours Hours) 
 					hooks.OnBeat()
 				}
 				if err != nil && ctx.Err() == nil {
-					slog.Error("check Telegram reminders", "error", err)
+					slog.Error("check reminders", "error", err)
 					if hooks.OnCheckError != nil {
 						hooks.OnCheckError(err)
 					}

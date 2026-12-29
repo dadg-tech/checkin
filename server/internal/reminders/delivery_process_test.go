@@ -50,9 +50,9 @@ func (s *processSender) SendReminder(context.Context, int64, string, string) (in
 
 type pausedPrepare struct{ CarPort }
 
-func (p pausedPrepare) PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, chatID int64, now time.Time, intents []store.ReminderIntent) ([]*store.ReminderAttempt, error) {
+func (p pausedPrepare) PrepareReminderBatch(ctx context.Context, lease string, car domain.Car, channel domain.NotificationChannel, chatID int64, now time.Time, intents []store.ReminderIntent) ([]*store.ReminderAttempt, error) {
 	processBarrier("before claim")
-	return p.CarPort.PrepareReminderBatch(ctx, lease, car, chatID, now, intents)
+	return p.CarPort.PrepareReminderBatch(ctx, lease, car, channel, chatID, now, intents)
 }
 
 func TestDeliveryProcessHelper(t *testing.T) {

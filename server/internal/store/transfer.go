@@ -36,6 +36,8 @@ type TransferReport struct {
 var transferTableOrder = []string{
 	// Root / standalone tables
 	"users",
+	"push_vapid_keys",
+	"web_push_subscriptions",
 	"dadg_link_handoffs",
 	"dadg_link_confirmations",
 	"dadg_link_proof_jtis",
@@ -95,6 +97,7 @@ var transferTableOrder = []string{
 	"reminder_checks",
 	"reminder_schedule",
 	"reminder_outbox",
+	"notification_channel_outbox",
 	"car_recommendation_states",
 	"monthly_report_deliveries",
 	"weekly_digest_deliveries",

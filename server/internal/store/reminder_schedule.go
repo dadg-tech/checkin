@@ -6,18 +6,43 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"checkin/server/internal/domain"
 )
 
-const reminderJobHasRecipient = `(u.telegram_id IS NOT NULL OR EXISTS (
+var telegramChannelReady = `u.telegram_id > 0 AND u.telegram_id <> ` + strconv.FormatInt(domain.LocalAccountID, 10) + ` AND u.notify_channel_telegram <> 0`
+
+const webPushChannelReady = `u.notify_channel_web_push <> 0 AND EXISTS (
+    SELECT 1 FROM web_push_subscriptions sub WHERE sub.user_id=u.id)`
+const ntfyChannelReady = `u.notify_channel_ntfy <> 0 AND u.ntfy_topic <> ''`
+const emailChannelReady = `u.notify_channel_email <> 0 AND u.notify_email <> '' AND u.notify_email_verified_at IS NOT NULL`
+
+var anyChannelReady = `((` + telegramChannelReady + `) OR (` + webPushChannelReady + `) OR (` + ntfyChannelReady + `) OR (` + emailChannelReady + `))`
+
+var reminderJobHasRecipient = `(` + anyChannelReady + ` OR EXISTS (
             SELECT 1 FROM maintenance_items m JOIN car_members a ON a.car_id = c.id AND a.owner_user_id = c.user_id
                 AND a.member_user_id = m.assigned_user_id AND a.revoked_at IS NULL
-            JOIN users recipient ON recipient.id = a.member_user_id
-            WHERE m.car_id = c.id AND recipient.telegram_id IS NOT NULL
-            AND (recipient.notify_due_soon <> 0 OR recipient.notify_overdue <> 0)
+            JOIN users u ON u.id = a.member_user_id
+            WHERE m.car_id = c.id AND ` + anyChannelReady + `
+            AND (u.notify_due_soon <> 0 OR u.notify_overdue <> 0)
         ))`
+
+func channelReadySQL(channel domain.NotificationChannel) string {
+	switch channel {
+	case domain.ChannelTelegram:
+		return telegramChannelReady
+	case domain.ChannelWebPush:
+		return webPushChannelReady
+	case domain.ChannelNtfy:
+		return ntfyChannelReady
+	case domain.ChannelEmail:
+		return emailChannelReady
+	default:
+		return "FALSE"
+	}
+}
 
 // ReminderJob is a snapshot. A concurrent write invalidates its revision.
 type ReminderJob struct {
