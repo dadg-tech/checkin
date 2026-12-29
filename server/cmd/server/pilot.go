@@ -35,6 +35,9 @@ func readPilotConfig(ownerToken string, getenv func(string) string) (pilotConfig
 	var cfg pilotConfig
 	token := strings.TrimSpace(getenv("PARTNER_BOT_TOKEN"))
 	raw := strings.TrimSpace(getenv("PILOT_PARTNERS"))
+	if token != "" && raw != "" && strings.TrimSpace(ownerToken) == "" {
+		return cfg, errors.New("PARTNER_BOT_TOKEN and PILOT_PARTNERS require TELEGRAM_BOT_TOKEN")
+	}
 	enabled, err := moduleFlag(getenv, "ENABLE_PILOT", true)
 	if err != nil {
 		return cfg, err
@@ -170,7 +173,10 @@ func sendPilotNotice(ctx context.Context, n store.PilotNotice, chats map[string]
 	defer cancel()
 	line := fmt.Sprintf("Заявка №%d. ", n.RequestID)
 	if n.Partner == "" {
-		if sender == nil || n.ChatID == 0 {
+		if sender == nil {
+			return errors.New("owner Telegram sender is unavailable for pilot notice")
+		}
+		if n.ChatID == 0 {
 			return nil
 		}
 		switch {

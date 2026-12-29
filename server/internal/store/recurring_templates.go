@@ -189,6 +189,7 @@ const unremindedRecurringTemplate = `recurrence_kind <> '' AND last_reminded_dat
 func (s *ReminderRepo) DueRecurringTemplates(ctx context.Context, today string) ([]domain.ExpenseTemplate, error) {
 	return queryItems(ctx, s.DB, scanTemplate, `
   SELECT `+templateColumns+` FROM expense_templates
-  WHERE car_id = ? AND next_due_date <= ? AND `+unremindedRecurringTemplate+`
+  WHERE car_id = ? AND next_due_date <= ? AND recurrence_kind <> ''
+    AND last_reminded_date IS DISTINCT FROM next_due_date
   ORDER BY next_due_date, id`, s.scope.CarID, today)
 }

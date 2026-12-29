@@ -37,6 +37,9 @@ const McpAccessSection = lazy(() =>
 const CalendarFeedSection = lazy(() =>
   import("./CalendarFeedSection.tsx").then((m) => ({ default: m.CalendarFeedSection })),
 );
+const NotificationChannelsSection = lazy(() =>
+  import("./NotificationChannelsSection.tsx").then((m) => ({ default: m.NotificationChannelsSection })),
+);
 
 const switches = [
   ["dueSoon", t("UserProfile.upcomingDeadlines")],
@@ -308,6 +311,9 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           </p>
           {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
         </section>}
+        {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
+          <NotificationChannelsSection isOnline={isOnline} readOnly={readOnly} />
+        </Suspense>}
         {show("calendar") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
           <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} initiallyOpen={!!section} />
         </Suspense>}

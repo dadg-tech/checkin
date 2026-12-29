@@ -394,11 +394,11 @@ func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.
 		dueExpr = `? >= EXTRACT(EPOCH FROM p.expires_at::timestamptz)::BIGINT - p.warn_minutes * 60`
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT p.id FROM parking_sessions p JOIN cars c ON c.id = p.car_id
-		JOIN users owner ON owner.id = c.user_id
 		LEFT JOIN users author ON author.id = p.created_by
+		JOIN users u ON u.id = COALESCE(author.id, c.user_id)
 		WHERE p.ended_at IS NULL AND p.expires_at IS NOT NULL AND p.warn_sent_at IS NULL AND c.archived_at IS NULL
 			AND (p.warn_claim_token IS NULL OR p.warn_claimed_at <= ?)
-			AND COALESCE(author.telegram_id, owner.telegram_id) > 0
+			AND `+telegramChannelReady+`
 			AND `+dueExpr+`
 		ORDER BY p.expires_at, p.id LIMIT ?`, parkingTime(now.Add(-2*time.Minute)), now.Unix(), limit)
 	if err != nil {
@@ -427,9 +427,9 @@ func (s *ReminderJobRepo) ClaimDueParkingWarnings(ctx context.Context, now time.
 			return nil, err
 		}
 		err = tx.QueryRowContext(ctx, `SELECT c.name, c.user_id,
-			CASE WHEN author.telegram_id IS NULL THEN c.user_id ELSE author.id END,
-			COALESCE(author.telegram_id, owner.telegram_id)
-			FROM cars c JOIN users owner ON owner.id = c.user_id LEFT JOIN users author ON author.id = ?
+			u.id, u.telegram_id
+			FROM cars c LEFT JOIN users author ON author.id = ?
+			JOIN users u ON u.id = COALESCE(author.id, c.user_id)
 			WHERE c.id = ?`, parkingAuthorID(w.Session), w.Session.CarID).Scan(&w.CarName, &w.OwnerID, &w.UserID, &w.TelegramID)
 		if err != nil {
 			return nil, err

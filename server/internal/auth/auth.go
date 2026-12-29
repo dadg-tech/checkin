@@ -221,7 +221,7 @@ func (s *Service) botUsername() string {
 
 // LocalAccountID is outside Telegram's 52-bit ID range but exact in JavaScript.
 // The existing store requires a positive external ID for every account.
-const LocalAccountID int64 = 1<<53 - 1
+const LocalAccountID = domain.LocalAccountID
 
 func (s *Service) LocalEnabled() bool { return s.config.LocalLoginKey != "" }
 

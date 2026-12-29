@@ -12,7 +12,7 @@ import (
 
 func (s *ReminderJobRepo) ActiveWeatherCities(ctx context.Context) ([]string, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT u.city_code FROM users u
-		WHERE u.notify_weather=1 AND u.telegram_id IS NOT NULL AND u.city_code<>''
+		WHERE u.notify_weather=1 AND `+anyChannelReady+` AND u.city_code<>''
 		AND EXISTS (SELECT 1 FROM cars c WHERE c.user_id=u.id AND c.archived_at IS NULL)
 		ORDER BY u.city_code`)
 	if err != nil {
@@ -33,12 +33,12 @@ func (s *ReminderJobRepo) ActiveWeatherCities(ctx context.Context) ([]string, er
 func (s *ReminderJobRepo) WakeWeatherReminders(ctx context.Context, code string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE reminder_schedule SET next_run_at=0, revision=revision+1
 		WHERE car_id IN (SELECT c.id FROM cars c JOIN users u ON u.id=c.user_id
-			WHERE c.archived_at IS NULL AND u.notify_weather=1 AND u.city_code=? AND u.telegram_id IS NOT NULL)
+			WHERE c.archived_at IS NULL AND u.notify_weather=1 AND u.city_code=? AND `+anyChannelReady+`)
 		AND (next_run_at IS NULL OR next_run_at<>0)`, code)
 	return err
 }
 
-func (s *ReminderRepo) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigger domain.WeatherTrigger, now time.Time) (bool, error) {
+func (s *ReminderRepo) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigger domain.WeatherTrigger, now time.Time, channel domain.NotificationChannel) (bool, error) {
 	city, ok := weather.Lookup(trigger.CityCode)
 	if !ok || city.LocalTime(now).Format(time.DateOnly) != trigger.LocalDate {
 		return false, nil
@@ -67,8 +67,8 @@ func (s *ReminderRepo) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, t
 		err = tx.QueryRowContext(ctx, `SELECT
 			EXISTS(SELECT 1 FROM weather_trigger_deliveries WHERE user_id=? AND car_id=? AND trigger_kind=?
 				AND (season_key=? OR sent_at>?))
-			OR EXISTS(SELECT 1 FROM reminder_outbox WHERE car_id=? AND dedup_key LIKE 'weather:frost_battery_15c:%'
-				AND state IN ('sending','uncertain') AND updated_at>?)`,
+			OR EXISTS(SELECT 1 FROM `+reminderOutboxTable(channel)+` WHERE car_id=? AND dedup_key LIKE 'weather:frost_battery_15c:%'
+				AND `+reminderOutboxChannel(channel)+` AND state IN ('sending','uncertain') AND updated_at>?)`,
 			s.scope.UserID, s.scope.CarID, trigger.Kind, trigger.SeasonKey, cooldownTime.Format(time.RFC3339Nano), s.scope.CarID, outboxCutoff).Scan(&blocked)
 	default:
 		return false, nil
@@ -78,7 +78,7 @@ func (s *ReminderRepo) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, t
 
 func recordWeatherDelivery(ctx context.Context, tx *sql.Tx, userID domain.UserID, carID domain.CarID, trigger domain.WeatherTrigger, sentAt string) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO weather_trigger_deliveries(user_id,car_id,trigger_kind,season_key,sent_at)
-		VALUES (?,?,?,?,?)`, userID, carID, trigger.Kind, trigger.SeasonKey, sentAt)
+		VALUES (?,?,?,?,?) ON CONFLICT (user_id,car_id,trigger_kind,season_key) DO NOTHING`, userID, carID, trigger.Kind, trigger.SeasonKey, sentAt)
 	return err
 }
 

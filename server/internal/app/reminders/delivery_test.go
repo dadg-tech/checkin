@@ -29,7 +29,7 @@ func (s *deliverySpy) Dispatch(context.Context, Message) (int64, error) {
 
 func (s *deliverySpy) Rejected(error) bool { return true }
 
-func (s *deliverySpy) FinishReminderBatch(ctx context.Context, attempts []testAttempt, id int64, sentAt string, retry bool) error {
+func (s *deliverySpy) FinishReminderBatch(ctx context.Context, _ domain.NotificationChannel, attempts []testAttempt, id int64, sentAt string, retry bool) error {
 	s.saved = ctx.Err() == nil && len(attempts) == 1 && id == s.id
 	s.sentAt, s.retry = sentAt, retry
 	return s.saveErr

@@ -54,6 +54,77 @@ export interface NotificationSettings {
   recommendations?: boolean;
 }
 
+export type NotificationChannel = "telegram" | "web_push" | "ntfy" | "email";
+
+export interface NotificationChannelState {
+  available: boolean;
+  enabled: boolean;
+}
+
+export interface WebPushDeviceView {
+  id: number;
+  deviceLabel: string;
+  createdAt: string;
+  lastSuccessAt: string | null;
+}
+
+export interface NotificationChannelsState {
+  telegram: NotificationChannelState;
+  webPush: NotificationChannelState & {
+    vapidPublicKey: string;
+    subscriptions: WebPushDeviceView[];
+  };
+  ntfy: NotificationChannelState & {
+    serverUrl: string;
+    topic: string;
+    hasToken: boolean;
+  };
+  email: NotificationChannelState & {
+    address: string;
+    verified: boolean;
+    pendingVerification: boolean;
+  };
+}
+
+export interface NotificationChannelsPatch {
+  telegram?: boolean;
+  webPush?: boolean;
+  ntfy?: boolean;
+  email?: boolean;
+}
+
+export interface WebPushSubscriptionRequest {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  deviceLabel?: string;
+}
+
+export interface WebPushUnsubscribeRequest {
+  endpoint: string;
+}
+
+export interface WebPushRenewRequest {
+  oldEndpoint: string;
+  endpoint: string;
+  keys: WebPushSubscriptionRequest["keys"];
+}
+
+export interface NtfyChannelRequest {
+  serverUrl?: string;
+  topic: string;
+  token?: string;
+  clearToken?: boolean;
+  enabled?: boolean;
+}
+
+export interface NotificationEmailVerifyRequest {
+  address: string;
+}
+
+export interface NotificationEmailConfirmRequest {
+  code: string;
+}
+
 export type AccessStatus = "club_member" | "invited_guest" | "read_only";
 export type AccessTier = "club" | "guest" | "read_only";
 export type AccessSource = "owner" | "whitelist" | "channel" | "invite" | "none";

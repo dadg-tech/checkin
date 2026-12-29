@@ -15,7 +15,7 @@ import (
 )
 
 func (s *Service) RunParkingTimers(ctx context.Context, interval time.Duration) {
-	if interval <= 0 || !s.Available() {
+	if interval <= 0 || s == nil || s.sender == nil {
 		return
 	}
 	ticker := time.NewTicker(interval)
@@ -33,7 +33,7 @@ func (s *Service) RunParkingTimers(ctx context.Context, interval time.Duration) 
 }
 
 func (s *Service) CheckDueParkingTimers(ctx context.Context) (int, error) {
-	if !s.Available() {
+	if s == nil || s.sender == nil {
 		return 0, ErrUnavailable
 	}
 	now := s.clock()
@@ -88,7 +88,12 @@ func (s *Service) sendParkingWarning(ctx context.Context, w store.DueParkingWarn
 	if ctx.Err() != nil {
 		return release(ctx.Err())
 	}
-	_, err = s.dispatch(ctx, w.TelegramID, s.parkingWarning(w, now, currency))
+	cfg, err := s.garage.NotificationConfig(ctx, w.UserID, now)
+	recipient := domain.User{TelegramID: cfg.TelegramID}
+	if err != nil || !cfg.State.Telegram.Enabled || !recipient.HasTelegramChat() {
+		return release(err)
+	}
+	_, err = s.dispatch(ctx, recipient.TelegramID, s.parkingWarning(w, now, currency))
 	if err == nil {
 		confirmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()

@@ -11,6 +11,16 @@ services:
       DATA_DIR: /state/garage
       WEB_DIST_DIR: /srv/web
       LOCAL_LOGIN_KEY: ${LOCAL_LOGIN_KEY:?Generate a private 64-character hex sign-in key}
+      WEB_PUSH_VAPID_PUBLIC_KEY: ${WEB_PUSH_VAPID_PUBLIC_KEY:-}
+      WEB_PUSH_VAPID_PRIVATE_KEY: ${WEB_PUSH_VAPID_PRIVATE_KEY:-}
+      WEB_PUSH_VAPID_SUBJECT: ${WEB_PUSH_VAPID_SUBJECT:-}
+      NOTIFICATION_SECRET_KEY: ${NOTIFICATION_SECRET_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_TLS_MODE: ${SMTP_TLS_MODE:-}
       COOKIE_SECURE: "1"
       DEV_ALLOW_BYPASS: "0"
     healthcheck:

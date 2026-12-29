@@ -289,6 +289,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{js,css,html,woff2}"],
         globIgnores: ["**/tesseract-core-*.js"],
+        importScripts: ["/sw-push.js"],
         manifestTransforms: [async entries => ({
           manifest: entries.filter(({ url }) =>
             url !== "parts/index.html" && !url.startsWith("assets/radar/") &&

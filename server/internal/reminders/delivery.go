@@ -59,7 +59,7 @@ func (s *Service) checkAndSend(ctx context.Context, scope domain.CarScope, weath
 	sender := &deliverySender{Service: s, carID: scope.CarID}
 	delivery := app.Delivery{
 		Check: check, Scope: scope, Recipients: deliveryRecipients{s.store}, Sender: sender,
-		PerItem: legacy && !rich, AssigneeUnavailable: telegramAssigneeUnavailable, WeatherTriggers: s.weatherTriggers, PilotAvailable: s.pilotAvailable,
+		Channels: s.readyChannels, PerItem: legacy && !rich, AssigneeUnavailable: telegramAssigneeUnavailable, WeatherTriggers: s.weatherTriggers, PilotAvailable: s.pilotAvailable,
 	}
 	return app.CheckReminders(ctx, repo, check, func(ctx context.Context, batch app.Candidates) (domain.ReminderCheckResult, error) {
 		return app.DeliverCandidates(ctx, repo, delivery, batch)
@@ -77,11 +77,35 @@ type deliverySender struct {
 	carID domain.CarID
 }
 
-func (s *deliverySender) Rejected(err error) bool { return rejectedReminder(s.sender, err) }
+func (s *deliverySender) Rejected(err error) bool {
+	switch {
+	case errors.Is(err, errChannelUncertain):
+		return false
+	case errors.Is(err, errChannelRejected), errors.Is(err, ErrChannelNotReady):
+		return true
+	default:
+		return rejectedReminder(s.sender, err)
+	}
+}
 
 func (s *deliverySender) Dispatch(ctx context.Context, m app.Message) (int64, error) {
+	if m.Channel != "" && m.Channel != domain.ChannelTelegram {
+		return 0, s.channels.send(ctx, m.User.ID, m.Channel, s.channelMessage(m), false, s.clock())
+	}
+	if len(m.Intents) == 1 && m.Intents[0].Item != nil {
+		if sender, ok := s.sender.(maintenanceSender); ok {
+			if _, rich := s.sender.(richSender); !rich {
+				msg := s.maintenanceMessage(m, *m.Intents[0].Item)
+				return sender.SendMaintenanceReminder(ctx, m.User.TelegramID, plainText(msg.Text), msg.LinkURL, s.carID, *m.Intents[0].Item, m.Organize)
+			}
+		}
+	}
+	return s.dispatch(ctx, m.User.TelegramID, s.render(m))
+}
+
+func (s *deliverySender) render(m app.Message) deliveryMessage {
 	if len(m.Intents) > 1 {
-		return s.dispatch(ctx, m.User.TelegramID, s.digest(m))
+		return s.digest(m)
 	}
 	n := m.Intents[0]
 	car, user := m.Car, m.User
@@ -110,7 +134,7 @@ func (s *deliverySender) Dispatch(ctx context.Context, m app.Message) (int64, er
 			msg.Buttons = [][]models.InlineKeyboardButton{{weekSnoozeButton(s.carID)}}
 		}
 	case n.Item != nil:
-		return s.maintenance(ctx, m, *n.Item)
+		return s.maintenanceMessage(m, *n.Item)
 	case n.Insurance != nil:
 		daysLeft, _, _ := domain.InsuranceReminderWindow(m.Today, n.Insurance.EndDate)
 		msg = deliveryMessage{Text: insuranceReminderText(car, *n.Insurance, daysLeft), HTML: true, Silent: daysLeft > 3}
@@ -131,10 +155,10 @@ func (s *deliverySender) Dispatch(ctx context.Context, m app.Message) (int64, er
 			msg.Buttons = [][]models.InlineKeyboardButton{{weekSnoozeButton(s.carID)}}
 		}
 	}
-	return s.dispatch(ctx, user.TelegramID, msg)
+	return msg
 }
 
-func (s *deliverySender) maintenance(ctx context.Context, m app.Message, item domain.MaintenanceItem) (int64, error) {
+func (s *deliverySender) maintenanceMessage(m app.Message, item domain.MaintenanceItem) deliveryMessage {
 	car, user, today, ref := m.Car, m.User, m.Today, m.Reference
 	askMileage := m.Intents[0].MileageFor != ""
 	organize := m.Organize
@@ -166,12 +190,7 @@ func (s *deliverySender) maintenance(ctx context.Context, m app.Message, item do
 			{weekSnoozeButton(s.carID)},
 		}
 	}
-	if sender, ok := s.sender.(maintenanceSender); ok {
-		if _, rich := s.sender.(richSender); !rich {
-			return sender.SendMaintenanceReminder(ctx, user.TelegramID, plainText(msg.Text), link, s.carID, item, organize)
-		}
-	}
-	return s.dispatch(ctx, user.TelegramID, msg)
+	return msg
 }
 
 func weekSnoozeButton(carID domain.CarID) models.InlineKeyboardButton {

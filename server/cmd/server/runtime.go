@@ -21,6 +21,7 @@ import (
 	"checkin/server/internal/auth"
 	"checkin/server/internal/botchat"
 	"checkin/server/internal/documenttool"
+	"checkin/server/internal/emailnotify"
 	"checkin/server/internal/httpapi"
 	"checkin/server/internal/intake"
 	"checkin/server/internal/ops"
@@ -153,7 +154,7 @@ func runServices(ctx context.Context, db *store.Store, files uploads.Store, data
 		authService = auth.New(db, settings.auth)
 		defer authService.Close()
 	}
-	reminderService, err := configureReminders(db, telegram.sender, mode, &settings.jobs, assistantAI, settings.auth.Access, getenv)
+	reminderService, err := configureReminders(ctx, db, telegram.sender, mode, &settings.jobs, assistantAI, settings.auth.Access, getenv)
 	if err != nil {
 		return err
 	}
@@ -206,6 +207,9 @@ func configureRuntime(db *store.Store, command string, mode processMode, getenv 
 	if err != nil {
 		return runtimeSettings{}, err
 	}
+	if _, err := readPilotConfig(config.BotToken, getenv); err != nil {
+		return runtimeSettings{}, err
+	}
 	dadgPay, err := httpapi.DADGPayFromEnv(getenv)
 	if err != nil {
 		return runtimeSettings{}, err
@@ -232,9 +236,6 @@ func configureRuntime(db *store.Store, command string, mode processMode, getenv 
 	}
 	if len(club.chatIDs) > 0 && config.BotToken == "" {
 		return runtimeSettings{}, errors.New("CLUB_CHANNEL_IDS requires TELEGRAM_BOT_TOKEN")
-	}
-	if command == "worker" && strings.TrimSpace(config.BotToken) == "" {
-		return runtimeSettings{}, errors.New("worker requires TELEGRAM_BOT_TOKEN to deliver notifications")
 	}
 	interactive, err := pollingConfig(command, config.BotToken)
 	if err != nil {
@@ -544,7 +545,7 @@ func configureAccessAndInvitations(ctx context.Context, db *store.Store, config 
 	return nil
 }
 
-func configureReminders(db *store.Store, sender reminders.Sender, mode processMode, jobs *reminderSettings, assistantAI *ai.Service, gate *access.Gate, getenv func(string) string) (*reminders.Service, error) {
+func configureReminders(ctx context.Context, db *store.Store, sender reminders.Sender, mode processMode, jobs *reminderSettings, assistantAI *ai.Service, gate *access.Gate, getenv func(string) string) (*reminders.Service, error) {
 	reminderService, err := reminders.New(db, sender, getenv("APP_PUBLIC_URL"), nil)
 	if err != nil {
 		return nil, err
@@ -560,6 +561,36 @@ func configureReminders(db *store.Store, sender reminders.Sender, mode processMo
 	}
 	reminderService.SetAI(assistantAI)
 	reminderService.SetAccess(gate)
+	if mode.http || mode.jobs {
+		secret, err := reminders.ChannelSecret(getenv)
+		if err != nil {
+			return nil, err
+		}
+		var emailSender emailnotify.Sender
+		if host := strings.TrimSpace(getenv("SMTP_HOST")); host != "" {
+			smtp, err := emailnotify.New(emailnotify.Config{
+				Host: host, Port: getenv("SMTP_PORT"), User: getenv("SMTP_USER"),
+				Pass: getenv("SMTP_PASS"), From: getenv("SMTP_FROM"), TLSMode: getenv("SMTP_TLS_MODE"),
+			})
+			if err != nil {
+				return nil, err
+			}
+			emailSender = smtp
+		}
+		subject := strings.TrimSpace(getenv("WEB_PUSH_VAPID_SUBJECT"))
+		if publicURL := strings.TrimSpace(getenv("APP_PUBLIC_URL")); subject == "" && strings.HasPrefix(publicURL, "https://") {
+			subject = publicURL
+		}
+		channels, err := reminders.NewChannels(ctx, db.GarageRepo, reminders.ChannelOptions{
+			PublicKey:  strings.TrimSpace(getenv("WEB_PUSH_VAPID_PUBLIC_KEY")),
+			PrivateKey: strings.TrimSpace(getenv("WEB_PUSH_VAPID_PRIVATE_KEY")),
+			Subject:    subject, Secret: secret, Email: emailSender,
+		})
+		if err != nil {
+			return nil, err
+		}
+		reminderService.SetChannels(channels)
+	}
 	return reminderService, nil
 }
 

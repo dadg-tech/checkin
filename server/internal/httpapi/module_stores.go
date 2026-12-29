@@ -131,3 +131,13 @@ type opsStore interface {
 	User(ctx context.Context, userID domain.UserID) (domain.User, error)
 	WALBytes() (int64, error)
 }
+
+type notificationChannelsStore interface {
+	PatchNotificationChannels(context.Context, domain.UserID, domain.NotificationChannelsPatch) error
+	SaveWebPushSubscription(context.Context, domain.WebPushSubscription) error
+	DeleteWebPushSubscription(context.Context, domain.UserID, int64) error
+	UnsubscribeWebPush(context.Context, domain.UserID, string) error
+	RenewWebPushSubscription(context.Context, string, domain.WebPushSubscription) error
+	SaveNtfyConfig(context.Context, domain.UserID, string, string, *string, *bool) error
+	DeleteNotificationEmail(context.Context, domain.UserID) error
+}

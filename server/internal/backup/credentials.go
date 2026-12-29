@@ -10,7 +10,7 @@ import (
 
 func discardCredentials(ctx context.Context, db credentialStore) error {
 	// A restored instance must wait for its own bot and worker to report.
-	for _, table := range []string{"process_health", "sessions", "mcp_oauth_codes", "mcp_used_refresh", "mcp_tokens", "automation_tokens", "car_inbound_emails", "inbound_email_drafts", "mcp_cover_uploads", "dossier_shares", "annual_wrapped_snapshots", "calendar_feeds", "history_transfers", "car_transfer_offers", "sto_shares", "user_webhooks"} {
+	for _, table := range []string{"process_health", "sessions", "mcp_oauth_codes", "mcp_used_refresh", "mcp_tokens", "automation_tokens", "car_inbound_emails", "inbound_email_drafts", "mcp_cover_uploads", "dossier_shares", "annual_wrapped_snapshots", "calendar_feeds", "history_transfers", "car_transfer_offers", "sto_shares", "user_webhooks", "web_push_subscriptions", "push_vapid_keys"} {
 		exists, err := tableExists(ctx, db, table)
 		if err != nil {
 			return err
@@ -55,6 +55,19 @@ func discardCredentials(ctx context.Context, db credentialStore) error {
 		}
 		if _, err := db.Database().ExecContext(ctx, query); err != nil {
 			return fmt.Errorf("%s: %w", table, err)
+		}
+	}
+
+	// This table exists from the same migration as the user channel fields.
+	channels, err := tableExists(ctx, db, "push_vapid_keys")
+	if err != nil {
+		return err
+	}
+	if channels {
+		if _, err := db.Database().ExecContext(ctx, `UPDATE users SET notify_channel_web_push=0, notify_channel_ntfy=0,
+			ntfy_server_url='', ntfy_topic='', ntfy_token_enc='', notify_channel_email=0, notify_email='', notify_email_verified_at=NULL,
+			notify_email_verify_token_hash=NULL, notify_email_verify_expires_at=NULL, notify_email_verify_attempts=0`); err != nil {
+			return fmt.Errorf("discard notification destinations: %w", err)
 		}
 	}
 

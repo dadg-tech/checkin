@@ -9,6 +9,7 @@ import { api, ApiError } from "../api.ts";
 import { carKey, carsKey } from "../car-scope.ts";
 import { clearOfflineEnvelope } from "../offline-envelope.ts";
 import { deleteOfflineQueueDatabase } from "../offline-queue.ts";
+import { unsubscribeBrowserPush } from "../web-push.ts";
 import {
   clearAccountQueries,
   installSession,
@@ -113,7 +114,11 @@ export function useMarkInterfaceTourMutation() {
 export function useLogoutMutation(onLoggedOut: () => void) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (scope: "all" | void) => api.logout(scope === "all"),
+    mutationFn: async (scope: "all" | void) => {
+      const endpoint = await unsubscribeBrowserPush().catch(() => null);
+      if (endpoint) await api.unsubscribeWebPushEndpoint({ endpoint }).catch(() => undefined);
+      await api.logout(scope === "all");
+    },
     onSuccess: async () => {
       await qc.cancelQueries({ queryKey: queryKeys.session });
       onLoggedOut();

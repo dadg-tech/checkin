@@ -97,6 +97,7 @@ type API struct {
 	fx        *fxAPI
 	telemetry *telemetryService
 	webhooks  *webhooksAPI
+	channels  *notificationChannelsAPI
 }
 
 func New(db *store.Store, authService *auth.Service, config Config) http.Handler {
@@ -720,7 +721,7 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrInboundDraftClosed):
 		sendError(w, http.StatusConflict, "draft_closed", "Этот черновик чека уже обработан или скрыт.", "")
 	case errors.Is(err, reminders.ErrUnavailable):
-		sendError(w, http.StatusServiceUnavailable, "bot_unavailable", "Бот для напоминаний не настроен.", "")
+		sendError(w, http.StatusServiceUnavailable, "bot_unavailable", "Отправка напоминаний не настроена.", "")
 	case errors.Is(err, store.ErrDTCDraftPromoted):
 		sendError(w, http.StatusConflict, "dtc_draft_promoted", "Черновик уже преобразован в запись.", "")
 	case errors.Is(err, store.ErrDTCDraftDismissed):
