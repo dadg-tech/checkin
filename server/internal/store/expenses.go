@@ -200,7 +200,7 @@ func (s *ExpenseRepo) CreateExpenseWithReceipt(ctx context.Context, e domain.Exp
 	return s.createExpenseWithAttachment(ctx, e, key, templateID, file, expectedServicePayments, &requestHash, inboundDraftID)
 }
 
-func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte, inboundDraftID *int64) (domain.Expense, bool, error) {
+func (s *ExpenseRepo) createExpenseWithAttachment(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash *[32]byte, inboundDraftID *int64) (domain.Expense, bool, error) {
 	if inboundDraftID != nil && *inboundDraftID <= 0 {
 		return domain.Expense{}, false, &domain.ValidationError{Field: "inboundDraftId", Message: "Укажите допустимый ID черновика."}
 	}
@@ -260,7 +260,7 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 	// Check under the write lock. A concurrent import may have committed
 	// since preview. A replay of this same key must still return its receipt.
 	if inserted && expectedServicePayments != nil {
-		if err := s.checkMatchingServicePayments(ctx, tx, e, *expectedServicePayments); err != nil {
+		if err := checkMatchingServicePayments(ctx, tx, s.scope.CarID, e, *expectedServicePayments); err != nil {
 			return domain.Expense{}, false, err
 		}
 	}
@@ -273,7 +273,7 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 		e.AttachmentCount++
 	}
 	if inboundDraftID != nil {
-		if err := s.linkInboundDraftToExpense(ctx, tx, *inboundDraftID, e.ID); err != nil {
+		if err := linkInboundDraftToExpense(ctx, tx, s.scope.CarID, s.scope.UserID, *inboundDraftID, e.ID); err != nil {
 			return domain.Expense{}, false, err
 		}
 	}
@@ -288,11 +288,11 @@ func (s *carCore) createExpenseWithAttachment(ctx context.Context, e domain.Expe
 	return e, inserted, nil
 }
 
-func (s *carCore) checkMatchingServicePayments(ctx context.Context, tx *sql.Tx, e domain.Expense, expected int) error {
+func checkMatchingServicePayments(ctx context.Context, tx *sql.Tx, carID domain.CarID, e domain.Expense, expected int) error {
 	var count int
 	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM expenses
 		WHERE car_id = ? AND category = 'service' AND entry_date = ? AND amount_kopecks = ? AND id <> ?
-		  AND refund_of_expense_id IS NULL`, s.scope.CarID, e.Date, e.Amount, e.ID).Scan(&count); err != nil {
+		  AND refund_of_expense_id IS NULL`, carID, e.Date, e.Amount, e.ID).Scan(&count); err != nil {
 		return err
 	}
 	if count != expected {
@@ -368,7 +368,7 @@ func (s *ExpenseRepo) UpdateExpenseChecked(ctx context.Context, id int64, comple
 	return e, tx.Commit()
 }
 
-func (s *carCore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
+func (s *ExpenseRepo) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error) {
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return domain.Expense{}, err
 	}
@@ -380,7 +380,7 @@ func (s *carCore) updateExpenseTx(ctx context.Context, tx *sql.Tx, id int64, com
 }
 
 type expenseTx struct {
-	*carCore
+	*ExpenseRepo
 	tx *sql.Tx
 }
 
@@ -407,7 +407,7 @@ func (s expenseTx) SaveEdit(ctx context.Context, original, e domain.Expense) (do
 	}
 	tx, id := s.tx, original.ID
 	if !sameTripAssignment(e.TripID, original.TripID) {
-		if err := s.validateTripAssignment(ctx, tx, e.TripID, false); err != nil {
+		if err := validateTripAssignment(ctx, tx, s.scope.CarID, e.TripID, false); err != nil {
 			return domain.Expense{}, err
 		}
 	}

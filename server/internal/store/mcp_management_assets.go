@@ -251,7 +251,7 @@ func (s *MCPRepo) MCPAddWarranty(ctx context.Context, input domain.WarrantyInput
 		return "", false, err
 	}
 	_, applied, err := s.mcpActionWithResultKey(ctx, key, 0, input, &id, func(tx *sql.Tx) (int64, error) {
-		return 0, s.saveWarrantyTx(ctx, tx, id, input, today)
+		return 0, saveWarrantyTx(ctx, tx, s.scope.CarID, id, input, today)
 	})
 	return id, applied, err
 }
@@ -306,7 +306,7 @@ func (s *MCPRepo) MCPUpdateWarranty(ctx context.Context, id string, patch MCPWar
 		if err := w.Validate(id, today); err != nil {
 			return 0, err
 		}
-		return 0, s.saveWarrantyTx(ctx, tx, id, w, today)
+		return 0, saveWarrantyTx(ctx, tx, s.scope.CarID, id, w, today)
 	})
 	if err != nil {
 		return "", false, err
@@ -416,7 +416,7 @@ func (s *MCPRepo) MCPAddSymptom(ctx context.Context, entry domain.Symptom, key s
 			return 0, err
 		}
 		if len(zones) > 0 {
-			if err = s.setServiceZones(ctx, tx, "symptom", saved.ID, zones); err != nil {
+			if err = setServiceZones(ctx, tx, s.isPG(), s.scope.CarID, "symptom", saved.ID, zones); err != nil {
 				return 0, err
 			}
 		}
@@ -443,7 +443,7 @@ func (s *MCPRepo) MCPUpdateSymptom(ctx context.Context, id int64, patch MCPSympt
 		return 0, false, &domain.ValidationError{Field: "symptom", Message: "Укажите хотя бы одно поле для изменения."}
 	}
 	return s.mcpAction(ctx, key, id, patch, func(tx *sql.Tx) (int64, error) {
-		entry, err := s.symptomByID(ctx, tx, id)
+		entry, err := symptomByID(ctx, tx, s.scope.CarID, id)
 		if err != nil {
 			return 0, err
 		}
@@ -468,7 +468,7 @@ func (s *MCPRepo) MCPUpdateSymptom(ctx context.Context, id int64, patch MCPSympt
 			return 0, err
 		}
 		if patch.Zones != nil {
-			if err := s.setServiceZones(ctx, tx, "symptom", id, *patch.Zones); err != nil {
+			if err := setServiceZones(ctx, tx, s.isPG(), s.scope.CarID, "symptom", id, *patch.Zones); err != nil {
 				return 0, err
 			}
 		}

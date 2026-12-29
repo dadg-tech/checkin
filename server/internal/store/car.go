@@ -11,7 +11,7 @@ import (
 )
 
 func (s *GarageRepo) ForCar(scope domain.CarScope) *CarStore {
-	return newCarStore(s.owner, scope)
+	return newCarStore(s.storeCore, scope)
 }
 
 func (s *CarRepo) Car(ctx context.Context) (domain.Car, error) {
@@ -309,9 +309,13 @@ func scanReading(row scanner) (domain.Reading, error) {
 }
 
 func (s *CarRepo) Readings(ctx context.Context) ([]domain.Reading, error) {
-	return queryItems(ctx, s.DB, scanReading, `
+	return listReadings(ctx, s.DB, s.scope.CarID)
+}
+
+func listReadings(ctx context.Context, db rowsQuerier, carID domain.CarID) ([]domain.Reading, error) {
+	return queryItems(ctx, db, scanReading, `
 		SELECT `+readingColumns+` FROM odometer_readings
-		WHERE car_id = ? ORDER BY recorded_date DESC, odometer_km DESC, id DESC`, s.scope.CarID)
+		WHERE car_id = ? ORDER BY recorded_date DESC, odometer_km DESC, id DESC`, carID)
 }
 
 func (s *CarRepo) CreateReading(ctx context.Context, km int64, date string) (domain.Reading, domain.Car, error) {
@@ -403,7 +407,7 @@ func httpReadingByKey(ctx context.Context, tx *sql.Tx, carID domain.CarID, key s
 	return scanReading(tx.QueryRowContext(ctx, "SELECT "+readingColumns+" FROM odometer_readings WHERE car_id = ? AND idempotency_key = ?", carID, key))
 }
 
-func (s *carCore) finishHTTPReading(ctx context.Context, tx *sql.Tx, reading domain.Reading, created bool, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error) {
+func (s *CarRepo) finishHTTPReading(ctx context.Context, tx *sql.Tx, reading domain.Reading, created bool, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error) {
 	if !created && (reading.OdometerKm != km || reading.RecordedDate != date) {
 		return domain.Reading{}, false, ErrIdempotencyConflict
 	}

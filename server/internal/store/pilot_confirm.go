@@ -36,7 +36,7 @@ func pilotWork(r pilot.Request, c pilot.Confirm) (domain.WorkInput, error) {
 	return work, nil
 }
 
-func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request, version string, c pilot.Confirm) error {
+func (s *ClubRepo) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request, version string, c pilot.Confirm) error {
 	today := pilot.Now()[:10]
 	if c.Report.Date > today {
 		return pilot.ErrConflict
@@ -99,7 +99,7 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 		if err = domain.ValidateCreateServiceLog(input); err != nil {
 			return err
 		}
-		result, err := maintenance.AppendLog(logCtx, workTx{s, tx, "", "pilot"}, maintenance.NewServiceLog(input.Kind, r.Title, work), nil, domain.Wash, nil)
+		result, err := maintenance.AppendLog(logCtx, workTx{&MaintenanceRepo{s.carCore}, tx, "", "pilot"}, maintenance.NewServiceLog(input.Kind, r.Title, work), nil, domain.Wash, nil)
 		if err != nil {
 			return err
 		}
@@ -112,7 +112,7 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 	}
 	if c.Report.WarrantyMonths != 0 {
 		w := domain.WarrantyInput{ServiceLogID: &log.ID, Title: strings.Join(strings.Fields(r.Title), " "), StartDate: log.DoneDate, Months: int64(c.Report.WarrantyMonths)}
-		if err = s.saveWarrantyTx(ctx, tx, newRecordUUID(), w, today); err != nil {
+		if err = saveWarrantyTx(ctx, tx, s.scope.CarID, newRecordUUID(), w, today); err != nil {
 			return err
 		}
 	}

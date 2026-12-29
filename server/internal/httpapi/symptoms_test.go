@@ -532,9 +532,9 @@ func TestSymptomMechanicBriefRedactsPrivateData(t *testing.T) {
 }
 
 func TestPrimarySymptomPhotoCountsTowardQuotaAndReplays(t *testing.T) {
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_FILES", "1")
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_BYTES", "0")
+	t.Parallel()
 	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	garage.db.SetMediaQuota(store.MediaQuota{MaxFiles: 1})
 	cookie := devLogin(t, garage.handler)
 	car := carPath(listCars(t, garage.handler, cookie)[0].ID)
 	data := jpegWithGPS(t, 100, 50)

@@ -33,7 +33,7 @@ type VisitDecision struct {
 	Status string `json:"status"`
 }
 
-func (s *carCore) createVisitPayment(ctx context.Context, tx *sql.Tx, input *WorkOrderInput) error {
+func (s *MaintenanceRepo) createVisitPayment(ctx context.Context, tx *sql.Tx, input *WorkOrderInput) error {
 	payment := input.NewPayment
 	if input.ExpenseID != 0 {
 		return &domain.ValidationError{Field: "newPayment", Message: "Выберите новый или существующий платёж."}
@@ -49,7 +49,7 @@ func (s *carCore) createVisitPayment(ctx context.Context, tx *sql.Tx, input *Wor
 	if payment.ExpectedMatches != nil {
 		expected = *payment.ExpectedMatches
 	}
-	if err := s.checkMatchingServicePayments(ctx, tx, expense, expected); err != nil {
+	if err := checkMatchingServicePayments(ctx, tx, s.scope.CarID, expense, expected); err != nil {
 		return err
 	}
 	expense, err := s.insertExpense(ctx, tx, expense, "")
@@ -57,7 +57,7 @@ func (s *carCore) createVisitPayment(ctx context.Context, tx *sql.Tx, input *Wor
 	return err
 }
 
-func (s *carCore) recordVisitPlan(ctx context.Context, tx *sql.Tx, input WorkOrderInput) (string, error) {
+func (s *MaintenanceRepo) recordVisitPlan(ctx context.Context, tx *sql.Tx, input WorkOrderInput) (string, error) {
 	if input.Visit == nil {
 		return "", nil
 	}

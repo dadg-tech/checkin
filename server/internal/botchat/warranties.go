@@ -28,7 +28,7 @@ func (s *chatSession) warrantyCallback(ctx context.Context, data string) {
 	}
 	id, err := strconv.ParseInt(strings.TrimPrefix(data, "receipt:"), 10, 64)
 	if err == nil && id > 0 {
-		file, err := s.car.WarrantyAttachment(ctx, id)
+		file, err := s.service.WarrantyAttachment(ctx, id)
 		if err == nil {
 			s.sendReceipt(ctx, file, "📄 <b>Чек по гарантии</b>\n<i>"+escapeHTML(s.active.Name)+"</i>")
 			return
@@ -46,7 +46,7 @@ func (s *chatSession) recordWarrantySymptom(ctx context.Context, id string) {
 		return
 	}
 	today := s.clock().Format(time.DateOnly)
-	items, err := s.car.Warranties(ctx, today)
+	items, err := s.service.Warranties(ctx, today)
 	if err != nil {
 		reply("Не удалось загрузить гарантию. Попробуйте позже.")
 		return
@@ -59,7 +59,7 @@ func (s *chatSession) recordWarrantySymptom(ctx context.Context, id string) {
 			Date: today,
 			Note: truncateRunes("Диагностика по гарантии: "+w.Title, domain.MaxSymptomNote),
 		}
-		if _, _, err := s.car.CreateSymptom(ctx, entry, "warranty-sym:"+id); err != nil {
+		if _, _, err := s.service.CreateSymptom(ctx, entry, "warranty-sym:"+id); err != nil {
 			reply("Не удалось записать симптом. Попробуйте позже.")
 			return
 		}
@@ -70,7 +70,7 @@ func (s *chatSession) recordWarrantySymptom(ctx context.Context, id string) {
 }
 
 func (s *chatSession) showWarranties(ctx context.Context, query, id string) {
-	items, err := s.car.Warranties(ctx, s.clock().Format(time.DateOnly))
+	items, err := s.service.Warranties(ctx, s.clock().Format(time.DateOnly))
 	if err != nil {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{HTML: true, Text: "📄 <b>Гарантии</b>\n<i>Не удалось загрузить гарантии. Повторите запрос позже.</i>"})
 		return
@@ -90,9 +90,9 @@ func (s *chatSession) showWarranties(ctx context.Context, query, id string) {
 		msg.Text = "📄 <b>" + escapeHTML(w.Description()) + "</b>\n<i>" + escapeHTML(s.active.Name) + "</i>"
 		var files []domain.Attachment
 		if w.ExpenseID != nil {
-			files, err = s.car.AttachmentsForExpense(ctx, *w.ExpenseID)
+			files, err = s.telegram.AttachmentsForExpense(ctx, *w.ExpenseID)
 		} else {
-			files, err = s.car.AttachmentsForServiceLog(ctx, *w.ServiceLogID)
+			files, err = s.telegram.AttachmentsForServiceLog(ctx, *w.ServiceLogID)
 		}
 		switch {
 		case err != nil:

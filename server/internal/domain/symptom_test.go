@@ -37,6 +37,49 @@ func TestValidateSymptomContext(t *testing.T) {
 	}
 }
 
+func TestSymptomMediaType(t *testing.T) {
+	mp4Box := func(size byte, brand string, compatible ...string) []byte {
+		data := []byte{0, 0, 0, size, 'f', 't', 'y', 'p'}
+		data = append(data, []byte(brand)...)
+		data = append(data, 0, 0, 0, 0)
+		for _, c := range compatible {
+			data = append(data, []byte(c)...)
+		}
+		return data
+	}
+	cases := []struct {
+		name      string
+		data      []byte
+		videoNote bool
+		wantType  string
+		wantExt   string
+	}{
+		{"jpeg", []byte{0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0}, false, "image/jpeg", ".jpg"},
+		{"png", []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}, false, "image/png", ".png"},
+		{"webp", []byte("RIFF\x24\x00\x00\x00WEBPVP8 "), false, "image/webp", ".webp"},
+		{"mp3 id3", []byte("ID3\x03\x00\x00\x00\x00\x00\x00"), false, "audio/mpeg", ".mp3"},
+		{"mp3 frame", []byte{0xff, 0xfb, 0x90, 0x64}, false, "audio/mpeg", ".mp3"},
+		{"ogg", []byte("OggS\x00\x02"), false, "audio/ogg", ".ogg"},
+		{"wav", []byte("RIFF\x24\x00\x00\x00WAVEfmt "), false, "audio/wav", ".wav"},
+		{"m4a major brand", mp4Box(16, "M4A "), false, "audio/mp4", ".m4a"},
+		{"m4a major brand video note rejected", mp4Box(16, "M4A "), true, "", ""},
+		{"mp4 major brand audio note", mp4Box(16, "mp42"), false, "audio/mp4", ".m4a"},
+		{"mp4 major brand video note", mp4Box(16, "mp42"), true, "video/mp4", ".mp4"},
+		{"mp4 compatible brand audio note", mp4Box(20, "isom", "mp42"), false, "audio/mp4", ".m4a"},
+		{"mp4 compatible brand video note", mp4Box(20, "isom", "mp42"), true, "video/mp4", ".mp4"},
+		{"html rejected", []byte("<html><script>alert(1)</script>"), false, "", ""},
+		{"html rejected video note", []byte("<html><script>alert(1)</script>"), true, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gotType, gotExt := SymptomMediaType(tc.data, tc.videoNote)
+			if gotType != tc.wantType || gotExt != tc.wantExt {
+				t.Fatalf("got %q %q, want %q %q", gotType, gotExt, tc.wantType, tc.wantExt)
+			}
+		})
+	}
+}
+
 func TestSymptomAttachmentMediaType(t *testing.T) {
 	ebml := []byte{0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01}
 	webmAudio := append(append([]byte{}, ebml...), []byte("webm")...)

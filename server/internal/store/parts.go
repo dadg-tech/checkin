@@ -140,7 +140,7 @@ func (s *MaintenanceRepo) Parts(ctx context.Context) ([]InstalledPart, error) {
 	return items, rows.Err()
 }
 
-func (s *carCore) writePart(ctx context.Context, write func(*sql.Tx) error) error {
+func (s *MaintenanceRepo) writePart(ctx context.Context, write func(*sql.Tx) error) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}

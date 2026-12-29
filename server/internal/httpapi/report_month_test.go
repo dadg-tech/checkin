@@ -3,6 +3,8 @@ package httpapi
 import (
 	"testing"
 	"time"
+
+	"checkin/server/internal/domain"
 )
 
 func TestLatestCompletedReportMonthUsesMoscowCalendar(t *testing.T) {
@@ -24,7 +26,7 @@ func TestLatestCompletedReportMonthUsesMoscowCalendar(t *testing.T) {
 		},
 		{
 			name: "Moscow midnight on the first",
-			now:  time.Date(2027, time.March, 1, 0, 0, 0, 0, reportMoscow),
+			now:  time.Date(2027, time.March, 1, 0, 0, 0, 0, domain.AppLocation()),
 			want: "2027-02",
 		},
 	}
@@ -34,5 +36,16 @@ func TestLatestCompletedReportMonthUsesMoscowCalendar(t *testing.T) {
 				t.Fatalf("completed month at %s = %s, want %s", tc.now, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestLatestCompletedReportMonthUsesConfiguredCalendar(t *testing.T) {
+	t.Cleanup(func() { domain.SetDefaultLocation(nil) })
+	domain.SetDefaultLocation(time.UTC)
+
+	now := time.Date(2027, time.January, 31, 22, 0, 0, 0, time.UTC)
+	want := time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
+	if got := latestCompletedReportMonth(now); got != want {
+		t.Fatalf("completed month at %s = %s, want %s", now, got, want)
 	}
 }

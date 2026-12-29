@@ -113,7 +113,7 @@ func handoffTimestamp(now time.Time) string {
 	return now.UTC().Format(time.RFC3339Nano)
 }
 
-func (s *carCore) handoffForUpdate(ctx context.Context, tx *sql.Tx, id int64) (domain.Handoff, error) {
+func (s *HandoffRepo) handoffForUpdate(ctx context.Context, tx *sql.Tx, id int64) (domain.Handoff, error) {
 	query := "SELECT " + handoffColumns + " FROM workshop_handoffs WHERE car_id = ? AND id = ?"
 	if s.isPG() {
 		query += " FOR UPDATE"
@@ -125,7 +125,7 @@ func (s *carCore) handoffForUpdate(ctx context.Context, tx *sql.Tx, id int64) (d
 	return h, err
 }
 
-func (s *carCore) Handoffs(ctx context.Context) ([]domain.Handoff, error) {
+func (s *HandoffRepo) Handoffs(ctx context.Context) ([]domain.Handoff, error) {
 	rows, err := s.DB.QueryContext(ctx, "SELECT "+handoffColumns+
 		" FROM workshop_handoffs WHERE car_id = ? ORDER BY id DESC", s.scope.CarID)
 	if err != nil {
@@ -143,7 +143,7 @@ func (s *carCore) Handoffs(ctx context.Context) ([]domain.Handoff, error) {
 	return items, rows.Err()
 }
 
-func (s *carCore) Handoff(ctx context.Context, id int64) (domain.Handoff, error) {
+func (s *HandoffRepo) Handoff(ctx context.Context, id int64) (domain.Handoff, error) {
 	h, err := scanHandoff(s.DB.QueryRowContext(ctx, "SELECT "+handoffColumns+
 		" FROM workshop_handoffs WHERE car_id = ? AND id = ?", s.scope.CarID, id))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -152,7 +152,7 @@ func (s *carCore) Handoff(ctx context.Context, id int64) (domain.Handoff, error)
 	return h, err
 }
 
-func (s *carCore) CreateHandoff(ctx context.Context, input domain.CreateHandoffInput, now time.Time) (domain.Handoff, error) {
+func (s *HandoffRepo) CreateHandoff(ctx context.Context, input domain.CreateHandoffInput, now time.Time) (domain.Handoff, error) {
 	consent, err := domain.ValidateCreateHandoff(input)
 	if err != nil {
 		return domain.Handoff{}, err
@@ -175,7 +175,7 @@ func (s *carCore) CreateHandoff(ctx context.Context, input domain.CreateHandoffI
 	return s.Handoff(ctx, id)
 }
 
-func (s *carCore) SubmitHandoffEstimate(ctx context.Context, id int64, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error) {
+func (s *HandoffRepo) SubmitHandoffEstimate(ctx context.Context, id int64, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error) {
 	normalized, err := domain.NormalizeHandoffLines(lines)
 	if err != nil {
 		return domain.Handoff{}, err
@@ -212,7 +212,7 @@ func (s *carCore) SubmitHandoffEstimate(ctx context.Context, id int64, lines []d
 	return s.Handoff(ctx, id)
 }
 
-func (s *carCore) ApproveHandoff(ctx context.Context, id int64, decisions map[string]domain.HandoffLineDecision, expectedDigest string, now time.Time) (domain.Handoff, error) {
+func (s *HandoffRepo) ApproveHandoff(ctx context.Context, id int64, decisions map[string]domain.HandoffLineDecision, expectedDigest string, now time.Time) (domain.Handoff, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Handoff{}, err
@@ -264,7 +264,7 @@ func (s *carCore) ApproveHandoff(ctx context.Context, id int64, decisions map[st
 	return s.Handoff(ctx, id)
 }
 
-func (s *carCore) handoffOrderTaken(ctx context.Context, tx *sql.Tx, id int64, workshopName, invoiceRef string) (bool, error) {
+func (s *HandoffRepo) handoffOrderTaken(ctx context.Context, tx *sql.Tx, id int64, workshopName, invoiceRef string) (bool, error) {
 	var taken bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM workshop_handoffs
@@ -273,7 +273,7 @@ func (s *carCore) handoffOrderTaken(ctx context.Context, tx *sql.Tx, id int64, w
 	return taken, err
 }
 
-func (s *carCore) SubmitHandoffInvoice(ctx context.Context, id int64, invoiceRef string, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error) {
+func (s *HandoffRepo) SubmitHandoffInvoice(ctx context.Context, id int64, invoiceRef string, lines []domain.HandoffLine, now time.Time) (domain.Handoff, error) {
 	ref, normalized, err := domain.ValidateHandoffInvoice(invoiceRef, lines)
 	if err != nil {
 		return domain.Handoff{}, err
@@ -323,7 +323,7 @@ type handoffQueryer interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
 
-func (s *carCore) handoffLinkedRecords(ctx context.Context, tx handoffQueryer, h domain.Handoff) (*domain.ServiceLog, *domain.Expense, error) {
+func (s *HandoffRepo) handoffLinkedRecords(ctx context.Context, tx handoffQueryer, h domain.Handoff) (*domain.ServiceLog, *domain.Expense, error) {
 	var log *domain.ServiceLog
 	var expense *domain.Expense
 	if h.ServiceLogID != nil {
@@ -351,7 +351,7 @@ func (s *carCore) handoffLinkedRecords(ctx context.Context, tx handoffQueryer, h
 	return log, expense, nil
 }
 
-func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey string, acceptUnapproved []string, expectedInvoiceDigest string, now time.Time) (HandoffConfirmation, bool, error) {
+func (s *HandoffRepo) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey string, acceptUnapproved []string, expectedInvoiceDigest string, now time.Time) (HandoffConfirmation, bool, error) {
 	key := strings.TrimSpace(idempotencyKey)
 	if err := domain.ValidateHandoffIdempotencyKey(key); err != nil {
 		return HandoffConfirmation{}, false, err
@@ -398,7 +398,7 @@ func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey s
 		return HandoffConfirmation{}, false, err
 	}
 	input := domain.HandoffServiceLogInput(h, now.Format(time.DateOnly))
-	result, err := maintenance.CreateServiceLog(ctx, workTx{s, tx, "", "workshop-handoff"}, input)
+	result, err := maintenance.CreateServiceLog(ctx, workTx{&MaintenanceRepo{s.carCore}, tx, "", "workshop-handoff"}, input)
 	if err != nil {
 		return HandoffConfirmation{}, false, err
 	}
@@ -429,7 +429,7 @@ func (s *carCore) ConfirmHandoff(ctx context.Context, id int64, idempotencyKey s
 	return HandoffConfirmation{Handoff: h, ServiceLog: &createdLog, Expense: result.Expense}, true, nil
 }
 
-func (s *carCore) RevokeHandoff(ctx context.Context, id int64, now time.Time) (domain.Handoff, error) {
+func (s *HandoffRepo) RevokeHandoff(ctx context.Context, id int64, now time.Time) (domain.Handoff, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Handoff{}, err

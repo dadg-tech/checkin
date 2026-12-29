@@ -493,6 +493,3 @@ func (a adminRoutes) updateErrorIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	sendJSON(w, http.StatusOK, updated)
 }
-
-// parseMetaHelper ensures JSON validity if callers inspect error metadata.
-var _ = json.Valid

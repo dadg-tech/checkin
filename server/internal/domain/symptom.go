@@ -2,8 +2,8 @@ package domain
 
 import (
 	"bytes"
+	"encoding/binary"
 	"math"
-	"net/http"
 	"strings"
 )
 
@@ -119,7 +119,7 @@ func ValidateSymptomAttachment(a SymptomAttachment) error {
 // SymptomMediaType accepts supported containers by signature. Never serve the
 // sender's filename or MIME header. Telegram uses MP4 for both audio and video notes.
 func SymptomMediaType(data []byte, videoNote bool) (string, string) {
-	contentType := http.DetectContentType(data)
+	contentType := detectSymptomContentType(data)
 	if videoNote {
 		if contentType == "video/mp4" {
 			return "video/mp4", ".mp4"
@@ -208,7 +208,7 @@ func SymptomAttachmentMediaType(data []byte, hint string) (string, string, strin
 		}
 		return "video", "video/webm", ".webm"
 	}
-	contentType := http.DetectContentType(data)
+	contentType := detectSymptomContentType(data)
 	switch contentType {
 	case "image/jpeg":
 		return "photo", "image/jpeg", ".jpg"
@@ -237,4 +237,55 @@ func SymptomAttachmentMediaType(data []byte, hint string) (string, string, strin
 		return "audio", "audio/mpeg", ".mp3"
 	}
 	return "", "", ""
+}
+
+const symptomSniffLen = 512
+
+// detectSymptomContentType mirrors the supported signatures of net/http's
+// sniff.go without depending on net/http from the domain package.
+func detectSymptomContentType(data []byte) string {
+	if len(data) > symptomSniffLen {
+		data = data[:symptomSniffLen]
+	}
+	switch {
+	case len(data) >= 14 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:14], []byte("WEBPVP")):
+		return "image/webp"
+	case bytes.HasPrefix(data, []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}):
+		return "image/png"
+	case bytes.HasPrefix(data, []byte{0xff, 0xd8, 0xff}):
+		return "image/jpeg"
+	case bytes.HasPrefix(data, []byte("ID3")):
+		return "audio/mpeg"
+	case bytes.HasPrefix(data, []byte("OggS\x00")):
+		return "application/ogg"
+	case len(data) >= 12 && bytes.Equal(data[:4], []byte("RIFF")) && bytes.Equal(data[8:12], []byte("WAVE")):
+		return "audio/wave"
+	case sniffMP4(data):
+		return "video/mp4"
+	case bytes.HasPrefix(data, []byte{0x1a, 0x45, 0xdf, 0xa3}):
+		return "video/webm"
+	}
+	return "application/octet-stream"
+}
+
+func sniffMP4(data []byte) bool {
+	if len(data) < 12 {
+		return false
+	}
+	boxSize := int(binary.BigEndian.Uint32(data[:4]))
+	if boxSize < 12 || len(data) < boxSize || boxSize%4 != 0 {
+		return false
+	}
+	if !bytes.Equal(data[4:8], []byte("ftyp")) {
+		return false
+	}
+	for st := 8; st < boxSize; st += 4 {
+		if st == 12 {
+			continue
+		}
+		if bytes.Equal(data[st:st+3], []byte("mp4")) {
+			return true
+		}
+	}
+	return false
 }

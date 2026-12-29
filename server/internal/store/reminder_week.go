@@ -130,7 +130,7 @@ func maintenanceItemIDFromKey(key string) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-func (s *carCore) snoozeMaintenanceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
+func (s *ReminderRepo) snoozeMaintenanceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
 	id, ok := maintenanceItemIDFromKey(key)
 	if !ok {
 		return "", false, false, nil
@@ -164,7 +164,7 @@ func (s *carCore) snoozeMaintenanceKey(ctx context.Context, tx *sql.Tx, key, tar
 	return target, true, true, nil
 }
 
-func (s *carCore) snoozeInsuranceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
+func (s *ReminderRepo) snoozeInsuranceKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
 	policyID, _, end, ok := domain.ParseInsuranceReminderKey(key)
 	if !ok {
 		return "", false, false, nil
@@ -184,7 +184,7 @@ func (s *carCore) snoozeInsuranceKey(ctx context.Context, tx *sql.Tx, key, targe
 	return date, wrote, err == nil, err
 }
 
-func (s *carCore) ensureSnoozeFollowUp(ctx context.Context, tx *sql.Tx, title, target string, weatherFollowUp bool) (string, bool, error) {
+func (s *ReminderRepo) ensureSnoozeFollowUp(ctx context.Context, tx *sql.Tx, title, target string, weatherFollowUp bool) (string, bool, error) {
 	weatherFlag := 0
 	if weatherFollowUp {
 		weatherFlag = 1

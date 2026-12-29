@@ -62,7 +62,11 @@ type chatSession struct {
 	allCars  []domain.CarOption
 	cars     []domain.CarOption // active cars available to the verified sender
 	active   domain.CarOption
-	car      botchatCar
+	parking  botchatParkingRepo
+	finance  botchatFinanceRepo
+	service  botchatServiceRepo
+	intake   botchatIntakeRepo
+	telegram botchatTelegramRepo
 }
 
 func (s *Service) HandleUpdate(ctx context.Context, update *models.Update) {
@@ -259,7 +263,6 @@ func (s *chatSession) readOnlyNotice() string {
 }
 
 func (s *chatSession) useCar(car domain.CarOption) {
-	s.active = car
 	scope := domain.CarScope{UserID: stateOwner(s.user.ID, car), CarID: car.ID}
 	if scope.UserID != s.user.ID {
 		scope.ActorID = s.user.ID
@@ -267,7 +270,17 @@ func (s *chatSession) useCar(car domain.CarOption) {
 		scope.OwnerName = car.OwnerDisplayName
 		scope.WritesAllowed = car.WritesAllowed
 	}
-	s.car = s.forCar(scope)
+	s.bindCar(car, scope)
+}
+
+func (s *chatSession) bindCar(car domain.CarOption, scope domain.CarScope) {
+	repo := s.forCar(scope)
+	s.active = car
+	s.parking = repo
+	s.finance = repo
+	s.service = repo
+	s.intake = repo
+	s.telegram = repo
 }
 
 func (s *chatSession) changeCar(ctx context.Context, id domain.CarID) error {
@@ -291,7 +304,7 @@ func (s *chatSession) changeCar(ctx context.Context, id domain.CarID) error {
 }
 
 func (s *chatSession) requireCar(ctx context.Context, messageID int) bool {
-	if s.car != nil {
+	if s.parking != nil {
 		return true
 	}
 	if err := s.store.SkipTelegramMessage(ctx, s.state.ChatID, messageID); err != nil {
@@ -309,7 +322,7 @@ func (s *chatSession) sendCarPicker(ctx context.Context) {
 		if link := s.appLink("", ""); link != "" {
 			msg.Buttons = [][]InlineButton{{appButton("Открыть гараж", link, "primary")}}
 		}
-	case len(s.cars) == 1 && s.car != nil:
+	case len(s.cars) == 1 && s.parking != nil:
 		msg.Text = "🚘 <b>Машина выбрана</b>\n" + quoteBlock("Активная машина: <b>"+escapeHTML(s.active.Name)+"</b>")
 	default:
 		for _, car := range s.cars {
@@ -326,7 +339,7 @@ func (s *chatSession) sendCarPicker(ctx context.Context) {
 			}})
 		}
 	}
-	if s.car == nil {
+	if s.parking == nil {
 		msg = msg.withSupport(s.supportURL)
 	}
 	s.reply(ctx, s.state.ChatID, msg)

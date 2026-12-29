@@ -41,7 +41,7 @@ func (s *chatSession) sendStoVisitLink(ctx context.Context) {
 		s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "🛠 <b>Приёмка в СТО</b>\n" + quoteBlock("Пока нечего показать мастеру. Добавьте симптом через /symptom — и я соберу ссылку.")})
 		return
 	}
-	link, err := s.car.CreateStoLink(ctx, input)
+	link, err := s.service.CreateStoLink(ctx, input)
 	if err != nil {
 		var validation *domain.ValidationError
 		if errors.As(err, &validation) {
@@ -86,7 +86,7 @@ func (s *chatSession) stoVisitURL(token string) string {
 
 func (s *chatSession) stoVisitInput(ctx context.Context) (store.StoLinkInput, error) {
 	input := store.StoLinkInput{ExpiresInDays: stoVisitDays, PartIDs: []string{}}
-	symptoms, err := s.car.Symptoms(ctx)
+	symptoms, err := s.service.Symptoms(ctx)
 	if err != nil {
 		return input, err
 	}
@@ -96,7 +96,7 @@ func (s *chatSession) stoVisitInput(ctx context.Context) (store.StoLinkInput, er
 		}
 		input.SymptomIDs = append(input.SymptomIDs, entry.ID)
 	}
-	logs, err := s.car.ServiceLogs(ctx)
+	logs, err := s.service.ServiceLogs(ctx)
 	if err != nil {
 		return input, err
 	}
@@ -109,7 +109,7 @@ func (s *chatSession) stoVisitInput(ctx context.Context) (store.StoLinkInput, er
 		}
 		input.RepairIDs = append(input.RepairIDs, item.ID)
 	}
-	projects, err := s.car.RetrofitProjects(ctx)
+	projects, err := s.service.RetrofitProjects(ctx)
 	if err != nil {
 		return input, err
 	}

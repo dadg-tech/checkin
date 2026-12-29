@@ -33,12 +33,12 @@ type WeeklyDigestEvent struct {
 	Status domain.MaintenanceStatus
 }
 
-var digestMoscow = time.FixedZone("MSK", 3*60*60)
+var digestMoscow = domain.AppLocation() // Default zone for existing digest test fixtures.
 
 func WeeklyDigestTime(now time.Time) time.Time {
-	local := now.In(digestMoscow)
+	local := now.In(domain.AppLocation())
 	days := (7 - int(local.Weekday())) % 7
-	return time.Date(local.Year(), local.Month(), local.Day()+days, 10, 0, 0, 0, digestMoscow)
+	return time.Date(local.Year(), local.Month(), local.Day()+days, 10, 0, 0, 0, local.Location())
 }
 
 func digestWeekKey(sunday time.Time) string {
@@ -56,7 +56,7 @@ func (s *ReminderRepo) ClaimWeeklyDigest(ctx context.Context, now time.Time) (*W
 	if now.Before(at) {
 		return nil, nil
 	}
-	today := at.Add(-10 * time.Hour)
+	today := time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, at.Location())
 	end := today.AddDate(0, 0, -1)
 	d := &WeeklyDigest{
 		CarID: s.scope.CarID, WeekKey: digestWeekKey(at),

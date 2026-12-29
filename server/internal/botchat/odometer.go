@@ -50,7 +50,7 @@ func (s *chatSession) handleOdometerPhoto(ctx context.Context, messageID int, te
 		s.reply(ctx, chatID, msg)
 		return true
 	}
-	reading, car, err := s.car.SaveTelegramPhotoReading(ctx, chatID, messageID, km, s.clock().Format(time.DateOnly), !explicit)
+	reading, car, err := s.telegram.SaveTelegramPhotoReading(ctx, chatID, messageID, km, s.clock().Format(time.DateOnly), !explicit)
 	var validation *domain.ValidationError
 	switch {
 	case errors.Is(err, store.ErrTelegramMessageProcessed):
@@ -72,7 +72,7 @@ func (s *chatSession) handleOdometerPhoto(ctx context.Context, messageID int, te
 
 func (s *chatSession) odometerManualPrompt() OutgoingMessage {
 	hint := "Не удалось прочитать общий пробег. Пришлите крупный план одометра с подписью «одометр» или напишите <code>пробег 84 720</code>."
-	if !s.intake.CanReadImages() {
+	if !s.intakeEngine.CanReadImages() {
 		hint = "Распознавание фото сейчас недоступно. Напишите пробег текстом, например <code>пробег 84 720</code>."
 	}
 	return OutgoingMessage{HTML: true, Text: hint}
@@ -96,7 +96,7 @@ func (s *chatSession) refineOdometer(ctx context.Context, cb *models.CallbackQue
 		return
 	}
 	km, date := result.Kilometers(), s.clock().Format(time.DateOnly)
-	car, err := s.car.Car(ctx)
+	car, err := s.parking.Car(ctx)
 	if err != nil || domain.ValidateReading(km, date) != nil {
 		s.reply(ctx, s.state.ChatID, s.odometerManualPrompt())
 		return
@@ -128,7 +128,7 @@ func (s *chatSession) confirmAIOdometer(ctx context.Context, cb *models.Callback
 		return
 	}
 	_ = s.messenger.AnswerCallback(ctx, cb.ID, "")
-	reading, car, err := s.car.SaveTelegramReading(ctx, s.state.ChatID, 0, entry.km, entry.date)
+	reading, car, err := s.telegram.SaveTelegramReading(ctx, s.state.ChatID, 0, entry.km, entry.date)
 	if err != nil {
 		s.reply(ctx, s.state.ChatID, s.odometerManualPrompt())
 		return

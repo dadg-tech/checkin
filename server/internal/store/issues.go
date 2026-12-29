@@ -105,7 +105,7 @@ func (s *MaintenanceRepo) CreateIssueWithKey(ctx context.Context, issue domain.C
 		return issue, false, err
 	}
 	if len(zones) > 0 {
-		if err = s.setServiceZones(ctx, tx, "issue", issue.ID, zones); err != nil {
+		if err = setServiceZones(ctx, tx, s.isPG(), s.scope.CarID, "issue", issue.ID, zones); err != nil {
 			return domain.CarIssue{}, false, err
 		}
 	}
@@ -249,7 +249,7 @@ func (s *carCore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.C
 		issue.MaintenanceItemID = &item.ID
 	}
 
-	result.ServiceLogResult, err = maintenance.RecordWork(ctx, workTx{s, tx, key, logScope("issues", issue.ID)}, log, input.WorkInput, domain.Service)
+	result.ServiceLogResult, err = maintenance.RecordWork(ctx, workTx{&MaintenanceRepo{s}, tx, key, logScope("issues", issue.ID)}, log, input.WorkInput, domain.Service)
 	if err != nil {
 		return result, err
 	}
@@ -261,20 +261,20 @@ func (s *carCore) resolveIssueTx(ctx context.Context, tx *sql.Tx, issue domain.C
 		evaluated := domain.EvaluateMaintenance(currentItem, result.Car.OdometerKm, today)
 		result.MaintenanceItem = &evaluated
 	}
-	if err := s.markIssueResolved(ctx, tx, &issue, result.Log.ID); err != nil {
+	if err := markIssueResolved(ctx, tx, s.scope.CarID, &issue, result.Log.ID); err != nil {
 		return result, err
 	}
 	result.Issue = issue
 	return result, nil
 }
 
-func (s *carCore) markIssueResolved(ctx context.Context, tx *sql.Tx, issue *domain.CarIssue, logID int64) error {
+func markIssueResolved(ctx context.Context, tx *sql.Tx, carID domain.CarID, issue *domain.CarIssue, logID int64) error {
 	now := domain.Timestamp()
 	issue.Status, issue.ResolvedAt, issue.ResolvedLogID, issue.UpdatedAt = domain.IssueResolved, &now, &logID, now
 	_, err := tx.ExecContext(ctx, `
 		UPDATE car_issues SET status = ?, maintenance_item_id = ?, resolved_at = ?, resolved_log_id = ?,
 		    updated_at = ? WHERE car_id = ? AND id = ?`, issue.Status, issue.MaintenanceItemID, issue.ResolvedAt,
-		issue.ResolvedLogID, issue.UpdatedAt, s.scope.CarID, issue.ID)
+		issue.ResolvedLogID, issue.UpdatedAt, carID, issue.ID)
 	return err
 }
 

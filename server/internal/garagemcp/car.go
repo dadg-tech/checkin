@@ -33,7 +33,7 @@ type carEdit struct {
 	Items []domain.CarPassportItem `json:"items,omitempty" jsonschema:"Only confirmed passport rows to add or update by key. At most 12 rows in total."`
 }
 
-func updateCar(ctx context.Context, car garageCarStore, in carEdit, key string) (int64, bool, error) {
+func updateCar(ctx context.Context, car mcpCarWriteStore, in carEdit, key string) (int64, bool, error) {
 	if !carGrant(ctx).AllowsPassportEdit() && (in.Plate != nil || in.VIN != nil || len(in.Items) != 0) {
 		return 0, false, errors.New("passport consent required")
 	}
@@ -60,7 +60,7 @@ type coverTicket struct {
 }
 
 func (a *adapter) registerCarEdits(server *mcp.Server) {
-	addAction(server, a, "update_car", "Заполнить карточку автомобиля",
+	addAction(server, a, carDetailsWritePort, "update_car", "Заполнить карточку автомобиля",
 		"Show the proposed fields and car to the owner and obtain confirmation first. Update supplied nonempty fields only. Never infer VIN or hidden details. Cannot archive or delete a car.", updateCar)
 	mcp.AddTool(server, readTool("get_car_cover_style", "Образец обложки Чек-ина",
 		"Before generating a car cover from user photos, fetch the reference image at referenceUrl and use it as a style reference with the attached photos in your image generator. No upload or changes."),
@@ -84,7 +84,7 @@ func (a *adapter) prepareCover(ctx context.Context, _ *mcp.CallToolRequest, in c
 	if err != nil || len(hash) != sha256.Size {
 		return nil, coverTicket{}, errors.New("expected a 64-digit hex SHA-256")
 	}
-	car, err := a.carStore(ctx, &in.CarID, tool)
+	car, err := a.attachmentStore(ctx, &in.CarID, tool)
 	if err != nil {
 		return nil, coverTicket{}, err
 	}

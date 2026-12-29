@@ -84,7 +84,7 @@ func (s *MaintenanceRepo) CreateServiceLog(ctx context.Context, input domain.Cre
 	if replay || err != nil {
 		return result, false, err
 	}
-	result, err = maintenance.CreateServiceLog(ctx, workTx{s.carCore, tx, key, scope}, input)
+	result, err = maintenance.CreateServiceLog(ctx, workTx{s, tx, key, scope}, input)
 	if err != nil {
 		return result, false, err
 	}
@@ -176,7 +176,7 @@ func (s *carCore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domain
 
 // workTx binds service writes to the caller's transaction and replay scope.
 type workTx struct {
-	*carCore
+	*MaintenanceRepo
 	tx            *sql.Tx
 	key, scopeKey string
 }
@@ -186,7 +186,7 @@ func (s workTx) CheckMaintenanceLink(ctx context.Context, id *int64) error {
 }
 
 func (s workTx) SetLogZones(ctx context.Context, id int64, zones []domain.ServiceZone) error {
-	return s.setServiceZones(ctx, s.tx, "log", id, zones)
+	return setServiceZones(ctx, s.tx, s.isPG(), s.scope.CarID, "log", id, zones)
 }
 
 func (s workTx) ClaimPayment(ctx context.Context, id int64) (domain.Kopecks, error) {
@@ -194,7 +194,7 @@ func (s workTx) ClaimPayment(ctx context.Context, id int64) (domain.Kopecks, err
 	if err != nil {
 		return 0, err
 	}
-	if err := s.protectTelegramVisit(ctx, s.tx, expense.ID); err != nil {
+	if err := protectTelegramVisit(ctx, s.tx, s.isPG(), s.scope.CarID, expense.ID); err != nil {
 		return 0, err
 	}
 	return expense.Amount, nil
@@ -210,6 +210,31 @@ func linkServicePayment(ctx context.Context, tx *sql.Tx, carID domain.CarID, log
 	return err
 }
 
+func insertServiceLogTx(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, log *domain.ServiceLog, createdExpenseID *int64, key, scope string) error {
+	log.CreatedAt = domain.Timestamp()
+	log.UpdatedAt = log.CreatedAt
+	err := tx.QueryRowContext(ctx, `
+		INSERT INTO service_logs (car_id, kind, title, done_date, odometer_km, amount_kopecks, comment,
+		    maintenance_item_id, issue_id, expense_id, idempotency_key, idempotency_scope, created_by_user_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?, ?, ?) RETURNING id`,
+		carID, log.Kind, log.Title, log.DoneDate, log.OdometerKm, log.Amount, log.Comment, log.MaintenanceItemID,
+		log.IssueID, createdExpenseID, key, paymentScope(scope, log.ExpenseID), actorArg(ctx), log.CreatedAt, log.UpdatedAt).Scan(&log.ID)
+	if err != nil {
+		return err
+	}
+	if log.ExpenseID != nil {
+		if err = linkServicePayment(ctx, tx, carID, log.ID, *log.ExpenseID); err != nil {
+			return err
+		}
+	} else {
+		log.ExpenseID = createdExpenseID
+	}
+	if err := inheritServiceZones(ctx, tx, pg, carID, *log); err != nil {
+		return err
+	}
+	return enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventServiceCompleted, log.ID)
+}
+
 func (s workTx) SaveLog(ctx context.Context, log domain.ServiceLog, uses []domain.SupplyUse, payment *domain.Expense) (ServiceLogResult, error) {
 	tx, carID := s.tx, s.scope.CarID
 	result := ServiceLogResult{Expense: payment}
@@ -217,23 +242,9 @@ func (s workTx) SaveLog(ctx context.Context, log domain.ServiceLog, uses []domai
 	if payment != nil {
 		createdExpenseID = &payment.ID
 	}
-	log.CreatedAt = domain.Timestamp()
-	log.UpdatedAt = log.CreatedAt
-	err := tx.QueryRowContext(ctx, `
-		INSERT INTO service_logs (car_id, kind, title, done_date, odometer_km, amount_kopecks, comment,
-		    maintenance_item_id, issue_id, expense_id, idempotency_key, idempotency_scope, created_by_user_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?) RETURNING id`,
-		carID, log.Kind, log.Title, log.DoneDate, log.OdometerKm, log.Amount, log.Comment, log.MaintenanceItemID,
-		log.IssueID, createdExpenseID, s.key, paymentScope(s.scopeKey, log.ExpenseID), actorArg(ctx), log.CreatedAt, log.UpdatedAt).Scan(&log.ID)
+	err := insertServiceLogTx(ctx, tx, s.isPG(), carID, &log, createdExpenseID, s.key, s.scopeKey)
 	if err != nil {
 		return result, err
-	}
-	if log.ExpenseID != nil {
-		if err = linkServicePayment(ctx, tx, carID, log.ID, *log.ExpenseID); err != nil {
-			return result, err
-		}
-	} else {
-		log.ExpenseID = createdExpenseID
 	}
 	log.CreatedBy = loadActor(ctx, tx)
 	// A paid service already emitted the linked expense action.
@@ -245,17 +256,11 @@ func (s workTx) SaveLog(ctx context.Context, log domain.ServiceLog, uses []domai
 	if err != nil {
 		return result, err
 	}
-	if err = inheritServiceZones(ctx, tx, s.isPG(), carID, log); err != nil {
-		return result, err
-	}
 	if len(uses) > 0 {
 		log, err = s.consumeSupplies(ctx, tx, log, uses)
 		if err != nil {
 			return result, err
 		}
-	}
-	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventServiceCompleted, log.ID); err != nil {
-		return result, err
 	}
 	result.Log = log
 	// A newly created payment has already recorded this reading.
@@ -304,7 +309,7 @@ type serviceLogSnapshot struct {
 	PhotoUpdatedAt *string
 }
 
-func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, input domain.WorkInput, result any, work *ServiceLogResult) (bool, error) {
+func (s *MaintenanceRepo) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, input domain.WorkInput, result any, work *ServiceLogResult) (bool, error) {
 	if key == "" {
 		return false, nil
 	}

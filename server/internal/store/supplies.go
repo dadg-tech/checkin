@@ -61,7 +61,7 @@ func (s *MaintenanceRepo) CreateSupply(ctx context.Context, input domain.CreateS
 	return item, err == nil, err
 }
 
-func (s *carCore) consumeSupplies(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse) (domain.ServiceLog, error) {
+func (s *MaintenanceRepo) consumeSupplies(ctx context.Context, tx *sql.Tx, log domain.ServiceLog, uses []domain.SupplyUse) (domain.ServiceLog, error) {
 	if len(uses) == 0 {
 		return log, nil
 	}

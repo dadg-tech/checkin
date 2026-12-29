@@ -98,25 +98,25 @@ func zoneTargetsFor(pg bool) []zoneTarget {
 }
 
 func (s *MaintenanceRepo) SetServiceZones(ctx context.Context, target string, id int64, zones []domain.ServiceZone) error {
-	return s.setServiceZones(ctx, s.DB, target, id, zones)
+	return setServiceZones(ctx, s.DB, s.isPG(), s.scope.CarID, target, id, zones)
 }
 
-func (s *carCore) setServiceZones(ctx context.Context, db interface {
+func setServiceZones(ctx context.Context, db interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
-}, target string, id int64, zones []domain.ServiceZone) error {
+}, pg bool, carID domain.CarID, target string, id int64, zones []domain.ServiceZone) error {
 	if zones == nil {
 		return &domain.ValidationError{Field: "zones", Message: "Укажите узлы или передайте пустой список."}
 	}
 	if err := domain.ValidateServiceZones(zones); err != nil {
 		return err
 	}
-	for _, t := range zoneTargetsFor(s.isPG()) {
+	for _, t := range zoneTargetsFor(pg) {
 		if t.name == target {
 			raw, err := json.Marshal(zones)
 			if err != nil {
 				return err
 			}
-			result, err := db.ExecContext(ctx, "UPDATE "+t.table+" SET service_zones = ?3 WHERE car_id = ?1 AND id = ?2 AND "+t.eligible, s.scope.CarID, id, string(raw))
+			result, err := db.ExecContext(ctx, "UPDATE "+t.table+" SET service_zones = ?3 WHERE car_id = ?1 AND id = ?2 AND "+t.eligible, carID, id, string(raw))
 			return checkDeleted(result, err)
 		}
 	}

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -16,13 +15,8 @@ type tireTrackingStore interface {
 	RotateTires(ctx context.Context, season domain.TireSeason) error
 }
 
-func tireTrackingRepo(r *http.Request) (tireTrackingStore, bool) {
-	repo, ok := any(carRequest(r).maintenance).(tireTrackingStore)
-	return repo, ok
-}
-
 func (a *maintenanceAPI) tires(w http.ResponseWriter, r *http.Request) {
-	tires, err := carRequest(r).maintenance.Tires(r.Context())
+	tires, err := carRequest(r).tires.Tires(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -57,7 +51,7 @@ func (a *maintenanceAPI) updateTireSet(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
-	if err := carRequest(r).maintenance.UpdateTireSet(r.Context(), season, details); err != nil {
+	if err := carRequest(r).tires.UpdateTireSet(r.Context(), season, details); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -81,7 +75,7 @@ func (a *maintenanceAPI) saveTireChangeover(w http.ResponseWriter, r *http.Reque
 		handleError(w, r, err)
 		return
 	}
-	if err := carRequest(r).maintenance.SaveTireChangeover(r.Context(), id, change); err != nil {
+	if err := carRequest(r).tires.SaveTireChangeover(r.Context(), id, change); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -89,11 +83,7 @@ func (a *maintenanceAPI) saveTireChangeover(w http.ResponseWriter, r *http.Reque
 }
 
 func (a *maintenanceAPI) tiresTreadLogs(w http.ResponseWriter, r *http.Request) {
-	repo, ok := tireTrackingRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("tire repository is unavailable"))
-		return
-	}
+	repo := a.forTireTracking(carRequest(r).CarScope)
 	logs, err := repo.TreadLogs(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -103,11 +93,7 @@ func (a *maintenanceAPI) tiresTreadLogs(w http.ResponseWriter, r *http.Request) 
 }
 
 func (a *maintenanceAPI) createTireTreadLog(w http.ResponseWriter, r *http.Request) {
-	repo, ok := tireTrackingRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("tire repository is unavailable"))
-		return
-	}
+	repo := a.forTireTracking(carRequest(r).CarScope)
 	var input domain.TireTreadLogInput
 	if !decodeJSON(w, r, &input) {
 		return
@@ -121,11 +107,7 @@ func (a *maintenanceAPI) createTireTreadLog(w http.ResponseWriter, r *http.Reque
 }
 
 func (a *maintenanceAPI) deleteTireTreadLog(w http.ResponseWriter, r *http.Request) {
-	repo, ok := tireTrackingRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("tire repository is unavailable"))
-		return
-	}
+	repo := a.forTireTracking(carRequest(r).CarScope)
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -138,11 +120,7 @@ func (a *maintenanceAPI) deleteTireTreadLog(w http.ResponseWriter, r *http.Reque
 }
 
 func (a *maintenanceAPI) rotateTires(w http.ResponseWriter, r *http.Request) {
-	repo, ok := tireTrackingRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("tire repository is unavailable"))
-		return
-	}
+	repo := a.forTireTracking(carRequest(r).CarScope)
 	var input domain.TireRotationInput
 	if r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0 {
 		if !decodeJSON(w, r, &input, "season") {

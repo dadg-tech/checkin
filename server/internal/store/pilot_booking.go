@@ -21,7 +21,7 @@ func pilotOfferByID(r pilot.Request, id int64) pilot.Offer {
 	return pilot.Offer{}
 }
 
-func (s *carCore) pilotPassEnd(ctx context.Context, tx *sql.Tx, d pilot.Draft, creating bool) (string, error) {
+func (s *ClubRepo) pilotPassEnd(ctx context.Context, tx *sql.Tx, d pilot.Draft, creating bool) (string, error) {
 	var used int
 	err := tx.QueryRowContext(ctx, `SELECT
         (SELECT count(*) FROM pilot_requests WHERE car_id=p.car_id AND pass_id=p.id AND state<>'cancelled')

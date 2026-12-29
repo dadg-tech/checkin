@@ -2,17 +2,14 @@ package auth
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
-	"checkin/server/internal/domain"
+	"checkin/server/internal/store"
 )
 
-func (s *Service) sessionAccount(ctx context.Context, id domain.UserID) (int64, bool, error) {
-	var epoch, telegramID int64
-	err := s.garage.Database().QueryRowContext(ctx, "SELECT session_epoch, COALESCE(telegram_id, 0) FROM users WHERE id = ?", id).Scan(&epoch, &telegramID)
-	return epoch, telegramID > 0 && telegramID == s.config.OwnerTelegramID, err
+func (s *Service) isSessionOwner(account store.SessionAccount) bool {
+	return account.TelegramID > 0 && account.TelegramID == s.config.OwnerTelegramID
 }
 
 func (s *Service) refreshDeadline(ctx context.Context, now time.Time) error {
@@ -40,14 +37,14 @@ func (s *Service) CheckSession(ctx context.Context) error {
 	if s.LocalEnabled() != (fingerprint != "") || (fingerprint != "" && fingerprint != s.localFingerprint()) {
 		return s.Sessions.Destroy(ctx)
 	}
-	epoch, admin, err := s.sessionAccount(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && epoch != s.Sessions.GetInt64(ctx, "auth.epoch")) {
+	account, err := s.garage.SessionAccount(ctx, id)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && account.Epoch != s.Sessions.GetInt64(ctx, "auth.epoch")) {
 		return s.Sessions.Destroy(ctx)
 	}
 	if err != nil {
 		return err
 	}
-	if !admin && s.Sessions.Exists(ctx, "auth.adminAt") {
+	if !s.isSessionOwner(account) && s.Sessions.Exists(ctx, "auth.adminAt") {
 		s.Sessions.Remove(ctx, "auth.adminAt")
 	}
 	return s.refreshDeadline(ctx, time.Now())
@@ -99,7 +96,7 @@ func (s *Service) LogoutAll(ctx context.Context) error {
 	if id == 0 {
 		return ErrInvalidLogin
 	}
-	if _, err := s.garage.Database().ExecContext(ctx, "UPDATE users SET session_epoch = session_epoch + 1 WHERE id = ?", id); err != nil {
+	if err := s.garage.IncrementSessionEpoch(ctx, id); err != nil {
 		return err
 	}
 	return s.Sessions.Destroy(ctx)

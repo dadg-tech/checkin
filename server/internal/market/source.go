@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"checkin/server/internal/domain"
 )
 
 const (
@@ -26,7 +28,6 @@ const (
 var (
 	ErrNoData   = errors.New("no matching used car offers")
 	errFormat   = errors.New("unexpected market page format")
-	moscow      = time.FixedZone("MSK", 3*60*60)
 	modelID     = regexp.MustCompile(`^[a-z0-9_-]+/[a-z0-9_-]+$`)
 	catalogLink = regexp.MustCompile(`<a\s+href="/cena/([a-z0-9_-]+)(/[a-z0-9_-]+)?"[^>]*>([^<]+)</a>`)
 	priceSeries = regexp.MustCompile(`name\s*:\s*"Цена"\s*,\s*data\s*:\s*`)
@@ -166,7 +167,7 @@ func readSeries(page string, marker *regexp.Regexp) (map[string]int64, error) {
 		if len(pair) != 2 {
 			return nil, errFormat
 		}
-		month := time.UnixMilli(pair[0]).In(moscow).Format("2006-01")
+		month := time.UnixMilli(pair[0]).In(domain.MoscowLocation).Format("2006-01")
 		if _, ok := series[month]; ok {
 			return nil, errFormat
 		}
@@ -187,8 +188,8 @@ func parseHistory(page, url string, year int, now time.Time) ([]Point, error) {
 	if err != nil {
 		return nil, err
 	}
-	now = now.In(moscow)
-	end := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, moscow)
+	now = now.In(domain.MoscowLocation)
+	end := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, domain.MoscowLocation)
 	var points []Point
 	for i := 12; i > 0; i-- {
 		date := end.AddDate(0, -i, 0)

@@ -19,6 +19,10 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
+func monthlyReportText(r *store.MonthlyReport, currency string) string {
+	return monthlyReportHTML(r, currency, monthlyReportLinks{})
+}
+
 func addExpense(t *testing.T, car *store.CarStore, date string, amount domain.Kopecks) {
 	t.Helper()
 	expense := domain.Expense{Date: date, Category: domain.Fuel, Amount: amount, Source: domain.Manual}

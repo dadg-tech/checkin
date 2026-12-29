@@ -138,7 +138,7 @@ func matchesAssignment(id *domain.UserID, stored sql.NullInt64) bool {
 	return stored.Valid && int64(*id) == stored.Int64
 }
 
-func (s *carCore) maintenanceReminderKey(ctx context.Context, db rowQuerier, item domain.MaintenanceItem, today string) (string, bool, error) {
+func (s *ReminderRepo) maintenanceReminderKey(ctx context.Context, db rowQuerier, item domain.MaintenanceItem, today string) (string, bool, error) {
 	var snooze string
 	err := db.QueryRowContext(ctx, `
 		SELECT COALESCE(r.remind_on, '') FROM maintenance_items m

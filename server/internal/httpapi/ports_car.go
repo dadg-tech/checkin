@@ -94,86 +94,102 @@ type financeCarRepo interface {
 	UpdateExpenseChecked(ctx context.Context, id int64, completion *domain.FuelCompletionCheck, apply func(*domain.Expense) error) (domain.Expense, error)
 }
 
-// maintenanceCarRepo is the maintenance persistence port consumed by service,
-// part, issue, inspection, warranty, tire and workshop handlers.
-type maintenanceCarRepo interface {
-	CommitWorkOrder(ctx context.Context, input store.WorkOrderInput, key, today string) (store.WorkOrderResult, bool, error)
-	CompleteMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (store.CompleteMaintenanceResult, bool, error)
-	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time, selections ...int64) (expenseID int64, created bool, err error)
-	CreateInspection(ctx context.Context, t domain.InspectionTemplate, failed []int, key string) (domain.Inspection, bool, error)
-	CreateInspectionTemplate(ctx context.Context, checklist domain.Checklist, key string) (domain.InspectionTemplate, bool, error)
-	CreateInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error)
-	CreateIssue(ctx context.Context, issue domain.CarIssue, zones ...domain.ServiceZone) (domain.CarIssue, error)
-	CreateMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error)
-	CreateUnscheduledMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error)
-	CreateRetrofitProject(ctx context.Context, input store.RetrofitProjectInput, key string) (store.RetrofitProject, bool, error)
-	CreateServiceLog(ctx context.Context, input domain.CreateServiceLogInput, key string) (store.ServiceLogResult, bool, error)
-	CreateSupply(ctx context.Context, input domain.CreateSupplyInput, key string) (domain.Supply, bool, error)
-	CreateTemplateWithKey(ctx context.Context, t domain.ExpenseTemplate, key string) (domain.ExpenseTemplate, bool, error)
-	CreateWorkshop(ctx context.Context, input domain.WorkshopInput) (domain.WorkshopSummary, error)
-	DeleteInspectionTemplate(ctx context.Context, id int64) error
-	DeleteIssue(ctx context.Context, id int64) error
-	DeleteMaintenance(ctx context.Context, id int64) error
-	DeletePart(ctx context.Context, id string) error
-	DeletePartCandidate(ctx context.Context, id string) error
-	DeleteRetrofitProject(ctx context.Context, id int64) error
-	DeleteServiceLogWithAttachments(ctx context.Context, id int64) ([]string, error)
-	DeleteTemplate(ctx context.Context, id int64) error
-	DeleteWarranty(ctx context.Context, id string) error
-	DeleteWorkshop(ctx context.Context, id int64) error
-	Estimates(ctx context.Context) ([]store.AgreedEstimate, error)
-	InspectionTemplates(ctx context.Context) ([]domain.InspectionTemplate, error)
-	Inspections(ctx context.Context) ([]domain.Inspection, error)
-	InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error)
-	IncidentCase(ctx context.Context, id int64) (domain.IncidentCase, error)
-	IncidentCases(ctx context.Context) ([]domain.IncidentCase, error)
-	IncidentCaseFiles(ctx context.Context, caseID int64) ([]domain.IncidentCaseFile, error)
-	IncidentCaseFile(ctx context.Context, caseID, fileID int64) (domain.IncidentCaseFile, error)
-	IncidentDossier(ctx context.Context, id int64) (domain.IncidentDossier, error)
-	AddIncidentCaseFile(ctx context.Context, caseID int64, file domain.IncidentCaseFile) (domain.IncidentCaseFile, error)
-	CreateIncidentCase(ctx context.Context, input domain.IncidentCaseInput) (domain.IncidentCase, error)
-	DeleteIncidentCase(ctx context.Context, id int64) ([]string, error)
-	DeleteIncidentCaseFile(ctx context.Context, caseID, fileID int64) (string, error)
-	UpdateIncidentCase(ctx context.Context, id int64, input domain.IncidentCaseInput) (domain.IncidentCase, error)
-	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
-	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
+type maintenanceScheduleRepo interface {
+	ActRecommendation(ctx context.Context, key string, action domain.RecommendationAction, now time.Time) error
 	AssignMaintenance(ctx context.Context, id int64, assignedUserID *domain.UserID, today string) (domain.MaintenanceItem, error)
+	CompleteMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (store.CompleteMaintenanceResult, bool, error)
+	CreateMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error)
+	CreateServiceLog(ctx context.Context, input domain.CreateServiceLogInput, key string) (store.ServiceLogResult, bool, error)
+	CreateUnscheduledMaintenance(ctx context.Context, item domain.MaintenanceItem, today string, zones ...domain.ServiceZone) (domain.MaintenanceItem, error)
+	DeleteMaintenance(ctx context.Context, id int64) error
+	DeleteServiceLogWithAttachments(ctx context.Context, id int64) ([]string, error)
+	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
 	MaintenanceAssignees(ctx context.Context) ([]domain.RecordAuthor, error)
 	MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error)
-	Parts(ctx context.Context) ([]store.InstalledPart, error)
-	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)
-	PatchWorkshop(ctx context.Context, id int64, apply func(*domain.WorkshopInput)) (domain.WorkshopSummary, error)
 	PostponeMaintenance(ctx context.Context, id int64, input domain.PostponeMaintenanceInput, today string) (domain.MaintenanceItem, error)
-	ActRecommendation(ctx context.Context, key string, action domain.RecommendationAction, now time.Time) error
 	Recommendations(ctx context.Context, now time.Time) (domain.RecommendationList, error)
-	ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error)
-	ResolveIssue(ctx context.Context, id int64, input domain.ResolveIssueInput, key, today string) (store.ResolveIssueResult, bool, error)
-	RetrofitProjects(ctx context.Context) ([]store.RetrofitProject, error)
-	SaveEstimate(ctx context.Context, input store.SaveEstimateInput, key string) (store.AgreedEstimate, bool, error)
-	SavePart(ctx context.Context, id string, p store.PartInput) error
-	SavePartCandidate(ctx context.Context, id string, p store.PartCandidateInput) error
-	SaveTireChangeover(ctx context.Context, id int64, change domain.TireChangeoverInput) error
-	SaveWarranty(ctx context.Context, id string, w domain.WarrantyInput, today string) error
 	ServiceBook(ctx context.Context) (store.ServiceBook, error)
 	ServiceLogs(ctx context.Context) ([]domain.ServiceLog, error)
 	ServiceMap(ctx context.Context) (store.ServiceMap, error)
 	SetServiceZones(ctx context.Context, target string, id int64, zones []domain.ServiceZone) error
-	SkipRecurringTemplate(ctx context.Context, id int64, expectedDueDate, expectedRevision string, now time.Time) (domain.ExpenseTemplate, error)
 	SubsystemSummary(ctx context.Context, items []domain.MaintenanceItem) (domain.VehicleSubsystemSummary, error)
-	Supplies(ctx context.Context) ([]domain.Supply, error)
-	TemplateByKey(ctx context.Context, key string) (domain.ExpenseTemplate, error)
-	Templates(ctx context.Context) ([]domain.ExpenseTemplate, error)
-	Tires(ctx context.Context) (domain.Tires, error)
-	UpdateInspectionTemplate(ctx context.Context, t domain.InspectionTemplate) (domain.InspectionTemplate, error)
-	UpdateInsurancePolicy(ctx context.Context, id int64, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error)
-	UpdateIssue(ctx context.Context, id int64, apply func(*domain.CarIssue)) (domain.CarIssue, error)
 	UpdateMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem)) (domain.MaintenanceItem, error)
+}
+
+type workOrderRepo interface {
+	CommitWorkOrder(ctx context.Context, input store.WorkOrderInput, key, today string) (store.WorkOrderResult, bool, error)
+	CreateRetrofitProject(ctx context.Context, input store.RetrofitProjectInput, key string) (store.RetrofitProject, bool, error)
+	CreateWorkshop(ctx context.Context, input domain.WorkshopInput) (domain.WorkshopSummary, error)
+	DeleteRetrofitProject(ctx context.Context, id int64) error
+	DeleteWorkshop(ctx context.Context, id int64) error
+	Estimates(ctx context.Context) ([]store.AgreedEstimate, error)
+	PatchWorkshop(ctx context.Context, id int64, apply func(*domain.WorkshopInput)) (domain.WorkshopSummary, error)
+	RetrofitProjects(ctx context.Context) ([]store.RetrofitProject, error)
+	SaveEstimate(ctx context.Context, input store.SaveEstimateInput, key string) (store.AgreedEstimate, bool, error)
 	UpdateRetrofitProject(ctx context.Context, id int64, input store.RetrofitProjectInput, version int64) (store.RetrofitProject, error)
-	UpdateTemplate(ctx context.Context, id int64, apply func(*domain.ExpenseTemplate) error) (domain.ExpenseTemplate, error)
-	UpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails) error
-	Warranties(ctx context.Context, today string) ([]domain.Warranty, error)
 	WorkOrder(ctx context.Context, expenseID int64) (store.WorkOrderRecord, error)
 	Workshops(ctx context.Context, today string) ([]domain.WorkshopSummary, error)
+}
+
+type partsWarrantyRepo interface {
+	CreateSupply(ctx context.Context, input domain.CreateSupplyInput, key string) (domain.Supply, bool, error)
+	DeletePart(ctx context.Context, id string) error
+	DeletePartCandidate(ctx context.Context, id string) error
+	DeleteWarranty(ctx context.Context, id string) error
+	Parts(ctx context.Context) ([]store.InstalledPart, error)
+	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)
+	SavePart(ctx context.Context, id string, p store.PartInput) error
+	SavePartCandidate(ctx context.Context, id string, p store.PartCandidateInput) error
+	SaveWarranty(ctx context.Context, id string, w domain.WarrantyInput, today string) error
+	Supplies(ctx context.Context) ([]domain.Supply, error)
+	Warranties(ctx context.Context, today string) ([]domain.Warranty, error)
+}
+
+type issuesInspectionsRepo interface {
+	CreateInspection(ctx context.Context, t domain.InspectionTemplate, failed []int, key string) (domain.Inspection, bool, error)
+	CreateInspectionTemplate(ctx context.Context, checklist domain.Checklist, key string) (domain.InspectionTemplate, bool, error)
+	CreateIssue(ctx context.Context, issue domain.CarIssue, zones ...domain.ServiceZone) (domain.CarIssue, error)
+	DeleteInspectionTemplate(ctx context.Context, id int64) error
+	DeleteIssue(ctx context.Context, id int64) error
+	InspectionTemplates(ctx context.Context) ([]domain.InspectionTemplate, error)
+	Inspections(ctx context.Context) ([]domain.Inspection, error)
+	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
+	ResolveIssue(ctx context.Context, id int64, input domain.ResolveIssueInput, key, today string) (store.ResolveIssueResult, bool, error)
+	UpdateInspectionTemplate(ctx context.Context, t domain.InspectionTemplate) (domain.InspectionTemplate, error)
+	UpdateIssue(ctx context.Context, id int64, apply func(*domain.CarIssue)) (domain.CarIssue, error)
+}
+
+type policiesIncidentsRepo interface {
+	AddIncidentCaseFile(ctx context.Context, caseID int64, file domain.IncidentCaseFile) (domain.IncidentCaseFile, error)
+	CreateIncidentCase(ctx context.Context, input domain.IncidentCaseInput) (domain.IncidentCase, error)
+	CreateInsurancePolicy(ctx context.Context, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error)
+	DeleteIncidentCase(ctx context.Context, id int64) ([]string, error)
+	DeleteIncidentCaseFile(ctx context.Context, caseID, fileID int64) (string, error)
+	IncidentCase(ctx context.Context, id int64) (domain.IncidentCase, error)
+	IncidentCaseFile(ctx context.Context, caseID, fileID int64) (domain.IncidentCaseFile, error)
+	IncidentCaseFiles(ctx context.Context, caseID int64) ([]domain.IncidentCaseFile, error)
+	IncidentCases(ctx context.Context) ([]domain.IncidentCase, error)
+	IncidentDossier(ctx context.Context, id int64) (domain.IncidentDossier, error)
+	InsurancePolicies(ctx context.Context) ([]domain.InsurancePolicy, error)
+	UpdateIncidentCase(ctx context.Context, id int64, input domain.IncidentCaseInput) (domain.IncidentCase, error)
+	UpdateInsurancePolicy(ctx context.Context, id int64, input domain.InsurancePolicyInput) (domain.InsurancePolicy, error)
+}
+
+type tiresRepo interface {
+	SaveTireChangeover(ctx context.Context, id int64, change domain.TireChangeoverInput) error
+	Tires(ctx context.Context) (domain.Tires, error)
+	UpdateTireSet(ctx context.Context, season domain.TireSeason, details domain.TireSetDetails) error
+}
+
+type templatesRemindersRepo interface {
+	ConfirmRecurringTemplate(ctx context.Context, id int64, key, expectedDueDate, expectedRevision string, now time.Time, selections ...int64) (expenseID int64, created bool, err error)
+	CreateTemplateWithKey(ctx context.Context, t domain.ExpenseTemplate, key string) (domain.ExpenseTemplate, bool, error)
+	DeleteTemplate(ctx context.Context, id int64) error
+	ReminderDeliveries(ctx context.Context) ([]domain.ReminderDelivery, error)
+	SkipRecurringTemplate(ctx context.Context, id int64, expectedDueDate, expectedRevision string, now time.Time) (domain.ExpenseTemplate, error)
+	TemplateByKey(ctx context.Context, key string) (domain.ExpenseTemplate, error)
+	Templates(ctx context.Context) ([]domain.ExpenseTemplate, error)
+	UpdateTemplate(ctx context.Context, id int64, apply func(*domain.ExpenseTemplate) error) (domain.ExpenseTemplate, error)
 }
 
 // aiCarRepo is the read port used by AI context builders.
@@ -264,7 +280,13 @@ type carRepositories interface {
 	familyCarRepo
 	garageCarRepo
 	financeCarRepo
-	maintenanceCarRepo
+	maintenanceScheduleRepo
+	workOrderRepo
+	partsWarrantyRepo
+	issuesInspectionsRepo
+	policiesIncidentsRepo
+	tiresRepo
+	templatesRemindersRepo
 	aiCarRepo
 	wrappedCarRepo
 	sharingCarRepo

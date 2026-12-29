@@ -71,27 +71,31 @@ func (r ServiceBookReading) provenance() string {
 }
 
 func (s *MaintenanceRepo) ServiceBook(ctx context.Context) (ServiceBook, error) {
-	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	return buildServiceBook(ctx, s.DB, s.isPG(), s.scope.CarID)
+}
+
+func buildServiceBook(ctx context.Context, db *sql.DB, pg bool, carID domain.CarID) (ServiceBook, error) {
+	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return ServiceBook{}, err
 	}
 	defer tx.Rollback()
 
-	car, err := queryServiceBookCar(ctx, tx, s.scope.CarID)
+	car, err := queryServiceBookCar(ctx, tx, carID)
 	if err != nil {
 		return ServiceBook{}, err
 	}
 	today := domain.Today()
-	works, workIndex, err := queryServiceBookWorks(ctx, tx, s.isPG(), s.scope.CarID, today, true, false)
+	works, workIndex, err := queryServiceBookWorks(ctx, tx, pg, carID, today, true, false)
 	if err != nil {
 		return ServiceBook{}, err
 	}
 	if len(works) > 0 {
-		if err = attachServiceBookFiles(ctx, tx, s.scope.CarID, works, workIndex); err != nil {
+		if err = attachServiceBookFiles(ctx, tx, carID, works, workIndex); err != nil {
 			return ServiceBook{}, err
 		}
 	}
-	readings, err := queryServiceBookReadings(ctx, tx, s.scope.CarID, today)
+	readings, err := queryServiceBookReadings(ctx, tx, carID, today)
 	if err != nil {
 		return ServiceBook{}, err
 	}

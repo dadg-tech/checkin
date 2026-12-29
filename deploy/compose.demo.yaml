@@ -6,6 +6,7 @@ services:
       context: ..
       dockerfile: deploy/selfhost/Dockerfile
     environment:
+      TZ: ${TZ:-Europe/Moscow}
       ADDR: ":8080"
       DATA_DIR: /state/garage
       DEV_ALLOW_BYPASS: "1"

@@ -4,10 +4,14 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"checkin/server/internal/domain"
 )
 
 const storeImportPath = "checkin/server/internal/store"
@@ -60,6 +64,41 @@ func TestHTTPAPIModulesDoNotHoldGodStores(t *testing.T) {
 	}
 }
 
+func TestHTTPAPINoRuntimePortTypeAssertions(t *testing.T) {
+	t.Parallel()
+	files := token.NewFileSet()
+	paths, err := filepath.Glob("../httpapi/*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(files, path, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(file, func(node ast.Node) bool {
+			assertion, ok := node.(*ast.TypeAssertExpr)
+			if !ok {
+				return true
+			}
+			for expression := range ast.Preorder(assertion.X) {
+				call, ok := expression.(*ast.CallExpr)
+				if !ok {
+					continue
+				}
+				if name, ok := ast.Unparen(call.Fun).(*ast.Ident); ok && name.Name == "carRequest" {
+					t.Errorf("%s: inject a car-scoped port instead of asserting a type on carRequest", files.Position(assertion.Pos()))
+					break
+				}
+			}
+			return true
+		})
+	}
+}
+
 func importAliases(file *ast.File, targetPath string) map[string]bool {
 	aliases := make(map[string]bool)
 	for _, imp := range file.Imports {
@@ -68,7 +107,7 @@ func importAliases(file *ast.File, targetPath string) map[string]bool {
 			continue
 		}
 		if imp.Name == nil {
-			aliases["store"] = true
+			aliases[filepath.Base(targetPath)] = true
 			continue
 		}
 		if imp.Name.Name != "_" {
@@ -110,6 +149,8 @@ func TestStoreAndCarStoreDoNotAccumulateMethods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const maxCarCoreMethods = 54
+	carCoreMethods := 0
 	allowedStoreMethods := map[string]bool{
 		"Dialect":            true,
 		"IsPostgres":         true,
@@ -138,18 +179,26 @@ func TestStoreAndCarStoreDoNotAccumulateMethods(t *testing.T) {
 				if filepath.Base(path) != "store_core_repos.go" || !allowedStoreMethods[fn.Name.Name] {
 					t.Errorf("%s: method %s on *Store is not an allowlisted nil-safe forwarder; add it to a domain repository", files.Position(fn.Pos()), fn.Name.Name)
 				}
+			case "carCore":
+				carCoreMethods++
+				if fn.Name.IsExported() {
+					t.Errorf("%s: exported method %s on carCore is not allowed; add it to a domain repository", files.Position(fn.Pos()), fn.Name.Name)
+				}
 			case "CarStore":
 				t.Errorf("%s: method %s on *CarStore is not allowed; add it to a domain repository", files.Position(fn.Pos()), fn.Name.Name)
 			}
 		}
 	}
+	if carCoreMethods > maxCarCoreMethods {
+		t.Errorf("carCore has %d methods, limit is %d; move domain-specific methods to their repositories", carCoreMethods, maxCarCoreMethods)
+	}
 }
 
 func receiverName(expr ast.Expr) string {
-	if star, ok := expr.(*ast.StarExpr); ok {
+	if star, ok := ast.Unparen(expr).(*ast.StarExpr); ok {
 		expr = star.X
 	}
-	if id, ok := expr.(*ast.Ident); ok {
+	if id, ok := ast.Unparen(expr).(*ast.Ident); ok {
 		return id.Name
 	}
 	return ""
@@ -170,30 +219,99 @@ func TestNoStoreOrCarStoreEmbeddingLeaks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, decl := range file.Decls {
-			gen, ok := decl.(*ast.GenDecl)
-			if !ok || gen.Tok != token.TYPE {
-				continue
+		ast.Inspect(file, func(node ast.Node) bool {
+			st, ok := node.(*ast.StructType)
+			if !ok {
+				return true
 			}
-			for _, spec := range gen.Specs {
-				ts, ok := spec.(*ast.TypeSpec)
-				if !ok || ts.Name.Name == "Store" || ts.Name.Name == "CarStore" {
-					continue
+			for _, field := range st.Fields.List {
+				switch receiverName(field.Type) {
+				case "CarStore":
+					t.Errorf("%s: struct must not hold CarStore; use a domain repository or carCore", files.Position(field.Pos()))
+				case "Store":
+					if len(field.Names) == 0 {
+						t.Errorf("%s: struct must not embed Store", files.Position(field.Pos()))
+					}
 				}
-				st, ok := ts.Type.(*ast.StructType)
+			}
+			return true
+		})
+	}
+}
+
+func TestBackendConfigurationIsInjected(t *testing.T) {
+	t.Parallel()
+	for _, pkg := range []string{"store", "httpapi"} {
+		files := token.NewFileSet()
+		err := filepath.WalkDir(filepath.Join("..", pkg), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			file, err := parser.ParseFile(files, path, nil, 0)
+			if err != nil {
+				return err
+			}
+			osAliases := importAliases(file, "os")
+			for node := range ast.Preorder(file) {
+				call, ok := node.(*ast.CallExpr)
 				if !ok {
 					continue
 				}
-				for _, field := range st.Fields.List {
-					if len(field.Names) != 0 {
-						continue
+				name := ""
+				switch fun := ast.Unparen(call.Fun).(type) {
+				case *ast.SelectorExpr:
+					if ident, ok := ast.Unparen(fun.X).(*ast.Ident); ok && ident.Obj == nil && osAliases[ident.Name] {
+						name = fun.Sel.Name
 					}
-					name := receiverName(field.Type)
-					if name == "Store" || name == "CarStore" {
-						t.Errorf("%s: %s must not embed %s", files.Position(field.Pos()), ts.Name.Name, name)
+				case *ast.Ident:
+					if fun.Obj == nil && osAliases["."] {
+						name = fun.Name
+					}
+				}
+				if name != "Getenv" && name != "LookupEnv" {
+					continue
+				}
+				if pkg == "store" {
+					t.Errorf("%s: inject store configuration instead of calling os.%s", files.Position(call.Pos()), name)
+				} else if len(call.Args) == 1 {
+					if literal, ok := ast.Unparen(call.Args[0]).(*ast.BasicLit); ok && literal.Kind == token.STRING {
+						if key, _ := strconv.Unquote(literal.Value); key == "TELEMETRY_CREDENTIALS_KEY" || key == "WEBHOOK_SECRET_KEY" {
+							t.Errorf("%s: inject %s through httpapi.Config", files.Position(call.Pos()), key)
+						}
 					}
 				}
 			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
+	}
+}
+
+func TestAppCalendarUsesDefaultLocation(t *testing.T) {
+	t.Cleanup(func() { domain.SetDefaultLocation(nil) })
+	domain.SetDefaultLocation(nil)
+	if got := domain.AppLocation(); got != domain.MoscowLocation {
+		t.Fatalf("AppLocation() = %v, want %v", got, domain.MoscowLocation)
+	}
+
+	zone := time.FixedZone("test", -11*60*60)
+	domain.SetDefaultLocation(zone)
+	if got := domain.AppLocation(); got != zone {
+		t.Fatalf("AppLocation() = %v, want %v", got, zone)
+	}
+	before := time.Now().In(zone)
+	now := domain.Now()
+	today, month := domain.Today(), domain.CurrentMonth()
+	after := time.Now().In(zone)
+	if now.Location() != zone || now.Before(before) || now.After(after) {
+		t.Fatalf("Now() = %v, want current time in %v", now, zone)
+	}
+	if today != before.Format(time.DateOnly) && today != after.Format(time.DateOnly) {
+		t.Errorf("Today() = %s, want the current date in %v", today, zone)
+	}
+	if month != before.Format("2006-01") && month != after.Format("2006-01") {
+		t.Errorf("CurrentMonth() = %s, want the current month in %v", month, zone)
 	}
 }

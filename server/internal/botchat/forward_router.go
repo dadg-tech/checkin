@@ -275,7 +275,7 @@ func (s *chatSession) sendForwardRouterPreview(ctx context.Context, draft forwar
 	state := s.state
 	state.Mode, state.DraftJSON = domain.ChatModeClarifyExpense, string(raw)
 	// Save the draft and claim the forwarded message in the same transaction.
-	if err := s.car.SaveTelegramDraft(ctx, state, draft.MessageID); err != nil {
+	if err := s.intake.SaveTelegramDraft(ctx, state, draft.MessageID); err != nil {
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			slog.Error("save forwarded message draft", "error", err)
 		}
@@ -301,7 +301,7 @@ func (s *chatSession) handleForwardCallback(ctx context.Context, cb *models.Call
 		return true
 	}
 	idle := s.state.WithoutDraft()
-	if err := s.car.SaveTelegramDraft(ctx, idle, 0); err != nil {
+	if err := s.intake.SaveTelegramDraft(ctx, idle, 0); err != nil {
 		slog.Error("clear forwarded message draft", "error", err)
 		answer("Не удалось закрыть черновик. Попробуйте ещё раз.")
 		return true

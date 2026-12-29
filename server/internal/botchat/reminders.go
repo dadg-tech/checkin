@@ -70,7 +70,7 @@ func (s *chatSession) createReminder(ctx context.Context, text string, messageID
 		s.publishAnswer(ctx, 0, msg)
 		return
 	}
-	err := s.car.CreateTelegramReminder(ctx, s.state.ChatID, messageID, title, date, today)
+	err := s.telegram.CreateTelegramReminder(ctx, s.state.ChatID, messageID, title, date, today)
 	var validation *domain.ValidationError
 	switch {
 	case err == nil:
@@ -92,7 +92,7 @@ func (s *chatSession) createReminder(ctx context.Context, text string, messageID
 
 func (s *chatSession) snoozeWeek(ctx context.Context, cb *models.CallbackQuery) {
 	today := s.clock().Format(time.DateOnly)
-	result, err := s.car.SnoozeDeliveredReminders(ctx, int64(cb.Message.Message.ID), today)
+	result, err := s.telegram.SnoozeDeliveredReminders(ctx, int64(cb.Message.Message.ID), today)
 	switch {
 	case errors.Is(err, store.ErrCarForbidden):
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Перенести напоминание может только владелец.")
@@ -141,7 +141,7 @@ func (s *chatSession) taskCard(ctx context.Context, data string) (OutgoingMessag
 		return msg, store.ErrStaleReminder
 	}
 	today := s.clock().Format(time.DateOnly)
-	car, items, err := s.car.Maintenance(ctx, today)
+	car, items, err := s.service.Maintenance(ctx, today)
 	if err != nil {
 		return msg, err
 	}
@@ -178,7 +178,7 @@ func (s *chatSession) taskCard(ctx context.Context, data string) (OutgoingMessag
 			days = 7
 		}
 		date := domain.AddCalendarDays(today, days)
-		if err := s.car.SnoozeReminder(ctx, id, version, date); err != nil {
+		if err := s.telegram.SnoozeReminder(ctx, id, version, date); err != nil {
 			return msg, err
 		}
 		msg.Text += "\n" + quoteBlock("Напомню <b>"+dateLabel(date)+"</b>. Срок дела остался прежним.")
@@ -197,7 +197,7 @@ func (s *chatSession) taskCard(ctx context.Context, data string) (OutgoingMessag
 	case "ok" + today:
 		input := domain.CompleteMaintenanceInput{WorkInput: domain.WorkInput{DoneDate: today}}
 		key := fmt.Sprintf("telegram:done:%d:%s", id, version)
-		result, _, err := s.car.CompleteMaintenanceVersion(ctx, id, input, key, version)
+		result, _, err := s.service.CompleteMaintenanceVersion(ctx, id, input, key, version)
 		if err != nil {
 			return msg, err
 		}

@@ -246,12 +246,6 @@ func DTCInfoFor(code string) DTCInfo {
 	}
 }
 
-// DTCDescription returns a localized description for a code, including
-// fallback text for unknown codes.
-func DTCDescription(code, language string) string {
-	return DTCInfoFor(code).Description(language)
-}
-
 // DTCDraftTitle formats the default symptom title created from a DTC code.
 func DTCDraftTitle(code string) string {
 	info := DTCInfoFor(code)

@@ -441,11 +441,6 @@ func scenarioToday(input ScenarioContext) string {
 	return domain.Today()
 }
 
-func scenarioDay(value string) (time.Time, bool) {
-	t, err := time.Parse(time.DateOnly, value)
-	return t, err == nil
-}
-
 func buildLocalScenario(scenario ScenarioID, input ScenarioContext) ScenarioResult {
 	definition := scenarioDefinition(scenario)
 	result := ScenarioResult{ScenarioID: scenario, Title: definition.Title, Provider: "local", Insights: []ScenarioInsight{}}

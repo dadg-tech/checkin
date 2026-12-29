@@ -35,7 +35,7 @@ func scanParking(row scanner) (domain.ParkingSession, error) {
 	return p, err
 }
 
-func (s *carCore) activeParking(ctx context.Context, db rowQuerier) (*domain.ParkingSession, error) {
+func (s *ParkingRepo) activeParking(ctx context.Context, db rowQuerier) (*domain.ParkingSession, error) {
 	p, err := scanParking(db.QueryRowContext(ctx, "SELECT "+parkingColumns+" FROM parking_sessions WHERE car_id = ? AND ended_at IS NULL", s.scope.CarID))
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
@@ -47,7 +47,7 @@ func (s *ParkingRepo) ActiveParking(ctx context.Context) (*domain.ParkingSession
 	return s.activeParking(ctx, s.DB)
 }
 
-func (s *carCore) parkingByID(ctx context.Context, db rowQuerier, id int64) (domain.ParkingSession, error) {
+func (s *ParkingRepo) parkingByID(ctx context.Context, db rowQuerier, id int64) (domain.ParkingSession, error) {
 	return scanParking(db.QueryRowContext(ctx, "SELECT "+parkingColumns+" FROM parking_sessions WHERE car_id = ? AND id = ?", s.scope.CarID, id))
 }
 
@@ -62,14 +62,14 @@ func (s *carCore) parkingActor() domain.UserID {
 	return s.scope.UserID
 }
 
-func (s *carCore) parkingAuthor(p domain.ParkingSession) error {
+func (s *ParkingRepo) parkingAuthor(p domain.ParkingSession) error {
 	if s.scope.Role == string(domain.RoleEditor) && (p.CreatedBy == nil || p.CreatedBy.ID != s.parkingActor()) {
 		return ErrRecordForbidden
 	}
 	return nil
 }
 
-func (s *carCore) writableParking(ctx context.Context, tx *sql.Tx, id int64) (domain.ParkingSession, error) {
+func (s *ParkingRepo) writableParking(ctx context.Context, tx *sql.Tx, id int64) (domain.ParkingSession, error) {
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return domain.ParkingSession{}, err
 	}
@@ -242,7 +242,7 @@ func (s *ParkingRepo) SetParkingPhotoWithNote(ctx context.Context, id int64, pho
 	return s.setParkingPhoto(ctx, id, photo, &in.SpotNote, now)
 }
 
-func (s *carCore) setParkingPhoto(ctx context.Context, id int64, photo ParkingPhotoFile, note *string, now time.Time) (domain.ParkingSession, string, error) {
+func (s *ParkingRepo) setParkingPhoto(ctx context.Context, id int64, photo ParkingPhotoFile, note *string, now time.Time) (domain.ParkingSession, string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.ParkingSession{}, "", err
@@ -325,7 +325,7 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 	created := p.ExpenseID == nil
 	if created {
 		if in.Date == "" {
-			in.Date = now.In(time.FixedZone("MSK", 3*3600)).Format(time.DateOnly)
+			in.Date = now.In(domain.MoscowLocation).Format(time.DateOnly)
 		}
 		if in.AmountKopecks <= 0 {
 			return p, e, false, &domain.ValidationError{Field: "amountKopecks", Message: "Укажите сумму больше нуля."}

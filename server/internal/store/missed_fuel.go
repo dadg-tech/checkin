@@ -74,7 +74,7 @@ func (s *ExpenseRepo) FinishMissedFuel(ctx context.Context, id int64, messageID 
 
 // Only the owner who received this alert may act on it. A newer fuel entry,
 // an edited anchor or a superseding notification makes the suggestion stale.
-func (s *carCore) missedFuel(ctx context.Context, db rowQuerier, id int64) (MissedFuelReminder, error) {
+func (s *ExpenseRepo) missedFuel(ctx context.Context, db rowQuerier, id int64) (MissedFuelReminder, error) {
 	var r MissedFuelReminder
 	actor, ok := actorID(ctx)
 	if !ok || actor != s.scope.UserID || s.scope.Role == string(domain.RoleEditor) {
@@ -136,7 +136,7 @@ func (s *ExpenseRepo) DismissMissedFuel(ctx context.Context, id int64, now time.
 }
 
 // A one-tap save must leave drafts and undo history for other cars intact.
-func (s *carCore) finishFuelDraft(ctx context.Context, tx *sql.Tx, r MissedFuelReminder, expenseID *int64) error {
+func (s *ExpenseRepo) finishFuelDraft(ctx context.Context, tx *sql.Tx, r MissedFuelReminder, expenseID *int64) error {
 	state, err := telegramState(ctx, tx, r.TelegramID)
 	if err != nil {
 		return err

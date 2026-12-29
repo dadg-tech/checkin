@@ -51,21 +51,21 @@ func (s *carCore) requireArchivableExpense(ctx context.Context, tx *sql.Tx, id i
 	if err := s.requirePaymentAuthor(ctx, tx, id); err != nil {
 		return err
 	}
-	return s.checkExpenseLinks(ctx, tx, id, true)
+	return checkExpenseLinks(ctx, tx, s.isPG(), s.scope.CarID, id, true)
 }
 
-func (s *carCore) requireStandaloneExpense(ctx context.Context, tx *sql.Tx, id int64) error {
-	return s.checkExpenseLinks(ctx, tx, id, false)
+func (s *ExpenseRepo) requireStandaloneExpense(ctx context.Context, tx *sql.Tx, id int64) error {
+	return checkExpenseLinks(ctx, tx, s.isPG(), s.scope.CarID, id, false)
 }
 
 // Edits preserve attachments and outgoing links. The archive only stores
 // the expense and its mileage, so it cannot restore those links.
-func (s *carCore) checkExpenseLinks(ctx context.Context, tx *sql.Tx, id int64, archive bool) error {
+func checkExpenseLinks(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarID, id int64, archive bool) error {
 	var linked, attached bool
 	err := tx.QueryRowContext(ctx, `
-		SELECT (`+mcpLinkedPayment(s.isPG())+`) OR (?3 AND ((`+expenseHasOutgoingLinks+`) OR (`+expenseHasRecurringConfirmation+`))),
+		SELECT (`+mcpLinkedPayment(pg)+`) OR (?3 AND ((`+expenseHasOutgoingLinks+`) OR (`+expenseHasRecurringConfirmation+`))),
 		       ?3 AND (`+expenseHasAttachments+`)
-		FROM expenses WHERE car_id = ?1 AND id = ?2`, s.scope.CarID, id, archive).Scan(&linked, &attached)
+		FROM expenses WHERE car_id = ?1 AND id = ?2`, carID, id, archive).Scan(&linked, &attached)
 	if err == sql.ErrNoRows {
 		return ErrNotFound
 	}

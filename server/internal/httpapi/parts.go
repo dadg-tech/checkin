@@ -15,7 +15,7 @@ func (a *maintenanceAPI) registerParts(registerCar func(string, ...route)) {
 }
 
 func (a *maintenanceAPI) parts(w http.ResponseWriter, r *http.Request) {
-	parts, err := carRequest(r).maintenance.Parts(r.Context())
+	parts, err := carRequest(r).partsWarranty.Parts(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -28,7 +28,7 @@ func (a *maintenanceAPI) savePart(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &input, "amountKopecks") {
 		return
 	}
-	if err := carRequest(r).maintenance.SavePart(r.Context(), r.PathValue("id"), input); err != nil {
+	if err := carRequest(r).partsWarranty.SavePart(r.Context(), r.PathValue("id"), input); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -36,7 +36,7 @@ func (a *maintenanceAPI) savePart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *maintenanceAPI) deletePart(w http.ResponseWriter, r *http.Request) {
-	if err := carRequest(r).maintenance.DeletePart(r.Context(), r.PathValue("id")); err != nil {
+	if err := carRequest(r).partsWarranty.DeletePart(r.Context(), r.PathValue("id")); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -44,7 +44,7 @@ func (a *maintenanceAPI) deletePart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *maintenanceAPI) partsPlan(w http.ResponseWriter, r *http.Request) {
-	plan, err := carRequest(r).maintenance.PartsPlan(r.Context())
+	plan, err := carRequest(r).partsWarranty.PartsPlan(r.Context())
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -67,7 +67,7 @@ func (a *maintenanceAPI) savePartCandidate(w http.ResponseWriter, r *http.Reques
 	input.PurchaseURLSet, input.TierSet = body.PurchaseURL != nil, body.Tier != nil
 	applyValue(&input.PurchaseURL, body.PurchaseURL)
 	applyValue(&input.Tier, body.Tier)
-	if err := carRequest(r).maintenance.SavePartCandidate(r.Context(), r.PathValue("id"), input); err != nil {
+	if err := carRequest(r).partsWarranty.SavePartCandidate(r.Context(), r.PathValue("id"), input); err != nil {
 		handleError(w, r, err)
 		return
 	}
@@ -75,7 +75,7 @@ func (a *maintenanceAPI) savePartCandidate(w http.ResponseWriter, r *http.Reques
 }
 
 func (a *maintenanceAPI) deletePartCandidate(w http.ResponseWriter, r *http.Request) {
-	if err := carRequest(r).maintenance.DeletePartCandidate(r.Context(), r.PathValue("id")); err != nil {
+	if err := carRequest(r).partsWarranty.DeletePartCandidate(r.Context(), r.PathValue("id")); err != nil {
 		handleError(w, r, err)
 		return
 	}

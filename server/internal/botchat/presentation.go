@@ -75,11 +75,11 @@ func (s *chatSession) configureChat(ctx context.Context) {
 
 func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (OutgoingMessage, error) {
 	today := now.Format(time.DateOnly)
-	car, items, err := s.car.Maintenance(ctx, today)
+	car, items, err := s.service.Maintenance(ctx, today)
 	if err != nil {
 		return OutgoingMessage{}, err
 	}
-	summary, err := s.car.SummaryForPeriod(ctx, now.Format("2006-01"), domain.SummaryMonth)
+	summary, err := s.finance.SummaryForPeriod(ctx, now.Format("2006-01"), domain.SummaryMonth)
 	if err != nil {
 		return OutgoingMessage{}, err
 	}
@@ -117,7 +117,7 @@ func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (Outgoing
 		}
 		if domain.StaleMileage(car, today) {
 			hint = "Обновите пробег для расчёта ТО. Например, <code>пробег 84 720</code>."
-			if s.intake.CanReadImages() {
+			if s.intakeEngine.CanReadImages() {
 				hint = "Обновите пробег для расчёта ТО. Пришлите фото приборки или напишите <code>пробег 84 720</code>."
 			}
 		}
@@ -129,7 +129,7 @@ func (s *chatSession) overviewCard(ctx context.Context, now time.Time) (Outgoing
 		}
 		if rubleLedger {
 			actions := []InlineButton{{Text: "Добавить расход", Style: "primary", CallbackData: "entry:add"}}
-			if templates, err := s.car.Templates(ctx); err == nil && len(templates) > 0 {
+			if templates, err := s.finance.Templates(ctx); err == nil && len(templates) > 0 {
 				actions = append(actions, InlineButton{Text: "Шаблоны", CallbackData: "tpl:list"})
 			}
 			msg.Buttons = append(msg.Buttons, actions)
@@ -201,7 +201,7 @@ func (s *chatSession) sendHelp(ctx context.Context, chatID int64) {
 	if domain.LedgerCurrency(s.active.Currency) != "RUB" {
 		recordLines = []string{"<code>пробег 84 720</code>", expenseInApp}
 	}
-	if s.intake.CanTranscribe() {
+	if s.intakeEngine.CanTranscribe() {
 		recordLines = append(recordLines, "Можно голосом.")
 	}
 	commandLines := []string{"/start · /add · /notifications · /mute", "/undo · /cancel"}
@@ -240,7 +240,7 @@ func (s *chatSession) sendHelp(ctx context.Context, chatID int64) {
 }
 
 func (s *chatSession) sendCarPassport(ctx context.Context, chatID int64) {
-	passport, err := s.car.CarPassport(ctx)
+	passport, err := s.service.CarPassport(ctx)
 	if err != nil {
 		slog.Error("load car passport", "error", err)
 		s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "📄 <b>Паспорт машины</b>\n<i>Не удалось открыть паспорт машины. Попробуйте ещё раз.</i>"})
@@ -343,7 +343,7 @@ func (s *chatSession) receiptPrompt(ctx context.Context, draft ParsedExpense, pr
 
 func (s *chatSession) recentAttachmentTargets(ctx context.Context, prefix string) [][]InlineButton {
 	var buttons [][]InlineButton
-	if expenses, err := s.car.RecentExpenses(ctx, 3); err == nil {
+	if expenses, err := s.finance.RecentExpenses(ctx, 3); err == nil {
 		for _, expense := range expenses {
 			buttons = append(buttons, []InlineButton{{
 				Text:         domain.CategoryLabelRU(expense.Category) + " · " + s.formatAmount(expense.Amount) + " · " + expenseDateLabel(expense),
@@ -351,7 +351,7 @@ func (s *chatSession) recentAttachmentTargets(ctx context.Context, prefix string
 			}})
 		}
 	}
-	if logs, err := s.car.RecentServiceLogs(ctx, 2); err == nil {
+	if logs, err := s.service.RecentServiceLogs(ctx, 2); err == nil {
 		for _, work := range logs {
 			buttons = append(buttons, []InlineButton{{
 				Text:         truncateRunes(work.Title, 28) + " · " + dateLabel(work.DoneDate),
@@ -780,12 +780,12 @@ func (s *chatSession) addSavedExpenseInfo(ctx context.Context, msg *OutgoingMess
 	}
 	summaryCtx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
 	defer cancel()
-	summary, err := s.car.SummaryForPeriod(summaryCtx, date.Format("2006-01"), domain.SummaryMonth)
+	summary, err := s.finance.SummaryForPeriod(summaryCtx, date.Format("2006-01"), domain.SummaryMonth)
 	if err == nil || (summaryCtx.Err() == context.DeadlineExceeded && summary.TotalKopecks != nil) {
 		msg.Text += "\n<i>" + savedExpenseMonth(date, summary, s.active.Currency) + "</i>"
 	}
 	if expense.Category == domain.Fuel && expense.OdometerKm == nil && s.active.ID == s.state.ActiveCarID &&
-		expense.Date == s.clock().Format(time.DateOnly) && s.intake.CanReadImages() {
+		expense.Date == s.clock().Format(time.DateOnly) && s.intakeEngine.CanReadImages() {
 		msg.Text += "\n<i>Пришлите фото приборки без подписи в течение 15 минут, и я добавлю пробег к заправке.</i>"
 	}
 }
@@ -841,7 +841,7 @@ func (s *chatSession) reply(ctx context.Context, chatID int64, msg OutgoingMessa
 }
 
 func (s *chatSession) publish(ctx context.Context, chatID int64, messageID int, msg OutgoingMessage) int {
-	if s.car != nil {
+	if s.parking != nil {
 		key := callbackCarKey(s.active.ID) + ":"
 		for _, row := range msg.Buttons {
 			for i := range row {

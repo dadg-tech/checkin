@@ -13,7 +13,7 @@ import (
 // Parking and service actions require an active trip; journal entries can also be recorded after the trip.
 type expenseBatch struct {
 	tx             *sql.Tx
-	car            *CarStore
+	car            *carCore
 	hasReadings    bool
 	activeTripOnly bool
 }
@@ -37,13 +37,13 @@ func (s *carCore) createCarExpense(ctx context.Context, tx *sql.Tx, e domain.Exp
 		return domain.Expense{}, err
 	}
 	e.LedgerCurrency = code
-	batch := expenseBatch{tx: tx, car: s.owner, activeTripOnly: true}
+	batch := expenseBatch{tx: tx, car: s, activeTripOnly: true}
 	saved, _, err := batch.createWithTemplate(ctx, e, "", templateID)
 	return saved, err
 }
 
 func (s *carCore) createExpenseWithTemplate(ctx context.Context, tx *sql.Tx, e domain.Expense, key string, templateID *int64) (domain.Expense, bool, error) {
-	batch := expenseBatch{tx: tx, car: s.owner}
+	batch := expenseBatch{tx: tx, car: s}
 	return batch.createWithTemplate(ctx, e, key, templateID)
 }
 
@@ -140,7 +140,7 @@ func ofdFiscalKeyConflict() error {
 }
 
 func (s *carCore) insertExpense(ctx context.Context, tx *sql.Tx, e domain.Expense, key string) (domain.Expense, error) {
-	batch := expenseBatch{tx: tx, car: s.owner}
+	batch := expenseBatch{tx: tx, car: s}
 	saved, err := batch.insert(ctx, e, key)
 	if err != nil {
 		return domain.Expense{}, err
@@ -164,7 +164,7 @@ func (b *expenseBatch) insertNormalized(ctx context.Context, e domain.Expense, k
 	if b.car.scope.IsFuelOnly() && e.Category != domain.Fuel {
 		return domain.Expense{}, ErrCarForbidden
 	}
-	if err := b.car.validateTripAssignment(ctx, tx, e.TripID, b.activeTripOnly); err != nil {
+	if err := validateTripAssignment(ctx, tx, b.car.scope.CarID, e.TripID, b.activeTripOnly); err != nil {
 		return domain.Expense{}, err
 	}
 	if err := b.car.validateExpenseRefs(ctx, tx, &e); err != nil {

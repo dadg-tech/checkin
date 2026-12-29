@@ -101,6 +101,22 @@ func IsTerminalFuelCheckout(status string) bool {
 	return false
 }
 
+// FuelCheckoutStatusRank orders valid checkout statuses by lifecycle progress.
+func FuelCheckoutStatusRank(status string) int {
+	switch status {
+	case FuelCheckoutStatusPending:
+		return 0
+	case FuelCheckoutStatusAuthorized:
+		return 1
+	case FuelCheckoutStatusDispensing:
+		return 2
+	}
+	if IsTerminalFuelCheckout(status) {
+		return 3
+	}
+	return -1
+}
+
 // FuelCheckoutLogsExpense is true only for settled fuel that produced a fill-up.
 func FuelCheckoutLogsExpense(status string) bool {
 	return status == FuelCheckoutStatusCompleted || status == FuelCheckoutStatusPartial

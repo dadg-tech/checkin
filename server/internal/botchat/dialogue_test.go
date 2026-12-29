@@ -34,7 +34,8 @@ func TestSavedExpenseMonth(t *testing.T) {
 func TestSavedExpenseSummaryTimeoutKeepsConfirmation(t *testing.T) {
 	t.Parallel()
 	svc, db, _, _ := setupBotTest(t)
-	session := &chatSession{Service: svc, car: db.CarStore, active: domain.CarOption{ID: db.scope.CarID}}
+	session := &chatSession{Service: svc}
+	session.bindCar(domain.CarOption{ID: db.scope.CarID}, db.scope)
 	session.state.ActiveCarID = db.scope.CarID
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()

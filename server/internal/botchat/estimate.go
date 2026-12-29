@@ -38,7 +38,7 @@ func (s *chatSession) promptEstimate(ctx context.Context) {
 	}
 	state := s.state
 	state.Mode, state.DraftJSON = domain.ChatModeClarifyExpense, estimatePrompt
-	if err := s.car.SaveTelegramDraft(ctx, state, 0); err != nil {
+	if err := s.intake.SaveTelegramDraft(ctx, state, 0); err != nil {
 		s.reply(ctx, state.ChatID, OutgoingMessage{HTML: true, Text: "📊 <b>Проверка сметы</b>\n<i>Не удалось начать проверку. Пришлите смету с подписью «Смета».</i>"})
 		return
 	}
@@ -133,7 +133,7 @@ func (s *chatSession) reviewEstimate(ctx context.Context, text string) {
 	case banknotice.Parse(text, now).Kind != banknotice.Ordinary:
 		result.Text = "📊 <b>Проверка сметы</b>\n<i>Проверьте документ. Для проверки сметы нужны только работы, детали и цены без банковских данных.</i>"
 	default:
-		answer, err := s.car.ReviewEstimate(ctx, text, now)
+		answer, err := s.service.ReviewEstimate(ctx, text, now)
 		if err != nil {
 			slog.Warn("review telegram estimate", "error", err)
 			result.Text = "📊 <b>Проверка сметы</b>\n<i>Не удалось проверить смету. Попробуйте ещё раз.</i>"
@@ -148,7 +148,7 @@ func (s *chatSession) reviewEstimate(ctx context.Context, text string) {
 	}
 	if s.awaitingEstimate() {
 		idle := s.state.WithoutDraft()
-		if err := s.car.SaveTelegramDraft(ctx, idle, 0); err != nil {
+		if err := s.intake.SaveTelegramDraft(ctx, idle, 0); err != nil {
 			s.reply(ctx, s.state.ChatID, OutgoingMessage{HTML: true, Text: "📊 <b>Проверка сметы</b>\n<i>Не удалось завершить проверку. Нажмите /cancel.</i>"})
 			return
 		}

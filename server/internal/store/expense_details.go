@@ -119,7 +119,7 @@ func (s *carCore) validateExpenseRefs(ctx context.Context, tx *sql.Tx, e *domain
 			return err
 		}
 	}
-	if err := expenses.ValidateRefund(ctx, expenseTx{s, tx}, *e); err != nil {
+	if err := expenses.ValidateRefund(ctx, expenseTx{&ExpenseRepo{s}, tx}, *e); err != nil {
 		return err
 	}
 	for _, link := range e.Links {

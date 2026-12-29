@@ -48,9 +48,9 @@ func TestCarMediaUsageCountsAllStoredMedia(t *testing.T) {
 }
 
 func TestMediaQuotaSerializesAttachmentWritesAndAllowsReplay(t *testing.T) {
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_FILES", "1")
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_BYTES", "0")
+	t.Parallel()
 	db := openStoreForCarTest(t)
+	db.SetMediaQuota(MediaQuota{MaxFiles: 1})
 	car := provisionTestCar(t, db, 911)
 	ctx := WithActor(t.Context(), car.scope.UserID)
 	expense, _, err := car.CreateExpenseWithTemplate(ctx,

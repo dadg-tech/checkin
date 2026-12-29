@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,11 +17,6 @@ type partsCompareStore interface {
 	CreatePartCrossRef(ctx context.Context, input domain.PartCrossRefInput) (domain.PartCrossRef, error)
 	DeletePartCrossRef(ctx context.Context, id int64) error
 	ComparePartQuotes(ctx context.Context, oemNumber string) (domain.PartQuoteComparison, error)
-}
-
-func partsCompareRepo(r *http.Request) (partsCompareStore, bool) {
-	repo, ok := any(carRequest(r).maintenance).(partsCompareStore)
-	return repo, ok
 }
 
 func (a *maintenanceAPI) registerMultibrandParts(registerCar func(string, ...route)) {
@@ -108,11 +102,7 @@ func (a *maintenanceAPI) applyMaintenanceTemplate(w http.ResponseWriter, r *http
 		handleError(w, r, &domain.ValidationError{Field: "make", Message: "Выберите марку из каталога шаблонов ТО."})
 		return
 	}
-	repo, ok := any(carRequest(r).maintenance).(maintenanceTemplateApplyStore)
-	if !ok {
-		handleError(w, r, errors.New("maintenance template store is unavailable"))
-		return
-	}
+	repo := a.forTemplateApply(carRequest(r).CarScope)
 	created, skipped, err := repo.ApplyMaintenanceTemplate(r.Context(), catalog.Make, input.Severe, domain.Today())
 	if err != nil {
 		handleError(w, r, err)
@@ -124,11 +114,7 @@ func (a *maintenanceAPI) applyMaintenanceTemplate(w http.ResponseWriter, r *http
 }
 
 func (a *maintenanceAPI) partQuotes(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	quotes, err := repo.PartQuotes(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -138,11 +124,7 @@ func (a *maintenanceAPI) partQuotes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *maintenanceAPI) createPartQuote(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	var input domain.PartQuoteInput
 	if !decodeJSON(w, r, &input, "partPlanId", "brand", "seller", "url", "currency", "quotedOn") {
 		return
@@ -180,11 +162,7 @@ func deletePartRecordID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 }
 
 func (a *maintenanceAPI) deletePartQuoteCollection(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	id, ok := deletePartRecordID(w, r)
 	if !ok {
 		return
@@ -197,11 +175,7 @@ func (a *maintenanceAPI) deletePartQuoteCollection(w http.ResponseWriter, r *htt
 }
 
 func (a *maintenanceAPI) deletePartQuote(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -214,11 +188,7 @@ func (a *maintenanceAPI) deletePartQuote(w http.ResponseWriter, r *http.Request)
 }
 
 func (a *maintenanceAPI) partCrossRefs(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	refs, err := repo.PartCrossRefs(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -228,11 +198,7 @@ func (a *maintenanceAPI) partCrossRefs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *maintenanceAPI) createPartCrossRef(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	var input domain.PartCrossRefInput
 	if !decodeJSON(w, r, &input, "note") {
 		return
@@ -246,11 +212,7 @@ func (a *maintenanceAPI) createPartCrossRef(w http.ResponseWriter, r *http.Reque
 }
 
 func (a *maintenanceAPI) deletePartCrossRefCollection(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	id, ok := deletePartRecordID(w, r)
 	if !ok {
 		return
@@ -263,11 +225,7 @@ func (a *maintenanceAPI) deletePartCrossRefCollection(w http.ResponseWriter, r *
 }
 
 func (a *maintenanceAPI) deletePartCrossRef(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	id, ok := recordID(w, r)
 	if !ok {
 		return
@@ -280,11 +238,7 @@ func (a *maintenanceAPI) deletePartCrossRef(w http.ResponseWriter, r *http.Reque
 }
 
 func (a *maintenanceAPI) comparePartQuotes(w http.ResponseWriter, r *http.Request) {
-	repo, ok := partsCompareRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("parts compare repository is unavailable"))
-		return
-	}
+	repo := a.forPartsCompare(carRequest(r).CarScope)
 	result, err := repo.ComparePartQuotes(r.Context(), r.URL.Query().Get("oem"))
 	if err != nil {
 		handleError(w, r, err)

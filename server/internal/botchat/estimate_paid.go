@@ -41,7 +41,7 @@ func (s *chatSession) paidEstimateNote(ctx context.Context, data domain.IntakeDa
 	if !paidServiceDocument(data) {
 		return ""
 	}
-	estimate, ok, err := s.car.RecentAgreedEstimate(ctx)
+	estimate, ok, err := s.service.RecentAgreedEstimate(ctx)
 	if err != nil {
 		slog.Warn("compare paid work order with estimate", "error", err)
 		return ""

@@ -8,15 +8,14 @@ import (
 )
 
 // carCore holds the state shared by all car-scoped repositories: the database
-// handles, authorized scope and cover manifest. Private helpers live here too
-// so each domain repository can reuse them without depending on a sibling.
+// handles, authorized scope and cover manifest. Shared private helpers live
+// here so repositories can reuse them without depending on a sibling.
 type carCore struct {
-	account        *Store
+	account        *storeCore
 	summaryReaders *sql.DB
 	DB             *sql.DB
 	scope          domain.CarScope
 	covers         bmwcover.Manifest
-	owner          *CarStore
 }
 
 // Domain repositories split the former CarStore method set by bounded area.
@@ -36,6 +35,8 @@ type (
 	DossierRepo     struct{ *carCore }
 	MCPRepo         struct{ *carCore }
 	WrappedRepo     struct{ *carCore }
+	FamilyRepo      struct{ *carCore }
+	HandoffRepo     struct{ *carCore }
 )
 
 // CarStore operates on a car selected through an account lookup.
@@ -54,9 +55,11 @@ type CarStore struct {
 	*DossierRepo
 	*MCPRepo
 	*WrappedRepo
+	*FamilyRepo
+	*HandoffRepo
 }
 
-func newCarStore(account *Store, scope domain.CarScope) *CarStore {
+func newCarStore(account *storeCore, scope domain.CarScope) *CarStore {
 	core := &carCore{
 		account:        account,
 		summaryReaders: account.summaryReaders,
@@ -64,7 +67,7 @@ func newCarStore(account *Store, scope domain.CarScope) *CarStore {
 		scope:          scope,
 		covers:         account.covers,
 	}
-	car := &CarStore{
+	return &CarStore{
 		carCore:         core,
 		CarRepo:         &CarRepo{core},
 		ExpenseRepo:     &ExpenseRepo{core},
@@ -79,7 +82,7 @@ func newCarStore(account *Store, scope domain.CarScope) *CarStore {
 		DossierRepo:     &DossierRepo{core},
 		MCPRepo:         &MCPRepo{core},
 		WrappedRepo:     &WrappedRepo{core},
+		FamilyRepo:      &FamilyRepo{core},
+		HandoffRepo:     &HandoffRepo{core},
 	}
-	core.owner = car
-	return car
 }

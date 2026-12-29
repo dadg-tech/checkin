@@ -121,21 +121,7 @@ func (s *MaintenanceRepo) Tires(ctx context.Context) (domain.Tires, error) {
 	return tires, tx.Commit()
 }
 
-func (s *carCore) accrueActiveTireSetTx(ctx context.Context, tx *sql.Tx, odometerKm int64) error {
-	var season domain.TireSeason
-	err := tx.QueryRowContext(ctx, `
-		SELECT season FROM tire_changeovers WHERE car_id = ?
-		ORDER BY date DESC, odometer_km DESC LIMIT 1`, s.scope.CarID).Scan(&season)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return s.accrueTireSetToTx(ctx, tx, season, odometerKm)
-}
-
-func (s *carCore) accrueTireSetToTx(ctx context.Context, tx *sql.Tx, season domain.TireSeason, odometerKm int64) error {
+func (s *MaintenanceRepo) accrueTireSetToTx(ctx context.Context, tx *sql.Tx, season domain.TireSeason, odometerKm int64) error {
 	var tracked int64
 	var last sql.NullInt64
 	err := tx.QueryRowContext(ctx, `
@@ -162,10 +148,10 @@ func (s *MaintenanceRepo) UpdateTireSet(ctx context.Context, season domain.TireS
 	if s.scope.Role == string(domain.RoleEditor) {
 		return ErrCarForbidden
 	}
-	return s.updateTireSet(ctx, s.DB, season, details)
+	return updateTireSet(ctx, s.DB, s.isPG(), s.scope.CarID, s.scope.UserID, season, details)
 }
 
-func (s *carCore) updateTireSet(ctx context.Context, db rowQuerier, season domain.TireSeason, details domain.TireSetDetails) error { // Validate the purchase in the same statement as the write. Linked work
+func updateTireSet(ctx context.Context, db rowQuerier, pg bool, carID domain.CarID, userID domain.UserID, season domain.TireSeason, details domain.TireSetDetails) error { // Validate the purchase in the same statement as the write. Linked work
 	// (including shared Telegram receipts) and supplies already have a purpose.
 	err := db.QueryRowContext(ctx, `
 		UPDATE tire_sets
@@ -181,12 +167,12 @@ func (s *carCore) updateTireSet(ctx context.Context, db rowQuerier, season domai
 			  AND NOT EXISTS (SELECT 1 FROM service_payment_links WHERE car_id = ?7 AND expense_id = ?5)
 			  AND NOT EXISTS (SELECT 1 FROM work_orders WHERE car_id = ?7 AND expense_id = ?5)
 			  AND NOT EXISTS (SELECT 1 FROM telegram_intake_batches b
-			      JOIN `+sqlJSONEachInts(s.isPG(), "b.service_log_ids", "j")+` ON TRUE
+			      JOIN `+sqlJSONEachInts(pg, "b.service_log_ids", "j")+` ON TRUE
 			      JOIN service_logs sl ON sl.car_id = b.car_id AND sl.id = j.value
-			      WHERE b.car_id = ?7 AND b.expense_id = ?5 AND `+sqlJSONArrayLen(s.isPG(), "b.additional_expense_ids")+` = 0)
+			      WHERE b.car_id = ?7 AND b.expense_id = ?5 AND `+sqlJSONArrayLen(pg, "b.additional_expense_ids")+` = 0)
 		)) RETURNING season`,
 		details.Model, details.Size, details.PurchaseDate, details.StorageLocation,
-		details.PurchaseExpenseID, details.LifespanKm, s.scope.CarID, season, s.scope.UserID).Scan(&season)
+		details.PurchaseExpenseID, details.LifespanKm, carID, season, userID).Scan(&season)
 	if errors.Is(err, sql.ErrNoRows) {
 		if details.PurchaseExpenseID != nil {
 			return &domain.ValidationError{Field: "purchaseExpenseId", Message: "Выберите свой отдельный расход за дату покупки, не связанный с работой, расходниками или другим комплектом шин."}
@@ -224,7 +210,7 @@ func (s *MaintenanceRepo) MCPAddTireChangeover(ctx context.Context, change domai
 	return id, applied && inserted, err
 }
 
-func (s *carCore) saveTireChangeoverTx(ctx context.Context, tx *sql.Tx, id int64, change domain.TireChangeoverInput) (int64, bool, error) {
+func (s *MaintenanceRepo) saveTireChangeoverTx(ctx context.Context, tx *sql.Tx, id int64, change domain.TireChangeoverInput) (int64, bool, error) {
 	if id != 0 {
 		var owned int64
 		err := tx.QueryRowContext(ctx, `SELECT id FROM tire_changeovers WHERE car_id = ? AND id = ?`, s.scope.CarID, id).Scan(&owned)

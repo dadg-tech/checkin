@@ -45,7 +45,7 @@ func (s *chatSession) importPartsCart(ctx context.Context, text string, messageI
 			continue
 		}
 		seen[id] = true
-		if err := s.car.SaveImportedPartCandidate(ctx, id, input); err != nil {
+		if err := s.service.SaveImportedPartCandidate(ctx, id, input); err != nil {
 			slog.Warn("save telegram cart part", "error", err)
 			failed++
 			continue

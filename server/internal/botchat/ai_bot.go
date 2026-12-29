@@ -38,7 +38,7 @@ func (s *chatSession) aiScope() ai.Scope {
 }
 
 func (s *chatSession) canUseClubAI() bool {
-	return s.car != nil && !s.readOnly && s.active.AccessRole == domain.RoleOwner &&
+	return s.parking != nil && !s.readOnly && s.active.AccessRole == domain.RoleOwner &&
 		s.user.Access.Tier == domain.TierClub && s.user.Access.AllowsWrite()
 }
 
@@ -110,7 +110,7 @@ func (s *chatSession) auditEstimate(ctx context.Context, cb *models.CallbackQuer
 		return
 	}
 	now := s.clock()
-	input, err := ai.LoadEstimateAuditInput(ctx, s.car, text, now.Format(time.DateOnly))
+	input, err := ai.LoadEstimateAuditInput(ctx, s.service, text, now.Format(time.DateOnly))
 	if err != nil {
 		s.replyAIError(ctx, err)
 		return
@@ -163,7 +163,7 @@ func (s *chatSession) askAssistant(ctx context.Context, messageID int, question 
 		return
 	}
 	today := s.clock().Format(time.DateOnly)
-	car, items, err := s.car.Maintenance(ctx, today)
+	car, items, err := s.service.Maintenance(ctx, today)
 	if err != nil {
 		s.replyAIError(ctx, err)
 		return

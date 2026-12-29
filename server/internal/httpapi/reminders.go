@@ -59,7 +59,7 @@ func (a *maintenanceAPI) reminderStatus(w http.ResponseWriter, r *http.Request) 
 	var status domain.RemindersStatus
 	var err error
 	if a.reminders == nil {
-		status.RecentDeliveries, err = carRequest(r).maintenance.ReminderDeliveries(ctx)
+		status.RecentDeliveries, err = carRequest(r).templatesReminders.ReminderDeliveries(ctx)
 	} else {
 		status, err = a.reminders.Status(ctx, carRequest(r).CarScope)
 	}

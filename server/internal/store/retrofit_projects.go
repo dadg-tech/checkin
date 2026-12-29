@@ -116,7 +116,7 @@ func (s *MaintenanceRepo) RetrofitProjects(ctx context.Context) ([]RetrofitProje
 }
 
 // Read all the matching projects and their current journal entries in two queries.
-func (s *carCore) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64) ([]RetrofitProject, error) {
+func (s *MaintenanceRepo) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64) ([]RetrofitProject, error) {
 	rows, err := tx.QueryContext(ctx, `
 		SELECT id, version, title, status, budget_kopecks, notes, items`+authorColumn+`
 		FROM retrofit_projects WHERE car_id = ?1 AND (CAST(?2 AS BIGINT) IS NULL OR id = ?2)
@@ -167,7 +167,7 @@ func (s *carCore) retrofitProjectsTx(ctx context.Context, tx *sql.Tx, id *int64)
 	return projects, links.Err()
 }
 
-func (s *carCore) retrofitProjectTx(ctx context.Context, tx *sql.Tx, id int64) (RetrofitProject, error) {
+func (s *MaintenanceRepo) retrofitProjectTx(ctx context.Context, tx *sql.Tx, id int64) (RetrofitProject, error) {
 	projects, err := s.retrofitProjectsTx(ctx, tx, &id)
 	if err != nil {
 		return RetrofitProject{}, err
@@ -301,7 +301,7 @@ func (s *MaintenanceRepo) DeleteRetrofitProject(ctx context.Context, id int64) e
 
 // Only changed links require expense authorship. An editor may keep a payment
 // the owner attached to their project, but cannot remove it by deleting the project.
-func (s *carCore) setRetrofitExpenses(ctx context.Context, tx *sql.Tx, projectID int64, ids []int64) error {
+func (s *MaintenanceRepo) setRetrofitExpenses(ctx context.Context, tx *sql.Tx, projectID int64, ids []int64) error {
 	carID := s.scope.CarID
 	rows, err := tx.QueryContext(ctx, `SELECT expense_id FROM retrofit_project_expenses WHERE car_id = ? AND project_id = ?`, carID, projectID)
 	if err != nil {

@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"strconv"
 
@@ -58,22 +57,13 @@ type telemetryDraftStore interface {
 	DismissDTCDraft(ctx context.Context, id int64) (domain.DTCDraft, bool, error)
 }
 
-func telemetryDraftRepo(r *http.Request) (telemetryDraftStore, bool) {
-	repo, ok := any(carRequest(r).garage).(telemetryDraftStore)
-	return repo, ok
-}
-
 func pathID(r *http.Request) (int64, bool) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	return id, err == nil && id > 0
 }
 
 func (a *API) listDTCDrafts(w http.ResponseWriter, r *http.Request) {
-	repo, ok := telemetryDraftRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("telemetry repository is unavailable"))
-		return
-	}
+	repo := a.telemetry.forDrafts(carRequest(r).CarScope)
 	items, err := repo.DTCDrafts(r.Context())
 	if err != nil {
 		handleError(w, r, err)
@@ -83,11 +73,7 @@ func (a *API) listDTCDrafts(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) promoteDTCDraft(w http.ResponseWriter, r *http.Request) {
-	repo, ok := telemetryDraftRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("telemetry repository is unavailable"))
-		return
-	}
+	repo := a.telemetry.forDrafts(carRequest(r).CarScope)
 	id, ok := pathID(r)
 	if !ok {
 		handleError(w, r, store.ErrNotFound)
@@ -105,11 +91,7 @@ func (a *API) promoteDTCDraft(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) dismissDTCDraft(w http.ResponseWriter, r *http.Request) {
-	repo, ok := telemetryDraftRepo(r)
-	if !ok {
-		handleError(w, r, errors.New("telemetry repository is unavailable"))
-		return
-	}
+	repo := a.telemetry.forDrafts(carRequest(r).CarScope)
 	id, ok := pathID(r)
 	if !ok {
 		handleError(w, r, store.ErrNotFound)

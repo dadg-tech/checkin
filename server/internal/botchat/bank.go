@@ -121,7 +121,7 @@ func (s *chatSession) handleBankTextAt(ctx context.Context, text string, id int,
 		return false
 	}
 	notice := banknotice.Parse(text, date)
-	if notice.Kind != banknotice.Ordinary && s.car != nil && !s.allowRubleInput(ctx) {
+	if notice.Kind != banknotice.Ordinary && s.parking != nil && !s.allowRubleInput(ctx) {
 		return true
 	}
 	switch notice.Kind {
@@ -166,7 +166,7 @@ func (s *chatSession) handleBankTextAt(ctx context.Context, text string, id int,
 	if notice.Category == "" {
 		notice.Category = ParseQuickExpense(notice.Merchant, notice.Date).Category
 	}
-	if rules, err := s.car.BankRules(ctx); err == nil {
+	if rules, err := s.intake.BankRules(ctx); err == nil {
 		key := domain.BankMerchantKey(notice.Merchant)
 		for name, category := range rules {
 			if domain.BankMerchantKey(name) == key && category.Valid() {
@@ -190,7 +190,7 @@ func (s *chatSession) matchingExpense(ctx context.Context, date string, amount d
 	if date == "" {
 		date = s.clock().Format(time.DateOnly)
 	}
-	expenses, err := s.car.ExpensesForExport(ctx, "", date, date, nil)
+	expenses, err := s.finance.ExpensesForExport(ctx, "", date, date, nil)
 	if err != nil {
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Не удалось проверить повторные расходы. Попробуйте ещё раз."})
 		return 0, false, err

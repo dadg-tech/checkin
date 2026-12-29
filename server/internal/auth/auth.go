@@ -19,8 +19,6 @@ import (
 	"checkin/server/internal/domain"
 	"checkin/server/internal/store"
 
-	"github.com/alexedwards/scs/postgresstore"
-	"github.com/alexedwards/scs/sqlite3store"
 	"github.com/alexedwards/scs/v2"
 	"github.com/coreos/go-oidc/v3/oidc"
 	initdata "github.com/telegram-mini-apps/init-data-golang"
@@ -95,14 +93,9 @@ type Session struct {
 	DADGLinked      bool               `json:"dadgLinked,omitempty"`
 }
 
-type sessionCleanupStore interface {
-	scs.Store
-	StopCleanup()
-}
-
 type Service struct {
 	Sessions *scs.SessionManager
-	store    sessionCleanupStore
+	store    store.SessionStore
 	garage   GaragePort
 	config   Config
 	client   *http.Client
@@ -117,12 +110,7 @@ func New(db GaragePort, config Config) *Service {
 	if config.Issuer == "" {
 		config.Issuer = DefaultIssuer
 	}
-	var sessionStore sessionCleanupStore
-	if db.IsPostgres() {
-		sessionStore = postgresstore.New(db.Database())
-	} else {
-		sessionStore = sqlite3store.New(db.Database())
-	}
+	sessionStore := db.NewSessionStore()
 	sessions := scs.New()
 	sessions.Store = sessionStore
 	sessions.HashTokenInStore = true
@@ -157,10 +145,6 @@ func (s *Service) UserID(ctx context.Context) domain.UserID {
 
 func (s *Service) Gate() *access.Gate {
 	return s.config.Access
-}
-
-func (s *Service) OwnerTelegramID() int64 {
-	return s.config.OwnerTelegramID
 }
 
 func (s *Service) DevEnabled() bool {
@@ -365,16 +349,16 @@ func (s *Service) setUserAt(ctx context.Context, id domain.UserID, avatarURL str
 	if err := s.Sessions.Clear(ctx); err != nil {
 		return err
 	}
-	epoch, admin, err := s.sessionAccount(ctx, id)
+	account, err := s.garage.SessionAccount(ctx, id)
 	if err != nil {
 		return err
 	}
 	now := time.Now()
-	s.Sessions.Put(ctx, "auth.epoch", epoch)
+	s.Sessions.Put(ctx, "auth.epoch", account.Epoch)
 	s.Sessions.Put(ctx, "auth.at", now.Unix())
 	freshAt := min(authenticatedAt, now.Unix())
 	s.Sessions.Put(ctx, "auth.freshAt", freshAt)
-	if admin {
+	if s.isSessionOwner(account) {
 		s.Sessions.Put(ctx, "auth.adminAt", freshAt)
 	}
 	if err := s.refreshDeadline(ctx, now); err != nil {
@@ -515,18 +499,11 @@ func (s *Service) FinishMiniApp(ctx context.Context, rawInitData string, transfe
 	if !now.Before(expires) || data.AuthDate().After(now.Add(30*time.Second)) {
 		return ErrExpiredInitData
 	}
-	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM miniapp_exchanges WHERE expires_at <= ?", now.Unix()); err != nil {
-		return err
-	}
-	res, err := s.garage.Database().ExecContext(ctx, "INSERT INTO miniapp_exchanges VALUES (?, ?) ON CONFLICT DO NOTHING", digest[:], expires.Unix())
+	claimed, err := s.garage.ClaimMiniAppExchange(ctx, digest, now.Unix(), expires.Unix())
 	if err != nil {
 		return err
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
+	if !claimed {
 		return ErrInvalidInitData
 	}
 	displayName := strings.TrimSpace(strings.TrimSpace(data.User.FirstName) + " " + strings.TrimSpace(data.User.LastName))
@@ -534,7 +511,7 @@ func (s *Service) FinishMiniApp(ctx context.Context, rawInitData string, transfe
 		displayName = strings.TrimSpace(data.User.Username)
 	}
 	if err := s.login(ctx, data.User.ID, displayName, data.User.PhotoURL, transfer); err != nil {
-		_, cleanupErr := s.garage.Database().ExecContext(context.WithoutCancel(ctx), "DELETE FROM miniapp_exchanges WHERE digest = ?", digest[:])
+		cleanupErr := s.garage.ReleaseMiniAppExchange(ctx, digest)
 		return errors.Join(err, cleanupErr)
 	}
 	s.Sessions.Put(ctx, "auth.exchange", string(digest[:]))

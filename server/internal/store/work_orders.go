@@ -148,7 +148,7 @@ func (s *MaintenanceRepo) CommitWorkOrder(ctx context.Context, input WorkOrderIn
 		if w.DistanceKm != nil {
 			w.StartKm = input.OdometerKm
 		}
-		if err := s.saveWarrantyTx(ctx, tx, newRecordUUID(), w, today); err != nil {
+		if err := saveWarrantyTx(ctx, tx, s.scope.CarID, newRecordUUID(), w, today); err != nil {
 			return WorkOrderResult{}, false, err
 		}
 	}
@@ -167,14 +167,14 @@ func (s *MaintenanceRepo) CommitWorkOrder(ctx context.Context, input WorkOrderIn
 	if err != nil {
 		return WorkOrderResult{}, false, err
 	}
-	if err := s.protectTelegramVisit(ctx, tx, input.ExpenseID); err != nil {
+	if err := protectTelegramVisit(ctx, tx, s.isPG(), s.scope.CarID, input.ExpenseID); err != nil {
 		return WorkOrderResult{}, false, err
 	}
 	err = tx.Commit()
 	return result, err == nil, err
 }
 
-func (s *carCore) checkOrder(ctx context.Context, tx *sql.Tx, input *WorkOrderInput) error {
+func (s *MaintenanceRepo) checkOrder(ctx context.Context, tx *sql.Tx, input *WorkOrderInput) error {
 	if strings.ContainsRune(input.Text, 0) {
 		return &domain.ValidationError{Field: "text", Message: "Проверьте текст заказ-наряда."}
 	}
@@ -277,7 +277,7 @@ func (s *carCore) checkOrder(ctx context.Context, tx *sql.Tx, input *WorkOrderIn
 	return nil
 }
 
-func (s *carCore) recordOrderLine(ctx context.Context, tx *sql.Tx, input WorkOrderInput, line WorkOrderLine, recorded map[int64]domain.ServiceLog) (int64, error) {
+func (s *MaintenanceRepo) recordOrderLine(ctx context.Context, tx *sql.Tx, input WorkOrderInput, line WorkOrderLine, recorded map[int64]domain.ServiceLog) (int64, error) {
 	work := domain.WorkInput{DoneDate: input.PaidDate, OdometerKm: input.OdometerKm, Amount: line.Amount, Supplies: line.Supplies}
 	kind := domain.LogService
 	if line.IssueID != nil {
@@ -310,7 +310,7 @@ func (s *carCore) recordOrderLine(ctx context.Context, tx *sql.Tx, input WorkOrd
 		return 0, err
 	}
 	if line.IssueID != nil {
-		if err := s.markIssueResolved(ctx, tx, &issue, id); err != nil {
+		if err := markIssueResolved(ctx, tx, s.scope.CarID, &issue, id); err != nil {
 			return 0, err
 		}
 	}
@@ -328,14 +328,14 @@ func (s *carCore) recordOrderLine(ctx context.Context, tx *sql.Tx, input WorkOrd
 		}
 	}
 	if len(zones) != 0 && line.ServiceLogID == nil {
-		if err := s.setServiceZones(ctx, tx, "log", id, zones); err != nil {
+		if err := setServiceZones(ctx, tx, s.isPG(), s.scope.CarID, "log", id, zones); err != nil {
 			return 0, err
 		}
 	}
 	return id, nil
 }
 
-func (s *carCore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int64, job domain.CreateServiceLogInput, issueID *int64) (int64, error) {
+func (s *MaintenanceRepo) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int64, job domain.CreateServiceLogInput, issueID *int64) (int64, error) {
 	carID := s.scope.CarID
 	var item domain.MaintenanceItem
 	var err error
@@ -370,14 +370,14 @@ func (s *carCore) createOrderLog(ctx context.Context, tx *sql.Tx, expenseID int6
 		if err := s.writeMaintenance(ctx, tx, &item); err != nil {
 			return 0, err
 		}
-		if err := s.recordRetentionWrite(ctx, tx, RetentionMaintenanceComplete, id, retentionRecordTarget(item.ID), result.Log.CreatedAt); err != nil {
+		if err := recordCarRetentionWrite(ctx, tx, s.scope.CarID, RetentionMaintenanceComplete, id, retentionRecordTarget(item.ID), result.Log.CreatedAt); err != nil {
 			return 0, err
 		}
 	}
 	return id, nil
 }
 
-func (s *carCore) orderIssue(ctx context.Context, tx *sql.Tx, line WorkOrderLine) (domain.CarIssue, error) {
+func (s *MaintenanceRepo) orderIssue(ctx context.Context, tx *sql.Tx, line WorkOrderLine) (domain.CarIssue, error) {
 	var issue domain.CarIssue
 	if line.IssueID == nil {
 		return issue, nil

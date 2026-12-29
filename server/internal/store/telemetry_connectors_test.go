@@ -85,7 +85,8 @@ func TestTelemetryMigrationUpDown(t *testing.T) {
 func TestDTCDraftDedupPromoteAndIsolation(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	s := openMigratedStore(t)
+	db := openStoreForCarTest(t)
+	s := provisionTestCar(t, db, 123456789)
 	t1 := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	event := domain.TelemetryEvent{
 		Source: domain.TelemetryOBD2, ObservedAt: t1, ExternalID: "evt-1",
@@ -175,7 +176,7 @@ func TestDTCDraftDedupPromoteAndIsolation(t *testing.T) {
 		t.Fatalf("promote dismissed error = %v", err)
 	}
 
-	other := provisionTestCar(t, s.account, 912345)
+	other := provisionTestCar(t, db, 912345)
 	if _, created, err := other.IngestTelemetry(ctx, domain.TelemetryEvent{
 		Source: domain.TelemetryOBD2, ObservedAt: t1, ExternalID: "evt-1", DTCCodes: []string{"P0171"},
 	}); err != nil || !created {
@@ -205,7 +206,8 @@ func TestDTCDraftDedupPromoteAndIsolation(t *testing.T) {
 func TestTelemetryConnectorStoreAndIsolation(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	s := openMigratedStore(t)
+	db := openStoreForCarTest(t)
+	s := provisionTestCar(t, db, 123456789)
 	input := domain.TelemetryConnectorInput{
 		Provider: domain.TelemetryConnectorStarLine, Label: "  Основной  ",
 		Credentials: map[string]string{"token": "secret"},
@@ -247,7 +249,7 @@ func TestTelemetryConnectorStoreAndIsolation(t *testing.T) {
 		t.Fatalf("invalid provider error = %v", err)
 	}
 
-	other := provisionTestCar(t, s.account, 912345)
+	other := provisionTestCar(t, db, 912345)
 	if items, err := other.TelemetryConnectors(ctx); err != nil || len(items) != 0 {
 		t.Fatalf("other connectors = %+v, %v", items, err)
 	}

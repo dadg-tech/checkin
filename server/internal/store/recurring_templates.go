@@ -169,7 +169,7 @@ func templateOccurrence(t domain.ExpenseTemplate, expectedDueDate, expectedRevis
 	return time.Parse(time.DateOnly, *t.NextDueDate)
 }
 
-func (s *carCore) advanceTemplate(ctx context.Context, tx *sql.Tx, t *domain.ExpenseTemplate, due time.Time) error {
+func (s *ReminderRepo) advanceTemplate(ctx context.Context, tx *sql.Tx, t *domain.ExpenseTemplate, due time.Time) error {
 	next := t.RecurrenceOnOrAfter(due.AddDate(0, 0, 1))
 	t.NextDueDate = &next
 	t.LastProcessedDueDate = new(due.Format(time.DateOnly))

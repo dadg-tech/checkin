@@ -112,15 +112,16 @@ func recommendationCooldownElapsed(last int64, now time.Time) bool {
 	if last == 0 {
 		return true
 	}
-	lastLocal := time.Unix(last, 0).In(digestMoscow)
-	nowLocal := now.In(digestMoscow)
-	lastDay := time.Date(lastLocal.Year(), lastLocal.Month(), lastLocal.Day(), 0, 0, 0, 0, digestMoscow)
-	nowDay := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, digestMoscow)
+	location := domain.AppLocation()
+	lastLocal := time.Unix(last, 0).In(location)
+	nowLocal := now.In(location)
+	lastDay := time.Date(lastLocal.Year(), lastLocal.Month(), lastLocal.Day(), 0, 0, 0, 0, time.UTC)
+	nowDay := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, time.UTC)
 	return int(nowDay.Sub(lastDay)/(24*time.Hour)) >= recommendationCooldownDays
 }
 
 // RecommendationNotificationDue reports whether the car digest cooldown elapsed.
-// Cooldown is counted in Moscow calendar days so the weekly Sunday job at 10:00
+// Cooldown is counted in application calendar days so the weekly Sunday job at 10:00
 // is not skipped when the previous delivery completed a few minutes after 10:00.
 func RecommendationNotificationDue(list domain.RecommendationList, now time.Time) bool {
 	return recommendationCooldownElapsed(list.LastNotifiedAt, now)

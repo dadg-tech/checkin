@@ -181,7 +181,7 @@ func (s *MaintenanceRepo) SaveOwnershipDetails(ctx context.Context, ownership do
 	return tx.Commit()
 }
 
-func (s *carCore) updateOwnershipDetailsTx(ctx context.Context, tx *sql.Tx, ownership domain.CarOwnership) error {
+func (s *MaintenanceRepo) updateOwnershipDetailsTx(ctx context.Context, tx *sql.Tx, ownership domain.CarOwnership) error {
 	_, err := tx.ExecContext(ctx, `
 			UPDATE cars
 			SET ownership_purchase_date = ?, ownership_purchase_price_kopecks = ?,

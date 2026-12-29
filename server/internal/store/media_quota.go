@@ -6,14 +6,17 @@ import (
 	"errors"
 	"io"
 	"io/fs"
-	"os"
-	"strconv"
-	"strings"
 
 	"checkin/server/internal/uploads"
 )
 
 var ErrMediaQuotaExceeded = errors.New("car media quota exceeded")
+
+// MediaQuota limits uploads per car. A zero limit is unlimited.
+type MediaQuota struct {
+	MaxBytes int64
+	MaxFiles int64
+}
 
 type MediaUsage struct {
 	Bytes int64
@@ -24,7 +27,10 @@ type MediaUsage struct {
 // Set it at startup, before serving requests or starting workers.
 func (s *GarageRepo) SetMediaFiles(files uploads.Store) { s.mediaFiles = files }
 
-func (s *carCore) CarMediaUsage(ctx context.Context) (MediaUsage, error) {
+// SetMediaQuota configures upload limits at startup, before requests or workers.
+func (s *GarageRepo) SetMediaQuota(q MediaQuota) { s.mediaQuota = q }
+
+func (s *AttachmentRepo) CarMediaUsage(ctx context.Context) (MediaUsage, error) {
 	return s.carMediaUsage(ctx, s.DB, false, true)
 }
 
@@ -71,18 +77,9 @@ func (s *carCore) carMediaUsage(ctx context.Context, db carQuerier, replacingCov
 	return usage, nil
 }
 
-func mediaQuotaLimit(key string) int64 {
-	value, err := strconv.ParseInt(strings.TrimSpace(os.Getenv(key)), 10, 64)
-	if err != nil || value < 0 {
-		return 0
-	}
-	return value
-}
-
 // Call under the car write lock, once replay checks have run.
 func (s *carCore) checkMediaQuota(ctx context.Context, tx *sql.Tx, bytes, files int64, replacingCover bool) error {
-	maxBytes := mediaQuotaLimit("CHECKIN_MAX_CAR_MEDIA_BYTES")
-	maxFiles := mediaQuotaLimit("CHECKIN_MAX_CAR_MEDIA_FILES")
+	maxBytes, maxFiles := s.account.mediaQuota.MaxBytes, s.account.mediaQuota.MaxFiles
 	if maxBytes == 0 && maxFiles == 0 {
 		return nil
 	}

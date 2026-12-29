@@ -99,7 +99,7 @@ func (s *chatSession) handleInboundDraftCallback(ctx context.Context, cb *models
 		if !s.allowRubleCallback(ctx, cb.ID) {
 			return
 		}
-		expense, created, err := s.car.ConfirmInboundDraftByToken(ctx, raw)
+		expense, created, err := s.intake.ConfirmInboundDraftByToken(ctx, raw)
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 			answer("Чек уже скрыт или недоступен.")
@@ -119,7 +119,7 @@ func (s *chatSession) handleInboundDraftCallback(ctx context.Context, cb *models
 			s.publish(ctx, s.state.ChatID, cb.Message.Message.ID, s.expenseSaved(ctx, expense))
 		}
 	case "ied_hide":
-		err := s.car.DismissInboundDraftByToken(ctx, raw)
+		err := s.intake.DismissInboundDraftByToken(ctx, raw)
 		switch {
 		case errors.Is(err, store.ErrNotFound):
 			answer("Чек уже обработан или недоступен.")

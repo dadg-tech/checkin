@@ -61,7 +61,7 @@ func (s *MaintenanceRepo) SavePartCandidate(ctx context.Context, id string, p Pa
 	return s.savePartCandidate(ctx, id, p, true)
 }
 
-func (s *carCore) savePartCandidate(ctx context.Context, id string, p PartCandidateInput, updateOptions bool) error {
+func (s *MaintenanceRepo) savePartCandidate(ctx context.Context, id string, p PartCandidateInput, updateOptions bool) error {
 	return s.writePart(ctx, func(tx *sql.Tx) error {
 		if err := p.validate(id); err != nil {
 			return err

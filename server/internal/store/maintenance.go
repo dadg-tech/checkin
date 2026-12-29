@@ -195,7 +195,7 @@ func (s *carCore) createMaintenanceTx(ctx context.Context, tx *sql.Tx, item doma
 			return err
 		}
 		if len(zones) > 0 {
-			return s.setServiceZones(ctx, tx, "maintenance", item.ID, zones)
+			return setServiceZones(ctx, tx, s.isPG(), s.scope.CarID, "maintenance", item.ID, zones)
 		}
 		return nil
 	})
@@ -231,7 +231,7 @@ func (s *carCore) requireMaintenanceWrite(ctx context.Context, tx *sql.Tx, id in
 }
 
 // Editors may complete a task assigned to them even when someone else created it.
-func (s *carCore) maintenanceAssignedToEditor(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
+func (s *MaintenanceRepo) maintenanceAssignedToEditor(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
 	if s.scope.Role != string(domain.RoleEditor) || s.scope.ActorID == 0 {
 		return false, nil
 	}
@@ -242,7 +242,7 @@ func (s *carCore) maintenanceAssignedToEditor(ctx context.Context, tx *sql.Tx, i
 	return assigned, err
 }
 
-func (s *carCore) requireMaintenanceCompletion(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *MaintenanceRepo) requireMaintenanceCompletion(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return err
 	}
@@ -257,12 +257,12 @@ func (s *carCore) writeMaintenance(ctx context.Context, tx *sql.Tx, item *domain
 	if err := s.requireMaintenanceWrite(ctx, tx, item.ID); err != nil {
 		return err
 	}
-	return s.saveMaintenance(ctx, tx, item)
+	return saveMaintenance(ctx, tx, s.scope.CarID, item)
 }
 
 // saveMaintenance expects the caller to have checked write access.
-func (s *carCore) saveMaintenance(ctx context.Context, tx *sql.Tx, item *domain.MaintenanceItem) error {
-	if err := loadMaintenanceAssignee(ctx, tx, s.scope.CarID, item); err != nil {
+func saveMaintenance(ctx context.Context, tx *sql.Tx, carID domain.CarID, item *domain.MaintenanceItem) error {
+	if err := loadMaintenanceAssignee(ctx, tx, carID, item); err != nil {
 		return err
 	}
 	item.UpdatedAt = domain.Timestamp()
@@ -273,7 +273,7 @@ func (s *carCore) saveMaintenance(ctx context.Context, tx *sql.Tx, item *domain.
 		WHERE car_id = ? AND id = ?`,
 		item.Kind, item.Title, item.Notes, item.IntervalMonths, item.IntervalKm,
 		item.LastDoneDate, item.LastDoneOdometerKm, item.DueDate, item.DueOdometerKm,
-		item.RemindDaysBefore, item.RemindKmBefore, item.UpdatedAt, item.ExpectedAmountKopecks, item.AssignedUserID, s.scope.CarID, item.ID)
+		item.RemindDaysBefore, item.RemindKmBefore, item.UpdatedAt, item.ExpectedAmountKopecks, item.AssignedUserID, carID, item.ID)
 	return err
 }
 
@@ -327,7 +327,7 @@ func (s *MaintenanceRepo) PostponeMaintenance(ctx context.Context, id int64, inp
 	return s.changeMaintenance(ctx, id, today, maintenance.PostponeSchedule(input, today))
 }
 
-func (s *carCore) changeMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem, int64)) (domain.MaintenanceItem, error) {
+func (s *MaintenanceRepo) changeMaintenance(ctx context.Context, id int64, today string, apply func(*domain.MaintenanceItem, int64)) (domain.MaintenanceItem, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.MaintenanceItem{}, err
@@ -375,7 +375,7 @@ func (s *MaintenanceRepo) CompleteMaintenanceVersion(ctx context.Context, id int
 	return s.completeMaintenance(ctx, id, input, key, input.DoneDate, nil, version)
 }
 
-func (s *carCore) completeMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment, version string) (CompleteMaintenanceResult, bool, error) {
+func (s *MaintenanceRepo) completeMaintenance(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment, version string) (CompleteMaintenanceResult, bool, error) {
 	var result CompleteMaintenanceResult
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -414,7 +414,7 @@ func (s *carCore) completeMaintenance(ctx context.Context, id int64, input domai
 }
 
 func (s *carCore) completeMaintenanceTx(ctx context.Context, tx *sql.Tx, item domain.MaintenanceItem, input domain.CompleteMaintenanceInput, key, today string, attachment *domain.Attachment) (CompleteMaintenanceResult, error) {
-	store := workTx{s, tx, key, logScope("maintenance", item.ID)}
+	store := workTx{&MaintenanceRepo{s}, tx, key, logScope("maintenance", item.ID)}
 	return maintenance.CompleteMaintenance(ctx, store, item, input, today, attachment)
 }
 
@@ -422,7 +422,7 @@ func (s workTx) WriteMaintenance(ctx context.Context, item *domain.MaintenanceIt
 	if err := s.requireMaintenanceCompletion(ctx, s.tx, item.ID); err != nil {
 		return err
 	}
-	return s.saveMaintenance(ctx, s.tx, item)
+	return saveMaintenance(ctx, s.tx, s.scope.CarID, item)
 }
 
 func (s workTx) Attach(ctx context.Context, att domain.Attachment) error {
@@ -435,5 +435,5 @@ func (s workTx) ReloadMaintenance(ctx context.Context, id int64) (domain.Mainten
 }
 
 func (s workTx) RecordCompletion(ctx context.Context, log domain.ServiceLog, itemID int64) error {
-	return s.recordRetentionWrite(ctx, s.tx, RetentionMaintenanceComplete, log.ID, retentionRecordTarget(itemID), log.CreatedAt)
+	return recordCarRetentionWrite(ctx, s.tx, s.scope.CarID, RetentionMaintenanceComplete, log.ID, retentionRecordTarget(itemID), log.CreatedAt)
 }

@@ -18,11 +18,11 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-var moscow = time.FixedZone("MSK", 3*60*60)
+var moscow = domain.AppLocation() // Default zone for existing report test fixtures.
 
 func monthlyReportTime(now time.Time) time.Time {
-	local := now.In(moscow)
-	return time.Date(local.Year(), local.Month(), 1, 10, 0, 0, 0, moscow)
+	local := now.In(domain.AppLocation())
+	return time.Date(local.Year(), local.Month(), 1, 10, 0, 0, 0, local.Location())
 }
 
 type monthlyReportLinks struct {
@@ -34,7 +34,7 @@ type monthlyReportLinks struct {
 }
 
 func (s *Service) sendMonthlyReport(ctx context.Context, scope domain.CarScope) error {
-	now := s.clock().In(moscow)
+	now := s.clock().In(domain.AppLocation())
 	if now.Before(monthlyReportTime(now)) {
 		return nil
 	}
@@ -180,10 +180,6 @@ func (s *Service) actionLink(carID domain.CarID, action string) string {
 	query.Set("action", action)
 	link.RawQuery = query.Encode()
 	return link.String()
-}
-
-func monthlyReportText(r *store.MonthlyReport, currency string) string {
-	return monthlyReportHTML(r, currency, monthlyReportLinks{})
 }
 
 func monthlyReportHTML(r *store.MonthlyReport, currency string, links monthlyReportLinks) string {

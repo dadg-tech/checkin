@@ -16,33 +16,45 @@ type carRequestKey struct{}
 
 type carRequestScope struct {
 	domain.CarScope
-	vehicle       carVehicleRepo
-	family        familyCarRepo
-	garage        garageCarRepo
-	finance       financeCarRepo
-	maintenance   maintenanceCarRepo
-	aiCar         aiCarRepo
-	wrapped       wrappedCarRepo
-	sharing       sharingCarRepo
-	integrations  integrationsCarRepo
-	mobileRecords mobileRecordsRepo
-	savedPlaces   savedPlacesRepo
+	vehicle             carVehicleRepo
+	family              familyCarRepo
+	garage              garageCarRepo
+	finance             financeCarRepo
+	maintenanceSchedule maintenanceScheduleRepo
+	workOrders          workOrderRepo
+	partsWarranty       partsWarrantyRepo
+	issuesInspections   issuesInspectionsRepo
+	policiesIncidents   policiesIncidentsRepo
+	tires               tiresRepo
+	templatesReminders  templatesRemindersRepo
+	aiCar               aiCarRepo
+	wrapped             wrappedCarRepo
+	sharing             sharingCarRepo
+	integrations        integrationsCarRepo
+	mobileRecords       mobileRecordsRepo
+	savedPlaces         savedPlacesRepo
 }
 
 func newCarRequestScope(scope domain.CarScope, repo carRepositories) carRequestScope {
 	return carRequestScope{
-		CarScope:      scope,
-		vehicle:       repo,
-		family:        repo,
-		garage:        repo,
-		finance:       repo,
-		maintenance:   repo,
-		aiCar:         repo,
-		wrapped:       repo,
-		sharing:       repo,
-		integrations:  repo,
-		mobileRecords: repo,
-		savedPlaces:   repo,
+		CarScope:            scope,
+		vehicle:             repo,
+		family:              repo,
+		garage:              repo,
+		finance:             repo,
+		maintenanceSchedule: repo,
+		workOrders:          repo,
+		partsWarranty:       repo,
+		issuesInspections:   repo,
+		policiesIncidents:   repo,
+		tires:               repo,
+		templatesReminders:  repo,
+		aiCar:               repo,
+		wrapped:             repo,
+		sharing:             repo,
+		integrations:        repo,
+		mobileRecords:       repo,
+		savedPlaces:         repo,
 	}
 }
 

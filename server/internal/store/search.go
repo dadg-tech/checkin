@@ -56,7 +56,7 @@ func (s *ExpenseRepo) Search(ctx context.Context, filter domain.SearchFilter) (d
 	return result, nil
 }
 
-func (s *carCore) searchExpenses(ctx context.Context, needle string, category *domain.Category, from, to string, limit int) ([]domain.Expense, error) {
+func (s *ExpenseRepo) searchExpenses(ctx context.Context, needle string, category *domain.Category, from, to string, limit int) ([]domain.Expense, error) {
 	where, args := carDatePredicate(s.scope.CarID, "e.car_id", "e.entry_date", from, to)
 	if category != nil {
 		where = append(where, "e.category = ?")
@@ -104,7 +104,7 @@ func expenseMatchesQuery(e domain.Expense, needle string) bool {
 	return false
 }
 
-func (s *carCore) searchServiceLogs(ctx context.Context, needle, from, to string, limit int) ([]domain.ServiceLog, error) {
+func (s *ExpenseRepo) searchServiceLogs(ctx context.Context, needle, from, to string, limit int) ([]domain.ServiceLog, error) {
 	where, args := carDatePredicate(s.scope.CarID, "sl.car_id", "sl.done_date", from, to)
 
 	query := "SELECT " + logSelectCols(s.isPG()) + " FROM service_logs sl"
@@ -294,10 +294,14 @@ func queryPeriodBucket(ctx context.Context, tx *sql.Tx, carID domain.CarID, from
 }
 
 func (s *ExpenseRepo) ExpensesForExport(ctx context.Context, month, from, to string, category *domain.Category) ([]domain.Expense, error) {
+	return expensesForExport(ctx, s.DB, s.isPG(), s.scope.CarID, month, from, to, category)
+}
+
+func expensesForExport(ctx context.Context, db rowsQuerier, pg bool, carID domain.CarID, month, from, to string, category *domain.Category) ([]domain.Expense, error) {
 	if month != "" {
 		from, to = "", ""
 	}
-	where, args := carDatePredicate(s.scope.CarID, "car_id", "entry_date", from, to)
+	where, args := carDatePredicate(carID, "car_id", "entry_date", from, to)
 	if month != "" {
 		where = append(where, "entry_date BETWEEN ? AND ?")
 		args = append(args, month+"-01", month+"-31")
@@ -306,11 +310,11 @@ func (s *ExpenseRepo) ExpensesForExport(ctx context.Context, month, from, to str
 		where = append(where, "category = ?")
 		args = append(args, *category)
 	}
-	query := "SELECT " + expenseSelectCols(s.isPG()) + " FROM expenses e"
+	query := "SELECT " + expenseSelectCols(pg) + " FROM expenses e"
 	query += " WHERE " + strings.Join(where, " AND ")
 	query += " ORDER BY e.entry_date DESC, e.id DESC"
 
-	return queryItems(ctx, s.DB, func(row scanner) (domain.Expense, error) {
+	return queryItems(ctx, db, func(row scanner) (domain.Expense, error) {
 		return scanExpenseWithCount(row)
 	}, query, args...)
 }

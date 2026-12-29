@@ -82,7 +82,7 @@ func (s *CarRepo) DeleteRecallCheck(ctx context.Context, campaignID string) erro
 	return tx.Commit()
 }
 
-func (s *carCore) beginRecallCheckWrite(ctx context.Context, campaignID string) (*sql.Tx, error) {
+func (s *CarRepo) beginRecallCheckWrite(ctx context.Context, campaignID string) (*sql.Tx, error) {
 	if !recallCampaignID.MatchString(campaignID) {
 		return nil, &domain.ValidationError{Field: "campaignId", Message: "Некорректный идентификатор кампании."}
 	}

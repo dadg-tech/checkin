@@ -270,7 +270,7 @@ type Summary struct {
 }
 
 func Today() string {
-	return time.Now().Format(time.DateOnly)
+	return Now().Format(time.DateOnly)
 }
 
 // MaxClientDate is the latest local calendar date at this instant (UTC+14).
@@ -283,7 +283,7 @@ func MaxClientToday() string {
 }
 
 func CurrentMonth() string {
-	return time.Now().Format("2006-01")
+	return Now().Format("2006-01")
 }
 
 func Timestamp() string {

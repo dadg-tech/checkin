@@ -367,7 +367,7 @@ func (s *AutomationRepo) DismissInboundDraftByToken(ctx context.Context, token s
 	return s.dismissInboundDraft(ctx, "callback_token = ?", token)
 }
 
-func (s *carCore) dismissInboundDraft(ctx context.Context, selector string, key any) error {
+func (s *AutomationRepo) dismissInboundDraft(ctx context.Context, selector string, key any) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -419,7 +419,7 @@ func (s *AutomationRepo) ReviewInboundDraft(ctx context.Context, id int64, optio
 	return s.confirmInboundDraft(ctx, "id = ?", id, options)
 }
 
-func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key any, options InboundDraftConfirmOptions) (InboundDraftConfirmation, error) {
+func (s *AutomationRepo) confirmInboundDraft(ctx context.Context, selector string, key any, options InboundDraftConfirmOptions) (InboundDraftConfirmation, error) {
 	var result InboundDraftConfirmation
 	if err := s.requireOwner(ctx); err != nil {
 		return result, err
@@ -497,7 +497,7 @@ func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key 
 	if err != nil {
 		return result, err
 	}
-	if err := s.linkInboundDraftToExpense(ctx, tx, draft.ID, result.Expense.ID); err != nil {
+	if err := linkInboundDraftToExpense(ctx, tx, s.scope.CarID, s.scope.UserID, draft.ID, result.Expense.ID); err != nil {
 		return result, err
 	}
 	payload, err := json.Marshal(options)
@@ -521,12 +521,12 @@ func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key 
 	return result, tx.Commit()
 }
 
-func (s *carCore) inboundDraftExpense(ctx context.Context, tx *sql.Tx, id int64) (domain.Expense, error) {
+func (s *AutomationRepo) inboundDraftExpense(ctx context.Context, tx *sql.Tx, id int64) (domain.Expense, error) {
 	return scanExpenseWithCount(tx.QueryRowContext(ctx, `
   SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e WHERE e.car_id = ? AND e.id = ?`, s.scope.CarID, id))
 }
 
-func (s *carCore) createExpenseFromInboundDraft(ctx context.Context, tx *sql.Tx, draft InboundEmailDraft, options InboundDraftConfirmOptions) (domain.Expense, bool, error) {
+func (s *AutomationRepo) createExpenseFromInboundDraft(ctx context.Context, tx *sql.Tx, draft InboundEmailDraft, options InboundDraftConfirmOptions) (domain.Expense, bool, error) {
 	category := draft.Category
 	if options.Category != nil {
 		category = *options.Category
@@ -613,7 +613,7 @@ func (s *AutomationRepo) UndoInboundDraft(ctx context.Context, id int64, confirm
 	return tx.Commit()
 }
 
-func (s *carCore) deleteInboundDraftExpense(ctx context.Context, tx *sql.Tx, draftID, expenseID int64) error {
+func (s *AutomationRepo) deleteInboundDraftExpense(ctx context.Context, tx *sql.Tx, draftID, expenseID int64) error {
 	if err := enqueueRecordWebhook(ctx, tx, s.scope.CarID, domain.WebhookEventExpenseDeleted, expenseID); err != nil {
 		return err
 	}
@@ -640,7 +640,7 @@ func (s *carCore) deleteInboundDraftExpense(ctx context.Context, tx *sql.Tx, dra
 	return reconcileOdometer(ctx, tx, s.scope.CarID)
 }
 
-func (s *carCore) requirePendingInboundDraft(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *ExpenseRepo) requirePendingInboundDraft(ctx context.Context, tx *sql.Tx, id int64) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
 	}
@@ -660,11 +660,11 @@ func (s *carCore) requirePendingInboundDraft(ctx context.Context, tx *sql.Tx, id
 	return nil
 }
 
-func (s *carCore) linkInboundDraftToExpense(ctx context.Context, tx *sql.Tx, id, expenseID int64) error {
+func linkInboundDraftToExpense(ctx context.Context, tx *sql.Tx, carID domain.CarID, userID domain.UserID, id, expenseID int64) error {
 	result, err := tx.ExecContext(ctx, `
 		UPDATE inbound_email_drafts SET status = 'saved', expense_id = ?
 		WHERE id = ? AND car_id = ? AND user_id = ? AND status = 'pending'`,
-		expenseID, id, s.scope.CarID, s.scope.UserID)
+		expenseID, id, carID, userID)
 	if err != nil {
 		return err
 	}

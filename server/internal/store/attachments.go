@@ -122,7 +122,7 @@ func (s *AttachmentRepo) AttachmentsForServiceLog(ctx context.Context, serviceLo
 	return s.listAttachments(ctx, "SELECT "+attachmentColumns+" FROM attachments WHERE car_id = ? AND service_log_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id DESC", serviceLogID)
 }
 
-func (s *carCore) listAttachments(ctx context.Context, query string, id int64) ([]domain.Attachment, error) {
+func (s *AttachmentRepo) listAttachments(ctx context.Context, query string, id int64) ([]domain.Attachment, error) {
 	return queryItems(ctx, s.DB, scanAttachment, query, s.scope.CarID, id)
 }
 

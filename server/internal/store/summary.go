@@ -77,7 +77,7 @@ func monthSummaryDates(month time.Time) summaryDates {
 	return summaryDates{month.Format(time.DateOnly), month.AddDate(0, 1, -1).Format(time.DateOnly)}
 }
 
-func (s *carCore) summary(ctx context.Context, month string, period domain.SummaryPeriod, now time.Time) (domain.Summary, error) { // Expenses, odometer, tracking start, and the maintenance plan share one snapshot.
+func (s *ExpenseRepo) summary(ctx context.Context, month string, period domain.SummaryPeriod, now time.Time) (domain.Summary, error) { // Expenses, odometer, tracking start, and the maintenance plan share one snapshot.
 	tx, err := s.summaryDB().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return domain.Summary{}, err
@@ -104,7 +104,7 @@ func (s *ExpenseRepo) MonthlyOverview(ctx context.Context, month string) (domain
 	return summary, recent, err
 }
 
-func (s *carCore) summaryInTx(ctx context.Context, tx *sql.Tx, month string, period domain.SummaryPeriod, now time.Time) (domain.Summary, error) {
+func (s *ExpenseRepo) summaryInTx(ctx context.Context, tx *sql.Tx, month string, period domain.SummaryPeriod, now time.Time) (domain.Summary, error) {
 	start, err := domain.ParseMonth(month)
 	if err != nil {
 		return domain.Summary{}, err

@@ -281,8 +281,9 @@ func TestPilotResolveIssue(t *testing.T) {
 	for _, stale := range []bool{false, true} {
 		t.Run(fmt.Sprintf("changed_linked_work=%t", stale), func(t *testing.T) {
 			ctx := t.Context()
-			car := openMigratedStore(t)
-			enablePartners(t, car.account)
+			db := openStoreForCarTest(t)
+			car := provisionTestCar(t, db, 123456789)
+			enablePartners(t, db)
 			today := pilot.Now()[:10]
 			itemID := insertPlanItem(t, car, "Проверка ходовой", &today, nil, nil)
 			issue, err := car.CreateIssue(ctx, domain.CarIssue{Title: "Стук", Severity: domain.SeverityMedium, ReportedDate: today, MaintenanceItemID: &itemID})
