@@ -105,9 +105,6 @@
   padding-inline-start: var(--space-4);
 }
 .own-note { color: var(--ink-2); font-size: var(--text-meta); }
-.club-range { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-top: 1px solid var(--line-strong); }
-.club-delta { color: var(--ink-1); font-size: var(--text-label); }
-.club-owners { display: inline-block; }
 .own-error { color: var(--danger); font-size: var(--text-label); }
 .own-value { font-size: var(--text-heading); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); padding-block: 4px; }
 .ownership :where(button:not([class]), .own-primary, .own-danger) {

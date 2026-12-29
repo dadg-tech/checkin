@@ -1171,7 +1171,7 @@ func (a *authAPI) authError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, access.ErrAccessRequired):
 		sendAccessRequired(w, a.auth.Gate())
 	case errors.Is(err, access.ErrMembershipUnavailable):
-		sendError(w, http.StatusServiceUnavailable, "access_unavailable", "Не удалось проверить участие в клубе. Попробуйте ещё раз через минуту.", "")
+		sendError(w, http.StatusServiceUnavailable, "access_unavailable", "Не удалось проверить доступ. Попробуйте ещё раз через минуту.", "")
 	default:
 		internalError(w, r, err)
 	}
@@ -1184,7 +1184,7 @@ func sendAccessRequired(w http.ResponseWriter, gate *access.Gate) {
 	}
 	sendJSON(w, http.StatusForbidden, map[string]any{
 		"error": map[string]string{
-			"code": "access_required", "message": "Вступите в закрытый канал обновлений или воспользуйтесь приглашением.",
+			"code": "access_required", "message": "Воспользуйтесь приглашением или проверьте подписку.",
 			"tributeUrl": tributeURL,
 		},
 		"access": map[string]any{"role": "no_access", "read_only": true, "max_cars": 0, "invites_left": 0, "subscribe_url": tributeURL},
@@ -1199,7 +1199,7 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotFound):
 		sendError(w, http.StatusNotFound, "not_found", "Запись не найдена.", "")
 	case errors.Is(err, domain.ErrAccessReadOnly):
-		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку и вступите в закрытый канал, чтобы снова менять данные.", "")
+		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку, чтобы снова менять данные.", "")
 	case errors.Is(err, store.ErrMediaQuotaExceeded):
 		sendError(w, http.StatusRequestEntityTooLarge, "media_quota_exceeded", "Достигнут лимит хранилища для этого автомобиля. Удалите лишние файлы и попробуйте снова.", "file")
 	case errors.Is(err, store.ErrCarForbidden):

@@ -1,31 +1,29 @@
 import { formatOdometerKm, ledgerLabel } from "../../lib/money.ts";
 import { locale, t } from '../../lib/i18n.ts';
-import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { AgreedEstimate, BmwClubReport, EstimateAIItem, EstimateDraft, EstimateSource, Expense, SaveEstimateRequest } from "@shared/types";
+import type { AgreedEstimate, EstimateAIItem, EstimateDraft, EstimateSource, Expense, SaveEstimateRequest } from "@shared/types";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
-import { formatDateRu, formatMonthRu } from "../../lib/date.ts";
+import { formatDateRu } from "../../lib/date.ts";
 import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { createEstimateReview } from "../../lib/estimate-review.ts";
 import type { FriendInviteMoment } from "../../lib/friend-invite-prompt.ts";
 import {
-  aboveClubRange, checkEstimate, estimateFindings, estimatePrices, estimateTextLimit, formatEstimateReview,
-  workshopChecklist, workshopFindings, type EstimateReview, type EstimateRow, type WorkshopFinding,
+  checkEstimate, estimateFindings, estimateTextLimit, formatEstimateReview,
+  workshopChecklist, workshopFindings, type EstimateReview, type WorkshopFinding,
 } from "../../lib/estimate.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
-import { formatWrappableKopecks as money, parseRublesToKopecks } from "../../lib/money.ts";
-import { matchOperation, operations, operationTitle, suggestOperation } from "../../lib/operations.ts";
+import { formatWrappableKopecks as money } from "../../lib/money.ts";
+import { operationTitle } from "../../lib/operations.ts";
 import { formatAdvisorMessage } from "../../lib/advisor-message.ts";
 import { zoneNames } from "../../lib/service-map.ts";
 import { estimateAIText, estimateAIWorks, prefillWorkOrderFromEstimate, type WorkOrderPrefill } from "../../lib/work-order-prefill.ts";
 import { readWorkshopDraft, workshopDraftKey, writeWorkshopDraft } from "../../lib/visit-draft.ts";
 import { uncertainOrderTotal } from "../../lib/work-order.ts";
-import { useAssistantStatusQuery, useBmwClubQuery, useCarQuery, useExpenseQuery, useEstimatesQuery, useServiceBookQuery, useWarrantiesQuery } from "../../lib/queries.ts";
+import { useAssistantStatusQuery, useCarQuery, useExpenseQuery, useEstimatesQuery, useServiceBookQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import { FriendInvitePrompt } from "../FriendInvitePrompt.tsx";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
-import { ClubPriceRange } from "./ClubPriceRange.tsx";
 import { EstimateAuditPanel } from "./EstimateAuditPanel.tsx";
 import { EstimateTender } from "./EstimateTender.tsx";
 import { useVisitTargets } from "./useVisitTargets.ts";
@@ -42,20 +40,14 @@ interface EstimateProps {
 }
 
 type SaveAttempt = { body: SaveEstimateRequest; idempotencyKey: string };
-type ChooseMaterials = (row: EstimateRow, included?: boolean) => void;
 interface ReviewDraft {
   text: string;
   checked: boolean;
   target: string;
   selected?: AgreedEstimate;
-  materials: Record<string, boolean | undefined>;
   discussed: string[];
   source?: EstimateSource;
   attempt?: SaveAttempt;
-}
-
-function priceKey(row: EstimateRow) {
-  return [row.line, row.amountKopecks, row.name].join("/");
 }
 
 function estimateTarget(estimate?: AgreedEstimate) {
@@ -115,9 +107,6 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   const [inviteMoment, setInviteMoment] = useState<FriendInviteMoment | null>(() =>
     (initialText.trim() ? "estimate_review" : null));
   const [flow, setFlow] = useState(createEstimateReview);
-  // Keep the choice when appending another job, never transfer it to a
-  // modified line, a different estimate or the work order's sharing form.
-  const [materials, setMaterials] = useState<Record<string, boolean | undefined>>(local?.materials ?? {});
   const busy = uploading || parsing || save.isPending;
   const records = estimates.data?.items ?? [];
   const saved = records.find(item => item.id === selected?.id) ?? selected;
@@ -131,20 +120,19 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   ].filter(Boolean).join(", ");
   const unknownCurrency = Boolean(aiItems) && currency !== "RUB";
   const review = checked && !unknownCurrency ? checkEstimate(reviewedText, book.data?.works ?? [], warranties.data?.items ?? [], today, parts.data?.items, currency) : null;
-  for (const row of review?.rows ?? []) row.withMaterials ??= materials[priceKey(row)];
 
   useEffect(() => () => upload.current?.abort(), []);
   function saveLocal(nextAttempt?: SaveAttempt) {
     if (readOnly) return;
     const draft: ReviewDraft = {
       text: unknownCurrency ? text : reviewedText, checked: checked && !unknownCurrency, target,
-      materials, discussed, source, selected, attempt: nextAttempt,
+      discussed, source, selected, attempt: nextAttempt,
     };
     writeWorkshopDraft(storageKey, draft.text.trim() ? draft : undefined);
   }
   useEffect(() => {
     saveLocal(attempt.current ?? undefined);
-  }, [readOnly, storageKey, text, reviewedText, checked, unknownCurrency, target, selected, materials, discussed, source]);
+  }, [readOnly, storageKey, text, reviewedText, checked, unknownCurrency, target, selected, discussed, source]);
   const hasText = Boolean(text.trim());
   const reportShown = !tenderMode && Boolean(review?.rows.length);
   const collapsed = showSummary && reportShown;
@@ -222,7 +210,6 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
 
   function openEstimate(estimate?: AgreedEstimate) {
     edit(estimate?.text ?? "", true);
-    setMaterials({});
     setDiscussed([]);
     if (estimate) setSource(estimate.source);
     setChecked(!!estimate);
@@ -392,12 +379,6 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
             onChange={event => edit(event.target.value)} />
         </label>
         <span className="own-note">{ledgerLabel(t("Estimate.enterOneItemPerLineWithThePrice"))}</span>
-        {!editor && <details>
-          <summary>{t("Estimate.jobsComparedByBMWClub")}</summary>
-          <p className="own-note">{t("Estimate.useANameFromTheListBeforeThe")}</p>
-          <ul className="own-note">{operations.map(item => <li key={item.code}>{item.title}</li>)}</ul>
-          <p className="own-note">{t("Estimate.comparisonsAreAvailableToClubMembersReviewingAn")}</p>
-        </details>}
         <div className="own-actions">
           <button type="button" className={review ? undefined : "own-primary"} disabled={busy || !text.trim()} onClick={() => {
             setChecked(true);
@@ -443,8 +424,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
               ].filter(Boolean).join(" · ")}</p>}
               {aiDraft?.aiWarnings?.map((warning, index) =>
                 <p key={index} className="own-note" role="status">{warning}</p>)}
-            </>}
-            onMaterials={(row, included) => setMaterials(prev => ({ ...prev, [priceKey(row)]: included }))}>
+            </>}>
             {unchanged && saved?.expenseId && (visit.isError
               ? <p role="alert">{t("Estimate.couldNotOpenTheVisit")} <button type="button" onClick={() => void visit.refetch()}>{t("Estimate.retry")}</button></p>
               : <button type="button" disabled={!visit.data} onClick={() => visit.data && handoff(saved, visit.data)}>{t("Estimate.seeComparisonAndWork")}</button>)}
@@ -603,75 +583,16 @@ function WorkshopQuestions({ findings, discussed, onDiscussed }: {
   </section>;
 }
 
-function QuotePrices({ row, report, onMaterials }: {
-  row: EstimateRow;
-  report: BmwClubReport;
-  onMaterials: ChooseMaterials;
-}) {
-  const [laborInput, setLabor] = useState("");
-  const operation = matchOperation(row.name);
-  if (!operation) return null;
-  const prices = estimatePrices(report, row.name, row.withMaterials);
-  const known = row.withMaterials != null;
-  const parsed = parseRublesToKopecks(laborInput);
-  const labor = parsed && parsed < row.amountKopecks ? parsed : undefined;
-  return <section className="own-stack" aria-label={t("Estimate.bmwClubPricesForLineLine", { line: row.line })}>
-    <div>
-      <strong>BMW Club · {operationTitle(operation.code)}</strong>
-      <p className="own-note">{report.variant.split("/").join(" · ")} · {formatMonthRu(report.from.slice(0, 7))} — {formatMonthRu(report.to.slice(0, 7))}</p>
-    </div>
-    {operation.withMaterials == null && <label>{t("Estimate.whatSIncludedInTheEstimatePrice")}
-      <select value={known ? String(row.withMaterials) : ""} onChange={event => {
-        const value = event.target.value;
-        setLabor("");
-        onMaterials(row, value === "" ? undefined : value === "true");
-      }}>
-        <option value="">{t("Estimate.unspecified")}</option>
-        <option value="false">{t("Estimate.labourOnly")}</option>
-        <option value="true">{t("Estimate.withMaterials")}</option>
-      </select>
-    </label>}
-    {!prices.length ? <p className="own-note">
-      {t("Estimate.thereIsInsufficientDataThisJobAndPrice")}
-    </p> : <>
-      {!known && <p className="own-note">{t("Estimate.chooseWhatSIncludedInThisLineS")}</p>}
-      {prices.map(price => <div key={String(price.withMaterials)}>
-        <p className="own-note">{price.city || t("Estimate.acrossAllCities")} · <span className="club-owners">{t("Estimate.ownersOwners", { owners: price.owners })}</span></p>
-        <ClubPriceRange label={price.withMaterials ? t("Estimate.totalWithMaterials") : t("Estimate.labourOnly")}
-          range={price.total} quote={known ? row.amountKopecks : undefined} />
-        {price.withMaterials && <details>
-          <summary>{t("Estimate.labourAndMaterialsSeparately")}</summary>
-          <div className="own-stack">
-            {known && <label>{ledgerLabel(t("Estimate.labourPortionIfKnown"))}
-              <input inputMode="decimal" value={laborInput} onChange={e => setLabor(e.target.value)} />
-              {laborInput.trim() && labor == null && <span className="own-error">{t("Estimate.enterALabourCostAboveZeroAndBelow")}</span>}
-            </label>}
-            <ClubPriceRange label={t("Estimate.labour")} range={price.labor} quote={labor} />
-            <ClubPriceRange label={t("Estimate.materials")} range={price.materials} quote={labor == null ? undefined : row.amountKopecks - labor} />
-            <p className="own-note">{t("Estimate.averagesAreCalculatedSeparatelySoTheFiguresMay")}</p>
-          </div>
-        </details>}
-      </div>)}
-      <p className="own-note">{t("Estimate.theTypicalRangeCoversTheMiddleHalfOf")}
-        {aboveClubRange(report, row) && (known
-          ? t("Estimate.theAmountIsAboveTheRangeConfirmWhat")
-          : t("Estimate.theAmountIsAboveTheRangeEvenWith"))}
-      </p>
-    </>}
-  </section>;
-}
-
 const findingPriority: Record<WorkshopFinding["kind"], number> = {
-  total: 0, duplicate: 1, calculation: 2, warranty: 3, recent: 4, scope: 5, price: 6,
+  total: 0, duplicate: 1, calculation: 2, warranty: 3, recent: 4, scope: 5,
 };
 
-function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterials, source, discussed, onDiscussed, historyPending, incomplete, details, children }: {
+function EstimateResults({ review, headingRef, aiItems, today, onAsk, source, discussed, onDiscussed, historyPending, incomplete, details, children }: {
   review: EstimateReview;
   headingRef: Ref<HTMLHeadingElement>;
   aiItems?: EstimateAIItem[];
   today: string;
   onAsk?: EstimateProps["onAsk"];
-  onMaterials: ChooseMaterials;
   source?: EstimateSource;
   discussed: string[];
   onDiscussed: (values: string[]) => void;
@@ -682,12 +603,7 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterial
 }) {
   const byLine = new Map(review.rows.map(row => [row.line, row]));
   const diff = review.quotedKopecks == null ? null : review.quotedKopecks - review.totalKopecks;
-  const { editor } = useGarageAccess();
-  const { currency } = useCarScope();
-  const compare = useModuleFeatures().bmwClub && currency === "RUB" && !editor && review.rows.some(row => suggestOperation(row.name));
-  const club = useBmwClubQuery(compare);
-  const report = compare && club.isSuccess && club.data.variant ? club.data : undefined;
-  const findings = workshopFindings(review, report)
+  const findings = workshopFindings(review)
     .sort((a, b) => findingPriority[a.kind] - findingPriority[b.kind] || (a.line ?? 0) - (b.line ?? 0));
   // An unfinished check must not read as a clean result.
   const emptyVerdict = historyPending ? t("Estimate.loadingCarHistory")
@@ -728,10 +644,6 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterial
         <p className="own-note">{source === "ai" ? t("EstimateReview.aiSource") :
           source === "document" ? t("EstimateReview.documentSource") :
             source === "entered" ? t("EstimateReview.enteredSource") : t("EstimateReview.unknownSource")}</p>
-        {compare && club.isError && <p className="own-note">{t("Estimate.bmwClubPricesAreUnavailable")}{" "}
-          <button type="button" onClick={() => void club.refetch()}>{t("Estimate.retryComparison")}</button></p>}
-        {compare && club.isSuccess && !club.data.variant &&
-          <p className="own-note">{t("Estimate.joinBMWClubInTheGarageToCompare")}</p>}
       </div>
       {aiItems?.map((item, index) => {
         const row = byLine.get(index + 1);
@@ -746,7 +658,6 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterial
               item.operationCode && operationTitle(item.operationCode),
             ].filter(Boolean).join(" · ")}</div>
             {row && estimateFindings(row).map(note => <div key={note} className="own-note">{note}</div>)}
-            {report && row && <QuotePrices key={priceKey(row)} row={row} report={report} onMaterials={onMaterials} />}
           </div>
         );
       })}
@@ -760,7 +671,6 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterial
             className={row.markupFlags?.some(flag => flag.message === note && flag.severity === "warn") ? "own-error" : "own-note"}>
             {note}
           </div>)}
-          {report && <QuotePrices key={priceKey(row)} row={row} report={report} onMaterials={onMaterials} />}
         </div>
       ))}
       {review.rows.length > 0 && <p className="own-note">{t("Estimate.weCompareJobNamesAndPartNumbersDifferent")}</p>}

@@ -1,7 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
-import { useModuleFeatures } from "../lib/module-features.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { weatherCities } from "@shared/weather-cities";
 import { lazy, Suspense, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -11,7 +10,6 @@ import { getTelegramWebApp, isTelegramMiniApp } from "../lib/telegram.ts";
 import { draftConsent, observeExpenseDrafts, setDraftConsent } from "../lib/expense-drafts.ts";
 import { accountReadOnly } from "../lib/garage-access.tsx";
 import { useLogoutMutation, useUpdateNotificationsMutation } from "../lib/queries.ts";
-import { weatherAlertsPatch, weatherCitySelection } from "../lib/weather-city.ts";
 import { LazyPanel } from "./ChunkBoundary.tsx";
 import { DraggableSheet } from "./DraggableSheet.tsx";
 import { ChevronRightIcon, Icon, SlidersIcon } from "./Icons.tsx";
@@ -212,10 +210,9 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
   const canInviteFriends = invitationsEnabled && !readOnly && (access?.source === "owner" || access?.source === "channel");
   const locked = readOnly || !isOnline || update.isPending;
   const { notifications } = user;
-  const { cityCode, provisionalCityCode } = weatherCitySelection(user.cityCode, user.suggestedCityCode);
+  const cityCode = user.cityCode ?? "";
   const advancedPanelId = useId();
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const { bmwClub } = useModuleFeatures();
   const communityUrl = useAppInfo()?.communityUrl;
   const show = (name: ProfileSection) => !section || section === name;
 
@@ -268,16 +265,6 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                   </select>
                 </label>
               )}
-              {bmwClub && provisionalCityCode && (
-                <button
-                  className="form-cell disclosure-btn"
-                  type="button"
-                  disabled={locked}
-                  onClick={() => update.mutate({ cityCode: provisionalCityCode })}
-                >
-                  {t("UserProfile.useCityFromBMWClub")}
-                </button>
-              )}
               {switches.map(([key, label]) => typeof notifications[key] === "boolean" && (key !== "aiInsights" || aiInsightsAvailable) && (
                 <button
                   className="form-cell profile-switch"
@@ -291,7 +278,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
                     if (locked) return;
                     if (key === "weatherAlerts") {
                       if (cityCode || notifications.weatherAlerts) {
-                        update.mutate(weatherAlertsPatch(!notifications.weatherAlerts, provisionalCityCode));
+                        update.mutate({ weatherAlerts: !notifications.weatherAlerts });
                       }
                     } else {
                       update.mutate({ [key]: !notifications[key] });

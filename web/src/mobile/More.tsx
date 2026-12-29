@@ -1,10 +1,11 @@
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CarOption } from "@shared/types";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { TelegramLink } from "../components/TelegramLink.tsx";
 import { api, getErrorMessage } from "../lib/api.ts";
+import { useAppInfo } from "../lib/app-info.ts";
 import { carChoiceLabel } from "../lib/garage-access.tsx";
 import { navigateToApp } from "../lib/host-bridge.ts";
 import { language, t } from "../lib/i18n.ts";
@@ -99,6 +100,7 @@ function tokenCount(count: number) {
 function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MoreProps) {
   const { user, selectedCar, isOnline, isArchived, car, manageCar, back, platform, themePref, onChangeTheme } = useMobile();
   const [section, setSection] = useState<Row>();
+  const communityUrl = useAppInfo()?.communityUrl;
   const owner = !isArchived && selectedCar.accessRole === "owner";
   const mail = useInboundEmailQuery(car.id, owner && isOnline);
   const calendar = useCalendarFeedQuery(isOnline);
@@ -181,12 +183,18 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
     <div className="settings-groups">
       {groups.map(([name, rows]) => <section key={name} className="settings-group">
         <h2>{name}</h2>
-        <div className="r-list mobile-flat-list">{rows.map(row => <button type="button" key={row.id} data-report={row.id} className="r-row" aria-haspopup="dialog" onClick={() => setSection(row)}>
+        <div className="r-list mobile-flat-list">{rows.map(row => <Fragment key={row.id}><button type="button" data-report={row.id} className="r-row" aria-haspopup="dialog" onClick={() => setSection(row)}>
           <span className="op-ico tint-fuel"><Glyph name={row.icon} /></span>
           <span className="r-main"><span className="r-title">{row.title}</span></span>
           {row.right && <span className="r-val soft">{row.right}</span>}
           <Glyph name="chevron-right" className="sm chev" />
-        </button>)}</div>
+        </button>
+          {row.id === "telegram" && communityUrl && <TelegramLink href={communityUrl} className="r-row">
+            <span className="op-ico tint-fuel"><Glyph name="send" /></span>
+            <span className="r-main"><span className="r-title">{t("UserProfile.checkInChannel")}</span></span>
+            <Glyph name="arrow-up-right" className="sm chev" />
+          </TelegramLink>}
+        </Fragment>)}</div>
       </section>)}
     </div>
     {section && <MobileSheet title={section.title} className="mobile-profile-sheet" onClose={close}>

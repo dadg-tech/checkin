@@ -5,7 +5,7 @@ import type { AgreedEstimate, CarResponse, ServiceLog, WorkOrderLine } from "@sh
 import { getErrorMessage } from "../../lib/api.ts";
 import { currentMonthIso, todayIso } from "../../lib/date.ts";
 import { GarageAccessProvider, useGarageAccess } from "../../lib/garage-access.tsx";
-import { useCarPassportQuery, useMaintenanceQuery, useOdometerQuery, useSummaryQuery } from "../../lib/queries.ts";
+import { useMaintenanceQuery, useOdometerQuery, useSummaryQuery } from "../../lib/queries.ts";
 import { DraggableSheet } from "../DraggableSheet.tsx";
 import type { OwnershipAction } from "./OwnershipEntry.tsx";
 import type { VisitPayment } from "./ServicePayment.tsx";
@@ -21,7 +21,6 @@ const Estimate = lazy(() => import("./Estimate.tsx").then(m => ({ default: m.Est
 const ServicePayment = lazy(() => import("./ServicePayment.tsx").then(m => ({ default: m.ServicePayment })));
 const WorkOrderCommitSheet = lazy(() => import("./WorkOrderCommitSheet.tsx"));
 const ServiceVisit = lazy(() => import("./ServiceVisit.tsx").then(m => ({ default: m.ServiceVisit })));
-const Club = lazy(() => import("./Club.tsx").then(m => ({ default: m.Club })));
 
 function SpendingPlan({ initial }: { initial: OwnershipAction["forecast"] }) {
   const calendar = useMaintenanceQuery();
@@ -53,7 +52,6 @@ export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpen
   const [installation, setInstallation] = useState<WorkOrderLine>();
   const [review, setReview] = useState<string>();
   const access = useGarageAccess();
-  const passport = useCarPassportQuery(section === "club" && !access.editor);
   const content = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -88,7 +86,6 @@ export default function OwnershipSheet({ car, action, onReceipt, onClose, onOpen
               ? <WorkOrderCommitSheet payment={payment} estimate={estimate} installation={installation} onBusy={setBusy} onClose={onClose} />
               : <ServicePayment estimate={estimate} prefill={prefill} onBusy={setBusy} onVisit={setPayment} onClose={onClose} />)}
             {section === "planVisit" && <ServiceVisit estimate={estimate} onBusy={setBusy} onClose={onClose} />}
-            {section === "club" && <Club car={car} vin={passport.data?.vin} />}
             {(section === "assistant" || action.section === "assistant" || review) && (
               <div hidden={section !== "assistant"}>
                 <Assistant estimate={review} onEstimate={text => {

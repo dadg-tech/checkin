@@ -19,8 +19,7 @@ type EstimateReview struct {
 }
 
 // ReviewEstimate does not create an agreed estimate or touch the expense draft.
-// Use the same car-scoped, private records as the Mini App. The group report
-// is optional, even when the owner has enabled participation.
+// Use the same car-scoped, private records as the Mini App.
 func (s *MaintenanceRepo) ReviewEstimate(ctx context.Context, text string, now time.Time) (EstimateReview, error) {
 	estimate := domain.ParseEstimate(text)
 	if len(estimate.Rows) == 0 {
@@ -35,17 +34,7 @@ func (s *MaintenanceRepo) ReviewEstimate(ctx context.Context, text string, now t
 	if err != nil {
 		return EstimateReview{}, err
 	}
-	var club BMWClubReport
-	if s.clubOwner(ctx) && slices.ContainsFunc(estimate.Rows, func(row domain.EstimateRow) bool {
-		return domain.SuggestOperation(row.Name) != ""
-	}) {
-		club, err = s.owner.BMWClub(ctx, now)
-	}
-	answer := estimateAdvice(estimate, book, guarantees, today, club)
-	if err != nil {
-		answer.Text += "\nЦены BMW Club сейчас недоступны."
-	}
-	return answer, nil
+	return estimateAdvice(estimate, book, guarantees, today), nil
 }
 
 var estimateWords = regexp.MustCompile(`[\p{L}\d]+`)
@@ -94,7 +83,7 @@ func estimateKey(label string, subject bool) string {
 	return strings.Join(words, " ")
 }
 
-func estimateAdvice(estimate domain.Estimate, book ServiceBook, guarantees []domain.Warranty, today string, club BMWClubReport) EstimateReview {
+func estimateAdvice(estimate domain.Estimate, book ServiceBook, guarantees []domain.Warranty, today string) EstimateReview {
 	var result strings.Builder
 	money := domain.FormatRublesRU
 	fmt.Fprintf(&result, "Проверка сметы · %s\nПо строкам (%d) — %s", book.Car.Name, len(estimate.Rows), money(estimate.Total))
@@ -207,18 +196,6 @@ func estimateAdvice(estimate domain.Estimate, book ServiceBook, guarantees []dom
 		if date := installedSKUDate(row.Name, parts); date != "" {
 			notes = append(notes, "Такой артикул ставили "+domain.FormatDateRU(date)+".")
 		}
-		if operation != "" && club.Variant != "" {
-			hints, above := clubEstimateHints(club, operation, row.WithMaterials, row.Amount)
-			notes = append(notes, hints...)
-			if above {
-				message := "Сумма выше диапазона. Уточните состав работ."
-				if row.WithMaterials == nil {
-					message = "Сумма выше диапазона даже с материалами. Уточните состав работ."
-				}
-				notes = append(notes, message)
-				questions = append(questions, fmt.Sprintf("Строка %d. Какие дополнительные работы или материалы входят в эту цену?", row.Line))
-			}
-		}
 		if len(notes) > 0 {
 			findings = append(findings, prefix+"\n"+strings.Join(notes, " "))
 		} else {
@@ -267,63 +244,4 @@ func installedSKUDate(name string, parts map[string]string) string {
 		}
 	}
 	return date
-}
-
-func clubEstimateHints(club BMWClubReport, operation string, withMaterials *bool, amount domain.Kopecks) ([]string, bool) {
-	var hints []string
-	var hasMaterials bool
-	var upper int64
-	money := func(v int64) string { return domain.FormatRublesRU(domain.Kopecks(v)) }
-	distribution := func(r ClubRange) string {
-		return fmt.Sprintf("обычно %s–%s, средняя %s", money(r.LowKopecks), money(r.HighKopecks), money(r.MedianKopecks))
-	}
-	for _, materials := range []bool{false, true} {
-		if withMaterials != nil && materials != *withMaterials {
-			continue
-		}
-		var best *ClubPrice
-		for i, p := range club.Prices {
-			if p.Operation == operation && p.WithMaterials == materials && p.Owners >= clubMinOwners &&
-				(p.City == "" || p.City == club.City) && (best == nil || p.City != "") {
-				best = &club.Prices[i]
-			}
-		}
-		if best == nil {
-			continue
-		}
-		area, scope := best.City, "без материалов"
-		if area == "" {
-			area = "по всем городам"
-		}
-		if materials {
-			scope = "с материалами"
-			hasMaterials = true
-		}
-		upper = max(upper, best.Total.HighKopecks)
-		hint := fmt.Sprintf("BMW Club · %s · %d+ владельцев · %s · %s", area, best.Owners, scope, distribution(best.Total))
-		if median := best.Total.MedianKopecks; withMaterials != nil && median > 0 {
-			diff := int64(amount) - median
-			sign := "+"
-			if diff < 0 {
-				sign, diff = "−", -diff
-			}
-			percent := (diff*100 + median/2) / median
-			if percent == 0 {
-				sign = ""
-			}
-			hint += fmt.Sprintf(". Ваша цена %s%d%% к средней цене", sign, percent)
-		}
-		if materials {
-			hint += ". Работа · " + distribution(best.Labor) + ". Материалы · " + distribution(best.Materials)
-		}
-		hints = append(hints, hint+".")
-	}
-	if len(hints) == 0 {
-		return []string{"Для этой операции и состава в BMW Club нужны цены от 10 владельцев с тем же шасси и двигателем за 12 полных месяцев."}, false
-	}
-	hints = append(hints, clubCohortKey(club.Variant)+" · "+domain.FormatDateRU(club.From)+" — "+domain.FormatDateRU(club.To)+".")
-	if withMaterials == nil {
-		hints = append(hints, "Для сравнения добавьте перед ценой «с материалами» или «без материалов».")
-	}
-	return hints, upper > 0 && (withMaterials != nil || hasMaterials) && int64(amount) > upper
 }

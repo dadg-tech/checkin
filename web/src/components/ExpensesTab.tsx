@@ -217,7 +217,7 @@ export function ExpensesTab({
   const expenseHistory = useExpenseHistoryQuery(!isOffline);
   const odometerHistory = useOdometerQuery(!isOffline);
   const allExpenses = expenseHistory.data?.items ?? expenses;
-  const userCityCode = session.data?.user?.cityCode || session.data?.user?.suggestedCityCode;
+  const userCityCode = session.data?.user?.cityCode;
   const [exporting, setExporting] = useState<ExpenseExportFormat | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   async function handleExport(format: ExpenseExportFormat) {

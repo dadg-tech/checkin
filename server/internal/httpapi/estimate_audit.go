@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"checkin/server/internal/ai"
@@ -26,7 +25,7 @@ func (a *financeAPI) auditEstimate(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	input, err := ai.LoadEstimateAuditInput(r.Context(), carRequest(r).aiCar, text, domain.Today(), time.Now())
+	input, err := ai.LoadEstimateAuditInput(r.Context(), carRequest(r).aiCar, text, domain.Today())
 	if err != nil {
 		handleError(w, r, err)
 		return

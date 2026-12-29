@@ -19,7 +19,7 @@ func appInfo(config Config, sitesCallback *url.URL) http.HandlerFunc {
 	if u := publicHTTPSURL(config.SupportBotURL); u != nil && u.Host == "t.me" && strings.Trim(u.Path, "/") != "" {
 		info.SupportBotURL = u.String()
 	}
-	if u := publicHTTPSURL(config.CommunityURL); u != nil && u.Host == "t.me" {
+	if u := publicHTTPSURL(config.CommunityURL); u != nil && u.Host == "t.me" && strings.Trim(u.Path, "/") != "" {
 		info.CommunityURL = u.String()
 	}
 	if sitesCallback != nil {

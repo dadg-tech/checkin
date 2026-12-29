@@ -2,10 +2,8 @@ package ai
 
 import (
 	"context"
-	"time"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/store"
 )
 
 // AuditStore is the read-only persistence port required to build an estimate
@@ -14,10 +12,9 @@ type AuditStore interface {
 	Car(ctx context.Context) (domain.Car, error)
 	RecentServiceLogs(ctx context.Context, limit int) ([]domain.ServiceLog, error)
 	Warranties(ctx context.Context, today string) ([]domain.Warranty, error)
-	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
 }
 
-func LoadEstimateAuditInput(ctx context.Context, repo AuditStore, text, today string, now time.Time) (EstimateAuditInput, error) {
+func LoadEstimateAuditInput(ctx context.Context, repo AuditStore, text, today string) (EstimateAuditInput, error) {
 	car, err := repo.Car(ctx)
 	if err != nil {
 		return EstimateAuditInput{}, err
@@ -27,10 +24,6 @@ func LoadEstimateAuditInput(ctx context.Context, repo AuditStore, text, today st
 		return EstimateAuditInput{}, err
 	}
 	warranties, err := repo.Warranties(ctx, today)
-	if err != nil {
-		return EstimateAuditInput{}, err
-	}
-	club, err := repo.BMWClub(ctx, now)
 	if err != nil {
 		return EstimateAuditInput{}, err
 	}
@@ -51,12 +44,6 @@ func LoadEstimateAuditInput(ctx context.Context, repo AuditStore, text, today st
 				Title: warranty.Title, EndDate: warranty.EndDate, EndKm: warranty.EndKm,
 			})
 		}
-	}
-	for _, price := range club.Prices {
-		input.Benchmarks = append(input.Benchmarks, AuditBenchmark{
-			Operation: domain.OperationTitle(price.Operation), WithMaterials: price.WithMaterials, City: price.City,
-			LowKopecks: price.Total.LowKopecks, MedianKopecks: price.Total.MedianKopecks, HighKopecks: price.Total.HighKopecks,
-		})
 	}
 	return input, nil
 }

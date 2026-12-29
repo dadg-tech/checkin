@@ -20,7 +20,7 @@ func TestReadOnlyBotDoesNotSave(t *testing.T) {
 	bot.SetAccess(gate)
 	bot.HandleUpdate(ctx, textUpdate(777, 777, "мойка 300"))
 	requireSupportLink(t, msg.lastMessage())
-	if !strings.Contains(msg.lastMessage().Text, "DADG Garage") || strings.Contains(msg.lastMessage().Text, "https://tribute.example/join") {
+	if !strings.Contains(msg.lastMessage().Text, "продлили подписку") || strings.Contains(msg.lastMessage().Text, "https://tribute.example/join") {
 		t.Fatal(msg.lastMessage().Text)
 	}
 	var expenses int
@@ -113,7 +113,7 @@ func TestBotSubscriptionExpiresAndRestores(t *testing.T) {
 		t.Fatalf("view callback: %q", got)
 	}
 	card := send("/start")
-	if !strings.Contains(card.Text, "DADG Garage") || strings.Contains(card.Text, "https://example.org/tribute") {
+	if !strings.Contains(card.Text, "продлили подписку") || strings.Contains(card.Text, "https://example.org/tribute") {
 		t.Fatalf("missing renewal: %+v", card)
 	}
 	if callbackForText(card, "Добавить расход") != "" || callbackForText(card, "К черновику") != "" ||

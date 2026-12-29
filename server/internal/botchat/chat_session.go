@@ -206,8 +206,8 @@ func (s *Service) openChat(ctx context.Context, sender models.User, code string,
 // Keep digital checkout outside Telegram. Existing subscribers can retry
 // immediately even when new subscriptions are unavailable on the website.
 const (
-	accessRequiredText = "Войти можно по приглашению или как участник DADG Garage. Уже оформили подписку? Вступите в закрытый канал по ссылке из Tribute и отправьте /start с того же аккаунта."
-	readOnlyText       = "Гараж открыт только для просмотра и экспорта. Если вы уже продлили подписку, вернитесь в закрытый канал DADG Garage и отправьте /start с того же аккаунта."
+	accessRequiredText = "Войти можно по приглашению или по подписке. Если подписка уже есть, отправьте /start с того же аккаунта Telegram, чтобы проверить доступ."
+	readOnlyText       = "Гараж открыт только для просмотра и экспорта. Если вы уже продлили подписку, отправьте /start с того же аккаунта Telegram, чтобы проверить доступ."
 )
 
 func (s *chatSession) activeCar(id domain.CarID) domain.CarOption {
