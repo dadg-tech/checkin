@@ -236,10 +236,14 @@ Only fields for the selected kind may contain values. A token can have one unack
 
 - `GET /api/v1/garage/overview`: account-scoped read model (`200` `GarageOverviewResponse`). Query: optional `month` (`YYYY-MM`, default current month), `role` (`all|owner|editor`, default `all`), `cohort` (`all|equal_days|equal_km|month`, default `all`). Aggregates active-car monthly portfolio roll-up (cash basis, accrual basis from `OwnershipCost`, 3-month active-only sinking fund, explicit coverage envelope), unified dual-trigger calendar (maintenance `BuildForecast`, seasonal/lifespan `TireSet`, expiring `InsurancePolicy`, plus separated incomplete/stale-odometer items), and active+archived lifecycle TCO benchmarking (fixed/month including `marketCost` depreciation, variable/km, non-additive ratio-of-sums totals, cohort alignment, right-censoring flags, nominal-price year spans, and shared-scale small-multiples sparklines).
   - `currenciesByCarId` gives the ledger currency for each returned car. If multiple currencies occur among active cars, `portfolio.cashTotalKopecks`, `portfolio.accrual`, and `portfolio.sinkingFund` are `null`. If multiple currencies occur among comparison cars (including archived cars), `comparison.totals` and `comparison.sparklineSharedMaxKopecks` are `null`. Per-car rows and calendar amounts retain each car’s ledger currency.
+
+Small Fleet Mode routes are server-only and have no web UI.
+
 - `GET /api/v1/fleet/overview`: account-scoped Small Fleet Mode read model (`200` `FleetOverviewResponse`) across active owned and accessible cars. `fleetModeEligible` is true when `activeCarCount >= 3` or `profile.enabled`. `matrix[]` has per-car compliance for `maintenance`, `insurance` (latest policy per kind; overdue if ended, due soon within 30 days) and `documents` (kind `document`), each with `ok`, `due_soon` or `overdue` counts and items, plus `overall`. `currencies[]` groups TCO by ledger currency: `carCount`, `totalKopecks`, `distanceKm`, `costPerKmKopecks` and `byCategory`; different currencies are never summed into a mixed total.
 - `GET /api/v1/fleet/profile`: returns `FleetProfile` (`enabled`, `baseCurrency`, `companyName`, `taxId`, optional `updatedAt`); a missing row returns defaults (`enabled: false`, `baseCurrency: "RUB"`).
 - `PUT /api/v1/fleet/profile`: accepts `FleetProfileInput`; trims text, uppercases and validates `baseCurrency` against supported ledger currencies, limits `companyName` to 200 and `taxId` to 64 single-line characters; requires write access; returns the saved profile.
 - `GET /api/v1/fleet/export.csv`: unified accounting expense ledger for active owned/accessible cars as `text/csv; charset=utf-8` (`Content-Disposition: attachment; filename="checkin-fleet-expenses.csv"`; requires a fresh login). Optional `from`, `to` (`YYYY-MM-DD`; `from <= to`) and `carId` (must be an active accessible car, else `404`) filters. Columns: `car_id,car_name,date,date_precision,category,subcategory,amount,currency,liters,odometer_km,comment,source,is_refund,refund_of_expense_id,external_transaction_id`. Rows are RFC 4180 quoted, amounts are positive with refunds marked by `is_refund`, and every cell starting with `=`, `+`, `-`, `@`, tab or CR is prefixed with a leading apostrophe (`'`) to block spreadsheet formula injection.
+
 - `GET /api/v1/cars`: `200` `CarsResponse` (own active, family active, archived; each by ID).
 - `POST /api/v1/cars`: `CreateCarRequest` (`name` `1..80`, optional `vin`, `spec` `0..80`, `plate` max 24, `coverCatalogId`). Returns `201` `CreateCarResponse` (`Location`) or `403 car_limit_reached`.
 - `PUT /api/v1/cars/{carId}/onboarding`: `OnboardingRequest` (`{"skip":true}` or `name` + optional `odometerKm`, `vin`, `spec`, `plate` max 24, `lastService`, `calendar`). Returns `204` (idempotent) or `409 onboarding_closed`.
@@ -335,6 +339,9 @@ The car owner and family editors can read notes and download their files. The dr
 - `GET /api/v1/cars/{carId}/dtc-drafts` requires car read access and returns `200` `{ items: DTCDraft[] }` (open first, newest seen first).
 - `POST /api/v1/cars/{carId}/dtc-drafts/{id}/promote` requires owner/manage access. It creates a symptom from the draft title once and marks the draft `promoted` with `symptomId`. Returns `201` `{ draft, symptom }` on first promotion and `200` with the same symptom on replay. If the previously linked symptom was deleted, replay returns `200` with `symptom: null` and does not create a replacement. Dismissed drafts return `409 dtc_draft_dismissed`.
 - `POST /api/v1/cars/{carId}/dtc-drafts/{id}/dismiss` requires owner/manage access, is idempotent, and returns `200` `{ draft }`. Promoted drafts return `409 dtc_draft_promoted`.
+
+External telemetry connector management is server-only and has no web UI.
+
 - `GET /api/v1/cars/{carId}/telemetry-connectors` returns `200` `{ items: TelemetryConnector[] }` without credentials or ciphertext.
 - `POST /api/v1/cars/{carId}/telemetry-connectors` requires owner/manage access and accepts `TelemetryConnectorInput` (`provider`: `starline|pandora|wican|obd2`, optional `label` defaulting to provider, optional `enabled` defaulting to true, optional `credentials` map of up to 20 key/value pairs). Credentials are encrypted at rest with AES-256-GCM using `TELEMETRY_CREDENTIALS_KEY` (base64 32 bytes); storing non-empty credentials without that key returns `503 telemetry_unavailable`. Returns `201` `TelemetryConnector` with `hasCredentials`.
 - `DELETE /api/v1/cars/{carId}/telemetry-connectors/{id}` removes a connector (`204`; missing or foreign-car `404`).
@@ -530,6 +537,8 @@ Check-in journal transfer sends `?mode=journal-transfer` on both requests. The m
 
 ## Valuations, depreciation, and vehicle financing
 
+The valuation and financing routes below are server-only and have no web UI.
+
 - `GET /api/v1/cars/{carId}/valuations`: `200` `ValuationsResponse` with newest-first `CarValuation` items and a `DepreciationSummary`: purchase price vs latest valuation, depreciation, annualized depreciation, depreciation per km, operating costs, TCO with and without depreciation and per-km rates. Missing purchase price or valuation leaves derived fields null. `Cache-Control: private, no-store`.
 - `POST /api/v1/cars/{carId}/valuations`: accepts `ValuationInput` (`valuedOn` not in the future, `amountKopecks` positive integer up to 1,000,000,000,000, `source`: `manual|market` defaulting to `manual`, optional one-line `note` up to 280 characters). Returns `201` `CarValuation`.
 - `DELETE /api/v1/cars/{carId}/valuations/{id}`: deletes a valuation belonging to this car (`204`, or `404` if absent/foreign).
@@ -619,6 +628,8 @@ When a RUB tax profile exists, the server adds an explicit estimated transport t
 - `GET /api/v1/cars/{carId}/parts/compare?oem=...`: `200 PartComparisonResponse` with the cheapest OEM quote (`bestOem`), cheapest aftermarket quote (`bestAftermarket`) and `savingsMinor` (OEM minus aftermarket in minor units, positive when aftermarket is cheaper; null when either side is absent). Considers only quotes in the car ledger currency for the normalized OEM number.
 
 ## Sandbox fuel checkout (disabled by default)
+
+Sandbox fuel checkout is server-only and has no web UI.
 
 Enabled only when `FUEL_CHECKOUT_SANDBOX=true` (or an injected sandbox adapter in tests); `features.fuelCheckout` advertises it. Until Benzuber confirms partner eligibility ([partner pilots](partner-pilots.md)), all routes below return `503 fuel_checkout_disabled` while disabled. Base path: `/api/v1/cars/{carId}/fuel-checkout`. Owner-only active car (`401` unauthenticated, `403` family editor, `404` foreign/archived).
 
