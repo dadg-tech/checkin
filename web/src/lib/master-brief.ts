@@ -24,15 +24,17 @@ const plateLookalikes = ["AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР",
 const identifierSeparator = String.raw`[^\p{L}\p{N}]*`;
 const email = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+(?:xn--[\p{L}\p{N}-]+|\p{L}{2,})(?![\p{L}\p{N}-])/giu;
 const currency = String.raw`(?:(?:US|CA|AU|A|MX|R|HK|NZ)\$|CN¥|د\.إ\.?|zł|Br|Fr\.?|грн\.?|руб(?:лей|ля|ль|\.)?|р\.|\p{Sc}|${currencies.join("|")})`;
-const groupedComma = String.raw`\p{Nd}{1,3}(?:,\p{Nd}{2,3})*,\p{Nd}{3}(?:\.\p{Nd}{1,2})?`;
-const groupedDot = String.raw`\p{Nd}{1,3}(?:\.\p{Nd}{3})+(?:,\p{Nd}{1,2})?`;
-const groupedSpace = String.raw`\p{Nd}{1,3}(?:\p{Zs}\p{Nd}{3})+(?:[.,]\p{Nd}{1,2})?`;
-const plain = String.raw`\p{Nd}+(?:[.,]\p{Nd}{1,2})?`;
+const hasCurrency = new RegExp(currency, "iu");
+const groupedComma = String.raw`\p{Nd}{1,3}(?:,\p{Nd}{2,3}){0,5},\p{Nd}{3}(?:\.\p{Nd}{1,2})?`;
+const groupedDot = String.raw`\p{Nd}{1,3}(?:\.\p{Nd}{3}){1,5}(?:,\p{Nd}{1,2})?`;
+const groupedSpace = String.raw`\p{Nd}{1,3}(?:\p{Zs}\p{Nd}{3}){1,5}(?:[.,]\p{Nd}{1,2})?`;
+const plain = String.raw`\p{Nd}{1,18}(?:[.,]\p{Nd}{1,2})?`;
 const amount = String.raw`[+−-]?(?:${groupedComma}|${groupedDot}|${groupedSpace}|${plain})`;
 const price = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${amount}\s*${currency}|${currency}\s*${amount})(?![\p{L}\p{N}])`, "giu");
-const mileage = /(?<![\p{L}\p{N}])\p{Nd}{1,3}(?:\p{Zs}\p{Nd}{3})?\s*(?:км|km|mi|мил\p{L}*)(?![\p{L}\p{N}])/giu;
+const mileage = /(?<![\p{L}\p{N}])\p{Nd}{1,3}(?:\p{Zs}\p{Nd}{3})?\s*(?:км|km|mi|мил(?:я|и|ь|ей|ю|е|ям|ями|ях))(?![\p{L}\p{N}])/giu;
 
 function redactPrices(value: string): string {
+  if (!hasCurrency.test(value)) return value;
   let out = "";
   let cursor = 0;
   for (const match of value.matchAll(mileage)) {
