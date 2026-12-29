@@ -70,8 +70,8 @@ export const queryKeys = {
     "expenseId" in target
       ? (["attachments", "expense", target.expenseId] as const)
       : (["attachments", "serviceLog", target.serviceLogId] as const),
-  search: (params: { q?: string; category?: ExpenseCategory; from?: string; to?: string; type?: SearchScope }) =>
-    ["search", params.q ?? "", params.category ?? "", params.from ?? "", params.to ?? "", params.type ?? "all"] as const,
+  search: (params: { q?: string; category?: ExpenseCategory; from?: string; to?: string; type?: SearchScope; limit?: number }) =>
+    ["search", params.q ?? "", params.category ?? "", params.from ?? "", params.to ?? "", params.type ?? "all", params.limit ?? ""] as const,
   analytics: analyticsKey,
   monthlyAnalytics: (month: string) => [...analyticsKey, "monthly", month] as const,
   fuelHistory: (month: string) => [...analyticsKey, "fuel", month] as const,

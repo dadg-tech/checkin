@@ -12,6 +12,7 @@ import {
 import type {
   BenchmarkConsentRequest,
   BenchmarkReport,
+  ExpenseCategory,
   IncidentCase,
   IncidentCaseFile,
   IncidentCaseInput,
@@ -19,6 +20,8 @@ import type {
   FamilyBudget,
   FamilyBudgetInput,
   FamilySettlement,
+  SearchResponse,
+  SearchScope,
 } from "@shared/types";
 import { api } from "./api/account.ts";
 import { createCarCoreApi, getCarCheatSheet, saveCarCheatSheet } from "./api/car-core.ts";
@@ -57,6 +60,25 @@ export function createCarApi(carId: number) {
     ...createCarPlacesApi(base),
     ...createCarFinesTaxApi(base),
     ...createCarTelemetryApi(base),
+
+    search(params: {
+      q?: string;
+      category?: ExpenseCategory;
+      from?: string;
+      to?: string;
+      type?: SearchScope;
+      limit?: number;
+    }, signal?: AbortSignal): Promise<SearchResponse> {
+      const qs = new URLSearchParams();
+      if (params.q?.trim()) qs.set("q", params.q.trim());
+      if (params.category) qs.set("category", params.category);
+      if (params.from) qs.set("from", params.from);
+      if (params.to) qs.set("to", params.to);
+      if (params.type) qs.set("type", params.type);
+      if (params.limit !== undefined) qs.set("limit", String(params.limit));
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return request<SearchResponse>(`${base}/search${suffix}`, { signal });
+    },
 
     getBenchmarks(signal?: AbortSignal): Promise<BenchmarkReport> {
       return request<BenchmarkReport>(`${base}/benchmarks`, { signal });

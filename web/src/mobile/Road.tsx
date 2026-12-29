@@ -20,7 +20,7 @@ type Overlay = { kind: "start" }
   | { kind: "expense"; id: number; expense: Expense; standalone?: boolean };
 
 export default function Road() {
-  const { back, car, user, isArchived, isOnline, notify, openExpense, openParking, platform, sheets } = useMobile();
+  const { back, car, user, isArchived, isOnline, notify, openExpense, openParking, sheets } = useMobile();
   const { readOnly, canChangeRecord } = useGarageAccess();
   const trips = useTripsQuery(false);
   const { data: parking } = useParkingQuery(car.id);
@@ -50,7 +50,7 @@ export default function Road() {
           <Glyph name="parking" />
           <span>{parked ? <>{t("Road.manageParking")}<small>{t("Road.extendTheTimerOrFinish")}</small></>
             : <>{t("Road.iParked")}<small>{t("Road.saveYourSpotAndSetATimer")}</small></>}</span>
-          {platform !== "mobile" && parked && <MobileParkingClock session={parked} />}
+          {parked && <MobileParkingClock session={parked} />}
           <Glyph name="chevron-right" className="sm" />
         </button>}
         <RoadStatus offline={offline} loading={trips.isLoading} error={trips.error} fetching={trips.isFetching}

@@ -433,7 +433,7 @@ export function JournalTab({
                   {foundExpenses.length > 0 && searchQuery.data && (
                     <span className="month-summary-badge tnum">
                       <small>{t("JournalTab.total")}</small>
-                      <span>{formatKopecks(searchQuery.data.totalExpenseKopecks)}</span>
+                      <span>{formatKopecks(Number(searchQuery.data.totalExpenseKopecks) || 0)}</span>
                     </span>
                   )}
                 </div>

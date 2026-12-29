@@ -59,11 +59,12 @@ export function useRetrofitProjectsQuery(enabled = true) {
   });
 }
 
-export function usePartsQuery() {
+export function usePartsQuery(enabled = true) {
   const { api, key } = useCarScope();
   return useQuery({
     queryKey: key(queryKeys.parts),
     queryFn: ({ signal }) => api.getParts(signal),
+    enabled,
     gcTime: 0,
     networkMode: "always",
   });

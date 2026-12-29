@@ -539,8 +539,16 @@
   background: var(--surface-3);
 }
 
+.gp-spark {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 128px;
+}
+
 .gp-spark-svg {
   display: block;
+  overflow: visible;
 }
 
 .gp-spark-axis {
@@ -551,6 +559,39 @@
 .gp-spark-bar {
   fill: var(--ink-1);
   opacity: 0.85;
+  cursor: pointer;
+  transition: fill 0.12s ease, opacity 0.12s ease;
+}
+
+.gp-spark-bar[data-selected] {
+  opacity: 1;
+}
+
+.gp-spark-bar[data-hovered],
+.gp-spark-bar:hover {
+  fill: var(--brand);
+  opacity: 1;
+}
+
+.gp-spark-bar-group:focus-visible {
+  outline: none;
+}
+
+.gp-spark-bar-group:focus-visible .gp-spark-bar {
+  stroke: var(--brand);
+  stroke-width: 2;
+}
+
+.gp-spark-hit {
+  cursor: pointer;
+}
+
+.gp-spark-readout {
+  min-height: 1.2em;
+  color: var(--ink-2);
+  font-size: var(--text-caption);
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .gp-spark-empty {

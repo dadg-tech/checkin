@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
-import type { ServiceLog } from "@shared/types";
+import type { CarNote, ServiceLog } from "@shared/types";
 import type { ExpenseSheetState } from "../../components/ExpenseSheet.tsx";
 import type { useExpenseJournal } from "../expenses/useExpenseJournal.ts";
 import type { useGarageMaintenance } from "../maintenance/useGarageMaintenance.ts";
@@ -35,6 +35,7 @@ export function useGarageSheets({
   const [voiceSheetOpen, setVoiceSheetOpen] = useState<false | "manual" | "capture">(false);
   const [serviceLogSheet, setServiceLogSheet] = useState<ServiceLog | null>(null);
   const [serviceLogEverOpened, setServiceLogEverOpened] = useState(false);
+  const [noteSheet, setNoteSheet] = useState<CarNote | null>(null);
   const [linkedItemId, setLinkedItemId] = useState<number | null>(null);
   const [onboarding, setOnboarding] = useState<"setup" | "aha" | "tour" | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -63,6 +64,7 @@ export function useGarageSheets({
     wrapped !== null ||
     maintenanceSheet !== null ||
     serviceLogSheet !== null ||
+    noteSheet !== null ||
     templatesSheetOpen ||
     cheatSheetOpen;
 
@@ -111,6 +113,7 @@ export function useGarageSheets({
     setWrapped(null);
     setMaintenanceSheet(null);
     setServiceLogSheet(null);
+    setNoteSheet(null);
     setCheatSheetOpen(false);
     closeTemplates();
     setLinkedItemId(null);
@@ -168,6 +171,12 @@ export function useGarageSheets({
     setServiceLogSheet(log);
   }, [handleCloseSheets, rememberSheetOpener]);
 
+  const handleOpenNote = useCallback((note: CarNote) => {
+    rememberSheetOpener();
+    handleCloseSheets();
+    setNoteSheet(note);
+  }, [handleCloseSheets, rememberSheetOpener]);
+
   const handleOpenServiceBook = useCallback(
     (opener: HTMLElement, origin: ServiceBookOrigin = "service") => {
       serviceBookOpenerRef.current = opener;
@@ -205,6 +214,7 @@ export function useGarageSheets({
     expenseBack, expenseSheet, setExpenseSheet, voiceBack, voiceSheetOpen, setVoiceSheetOpen, handleOpenVoice,
     linkedItemId, setLinkedItemId,
     serviceLogSheet, setServiceLogSheet, serviceLogEverOpened, handleOpenServiceLog,
+    noteSheet, setNoteSheet, handleOpenNote,
     serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
     cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
     onboarding, setOnboarding, bankSession, setBankSession, csvOpen, setCsvOpen,
@@ -215,6 +225,7 @@ export function useGarageSheets({
     expenseSheet, voiceSheetOpen, handleOpenVoice,
     linkedItemId,
     serviceLogSheet, serviceLogEverOpened, handleOpenServiceLog,
+    noteSheet, handleOpenNote,
     serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
     cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
     onboarding, bankSession, csvOpen,

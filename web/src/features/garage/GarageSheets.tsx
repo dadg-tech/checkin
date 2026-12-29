@@ -45,6 +45,9 @@ const TemplatesSheet = lazy(() =>
 const CarCheatSheet = lazy(() =>
   import("../../components/CarCheatSheet.tsx").then((m) => ({ default: m.CarCheatSheet })),
 );
+const NoteSheet = lazy(() =>
+  import("../../components/NoteSheet.tsx").then((m) => ({ default: m.NoteSheet })),
+);
 
 interface GarageSheetsProps {
   sheets: GarageSheetsState;
@@ -75,6 +78,7 @@ export function GarageSheets({
   const {
     wrapped, handleCloseSheets, profileOpen, queueOpen, setQueueOpen, onboarding, setOnboarding,
     serviceLogEverOpened, serviceLogSheet, setServiceLogSheet,
+    noteSheet, setNoteSheet,
     cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
   } = sheets;
   const { car, carSheetEverOpened, carSheetOpen, carSheetFocus, odometerQuery, closeCarSheet } = details;
@@ -212,6 +216,10 @@ export function GarageSheets({
           />
         </LazySheet>
       )}
+
+      <LazySheet open={noteSheet !== null} title={noteSheet?.kind === "issue" ? t("Home.issue2") : t("Home.note")} onClose={() => setNoteSheet(null)}>
+        {noteSheet && <NoteSheet note={noteSheet} />}
+      </LazySheet>
 
       {car && carSheetEverOpened && (
         <LazySheet open={carSheetOpen} keepMounted title={t("GarageSheets.car")} onClose={closeCarSheet}>

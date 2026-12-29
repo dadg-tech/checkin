@@ -67,24 +67,26 @@
   [data-platform] .ask-ideas button:nth-child(4) { animation-delay: 120ms; }
   @keyframes prompt-in { from { transform: translateY(8px); opacity: 0; } }
 }
-[data-platform] .ask-form { display: flex; flex: none; gap: 8px; align-items: center; height: 50px; margin-bottom: 3px; }
+[data-platform] .ask-form { display: flex; flex: none; gap: 8px; align-items: flex-end; min-height: 50px; margin-bottom: 3px; }
 [data-platform] .ask-form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { height: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface-1); }
-[data-platform] .ask-form [data-chat-add] { width: 50px; }
+[data-platform] .ask-form [data-chat-add], [data-platform] .ask-field { border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: var(--surface-1); }
+[data-platform] .ask-form [data-chat-add] { height: 50px; }
+[data-platform] .ask-form [data-chat-add] { width: 50px; height: 50px; }
 [data-platform] .ask-form [data-chat-add] .ic { width: 29px; height: 29px; }
-[data-platform] .ask-field { flex: 1; display: flex; min-width: 0; align-items: center; padding: 0 2px 0 var(--space-4); }
+[data-platform] .ask-field { flex: 1; display: flex; min-width: 0; min-height: 50px; align-items: flex-end; padding: 0 2px 0 var(--space-4); }
 [data-platform] .ask-field:focus-within { border-color: var(--brand); }
-[data-platform] .ask-field input { flex: 1; min-width: 0; height: 100%; background: transparent; font-size: max(16px, var(--fs-15)); border: 0; color: var(--ink-1); }
-.app-viewport[data-platform] .screen .ask-field input:focus { outline: none; box-shadow: none; }
-.app-viewport[data-layout="wide"] .screen .ask-field:has(input:focus-visible) { box-shadow: var(--focus-ring); }
-[data-layout="compact"] .ask-field input:placeholder-shown { text-overflow: ellipsis; }
-[data-platform] .ask-field input::placeholder { color: var(--ink-2); }
+[data-platform] .ask-field textarea { flex: 1; min-width: 0; min-height: 24px; max-height: 120px; padding: 13px 0; resize: none; overflow-y: auto; background: transparent; font: inherit; font-size: max(16px, var(--fs-15)); line-height: 1.35; border: 0; color: var(--ink-1); }
+.app-viewport[data-platform] .screen .ask-field textarea:focus { outline: none; box-shadow: none; }
+.app-viewport[data-layout="wide"] .screen .ask-field:has(textarea:focus-visible) { box-shadow: var(--focus-ring); }
+[data-layout="compact"] .ask-field textarea:placeholder-shown { text-overflow: ellipsis; }
+[data-platform] .ask-field textarea::placeholder { color: var(--ink-2); }
 [data-platform] .ask-field button { color: var(--on-accent); background: var(--brand); box-shadow: none; }
 [data-platform] .ask-field .ic { width: 22px; height: 22px; stroke-width: 2; }
-[data-platform] .ask-field input:placeholder-shown ~ .send-btn, [data-platform] .ask-field input:not(:placeholder-shown) ~ [data-chat-voice] { display: none; }
+[data-platform] .ask-field textarea:placeholder-shown ~ .send-btn, [data-platform] .ask-field textarea:not(:placeholder-shown) ~ [data-chat-voice] { display: none; }
 [data-platform] .ask-current { color: var(--ink-2); overflow-wrap: anywhere; padding-block: 10px; font-size: var(--fs-15); }
 [data-layout="compact"] .ask-form {
-  height: var(--dock-compose-size);
+  min-height: var(--dock-compose-size);
+  height: auto;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line-strong);
@@ -92,12 +94,14 @@
   background: var(--surface-1);
 }
 [data-layout="compact"] .ask-form:focus-within { border-color: var(--brand); }
-.app-viewport[data-layout="compact"] .screen .ask-form:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.app-viewport[data-layout="compact"] .screen .ask-form:has(textarea:focus-visible) { box-shadow: var(--focus-ring); }
 [data-layout="compact"] .ask-form :is([data-chat-add], .ask-field) {
   border: 0;
   background: transparent;
   padding: 0;
 }
+[data-layout="compact"] .ask-field textarea { padding: 10px 0; }
+[data-layout="compact"] .ask-form [data-chat-add] { height: auto; }
 [data-layout="compact"] .ask-form [data-chat-add] { width: 44px; color: var(--ink-1); }
 [data-layout="compact"] .ask-form [data-chat-add] .ic { width: 24px; height: 24px; }
 @media (max-width: 355px) {

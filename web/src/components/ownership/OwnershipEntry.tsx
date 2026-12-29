@@ -8,6 +8,7 @@ export type OwnershipAction = {
   kind: "ownership";
   section: "assistant" | "forecast" | "parts" | "retrofits" | "workshops" | "estimate" | "receipt" | "visit" | "lastOrder" | "planVisit";
   zone?: ServiceZone;
+  focusPartId?: string;
   forecast?: MonthlySummaryResponse["forecast"];
   expense?: Expense;
   estimateText?: string;

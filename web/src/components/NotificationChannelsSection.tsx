@@ -4,6 +4,7 @@ import { api } from "../lib/api.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { channelError, connectPushDevice, useNotificationChannels, usePushDevice } from "../lib/notification-channels.ts";
 import { unsubscribeBrowserPush } from "../lib/web-push.ts";
+import "./NotificationChannelsSection.css";
 
 const dayFormat = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" });
 
@@ -180,7 +181,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
   const message = error || (loadError ? channelError(loadError) : "");
 
   return (
-    <section className="profile-notifications" aria-labelledby={headingId}>
+    <section className="profile-notifications notification-channels" aria-labelledby={headingId}>
       <h3 className="form-group-label" id={headingId}>{t("NotificationChannelsSection.title")}</h3>
       {!isOnline && <p className="sheet-section-note" role="status">{t("NotificationChannelsSection.offline")}</p>}
       {readOnly && <p className="sheet-section-note">{t("NotificationChannelsSection.readOnly")}</p>}
@@ -189,10 +190,10 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
       {message && <div className="sheet-error-box" role="alert">{message}</div>}
       {channels && (
         <>
-          <div className="form-group">
-            <div className="mcp-panel automation-panel">
-              <p><strong>Telegram</strong></p>
-              {channels.telegram.available ? (
+          <div className="auto-section notification-channel">
+            <div className="auto-section-title"><h4>Telegram</h4></div>
+            {channels.telegram.available ? (
+              <div className="form-group">
                 <button
                   type="button"
                   className="form-cell profile-switch"
@@ -204,29 +205,29 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                   {t("NotificationChannelsSection.telegramToggle")}
                   <span aria-hidden="true" />
                 </button>
-              ) : (
-                <p className="sheet-section-note">{t("NotificationChannelsSection.telegramUnavailable")}</p>
-              )}
-            </div>
+              </div>
+            ) : (
+              <p className="sheet-section-note">{t("NotificationChannelsSection.telegramUnavailable")}</p>
+            )}
           </div>
 
-          <div className="form-group">
-            <div className="mcp-panel automation-panel">
-              <p><strong>{t("NotificationChannelsSection.webPushTitle")}</strong></p>
-              {!channels.webPush.available ? (
-                <p className="sheet-section-note">{t("NotificationChannelsSection.webPushUnavailable")}</p>
-              ) : (
-                <>
-                  {denied && (
-                    <p className="sheet-section-note" role="status">{t("NotificationChannelsSection.browserPermissionDenied")}</p>
-                  )}
-                  {support && !support.supported && !support.needsIosInstall && !denied && (
-                    <p className="sheet-section-note">{t("NotificationChannelsSection.webPushUnsupported")}</p>
-                  )}
-                  {support?.needsIosInstall && !denied && (
-                    <p className="sheet-section-note">{t("NotificationChannelsSection.iosInstallHint")}</p>
-                  )}
-                  {channels.webPush.subscriptions.length > 0 && (
+          <div className="auto-section notification-channel">
+            <div className="auto-section-title"><h4>{t("NotificationChannelsSection.webPushTitle")}</h4></div>
+            {!channels.webPush.available ? (
+              <p className="sheet-section-note">{t("NotificationChannelsSection.webPushUnavailable")}</p>
+            ) : (
+              <>
+                {denied && (
+                  <p className="sheet-section-note" role="status">{t("NotificationChannelsSection.browserPermissionDenied")}</p>
+                )}
+                {support && !support.supported && !support.needsIosInstall && !denied && (
+                  <p className="sheet-section-note">{t("NotificationChannelsSection.webPushUnsupported")}</p>
+                )}
+                {support?.needsIosInstall && !denied && (
+                  <p className="sheet-section-note">{t("NotificationChannelsSection.iosInstallHint")}</p>
+                )}
+                {channels.webPush.subscriptions.length > 0 && (
+                  <div className="form-group">
                     <button
                       type="button"
                       className="form-cell profile-switch"
@@ -238,8 +239,10 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                       {t("NotificationChannelsSection.webPushToggle")}
                       <span aria-hidden="true" />
                     </button>
-                  )}
-                  <div className="mcp-token-row">
+                  </div>
+                )}
+                {(canConnect || channels.webPush.subscriptions.length > 0) && (
+                  <div className="notification-channel-actions">
                     {canConnect && (
                       <button
                         type="button"
@@ -263,41 +266,43 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                       </button>
                     )}
                   </div>
-                  {channels.webPush.subscriptions.length === 0 ? (
-                    <p className="sheet-section-note">{t("NotificationChannelsSection.noDevices")}</p>
-                  ) : (
-                    <>
-                      <p className="sheet-section-note">{t("NotificationChannelsSection.connectedDevices")}</p>
-                      <ul className="mcp-tokens">
-                        {channels.webPush.subscriptions.map((device) => (
-                          <li key={device.id} className="mcp-token-row">
-                            <div>
-                              <strong dir="auto">{device.deviceLabel || t("NotificationChannelsSection.unnamedDevice")}</strong>
-                              {device.id === currentDevice?.id && <span className="push-device-label">{t("NotificationChannelsSection.thisDevice")}</span>}
-                              <p className="sheet-section-note">
-                                {t("NotificationChannelsSection.connectedOn", { date: formatDay(device.createdAt) })}
-                                {" · "}
-                                {device.lastSuccessAt
-                                  ? t("NotificationChannelsSection.lastDelivery", { date: formatDay(device.lastSuccessAt) })
-                                  : t("NotificationChannelsSection.noDeliveryYet")}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              className="inline-danger-btn"
-                              disabled={locked}
-                              onClick={() => removeDevice(device.id)}
-                            >
-                              {t("NotificationChannelsSection.removeDevice")}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
+                )}
+                {channels.webPush.subscriptions.length === 0 ? (
+                  <p className="sheet-section-note">{t("NotificationChannelsSection.noDevices")}</p>
+                ) : (
+                  <>
+                    <p className="sheet-section-note">{t("NotificationChannelsSection.connectedDevices")}</p>
+                    <ul className="notification-device-list">
+                      {channels.webPush.subscriptions.map((device) => (
+                        <li key={device.id} className="notification-device-row">
+                          <div className="notification-device-meta">
+                            <strong dir="auto">{device.deviceLabel || t("NotificationChannelsSection.unnamedDevice")}</strong>
+                            {device.id === currentDevice?.id && (
+                              <span className="push-device-label">{t("NotificationChannelsSection.thisDevice")}</span>
+                            )}
+                            <p className="sheet-section-note">
+                              {t("NotificationChannelsSection.connectedOn", { date: formatDay(device.createdAt) })}
+                              {" · "}
+                              {device.lastSuccessAt
+                                ? t("NotificationChannelsSection.lastDelivery", { date: formatDay(device.lastSuccessAt) })
+                                : t("NotificationChannelsSection.noDeliveryYet")}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            className="inline-danger-btn"
+                            disabled={locked}
+                            onClick={() => removeDevice(device.id)}
+                          >
+                            {t("NotificationChannelsSection.removeDevice")}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
           </div>
 
           <details className="form-group notification-channel">
@@ -305,7 +310,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
               <strong>ntfy</strong>
               <span>{channels.ntfy.available && channels.ntfy.enabled && channels.ntfy.topic ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}</span>
             </summary>
-            <div className="mcp-panel automation-panel">
+            <div className="notification-channel-body">
               <p className="sheet-section-note">{t("NotificationChannelsSection.ntfyDescription")}</p>
               {channels.ntfy.topic && (
                 <button
@@ -320,8 +325,9 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                   <span aria-hidden="true" />
                 </button>
               )}
-              <form className="mcp-form" onSubmit={saveNtfy}>
-                <label>{t("NotificationChannelsSection.ntfyServer")}
+              <form className="notification-channel-form" onSubmit={saveNtfy}>
+                <label className="form-cell notification-field">
+                  <span>{t("NotificationChannelsSection.ntfyServer")}</span>
                   <input
                     type="url"
                     value={ntfyServer}
@@ -333,7 +339,8 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                     onChange={(event) => setNtfyServer(event.currentTarget.value)}
                   />
                 </label>
-                <label>{t("NotificationChannelsSection.ntfyTopic")}
+                <label className="form-cell notification-field">
+                  <span>{t("NotificationChannelsSection.ntfyTopic")}</span>
                   <input
                     type="text"
                     value={ntfyTopic}
@@ -346,7 +353,8 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                     onChange={(event) => setNtfyTopic(event.currentTarget.value)}
                   />
                 </label>
-                <label>{t("NotificationChannelsSection.ntfyToken")}
+                <label className="form-cell notification-field">
+                  <span>{t("NotificationChannelsSection.ntfyToken")}</span>
                   <input
                     type="password"
                     value={ntfyToken}
@@ -360,20 +368,18 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                 {channels.ntfy.hasToken && (
                   <>
                     <p className="sheet-section-note">{t("NotificationChannelsSection.ntfyTokenSaved")}</p>
-                    <label>
-                      <span>
-                        <input
-                          type="checkbox"
-                          checked={ntfyClearToken}
-                          disabled={locked}
-                          onChange={(event) => setNtfyClearToken(event.currentTarget.checked)}
-                        />{" "}
-                        {t("NotificationChannelsSection.ntfyClearToken")}
-                      </span>
+                    <label className="form-cell notification-check">
+                      <input
+                        type="checkbox"
+                        checked={ntfyClearToken}
+                        disabled={locked}
+                        onChange={(event) => setNtfyClearToken(event.currentTarget.checked)}
+                      />
+                      <span>{t("NotificationChannelsSection.ntfyClearToken")}</span>
                     </label>
                   </>
                 )}
-                <div className="mcp-token-row">
+                <div className="notification-channel-actions">
                   <button type="submit" className="odo-save-btn" disabled={locked}>
                     {busy === "save-ntfy" ? t("NotificationChannelsSection.saving") : t("NotificationChannelsSection.save")}
                   </button>
@@ -403,12 +409,14 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
               <strong>{t("NotificationChannelsSection.emailTitle")}</strong>
               <span>{channels.email.available && channels.email.enabled && channels.email.verified && channels.email.address ? t("NotificationChannelsSection.on") : t("NotificationChannelsSection.off")}</span>
             </summary>
-            <div className="mcp-panel automation-panel">
+            <div className="notification-channel-body">
               {!channels.email.available ? (
                 <p className="sheet-section-note">{t("NotificationChannelsSection.emailUnavailable")}</p>
               ) : channels.email.verified && channels.email.address ? (
                 <>
-                  <p><strong dir="auto">{channels.email.address}</strong></p>
+                  <div className="form-cell notification-channel-address">
+                    <strong dir="auto">{channels.email.address}</strong>
+                  </div>
                   <button
                     type="button"
                     className="form-cell profile-switch"
@@ -420,7 +428,7 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                     {t("NotificationChannelsSection.emailToggle")}
                     <span aria-hidden="true" />
                   </button>
-                  <div className="mcp-token-row">
+                  <div className="notification-channel-actions">
                     <button
                       type="button"
                       className="btn-ghost"
@@ -441,8 +449,9 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                 </>
               ) : (
                 <>
-                  <form className="mcp-form" onSubmit={sendEmailCode}>
-                    <label>{t("NotificationChannelsSection.emailAddress")}
+                  <form className="notification-channel-form" onSubmit={sendEmailCode}>
+                    <label className="form-cell notification-field">
+                      <span>{t("NotificationChannelsSection.emailAddress")}</span>
                       <input
                         type="email"
                         value={emailAddress}
@@ -453,19 +462,22 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                         onChange={(event) => setEmailAddress(event.currentTarget.value)}
                       />
                     </label>
-                    <button type="submit" className="odo-save-btn" disabled={locked}>
-                      {busy === "email-code"
-                        ? t("NotificationChannelsSection.sendingCode")
-                        : t("NotificationChannelsSection.sendCode")}
-                    </button>
+                    <div className="notification-channel-actions">
+                      <button type="submit" className="odo-save-btn" disabled={locked}>
+                        {busy === "email-code"
+                          ? t("NotificationChannelsSection.sendingCode")
+                          : t("NotificationChannelsSection.sendCode")}
+                      </button>
+                    </div>
                   </form>
                   {channels.email.pendingVerification && (
                     <>
                       <p className="sheet-section-note">
                         {t("NotificationChannelsSection.emailPendingNote", { address: channels.email.address })}
                       </p>
-                      <form className="mcp-form" onSubmit={confirmEmailCode}>
-                        <label>{t("NotificationChannelsSection.emailCode")}
+                      <form className="notification-channel-form" onSubmit={confirmEmailCode}>
+                        <label className="form-cell notification-field">
+                          <span>{t("NotificationChannelsSection.emailCode")}</span>
                           <input
                             type="text"
                             value={emailCode}
@@ -478,23 +490,27 @@ export function NotificationChannelsSection({ userId, isOnline, readOnly }: Prop
                             onChange={(event) => setEmailCode(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
                           />
                         </label>
-                        <button type="submit" className="odo-save-btn" disabled={locked}>
-                          {busy === "email-confirm"
-                            ? t("NotificationChannelsSection.confirming")
-                            : t("NotificationChannelsSection.confirm")}
-                        </button>
+                        <div className="notification-channel-actions">
+                          <button type="submit" className="odo-save-btn" disabled={locked}>
+                            {busy === "email-confirm"
+                              ? t("NotificationChannelsSection.confirming")
+                              : t("NotificationChannelsSection.confirm")}
+                          </button>
+                        </div>
                       </form>
                     </>
                   )}
                   {channels.email.address && (
-                    <button
-                      type="button"
-                      className="inline-danger-btn"
-                      disabled={locked}
-                      onClick={removeEmail}
-                    >
-                      {t("NotificationChannelsSection.removeEmail")}
-                    </button>
+                    <div className="notification-channel-actions">
+                      <button
+                        type="button"
+                        className="inline-danger-btn"
+                        disabled={locked}
+                        onClick={removeEmail}
+                      >
+                        {t("NotificationChannelsSection.removeEmail")}
+                      </button>
+                    </div>
                   )}
                 </>
               )}

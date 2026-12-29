@@ -37,8 +37,6 @@ import type {
   RecommendationAction,
   RecommendationListResponse,
   ReceiptAIResult,
-  SearchResponse,
-  SearchScope,
   UpdateExpenseRequest,
   UpdateExpenseTemplateRequest,
   VoiceParseResponse,
@@ -184,23 +182,6 @@ export function createCarExpensesApi(path: string) {
 
     deleteAttachment(id: number): Promise<void> {
       return request<void>(`${path}/attachments/${id}`, { method: "DELETE" });
-    },
-
-    search(params: {
-      q?: string;
-      category?: ExpenseCategory;
-      from?: string;
-      to?: string;
-      type?: SearchScope;
-    }, signal: AbortSignal): Promise<SearchResponse> {
-      const qs = new URLSearchParams();
-      if (params.q?.trim()) qs.set("q", params.q.trim());
-      if (params.category) qs.set("category", params.category);
-      if (params.from) qs.set("from", params.from);
-      if (params.to) qs.set("to", params.to);
-      if (params.type) qs.set("type", params.type);
-      const suffix = qs.toString() ? `?${qs.toString()}` : "";
-      return request<SearchResponse>(`${path}/search${suffix}`, { signal });
     },
 
     monthlyAnalytics(month: string, signal: AbortSignal): Promise<MonthlyAnalyticsResponse> {
