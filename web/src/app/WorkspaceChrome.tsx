@@ -32,9 +32,9 @@ export function WorkspaceSidebar({ children, onOpenPortfolio }: { children: Reac
       event.currentTarget.focus({ preventScroll: true });
       openGarage();
     }} aria-haspopup="dialog"
-      aria-label={t("WorkspaceChrome.selectVehicle") + ": " + displayCarName(car.name)}
       title={t("WorkspaceChrome.selectVehicle") + ": " + displayCarName(car.name)}>
-      <Glyph name="car" /><span><b>{displayCarName(car.name)}</b><small>{isArchived ? t("WorkspaceChrome.archived")
+      <Glyph name="car" /><span><span className="sr-only">{t("WorkspaceChrome.selectVehicle")}: </span>
+        <b>{displayCarName(car.name)}</b><small>{isArchived ? t("WorkspaceChrome.archived")
         : readOnly ? t("WorkspaceChrome.readOnly") : car.plate || t("WorkspaceChrome.myCars")}</small></span>
       <Glyph name="chevron-right" className="sm" />
     </button>
