@@ -15,6 +15,7 @@ import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { expensesOptions, useExpenseQuery, useSavedPlacesQuery, useSummaryQuery } from "../lib/queries.ts";
 import { loadSavedPlaces } from "../lib/saved-places.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
 import { useMobile } from "./context.ts";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { moneyCategories, moneyDay, moneyMonth, moneyOperationCount, normalizeMoneySearch, signedMoneyAmount, isMoneyRefund } from "./MoneyData.ts";
@@ -75,12 +76,32 @@ function JournalOperation({ entry, today, currency, work, fresh, revealed, onRev
   const canSwipe = platform === "mobile" && !isArchived && !!recorded && canChangeRecord(recorded.createdBy);
   const swipe = useHorizontalSwipe(canSwipe, step => onReveal(step > 0 ? entry.id : null), true, "row");
   const row = useRef<HTMLButtonElement>(null);
+  const morph = useRef<SharedElementHandle | null>(null);
+  const cancelMorph = () => {
+    morph.current?.cancel();
+    morph.current = null;
+  };
+  useLayoutEffect(() => {
+    if (!fresh) return;
+    const el = row.current;
+    if (!el) return;
+    const anchor = consumeAnchor("saved-entry");
+    if (!anchor) return;
+    cancelMorph();
+    morph.current = morphFromRect(el, anchor, { durationMs: 300 });
+    return cancelMorph;
+  }, [fresh]);
   const open = canSwipe && revealed;
   const meta = operationMeta(entry, platform === "mobile" ? null : today, currency);
   const attachments = recorded?.attachmentCount ?? 0;
-  return <div className="journal-item" data-fresh={fresh || undefined} data-revealed={open || undefined} {...swipe}>
+  return <div className="journal-item" data-fresh={fresh || undefined} data-revealed={open || undefined}
+    {...swipe} onPointerDown={event => { cancelMorph(); swipe.onPointerDown(event); }}>
     <button ref={row} type="button" className="op-row" data-op={entry.id} aria-haspopup="dialog"
-      onClick={event => open ? onReveal(null) : onSelect(event.currentTarget)}>
+      onClick={event => {
+        cancelMorph();
+        if (open) onReveal(null);
+        else onSelect(event.currentTarget);
+      }}>
       <span className={`op-ico tint-${category.key}`} style={platform === "mobile" ? { color: category.color } : undefined}><Glyph name={category.glyph} /></span>
       <div className="op-main">
         <div className="op-title">{work || category.label}</div>

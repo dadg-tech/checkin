@@ -56,13 +56,17 @@ import { needsReceiptSplit, ReceiptFilePicker, useReceiptFile, type RecognizedRe
 import {
   anomalySignature,
   applyRecognizedDraft,
+  detectAppliedReceiptFields,
   fieldIds,
   matchesExpense,
+  type AppliedReceiptField,
   type DraftField,
   type ExpensePreset,
   type ExpenseSheetState,
   type PausedExpense,
 } from "../features/expenses/sheet/expenseSheetHelpers.ts";
+import { captureAnchor } from "../lib/motion/sharedElement.ts";
+import type { ReceiptLiftHandle } from "../lib/motion/fieldLift.ts";
 import {
   ExpenseCommentField,
   ExpenseDateField,
@@ -213,6 +217,17 @@ export function ExpenseSheet({
   const discardDialog = useRef<HTMLDialogElement>(null);
   const [litersEdit, setLitersEdit] = useState<{ raw: string; metric: string; unit: typeof regional.volume }>();
   const submitting = useRef(false);
+  const pendingReceiptLift = useRef<AppliedReceiptField[] | null>(null);
+  const receiptLitersBaseline = useRef("");
+  const receiptLiftHandle = useRef<ReceiptLiftHandle | null>(null);
+  const receiptLiftGeneration = useRef(0);
+
+  function cancelReceiptLift() {
+    receiptLiftGeneration.current += 1;
+    pendingReceiptLift.current = null;
+    receiptLiftHandle.current?.cancel();
+    receiptLiftHandle.current = null;
+  }
 
   const saveExpense = useSaveExpense();
   const deleteMutation = useDeleteExpenseMutation();
@@ -313,6 +328,7 @@ export function ExpenseSheet({
     setVoiceError("");
     templateNote.current = sheetState?.mode === "add" ? sheetState.template?.comment : undefined;
     setLitersEdit(undefined);
+    receiptLitersBaseline.current = "";
     if (!sheetState) {
       // An old alert must not take focus when the next expense opens.
       setErrorText(null);
@@ -405,6 +421,31 @@ export function ExpenseSheet({
     if (!anomalyWarnings) return;
     anomalyBoxRef.current?.scrollIntoView({ block: "nearest" });
   }, [anomalyWarnings]);
+
+  useLayoutEffect(() => {
+    if (!open || splitReceipt || bankMatches.length) {
+      pendingReceiptLift.current = null;
+      cancelReceiptLift();
+      return;
+    }
+    const applied = pendingReceiptLift.current;
+    pendingReceiptLift.current = null;
+    cancelReceiptLift();
+    if (!applied?.length) return;
+    const ids = mobileEntry ? mobileFieldIds : fieldIds;
+    const generation = receiptLiftGeneration.current;
+    const isActive = () => generation === receiptLiftGeneration.current;
+    void import("../lib/motion/fieldLift.ts").then(({ scheduleReceiptLift }) => {
+      if (!isActive()) return;
+      receiptLiftHandle.current = scheduleReceiptLift({ formId, applied, targetIds: ids }, isActive,
+        (handle) => { receiptLiftHandle.current = handle; });
+    }).catch(() => undefined);
+  }, [open, splitReceipt, bankMatches.length, draft.amountInput, draft.date, draft.litersInput]);
+
+  useEffect(() => () => {
+    pendingReceiptLift.current = null;
+    cancelReceiptLift();
+  }, []);
 
   const parsedAmount = expenseAmountKopecks(draft);
   const volume = draft.gallons?.unit ?? (draft.fuelPriceInput ? "l" : regional.volume);
@@ -618,9 +659,13 @@ export function ExpenseSheet({
         case "needsConfirmation":
           setAnomalyWarnings(result.warnings);
           return;
-        case "saved":
+        case "saved": {
           setAnomalyWarnings(null);
           setCheckedField(null);
+          const savedEl = document.getElementById(formId)
+            ?? document.getElementById("rec-submit")
+            ?? document.querySelector<HTMLElement>(".mobile-record-sheet, .ios-sheet");
+          if (savedEl) captureAnchor("saved-entry", savedEl);
           if (sheetState.mode === "add") {
             session?.discard();
             onSaved(result.expense, true, undefined, pendingFile && result.expense.attachmentCount === 0
@@ -630,6 +675,7 @@ export function ExpenseSheet({
             onSaved(result.expense, false);
           }
           return;
+        }
         case "queued":
           setAnomalyWarnings(null);
           setCheckedField(null);
@@ -717,7 +763,7 @@ export function ExpenseSheet({
     }
   }
 
-  function startReceiptApply(baseline: ExpenseDraft) {
+  function startReceiptApply(baseline: ExpenseDraft, baselineLiters = "") {
     return async (recognized: RecognizedReceiptFields, signal: AbortSignal) => {
       const { date, amountKopecks } = recognized;
       if (!inboundDraftId && date && amountKopecks !== null) {
@@ -726,42 +772,62 @@ export function ExpenseSheet({
           if (signal.aborted) return;
           // Chat expenses may have no bank link. A linked expense can appear twice.
           const matches = entries.filter((e) => e.date === date && e.amountKopecks === amountKopecks);
-          setBankMatches([...new Map(matches.map((e) => [e.expenseId, e])).values()]);
+          const nextMatches = [...new Map(matches.map((e) => [e.expenseId, e])).values()];
+          if (nextMatches.length) cancelReceiptLift();
+          setBankMatches(nextMatches);
         } catch {
           if (signal.aborted) return;
           onNotify?.(t("ExpenseSheet.couldNotMatchReceiptToExpensesCheckFor"));
         }
       }
       setDraft((current) => {
-        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized);
+        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized, baselineLiters);
         const ai = recognized.ai;
-        if (!ai || current.source === "qr") return next;
-        const category = current.category === baseline.category && !current.fuelPriceInput && !current.litersInput
-          ? ai.category : current.category;
-        return {
-          ...next,
-          category,
-          litersInput: category === "fuel" && !current.litersInput && !current.fuelPriceInput && ai.litersMl
-            ? String(ai.litersMl / 1000).replace(".", ",") : current.litersInput,
-          odometerInput: !current.odometerInput && ai.odometerKm ? String(ai.odometerKm) : current.odometerInput,
-          comment: current.comment || ai.comment || "",
-        };
+        let updated = next;
+        if (ai && current.source !== "qr") {
+          const category = current.category === baseline.category && !current.fuelPriceInput && !current.litersInput
+            ? ai.category : current.category;
+          updated = {
+            ...next,
+            category,
+            litersInput: category === "fuel" && !next.litersInput && !current.fuelPriceInput && ai.litersMl
+              ? String(ai.litersMl / 1000).replace(".", ",") : next.litersInput,
+            odometerInput: !current.odometerInput && ai.odometerKm ? String(ai.odometerKm) : current.odometerInput,
+            comment: current.comment || ai.comment || "",
+          };
+        }
+        const applied = detectAppliedReceiptFields(current, updated);
+        if (applied.includes("liters")) receiptLitersBaseline.current = updated.litersInput;
+        if (applied.length) {
+          const pending = pendingReceiptLift.current;
+          pendingReceiptLift.current = pending ? [...new Set([...pending, ...applied])] : applied;
+        }
+        return updated;
       });
       if (recognized.ai?.litersMl || recognized.ai?.odometerKm || recognized.ai?.comment) setShowDetails(true);
-      setSplitReceipt(!inboundDraftId && needsReceiptSplit(recognized));
+      const nextSplit = !inboundDraftId && needsReceiptSplit(recognized);
+      if (nextSplit) cancelReceiptLift();
+      setSplitReceipt(nextSplit);
     };
   }
 
   function selectReceipt(file: File) {
+    cancelReceiptLift();
     setErrorText(null);
     setCanRetry(false);
     void receipt.select(file, startReceiptApply(draft));
   }
 
   function scanReceiptQr() {
+    cancelReceiptLift();
     setErrorText(null);
     setCanRetry(false);
     receipt.scanQr(startReceiptApply(draft));
+  }
+
+  function refineReceipt(text: string) {
+    cancelReceiptLift();
+    void receipt.refine(text, startReceiptApply(draft, receiptLitersBaseline.current));
   }
 
   function keepAmountFocus(event: MouseEvent<HTMLButtonElement>) {
@@ -900,6 +966,8 @@ export function ExpenseSheet({
           onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
           onSaveFailed={() => trackDraft("expense_save_failed")}
           onSaved={(...args) => {
+            const savedEl = document.querySelector<HTMLElement>(".mobile-record-sheet, .ios-sheet");
+            if (savedEl) captureAnchor("saved-entry", savedEl);
             local.session.current?.discard();
             onSaved(...args);
           }}
@@ -961,6 +1029,7 @@ export function ExpenseSheet({
     return (
       <MobileExpenseSheetView
         formId={formId}
+        sharedOriginKey={isAdd ? "record-entry" : undefined}
         carLabelId={carLabelId}
         carName={carName}
         carOdometerKm={carOdometerKm}
@@ -1068,8 +1137,11 @@ export function ExpenseSheet({
         onValidateRecordTemplate={validateRecordTemplate}
         onResumeStored={resumeStored}
         onSelectReceipt={selectReceipt}
-        onRefineReceipt={(text) => void receipt.refine(text, startReceiptApply(draft))}
-        onSplitReceipt={() => setSplitReceipt(true)}
+        onRefineReceipt={refineReceipt}
+        onSplitReceipt={() => {
+          cancelReceiptLift();
+          setSplitReceipt(true);
+        }}
         onScanQr={scanReceiptQr}
         onDelete={() => void handleDelete()}
       />
@@ -1167,7 +1239,7 @@ export function ExpenseSheet({
         disabled={isBusy}
         reviewCategory
         onSelect={selectReceipt}
-        onRefine={(text) => void receipt.refine(text, startReceiptApply(draft))}
+        onRefine={refineReceipt}
         onSplit={inboundDraftId ? undefined : () => setSplitReceipt(true)}
         onScanQr={canScanQr ? scanReceiptQr : undefined}
       />}
@@ -1201,6 +1273,7 @@ export function ExpenseSheet({
       open={open}
       title={title}
       formId={formId}
+      sharedOriginKey={isAdd ? "record-entry" : undefined}
       carLabel={carLabel}
       carLabelId={carLabelId}
       warningId={warningId}

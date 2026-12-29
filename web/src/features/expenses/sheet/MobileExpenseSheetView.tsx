@@ -35,6 +35,7 @@ export interface RecordCategoryOption {
 
 export interface MobileExpenseSheetViewProps {
   formId: string;
+  sharedOriginKey?: string;
   carLabelId?: string;
   carName: string;
   carOdometerKm: number;
@@ -155,7 +156,7 @@ export interface MobileExpenseSheetViewProps {
 
 export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
   const {
-    formId, carLabelId, carName, carOdometerKm, currency, symbol, today, platform,
+    formId, sharedOriginKey, carLabelId, carName, carOdometerKm, currency, symbol, today, platform,
     sheetState, draft, setDraft, isAdd, isEdit, fresh, dirty, workLinked, mobileFuel,
     isBusy, saving, deleting, canSubmit, canRetry, canResume, paused, setPaused,
     confirmDelete, setConfirmDelete, errorText, setErrorText, setCanRetry, issue,
@@ -226,7 +227,7 @@ export function MobileExpenseSheetView(props: MobileExpenseSheetViewProps) {
 
   return <MobileSheet title={isEdit ? t("ExpenseSheet.editExpense") : t("ExpenseSheet.newExpense")}
     registered className="mobile-record-sheet" footerClassName="stack" onClose={onRequestClose} busy={isBusy}
-    headerAction={microphone} footer={feedback}
+    sharedOriginKey={sharedOriginKey} headerAction={microphone} footer={feedback}
     submitAction={<button type="submit" className="btn-primary wide" id="rec-submit" form={formId}
       disabled={!canSubmit} aria-busy={saving} onMouseDown={onKeepFocusUntilValidation}>
       {saving ? t("ExpenseSheet.saving") : <>{action}{parsedAmount !== null && amountInput && <> <AnimatedNumber value={parsedAmount} format={formatKopecks} /></>}</>}

@@ -1,18 +1,42 @@
 import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { SheetHost } from "../components/SheetHost.ts";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
+import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
+import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
+import { resistance, trackMotion } from "../lib/gesture.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { resolveOnboardingRole } from "../lib/onboarding.ts";
-import { useAttachmentsQuery, useExpenseQuery, useMobileRecordsQuery, useServiceMapQuery } from "../lib/queries.ts";
+import {
+  useAttachmentsQuery,
+  useCompleteMaintenanceItemMutation,
+  useExpenseQuery,
+  useMobileRecordsQuery,
+  usePostponeMaintenanceItemMutation,
+  useServiceMapQuery,
+} from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
+import {
+  cancelPendingTask,
+  claimPendingTask,
+  enqueuePendingTask,
+  flushPendingTasks,
+  isEdgeBlocked,
+  pendingTaskPhase,
+  resolveTaskSwipe,
+  TASK_SWIPE_THRESHOLD_PX,
+  TASK_UNDO_WINDOW_MS,
+  type PendingTaskEntry,
+  type PendingTaskMap,
+  type TaskSwipeAction,
+} from "./taskSwipeModel.ts";
 import { useMobile } from "./context.ts";
 import {
   buildServicePlanPreset,
@@ -269,16 +293,241 @@ function PlanProgress({ task }: { task: MaintenanceItem }) {
   </span>;
 }
 
+function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onAction }: {
+  task: MaintenanceItem;
+  warn: boolean;
+  right: string;
+  rhythm: string;
+  estimate: string;
+  onOpen: () => void;
+  pending?: PendingTaskEntry;
+  onAction: (action: TaskSwipeAction) => void;
+}) {
+  const { isOnline, isArchived } = useMobile();
+  const { canAssignMaintenance, canChangeRecord, canCompleteMaintenance } = useGarageAccess();
+  const writable = isOnline && !isArchived;
+  const doneAllowed = writable && canCompleteMaintenance(task);
+  const laterAllowed = writable && canAssignMaintenance && canChangeRecord(task.createdBy);
+  const enabled = doneAllowed || laterAllowed;
+  const blocked = Boolean(pending);
+  const swipeEnabled = enabled && !blocked;
+  const phase = pendingTaskPhase(pending);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    motion: ReturnType<typeof trackMotion>;
+    locked: boolean;
+  } | null>(null);
+  const suppressClick = useRef(false);
+
+  function resetDrag() {
+    dragRef.current = null;
+    cardRef.current?.removeAttribute("data-dragging");
+    cardRef.current?.style.removeProperty("--swipe-shift");
+    rootRef.current?.removeAttribute("data-swipe-dir");
+  }
+
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary) return;
+    suppressClick.current = false;
+    if (!swipeEnabled || event.button !== 0) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("[data-task-action], a, input, textarea, select, [contenteditable]")) return;
+    if ((window.visualViewport?.scale ?? 1) > 1) return;
+    if (isEdgeBlocked(event.clientX, window.innerWidth)) return;
+    dragRef.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      motion: trackMotion(event.clientX, event.timeStamp),
+      locked: false,
+    };
+  }
+
+  function onPointerMove(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    drag.motion.move(event.clientX, event.timeStamp);
+    if (!drag.locked) {
+      if (Math.hypot(dx, dy) < 8) return;
+      suppressClick.current = true;
+      if (Math.abs(dy) > Math.abs(dx)) { resetDrag(); return; }
+      drag.locked = true;
+      rootRef.current?.setPointerCapture(drag.id);
+      cardRef.current?.setAttribute("data-dragging", "");
+    }
+    const distance = Math.abs(dx);
+    const shift = distance <= TASK_SWIPE_THRESHOLD_PX
+      ? dx
+      : Math.sign(dx) * (TASK_SWIPE_THRESHOLD_PX + resistance(distance - TASK_SWIPE_THRESHOLD_PX, 60));
+    cardRef.current?.style.setProperty("--swipe-shift", `${shift}px`);
+    rootRef.current?.setAttribute("data-swipe-dir", dx > 0 ? "done" : "later");
+  }
+
+  function onPointerUp(event: PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    const velocityX = drag.motion.release(event.timeStamp);
+    const locked = drag.locked;
+    resetDrag();
+    if (!locked || Math.abs(dx) <= Math.abs(dy)) return;
+    const action = resolveTaskSwipe(dx, velocityX);
+    if (action === "done" && doneAllowed) onAction("done");
+    else if (action === "later" && laterAllowed) onAction("later");
+  }
+
+  function onClickCapture(event: MouseEvent<HTMLDivElement>) {
+    if (suppressClick.current && event.detail) {
+      event.preventDefault();
+      event.stopPropagation();
+      suppressClick.current = false;
+    }
+  }
+
+  return <div className="task-swipe" ref={rootRef} data-phase={phase} data-swipe={swipeEnabled || undefined} inert={blocked}
+    onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
+    onPointerCancel={resetDrag} onLostPointerCapture={event => {
+      if (event.target === event.currentTarget) resetDrag();
+    }} onClickCapture={onClickCapture}>
+    <div className="task-swipe-backdrop task-swipe-backdrop-done" aria-hidden="true">
+      <Glyph name="check" /><span>{t("Service.done")}</span>
+    </div>
+    <div className="task-swipe-backdrop task-swipe-backdrop-later" aria-hidden="true">
+      <Glyph name="clock" /><span>{t("Service.later")}</span>
+    </div>
+    <div className="task-swipe-card" ref={cardRef}>
+      <button className="task-row-main r-row" type="button" disabled={blocked} onClick={onOpen}>
+        <span className={`op-ico tint-${warn ? "amber" : "teal"}`}><Glyph name={warn ? "alert" : "wrench"} /></span>
+        <div className="r-main">
+          <div className="r-title">{task.title}</div>
+          <div className="r-meta">
+            <PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}
+            {task.assignedUserId != null && <> · <span className="plan-assignee">{maintenanceAssigneeLabel(task)}</span></>}
+          </div>
+        </div>
+        <span className={`r-val${warn ? " warn" : " soft"}`}>{right}</span>
+        <Glyph name="chevron-right" className="sm chev" />
+      </button>
+      <div className="task-row-actions">
+        <button type="button" className="task-row-action task-row-action-done" data-task-action="done"
+          disabled={!doneAllowed || blocked}
+          onClick={() => onAction("done")}>
+          <Glyph name="check" className="sm" /><span>{t("Service.done")}</span>
+        </button>
+        <button type="button" className="task-row-action task-row-action-later" data-task-action="later"
+          disabled={!laterAllowed || blocked}
+          onClick={() => onAction("later")}>
+          <Glyph name="clock" className="sm" /><span>{t("Service.later")}</span>
+        </button>
+      </div>
+    </div>
+    <div className="task-fold-check" aria-hidden="true"><Glyph name="check" /></div>
+  </div>;
+}
+
 export default function Service() {
   const { manageCar, editor, readOnly, canAssignMaintenance, canChangeRecord } = useGarageAccess();
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
-  const { car, maintenance, forms, scrollRef, serviceTabRequest, selectServiceTab, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
+  const { car, maintenance, forms, expenses, scrollRef, serviceTabRequest, selectServiceTab, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const query = maintenance.maintenanceQuery;
+  const completeTask = useCompleteMaintenanceItemMutation();
+  const postponeTask = usePostponeMaintenanceItemMutation();
+  const pendingRef = useRef<PendingTaskMap>(new Map());
+  const [pending, setPending] = useState<PendingTaskMap>(pendingRef.current);
+  const inFlightEntries = useRef(new Map<number, PendingTaskEntry>());
+  const [inFlightIds, setInFlightIds] = useState<ReadonlySet<number>>(() => new Set());
+  const pendingTimers = useRef(new Map<number, number>());
+  const mounted = useRef(false);
+  const completeRef = useRef(completeTask);
+  completeRef.current = completeTask;
+  const postponeRef = useRef(postponeTask);
+  postponeRef.current = postponeTask;
+  const carRef = useRef(car);
+  carRef.current = car;
+  const showToastRef = useRef(expenses.showToast);
+  showToastRef.current = expenses.showToast;
+
+  function clearPendingTimer(taskId: number) {
+    const timer = pendingTimers.current.get(taskId);
+    if (timer === undefined) return;
+    window.clearTimeout(timer);
+    pendingTimers.current.delete(taskId);
+  }
+
+  async function flushPendingEntry(entry: PendingTaskEntry) {
+    const claimed = claimPendingTask(pendingRef.current, entry.taskId);
+    if (!claimed.entry) return;
+    clearPendingTimer(entry.taskId);
+    pendingRef.current = claimed.pending;
+    if (mounted.current) setPending(claimed.pending);
+    const current = claimed.entry;
+    inFlightEntries.current.set(current.taskId, current);
+    if (mounted.current) setInFlightIds(new Set(inFlightEntries.current.keys()));
+    try {
+      if (current.action === "done") {
+        await completeRef.current.mutateAsync({
+          id: current.taskId,
+          body: { doneDate: todayIso(), odometerKm: carRef.current.odometerKm || undefined },
+          idempotencyKey: current.idempotencyKey,
+          file: null,
+        });
+      } else {
+        await postponeRef.current.mutateAsync({ id: current.taskId, body: { postponeDays: 7 } });
+      }
+    } catch (error) {
+      showToastRef.current({ message: getErrorMessage(error) }, 3600);
+    } finally {
+      inFlightEntries.current.delete(current.taskId);
+      if (mounted.current) setInFlightIds(new Set(inFlightEntries.current.keys()));
+    }
+  }
+
+  function queueTaskAction(task: MaintenanceItem, action: TaskSwipeAction) {
+    const queued = enqueuePendingTask(pendingRef.current, task.id, action, generateIdempotencyKey);
+    if (queued.deduped) return;
+    pendingRef.current = queued.pending;
+    setPending(queued.pending);
+    const { entry } = queued;
+    const timer = window.setTimeout(() => { void flushPendingEntry(entry); }, TASK_UNDO_WINDOW_MS);
+    pendingTimers.current.set(task.id, timer);
+    showToastRef.current({
+      success: true,
+      message: t(action === "done" ? "Service.taskDoneToast" : "Service.taskPostponedToast"),
+      actionLabel: t("Service.undo"),
+      onAction: () => {
+        clearPendingTimer(task.id);
+        const cancelled = cancelPendingTask(pendingRef.current, task.id);
+        if (!cancelled.entry) return;
+        pendingRef.current = cancelled.pending;
+        setPending(cancelled.pending);
+        showToastRef.current({ message: t("Service.taskRestoredToast") });
+      },
+    }, TASK_UNDO_WINDOW_MS);
+  }
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      for (const timer of pendingTimers.current.values()) window.clearTimeout(timer);
+      pendingTimers.current.clear();
+      const entries = flushPendingTasks(pendingRef.current);
+      if (entries.length) showToastRef.current(null);
+      for (const entry of entries) void flushPendingEntry(entry);
+    };
+  }, []);
   const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
   const role = resolveOnboardingRole({ manageCar, editor, readOnly: !canAssignMaintenance, archived: isArchived });
   const planEmptyState = resolveServiceEmptyState({
@@ -350,10 +599,10 @@ export default function Service() {
             onOpenOdometer={() => sheets.handleOpenCarSheet("odometer")}
             onOpenPassport={() => sheets.handleOpenCarSheet("passport")}
           />
-          {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <Row key={task.id}
-            title={task.title} meta={<><PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}
-              {task.assignedUserId != null && <> · <span className="plan-assignee">{maintenanceAssigneeLabel(task)}</span></>}</>}
-            warn={warn} soft tint={warn ? "amber" : "teal"} icon={warn ? "alert" : "wrench"} right={right}
+          {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <PlanTaskRow key={task.id}
+            task={task} warn={warn} right={right} rhythm={rhythm} estimate={estimate}
+            pending={pending.get(task.id) ?? (inFlightIds.has(task.id) ? inFlightEntries.current.get(task.id) : undefined)}
+            onAction={action => queueTaskAction(task, action)}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
             : planEmptyState === "loading" || planEmptyState === "error" || planEmptyState === "offline_unavailable"
               ? <Status pending={planEmptyState === "loading"} error={planEmptyState === "error"} offline={planEmptyState === "offline_unavailable"} retry={() => void query.refetch()} />

@@ -310,8 +310,18 @@ export function ReceiptFilePicker({
   const reviewed = receipt.status.kind === "review" ? receipt.status.fields :
     receipt.status.kind === "reading" ? receipt.status.previous : undefined;
   const ocrText = reviewed?.source === "photo" ? reviewed.ocrText : undefined;
+  const reading = receipt.status.kind === "reading";
+  const localCandidate = receipt.status.kind === "unverified" || receipt.status.kind === "reading"
+    ? receipt.status.localFile : undefined;
+  const previewFile = receipt.file?.type.startsWith("image/")
+    ? receipt.file
+    : localCandidate?.type.startsWith("image/") ? localCandidate : undefined;
   return (
-    <div className={mobileRecord ? "field record-receipt" : "form-group expense-photo-entry"}>
+    <div
+      className={mobileRecord ? "field record-receipt" : "form-group expense-photo-entry"}
+      data-receipt-source={previewFile ? undefined : ""}
+      data-reading={reading ? "true" : undefined}
+    >
       {mobileRecord ? <>
         <div className="field-label">{t("ReceiptFilePicker.receiptOrFile")}</div>
         <MobileExpenseReceiptActions disabled={disabled} onSelect={onSelect} onScanQr={onScanQr}
@@ -358,6 +368,7 @@ export function ReceiptFilePicker({
         ) : null}
       </div>}
       {!mobileRecord && receipt.file ? <div className="expense-photo-file">{receipt.file.name}</div> : null}
+      {previewFile ? <ReceiptPreviewThumb file={previewFile} reading={reading} /> : null}
       {receipt.selectionError ? <div className="expense-photo-status" role="alert">{receipt.selectionError}</div> : null}
       <div id={statusId} className="expense-photo-status" role="status">
         {receiptStatusText(receipt.status, reviewCategory)}
@@ -386,6 +397,21 @@ export function ReceiptFilePicker({
           <QrScannerPanel onDetected={receipt.submitQrFallback} onCancel={receipt.cancelQrFallback} />
         </Suspense>
       )}
+    </div>
+  );
+}
+
+function ReceiptPreviewThumb({ file, reading }: { file: File; reading: boolean }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return;
+    const next = URL.createObjectURL(file);
+    setSrc(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+  return (
+    <div className="receipt-preview-thumb" data-receipt-source="" data-reading={reading ? "true" : undefined}>
+      {src ? <img src={src} alt="" /> : null}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMotion } from "../lib/motion/MotionProvider.tsx";
 import { animateSheet } from "../lib/motion/sheet.ts";
+import { consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
 
 export const SheetNotice = createContext<string | undefined>(undefined);
 
@@ -41,6 +42,7 @@ interface DraggableSheetProps {
   focusableBody?: boolean;
   dismissDisabled?: boolean;
   swipeToDismiss?: boolean;
+  sharedOriginKey?: string;
   onClose: () => void;
   children: ReactNode;
 }
@@ -140,6 +142,7 @@ export function DraggableSheet({
   focusableBody = false,
   dismissDisabled = false,
   swipeToDismiss = !formLayout,
+  sharedOriginKey,
   onClose,
   children,
 }: DraggableSheetProps) {
@@ -172,6 +175,8 @@ export function DraggableSheet({
     setBodyScrolled(false);
   }
   const animation = useRef<ReturnType<typeof animateSheet> | null>(null);
+  const morphAnimation = useRef<SharedElementHandle | null>(null);
+  const wasOpen = useRef(false);
   const releaseVelocity = useRef<number | null>(null);
   const motion = useMotion();
   const generator = useRef(motion?.generateSpring);
@@ -198,6 +203,9 @@ export function DraggableSheet({
   useLayoutEffect(() => {
     const el = sheetRef.current;
     if (!el) return;
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
+    const morphAnchor = opening && sharedOriginKey ? consumeAnchor(sharedOriginKey) : null;
     drag.current = null;
     if (open) el.removeAttribute("data-medium");
     const scrim = scrimRef.current;
@@ -211,6 +219,8 @@ export function DraggableSheet({
     const stop = () => {
       animation.current?.stop();
       animation.current = null;
+      morphAnimation.current?.cancel();
+      morphAnimation.current = null;
     };
     if (open) {
       handoff.current ??= !loadingFallback && (loadingShown?.current ?? false);
@@ -218,6 +228,14 @@ export function DraggableSheet({
       scrimRef.current?.toggleAttribute("data-handoff", handoff.current);
     } else {
       handoff.current = null;
+    }
+    if (morphAnchor) {
+      animation.current?.stop();
+      animation.current = null;
+      el.style.transform = "";
+      setRendered(true);
+      morphAnimation.current = morphFromRect(el, morphAnchor, { durationMs: 280 });
+      return stop;
     }
     if ((handoff.current && open) || prefersReducedMotion() || !el.animate ||
         (!desktop && formLayout && (open || !hasPresence))) {
@@ -246,7 +264,7 @@ export function DraggableSheet({
       }
     });
     return stop;
-  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide]);
+  }, [open, formLayout, viewport, loadingFallback, loadingShown, loadingEnter, hasPresence, mobile, fromTop, wide, sharedOriginKey]);
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (!swipe || !event.isPrimary || event.button !== 0 || (!mobile && isDesktopModal()) ||
@@ -265,6 +283,8 @@ export function DraggableSheet({
     const medium = el.hasAttribute("data-medium");
     animation.current?.stop();
     animation.current = null;
+    morphAnimation.current?.cancel();
+    morphAnimation.current = null;
     if (offset) el.style.transform = `translateY(${offset}px)`;
     const scrim = scrimRef.current;
     if (scrim && !prefersReducedMotion()) {
