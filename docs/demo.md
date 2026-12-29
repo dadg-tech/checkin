@@ -10,7 +10,7 @@ Open [http://127.0.0.1:18080](http://127.0.0.1:18080) in a private browser windo
 
 The sample BMW 530i ends at 84,312 km and carries twelve months of fictional history: regular full-tank fuel entries, washes, parking, insurance, seasonal tyre changes and a tyre changeover history, an oil service, a brake job and mileage readings that cover the previous calendar month from start to end. The service plan includes completed work, one due-soon task and one overdue task, with document expiry dates, an active warranty and one open minor issue. It also saves a sample quote with a duplicated line so quote review has something to check.
 
-All dates are relative to startup. Open **Отчёт** to see the previous month with a complete distance and cost per kilometre, or add an expense and see how the totals change. All records are fictional.
+All dates are relative to startup. Open **Расходы** and scroll to **Ежемесячный отчёт** to see the previous month with a complete distance and cost per kilometre, or add an expense and see how the totals change. All records are fictional.
 
 ## Reset
 

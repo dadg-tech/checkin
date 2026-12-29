@@ -36,6 +36,14 @@ km_at() {
   _epoch=$(date -u -d "$1" +%s)
   echo $((84312 - (today_epoch - _epoch) / 86400 * 25))
 }
+# The latest given month and day that is not in the future.
+last_season() {
+  _day=$(date -u +%Y)-$1
+  if [ "$(date -u -d "$_day" +%s)" -gt "$today_epoch" ]; then
+    _day=$(($(date -u +%Y) - 1))-$1
+  fi
+  echo "$_day"
+}
 add_expense() {
   request -X POST "$car/expenses" -d "{\"date\":\"$1\",$2}" -o /dev/null
 }
@@ -53,8 +61,9 @@ add_odometer 84312 "$today"
 add_odometer "$(km_at "$prev_start")" "$prev_start"
 add_odometer "$(km_at "$prev_last")" "$prev_last"
 
-# Twelve months of full-tank fill-ups every two weeks; about 350 km per tank.
-i=2
+# Full-tank fill-ups every two weeks, about 350 km per tank. The latest is today,
+# so the current month is never empty.
+i=0
 while [ "$i" -le 366 ]; do
   day=$(day_ago "$i")
   km=$((84312 - i * 25))
@@ -85,8 +94,8 @@ add_expense "$insurance_day" '"category":"insurance","amountKopecks":1250000,"co
 request -X POST "$car/insurance-policies" -d "{\"company\":\"Демо-Страхование\",\"policyNumber\":\"ОСАГО-ДЕМО-0001\",\"kind\":\"osago\",\"startDate\":\"$insurance_day\",\"endDate\":\"$(day_ahead 65)\",\"premiumKopecks\":1250000,\"notes\":\"Учебный полис, демонстрационные данные\"}" -o /dev/null
 
 # Seasonal tyre changeovers and their workshop payments.
-summer_day=$(day_ago 230)
-winter_day=$(day_ago 65)
+summer_day=$(last_season 04-10)
+winter_day=$(last_season 10-25)
 add_expense "$summer_day" "\"category\":\"tires\",\"amountKopecks\":380000,\"odometerKm\":$(km_at "$summer_day"),\"comment\":\"Шиномонтаж: летние шины\""
 add_expense "$winter_day" "\"category\":\"tires\",\"amountKopecks\":420000,\"odometerKm\":$(km_at "$winter_day"),\"comment\":\"Шиномонтаж: зимние шины, сезонное хранение\""
 request -X POST "$car/tires/changeovers" -d "{\"season\":\"summer\",\"date\":\"$summer_day\",\"odometerKm\":$(km_at "$summer_day")}" -o /dev/null
