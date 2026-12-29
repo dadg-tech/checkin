@@ -1,4 +1,5 @@
 const transferKey = "checkin:pending-transfer";
+const confirmedKey = "checkin:confirmed-transfer";
 const oidcResumePrefix = "oidc:";
 export const ownershipTransferFragment = "ownership-transfer";
 
@@ -39,8 +40,27 @@ export function transferFromLocation(): TransferLink | null {
 export function clearPendingTransfer() {
   try {
     sessionStorage.removeItem(transferKey);
+    sessionStorage.removeItem(confirmedKey);
   } catch {
     // Storage can be disabled in an embedded browser.
+  }
+}
+
+// Remember an explicit confirmation so a lost response can be recovered after a
+// reload without ever accepting on behalf of a buyer who has not confirmed.
+export function rememberTransferConfirmation(token: string, userId: number) {
+  try {
+    sessionStorage.setItem(confirmedKey, `${userId}:${token}`);
+  } catch {
+    // Recovery then needs the same page.
+  }
+}
+
+export function transferConfirmed(token: string, userId: number | undefined): boolean {
+  try {
+    return userId !== undefined && sessionStorage.getItem(confirmedKey) === `${userId}:${token}`;
+  } catch {
+    return false;
   }
 }
 

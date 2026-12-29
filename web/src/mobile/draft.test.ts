@@ -99,3 +99,10 @@ test("everyday round and large prices are kept without becoming mileage", () => 
     ["ремонт 25000", 26000], ["мойка на 84500", 84312],
   ] as const) assert.equal(parseComposeDraft(text, today, mileage).amount, undefined, `${text} at ${mileage}`);
 });
+
+test("a per-unit price is not read as a date", () => {
+  for (const text of ["fuel 2.10 per liter 40 l", "заправка 2.10 за литр 40 л"]) {
+    const { amount, date } = parseComposeDraft(text, today, 84312);
+    assert.deepEqual({ amount, date }, { amount: 84, date: today }, text);
+  }
+});

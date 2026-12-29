@@ -3251,7 +3251,7 @@
   "OwnershipTransfer.accepting": "Принимаем автомобиль…",
   "OwnershipTransfer.accountRequired": "Чтобы принять автомобиль, войдите в аккаунт с доступом к Чек-ину.",
   "OwnershipTransfer.active": "Действует",
-  "OwnershipTransfer.amounts": "Суммы (личные данные)",
+  "OwnershipTransfer.amounts": "Стоимость работ и плана (личные данные)",
   "OwnershipTransfer.archived": "Недоступно, пока машина в архиве",
   "OwnershipTransfer.carLimit": "В гараже достигнут лимит активных машин. Освободите место и повторите попытку по этой ссылке.",
   "OwnershipTransfer.carOnly": "Будет передан автомобиль без дополнительных записей.",

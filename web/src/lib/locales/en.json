@@ -3251,7 +3251,7 @@
   "OwnershipTransfer.accepting": "Accepting ownership…",
   "OwnershipTransfer.accountRequired": "Sign in with an account that has access to Check-in to accept ownership.",
   "OwnershipTransfer.active": "Active",
-  "OwnershipTransfer.amounts": "Amounts (private)",
+  "OwnershipTransfer.amounts": "Work and plan costs (private)",
   "OwnershipTransfer.archived": "Unavailable while car is archived",
   "OwnershipTransfer.carLimit": "Your garage has reached its active-car limit. Free up a slot and try again with this link.",
   "OwnershipTransfer.carOnly": "The car will be transferred without additional records.",

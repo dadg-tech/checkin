@@ -185,7 +185,7 @@ function entryDate(text: string, today: string) {
   if (match && !named && match[2] === "." && !match[4]) {
     const before = text.slice(0, match.index).toLowerCase();
     const after = text.slice(match.index! + match[0].length).toLowerCase();
-    if (amountCue.test(before) || rateCue.test(before) || atCue.test(before) || units.some(([, pattern]) => pattern.test(after))) {
+    if (amountCue.test(before) || rateCue.test(before) || atCue.test(before) || rateUnit.test(after) || units.some(([, pattern]) => pattern.test(after))) {
       return { text, date: today };
     }
   }

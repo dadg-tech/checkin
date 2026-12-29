@@ -21,6 +21,11 @@ export const transferScopeLabels = {
 
 export const transferScopeFields = Object.keys(transferScopeLabels) as (keyof TransferOfferScope)[];
 
+export function transferScopeText(scope: TransferOfferScope) {
+  const included = transferScopeFields.filter(field => scope[field]).map(field => t(transferScopeLabels[field]));
+  return included.length > 0 ? included.join(" · ") : t("OwnershipTransfer.carOnly");
+}
+
 const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
 
 export function transferExpiry(expiresAt: string) {

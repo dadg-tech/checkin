@@ -6,7 +6,7 @@ import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { ownershipTransferFragment } from "../lib/history-transfer-location.ts";
 import { t } from "../lib/i18n.ts";
-import { defaultTransferScope, transferExpiry, transferScopeFields, transferScopeLabels } from "../lib/ownership-transfer.ts";
+import { defaultTransferScope, transferExpiry, transferScopeFields, transferScopeLabels, transferScopeText } from "../lib/ownership-transfer.ts";
 import { Icon } from "./Icons.tsx";
 import { CopyField, formatTokenDate } from "./TokenControls.tsx";
 
@@ -145,6 +145,7 @@ function OffersPanel({ archived, isOffline }: { archived: boolean; isOffline: bo
           <strong>{t(archived && offer.status === "active" ? "OwnershipTransfer.archived" : statusLabels[offer.status])}</strong>
           <span>{t("OwnershipTransfer.created", { date: formatTokenDate(offer.createdAt) })}</span>
         </div>
+        <p>{transferScopeText(offer)}</p>
         <time dateTime={offer.expiresAt}>{transferExpiry(offer.expiresAt)}</time>
         {offer.status === "active" && (
           <div className="service-book-toolbar-row">

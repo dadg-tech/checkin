@@ -513,7 +513,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/transfer-offers/{offerId}", route{"DELETE", a.revokeTransferOffer})
 	registerCar("/sto-link", route{"GET", a.stoLinkState}, route{"POST", a.createStoLink}, route{"DELETE", a.revokeStoLink})
 	register(mux, prefix+"/history-transfers/accept", route{"POST", a.acceptHistoryTransfer})
-	register(mux, prefix+"/transfer-offers/{token}/accept", route{"POST", a.acceptTransferOffer})
+	register(mux, prefix+"/transfer-offers/accept", route{"POST", a.acceptTransferOffer})
 	registerCar("/service-map", route{"GET", a.serviceMap})
 	registerCar("/service-map/{target}/{id}", route{"PUT", a.setServiceZones})
 	registerCar("/reminders", route{"GET", a.reminderStatus})
@@ -563,7 +563,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	register(public, prefix+"/wrapped/{token}", route{"GET", a.publicAnnualWrapped})
 	register(public, prefix+"/sto-share/media/{symptomId}", route{"GET", a.publicStoMedia})
 	register(public, prefix+"/history-transfers/preview", route{"POST", authService.Sessions.LoadAndSave(http.HandlerFunc(a.previewHistoryTransfer)).ServeHTTP})
-	register(public, prefix+"/transfer-offers/{token}", route{"GET", a.publicTransferOfferPreview})
+	register(public, prefix+"/transfer-offers/preview", route{"POST", a.publicTransferOfferPreview})
 	register(public, prefix+"/mcp/cover", route{"POST", a.uploadMCPCover})
 	register(public, prefix+"/mcp/attachments", route{"POST", a.uploadMCPAttachment})
 	register(public, prefix+"/mcp/attachments/preview/{token}", route{"GET", a.previewMCPAttachment})
@@ -601,7 +601,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		publicSto := strings.HasPrefix(r.URL.Path, "/sto/") || r.URL.Path == prefix+"/sto-share" || strings.HasPrefix(r.URL.Path, prefix+"/sto-share/media/")
 		publicCalendar := strings.HasPrefix(r.URL.Path, "/cal/")
-		publicTransferOffer := strings.HasPrefix(r.URL.Path, prefix+"/transfer-offers/") && !strings.HasSuffix(r.URL.Path, "/accept")
+		publicTransferOffer := r.URL.Path == prefix+"/transfer-offers/preview"
 		publicWrapped := strings.HasPrefix(r.URL.Path, prefix+"/wrapped/")
 		if strings.HasPrefix(r.URL.Path, "/v/") || r.URL.Path == prefix+"/dossier" || publicSto || publicCalendar || publicWrapped || r.URL.Path == prefix+"/history-transfers/preview" || publicTransferOffer {
 			w.Header().Set("Cache-Control", "private, no-store")
@@ -795,7 +795,7 @@ func skipsActorWriteGate(r *http.Request) bool {
 	if strings.HasPrefix(path, prefix+"/cars/") {
 		return true
 	}
-	if r.Method == http.MethodPost && (path == prefix+"/billing" || path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events" || (strings.HasPrefix(path, prefix+"/transfer-offers/") && strings.HasSuffix(path, "/accept"))) {
+	if r.Method == http.MethodPost && (path == prefix+"/billing" || path == prefix+"/telemetry/ingest" || path == prefix+"/family/redeem" || path == prefix+"/history-transfers/accept" || path == prefix+"/onboarding/events" || path == prefix+"/transfer-offers/accept") {
 		return true
 	}
 	if r.Method == http.MethodPut && path == prefix+"/onboarding/tour" {

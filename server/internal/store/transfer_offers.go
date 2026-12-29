@@ -333,7 +333,8 @@ func (s *SharingRepo) TransferOfferPreview(ctx context.Context, token string) (T
 		Scope: offer.scope, Status: "active", CreatedAt: offer.createdAt,
 		ExpiresAt: offerTime(offer.expiresAt), TransparencyIndex: transparency,
 	}
-	if offer.scope.IncludeAmounts {
+	// Work amounts are copied only together with the service history.
+	if offer.scope.IncludeAmounts && offer.scope.IncludeServiceHistory {
 		var total int64
 		if err = tx.QueryRowContext(ctx, `
 			SELECT COALESCE(SUM(sl.amount_kopecks), 0) FROM service_logs sl

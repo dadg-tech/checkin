@@ -65,7 +65,12 @@ func (a *sharingAPI) revokeTransferOffer(w http.ResponseWriter, r *http.Request)
 }
 
 func (a *sharingAPI) publicTransferOfferPreview(w http.ResponseWriter, r *http.Request) {
-	preview, err := a.store.TransferOfferPreview(r.Context(), r.PathValue("token"))
+	// The body keeps this single-use secret out of access logs.
+	var input transferRequest
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	preview, err := a.store.TransferOfferPreview(r.Context(), input.Token)
 	if err != nil {
 		handleError(w, r, err)
 		return
@@ -79,7 +84,11 @@ func (a *sharingAPI) acceptTransferOffer(w http.ResponseWriter, r *http.Request)
 		sendError(w, http.StatusUnauthorized, "unauthorized", "Войдите, чтобы принять машину.", "")
 		return
 	}
-	car, err := a.store.AcceptTransferOffer(r.Context(), buyerID, r.PathValue("token"))
+	var input transferRequest
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	car, err := a.store.AcceptTransferOffer(r.Context(), buyerID, input.Token)
 	if errors.Is(err, store.ErrCarForbidden) {
 		sendError(w, http.StatusForbidden, "own_transfer", "Владелец не может принять свою машину. Отправьте ссылку покупателю.", "")
 		return

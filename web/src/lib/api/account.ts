@@ -159,11 +159,11 @@ export const api = {
   },
 
   previewTransferOffer(token: string, signal?: AbortSignal) {
-    return request<TransferOfferPreview>(`/api/v1/transfer-offers/${encodeURIComponent(token)}`, { signal });
+    return jsonRequest<TransferOfferPreview>("/api/v1/transfer-offers/preview", "POST", { token }, undefined, signal);
   },
 
   acceptTransferOffer(token: string) {
-    return jsonRequest<TransferOfferAcceptResponse>(`/api/v1/transfer-offers/${encodeURIComponent(token)}/accept`, "POST", {});
+    return jsonRequest<TransferOfferAcceptResponse>("/api/v1/transfer-offers/accept", "POST", { token }, undefined, undefined, 30_000);
   },
 
   miniAppLogin(initData: string, transfer = false): Promise<SessionResponse> {

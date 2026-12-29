@@ -171,8 +171,8 @@ test("владелец отзывает ссылку или передаёт а�
     buyerPage.on("request", request => requestedURLs.push(request.url()));
     await buyerPage.goto(revoked.url);
     await expect(buyerPage.getByRole("heading", { name: "Ссылка недоступна" })).toBeVisible();
-    const activePath = `/api/v1/transfer-offers/${active.token}`;
-    await buyerPage.route(`**${activePath}`, route => route.abort(), { times: 1 });
+    const transferPath = "/api/v1/transfer-offers";
+    await buyerPage.route(`**${transferPath}/preview`, route => route.abort(), { times: 1 });
     await buyerPage.goto(active.url);
     await expect(buyerPage.getByRole("alert")).toContainText("Не удалось загрузить предпросмотр");
     await buyerPage.getByRole("button", { name: "Повторить", exact: true }).click();
@@ -207,7 +207,16 @@ test("владелец отзывает ссылку или передаёт а�
     await buyer.setOffline(false);
     await accept.click();
     expect((await getActiveCar(page.request)).path).toBe(path);
+    await expect(buyerPage.getByText("Получатель — Покупатель")).toBeVisible();
+    // The server commits, but the response never arrives. Reloading recovers the same car.
+    await buyerPage.route(`**${transferPath}/accept`, async route => {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort();
+    }, { times: 1 });
+    const lost = buyerPage.waitForEvent("requestfailed", request => request.url().endsWith("/accept"));
     await buyerPage.getByRole("button", { name: "Подтвердить приём автомобиля" }).click();
+    await lost;
+    await buyerPage.reload();
     await expect(buyerPage).toHaveURL(/\/\?car=\d+$/);
     await expect(buyerPage.getByRole("tab", { name: "Сервис", exact: true })).toBeVisible();
 
@@ -223,13 +232,10 @@ test("владелец отзывает ссылку или передаёт а�
     await buyerPage.goto(active.url);
     await expect(buyerPage.getByRole("heading", { name: "Ссылка недоступна" })).toBeVisible();
     await expect(accept).toHaveCount(0);
-    const duplicate = await page.request.post(`${activePath}/accept`, { data: {} });
+    const duplicate = await page.request.post(`${transferPath}/accept`, { data: { token: active.token } });
     expect(duplicate.status()).toBe(409);
     expect((await duplicate.json()).error.code).toBe("transfer_offer_unavailable");
-    expect(requestedURLs.filter(url => url.includes(active.token)).every(url => {
-      const parsed = new URL(url);
-      return !parsed.search && [activePath, `${activePath}/accept`].includes(parsed.pathname);
-    })).toBe(true);
+    expect(requestedURLs.filter(url => url.includes(active.token) && !url.includes("#"))).toEqual([]);
   } finally {
     await buyer.close();
   }
