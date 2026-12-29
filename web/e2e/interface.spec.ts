@@ -764,6 +764,9 @@ test("compact screens reflow at double text size", async ({ page }) => {
     return range.getClientRects().length;
   }
   await expect.poll(() => title.evaluate(lineCount)).toBe(1);
+  await title.evaluate(el => { el.style.letterSpacing = "0.12em"; });
+  await expect.poll(() => title.evaluate(lineCount)).toBe(1);
+  await checkWidth(page);
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.locator(".more-grid [data-route=profile]").click();
   const language = page.getByText("Русский", { exact: true });
