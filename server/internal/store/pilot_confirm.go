@@ -59,6 +59,10 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 	if err != nil {
 		return err
 	}
+	logCtx := ctx
+	if len(additional) > 0 {
+		logCtx = deferServiceWebhook(ctx)
+	}
 	var log domain.ServiceLog
 	switch r.Kind {
 	case "maintenance":
@@ -72,7 +76,7 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 		if item.UpdatedAt != version || item.Kind != domain.MaintenanceService {
 			return pilot.ErrConflict
 		}
-		result, err := s.completeMaintenanceTx(ctx, tx, item, domain.CompleteMaintenanceInput{WorkInput: work}, "", today, nil)
+		result, err := s.completeMaintenanceTx(logCtx, tx, item, domain.CompleteMaintenanceInput{WorkInput: work}, "", today, nil)
 		if err != nil {
 			return err
 		}
@@ -85,7 +89,7 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 		if current != version {
 			return pilot.ErrConflict
 		}
-		result, err := s.resolveIssueTx(ctx, tx, issue, domain.ResolveIssueInput{WorkInput: work}, "", today)
+		result, err := s.resolveIssueTx(logCtx, tx, issue, domain.ResolveIssueInput{WorkInput: work}, "", today)
 		if err != nil {
 			return err
 		}
@@ -95,7 +99,7 @@ func (s *carCore) confirmPilot(ctx context.Context, tx *sql.Tx, r pilot.Request,
 		if err = domain.ValidateCreateServiceLog(input); err != nil {
 			return err
 		}
-		result, err := maintenance.AppendLog(ctx, workTx{s, tx, "", "pilot"}, maintenance.NewServiceLog(input.Kind, r.Title, work), nil, domain.Wash, nil)
+		result, err := maintenance.AppendLog(logCtx, workTx{s, tx, "", "pilot"}, maintenance.NewServiceLog(input.Kind, r.Title, work), nil, domain.Wash, nil)
 		if err != nil {
 			return err
 		}

@@ -423,6 +423,7 @@ func (s *ExpenseRepo) UndoBank(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	ctx = withImportWebhooks(ctx)
 	for _, expenseID := range ids {
 		if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventExpenseDeleted, expenseID); err != nil {
 			return err

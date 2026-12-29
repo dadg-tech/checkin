@@ -70,6 +70,9 @@ for (const theme of ["light", "dark"]) {
     });
     await create.click();
     const secret = panel.getByLabel("Секрет для подписи", { exact: true });
+    await toggle.click();
+    await expect(secret).toBeHidden();
+    await toggle.click();
     await expect(secret).toHaveValue("test-signing-value".repeat(4));
     await panel.getByRole("button", { name: /Копировать.*Секрет для подписи/ }).click();
     await expect(panel.getByRole("status").filter({ hasText: /Скопировано|вручную/ })).toBeVisible();

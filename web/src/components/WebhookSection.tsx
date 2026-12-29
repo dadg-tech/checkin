@@ -37,15 +37,17 @@ interface Props {
 export default function WebhookSection(props: Props) {
   const panel = useId();
   const [open, setOpen] = useState(false);
+  // Collapsing must not discard a signing secret that is shown only once.
+  const [opened, setOpened] = useState(false);
   return (
     <section className="form-group" aria-label={t("Webhooks.title")}>
       <button type="button" className="disclosure-btn mcp-toggle" aria-expanded={open}
-        aria-controls={panel} onClick={() => setOpen(!open)}>
+        aria-controls={panel} onClick={() => { setOpen(!open); setOpened(true); }}>
         {t("Webhooks.title")}
         <span className="chevron" aria-hidden="true"><ChevronRightIcon /></span>
       </button>
       <div id={panel} hidden={!open}>
-        {open && <WebhookPanel {...props} />}
+        {opened && <WebhookPanel {...props} />}
       </div>
     </section>
   );

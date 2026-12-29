@@ -30,4 +30,8 @@ func validSignature(secret string, body []byte, header string) bool {
 
 Use the signed body's `event` and `data` fields to process the change. Deduplicate retries by `X-Checkin-Delivery` and return a 2xx response after accepting the event. Check **Recent deliveries** for errors. A failed delivery gets up to five attempts.
 
-Each import or bulk undo sends at most the first 25 record changes to each matching webhook, plus a single current odometer change. Use a journal export for complete backfills. See the [event payloads and delivery contract](../shared/api-contract.md#user-webhooks).
+Each import, multi-item receipt or bulk undo sends at most the first 25 record changes to each matching webhook, plus a single current odometer change. If the last of them has `batchLimitReached: true`, more records may have changed. Use a journal export to catch up.
+
+Refunds arrive as positive amounts with `refundOfExpenseId`. Subtract them when you total spending.
+
+See the [event payloads and delivery contract](../shared/api-contract.md#user-webhooks).

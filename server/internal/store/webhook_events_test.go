@@ -33,7 +33,7 @@ func subscribeJournal(t *testing.T, db *Store, car *CarStore, filter *int64) fun
 			}
 			for key := range envelope.Data {
 				switch key {
-				case "id", "carId", "date", "category", "amountMinor", "currency", "liters", "odometerKm", "createdAt", "updatedAt":
+				case "id", "carId", "date", "category", "amountMinor", "currency", "liters", "odometerKm", "createdAt", "updatedAt", "refundOfExpenseId", "batchLimitReached":
 				default:
 					t.Fatalf("unexpected webhook field %q", key)
 				}
@@ -193,4 +193,45 @@ func TestWebhookTelegramFollowUpAndUndo(t *testing.T) {
 		t.Fatalf("reset = %s, %v", items[4].Payload, err)
 	}
 	excluded()
+}
+
+func TestWebhookReceiptLimitAndRefund(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 97215)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	check := subscribeJournal(t, db, car, nil)
+	var rows []domain.Expense
+	var want []string
+	for i := range importWebhookLimit + 5 {
+		rows = append(rows, domain.Expense{Date: "2026-01-01", Category: domain.Wash, Source: domain.Manual, Amount: domain.Kopecks(100 + i)})
+		if i < importWebhookLimit {
+			want = append(want, "expense.created")
+		}
+	}
+	saved, _, err := car.CreateReceiptExpenses(ctx, "long receipt", [32]byte{}, rows)
+	if err != nil || len(saved) != len(rows) {
+		t.Fatalf("receipt = %d, %v", len(saved), err)
+	}
+	data := func(d domain.WebhookDelivery) recordWebhookData {
+		t.Helper()
+		var env struct{ Data recordWebhookData }
+		if err := json.Unmarshal(d.Payload, &env); err != nil {
+			t.Fatal(err)
+		}
+		return env.Data
+	}
+	for i, d := range check(want...) {
+		if got := data(d); got.LimitReached != (i == importWebhookLimit-1) || got.RefundOf != nil {
+			t.Fatalf("event %d = %+v", i, got)
+		}
+	}
+	refund := domain.Expense{Date: "2026-01-02", Category: domain.Wash, Source: domain.Manual, Amount: 50, RefundOfExpenseID: &saved[0].ID, RefundReason: "returned"}
+	if _, _, err := car.CreateReceiptExpenses(ctx, "refund", [32]byte{1}, []domain.Expense{refund}); err != nil {
+		t.Fatal(err)
+	}
+	items := check(append(want, "expense.created")...)
+	if got := data(items[len(items)-1]); got.RefundOf == nil || *got.RefundOf != saved[0].ID || got.LimitReached {
+		t.Fatalf("refund = %+v", got)
+	}
 }
