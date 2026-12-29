@@ -402,8 +402,8 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onA
     <div className="task-swipe-backdrop task-swipe-backdrop-later" aria-hidden="true">
       <Glyph name="clock" /><span>{t("Service.later")}</span>
     </div>
-    <div className="task-swipe-card r-row" ref={cardRef}>
-      <button className="task-row-main" type="button" disabled={blocked} onClick={onOpen}>
+    <div className="task-swipe-card" ref={cardRef}>
+      <button className="task-row-main r-row" type="button" disabled={blocked} onClick={onOpen}>
         <span className={`op-ico tint-${warn ? "amber" : "teal"}`}><Glyph name={warn ? "alert" : "wrench"} /></span>
         <div className="r-main">
           <div className="r-title">{task.title}</div>
@@ -417,12 +417,12 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onA
       </button>
       <div className="task-row-actions">
         <button type="button" className="task-row-action task-row-action-done" data-task-action="done"
-          disabled={!doneAllowed || blocked} aria-label={`${t("Service.done")}: ${task.title}`}
+          disabled={!doneAllowed || blocked}
           onClick={() => onAction("done")}>
           <Glyph name="check" className="sm" /><span>{t("Service.done")}</span>
         </button>
         <button type="button" className="task-row-action task-row-action-later" data-task-action="later"
-          disabled={!laterAllowed || blocked} aria-label={`${t("Service.later")}: ${task.title}`}
+          disabled={!laterAllowed || blocked}
           onClick={() => onAction("later")}>
           <Glyph name="clock" className="sm" /><span>{t("Service.later")}</span>
         </button>

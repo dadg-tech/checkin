@@ -60,7 +60,8 @@
   gap: 10px;
 }
 
-[data-layout="wide"] .view .service-rows .r-row {
+[data-layout="wide"] .view .service-rows .r-row:not(.task-row-main),
+[data-layout="wide"] .view .service-rows .task-swipe-card {
   height: auto;
   min-height: 64px;
   padding: 12px 14px;
@@ -73,7 +74,7 @@
   content: none;
 }
 
-[data-layout="wide"] .view .service-rows button.r-row:hover,
+[data-layout="wide"] .view .service-rows button.r-row:not(.task-row-main):hover,
 [data-layout="wide"] .view .service-remarks button:hover {
   background: var(--surface-3);
 }
@@ -316,18 +317,12 @@
 }
 
 [data-platform] .task-row-main {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  width: 100%;
-  min-width: 0;
-  padding: 0 var(--space-1);
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
   cursor: pointer;
+  min-width: 0;
 }
 
 [data-platform] .task-row-actions {
