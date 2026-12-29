@@ -484,6 +484,37 @@ test("flyTokensToTargets cancel removes chips, clears lift marks and timers, and
   }
 });
 
+test("flyTokensToTargets skips items with zero-area source or target rects", async () => {
+  const timers = installTimers();
+  const doc = createDocumentMock();
+  const restore = installGlobals({
+    window: { matchMedia: () => ({ matches: false }) },
+    document: doc.doc,
+  });
+  try {
+    const collapsedTarget = fakeDestination({ left: 0, top: 0, width: 0, height: 40 });
+    const collapsedSource = fakeDestination({ left: 200, top: 100, width: 80, height: 40 });
+    const visibleTarget = fakeDestination({ left: 200, top: 100, width: 80, height: 40 });
+    const handle = flyTokensToTargets([
+      { from: snapshot({ left: 0, top: 0, width: 20, height: 20 }), to: collapsedTarget.el, label: "Hidden" },
+      { from: snapshot({ left: 0, top: 0, width: 0, height: 20 }), to: collapsedSource.el, label: "ZeroSource" },
+      { from: snapshot({ left: 0, top: 0, width: 20, height: 20 }), to: visibleTarget.el, label: "Visible" },
+    ]);
+    assert.equal(doc.created.length, 1);
+    assert.equal(doc.created[0]?.textContent, "Visible");
+    assert.equal(collapsedTarget.attrs.has("data-field-lifted"), false);
+    assert.equal(collapsedSource.attrs.has("data-field-lifted"), false);
+    assert.equal(visibleTarget.attrs.get("data-field-lifted"), "true");
+    assert.equal(timers.timers.length, 1);
+    doc.animations[0]?.finish();
+    await handle.finished;
+    assert.equal(visibleTarget.attrs.get("data-field-lifted"), "true");
+  } finally {
+    restore();
+    timers.restore();
+  }
+});
+
 test("flyTokensToTargets under reduced motion skips chips and only pulses destination marks", async () => {
   const timers = installTimers();
   const doc = createDocumentMock();

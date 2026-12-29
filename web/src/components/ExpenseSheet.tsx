@@ -423,7 +423,7 @@ export function ExpenseSheet({
   }, [anomalyWarnings]);
 
   useLayoutEffect(() => {
-    if (!open) {
+    if (!open || splitReceipt || bankMatches.length) {
       pendingReceiptLift.current = null;
       cancelReceiptLift();
       return;
@@ -450,7 +450,7 @@ export function ExpenseSheet({
       });
       if (items.length) receiptLiftHandle.current = flyTokensToTargets(items, { durationMs: 300 });
     });
-  }, [open, draft.amountInput, draft.date, draft.litersInput]);
+  }, [open, splitReceipt, bankMatches.length, draft.amountInput, draft.date, draft.litersInput]);
 
   useEffect(() => () => {
     pendingReceiptLift.current = null;
@@ -782,14 +782,16 @@ export function ExpenseSheet({
           if (signal.aborted) return;
           // Chat expenses may have no bank link. A linked expense can appear twice.
           const matches = entries.filter((e) => e.date === date && e.amountKopecks === amountKopecks);
-          setBankMatches([...new Map(matches.map((e) => [e.expenseId, e])).values()]);
+          const nextMatches = [...new Map(matches.map((e) => [e.expenseId, e])).values()];
+          if (nextMatches.length) cancelReceiptLift();
+          setBankMatches(nextMatches);
         } catch {
           if (signal.aborted) return;
           onNotify?.(t("ExpenseSheet.couldNotMatchReceiptToExpensesCheckFor"));
         }
       }
       setDraft((current) => {
-        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized);
+        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized, baseline.litersInput);
         const ai = recognized.ai;
         let updated = next;
         if (ai && current.source !== "qr") {
@@ -812,7 +814,9 @@ export function ExpenseSheet({
         return updated;
       });
       if (recognized.ai?.litersMl || recognized.ai?.odometerKm || recognized.ai?.comment) setShowDetails(true);
-      setSplitReceipt(!inboundDraftId && needsReceiptSplit(recognized));
+      const nextSplit = !inboundDraftId && needsReceiptSplit(recognized);
+      if (nextSplit) cancelReceiptLift();
+      setSplitReceipt(nextSplit);
     };
   }
 
@@ -1143,7 +1147,10 @@ export function ExpenseSheet({
         onResumeStored={resumeStored}
         onSelectReceipt={selectReceipt}
         onRefineReceipt={refineReceipt}
-        onSplitReceipt={() => setSplitReceipt(true)}
+        onSplitReceipt={() => {
+          cancelReceiptLift();
+          setSplitReceipt(true);
+        }}
         onScanQr={scanReceiptQr}
         onDelete={() => void handleDelete()}
       />

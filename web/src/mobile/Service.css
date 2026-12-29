@@ -305,6 +305,9 @@
   background: var(--bg);
   transform: translateX(var(--swipe-shift, 0px));
   transition: transform var(--duration-state) var(--ease-out);
+}
+
+[data-platform] .task-swipe[data-swipe] .task-swipe-card {
   touch-action: pan-y;
 }
 

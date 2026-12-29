@@ -13,25 +13,28 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { resistance, trackMotion } from "../lib/gesture.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
-import { prefersReducedMotion } from "../lib/motion.ts";
 import { resolveOnboardingRole } from "../lib/onboarding.ts";
 import {
   useAttachmentsQuery,
   useCompleteMaintenanceItemMutation,
-  useDeleteServiceLogMutation,
   useExpenseQuery,
   useMobileRecordsQuery,
   usePostponeMaintenanceItemMutation,
   useServiceMapQuery,
-  useUpdateMaintenanceItemMutation,
 } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import {
-  buildMaintenanceRestoreBody,
+  cancelPendingTask,
+  enqueuePendingTask,
+  flushPendingTasks,
   isEdgeBlocked,
+  pendingTaskPhase,
   resolveTaskSwipe,
   TASK_SWIPE_THRESHOLD_PX,
-  type TaskRowPhase,
+  TASK_UNDO_WINDOW_MS,
+  type PendingTaskEntry,
+  type PendingTaskMap,
+  type TaskSwipeAction,
 } from "./taskSwipeModel.ts";
 import { useMobile } from "./context.ts";
 import {
@@ -289,28 +292,25 @@ function PlanProgress({ task }: { task: MaintenanceItem }) {
   </span>;
 }
 
-type TaskToast = (toast: { message: string; success?: boolean; actionLabel?: string; onAction?: () => void } | null, duration?: number) => void;
-
-function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
+function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen, pending, onAction }: {
   task: MaintenanceItem;
   warn: boolean;
   right: string;
   rhythm: string;
   estimate: string;
   onOpen: () => void;
+  pending?: PendingTaskEntry;
+  onAction: (action: TaskSwipeAction) => void;
 }) {
-  const { car, isOnline, isArchived, expenses } = useMobile();
+  const { isOnline, isArchived } = useMobile();
   const { canAssignMaintenance, canChangeRecord, canCompleteMaintenance } = useGarageAccess();
-  const complete = useCompleteMaintenanceItemMutation();
-  const postpone = usePostponeMaintenanceItemMutation();
-  const update = useUpdateMaintenanceItemMutation();
-  const deleteLog = useDeleteServiceLogMutation();
-  const showToast = (expenses as typeof expenses & { showToast: TaskToast }).showToast;
   const writable = isOnline && !isArchived;
   const doneAllowed = writable && canCompleteMaintenance(task);
   const laterAllowed = writable && canAssignMaintenance && canChangeRecord(task.createdBy);
   const enabled = doneAllowed || laterAllowed;
-  const [phase, setPhase] = useState<TaskRowPhase>("idle");
+  const blocked = Boolean(pending);
+  const swipeEnabled = enabled && !blocked;
+  const phase = pendingTaskPhase(pending);
   const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{
@@ -321,22 +321,6 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
     locked: boolean;
   } | null>(null);
   const suppressClick = useRef(false);
-  const alive = useRef(true);
-  const timers = useRef<number[]>([]);
-
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      timers.current.forEach(timer => window.clearTimeout(timer));
-      timers.current = [];
-    };
-  }, []);
-
-  function schedule(action: () => void, wait: number) {
-    const timer = window.setTimeout(action, wait);
-    timers.current.push(timer);
-  }
 
   function resetDrag() {
     dragRef.current = null;
@@ -345,84 +329,10 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
     rootRef.current?.removeAttribute("data-swipe-dir");
   }
 
-  function undoDone(logId: number | undefined, previous: ReturnType<typeof buildMaintenanceRestoreBody>) {
-    showToast(null);
-    void (async () => {
-      try {
-        if (logId) await deleteLog.mutateAsync(logId);
-        await update.mutateAsync({ id: task.id, body: previous });
-        showToast({ message: t("Service.taskRestoredToast") });
-      } catch (error) {
-        showToast({ message: getErrorMessage(error) }, 3600);
-      }
-    })();
-  }
-
-  function undoLater(previous: ReturnType<typeof buildMaintenanceRestoreBody>) {
-    showToast(null);
-    void (async () => {
-      try {
-        await update.mutateAsync({ id: task.id, body: previous });
-        showToast({ message: t("Service.taskRestoredToast") });
-      } catch (error) {
-        showToast({ message: getErrorMessage(error) }, 3600);
-      }
-    })();
-  }
-
-  async function runDone() {
-    if (phase !== "idle" || !doneAllowed) return;
-    const previous = buildMaintenanceRestoreBody(task);
-    setPhase("folding");
-    const startedAt = Date.now();
-    try {
-      const result = await complete.mutateAsync({
-        id: task.id,
-        body: { doneDate: todayIso(), odometerKm: car.odometerKm || undefined },
-        idempotencyKey: generateIdempotencyKey(),
-        file: null,
-      });
-      const remaining = Math.max(0, (prefersReducedMotion() ? 180 : 260) - (Date.now() - startedAt));
-      if (remaining > 0) await new Promise<void>(resolve => { window.setTimeout(resolve, remaining); });
-      if (alive.current) {
-        setPhase("completed");
-        schedule(() => setPhase("idle"), 500);
-      }
-      showToast({
-        success: true,
-        message: t("Service.taskDoneToast"),
-        actionLabel: t("Service.undo"),
-        onAction: () => undoDone(result?.log?.id, previous),
-      }, 6000);
-    } catch (error) {
-      if (alive.current) setPhase("idle");
-      showToast({ message: getErrorMessage(error) }, 3600);
-    }
-  }
-
-  async function runLater() {
-    if (phase !== "idle" || !laterAllowed) return;
-    const previous = buildMaintenanceRestoreBody(task);
-    setPhase("postponed");
-    try {
-      await postpone.mutateAsync({ id: task.id, body: { postponeDays: 7 } });
-      if (alive.current) setPhase("idle");
-      showToast({
-        success: true,
-        message: t("Service.taskPostponedToast"),
-        actionLabel: t("Service.undo"),
-        onAction: () => undoLater(previous),
-      }, 6000);
-    } catch (error) {
-      if (alive.current) setPhase("idle");
-      showToast({ message: getErrorMessage(error) }, 3600);
-    }
-  }
-
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary) return;
     suppressClick.current = false;
-    if (!enabled || phase !== "idle" || event.button !== 0) return;
+    if (!swipeEnabled || event.button !== 0) return;
     const target = event.target;
     if (target instanceof Element && target.closest("[data-task-action], a, input, textarea, select, [contenteditable]")) return;
     if ((window.visualViewport?.scale ?? 1) > 1) return;
@@ -468,8 +378,8 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
     resetDrag();
     if (!locked || Math.abs(dx) <= Math.abs(dy)) return;
     const action = resolveTaskSwipe(dx, velocityX);
-    if (action === "done" && doneAllowed) void runDone();
-    else if (action === "later" && laterAllowed) void runLater();
+    if (action === "done" && doneAllowed) onAction("done");
+    else if (action === "later" && laterAllowed) onAction("later");
   }
 
   function onClickCapture(event: MouseEvent<HTMLDivElement>) {
@@ -480,7 +390,7 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
     }
   }
 
-  return <div className="task-swipe" ref={rootRef} data-phase={phase}
+  return <div className="task-swipe" ref={rootRef} data-phase={phase} data-swipe={swipeEnabled || undefined} inert={blocked}
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
     onPointerCancel={resetDrag} onLostPointerCapture={event => {
       if (event.target === event.currentTarget) resetDrag();
@@ -492,7 +402,7 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
       <Glyph name="clock" /><span>{t("Service.later")}</span>
     </div>
     <div className="task-swipe-card r-row" ref={cardRef}>
-      <button className="task-row-main" type="button" onClick={onOpen}>
+      <button className="task-row-main" type="button" disabled={blocked} onClick={onOpen}>
         <span className={`op-ico tint-${warn ? "amber" : "teal"}`}><Glyph name={warn ? "alert" : "wrench"} /></span>
         <div className="r-main">
           <div className="r-title">{task.title}</div>
@@ -506,13 +416,13 @@ function PlanTaskRow({ task, warn, right, rhythm, estimate, onOpen }: {
       </button>
       <div className="task-row-actions">
         <button type="button" className="task-row-action task-row-action-done" data-task-action="done"
-          disabled={!doneAllowed || phase !== "idle"} aria-label={`${t("Service.done")}: ${task.title}`}
-          onClick={() => void runDone()}>
+          disabled={!doneAllowed || blocked} aria-label={`${t("Service.done")}: ${task.title}`}
+          onClick={() => onAction("done")}>
           <Glyph name="check" className="sm" /><span>{t("Service.done")}</span>
         </button>
         <button type="button" className="task-row-action task-row-action-later" data-task-action="later"
-          disabled={!laterAllowed || phase !== "idle"} aria-label={`${t("Service.later")}: ${task.title}`}
-          onClick={() => void runLater()}>
+          disabled={!laterAllowed || blocked} aria-label={`${t("Service.later")}: ${task.title}`}
+          onClick={() => onAction("later")}>
           <Glyph name="clock" className="sm" /><span>{t("Service.later")}</span>
         </button>
       </div>
@@ -525,12 +435,90 @@ export default function Service() {
   const { manageCar, editor, readOnly, canAssignMaintenance, canChangeRecord } = useGarageAccess();
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
-  const { car, maintenance, forms, scrollRef, serviceTabRequest, selectServiceTab, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
+  const { car, maintenance, forms, expenses, scrollRef, serviceTabRequest, selectServiceTab, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
   const [sheet, setSheet] = useState<OpenSheet>(null);
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const query = maintenance.maintenanceQuery;
+  const completeTask = useCompleteMaintenanceItemMutation();
+  const postponeTask = usePostponeMaintenanceItemMutation();
+  const pendingRef = useRef<PendingTaskMap>(new Map());
+  const [pending, setPending] = useState<PendingTaskMap>(pendingRef.current);
+  const pendingTimers = useRef(new Map<number, number>());
+  const mounted = useRef(false);
+  const completeRef = useRef(completeTask);
+  completeRef.current = completeTask;
+  const postponeRef = useRef(postponeTask);
+  postponeRef.current = postponeTask;
+  const carRef = useRef(car);
+  carRef.current = car;
+  const showToastRef = useRef(expenses.showToast);
+  showToastRef.current = expenses.showToast;
+
+  function clearPendingTimer(taskId: number) {
+    const timer = pendingTimers.current.get(taskId);
+    if (timer === undefined) return;
+    window.clearTimeout(timer);
+    pendingTimers.current.delete(taskId);
+  }
+
+  async function flushPendingEntry(entry: PendingTaskEntry, silent = false) {
+    clearPendingTimer(entry.taskId);
+    try {
+      if (entry.action === "done") {
+        await completeRef.current.mutateAsync({
+          id: entry.taskId,
+          body: { doneDate: todayIso(), odometerKm: carRef.current.odometerKm || undefined },
+          idempotencyKey: entry.idempotencyKey,
+          file: null,
+        });
+      } else {
+        await postponeRef.current.mutateAsync({ id: entry.taskId, body: { postponeDays: 7 } });
+      }
+    } catch (error) {
+      if (!silent && mounted.current) showToastRef.current({ message: getErrorMessage(error) }, 3600);
+    } finally {
+      const next = cancelPendingTask(pendingRef.current, entry.taskId).pending;
+      pendingRef.current = next;
+      if (mounted.current) setPending(next);
+    }
+  }
+
+  function queueTaskAction(task: MaintenanceItem, action: TaskSwipeAction) {
+    const queued = enqueuePendingTask(pendingRef.current, task.id, action, generateIdempotencyKey);
+    if (queued.deduped) return;
+    pendingRef.current = queued.pending;
+    setPending(queued.pending);
+    const { entry } = queued;
+    const timer = window.setTimeout(() => { void flushPendingEntry(entry); }, TASK_UNDO_WINDOW_MS);
+    pendingTimers.current.set(task.id, timer);
+    showToastRef.current({
+      success: true,
+      message: t(action === "done" ? "Service.taskDoneToast" : "Service.taskPostponedToast"),
+      actionLabel: t("Service.undo"),
+      onAction: () => {
+        clearPendingTimer(task.id);
+        const cancelled = cancelPendingTask(pendingRef.current, task.id);
+        if (!cancelled.entry) return;
+        pendingRef.current = cancelled.pending;
+        setPending(cancelled.pending);
+        showToastRef.current({ message: t("Service.taskRestoredToast") });
+      },
+    }, TASK_UNDO_WINDOW_MS);
+  }
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      for (const timer of pendingTimers.current.values()) window.clearTimeout(timer);
+      pendingTimers.current.clear();
+      const entries = flushPendingTasks(pendingRef.current);
+      pendingRef.current = new Map();
+      for (const entry of entries) void flushPendingEntry(entry, true);
+    };
+  }, []);
   const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
   const role = resolveOnboardingRole({ manageCar, editor, readOnly: !canAssignMaintenance, archived: isArchived });
   const planEmptyState = resolveServiceEmptyState({
@@ -604,6 +592,8 @@ export default function Service() {
           />
           {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <PlanTaskRow key={task.id}
             task={task} warn={warn} right={right} rhythm={rhythm} estimate={estimate}
+            pending={pending.get(task.id)}
+            onAction={action => queueTaskAction(task, action)}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
             : planEmptyState === "loading" || planEmptyState === "error" || planEmptyState === "offline_unavailable"
               ? <Status pending={planEmptyState === "loading"} error={planEmptyState === "error"} offline={planEmptyState === "offline_unavailable"} retry={() => void query.refetch()} />

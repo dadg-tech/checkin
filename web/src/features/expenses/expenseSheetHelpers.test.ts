@@ -43,6 +43,61 @@ test("extractReceiptLiters rejects missing, non-positive, and over-limit values"
   assert.equal(extractReceiptLiters("500 л"), "500");
 });
 
+test("extractReceiptLiters rejects negative values and rounds to two decimals", () => {
+  assert.equal(extractReceiptLiters("-42 л"), null);
+  assert.equal(extractReceiptLiters("−42,5 л"), null);
+  assert.equal(extractReceiptLiters("- 42 л"), null);
+  assert.equal(extractReceiptLiters("42.5555 л"), "42.56");
+  assert.equal(extractReceiptLiters("42,5549 л"), "42.55");
+  assert.equal(extractReceiptLiters("0.001 л"), null);
+});
+
+test("applyRecognizedDraft skips liters for split receipts and non-fuel categories", () => {
+  const fuel = draft();
+  const split = applyRecognizedDraft(
+    fuel,
+    fuel.amountInput,
+    fuel.date,
+    recognized({
+      ocrText: "42.5 л",
+      items: [{ name: "Фрукты", amountKopecks: 10000 }],
+    }),
+  );
+  assert.equal(split.litersInput, "");
+
+  const wash = draft({ category: "wash" });
+  const next = applyRecognizedDraft(
+    wash,
+    wash.amountInput,
+    wash.date,
+    recognized({ ocrText: "42.5 л" }),
+  );
+  assert.equal(next.litersInput, "");
+});
+
+test("applyRecognizedDraft refreshes OCR liters when baseline matches but preserves manual edits", () => {
+  const refinedDraft = draft({ litersInput: "42.5" });
+  const refined = applyRecognizedDraft(
+    refinedDraft,
+    refinedDraft.amountInput,
+    refinedDraft.date,
+    recognized({ ocrText: "42.75 л" }),
+    "42.5",
+  );
+  assert.equal(refined.litersInput, "42.75");
+
+  const editedDraft = draft({ litersInput: "40" });
+  const edited = applyRecognizedDraft(
+    editedDraft,
+    editedDraft.amountInput,
+    editedDraft.date,
+    recognized({ ocrText: "42.75 л" }),
+    "42.5",
+  );
+  assert.equal(edited.litersInput, "40");
+  assert.equal(edited, editedDraft);
+});
+
 test("applyRecognizedDraft fills amount, date, and liters from receipt OCR", () => {
   const current = draft();
   const next = applyRecognizedDraft(

@@ -62,9 +62,15 @@ export function extractReceiptLiters(ocrText?: string): string | null {
   for (const match of ocrText.matchAll(LITERS_PATTERN)) {
     const raw = match[1];
     if (!raw) continue;
+    const start = match.index ?? 0;
+    if (/[-−]\s*$/.test(ocrText.slice(Math.max(0, start - 4), start))) continue;
     const normalized = raw.replace(",", ".");
     const value = Number(normalized);
-    if (Number.isFinite(value) && value > 0 && value <= 500) return normalized;
+    if (!Number.isFinite(value)) continue;
+    const rounded = Number(value.toFixed(2));
+    if (rounded <= 0 || rounded > 500) continue;
+    const decimals = normalized.split(".")[1]?.length ?? 0;
+    return decimals <= 2 ? normalized : String(rounded);
   }
   return null;
 }
@@ -78,16 +84,21 @@ export function applyRecognizedDraft(
   baselineAmount: string,
   baselineDate: string,
   recognized: RecognizedReceiptFields,
+  baselineLiters = "",
 ): ExpenseDraft {
   if (current.source === "qr" && recognized.source !== "qr") {
     return current;
   }
+  const needsSplit = recognizedNeedsSplit(recognized);
   const amount =
-    !current.exchange && !recognizedNeedsSplit(recognized) && !current.fuelPriceInput && current.amountInput === baselineAmount
+    !current.exchange && !needsSplit && !current.fuelPriceInput && current.amountInput === baselineAmount
       ? recognized.amountKopecks
       : null;
   const date = current.date === baselineDate ? recognized.date : null;
-  const liters = current.litersInput === "" ? extractReceiptLiters(recognized.ocrText) : null;
+  const liters =
+    !needsSplit && current.category === "fuel" && current.litersInput === baselineLiters
+      ? extractReceiptLiters(recognized.ocrText)
+      : null;
   const fiscalKey = recognized.source === "qr" ? recognized.ofdFiscalKey : undefined;
   if (amount === null && date === null && liters === null) {
     return fiscalKey && fiscalKey !== current.ofdFiscalKey ? { ...current, ofdFiscalKey: fiscalKey } : current;

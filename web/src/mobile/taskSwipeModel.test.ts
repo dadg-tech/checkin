@@ -3,14 +3,20 @@ import test from "node:test";
 import {
   TASK_EDGE_GUARD_PX,
   TASK_SWIPE_THRESHOLD_PX,
-  buildMaintenanceRestoreBody,
+  TASK_UNDO_WINDOW_MS,
+  cancelPendingTask,
+  enqueuePendingTask,
+  flushPendingTasks,
   isEdgeBlocked,
+  pendingTaskPhase,
   resolveTaskSwipe,
+  type PendingTaskMap,
 } from "./taskSwipeModel.ts";
 
 test("swipe constants match the task contract", () => {
   assert.equal(TASK_SWIPE_THRESHOLD_PX, 76);
   assert.equal(TASK_EDGE_GUARD_PX, 24);
+  assert.equal(TASK_UNDO_WINDOW_MS, 5000);
 });
 
 test("edge guard blocks touches within 24px of either screen edge", () => {
@@ -57,15 +63,45 @@ test("custom threshold is honored", () => {
   assert.equal(resolveTaskSwipe(60, 0, 76), null);
 });
 
-test("restore body carries the previous due date and odometer", () => {
-  assert.deepEqual(
-    buildMaintenanceRestoreBody({ dueDate: "2026-06-01", dueOdometerKm: 100000 }),
-    { dueDate: "2026-06-01", dueOdometerKm: 100000 },
-  );
+test("enqueuePendingTask dedupes an existing task and keeps its idempotency key", () => {
+  let keyCount = 0;
+  const createKey = () => `key-${++keyCount}`;
+  const first = enqueuePendingTask(new Map(), 7, "done", createKey);
+  assert.equal(first.deduped, false);
+  assert.equal(first.entry.idempotencyKey, "key-1");
+  assert.equal(keyCount, 1);
+
+  const second = enqueuePendingTask(first.pending, 7, "later", createKey);
+  assert.equal(second.deduped, true);
+  assert.equal(second.pending, first.pending);
+  assert.deepEqual(second.entry, first.entry);
+  assert.equal(keyCount, 1);
+  assert.deepEqual(flushPendingTasks(second.pending), [first.entry]);
 });
 
-test("restore body preserves empty deadlines as null", () => {
-  const body = buildMaintenanceRestoreBody({ dueDate: null, dueOdometerKm: null });
-  assert.deepEqual(body, { dueDate: null, dueOdometerKm: null });
-  assert.deepEqual(Object.keys(body).sort(), ["dueDate", "dueOdometerKm"]);
+test("cancelPendingTask removes a pending task without touching others", () => {
+  const first = enqueuePendingTask(new Map(), 1, "done", () => "key-1");
+  const second = enqueuePendingTask(first.pending, 2, "later", () => "key-2");
+  const cancelled = cancelPendingTask(second.pending, 1);
+  assert.deepEqual(cancelled.entry, first.entry);
+  assert.deepEqual(flushPendingTasks(cancelled.pending), [second.entry]);
+
+  const missing = cancelPendingTask(cancelled.pending, 1);
+  assert.equal(missing.entry, null);
+  assert.equal(missing.pending, cancelled.pending);
+});
+
+test("flushPendingTasks returns every queued entry once", () => {
+  const first = enqueuePendingTask(new Map(), 1, "done", () => "key-1");
+  const second = enqueuePendingTask(first.pending, 2, "later", () => "key-2");
+  const entries = flushPendingTasks(second.pending);
+  assert.deepEqual(entries, [first.entry, second.entry]);
+  assert.equal(pendingTaskPhase(undefined), "idle");
+  assert.equal(pendingTaskPhase(first.entry), "folding");
+  assert.equal(pendingTaskPhase(second.entry), "postponed");
+});
+
+test("empty pending map stays empty", () => {
+  const pending: PendingTaskMap = new Map();
+  assert.deepEqual(flushPendingTasks(pending), []);
 });

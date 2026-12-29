@@ -210,8 +210,12 @@ export function flyTokensToTargets(
     for (const item of items) clearLift(item.to);
   };
 
+  const hasArea = (rect: RectGeometry) => rect.width > 0 && rect.height > 0;
+
   if (prefersReducedMotion()) {
-    for (const item of items) markLifted(item.to);
+    for (const item of items) {
+      if (hasArea(item.from) && hasArea(item.to.getBoundingClientRect())) markLifted(item.to);
+    }
     return {
       finished: Promise.resolve(),
       cancel() {
@@ -227,10 +231,11 @@ export function flyTokensToTargets(
   const pending: Promise<void>[] = [];
 
   for (const item of items) {
+    const targetRect = item.to.getBoundingClientRect();
+    if (!hasArea(item.from) || !hasArea(targetRect)) continue;
     markLifted(item.to);
     if (!container || typeof document === "undefined") continue;
 
-    const targetRect = item.to.getBoundingClientRect();
     const dx =
       targetRect.left +
       targetRect.width / 2 -

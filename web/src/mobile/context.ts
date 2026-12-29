@@ -60,7 +60,7 @@ export interface WorkspaceNavigation {
 
 export interface WorkspaceFeatures {
   journal: ReturnType<typeof useExpenseJournal>;
-  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense">;
+  expenses: Pick<ExpenseForms, "freshId" | "feedback" | "handleExpenseDeleted" | "handleExpenseSaved" | "handleOpenEditExpense" | "showToast">;
   maintenance: ReturnType<typeof useGarageMaintenance>;
   forms: MaintenanceForms;
   sheets: GarageSheetsState;
