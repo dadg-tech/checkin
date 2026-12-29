@@ -24,12 +24,13 @@ test("formats questions, planned tasks and warranties with redaction", () => {
 });
 
 test("redacts supported currency amounts and email addresses while preserving technical specs", () => {
-  const specs = "5W-30, 120 000 км, N55, BMW 530i, 2026, B48";
+  const specs = "5W-30, 120 000 км, N55, BMW 530i, 2026, B48, 12 500";
   const prices = [
     "$250", "250$", "€250", "250 €", "£250", "$1,250.50", "12 500 ₽", "1 200 руб.", "250 р.",
     "1.250,50 €", "£1\u202f250.50", "USD 1,250.50", "1 250,50 EUR", "USD250",
     "R$ 1.250,50", "1 250 zł", "د.إ 250", "250 د.إ.", "CA$ 120", "AU$120", "MX$250",
     "CN¥250", "250 Br", "Fr. 250", "250 грн.", "₸250", "₾250", "֏250", "₺250", "₹250",
+    "₹1,25,000", "1,25,000 INR", "د.إ ٢٥٠",
     ...currencies.map(currency => `250 ${currency}`),
   ];
   const brief = buildMasterBrief({

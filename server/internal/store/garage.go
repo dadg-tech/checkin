@@ -495,9 +495,8 @@ func (s *GarageRepo) ArchiveCar(ctx context.Context, userID domain.UserID, carID
 		WHERE car_id = ? AND status = 'active'`, now, carID); err != nil {
 		return err
 	}
-	// Revoke the inbound email alias and drafts so the old address cannot
-	// deliver mail even if the car is later restored from the archive.
-	if err = deleteInboundEmailDataTx(ctx, tx, carID); err != nil {
+	// Revoke the alias and clear outstanding drafts while preserving saved expense provenance.
+	if err = archiveInboundEmailDataTx(ctx, tx, carID); err != nil {
 		return err
 	}
 	// Public wrapped links must stop resolving as soon as the car is archived.

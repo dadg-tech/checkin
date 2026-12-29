@@ -24,7 +24,7 @@ const plateLookalikes = ["AА", "BВ", "EЕ", "KК", "MМ", "HН", "OО", "PР",
 const identifierSeparator = String.raw`[^\p{L}\p{N}]*`;
 const email = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+(?:xn--[\p{L}\p{N}-]+|\p{L}{2,})(?![\p{L}\p{N}-])/giu;
 const currency = String.raw`(?:(?:US|CA|AU|A|MX|R|HK|NZ)\$|CN¥|د\.إ\.?|zł|Br|Fr\.?|грн\.?|руб(?:лей|ля|ль|\.)?|р\.|\p{Sc}|${currencies.join("|")})`;
-const amount = String.raw`[+−-]?(?:\d{1,3}(?:[.,\p{Zs}]\d{3})+|\d+)(?:[.,]\d{1,2})?`;
+const amount = String.raw`[+−-]?(?:\p{Nd}{1,3}(?:[.,\p{Zs}]\p{Nd}{2,3})+|\p{Nd}+)(?:[.,]\p{Nd}{1,2})?`;
 const price = new RegExp(String.raw`(?<![\p{L}\p{N}])(?:${amount}\s*${currency}|${currency}\s*${amount})(?![\p{L}\p{N}])`, "giu");
 const privateText = [
   /(?<![\p{L}\p{N}])[A-HJ-NPR-Z0-9]{17}(?![\p{L}\p{N}])/giu,

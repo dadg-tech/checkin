@@ -541,10 +541,6 @@ func (s *carCore) createExpenseFromInboundDraft(ctx context.Context, tx *sql.Tx,
 		Date: draft.Date, Category: category, Amount: draft.AmountKopecks, OdometerKm: options.OdometerKm,
 		IsFullTank: true, Source: domain.Manual, Comment: comment,
 	}
-	if draft.SourceLabel != BankNoticeSourceLabel {
-		externalID := "email-receipt:" + strconv.FormatInt(draft.ID, 10)
-		expense.ExternalTransactionID = &externalID
-	}
 	if category == domain.Fuel {
 		// A forwarded receipt does not say whether the tank was filled completely.
 		expense.TankStatus = domain.TankUnknown
@@ -695,6 +691,17 @@ func deleteInboundEmailDataTx(ctx context.Context, tx *sql.Tx, carID domain.CarI
 		}
 	}
 	return nil
+}
+
+func archiveInboundEmailDataTx(ctx context.Context, tx *sql.Tx, carID domain.CarID) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM idempotency_receipts WHERE car_id = ? AND operation = ?`, carID, inboundConfirmOperation); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM car_inbound_emails WHERE car_id = ?`, carID); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `DELETE FROM inbound_email_drafts WHERE car_id = ? AND (status <> 'saved' OR expense_id IS NULL)`, carID)
+	return err
 }
 
 func nonEmpty(values ...string) []string {

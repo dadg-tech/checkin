@@ -238,6 +238,7 @@ func TestBankImportLinksNextDayInboundEmailReceiptAfterArchive(t *testing.T) {
 	}
 	carID := listCars(t, api, owner)[0].ID
 	path := carPath(carID)
+	inboundPath := path + "/inbound-email"
 	now := time.Now()
 	scope := domain.CarScope{CarID: carID, UserID: user.ID, ActorID: user.ID}
 	const alias = "chk-bank"
@@ -248,42 +249,72 @@ func TestBankImportLinksNextDayInboundEmailReceiptAfterArchive(t *testing.T) {
 		CarID: carID, UserID: user.ID, LocalPart: alias, Fingerprint: "email", Date: "2026-11-06",
 		AmountKopecks: 285050, Merchant: "Татнефть", Category: domain.Fuel, SourceLabel: "ОФД",
 	}
-	email, _, err := db.CreateInboundEmailDraft(t.Context(), input, now)
-	if err != nil {
-		t.Fatal(err)
+	newEmail := func(input store.InboundEmailDraftInput) store.InboundEmailDraft {
+		t.Helper()
+		draft, created, err := db.CreateInboundEmailDraft(t.Context(), input, now)
+		if err != nil || !created {
+			t.Fatalf("create email draft %s: created=%t, err=%v", input.Fingerprint, created, err)
+		}
+		return draft
 	}
+	email := newEmail(input)
+	input.Fingerprint = "linked-email"
+	linked := newEmail(input)
 	input.Fingerprint = "notice"
 	notice, _, err := db.CreateBankNoticeDraft(t.Context(), input, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	confirm := func(draft store.InboundEmailDraft) int64 {
+	confirm := func(draft store.InboundEmailDraft, body string, status int) int64 {
 		t.Helper()
-		url := fmt.Sprintf("%s/inbound-email/drafts/%d/confirm", path, draft.ID)
-		return response[testExpense](t, request(api, "POST", url, "", owner), http.StatusCreated).ID
+		url := fmt.Sprintf("%s/drafts/%d/confirm", inboundPath, draft.ID)
+		return response[testExpense](t, request(api, "POST", url, body, owner), status).ID
 	}
-	emailExpense, noticeExpense := confirm(email), confirm(notice)
+	const manualBody = `{"date":"2026-11-06","amountKopecks":285050,"category":"fuel"}`
+	linkedExpense := response[testExpense](t, request(api, "POST", path+"/expenses", manualBody, owner), http.StatusCreated).ID
+	if got := confirm(linked, fmt.Sprintf(`{"linkExpenseId":%d}`, linkedExpense), http.StatusOK); got != linkedExpense {
+		t.Fatalf("confirmed expense = %d, want %d", got, linkedExpense)
+	}
+	emailExpense := confirm(email, "", http.StatusCreated)
+	noticeExpense := confirm(notice, "", http.StatusCreated)
 	requireStatus(t, request(api, "POST", path+"/archive", "", owner), http.StatusNoContent)
 	requireStatus(t, request(api, "POST", path+"/unarchive", "", owner), http.StatusNoContent)
-	var drafts int
-	if err := db.DB.QueryRowContext(t.Context(), "SELECT count(*) FROM inbound_email_drafts WHERE car_id = ?", carID).Scan(&drafts); err != nil || drafts != 0 {
-		t.Fatalf("drafts after archive = %d, %v", drafts, err)
+	archived := response[inboundStatus](t, request(api, "GET", inboundPath, "", owner), http.StatusOK)
+	if archived.Address != "" || len(archived.PendingDrafts) != 0 {
+		t.Fatalf("inbound status after restore: %+v", archived)
 	}
+	address := response[inboundAddress](t, request(api, "POST", inboundPath, `{}`, owner), http.StatusCreated).Address
+	input.LocalPart, _, _ = strings.Cut(address, "@")
+	input.Fingerprint = "fresh-email"
+	fresh := newEmail(input)
+	forgedBody := strings.TrimSuffix(manualBody, "}") + fmt.Sprintf(`,"externalTransactionId":"email-receipt:%d"}`, fresh.ID)
+	forgedExpense := response[testExpense](t, request(api, "POST", path+"/expenses", forgedBody, owner), http.StatusCreated).ID
+	freshExpense := confirm(fresh, "", http.StatusCreated)
+
 	bankPath := path + "/bank-imports"
 	history := response[domain.BankHistory](t, request(api, "GET", bankPath+"?from=2026-11-06&to=2026-11-07", "", owner), http.StatusOK)
-	if len(history.Entries) != 2 || history.Entries[0].ExpenseID != emailExpense || !history.Entries[0].Receipt ||
-		history.Entries[1].ExpenseID != noticeExpense || history.Entries[1].Receipt {
+	wantReceipts := map[int64]bool{emailExpense: true, linkedExpense: true, noticeExpense: false, forgedExpense: false, freshExpense: true}
+	if len(history.Entries) != 5 {
 		t.Fatalf("incorrect receipt provenance: %+v", history.Entries)
+	}
+	for _, entry := range history.Entries {
+		if want, ok := wantReceipts[entry.ExpenseID]; !ok || entry.Receipt != want {
+			t.Fatalf("incorrect receipt provenance: %+v", entry)
+		}
 	}
 	link := func(expenseID int64, key string) *httptest.ResponseRecorder {
 		t.Helper()
-		body := `{"items":[` + strings.TrimSuffix(bankItem, "}") + fmt.Sprintf(`,"linkExpenseId":%d}]}`, expenseID)
+		item := strings.Replace(bankItem, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", fmt.Sprintf("%064x", expenseID), 1)
+		body := `{"items":[` + strings.TrimSuffix(item, "}") + fmt.Sprintf(`,"linkExpenseId":%d}]}`, expenseID)
 		return request(api, "POST", bankPath, body, owner, "Idempotency-Key", key)
 	}
 	requireErrorCode(t, link(noticeExpense, "notice"), http.StatusBadRequest, "validation_error", "linkExpenseId")
-	result := response[domain.BankResult](t, link(emailExpense, "receipt"), http.StatusOK)
-	if result.Batch.Linked != 1 || result.Batch.Imported != 0 {
-		t.Fatalf("email receipt did not link: %+v", result)
+	requireErrorCode(t, link(forgedExpense, "forged"), http.StatusBadRequest, "validation_error", "linkExpenseId")
+	for _, expenseID := range []int64{emailExpense, linkedExpense} {
+		result := response[domain.BankResult](t, link(expenseID, fmt.Sprint(expenseID)), http.StatusOK)
+		if result.Batch.Linked != 1 || result.Batch.Imported != 0 {
+			t.Fatalf("email receipt %d did not link: %+v", expenseID, result)
+		}
 	}
-	requireSummary(t, request(api, "GET", path+"/summary?month=2026-11", "", owner), 570100, 2, 2, 0)
+	requireSummary(t, request(api, "GET", path+"/summary?month=2026-11", "", owner), 1425250, 5, 5, 0)
 }
