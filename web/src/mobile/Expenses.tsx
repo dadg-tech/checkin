@@ -358,11 +358,6 @@ const ExpenseOverview = memo(function ExpenseOverview({
           <div><dt>{perVolume}</dt><dd>{volumeCost != null ? money(volumeCost, true) : "—"}</dd></div>
         </dl>}
       </section>}
-      <section className="auto-section mobile-monthly-report">
-        <Suspense fallback={<p role="status">{loading}</p>}>
-          <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact />
-        </Suspense>
-      </section>
       {(hasHistory || analytics.isError || analytics.isPaused) && <section className="auto-section m-chart">
         <div className="auto-section-title"><h2>{t("Expenses.trends")}</h2>
           <button type="button" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>
@@ -372,6 +367,11 @@ const ExpenseOverview = memo(function ExpenseOverview({
           : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
           : <p className="mobile-empty" role="status">{loading}</p>}
       </section>}
+      <section className="auto-section mobile-monthly-report">
+        <Suspense fallback={<p role="status">{loading}</p>}>
+          <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact />
+        </Suspense>
+      </section>
       <button type="button" className="auto-row money-tools" onClick={() => openTools("expenses")}><Glyph name="chart" /><span>{t("Expenses.advancedAnalytics")}</span><Glyph name="chevron-right" className="sm" /></button>
     </div>
     {report && <AnnualSheet month={month} onClose={() => setReport(false)} />}

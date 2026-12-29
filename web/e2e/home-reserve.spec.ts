@@ -123,3 +123,31 @@ test("calendar costs survive missing mileage and summary and suspected duplicate
   const forecast = page.getByRole("dialog", { name: "Прогноз расходов" });
   await expect(forecast.getByText("Бюджет расходов", { exact: true })).toBeVisible();
 });
+
+test("a garage without a service plan shows one prompt until work is planned", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 783610200 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "City car", odometerKm: 60_000 } })).toBeOK();
+  const today = new Date().toISOString().slice(0, 10);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "wash", amountKopecks: 80_000, date: today },
+  })).toBeOK();
+  await page.goto("/");
+  const prompt = page.getByRole("button", { name: /План ТО не задан/ });
+  const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
+  await expect(prompt).toContainText("Добавьте работы, чтобы видеть сроки и траты");
+  await expect(page.getByText("Загружаем предстоящие траты…")).toHaveCount(0);
+  await expect(reserve).toHaveCount(0);
+  await prompt.click();
+  await expect(page.getByRole("heading", { name: "План обслуживания" })).toBeVisible();
+
+  await expect(await page.request.post(path + "/maintenance", {
+    data: { kind: "service", title: "Замена масла", dueDate: today, expectedAmountKopecks: 700_000 },
+  })).toBeOK();
+  await page.goto("/");
+  await expect(reserve.getByRole("listitem").filter({ hasText: "Замена масла" })).toHaveCount(1);
+  await expect(prompt).toHaveCount(0);
+});

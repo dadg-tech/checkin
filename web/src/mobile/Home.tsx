@@ -276,7 +276,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       tasks: (issue || (dueTask && !nextTask) || noPlan) && <section className="home-attention" aria-label={t("Home.upcomingTasks")}>
       {issue && <button type="button" className="auto-row home-attention-row" data-tone="urgent" onClick={() => forms.serviceControls.onOpenIssue(issue)}><Glyph name="alert" /><span><b>{issue.title}</b><small>{t("Home.highPriorityIssue")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
       {dueTask && !nextTask && <button type="button" className="auto-row home-attention-row" data-tone={taskStatus === "overdue" ? "urgent" : "soon"} onClick={() => forms.openMaintenanceItem(dueTask)}><Glyph name="wrench" /><span><b>{dueTask.title}</b><small>{taskStatus === "overdue" ? t("Home.serviceOverdue") : t("Home.serviceDueSoon")}{taskDeadline && " · " + taskDeadline}</small></span><Glyph name="chevron-right" className="sm" /></button>}
-      {noPlan && <button type="button" className="auto-row home-attention-row" onClick={() => mobile.navigate("service")}><Glyph name="wrench" /><span><b>{t("Home.noMaintenancePlan")}</b><small>{t("Home.openService")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
+      {noPlan && <button type="button" className="auto-row home-attention-row" onClick={() => mobile.navigate("service")}><Glyph name="wrench" /><span><b>{t("Home.noMaintenancePlan")}</b><small>{canWrite ? t("Home.noMaintenancePlanHint") : t("Home.openService")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
     </section>,
       summary: (hasSummaryHighlights || showReserve) && <>
       {hasSummaryHighlights && <StaggerList className="auto-highlights" aria-label={t("Home.aboutTheCar2")}>
@@ -291,7 +291,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
           <span><Glyph name="gauge" /> {t("Home.latestReading")}</span><HomeTelemetryReadings reading={sample} />
         </button>}
       </StaggerList>}
-      {showReserve && <Suspense fallback={<p role="status">{t("HomeReserve.loading")}</p>}>
+      {showReserve && <Suspense fallback={noPlan ? null : <p role="status">{t("HomeReserve.loading")}</p>}>
         <HomeReserve
           templateQuery={templates}
           serverForecast={month?.forecast}
@@ -300,6 +300,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
           today={today}
           hasMileage={hasMileage}
           staleMileage={staleMileage}
+          hideWhenEmpty={noPlan}
         />
       </Suspense>}
     </>,

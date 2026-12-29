@@ -2217,6 +2217,7 @@
   "Home.noData": "Нет данных",
   "Home.noEntriesThisMonth": "За этот месяц пока нет записей",
   "Home.noMaintenancePlan": "План ТО не задан",
+  "Home.noMaintenancePlanHint": "Добавьте работы, чтобы видеть сроки и траты",
   "Home.noRecordsReadOnly": "Записей пока нет",
   "Home.note": "Заметка",
   "Home.notes": "Заметки",

@@ -18,6 +18,8 @@ interface HomeReserveProps {
   today: string;
   hasMileage: boolean;
   staleMileage: boolean;
+  /** The home screen already prompts for a plan, so an empty reserve adds nothing. */
+  hideWhenEmpty?: boolean;
 }
 
 export function HomeReserve({
@@ -28,6 +30,7 @@ export function HomeReserve({
   today,
   hasMileage,
   staleMileage,
+  hideWhenEmpty = false,
 }: HomeReserveProps) {
   const { maintenance, forms, sheets, navigate, readOnly, isArchived, isOnline } = useMobile();
   const { carId, currency } = useCarScope();
@@ -111,6 +114,8 @@ export function HomeReserve({
   const staleAction = canWrite
     ? hasMileage ? t("CarHeroCard.updateMileage") : t("Home.setMileage")
     : t("CarHeroCard.mileageHistory");
+
+  if (hideWhenEmpty && (planEmpty || (!model.hasData && status === "loading"))) return null;
 
   return (
     <section className="home-reserve" aria-labelledby={headingId}>

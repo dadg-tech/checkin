@@ -87,6 +87,26 @@ test("monthly report opens the authoritative complete month and keeps newer hist
   expect(reports).toContain(older);
 });
 
+test("an empty month collapses the report and keeps older reports reachable", async ({ page }) => {
+  await page.route("https://telegram.org/**", (route) => route.abort());
+  await login(page.request, 910006, "Владелец без расходов");
+  const { car, path } = await getActiveCar(page.request);
+  const latest = await completedMonth(page, path);
+  const older = shiftMonth(latest, -1);
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "wash", amountKopecks: 150000, date: dateInMonth(older, 12) },
+  })).toBeOK();
+  await page.goto("/?car=" + car.id);
+  await page.getByRole("tab", { name: "Расходы" }).click();
+  const panel = page.locator(".monthly-report");
+  await expect(panel.getByText("За этот месяц расходов нет", { exact: true })).toBeVisible();
+  await expect(panel.locator(".monthly-report-summary, .monthly-report-metrics")).toHaveCount(0);
+  expect(await page.locator(".m-chart").evaluate((chart) =>
+    Boolean(chart.compareDocumentPosition(document.querySelector(".monthly-report")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await panel.getByRole("combobox", { name: "История отчётов" }).selectOption(older);
+  await expect(panel.locator(".monthly-report-total")).toContainText(/1\s500/);
+});
+
 async function assertAuthoritativeMonth(page: Page, telegramId: number, name: string, fixedNow: (completed: string) => Date, forbiddenMonth: (completed: string) => string) {
   await page.route("https://telegram.org/**", (route) => route.abort());
   await login(page.request, telegramId, name);
