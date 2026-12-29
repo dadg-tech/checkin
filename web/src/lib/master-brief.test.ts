@@ -36,11 +36,12 @@ test("redacts supported currency amounts and email addresses while preserving te
   const brief = buildMasterBrief({
     carName: "Volvo V60", symptoms: [], recurrences: [], parts: [],
     tasks: [{ title: "Pads, last quote $250" }, { title: "Service €180 / 12 000\n₽" }],
-    questions: `Prices: ${prices.join(" / ")}\nEmail master@shop.example or name+tag@domain.tld?\nCheck ${specs}`,
+    questions: `Prices: ${prices.join(" / ")}\nEmail master@shop.example or name+tag@domain.tld?\nCheck ${specs}\nSame line: ₹1,25,000 120 000 км | €250 30 км | €250 120 000 км | 12 500 ₽ 120 000 км | €1 250 120 000 км`,
   });
   assert.ok(brief.includes(`• Prices: ${prices.map(() => "…").join(" / ")}`));
   assert.match(brief, /• Email … or …\?/);
   assert.match(brief, /• Pads, last quote …\n• Service … \/ …/);
+  assert.ok(brief.includes("• Same line: … 120 000 км | … 30 км | … 120 000 км | … 120 000 км | … 120 000 км"));
   assert.ok(brief.includes(specs));
   for (const price of prices) assert.ok(!brief.includes(price), price);
   assert.doesNotMatch(brief, /master@shop\.example|name\+tag@domain\.tld|€180|12 000 ₽/);
