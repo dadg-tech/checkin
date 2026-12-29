@@ -1,12 +1,52 @@
 .garage-empty {
   max-width: 540px;
-  padding: 24px 0;
+  padding: var(--space-5) 0;
+}
+
+.garage-empty .empty-state {
+  width: 100%;
+  padding: var(--space-6) var(--space-4);
+  border-radius: var(--card-radius);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  box-shadow: var(--elev-1);
+}
+
+.garage-empty .empty-state-title {
+  margin: 0;
+  font-size: var(--text-title);
+  letter-spacing: var(--tracking-title);
+}
+
+.garage-empty .empty-state-sub {
+  margin: 0;
+}
+
+.garage-empty .empty-cta {
+  background: var(--accent);
+  color: var(--on-accent);
+  min-width: 140px;
+}
+
+.garage-empty .empty-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.garage-empty .empty-cta:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 
 .garage-notice {
   margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
   color: var(--ink-2);
   font-size: var(--text-label);
+  line-height: var(--leading-body);
   overflow-wrap: anywhere;
 }
 

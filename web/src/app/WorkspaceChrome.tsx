@@ -28,7 +28,11 @@ export function WorkspaceSidebar({ children, onOpenPortfolio }: { children: Reac
   const { car, openGarage, openProfile, profileRef, user, isArchived, readOnly } = useMobile();
   return <aside className="workspace-rail" aria-label={t("WorkspaceChrome.mainNavigation")}>
     <div className="workspace-brand"><BrandMark /><b>{t("WorkspaceChrome.checkIn")}</b></div>
-    <button type="button" className="rail-vehicle" onClick={openGarage} aria-haspopup="dialog"
+    <button type="button" className="rail-vehicle" onClick={event => {
+      event.currentTarget.focus({ preventScroll: true });
+      openGarage();
+    }} aria-haspopup="dialog"
+      aria-label={t("WorkspaceChrome.selectVehicle") + ": " + displayCarName(car.name)}
       title={t("WorkspaceChrome.selectVehicle") + ": " + displayCarName(car.name)}>
       <Glyph name="car" /><span><b>{displayCarName(car.name)}</b><small>{isArchived ? t("WorkspaceChrome.archived")
         : readOnly ? t("WorkspaceChrome.readOnly") : car.plate || t("WorkspaceChrome.myCars")}</small></span>
@@ -81,7 +85,8 @@ function CommandSearch({ close }: { close: () => void }) {
   return <MobileSheet title={t("WorkspaceChrome.searchTheApp")} className="workspace-search" onClose={close}>
     <input type="search" ref={input} className="input" role="combobox" autoComplete="off" aria-autocomplete="list"
       aria-label={t("WorkspaceChrome.sectionOrAction")} placeholder={t("WorkspaceChrome.sectionOrAction")}
-      aria-controls="workspace-commands" aria-expanded="true" aria-activedescendant={selected ? "command-" + index : undefined}
+      aria-controls={results.length ? "workspace-commands" : undefined} aria-expanded={results.length > 0}
+      aria-activedescendant={selected ? "command-" + index : undefined}
       value={query} onChange={event => { setIndex(0); setQuery(event.target.value); }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || !results.length) return;
@@ -93,10 +98,10 @@ function CommandSearch({ close }: { close: () => void }) {
           choose(selected.run);
         }
       }} />
-    <StaggerList id="workspace-commands" role="listbox" aria-label={t("WorkspaceChrome.actions")}>
+    {results.length > 0 && <StaggerList id="workspace-commands" role="listbox" aria-label={t("WorkspaceChrome.actions")}>
       {results.map((item, i) => <button type="button" id={"command-" + i} key={item.name} role="option" aria-selected={index === i}
         tabIndex={-1} onClick={() => choose(item.run)}><Glyph name={item.icon} />{item.name}</button>)}
-    </StaggerList>
+    </StaggerList>}
     {!results.length && <p role="status" className="mobile-empty">{t("WorkspaceChrome.nothingFound")}</p>}
   </MobileSheet>;
 }
@@ -121,10 +126,14 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
   return <header className="workspace-toolbar">
     <div><h1>{title}</h1>{page === "expenses" && <p>{moneyMonth(journal.month, "heading")}</p>}</div>
     <button type="button" className="workspace-find" title={t("WorkspaceChrome.searchTheApp")}
-      aria-keyshortcuts={mac ? "Meta+k" : "Control+k"} onClick={() => setSearch(true)}>
+      aria-keyshortcuts={mac ? "Meta+k" : "Control+k"} onClick={event => {
+        event.currentTarget.focus({ preventScroll: true });
+        setSearch(true);
+      }}>
       <Glyph name="search" /><span>{t("WorkspaceChrome.search")}</span><kbd>{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
-    <button type="button" className="workspace-theme" aria-label={t("WorkspaceChrome.switchTheme")}
+    <button type="button" className="workspace-theme" title={t("WorkspaceChrome.switchTheme")}
+      aria-label={t("WorkspaceChrome.switchTheme")}
       onClick={() => onChangeTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")}>
       <Glyph name="moon" /><Glyph name="sun" />
     </button>

@@ -1,10 +1,10 @@
 .chrome-title {
   margin: 0;
-  white-space: nowrap;
   font-size: var(--text-title);
   font-weight: var(--weight-bold);
   letter-spacing: -0.04em;
-  line-height: 1.1;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
 }
 
 /* Main scroll view */
@@ -17,6 +17,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px calc(var(--page-gutter) + var(--safe-right)) calc(32px + var(--safe-bottom)) calc(var(--page-gutter) + var(--safe-left));
+}
+
+.app-canvas:not(:has(.offline-banner, .access-banner)) .app-scroll {
+  padding-top: max(var(--space-2), var(--safe-top));
 }
 
 .app-scroll-inner {

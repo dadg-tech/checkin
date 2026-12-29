@@ -348,6 +348,12 @@
   font-weight: var(--fw-medium);
   box-shadow: var(--elev-2);
 }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-layout="compact"] .app-canvas .toast-pill[data-success] {
+    background: var(--surface-sheet);
+    border: 1px solid var(--line-strong);
+  }
+}
 [data-layout="compact"] .skeleton-stack .skeleton-card { border-radius: var(--r-card); border: 0; }
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] :is(.more-grid .more-road, .home-setup, .mobile-journal-link) {
