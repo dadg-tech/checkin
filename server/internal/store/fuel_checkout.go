@@ -17,7 +17,7 @@ import (
 
 const fuelCheckoutColumns = `id, car_id, user_id, provider, external_order_id, idempotency_key,
 	status, authorized_minor, settled_minor, volume_ml, fuel_grade, station_name, ofd_fiscal_key,
-	linked_expense_id, created_at, updated_at`
+	linked_expense_id, created_at, updated_at, requested_volume_ml`
 
 const fuelCheckoutSelect = `SELECT ` + fuelCheckoutColumns + ` FROM fuel_checkout_orders`
 
@@ -62,7 +62,7 @@ func scanFuelCheckoutOrder(row scanner) (pilot.FuelCheckoutOrder, error) {
 	var linked sql.NullInt64
 	err := row.Scan(&order.ID, &order.CarID, &order.UserID, &order.Provider, &order.ExternalOrderID,
 		&order.IdempotencyKey, &order.Status, &order.AuthorizedMinor, &order.SettledMinor, &order.VolumeML,
-		&order.FuelGrade, &order.StationName, &order.OFDFiscalKey, &linked, &order.CreatedAt, &order.UpdatedAt)
+		&order.FuelGrade, &order.StationName, &order.OFDFiscalKey, &linked, &order.CreatedAt, &order.UpdatedAt, &order.RequestedVolumeML)
 	if errors.Is(err, sql.ErrNoRows) {
 		return order, ErrNotFound
 	}
@@ -170,12 +170,12 @@ func (s PilotStore) reserveFuelCheckout(ctx context.Context, input pilot.FuelChe
 	createdAt := now.UTC().Format(time.RFC3339Nano)
 	order, err := scanFuelCheckoutOrder(tx.QueryRowContext(ctx, `INSERT INTO fuel_checkout_orders (
 		car_id, user_id, provider, external_order_id, idempotency_key, status, authorized_minor,
-		volume_ml, fuel_grade, station_name, created_at, updated_at
-	) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)
+		volume_ml, requested_volume_ml, fuel_grade, station_name, created_at, updated_at
+	) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	ON CONFLICT (car_id, idempotency_key) DO NOTHING
 	RETURNING `+fuelCheckoutColumns,
 		s.car.scope.CarID, s.car.scope.UserID, input.Provider, key, pilot.FuelCheckoutStatusPending,
-		input.AuthorizedMinor, input.VolumeML, input.FuelGrade, input.StationName, createdAt, createdAt))
+		input.AuthorizedMinor, input.VolumeML, input.VolumeML, input.FuelGrade, input.StationName, createdAt, createdAt))
 	// Another process can reserve this key between the SELECT and INSERT.
 	// The targeted conflict clause keeps the transaction usable for this lookup.
 	if errors.Is(err, ErrNotFound) {
@@ -197,11 +197,11 @@ func (s PilotStore) reserveFuelCheckout(ctx context.Context, input pilot.FuelChe
 func replayFuelCheckout(existing pilot.FuelCheckoutOrder, input pilot.FuelCheckoutInit) (pilot.FuelCheckoutOrder, error) {
 	same := existing.Provider == input.Provider && existing.StationName == input.StationName &&
 		existing.FuelGrade == input.FuelGrade && existing.AuthorizedMinor == input.AuthorizedMinor
-	// Settlement can replace the original volume with the dispensed volume.
-	if !pilot.IsTerminalFuelCheckout(existing.Status) {
-		same = same && existing.VolumeML == input.VolumeML
+	requested := existing.RequestedVolumeML
+	if requested == nil && !pilot.IsTerminalFuelCheckout(existing.Status) {
+		requested = &existing.VolumeML
 	}
-	if !same {
+	if !same || requested != nil && *requested != input.VolumeML {
 		return pilot.FuelCheckoutOrder{}, ErrIdempotencyConflict
 	}
 	return existing, nil

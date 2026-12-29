@@ -99,7 +99,7 @@ export function useExpenseForms(
     });
   }, [handleCloseSheets, rememberSheetOpener, month, setExpenseSheet]);
 
-  const { confirm, freshId, forgetExpense, showToast, feedback } = useExpenseFeedback(handleOpenEditExpense);
+  const { confirm, freshId, forgetExpense, showToast, feedback, recovery } = useExpenseFeedback(handleOpenEditExpense);
 
   const quickSaveAttempt = useRef<{ signature: string; key: string } | null>(null);
 
@@ -237,7 +237,7 @@ export function useExpenseForms(
   );
 
   return {
-    pausedExpense, setPausedExpense, receiptPicker, freshId, feedback, showToast,
+    pausedExpense, setPausedExpense, receiptPicker, recovery, freshId, feedback, showToast,
     pendingQuickTemplateId, handleOpenAddExpense, handleOpenEditExpense, handleSelectTemplate,
     handleOpenTemplatesSheet, handleQuickTemplateTap, handleExpenseSaved, handleVoiceSaved,
     handleExpenseDeleted,

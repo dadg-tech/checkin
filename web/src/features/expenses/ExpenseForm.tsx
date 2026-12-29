@@ -1,9 +1,12 @@
+import { lazy, Suspense } from "react";
 import type { Expense, FuelStats } from "@shared/types";
 import { ExpenseSheet } from "../../components/ExpenseSheet.tsx";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { ExpenseForms } from "./useExpenseForms.ts";
 import type { MaintenanceForms } from "../maintenance/useMaintenanceForms.ts";
+
+const ExpenseRecovery = lazy(() => import("./ExpenseRecovery.tsx"));
 
 interface ExpenseFormProps {
   sheets: GarageSheetsState;
@@ -26,7 +29,8 @@ export function ExpenseForm({
   const { readOnly } = useGarageAccess();
   const { expenseSheet, setExpenseSheet, expenseBack } = sheets;
   const {
-    receiptPicker, pausedExpense, setPausedExpense, handleOpenAddExpense, handleOpenEditExpense,
+    receiptPicker, recovery, pausedExpense, setPausedExpense,
+    handleOpenAddExpense, handleOpenEditExpense,
     handleExpenseSaved, handleExpenseDeleted, showToast,
   } = expenses;
   return (
@@ -37,6 +41,9 @@ export function ExpenseForm({
           event.currentTarget.value = "";
           if (file) handleOpenAddExpense("fuel", false, undefined, file, "full");
         }} />}
+      {recovery && <Suspense fallback={null}>
+        <ExpenseRecovery key={recovery.entry.idempotencyKey} {...recovery} />
+      </Suspense>}
       <ExpenseSheet
         onVisit={expense => openMaintenanceSheet({ kind: "ownership", section: "visit", expense })}
         paused={pausedExpense}

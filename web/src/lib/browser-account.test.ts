@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { clearBrowserAccount, clearLegacyBrowserAccounts } from "./browser-account.ts";
+import { loadExpenseRecoveries, rememberExpenseRecovery } from "./expense-recovery.ts";
 import { queryKeys } from "./queries/keys.ts";
 import { hasVoiceConsent, rememberVoiceConsent } from "./voice.ts";
 
@@ -29,7 +30,7 @@ function createMemoryStorage(): Storage {
   };
 }
 
-test("clearBrowserAccount and clearLegacyBrowserAccounts clear user-scoped voice consent", () => {
+test("account cleanup clears scoped voice consent and pending expense recovery", () => {
   const prevWindow = globalThis.window;
   const prevLocalStorage = globalThis.localStorage;
   const local = createMemoryStorage();
@@ -43,17 +44,28 @@ test("clearBrowserAccount and clearLegacyBrowserAccounts clear user-scoped voice
   try {
     rememberVoiceConsent(11, "provider-a");
     rememberVoiceConsent(22, "provider-a");
+    const pendingSave = { idempotencyKey: "pending-save" };
+    const pendingReceipt = { idempotencyKey: "pending-receipt", expenseId: 16 };
+    rememberExpenseRecovery(11, 1, pendingSave);
+    rememberExpenseRecovery(22, 1, pendingReceipt);
+    assert.deepEqual(loadExpenseRecoveries(11, 1), [pendingSave]);
+    assert.deepEqual(loadExpenseRecoveries(11, 2), []);
     assert.equal(hasVoiceConsent(11, "provider-a"), true);
     assert.equal(hasVoiceConsent(22, "provider-a"), true);
 
     clearBrowserAccount(11);
     assert.equal(hasVoiceConsent(11, "provider-a"), false);
     assert.equal(hasVoiceConsent(22, "provider-a"), true);
+    assert.deepEqual(loadExpenseRecoveries(11, 1), []);
+    assert.deepEqual(loadExpenseRecoveries(22, 1), [pendingReceipt]);
 
     rememberVoiceConsent(33, "provider-b");
+    rememberExpenseRecovery(33, 1, pendingSave);
     clearLegacyBrowserAccounts(22);
     assert.equal(hasVoiceConsent(22, "provider-a"), true);
     assert.equal(hasVoiceConsent(33, "provider-b"), false);
+    assert.deepEqual(loadExpenseRecoveries(22, 1), [pendingReceipt]);
+    assert.deepEqual(loadExpenseRecoveries(33, 1), []);
   } finally {
     if (prevWindow === undefined) {
       delete (globalThis as { window?: unknown }).window;

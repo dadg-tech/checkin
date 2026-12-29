@@ -77,8 +77,12 @@ export function createCarExpensesApi(path: string) {
       return request<ExpenseListResponse>(`${path}/expenses/export/all`, { signal });
     },
 
-    getExpense(id: number, signal: AbortSignal): Promise<Expense> {
+    getExpense(id: number, signal?: AbortSignal): Promise<Expense> {
       return request<Expense>(`${path}/expenses/${id}`, { signal });
+    },
+
+    getExpenseByKey(idempotencyKey: string): Promise<Expense> {
+      return request<Expense>(`${path}/expenses/creation/status`, { headers: { "Idempotency-Key": idempotencyKey } });
     },
 
     bankHistory(signal: AbortSignal, range?: { from: string; to: string }): Promise<BankHistory> {
