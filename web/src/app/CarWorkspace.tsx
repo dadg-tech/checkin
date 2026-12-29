@@ -70,7 +70,7 @@ interface CarWorkspaceProps extends WorkspaceSessionProps {
   launchLink: GarageDeepLink | null;
   showLinkError: boolean;
   focusAfterSelection: "switcher" | "tab" | null;
-  onSelectCar: (id: number, focusSwitcher?: boolean) => void;
+  onSelectCar: (id: number, focusSwitcher?: boolean, direction?: -1 | 1) => void;
   onOpenPortfolio: () => void;
   tab: TabId;
   setTab: (tab: TabId) => void;

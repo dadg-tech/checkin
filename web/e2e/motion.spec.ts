@@ -92,13 +92,12 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.locator(".home-telemetry").click();
       const viewer = page.locator(".home-vehicle-viewer");
       await expect(viewer).toBeVisible();
-      await viewer.locator('[data-node="battery"]').click();
-      await expect(viewer.locator('[data-node="battery"]')).toHaveAttribute("aria-pressed", "true");
+      await expect(viewer.locator("[data-viewer-info]")).toContainText(/12,6\s*В/);
       for (const distance of [24, 100]) {
         await expect(viewer).toHaveCSS("transform", "none");
-        const photo = (await viewer.locator(".viewer-stage").boundingBox())!;
-        const x = photo.x + photo.width * .8;
-        const y = photo.y + photo.height * .2;
+        const handle = (await viewer.locator("[data-sheet-drag]").boundingBox())!;
+        const x = handle.x + handle.width / 2;
+        const y = handle.y + handle.height / 2;
         await page.mouse.move(x, y);
         await page.mouse.down();
         await page.mouse.move(x, y + distance, { steps: 5 });

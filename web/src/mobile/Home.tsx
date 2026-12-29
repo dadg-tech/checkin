@@ -68,7 +68,7 @@ function homeTaskStatus(task: MaintenanceItem, hasMileage: boolean, staleMileage
   return km === 0 || (days != null && days <= task.remindDaysBefore) ? "due_soon" : "ok";
 }
 
-export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelectCar: (id: number) => void }) {
+export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelectCar: (id: number, focusSwitcher?: boolean, direction?: -1 | 1) => void }) {
   const mobile = useMobile();
   const { car, journal, maintenance, forms, sheets, isArchived, isOnline, readOnly } = mobile;
   const { api, carId, currency, userId } = useCarScope();
@@ -80,7 +80,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
     const next = activeCars[(position + step + activeCars.length) % activeCars.length];
     if (!next) return;
     selectionHaptic();
-    onSelectCar(next.id);
+    onSelectCar(next.id, false, step > 0 ? 1 : -1);
   });
   const [showTelemetry, setShowTelemetry] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -352,7 +352,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         </button>}
       </div>
     </MobileSheet>}
-    {showTelemetry && <VehicleViewer initialNode="obd" onClose={() => setShowTelemetry(false)} />}
+    {showTelemetry && <VehicleViewer onClose={() => setShowTelemetry(false)} />}
     {(linkedTrip != null || refuel) && <Suspense fallback={null}>
       {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeRefuel(true)} onBack={() => setLinkedTrip(null)} />
         : refuel && <MoneyExpenseDetails expense={refuel} trip={trip && refuel.tripId === trip.id ? trip : undefined} onClose={() => closeRefuel(true)}

@@ -1,6 +1,6 @@
 import { t } from "../../lib/i18n.ts";
 import { useCallback, useEffect, useMemo } from "react";
-import type { CarIssue, MaintenanceItem } from "@shared/types";
+import type { CarIssue, MaintenanceItem, ServiceZone } from "@shared/types";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
 import type { MaintenanceSheetState, useGarageMaintenance } from "./useGarageMaintenance.ts";
@@ -80,7 +80,7 @@ export function useMaintenanceForms({
     onGuide: (section) => openMaintenanceSheet({ kind: "guide", section }),
     onOpenItem: openMaintenanceItem,
     onOpenIssue: (issue) => openMaintenanceSheet({ kind: "issue", issue }),
-    onOpenSymptoms: () => openMaintenanceSheet({ kind: "symptoms" }),
+    onOpenSymptoms: (zone?: ServiceZone, startAdding?: boolean) => openMaintenanceSheet({ kind: "symptoms", initialZone: zone, startAdding }),
     onOpenReceipt: (id) => {
       rememberSheetOpener();
       setLinkedExpenseId(id);

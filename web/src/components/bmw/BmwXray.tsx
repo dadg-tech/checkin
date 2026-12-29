@@ -12,10 +12,26 @@ import "./BmwXray.css";
 
 export { prewarmStage } from "./stage.ts";
 
-type Drag = { id: number; x: number; y: number; width: number; height: number; moved: boolean };
+type DragSample = { t: number; yaw: number; pitch: number };
+type Drag = {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  moved: boolean;
+  yaw: number;
+  pitch: number;
+  samples: DragSample[];
+};
+
+function eventTime(event: PointerEvent) {
+  return Number.isFinite(event.timeStamp) ? event.timeStamp : performance.now();
+}
 
 const statusText = { none: "", soon: t("BmwXray.serviceDueSoon"), urgent: t("BmwXray.needsAttention") };
 const defaultXray = 76;
+const doubleTapMs = 240;
 
 export type BmwXrayProps = ZoneViewProps & {
   onUnavailable: () => void;
@@ -37,10 +53,18 @@ export function BmwXray({
   const { resetZoom } = usePinchZoom(host);
   const stageEntry = useRef<{ canvas: HTMLCanvasElement; stage: StageController } | null>(null);
   const drag = useRef<Drag | null>(null);
+  const lastTap = useRef<{ time: number; x: number; y: number } | null>(null);
+  const tapTimer = useRef<number | null>(null);
   const immediateTransparency = useRef(false);
   const lastEnteredSeq = useRef(-1);
   const [amount, setAmount] = useState(selected === "body" ? 0 : defaultXray);
   const unavailable = useEffectEvent(onUnavailable);
+  function cancelPendingTap() {
+    if (tapTimer.current !== null) {
+      window.clearTimeout(tapTimer.current);
+      tapTimer.current = null;
+    }
+  }
   function selectZone(zone: ServiceZone) {
     immediateTransparency.current = false;
     if (zone === "body") setAmount(0);
@@ -49,7 +73,8 @@ export function BmwXray({
   }
 
   const handlePointerDown = useEffectEvent((event: PointerEvent) => {
-    if (!event.isPrimary) { drag.current = null; return; }
+    cancelPendingTap();
+    if (!event.isPrimary) { drag.current = null; lastTap.current = null; return; }
     if (event.button !== 0) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
     canvas.setPointerCapture(event.pointerId);
@@ -60,6 +85,9 @@ export function BmwXray({
       width: canvas.clientWidth,
       height: canvas.clientHeight,
       moved: false,
+      yaw: 0,
+      pitch: 0,
+      samples: [{ t: eventTime(event), yaw: 0, pitch: 0 }],
     };
   });
 
@@ -69,21 +97,69 @@ export function BmwXray({
     const dx = event.clientX - pointer.x;
     const dy = event.clientY - pointer.y;
     if (!pointer.moved && Math.hypot(dx, dy) < 5) return;
+    if (!pointer.moved) {
+      cancelPendingTap();
+      lastTap.current = null;
+    }
     pointer.moved = true;
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     if (!pointer.width || !pointer.height) return;
-    stageEntry.current?.stage.rotate(dx * Math.PI * 1.6 / pointer.width, dy * 2 / pointer.height);
+    const yawDelta = -dx * Math.PI * 1.6 / pointer.width;
+    const pitchDelta = dy * 2 / pointer.height;
+    pointer.yaw += yawDelta;
+    pointer.pitch += pitchDelta;
+    stageEntry.current?.stage.rotate(-yawDelta, pitchDelta);
+    const now = eventTime(event);
+    pointer.samples.push({ t: now, yaw: pointer.yaw, pitch: pointer.pitch });
+    while (pointer.samples.length > 1 && now - pointer.samples[0]!.t > 80) pointer.samples.shift();
   });
 
   const handlePointerEnd = useEffectEvent((event: PointerEvent) => {
     const pointer = drag.current;
     if (!pointer || pointer.id !== event.pointerId) return;
     drag.current = null;
-    if (!pointer.moved && event.type === "pointerup") {
-      const zone = stageEntry.current?.stage.pick(event.clientX, event.clientY);
-      if (zone) selectZone(zone);
+    if (event.type !== "pointerup") {
+      cancelPendingTap();
+      lastTap.current = null;
+      return;
     }
+    if (pointer.moved) {
+      cancelPendingTap();
+      lastTap.current = null;
+      const now = eventTime(event);
+      const recent = pointer.samples.filter((sample) => now - sample.t <= 80);
+      if (recent.length >= 2) {
+        const first = recent[0]!;
+        const last = recent[recent.length - 1]!;
+        const dt = (last.t - first.t) / 1000;
+        if (dt > 0.001) {
+          const vx = Math.max(-12, Math.min(12, (last.yaw - first.yaw) / dt));
+          const vy = Math.max(-6, Math.min(6, (last.pitch - first.pitch) / dt));
+          stageEntry.current?.stage.coast(vx, vy);
+        }
+      }
+      return;
+    }
+    const now = eventTime(event);
+    const previous = lastTap.current;
+    if (previous && now - previous.time <= doubleTapMs && Math.hypot(event.clientX - previous.x, event.clientY - previous.y) <= 24) {
+      cancelPendingTap();
+      lastTap.current = null;
+      resetZoom();
+      stageEntry.current?.stage.reset();
+      return;
+    }
+    cancelPendingTap();
+    lastTap.current = { time: now, x: event.clientX, y: event.clientY };
+    const x = event.clientX;
+    const y = event.clientY;
+    tapTimer.current = window.setTimeout(() => {
+      tapTimer.current = null;
+      lastTap.current = null;
+      const zone = stageEntry.current?.stage.pick(x, y);
+      if (zone) selectZone(zone);
+    }, doubleTapMs);
   });
 
   const handleKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -147,6 +223,8 @@ export function BmwXray({
 
     return () => {
       drag.current = null;
+      cancelPendingTap();
+      lastTap.current = null;
       entry.canvas.removeEventListener("pointerdown", onDown);
       entry.canvas.removeEventListener("pointermove", onMove);
       entry.canvas.removeEventListener("pointerup", onEnd);
@@ -163,6 +241,8 @@ export function BmwXray({
     if (!entry) return;
     if (!active) {
       drag.current = null;
+      cancelPendingTap();
+      lastTap.current = null;
       entry.stage.pause();
       return;
     }

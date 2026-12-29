@@ -1,12 +1,12 @@
 import { displayCarName } from "../../lib/car-name.ts";
-import { t } from "../../lib/i18n.ts";
+import { locale, t } from "../../lib/i18n.ts";
 import { useModuleFeatures } from "../../lib/module-features.ts";
 import { PartsAppLink } from "../ShopLinks.tsx";
 import {
   Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition,
-  type CSSProperties, type ReactNode,
+  type CSSProperties, type Dispatch, type ReactNode, type SetStateAction,
 } from "react";
-import type { CarResponse, ServiceZone } from "@shared/types";
+import type { CarResponse, ServiceZone, StoredTelemetryEvent } from "@shared/types";
 import { getErrorMessage } from "../../lib/api.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { formatDateRu } from "../../lib/date.ts";
@@ -14,7 +14,7 @@ import { generateIdempotencyKey } from "../../lib/draft.ts";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { formatMaintenanceRemaining } from "../../lib/maintenance-format.ts";
 import { formatKopecks, formatOdometerKm } from "../../lib/money.ts";
-import { useServiceMapQuery, useSetZonesMutation, useSymptomsQuery, useWarrantiesQuery } from "../../lib/queries.ts";
+import { useLatestTelemetryQuery, useServiceMapQuery, useSetZonesMutation, useSymptomsQuery, useWarrantiesQuery } from "../../lib/queries.ts";
 import {
   buildServiceMap, distanceSince, recordCount, zoneIds, zoneNames, zoneStatus, zoneSummary, zoneTotal,
   type FollowUp, type ZoneEntry, type ZoneViewProps,
@@ -34,6 +34,31 @@ import "./ServiceMap.css";
 
 const Xray = lazy(loadBmwXray);
 const views = { diagram: t("ServiceMap.map"), xray: t("ServiceMap.3dXRay"), list: t("ServiceMap.list") } as const;
+const telemetryNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+const telemetryTime = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+type LocalMotion = { view: MapView; from: StageEntrySource; seq: number };
+
+function ServiceTelemetryStrip({ reading, cached = false }: { reading: StoredTelemetryEvent; cached?: boolean }) {
+  const hasValue = reading.batteryV != null || reading.fuelPct != null || !!reading.dtcCodes?.length;
+  if (!hasValue) return null;
+  const observed = new Date(reading.observedAt);
+  const time = Number.isFinite(observed.getTime()) ? telemetryTime.format(observed) : null;
+  return (
+    <div className="map-telemetry" role="status">
+      <strong>{cached ? t("ServiceMap.cachedReading") : t("ServiceMap.liveTelemetry")}</strong>
+      <div className="map-telemetry-values">
+        {reading.batteryV != null && <span>{t("Service.battery")} <b className="tnum">{telemetryNumber.format(reading.batteryV)} {t("Service.v")}</b></span>}
+        {reading.fuelPct != null && <span>{t("Service.fuel")} <b className="tnum">{telemetryNumber.format(reading.fuelPct)}%</b></span>}
+        {!!reading.dtcCodes?.length && <span className="map-telemetry-dtc"><Icon name="alert" size={14} />{t("Service.faultCodes")} <b className="tnum">{reading.dtcCodes.join(", ")}</b></span>}
+      </div>
+      {time && <small>{t("Service.readingAtValue", { value: time })}</small>}
+    </div>
+  );
+}
+
+function TelemetryState({ message }: { message: string }) {
+  return <div className="map-telemetry map-telemetry-state" role="status">{message}</div>;
+}
 
 export type ServiceMapProps = Pick<MaintenanceTabProps, "maintenance" | "issues" | "onOpenServiceLog" | "onZoneSheet"
   | "onParts" | "onGuide" | "onOpenReceipt" | "onOpenIssue" | "onOpenItem" | "onOpenSymptoms" | "isOffline"> & {
@@ -76,6 +101,10 @@ export default function ServiceMap(props: ServiceMapProps) {
   const symptoms = useSymptomsQuery();
   const warranties = useWarrantiesQuery();
   const { maintenance, issues } = props;
+  const bmw = useModuleFeatures().bmw && (props.isBmw ?? true);
+  const [localMotion, setLocalMotion] = useState<LocalMotion>({ view: "diagram", from: null, seq: 0 });
+  const requested = props.garage?.view ?? localMotion.view;
+  const view: MapView = !bmw && requested === "xray" ? "diagram" : requested;
   const data = useMemo(() => map.data && buildServiceMap(
     map.data, maintenance.data?.items ?? [], issues.data?.items ?? [], symptoms.data?.items ?? [], warranties.data?.items ?? [],
   ), [map.data, maintenance.data, issues.data, symptoms.data, warranties.data]);
@@ -86,7 +115,7 @@ export default function ServiceMap(props: ServiceMapProps) {
       aria-label={t("ServiceMap.historyBySystem")}
       className="service-map"
       data-garage-view={props.garage?.view}
-      data-subsystem-mode={props.isBmw === false ? "list" : undefined}
+      data-subsystem-mode={view === "list" && !bmw ? "list" : undefined}
     >
       {unavailable.length > 0 && (
         <div className="maintenance-query-state" role="alert">
@@ -95,7 +124,7 @@ export default function ServiceMap(props: ServiceMapProps) {
             onClick={() => unavailable.forEach((query) => void query.refetch())}>{t("ServiceMap.retry")}</button>
         </div>
       )}
-      {data ? <MapContent data={data} controls={props} /> :
+      {data ? <MapContent data={data} controls={props} bmw={bmw} localMotion={localMotion} setLocalMotion={setLocalMotion} /> :
         props.garage ? <GarageMapLoading>{!map.isError && (props.isOffline
           ? t("ServiceMap.systemHistoryIsUnavailableOffline") : t("ServiceMap.loadingHistory"))}</GarageMapLoading> :
         !map.isError && <p role="status" className="map-loading">
@@ -105,21 +134,22 @@ export default function ServiceMap(props: ServiceMapProps) {
   );
 }
 
-function MapContent({ data, controls }: {
+function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
   data: MapData;
   controls: ServiceMapProps;
+  bmw: boolean;
+  localMotion: LocalMotion;
+  setLocalMotion: Dispatch<SetStateAction<LocalMotion>>;
 }) {
   const { car, isOffline, onZoneSheet, garage } = controls;
-  const { readOnly: accessReadOnly } = useGarageAccess();
+  const { readOnly: accessReadOnly, manageCar } = useGarageAccess();
   const setZones = useSetZonesMutation();
-  const bmw = useModuleFeatures().bmw && (controls.isBmw ?? true);
-  const [localMotion, setLocalMotion] = useState<{ view: MapView; from: StageEntrySource; seq: number }>({
-    view: bmw ? "diagram" : "list", from: null, seq: 0,
-  });
+  const telemetry = useLatestTelemetryQuery();
   const [localZone, setLocalZone] = useState<ServiceZone | null>(null);
   const [, startLocalTransition] = useTransition();
   const localSwitchToken = useRef(0);
-  const view: MapView = bmw ? (garage?.view ?? localMotion.view) : "list";
+  const requested = garage?.view ?? localMotion.view;
+  const view: MapView = !bmw && requested === "xray" ? "diagram" : requested;
   const fromView = garage ? garage.fromView ?? null : localMotion.from;
   const seq = garage ? garage.transitionSeq ?? 0 : localMotion.seq;
   const direction = resolveAxis(fromView, view);
@@ -135,12 +165,11 @@ function MapContent({ data, controls }: {
   const [unavailable, setUnavailable] = useState(false);
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(12);
-  const [xrayMounted, setXrayMounted] = useState(() => bmw && (garage?.view ?? localMotion.view) === "xray");
+  const [xrayMounted, setXrayMounted] = useState(() => bmw && view === "xray");
   const focusZoneOnView = useRef<MapView | null>(null);
 
   useLayoutEffect(() => {
-    if (!bmw) return;
-    if (view === "xray") setXrayMounted(true);
+    if (bmw && view === "xray") setXrayMounted(true);
     if (view !== focusZoneOnView.current) return;
     focusZoneOnView.current = null;
     const current = controlsRef.current?.querySelector<HTMLElement>(
@@ -154,14 +183,14 @@ function MapContent({ data, controls }: {
   useEffect(() => () => { localSwitchToken.current += 1; }, []);
 
   function toggleList() {
-    if (!garage || !bmw) return;
+    if (!garage) return;
     const next = view === "list" ? "diagram" : "list";
     focusZoneOnView.current = next;
     garage.onView(next);
   }
 
   function switchLocalView(next: MapView) {
-    if (!bmw) return;
+    if (next === "xray" && !bmw) return;
     const token = ++localSwitchToken.current;
     if (next === view) return;
     const apply = () => {
@@ -189,6 +218,9 @@ function MapContent({ data, controls }: {
     ? distanceSince(car.odometerKm, zoneSummaryInfo.lastWork.odometerKm)
     : null;
   const results = rows.filter((item) => item.title.toLowerCase().includes(search.trim().toLowerCase()));
+  const reading = telemetry.data;
+  const hasTelemetry = !!reading && (reading.batteryV != null || reading.fuelPct != null || !!reading.dtcCodes?.length);
+  const showDtcTelemetry = zone === "engine" && hasTelemetry && !!reading?.dtcCodes?.length;
 
   function select(next: Selection) {
     const special = next === "visit" || next === "unassigned";
@@ -236,7 +268,7 @@ function MapContent({ data, controls }: {
       <Icon name="layers" size={18} />{t("ServiceMap.unassigned2")}<span>{data.unassigned.length}</span><ChevronRightIcon />
     </button>
   );
-  const listSwitch = garage && bmw && (
+  const listSwitch = garage && (
     <button type="button" className="map-list-switch" onClick={toggleList}>
       <Icon name="layers" size={20} />{view === "list" ? t("ServiceMap.backToSystemsMap") : t("ServiceMap.listAllSystems")}<ChevronRightIcon />
     </button>
@@ -260,9 +292,9 @@ function MapContent({ data, controls }: {
           </div>
         )}
         <div className="map-viewer">
-          {!garage && bmw && (
+          {!garage && (
             <div role="group" className="mini-seg map-views" aria-label={t("ServiceMap.historyView")}>
-              {(Object.keys(views) as MapView[]).map((id) => (
+              {(Object.keys(views) as MapView[]).filter((id) => bmw || id !== "xray").map((id) => (
                 <button
                   type="button"
                   key={id}
@@ -285,13 +317,13 @@ function MapContent({ data, controls }: {
             data-axis={direction ? "x" : "none"}
             data-dir={direction}
           >
-            {bmw && view === "diagram" && (
+            {view === "diagram" && (
               <div
                 key={`diagram-${seq}`}
                 className="map-layer map-layer-diagram"
                 data-layer-state="active"
               >
-                <BmwDiagram {...visual} />
+                <BmwDiagram {...visual} variant={bmw ? "bmw" : "generic"} />
               </div>
             )}
             {view === "list" && (
@@ -344,12 +376,22 @@ function MapContent({ data, controls }: {
             </span>}
           </div>
           {filter && <button type="button" className="map-shortcut" onClick={backToZones}>{t("ServiceMap.backToSystems")}</button>}
-          {zone && !readOnly && (
-            <button type="button" className="map-add" title={t("ServiceMap.logARepair")} aria-label={t("ServiceMap.logARepair")} onClick={() => onZoneSheet({
-              kind: "repair", zone, odometerKm: car.odometerKm, idempotencyKey: generateIdempotencyKey(),
-            })}><PlusIcon size={15} /><span className="map-add-label">{t("ServiceMap.logARepair")}</span></button>
-          )}
         </div>
+        {zone && !readOnly && (
+          <div className="map-zone-actions" role="group" aria-label={t("ServiceMap.zoneActions")}>
+            <button type="button" className="map-zone-action primary" onClick={() => onZoneSheet({
+              kind: "repair", zone, odometerKm: car.odometerKm, idempotencyKey: generateIdempotencyKey(),
+            })}><PlusIcon size={15} /><span>{t("ServiceMap.logARepair")}</span></button>
+            {manageCar && !readOnly && (
+              <button type="button" className="map-zone-action" onClick={() => controls.onOpenSymptoms(zone, true)}>
+                <Icon name="alert" size={15} /><span>{t("ServiceMap.addSymptom")}</span>
+              </button>
+            )}
+            <button type="button" className="map-zone-action" onClick={() => controls.onParts(zone)}>
+              <Icon name="history" size={15} /><span>{t("ServiceMap.partsAndPartNumbers")}</span>
+            </button>
+          </div>
+        )}
         {zone && zoneSummaryInfo && (
           <section className="map-zone-summary" data-status={zoneSummaryInfo.status}
             aria-label={t("ServiceMap.systemOverviewZone", { zone: zoneNames[zone] })}>
@@ -399,10 +441,16 @@ function MapContent({ data, controls }: {
             )}
           </section>
         )}
+        {zone === "electrical" ? (
+          hasTelemetry && reading ? <ServiceTelemetryStrip reading={reading} cached={isOffline} /> :
+          isOffline ? <TelemetryState message={t("ServiceMap.offlineReading")} /> :
+          telemetry.isPending ? <TelemetryState message={t("ServiceMap.loadingReading")} /> :
+          <TelemetryState message={t("ServiceMap.noReading")} />
+        ) : showDtcTelemetry && reading && <ServiceTelemetryStrip reading={reading} cached={isOffline} />}
         {zone && <>
-          <button type="button" className="map-shortcut" aria-haspopup="dialog" onClick={() => controls.onParts(zone)}>
+          {readOnly && <button type="button" className="map-shortcut" aria-haspopup="dialog" onClick={() => controls.onParts(zone)}>
             <Icon name="history" size={17} />{t("ServiceMap.partsAndPartNumbers")}
-          </button>
+          </button>}
           <PartsAppLink carId={car.id} tab="parts" zone={zone}>{t("ServiceMap.openInParts")}</PartsAppLink>
         </>}
         {bmw && (zone === "engine" || zone === "transmission") && (

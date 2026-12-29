@@ -353,6 +353,16 @@ export function useCreateOdometerMutation() {
   });
 }
 
+export function useLatestTelemetryQuery(enabled = true) {
+  const { carId, key } = useCarScope();
+  return useQuery({
+    queryKey: key(["telemetry", "latest"]),
+    queryFn: ({ signal }) => request<StoredTelemetryEvent | null>(`/api/v1/cars/${carId}/telemetry/latest`, { signal }),
+    enabled,
+    retry: false,
+  });
+}
+
 export function useLatestMileageCapture(enabled: boolean) {
   const { carId, key } = useCarScope();
   return useQuery({
