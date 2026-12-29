@@ -132,6 +132,13 @@ test("a visit reuses the selected payment and requires storage before sending co
   const response = await page.request.post(path + "/expenses", { data: { category: "service", amountKopecks: 200000 } });
   await expect(response).toBeOK();
   const payment = await response.json();
+  const quoteText = "Замена масла 5000\nИтого 5000";
+  const savedEstimate = await page.request.post(path + "/estimates", {
+    headers: { "Idempotency-Key": "service-visit-cleared-quote" },
+    data: { text: quoteText },
+  });
+  await expect(savedEstimate).toBeOK();
+  const estimate = await savedEstimate.json();
   await page.goto("/");
   await (await openQuickActions(page)).getByRole("button", { name: "Чек / Наряд", exact: true }).click();
   await page.getByRole("dialog", { name: "Чек / Наряд", exact: true })
@@ -145,6 +152,10 @@ test("a visit reuses the selected payment and requires storage before sending co
   await dialog.getByRole("combobox", { name: "Платёж за визит" }).selectOption(String(payment.id));
   await expect(amount).toHaveAttribute("readonly", "");
   await dialog.getByLabel("Название работы").fill("Диагностика");
+  await dialog.getByLabel("Согласованная смета").selectOption(String(estimate.id));
+  const quote = dialog.getByLabel("Позиции сметы");
+  await expect(quote).toHaveValue(quoteText);
+  await quote.clear();
 
   await page.evaluate(() => {
     const storage = window.sessionStorage;
@@ -163,9 +174,13 @@ test("a visit reuses the selected payment and requires storage before sending co
   await page.getByRole("dialog", { name: "Чек / Наряд", exact: true })
     .getByRole("button", { name: "Запланировать или продолжить визит" }).click();
   await expect(dialog.getByRole("combobox", { name: "Платёж за визит" })).toHaveValue(String(payment.id));
+  await expect(dialog.getByLabel("Согласованная смета")).toHaveValue(String(estimate.id));
+  await expect(quote).toHaveValue("");
   await confirm.click();
   await expect(page.getByRole("dialog").getByText("Визит проведён")).toBeVisible();
-  await expect(await page.request.get(requestPath)).toBeOK();
+  const savedOrder = await page.request.get(requestPath);
+  await expect(savedOrder).toBeOK();
+  expect((await savedOrder.json()).estimateId).toBeNull();
   const { items } = await (await page.request.get(path + "/expenses?month=" + todayIso().slice(0, 7))).json();
   expect(items.map((entry: { id: number }) => entry.id)).toEqual([payment.id]);
 });

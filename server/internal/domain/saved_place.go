@@ -210,15 +210,16 @@ func resolveSavedPlaceLinkCollisions(merged []SavedPlace, current, local map[str
 	}
 	for i := range merged {
 		place := &merged[i]
+		server := current[place.ID]
 		expenseCount, logCount := len(place.ExpenseIDs), len(place.ServiceLogIDs)
-		place.ExpenseIDs = keepOwnedSavedPlaceLinks(expenseOwners, place.ID, place.ExpenseIDs)
-		place.ServiceLogIDs = keepOwnedSavedPlaceLinks(logOwners, place.ID, place.ServiceLogIDs)
+		place.ExpenseIDs = keepOwnedSavedPlaceLinks(expenseOwners, place.ID, place.ExpenseIDs, server.ExpenseIDs)
+		place.ServiceLogIDs = keepOwnedSavedPlaceLinks(logOwners, place.ID, place.ServiceLogIDs, server.ServiceLogIDs)
 		if len(place.ExpenseIDs) == expenseCount && len(place.ServiceLogIDs) == logCount {
 			continue
 		}
 		if client, ok := local[place.ID]; ok && !reported[place.ID] &&
-			(hasLostSavedPlaceLinks(expenseOwners, place.ID, client.ExpenseIDs) ||
-				hasLostSavedPlaceLinks(logOwners, place.ID, client.ServiceLogIDs)) {
+			(hasLostSavedPlaceLinks(expenseOwners, place.ID, client.ExpenseIDs, server.ExpenseIDs) ||
+				hasLostSavedPlaceLinks(logOwners, place.ID, client.ServiceLogIDs, server.ServiceLogIDs)) {
 			conflict := SavedPlaceConflict{ID: place.ID, Name: client.Name, Reason: "edited_both", Local: savedPlacePointer(client)}
 			if server, ok := current[place.ID]; ok {
 				conflict.Server = savedPlacePointer(server)
@@ -237,17 +238,19 @@ func claimSavedPlaceLinks(owners map[int64]string, placeID string, links, server
 	}
 }
 
-func hasLostSavedPlaceLinks(owners map[int64]string, placeID string, links []int64) bool {
+func hasLostSavedPlaceLinks(owners map[int64]string, placeID string, links, serverLinks []int64) bool {
 	return slices.ContainsFunc(links, func(id int64) bool {
-		return owners[id] != "" && owners[id] != placeID
+		return owners[id] != "" && owners[id] != placeID && !slices.Contains(serverLinks, id)
 	})
 }
 
-func keepOwnedSavedPlaceLinks(owners map[int64]string, placeID string, links []int64) []int64 {
-	if !hasLostSavedPlaceLinks(owners, placeID, links) {
+func keepOwnedSavedPlaceLinks(owners map[int64]string, placeID string, links, serverLinks []int64) []int64 {
+	if !hasLostSavedPlaceLinks(owners, placeID, links, serverLinks) {
 		return links
 	}
-	return slices.DeleteFunc(slices.Clone(links), func(id int64) bool { return owners[id] != placeID })
+	return slices.DeleteFunc(slices.Clone(links), func(id int64) bool {
+		return owners[id] != placeID && !slices.Contains(serverLinks, id)
+	})
 }
 
 func NormalizeSavedPlaceIDs(places []SavedPlace) {
@@ -368,14 +371,18 @@ func ValidateSavedPlaces(places []SavedPlace) error {
 	return nil
 }
 
-// ValidateSavedPlaceLinks checks ownership in a proposed list. Historical
-// merge bases can contain links saved before ownership was enforced.
-func ValidateSavedPlaceLinks(places []SavedPlace) error {
+// ValidateSavedPlaceLinks allows duplicate links only on pins that already share them.
+func ValidateSavedPlaceLinks(places, current []SavedPlace) error {
+	currentLinks := make(map[string][2][]int64, len(current))
+	for _, place := range current {
+		currentLinks[place.ID] = [2][]int64{place.ExpenseIDs, place.ServiceLogIDs}
+	}
 	owners := [2]map[int64]string{make(map[int64]string), make(map[int64]string)}
 	for _, place := range places {
 		for kind, links := range [2][]int64{place.ExpenseIDs, place.ServiceLogIDs} {
 			for _, id := range links {
-				if owner := owners[kind][id]; owner != "" && owner != place.ID {
+				if owner := owners[kind][id]; owner != "" && owner != place.ID &&
+					(!slices.Contains(currentLinks[owner][kind], id) || !slices.Contains(currentLinks[place.ID][kind], id)) {
 					return &ValidationError{Field: "places", Message: "Запись можно связать только с одним сохранённым местом."}
 				}
 				owners[kind][id] = place.ID

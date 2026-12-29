@@ -224,7 +224,7 @@ func TestBankImportMileageAndUndo(t *testing.T) {
 	requireStatus(t, request(api, "GET", expensePath, "", cookie), http.StatusNotFound)
 }
 
-func TestBankImportLinksNextDayInboundEmailReceipt(t *testing.T) {
+func TestBankImportLinksNextDayInboundEmailReceiptAfterArchive(t *testing.T) {
 	t.Parallel()
 	garage, db := openInboundGarage(t, nil)
 	api := garage.handler
@@ -263,6 +263,12 @@ func TestBankImportLinksNextDayInboundEmailReceipt(t *testing.T) {
 		return response[testExpense](t, request(api, "POST", url, "", owner), http.StatusCreated).ID
 	}
 	emailExpense, noticeExpense := confirm(email), confirm(notice)
+	requireStatus(t, request(api, "POST", path+"/archive", "", owner), http.StatusNoContent)
+	requireStatus(t, request(api, "POST", path+"/unarchive", "", owner), http.StatusNoContent)
+	var drafts int
+	if err := db.DB.QueryRowContext(t.Context(), "SELECT count(*) FROM inbound_email_drafts WHERE car_id = ?", carID).Scan(&drafts); err != nil || drafts != 0 {
+		t.Fatalf("drafts after archive = %d, %v", drafts, err)
+	}
 	bankPath := path + "/bank-imports"
 	history := response[domain.BankHistory](t, request(api, "GET", bankPath+"?from=2026-11-06&to=2026-11-07", "", owner), http.StatusOK)
 	if len(history.Entries) != 2 || history.Entries[0].ExpenseID != emailExpense || !history.Entries[0].Receipt ||

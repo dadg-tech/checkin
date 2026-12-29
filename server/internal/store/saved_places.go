@@ -104,9 +104,6 @@ func (s *CarRepo) SaveSavedPlaces(ctx context.Context, places, base []domain.Sav
 	if err := domain.ValidateSavedPlaces(places); err != nil {
 		return domain.SavedPlaces{}, err
 	}
-	if err := domain.ValidateSavedPlaceLinks(places); err != nil {
-		return domain.SavedPlaces{}, err
-	}
 	domain.NormalizeSavedPlaceIDs(places)
 	if merge {
 		if base == nil {
@@ -125,12 +122,15 @@ func (s *CarRepo) SaveSavedPlaces(ctx context.Context, places, base []domain.Sav
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return domain.SavedPlaces{}, err
 	}
+	current, _, err := s.savedPlaces(ctx, tx)
+	if err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	if err := domain.ValidateSavedPlaceLinks(places, current); err != nil {
+		return domain.SavedPlaces{}, err
+	}
 	var conflicts []domain.SavedPlaceConflict
 	if merge {
-		current, _, err := s.savedPlaces(ctx, tx)
-		if err != nil {
-			return domain.SavedPlaces{}, err
-		}
 		places, conflicts = domain.MergeSavedPlaces(base, places, current)
 		if len(places) > domain.MaxSavedPlaces {
 			return domain.SavedPlaces{}, &domain.ValidationError{

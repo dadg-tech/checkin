@@ -1,6 +1,7 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -316,5 +317,47 @@ func TestSavedPlacesCrossPinLinkConflictAndResolution(t *testing.T) {
 		!slices.Equal(resolved.Places[1].ExpenseIDs, clientPin.ExpenseIDs) ||
 		!slices.Equal(resolved.Places[1].ServiceLogIDs, clientPin.ServiceLogIDs) {
 		t.Fatalf("resolved links = %+v, %v", resolved, err)
+	}
+}
+
+func TestSavedPlacesPreserveLegacyDuplicateLinks(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	car := provisionTestCar(t, openStoreForCarTest(t), 101)
+	first := savedPlaceFixture("11111111-1111-4111-8111-111111111111", "First")
+	second := savedPlaceFixture("22222222-2222-4222-8222-222222222222", "Second")
+	third := savedPlaceFixture("33333333-3333-4333-8333-333333333333", "Third")
+	third.ExpenseIDs, third.ServiceLogIDs = nil, nil
+	legacy, err := json.Marshal([]domain.SavedPlace{first, second, third})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := car.DB.ExecContext(ctx, `INSERT INTO saved_places (user_id, car_id, places_json, updated_at)
+		VALUES (?, ?, ?, ?)`, car.mobileActor(), car.scope.CarID, string(legacy), "2026-11-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	for _, merge := range []bool{false, true} {
+		base, err := car.SavedPlaces(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edited := slices.Clone(base.Places)
+		edited[2].Favorite = !edited[2].Favorite
+		saved, err := car.SaveSavedPlaces(ctx, edited, base.Places, merge)
+		if err != nil || len(saved.Conflicts) != 0 || len(saved.Places) != 3 ||
+			saved.Places[2].Favorite != edited[2].Favorite ||
+			!slices.Equal(saved.Places[0].ExpenseIDs, first.ExpenseIDs) ||
+			!slices.Equal(saved.Places[1].ExpenseIDs, second.ExpenseIDs) ||
+			!slices.Equal(saved.Places[0].ServiceLogIDs, first.ServiceLogIDs) ||
+			!slices.Equal(saved.Places[1].ServiceLogIDs, second.ServiceLogIDs) {
+			t.Fatalf("save unrelated pin (merge=%t): %+v, %v", merge, saved, err)
+		}
+		proposed := slices.Clone(saved.Places)
+		proposed[2].ExpenseIDs = first.ExpenseIDs
+		_, err = car.SaveSavedPlaces(ctx, proposed, saved.Places, merge)
+		var validation *domain.ValidationError
+		if !errors.As(err, &validation) || validation.Field != "places" {
+			t.Fatalf("add a third pin to a legacy link (merge=%t): %v", merge, err)
+		}
 	}
 }

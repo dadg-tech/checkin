@@ -12,7 +12,7 @@ import (
 )
 
 // bankReceipt uses the expense alias e in the history and link queries.
-const bankReceipt = `(e.source IN ('qr', 'photo') OR EXISTS (
+const bankReceipt = `(e.source IN ('qr', 'photo') OR COALESCE(e.external_transaction_id, '') LIKE 'email-receipt:%' OR EXISTS (
 	SELECT 1 FROM attachments a WHERE a.car_id = e.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL
 ) OR EXISTS (
 	SELECT 1 FROM inbound_email_drafts d WHERE d.car_id = e.car_id AND d.expense_id = e.id

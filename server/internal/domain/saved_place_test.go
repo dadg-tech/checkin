@@ -66,7 +66,7 @@ func TestSavedPlaceMergeConflictsOnCrossPinLinks(t *testing.T) {
 			client.ExpenseIDs = []int64{42, 7}
 			client.ServiceLogIDs = []int64{7, 42}
 			merged, conflicts := MergeSavedPlaces(base, []SavedPlace{client, second}, current)
-			if err := ValidateSavedPlaceLinks(merged); err != nil {
+			if err := ValidateSavedPlaceLinks(merged, nil); err != nil {
 				t.Fatal(err)
 			}
 			clientIndex := 1

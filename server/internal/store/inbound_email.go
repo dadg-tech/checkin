@@ -541,6 +541,10 @@ func (s *carCore) createExpenseFromInboundDraft(ctx context.Context, tx *sql.Tx,
 		Date: draft.Date, Category: category, Amount: draft.AmountKopecks, OdometerKm: options.OdometerKm,
 		IsFullTank: true, Source: domain.Manual, Comment: comment,
 	}
+	if draft.SourceLabel != BankNoticeSourceLabel {
+		externalID := "email-receipt:" + strconv.FormatInt(draft.ID, 10)
+		expense.ExternalTransactionID = &externalID
+	}
 	if category == domain.Fuel {
 		// A forwarded receipt does not say whether the tank was filled completely.
 		expense.TankStatus = domain.TankUnknown

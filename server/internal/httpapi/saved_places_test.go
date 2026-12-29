@@ -215,3 +215,44 @@ func TestSavedPlacesEndpointMovesConflictingLinksOnlyAfterResolution(t *testing.
 	}
 	assertLinks(response[domain.SavedPlaces](t, request(api, "GET", path, "", firstDevice), http.StatusOK), 1)
 }
+
+func TestSavedPlacesEndpointEditsUnrelatedPinWithLegacyDuplicates(t *testing.T) {
+	t.Parallel()
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	api := garage.handler
+	firstDevice, secondDevice := devLogin(t, api), devLogin(t, api)
+	carID := listCars(t, api, firstDevice)[0].ID
+	path := carPath(carID) + "/saved-places"
+	first := savedPlaceOwnerJSON
+	second := strings.Replace(savedPlaceEditorJSON, `"expenseIds":[]`, `"expenseIds":[1]`, 1)
+	third := strings.NewReplacer(
+		"22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333",
+		"Парковка у дома", "Третье место",
+	).Replace(savedPlaceEditorJSON)
+	list := func(a, b, c string) string { return "[" + a + "," + b + "," + c + "]" }
+	if _, err := garage.db.DB.ExecContext(t.Context(),
+		`INSERT INTO saved_places (user_id, car_id, places_json, updated_at) VALUES (?, ?, ?, ?)`,
+		memberID(t, garage.db, ownerID), carID, list(first, second, third), "2026-11-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	third = strings.Replace(third, `"favorite":false`, `"favorite":true`, 1)
+	base := list(first, second, third)
+	saved := response[domain.SavedPlaces](t, request(api, "PUT", path, `{"places":`+base+`}`, firstDevice), http.StatusOK)
+	if len(saved.Places) != 3 || !saved.Places[2].Favorite {
+		t.Fatalf("favorite unrelated pin = %+v", saved)
+	}
+
+	firstLinked := strings.Replace(first, `"expenseIds":[1]`, `"expenseIds":[1,42]`, 1)
+	secondLinked := strings.Replace(second, `"expenseIds":[1]`, `"expenseIds":[1,42]`, 1)
+	requireErrorCode(t, request(api, "PUT", path,
+		`{"places":`+list(firstLinked, secondLinked, third)+`,"basePlaces":`+base+`}`, firstDevice),
+		http.StatusBadRequest, "validation_error", "places")
+	requireStatus(t, request(api, "PUT", path,
+		`{"places":`+list(firstLinked, second, third)+`,"basePlaces":`+base+`}`, firstDevice), http.StatusOK)
+	merged := response[domain.SavedPlaces](t, request(api, "PUT", path,
+		`{"places":`+list(first, secondLinked, third)+`,"basePlaces":`+base+`}`, secondDevice), http.StatusOK)
+	if len(merged.Places) != 3 || len(merged.Conflicts) != 1 || merged.Conflicts[0].ID != merged.Places[1].ID ||
+		!slices.Equal(merged.Places[0].ExpenseIDs, []int64{1, 42}) || !slices.Equal(merged.Places[1].ExpenseIDs, []int64{1}) {
+		t.Fatalf("new cross-pin conflict with legacy links = %+v", merged)
+	}
+}

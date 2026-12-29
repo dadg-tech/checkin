@@ -166,7 +166,8 @@ function VisitEditor({ storageKey, estimate, onBusy, onClose }: VisitProps & { s
     const body: CommitWorkOrderRequest = draft.pending ?? {
       expenseId: existing?.id ?? 0, paidDate: date, paidKopecks: amount!,
       newPayment: existing ? undefined : { currency, comment: t("ServicePayment.workshopVisit"), expectedMatches: copies.length },
-      estimateId: draft.estimateId, text: draft.invoice, odometerKm: km, works: draft.works, visit,
+      estimateId: revisions.length ? draft.estimateId : undefined,
+      text: draft.invoice, odometerKm: km, works: draft.works, visit,
       warranty: manageCar && draft.months ? { title: t("ServiceVisit.warrantyTitle"), months: Number(draft.months) } : undefined,
     };
     if (!writeWorkshopDraft(storageKey, { ...draft, pending: body })) {
