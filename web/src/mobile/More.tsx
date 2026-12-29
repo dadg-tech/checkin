@@ -32,7 +32,7 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
   onClose: () => void;
   onSelect: (id: number) => void;
 }) {
-  const { car, sheets, openTools, openSetup } = useMobile();
+  const { car, sheets, openServiceBook, openSetup } = useMobile();
   const [manage, setManage] = useState(false);
   const stageButton = useRef<HTMLButtonElement>(null);
   const wasManaging = useRef(false);
@@ -68,7 +68,15 @@ export function CarPicker({ cars, renderProfile, onClose, onSelect }: {
         <button ref={stageButton} className="auto-row" type="button" onClick={() => setManage(true)}>
           <Glyph name="plus" /><span>{manageTitle}<small>{t("More.addArchiveAndCompareVehicles")}</small></span><Glyph name="chevron-right" />
         </button>
-        <button className="mobile-text-button" type="button" onClick={() => { onClose(); openTools("overview"); }}>{t("More.vehicleTools")}</button>
+        <button className="auto-row" type="button" onClick={() => { onClose(); openServiceBook(); }}>
+          <Glyph name="journal" /><span>{t("Service.serviceBookAndBuyerQr")}</span><Glyph name="chevron-right" />
+        </button>
+        <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCarSheet("passport"); }}>
+          <Glyph name="doc" /><span>{t("CarPassportSection.vehiclePassport")}</span><Glyph name="chevron-right" />
+        </button>
+        <button className="auto-row" type="button" onClick={() => { onClose(); sheets.handleOpenCheatSheet(); }}>
+          <Glyph name="checklist" /><span>{t("More.cheatSheet")}</span><Glyph name="chevron-right" />
+        </button>
       </div>
     </div>}
   </MobileSheet>;

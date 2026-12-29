@@ -100,7 +100,7 @@ function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category
 }
 
 export default function Journal() {
-  const { journal, journalOrigin, journalMemory, back, openHistory, openTools, sheets, expenses, readOnly, scrollRef, platform } = useMobile();
+  const { journal, journalOrigin, journalMemory, back, openHistory, openBank, openCsvImport, forms, sheets, expenses, readOnly, scrollRef, platform } = useMobile();
   const compact = platform === "mobile";
   const scope = useCarScope();
   const { carId, currency, userId } = scope;
@@ -252,10 +252,6 @@ export default function Journal() {
     <AnimatedNumber key={ledger} value={amount} format={value => formatKopecks(value, { currency: ledger })} />) : totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
   const categories = hasTires ? [...filterKeys, "tires" as const] : filterKeys;
   const [toolsVisible, setToolsVisible] = useState(false);
-  function openJournalTools() {
-    journal.setMonth(period === allPeriods ? currentMonth : period);
-    openTools("journal");
-  }
 
   return <>
     <MobileHead title={t("Journal.operations")} onBack={back} action={compact && <div className="m-actions">
@@ -268,11 +264,17 @@ export default function Journal() {
         <button className="auto-row" type="button" onClick={() => { setToolsVisible(false); openHistory(); }}>
           <Glyph name="history" /><span>{t("JournalTab.vehicleHistory")}</span><Glyph name="chevron-right" className="sm" />
         </button>
-        <button className="auto-row" type="button" onClick={openJournalTools}>
-          <Glyph name="search" /><span>{t("Journal.extendedSearch")}</span><Glyph name="chevron-right" className="sm" />
-        </button>
-        <button className="auto-row" type="button" onClick={() => { journal.setMonth(period === allPeriods ? currentMonth : period); openTools("expenses"); }}>
-          <Glyph name="chart" /><span>{t("Expenses.advancedAnalytics")}</span><Glyph name="chevron-right" className="sm" />
+        {openBank && <button className="auto-row" type="button" onClick={() => { setToolsVisible(false); openBank(); }}>
+          <Glyph name="receipt" /><span>{t("Expenses.bankStatementReconciliation")}</span><Glyph name="chevron-right" className="sm" />
+        </button>}
+        {openCsvImport && <button className="auto-row" type="button" onClick={() => { setToolsVisible(false); openCsvImport(); }}>
+          <Glyph name="doc" /><span>{t("Expenses.importSpreadsheet")}</span><Glyph name="chevron-right" className="sm" />
+        </button>}
+        <button className="auto-row" type="button" onClick={() => {
+          setToolsVisible(false);
+          forms.openMaintenanceSheet({ kind: "ownership", section: "forecast" });
+        }}>
+          <Glyph name="chart" /><span>{t("Service.serviceForecast")}</span><Glyph name="chevron-right" className="sm" />
         </button>
       </div>
     </MobileSheet>}
@@ -340,7 +342,7 @@ export default function Journal() {
           </section>)}
         </div>
       </section>
-      {!compact && <button type="button" className="mobile-text-button money-tools" onClick={openJournalTools}>{t("Journal.journalTools")}</button>}
+      {!compact && <button type="button" className="mobile-text-button money-tools" aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>{t("Journal.journalTools")}</button>}
     </div>
     {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
       : selectedLinkedExpense && <MoneyExpenseDetails expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {

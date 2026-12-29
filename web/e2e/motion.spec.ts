@@ -254,7 +254,7 @@ test("touch gestures open the journal and reveal actions without changing tabs",
   await expect(row).toBeVisible();
   await page.getByRole("button", { name: "Инструменты журнала" }).tap();
   const tools = page.getByRole("dialog", { name: "Инструменты журнала" });
-  await expect(tools.getByRole("button", { name: "Поиск расходов и ремонтов" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Сверка банковской выписки" })).toBeVisible();
   await tools.getByRole("button", { name: "История автомобиля" }).tap();
   await page.getByRole("button", { name: "К операциям" }).tap();
   await expect(row).toBeVisible();
