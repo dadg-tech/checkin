@@ -170,8 +170,12 @@ test("прерванный расход с заметкой требует пр�
   await expect(queue.getByRole("button", { name: "Изменить" })).toHaveCount(0);
   await expect(queue.getByRole("button", { name: "Подтвердить" })).toBeDisabled();
   await expect(queue).toContainText("Проверьте журнал");
-  await queue.getByRole("button", { name: "Убрать" }).click();
-  await expect(queue).toBeHidden();
+  await reopened.locator("[data-documents-inbox]").click();
+  const inbox = reopened.getByRole("region", { name: "Входящие документы" });
+  await expect(inbox).toContainText("Проверьте журнал");
+  await expect(inbox).not.toContainText("Все документы проверены");
+  await inbox.getByRole("button", { name: "Убрать" }).click();
+  await expect(inbox).toContainText("Все документы проверены");
 });
 
 test("после потери ответа простая запись уходит в очередь и повторяется с тем же ключом", async ({ page }) => {

@@ -28,6 +28,7 @@ import { inboundDraftToExpenseDraft, localDraftExpenseRequest } from "./pending-
 
 interface Props {
   embedded?: boolean;
+  emptyState?: ReactNode;
   onBeforeEdit?: () => void;
 }
 
@@ -37,7 +38,7 @@ function inboundSourceLabel(draft: InboundEmailDraft) {
   return label || t("PendingDrafts.emailReceipt");
 }
 
-export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {}) {
+export function PendingDraftsQueue({ embedded = false, emptyState = null, onBeforeEdit }: Props = {}) {
   const mobile = useMobile();
   const scope = useCarScope();
   const { key, currency } = scope;
@@ -57,7 +58,9 @@ export function PendingDraftsQueue({ embedded = false, onBeforeEdit }: Props = {
   }, [scope]);
 
   const inboundDrafts = inboundEnabled ? inbound.data?.pendingDrafts ?? [] : [];
-  if (inboundDrafts.length === 0 && localDrafts.length === 0) return null;
+  if (inboundDrafts.length === 0 && localDrafts.length === 0) {
+    return inboundEnabled && (inbound.isLoading || inbound.isError) ? null : emptyState;
+  }
   const canInbound = inboundEnabled && !mobile.readOnly && !mobile.isArchived;
   const canLocalConfirm = mobile.isOnline && !mobile.readOnly && !mobile.isArchived;
   const canLocalEdit = !mobile.readOnly && !mobile.isArchived;

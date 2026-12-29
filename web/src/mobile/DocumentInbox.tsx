@@ -72,8 +72,10 @@ export default function DocumentInbox({ records, close, onNote }: {
   const failures = [inbox, warranties, estimates, map].filter(query => query.isError);
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
   const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading;
-  const empty = !loading && failures.length === 0 && page.length === 0 &&
-    (history || due.length === 0);
+  const empty = !loading && failures.length === 0 && page.length === 0 && (history || due.length === 0);
+  const emptyState = empty && <p className="mobile-inbox-empty" role="status">
+    {history ? t("DocumentInbox.noReviewedRecordsYet") : t("DocumentInbox.youReAllCaughtUp")}
+  </p>;
   function button(item: Review, titleId?: string) {
     return <button key={item.key} type="button" className="r-row" onClick={() => { close(); item.open(); }}>
       <span className="op-ico tint-teal"><Glyph name="doc" /></span>
@@ -83,7 +85,7 @@ export default function DocumentInbox({ records, close, onNote }: {
   }
   const disclosureId = (id: string) => "document-inbox-warranty-" + id;
   return <section className="mobile-inbox" aria-label={t("DocumentInbox.title")}>
-    {!history && <PendingDraftsQueue embedded onBeforeEdit={close} />}
+    {history ? emptyState : <PendingDraftsQueue embedded onBeforeEdit={close} emptyState={emptyState} />}
     <div className="r-list mobile-flat-list">
       {inbox.isLoading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
       {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
@@ -108,9 +110,6 @@ export default function DocumentInbox({ records, close, onNote }: {
             aria-describedby={titleId} onClick={() => mark.mutate([row.key])}>{t("DocumentInbox.done")}</button>}
         </div>;
       })}
-      {empty && <p className="mobile-inbox-empty" role="status">
-        {history ? t("DocumentInbox.noReviewedRecordsYet") : t("DocumentInbox.youReAllCaughtUp")}
-      </p>}
       {visible.length > limit && <button className="r-row" type="button" onClick={() => setLimit(limit + 10)}>{t("DocumentInbox.more")} · {visible.length - limit}</button>}
       {!history && canReview && page.length > 1 && <button type="button" disabled={mark.isPending} className="r-row" onClick={() => mark.mutate(page.slice(0, 200).map(row => row.key))}>
         {t("DocumentInbox.reviewed")} · {Math.min(200, page.length)}
