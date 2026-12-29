@@ -192,6 +192,7 @@ const collectShell: Plugin = {
       "/src/mobile/Road.tsx",
       "/src/mobile/Parking.tsx",
       "/src/components/ExpenseSheet.tsx",
+      "/src/components/VoiceBatchSheet.tsx",
       "/src/components/ReceiptExpensesSheet.tsx",
       "/src/components/CarSheet.tsx",
       "/src/components/CarCheatSheet.tsx",

@@ -215,9 +215,13 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   await expect(active).toHaveAccessibleName("Авто");
   await swipe(cdp, 220, 165, -120);
   await expect(active).toHaveAccessibleName("Сервис");
-  await settle(page.locator("#mobile-view"));
+  // The tab changes before the lazy page mounts and starts its entrance.
+  await expect(panel.locator(".m-title").first()).toContainText("Сервис");
+  await settle(panel);
   await page.locator("#tab-assistant").tap();
-  await expect(page.locator(".chat-scroll")).toBeVisible();
+  await expect(active).toHaveAttribute("id", "tab-assistant");
+  await expect(panel.locator(".chat-scroll")).toBeVisible();
+  await settle(panel);
   await swipe(cdp, 220, 158, -125);
   await expect(active).toHaveAccessibleName("Расходы");
 

@@ -23,10 +23,12 @@ import { carChoiceLabel } from "../../lib/garage-access.tsx";
 import { LazySheet } from "../../components/LazySheet.tsx";
 import { LOG_LABELS } from "../../lib/maintenance-format.ts";
 import { OfflineQueueSheet } from "../../components/OfflineQueueSheet.tsx";
-import { VoiceBatchSheet } from "../../components/VoiceBatchSheet.tsx";
 import type { PwaInstallState } from "../../lib/pwa.ts";
 import type { ThemePreference } from "../../lib/theme.ts";
 
+const VoiceBatchSheet = lazy(() =>
+  import("../../components/VoiceBatchSheet.tsx").then((m) => ({ default: m.VoiceBatchSheet })),
+);
 const OnboardingSheet = lazy(() =>
   import("../../components/OnboardingSheet.tsx").then((m) => ({ default: m.OnboardingSheet })),
 );
@@ -130,13 +132,15 @@ export function GarageSheets({
       {queueOpen ? <OfflineQueueSheet open={queueOpen} onClose={() => setQueueOpen(false)} /> : null}
 
       {sheets.voiceSheetOpen && car ? (
-        <VoiceBatchSheet
-          autoStart={sheets.voiceSheetOpen === "capture" && isOnline}
-          car={car}
-          back={sheets.voiceBack}
-          onClose={() => sheets.setVoiceSheetOpen(false)}
-          onSaved={expenses.handleVoiceSaved}
-        />
+        <LazySheet open title={t("VoiceBatchSheet.voiceExpenses")} onClose={() => sheets.setVoiceSheetOpen(false)}>
+          <VoiceBatchSheet
+            autoStart={sheets.voiceSheetOpen === "capture" && isOnline}
+            car={car}
+            back={sheets.voiceBack}
+            onClose={() => sheets.setVoiceSheetOpen(false)}
+            onSaved={expenses.handleVoiceSaved}
+          />
+        </LazySheet>
       ) : null}
 
       <ExpenseForm
