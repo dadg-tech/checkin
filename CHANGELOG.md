@@ -4,6 +4,11 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Default Compose to `TZ=Europe/Moscow` and align server calendar calculations with the configured timezone.
+- Pass signing and encryption keys and media quotas explicitly to the components that use them.
+- Centralize SSRF protection for outbound HTTP requests and encryption of stored secrets in the shared outbound and secretbox packages.
+- Use migration 00147 to support two-phase fuel checkout reservations on SQLite and PostgreSQL. Retrying init resumes unfinished orders, and concurrent identical requests replay the finalized order.
+
 ## 0.9.0
 
 ### Upgrade notes

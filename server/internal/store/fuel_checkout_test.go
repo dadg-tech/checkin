@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,10 +69,24 @@ func TestFuelCheckoutReservationsMigrationUpDown(t *testing.T) {
 	}
 
 	finalizedID := insert(t, "provider-order", "finalized")
+	duplicateID := insert(t, "legacy-order", "finalized")
+	collisionID := insert(t, "legacy-collision", "finalized")
+	collisionKey := fmt.Sprintf("finalized:legacy:%d", collisionID)
+	existingKeyID := insert(t, "existing-key", collisionKey)
+	assertKey := func(id int64, want string) {
+		t.Helper()
+		if key := migrationValue[string](t, db, `SELECT idempotency_key FROM fuel_checkout_orders WHERE id = ?`, id); key != want {
+			t.Fatalf("order %d key = %q, want %q", id, key, want)
+		}
+	}
 	if _, err := provider.UpTo(ctx, 147); err != nil {
 		t.Fatal(err)
 	}
 	assertMigrationForeignKeys(t, db)
+	assertKey(finalizedID, "finalized")
+	assertKey(duplicateID, fmt.Sprintf("finalized:legacy:%d", duplicateID))
+	assertKey(collisionID, fmt.Sprintf("%s:legacy:%d", collisionKey, collisionID))
+	assertKey(existingKeyID, collisionKey)
 	t.Run("concurrent reservations", func(t *testing.T) {
 		for _, key := range []string{"pending-1", "pending-2"} {
 			t.Run(key, func(t *testing.T) {
@@ -84,23 +100,64 @@ func TestFuelCheckoutReservationsMigrationUpDown(t *testing.T) {
 	}
 	assertRejected("", "pending-1")
 	assertRejected("provider-order", "other-key")
-	lastID := migrationValue[int64](t, db, `SELECT MAX(id) FROM fuel_checkout_orders`)
+	lastID := insert(t, "deleted-order", "deleted")
+	migrationExec(t, db, `DELETE FROM fuel_checkout_orders WHERE id = ?`, lastID)
+	reservations := map[int64]string{}
+	for _, key := range []string{"pending-1", "pending-2"} {
+		id := migrationValue[int64](t, db, `SELECT id FROM fuel_checkout_orders WHERE idempotency_key = ?`, key)
+		reservations[id] = key
+	}
+	assertCount := func(want int) {
+		t.Helper()
+		if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM fuel_checkout_orders`); count != want {
+			t.Fatalf("orders = %d, want %d", count, want)
+		}
+	}
+	assertExternalID := func(id int64, want string) {
+		t.Helper()
+		if externalID := migrationValue[string](t, db, `SELECT external_order_id FROM fuel_checkout_orders WHERE id = ?`, id); externalID != want {
+			t.Fatalf("order %d external ID = %q, want %q", id, externalID, want)
+		}
+	}
 
 	if _, err := provider.DownTo(ctx, 146); err != nil {
 		t.Fatal(err)
 	}
 	assertMigrationForeignKeys(t, db)
-	if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM fuel_checkout_orders`); count != 1 {
-		t.Fatalf("orders after rollback = %d, want 1", count)
+	assertCount(6)
+	assertExternalID(finalizedID, "provider-order")
+	assertExternalID(duplicateID, "legacy-order")
+	assertExternalID(collisionID, "legacy-collision")
+	assertExternalID(existingKeyID, "existing-key")
+	for id, key := range reservations {
+		assertExternalID(id, fmt.Sprintf("pending-reservation:%d", id))
+		assertKey(id, key)
 	}
-	if id := migrationValue[int64](t, db, `SELECT id FROM fuel_checkout_orders WHERE external_order_id = 'provider-order'`); id != finalizedID {
-		t.Fatalf("finalized ID after rollback = %d, want %d", id, finalizedID)
+	legacyID := insert(t, "downgraded-order", "finalized")
+	if legacyID <= lastID {
+		t.Fatalf("order ID after rollback = %d, want greater than %d", legacyID, lastID)
 	}
-	if id := insert(t, "", "finalized"); id <= lastID {
-		t.Fatalf("order ID after rollback = %d, want greater than %d", id, lastID)
-	}
-	assertRejected("", "other-key")
 	assertRejected("provider-order", "other-key")
+	deletedID := insert(t, "deleted-at-146", "deleted-at-146")
+	migrationExec(t, db, `DELETE FROM fuel_checkout_orders WHERE id = ?`, deletedID)
+
+	if _, err := provider.UpTo(ctx, 147); err != nil {
+		t.Fatal(err)
+	}
+	assertMigrationForeignKeys(t, db)
+	assertCount(7)
+	assertExternalID(finalizedID, "provider-order")
+	assertExternalID(duplicateID, "legacy-order")
+	assertExternalID(collisionID, "legacy-collision")
+	assertExternalID(existingKeyID, "existing-key")
+	assertExternalID(legacyID, "downgraded-order")
+	for id, key := range reservations {
+		assertExternalID(id, "")
+		assertKey(id, key)
+	}
+	if id := insert(t, "", "after-up"); id <= deletedID {
+		t.Fatalf("order ID after re-upgrade = %d, want greater than %d", id, deletedID)
+	}
 }
 
 func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
@@ -496,5 +553,118 @@ func TestFuelCheckoutReconcileRace(t *testing.T) {
 				t.Fatalf("webhook deliveries = %d, want 1", count)
 			}
 		})
+	}
+}
+
+func TestFuelCheckoutConcurrentInit(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 97109)
+	other := provisionTestCar(t, db, 97110)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	sandbox := pilot.NewSandboxFuelCheckout()
+	var initCalls atomic.Int32
+	entered, release := make(chan struct{}), make(chan struct{})
+	adapter := fuelCheckoutTestAdapter{
+		SandboxFuelCheckout: sandbox,
+		init: func(ctx context.Context, key string, input pilot.FuelCheckoutInit) (pilot.FuelCheckoutInitResult, error) {
+			if initCalls.Add(1) == 1 {
+				close(entered)
+				select {
+				case <-release:
+				case <-ctx.Done():
+					return pilot.FuelCheckoutInitResult{}, ctx.Err()
+				}
+			}
+			return sandbox.Init(ctx, key, input)
+		},
+	}
+	type result struct {
+		order   pilot.FuelCheckoutOrder
+		created bool
+		err     error
+	}
+	const requests = 32
+	results := make(chan result, requests)
+	start := make(chan struct{})
+	input := pilot.FuelCheckoutInit{StationName: "Sandbox", FuelGrade: "95", AuthorizedMinor: 5000, VolumeML: 10000}
+	for range requests {
+		go func() {
+			<-start
+			order, created, err := car.Pilot(nil).InitFuelCheckout(WithActor(ctx, car.scope.UserID), adapter, input, "fc-1", time.Now())
+			results <- result{order, created, err}
+		}()
+	}
+	close(start)
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("first provider init did not start")
+	}
+	otherOrder, created, err := other.Pilot(nil).InitFuelCheckout(WithActor(ctx, other.scope.UserID), sandbox, input, "fc-1", time.Now())
+	close(release)
+	if err != nil || !created || otherOrder.CarID != int64(other.scope.CarID) {
+		t.Errorf("other car init = %+v, created = %v, err = %v", otherOrder, created, err)
+	}
+	var createdCount, replayCount, conflictCount int
+	var firstID int64
+	for range requests {
+		got := <-results
+		switch {
+		case errors.Is(got.err, pilot.ErrFuelCheckoutConflict), errors.Is(got.err, ErrIdempotencyConflict):
+			conflictCount++
+		case got.err != nil:
+			t.Errorf("concurrent init: %v", got.err)
+		default:
+			if firstID == 0 {
+				firstID = got.order.ID
+			}
+			if got.order.ID != firstID || got.order.ID == otherOrder.ID {
+				t.Errorf("concurrent init returned order %d, want %d, distinct from %d", got.order.ID, firstID, otherOrder.ID)
+			}
+			if got.created {
+				createdCount++
+			} else {
+				replayCount++
+			}
+		}
+	}
+	if createdCount != 1 || replayCount != 31 || conflictCount != 0 || initCalls.Load() != 1 {
+		t.Fatalf("created = %d, replays = %d, conflicts = %d, adapter calls = %d, want 1/31/0/1", createdCount, replayCount, conflictCount, initCalls.Load())
+	}
+}
+
+func TestFuelCheckoutReconcileIgnoresStaleNonTerminalState(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 97111)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	checkout := car.Pilot(nil)
+	sandbox := pilot.NewSandboxFuelCheckout()
+	input := pilot.FuelCheckoutInit{StationName: "Sandbox", FuelGrade: "95", AuthorizedMinor: 5000, VolumeML: 10000}
+	now := time.Now()
+	order, _, err := checkout.InitFuelCheckout(ctx, sandbox, input, "stale-reconcile", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var winner pilot.FuelCheckoutOrder
+	adapter := fuelCheckoutTestAdapter{
+		SandboxFuelCheckout: sandbox,
+		reconcile: func(ctx context.Context, order pilot.FuelCheckoutOrder, _ *pilot.FuelCheckoutObservation) (pilot.FuelCheckoutObservation, error) {
+			var err error
+			winner, err = checkout.ReconcileFuelCheckout(ctx, sandbox, order.ID, &pilot.FuelCheckoutObservation{
+				Status: pilot.FuelCheckoutStatusDispensing,
+			}, now.Add(2*time.Minute))
+			return pilot.FuelCheckoutObservation{Status: pilot.FuelCheckoutStatusAuthorized}, err
+		},
+	}
+	got, err := checkout.ReconcileFuelCheckout(ctx, adapter, order.ID, nil, now.Add(time.Minute))
+	if err != nil || winner.Status != pilot.FuelCheckoutStatusDispensing || got.Status != winner.Status || got.UpdatedAt != winner.UpdatedAt {
+		t.Fatalf("stale reconcile = %+v, err = %v, want winning order %+v", got, err, winner)
+	}
+	orders, err := checkout.FuelCheckoutOrders(ctx)
+	if err != nil || len(orders) != 1 || orders[0].Status != winner.Status || orders[0].UpdatedAt != winner.UpdatedAt {
+		t.Fatalf("persisted orders = %+v, err = %v, want winning order %+v", orders, err, winner)
 	}
 }

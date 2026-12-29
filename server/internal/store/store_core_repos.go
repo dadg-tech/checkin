@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"sync"
 
 	"checkin/server/internal/bmwcover"
 	"checkin/server/internal/domain"
@@ -29,6 +30,8 @@ type storeCore struct {
 	mediaFiles      uploads.Store
 	mediaQuota      MediaQuota
 	owner           *Store
+	fuelInitMu      sync.Mutex
+	fuelInitLocks   map[fuelInitKey]*fuelInitLock
 }
 
 // Account-level repositories split the former Store method set by bounded

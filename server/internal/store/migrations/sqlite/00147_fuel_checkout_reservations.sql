@@ -1,4 +1,31 @@
 -- +goose Up
+-- Keep the first order for each legacy key. If a generated key already
+-- exists, repeat the suffix until the key is free for this car.
+WITH RECURSIVE legacy_keys (id, car_id, candidate) AS (
+    SELECT orders.id, orders.car_id, orders.idempotency_key || ':legacy:' || orders.id
+    FROM fuel_checkout_orders AS orders
+    WHERE EXISTS (
+        SELECT 1 FROM fuel_checkout_orders AS earlier
+        WHERE earlier.car_id = orders.car_id AND earlier.idempotency_key = orders.idempotency_key
+            AND earlier.id < orders.id
+    )
+    UNION ALL
+    SELECT id, car_id, candidate || ':legacy:' || id
+    FROM legacy_keys
+    WHERE EXISTS (
+        SELECT 1 FROM fuel_checkout_orders AS existing
+        WHERE existing.car_id = legacy_keys.car_id AND existing.idempotency_key = legacy_keys.candidate
+    )
+)
+UPDATE fuel_checkout_orders
+SET idempotency_key = legacy_keys.candidate
+FROM legacy_keys
+WHERE fuel_checkout_orders.id = legacy_keys.id
+    AND NOT EXISTS (
+        SELECT 1 FROM fuel_checkout_orders AS existing
+        WHERE existing.car_id = legacy_keys.car_id AND existing.idempotency_key = legacy_keys.candidate
+    );
+
 CREATE TABLE fuel_checkout_orders_new (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     car_id INTEGER NOT NULL REFERENCES cars(id) ON DELETE CASCADE,
@@ -21,7 +48,9 @@ INSERT INTO fuel_checkout_orders_new (
     id, car_id, user_id, provider, external_order_id, idempotency_key, status, authorized_minor,
     settled_minor, volume_ml, fuel_grade, station_name, ofd_fiscal_key, linked_expense_id, created_at, updated_at
 )
-SELECT id, car_id, user_id, provider, external_order_id, idempotency_key, status, authorized_minor,
+SELECT id, car_id, user_id, provider,
+    CASE WHEN external_order_id = 'pending-reservation:' || id THEN '' ELSE external_order_id END,
+    idempotency_key, status, authorized_minor,
     settled_minor, volume_ml, fuel_grade, station_name, ofd_fiscal_key, linked_expense_id, created_at, updated_at
 FROM fuel_checkout_orders;
 
@@ -61,10 +90,11 @@ INSERT INTO fuel_checkout_orders_old (
     id, car_id, user_id, provider, external_order_id, idempotency_key, status, authorized_minor,
     settled_minor, volume_ml, fuel_grade, station_name, ofd_fiscal_key, linked_expense_id, created_at, updated_at
 )
-SELECT id, car_id, user_id, provider, external_order_id, idempotency_key, status, authorized_minor,
+SELECT id, car_id, user_id, provider,
+    CASE WHEN external_order_id = '' THEN 'pending-reservation:' || id ELSE external_order_id END,
+    idempotency_key, status, authorized_minor,
     settled_minor, volume_ml, fuel_grade, station_name, ofd_fiscal_key, linked_expense_id, created_at, updated_at
-FROM fuel_checkout_orders
-WHERE external_order_id <> '';
+FROM fuel_checkout_orders;
 
 -- Keep the ID high-water mark even if the highest order was removed.
 DELETE FROM sqlite_sequence WHERE name = 'fuel_checkout_orders_old';

@@ -7,7 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"checkin/server/internal/httpapi"
 	"checkin/server/internal/pilot"
@@ -245,4 +247,88 @@ func TestFuelCheckoutHTTPInitListReconcileAndIsolation(t *testing.T) {
 		t.Fatalf("expense count = %d, %v; want 2", expenseCount, err)
 	}
 	requireErrorCode(t, request(api, "POST", reconcilePath, "{}", bob), http.StatusNotFound, "not_found", "")
+}
+
+type countingFuelCheckoutAdapter struct {
+	*pilot.SandboxFuelCheckout
+	calls     atomic.Int32
+	entered   chan struct{}
+	release   chan struct{}
+	duplicate chan struct{}
+}
+
+func (a *countingFuelCheckoutAdapter) Init(ctx context.Context, key string, input pilot.FuelCheckoutInit) (pilot.FuelCheckoutInitResult, error) {
+	switch a.calls.Add(1) {
+	case 1:
+		close(a.entered)
+		select {
+		case <-a.release:
+		case <-ctx.Done():
+			return pilot.FuelCheckoutInitResult{}, ctx.Err()
+		}
+	case 2:
+		close(a.duplicate)
+	}
+	return a.SandboxFuelCheckout.Init(ctx, key, input)
+}
+
+func TestFuelCheckoutHTTPConcurrentInit(t *testing.T) {
+	adapter := &countingFuelCheckoutAdapter{
+		SandboxFuelCheckout: pilot.NewSandboxFuelCheckout(),
+		entered:             make(chan struct{}),
+		release:             make(chan struct{}),
+		duplicate:           make(chan struct{}),
+	}
+	cfg := httpapi.Config{DataDir: t.TempDir(), FuelCheckout: adapter}
+	api := openGarageWithConfig(t, devConfig(), cfg).handler
+	alice, bob := loginAs(t, api, 9871), loginAs(t, api, 9872)
+	aliceID, bobID := listCars(t, api, alice)[0].ID, listCars(t, api, bob)[0].ID
+	path := carPath(aliceID) + "/fuel-checkout/init"
+	body := `{"stationName":"Benzuber Sandbox","fuelGrade":"АИ-95","authorizedMinor":250000,"volumeMl":50000}`
+
+	const requests = 32
+	responses := make(chan *httptest.ResponseRecorder, requests)
+	start := make(chan struct{})
+	for range requests {
+		go func() {
+			<-start
+			responses <- request(api, "POST", path, body, alice, "Idempotency-Key", "fc-1")
+		}()
+	}
+	close(start)
+	select {
+	case <-adapter.entered:
+	case <-time.After(5 * time.Second):
+		close(adapter.release)
+		t.Fatal("first provider init did not start")
+	}
+	select {
+	case <-adapter.duplicate:
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(adapter.release)
+	counts := make(map[int]int)
+	var firstID int64
+	for range requests {
+		w := <-responses
+		counts[w.Code]++
+		if w.Code != http.StatusCreated && w.Code != http.StatusOK {
+			t.Logf("init returned %d: %s", w.Code, w.Body.String())
+			continue
+		}
+		order := response[pilot.FuelCheckoutOrder](t, w, w.Code)
+		if firstID == 0 {
+			firstID = order.ID
+		}
+		if order.ID != firstID || order.CarID != int64(aliceID) {
+			t.Errorf("concurrent init returned order %+v, want ID %d on car %d", order, firstID, aliceID)
+		}
+	}
+	if counts[http.StatusCreated] != 1 || counts[http.StatusOK] != 31 || counts[http.StatusConflict] != 0 || adapter.calls.Load() != 1 {
+		t.Errorf("HTTP statuses = %v, adapter calls = %d, want one 201, thirty-one 200s, zero 409s and one call", counts, adapter.calls.Load())
+	}
+	other := response[pilot.FuelCheckoutOrder](t, request(api, "POST", carPath(bobID)+"/fuel-checkout/init", body, bob, "Idempotency-Key", "fc-1"), http.StatusCreated)
+	if other.ID == firstID || other.CarID != int64(bobID) {
+		t.Fatalf("other car init = %+v", other)
+	}
 }

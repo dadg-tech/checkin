@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"checkin/server/internal/domain"
@@ -19,6 +20,42 @@ const fuelCheckoutColumns = `id, car_id, user_id, provider, external_order_id, i
 	linked_expense_id, created_at, updated_at`
 
 const fuelCheckoutSelect = `SELECT ` + fuelCheckoutColumns + ` FROM fuel_checkout_orders`
+
+type fuelInitKey struct {
+	carID domain.CarID
+	key   string
+}
+
+type fuelInitLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
+func (s *storeCore) lockFuelInit(carID domain.CarID, key string) func() {
+	lockKey := fuelInitKey{carID: carID, key: key}
+	s.fuelInitMu.Lock()
+	if s.fuelInitLocks == nil {
+		s.fuelInitLocks = make(map[fuelInitKey]*fuelInitLock)
+	}
+	lock := s.fuelInitLocks[lockKey]
+	if lock == nil {
+		lock = &fuelInitLock{}
+		s.fuelInitLocks[lockKey] = lock
+	}
+	lock.refs++
+	s.fuelInitMu.Unlock()
+
+	lock.mu.Lock()
+	return func() {
+		lock.mu.Unlock()
+		s.fuelInitMu.Lock()
+		lock.refs--
+		if lock.refs == 0 {
+			delete(s.fuelInitLocks, lockKey)
+		}
+		s.fuelInitMu.Unlock()
+	}
+}
 
 func scanFuelCheckoutOrder(row scanner) (pilot.FuelCheckoutOrder, error) {
 	var order pilot.FuelCheckoutOrder
@@ -55,6 +92,9 @@ func (s PilotStore) InitFuelCheckout(ctx context.Context, adapter pilot.FuelChec
 	if err := pilot.NormalizeFuelCheckoutInit(&input, adapter.Provider()); err != nil {
 		return pilot.FuelCheckoutOrder{}, false, err
 	}
+
+	unlock := s.car.account.lockFuelInit(s.car.scope.CarID, key)
+	defer unlock()
 
 	order, err := s.reserveFuelCheckout(ctx, input, key, now)
 	if err != nil {
@@ -118,18 +158,10 @@ func (s PilotStore) reserveFuelCheckout(ctx context.Context, input pilot.FuelChe
 	if err := s.requireOwner(ctx, tx); err != nil {
 		return pilot.FuelCheckoutOrder{}, err
 	}
-	existing, err := scanFuelCheckoutOrder(tx.QueryRowContext(ctx, fuelCheckoutSelect+` WHERE car_id = ? AND idempotency_key = ?`, s.car.scope.CarID, key))
+	const selectReservation = fuelCheckoutSelect + ` WHERE car_id = ? AND idempotency_key = ?`
+	existing, err := scanFuelCheckoutOrder(tx.QueryRowContext(ctx, selectReservation, s.car.scope.CarID, key))
 	if err == nil {
-		same := existing.Provider == input.Provider && existing.StationName == input.StationName &&
-			existing.FuelGrade == input.FuelGrade && existing.AuthorizedMinor == input.AuthorizedMinor
-		// Settlement can replace the original volume with the dispensed volume.
-		if !pilot.IsTerminalFuelCheckout(existing.Status) {
-			same = same && existing.VolumeML == input.VolumeML
-		}
-		if !same {
-			return pilot.FuelCheckoutOrder{}, ErrIdempotencyConflict
-		}
-		return existing, nil
+		return replayFuelCheckout(existing, input)
 	}
 	if !errors.Is(err, ErrNotFound) {
 		return pilot.FuelCheckoutOrder{}, err
@@ -139,9 +171,20 @@ func (s PilotStore) reserveFuelCheckout(ctx context.Context, input pilot.FuelChe
 	order, err := scanFuelCheckoutOrder(tx.QueryRowContext(ctx, `INSERT INTO fuel_checkout_orders (
 		car_id, user_id, provider, external_order_id, idempotency_key, status, authorized_minor,
 		volume_ml, fuel_grade, station_name, created_at, updated_at
-	) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING `+fuelCheckoutColumns,
+	) VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)
+	ON CONFLICT (car_id, idempotency_key) DO NOTHING
+	RETURNING `+fuelCheckoutColumns,
 		s.car.scope.CarID, s.car.scope.UserID, input.Provider, key, pilot.FuelCheckoutStatusPending,
 		input.AuthorizedMinor, input.VolumeML, input.FuelGrade, input.StationName, createdAt, createdAt))
+	// Another process can reserve this key between the SELECT and INSERT.
+	// The targeted conflict clause keeps the transaction usable for this lookup.
+	if errors.Is(err, ErrNotFound) {
+		existing, err := scanFuelCheckoutOrder(tx.QueryRowContext(ctx, selectReservation, s.car.scope.CarID, key))
+		if err != nil {
+			return pilot.FuelCheckoutOrder{}, err
+		}
+		return replayFuelCheckout(existing, input)
+	}
 	if err != nil {
 		return pilot.FuelCheckoutOrder{}, err
 	}
@@ -149,6 +192,19 @@ func (s PilotStore) reserveFuelCheckout(ctx context.Context, input pilot.FuelChe
 		return pilot.FuelCheckoutOrder{}, err
 	}
 	return order, nil
+}
+
+func replayFuelCheckout(existing pilot.FuelCheckoutOrder, input pilot.FuelCheckoutInit) (pilot.FuelCheckoutOrder, error) {
+	same := existing.Provider == input.Provider && existing.StationName == input.StationName &&
+		existing.FuelGrade == input.FuelGrade && existing.AuthorizedMinor == input.AuthorizedMinor
+	// Settlement can replace the original volume with the dispensed volume.
+	if !pilot.IsTerminalFuelCheckout(existing.Status) {
+		same = same && existing.VolumeML == input.VolumeML
+	}
+	if !same {
+		return pilot.FuelCheckoutOrder{}, ErrIdempotencyConflict
+	}
+	return existing, nil
 }
 
 func (s PilotStore) FuelCheckoutOrders(ctx context.Context) ([]pilot.FuelCheckoutOrder, error) {
@@ -234,7 +290,8 @@ func (s PilotStore) ReconcileFuelCheckout(ctx context.Context, adapter pilot.Fue
 	if err := pilot.NormalizeFuelCheckoutObservation(order, &next); err != nil {
 		return pilot.FuelCheckoutOrder{}, err
 	}
-	if pilot.IsTerminalFuelCheckout(order.Status) {
+	if pilot.IsTerminalFuelCheckout(order.Status) ||
+		(!pilot.IsTerminalFuelCheckout(next.Status) && pilot.FuelCheckoutStatusRank(next.Status) <= pilot.FuelCheckoutStatusRank(order.Status)) {
 		return order, nil
 	}
 
