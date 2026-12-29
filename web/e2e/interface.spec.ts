@@ -705,15 +705,22 @@ test("compact screens reflow at double text size", async ({ page }) => {
   await page.getByRole("tab", { name: "Расходы" }).click();
   await expect(page.locator(".chart-month")).toHaveCount(7);
   await checkWidth(page);
+  const scroll = page.locator(".mobile-scroll");
+  await scroll.evaluate(el => el.scrollTo(0, 100));
+  await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  const title = page.getByRole("heading", { name: "Расходы", exact: true });
+  await expect(title).toBeInViewport({ ratio: 1 });
+  function lineCount(el: Element) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getClientRects().length;
+  }
+  await expect.poll(() => title.evaluate(lineCount)).toBe(1);
   await page.getByRole("tab", { name: "Ещё", exact: true }).click();
   await page.locator(".more-grid [data-route=profile]").click();
   const language = page.getByText("Русский", { exact: true });
   await expect(language).toBeVisible();
-  expect(await language.evaluate(el => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return range.getClientRects().length;
-  })).toBe(1);
+  expect(await language.evaluate(lineCount)).toBe(1);
 });
 
 test("stop a pending assistant response and retry the question", async ({ page }) => {
