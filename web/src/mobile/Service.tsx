@@ -1,3 +1,4 @@
+import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField.tsx";
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -127,11 +128,11 @@ function Row({ title, meta, right, warn, soft, tint, icon, onOpen }: {
 
 function WorkHistory({ onOpen, onRecordWork }: { onOpen: (log: ServiceMapLog) => void; onRecordWork: () => void }) {
   const { currency } = useCarScope();
-  const { manageCar, editor, readOnly } = useGarageAccess();
+  const { manageCar, editor, canAssignMaintenance } = useGarageAccess();
   const { isOnline, isArchived, openLastOrder, openEstimate } = useMobile();
   const logs = useServiceMapQuery();
   const rows = logs.data?.logs ?? [];
-  const role = resolveOnboardingRole({ manageCar, editor, readOnly, archived: isArchived });
+  const role = resolveOnboardingRole({ manageCar, editor, readOnly: !canAssignMaintenance, archived: isArchived });
   const emptyState = resolveServiceEmptyState({
     hasData: logs.data !== undefined,
     isPending: logs.isPending,
@@ -283,7 +284,7 @@ function PlanProgress({ task }: { task: MaintenanceItem }) {
 }
 
 export default function Service() {
-  const { manageCar, editor, readOnly } = useGarageAccess();
+  const { manageCar, editor, readOnly, canAssignMaintenance, canChangeRecord } = useGarageAccess();
   const [menu, setMenu] = useState(false);
   const previous = useRef(0);
   const { car, maintenance, forms, scrollRef, notify, platform, isOnline, isArchived, openLastOrder, openEstimate, goalActivation, sheets } = useMobile();
@@ -293,7 +294,7 @@ export default function Service() {
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const query = maintenance.maintenanceQuery;
   const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
-  const role = resolveOnboardingRole({ manageCar, editor, readOnly, archived: isArchived });
+  const role = resolveOnboardingRole({ manageCar, editor, readOnly: !canAssignMaintenance, archived: isArchived });
   const planEmptyState = resolveServiceEmptyState({
     hasData: query.data !== undefined,
     isPending: query.isPending,
@@ -365,7 +366,8 @@ export default function Service() {
             onOpenPassport={() => sheets.handleOpenCarSheet("passport")}
           />
           {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <Row key={task.id}
-            title={task.title} meta={<><PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}</>}
+            title={task.title} meta={<><PlanProgress task={task} />{rhythm}{estimate && <> · <span className="mobile-service-money">{estimate}</span></>}
+              {task.assignedUserId != null && <> · <span className="plan-assignee">{maintenanceAssigneeLabel(task)}</span></>}</>}
             warn={warn} soft tint={warn ? "amber" : "teal"} icon={warn ? "alert" : "wrench"} right={right}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
             : planEmptyState === "loading" || planEmptyState === "error" || planEmptyState === "offline_unavailable"
@@ -408,7 +410,7 @@ export default function Service() {
     {menu && <ServiceMenu opener="[data-plan-add]" onClose={() => setMenu(false)} />}
     {sheet?.kind === "work" && <ServiceWorkSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "history")}
       onEdit={sheet.task ? () => {
-        if (unscheduledTask(sheet.task!)) setSheet({ kind: "edit", task: sheet.task! });
+        if (canAssignMaintenance && canChangeRecord(sheet.task!.createdBy) && unscheduledTask(sheet.task!)) setSheet({ kind: "edit", task: sheet.task! });
         else { close(); forms.openMaintenanceItem(sheet.task!); }
       } : undefined} onPostpone={sheet.task ? () => { close(); forms.openPostpone(sheet.task!); } : undefined} />}
     {sheet?.kind === "edit" && <ServicePlanSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "plan")} />}

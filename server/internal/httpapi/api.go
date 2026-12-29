@@ -371,7 +371,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/work-orders/{id}", route{"GET", a.workOrder})
 	registerCar("", route{"GET", a.car}, route{"PATCH", a.updateCar}, route{"DELETE", a.deleteCar})
 	registerCar("/family/invites", route{"POST", a.createFamilyInvite})
-	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember})
+	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember}, route{"PATCH", a.updateFamilyMemberRole})
 	registerCar("/family/budget", route{"GET", a.familyBudget}, route{"PUT", a.saveFamilyBudget})
 	registerCar("/family/settlement", route{"GET", a.familySettlement})
 	registerCar("/onboarding", route{"PUT", a.onboarding})

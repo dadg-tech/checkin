@@ -49,6 +49,10 @@ func (a *accessGate) withAuthorizedCar(w http.ResponseWriter, r *http.Request, c
 		handleError(w, r, err)
 		return
 	}
+	if scope.Role == string(domain.RoleViewer) && r.Method != http.MethodGet && r.Method != http.MethodHead {
+		handleError(w, r, store.ErrCarForbidden)
+		return
+	}
 	ctx := store.WithActor(r.Context(), scope.ActorID)
 	ctx = context.WithValue(ctx, carRequestKey{}, a.requestScope(scope))
 	next(w, r.WithContext(ctx))

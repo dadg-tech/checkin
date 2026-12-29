@@ -16,7 +16,7 @@ const (
 )
 
 func ValidMemberRole(role string) bool {
-	return role == string(RoleEditor) || role == string(RoleFuelOnly)
+	return role == string(RoleEditor) || role == string(RoleFuelOnly) || role == string(RoleViewer)
 }
 
 func (m FamilySplitMode) Valid() bool {

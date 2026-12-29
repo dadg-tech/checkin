@@ -137,6 +137,8 @@ type maintenanceCarRepo interface {
 	UpdateIncidentCase(ctx context.Context, id int64, input domain.IncidentCaseInput) (domain.IncidentCase, error)
 	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
 	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
+	AssignMaintenance(ctx context.Context, id int64, assignedUserID *domain.UserID, today string) (domain.MaintenanceItem, error)
+	MaintenanceAssignees(ctx context.Context) ([]domain.RecordAuthor, error)
 	MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error)
 	Parts(ctx context.Context) ([]store.InstalledPart, error)
 	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)

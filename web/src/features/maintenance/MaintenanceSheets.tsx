@@ -76,6 +76,8 @@ export function MaintenanceSheets({
         {maintenanceSheet?.kind === "addItem" || maintenanceSheet?.kind === "editItem" ? (
           <MaintenanceItemSheet
             bmw={bmw}
+            assignees={maintenanceQuery.data?.assignees}
+            isOnline={isOnline}
             key={maintenanceSheet.kind === "editItem" ? maintenanceSheet.item.id : maintenanceSheet.initialKind}
             {...(maintenanceSheet.kind === "editItem"
               ? { mode: "edit", item: maintenanceSheet.item }

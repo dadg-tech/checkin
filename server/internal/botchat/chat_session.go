@@ -220,7 +220,7 @@ func (s *chatSession) activeCar(id domain.CarID) domain.CarOption {
 }
 
 func stateOwner(actor domain.UserID, car domain.CarOption) domain.UserID {
-	if car.AccessRole == domain.RoleEditor && car.OwnerUserID != 0 {
+	if (car.AccessRole == domain.RoleEditor || car.AccessRole == domain.RoleViewer) && car.OwnerUserID != 0 {
 		return car.OwnerUserID
 	}
 	if actor == 0 {
@@ -230,6 +230,9 @@ func stateOwner(actor domain.UserID, car domain.CarOption) domain.UserID {
 }
 
 func (s *chatSession) carWritable(ctx context.Context) bool {
+	if s.active.AccessRole == domain.RoleViewer {
+		return false
+	}
 	if s.access == nil {
 		return true
 	}
@@ -246,6 +249,9 @@ func (s *chatSession) carWritable(ctx context.Context) bool {
 }
 
 func (s *chatSession) readOnlyNotice() string {
+	if s.active.AccessRole == domain.RoleViewer {
+		return "У вас доступ только для просмотра этого автомобиля."
+	}
 	if s.active.AccessRole == domain.RoleEditor {
 		return "Машина доступна только для просмотра. Чтобы снова вносить записи, попросите владельца проверить подписку."
 	}
@@ -255,9 +261,9 @@ func (s *chatSession) readOnlyNotice() string {
 func (s *chatSession) useCar(car domain.CarOption) {
 	s.active = car
 	scope := domain.CarScope{UserID: stateOwner(s.user.ID, car), CarID: car.ID}
-	if car.AccessRole == domain.RoleEditor && car.OwnerUserID != 0 {
+	if scope.UserID != s.user.ID {
 		scope.ActorID = s.user.ID
-		scope.Role = string(domain.RoleEditor)
+		scope.Role = string(car.AccessRole)
 		scope.OwnerName = car.OwnerDisplayName
 		scope.WritesAllowed = car.WritesAllowed
 	}

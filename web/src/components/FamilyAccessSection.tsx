@@ -2,9 +2,9 @@ import { displayCarName } from "../lib/car-name.ts";
 import { t } from '../lib/i18n.ts';
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CarOption, FamilyMember } from "@shared/types";
+import type { CarOption, FamilyMember, FamilyMemberRole } from "@shared/types";
 import { api, ApiError, createCarApi, getErrorMessage } from "../lib/api.ts";
-import { carsKey } from "../lib/car-scope.ts";
+import { carKey, carsKey } from "../lib/car-scope.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { queryKeys } from "../lib/queries.ts";
@@ -13,6 +13,14 @@ import { CopyInviteButton } from "./CopyInviteButton.tsx";
 import { TelegramLink } from "./TelegramLink.tsx";
 
 type ConfirmTarget = { kind: "member"; id: number; carId: number } | { kind: "invite"; id: number };
+
+function familyRoles(): Record<FamilyMemberRole, { label: string; description: string }> {
+  return {
+    editor: { label: t("FamilyAccessSection.roleEditor"), description: t("FamilyAccessSection.roleEditorDescription") },
+    fuel_only: { label: t("FamilyAccessSection.roleFuelOnly"), description: t("FamilyAccessSection.roleFuelOnlyDescription") },
+    viewer: { label: t("FamilyAccessSection.roleViewer"), description: t("FamilyAccessSection.roleViewerDescription") },
+  };
+}
 
 export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnabled, canInvite, isOnline }: {
   userId: number;
@@ -25,6 +33,10 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
   const titleId = useId();
   const panelId = useId();
   const carSelectId = useId();
+  const inviteRoleDescriptionId = useId();
+  const [inviteRole, setInviteRole] = useState<FamilyMemberRole>("editor");
+  const roles = familyRoles();
+  const roleOptions = Object.entries(roles).map(([value, { label }]) => <option key={value} value={value}>{label}</option>);
   const [expanded, setExpanded] = useState(false);
   const codeId = useId();
   const client = useQueryClient();
@@ -36,7 +48,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
   );
   const selectedCar = activeCars.find((car) => car.id === selectedCarId);
   const [code, setCode] = useState("");
-  const retryKeys = useRef(new Map<number, string>());
+  const retryKeys = useRef(new Map<string, string>());
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const familyToggle = useRef<HTMLButtonElement>(null);
@@ -66,25 +78,32 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
     networkMode: "always",
   });
   const refresh = () => client.invalidateQueries({ queryKey: key });
+  const updateRole = useMutation({
+    mutationFn: ({ member, role }: { member: FamilyMember; role: FamilyMemberRole }) =>
+      createCarApi(member.carId).updateFamilyMemberRole(member.userId, role),
+    networkMode: "always",
+    onSuccess: refresh,
+  });
   function removed() {
     setConfirmTarget(null);
     return refresh();
   }
 
   const create = useMutation({
-    mutationFn: (carId: number) => {
-      const requestKey = retryKeys.current.get(carId) ?? generateIdempotencyKey();
-      retryKeys.current.set(carId, requestKey);
-      return createCarApi(carId).createFamilyInvite(requestKey);
+    mutationFn: ({ carId, role }: { carId: number; role: FamilyMemberRole }) => {
+      const retryKey = `${carId}:${role}`;
+      const requestKey = retryKeys.current.get(retryKey) ?? generateIdempotencyKey();
+      retryKeys.current.set(retryKey, requestKey);
+      return createCarApi(carId).createFamilyInvite(requestKey, role);
     },
     networkMode: "always",
-    onSuccess: (_, carId) => {
-      retryKeys.current.delete(carId);
+    onSuccess: (_, { carId, role }) => {
+      retryKeys.current.delete(`${carId}:${role}`);
       return refresh();
     },
-    onError: (error, carId) => {
+    onError: (error, { carId, role }) => {
       if (error instanceof ApiError && error.status < 500) {
-        retryKeys.current.delete(carId);
+        retryKeys.current.delete(`${carId}:${role}`);
         return refresh();
       }
     },
@@ -97,7 +116,10 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
   const remove = useMutation({
     mutationFn: ({ userId, carId }: FamilyMember) => createCarApi(carId).removeFamilyMember(userId),
     networkMode: "always",
-    onSuccess: removed,
+    onSuccess: async (_, member) => {
+      const queryKey = [...carKey(userId, member.carId), ...queryKeys.maintenance];
+      await Promise.all([removed(), client.invalidateQueries({ queryKey })]);
+    },
   });
   const redeem = useMutation({
     mutationFn: api.redeemFamilyInvite,
@@ -110,7 +132,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
   // During a rolling update the old API may still return garage-wide links.
   const unscoped = status.data?.members.some((member) => !member.carId) || status.data?.invites.some((invite) => !invite.carId);
   const data = unscoped ? undefined : status.data;
-  const busy = create.isPending || revoke.isPending || remove.isPending || redeem.isPending;
+  const busy = create.isPending || revoke.isPending || remove.isPending || redeem.isPending || updateRole.isPending;
   const inviteDisabled = !isOnline || busy || !canInvite || !invitationsEnabled || !data?.remaining;
 
   async function submitCode(event: FormEvent<HTMLFormElement>) {
@@ -157,6 +179,16 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                       <div>
                         <strong dir="auto">{name}</strong>
                         <p className="sheet-section-note" dir="auto">{car}</p>
+                        <select aria-label={t("FamilyAccessSection.memberRole", { name })}
+                          aria-describedby={`${panelId}-role-${member.userId}-${member.carId}`}
+                          disabled={!isOnline || busy || !activeCars.some((car) => car.id === member.carId && car.writesAllowed)}
+                          value={member.role ?? "editor"}
+                          onChange={event => updateRole.mutate({ member, role: event.target.value as FamilyMemberRole })}>
+                          {roleOptions}
+                        </select>
+                        <p className="sheet-section-note" id={`${panelId}-role-${member.userId}-${member.carId}`}>
+                          {roles[member.role ?? "editor"].description}
+                        </p>
                       </div>
                       <button type="button" className="inline-danger-btn" hidden={confirming}
                           aria-label={t(`Исключить ${member.displayName.trim() || "участника"} из «${car}»`, `Remove ${member.displayName.trim() || "member"} from “${car}”`)}
@@ -188,7 +220,7 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                   const confirming = confirmTarget?.kind === "invite" && confirmTarget.id === invite.id;
                   return (
                     <li key={invite.id} className="family-invite-item">
-                      <strong dir="auto">{car}</strong>
+                      <strong dir="auto">{car} · {roles[invite.role ?? "editor"].label}</strong>
                       {invite.url ? (
                         <>
                           <span className="family-invite-url">{invite.url}</span>
@@ -242,11 +274,22 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
                   {!selectedCar && <option value="" disabled>{t("FamilyAccessSection.selectACar")}</option>}
                   {activeCars.map((car) => <option key={car.id} value={car.id}>{carLabel(car.id)}</option>)}
                 </select>
+                <label>
+                  {t("FamilyAccessSection.inviteRole")}
+                  <select value={inviteRole} disabled={inviteDisabled} aria-describedby={inviteRoleDescriptionId}
+                    onChange={event => {
+                      setInviteRole(event.target.value as FamilyMemberRole);
+                      create.reset();
+                    }}>
+                    {roleOptions}
+                  </select>
+                </label>
+                <p className="sheet-section-note" id={inviteRoleDescriptionId}>{roles[inviteRole].description}</p>
                 <button
                   type="button"
                   className="sheet-primary-btn"
                   disabled={inviteDisabled || !selectedCar?.writesAllowed}
-                  onClick={() => selectedCar && create.mutate(selectedCar.id)}
+                  onClick={() => selectedCar && create.mutate({ carId: selectedCar.id, role: inviteRole })}
                 >
                   {create.isPending ? t("FamilyAccessSection.creatingLink") : t("FamilyAccessSection.createAFamilyLink")}
                 </button>
@@ -257,8 +300,8 @@ export function FamilyAccessSection({ userId, cars, activeCarId, invitationsEnab
             {data.remaining === 0 ? <p className="sheet-section-note">{t("FamilyAccessSection.allThreePlacesAreTakenRevokeAnInvitation")}</p> : null}
           </>
         ) : null}
-        {create.isError || revoke.isError || remove.isError ? (
-          <p className="sheet-error-box" role="alert">{getErrorMessage(create.error ?? revoke.error ?? remove.error)}</p>
+        {create.isError || revoke.isError || remove.isError || updateRole.isError ? (
+          <p className="sheet-error-box" role="alert">{getErrorMessage(create.error ?? revoke.error ?? remove.error ?? updateRole.error)}</p>
         ) : null}
         <form className="family-redeem" onSubmit={(event) => void submitCode(event)}>
           <label htmlFor={codeId}>{t("FamilyAccessSection.familyInvitationLinkOrCode")}</label>

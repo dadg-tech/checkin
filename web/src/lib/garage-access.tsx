@@ -40,6 +40,7 @@ export function useGarageAccess() {
   const value = useContext(GarageAccessContext);
   return {
     ...value,
+    canAssignMaintenance: !value.readOnly && (value.manageCar || value.editor),
     canChangeRecord(author?: RecordAuthor | null) {
       if (value.readOnly) return false;
       if (!value.editor) return true;
@@ -55,7 +56,9 @@ export function carAccessState(car: CarOption | undefined, accountReadOnly: bool
   const owner = car.accessRole === "owner";
   const editor = car.accessRole === "editor";
   const fuelOnly = car.accessRole === "fuel_only";
-  const carWritable = car.archivedAt === null && car.writesAllowed !== false;
+  const viewer = car.accessRole === "viewer";
+  // Family permissions depend on the owner of the selected car.
+  const carWritable = !viewer && car.archivedAt === null && car.writesAllowed !== false;
   const recordsWritable = carWritable && (editor || ((owner || fuelOnly) && !accountReadOnly));
   return {
     readOnly: !recordsWritable,
@@ -66,7 +69,7 @@ export function carAccessState(car: CarOption | undefined, accountReadOnly: bool
 }
 
 export function carChoiceLabel(car: CarOption) {
-  if (car.accessRole === "editor" && car.ownerDisplayName) {
+  if (car.accessRole !== "owner" && car.ownerDisplayName) {
     return `${displayCarName(car.name)} · ${car.ownerDisplayName}`;
   }
   return displayCarName(car.name);

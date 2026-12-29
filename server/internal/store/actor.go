@@ -158,6 +158,9 @@ func (s *carCore) requireActiveOwnerTx(ctx context.Context, tx *sql.Tx) error {
 }
 
 func (s *carCore) requireActiveCarTx(ctx context.Context, tx *sql.Tx) error {
+	if s.scope.Role == string(domain.RoleViewer) {
+		return ErrCarForbidden
+	}
 	if err := s.lockCarForWrite(ctx, tx); err != nil {
 		return err
 	}

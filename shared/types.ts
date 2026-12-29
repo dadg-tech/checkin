@@ -125,9 +125,9 @@ export interface User {
   notifications: NotificationSettings;
 }
 
-export type AccessRole = "owner" | "editor" | "fuel_only";
+export type AccessRole = "owner" | FamilyMemberRole;
 
-export type FamilyMemberRole = "editor" | "fuel_only";
+export type FamilyMemberRole = "editor" | "fuel_only" | "viewer";
 
 export interface RecordAuthor {
   id: number;
@@ -1461,6 +1461,8 @@ export type MaintenanceKind = "service" | "document";
 export type MaintenanceStatus = "overdue" | "due_soon" | "ok";
 
 export interface MaintenanceItem {
+  assignedUserId?: number | null;
+  readonly assignedUserName?: string | null;
   id: number;
   kind: MaintenanceKind;
   title: string;
@@ -1506,6 +1508,7 @@ export interface ServiceCompletion {
 }
 
 export interface MaintenanceOverviewResponse {
+  assignees?: RecordAuthor[];
   serviceHistory?: ServiceCompletion[];
   odometerKm: number;
   odometerUpdatedAt: string | null;
@@ -1516,6 +1519,7 @@ export interface MaintenanceOverviewResponse {
 }
 
 export interface CreateMaintenanceItemRequest {
+  assignedUserId?: number | null;
   kind: MaintenanceKind;
   /** Explicitly create a one-time service task without a date or mileage target. */
   unscheduled?: boolean;
@@ -1534,6 +1538,7 @@ export interface CreateMaintenanceItemRequest {
 }
 
 export interface UpdateMaintenanceItemRequest {
+  assignedUserId?: number | null;
   kind?: MaintenanceKind;
   title?: string;
   notes?: string;

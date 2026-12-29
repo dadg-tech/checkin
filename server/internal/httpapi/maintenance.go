@@ -11,6 +11,7 @@ import (
 )
 
 type maintenancePatch struct {
+	AssignedUserID     nullableField[domain.UserID]  `json:"assignedUserId"`
 	Kind               *domain.MaintenanceKind       `json:"kind"`
 	Title              *string                       `json:"title"`
 	Notes              *string                       `json:"notes"`
@@ -26,7 +27,7 @@ type maintenancePatch struct {
 }
 
 func decodeMaintenance(w http.ResponseWriter, r *http.Request, p any) bool {
-	return decodeJSON(w, r, p, "intervalMonths", "intervalKm", "lastDoneDate", "lastDoneOdometerKm", "dueDate", "dueOdometerKm", "expectedAmountKopecks")
+	return decodeJSON(w, r, p, "intervalMonths", "intervalKm", "lastDoneDate", "lastDoneOdometerKm", "dueDate", "dueOdometerKm", "expectedAmountKopecks", "assignedUserId")
 }
 
 func (p maintenancePatch) apply(item *domain.MaintenanceItem) {
@@ -45,6 +46,7 @@ func (p maintenancePatch) apply(item *domain.MaintenanceItem) {
 	p.DueDate.apply(&item.DueDate)
 	p.DueOdometerKm.apply(&item.DueOdometerKm)
 	p.ExpectedAmount.apply(&item.ExpectedAmountKopecks)
+	p.AssignedUserID.apply(&item.AssignedUserID)
 }
 
 func (a *maintenanceAPI) maintenance(w http.ResponseWriter, r *http.Request) {
@@ -65,7 +67,13 @@ func (a *maintenanceAPI) maintenance(w http.ResponseWriter, r *http.Request) {
 		handleError(w, r, err)
 		return
 	}
+	assignees, err := repo.MaintenanceAssignees(r.Context())
+	if err != nil {
+		handleError(w, r, err)
+		return
+	}
 	out := domain.MaintenanceOverview{
+		Assignees:         assignees,
 		OdometerKm:        car.OdometerKm,
 		OdometerUpdatedAt: car.OdometerUpdatedAt,
 		Items:             items,
@@ -118,7 +126,14 @@ func (a *maintenanceAPI) updateMaintenance(w http.ResponseWriter, r *http.Reques
 	if !decodeMaintenance(w, r, &input) {
 		return
 	}
-	item, err := carRequest(r).maintenance.UpdateMaintenance(r.Context(), id, domain.Today(), input.apply)
+	repo := carRequest(r).maintenance
+	var item domain.MaintenanceItem
+	var err error
+	if input.AssignedUserID.Set && input == (maintenancePatch{AssignedUserID: input.AssignedUserID}) {
+		item, err = repo.AssignMaintenance(r.Context(), id, input.AssignedUserID.Value, domain.Today())
+	} else {
+		item, err = repo.UpdateMaintenance(r.Context(), id, domain.Today(), input.apply)
+	}
 	if err != nil {
 		handleError(w, r, err)
 		return

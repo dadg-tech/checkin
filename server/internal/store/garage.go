@@ -340,7 +340,7 @@ func (s *GarageRepo) Cars(ctx context.Context, userID domain.UserID) ([]domain.C
 				TelegramID: telegram, OwnerTelegramID: s.ownerTelegramID,
 				Whitelisted: whitelisted == 1 || s.envWhitelist[telegram], ChannelMember: channel == 1, HasActiveInvite: invited,
 			})
-			car.WritesAllowed = access.AllowsWrite()
+			car.WritesAllowed = car.AccessRole != domain.RoleViewer && access.AllowsWrite()
 		}
 		cars = append(cars, car)
 	}

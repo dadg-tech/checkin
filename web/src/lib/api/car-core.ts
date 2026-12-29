@@ -21,6 +21,7 @@ import type {
   CreateOdometerResponse,
   InsurancePolicy,
   InsurancePolicyInput,
+  FamilyMemberRole,
   IssuedFamilyInvite,
   OdometerListResponse,
   OnboardingRequest,
@@ -77,8 +78,12 @@ export function createCarCoreApi(path: string) {
       return jsonRequest<void>(`${path}/mobile-records/events/read`, "POST", { keys });
     },
 
-    createFamilyInvite(key: string): Promise<IssuedFamilyInvite> {
-      return request<IssuedFamilyInvite>(`${path}/family/invites`, { method: "POST", headers: { "Idempotency-Key": key } });
+    createFamilyInvite(key: string, role: FamilyMemberRole = "editor"): Promise<IssuedFamilyInvite> {
+      return jsonRequest<IssuedFamilyInvite>(`${path}/family/invites`, "POST", { role }, { "Idempotency-Key": key });
+    },
+
+    updateFamilyMemberRole(userId: number, role: FamilyMemberRole): Promise<void> {
+      return jsonRequest<void>(`${path}/family/members/${userId}`, "PATCH", { role });
     },
 
     removeFamilyMember(userId: number): Promise<void> {

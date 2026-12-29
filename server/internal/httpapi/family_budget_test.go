@@ -165,6 +165,11 @@ func TestFamilyInviteRoleStreamingAndIdempotencyHTTP(t *testing.T) {
 	if len(status.Invites) != 1 || status.Invites[0].ID != invite.ID || status.Invites[0].Role != string(domain.RoleFuelOnly) {
 		t.Fatalf("family invites role = %+v", status.Invites)
 	}
+	viewer := response[store.FamilyInvite](t, postChunked("chunked-viewer", `{"role":"viewer"}`), http.StatusCreated)
+	replay := response[store.FamilyInvite](t, postChunked("chunked-viewer", `{"role":"viewer"}`), http.StatusCreated)
+	if viewer.Role != string(domain.RoleViewer) || replay.ID != viewer.ID || replay.URL != viewer.URL {
+		t.Fatalf("viewer invite = %+v, replay = %+v", viewer, replay)
+	}
 	requireErrorCode(t, postChunked("chunked-fuel", `{"role":"editor"}`), http.StatusBadRequest, "validation_error", "Idempotency-Key")
 	empty := response[store.FamilyInvite](t, postChunked("chunked-empty", ""), http.StatusCreated)
 	if empty.Role != string(domain.RoleEditor) {

@@ -9,8 +9,9 @@ import (
 )
 
 type MaintenanceReminderState struct {
-	Key     string
-	Snoozed bool
+	Assignee domain.User
+	Key      string
+	Snoozed  bool
 }
 
 // ReminderIntent is an in-memory snapshot. Only the event key and delivery
@@ -24,6 +25,7 @@ type ReminderIntent struct {
 	InsuranceLead  int
 	Item           *domain.MaintenanceItem
 	MaintenanceKey string
+	RecipientID    domain.UserID
 	Stage          domain.ReminderStage
 	MileageFor     string
 }
@@ -52,5 +54,5 @@ func (i ReminderIntent) Key() string {
 }
 
 func (i ReminderIntent) RequiresSendHours() bool {
-	return i.Recurring != nil || i.Weather != nil || (i.Scheduled != nil && i.Scheduled.WeatherFollowUp)
+	return (i.Item != nil && i.Item.AssignedUserID != nil) || i.Recurring != nil || i.Weather != nil || (i.Scheduled != nil && i.Scheduled.WeatherFollowUp)
 }

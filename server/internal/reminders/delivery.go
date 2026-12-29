@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"strconv"
+	"strings"
 	"time"
 
 	app "checkin/server/internal/app/reminders"
@@ -58,7 +59,7 @@ func (s *Service) checkAndSend(ctx context.Context, scope domain.CarScope, weath
 	sender := &deliverySender{Service: s, carID: scope.CarID}
 	delivery := app.Delivery{
 		Check: check, Scope: scope, Recipients: deliveryRecipients{s.store}, Sender: sender,
-		PerItem: legacy && !rich, WeatherTriggers: s.weatherTriggers, PilotAvailable: s.pilotAvailable,
+		PerItem: legacy && !rich, AssigneeUnavailable: telegramAssigneeUnavailable, WeatherTriggers: s.weatherTriggers, PilotAvailable: s.pilotAvailable,
 	}
 	return app.CheckReminders(ctx, repo, check, func(ctx context.Context, batch app.Candidates) (domain.ReminderCheckResult, error) {
 		return app.DeliverCandidates(ctx, repo, delivery, batch)
@@ -67,8 +68,8 @@ func (s *Service) checkAndSend(ctx context.Context, scope domain.CarScope, weath
 
 type deliveryRecipients struct{ StorePort }
 
-func (r deliveryRecipients) RecordMaintenanceSent(ctx context.Context, scope domain.CarScope, ref, target string, messageID int64, now time.Time) {
-	r.RecordRetentionNotificationSent(ctx, scope.UserID, scope.CarID, store.RetentionMaintenance, ref, target, messageID, now)
+func (r deliveryRecipients) RecordMaintenanceSent(ctx context.Context, userID domain.UserID, carID domain.CarID, ref, target string, messageID int64, now time.Time) {
+	r.RecordRetentionNotificationSent(ctx, userID, carID, store.RetentionMaintenance, ref, target, messageID, now)
 }
 
 type deliverySender struct {
@@ -155,7 +156,7 @@ func (s *deliverySender) maintenance(ctx context.Context, m app.Message, item do
 	if organize {
 		msg.LinkLabel = "Организовать ТО"
 	}
-	if s.pollingEnabled() {
+	if s.pollingEnabled() && m.Intents[0].RecipientID == 0 {
 		prefix := "c" + strconv.FormatInt(int64(s.carID), 36) + ":"
 		msg.Buttons = [][]models.InlineKeyboardButton{
 			{
@@ -218,7 +219,7 @@ func (s *deliverySender) digest(m app.Message) deliveryMessage {
 		msg.LinkURL = s.maintenanceListLink(s.carID, m.Reference)
 		msg.LinkLabel = "Все дела"
 	}
-	if s.pollingEnabled() {
+	if s.pollingEnabled() && m.Intents[0].RecipientID == 0 {
 		msg.Buttons = [][]models.InlineKeyboardButton{
 			{weekSnoozeButton(s.carID)},
 			{{Text: "Уведомления", CallbackData: "notif:menu"}},
@@ -226,6 +227,11 @@ func (s *deliverySender) digest(m app.Message) deliveryMessage {
 	}
 
 	return msg
+}
+
+func telegramAssigneeUnavailable(err error) bool {
+	return errors.Is(err, bot.ErrorForbidden) || errors.Is(err, bot.ErrorNotFound) ||
+		(errors.Is(err, bot.ErrorBadRequest) && strings.Contains(strings.ToLower(err.Error()), "chat not found"))
 }
 
 var errMissingMessageID = app.ErrMissingMessageID

@@ -20,6 +20,7 @@ type authStore interface {
 	FamilyStatus(ctx context.Context, ownerID domain.UserID) (store.FamilyStatus, error)
 	RecordAnalyticsActivity(ctx context.Context, userID domain.UserID, now time.Time) error
 	RecordRetentionInteraction(ctx context.Context, userID domain.UserID, carID domain.CarID, event, flow, target string, now time.Time)
+	UpdateFamilyMemberRole(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID, role string) error
 	RemoveFamilyMember(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID) error
 	RevokeFamilyInvite(ctx context.Context, ownerID domain.UserID, id int64) error
 	User(ctx context.Context, userID domain.UserID) (domain.User, error)
