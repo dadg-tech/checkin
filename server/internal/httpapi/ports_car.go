@@ -218,7 +218,8 @@ type integrationsCarRepo interface {
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
 	Benchmarks(ctx context.Context, now time.Time) (store.BenchmarkReport, error)
 	CloseWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) error
-	ConfirmInboundDraft(ctx context.Context, id int64) (domain.Expense, bool, error)
+	ReviewInboundDraft(ctx context.Context, id int64, options store.InboundDraftConfirmOptions) (store.InboundDraftConfirmation, error)
+	UndoInboundDraft(ctx context.Context, id int64) error
 	ConfirmWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) (store.WatchReceipt, error)
 	CreateAutomationFuel(ctx context.Context, e domain.Expense, key string) (domain.Expense, bool, error)
 	CreateAutomationReading(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error)

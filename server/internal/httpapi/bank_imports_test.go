@@ -200,3 +200,24 @@ func TestBankImportValidationAndLimits(t *testing.T) {
 		t.Fatalf("a full batch should fit in one request: %+v", result)
 	}
 }
+
+func TestBankImportMileageAndUndo(t *testing.T) {
+	t.Parallel()
+	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	cookie := devLogin(t, api)
+	const path = "/api/v1/cars/1/bank-imports"
+	withMileage := strings.Replace(bankBody, `"remember":true`, `"remember":true,"odometerKm":78500`, 1)
+	result := response[domain.BankResult](t, request(api, "POST", path, withMileage, cookie,
+		"Idempotency-Key", "mileage"), http.StatusOK)
+	history := response[domain.BankHistory](t, request(api, "GET", path+"?from=2026-11-07&to=2026-11-07", "", cookie), http.StatusOK)
+	if len(history.Entries) != 1 {
+		t.Fatalf("missing expense: %+v", history)
+	}
+	expensePath := fmt.Sprintf("/api/v1/cars/1/expenses/%d", history.Entries[0].ExpenseID)
+	expense := response[testExpense](t, request(api, "GET", expensePath, "", cookie), http.StatusOK)
+	if expense.OdometerKm == nil || *expense.OdometerKm != 78500 {
+		t.Fatalf("incorrect mileage: %+v", expense)
+	}
+	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/%d", path, result.Batch.ID), "", cookie), http.StatusNoContent)
+	requireStatus(t, request(api, "GET", expensePath, "", cookie), http.StatusNotFound)
+}

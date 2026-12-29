@@ -2616,6 +2616,15 @@ export interface AutomationWidgetSummaryResponse {
 
 export type InboundEmailDraftStatus = "pending" | "saved" | "dismissed";
 
+export interface InboundDraftMatch {
+  expenseId: number;
+  date: string;
+  category: ExpenseCategory;
+  description: string;
+  merchantMatch: boolean;
+  ambiguous: boolean;
+}
+
 export interface InboundEmailDraft {
   id: number;
   carId: number;
@@ -2626,9 +2635,28 @@ export interface InboundEmailDraft {
   liters: number | null;
   comment: string;
   sourceLabel: string;
+  source?: "email" | "bank_notice";
+  candidateMatches?: InboundDraftMatch[];
   status: InboundEmailDraftStatus;
   expenseId?: number | null;
   createdAt: string;
+}
+
+export interface InboundDraftConfirmOptions {
+  category?: ExpenseCategory;
+  odometerKm?: number;
+  linkExpenseId?: number;
+}
+
+export interface InboundDraftBatchItem extends InboundDraftConfirmOptions {
+  draftId: number;
+}
+
+export interface InboundDraftBatchResponse {
+  results: ({ draftId: number } & (
+    | { status: "created" | "linked"; expense: Expense }
+    | { status: "error"; error: { code: string; message: string; field?: string } }
+  ))[];
 }
 
 export interface InboundEmailStatusResponse {
@@ -2730,6 +2758,7 @@ export interface BankItem {
   category: ExpenseCategory;
   remember?: boolean;
   linkExpenseId?: number;
+  odometerKm?: number;
 }
 
 export interface BankEntry {

@@ -334,7 +334,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         />
       </Suspense>}
     </>,
-      documents: <Documents onNote={setNote} records={records.data} policies={passport.data?.insurancePolicies} documents={docItems} passportPending={passport.isPending} passportFailed={passport.isError} request={documentRequest} clearRequest={() => setDocumentRequest(null)} />,
+      documents: <Documents key={carId} onNote={setNote} records={records.data} policies={passport.data?.insurancePolicies} documents={docItems} passportPending={passport.isPending} passportFailed={passport.isError} request={documentRequest} clearRequest={() => setDocumentRequest(null)} />,
       notes: noteBlock("note"),
       issues: noteBlock("issue"),
     }} />

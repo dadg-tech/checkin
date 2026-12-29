@@ -181,3 +181,48 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-platform] .mobile-inbox .mobile-inbox-disclosure .chev { transition: transform var(--duration-state) var(--ease-out); }
 }
+
+.inbox-draft > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.inbox-draft > summary::-webkit-details-marker {
+  display: none;
+}
+
+.inbox-draft[open] > summary .chev {
+  transform: rotate(90deg);
+}
+
+.inbox-draft-fields {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.inbox-draft > .inbox-draft-fields {
+  padding: 0 12px 12px;
+}
+
+.inbox-draft-fields label {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.inbox-draft-fields .inbox-draft-checkbox,
+.inbox-draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inbox-draft-fields .input {
+  min-inline-size: 0;
+  width: 100%;
+}

@@ -75,3 +75,65 @@ test("opening a saved estimate in the inbox retains its identity", async ({ page
   await expect(page.getByLabel("Сохранённые сметы")).toHaveValue(String(estimate.id));
   expect((await (await page.request.get(path + "/estimates")).json()).items).toHaveLength(1);
 });
+
+test("inbox reviews bank notice drafts alongside receipts with explicit linking, batch save and undo", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786405000 + page.viewportSize()!.width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const date = "2026-04-05";
+  const receiptResponse = await page.request.post(path + "/expenses", {
+    data: { category: "fuel", amountKopecks: 235040, date, comment: "Чек Татнефть" },
+  });
+  await expect(receiptResponse).toBeOK();
+  const receipt = await receiptResponse.json();
+  await expect(await page.request.post(path + "/attachments", {
+    multipart: { expenseId: String(receipt.id), file: {
+      name: "receipt.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nreceipt"),
+    } },
+  })).toBeOK();
+  await expect(await page.request.post(path + "/expenses", {
+    data: { category: "fuel", amountKopecks: 235040, date, comment: "Другая заправка" },
+  })).toBeOK();
+  const issued = await page.request.post(path + "/automation-tokens", { data: { name: "Inbox notices", scope: "notice" } });
+  await expect(issued).toBeOK();
+  const { token } = await issued.json();
+  for (const text of ["Покупка, карта *0000. 2350,40 RUB. TATNEFT. Доступно 9000,07 RUB", "Оплата СБП 870 ₽ FIT SERVICE"]) {
+    await expect(await page.request.post("/api/v1/hooks/bank-notice", {
+      headers: { Authorization: `Bearer ${token}` }, data: { text, date },
+    })).toBeOK();
+  }
+  await page.goto("/");
+  await page.locator("[data-documents]").click();
+  const inbox = page.getByRole("region", { name: "Входящие документы" });
+  await expect(inbox.getByRole("button", { name: /Чек Татнефть/ })).toBeVisible();
+  const existingDraft = inbox.locator("details").filter({ hasText: "Татнефть" });
+  await existingDraft.locator("summary").click();
+  await expect(existingDraft.getByText(/Уведомление банка/)).toBeVisible();
+  const matching = existingDraft.getByLabel(/Найдено несколько совпадений/);
+  await expect(matching).toHaveValue("");
+  await expect(matching.locator("option")).toHaveCount(3);
+  await matching.selectOption(String(receipt.id));
+  await existingDraft.getByLabel("Выбрать для общего подтверждения").check();
+
+  const newDraft = inbox.locator("details").filter({ hasText: /fit service/i });
+  await newDraft.locator("summary").click();
+  await expect(newDraft.getByLabel("Категория")).toHaveValue("service");
+  await newDraft.getByLabel("Категория").selectOption("wash");
+  await newDraft.getByLabel("Пробег, км (необязательно)").fill("84000");
+  await newDraft.getByLabel("Выбрать для общего подтверждения").check();
+
+  await page.keyboard.press("Escape");
+  await expect(inbox).toBeHidden();
+  await page.locator("[data-documents]").click();
+  const post = page.waitForResponse(response => response.url().endsWith("/inbound-email/confirm-drafts") && response.request().method() === "POST");
+  await inbox.getByRole("button", { name: /Подтвердить выбранные черновики.*2/ }).click();
+  const { results } = await (await post).json();
+  expect(results.find((item: { status: string }) => item.status === "linked").expense.id).toBe(receipt.id);
+  const created = results.find((item: { status: string }) => item.status === "created").expense;
+  expect(created).toMatchObject({ category: "wash", odometerKm: 84000 });
+
+  await inbox.getByRole("button", { name: "Отменить подтверждение" }).click();
+  await expect(inbox.locator("summary").filter({ hasText: "Уведомление банка" })).toHaveCount(2);
+  await expect(await page.request.get(path + "/expenses/" + receipt.id)).toBeOK();
+  expect((await page.request.get(path + "/expenses/" + created.id)).status()).toBe(404);
+});

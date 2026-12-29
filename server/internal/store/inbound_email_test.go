@@ -153,3 +153,66 @@ func TestConfirmInboundFuelDraftMarksTankUnknown(t *testing.T) {
 		t.Fatalf("confirmed fuel draft = %+v, created=%v, err=%v", saved, created, err)
 	}
 }
+
+func TestInboundEmailUndoProtectsChangesLinksAndExpiration(t *testing.T) {
+	t.Parallel()
+	car := openMigratedStore(t)
+	ctx := t.Context()
+	create := func(fingerprint string) InboundEmailDraft {
+		t.Helper()
+		draft, created, err := car.account.CreateBankNoticeDraft(ctx, InboundEmailDraftInput{
+			CarID: car.scope.CarID, UserID: car.scope.UserID, Fingerprint: fingerprint,
+			Date: "2026-11-08", AmountKopecks: 120000, Category: domain.Wash, SourceLabel: BankNoticeSourceLabel,
+		}, time.Now())
+		if err != nil || !created {
+			t.Fatalf("create draft: %+v %v %v", draft, created, err)
+		}
+		return draft
+	}
+	draft := create("original")
+	if _, _, err := car.CreateReading(ctx, 5000, "2026-11-07"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := car.CreateReading(ctx, 5100, "2026-11-09"); err != nil {
+		t.Fatal(err)
+	}
+	for _, km := range []int64{4999, 5101} {
+		if _, err := car.ReviewInboundDraft(ctx, draft.ID, InboundDraftConfirmOptions{OdometerKm: &km}); err == nil {
+			t.Fatalf("accepted incompatible mileage %d", km)
+		}
+	}
+	original, created, err := car.ConfirmInboundDraft(ctx, draft.ID)
+	if err != nil || !created {
+		t.Fatalf("confirm: %+v %v %v", original, created, err)
+	}
+	linked := create("linked")
+	if _, err := car.ReviewInboundDraft(ctx, linked.ID, InboundDraftConfirmOptions{LinkExpenseID: &original.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := car.UndoInboundDraft(ctx, draft.ID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
+		t.Fatalf("undo deleted an expense with a linked draft: %v", err)
+	}
+	if err := car.UndoInboundDraft(ctx, linked.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := car.UpdateExpense(ctx, original.ID, func(e *domain.Expense) error {
+		e.Comment = "Reviewed by owner"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := car.UndoInboundDraft(ctx, draft.ID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
+		t.Fatalf("undo deleted an edited expense: %v", err)
+	}
+
+	if _, _, err := car.ConfirmInboundDraft(ctx, linked.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := car.DB.ExecContext(ctx, `UPDATE idempotency_receipts SET created_at = ?
+		WHERE car_id = ? AND operation = ?`, time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), car.scope.CarID, inboundConfirmOperation); err != nil {
+		t.Fatal(err)
+	}
+	if err := car.UndoInboundDraft(ctx, linked.ID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
+		t.Fatalf("undo accepted an expired confirmation: %v", err)
+	}
+}

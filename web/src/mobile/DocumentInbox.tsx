@@ -1,26 +1,91 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { AttachmentSection } from "../components/AttachmentSection.tsx";
-import type { CarNote, MobileRecords } from "@shared/types";
+import type { CarNote, InboundEmailDraft, MobileRecords } from "@shared/types";
 import { useCarScope } from "../lib/car-scope.ts";
-import { getCategoryMeta } from "../lib/categories.ts";
+import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
 import { formatDateRu } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { t } from "../lib/i18n.ts";
+import { formatKopecks } from "../lib/money.ts";
 import { useEstimatesQuery, useServiceMapQuery, useWarrantiesQuery } from "../lib/queries.ts";
 import { useMobile } from "./context.ts";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { Glyph } from "./ui.tsx";
+import type { useInboundDraftReview } from "./useInboundDraftReview.ts";
 
 type Review = { key: string; title: string; detail: string; open: () => void };
 
-export default function DocumentInbox({ records, close, onNote }: {
-  records: MobileRecords; close: () => void; onNote: (note: CarNote) => void;
+type InboundReview = ReturnType<typeof useInboundDraftReview>;
+
+function InboundDraftRow({ draft, review }: { draft: InboundEmailDraft; review: InboundReview }) {
+  const source = draft.source === "bank_notice" || draft.sourceLabel === "Уведомление банка"
+    ? t("DocumentInbox.bankNotice") : t("InboundEmailSection.emailReceipt");
+  const title = draft.merchant || source;
+  const choice = review.choices[draft.id];
+  const matches = draft.candidateMatches ?? [];
+  const linkId = choice?.linkExpenseId;
+  const change = (patch: Parameters<InboundReview["change"]>[1]) => review.change(draft.id, patch);
+  return <details className="inbox-draft">
+    <summary className="r-row">
+      <span className="op-ico tint-teal"><Glyph name="doc" /></span>
+      <span className="r-main">
+        <span className="r-title">{title}</span>
+        <span className="r-meta">{source} · {formatDateRu(draft.date, 0)}</span>
+      </span>
+      <span className="r-val">{formatKopecks(draft.amountKopecks)}</span>
+      <Glyph name="chevron-right" className="sm chev" />
+    </summary>
+    <div className="inbox-draft-fields">
+      {draft.comment && draft.comment !== title && <p>{draft.comment}</p>}
+      {review.canWrite && <fieldset disabled={review.busy} className="inbox-draft-fields">
+        <label className="inbox-draft-checkbox">
+          <input type="checkbox" checked={choice?.selected ?? false} onChange={event => change({ selected: event.target.checked })} />
+          {t("DocumentInbox.selectDraft")}
+        </label>
+        {matches.length > 0 && <label>
+          {matches.some(match => match.ambiguous) ? t("DocumentInbox.ambiguousMatches") : t("DocumentInbox.possibleMatch")}
+          <select className="input" value={linkId ?? ""}
+            onChange={event => change({ linkExpenseId: Number(event.target.value) || undefined })}>
+            <option value="">{t("BankReviewList.createASeparateExpense")}</option>
+            {matches.map(match => <option key={match.expenseId} value={match.expenseId}>
+              {formatDateRu(match.date, 0)} · {getCategoryMeta(match.category).label}
+              {match.description ? " · " + match.description : ""} · #{match.expenseId}
+              {match.merchantMatch ? " · " + t("DocumentInbox.merchantMatch") : ""}
+            </option>)}
+          </select>
+        </label>}
+        {!linkId && <>
+          <label>{t("DocumentInbox.category")}
+            <select className="input" value={choice?.category ?? draft.category}
+              onChange={event => change({ category: event.target.value as InboundEmailDraft["category"] })}>
+              {CATEGORIES.map(category => <option key={category.id} value={category.id}>{category.label}</option>)}
+            </select>
+          </label>
+          <label>{t("BankReviewList.mileage")}
+            <input className="input" type="number" inputMode="numeric" min={1} max={9999999} step={1} value={choice?.mileage ?? ""}
+              onChange={event => change({ mileage: event.target.value })} />
+          </label>
+        </>}
+        <div className="inbox-draft-actions">
+          <button type="button" className="btn-primary" onClick={() => void review.confirm(draft)}>
+            {linkId ? t("BankReviewList.linkToEntry") : t("InboundEmailSection.save")}
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => void review.hide(draft.id)}>{t("InboundEmailSection.hide")}</button>
+        </div>
+      </fieldset>}
+      {review.rowErrors[draft.id] && <p role="alert">{review.rowErrors[draft.id]}</p>}
+    </div>
+  </details>;
+}
+
+export default function DocumentInbox({ records, close, onNote, inbound, mark }: {
+  records: MobileRecords; close: () => void; onNote: (note: CarNote) => void; inbound: InboundReview;
+  mark: { mutate: (keys: string[]) => void; isPending: boolean; isError: boolean };
 }) {
   const mobile = useMobile();
   const scope = useCarScope();
   const { api, key } = scope;
-  const client = useQueryClient();
   const { canChangeRecord } = useGarageAccess();
   const inbox = useQuery({ queryKey: key(["document-inbox"]), queryFn: ({ signal }) => api.getDocumentInbox(signal), gcTime: 0 });
   const warranties = useWarrantiesQuery();
@@ -30,17 +95,6 @@ export default function DocumentInbox({ records, close, onNote }: {
   const [limit, setLimit] = useState(5);
   const [history, setHistory] = useState(false);
   const canReview = mobile.isOnline && !mobile.readOnly && !mobile.isArchived;
-  const mark = useMutation({
-    mutationFn: (keys: string[]) => api.markEventsRead(keys),
-    onSuccess: async (_, keys) => {
-      const queryKey = key(["mobile-records"]);
-      await client.cancelQueries({ queryKey });
-      client.setQueryData<MobileRecords>(queryKey, current => current && ({
-        ...current, readEvents: [...new Set([...current.readEvents, ...keys])],
-      }));
-      void client.invalidateQueries({ queryKey });
-    },
-  });
   const rows: Review[] = [];
   for (const { expense, attachmentId } of inbox.data?.expenses ?? []) {
     const visit = canReview && canChangeRecord(expense.createdBy) && expense.category === "service" &&
@@ -69,7 +123,7 @@ export default function DocumentInbox({ records, close, onNote }: {
   const read = new Set(records.readEvents);
   const visible = rows.filter(row => read.has(row.key) === history);
   const page = visible.slice(0, limit);
-  const failures = [inbox, warranties, estimates, map].filter(query => query.isError);
+  const failures = [inbox, warranties, estimates, map, inbound.query].filter(query => query.isError);
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
   const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading;
   const empty = !loading && failures.length === 0 && page.length === 0 && (history || due.length === 0);
@@ -87,7 +141,7 @@ export default function DocumentInbox({ records, close, onNote }: {
   return <section className="mobile-inbox" aria-label={t("DocumentInbox.title")}>
     {history ? emptyState : <PendingDraftsQueue embedded onBeforeEdit={close} emptyState={emptyState} />}
     <div className="r-list mobile-flat-list">
-      {inbox.isLoading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
+      {(inbox.isLoading || inbound.query.isLoading) && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
       {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
       {!history && due.map(item => <div key={item.id} className="mobile-inbox-item">
         <button type="button" className="r-row mobile-inbox-disclosure" aria-expanded={expanded === item.id} aria-controls={disclosureId(item.id)}
@@ -102,6 +156,17 @@ export default function DocumentInbox({ records, close, onNote }: {
           </>}
         </div>
       </div>)}
+      {!history && inbound.drafts.map(draft => <InboundDraftRow key={draft.id} draft={draft} review={inbound} />)}
+      {!history && inbound.selected.length > 0 && inbound.canWrite && <button type="button" className="r-row"
+        disabled={inbound.busy} onClick={() => void inbound.confirm()}>
+        {t("DocumentInbox.confirmSelected")} · {inbound.selected.length}
+      </button>}
+      {inbound.undoIds.length > 0 && <div className="inbox-draft-actions">
+        <span role="status">{t("DocumentInbox.confirmed")} · {inbound.undoIds.length}</span>
+        <button type="button" className="btn-ghost" disabled={inbound.busy || !inbound.canWrite}
+          onClick={() => void inbound.undoConfirmation()}>{t("DocumentInbox.undoConfirmation")}</button>
+      </div>}
+      {inbound.actionError && <p role="alert">{inbound.actionError}</p>}
       {page.map((row, index) => {
         const titleId = "document-inbox-row-" + index;
         return <div key={row.key} className="mobile-inbox-item">

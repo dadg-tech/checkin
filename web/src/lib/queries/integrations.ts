@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CalendarFeedRequest, CalendarFeedState, InboundEmailStatusResponse } from "@shared/types";
+import type { CalendarFeedRequest, CalendarFeedState, InboundDraftBatchItem, InboundEmailStatusResponse } from "@shared/types";
 import { ApiError, api, createCarApi } from "../api.ts";
 import { carKey, useCarScope } from "../car-scope.ts";
-import { queryKeys } from "./keys.ts";
+import { bankQueries, invalidateCarQueries, queryKeys } from "./keys.ts";
 
 export function useCalendarFeedQuery(enabled: boolean) {
   return useQuery({
@@ -110,32 +110,66 @@ export function useDeleteInboundEmailAddressMutation(carId: number) {
   });
 }
 
-export function useConfirmInboundEmailDraftMutation(carId: number) {
+function useInboundDraftCache(carId: number) {
   const { userId } = useCarScope();
   const qc = useQueryClient();
   const queryKey = inboundEmailKey(userId, carId);
+  return {
+    async updatePending(removed: number[]) {
+      await qc.cancelQueries({ queryKey });
+      qc.setQueryData<InboundEmailStatusResponse>(queryKey, current => current && ({
+        ...current, pendingDrafts: current.pendingDrafts.filter(({ id }) => !removed.includes(id)),
+      }));
+      void qc.invalidateQueries({ queryKey });
+    },
+    refreshJournal() {
+      void invalidateCarQueries(qc, suffix => [...carKey(userId, carId), ...suffix], [...bankQueries, ["document-inbox"]]);
+    },
+  };
+}
+
+export function useConfirmInboundEmailDraftMutation(carId: number) {
+  const cache = useInboundDraftCache(carId);
   return useMutation({
-    mutationFn: (draftId: number) => createCarApi(carId).confirmInboundEmailDraft(draftId),
+    mutationFn: ({ draftId, ...options }: InboundDraftBatchItem) => createCarApi(carId).confirmInboundEmailDraft(draftId, options),
     networkMode: "always",
-    onSuccess: (_expense, draftId) => {
-      qc.setQueryData<InboundEmailStatusResponse>(queryKey, (current) => current
-        ? { ...current, pendingDrafts: current.pendingDrafts.filter(({ id }) => id !== draftId) }
-        : current);
+    onSuccess: async (_expense, { draftId }) => {
+      await cache.updatePending([draftId]);
+      cache.refreshJournal();
+    },
+  });
+}
+
+export function useConfirmInboundEmailDraftBatchMutation(carId: number) {
+  const cache = useInboundDraftCache(carId);
+  return useMutation({
+    mutationFn: (items: InboundDraftBatchItem[]) => createCarApi(carId).confirmInboundEmailDraftBatch(items),
+    networkMode: "always",
+    onSuccess: async ({ results }) => {
+      const confirmed = results.filter(result => result.status !== "error");
+      await cache.updatePending(confirmed.map(result => result.draftId));
+      if (confirmed.length) cache.refreshJournal();
+    },
+  });
+}
+
+export function useUndoInboundEmailDraftMutation(carId: number) {
+  const cache = useInboundDraftCache(carId);
+  return useMutation({
+    mutationFn: (ids: number[]) => Promise.allSettled(ids.map(id => createCarApi(carId).undoInboundEmailDraft(id))),
+    networkMode: "always",
+    onSuccess: async (results) => {
+      await cache.updatePending([]);
+      if (results.some(result => result.status === "fulfilled")) cache.refreshJournal();
     },
   });
 }
 
 export function useDismissInboundEmailDraftMutation(carId: number) {
-  const { userId } = useCarScope();
-  const qc = useQueryClient();
-  const queryKey = inboundEmailKey(userId, carId);
+  const cache = useInboundDraftCache(carId);
   return useMutation({
     mutationFn: (draftId: number) => createCarApi(carId).dismissInboundEmailDraft(draftId),
     networkMode: "always",
-    onSuccess: (_result, draftId) => {
-      qc.setQueryData<InboundEmailStatusResponse>(queryKey, (current) => current
-        ? { ...current, pendingDrafts: current.pendingDrafts.filter(({ id }) => id !== draftId) }
-        : current);
-    },
+    onSuccess: (_result, draftId) => cache.updatePending([draftId]),
   });
 }

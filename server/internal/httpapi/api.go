@@ -527,6 +527,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/automation-tokens/{id}", route{"DELETE", a.revokeAutomationToken})
 	registerCar("/inbound-email", route{"GET", a.inboundEmailStatus}, route{"POST", a.issueInboundEmailAddress}, route{"DELETE", a.revokeInboundEmailAddress})
 	registerCar("/inbound-email/drafts/{id}/confirm", route{"POST", a.confirmInboundEmailDraft})
+	registerCar("/inbound-email/confirm-drafts", route{"POST", a.confirmInboundEmailDraftBatch})
+	registerCar("/inbound-email/drafts/{id}/undo", route{"POST", a.undoInboundEmailDraft})
 	registerCar("/inbound-email/drafts/{id}", route{"DELETE", a.dismissInboundEmailDraft})
 	hooksMux := http.NewServeMux()
 	register(hooksMux, prefix+"/hooks/fuel", route{"POST", a.withAutomationScope(domain.AutomationFuel, a.hookFuel)})
@@ -1257,6 +1259,8 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "template_occurrence_unavailable", "Этот платёж уже обработан или срок ещё не наступил.", "dueDate")
 	case errors.Is(err, store.ErrIdempotencyConflict):
 		sendError(w, http.StatusBadRequest, "validation_error", "Ключ уже использован для другой операции.", "Idempotency-Key")
+	case errors.Is(err, store.ErrInboundDraftUndoUnavailable):
+		sendError(w, http.StatusConflict, "draft_undo_unavailable", "Срок отмены истёк или расход уже изменён или связан.", "")
 	case errors.Is(err, store.ErrInboundDraftClosed):
 		sendError(w, http.StatusConflict, "draft_closed", "Этот черновик чека уже обработан или скрыт.", "")
 	case errors.Is(err, reminders.ErrUnavailable):

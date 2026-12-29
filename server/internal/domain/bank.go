@@ -18,6 +18,7 @@ type BankItem struct {
 	AmountKopecks Kopecks  `json:"amountKopecks"`
 	Merchant      string   `json:"merchant"`
 	Category      Category `json:"category"`
+	OdometerKm    *int64   `json:"odometerKm,omitempty"`
 	Remember      bool     `json:"remember,omitempty"`
 	LinkExpenseID int64    `json:"linkExpenseId,omitempty"`
 }
@@ -114,6 +115,12 @@ func ValidateBankItem(item BankItem) error {
 	}
 	if item.LinkExpenseID < 0 {
 		return &ValidationError{"linkExpenseId", "Некорректный номер расхода."}
+	}
+	if item.OdometerKm != nil {
+		if item.LinkExpenseID != 0 {
+			return &ValidationError{"odometerKm", "Пробег можно указать при создании нового расхода."}
+		}
+		return ValidateReading(*item.OdometerKm, item.Date)
 	}
 	return nil
 }

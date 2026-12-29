@@ -8,6 +8,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { useMobile } from "./context.ts";
 import { currentOsago } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
+import { useInboundDraftReview } from "./useInboundDraftReview.ts";
 
 const DocumentInbox = lazy(() => import("./DocumentInbox.tsx"));
 
@@ -79,7 +80,9 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   onNote: (note: CarNote) => void; records?: MobileRecords; policies?: InsurancePolicy[]; documents: MaintenanceItem[]; passportPending: boolean; passportFailed: boolean; request: DocumentsRequest | null; clearRequest: () => void;
 }) {
   const { sheets, forms, isOnline, isArchived } = useMobile();
-  const { readOnly, manageCar } = useGarageAccess();
+  const { readOnly, manageCar, editor } = useGarageAccess();
+  const { carId, api, key } = useCarScope();
+  const client = useQueryClient();
   const [localPanel, setLocalPanel] = useState<DocumentPanel | null>(null);
   const policiesByExpiry = [...(policies ?? [])].sort((a, b) => b.endDate.localeCompare(a.endDate) || b.id - a.id);
   const osago = currentOsago(policies, todayIso());
@@ -88,6 +91,19 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status " + value}>{statuses[value]}</span>;
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
   const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? { kind: "inbox" } : kindPanel(request.kind, false);
+  const inboundReview = useInboundDraftReview(carId, panel?.kind === "list" && isOnline && !editor,
+    isOnline && manageCar && !isArchived);
+  const mark = useMutation({
+    mutationFn: (keys: string[]) => api.markEventsRead(keys),
+    onSuccess: async (_, keys) => {
+      const queryKey = key(["mobile-records"]);
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<MobileRecords>(queryKey, current => current && ({
+        ...current, readEvents: [...new Set([...current.readEvents, ...keys])],
+      }));
+      void client.invalidateQueries({ queryKey });
+    },
+  });
   const setPanel = (next: DocumentPanel | null) => { clearRequest(); setLocalPanel(next); };
   const listOpener = useRef<HTMLButtonElement | null>(null);
   const returnRow = useRef<string | null>(null);
@@ -162,7 +178,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
     {panel?.kind === "inbox" && <MobileSheet title={t("Documents.inbox")} onClose={closeList} className="mobile-documents-sheet">
       <div ref={list} className="mobile-documents-list">
         {records ? <Suspense fallback={<p className="mobile-empty" role="status">{t("Events.loading")}</p>}>
-          <DocumentInbox records={records} onNote={onNote} close={() => setPanel(null)} />
+          <DocumentInbox inbound={inboundReview} mark={mark} records={records} onNote={onNote} close={() => setPanel(null)} />
         </Suspense> : <p className="mobile-empty" role="status">{t("Events.loading")}</p>}
       </div>
     </MobileSheet>}
