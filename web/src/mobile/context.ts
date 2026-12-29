@@ -59,6 +59,7 @@ export interface MobileWorkspace {
   openReceipt?: () => void;
   openLastOrder?: () => void;
   openEstimate?: () => void;
+  openSearch: () => void;
   notify: (message: string) => void;
 }
 

@@ -158,6 +158,7 @@
   outline: 2px solid var(--ink-1);
   outline-offset: 2px;
 }
+[data-layout="wide"] .view .money-overview > :is(.home-reserve, .accounting-gap-banner) { grid-column: 1 / -1; }
 [data-layout="wide"] .view .money-overview .money-tools { grid-column: 1 / -1; }
 [data-layout="wide"] .view .money-tools { justify-self: start; max-inline-size: 100%; }
 

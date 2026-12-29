@@ -6,6 +6,8 @@ import { useCarScope } from "../lib/car-scope.ts";
 export interface ChatTurn {
   id: string;
   question: string;
+  /** Actual query sent to the local assistant when the visible label differs. */
+  prompt?: string;
   answer?: GarageAnswer;
   error?: string;
   explaining?: boolean;

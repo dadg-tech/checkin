@@ -13,9 +13,14 @@ export function useExpenseJournal(tab: TabId, isOnline = true) {
   const [linkedExpenseId, setLinkedExpenseId] = useState<number | null>(null);
   // Keep the lazy sheet mounted after the first visit so closing can animate.
   const [templatesState, setTemplatesState] = useState<"initial" | "open" | "closed">("initial");
+  const [templateEditId, setTemplateEditId] = useState<number | undefined>(undefined);
   const templatesSheetOpen = templatesState === "open";
-  const openTemplates = useCallback(() => setTemplatesState("open"), []);
+  const openTemplates = useCallback((templateId?: number) => {
+    setTemplateEditId(templateId);
+    setTemplatesState("open");
+  }, []);
   const closeTemplates = useCallback(() => {
+    setTemplateEditId(undefined);
     setTemplatesState(state => state === "open" ? "closed" : state);
   }, []);
 
@@ -43,7 +48,7 @@ export function useExpenseJournal(tab: TabId, isOnline = true) {
   return {
     month, setMonth, overviewMonth, maxMonth, journalCategory, setJournalCategory,
     showHistory, setHistoryOpen, isJournalTabOpen, linkedExpenseId, setLinkedExpenseId,
-    templatesSheetOpen, templatesSheetEverOpened: templatesState !== "initial", openTemplates, closeTemplates,
+    templatesSheetOpen, templatesSheetEverOpened: templatesState !== "initial", templateEditId, openTemplates, closeTemplates,
     expensesQuery, linkedExpenseQuery, summaryQuery, overviewSummaryQuery, templatesQuery, connectionIssue,
   };
 }

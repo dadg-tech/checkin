@@ -214,7 +214,7 @@ export default function More(props: MoreProps) {
   if (page === "profile") return <Settings {...props} />;
   const close = () => setFamily(false);
   return <>
-    <MobileHead title={t("More.more")} action={null} />
+    <MobileHead title={t("More.more")} />
     <div className="more-grid">
       <button type="button" className="more-road" onClick={() => navigate("road")}>
         <Glyph name="map" /><b>{t("More.onTheRoad")}</b><small>{t("More.parkingAndTrips")}</small><Glyph name="chevron-right" className="sm" />

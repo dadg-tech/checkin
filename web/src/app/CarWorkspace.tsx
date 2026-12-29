@@ -29,7 +29,7 @@ import type { ComposeKind } from "../mobile/draft.ts";
 import MobileShell from "../mobile/Workspace.tsx";
 import { useMileageForecastRefresh } from "../lib/queries/car.ts";
 import { loadingShell } from "./GarageEmptyState.tsx";
-import type { PrimaryTabId } from "./WorkspaceChrome.tsx";
+import { CommandSearch, type PrimaryTabId } from "./WorkspaceChrome.tsx";
 import { WorkspaceSheetNotice, WorkspaceToast } from "./WorkspaceNotifications.tsx";
 import { WorkspaceServiceBook, WorkspaceSheets, useWorkspaceSheetHost } from "./WorkspaceSheets.tsx";
 import { useLaunchLinkEffect } from "./useLaunchLinkEffect.ts";
@@ -84,6 +84,7 @@ export function CarWorkspace({
   const [source, setSource] = useState<ComposeSource | null>(null);
   const [composeKind, setComposeKind] = useState<ComposeKind | null>(null);
   const [garageOpen, setGarageOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const isArchived = selectedCar.archivedAt !== null;
   useMileageForecastRefresh(isOnline && !isArchived);
 
@@ -192,7 +193,8 @@ export function CarWorkspace({
     openExpense: tripId => handleOpenAddExpense("fuel", false, undefined, undefined, "full", tripId),
     openExpenseCategory: category => handleOpenAddExpense(category, false, undefined, undefined, "full"),
     openExpenseTemplate: handleSelectTemplate,
-    openSetup, openBank, openCsvImport, openReceipt, openLastOrder, openEstimate, notify,
+    openSetup, openBank, openCsvImport, openReceipt, openLastOrder, openEstimate,
+    openSearch: () => setSearchOpen(true), notify,
   } : null;
 
   const hasConnectionIssue = !isOnline || details.connectionIssue || journal.connectionIssue || maintenance.connectionIssue;
@@ -241,6 +243,7 @@ export function CarWorkspace({
                       </main>
                     )}
                   </div>
+                  {searchOpen && <CommandSearch close={() => setSearchOpen(false)} />}
                   <WorkspaceSheets parkingOpen={parkingOpen && Boolean(mobile)} closeParking={closeParking}
                     garage={{
                       sheets, details, journal, maintenance, expenses: expenseForms, forms: maintenanceForms, imports,

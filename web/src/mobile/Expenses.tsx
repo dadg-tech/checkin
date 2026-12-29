@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
-import { lazy, memo, Suspense, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
+import { lazy, memo, Suspense, useCallback, useMemo, useState, useRef, useLayoutEffect, type CSSProperties, type PointerEvent } from "react";
 import type { Expense, ExpenseTemplate, MonthlyExpensePoint } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -8,9 +8,13 @@ import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
 import { resolveOnboardingRole, type OnboardingRole } from "../lib/onboarding.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
+import { todayIso } from "../lib/date.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
-import { useCarPassportQuery, useMarketQuery, useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
+import { useCarPassportQuery, useExpenseHistoryQuery, useMarketQuery, useMonthlyAnalyticsQuery, useOdometerQuery, useSummaryQuery, useTemplatesQuery } from "../lib/queries.ts";
 import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
+import { AccountingGapBanner } from "../components/AccountingGapBanner.tsx";
+import { HomeReserve } from "./HomeReserve.tsx";
+import { hasFreshMileage } from "./ServiceData.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
 import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { type MobileWorkspace, useMobile } from "./context.ts";
@@ -191,7 +195,8 @@ function AnalyticsTools({ onClose, onOpenOwnershipCost, month }: { onClose: () =
 
 export default function Expenses() {
   const {
-    selectedCar, journal, openJournal, readOnly, manageCar, isArchived, isOnline, platform,
+    selectedCar, car, journal, maintenance, forms, sheets,
+    openJournal, openExpense, readOnly, manageCar, isArchived, isOnline, platform,
     openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
   } = useMobile();
   const role = resolveOnboardingRole({
@@ -200,10 +205,25 @@ export default function Expenses() {
     readOnly,
     archived: isArchived,
   });
+  const openExpenseSource = useCallback((id: number) => {
+    openJournal();
+    journal.setLinkedExpenseId(id);
+  }, [openJournal, journal.setLinkedExpenseId]);
+  const maintenanceItems = maintenance.maintenanceQuery.data?.items;
+  const openMaintenanceSource = useCallback((id: number) => {
+    const item = maintenanceItems?.find(entry => entry.id === id);
+    if (item) forms.openMaintenanceItem(item);
+  }, [maintenanceItems, forms.openMaintenanceItem]);
+  const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
+  const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
+  const openOdometer = useCallback(() => sheets.handleOpenCarSheet("odometer"), [sheets]);
   return <ExpenseOverview carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
     items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
     templates={journal.templatesQuery.data?.items}
     setMonth={journal.setMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
+    hasMileage={hasMileage} staleMileage={staleMileage} onOpenOdometer={openOdometer}
+    onOpenExpense={openExpenseSource} onOpenMaintenanceItem={openMaintenanceSource}
+    onAddExpense={role !== "guest" && !isArchived ? () => openExpense() : undefined}
     openJournal={openJournal}
     openExpenseCategory={openExpenseCategory} openExpenseTemplate={openExpenseTemplate}
     openReceipt={openReceipt} openBank={openBank} openCsvImport={openCsvImport} openLastOrder={openLastOrder} />;
@@ -222,11 +242,18 @@ type OverviewProps = Pick<MobileWorkspace,
   isArchived: boolean;
   isOnline: boolean;
   compact: boolean;
+  hasMileage: boolean;
+  staleMileage: boolean;
+  onOpenOdometer: () => void;
+  onOpenExpense: (id: number) => void;
+  onOpenMaintenanceItem: (id: number) => void;
+  onAddExpense?: () => void;
 };
 
 // Keep the report mounted without redrawing it when a sheet opens over it.
 const ExpenseOverview = memo(function ExpenseOverview({
   carId, month, overviewMonth, items, templates, setMonth, role, isArchived, isOnline, compact,
+  hasMileage, staleMileage, onOpenOdometer, onOpenExpense, onOpenMaintenanceItem, onAddExpense,
   openJournal, openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
 }: OverviewProps) {
   const { currency } = useCarScope();
@@ -234,6 +261,10 @@ const ExpenseOverview = memo(function ExpenseOverview({
   const previousMonth = useRef(month);
   const totalBlock = useRef<HTMLDivElement>(null);
   const query = useSummaryQuery(month);
+  const reserveTemplates = useTemplatesQuery(true);
+  const history = useExpenseHistoryQuery(true);
+  const odometer = useOdometerQuery(true);
+  const today = todayIso();
   const periods = [...new Set([overviewMonth, ...(query.data?.availableMonths ?? []), month])].sort().reverse();
   function changePeriod(step: number) {
     const next = periods[periods.indexOf(month) - step];
@@ -375,8 +406,32 @@ const ExpenseOverview = memo(function ExpenseOverview({
         </div>
         <div className="expense-links">
           <button className="auto-row mobile-journal-link" type="button" data-route="journal" onClick={() => openJournal()}><Glyph name="receipt" /><span>{t("Expenses.operationsJournal")}</span><Glyph name="chevron-right" className="sm" /></button>
+          <button className="auto-row mobile-mileage-status" type="button" onClick={onOpenOdometer}>
+            <Glyph name="gauge" />
+            <span>{t("Home.mileage")}<small>{staleMileage ? t("Home.mileageIsOutOfDate") : hasMileage ? t("Expenses.mileageUpToDate") : t("HomeReserve.mileageNotSet")}</small></span>
+            <Glyph name="chevron-right" className="sm" />
+          </button>
         </div>
       </div>
+      {history.data && odometer.data && (
+        <AccountingGapBanner
+          carId={carId}
+          expenses={history.data.items}
+          readings={odometer.data.items}
+          historyTruncated={history.data.items.length >= 100}
+          onOpenBank={openBank}
+          onAddExpense={onAddExpense}
+        />
+      )}
+      <HomeReserve
+        templateQuery={reserveTemplates}
+        serverForecast={summary?.forecast}
+        summaryPending={query.isPending || query.isPlaceholderData}
+        onRetrySummary={() => void query.refetch()}
+        today={today}
+        hasMileage={hasMileage}
+        staleMileage={staleMileage}
+      />
       {!!summary?.entryCount && <section className="auto-section mobile-expenses-categories">
         <div className="auto-section-title"><h2>{t("Expenses.byCategory")}</h2></div>
         {positives.length > 1 && <div className="stackbar" role="img" aria-label={t("Expenses.spendingBreakdown")}>
@@ -409,7 +464,8 @@ const ExpenseOverview = memo(function ExpenseOverview({
       </section>}
       <section className="auto-section mobile-monthly-report">
         <Suspense fallback={<p role="status">{loading}</p>}>
-          <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact />
+          <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact
+            onOpenExpense={onOpenExpense} onOpenMaintenanceItem={onOpenMaintenanceItem} />
         </Suspense>
       </section>
       <button type="button" className="auto-row money-tools" aria-haspopup="dialog" onClick={() => setTools("analytics")}><Glyph name="chart" /><span>{t("Expenses.analyticsAndStatements")}</span><Glyph name="chevron-right" className="sm" /></button>

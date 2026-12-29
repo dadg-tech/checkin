@@ -54,7 +54,7 @@ export function WorkspaceSidebar({ children, onOpenPortfolio }: { children: Reac
   </aside>;
 }
 
-function CommandSearch({ close }: { close: () => void }) {
+export function CommandSearch({ close }: { close: () => void }) {
   const { navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived,
     sheets, forms, openServiceBook, openEstimate, openBank } = useMobile();
   const [query, setQuery] = useState("");
@@ -101,8 +101,8 @@ function CommandSearch({ close }: { close: () => void }) {
         }
       }} />
     {results.length > 0 && <StaggerList id="workspace-commands" role="listbox" aria-label={t("WorkspaceChrome.actions")}>
-      {results.map((item, i) => <button type="button" id={"command-" + i} key={item.name} role="option" aria-selected={index === i}
-        tabIndex={-1} onClick={() => choose(item.run)}><Glyph name={item.icon} />{item.name}</button>)}
+      {results.map((item, i) => <button type="button" id={"command-" + i} key={item.name} className="auto-row" role="option" aria-selected={index === i}
+        tabIndex={-1} onClick={() => choose(item.run)}><Glyph name={item.icon} /><span>{item.name}</span></button>)}
     </StaggerList>}
     {!results.length && <p role="status" className="mobile-empty">{t("WorkspaceChrome.nothingFound")}</p>}
   </MobileSheet>;

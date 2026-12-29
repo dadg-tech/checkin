@@ -1,6 +1,6 @@
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../li
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { shouldShowStandaloneGoalActivation } from "../lib/onboarding.ts";
 import { volumeFactor } from "../lib/regional.ts";
-import { useCarPassportQuery, useExpenseHistoryQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
+import { useCarPassportQuery, useExpenseHistoryQuery, useOdometerQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
 import { ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
 import { useMobile } from "./context.ts";
 import { resolveHomeEmptyState } from "./empty-states.ts";
@@ -27,6 +27,7 @@ import { Events } from "./Events.tsx";
 import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx";
 import { homeReserveUntil } from "./home-reserve-range.ts";
 import { isMoneyRefund, moneyDay } from "./MoneyData.ts";
+import { detectAccountingGaps } from "../lib/accounting-gaps.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadTripDetails } from "./RoadTripDetails.tsx";
 import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
@@ -103,6 +104,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const summary = useSummaryQuery(journal.overviewMonth);
   const templates = useTemplatesQuery(true);
   const expenses = useExpenseHistoryQuery(true);
+  const odometer = useOdometerQuery(true);
   const service = useServiceLogsQuery(true);
   const passport = useCarPassportQuery(true);
   const parking = useParkingQuery(carId);
@@ -122,6 +124,16 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const month = summary.isPlaceholderData ? undefined : summary.data;
   const monthKm = month?.distanceKm ?? 0;
   const today = todayIso();
+  const coverageGap = useMemo(() => detectAccountingGaps({
+    expenses: expenses.data?.items ?? [],
+    readings: odometer.data?.items ?? [],
+    today,
+    historyTruncated: (expenses.data?.items.length ?? 0) >= 100,
+  }), [expenses.data?.items, odometer.data?.items, today]);
+  const hasExpenses = Boolean(expenses.data?.items.length);
+  const coverageText = coverageGap?.kind === "odometer_without_fuel" ? t("Home.spendingCoverageOdometerGap")
+    : coverageGap ? t("Home.spendingCoverageNoRecent")
+    : hasExpenses ? t("Home.spendingCoverageUpToDate") : t("Home.spendingCoverageEmpty");
   const days = Number(today.slice(-2));
   const spending = month?.overviewTotalKopecks ?? month?.totalKopecks ?? 0;
   const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
@@ -175,7 +187,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   }
   const dueTask = task;
   const taskDeadline = dueTask && [dueTask.dueDate && serviceDay(dueTask.dueDate), dueTask.dueOdometerKm != null && formatOdometerKm(dueTask.dueOdometerKm)].filter(Boolean).join(" · ");
-  const nextTask = !isArchived && mobile.platform === "mobile" ? dueTask ?? serviceTasks
+  const nextTask = !isArchived ? dueTask ?? serviceTasks
     ?.filter(item => (item.dueDate || item.dueOdometerKm != null) && (!issue || issue.maintenanceItemId !== item.id))
     .sort((a, b) => (a.daysRemaining ?? Infinity) - (b.daysRemaining ?? Infinity) ||
       (a.dueOdometerKm ?? Infinity) - (b.dueOdometerKm ?? Infinity))[0] : undefined;
@@ -218,13 +230,18 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const hasBills = !templates.isPlaceholderData && templates.data?.items.some(template =>
     template.recurrenceKind && template.nextDueDate && template.nextDueDate <= reserveUntil);
   const firstUse = homeState.empty === "first_write" || homeState.empty === "first_readonly";
+  const showCoverage = !firstUse && expenses.data !== undefined && !expenses.isPlaceholderData;
   const showReserve = hasBills || (!firstUse && (homeState.status !== "loading" || !!plan?.length));
 
   return <div className="home-dashboard">
     <div className="garage-bar">
       {mobile.platform === "mobile" && <span className="m-title">{t("App.garage")}</span>}
       <Events records={records.data} recordsFailed={records.isError && !records.data} recordsPending={records.isPending} retryRecords={() => void records.refetch()} parking={activeParking} trip={trip} policies={passport.data?.insurancePolicies} items={plan} onOpenDocument={kind => setDocumentRequest({ kind })} />
-      {mobile.platform === "mobile" && <div className="m-actions"><MobileAvatar /></div>}
+      {mobile.platform === "mobile" && <div className="m-actions">
+        <button type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
+          title={t("WorkspaceChrome.searchTheApp")} onClick={mobile.openSearch}><Glyph name="search" /></button>
+        <MobileAvatar />
+      </div>}
     </div>
     <header className="auto-head" {...swipe}>
       <div className="auto-id"><h1><button ref={carPicker} type="button" aria-haspopup="dialog" aria-description={t("Home.chooseVehicle")} onClick={mobile.openGarage}>{name}</button></h1>
@@ -262,6 +279,11 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
     {homeState.empty === "first_write" ? <section className="auto-start home-first"><h2>{t("Home.firstRecord")}</h2>
       <p>{t("Home.logAnExpenseOrTakeAPhotoOf")}</p>
       <div className="home-start-actions"><button className="btn-primary" type="button" onClick={() => mobile.openComposer()}><Glyph name="compose" /> {t("Home.createRecord")}</button>
+        <div className="home-capture-actions" role="group" aria-label={t("Home.quickCapture")}>
+          <button className="btn-ghost" type="button" onClick={() => mobile.openComposer("camera")}><Glyph name="camera" /> {t("Home.captureCamera")}</button>
+          <button className="btn-ghost" type="button" onClick={() => mobile.openComposer("voice")}><Glyph name="mic" /> {t("Home.captureVoice")}</button>
+          <button className="btn-ghost" type="button" onClick={() => mobile.openComposer("file")}><Glyph name="clip" /> {t("Home.captureFile")}</button>
+        </div>
         {setup && <button className="btn-ghost" type="button" onClick={setup}>{t("Home.setUpVehicle")}</button>}
       </div>
       <ActivationGoalPanel {...mobile.goalActivation} compact onAction={mobile.runOnboardingAction} />
@@ -280,7 +302,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       {dueTask && !nextTask && <button type="button" className="auto-row home-attention-row" data-tone={taskStatus === "overdue" ? "urgent" : "soon"} onClick={() => forms.openMaintenanceItem(dueTask)}><Glyph name="wrench" /><span><b>{dueTask.title}</b><small>{taskStatus === "overdue" ? t("Home.serviceOverdue") : t("Home.serviceDueSoon")}{taskDeadline && " · " + taskDeadline}</small></span><Glyph name="chevron-right" className="sm" /></button>}
       {noPlan && <button type="button" className="auto-row home-attention-row" onClick={() => mobile.navigate("service")}><Glyph name="wrench" /><span><b>{t("Home.noMaintenancePlan")}</b><small>{canWrite ? t("Home.noMaintenancePlanHint") : t("Home.openService")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
     </section>,
-      summary: (hasSummaryHighlights || showReserve) && <>
+      summary: (hasSummaryHighlights || showReserve || showCoverage) && <>
       {hasSummaryHighlights && <StaggerList className="auto-highlights" aria-label={t("Home.aboutTheCar2")}>
         {oilTarget != null && <button type="button" onClick={() => mobile.navigate("service")}>
           <span><i className="task-gauge" aria-hidden="true"><Glyph name="wrench" /><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" /><circle cx="20" cy="20" r="18" pathLength="100" strokeDasharray={oilProgress + " 100"} /></svg></i>{t("Home.oilChange")}</span>
@@ -293,6 +315,12 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
           <span><Glyph name="gauge" /> {t("Home.latestReading")}</span><HomeTelemetryReadings reading={sample} />
         </button>}
       </StaggerList>}
+      {showCoverage && <button type="button" className="auto-row home-coverage" data-tone={coverageGap ? "warning" : undefined}
+        onClick={() => coverageGap && mobile.openBank ? mobile.openBank() : mobile.navigate("expenses")}>
+        <Glyph name={coverageGap ? "alert" : "check"} />
+        <span>{t("Home.spendingCoverage")}<small>{coverageText}</small></span>
+        <Glyph name="chevron-right" className="sm" />
+      </button>}
       {showReserve && <Suspense fallback={noPlan ? null : <section className="home-reserve home-reserve-fallback" role="status"><p className="home-reserve-fallback-text">{t("HomeReserve.loading")}</p></section>}>
         <HomeReserve
           templateQuery={templates}

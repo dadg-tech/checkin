@@ -45,6 +45,13 @@ test("Home reserve itemizes bills for the active car and reports missing data", 
 
   await page.goto("/");
   const region = page.getByRole("region", { name: label("Резерв на 90 дней", "Reserve for 90 days") });
+  if (isMobile) {
+    await page.getByRole("button", { name: label("Поиск по приложению", "Search the app") }).click();
+    const search = page.getByRole("dialog", { name: label("Поиск по приложению", "Search the app") });
+    await expect(search.getByRole("combobox")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
+  }
   const carPicker = page.getByRole("dialog", { name: label("Автомобили", "Vehicles"), exact: true });
   await page.getByRole("heading", { name: /City car|Family car/ }).getByRole("button").click();
   await carPicker.getByRole("button", { name: /City car/ }).click();
@@ -53,7 +60,13 @@ test("Home reserve itemizes bills for the active car and reports missing data", 
   await expect(region).toContainText(/1[\s,]250\s₽/);
   await expect(rows.filter({ hasText: "Annual permit" })).toContainText(label("регулярный платёж", "scheduled payment"));
   await expect(rows.filter({ hasText: "Unknown bill" })).toContainText(label("Без цены", "No price"));
-  await expect(rows.filter({ hasText: "Annual permit" }).getByRole("button")).toHaveCount(0);
+  const permit = rows.filter({ hasText: "Annual permit" }).getByRole("button");
+  await expect(permit).toHaveCount(1);
+  await permit.click();
+  const templates = page.getByRole("dialog", { name: label("Шаблоны", "Templates") });
+  await expect(templates).toContainText("Annual permit");
+  await page.keyboard.press("Escape");
+  await expect(templates).toBeHidden();
   await expect(region.getByText("Day 91 bill")).toHaveCount(0);
   await expect(region.getByRole("button", { name: /Brake check/ })).toHaveCount(1);
   await expect(region.getByText(/(?:Укажите срок или пробег:|Set a due date or mileage:) Brake check/)).toBeVisible();
@@ -89,6 +102,7 @@ test("a real scheduled bill appears alongside the first-record prompt", async ({
   })).toBeOK();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Первая запись" })).toBeVisible();
+  for (const name of ["Камера", "Голос", "Файл"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
   const reserve = page.getByRole("region", { name: "Резерв на 90 дней" });
   const bill = reserve.getByRole("listitem").filter({ hasText: "First scheduled bill" }).first();
   await expect(bill).toContainText(/123\s₽/);
