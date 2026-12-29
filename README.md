@@ -43,28 +43,73 @@ flowchart LR
   App --> Out["📄 Паспорт и PDF · Webhooks · Календарь · MCP"]
 ```
 
-## Установка
+<a id="установка"></a>
+## Быстрый старт
 
-Из каталога релиза запустите `./scripts/install.sh`. [Мастер установки](docs/self-host.md) предложит [личный ключ](docs/auth.md) для одного пользователя или Telegram для нескольких. DADG ID настраивается в `.env` (`DADG_ID_ISSUER`, `DADG_ID_CLIENT_ID`, `DADG_ID_REDIRECT_URL`): подготовьте файл и выполните `./scripts/install.sh --check` или `./scripts/install.sh`. Для Raspberry Pi нужна 64-битная ОС. [Возможности гаража](docs/product.md) включают импорт и экспорт Excel, пересчёт валют, работу без сети и напоминания в календаре. Английский язык включается на экране входа и в профиле.
+```mermaid
+flowchart TD
+  Start["Нужно запустить Check-in"] --> Demo{"Нужен только локальный демо-режим без Telegram?"}
+  Demo -- "Да" --> DemoRun["Демо: deploy/compose.demo.yaml · http://127.0.0.1:18080"]
+  Demo -- "Нет" --> Release{"Установить на своём сервере через мастер?"}
+  Release -- "Да" --> Install["Релизный установщик: ./scripts/install.sh"]
+  Release -- "Нет" --> Image{"Нужен готовый образ без сборки?"}
+  Image -- "Да" --> Prebuilt["Образ: ghcr.io/dadg-tech/checkin:0.9.0"]
+  Image -- "Нет" --> Source["Из исходников: docker compose -f docker-compose.yml up --build --wait"]
+```
 
-Для установки нужны Docker Engine 28+, Compose 2.24+, Bash, jq и OpenSSL. После настройки запустите `./scripts/install.sh --check` для проверки конфигурации и `./scripts/health.sh` для [проверки сервиса и резервной копии](docs/health.md).
+| Сценарий | Что запускать | Подробности |
+| --- | --- | --- |
+| 🧪 Демо без Telegram | `docker compose -f deploy/compose.demo.yaml up --build --wait` | [Демо без Telegram](#демо-без-telegram) |
+| 📦 Установка из релиза | `./scripts/install.sh` | [Установка из релиза](#установка-из-релиза) |
+| 🐳 Готовый образ | `docker compose -f docker-compose.yml up --wait` (после замены блока `build` на `image: ghcr.io/dadg-tech/checkin:0.9.0`) | [Готовый образ](#готовый-образ) |
+| 🛠️ Запуск из исходников | `docker compose -f docker-compose.yml up --build --wait` | [Запуск из исходников](#запуск-из-исходников) |
 
-## Демо без Telegram
+### Демо без Telegram
 
-Для демо нужны Docker Engine 28+ и Compose 2.24+. Из корня репозитория запустите `docker compose -f deploy/compose.demo.yaml up --build --wait`. В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**. Используйте только вымышленные данные. Команда `docker compose -f deploy/compose.demo.yaml down` удалит временный гараж. Пошаговое описание: [демо на русском](docs/demo.ru.md) · [Demo in English](docs/demo.md).
+- Нужны Docker Engine 28+ и Compose 2.24+.
+- Из корня репозитория запустите:
+  ```sh
+  docker compose -f deploy/compose.demo.yaml up --build --wait
+  ```
+- В приватном окне откройте [демо-гараж](http://127.0.0.1:18080) и нажмите **Локальный вход (dev)**.
+- Используйте только вымышленные данные.
+- Команда `docker compose -f deploy/compose.demo.yaml down` удалит временный гараж.
 
-## Self-host и Managed Cloud
+> [!NOTE]
+> Пошаговое описание: [демо на русском](docs/demo.ru.md) · [Demo in English](docs/demo.md).
 
-| Вариант | Кто обслуживает |
-| --- | --- |
-| Self-host | Вы управляете сервером, обновлениями и резервными копиями. Вопросы можно обсуждать с сообществом в GitHub Issues. |
-| Managed Cloud | Команда сервиса управляет размещением, обновлениями и резервными копиями. Поддержка входит в платный сервис. |
+### Установка из релиза
 
-## Готовый образ
+- Запустите `./scripts/install.sh` из каталога релиза.
+- [Мастер установки](docs/self-host.md) предложит [личный ключ](docs/auth.md) для одного пользователя или Telegram для нескольких.
+- DADG ID настраивается в `.env` (`DADG_ID_ISSUER`, `DADG_ID_CLIENT_ID`, `DADG_ID_REDIRECT_URL`): подготовьте файл и выполните `./scripts/install.sh --check` или `./scripts/install.sh`.
+- [Возможности гаража](docs/product.md) включают импорт и экспорт Excel, пересчёт валют, работу без сети и напоминания в календаре.
+- Английский язык включается на экране входа и в профиле.
 
-[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.9.0`. Запустите `docker compose -f docker-compose.yml up --wait` и настройте вход по ключу или через Telegram. Порты и том с данными останутся такими же, как при сборке из исходников.
+**Что понадобится:**
 
-## Запуск из исходников
+- Docker Engine 28+
+- Compose 2.24+
+- Bash
+- jq
+- OpenSSL
+
+После настройки запустите `./scripts/install.sh --check` для проверки конфигурации и `./scripts/health.sh` для [проверки сервиса и резервной копии](docs/health.md).
+
+> [!TIP]
+> Для Raspberry Pi нужна 64-битная ОС.
+
+### Готовый образ
+
+[Образ Check-in](https://github.com/dadg-tech/checkin/pkgs/container/checkin) поддерживает Linux на AMD64 и ARM64.
+
+1. В [docker-compose.yml](docker-compose.yml) замените весь блок `build` в `services.app` строкой `image: ghcr.io/dadg-tech/checkin:0.9.0`.
+2. Запустите `docker compose -f docker-compose.yml up --wait`.
+3. Настройте вход по ключу или через Telegram.
+
+Порты и том с данными останутся такими же, как при сборке из исходников.
+
+### Запуск из исходников
 
 Понадобится Docker Compose v2.24 или новее. Выполните команды из корня репозитория. Существующий файл `.env` сохранится.
 
@@ -74,15 +119,56 @@ docker compose -f docker-compose.yml up --build --wait
 docker compose -f docker-compose.yml ps
 ```
 
-Интерфейс откроется на [http://127.0.0.1:8080](http://127.0.0.1:8080). По умолчанию используется встроенная SQLite: база и вложения сохраняются в томе `garage`. Для продакшена можно подключить PostgreSQL 17 через переменную `DATABASE_URL=postgres://...` (локальный пример — `docker compose -f docker-compose.yml -f deploy/compose.postgres.yaml up -d`, миграция данных из SQLite — `checkin migrate-db --from <sqlite> --to "$DATABASE_URL"`). При первом запуске Docker скачает зависимости и соберёт приложение. После обновления исходников повторите `docker compose -f docker-compose.yml up --build --wait`. Команда `docker compose -f docker-compose.yml down` останавливает приложение и сохраняет том.
+- Интерфейс откроется на [http://127.0.0.1:8080](http://127.0.0.1:8080).
+- По умолчанию используется встроенная SQLite: база и вложения сохраняются в томе `garage`.
+- При первом запуске Docker скачает зависимости и соберёт приложение.
+- После обновления исходников повторите `docker compose -f docker-compose.yml up --build --wait`.
+- Команда `docker compose -f docker-compose.yml down` останавливает приложение и сохраняет том.
+
+<details>
+<summary>PostgreSQL 17 вместо SQLite</summary>
+
+Для продакшена подключите PostgreSQL 17 через переменную `DATABASE_URL=postgres://...`.
+
+Локальный пример:
+
+```sh
+docker compose -f docker-compose.yml -f deploy/compose.postgres.yaml up -d
+```
+
+Миграция данных из SQLite (укажите путь к файлу базы в `SQLITE_PATH`):
+
+```sh
+SQLITE_PATH=/path/to/checkin.db
+checkin migrate-db --from "$SQLITE_PATH" --to "$DATABASE_URL"
+```
+
+</details>
+
+## Self-host и Managed Cloud
+
+| Критерий | Self-host | Managed Cloud |
+| --- | --- | --- |
+| Размещение | Вы управляете сервером. | Команда сервиса управляет размещением. |
+| Обновления | Вы обновляете приложение самостоятельно. | Команда сервиса обновляет приложение. |
+| Резервные копии | Вы отвечаете за резервные копии. | Команда сервиса управляет резервными копиями. |
+| Поддержка | Вопросы можно обсуждать с сообществом в GitHub Issues. | Поддержка входит в платный сервис. |
 
 ## Вход
 
-- **Личный ключ** — один владелец без Telegram: задайте `LOCAL_LOGIN_KEY` (64 hex-символа). Подробнее: [docs/auth.md](docs/auth.md).
-- **Telegram** — веб-вход через OIDC и бот для Mini App, команд и напоминаний. Укажите владельца и зарегистрируйте callback в BotFather.
-- **DADG ID** — необязательный третий режим входа через OIDC: `DADG_ID_ISSUER`, `DADG_ID_CLIENT_ID` и `DADG_ID_REDIRECT_URL` (плюс ключ для ссылок и подтверждения). Для монтирования в подпуть задайте `APP_ENTRY_PATH` (по умолчанию `/`).
+| Режим | Кому подходит | Ключевые переменные | Документация |
+| --- | --- | --- | --- |
+| **Личный ключ** | Один владелец без Telegram | `LOCAL_LOGIN_KEY` (64 hex-символа) | [docs/auth.md](docs/auth.md) |
+| **Telegram** | Веб-вход через OIDC и бот для Mini App, команд и напоминаний | 1) `OWNER_TELEGRAM_ID` владельца; 2) OIDC callback `TELEGRAM_OIDC_REDIRECT_URL`, зарегистрированный в BotFather | [docs/auth.md](docs/auth.md) |
+| **DADG ID** | Необязательный третий режим входа через OIDC | `DADG_ID_ISSUER`, `DADG_ID_CLIENT_ID`, `DADG_ID_REDIRECT_URL` (плюс ключ для ссылок и подтверждения) | [docs/auth.md](docs/auth.md) |
 
-Для входа через Telegram или DADG ID опубликуйте приложение по HTTPS через обратный прокси. Адрес перенаправления должен совпадать с зарегистрированным у провайдера. После правок примените настройки командой `docker compose -f docker-compose.yml up --wait`.
+- Для монтирования в подпуть задайте `APP_ENTRY_PATH` (по умолчанию `/`).
+
+> [!IMPORTANT]
+> Для входа через Telegram или DADG ID опубликуйте приложение по HTTPS через обратный прокси. Адрес перенаправления должен совпадать с зарегистрированным у провайдера. После правок примените настройки командой `docker compose -f docker-compose.yml up --wait`.
+
+<details>
+<summary>Переменные окружения</summary>
 
 | Переменная | Назначение |
 | --- | --- |
@@ -99,9 +185,26 @@ docker compose -f docker-compose.yml ps
 
 Полный список — в [server/.env.example](server/.env.example).
 
+</details>
+
 ## MCP
 
-Откройте **Профиль → Помощники в чате**, чтобы подключить клиент и выбрать права доступа. Endpoint `/api/v1/mcp` использует Streamable HTTP. Доступны OAuth и ручные Bearer-токены. Для удалённого доступа нужен HTTPS, а при завершении TLS на прокси приложение должно получать запрос с loopback в своём сетевом пространстве. Обычная публикация порта Docker этого не обеспечивает. Для этой схемы см. [пример Caddy с общей сетью](deploy/selfhost/compose.yaml) и [контракт MCP](shared/api-contract.md#mcp-endpoints). Отдельный read-only MCP-сервер для stdio: [dadg-tech/checkin-mcp](https://github.com/dadg-tech/checkin-mcp).
+```mermaid
+flowchart LR
+  Client["AI-клиент"] --> Proxy["HTTPS обратный прокси (TLS)"]
+  Proxy --> Loopback["Loopback"]
+  Loopback --> App["Check-in (/api/v1/mcp)"]
+  Local["Локальный AI-клиент"] --> Stdio["stdio"]
+  Stdio --> Server["dadg-tech/checkin-mcp"]
+```
+
+- Откройте **Профиль → Помощники в чате**, чтобы подключить клиент и выбрать права доступа.
+- Endpoint `/api/v1/mcp` использует Streamable HTTP.
+- Доступны OAuth и ручные Bearer-токены.
+- Отдельный read-only MCP-сервер для stdio: [dadg-tech/checkin-mcp](https://github.com/dadg-tech/checkin-mcp).
+
+> [!IMPORTANT]
+> Для удалённого доступа нужен HTTPS, а при завершении TLS на прокси приложение должно получать запрос с loopback в своём сетевом пространстве. Обычная публикация порта Docker этого не обеспечивает. Для этой схемы см. [пример Caddy с общей сетью](deploy/selfhost/compose.yaml) и [контракт MCP](shared/api-contract.md#mcp-endpoints).
 
 ## Экосистема
 
@@ -109,9 +212,8 @@ docker compose -f docker-compose.yml ps
 | --- | --- |
 | [dadg-tech/checkin](https://github.com/dadg-tech/checkin) | Веб/PWA, Telegram Mini App и бот, API и MCP. |
 | [dadg-tech/checkin-apple](https://github.com/dadg-tech/checkin-apple) | Нативное приложение для macOS, iOS и watchOS. |
-| [dadg-tech/checkin-site](https://github.com/dadg-tech/checkin-site) | Публичный сайт и документация. |
 | [dadg-tech/checkin-mcp](https://github.com/dadg-tech/checkin-mcp) | Read-only MCP-сервер для stdio. |
 
 ---
 
-Код распространяется по [AGPLv3](LICENSE). См. [участие в проекте](CONTRIBUTING.md), [сообщения об уязвимостях](SECURITY.md), [кодекс поведения](CODE_OF_CONDUCT.md) и [сторонние материалы](THIRD_PARTY_NOTICES.md).
+[AGPLv3](LICENSE) · [Участие в проекте](CONTRIBUTING.md) · [Безопасность](SECURITY.md) · [Кодекс поведения](CODE_OF_CONDUCT.md) · [Сторонние материалы](THIRD_PARTY_NOTICES.md)
