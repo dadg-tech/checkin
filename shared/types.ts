@@ -2206,7 +2206,7 @@ export interface SearchResponse {
   query: string;
   expenses: Expense[];
   serviceLogs: ServiceLog[];
-  totalExpenseKopecks: number;
+  totalExpenseKopecks: number | string;
 }
 
 export interface PeriodTotals {

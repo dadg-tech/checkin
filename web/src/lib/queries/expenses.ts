@@ -330,7 +330,7 @@ export function useDeleteAttachmentMutation() {
 }
 
 export function useSearchQuery(
-  params: { q?: string; category?: ExpenseCategory; from?: string; to?: string; type?: SearchScope },
+  params: { q?: string; category?: ExpenseCategory; from?: string; to?: string; type?: SearchScope; limit?: number },
   enabled: boolean,
 ) {
   const { api: carApi, key } = useCarScope();
