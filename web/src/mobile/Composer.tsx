@@ -1,5 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ReadingInput } from "../components/ReadingInput.tsx";
 import { SheetHost } from "../components/SheetHost.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -8,8 +9,9 @@ import { todayIso } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { displayCarName } from "../lib/car-name.ts";
 import { locale, t } from "../lib/i18n.ts";
-import { ledgerLabel } from "../lib/money.ts";
+import { distanceLabel, formatOdometerKm, ledgerLabel, parseOdometerKm } from "../lib/money.ts";
 import { useExpenseHistoryQuery, useTripsQuery } from "../lib/queries.ts";
+import { regional } from "../lib/regional.ts";
 import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
@@ -61,7 +63,8 @@ const quickKinds = ["fuel", "wash", "parking", "service", "insurance"] as const;
 const repeatKinds = [...quickKinds, "expense"] as const;
 const maxFileSize = 10 * 1024 * 1024;
 const append = (base: string, added: string) => [base.trim(), added.trim()].filter(Boolean).join(" ");
-const editKey = (type: ComposeKind, field: ReviewField) => field === "amount" && type !== "trip" ? field : `${type}:${field}`;
+const editKey = (type: ComposeKind, field: ReviewField) =>
+  field === "date" || field === "odometerKm" || (field === "amount" && type !== "trip") ? field : `${type}:${field}`;
 
 export default function Composer(props: Props) {
   const viewport = useContext(SheetHost)?.viewport;
@@ -81,7 +84,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [review, setReview] = useState<{ draft: Draft; kind: ComposeKind; repeated?: boolean } | null>(
-    initialKind ? { draft: parseComposeDraft(""), kind: initialKind } : null);
+    initialKind ? { draft: { kind: "note" }, kind: initialKind } : null);
   const [manual, setManual] = useState<ComposeKind | null>(null);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [voice, setVoice] = useState(source === "voice");
@@ -146,7 +149,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   }
 
   function openReview(override = manual, raw = text, repeated = false) {
-    const draft = parseComposeDraft(raw);
+    const draft = parseComposeDraft(raw, date, mobile.car.odometerKm, regional.distance);
     setManual(override);
     setReview({ draft, repeated, kind: override ?? (raw.trim() ? draft.kind : "expense") });
     setMessage("");
@@ -216,6 +219,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   function defaultValue(field: ReviewField) {
     if (!review) return "";
     const { kind, draft } = review;
+    if (field === "date") return draft.date ?? date;
     if (field === "text") return expenseKinds[kind] || kind === "note" || kind === "issue" || kind !== draft.kind ? text.trim() : "";
     if (field === "name" && (kind === "work" || kind === "reminder")) return draft.name || text.trim();
     if (field === "km" && kind === "trip") return carMileage ? String(carMileage) : "";
@@ -264,11 +268,26 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     if (!review || activeSave.current || blocked || unconfirmed || mobile.readOnly) return;
     const kind = review.kind;
     const values: ReviewFields = {};
+    const entryDate = tripEligible ? fieldValue("date") : date;
+    let odometerKm: number | undefined;
     if (!replay) {
       const data = new FormData(event.currentTarget);
-      for (const field of ["name", "km", "minutes", "amount", "liters", "fuel", "station", "text"] as const) {
+      for (const field of ["name", "minutes", "amount", "liters", "fuel", "station", "text"] as const) {
         const value = data.get(field);
         if (typeof value === "string") values[field] = value.trim();
+      }
+      const reading = tripEligible ? "odometerKm" : "km";
+      if (!partial && data.has(reading) && fieldValue(reading)) {
+        const km = parseOdometerKm(fieldValue(reading));
+        const min = kind === "reminder" ? 1 : carMileage || 1;
+        if (km === null || km < min) {
+          const range = `${formatOdometerKm(min)} — ${formatOdometerKm(9_999_999)}`;
+          setMessage(t("RoadTripForm.enterAnOdometerReadingBetweenRange", { range }));
+          form.current?.querySelector<HTMLInputElement>(`input[name="${reading}"]`)?.focus();
+          return;
+        }
+        if (tripEligible) odometerKm = km;
+        else values.km = String(km);
       }
     }
     if (!replay && (kind === "issue" || kind === "note") && !file && !values.text) {
@@ -292,11 +311,12 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         const amountKopecks = composeAmount(values.amount, true);
         const { ServiceWorkSheet, selectServiceHistory } = await import("./Service.tsx");
         setWorkSheet({ Component: ServiceWorkSheet, selectServiceHistory, draft: {
-          name: values.name ?? "", amountKopecks, text: values.text ?? "", file, inTrip: checked, tripId: tripMembership,
+          name: values.name ?? "", amountKopecks, doneDate: entryDate, odometerKm: odometerKm ?? null,
+          text: values.text ?? "", file, inTrip: checked, tripId: tripMembership,
         } });
         return;
       }
-      const result = await persistence.save(replay?.input ?? { kind, values, file, tripId: tripMembership, date,
+      const result = await persistence.save(replay?.input ?? { kind, values, file, tripId: tripMembership, date: entryDate, odometerKm,
         utcOffsetMinutes: -now.getTimezoneOffset(), source: voiceUsed ? "voice" : "manual", label: kindLabel(kind) });
       onClose();
       if (result.destination === "service" && mobile.page === "service") {
@@ -321,6 +341,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const numberField = (name: ReviewField, label: string, options: { min?: number; max?: number; step?: string; required?: boolean; placeholder?: string }) =>
     <label>{label}<input type="number" inputMode={options.step ? "decimal" : "numeric"} name={name} {...options}
       readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
+  const distanceField = (name: "km" | "odometerKm", label: string) =>
+    <label>{distanceLabel(label)}<ReadingInput name={name} unit={regional.distance} required={name === "km"}
+      readOnly={!editing} value={fieldValue(name)} onReading={value => updateField(name, value)} /></label>;
   const line = (name: ReviewField, label: string, required = false, maxLength = 120) =>
     <label>{label}<input type="text" name={name} maxLength={maxLength} required={required} pattern={required ? ".*\\S.*" : undefined}
       readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
@@ -358,7 +381,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       {proceed}
     </header>
     <div className="compose-body">
-      <p className="compose-context">{displayCarName(mobile.car.name)} · {t("Composer.today")}, {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</p>
+      <p className="compose-context">{displayCarName(mobile.car.name)}{!tripEligible && <> · {t("Composer.today")}, {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</>}</p>
       <div className="compose-voice-fallback" hidden={!voiceError || Boolean(review)}>
         <p className="compose-voice-message" role="status">{voiceError && `${voiceError} ${t("Composer.youCanEnterTextManually")}`}</p>
         <button type="button" className="compose-retry" onClick={() => setVoice(true)}>{t("Composer.retryDictation")}</button>
@@ -376,12 +399,13 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         </select></label>
         <div className="compose-fields">
           {reviewKind === "trip" && line("name", t("Composer.route"), true, 80)}
-          {tripMileageMissing && numberField("km", t("Composer.startingOdometerKm"), { min: 1, max: 9_999_999, required: true })}
+          {tripMileageMissing && distanceField("km", t("Composer.startingOdometerKm"))}
           {reviewKind === "work" && line("name", t("Composer.work"), true)}
           {reviewKind === "reminder" && <>{line("name", t("Composer.task"), true)}
-            {numberField("km", t("Composer.dueInKm"), { required: true, min: 1, max: 9_999_999 })}</>}
+            {distanceField("km", t("Composer.dueInKm"))}</>}
           {reviewKind === "odometer" && <>
-            {numberField("km", t("Composer.mileageKm"), { required: true, min: carMileage || 1, max: 9_999_999 })}
+            {regional.distance === "km" ? numberField("km", t("Composer.mileageKm"), { required: true, min: carMileage || 1, max: 9_999_999 })
+              : distanceField("km", t("Composer.mileageKm"))}
             <Suspense fallback={null}>
               <DashboardMileageScan minimum={carMileage} disabled={!editing} onConfirm={km => updateField("km", String(km))} />
             </Suspense>
@@ -395,6 +419,11 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           {reviewKind === "fuel" && <>
             {numberField("liters", t("Composer.volumeL"), { min: 0.001, max: 9999.999, step: "0.001" })}
             {line("fuel", t("Composer.fuel"))}{line("station", t("Composer.station"))}
+          </>}
+          {tripEligible && <>
+            <label>{t("Composer.date")}<input type="date" name="date" required max={date} readOnly={!editing}
+              value={fieldValue("date")} onChange={event => updateField("date", event.target.value)} /></label>
+            {distanceField("odometerKm", t("Composer.mileageKm"))}
           </>}
           {displayedTrip !== undefined && <label className="compose-trip">
             {t("Composer.addToTheActiveTrip")}

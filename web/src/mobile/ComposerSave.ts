@@ -18,7 +18,7 @@ export const expenseKinds: Partial<Record<ComposeKind, ExpenseCategory>> = {
   fuel: "fuel", wash: "wash", parking: "parking", insurance: "insurance", service: "service", expense: "other",
 };
 
-export type ReviewField = "name" | "km" | "minutes" | "amount" | "liters" | "fuel" | "station" | "text";
+export type ReviewField = "date" | "odometerKm" | "name" | "km" | "minutes" | "amount" | "liters" | "fuel" | "station" | "text";
 export type ReviewFields = Partial<Record<ReviewField, string>>;
 
 interface SaveInput {
@@ -28,6 +28,7 @@ interface SaveInput {
   source: EntrySource;
   tripId?: number;
   date: string;
+  odometerKm?: number;
   utcOffsetMinutes: number;
   label: string;
 }
@@ -127,7 +128,7 @@ export function useComposerSave() {
         throw new ComposerSaveError(t("ComposerSave.anExpenseCommentCanContainUpTo500"));
       }
       const body: CreateExpenseRequest = {
-        category, ledgerCurrency: attempt.currency, date, amountKopecks, comment,
+        category, ledgerCurrency: attempt.currency, date, amountKopecks, comment, odometerKm: attempt.input.odometerKm,
         liters: milliliters !== null ? milliliters / 1000 : undefined,
         source: file ? "photo" : source, tripId,
       };

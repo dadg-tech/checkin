@@ -1,5 +1,5 @@
 import type { FileChooser, Page } from "@playwright/test";
-import type { AttachmentListResponse, ExpenseListResponse, MobileRecords, OdometerListResponse, Trip } from "../../shared/types.ts";
+import type { AttachmentListResponse, ExpenseListResponse, MobileRecords, OdometerListResponse, ServiceLogListResponse, Trip } from "../../shared/types.ts";
 import { expect, getActiveCar, test } from "./garage.ts";
 
 const mileage = 84312;
@@ -75,6 +75,34 @@ async function refreshFromServer(page: Page, elapsed = 60_000) {
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
 }
 
+test("review and save a backdated oil change with one payment and one mileage reading", async ({ page }) => {
+  const path = await setup(page, 797200000);
+  const { review, save } = await openComposer(page);
+  const yesterday = await page.evaluate(() => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10));
+  await page.getByLabel("Текст записи").fill("вчера поменял масло 6500 на 84700");
+  await page.getByRole("button", { name: "Далее", exact: true }).click();
+  await expect(review.getByLabel("Сумма, ₽")).toHaveValue("6500");
+  await expect(review.getByLabel("Дата")).toHaveValue(yesterday);
+  const reading = review.getByLabel("Пробег, км");
+  await expect(reading).toHaveValue("84700");
+  await reading.fill("84000");
+  await save.click();
+  await expect(review.getByRole("status")).toContainText("Допустимые показания");
+  await reading.fill("84701");
+  await save.click();
+  const work = page.getByRole("dialog", { name: "Записать работу" });
+  await work.getByRole("combobox", { name: "Расход", exact: true }).selectOption("new");
+  await work.getByRole("button", { name: "Сохранить работу" }).click();
+  await expect(work).toBeHidden();
+  const { items } = await read<ExpenseListResponse>(page, path + "/expenses?month=" + yesterday.slice(0, 7));
+  expect(items).toMatchObject([{ category: "service", amountKopecks: 650000, date: yesterday, odometerKm: 84701 }]);
+  expect((await read<ServiceLogListResponse>(page, path + "/service-logs")).items).toMatchObject([{
+    title: "поменял масло", doneDate: yesterday, odometerKm: 84701, expenseId: items[0]!.id,
+  }]);
+  const readings = await read<OdometerListResponse>(page, path + "/odometer");
+  expect(readings.items.filter(item => item.odometerKm === 84701)).toHaveLength(1);
+});
+
 test("расход с чеком повторяется с исходной поездкой и датой после потери ответа", async ({ page }) => {
   const path = await setup(page, 797210000);
   const start = async (name: string): Promise<Trip> => {
@@ -91,6 +119,7 @@ test("расход с чеком повторяется с исходной по
   const membership = review.getByRole("checkbox", { name: "Добавить к активной поездке" });
   await membership.check();
   await review.getByLabel("Сумма, ₽").fill("500");
+  await review.getByLabel("Пробег, км").fill(String(mileage));
   const expenseLog = await forwardPosts(page, path + "/expenses", true);
   await save.click();
   await expect(review.getByRole("status")).toContainText(disconnected);
@@ -112,7 +141,7 @@ test("расход с чеком повторяется с исходной по
   expect(repeated).toEqual(initial);
   const { items } = await read<ExpenseListResponse>(page, path + "/expenses?month=" + initial!.body.date!.slice(0, 7));
   expect(items).toMatchObject([{
-    amountKopecks: 50000, tripId: originalTrip.id, date: initial!.body.date, attachmentCount: 1,
+    amountKopecks: 50000, tripId: originalTrip.id, odometerKm: mileage, date: initial!.body.date, attachmentCount: 1,
   }]);
   const receipts = await read<AttachmentListResponse>(page, path + "/attachments?expenseId=" + items[0]!.id);
   expect(receipts.items).toMatchObject([{ originalName: "icon-192.png" }]);
