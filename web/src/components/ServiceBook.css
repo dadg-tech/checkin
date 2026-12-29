@@ -604,8 +604,6 @@ body:has(.service-book-page) {
   background: var(--glass-bg);
   box-shadow: var(--glass-specular);
   color: var(--ink-1);
-  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-  backdrop-filter: var(--glass-blur, blur(16px));
   overflow: hidden;
 }
 
@@ -848,6 +846,8 @@ body:has(.service-book-page) {
   padding: 13px 0;
   border-top: 0.5px solid var(--line-strong);
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 72px;
 }
 
 .service-book-work-item:first-child {
@@ -959,6 +959,11 @@ body:has(.service-book-page) {
   border-bottom: 0.5px solid var(--line-strong);
   vertical-align: top;
   overflow-wrap: anywhere;
+}
+
+.service-book-readings-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 40px;
 }
 
 .service-book-readings-table tbody tr:last-child td {
@@ -1178,5 +1183,11 @@ body:has(.service-book-page) {
   .service-book-readings-table tr {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .service-book-work-item,
+  .service-book-readings-table tbody tr {
+    content-visibility: visible;
+    contain-intrinsic-block-size: none;
   }
 }

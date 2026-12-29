@@ -63,8 +63,6 @@
   border-radius: var(--control-radius);
   background: var(--glass-bg);
   box-shadow: var(--glass-specular);
-  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-  backdrop-filter: var(--glass-blur, blur(16px));
   color: var(--ink-1);
   font: inherit;
   font-variant-numeric: tabular-nums;

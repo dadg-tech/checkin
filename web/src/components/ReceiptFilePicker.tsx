@@ -129,6 +129,7 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
     scan.current = controller;
     const upload = () => {
       if (controller.signal.aborted) return;
+      scan.current = controller;
       setFile(next);
       if (!recognizeAmount) {
         scan.current = null;
@@ -142,14 +143,17 @@ export function useReceiptFile(enableAI = false, recognizeAmount = true) {
       const kind = await inspectDocument(next);
       if (controller.signal.aborted) return;
       if (kind === "statement") {
+        if (scan.current === controller) scan.current = null;
         setStatus({ kind: "failed", message: statementMessage });
         return;
       }
       if (kind === "unreadable") {
+        if (scan.current === controller) scan.current = null;
         setStatus({ kind: "unverified", localFile: next, confirm: upload });
         return;
       }
     } catch {
+      if (scan.current === controller) scan.current = null;
       if (!controller.signal.aborted) setStatus({ kind: "failed", message: t("ReceiptFilePicker.couldNotCheckTheFileChooseItAgain") });
       return;
     }

@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CATEGORIES } from "../lib/categories.ts";
 import { t } from "../lib/i18n.ts";
 import { formatWrappableKopecks } from "../lib/money.ts";
-import { migrateVehicleCsv, type MigrationDiagnostic, type MigrationOptions } from "../lib/vehicle-migration.ts";
+import { migrateVehicleCsvAsync, type MigrationDiagnostic, type MigrationOptions, type MigrationResult } from "../lib/vehicle-migration.ts";
 
 type Source = MigrationOptions["source"];
 export const sources: Record<Source, string> = {
@@ -69,10 +69,66 @@ export function VehicleMigration({ source, currency, preview }: {
   const [reading, setReading] = useState(false);
   const [checked, setChecked] = useState(false);
   const [map, setMap] = useState<Record<string, string>>({});
-  const initial = useMemo(() => data === undefined ? null : migrateVehicleCsv(data, options), [data, options]);
-  const names = [...new Set(initial?.diagnostics.flatMap(d => d.categoryName ? [d.categoryName] : []))];
-  const result = useMemo(() => data !== undefined && Object.keys(map).length
-    ? migrateVehicleCsv(data, { ...options, categoryMap: map }) : initial, [data, options, map, initial]);
+  const [initial, setInitial] = useState<MigrationResult | null>(null);
+  const [mapped, setMapped] = useState<MigrationResult | null>(null);
+  const [migratingInitial, setMigratingInitial] = useState(false);
+  const [migratingMapped, setMigratingMapped] = useState(false);
+  const initialRev = useRef(0);
+  const mappedRev = useRef(0);
+  const hasMap = Object.keys(map).length > 0;
+
+  useEffect(() => {
+    const rev = ++initialRev.current;
+    if (data === undefined) {
+      setInitial(null);
+      setMigratingInitial(false);
+      return;
+    }
+    const controller = new AbortController();
+    setInitial(null);
+    setMigratingInitial(true);
+    void migrateVehicleCsvAsync(data, options, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted || initialRev.current !== rev) return;
+        setInitial(next);
+        setMigratingInitial(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted || initialRev.current !== rev) return;
+        setMigratingInitial(false);
+      });
+    return () => controller.abort();
+  }, [data, options]);
+
+  useEffect(() => {
+    const rev = ++mappedRev.current;
+    if (data === undefined || !hasMap) {
+      setMapped(null);
+      setMigratingMapped(false);
+      return;
+    }
+    const controller = new AbortController();
+    setMapped(null);
+    setMigratingMapped(true);
+    void migrateVehicleCsvAsync(data, { ...options, categoryMap: map }, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted || mappedRev.current !== rev) return;
+        setMapped(next);
+        setMigratingMapped(false);
+      })
+      .catch(() => {
+        if (controller.signal.aborted || mappedRev.current !== rev) return;
+        setMigratingMapped(false);
+      });
+    return () => controller.abort();
+  }, [data, options, map, hasMap]);
+
+  const names = useMemo(
+    () => [...new Set(initial?.diagnostics.flatMap(d => d.categoryName ? [d.categoryName] : []))],
+    [initial],
+  );
+  const result = hasMap ? mapped : initial;
+  const busy = reading || migratingInitial || migratingMapped;
   const csv = result?.csv;
   const fuel = source === "fuelio" || source === "lubelogger-fuel";
 
@@ -128,7 +184,7 @@ export function VehicleMigration({ source, currency, preview }: {
       }} />
     </label>
     {error && <p role="alert">{error}</p>}
-    {reading && <span role="status">{t("VehicleMigration.readingFile")}</span>}
+    {busy && <span role="status">{t("VehicleMigration.readingFile")}</span>}
     {names.slice(0, 100).map(name => <label key={name}>{name}
       <select value={Object.hasOwn(map, name) ? map[name] : ""} onChange={event => {
         setMap({ ...map, [name]: event.target.value });

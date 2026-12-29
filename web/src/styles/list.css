@@ -52,8 +52,6 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-group);
   box-shadow: var(--glass-specular), var(--elev-1);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
 }
 
 .ios-group {
@@ -710,8 +708,6 @@
 .overview-tools .ios-group,
 .recent-ops .ios-group {
   background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 .overview-tools > * + * { border-top: 1px solid var(--line-strong); }

@@ -182,6 +182,9 @@ export function DraggableSheet({
     startX: number;
     offset: number;
     distance: number;
+    sheetHeight: number;
+    parentHeight: number;
+    medium: boolean;
     motion: ReturnType<typeof trackMotion>;
   } | null>(null);
   const wide = viewport?.dataset.layout === "wide";
@@ -257,11 +260,19 @@ export function DraggableSheet({
     // A second drag can interrupt the return animation. Preserve the visible offset.
     const transform = getComputedStyle(el).transform;
     const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+    const sheetHeight = Math.max(el.offsetHeight, 1);
+    const parentHeight = el.parentElement?.clientHeight ?? 0;
+    const medium = el.hasAttribute("data-medium");
     animation.current?.stop();
     animation.current = null;
     if (offset) el.style.transform = `translateY(${offset}px)`;
+    const scrim = scrimRef.current;
+    if (scrim && !prefersReducedMotion()) {
+      scrim.style.transition = "none";
+    }
     drag.current = {
       pointerId: event.pointerId, start: event.clientY, startX: event.clientX, offset, distance: 0,
+      sheetHeight, parentHeight, medium,
       motion: trackMotion(event.clientY, event.timeStamp),
     };
   }
@@ -272,21 +283,22 @@ export function DraggableSheet({
     if (event.currentTarget.classList.contains("panel-body") &&
         Math.abs(event.clientX - gesture.startX) > Math.max(8, Math.abs(event.clientY - gesture.start))) {
       drag.current = null;
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
       if (sheetRef.current) returnToRest(sheetRef.current, 0);
       return;
     }
     gesture.motion.move(event.clientY, event.timeStamp);
     gesture.distance = event.clientY - gesture.start;
     if (prefersReducedMotion() || !sheetRef.current) return;
-    const sheet = sheetRef.current;
-    const limit = sheet.hasAttribute("data-medium") ? sheet.offsetHeight - (sheet.parentElement?.clientHeight ?? 0) : 0;
+    const limit = gesture.medium ? gesture.sheetHeight - gesture.parentHeight : 0;
     const raw = gesture.offset + gesture.distance;
     const edge = fromTop ? Math.min(0, raw) : Math.max(limit, raw);
     const offset = compact ? edge + resistance((raw - edge) * .35, 24) : edge;
     const scrim = scrimRef.current;
     if (scrim) {
-      scrim.style.transition = "none";
-      scrim.style.opacity = String(Math.max(0, 1 - Math.abs(fromTop ? offset : Math.max(0, offset)) / Math.max(sheet.offsetHeight, 1)));
+      scrim.style.opacity = String(Math.max(0, 1 - Math.abs(fromTop ? offset : Math.max(0, offset)) / gesture.sheetHeight));
     }
     sheetRef.current.style.transform = `translateY(${offset}px)`;
   }

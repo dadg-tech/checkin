@@ -62,8 +62,6 @@
   border-radius: var(--radius-pill);
   background: var(--glass-bg);
   box-shadow: var(--glass-specular);
-  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-  backdrop-filter: var(--glass-blur, blur(16px));
 }
 
 .fuel-stations-switch button {

@@ -16,8 +16,7 @@ interface ToastPillProps {
 }
 
 export function ToastPill({ toast }: ToastPillProps) {
-  const motion = useMotion();
-  const m = toast?.success ? null : motion;
+  const m = useMotion();
   const content = toast && <>
     {toast.success && <span className="saved-check">
       <Icon name="check" size={16} />
@@ -32,17 +31,23 @@ export function ToastPill({ toast }: ToastPillProps) {
       </button>
     )}
   </>;
+  const successAttr = toast?.success ? "" : undefined;
   return (
     <div role="status" aria-live="polite" aria-atomic="true" inert={!toast}>
       {m ? <m.Layer>
         <m.AnimatePresence initial={false}>
-          {toast && <m.div className="toast-pill"
+          {toast && <m.div
+            key="toast-pill"
+            className="toast-pill"
+            data-motion=""
+            data-success={successAttr}
             initial={{ opacity: 0, y: 24, scale: .96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, transition: { duration: .15 } }}
-            transition={spring.snappy}>{content}</m.div>}
+            transition={spring.snappy}
+          >{content}</m.div>}
         </m.AnimatePresence>
-      </m.Layer> : toast && <div className="toast-pill" data-success={toast.success}>{content}</div>}
+      </m.Layer> : toast && <div className="toast-pill" data-success={successAttr}>{content}</div>}
     </div>
   );
 }

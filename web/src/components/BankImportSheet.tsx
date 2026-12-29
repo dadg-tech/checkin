@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n.ts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { BankBatch, BankCategorizeRequest, BankResult } from "@shared/types";
 import { getErrorMessage, isConnectionError } from "../lib/api.ts";
@@ -93,12 +93,24 @@ function RubleBankImportSheet({ carName, initialMonth, tgReadyTick, onImported, 
   const picker = useRef<HTMLInputElement>(null);
   const noticeInput = useRef<HTMLTextAreaElement>(null);
   const busy = save.isPending || undo.isPending || categorize.isPending;
-  const rows = review?.rows.filter((r) => r.candidate.row.date.startsWith(month)) ?? [];
-  const unknownMerchants = rows.filter(({ candidate, category, merchant, index }) =>
-    (candidate.state === "other" || candidate.state === "review") && !candidate.existing &&
-    !candidate.category && !category && merchant && merchant !== t("BankImportSheet.untitled") && !categorized.has(index));
-  const selection = review ? summarizeSelection(review.bank, rows) : { items: [], amount: 0, linked: 0, error: "" };
-  const reconciliation = review && !selection.error ? reconciliationForMonth(review, month, selection.items) : undefined;
+  const rows = useMemo(
+    () => review?.rows.filter((r) => r.candidate.row.date.startsWith(month)) ?? [],
+    [review, month],
+  );
+  const unknownMerchants = useMemo(
+    () => rows.filter(({ candidate, category, merchant, index }) =>
+      (candidate.state === "other" || candidate.state === "review") && !candidate.existing &&
+      !candidate.category && !category && merchant && merchant !== t("BankImportSheet.untitled") && !categorized.has(index)),
+    [rows, categorized],
+  );
+  const selection = useMemo(
+    () => (review ? summarizeSelection(review.bank, rows) : { items: [], amount: 0, linked: 0, error: "" }),
+    [review, rows],
+  );
+  const reconciliation = useMemo(
+    () => (review && !selection.error ? reconciliationForMonth(review, month, selection.items) : undefined),
+    [review, month, selection],
+  );
   const reconcile = confirmed && !!reconciliation;
   const last = history.data?.last;
   const batch = result

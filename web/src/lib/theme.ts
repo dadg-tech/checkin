@@ -1,7 +1,9 @@
+import { useSyncExternalStore } from "react";
 import { browserStorage } from "../infrastructure/browserStorage.ts";
 import {
   getTelegramWebApp,
   isTelegramMiniApp,
+  subscribeTelegramTheme,
   syncTelegramChromeColors,
 } from "./telegram.ts";
 
@@ -73,4 +75,35 @@ export function applyThemePreference(pref: ThemePreference): void {
   }
 
   syncTelegramChromeColors(color);
+}
+
+function readSystemDark(): boolean {
+  return resolveDarkTheme("system");
+}
+
+function subscribeSystemTheme(onChange: () => void): () => void {
+  const unsubscribeTgTheme = subscribeTelegramTheme(onChange);
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return unsubscribeTgTheme;
+  }
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener("change", onChange);
+  return () => {
+    mq.removeEventListener("change", onChange);
+    unsubscribeTgTheme();
+  };
+}
+
+const noopSubscribe = () => () => {};
+const getFalse = () => false;
+
+export function useResolvedTheme(themePref: ThemePreference): "light" | "dark" {
+  const systemDark = useSyncExternalStore(
+    themePref === "system" ? subscribeSystemTheme : noopSubscribe,
+    themePref === "system" ? readSystemDark : getFalse,
+    getFalse,
+  );
+  if (themePref === "dark") return "dark";
+  if (themePref === "light") return "light";
+  return systemDark ? "dark" : "light";
 }

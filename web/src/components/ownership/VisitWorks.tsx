@@ -1,6 +1,6 @@
 import { ledgerLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { AgreedEstimate, InstalledPart, PriceBreakdown, ServiceMapLog, ServiceZone, Supply, SupplyUse, WorkOrderLine } from "@shared/types";
 import { formatDateRu } from "../../lib/date.ts";
 import { formatWrappableKopecks, kopecksToInputString, parseRublesToKopecks } from "../../lib/money.ts";
@@ -18,10 +18,14 @@ type VisitPart = NonNullable<WorkOrderLine["parts"]>[number];
 
 export function useSuggestVisitWorks() {
   const { calendar, open, parts, items, issues, history } = useVisitTargets();
+  const suggest = useCallback(
+    (text: string, paidKopecks: number, estimate?: AgreedEstimate | null) =>
+      visitWorksFromText(text, paidKopecks, { items, issues, history, estimate }),
+    [items, issues, history],
+  );
   return {
     ready: !calendar.isPending && !open.isPending && (!history || !parts.isPending),
-    suggest: (text: string, paidKopecks: number, estimate?: AgreedEstimate | null) =>
-      visitWorksFromText(text, paidKopecks, { items, issues, history, estimate }),
+    suggest,
   };
 }
 

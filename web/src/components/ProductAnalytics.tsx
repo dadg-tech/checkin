@@ -465,7 +465,7 @@ function AIModelMetrics({ rows }: { rows: AIModelMetricRow[] }) {
 function DailyActivity({ days }: { days: ProductAnalyticsResponse["daily"] }) {
   const [metric, setMetric] = useState<ChartMetric>("activeUsers");
   const [selected, setSelected] = useState(days.at(-1)?.date ?? "");
-  const dragging = useRef(false);
+  const dragRect = useRef<DOMRect | null>(null);
   const point = days.find((day) => day.date === selected) ?? days.at(-1);
   const maximum = Math.max(1, ...days.map((day) => day[metric]));
   const x = (index: number) => days.length < 2 ? 150 : 8 + index / (days.length - 1) * 284;
@@ -476,10 +476,8 @@ function DailyActivity({ days }: { days: ProductAnalyticsResponse["daily"] }) {
   const leftPercent = (x(selectedIndex) / 300) * 100;
   const topPercent = (y(point[metric]) / 120) * 100;
 
-  function pickDay(el: HTMLDivElement, clientX: number) {
-    if (days.length <= 1) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.width <= 0) return;
+  function pickDay(rect: DOMRect, clientX: number) {
+    if (days.length <= 1 || rect.width <= 0) return;
     const leftPad = rect.width * (8 / 300);
     const plotWidth = rect.width * (284 / 300);
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left - leftPad) / plotWidth));
@@ -498,17 +496,20 @@ function DailyActivity({ days }: { days: ProductAnalyticsResponse["daily"] }) {
       <div
         className="analytics-chart-canvas"
         onPointerDown={(event) => {
-          dragging.current = true;
+          const rect = event.currentTarget.getBoundingClientRect();
+          dragRect.current = rect;
           event.currentTarget.setPointerCapture?.(event.pointerId);
-          pickDay(event.currentTarget, event.clientX);
+          pickDay(rect, event.clientX);
         }}
         onPointerMove={(event) => {
-          if (dragging.current || event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-            pickDay(event.currentTarget, event.clientX);
+          const rect = dragRect.current;
+          if (rect) {
+            pickDay(rect, event.clientX);
           }
         }}
-        onPointerUp={() => { dragging.current = false; }}
-        onPointerCancel={() => { dragging.current = false; }}
+        onPointerUp={() => { dragRect.current = null; }}
+        onPointerCancel={() => { dragRect.current = null; }}
+        onLostPointerCapture={() => { dragRect.current = null; }}
       >
         <svg viewBox="0 0 300 120" preserveAspectRatio="none" focusable="false">
           <line x1="8" x2="292" y1="112" y2="112" className="analytics-chart-axis" />

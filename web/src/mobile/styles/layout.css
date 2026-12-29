@@ -42,7 +42,6 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] .tabbar {
     --dock-timing: .28s cubic-bezier(.22,.86,.26,1);
-    transition: padding-right var(--dock-timing);
   }
   [data-layout="compact"] .tabbar::before {
     content: "";
@@ -674,6 +673,7 @@
 }
 [data-layout="compact"] .mobile-scroll[data-scrolled] :is(.garage-bar, .m-head) {
   background: var(--page-bg, var(--bg));
+  box-shadow: 0 .5px var(--line);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-layout="compact"] :is(.garage-bar, .m-head:not(.has-back)) .m-title {
@@ -691,14 +691,6 @@
   [data-layout="compact"] .mobile-scroll[data-scrolled] :is(.garage-bar, .m-head:not(.has-back)) .m-title {
     font-size: var(--fs-20);
     letter-spacing: var(--tracking-title);
-  }
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-layout="compact"] .mobile-scroll[data-scrolled] :is(.garage-bar, .m-head) {
-    background: color-mix(in srgb, var(--page-bg, var(--bg)) 96%, transparent);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    box-shadow: 0 .5px var(--line);
   }
 }
 [data-layout="compact"] .tabbar :is(.tabs, .tab-plus) {

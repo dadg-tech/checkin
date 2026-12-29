@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
-import { useQueries } from "@tanstack/react-query";
-import type { Expense, ExpenseCategory, ServiceLog } from "@shared/types";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
+import type { Expense, ExpenseCategory, ExpenseListResponse, ServiceLog } from "@shared/types";
 import { RecordByline } from "../components/RecordByline.tsx";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -52,6 +52,15 @@ function operationMeta(entry: Operation, today: string | null, currency: string)
   return [today && moneyDay(entry.date, today, entry.datePrecision), operationStatus(entry), entry.liters != null && formatLiters(entry.liters),
     entry.odometerKm != null && formatOdometerKm(entry.odometerKm),
     entry.exchange && exchangeLabel(entry.exchange, entry.ledgerCurrency ?? currency), entry.comment.trim()].filter(Boolean).join(" · ");
+}
+
+function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
+  return {
+    results,
+    incomplete: results.some(result => !result.data),
+    queryError: results.find(result => !result.data && (result.isError || result.isPaused)),
+    items: results.flatMap(result => result.data?.items ?? []),
+  };
 }
 
 function JournalOperation({ entry, today, currency, work, fresh, revealed, onReveal, onSelect }: {
@@ -216,7 +225,10 @@ export default function Journal() {
   const monthQueries = useMemo(() => (period === allPeriods ? availableMonths ?? [] : [period]).map(month => ({
     ...expensesOptions(scope, month), placeholderData: undefined,
   })), [scope, period, availableMonths]);
-  const queries = useQueries({ queries: monthQueries });
+  const { results: queries, incomplete: queriesIncomplete, queryError: monthQueryError, items: expenseItems } = useQueries({
+    queries: monthQueries,
+    combine: combineMonthQueries,
+  });
   const logQuery = maintenance.serviceLogsQuery;
   const works = useMemo(() => {
     const names = new Map<number, string>();
@@ -228,78 +240,99 @@ export default function Journal() {
   const search = normalizeMoneySearch(query);
   const searchLogs = search !== "" && (category === undefined || category === "service");
   const savedPlaces = useSavedPlacesQuery(searchLogs && !!logQuery.data?.items.length);
-  const workshopNames = new Map<number, string[]>();
-  if (searchLogs && logQuery.data?.items.length) {
-    for (const place of savedPlaces.data?.places ?? loadSavedPlaces(userId, carId)) {
-      if (place.category !== "service") continue;
-      for (const id of place.serviceLogIds) {
-        const names = workshopNames.get(id);
-        if (names) names.push(place.name);
-        else workshopNames.set(id, [place.name]);
+  const workshopNames = useMemo(() => {
+    const namesByLog = new Map<number, string[]>();
+    if (searchLogs && logQuery.data?.items.length) {
+      for (const place of savedPlaces.data?.places ?? loadSavedPlaces(userId, carId)) {
+        if (place.category !== "service") continue;
+        for (const id of place.serviceLogIds) {
+          const names = namesByLog.get(id);
+          if (names) names.push(place.name);
+          else namesByLog.set(id, [place.name]);
+        }
       }
     }
-  }
+    return namesByLog;
+  }, [searchLogs, logQuery.data, savedPlaces.data, userId, carId]);
   const filtered = category !== undefined || search !== "" || (period !== allPeriods && (!compact || period !== journal.month));
-  const incomplete = (period === allPeriods && !index.data) || queries.some(result => !result.data) || (searchLogs && !logQuery.data);
+  const incomplete = (period === allPeriods && !index.data) || queriesIncomplete || (searchLogs && !logQuery.data);
   const queryError = period === allPeriods && !index.data && (index.isError || index.isPaused)
-    ? index : queries.find(result => !result.data && (result.isError || result.isPaused)) ??
+    ? index : monthQueryError ??
       (searchLogs && !logQuery.data && (logQuery.isError || logQuery.isPaused) ? logQuery : undefined);
-  let selectedLinkedExpense = selected;
-  const terms = search.split(" ");
-  let count = 0;
-  let hasPeriodOps = false;
-  let hasCategoryOps = false;
-  let hasTires = category === "tires";
-  const totals = new Map<string, number>();
-  const days = new Map<string, (Operation | ServiceLog)[]>();
-  const expenseIds = new Set<number>();
-  const linkedLogIds = new Set<number>();
-  const addResult = (day: string, entry: Operation | ServiceLog) => {
-    count++;
-    const list = days.get(day);
-    if (list) list.push(entry);
-    else days.set(day, [entry]);
-  };
-  const consider = (entry: Operation) => {
-    if (period !== allPeriods && !entry.date.startsWith(period)) return;
-    hasPeriodOps = true;
-    hasTires ||= entry.category === "tires";
-    if (category && entry.category !== category) return;
-    hasCategoryOps = true;
-    const ledger = entry.ledgerCurrency ?? currency;
-    const amount = signedMoneyAmount(entry);
-    if (search) {
-      const abs = Math.abs(amount) / 100;
-      const haystack = normalizeMoneySearch([moneyCategories[entry.category].label, entry.category, works.get(entry.id),
-        operationMeta(entry, today, ledger), entry.date, "subcategory" in entry && entry.subcategory,
-        "refundReason" in entry && entry.refundReason, "lineItems" in entry && entry.lineItems?.map(item => item.name).join(" "),
-        entry.category === "fuel" ? t("Journal.fillUpGasPetrolFuelStation") : "",
-        abs, abs.toFixed(2), amount / 100, formatKopecks(amount, { currency: ledger })].filter(Boolean).join(" "));
-      if (!terms.every(term => haystack.includes(term))) return;
-    }
-    totals.set(ledger, (totals.get(ledger) ?? 0) + amount);
-    const group = entry.datePrecision === "month" ? entry.date.slice(0, 7) : entry.date;
-    addResult(group, entry);
-  };
-  for (const { data } of queries) for (const entry of data?.items ?? []) {
-    if (entry.id === selected?.id) selectedLinkedExpense = entry;
-    if (searchLogs) {
-      expenseIds.add(entry.id);
-      for (const link of entry.links ?? []) {
-        if (link.targetType === "service_log" || link.targetType === "document") linkedLogIds.add(link.targetId);
+  const selectedLinkedExpense = useMemo(
+    () => selected ? (expenseItems.find(entry => entry.id === selected.id) ?? selected) : null,
+    [selected, expenseItems],
+  );
+  const { count, hasPeriodOps, hasCategoryOps, hasTires, totals, sortedDays } = useMemo(() => {
+    const terms = search.split(" ");
+    let matchCount = 0;
+    let periodOps = false;
+    let categoryOps = false;
+    let tires = category === "tires";
+    const ledgerTotals = new Map<string, number>();
+    const dayGroups = new Map<string, (Operation | ServiceLog)[]>();
+    const expenseIds = new Set<number>();
+    const linkedLogIds = new Set<number>();
+    const addResult = (day: string, entry: Operation | ServiceLog) => {
+      matchCount++;
+      const list = dayGroups.get(day);
+      if (list) list.push(entry);
+      else dayGroups.set(day, [entry]);
+    };
+    const consider = (entry: Operation) => {
+      if (period !== allPeriods && !entry.date.startsWith(period)) return;
+      periodOps = true;
+      tires ||= entry.category === "tires";
+      if (category && entry.category !== category) return;
+      categoryOps = true;
+      const ledger = entry.ledgerCurrency ?? currency;
+      const amount = signedMoneyAmount(entry);
+      if (search) {
+        const abs = Math.abs(amount) / 100;
+        const haystack = normalizeMoneySearch([moneyCategories[entry.category].label, entry.category, works.get(entry.id),
+          operationMeta(entry, today, ledger), entry.date, "subcategory" in entry && entry.subcategory,
+          "refundReason" in entry && entry.refundReason, "lineItems" in entry && entry.lineItems?.map(item => item.name).join(" "),
+          entry.category === "fuel" ? t("Journal.fillUpGasPetrolFuelStation") : "",
+          abs, abs.toFixed(2), amount / 100, formatKopecks(amount, { currency: ledger })].filter(Boolean).join(" "));
+        if (!terms.every(term => haystack.includes(term))) return;
       }
+      ledgerTotals.set(ledger, (ledgerTotals.get(ledger) ?? 0) + amount);
+      const group = entry.datePrecision === "month" ? entry.date.slice(0, 7) : entry.date;
+      addResult(group, entry);
+    };
+    for (const entry of expenseItems) {
+      if (searchLogs) {
+        expenseIds.add(entry.id);
+        for (const link of entry.links ?? []) {
+          if (link.targetType === "service_log" || link.targetType === "document") linkedLogIds.add(link.targetId);
+        }
+      }
+      consider(entry);
     }
-    consider(entry);
-  }
-  for (const item of queued) consider(item);
-  if (searchLogs) for (const log of logQuery.data?.items ?? []) {
-    if (linkedLogIds.has(log.id) || (log.expenseId != null && expenseIds.has(log.expenseId))) continue;
-    if (period !== allPeriods && !log.doneDate.startsWith(period)) continue;
-    hasPeriodOps = hasCategoryOps = true;
-    const haystack = normalizeMoneySearch([log.title, log.comment, log.kind, LOG_LABELS[log.kind],
-      moneyCategories.service.label, ...(workshopNames.get(log.id) ?? [])].join(" "));
-    if (terms.every(term => haystack.includes(term))) addResult(log.doneDate, log);
-  }
+    for (const item of queued) consider(item);
+    if (searchLogs) for (const log of logQuery.data?.items ?? []) {
+      if (linkedLogIds.has(log.id) || (log.expenseId != null && expenseIds.has(log.expenseId))) continue;
+      if (period !== allPeriods && !log.doneDate.startsWith(period)) continue;
+      periodOps = categoryOps = true;
+      const haystack = normalizeMoneySearch([log.title, log.comment, log.kind, LOG_LABELS[log.kind],
+        moneyCategories.service.label, ...(workshopNames.get(log.id) ?? [])].join(" "));
+      if (terms.every(term => haystack.includes(term))) addResult(log.doneDate, log);
+    }
+    const orderedDays = [...dayGroups]
+      .sort(([left], [right]) => right.localeCompare(left))
+      .map(([day, entries]) => [
+        day,
+        entries.sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id),
+      ] as const);
+    return {
+      count: matchCount,
+      hasPeriodOps: periodOps,
+      hasCategoryOps: categoryOps,
+      hasTires: tires,
+      totals: ledgerTotals,
+      sortedDays: orderedDays,
+    };
+  }, [expenseItems, queued, logQuery.data, searchLogs, period, category, search, currency, works, workshopNames, today]);
   const hasRecords = Boolean(availableMonths?.length || queued.length || hasPeriodOps || (searchLogs && logQuery.data?.items.length));
   const total = totals.size === 1 ? [...totals].map(([ledger, amount]) =>
     <AnimatedNumber key={ledger} value={amount} format={value => formatKopecks(value, { currency: ledger })} />) : totals.size ? [...totals].map(([ledger, amount]) => formatKopecks(amount, { currency: ledger })).join(" · ") : formatKopecks(0, { currency });
@@ -376,9 +409,9 @@ export default function Journal() {
             }}>{t("Journal.retry")}</button>
           </div>}
           {!count && !incomplete && <JournalEmpty type={!hasRecords ? "first" : !hasPeriodOps ? "period" : !hasCategoryOps ? "category" : "search"} readOnly={readOnly} />}
-          {[...days].sort(([left], [right]) => right.localeCompare(left)).map(([day, entries]) => <section className="money-day-group" key={day} aria-labelledby={`money-day-${day}`}>
+          {sortedDays.map(([day, entries]) => <section className="money-day-group" key={day} aria-labelledby={`money-day-${day}`}>
             <h2 className="money-day" id={`money-day-${day}`}><time dateTime={day}>{day.length === 7 ? moneyMonth(day) : moneyDay(day, today)}</time></h2>
-            <div className="money-day-operations">{entries.sort((left, right) => right.createdAt.localeCompare(left.createdAt) || right.id - left.id).map(entry =>
+            <div className="money-day-operations">{entries.map(entry =>
               "doneDate" in entry ? <JournalServiceLog key={`service:${entry.id}`} log={entry} workshops={workshopNames.get(entry.id)} compact={compact}
                 onOpen={opener => {
                   setRevealed(null);

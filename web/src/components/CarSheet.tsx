@@ -94,11 +94,25 @@ export function CarSheet({
   const applyStudioCover = useApplyStudioCoverMutation();
   const savingProfile = savePassport.isPending && Boolean(savePassport.variables.profile);
 
+  const syncedRef = useRef({ name: car.name, spec: car.spec, plate: car.plate });
+  const profileDirty =
+    storedCarName(name, syncedRef.current.name) !== syncedRef.current.name ||
+    spec.trim() !== syncedRef.current.spec.trim() ||
+    plate.trim() !== syncedRef.current.plate.trim();
+  const profileDirtyRef = useRef(profileDirty);
+  profileDirtyRef.current = profileDirty;
+
+  const wasOpen = useRef(false);
   useEffect(() => {
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
     if (!open) return;
-    setName(displayCarName(car.name));
-    setSpec(car.spec);
-    setPlate(car.plate);
+    if (opening || !profileDirtyRef.current) {
+      syncedRef.current = { name: car.name, spec: car.spec, plate: car.plate };
+      setName(displayCarName(car.name));
+      setSpec(car.spec);
+      setPlate(car.plate);
+    }
   }, [open, car.name, car.spec, car.plate]);
 
   useEffect(() => {
@@ -128,22 +142,18 @@ export function CarSheet({
     return () => window.clearTimeout(timer);
   }, [open, focusSection]);
 
-  const profileDirty =
-    storedCarName(name, car.name) !== car.name ||
-    spec.trim() !== car.spec.trim() ||
-    plate.trim() !== car.plate.trim();
-
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedName = storedCarName(name, car.name);
     if (carLocked || updateCar.isPending || !trimmedName || savingProfile) return;
     setProfileError(null);
     try {
-      await updateCar.mutateAsync({
+      const updated = await updateCar.mutateAsync({
         name: trimmedName,
         spec: spec.trim(),
         plate: plate.trim(),
       });
+      syncedRef.current = { name: updated.name, spec: updated.spec, plate: updated.plate };
       onNotify(t("CarSheet.carDetailsSaved"));
     } catch (err) {
       setProfileError(getErrorMessage(err));

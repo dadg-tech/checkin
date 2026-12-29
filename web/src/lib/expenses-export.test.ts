@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Expense } from "@shared/types";
 import { unzipSync } from "fflate";
-import { buildExpensesCsv, buildExpensesXlsx, neutralizeSpreadsheetFormula } from "./expenses-export.ts";
+import { buildExpensesCsv, buildExpensesXlsx, buildExpensesXlsxAsync, neutralizeSpreadsheetFormula } from "./expenses-export.ts";
 
 function expense(overrides: Partial<Expense> = {}): Expense {
   return {
@@ -137,4 +137,14 @@ test("report spreadsheets preserve foreign payment details and reject mixed ledg
   assert.match(xml, /A1:J2/);
   assert.match(xml, /1\.250000/);
   assert.throws(() => buildExpensesCsv([usd, expense()]));
+});
+
+test("async XLSX export matches sync worksheet output", async () => {
+  const asyncFiles = unzipSync(await buildExpensesXlsxAsync([expense()]));
+  const syncFiles = unzipSync(buildExpensesXlsx([expense()]));
+  assert.deepEqual(Object.keys(asyncFiles).sort(), Object.keys(syncFiles).sort());
+  assert.equal(
+    new TextDecoder().decode(asyncFiles["xl/worksheets/sheet1.xml"]),
+    new TextDecoder().decode(syncFiles["xl/worksheets/sheet1.xml"]),
+  );
 });

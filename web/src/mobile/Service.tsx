@@ -422,15 +422,16 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
       const target = origin?.getBoundingClientRect();
       const menu = panel.current;
       if (!outer || !target || !menu) return;
+      const width = menu.offsetWidth;
+      const height = menu.offsetHeight;
       const gap = 8;
       const right = Math.max(gap, outer.right - target.right);
       if (wide || anchor?.hasAttribute("data-plan-add")) {
-        const height = menu.offsetHeight;
         const below = target.bottom - outer.top + gap;
         const above = target.top - outer.top - height - gap;
         const limit = outer.height - height - gap;
         const top = below > limit && above >= gap ? above : below;
-        menu.style.right = `${Math.max(gap, Math.min(right, outer.width - menu.offsetWidth - gap))}px`;
+        menu.style.right = `${Math.max(gap, Math.min(right, outer.width - width - gap))}px`;
         menu.style.top = `${Math.max(gap, Math.min(top, limit))}px`;
         menu.style.bottom = "auto";
       } else {
@@ -441,21 +442,32 @@ function ServicePopover({ opener, onClose, choose }: { opener: string; onClose: 
         menu.style.maxHeight = `${Math.max(0, outer.height - bottom - gap)}px`;
       }
     }
+    let resizeFrame: number | null = null;
+    function schedulePosition() {
+      if (resizeFrame !== null) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = null;
+        position();
+      });
+    }
     position();
     const unregister = register?.();
     panel.current?.querySelector("button")?.focus({ preventScroll: true });
-    window.addEventListener("resize", position);
-    window.visualViewport?.addEventListener("resize", position);
+    window.addEventListener("resize", schedulePosition);
+    window.visualViewport?.addEventListener("resize", schedulePosition);
     return () => {
-      window.removeEventListener("resize", position);
-      window.visualViewport?.removeEventListener("resize", position);
+      if (resizeFrame !== null) cancelAnimationFrame(resizeFrame);
+      window.removeEventListener("resize", schedulePosition);
+      window.visualViewport?.removeEventListener("resize", schedulePosition);
       unregister?.();
       if (!choosing.current) requestAnimationFrame(() => {
         if (!layer.current) origin?.focus({ preventScroll: true });
       });
     };
   }, [viewport, register, wide, opener]);
-  useEffect(() => syncTelegramBackButton(true, onClose, 1), [onClose]);
+  const close = useRef(onClose);
+  useLayoutEffect(() => { close.current = onClose; }, [onClose]);
+  useEffect(() => syncTelegramBackButton(true, () => close.current(), 1), []);
 
   if (!viewport) return null;
   return createPortal(<div className="overlay service-menu-layer" ref={layer}>

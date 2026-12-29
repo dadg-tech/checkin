@@ -33,40 +33,49 @@ export async function preparePoster(card: WrappedCard, photo: WrappedPhoto | nul
     ? { x: 0, y: 168, w: 1080, h: 607 }
     : { x: 0, y: 0, w: 1080, h: 607 };
   const background = Object.assign(document.createElement("canvas"), { width, height });
-  const ctx = background.getContext("2d");
-  if (!ctx) throw new Error("Canvas unavailable");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
-  if (format === "card") {
-    ctx.fillStyle = plaque;
-    ctx.fillRect(0, photoBox.h, width, height - photoBox.h);
-  }
-
-  const image = photo ? await loadImage(photo.url) : null;
   let photoCanvas: HTMLCanvasElement | null = null;
-  if (image) {
-    photoCanvas = Object.assign(document.createElement("canvas"), { width: photoBox.w, height: photoBox.h });
-    const shot = photoCanvas.getContext("2d");
-    if (shot) paintPhoto(shot, image, photoBox.w, photoBox.h, photo?.custom === true, format);
-  }
+  let completed = false;
+  try {
+    const ctx = background.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, width, height);
+    if (format === "card") {
+      ctx.fillStyle = plaque;
+      ctx.fillRect(0, photoBox.h, width, height - photoBox.h);
+    }
 
-  await document.fonts.ready;
-  const line = (text: string, x: number, y: number, size: number, maxWidth: number, color: string, delay: number, weight = 750, right = false): Line => {
-    ctx.font = `${weight} ${size}px Manrope, sans-serif`;
-    const fitted = Math.min(size, size * maxWidth / Math.max(1, ctx.measureText(text).width));
-    return { text, x, y, size: fitted, color, weight, delay, right };
-  };
-  ctx.font = "750 36px Manrope, sans-serif";
-  const letters = Array.from(card.title);
-  let title = card.title;
-  while (ctx.measureText(title).width > 620) {
-    letters.pop();
-    title = letters.join("").trimEnd() + "…";
+    const image = photo ? await loadImage(photo.url) : null;
+    if (image) {
+      photoCanvas = Object.assign(document.createElement("canvas"), { width: photoBox.w, height: photoBox.h });
+      const shot = photoCanvas.getContext("2d");
+      if (shot) paintPhoto(shot, image, photoBox.w, photoBox.h, photo?.custom === true, format);
+    }
+
+    await document.fonts.ready;
+    const line = (text: string, x: number, y: number, size: number, maxWidth: number, color: string, delay: number, weight = 750, right = false): Line => {
+      ctx.font = `${weight} ${size}px Manrope, sans-serif`;
+      const fitted = Math.min(size, size * maxWidth / Math.max(1, ctx.measureText(text).width));
+      return { text, x, y, size: fitted, color, weight, delay, right };
+    };
+    ctx.font = "750 36px Manrope, sans-serif";
+    const letters = Array.from(card.title);
+    let title = card.title;
+    while (ctx.measureText(title).width > 620) {
+      letters.pop();
+      title = letters.join("").trimEnd() + "…";
+    }
+    const lines = format === "story"
+      ? storyLines(card, title, line)
+      : cardLines(card, title, line);
+    completed = true;
+    return { background, photo: photoCanvas, photoBox, lines, hasPhoto: photoCanvas !== null, width, height };
+  } finally {
+    if (!completed) {
+      background.width = background.height = 0;
+      if (photoCanvas) photoCanvas.width = photoCanvas.height = 0;
+    }
   }
-  const lines = format === "story"
-    ? storyLines(card, title, line)
-    : cardLines(card, title, line);
-  return { background, photo: photoCanvas, photoBox, lines, hasPhoto: photoCanvas !== null, width, height };
 }
 
 function cardLines(card: WrappedCard, title: string, line: LineFactory): Line[] {
@@ -175,8 +184,12 @@ function zoom(ms: number) {
   return 0.04 * (1 - (1 - t) ** 3);
 }
 
-export function drawScene(ctx: CanvasRenderingContext2D, poster: Poster, ms: number, motion = false) {
-  ctx.drawImage(poster.background, 0, 0);
+export function disposePoster(poster: Poster) {
+  poster.background.width = poster.background.height = 0;
+  if (poster.photo) poster.photo.width = poster.photo.height = 0;
+}
+
+export function drawPhoto(ctx: CanvasRenderingContext2D, poster: Poster, ms: number, motion = false, clearBox = true) {
   if (!poster.photo) return;
   const box = poster.photoBox;
   const scale = motion ? 1 + zoom(ms) : 1;
@@ -184,6 +197,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, poster: Poster, ms: num
   ctx.beginPath();
   ctx.rect(box.x, box.y, box.w, box.h);
   ctx.clip();
+  if (clearBox) {
+    ctx.drawImage(poster.background, box.x, box.y, box.w, box.h, box.x, box.y, box.w, box.h);
+  }
   const cx = box.x + box.w / 2;
   const cy = box.y + box.h / 2;
   ctx.translate(cx, cy);
@@ -191,6 +207,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, poster: Poster, ms: num
   ctx.translate(-cx, -cy);
   ctx.drawImage(poster.photo, box.x, box.y);
   ctx.restore();
+}
+
+export function drawScene(ctx: CanvasRenderingContext2D, poster: Poster, ms: number, motion = false) {
+  ctx.drawImage(poster.background, 0, 0);
+  drawPhoto(ctx, poster, ms, motion, false);
 }
 
 export function drawFrame(ctx: CanvasRenderingContext2D, poster: Poster, ms: number, motion = false) {

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { CarOption } from "@shared/types";
 import type { ProfileSection } from "../components/UserProfile.tsx";
 import { TelegramLink } from "../components/TelegramLink.tsx";
+import { useResolvedTheme } from "../lib/theme.ts";
 import { api, getErrorMessage } from "../lib/api.ts";
 import { useAppInfo } from "../lib/app-info.ts";
 import { carChoiceLabel } from "../lib/garage-access.tsx";
@@ -109,7 +110,8 @@ function Settings({ renderProfile, botUsername, canInvite, onImportCsv }: MorePr
     queryFn: async ({ signal }) => (await api.getMcpTokens(signal)).items.filter(item => Date.parse(item.expiresAt) > Date.now()).length,
     enabled: isOnline && section?.id !== "mcp", gcTime: 0, retry: false,
   });
-  const dark = themePref === "dark" || (themePref === "system" && document.documentElement.dataset.theme === "dark");
+  const resolvedTheme = useResolvedTheme(themePref);
+  const dark = resolvedTheme === "dark";
   const connected = t("More.connected");
   const unavailable = t("More.unavailable");
   const offline = t("More.offline");

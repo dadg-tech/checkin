@@ -219,7 +219,7 @@
 
 /* ── Overlays & panels ────────────────────────────────── */
 [data-platform] .overlay { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; }
-[data-platform] .overlay-backdrop { position: absolute; inset: 0; background: var(--backdrop); -webkit-backdrop-filter: blur(10px) saturate(120%); backdrop-filter: blur(10px) saturate(120%); }
+[data-platform] .overlay-backdrop { position: absolute; inset: 0; background: var(--backdrop); }
 [data-platform] .overlay-panel {
   position: relative;
   width: min(520px, 100%);
@@ -232,7 +232,6 @@
   box-shadow: var(--elev-2), inset 0 1px 0 var(--glass-hi);
   color: var(--ink-1);
   overflow: hidden;
-  will-change: transform, opacity;
 }
 [data-platform] .panel-grab { display: none; width: 38px; height: 5px; border-radius: var(--radius-pill); background: var(--line-strong); margin: 9px auto 0; flex: none; }
 [data-platform] .panel-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 22px 24px 12px; }
@@ -289,8 +288,8 @@
   display: grid;
   place-items: center;
 }
-[data-platform] .viewer-glow { position: absolute; width: 62%; aspect-ratio: 1.8; border-radius: 50%; background: radial-gradient(circle, var(--accent-glow), transparent 68%); filter: blur(30px); opacity: .65; pointer-events: none; }
-[data-platform] .viewer-car { position: relative; width: min(78%, 660px); height: auto; filter: drop-shadow(0 30px 26px color-mix(in srgb, var(--n-1000) 36%, transparent)); will-change: transform; }
+[data-platform] .viewer-glow { position: absolute; width: 70%; aspect-ratio: 1.8; border-radius: 50%; background: radial-gradient(circle, var(--accent-glow), transparent 72%); opacity: .55; pointer-events: none; }
+[data-platform] .viewer-car { position: relative; width: min(78%, 660px); height: auto; filter: drop-shadow(0 30px 26px color-mix(in srgb, var(--n-1000) 36%, transparent)); }
 [data-platform] .viewer-top { position: relative; width: min(40%, 260px); height: 92%; object-fit: contain; filter: drop-shadow(0 26px 22px color-mix(in srgb, var(--n-1000) 40%, transparent)); }
 [data-platform] .map-grid-bg { position: absolute; inset: 0; background-image: linear-gradient(var(--chart-grid) 1px, transparent 1px), linear-gradient(90deg, var(--chart-grid) 1px, transparent 1px); background-size: 34px 34px; mask-image: radial-gradient(circle at 50% 50%, var(--n-1000) 30%, transparent 82%); -webkit-mask-image: radial-gradient(circle at 50% 50%, var(--n-1000) 30%, transparent 82%); }
 [data-platform] .map-node {

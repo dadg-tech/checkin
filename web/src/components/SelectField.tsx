@@ -54,6 +54,9 @@ export function SelectField<T extends string>({
   const listboxId = useId();
   const triggerEl = useRef<HTMLButtonElement | null>(null);
   const listEl = useRef<HTMLUListElement | null>(null);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const repositionRef = useRef<(() => void) | null>(null);
   const suppressClick = useRef(false);
   const typeaheadBuffer = useRef("");
   const typeaheadTime = useRef(0);
@@ -84,6 +87,12 @@ export function SelectField<T extends string>({
     }
     if (!list.matches(":popover-open")) list.showPopover();
 
+    let naturalHeight = 0;
+    let measuredWidth = -1;
+    let measuredOptions: readonly SelectOption<T>[] | null = null;
+    let measuredLength = -1;
+    let frame = 0;
+
     const position = () => {
       const rect = trigger.getBoundingClientRect();
       const viewport = window.visualViewport;
@@ -99,8 +108,14 @@ export function SelectField<T extends string>({
       const left = Math.min(Math.max(rect.left, viewLeft + margin), Math.max(viewLeft + margin, viewRight - margin - width));
       list.style.width = `${width}px`;
       list.style.left = `${left}px`;
-      list.style.maxHeight = "none";
-      const naturalHeight = list.scrollHeight;
+      const currentOptions = optionsRef.current;
+      if (measuredWidth !== width || measuredOptions !== currentOptions || measuredLength !== currentOptions.length) {
+        list.style.maxHeight = "none";
+        naturalHeight = list.scrollHeight;
+        measuredWidth = width;
+        measuredOptions = currentOptions;
+        measuredLength = currentOptions.length;
+      }
       const below = viewBottom - rect.bottom - gap - margin;
       const above = rect.top - gap - margin - viewTop;
       const placeAbove = below < naturalHeight && above > below;
@@ -114,19 +129,41 @@ export function SelectField<T extends string>({
       list.dataset.placement = placeAbove ? "above" : "below";
     };
 
+    repositionRef.current = () => {
+      const currentOptions = optionsRef.current;
+      if (measuredOptions === currentOptions && measuredLength === currentOptions.length) return;
+      position();
+    };
     position();
-    const handleViewportChange = () => position();
-    window.addEventListener("resize", handleViewportChange);
-    window.addEventListener("scroll", handleViewportChange, true);
-    window.visualViewport?.addEventListener("resize", handleViewportChange);
-    window.visualViewport?.addEventListener("scroll", handleViewportChange);
+    const schedulePosition = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        position();
+      });
+    };
+    const handleScroll = (event: Event) => {
+      if (event.target === list) return;
+      schedulePosition();
+    };
+    window.addEventListener("resize", schedulePosition);
+    window.addEventListener("scroll", handleScroll, true);
+    window.visualViewport?.addEventListener("resize", schedulePosition);
+    window.visualViewport?.addEventListener("scroll", schedulePosition);
     return () => {
-      window.removeEventListener("resize", handleViewportChange);
-      window.removeEventListener("scroll", handleViewportChange, true);
-      window.visualViewport?.removeEventListener("resize", handleViewportChange);
-      window.visualViewport?.removeEventListener("scroll", handleViewportChange);
+      repositionRef.current = null;
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedulePosition);
+      window.removeEventListener("scroll", handleScroll, true);
+      window.visualViewport?.removeEventListener("resize", schedulePosition);
+      window.visualViewport?.removeEventListener("scroll", schedulePosition);
     };
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    repositionRef.current?.();
+  }, [open, options, options.length]);
 
   useLayoutEffect(() => {
     if (!open) return;

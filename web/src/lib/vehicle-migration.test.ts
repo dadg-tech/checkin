@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { currencies } from "./exchange.ts";
-import { migrateVehicleCsv, type MigrationOptions } from "./vehicle-migration.ts";
+import { migrateVehicleCsv, migrateVehicleCsvAsync, type MigrationOptions } from "./vehicle-migration.ts";
 
 const settings: MigrationOptions = {
   source: "lubelogger-fuel", dateOrder: "mdy", decimal: ".", delimiter: ",",
@@ -113,4 +113,22 @@ test("LubeLogger service rejects a Russian currency-code header before conversio
     { ...settings, source: "lubelogger-service", currency: "EUR" });
   assert.equal(result.csv, null);
   assert.ok(result.diagnostics.some(item => item.code === "explicit-source-currency"));
+});
+
+test("migrateVehicleCsvAsync matches sync output across chunks and honors AbortSignal", async () => {
+  const rows = [gas];
+  for (let i = 0; i < 900; i++) {
+    const month = String(1 + (i % 12)).padStart(2, "0");
+    const day = String(1 + (i % 28)).padStart(2, "0");
+    rows.push(`${month}/${day}/2024,${10000 + i * 10},10,30.50,,true,false,Fill ${i},`);
+  }
+  const input = rows.join("\n");
+  const syncResult = migrateVehicleCsv(input, settings);
+  const asyncResult = await migrateVehicleCsvAsync(input, settings);
+  assert.deepEqual(asyncResult, syncResult);
+
+  const controller = new AbortController();
+  const pending = migrateVehicleCsvAsync(input, settings, controller.signal);
+  controller.abort();
+  assert.equal(await pending, null);
 });

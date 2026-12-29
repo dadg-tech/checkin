@@ -18,7 +18,7 @@ import { api } from "../api.ts";
 import { request } from "../api/http.ts";
 import { carsKey, useCarScope } from "../car-scope.ts";
 import { loadOfflineCheatSheet, saveOfflineCheatSheet, type CheatSheetContext } from "../cheat-sheet-cache.ts";
-import { isActiveUser, queryKeys } from "./keys.ts";
+import { isActiveUser, lastMileageCaptureByCar, queryKeys } from "./keys.ts";
 
 export function carOptions({ api: carApi, key }: ReturnType<typeof useCarScope>) {
   return queryOptions({
@@ -368,14 +368,22 @@ export function useLatestMileageCapture(enabled: boolean) {
 }
 
 export function useMileageForecastRefresh(enabled: boolean) {
-  const { key } = useCarScope();
+  const { userId, carId, key } = useCarScope();
   const queryClient = useQueryClient();
   const { data } = useLatestMileageCapture(enabled);
-  const captureId = data?.id;
+  const captureId = data === undefined ? undefined : (data?.id ?? null);
   useEffect(() => {
-    if (!captureId) return;
+    if (captureId === undefined) return;
+    const scopeKey = `${userId}:${carId}`;
+    if (!lastMileageCaptureByCar.has(scopeKey)) {
+      lastMileageCaptureByCar.set(scopeKey, captureId);
+      return;
+    }
+    const previous = lastMileageCaptureByCar.get(scopeKey);
+    if (captureId === null || previous === captureId) return;
+    lastMileageCaptureByCar.set(scopeKey, captureId);
     for (const queryKey of [queryKeys.car, queryKeys.odometer, queryKeys.history, queryKeys.maintenance, ["summary"]]) {
       void queryClient.invalidateQueries({ queryKey: key(queryKey) });
     }
-  }, [captureId, key, queryClient]);
+  }, [captureId, userId, carId, key, queryClient]);
 }

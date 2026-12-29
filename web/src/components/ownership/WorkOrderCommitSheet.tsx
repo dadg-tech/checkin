@@ -3,7 +3,7 @@ import { ReadingInput } from "../ReadingInput.tsx";
 import { regional } from "../../lib/regional.ts";
 import { distanceLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { AgreedEstimate, Attachment, CommitWorkOrderRequest, VisitRevision, WorkOrderLine } from "@shared/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
@@ -181,6 +181,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const [text, setText] = useState(() => initialText?.trim() ? initialText ?? "" : handedText);
   const [replacement, setReplacement] = useState<string>();
   const source = text.trim() || selected?.text || "";
+  const deferredSource = useDeferredValue(source);
   const [edits, setEdits] = useState<{ works: WorkOrderLine[]; source: string; estimateId?: number } | undefined>(
     installation && { works: [installation], source, estimateId: selected?.id });
   const changed = edits && (edits.source !== source || edits.estimateId !== selected?.id);
@@ -195,18 +196,31 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
   const [key] = useState(generateIdempotencyKey);
   const submitting = useRef(false);
   const paid = expense.amountKopecks;
-  const choices = (estimates.data?.items ?? []).filter(saved => !saved.expenseId && canChangeRecord(saved.createdBy));
-  const linked = (map.data?.logs ?? []).filter(log => (log.receipt?.expenseId ?? log.expenseId) === expense.id)
-    .sort((a, b) => a.id - b.id);
+  const choices = useMemo(
+    () => (estimates.data?.items ?? []).filter(saved => !saved.expenseId && canChangeRecord(saved.createdBy)),
+    [estimates.data?.items, canChangeRecord],
+  );
+  const linked = useMemo(
+    () => (map.data?.logs ?? []).filter(log => (log.receipt?.expenseId ?? log.expenseId) === expense.id)
+      .sort((a, b) => a.id - b.id),
+    [map.data?.logs, expense.id],
+  );
   const intake = linked.length > 0 && linked.every(log => log.expenseId == null && !log.issueId && canChangeRecord(log.createdBy));
   const aiWorks = currency === "RUB" && !intake && selected?.id === estimate?.id && text.trim() === handedText ? payment.aiWorks : undefined;
-  const suggestions = edits ? [] : aiWorks ?? suggest(source, paid, selected);
-  // Keep suggested job and part names. Imported prices have no verified exchange rate.
-  const proposed = currency === "RUB" ? suggestions : suggestions.map(work => ({
-    ...work, amountKopecks: null, priceBreakdown: undefined,
-    parts: work.parts?.map(part => ({ ...part, amountKopecks: null })),
-  }));
-  const works = edits?.works ?? (intake ? supplementWorks(linked, proposed) : proposed);
+  const suggestions = useMemo(
+    () => (edits ? [] : aiWorks ?? suggest(deferredSource, paid, selected)),
+    [edits, aiWorks, suggest, deferredSource, paid, selected],
+  );
+  const works = useMemo(() => {
+    if (edits) return edits.works;
+    // Keep suggested job and part names. Imported prices have no verified exchange rate.
+    const proposed = currency === "RUB" ? suggestions : suggestions.map(work => ({
+      ...work, amountKopecks: null, priceBreakdown: undefined,
+      parts: work.parts?.map(part => ({ ...part, amountKopecks: null })),
+    }));
+    return intake ? supplementWorks(linked, proposed) : proposed;
+  }, [edits, currency, suggestions, intake, linked]);
+  const staleWorks = !edits && !aiWorks && source !== deferredSource;
   const unavailable = selected && estimates.data?.items.some(item => item.id === selected.id && item.expenseId != null);
   const subtotal = works.reduce((sum, line) => sum + (line.amountKopecks ?? 0), 0);
   const odometerKm = parseOdometerKm(km);
@@ -222,7 +236,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (submitting.current || reading || (!retry && validation)) return;
+    if (submitting.current || reading || (!retry && (validation || staleWorks))) return;
     const body: CommitWorkOrderRequest = retry ?? {
       expenseId: expense.id, paidKopecks: paid, paidDate: expense.date,
       aiMetricId: aiWorks ? payment.aiMetricId : undefined,
@@ -406,7 +420,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     {validation && <p role="alert" className="own-error">{validation}</p>}
     {commit.isError && <p role="alert" className="own-error">{getErrorMessage(commit.error)} {retry && t("WorkOrderCommitSheet.tryConfirmingAgainWithTheSameInformation")}</p>}
     <p className="own-note">{t("WorkOrderCommitSheet.jobsLogged")} {works.length}{t("WorkOrderCommitSheet.totalExpensesStayTheSame")}</p>
-    <button type="submit" className="own-primary" disabled={commit.isPending || reading || !ready || (!retry && !!validation)}>
+    <button type="submit" className="own-primary" disabled={commit.isPending || reading || !ready || (!retry && (!!validation || staleWorks))}>
       {commit.isPending ? t("WorkOrderCommitSheet.saving") : retry ? t("WorkOrderCommitSheet.retryConfirmation") : t("WorkOrderCommitSheet.confirmVisit")}
     </button>
   </form>;

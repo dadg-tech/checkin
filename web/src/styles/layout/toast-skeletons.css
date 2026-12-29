@@ -24,7 +24,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .toast-pill[data-success] { animation: toast-saved var(--duration-enter) var(--ease-spring); }
+  .toast-pill[data-success]:not([data-motion]) { animation: toast-saved var(--duration-enter) var(--ease-spring); }
   .saved-check path { stroke-dasharray: 1; animation: draw-check var(--duration-tab) ease-out; }
   @keyframes draw-check { from { stroke-dashoffset: 1; } }
   @keyframes toast-saved { from { opacity: 0; transform: translateY(16px) scale(.96); } }

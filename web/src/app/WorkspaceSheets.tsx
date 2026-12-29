@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useMemo, useState, type ComponentProps } from "react";
 import { LazySheet } from "../components/LazySheet.tsx";
 import { GarageSheets } from "../features/garage/GarageSheets.tsx";
+import { useCarScope } from "../lib/car-scope.ts";
 import { t } from "../lib/i18n.ts";
 
 const MobileParking = lazy(() => import("../mobile/Parking.tsx"));
@@ -28,9 +29,10 @@ interface WorkspaceSheetsProps {
 }
 
 export function WorkspaceSheets({ parkingOpen, closeParking, garage }: WorkspaceSheetsProps) {
+  const { userId, carId } = useCarScope();
   return <>
     <LazySheet open={parkingOpen} title={t("App.parking")} onClose={closeParking}>
-      <MobileParking onClose={closeParking} />
+      <MobileParking key={`${userId}:${carId}`} onClose={closeParking} />
     </LazySheet>
     <GarageSheets {...garage} />
   </>;

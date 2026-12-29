@@ -1,6 +1,6 @@
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
@@ -11,6 +11,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { shouldShowStandaloneGoalActivation } from "../lib/onboarding.ts";
+import { useParkingClock } from "../lib/use-parking-clock.ts";
 import { volumeFactor } from "../lib/regional.ts";
 import { useCarPassportQuery, useExpenseHistoryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
 import { ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
@@ -41,12 +42,7 @@ const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digi
 const timestamp = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function ParkingCard({ parking, offline, onOpen }: { parking: ParkingSession; offline: boolean; onOpen: () => void }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (offline) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [offline]);
+  const now = useParkingClock(!offline);
   const timed = Boolean(parking.expiresAt);
   const seconds = parking.expiresAt ? Math.ceil((Date.parse(parking.expiresAt) - now) / 1000) : Math.floor((now - Date.parse(parking.startedAt)) / 1000);
   const value = Math.max(0, seconds);

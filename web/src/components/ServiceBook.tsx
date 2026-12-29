@@ -1,7 +1,7 @@
 import { displayCarName } from "../lib/car-name.ts";
 import { PassportPrintActions } from "./PassportPrint.tsx";
 import { t } from "../lib/i18n.ts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import type { ServiceBookResponse } from "@shared/types";
 import { LOG_LABELS } from "../lib/maintenance-format.ts";
@@ -87,7 +87,10 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
 
   const isLoading = serviceBookQuery.isPending;
   const hasError = serviceBookQuery.isError;
-  const readModel = buildResalePassportReadModel({ report, passport: passportQuery.data });
+  const readModel = useMemo(
+    () => buildResalePassportReadModel({ report, passport: passportQuery.data }),
+    [report, passportQuery.data],
+  );
   const readiness = readModel.readiness;
 
   const carName = displayCarName(report?.car.name.trim() ?? "");

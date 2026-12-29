@@ -1,8 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CalendarFeedRequest, CalendarFeedState, InboundDraftBatchItem, InboundEmailStatusResponse } from "@shared/types";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { CalendarFeedRequest, CalendarFeedState, InboundDraftBatchItem, InboundEmailStatusResponse, SessionResponse } from "@shared/types";
 import { ApiError, api, createCarApi } from "../api.ts";
 import { carKey, useCarScope } from "../car-scope.ts";
-import { bankQueries, invalidateCarQueries, queryKeys } from "./keys.ts";
+import { bankQueries, invalidateCarQueries, isActiveUser, queryKeys } from "./keys.ts";
+
+function currentSessionUserId(qc: QueryClient): number | undefined {
+  return qc.getQueryData<SessionResponse>(queryKeys.session)?.user?.id;
+}
 
 export function useCalendarFeedQuery(enabled: boolean) {
   return useQuery({
@@ -21,8 +25,11 @@ export function useCreateCalendarFeedMutation() {
   return useMutation({
     mutationFn: (body: CalendarFeedRequest = {}) => api.createCalendarFeed(body),
     networkMode: "always",
-    onSuccess: (response) => {
-      void qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+    onMutate: () => ({ userId: currentSessionUserId(qc) }),
+    onSuccess: async (response, _body, context) => {
+      if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
+      await qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+      if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
       const { path: _path, ...state } = response;
       qc.setQueryData<CalendarFeedState>(queryKeys.calendarFeed, state);
     },
@@ -34,13 +41,18 @@ export function useUpdateCalendarFeedMutation() {
   return useMutation({
     mutationFn: (body: CalendarFeedRequest) => api.updateCalendarFeed(body),
     networkMode: "always",
-    onSuccess: (updated) => {
-      void qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+    onMutate: () => ({ userId: currentSessionUserId(qc) }),
+    onSuccess: async (updated, _body, context) => {
+      if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
+      await qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+      if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
       qc.setQueryData<CalendarFeedState>(queryKeys.calendarFeed, updated);
     },
-    onError: (err) => {
+    onError: async (err, _body, context) => {
       if (err instanceof ApiError && err.status === 404) {
-        void qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+        if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
+        await qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+        if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
         qc.setQueryData<CalendarFeedState>(queryKeys.calendarFeed, (current) => current
           ? { ...current, active: false, createdAt: null, updatedAt: null }
           : current);
@@ -54,8 +66,11 @@ export function useDeleteCalendarFeedMutation() {
   return useMutation({
     mutationFn: () => api.deleteCalendarFeed(),
     networkMode: "always",
-    onSuccess: () => {
-      void qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+    onMutate: () => ({ userId: currentSessionUserId(qc) }),
+    onSuccess: async (_response, _variables, context) => {
+      if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
+      await qc.cancelQueries({ queryKey: queryKeys.calendarFeed });
+      if (context?.userId === undefined || !isActiveUser(qc, context.userId)) return;
       qc.setQueryData<CalendarFeedState>(queryKeys.calendarFeed, (current) => current
         ? { ...current, active: false, createdAt: null, updatedAt: null }
         : current);

@@ -24,15 +24,23 @@ export function usePinchZoom(ref: RefObject<HTMLDivElement | null>) {
     const frame = el?.parentElement;
     if (!el || !frame) return;
     let pinch: { bounds: DOMRect; start: ReturnType<typeof measure>; from: typeof pose.current } | null = null;
-    function start(event: TouchEvent) {
+    function end() {
       pinch = null;
-      if (event.touches.length !== 2 || (window.visualViewport?.scale ?? 1) > 1) return;
+    }
+    function start(event: TouchEvent) {
+      if (event.touches.length !== 2 || (window.visualViewport?.scale ?? 1) > 1) {
+        end();
+        return;
+      }
       if (event.cancelable) event.preventDefault();
       const bounds = frame!.getBoundingClientRect();
       pinch = { bounds, start: measure(event.touches, bounds), from: pose.current };
     }
     function move(event: TouchEvent) {
-      if (!pinch || event.touches.length !== 2) return;
+      if (!pinch || event.touches.length !== 2) {
+        end();
+        return;
+      }
       if (event.cancelable) event.preventDefault();
       const { bounds, start, from } = pinch;
       const point = measure(event.touches, bounds);
@@ -48,12 +56,12 @@ export function usePinchZoom(ref: RefObject<HTMLDivElement | null>) {
       el!.style.transform = scale === 1 ? "" : "translate(" + x + "px," + y + "px) scale(" + scale + ")";
       setZoomed(scale > 1);
     }
-    function end() { pinch = null; }
     el.addEventListener("touchstart", start, { passive: false });
     el.addEventListener("touchmove", move, { passive: false });
     el.addEventListener("touchend", end);
     el.addEventListener("touchcancel", end);
     return () => {
+      end();
       el.removeEventListener("touchstart", start);
       el.removeEventListener("touchmove", move);
       el.removeEventListener("touchend", end);

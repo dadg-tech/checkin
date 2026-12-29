@@ -1,5 +1,5 @@
 import { useModuleFeatures } from "../../lib/module-features.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CarIssue, CarResponse, InspectionTemplateInput, MaintenanceItem, MaintenanceKind } from "@shared/types";
 import type { WorkTarget } from "../../components/CompleteWorkSheet.tsx";
 import type { OwnershipAction } from "../../components/ownership/OwnershipEntry.tsx";
@@ -77,9 +77,13 @@ export function useGarageMaintenance({ tab, isJournalTabOpen, isArchived, car }:
     (loadLogs && isConnectionError(serviceLogsQuery.error)) ||
     (loadReminders && isConnectionError(remindersQuery.error));
 
-  return {
+  return useMemo(() => ({
     maintenanceSheet, setMaintenanceSheet, maintenanceQuery, issuesQuery, serviceLogsQuery, remindersQuery,
     passport, bmw, pilotEnabled, pilot, pilotBoard, hasServices, connectionIssue,
     overdueCount, openIssuesCount, maintenanceBadgeCount, maintenanceUrgency,
-  };
+  }), [
+    maintenanceSheet, maintenanceQuery, issuesQuery, serviceLogsQuery, remindersQuery,
+    passport, bmw, pilotEnabled, pilot, pilotBoard, hasServices, connectionIssue,
+    overdueCount, openIssuesCount, maintenanceBadgeCount, maintenanceUrgency,
+  ]);
 }

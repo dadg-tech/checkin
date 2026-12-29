@@ -1,6 +1,6 @@
 import { t } from "./i18n.ts";
 import type { Expense } from "@shared/types";
-import { strToU8, zipSync } from "fflate";
+import { strToU8, zip, zipSync } from "fflate";
 import { getCategoryMeta } from "./categories.ts";
 
 export type ExpenseExportFormat = "csv" | "xlsx";
@@ -104,23 +104,42 @@ function sheetCell(cell: ExportCell, ref: string, headerStyle: boolean): string 
   return `<c r="${ref}"${style}/>`;
 }
 
-function sheetXml(rows: ExportCell[][]): string {
-  const body = rows.map((cells, rowIndex) => {
-    const rowRef = rowIndex + 1;
-    const content = cells
-      .map((cell, columnIndex) => sheetCell(cell, `${columnName(columnIndex)}${rowRef}`, rowIndex === 0))
-      .join("");
-    return `<row r="${rowRef}">${content}</row>`;
-  }).join("");
-  const lastColumn = columnName(rows[0]!.length - 1);
-  return `${XML_HEADER}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
-    + `<dimension ref="A1:${lastColumn}${rows.length}"/><sheetData>${body}</sheetData></worksheet>`;
+const yieldInterval = 500;
+
+function yieldToMain(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-export function buildExpensesXlsx(expenses: readonly Expense[]): Uint8Array {
-  const header = headers(expenses).map((value) => ({ kind: "text", text: value }) as ExportCell);
-  const sheet = sheetXml([header, ...exportRows(expenses)]);
-  return zipSync({
+function sheetRowXml(cells: ExportCell[], rowIndex: number): string {
+  const rowRef = rowIndex + 1;
+  const content = cells
+    .map((cell, columnIndex) => sheetCell(cell, `${columnName(columnIndex)}${rowRef}`, rowIndex === 0))
+    .join("");
+  return `<row r="${rowRef}">${content}</row>`;
+}
+
+function wrapSheetXml(body: string, rowCount: number, columnCount: number): string {
+  const lastColumn = columnName(columnCount - 1);
+  return `${XML_HEADER}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
+    + `<dimension ref="A1:${lastColumn}${rowCount}"/><sheetData>${body}</sheetData></worksheet>`;
+}
+
+function sheetXml(rows: ExportCell[][]): string {
+  const body = rows.map(sheetRowXml).join("");
+  return wrapSheetXml(body, rows.length, rows[0]!.length);
+}
+
+async function sheetXmlAsync(rows: ExportCell[][]): Promise<string> {
+  const parts: string[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    parts.push(sheetRowXml(rows[i]!, i));
+    if ((i + 1) % yieldInterval === 0) await yieldToMain();
+  }
+  return wrapSheetXml(parts.join(""), rows.length, rows[0]!.length);
+}
+
+function expensesXlsxFiles(sheet: string): Record<string, Uint8Array> {
+  return {
     "[Content_Types].xml": strToU8(`${XML_HEADER}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
       + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       + '<Default Extension="xml" ContentType="application/xml"/>'
@@ -147,5 +166,22 @@ export function buildExpensesXlsx(expenses: readonly Expense[]): Uint8Array {
       + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
       + "</styleSheet>"),
     "xl/worksheets/sheet1.xml": strToU8(sheet),
-  }, { level: 6 });
+  };
+}
+
+export function buildExpensesXlsx(expenses: readonly Expense[]): Uint8Array {
+  const header = headers(expenses).map((value) => ({ kind: "text", text: value }) as ExportCell);
+  const sheet = sheetXml([header, ...exportRows(expenses)]);
+  return zipSync(expensesXlsxFiles(sheet), { level: 6 });
+}
+
+export async function buildExpensesXlsxAsync(expenses: readonly Expense[]): Promise<Uint8Array> {
+  const header = headers(expenses).map((value) => ({ kind: "text", text: value }) as ExportCell);
+  const sheet = await sheetXmlAsync([header, ...exportRows(expenses)]);
+  return new Promise((resolve, reject) => {
+    zip(expensesXlsxFiles(sheet), { level: 6 }, (error, data) => {
+      if (error) reject(error);
+      else resolve(data);
+    });
+  });
 }

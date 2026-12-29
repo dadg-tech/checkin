@@ -6,7 +6,7 @@ import { useGridPill } from "../lib/motion/useGridPill.ts";
 import { spring } from "../lib/motion/presets.ts";
 import "./mobile.css";
 import "./wide.css";
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { CarOption } from "@shared/types";
 import { RecordButton } from "../app/RecordButton.tsx";
 import { sections as tabs, sectionFor, WorkspaceSidebar, WorkspaceToolbar, type PrimaryTabId } from "../app/WorkspaceChrome.tsx";
@@ -40,6 +40,7 @@ function Pencil({ disabled }: { disabled: boolean }) {
   const { page, user, expenses, isOnline, openComposer, openExpense } = useMobile();
   const feedbackVisible = useFeedbackVisible(expenses.feedback);
   const [menu, setMenu] = useState<"service" | "start" | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const trips = useTripsQuery(false, page === "road");
   const trip = trips.data?.items.find(item => !item.endDate);
   const label = page === "service" ? t("Workspace.logWorkOrAddATask")
@@ -58,8 +59,8 @@ function Pencil({ disabled }: { disabled: boolean }) {
       disabled={disabled || (page === "road" && trips.isLoading)} allowSources={isOnline}
       freshId={expenses.freshId} feedbackVisible={feedbackVisible} onAdd={add} onSource={openComposer} />
     <Suspense fallback={null}>
-      {menu === "service" && <ServiceMenu onClose={() => setMenu(null)} />}
-      {menu === "start" && <TripStart onClose={() => setMenu(null)} />}
+      {menu === "service" && <ServiceMenu onClose={closeMenu} />}
+      {menu === "start" && <TripStart onClose={closeMenu} />}
     </Suspense>
   </>;
 }

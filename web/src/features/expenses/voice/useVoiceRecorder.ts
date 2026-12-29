@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject } from "react";
 import { t } from "../../../lib/i18n.ts";
+import { prefersReducedMotion } from "../../../lib/motion.ts";
 import { telegramHaptic } from "../../../lib/telegram.ts";
 import {
   MAX_VOICE_RECORDING_MS,
@@ -114,6 +115,7 @@ export function useVoiceRecorder({ phase, canStart, dispatch, onAudioReady }: Us
   }
 
   function startTimer() {
+    let lastWholeSecond = 0;
     const tick = () => {
       if (!mountedRef.current) return;
       const elapsed = Date.now() - startedAtRef.current;
@@ -122,7 +124,11 @@ export function useVoiceRecorder({ phase, canStart, dispatch, onAudioReady }: Us
         stopRecording();
         return;
       }
-      setElapsedMs(elapsed);
+      const wholeSecond = Math.floor(elapsed / 1000);
+      if (wholeSecond !== lastWholeSecond) {
+        lastWholeSecond = wholeSecond;
+        setElapsedMs(elapsed);
+      }
       timerRef.current = window.setTimeout(tick, 200);
     };
     timerRef.current = window.setTimeout(tick, 200);
@@ -130,6 +136,7 @@ export function useVoiceRecorder({ phase, canStart, dispatch, onAudioReady }: Us
 
   function startMeter(stream: MediaStream) {
     stopMeter();
+    if (prefersReducedMotion()) return;
     try {
       const audioWindow = window as unknown as {
         AudioContext?: typeof AudioContext;
