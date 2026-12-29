@@ -3,7 +3,7 @@ import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords, ParkingSession, Trip } from "@shared/types";
-import { useWarrantiesQuery } from "../lib/queries.ts";
+import { queryKeys, useWarrantiesQuery } from "../lib/queries.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { daysBetweenIsoDates, todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
@@ -177,12 +177,12 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
       for (let offset = 0; offset < keys.length; offset += 200) await api.markEventsRead(keys.slice(offset, offset + 200));
     },
     onSuccess: async (_, keys) => {
-      await client.cancelQueries({ queryKey: key(["mobile-records"]) });
-      client.setQueryData<MobileRecords>(key(["mobile-records"]), current => current && ({ ...current, readEvents: [...new Set([...current.readEvents, ...keys])] }));
-      void client.invalidateQueries({ queryKey: key(["mobile-records"]) });
+      await client.cancelQueries({ queryKey: key(queryKeys.mobileRecords) });
+      client.setQueryData<MobileRecords>(key(queryKeys.mobileRecords), current => current && ({ ...current, readEvents: [...new Set([...current.readEvents, ...keys])] }));
+      void client.invalidateQueries({ queryKey: key(queryKeys.mobileRecords) });
     },
     onError: () => {
-      void client.invalidateQueries({ queryKey: key(["mobile-records"]) });
+      void client.invalidateQueries({ queryKey: key(queryKeys.mobileRecords) });
       notify(t("Events.couldnTMarkEventsAsRead"));
     },
   });

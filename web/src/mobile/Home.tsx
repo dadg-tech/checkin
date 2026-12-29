@@ -3,7 +3,6 @@ import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
-import { useQuery } from "@tanstack/react-query";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
 import { displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
@@ -13,7 +12,7 @@ import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../li
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { shouldShowStandaloneGoalActivation } from "../lib/onboarding.ts";
 import { volumeFactor } from "../lib/regional.ts";
-import { useCarPassportQuery, useExpenseHistoryQuery, useOdometerQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
+import { useCarPassportQuery, useExpenseHistoryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
 import { ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
 import { useMobile } from "./context.ts";
 import { resolveHomeEmptyState } from "./empty-states.ts";
@@ -76,7 +75,7 @@ function homeTaskStatus(task: MaintenanceItem, hasMileage: boolean, staleMileage
 export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelectCar: (id: number) => void }) {
   const mobile = useMobile();
   const { car, journal, maintenance, forms, sheets, isArchived, isOnline, readOnly } = mobile;
-  const { api, key, carId, currency, userId } = useCarScope();
+  const { api, carId, currency, userId } = useCarScope();
   const { operations } = useOfflineQueue();
   const activeCars = cars.filter(option => !option.archivedAt && !option.onboardingPending);
   const position = activeCars.findIndex(option => option.id === carId);
@@ -100,7 +99,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
   const [linkedTrip, setLinkedTrip] = useState<number | null>(null);
   const refuelOpener = useRef<HTMLButtonElement>(null);
   const carPicker = useRef<HTMLButtonElement>(null);
-  const records = useQuery({ queryKey: key(["mobile-records"]), queryFn: ({ signal }) => api.getMobileRecords(signal) });
+  const records = useMobileRecordsQuery();
   const summary = useSummaryQuery(journal.overviewMonth);
   const templates = useTemplatesQuery(true);
   const expenses = useExpenseHistoryQuery(true);

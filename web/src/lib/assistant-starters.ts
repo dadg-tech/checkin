@@ -1,10 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import type { AgreedEstimate, MaintenanceItem, MonthlySummaryResponse, Warranty } from "@shared/types";
 import { useCarScope } from "./car-scope.ts";
 import { currentMonthIso, daysBetweenIsoDates, formatDateRu, todayIso } from "./date.ts";
 import { t } from "./i18n.ts";
 import { formatKopecks } from "./money.ts";
-import { useCarQuery, useEstimatesQuery, useMaintenanceQuery, useSummaryQuery, useWarrantiesQuery } from "./queries.ts";
+import { useCarQuery, useEstimatesQuery, useMaintenanceQuery, useMobileRecordsQuery, useSummaryQuery, useWarrantiesQuery } from "./queries.ts";
 
 export interface AssistantStarter {
   id: string;
@@ -150,18 +149,14 @@ export function buildAssistantStarters(input: AssistantStarterInput): AssistantS
 }
 
 export function useAssistantStarters(): AssistantStarter[] {
-  const { api, key, currency } = useCarScope();
+  const { currency } = useCarScope();
   const today = todayIso();
   const maintenance = useMaintenanceQuery();
   const warranties = useWarrantiesQuery();
   const estimates = useEstimatesQuery();
   const summary = useSummaryQuery(currentMonthIso());
   const car = useCarQuery();
-  const records = useQuery({
-    queryKey: key(["mobile-records"]),
-    queryFn: ({ signal }) => api.getMobileRecords(signal),
-    staleTime: 60_000,
-  });
+  const records = useMobileRecordsQuery();
   const documents: AssistantStarterDocument[] = [];
   if (records.data?.licenseExpiry) documents.push({ key: "license", title: t("Documents.driverSLicense"), expiry: records.data.licenseExpiry });
   if (records.data?.osagoExpiry) documents.push({ key: "osago", title: t("Documents.osago"), expiry: records.data.osagoExpiry });

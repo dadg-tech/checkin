@@ -59,7 +59,7 @@ interface Props {
 }
 
 export function Dictation(props: Props) {
-  const { api } = useCarScope();
+  const { api, userId } = useCarScope();
   const { readOnly } = useGarageAccess();
   const callback = useRef(props);
   callback.current = props;
@@ -108,7 +108,7 @@ export function Dictation(props: Props) {
           complete(unavailable());
           return;
         }
-        if (!hasVoiceConsent(configured.consentKey)) {
+        if (!hasVoiceConsent(userId, configured.consentKey)) {
           setPendingAudio(audio);
           return;
         }
@@ -346,7 +346,7 @@ export function Dictation(props: Props) {
           onClick={() => {
             if (pendingAudio) {
               if (!status?.externalHost || !status.consentKey || busy) return;
-              rememberVoiceConsent(status.consentKey);
+              rememberVoiceConsent(userId, status.consentKey);
               void transcribe(pendingAudio, status.consentKey);
             } else if (mode === "local") stopLocal();
             else recorder.stopRecording();

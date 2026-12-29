@@ -44,7 +44,7 @@ interface VoiceBatchSheetProps {
 }
 
 export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: VoiceBatchSheetProps) {
-  const { api: carApi } = useCarScope();
+  const { api: carApi, userId } = useCarScope();
   const statusQuery = useVoiceStatusQuery(true);
   const status = statusQuery.data;
   const create = useCreateReceiptExpensesMutation();
@@ -149,7 +149,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
 
   async function transcribeAudio(audio: VoicePendingAudio, consentKey?: string) {
     const currentStatus = statusRef.current;
-    const storedConsent = currentStatus?.consentKey ? hasVoiceConsent(currentStatus.consentKey) : false;
+    const storedConsent = currentStatus?.consentKey ? hasVoiceConsent(userId, currentStatus.consentKey) : false;
     if (currentStatus?.externalHost && currentStatus.consentKey && !storedConsent &&
       consentKey !== currentStatus.consentKey) {
       dispatch({ type: "consent_required", audio });
@@ -178,7 +178,7 @@ export function VoiceBatchSheet({ car, back, onClose, onSaved, autoStart }: Voic
     const pending = state.pendingAudio;
     const currentStatus = statusRef.current;
     if (!pending) return;
-    if (currentStatus?.consentKey) rememberVoiceConsent(currentStatus.consentKey);
+    if (currentStatus?.consentKey) rememberVoiceConsent(userId, currentStatus.consentKey);
     dispatch({ type: "parse_started" });
     void transcribeAudio(pending, currentStatus?.consentKey);
   }

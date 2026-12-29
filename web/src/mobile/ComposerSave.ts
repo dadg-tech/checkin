@@ -8,7 +8,7 @@ import { t } from "../lib/i18n.ts";
 import { formatOdometerKm, parseLitersToMilliLiters, parseRublesToKopecks } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import {
-  useCreateExpenseMutation, useCreateMaintenanceItemMutation, useCreateOdometerMutation,
+  queryKeys, useCreateExpenseMutation, useCreateMaintenanceItemMutation, useCreateOdometerMutation,
   useParkingMutation, useSaveTripMutation, useParkingQuery,
 } from "../lib/queries.ts";
 import { useMobile, type MobilePage } from "./context.ts";
@@ -209,7 +209,7 @@ export function useComposerSave() {
         setPending({ phase: "note", outcome: result, attempt: isRetryableWriteError(error) ? attempt : undefined });
         throw new ComposerSaveError(`${result.message}. ${t("ComposerSave.couldNotSaveTheAccompanyingNote")} ${getErrorMessage(error)}`);
       }
-      void queryClient.invalidateQueries({ queryKey: key(["mobile-records"]) });
+      void queryClient.invalidateQueries({ queryKey: key(queryKeys.mobileRecords) });
     }
     return result;
   }

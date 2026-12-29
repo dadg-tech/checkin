@@ -3,6 +3,7 @@ import test from "node:test";
 import type { VoiceParseResponse, VoiceParsedExpenseDraft } from "@shared/types";
 import {
   buildVoiceBatchRequest,
+  clearVoiceConsentForUser,
   createBlankVoiceRow,
   createInitialVoiceSheetState,
   draftsToVoiceRows,
@@ -10,6 +11,7 @@ import {
   hasVoiceConsent,
   pickSupportedAudioMimeType,
   rememberVoiceConsent,
+  VOICE_CONSENT_PREFIX,
   voiceRecordsWord,
   voiceSheetReducer,
   type VoiceSheetState,
@@ -379,30 +381,58 @@ test("ambiguous save failure locks the pending submission and preserves the idem
   assert.equal(edited.idempotencyKey, "fresh-key-2");
 });
 
-test("external STT consent is stored per consent key with safe storage failures", () => {
+test("external STT consent is scoped per user account and cleared on account cleanup", () => {
   const values = new Map<string, string>();
   const storage = {
+    get length() {
+      return values.size;
+    },
+    key: (index: number) => Array.from(values.keys())[index] ?? null,
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => {
       values.set(key, value);
     },
+    removeItem: (key: string) => {
+      values.delete(key);
+    },
   };
-  assert.equal(hasVoiceConsent("consent-1", storage), false);
-  assert.equal(rememberVoiceConsent("consent-1", storage), true);
-  assert.equal(hasVoiceConsent("consent-1", storage), true);
-  assert.equal(hasVoiceConsent("consent-2", storage), false);
+  // Legacy unscoped provider key must not grant consent to any account.
+  values.set(`${VOICE_CONSENT_PREFIX}consent-1`, "1");
+  assert.equal(hasVoiceConsent(101, "consent-1", storage), false);
+
+  assert.equal(rememberVoiceConsent(101, "consent-1", storage), true);
+  assert.equal(hasVoiceConsent(101, "consent-1", storage), true);
+  assert.equal(hasVoiceConsent(202, "consent-1", storage), false);
+  assert.equal(hasVoiceConsent(101, "consent-2", storage), false);
+  assert.equal(hasVoiceConsent(0, "consent-1", storage), false);
+  assert.equal(rememberVoiceConsent(null, "consent-1", storage), false);
+
+  assert.equal(rememberVoiceConsent(202, "consent-1", storage), true);
+  clearVoiceConsentForUser(101, storage);
+  assert.equal(hasVoiceConsent(101, "consent-1", storage), false);
+  assert.equal(hasVoiceConsent(202, "consent-1", storage), true);
 
   const broken = {
+    get length(): number {
+      throw new Error("private mode");
+    },
+    key: () => {
+      throw new Error("private mode");
+    },
     getItem: () => {
       throw new Error("private mode");
     },
     setItem: () => {
       throw new Error("quota");
     },
+    removeItem: () => {
+      throw new Error("quota");
+    },
   };
-  assert.equal(hasVoiceConsent("consent-1", broken), false);
-  assert.equal(rememberVoiceConsent("consent-1", broken), false);
-  assert.equal(hasVoiceConsent("consent-1", null), false);
+  assert.equal(hasVoiceConsent(101, "consent-1", broken), false);
+  assert.equal(rememberVoiceConsent(101, "consent-1", broken), false);
+  assert.equal(hasVoiceConsent(101, "consent-1", null), false);
+  assert.doesNotThrow(() => clearVoiceConsentForUser(101, broken));
 });
 
 test("small voice formatting helpers stay stable", () => {

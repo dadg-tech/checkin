@@ -58,11 +58,20 @@ export function useCarCheatSheetQuery(enabled: boolean) {
 export function useAssistantStatusQuery(enabled: boolean) {
   const { api: carApi, key } = useCarScope();
   return useQuery({
-    queryKey: key(["assistantStatus"]),
+    queryKey: key(queryKeys.assistantStatus),
     queryFn: ({ signal }) => carApi.getAssistant(signal),
     enabled,
     staleTime: 60_000,
     retry: false,
+  });
+}
+
+export function useMobileRecordsQuery(enabled = true) {
+  const { api: carApi, key } = useCarScope();
+  return useQuery({
+    queryKey: key(queryKeys.mobileRecords),
+    queryFn: ({ signal }) => carApi.getMobileRecords(signal),
+    enabled,
   });
 }
 

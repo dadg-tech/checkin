@@ -2,7 +2,6 @@ import { maintenanceAssigneeLabel } from "../components/MaintenanceAssigneeField
 import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "@tanstack/react-query";
 import type { CarNote, MaintenanceItem, ServiceMapLog } from "@shared/types";
 import { SheetHost } from "../components/SheetHost.ts";
 import { RecommendationsPanel } from "../components/RecommendationsPanel.tsx";
@@ -12,7 +11,7 @@ import { useGarageAccess } from "../lib/garage-access.tsx";
 import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatOdometerKm } from "../lib/money.ts";
 import { resolveOnboardingRole } from "../lib/onboarding.ts";
-import { useAttachmentsQuery, useExpenseQuery, useServiceMapQuery } from "../lib/queries.ts";
+import { useAttachmentsQuery, useExpenseQuery, useMobileRecordsQuery, useServiceMapQuery } from "../lib/queries.ts";
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import { useMobile } from "./context.ts";
 import {
@@ -209,13 +208,13 @@ function WorkDetail({ log, onClose }: { log: ServiceMapLog; onClose: () => void 
 
 const telemetryNumber = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
 function Diagnostics() {
-  const { api, key } = useCarScope();
+  const { api } = useCarScope();
   const access = useGarageAccess();
   const { forms, isOnline, maintenance } = useMobile();
   const [tools, setTools] = useState(false);
   const [note, setNote] = useState<CarNote>();
   const telemetry = useLatestTelemetry();
-  const records = useQuery({ queryKey: key(["mobile-records"]), queryFn: ({ signal }) => api.getMobileRecords(signal) });
+  const records = useMobileRecordsQuery();
   const issues = maintenance.issuesQuery.data?.items ?? [];
   const remarks = records.data?.notes.filter(note => note.kind === "issue") ?? [];
   const reading = telemetry.data;
