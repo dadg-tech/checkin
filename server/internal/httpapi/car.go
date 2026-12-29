@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"checkin/server/internal/app/garage"
 	"checkin/server/internal/app/mileage"
 	"checkin/server/internal/domain"
+	"checkin/server/internal/photopreview"
 	"checkin/server/internal/uploads"
 )
 
@@ -131,9 +133,30 @@ func (a *garageAPI) uploadPhoto(w http.ResponseWriter, r *http.Request) { // Lim
 		return
 	}
 
-	// Generate the view copy before replacing the current cover. ReadAt
-	// leaves the buffered upload untouched for writing the original.
-	preview, err := makeImagePreview(r.Context(), file, maxPhotoSize)
+	data, err := io.ReadAll(io.LimitReader(reader, maxPhotoSize+1))
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	if int64(len(data)) > maxPhotoSize {
+		photoTooLarge(w)
+		return
+	}
+	data, contentType, err = photopreview.StripMetadata(r.Context(), data, contentType)
+	if err != nil {
+		switch {
+		case r.Context().Err() != nil:
+			return
+		case errors.Is(err, context.DeadlineExceeded):
+			sendError(w, http.StatusServiceUnavailable, "preview_busy", "Не удалось подготовить фото вовремя. Попробуйте ещё раз.", "file")
+		default:
+			sendError(w, http.StatusUnprocessableEntity, "preview_unavailable", "Не удалось подготовить фото. Выберите другое изображение или уменьшите его разрешение.", "file")
+		}
+		return
+	}
+	// Generate the view copy from the sanitized storage copy before replacing
+	// the current cover.
+	preview, err := makeImagePreview(r.Context(), bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		switch {
 		case r.Context().Err() != nil:
@@ -146,8 +169,11 @@ func (a *garageAPI) uploadPhoto(w http.ResponseWriter, r *http.Request) { // Lim
 		return
 	}
 	scope := carRequest(r)
+	if !enforceMediaQuota(w, r, a.media, int64(len(data)), 1, true) {
+		return
+	}
 	name := carUploadPath(scope.CarScope, "car-"+rand.Text())
-	if _, err = a.media.put(name, reader, maxPhotoSize); err != nil {
+	if _, err = a.media.put(name, bytes.NewReader(data), maxPhotoSize); err != nil {
 		internalError(w, r, err)
 		return
 	}

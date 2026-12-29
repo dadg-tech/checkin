@@ -542,6 +542,9 @@ func (a *garageAPI) uploadSymptomAttachment(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	scope := carRequest(r)
+	if !enforceMediaQuota(w, r, a.media, header.Size, 1, false) {
+		return
+	}
 	att := domain.SymptomAttachment{
 		SymptomID:   symptomID,
 		MediaKind:   mediaKind,

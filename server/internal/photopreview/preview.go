@@ -25,7 +25,7 @@ const Timeout = previewTimeout
 var (
 	// DecodeSlot bounds peak memory across car covers, attachment previews,
 	// studio uploads, workshop media and symptom report images.
-	DecodeSlot     = make(chan struct{}, 1)
+	DecodeSlot     = make(chan struct{}, 2)
 	ErrUnavailable = errors.New("image preview unavailable")
 )
 

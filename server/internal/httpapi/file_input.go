@@ -75,6 +75,14 @@ func (a *fileInput) decodeWithAttachment(w http.ResponseWriter, r *http.Request,
 }
 
 func (a *fileInput) stageAttachmentHeader(w http.ResponseWriter, r *http.Request, header *multipart.FileHeader, digest io.Writer) (domain.Attachment, bool) {
+	return a.stageAttachmentHeaderRule(w, r, header, digest, domain.ValidAttachmentContentType, "Поддерживаются JPEG, PNG, WebP и PDF.")
+}
+
+func (a *fileInput) stageImageAttachmentHeader(w http.ResponseWriter, r *http.Request, header *multipart.FileHeader, digest io.Writer) (domain.Attachment, bool) {
+	return a.stageAttachmentHeaderRule(w, r, header, digest, isPreviewImage, "Поддерживаются только JPEG, PNG и WebP.")
+}
+
+func (a *fileInput) stageAttachmentHeaderRule(w http.ResponseWriter, r *http.Request, header *multipart.FileHeader, digest io.Writer, valid func(string) bool, invalidMessage string) (domain.Attachment, bool) {
 	if header.Size > domain.MaxAttachmentBytes {
 		attachmentTooLarge(w)
 		return domain.Attachment{}, false
@@ -97,8 +105,8 @@ func (a *fileInput) stageAttachmentHeader(w http.ResponseWriter, r *http.Request
 		return domain.Attachment{}, false
 	}
 	contentType := http.DetectContentType(sample)
-	if !domain.ValidAttachmentContentType(contentType) {
-		sendError(w, http.StatusUnsupportedMediaType, "invalid_attachment", "Поддерживаются JPEG, PNG, WebP и PDF.", "file")
+	if !valid(contentType) {
+		sendError(w, http.StatusUnsupportedMediaType, "invalid_attachment", invalidMessage, "file")
 		return domain.Attachment{}, false
 	}
 
@@ -123,7 +131,12 @@ func (a *fileInput) stageAttachmentHeader(w http.ResponseWriter, r *http.Request
 			sendError(w, http.StatusUnprocessableEntity, "invalid_attachment", "Не удалось обработать изображение.", "file")
 			return domain.Attachment{}, false
 		}
+		if !enforceMediaQuota(w, r, a.media, int64(len(data)), 1, false) {
+			return domain.Attachment{}, false
+		}
 		src = bytes.NewReader(data)
+	} else if !enforceMediaQuota(w, r, a.media, header.Size, 1, false) {
+		return domain.Attachment{}, false
 	}
 	relPath := carUploadPath(carRequest(r).CarScope, "attachments/att-"+rand.Text()+uploads.ExtensionForContentType(contentType))
 	sizeBytes, err := a.media.put(relPath, src, domain.MaxAttachmentBytes)

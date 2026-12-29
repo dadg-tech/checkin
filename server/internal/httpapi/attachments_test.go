@@ -88,12 +88,12 @@ func TestAttachmentPrivateRepresentations(t *testing.T) {
 		t.Fatalf("unexpected preview: %+v %s %v, headers %v", config, format, err, preview.Header())
 	}
 	originalURL := imageFile.FileURL + "?download=1"
-	checkDownload(originalURL, "чек.png", "image/png", nil)
+	checkDownload(originalURL, "чек.jpg", "image/jpeg", nil)
 	full := request(api, "GET", originalURL, "", owner)
-	fullImage, err := png.Decode(bytes.NewReader(full.Body.Bytes()))
+	fullImage, err := jpeg.Decode(bytes.NewReader(full.Body.Bytes()))
 	if err != nil || fullImage.Bounds().Dx() != 1600 || fullImage.Bounds().Dy() != 800 ||
 		bytes.Contains(full.Body.Bytes(), []byte(privateImageMetadata)) {
-		t.Fatalf("unexpected saved PNG: %v", err)
+		t.Fatalf("unexpected saved JPEG: %v", err)
 	}
 
 	jpegData := jpegWithGPS(t, 1600, 800)
@@ -143,7 +143,7 @@ func TestAttachmentPrivateRepresentations(t *testing.T) {
 		t.Fatal(err)
 	}
 	requireErrorCode(t, request(api, "GET", legacy.FileURL, "", owner), 422, "preview_unavailable", "")
-	checkDownload(legacy.FileURL+"?download=1", "старый.png", "image/png", broken)
+	checkDownload(legacy.FileURL+"?download=1", "старый.jpg", "image/jpeg", broken)
 
 	overPixelLimit := pngWithMetadata(t, image.NewGray(image.Rect(0, 0, 4001, 4000)))
 	reject(overPixelLimit)

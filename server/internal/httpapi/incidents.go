@@ -114,7 +114,7 @@ func (a *maintenanceAPI) uploadIncidentCaseFile(w http.ResponseWriter, r *http.R
 		sendError(w, http.StatusBadRequest, "invalid_attachment", "Добавьте файл к делу.", "file")
 		return
 	}
-	staged, ok := a.stageAttachmentHeader(w, r, files[0], nil)
+	staged, ok := a.stageImageAttachmentHeader(w, r, files[0], nil)
 	if !ok {
 		return
 	}

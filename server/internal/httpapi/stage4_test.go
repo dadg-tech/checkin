@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image/jpeg"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -189,8 +190,9 @@ func TestStage4EndToEndAndCleanRestore(t *testing.T) {
 	fileW := request(garage.handler, "GET", expAtt.FileURL+"?download=1", "", cookie)
 	requireStatus(t, fileW, http.StatusOK)
 	storedJPEG := fileW.Body.Bytes()
-	if !bytes.Equal(storedJPEG, jpegBytes) {
-		t.Fatalf("streamed JPEG attachment bytes mismatch")
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(storedJPEG)); err != nil || cfg.Width != 32 || cfg.Height != 24 ||
+		fileW.Header().Get("Content-Type") != "image/jpeg" || bytes.Equal(storedJPEG, jpegBytes) {
+		t.Fatalf("streamed JPEG attachment was not normalized: %+v, %v", cfg, err)
 	}
 
 	// 6. Compare two periods in exact kopecks.
