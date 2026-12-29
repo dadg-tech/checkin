@@ -113,7 +113,7 @@ export default function DocumentInbox({ records, close, onNote }: {
         </div>;
       })}
       {empty && <p className="mobile-inbox-empty" role="status">
-        {history ? t("Проверенных записей пока нет.", "No reviewed records yet.") : t("Все документы проверены.", "You’re all caught up.")}
+        {history ? t("DocumentInbox.noReviewedRecordsYet") : t("DocumentInbox.youReAllCaughtUp")}
       </p>}
       {visible.length > limit && <button className="r-row" type="button" onClick={() => setLimit(limit + 10)}>{t("DocumentInbox.more")} · {visible.length - limit}</button>}
       {!history && canReview && page.length > 1 && <button type="button" disabled={mark.isPending} className="r-row" onClick={() => mark.mutate(page.slice(0, 200).map(row => row.key))}>
