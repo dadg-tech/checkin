@@ -497,9 +497,7 @@ func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key 
 	if err != nil {
 		return result, err
 	}
-	if _, err = tx.ExecContext(ctx, `
-  UPDATE inbound_email_drafts SET status = 'saved', expense_id = ? WHERE id = ?`,
-		result.Expense.ID, draft.ID); err != nil {
+	if err := s.linkInboundDraftToExpense(ctx, tx, draft.ID, result.Expense.ID); err != nil {
 		return result, err
 	}
 	payload, err := json.Marshal(options)

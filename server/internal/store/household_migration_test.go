@@ -9,8 +9,8 @@ import (
 func TestViewerAssignmentMigrationUpDown(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	db, provider := migrationDB(t, 143)
-	if _, err := provider.DownTo(ctx, 143); err != nil {
+	db, provider := migrationDB(t, 145)
+	if _, err := provider.DownTo(ctx, 145); err != nil {
 		t.Fatal(err)
 	}
 	car := migrationCar(t, db, 99144)
@@ -33,7 +33,7 @@ func TestViewerAssignmentMigrationUpDown(t *testing.T) {
 	deleted := invite("deleted-before-up", "fuel_only")
 	migrationExec(t, db, "DELETE FROM garage_member_invites WHERE id = ?", deleted)
 
-	if _, err := provider.UpTo(ctx, 144); err != nil {
+	if _, err := provider.UpTo(ctx, 146); err != nil {
 		t.Fatal(err)
 	}
 	viewer := member(99147, "viewer")
@@ -50,7 +50,7 @@ func TestViewerAssignmentMigrationUpDown(t *testing.T) {
 	deleted = invite("deleted-before-down", "viewer")
 	migrationExec(t, db, "DELETE FROM garage_member_invites WHERE id = ?", deleted)
 	assertMigrationForeignKeys(t, db)
-	if _, err := provider.DownTo(ctx, 143); err != nil {
+	if _, err := provider.DownTo(ctx, 145); err != nil {
 		t.Fatal(err)
 	}
 	if n := migrationValue[int](t, db, "SELECT COUNT(*) FROM car_members WHERE revoked_at IS NULL AND car_id = ?", car.scope.CarID); n != 2 {
@@ -75,7 +75,7 @@ func TestViewerAssignmentMigrationUpDown(t *testing.T) {
 		t.Fatal("assignment column survived rollback")
 	}
 	assertMigrationForeignKeys(t, db)
-	if _, err := provider.UpTo(ctx, 144); err != nil {
+	if _, err := provider.UpTo(ctx, 146); err != nil {
 		t.Fatal(err)
 	}
 	if id := migrationValue[*int64](t, db, "SELECT assigned_user_id FROM maintenance_items WHERE id = ?", item.ID); id != nil {

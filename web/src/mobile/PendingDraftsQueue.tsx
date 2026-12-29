@@ -28,6 +28,7 @@ import { inboundDraftToExpenseDraft, localDraftExpenseRequest } from "./pending-
 
 interface Props {
   embedded?: boolean;
+  renderInbound?: (draft: InboundEmailDraft, edit: () => void) => ReactNode;
   emptyState?: ReactNode;
   onBeforeEdit?: () => void;
 }
@@ -38,7 +39,7 @@ function inboundSourceLabel(draft: InboundEmailDraft) {
   return label || t("PendingDrafts.emailReceipt");
 }
 
-export function PendingDraftsQueue({ embedded = false, emptyState = null, onBeforeEdit }: Props = {}) {
+export function PendingDraftsQueue({ embedded = false, renderInbound, emptyState = null, onBeforeEdit }: Props = {}) {
   const mobile = useMobile();
   const scope = useCarScope();
   const { key, currency } = scope;
@@ -100,7 +101,7 @@ export function PendingDraftsQueue({ embedded = false, emptyState = null, onBefo
     clearFeedback();
     setBusy(`inbound:confirm:${draft.id}`);
     try {
-      await confirmDraft.mutateAsync(draft.id);
+      await confirmDraft.mutateAsync({ draftId: draft.id });
       await Promise.all([
         client.invalidateQueries({ queryKey: key(queryKeys.expenses()) }),
         client.invalidateQueries({ queryKey: key(["summary"]) }),
@@ -166,6 +167,10 @@ export function PendingDraftsQueue({ embedded = false, emptyState = null, onBefo
 
   const rows: ReactNode[] = [];
   for (const draft of inboundDrafts) {
+    if (renderInbound) {
+      rows.push(renderInbound(draft, () => editInbound(draft)));
+      continue;
+    }
     const id = draft.id;
     rows.push(<div className="pending-draft" key={`inbound:${id}`}>
       <div className="r-row">

@@ -18,7 +18,7 @@ type Review = { key: string; title: string; detail: string; open: () => void };
 
 type InboundReview = ReturnType<typeof useInboundDraftReview>;
 
-function InboundDraftRow({ draft, review }: { draft: InboundEmailDraft; review: InboundReview }) {
+function InboundDraftRow({ draft, review, edit }: { draft: InboundEmailDraft; review: InboundReview; edit: () => void }) {
   const source = draft.source === "bank_notice" || draft.sourceLabel === "Уведомление банка"
     ? t("DocumentInbox.bankNotice") : t("InboundEmailSection.emailReceipt");
   const title = draft.merchant || source;
@@ -71,6 +71,7 @@ function InboundDraftRow({ draft, review }: { draft: InboundEmailDraft; review: 
           <button type="button" className="btn-primary" onClick={() => void review.confirm(draft)}>
             {linkId ? t("BankReviewList.linkToEntry") : t("InboundEmailSection.save")}
           </button>
+          <button type="button" className="btn-ghost" onClick={edit}>{t("PendingDrafts.edit")}</button>
           <button type="button" className="btn-ghost" onClick={() => void review.hide(draft.id)}>{t("InboundEmailSection.hide")}</button>
         </div>
       </fieldset>}
@@ -128,7 +129,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
     .filter(query => query.isError);
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
   const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading || (owner && inbound.query.isLoading);
-  const empty = !loading && failures.length === 0 && page.length === 0 && (history || (due.length === 0 && !(owner && inbound.drafts.length > 0)));
+  const empty = !loading && failures.length === 0 && page.length === 0 && (history || due.length === 0);
   const emptyState = empty && <p className="mobile-inbox-empty" role="status">
     {history ? t("DocumentInbox.noReviewedRecordsYet") : t("DocumentInbox.youReAllCaughtUp")}
   </p>;
@@ -141,7 +142,8 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
   }
   const disclosureId = (id: string) => "document-inbox-warranty-" + id;
   return <section className="mobile-inbox" aria-label={t("DocumentInbox.title")}>
-    {history ? emptyState : <PendingDraftsQueue embedded onBeforeEdit={close} emptyState={emptyState} />}
+    {history ? emptyState : <PendingDraftsQueue embedded onBeforeEdit={close} emptyState={emptyState}
+      renderInbound={(draft, edit) => <InboundDraftRow key={draft.id} draft={draft} review={inbound} edit={edit} />} />}
     <div className="r-list mobile-flat-list">
       {loading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
       {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
@@ -158,7 +160,6 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
           </>}
         </div>
       </div>)}
-      {owner && !history && inbound.drafts.map(draft => <InboundDraftRow key={draft.id} draft={draft} review={inbound} />)}
       {!history && inbound.selected.length > 0 && inbound.canWrite && <button type="button" className="r-row"
         disabled={inbound.busy} onClick={() => void inbound.confirm()}>
         {t("DocumentInbox.confirmSelected")} · {inbound.selected.length}

@@ -103,9 +103,11 @@ test("inbox reviews bank notice drafts alongside receipts with explicit linking,
     })).toBeOK();
   }
   await page.goto("/");
-  await page.locator("[data-documents]").click();
+  await page.locator("[data-documents-inbox]").click();
   const inbox = page.getByRole("region", { name: "Входящие документы" });
   await expect(inbox.getByRole("button", { name: /Чек Татнефть/ })).toBeVisible();
+  await expect(inbox.locator("details")).toHaveCount(2);
+  await expect(inbox.locator(".pending-draft")).toHaveCount(0);
   const existingDraft = inbox.locator("details").filter({ hasText: "Татнефть" });
   await existingDraft.locator("summary").click();
   await expect(existingDraft.getByText(/Уведомление банка/)).toBeVisible();
@@ -124,7 +126,7 @@ test("inbox reviews bank notice drafts alongside receipts with explicit linking,
 
   await page.keyboard.press("Escape");
   await expect(inbox).toBeHidden();
-  await page.locator("[data-documents]").click();
+  await page.locator("[data-documents-inbox]").click();
   const post = page.waitForResponse(response => response.url().endsWith("/inbound-email/confirm-drafts") && response.request().method() === "POST");
   await inbox.getByRole("button", { name: /Подтвердить выбранные черновики.*2/ }).click();
   const { results } = await (await post).json();
@@ -154,7 +156,7 @@ test("separate confirmations can each be undone after visiting Expenses", async 
     })).toBeOK();
   }
   await page.goto("/");
-  const opener = page.locator("[data-documents]");
+  const opener = page.locator("[data-documents-inbox]");
   const inbox = page.getByRole("region", { name: "Входящие документы" });
   await opener.click();
   const confirmations = [];
@@ -212,7 +214,7 @@ for (const role of ["viewer", "fuel_only", "editor"] as const) {
     });
     await page.goto("/");
     const loaded = page.waitForResponse(`**${path}/mobile-records/inbox`);
-    await page.locator("[data-documents]").click();
+    await page.locator("[data-documents-inbox]").click();
     expect((await loaded).status()).toBe(200);
     const inbox = page.getByRole("region", { name: "Входящие документы" });
     await expect(inbox).toBeVisible();
