@@ -1,10 +1,72 @@
 package reminders
 
 import (
+	"context"
+	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"checkin/server/internal/storetest"
 )
+
+type tokenExpirySenderFunc func(context.Context) (int64, error)
+
+func (send tokenExpirySenderFunc) SendReminder(ctx context.Context, _ int64, _, _ string) (int64, error) {
+	return send(ctx)
+}
+
+func TestTokenExpiryWarningsAllowSQLiteWritesDuringSend(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	db := storetest.OpenSQLite(t, filepath.Join(t.TempDir(), "checkin.sqlite"))
+	scope, _ := activeCar(t, db, 1234)
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	token, err := db.IssueAutomationToken(ctx, scope, "Shortcut", "fuel", []byte{1}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DB.ExecContext(ctx, `UPDATE automation_tokens SET expires_at = ?, last_used_at = ? WHERE id = ?`,
+		now.Add(24*time.Hour).Unix(), now.Unix(), token.ID); err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	sender := tokenExpirySenderFunc(func(ctx context.Context) (int64, error) {
+		close(started)
+		select {
+		case <-release:
+			return 1, nil
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		}
+	})
+	service, err := New(db, sender, "", func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	delivered := make(chan error, 1)
+	go func() { delivered <- service.sendTokenExpiryWarnings(ctx, Hours{end: 24}) }()
+	select {
+	case <-started:
+	case err := <-delivered:
+		t.Fatalf("warning pass ended before send: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	writeCtx, cancelWrite := context.WithTimeout(ctx, time.Second)
+	defer cancelWrite()
+	_, writeErr := db.DB.ExecContext(writeCtx, `UPDATE automation_tokens SET name = 'Renamed' WHERE id = ?`, token.ID)
+	close(release)
+	if err := <-delivered; err != nil {
+		t.Fatalf("send warning: %v", err)
+	}
+	if writeErr != nil {
+		t.Fatalf("SQLite write during send: %v", writeErr)
+	}
+}
 
 func TestTokenExpiryWarningsSendOnceForActiveTokens(t *testing.T) {
 	t.Parallel()
@@ -36,13 +98,25 @@ func TestTokenExpiryWarningsSendOnceForActiveTokens(t *testing.T) {
 		now.Add(7*24*time.Hour).Unix(), now.Add(-2*24*time.Hour).Unix(), mcp.ID); err != nil {
 		t.Fatal(err)
 	}
-	sender := &fakeSender{}
+	sender := &fakeSender{failChat: 1234}
 	service, err := New(db, sender, "https://garage.example", func() time.Time { return now })
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := service.sendTokenExpiryWarnings(ctx, Hours{end: 24}); !errors.Is(err, errSend) {
+		t.Fatalf("failed send returned %v", err)
+	}
+	sender.failChat = 0
+	sender.sends = nil
+	results := make(chan error, 2)
 	for range 2 {
-		if _, err := service.CheckAll(ctx); err != nil {
+		go func() {
+			_, err := service.CheckAll(ctx)
+			results <- err
+		}()
+	}
+	for range 2 {
+		if err := <-results; err != nil {
 			t.Fatal(err)
 		}
 	}

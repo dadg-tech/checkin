@@ -48,12 +48,15 @@ func recordFirstCaptureMilestone(ctx context.Context, tx *sql.Tx, userID domain.
 	return err
 }
 
-// PruneAnalyticsRetention deletes analytics and retention rows older than 180 days.
+// PruneAnalyticsRetention deletes rows older than 180 days, preserving first-capture milestones.
 func (s *OpsRepo) PruneAnalyticsRetention(ctx context.Context, now time.Time) (int64, error) {
 	cutoff := now.UTC().AddDate(0, 0, -AnalyticsRetentionDays).Format("2006-01-02T15:04:05")
 	var total int64
-	for _, table := range []string{"product_analytics_events", "retention_events"} {
-		result, err := s.DB.ExecContext(ctx, "DELETE FROM "+table+" WHERE occurred_at < ?", cutoff)
+	for _, query := range []string{
+		`DELETE FROM product_analytics_events WHERE occurred_at < ?`,
+		`DELETE FROM retention_events WHERE occurred_at < ? AND event <> '` + RetentionFirstCapture + `'`,
+	} {
+		result, err := s.DB.ExecContext(ctx, query, cutoff)
 		if err != nil {
 			return total, err
 		}

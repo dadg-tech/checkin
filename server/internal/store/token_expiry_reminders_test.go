@@ -1,14 +1,11 @@
 package store
 
 import (
-	"context"
-	"errors"
-	"sync/atomic"
 	"testing"
 	"time"
 )
 
-func TestTokenExpiryWarningsRecordOnlySuccessfulDelivery(t *testing.T) {
+func TestDueTokenExpiryWarningsExcludeRecordedWarnings(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := openStoreForCarTest(t)
@@ -57,31 +54,17 @@ func TestTokenExpiryWarningsRecordOnlySuccessfulDelivery(t *testing.T) {
 		warning.Name != "Shortcut" || warning.CarID != car.scope.CarID {
 		t.Fatalf("automation warning = %+v", warning)
 	}
-	failed := errors.New("send failed")
-	if err := db.DeliverTokenExpiryWarning(ctx, warning, now, func(context.Context) error { return failed }); !errors.Is(err, failed) {
-		t.Fatalf("failed send returned %v", err)
-	}
-	count := migrationValue[int64](t, db, `SELECT COUNT(*) FROM retention_events WHERE event = 'token_expiry_warning'`)
-	if count != 0 {
-		t.Fatalf("failed send recorded %d warnings", count)
-	}
-	var sends atomic.Int32
-	results := make(chan error, 2)
 	for range 2 {
-		go func() {
-			results <- db.DeliverTokenExpiryWarning(ctx, warning, now, func(context.Context) error {
-				sends.Add(1)
-				return nil
-			})
-		}()
-	}
-	for range 2 {
-		if err := <-results; err != nil {
+		if err := db.RecordTokenExpiryWarningSent(ctx, warning, now); err != nil {
 			t.Fatal(err)
 		}
 	}
-	count = migrationValue[int64](t, db, `SELECT COUNT(*) FROM retention_events WHERE event = 'token_expiry_warning'`)
-	if count != 1 || sends.Load() != 1 {
-		t.Fatalf("warning rows = %d, successful sends = %d", count, sends.Load())
+	count := migrationValue[int64](t, db, `SELECT COUNT(*) FROM retention_events WHERE event = 'token_expiry_warning'`)
+	if count != 1 {
+		t.Fatalf("warning rows = %d", count)
+	}
+	candidates, err = db.DueTokenExpiryWarnings(ctx, now)
+	if err != nil || len(candidates) != 1 || candidates[0].Kind != "mcp" || candidates[0].TokenID != mcp.ID {
+		t.Fatalf("due warnings after delivery = %+v, %v", candidates, err)
 	}
 }

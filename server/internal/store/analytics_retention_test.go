@@ -71,6 +71,40 @@ func TestPruneAnalyticsRetentionDeletesOnlyOldRows(t *testing.T) {
 	}
 }
 
+func TestFirstCaptureCompletedSurvivesDeletionAndRetentionPrune(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 303)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	first, _, err := car.CreateExpenseWithTemplate(ctx, domain.Expense{
+		Date: "2026-12-10", Category: domain.Wash, Amount: 1000,
+	}, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := car.DeleteExpenseWithAttachments(ctx, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.PruneAnalyticsRetention(ctx, time.Now().AddDate(0, 0, AnalyticsRetentionDays+1)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := car.CreateExpenseWithTemplate(ctx, domain.Expense{
+		Date: "2026-12-11", Category: domain.Wash, Amount: 2000,
+	}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	var target string
+	if err := db.DB.QueryRowContext(ctx, `
+		SELECT COUNT(*), COALESCE(MAX(target), '') FROM retention_events
+		WHERE user_id = ? AND event = ?`, car.scope.UserID, RetentionFirstCapture).Scan(&count, &target); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1 || target != retentionRecordTarget(first.ID) {
+		t.Fatalf("first capture count=%d target=%q, original expense=%d", count, target, first.ID)
+	}
+}
+
 func TestFirstCaptureCompletedIncludesReadingsAndServiceLogs(t *testing.T) {
 	t.Parallel()
 	db := openStoreForCarTest(t)
