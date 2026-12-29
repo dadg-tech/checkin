@@ -16,8 +16,7 @@ async function openCarPicker(page: Page) {
 }
 
 function carChoices(picker: Locator) {
-  return picker.getByRole("button").and(picker.locator(".auto-row"))
-    .filter({ hasNotText: /^(Завершить настройку|Настройки гаража|Управление гаражом)/ });
+  return picker.locator(".more-car-picker > div").first().getByRole("button");
 }
 
 async function expectOnlyCar(page: Page, name: string) {
@@ -111,7 +110,7 @@ test("переключает машины, запоминает выбор и о
   const first = await getActiveCar(page.request);
   const firstName = "Рабочая машина";
   const secondName = "Семейная машина";
-  await expect(await page.request.patch(first.path, { data: { name: firstName } })).toBeOK();
+  await expect(await page.request.put(first.path + "/onboarding", { data: { name: firstName, odometerKm: 72_850 } })).toBeOK();
   await seedCar(page, first.path, "Мойка рабочей машины", 72_850);
 
   let garageListRequests = 0;
@@ -158,6 +157,24 @@ test("переключает машины, запоминает выбор и о
   await selectCar(firstName);
   await expect(hero).toContainText(firstName);
   await expect(hero.getByRole("button", { name: /Пробег/ })).toContainText(formatOdometerKm(72_850));
+  if (page.viewportSize()!.width === 320) {
+    for (const [direction, name] of [[1, secondName], [-1, firstName]] as const) {
+      const head = page.locator(".auto-head");
+      await head.hover();
+      const box = (await head.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x + direction * 55, y);
+      await page.mouse.down();
+      await page.mouse.move(x - direction * 55, y, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForFunction(({ direction, name }) => {
+        const panel = document.getElementById("mobile-view");
+        return panel?.textContent?.includes(name) && new DOMMatrix(getComputedStyle(panel).transform).m41 * direction > 0;
+      }, { direction, name }, { timeout: 2500 });
+      await expect(hero).toHaveCSS("transform", "none");
+    }
+  }
   await openExpenseHistory(page);
   const firstExpense = page.getByRole("button", { name: /Мойка рабочей машины/ });
   const secondExpense = page.getByRole("button", { name: /Мойка семейной машины/ });
