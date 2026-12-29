@@ -395,7 +395,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     <div className="compose-body">
       <p className="compose-context">{displayCarName(mobile.car.name)}{!tripEligible && <> · {t("Composer.today")}, {now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</>}</p>
       <div className="compose-voice-fallback" hidden={!voiceError || Boolean(review)}>
-        <p className="compose-voice-message" role="alert">{voiceError && `${voiceError} ${t("Composer.youCanEnterTextManually")}`}</p>
+        <p className="compose-voice-message" role="status">{voiceError && `${voiceError} ${t("Composer.youCanEnterTextManually")}`}</p>
         <button type="button" className="compose-retry" onClick={() => setVoice(true)}>{t("Composer.retryDictation")}</button>
       </div>
       <textarea className="compose-text" ref={textarea} hidden={Boolean(review)} aria-label={t("Composer.entryText")}
@@ -462,7 +462,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           setMessage("");
         }}><Glyph name="xmark" /></button>
       </div>}
-      <p id="compose-message" className="compose-message" role={message ? "alert" : "status"}>{message || blocked}</p>
+      <p id="compose-message" className="compose-message" role="status">{message || blocked}</p>
     </div>
     <footer className="compose-tools" hidden={Boolean(review) && !canCorrectNote}>
       <button type="button" aria-label={t("Composer.photographAReceipt")} data-picker="camera" disabled={!editingNote} onClick={() => pickFile("camera")}><Glyph name="camera" /><span>{t("Composer.camera")}</span></button>
