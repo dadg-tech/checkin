@@ -1,7 +1,8 @@
 import { t } from "./i18n.ts";
 import type { Expense } from "@shared/types";
-import { strToU8, zip, zipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import { getCategoryMeta } from "./categories.ts";
+import { zipOffMainThread } from "./fflate-async.ts";
 
 export type ExpenseExportFormat = "csv" | "xlsx";
 
@@ -178,10 +179,5 @@ export function buildExpensesXlsx(expenses: readonly Expense[]): Uint8Array {
 export async function buildExpensesXlsxAsync(expenses: readonly Expense[]): Promise<Uint8Array> {
   const header = headers(expenses).map((value) => ({ kind: "text", text: value }) as ExportCell);
   const sheet = await sheetXmlAsync([header, ...exportRows(expenses)]);
-  return new Promise((resolve, reject) => {
-    zip(expensesXlsxFiles(sheet), { level: 6 }, (error, data) => {
-      if (error) reject(error);
-      else resolve(data);
-    });
-  });
+  return zipOffMainThread(expensesXlsxFiles(sheet), 6);
 }

@@ -1,6 +1,7 @@
-import { strToU8, zip, zipSync, type AsyncZippable } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import { csvRecords } from "./bank-csv.ts";
 import { spreadsheetTables, spreadsheetTablesAsync } from "./bank-xlsx.ts";
+import { zipOffMainThread } from "./fflate-async.ts";
 import { t } from "./i18n.ts";
 
 const spreadsheet = "application/vnd.openxmlformats-officedocument.spreadsheetml";
@@ -88,13 +89,8 @@ function workbookArchiveEntries(sheetXml: Uint8Array): Record<string, Uint8Array
   };
 }
 
-function zipAsync(entries: AsyncZippable): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    zip(entries, (error, data) => {
-      if (error) reject(error);
-      else resolve(data);
-    });
-  });
+function zipAsync(entries: Record<string, Uint8Array>): Promise<Uint8Array> {
+  return zipOffMainThread(entries);
 }
 
 export function expenseWorkbook(csv: string) {

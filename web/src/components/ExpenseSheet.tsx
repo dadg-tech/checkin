@@ -111,7 +111,7 @@ interface ExpenseSheetProps {
   onVisit: (expense: Expense) => void;
   onSaved: (expense: Expense, isNew: boolean, message?: string, receipt?: ReceiptUpload) => void;
   onQueued?: (operation: OfflineOperation) => void;
-  onDeleted: (deleted: Expense) => void;
+  onDeleted: (deleted: Expense, canUndo?: boolean) => void;
   onNotify?: (message: string) => void;
 }
 
@@ -855,8 +855,8 @@ export function ExpenseSheet({
     setErrorText(null);
     setCanRetry(false);
     try {
-      const tripId = await deleteMutation.mutateAsync(sheetState.expense);
-      onDeleted({ ...sheetState.expense, tripId });
+      const { tripId, canUndo } = await deleteMutation.mutateAsync(sheetState.expense);
+      onDeleted({ ...sheetState.expense, tripId }, canUndo);
     } catch (err) {
       setErrorText(getErrorMessage(err));
     }

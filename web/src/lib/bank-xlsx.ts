@@ -1,7 +1,8 @@
 import { t } from "./i18n.ts";
-import { unzip, unzipSync, type UnzipFileInfo, type Unzipped } from "fflate";
+import { unzipSync, type UnzipFileInfo, type Unzipped } from "fflate";
 import { parseBankTable } from "./bank-table.ts";
 import type { BankStatement } from "./bank-types.ts";
+import { unzipWorkbookOffMainThread } from "./fflate-async.ts";
 
 const badFile = t("bank-xlsx.couldNotOpenExcelFileCheckTheSpreadsheet");
 const oversized = t("bank-xlsx.spreadsheetTooLargeSelectAShorterPeriod");
@@ -42,37 +43,7 @@ function workbook(data: Uint8Array) {
 
 function workbookAsync(data: Uint8Array): Promise<Unzipped> {
   if (data.byteLength > 10 * 1024 * 1024) return Promise.reject(new Error(oversized));
-  const filter = createWorkbookFilter();
-  return new Promise<Unzipped>((resolve, reject) => {
-    let settled = false;
-    const fail = (error: unknown) => {
-      if (settled) return;
-      settled = true;
-      reject(mapWorkbookError(error));
-    };
-    try {
-      unzip(data, {
-        filter(info) {
-          try {
-            return filter(info);
-          } catch (error) {
-            fail(error);
-            throw error;
-          }
-        },
-      }, (error, files) => {
-        if (settled) return;
-        if (error) {
-          fail(error);
-          return;
-        }
-        settled = true;
-        resolve(files);
-      });
-    } catch (error) {
-      fail(error);
-    }
-  });
+  return unzipWorkbookOffMainThread(data, createWorkbookFilter, oversized, badFile);
 }
 
 function xml(data: Uint8Array): Document {

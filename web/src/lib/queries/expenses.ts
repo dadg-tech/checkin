@@ -241,8 +241,10 @@ export function useDeleteExpenseMutation() {
   const { api: carApi, key } = useCarScope();
   const qc = useQueryClient();
 
-  async function tripForUndo(expense: Expense): Promise<number | undefined> {
-    if (expense.tripId != null || expense.refundOfExpenseId != null) return expense.tripId;
+  async function tripForUndo(expense: Expense): Promise<{ tripId: number | undefined; canUndo: boolean }> {
+    if (expense.tripId != null || expense.refundOfExpenseId != null) {
+      return { tripId: expense.tripId, canUndo: true };
+    }
     try {
       // Undo creates a new ID outside a finished trip's original ID range.
       // Capture membership before deletion, including the absence of a trip.
@@ -265,23 +267,27 @@ export function useDeleteExpenseMutation() {
       for (let i = 0; i < candidates.length; i++) {
         const result = results[i]!;
         if (result.status === "fulfilled") {
-          if (result.value.items.some(item => item.id === expense.id)) return candidates[i]!.id;
+          if (result.value.items.some(item => item.id === expense.id)) {
+            return { tripId: candidates[i]!.id, canUndo: true };
+          }
         } else {
           hasFailure = true;
         }
       }
-      return hasFailure ? undefined : 0;
+      return hasFailure ? { tripId: undefined, canUndo: false } : { tripId: 0, canUndo: true };
     } catch {
-      return undefined;
+      return { tripId: undefined, canUndo: false };
     }
   }
 
   return useMutation({
     networkMode: "always",
     mutationFn: async (target: number | Expense) => {
-      const tripId = typeof target === "number" ? undefined : await tripForUndo(target);
+      const undo = typeof target === "number"
+        ? { tripId: undefined, canUndo: false }
+        : await tripForUndo(target);
       await carApi.deleteExpense(typeof target === "number" ? target : target.id);
-      return tripId;
+      return undo;
     },
     onSuccess: () => {
       void invalidateCarQueries(qc, key, deleteExpenseQueries);
