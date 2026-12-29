@@ -91,7 +91,9 @@ if ! docker compose -f docker-compose.yml config --format json 2>/dev/null | jq 
   elif $dadg == 3 then
     if $secure == null then
       error("Set COOKIE_SECURE=1 for DADG ID sign-in. See docs/auth.md.")
-    elif ($bot != "" or $oidc == 3) and ($owner | test("^[1-9][0-9]*$")) then "Telegram + DADG ID"
+    elif ($bot != "" or $oidc == 3) then
+      if ($owner | test("^[1-9][0-9]*$")) then "Telegram + DADG ID"
+      else error("OWNER_TELEGRAM_ID is required when Telegram credentials are configured. See docs/self-host.md.") end
     else "DADG ID" end
   elif ($bot != "" or $oidc == 3) and ($owner | test("^[1-9][0-9]*$")) then "Telegram"
   else error("Configure a personal key, Telegram or DADG ID sign-in in .env. See docs/self-host.md.") end) as $mode |
