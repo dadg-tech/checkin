@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -41,6 +42,65 @@ func TestFuelCheckoutAndWebhooksMigrationUpDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertMigrationForeignKeys(t, db)
+}
+
+func TestFuelCheckoutReservationsMigrationUpDown(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db, provider := migrationDB(t, 147)
+	if _, err := provider.DownTo(ctx, 146); err != nil {
+		t.Fatal(err)
+	}
+	car := migrationCar(t, db, 97105)
+	const insertOrder = `INSERT INTO fuel_checkout_orders
+		(car_id, user_id, provider, external_order_id, idempotency_key, status, created_at, updated_at)
+		VALUES (?, ?, 'sandbox', ?, ?, 'pending', '2026-12-28', '2026-12-28') RETURNING id`
+	insert := func(t *testing.T, externalID, key string) int64 {
+		t.Helper()
+		return migrationValue[int64](t, db, insertOrder, car.scope.CarID, car.scope.UserID, externalID, key)
+	}
+	assertRejected := func(externalID, key string) {
+		t.Helper()
+		if _, err := db.DB.ExecContext(ctx, insertOrder, car.scope.CarID, car.scope.UserID, externalID, key); err == nil {
+			t.Fatalf("insert accepted duplicate external ID %q or key %q", externalID, key)
+		}
+	}
+
+	finalizedID := insert(t, "provider-order", "finalized")
+	if _, err := provider.UpTo(ctx, 147); err != nil {
+		t.Fatal(err)
+	}
+	assertMigrationForeignKeys(t, db)
+	t.Run("concurrent reservations", func(t *testing.T) {
+		for _, key := range []string{"pending-1", "pending-2"} {
+			t.Run(key, func(t *testing.T) {
+				t.Parallel()
+				insert(t, "", key)
+			})
+		}
+	})
+	if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM fuel_checkout_orders WHERE external_order_id = ''`); count != 2 {
+		t.Fatalf("pending reservations = %d, want 2", count)
+	}
+	assertRejected("", "pending-1")
+	assertRejected("provider-order", "other-key")
+	lastID := migrationValue[int64](t, db, `SELECT MAX(id) FROM fuel_checkout_orders`)
+
+	if _, err := provider.DownTo(ctx, 146); err != nil {
+		t.Fatal(err)
+	}
+	assertMigrationForeignKeys(t, db)
+	if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM fuel_checkout_orders`); count != 1 {
+		t.Fatalf("orders after rollback = %d, want 1", count)
+	}
+	if id := migrationValue[int64](t, db, `SELECT id FROM fuel_checkout_orders WHERE external_order_id = 'provider-order'`); id != finalizedID {
+		t.Fatalf("finalized ID after rollback = %d, want %d", id, finalizedID)
+	}
+	if id := insert(t, "", "finalized"); id <= lastID {
+		t.Fatalf("order ID after rollback = %d, want greater than %d", id, lastID)
+	}
+	assertRejected("", "other-key")
+	assertRejected("provider-order", "other-key")
 }
 
 func TestFuelCheckoutInitReconcileIdempotencyAndWebhooks(t *testing.T) {
@@ -199,9 +259,8 @@ func TestFuelCheckoutIntermediateStatesAndExistingFiscalExpense(t *testing.T) {
 	if err != nil || !inserted {
 		t.Fatalf("pre-existing expense = %+v inserted=%v err=%v", preExisting, inserted, err)
 	}
-	order, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, pilot.FuelCheckoutInit{
-		StationName: "Benzuber Sandbox", FuelGrade: "95", AuthorizedMinor: 250000, VolumeML: 50000,
-	}, "existing-fiscal", now)
+	input := pilot.FuelCheckoutInit{StationName: "Benzuber Sandbox", FuelGrade: "95", AuthorizedMinor: 250000, VolumeML: 50000}
+	order, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, input, "existing-fiscal", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,6 +268,11 @@ func TestFuelCheckoutIntermediateStatesAndExistingFiscalExpense(t *testing.T) {
 	midway, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, order.ID, &dispensing, now)
 	if err != nil || midway.Status != pilot.FuelCheckoutStatusDispensing || midway.LinkedExpenseID != nil {
 		t.Fatalf("dispensing = %+v, %v", midway, err)
+	}
+	changed := input
+	changed.VolumeML++
+	if _, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, changed, "existing-fiscal", now); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("changed volume while dispensing = %v, want idempotency conflict", err)
 	}
 	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM expenses WHERE car_id = ?", car.scope.CarID); count != 1 {
 		t.Fatalf("expenses during dispensing = %d, want 1", count)
@@ -251,5 +315,186 @@ func TestFuelCheckoutSettlesNonRUBLedger(t *testing.T) {
 	var currency string
 	if err := db.DB.QueryRowContext(ctx, "SELECT ledger_currency FROM expenses WHERE id = ?", *reconciled.LinkedExpenseID).Scan(&currency); err != nil || currency != "USD" {
 		t.Fatalf("expense currency = %q, %v", currency, err)
+	}
+}
+
+type fuelCheckoutTestAdapter struct {
+	*pilot.SandboxFuelCheckout
+	init      func(context.Context, string, pilot.FuelCheckoutInit) (pilot.FuelCheckoutInitResult, error)
+	reconcile func(context.Context, pilot.FuelCheckoutOrder, *pilot.FuelCheckoutObservation) (pilot.FuelCheckoutObservation, error)
+}
+
+func (a fuelCheckoutTestAdapter) Init(ctx context.Context, key string, input pilot.FuelCheckoutInit) (pilot.FuelCheckoutInitResult, error) {
+	if a.init != nil {
+		return a.init(ctx, key, input)
+	}
+	return a.SandboxFuelCheckout.Init(ctx, key, input)
+}
+
+func (a fuelCheckoutTestAdapter) Reconcile(ctx context.Context, order pilot.FuelCheckoutOrder, observation *pilot.FuelCheckoutObservation) (pilot.FuelCheckoutObservation, error) {
+	if a.reconcile != nil {
+		return a.reconcile(ctx, order, observation)
+	}
+	return a.SandboxFuelCheckout.Reconcile(ctx, order, observation)
+}
+
+func TestFuelCheckoutProviderCallsReleaseSQLiteWriter(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	if db.IsPostgres() {
+		t.Skip("requires SQLite's single write connection")
+	}
+	car := provisionTestCar(t, db, 97106)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	sandbox := pilot.NewSandboxFuelCheckout()
+	write := func(ctx context.Context, name string) error {
+		ctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+		defer cancel()
+		_, err := db.DB.ExecContext(ctx, `UPDATE cars SET name = ? WHERE id = ?`, name, car.scope.CarID)
+		return err
+	}
+	adapter := fuelCheckoutTestAdapter{
+		SandboxFuelCheckout: sandbox,
+		init: func(ctx context.Context, key string, input pilot.FuelCheckoutInit) (pilot.FuelCheckoutInitResult, error) {
+			if err := write(ctx, "Init write"); err != nil {
+				return pilot.FuelCheckoutInitResult{}, err
+			}
+			return sandbox.Init(ctx, key, input)
+		},
+		reconcile: func(ctx context.Context, order pilot.FuelCheckoutOrder, observation *pilot.FuelCheckoutObservation) (pilot.FuelCheckoutObservation, error) {
+			if err := write(ctx, "Reconcile write"); err != nil {
+				return pilot.FuelCheckoutObservation{}, err
+			}
+			return sandbox.Reconcile(ctx, order, observation)
+		},
+	}
+	input := pilot.FuelCheckoutInit{StationName: "Sandbox", FuelGrade: "95", AuthorizedMinor: 5000, VolumeML: 10000}
+	now := time.Now()
+	order, _, err := car.Pilot(nil).InitFuelCheckout(ctx, adapter, input, "writer", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if name := migrationValue[string](t, db, `SELECT name FROM cars WHERE id = ?`, car.scope.CarID); name != "Init write" {
+		t.Fatalf("car name after init = %q", name)
+	}
+	if _, err := car.Pilot(nil).ReconcileFuelCheckout(ctx, adapter, order.ID, nil, now); err != nil {
+		t.Fatal(err)
+	}
+	if name := migrationValue[string](t, db, `SELECT name FROM cars WHERE id = ?`, car.scope.CarID); name != "Reconcile write" {
+		t.Fatalf("car name after reconcile = %q", name)
+	}
+}
+
+func TestFuelCheckoutInitResumesReservation(t *testing.T) {
+	t.Parallel()
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 97107)
+	ctx := WithActor(t.Context(), car.scope.UserID)
+	checkout := car.Pilot(nil)
+	var keys []string
+	adapter := fuelCheckoutTestAdapter{
+		SandboxFuelCheckout: pilot.NewSandboxFuelCheckout(),
+		init: func(_ context.Context, key string, _ pilot.FuelCheckoutInit) (pilot.FuelCheckoutInitResult, error) {
+			keys = append(keys, key)
+			if len(keys) == 1 {
+				return pilot.FuelCheckoutInitResult{}, errors.New("lost provider response")
+			}
+			return pilot.FuelCheckoutInitResult{ExternalOrderID: "retried-order", Status: pilot.FuelCheckoutStatusAuthorized}, nil
+		},
+		reconcile: func(context.Context, pilot.FuelCheckoutOrder, *pilot.FuelCheckoutObservation) (pilot.FuelCheckoutObservation, error) {
+			t.Fatal("provider reconcile called for an unfinished reservation")
+			return pilot.FuelCheckoutObservation{}, nil
+		},
+	}
+	input := pilot.FuelCheckoutInit{StationName: "Sandbox", FuelGrade: "95", AuthorizedMinor: 5000, VolumeML: 10000}
+	now := time.Now()
+	if _, created, err := checkout.InitFuelCheckout(ctx, adapter, input, "retry-key", now); created || !errors.Is(err, pilot.ErrFuelCheckoutUnavailable) {
+		t.Fatalf("first init: created = %v, err = %v", created, err)
+	}
+	orders, err := checkout.FuelCheckoutOrders(ctx)
+	if err != nil || len(orders) != 1 || orders[0].Status != pilot.FuelCheckoutStatusPending || orders[0].ExternalOrderID != "" {
+		t.Fatalf("orders after provider failure = %+v, err = %v", orders, err)
+	}
+	if _, err := checkout.ReconcileFuelCheckout(ctx, adapter, orders[0].ID, nil, now); !errors.Is(err, pilot.ErrFuelCheckoutUnavailable) {
+		t.Fatalf("pending reconcile = %v, want unavailable", err)
+	}
+	changed := input
+	changed.VolumeML++
+	if _, _, err := checkout.InitFuelCheckout(ctx, adapter, changed, "retry-key", now); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("retry with changed payload = %v, want idempotency conflict", err)
+	}
+	retryAt := now.Add(time.Minute)
+	finalized, created, err := checkout.InitFuelCheckout(ctx, adapter, input, "retry-key", retryAt)
+	if err != nil || !created || finalized.ID != orders[0].ID || finalized.ExternalOrderID != "retried-order" ||
+		finalized.Status != pilot.FuelCheckoutStatusAuthorized || finalized.CreatedAt != orders[0].CreatedAt ||
+		finalized.UpdatedAt != retryAt.UTC().Format(time.RFC3339Nano) {
+		t.Fatalf("retry = %+v, created = %v, err = %v", finalized, created, err)
+	}
+	if len(keys) != 2 || keys[0] != "retry-key" || keys[1] != keys[0] {
+		t.Fatalf("provider init keys = %q, want the same key on both attempts", keys)
+	}
+	if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM fuel_checkout_orders WHERE car_id = ?`, car.scope.CarID); count != 1 {
+		t.Fatalf("orders after retry = %d, want 1", count)
+	}
+}
+
+func TestFuelCheckoutReconcileRace(t *testing.T) {
+	for _, name := range []string{"matching observation", "conflicting observation"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			db := openStoreForCarTest(t)
+			car := provisionTestCar(t, db, 97108)
+			ctx := WithActor(t.Context(), car.scope.UserID)
+			checkout := car.Pilot(nil)
+			sandbox := pilot.NewSandboxFuelCheckout()
+			hook, err := db.CreateWebhook(ctx, car.scope.UserID, WebhookInput{
+				URL:    "https://hooks.example.test/checkin",
+				Events: []string{domain.WebhookEventFuelCheckoutCompleted},
+			}, "v1.encrypted")
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := pilot.FuelCheckoutInit{StationName: "Sandbox", FuelGrade: "95", AuthorizedMinor: 5000, VolumeML: 10000}
+			now := time.Now()
+			order, _, err := checkout.InitFuelCheckout(ctx, sandbox, input, "reconcile-race", now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			settled := pilot.FuelCheckoutObservation{Status: pilot.FuelCheckoutStatusCompleted, SettledMinor: 4000, VolumeML: 8000}
+			next := settled
+			conflicting := name == "conflicting observation"
+			if conflicting {
+				next.SettledMinor++
+			}
+			var winner pilot.FuelCheckoutOrder
+			adapter := fuelCheckoutTestAdapter{
+				SandboxFuelCheckout: sandbox,
+				reconcile: func(ctx context.Context, order pilot.FuelCheckoutOrder, _ *pilot.FuelCheckoutObservation) (pilot.FuelCheckoutObservation, error) {
+					ctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
+					defer cancel()
+					var err error
+					winner, err = checkout.ReconcileFuelCheckout(ctx, sandbox, order.ID, &settled, now)
+					return next, err
+				},
+			}
+			got, err := checkout.ReconcileFuelCheckout(ctx, adapter, order.ID, nil, now.Add(time.Minute))
+			if winner.LinkedExpenseID == nil {
+				t.Fatalf("competing reconcile did not settle: winner = %+v, err = %v", winner, err)
+			}
+			if conflicting {
+				if !errors.Is(err, pilot.ErrFuelCheckoutConflict) {
+					t.Fatalf("racing reconcile = %v, want conflict", err)
+				}
+			} else if err != nil || got.ID != winner.ID || got.LinkedExpenseID == nil ||
+				*got.LinkedExpenseID != *winner.LinkedExpenseID || got.UpdatedAt != winner.UpdatedAt {
+				t.Fatalf("racing reconcile = %+v, err = %v, want winning order %+v", got, err, winner)
+			}
+			if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM expenses WHERE car_id = ?`, car.scope.CarID); count != 1 {
+				t.Fatalf("expenses = %d, want 1", count)
+			}
+			if count := migrationValue[int](t, db, `SELECT COUNT(*) FROM webhook_deliveries WHERE webhook_id = ?`, hook.ID); count != 1 {
+				t.Fatalf("webhook deliveries = %d, want 1", count)
+			}
+		})
 	}
 }
