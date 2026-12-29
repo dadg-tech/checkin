@@ -325,14 +325,20 @@ function paymentFields(quantities: Quantity[], draft: ComposeDraft, carMileage: 
   const amounts = quantities.filter(n => !readings.includes(n) && (!n.unit || n.unit === 'money') && !partCue.test(n.before));
   const rates = amounts.filter(n => isRate(n) || (draft.kind === 'fuel' && /(?:^|\s)at\s+$/u.test(n.before)));
   const candidates = amounts.filter(n => !rates.includes(n) &&
-    !(draft.kind === 'fuel' && !n.unit && draft.fuel === 'АИ-' + n.value));
+    !(draft.kind === 'fuel' && !n.unit && [80, 92, 95, 98, 100].includes(n.value)));
   const explicit = candidates.filter(n => n.unit === 'money');
+  // A model year can follow a part or policy. Round values such as 2000 are prices.
+  const modelYear = (n: Quantity) => (work || draft.kind === 'insurance') &&
+    n.value >= 1990 && n.value <= 2099 && n.value % 50 !== 0;
+  // An unmarked number well below the known mileage cannot be a current reading.
+  const priceLimit = Math.max(draft.kind === 'insurance' ? 50000 : 10000, carMileage * 0.5);
   const prices = explicit.length ? explicit : candidates.filter(n => {
-    if (nearMileage(n) || (n.value >= 1900 && n.value <= 2099) || n.value >= 10_000_000) return false;
+    if (nearMileage(n) || n.value >= 10_000_000) return false;
     if (amountCue.test(n.before) && !atCue.test(n.before)) return true;
+    if (modelYear(n)) return false;
+    if (!work && /(?:^|\s)на\s+$/u.test(n.before) && n.value < 10000) return true;
     if (draft.kind === 'work' && atCue.test(n.before)) return false;
-    // Large unmarked integers can be readings. Insurance premiums commonly have five digits.
-    if (candidates.length !== 1 || n.value >= (draft.kind === 'insurance' ? 50000 : 10000)) return false;
+    if (candidates.length !== 1 || n.value >= priceLimit) return false;
     if (draft.kind === 'fuel' && n.value <= 100 && !atCue.test(n.before)) return false;
     return plainAmount(n) || readings.some(reading => reading.start > n.end);
   });

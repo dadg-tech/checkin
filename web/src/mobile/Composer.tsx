@@ -279,7 +279,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       const reading = tripEligible ? "odometerKm" : "km";
       if (!partial && data.has(reading) && fieldValue(reading)) {
         const km = parseOdometerKm(fieldValue(reading));
-        const min = kind === "reminder" ? 1 : carMileage || 1;
+        // An earlier entry can carry a reading below the current mileage.
+        const min = kind === "reminder" || entryDate < date ? 1 : carMileage || 1;
         if (km === null || km < min) {
           const range = `${formatOdometerKm(min)} — ${formatOdometerKm(9_999_999)}`;
           setMessage(t("RoadTripForm.enterAnOdometerReadingBetweenRange", { range }));

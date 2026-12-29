@@ -86,21 +86,23 @@ test("review and save a backdated oil change with one payment and one mileage re
   const reading = review.getByLabel("Пробег, км");
   await expect(reading).toHaveValue("84700");
   await reading.fill("84000");
+  await review.getByLabel("Дата").fill(await page.evaluate(() => new Date().toISOString().slice(0, 10)));
   await save.click();
   await expect(review.getByRole("status")).toContainText("Допустимые показания");
-  await reading.fill("84701");
+  // The same reading is valid for an earlier day.
+  await review.getByLabel("Дата").fill(yesterday);
   await save.click();
   const work = page.getByRole("dialog", { name: "Записать работу" });
   await work.getByRole("combobox", { name: "Расход", exact: true }).selectOption("new");
   await work.getByRole("button", { name: "Сохранить работу" }).click();
   await expect(work).toBeHidden();
   const { items } = await read<ExpenseListResponse>(page, path + "/expenses?month=" + yesterday.slice(0, 7));
-  expect(items).toMatchObject([{ category: "service", amountKopecks: 650000, date: yesterday, odometerKm: 84701 }]);
+  expect(items).toMatchObject([{ category: "service", amountKopecks: 650000, date: yesterday, odometerKm: 84000 }]);
   expect((await read<ServiceLogListResponse>(page, path + "/service-logs")).items).toMatchObject([{
-    title: "поменял масло", doneDate: yesterday, odometerKm: 84701, expenseId: items[0]!.id,
+    title: "поменял масло", doneDate: yesterday, odometerKm: 84000, expenseId: items[0]!.id,
   }]);
   const readings = await read<OdometerListResponse>(page, path + "/odometer");
-  expect(readings.items.filter(item => item.odometerKm === 84701)).toHaveLength(1);
+  expect(readings.items.filter(item => item.odometerKm === 84000)).toHaveLength(1);
 });
 
 test("расход с чеком повторяется с исходной поездкой и датой после потери ответа", async ({ page }) => {

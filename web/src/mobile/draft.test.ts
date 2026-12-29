@@ -88,3 +88,14 @@ test("ambiguous numbers, identifiers and rates without volumes are never payment
   assert.equal(parse("поменял масло на пробеге 84700").odometerKm, 84700);
   assert.equal(parseComposeDraft("поменял масло 6500", today, 6480).amount, undefined);
 });
+
+test("everyday round and large prices are kept without becoming mileage", () => {
+  for (const [text, amount] of [
+    ["мойка 2000", 2000], ["заправка 2000", 2000], ["заправка на 2000", 2000], ["заправился на 1950 лукойл", 1950],
+    ["заправка 50 л 2050", 2050], ["заправка 95 2500", 2500], ["ремонт 25000", 25000], ["replaced brakes 15000", 15000],
+  ] as const) assert.equal(parseComposeDraft(text, today, 84312).amount, amount, text);
+  for (const [text, mileage] of [
+    ["поменял лобовое 2024", 84312], ["ремонт 84000", 84312], ["ремонт 60000", 84312], ["ремонт 25000", 0],
+    ["ремонт 25000", 26000], ["мойка на 84500", 84312],
+  ] as const) assert.equal(parseComposeDraft(text, today, mileage).amount, undefined, `${text} at ${mileage}`);
+});
