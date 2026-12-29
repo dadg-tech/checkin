@@ -349,7 +349,7 @@ func TestTelemetryConnectorRejectsUnsafeBridgeEndpoint(t *testing.T) {
 }
 
 func TestTelemetryConnectorWithoutEncryptionKey(t *testing.T) {
-	t.Setenv("TELEMETRY_CREDENTIALS_KEY", "")
+	t.Parallel()
 	dir := t.TempDir()
 	api := openGarageWithConfig(t, devConfig(), httpapi.Config{DataDir: dir}).handler
 	alice := loginAs(t, api, 9531)

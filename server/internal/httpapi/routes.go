@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -45,11 +44,12 @@ func buildAPI(db *store.Store, authService *auth.Service, config *Config) *API {
 	if config.Files == nil {
 		config.Files = uploads.WrapEncrypted(uploads.NewLocal(filepath.Join(config.DataDir, "uploads")), nil)
 	}
-	if config.OpenAIEnv == nil {
-		config.OpenAIEnv = os.Getenv
-	}
 	if config.AI == nil {
-		config.AI = ai.NewFromEnv(config.OpenAIEnv, db, db)
+		if config.OpenAIEnv != nil {
+			config.AI = ai.NewFromEnv(config.OpenAIEnv, db, db)
+		} else {
+			config.AI = ai.New(ai.Config{}, db, db)
+		}
 	}
 	if config.Market == nil {
 		config.Market = market.NewClient()
@@ -96,18 +96,11 @@ func buildAPI(db *store.Store, authService *auth.Service, config *Config) *API {
 		fineProvider = fines.Default()
 	}
 	telemetryKey := strings.TrimSpace(config.TelemetryCredentialsKey)
-	if telemetryKey == "" {
-		telemetryKey = strings.TrimSpace(os.Getenv("TELEMETRY_CREDENTIALS_KEY"))
-	}
 	telemetryRegistry := config.TelemetryRegistry
 	if telemetryRegistry == nil {
 		telemetryRegistry = telemetry.DefaultRegistry()
 	}
-	webhookKey := strings.TrimSpace(config.WebhookSecretKey)
-	if webhookKey == "" {
-		webhookKey = strings.TrimSpace(os.Getenv("WEBHOOK_SECRET_KEY"))
-	}
-	webhookCipher, _ := webhooks.ParseKey(webhookKey)
+	webhookCipher, _ := webhooks.ParseKey(strings.TrimSpace(config.WebhookSecretKey))
 	return &API{
 		billingStore: db,
 		dadgPay:      config.DADGPay,

@@ -4,10 +4,14 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"checkin/server/internal/domain"
 )
 
 const storeImportPath = "checkin/server/internal/store"
@@ -103,7 +107,7 @@ func importAliases(file *ast.File, targetPath string) map[string]bool {
 			continue
 		}
 		if imp.Name == nil {
-			aliases["store"] = true
+			aliases[filepath.Base(targetPath)] = true
 			continue
 		}
 		if imp.Name.Name != "_" {
@@ -232,5 +236,82 @@ func TestNoStoreOrCarStoreEmbeddingLeaks(t *testing.T) {
 			}
 			return true
 		})
+	}
+}
+
+func TestBackendConfigurationIsInjected(t *testing.T) {
+	t.Parallel()
+	for _, pkg := range []string{"store", "httpapi"} {
+		files := token.NewFileSet()
+		err := filepath.WalkDir(filepath.Join("..", pkg), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			file, err := parser.ParseFile(files, path, nil, 0)
+			if err != nil {
+				return err
+			}
+			osAliases := importAliases(file, "os")
+			for node := range ast.Preorder(file) {
+				call, ok := node.(*ast.CallExpr)
+				if !ok {
+					continue
+				}
+				name := ""
+				switch fun := ast.Unparen(call.Fun).(type) {
+				case *ast.SelectorExpr:
+					if ident, ok := ast.Unparen(fun.X).(*ast.Ident); ok && ident.Obj == nil && osAliases[ident.Name] {
+						name = fun.Sel.Name
+					}
+				case *ast.Ident:
+					if fun.Obj == nil && osAliases["."] {
+						name = fun.Name
+					}
+				}
+				if name != "Getenv" && name != "LookupEnv" {
+					continue
+				}
+				if pkg == "store" {
+					t.Errorf("%s: inject store configuration instead of calling os.%s", files.Position(call.Pos()), name)
+				} else if len(call.Args) == 1 {
+					if literal, ok := ast.Unparen(call.Args[0]).(*ast.BasicLit); ok && literal.Kind == token.STRING {
+						if key, _ := strconv.Unquote(literal.Value); key == "TELEMETRY_CREDENTIALS_KEY" || key == "WEBHOOK_SECRET_KEY" {
+							t.Errorf("%s: inject %s through httpapi.Config", files.Position(call.Pos()), key)
+						}
+					}
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestAppCalendarUsesDefaultLocation(t *testing.T) {
+	t.Cleanup(func() { domain.SetDefaultLocation(nil) })
+	domain.SetDefaultLocation(nil)
+	if got := domain.AppLocation(); got != time.Local {
+		t.Fatalf("AppLocation() = %v, want time.Local", got)
+	}
+
+	zone := time.FixedZone("test", -11*60*60)
+	domain.SetDefaultLocation(zone)
+	if got := domain.AppLocation(); got != zone {
+		t.Fatalf("AppLocation() = %v, want %v", got, zone)
+	}
+	before := time.Now().In(zone)
+	now := domain.Now()
+	today, month := domain.Today(), domain.CurrentMonth()
+	after := time.Now().In(zone)
+	if now.Location() != zone || now.Before(before) || now.After(after) {
+		t.Fatalf("Now() = %v, want current time in %v", now, zone)
+	}
+	if today != before.Format(time.DateOnly) && today != after.Format(time.DateOnly) {
+		t.Errorf("Today() = %s, want the current date in %v", today, zone)
+	}
+	if month != before.Format("2006-01") && month != after.Format("2006-01") {
+		t.Errorf("CurrentMonth() = %s, want the current month in %v", month, zone)
 	}
 }

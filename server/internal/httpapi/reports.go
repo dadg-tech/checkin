@@ -9,7 +9,7 @@ import (
 	"checkin/server/internal/store"
 )
 
-var reportMoscow = time.FixedZone("MSK", 3*60*60)
+var reportMoscow = domain.MoscowLocation
 
 // latestCompletedReportMonth is the authoritative report month: the previous
 // Moscow calendar month, regardless of the browser's or server process's zone.

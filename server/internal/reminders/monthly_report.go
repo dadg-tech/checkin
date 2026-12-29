@@ -18,7 +18,7 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-var moscow = time.FixedZone("MSK", 3*60*60)
+var moscow = domain.MoscowLocation
 
 func monthlyReportTime(now time.Time) time.Time {
 	local := now.In(moscow)

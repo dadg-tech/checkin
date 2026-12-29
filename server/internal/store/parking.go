@@ -325,7 +325,7 @@ func (s *ParkingRepo) SaveParkingExpense(ctx context.Context, id int64, in domai
 	created := p.ExpenseID == nil
 	if created {
 		if in.Date == "" {
-			in.Date = now.In(time.FixedZone("MSK", 3*3600)).Format(time.DateOnly)
+			in.Date = now.In(domain.MoscowLocation).Format(time.DateOnly)
 		}
 		if in.AmountKopecks <= 0 {
 			return p, e, false, &domain.ValidationError{Field: "amountKopecks", Message: "Укажите сумму больше нуля."}

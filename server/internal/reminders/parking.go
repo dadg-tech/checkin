@@ -115,7 +115,7 @@ func (s *Service) parkingWarning(w store.DueParkingWarning, now time.Time, curre
 	if p.ZoneCode != "" {
 		text += "\nЗона " + html.EscapeString(p.ZoneCode)
 	}
-	text += "\nДо " + expiry.In(time.FixedZone("MSK", 3*3600)).Format("15:04") + " МСК"
+	text += "\nДо " + expiry.In(domain.MoscowLocation).Format("15:04") + " МСК"
 	if p.HourlyRateKopecks != nil && currency == "RUB" {
 		start, _ := time.Parse(time.RFC3339, p.StartedAt)
 		cost := domain.EstimateParkingCostKopecks(start, expiry, *p.HourlyRateKopecks)

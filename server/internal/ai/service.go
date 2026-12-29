@@ -164,10 +164,8 @@ func (s *Service) limit(bucket domain.AIQuotaBucket) int {
 	return s.config.TextMonthlyLimit
 }
 
-var moscowZone = time.FixedZone("MSK", 3*60*60)
-
 func quotaMonth(now time.Time) string {
-	return now.In(moscowZone).Format("2006-01")
+	return now.In(domain.MoscowLocation).Format("2006-01")
 }
 
 func (s *Service) QuotaStatus(ctx context.Context, scope Scope, bucket domain.AIQuotaBucket) (domain.AIQuotaState, error) {

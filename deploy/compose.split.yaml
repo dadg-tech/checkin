@@ -6,6 +6,7 @@ x-role: &role
     - path: .env
       required: false
   environment:
+    TZ: ${TZ:-Europe/Moscow}
     DATA_DIR: /state/garage
     DEV_ALLOW_BYPASS: "0"
     CHECKIN_SPLIT_HEALTH: "1"

@@ -27,6 +27,7 @@ type storeCore struct {
 	envWhitelist    map[int64]bool
 	covers          bmwcover.Manifest
 	mediaFiles      uploads.Store
+	mediaQuota      MediaQuota
 	owner           *Store
 }
 

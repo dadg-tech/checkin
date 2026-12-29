@@ -16,15 +16,25 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"checkin/server/internal/access"
 	"checkin/server/internal/auth"
 	"checkin/server/internal/botchat"
+	"checkin/server/internal/domain"
 	"checkin/server/internal/ops"
+	"checkin/server/internal/store"
 	"github.com/go-telegram/bot"
 )
 
 func main() {
+	location, err := time.LoadLocation(cmp.Or(os.Getenv("TZ"), "Europe/Moscow"))
+	if err != nil || location == nil {
+		location = domain.MoscowLocation
+	}
+	time.Local = location
+	domain.SetDefaultLocation(location)
+
 	ops.ConfigureLogging(os.Stderr, env("LOG_FORMAT", "json"), env("LOG_LEVEL", "info"))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -81,6 +91,10 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	}
 	defer db.Close()
 	db.SetMediaFiles(files)
+	db.SetMediaQuota(store.MediaQuota{
+		MaxBytes: mediaQuotaLimit(getenv("CHECKIN_MAX_CAR_MEDIA_BYTES")),
+		MaxFiles: mediaQuotaLimit(getenv("CHECKIN_MAX_CAR_MEDIA_FILES")),
+	})
 	if command == "pilot-status" {
 		return pilotStatus(ctx, db, os.Stdout, getenv)
 	}
@@ -112,6 +126,14 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return err
 	}
 	return runServices(ctx, db, files, dataDir, command, mode, settings, getenv)
+}
+
+func mediaQuotaLimit(raw string) int64 {
+	value, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
 }
 
 func serve(ctx context.Context, server *http.Server) error {

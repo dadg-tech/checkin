@@ -112,10 +112,10 @@ func recommendationCooldownElapsed(last int64, now time.Time) bool {
 	if last == 0 {
 		return true
 	}
-	lastLocal := time.Unix(last, 0).In(digestMoscow)
-	nowLocal := now.In(digestMoscow)
-	lastDay := time.Date(lastLocal.Year(), lastLocal.Month(), lastLocal.Day(), 0, 0, 0, 0, digestMoscow)
-	nowDay := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, digestMoscow)
+	lastLocal := time.Unix(last, 0).In(domain.MoscowLocation)
+	nowLocal := now.In(domain.MoscowLocation)
+	lastDay := time.Date(lastLocal.Year(), lastLocal.Month(), lastLocal.Day(), 0, 0, 0, 0, domain.MoscowLocation)
+	nowDay := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, domain.MoscowLocation)
 	return int(nowDay.Sub(lastDay)/(24*time.Hour)) >= recommendationCooldownDays
 }
 

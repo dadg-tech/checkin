@@ -13,6 +13,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"checkin/server/internal/store"
 )
 
 func upload(t *testing.T, api http.Handler, cookie *http.Cookie, data []byte) *httptest.ResponseRecorder {
@@ -200,9 +202,10 @@ func TestCarCoverDownscaleStripsMetadata(t *testing.T) {
 }
 
 func TestCarMediaQuota(t *testing.T) {
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_FILES", "1")
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_BYTES", "0")
-	api := openGarage(t, t.TempDir(), devConfig(), "").handler
+	t.Parallel()
+	garage := openGarage(t, t.TempDir(), devConfig(), "")
+	garage.db.SetMediaQuota(store.MediaQuota{MaxFiles: 1})
+	api := garage.handler
 	cookie := devLogin(t, api)
 	var photo bytes.Buffer
 	if err := png.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
@@ -216,7 +219,6 @@ func TestCarMediaQuota(t *testing.T) {
 	body := multipartRequest(t, api, "/api/v1/cars/1/attachments", cookie, "file", "receipt.pdf", []byte("%PDF-1.4 quota"), map[string]string{"expenseId": fmt.Sprint(expense.ID)})
 	requireErrorCode(t, body, http.StatusRequestEntityTooLarge, "media_quota_exceeded", "file")
 
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_FILES", "0")
-	t.Setenv("CHECKIN_MAX_CAR_MEDIA_BYTES", "10")
+	garage.db.SetMediaQuota(store.MediaQuota{MaxBytes: 10})
 	requireErrorCode(t, upload(t, api, cookie, photo.Bytes()), http.StatusRequestEntityTooLarge, "media_quota_exceeded", "file")
 }

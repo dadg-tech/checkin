@@ -33,7 +33,7 @@ type WeeklyDigestEvent struct {
 	Status domain.MaintenanceStatus
 }
 
-var digestMoscow = time.FixedZone("MSK", 3*60*60)
+var digestMoscow = domain.MoscowLocation
 
 func WeeklyDigestTime(now time.Time) time.Time {
 	local := now.In(digestMoscow)

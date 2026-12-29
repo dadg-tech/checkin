@@ -33,7 +33,7 @@ const prefix = "/api/v1"
 type Config struct {
 	DADGPay  *DADGPay
 	Features *ModuleFeatures
-	// OpenAIEnv looks up OpenAI settings. It defaults to os.Getenv.
+	// OpenAIEnv supplies OpenAI settings when AI is nil. When both are nil, AI is disabled.
 	OpenAIEnv func(string) string
 	AI        *ai.Service
 
@@ -67,14 +67,14 @@ type Config struct {
 	InboundEmailNotifier InboundEmailNotifier
 	FXSource             fxrates.Source
 	// TelemetryCredentialsKey is a base64-encoded 32-byte AES key for connector
-	// credentials. When empty, TELEMETRY_CREDENTIALS_KEY is used.
+	// credentials. An empty key disables credential storage.
 	TelemetryCredentialsKey string
 	// TelemetryRegistry overrides provider adapters (tests only).
 	TelemetryRegistry *telemetry.Registry
 	// FuelCheckout enables the sandbox fuel checkout adapter when non-nil.
 	FuelCheckout pilot.FuelCheckoutAdapter
 	// WebhookSecretKey is a base64-encoded 32-byte AES key for webhook secrets.
-	// When empty, WEBHOOK_SECRET_KEY is used.
+	// An empty key disables webhook secret storage.
 	WebhookSecretKey string
 }
 

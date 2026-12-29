@@ -11,10 +11,8 @@ import (
 
 const slotLayout = "2006-01-02T15:04"
 
-var kazan = time.FixedZone("MSK", 3*60*60)
-
 func Now() string {
-	return time.Now().In(kazan).Format(slotLayout)
+	return time.Now().In(domain.MoscowLocation).Format(slotLayout)
 }
 
 func ValidateOffer(r Request, o Offer, now string) error {
