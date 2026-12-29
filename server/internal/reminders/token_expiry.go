@@ -65,5 +65,5 @@ func tokenExpiryWarningText(w store.TokenExpiryWarning, now time.Time) string {
 		days = 1
 	}
 	return fmt.Sprintf("🔑 <b>Ключ доступа скоро истечёт</b>\n<i>%s</i>\nКлюч «%s» (%s) истекает %s, через %d дн. Создайте новый в профиле заранее, чтобы подключение не остановилось.",
-		html.EscapeString(name), html.EscapeString(w.Name), tokenExpiryKindLabel(w.Kind), w.ExpiresAt.Format(time.DateOnly), days)
+		html.EscapeString(name), html.EscapeString(name), tokenExpiryKindLabel(w.Kind), w.ExpiresAt.Format(time.DateOnly), days)
 }

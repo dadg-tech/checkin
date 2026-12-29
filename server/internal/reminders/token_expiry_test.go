@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"checkin/server/internal/store"
 	"checkin/server/internal/storetest"
 )
 
@@ -140,5 +141,14 @@ func TestTokenExpiryWarningsSendOnceForActiveTokens(t *testing.T) {
 	}
 	if !sawAutomation || !sawMCP {
 		t.Fatalf("missing token warnings: %+v", sender.sends)
+	}
+}
+
+func TestTokenExpiryWarningNamesUnnamedToken(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)
+	text := tokenExpiryWarningText(store.TokenExpiryWarning{Kind: "mcp", Name: " ", ExpiresAt: now.Add(24 * time.Hour)}, now)
+	if !strings.Contains(text, "Ключ «Без названия» (MCP)") {
+		t.Fatalf("warning = %q", text)
 	}
 }

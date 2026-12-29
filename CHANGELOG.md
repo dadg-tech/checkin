@@ -4,6 +4,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Let household editors complete maintenance tasks assigned to them. Editing, postponing and deleting a task stay with its author. API key expiry warnings now show a placeholder for unnamed keys.
 - Add a Russian translation of the local demo walkthrough (`docs/demo.ru.md`) linked both ways with `docs/demo.md` and `README.md`.
 - Remove BMW Club and club repair-shop screens from the app; `COMMUNITY_TELEGRAM_URL` now surfaces only as an optional Telegram channel link in sign-in, profile and settings when configured at deployment.
 - Fix saved places history truncation past 100 records, exclude records linked to other pins, allow dismissing uncertain matches, allow `fuel_only` members to save private pins, and align account-scoped empty-state copy.

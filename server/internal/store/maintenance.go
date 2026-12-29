@@ -230,10 +230,38 @@ func (s *carCore) requireMaintenanceWrite(ctx context.Context, tx *sql.Tx, id in
 	return s.checkSnoozeAuthor(ctx, tx, id)
 }
 
+// Editors may complete a task assigned to them even when someone else created it.
+func (s *carCore) maintenanceAssignedToEditor(ctx context.Context, tx *sql.Tx, id int64) (bool, error) {
+	if s.scope.Role != string(domain.RoleEditor) || s.scope.ActorID == 0 {
+		return false, nil
+	}
+	var assigned bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM maintenance_items WHERE car_id = ? AND id = ? AND assigned_user_id = ?)`,
+		s.scope.CarID, id, s.scope.ActorID).Scan(&assigned)
+	return assigned, err
+}
+
+func (s *carCore) requireMaintenanceCompletion(ctx context.Context, tx *sql.Tx, id int64) error {
+	if err := s.requireActiveCarTx(ctx, tx); err != nil {
+		return err
+	}
+	assigned, err := s.maintenanceAssignedToEditor(ctx, tx, id)
+	if err != nil || assigned {
+		return err
+	}
+	return s.requireMaintenanceWrite(ctx, tx, id)
+}
+
 func (s *carCore) writeMaintenance(ctx context.Context, tx *sql.Tx, item *domain.MaintenanceItem) error {
 	if err := s.requireMaintenanceWrite(ctx, tx, item.ID); err != nil {
 		return err
 	}
+	return s.saveMaintenance(ctx, tx, item)
+}
+
+// saveMaintenance expects the caller to have checked write access.
+func (s *carCore) saveMaintenance(ctx context.Context, tx *sql.Tx, item *domain.MaintenanceItem) error {
 	if err := loadMaintenanceAssignee(ctx, tx, s.scope.CarID, item); err != nil {
 		return err
 	}
@@ -391,7 +419,10 @@ func (s *carCore) completeMaintenanceTx(ctx context.Context, tx *sql.Tx, item do
 }
 
 func (s workTx) WriteMaintenance(ctx context.Context, item *domain.MaintenanceItem) error {
-	return s.writeMaintenance(ctx, s.tx, item)
+	if err := s.requireMaintenanceCompletion(ctx, s.tx, item.ID); err != nil {
+		return err
+	}
+	return s.saveMaintenance(ctx, s.tx, item)
 }
 
 func (s workTx) Attach(ctx context.Context, att domain.Attachment) error {

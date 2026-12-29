@@ -337,6 +337,15 @@ func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key s
 		id    *int64
 	}{{"expenses", work.Log.ExpenseID}, {"maintenance_items", work.Log.MaintenanceItemID}, {"car_issues", work.Log.IssueID}} {
 		if link.id != nil {
+			if link.table == "maintenance_items" {
+				assigned, err := s.maintenanceAssignedToEditor(ctx, tx, *link.id)
+				if err != nil {
+					return false, err
+				}
+				if assigned {
+					continue
+				}
+			}
 			if err = s.requireAuthor(ctx, tx, link.table, *link.id); err != nil {
 				return false, err
 			}

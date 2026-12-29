@@ -62,7 +62,8 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const { currency } = useCarScope();
   const { car, maintenance, isOnline } = useMobile();
   const access = useGarageAccess();
-  const writable = access.canAssignMaintenance && (!fixedTask || access.canChangeRecord(fixedTask.createdBy));
+  const writable = fixedTask ? access.canCompleteMaintenance(fixedTask) : access.canAssignMaintenance;
+  const editable = writable && (!fixedTask || access.canChangeRecord(fixedTask.createdBy));
   const paymentMap = useServiceMapQuery(writable);
   const trips = useTripsQuery(true);
   const complete = useCompleteMaintenanceItemMutation();
@@ -84,7 +85,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const amountErrorId = useId();
 
   const plan = fixedTask ? [] : (maintenance.maintenanceQuery.data?.items ?? [])
-    .filter(task => isPlanTask(task) && access.canChangeRecord(task.createdBy));
+    .filter(task => isPlanTask(task) && access.canCompleteMaintenance(task));
   const selectedTask = fixedTask ?? plan.find(task => task.id === taskId);
   const workTitle = selectedTask?.title ?? name.trim();
   const paymentTerms = useMemo(() => availablePayments(paymentMap.data).filter(expense => expense.amountKopecks > 0)
@@ -259,11 +260,11 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
     {error && <p className="mobile-service-hint mobile-service-error" role="alert">{error}</p>}
     {attachmentRetry && <button type="button" className="btn-ghost" disabled={busy}
       onClick={() => onSaved(workSaved(attachmentRetry.payment))}>{t("ServiceWork.finishWithoutTheAttachment")}</button>}
-    {fixedTask && (onEdit || (writable && onPostpone)) && <div className="service-task-tools">
+    {fixedTask && (onEdit || (editable && onPostpone)) && <div className="service-task-tools">
       {onEdit && <button type="button" className="btn-ghost" disabled={busy} onClick={onEdit}>
-        {writable ? t("ServiceWork.edit") : t("MaintenanceAssigneeField.taskDetails")}
+        {editable ? t("ServiceWork.edit") : t("MaintenanceAssigneeField.taskDetails")}
       </button>}
-      {writable && onPostpone && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onPostpone}>{t("ServiceWork.postpone")}</button>}
+      {editable && onPostpone && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onPostpone}>{t("ServiceWork.postpone")}</button>}
     </div>}
   </ServiceForm>;
 }

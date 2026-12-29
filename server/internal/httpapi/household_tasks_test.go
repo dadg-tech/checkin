@@ -102,6 +102,7 @@ func TestFamilyMaintenanceAssignmentRoleMatrix(t *testing.T) {
 	}
 	requireStatus(t, request(api, "PATCH", taskPath, assign(viewerID), editor), http.StatusOK)
 	memberPath := fmt.Sprintf("%s/family/members/%d", path, viewerID)
+	requireStatus(t, request(api, "POST", taskPath+"/complete", `{}`, editor), http.StatusForbidden)
 	requireStatus(t, request(api, "PATCH", memberPath, `{"role":"fuel_only"}`, editor), http.StatusForbidden)
 	requireStatus(t, request(api, "PATCH", memberPath, `{"role":"fuel_only"}`, owner), http.StatusNoContent)
 	statusBody := response[store.FamilyStatus](t, request(api, "GET", "/api/v1/family", "", owner), http.StatusOK)
@@ -116,4 +117,65 @@ func TestFamilyMaintenanceAssignmentRoleMatrix(t *testing.T) {
 		t.Fatalf("plan after revocation = %+v", plan)
 	}
 	requireErrorCode(t, request(api, "PATCH", taskPath, assign(viewerID), owner), http.StatusBadRequest, "validation_error", "assignedUserId")
+}
+
+func TestAssignedMaintenanceCompletionRoles(t *testing.T) {
+	t.Parallel()
+	garage := openGarage(t, t.TempDir(), devConfig(), "test_garage_bot")
+	api := garage.handler
+	owner := loginAs(t, api, 6560)
+	ownerID := memberID(t, garage.db, 6560)
+	carID := listCars(t, api, owner)[0].ID
+	path := carPath(carID)
+	for i, tc := range []struct {
+		role    domain.AccessRole
+		allowed bool
+	}{{domain.RoleEditor, true}, {domain.RoleFuelOnly, false}, {domain.RoleViewer, false}} {
+		t.Run(string(tc.role), func(t *testing.T) {
+			chat := int64(6561 + i)
+			invite, _, err := garage.db.CreateFamilyInviteRole(t.Context(), ownerID, carID, "complete:"+string(tc.role), string(tc.role))
+			if err != nil {
+				t.Fatal(err)
+			}
+			member, err := garage.db.AdmitGarageMember(t.Context(), chat, "Member", inviteCode(t, invite))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cookie := loginAs(t, api, chat)
+			task := response[domain.MaintenanceItem](t, request(api, "POST", path+"/maintenance",
+				fmt.Sprintf(`{"kind":"document","title":"Assigned","dueDate":"2027-01-01","assignedUserId":%d}`, member.ID), owner), http.StatusCreated)
+			// An owner's snooze must not block the assignee.
+			if _, err := garage.db.DB.ExecContext(t.Context(), `INSERT INTO reminder_snoozes
+				(car_id, maintenance_item_id, item_updated_at, remind_on, created_by_user_id) VALUES (?, ?, ?, '2026-12-30', ?)`,
+				carID, task.ID, task.UpdatedAt, ownerID); err != nil {
+				t.Fatal(err)
+			}
+			taskPath := fmt.Sprintf("%s/maintenance/%d", path, task.ID)
+			requireStatus(t, request(api, "PATCH", taskPath, `{"title":"Renamed"}`, cookie), http.StatusForbidden)
+			requireStatus(t, request(api, "POST", taskPath+"/postpone", `{"dueDate":"2027-02-01"}`, cookie), http.StatusForbidden)
+			requireStatus(t, request(api, "DELETE", taskPath, "", cookie), http.StatusForbidden)
+
+			complete := func(key string) int {
+				return request(api, "POST", taskPath+"/complete", `{}`, cookie, "Idempotency-Key", key).Code
+			}
+			first, replay := http.StatusForbidden, http.StatusForbidden
+			if tc.allowed {
+				first, replay = http.StatusCreated, http.StatusOK
+			}
+			if got := complete("assigned-complete"); got != first {
+				t.Fatalf("complete = %d, want %d", got, first)
+			}
+			if got := complete("assigned-complete"); got != replay {
+				t.Fatalf("replay = %d, want %d", got, replay)
+			}
+			var logs int
+			if err := garage.db.DB.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM service_logs
+				WHERE car_id = ? AND maintenance_item_id = ? AND created_by_user_id = ?`, carID, task.ID, member.ID).Scan(&logs); err != nil {
+				t.Fatal(err)
+			}
+			if want := map[bool]int{true: 1}[tc.allowed]; logs != want {
+				t.Fatalf("logs = %d, want %d", logs, want)
+			}
+		})
+	}
 }

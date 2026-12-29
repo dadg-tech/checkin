@@ -40,7 +40,7 @@ type MaintenanceItemSheetProps = BaseProps & (
 export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
   const { onClose, onSaved, onComplete, onPostpone } = props;
   const item = props.mode === "edit" ? props.item : null;
-  const { canAssignMaintenance, canChangeRecord } = useGarageAccess();
+  const { canAssignMaintenance, canChangeRecord, canCompleteMaintenance } = useGarageAccess();
   const canChange = canAssignMaintenance && (!item || canChangeRecord(item.createdBy));
   const [assignee, setAssignee] = useState(item?.assignedUserId ?? null);
   const assignmentChanged = assignee !== (item?.assignedUserId ?? null);
@@ -143,7 +143,7 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
             </button>
           ) : null}
           <div className="maintenance-actions">
-            <button type="button" className="maintenance-action primary" disabled={busy || !canChange} onClick={() => onComplete(item)}>
+            <button type="button" className="maintenance-action primary" disabled={busy || !canCompleteMaintenance(item)} onClick={() => onComplete(item)}>
               {t("MaintenanceItemSheet.markComplete")}
             </button>
             <button type="button" className="maintenance-action" disabled={busy || !canChange} onClick={() => onPostpone(item)}>
