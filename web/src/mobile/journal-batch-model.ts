@@ -40,7 +40,7 @@ export function pruneBatchSelection(
 }
 
 export function batchNeedsDeleteConfirmation(entries: readonly Expense[]): boolean {
-  return entries.length > 1 || entries.some(entry => entry.attachmentCount > 0);
+  return entries.length > 1 || entries.some(entry => !canInstantUndoDelete(entry));
 }
 
 /**

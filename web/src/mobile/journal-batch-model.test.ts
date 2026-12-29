@@ -63,11 +63,15 @@ test("pruneBatchSelection keeps only ids still present in the selectable list", 
   assert.deepEqual([...pruned], [1, 3]);
 });
 
-test("batch delete asks for confirmation when multiple items or attachments are involved", () => {
+test("batch delete asks for confirmation when multiple or non-undoable items are involved", () => {
   const plain = expense({ id: 1 });
   const withAttachment = expense({ id: 2, attachmentCount: 1 });
+  const linked = expense({ id: 3, links: [{ type: "payment", targetType: "service_log", targetId: 9 }] });
+  const parking = expense({ id: 4, category: "parking" });
   assert.equal(batchNeedsDeleteConfirmation([plain]), false);
   assert.equal(batchNeedsDeleteConfirmation([withAttachment]), true);
+  assert.equal(batchNeedsDeleteConfirmation([linked]), true);
+  assert.equal(batchNeedsDeleteConfirmation([parking]), true);
   assert.equal(batchNeedsDeleteConfirmation([plain, expense({ id: 2 })]), true);
 });
 

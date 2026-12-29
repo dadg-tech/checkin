@@ -534,8 +534,14 @@ export default function Journal() {
     if (batchBusy || !selectedEntries.length) return;
     const targets = selectedEntries.filter(entry => canChangeRecord(entry.createdBy));
     if (!targets.length) return;
-    if (batchNeedsDeleteConfirmation(targets)) setBatchConfirmDelete(true);
-    else void deleteBatch(targets);
+    if (!isOnline || batchNeedsDeleteConfirmation(targets)) {
+      setBatchConfirmDelete(true);
+      return;
+    }
+    const [single] = targets;
+    if (!single) return;
+    unlockSelection();
+    void deleteWithUndo(single);
   }
 
   return <>
