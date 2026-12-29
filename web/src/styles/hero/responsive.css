@@ -13,8 +13,9 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .hero-top button, .hero-light, .guide-entry {
-    transition: scale var(--duration-state) var(--ease-out);
+    transition: scale var(--duration-state) var(--ease-out), background-color var(--duration-press) var(--ease-out);
   }
+  .quick-actions button { transition: background-color var(--duration-press) var(--ease-out); }
   .hero-health-row svg { transition: transform var(--duration-state) var(--ease-out); }
   .quick-action-orb { transition: transform var(--duration-tab) var(--ease-spring); }
   .quick-actions button:active { scale: none; }
@@ -157,8 +158,7 @@ html[data-garage-vt="reduced"]::view-transition-new(garage-panel) { animation: g
 }
 
 .parking-entry svg:first-child { color: var(--cat-parking); }
-.parking-entry[data-tone="warning"] {
-  background: color-mix(in srgb, var(--warning) 14%, transparent);
-}
+.parking-entry[data-tone="warning"] { background: var(--warning-soft); }
+.parking-entry[data-tone="warning"] small:last-child { color: var(--warning); font-weight: var(--weight-semibold); }
 .parking-entry[data-tone="expired"] { background: var(--danger-soft); }
-.parking-entry[data-tone="expired"] small { color: var(--danger); }
+.parking-entry[data-tone="expired"] small { color: var(--danger); font-weight: var(--weight-semibold); }

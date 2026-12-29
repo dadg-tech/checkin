@@ -242,7 +242,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         {cover ? <img src={cover} draggable={false} data-custom={car.coverSource === "custom" || car.photoUrl ? "" : undefined} alt="" /> : <Glyph name="car" />}
       </button>
       {nextTask && <button type="button" className="auto-next" data-tone={taskStatus} onClick={() => forms.openMaintenanceItem(nextTask)}>
-        <Glyph name="wrench" className="sm" />
+        <Glyph name={taskStatus === "overdue" ? "alert" : "wrench"} className="sm" />
         <span><small>{taskStatus === "overdue" ? t("Home.serviceOverdue") : taskStatus === "due_soon" ? t("Home.serviceDueSoon") : t("Home.nextService")}{nextDeadline && " · " + nextDeadline}</small>
           <b>{nextTask.title}</b></span><Glyph name="chevron-right" className="sm" />
       </button>}
@@ -250,9 +250,9 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
         {activeCars.map(option => <i key={option.id} data-current={option.id === carId || undefined} />)}
       </div>}
     </header>
-    {homeState.status === "offline" ? <section className="auto-start home-data-status"><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></section>
-      : homeState.status === "error" ? <section className="auto-start home-data-status"><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
-      : homeState.status === "loading" && <section className="auto-start home-data-status"><p role="status">{t("Home.loadingRecords")}</p></section>}
+    {homeState.status === "offline" ? <section className="auto-start home-data-status" data-status="offline"><div className="home-data-status-copy"><Glyph name="info" className="sm" /><p role="status">{t("Home.someDataIsUnavailableOffline")}</p></div></section>
+      : homeState.status === "error" ? <section className="auto-start home-data-status" data-status="error"><div className="home-data-status-copy"><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
+      : homeState.status === "loading" && <section className="auto-start home-data-status" data-status="loading"><div className="home-data-status-copy"><Glyph name="clock" className="sm" /><p role="status">{t("Home.loadingRecords")}</p></div></section>}
     {(activeParking || trip) && <section className="road-now" aria-label={t("Home.now")}>
       {activeParking && <ParkingCard parking={activeParking} offline={!isOnline} onOpen={mobile.openParking} />}
       {trip && <button className="auto-row road-trip" type="button" onClick={() => mobile.navigate("road")}><Glyph name="map" /><span><b>{trip.name || t("Home.currentTrip")}</b><small>{canWrite ? t("Home.continueTrip") : t("Home.openTrip")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
@@ -291,7 +291,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
           <span><Glyph name="gauge" /> {t("Home.latestReading")}</span><HomeTelemetryReadings reading={sample} />
         </button>}
       </StaggerList>}
-      {showReserve && <Suspense fallback={noPlan ? null : <p role="status">{t("HomeReserve.loading")}</p>}>
+      {showReserve && <Suspense fallback={noPlan ? null : <section className="home-reserve home-reserve-fallback" role="status"><p className="home-reserve-fallback-text">{t("HomeReserve.loading")}</p></section>}>
         <HomeReserve
           templateQuery={templates}
           serverForecast={month?.forecast}

@@ -66,7 +66,7 @@ export function VehicleViewer({ onClose, initialNode }: { onClose: () => void; i
       {isMap ? <><div className="map-grid-bg" />{bmw && <img className="viewer-top" src={top} alt={t("VehicleViewer.vehicleComponentMap")} />}</> : <><div className="viewer-glow" />{photo && <img className="viewer-car" draggable={false} src={photo} alt={name} />}</>}
       {nodes.map((part, index) => {
         const pos = isMap ? part.map : part.photo;
-        return <button key={part.id} className={"map-node" + (selected === index ? " on" : "")} type="button" data-node={part.id} aria-pressed={selected === index} onClick={() => setSelected(index)} style={{ left: pos[0] + "%", top: pos[1] + "%" }}><i>{index + 1}</i><span>{part.label}</span></button>;
+        return <button key={part.id} className={"map-node" + (selected === index ? " on" : "")} type="button" data-node={part.id} aria-pressed={selected === index} onClick={() => setSelected(index)} style={{ left: pos[0] + "%", top: pos[1] + "%" }}><i className="tnum">{index + 1}</i><span>{part.label}</span></button>;
       })}
     </div>
     <div className="viewer-info" data-viewer-info="" aria-live="polite">
@@ -78,7 +78,11 @@ export function VehicleViewer({ onClose, initialNode }: { onClose: () => void; i
             : telemetry.isPending ? t("VehicleViewer.loadingReading") : t("VehicleViewer.noOBDData")}</p>
           {isOnline && telemetry.isError && <button className="btn-ghost" type="button" onClick={() => void telemetry.refetch()}>{t("VehicleViewer.retry")}</button>}
         </> : <>
-          <p className="home-viewer-details">{node.id === "engine" && engine ? engine + " · " : ""}{details}{info && info.recordCount > 0 ? " · " + t("VehicleViewer.records") + info.recordCount : ""}</p>
+          <p className="home-viewer-details" data-status={info?.status}>
+            {node.id === "engine" && engine ? engine + " · " : ""}
+            <span className="home-viewer-status">{(info?.status === "urgent" || info?.status === "soon") && <Glyph name="alert" className="xs" />}{details}</span>
+            {info && info.recordCount > 0 ? <span className="tnum">{" · " + t("VehicleViewer.records") + info.recordCount}</span> : ""}
+          </p>
           {node.id === "battery" && reading?.batteryV != null && <HomeTelemetryReadings reading={reading} batteryOnly />}
         </>}
       </div>
