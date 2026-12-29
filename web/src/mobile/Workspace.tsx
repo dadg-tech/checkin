@@ -89,7 +89,11 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const [quick, setQuick] = useState<typeof tabs[number] | null>(null);
   const hold = useLongPress(target => {
     const item = tabs.find(tab => target.id === "tab-" + tab.id);
-    if (item) { selectionHaptic(); setQuick(item); }
+    if (item) {
+      target.focus({ preventScroll: true });
+      selectionHaptic();
+      setQuick(item);
+    }
   });
   const wide = platform !== "mobile";
   const refs = useRef<(HTMLButtonElement | null)[]>([]);

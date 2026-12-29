@@ -74,16 +74,16 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
     };
   }, [dismiss]);
 
+  const closeMenu = useCallback(() => {
+    dismiss();
+    button.current?.focus({ preventScroll: true });
+  }, [dismiss]);
+
   useEffect(() => {
     if (!open) return;
     menu.current?.querySelector("button")?.focus({ preventScroll: true });
     return syncTelegramBackButton(true, closeMenu, 1);
-  }, [open]);
-
-  function closeMenu() {
-    dismiss();
-    button.current?.focus({ preventScroll: true });
-  }
+  }, [open, closeMenu]);
 
   function reveal() {
     if (disabled || !allowSources || open) return;
@@ -145,6 +145,10 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
       if (open && event.key === "Escape") {
         event.stopPropagation();
         closeMenu();
+      } else if (showHint && event.key === "Escape") {
+        event.stopPropagation();
+        setHint(false);
+        button.current?.focus({ preventScroll: true });
       } else if (open && ["ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp", "Tab", "Home", "End"].includes(event.key)) {
         event.preventDefault();
         const buttons = Array.from(menu.current!.querySelectorAll("button"));

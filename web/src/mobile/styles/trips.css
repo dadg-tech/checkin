@@ -5,6 +5,21 @@
 [data-platform] .trip-form .input[aria-invalid="true"] { border-color: var(--ink-1); }
 [data-platform] .trip-form .input { min-width: 0; }
 
+[data-platform] .mobile-trip-status {
+  color: var(--ink-2);
+  font-size: var(--fs-11);
+  font-weight: var(--weight-bold);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+[data-platform] .mobile-trip-current h2 { text-wrap: balance; }
+[data-platform] .mobile-trip-meta,
+[data-platform] .mobile-trip-budget,
+[data-platform] .trip-list .r-meta { font-variant-numeric: tabular-nums; }
+[data-platform] .mobile-trip-budget[data-over] progress::-webkit-progress-value { background: var(--danger); }
+[data-platform] .mobile-trip-budget[data-over] progress::-moz-progress-bar { background: var(--danger); }
+[data-platform] .mobile-trip-budget[data-over] b { color: var(--danger); }
+
 [data-platform] .trip-list :is(.r-row, .op-row) { min-height: 44px; column-gap: 8px; }
 [data-platform] .trip-list :is(.r-val, .op-amt) { max-width: 42%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
 [data-platform] .trip-list :is(.r-row .chev, .op-meta) { color: var(--ink-2); }

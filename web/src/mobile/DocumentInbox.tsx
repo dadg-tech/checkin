@@ -73,36 +73,53 @@ export default function DocumentInbox({ records, close, onNote }: {
   const page = visible.slice(0, limit);
   const failures = [inbox, warranties, estimates, map].filter(query => query.isError);
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
-  function button(item: Review) {
+  const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading;
+  const empty = !loading && failures.length === 0 && page.length === 0 &&
+    (history || (due.length === 0 && !(canReview && drafts.length > 0)));
+  function button(item: Review, titleId?: string) {
     return <button key={item.key} type="button" className="r-row" onClick={() => { close(); item.open(); }}>
       <span className="op-ico tint-teal"><Glyph name="doc" /></span>
-      <span className="r-main"><span className="r-title">{item.title}</span><span className="r-meta">{item.detail}</span></span>
+      <span className="r-main"><span id={titleId} className="r-title">{item.title}</span><span className="r-meta">{item.detail}</span></span>
       <Glyph name="chevron-right" className="sm chev" />
     </button>;
   }
-  return <section aria-label={t("DocumentInbox.title")}>
+  const disclosureId = (id: string) => "document-inbox-warranty-" + id;
+  return <section className="mobile-inbox" aria-label={t("DocumentInbox.title")}>
     <h3>{t("DocumentInbox.title")}</h3>
     <div className="r-list mobile-flat-list">
-      {inbox.isLoading && <p role="status">{t("Events.loading")}</p>}
+      {inbox.isLoading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
       {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
-      {!history && due.map(item => <div key={item.id}>
-        <button type="button" className="r-row" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? null : item.id)}><span className="op-ico tint-amber"><Glyph name="shield" /></span>
+      {!history && due.map(item => <div key={item.id} className="mobile-inbox-item">
+        <button type="button" className="r-row mobile-inbox-disclosure" aria-expanded={expanded === item.id} aria-controls={disclosureId(item.id)}
+          onClick={() => setExpanded(expanded === item.id ? null : item.id)}><span className="op-ico tint-amber"><Glyph name="shield" /></span>
           <span className="r-main"><span className="r-title">{item.title}</span><span className="r-meta">{t("DocumentInbox.expiring")} · {(item.estimatedDate ? t("Warranties.byMileage") + " " + formatDateRu(item.estimatedDate, 0) : formatDateRu(item.endDate, 0))}</span></span>
+          <Glyph name="chevron-right" className="sm chev" />
         </button>
-        {expanded === item.id && <p className="maintenance-meta">{item.attachmentCount ? t("Warranties.reviewTerms") : t("Warranties.findReceipt")}</p>}
-        {expanded === item.id && <AttachmentSection target={"expenseId" in item ? { expenseId: item.expenseId } : { serviceLogId: item.serviceLogId }} onNotify={mobile.notify} />}
+        <div id={disclosureId(item.id)} className="mobile-inbox-warranty" hidden={expanded !== item.id}>
+          {expanded === item.id && <>
+            <p className="maintenance-meta">{item.attachmentCount ? t("Warranties.reviewTerms") : t("Warranties.findReceipt")}</p>
+            <AttachmentSection target={"expenseId" in item ? { expenseId: item.expenseId } : { serviceLogId: item.serviceLogId }} onNotify={mobile.notify} />
+          </>}
+        </div>
       </div>)}
       {!history && canReview && drafts.length > 0 && button({ key: "drafts", title: t("DocumentInbox.drafts") + " · " + drafts.length,
         detail: t("DocumentInbox.thisDevice"), open: () => mobile.openExpense() })}
-      {page.map(row => <div key={row.key}>
-        {button(row)}
-        {!history && canReview && <button type="button" disabled={mark.isPending} className="section-action" onClick={() => mark.mutate([row.key])}>{t("DocumentInbox.done")}</button>}
-      </div>)}
+      {page.map((row, index) => {
+        const titleId = "document-inbox-row-" + index;
+        return <div key={row.key} className="mobile-inbox-item">
+          {button(row, titleId)}
+          {!history && canReview && <button type="button" disabled={mark.isPending} className="section-action"
+            aria-describedby={titleId} onClick={() => mark.mutate([row.key])}>{t("DocumentInbox.done")}</button>}
+        </div>;
+      })}
+      {empty && <p className="mobile-inbox-empty" role="status">
+        {history ? t("DocumentInbox.noReviewedRecordsYet") : t("DocumentInbox.youReAllCaughtUp")}
+      </p>}
       {visible.length > limit && <button className="r-row" type="button" onClick={() => setLimit(limit + 10)}>{t("DocumentInbox.more")} · {visible.length - limit}</button>}
       {!history && canReview && page.length > 1 && <button type="button" disabled={mark.isPending} className="r-row" onClick={() => mark.mutate(page.slice(0, 200).map(row => row.key))}>
         {t("DocumentInbox.reviewed")} · {Math.min(200, page.length)}
       </button>}
-      {mark.isError && <p role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
+      {mark.isError && <p className="mobile-inbox-error" role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
       {(history || rows.some(row => read.has(row.key))) && <button type="button" className="r-row" onClick={() => { setHistory(!history); setLimit(5); }}>
         {history ? t("DocumentInbox.pending") : t("DocumentInbox.history")}
       </button>}

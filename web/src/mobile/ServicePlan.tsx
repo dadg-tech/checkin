@@ -1,4 +1,4 @@
-import { useRef, useState, type SubmitEvent } from "react";
+import { useId, useRef, useState, type SubmitEvent } from "react";
 import type { MaintenanceItem } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
@@ -38,6 +38,8 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const savingRef = useRef(false);
+  const historyHintId = useId();
+  const mileageHintId = useId();
   const showCalendar = period === "months" || period === "both";
   const showMileage = period === "km" || period === "both";
   const needsMileage = showMileage && !car.odometerKm;
@@ -92,7 +94,7 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
     onClose={onClose} onSubmit={event => void submit(event)}
     submitLabel={task ? t("ServicePlan.saveTask") : t("ServicePlan.addToPlan")}
     busy={saving} disabled={locked || needsMileage}
-    dirty={title !== (task?.title ?? preset?.title ?? "") || period !== initialPeriod || months !== initialMonths || km !== initialKm || Boolean(dueDate)}>
+    dirty={title !== (task?.title ?? preset?.title ?? "") || period !== initialPeriod || months !== initialMonths || km !== initialKm || Boolean(dueDate) || unknownHistory !== (preset?.unknownHistory ?? defaultUnknownHistory)}>
     <label className="mobile-service-field">{t("ServicePlan.name")}
       <input className="input" name="taskName" maxLength={80} value={title} required pattern={".*\\S.*"}
         placeholder={t("ServicePlan.forExampleReplaceTheWipers")}
@@ -109,7 +111,8 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
       </label>
       {showMileage && <label className="mobile-service-field">{t("ServicePlan.intervalKm")}
         <input className="input" name="km" type="number" inputMode="numeric" min={100} max={500_000} step={1}
-          value={km} required readOnly={saving} onChange={event => { setKm(event.target.value); setError(undefined); }} />
+          value={km} required readOnly={saving} aria-describedby={needsMileage ? mileageHintId : undefined}
+          onChange={event => { setKm(event.target.value); setError(undefined); }} />
       </label>}
       {showCalendar && <>
         <label className="mobile-service-field">{t("ServicePlan.intervalMonths")}
@@ -123,15 +126,15 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
         </label>
         {unknownHistory && <>
           <label className="mobile-service-field">{t("ServicePlan.nextDueDateOptional")}
-            <input className="input" name="dueDate" type="date" value={dueDate} disabled={saving}
+            <input className="input" name="dueDate" type="date" value={dueDate} disabled={saving} aria-describedby={historyHintId}
               onChange={event => { setDueDate(event.target.value); setError(undefined); }} />
           </label>
-          <p className="mobile-service-hint">{t("ServicePlan.unknownHistoryHint")}</p>
+          <p id={historyHintId} className="mobile-service-hint">{t("ServicePlan.unknownHistoryHint")}</p>
         </>}
       </>}
     </>}
-    {needsMileage && <p className="mobile-service-hint" role="status">{t("ServicePlan.recordTheCarSOdometerInTheGarage")}</p>}
+    {needsMileage && <p id={mileageHintId} className="mobile-service-hint" role="status">{t("ServicePlan.recordTheCarSOdometerInTheGarage")}</p>}
     {!isOnline && <p className="mobile-service-hint" role="status">{t("ServicePlan.connectToTheInternetToSaveTheTask")}</p>}
-    {error && <p className="mobile-service-hint" role="alert">{error}</p>}
+    {error && <p className="mobile-service-hint mobile-service-error" role="alert">{error}</p>}
   </ServiceForm>;
 }

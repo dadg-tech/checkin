@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { SheetNotice } from "../components/DraggableSheet.tsx";
 import type { ExpenseFeedbackStore } from "../components/ExpenseFeedback.ts";
 import { ToastPill } from "../components/ToastPill.tsx";
@@ -25,6 +25,20 @@ export function WorkspaceSheetNotice({ feedback, sheetOpen, children }: Notifica
 
 export function WorkspaceToast({ feedback, sheetOpen }: NotificationProps) {
   const toast = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot);
+  useEffect(() => {
+    const onDismiss = !sheetOpen ? toast?.onDismiss : undefined;
+    if (!onDismiss) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.key !== "Escape") return;
+      if (document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"], :popover-open')) return;
+      const active = document.activeElement;
+      if (!(active instanceof Element) || !active.closest(".toast-pill")) return;
+      event.preventDefault();
+      onDismiss();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [sheetOpen, toast?.onDismiss]);
   // Reuse the overview's refresh without restarting the success message timer.
   const month = currentMonthIso();
   const compare = toast?.saved?.date.slice(0, 7) === month;

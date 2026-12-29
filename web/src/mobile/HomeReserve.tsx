@@ -46,6 +46,7 @@ export function HomeReserve({
   const pending = templateQuery.isPending || (!items || !readings) &&
     (summaryPending || maintenance.maintenanceQuery.isPending || odometer.isPending);
   const status = !isOnline ? "offline" : pending ? "loading" : "failed";
+  const statusIcon = status === "failed" ? "alert" : status === "offline" ? "info" : "clock";
   const canRetry = isOnline && (templateQuery.isError || maintenance.maintenanceQuery.isError || odometer.isError);
   const headingId = useId();
   const year = Number(today.slice(0, 4));
@@ -134,9 +135,12 @@ export function HomeReserve({
         </button>
       </header>
       {!model.hasData ? (
-        <div className="home-reserve-state" role="status">
-          <p>{status === "offline" ? t("HomeReserve.offline")
-            : status === "loading" ? t("HomeReserve.loading") : t("HomeReserve.failed")}</p>
+        <div className="home-reserve-state" data-status={status} role="status">
+          <span className="home-reserve-state-copy">
+            <Glyph name={statusIcon} className="sm" />
+            <p>{status === "offline" ? t("HomeReserve.offline")
+              : status === "loading" ? t("HomeReserve.loading") : t("HomeReserve.failed")}</p>
+          </span>
           {status === "failed" && (
             <button type="button" className="home-reserve-link" onClick={retry}>{t("OverviewTab.retry")}</button>
           )}
@@ -145,18 +149,24 @@ export function HomeReserve({
         <>
           <p className="home-reserve-total tnum">{totalText}</p>
           {model.partialCoverage && (
-            <div className="home-reserve-state" role="status">
-              <p>{status === "offline" ? t("HomeReserve.partialOffline")
-                : status === "loading" ? t("HomeReserve.partialLoading")
-                : t("HomeReserve.partial")}</p>
+            <div className="home-reserve-state" data-status={status} role="status">
+              <span className="home-reserve-state-copy">
+                <Glyph name={statusIcon} className="sm" />
+                <p>{status === "offline" ? t("HomeReserve.partialOffline")
+                  : status === "loading" ? t("HomeReserve.partialLoading")
+                  : t("HomeReserve.partial")}</p>
+              </span>
               {canRetry && (
                 <button type="button" className="home-reserve-link" onClick={retry}>{t("OverviewTab.retry")}</button>
               )}
             </div>
           )}
           {model.hasOverlaps && (
-            <div className="home-reserve-state" role="status">
-              <p>{t("HomeReserve.possibleOverlap")}</p>
+            <div className="home-reserve-state" data-status="warning" role="status">
+              <span className="home-reserve-state-copy">
+                <Glyph name="alert" className="sm" />
+                <p>{t("HomeReserve.possibleOverlap")}</p>
+              </span>
               <button type="button" className="home-reserve-link" aria-haspopup="dialog"
                 onClick={() => forms.openMaintenanceSheet({ kind: "ownership", section: "forecast" })}>
                 {t("HomeReserve.reviewBudget")}
@@ -167,13 +177,15 @@ export function HomeReserve({
             <ul className="home-reserve-items" aria-label={t("HomeReserve.itemsLabel")}>
               {model.entries.map(entry => {
                 const item = entry.source === "recurring" ? undefined : itemById.get(entry.itemId);
+                const overdue = entry.source !== "recurring" && entry.reason === "overdue";
+                const unpriced = entry.amountKopecks == null;
                 const content = (
                   <>
                     <span className="home-reserve-row-main">
                       <strong>{entry.title}</strong>
-                      <small>{dateLabel(entry)} · {sourceLabel(entry)}</small>
+                      <small>{overdue && <Glyph name="alert" className="xs" />}{dateLabel(entry)} · {sourceLabel(entry)}</small>
                     </span>
-                    <span className="home-reserve-row-amount tnum">
+                    <span className="home-reserve-row-amount tnum" data-unpriced={unpriced ? "" : undefined}>
                       {entry.amountKopecks == null ? t("Forecast.noPrice") : money(entry.amountKopecks, { currency })}
                     </span>
                     {item && <Glyph name="chevron-right" className="sm" />}
@@ -182,10 +194,10 @@ export function HomeReserve({
                 return (
                   <li key={`${carId}:${entry.key}`} className="home-reserve-item">
                     {item
-                      ? <button type="button" className="home-reserve-row" onClick={() => forms.openMaintenanceItem(item)}>
+                      ? <button type="button" className="home-reserve-row" data-overdue={overdue ? "" : undefined} onClick={() => forms.openMaintenanceItem(item)}>
                           {content}
                         </button>
-                      : <div className="home-reserve-row">{content}</div>}
+                      : <div className="home-reserve-row" data-overdue={overdue ? "" : undefined}>{content}</div>}
                   </li>
                 );
               })}

@@ -46,7 +46,8 @@ function MoneyAttachments({ expense }: { expense: Expense }) {
       <button type="button" className="mobile-text-button" onClick={() => void files.refetch()}>{t("MoneyExpenseDetails.retry")}</button>
     </div> : files.isPending && <p className="mobile-empty" role="status">{t("MoneyExpenseDetails.loadingAttachments")}</p>}
     {files.data?.items.map(file => file.contentType.startsWith("image/")
-      ? <figure className="operation-receipt" key={file.id}><a href={api.attachmentDownloadUrl(file.id)} download>
+      ? <figure className="operation-receipt" key={file.id}><a href={api.attachmentDownloadUrl(file.id)} download
+        aria-label={`${t("MoneyExpenseDetails.download")} · ${file.originalName}`}>
         <img src={file.fileUrl} alt={file.originalName} loading="lazy" />
       </a></figure>
       : <a key={file.id} className="compose-document" href={api.attachmentDownloadUrl(file.id)} download>{t("MoneyExpenseDetails.download")} · {file.originalName}</a>)}

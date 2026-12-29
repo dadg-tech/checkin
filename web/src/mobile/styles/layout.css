@@ -117,7 +117,7 @@
   position: relative;
   --dock-field-inset: 4px;
   margin: var(--dock-gap) max(12px, var(--safe-right)) var(--dock-bottom) max(12px, var(--safe-left));
-  z-index: 20;
+  z-index: var(--layer-nav);
 }
 [data-platform] .tabbar:has(.tab-plus) {
   padding-right: calc(var(--dock-compose-size) + var(--dock-gap));
@@ -138,11 +138,16 @@
   backdrop-filter: var(--glass-blur);
 }
 [data-platform] .tabbar .tab-item {
+  min-height: var(--tap-size);
   align-content: center;
   gap: 2px;
   color: var(--ink-1);
 }
 [data-platform] .tabbar .tab-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: clamp(10px, 2.7vw, 11px);
   font-weight: var(--fw-semibold);
   letter-spacing: -.025em;
@@ -173,10 +178,15 @@
   background: var(--dock-compose-fill);
   color: var(--dock-compose-ink);
   box-shadow: var(--elev-2);
+  transition: background-color var(--duration-state) var(--ease-out), color var(--duration-state) var(--ease-out), border-color var(--duration-state) var(--ease-out);
 }
 [data-platform] .tab-plus[hidden] { display: none; }
-[data-platform] .tab-plus:active { filter: brightness(.93); }
-[data-platform] .tab-plus:focus-visible { outline-color: currentColor; }
+[data-platform] .tab-plus:disabled { opacity: .42; cursor: not-allowed; }
+[data-platform] .tab-plus:enabled:active { filter: brightness(.93); }
+@media (hover: hover) {
+  [data-layout="wide"] .workspace-toolbar .tab-plus:enabled:hover { background: var(--brand-hover); color: var(--on-accent); }
+  [data-layout="compact"] .tabbar .tab-plus:enabled:hover { border-color: var(--line-strong); }
+}
 
 .app-viewport[data-platform][data-route="assistant"] {
   --dock-extra: 72px; /* Keep notices above the chat composer. */
@@ -525,7 +535,7 @@
   background: var(--page-bg, var(--bg));
   pointer-events: none;
 }
-.app-viewport[data-platform] :is(.screen,.overlay) :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+.app-viewport[data-platform] :is(.screen,.overlay,.sheet-layer,.offline-banner,.access-banner,.update-notice) :is(button,a,input,select,textarea,[tabindex]):not(.ios-sheet,.overlay-panel,.m-view,.mobile-scroll,.view-scroll):focus-visible {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
 }
@@ -696,6 +706,8 @@
   [data-layout="compact"] .mobile-scroll[data-scrolled] :is(.garage-bar, .m-head),
   .app-viewport[data-layout="compact"] .tabbar :is(.tabs, .tab-plus) {
     background: var(--grouped-row);
+    background-image: none;
+    border-color: var(--line-strong);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

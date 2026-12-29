@@ -212,6 +212,7 @@
 
 [data-platform] .plan-template-chip small {
   font-size: var(--fs-11);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-2);
 }
 
@@ -225,5 +226,13 @@
 @media (hover: hover) and (pointer: fine) {
   [data-platform] .plan-template-chip:hover {
     background: var(--surface-3);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app-viewport[data-platform] .service-menu-layer .service-menu {
+    background: var(--surface-sheet);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }

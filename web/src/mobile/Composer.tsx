@@ -92,6 +92,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const [voiceUsed, setVoiceUsed] = useState(false);
   const [voiceError, setVoiceError] = useState("");
   const [message, setMessage] = useState("");
+  const [invalid, setInvalid] = useState<ReviewField | null>(null);
   const [discard, setDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const [workSheet, setWorkSheet] = useState<WorkSheet | null>(null);
@@ -153,6 +154,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     setManual(override);
     setReview({ draft, repeated, kind: override ?? (raw.trim() ? draft.kind : "expense") });
     setMessage("");
+    setInvalid(null);
   }
 
   function repeatLastExpense() {
@@ -241,6 +243,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       return next;
     });
     setMessage("");
+    setInvalid(current => current === field ? null : current);
   }
 
   function changeKind(kind: ComposeKind) {
@@ -248,6 +251,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     setManual(kind);
     setReview({ ...review, kind });
     setMessage("");
+    setInvalid(null);
   }
 
   function back() {
@@ -261,11 +265,13 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     }
     setReview(null);
     setMessage("");
+    setInvalid(null);
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!review || activeSave.current || blocked || unconfirmed || mobile.readOnly) return;
+    setInvalid(null);
     const kind = review.kind;
     const values: ReviewFields = {};
     const entryDate = tripEligible ? fieldValue("date") : date;
@@ -283,6 +289,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         const min = kind === "reminder" || entryDate < date ? 1 : carMileage || 1;
         if (km === null || km < min) {
           const range = `${formatOdometerKm(min)} — ${formatOdometerKm(9_999_999)}`;
+          setInvalid(reading);
           setMessage(t("RoadTripForm.enterAnOdometerReadingBetweenRange", { range }));
           form.current?.querySelector<HTMLInputElement>(`input[name="${reading}"]`)?.focus();
           return;
@@ -292,6 +299,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       }
     }
     if (!replay && (kind === "issue" || kind === "note") && !file && !values.text) {
+      setInvalid("text");
       setMessage(t("Composer.enterTextOrAddAnAttachment"));
       form.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus();
       return;
@@ -341,12 +349,15 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const plain = reviewKind === "note" || reviewKind === "issue";
   const numberField = (name: ReviewField, label: string, options: { min?: number; max?: number; step?: string; required?: boolean; placeholder?: string }) =>
     <label>{label}<input type="number" inputMode={options.step ? "decimal" : "numeric"} name={name} {...options}
+      aria-invalid={invalid === name || undefined}
       readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
   const distanceField = (name: "km" | "odometerKm", label: string) =>
     <label>{distanceLabel(label)}<ReadingInput name={name} unit={regional.distance} required={name === "km"}
+      aria-invalid={invalid === name || undefined}
       readOnly={!editing} value={fieldValue(name)} onReading={value => updateField(name, value)} /></label>;
   const line = (name: ReviewField, label: string, required = false, maxLength = 120) =>
     <label>{label}<input type="text" name={name} maxLength={maxLength} required={required} pattern={required ? ".*\\S.*" : undefined}
+      aria-invalid={invalid === name || undefined}
       readOnly={!editing} value={fieldValue(name)} onChange={(event) => updateField(name, event.target.value)} /></label>;
   const focusEditor = () => textarea.current?.focus({ preventScroll: true });
 
@@ -394,7 +405,14 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         {repeat && !hasDraft &&
           <button type="button" onClick={repeatLastExpense}>{t("Composer.repeatLastExpense")}</button>}
       </div>}
-      {review && <form className="compose-review" ref={form} onSubmit={(event) => void submit(event)} aria-busy={saving}>
+      {review && <form className="compose-review" ref={form} onSubmit={(event) => void submit(event)} aria-busy={saving}
+        aria-describedby="compose-message" onKeyDown={(event) => {
+          const target = event.target;
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || !(target instanceof HTMLInputElement)) return;
+          if (target.type === "checkbox" || target.type === "radio" || target.type === "date" || target.type === "file") return;
+          event.preventDefault();
+          form.current?.requestSubmit();
+        }}>
         <label>{t("Composer.category")}<select name="kind" value={review.kind} disabled={!editing} onChange={(event) => changeKind(event.target.value as ComposeKind)}>
           <KindOptions />
         </select></label>
@@ -433,7 +451,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
             }} />
           </label>}
           <label className="compose-comment">{plain ? t("Composer.text") : t("Composer.comment")}
-            <textarea rows={2} name="text" required={plain && !file} readOnly={!editingNote}
+            <textarea rows={2} name="text" required={plain && !file} aria-invalid={invalid === "text" || undefined} readOnly={!editingNote}
               value={fieldValue("text")} onChange={(event) => updateField("text", event.target.value)} />
           </label>
         </div>
@@ -444,7 +462,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           setMessage("");
         }}><Glyph name="xmark" /></button>
       </div>}
-      <p className="compose-message" role="status">{message || blocked}</p>
+      <p id="compose-message" className="compose-message" role="status">{message || blocked}</p>
     </div>
     <footer className="compose-tools" hidden={Boolean(review) && !canCorrectNote}>
       <button type="button" aria-label={t("Composer.photographAReceipt")} data-picker="camera" disabled={!editingNote} onClick={() => pickFile("camera")}><Glyph name="camera" /><span>{t("Composer.camera")}</span></button>

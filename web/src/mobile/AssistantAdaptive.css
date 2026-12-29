@@ -300,8 +300,10 @@
   }
 }
 
+[data-platform] .assistant-draft { overflow-wrap: anywhere; }
+
 @media (prefers-reduced-motion: reduce) {
-  [data-layout="wide"] .ask-conversation .typing-dots i {
+  [data-platform] .typing-dots i {
     animation: none;
   }
 }

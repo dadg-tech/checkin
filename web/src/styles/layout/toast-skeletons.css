@@ -35,12 +35,14 @@
   border: none;
   background: transparent;
   color: var(--ink-1);
+  min-width: var(--tap-size);
   min-height: var(--tap-size);
   font: inherit;
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   cursor: pointer;
-  padding: 2px 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
 
@@ -55,11 +57,26 @@
   color: var(--ink-2);
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--tap-size);
+  height: var(--tap-size);
   margin-right: -8px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
   cursor: pointer;
+}
+
+.toast-action-btn:focus-visible,
+.toast-dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .toast-action-btn:hover,
+  .toast-dismiss:hover {
+    opacity: 0.8;
+  }
 }
 
 .saved-check {
@@ -85,6 +102,13 @@
   display: block;
 }
 
+.app-canvas > .loading-shell {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: max(var(--space-4), var(--safe-top)) max(var(--page-gutter), var(--safe-right)) max(var(--space-6), var(--safe-bottom)) max(var(--page-gutter), var(--safe-left));
+}
+
 .skeleton-stack {
   display: flex;
   flex-direction: column;
@@ -101,6 +125,7 @@
 .skeleton-card {
   height: 88px;
   border-radius: var(--card-radius);
+  border: 1px solid var(--line);
   position: relative;
   overflow: hidden;
   background: var(--surface-2);
@@ -140,17 +165,25 @@
 .skip-content {
   position: absolute;
   top: calc(var(--safe-top) + var(--space-1));
-  left: var(--page-gutter);
+  left: max(var(--page-gutter), var(--safe-left));
   z-index: var(--layer-update);
-  background: var(--surface-1);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-size);
+  background: var(--surface-sheet);
   color: var(--ink-1);
-  padding: var(--space-3);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--elev-2);
+  padding: 0 var(--space-4);
   border-radius: var(--control-radius);
+  font-size: var(--text-label);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
 }
 
 .skip-content:focus-visible {
-  outline: 2px solid var(--ink-1);
-  outline-offset: 2px;
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring), var(--elev-2);
 }
 
 .skip-content:not(:focus) {

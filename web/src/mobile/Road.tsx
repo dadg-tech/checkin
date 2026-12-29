@@ -56,11 +56,11 @@ export default function Road() {
         <RoadStatus offline={offline} loading={trips.isLoading} error={trips.error} fetching={trips.isFetching}
           onRetry={() => void trips.refetch()} loadingText={t("TripsSheet.loadingTrips")} />
         {active ? <>
-          <section className="mobile-trip-current">
+          <section className="mobile-trip-current" aria-labelledby="active-trip-title">
             <p className="mobile-trip-status">{t("Road.currentTrip")}</p>
-            <h2>{active.name}</h2>
+            <h2 id="active-trip-title">{active.name}</h2>
             <p className="mobile-trip-meta">{tripDates(active)} · {formatOdometerKm(active.distanceKm)}</p>
-            <div className="mobile-trip-budget">
+            <div className="mobile-trip-budget" data-over={balance !== null && balance < 0 ? "" : undefined}>
               <span>{t("Road.spent")} <b>{money(active.totalKopecks)}</b>{budget != null && <> <span>{t("Road.of")} {money(budget)}</span></>}</span>
               {budget != null && budget > 0 && <progress max={budget} value={Math.min(Math.max(active.totalKopecks, 0), budget)}
                 aria-label={t("Road.budgetUsed")} />}

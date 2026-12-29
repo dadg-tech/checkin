@@ -13,7 +13,9 @@
 @media (max-width: 360px) {
   [data-platform] .service-tabs button { padding-inline: 2px; font-size: var(--fs-13); }
 }
-[data-platform] .mobile-service-money { white-space: nowrap; }
+[data-platform] .mobile-service-money { white-space: nowrap; font-variant-numeric: tabular-nums; }
+[data-platform] .service-rows .r-meta { font-variant-numeric: tabular-nums; }
+[data-platform] .mobile-flat-list.service-rows .r-val.warn { color: var(--warning); }
 [data-layout="compact"] .service-rows { container: service-entries / inline-size; }
 [data-layout="compact"] .service-rows .r-val {
   max-width: 40%;
@@ -46,12 +48,33 @@
 [data-platform] .mobile-service-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 [data-platform] .mobile-service-form [hidden] { display: none; }
 [data-platform] .mobile-service-field { min-width: 0; display: grid; gap: 4px; color: var(--ink-2); font-size: var(--fs-13); font-weight: var(--weight-semibold); }
-[data-platform] .mobile-service-field .input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink-1); font-size: var(--fs-15); }
+[data-platform] .mobile-service-field .input { width: 100%; min-width: 0; min-height: 44px; color: var(--ink-1); font-size: var(--fs-15); font-variant-numeric: tabular-nums; }
 [data-platform] .mobile-service-field select { padding-inline-end: 24px; text-overflow: ellipsis; }
 [data-platform] .mobile-service-hint { color: var(--ink-2); font-size: var(--fs-13); line-height: 1.4; overflow-wrap: anywhere; }
+[data-platform] .mobile-service-hint.mobile-service-error { color: var(--danger); font-weight: var(--weight-semibold); }
+[data-platform] .mobile-service-field .mobile-service-error { color: var(--danger); font-size: var(--fs-13); font-weight: var(--weight-semibold); line-height: 1.4; }
 [data-platform] .mobile-service-check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 4px; font-size: var(--fs-13); font-weight: var(--weight-semibold); }
 [data-platform] .mobile-service-check input { width: 20px; height: 20px; flex: none; accent-color: var(--ink-1); }
 [data-platform] .mobile-service-check small { display: block; margin-top: 3px; color: var(--ink-2); font-size: var(--fs-13); overflow-wrap: anywhere; }
+.app-viewport[data-platform] .mobile-service-form :is(button, input, select, textarea):focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.app-viewport[data-platform] .mobile-service-form .input:is(:disabled, [readonly]) {
+  color: var(--ink-2);
+  opacity: 1;
+}
+[data-layout="compact"] .mobile-service-form > :is(.mobile-service-hint, .service-task-tools) {
+  margin-top: 10px;
+  padding-inline: var(--space-4);
+}
+[data-layout="compact"] .mobile-service-form > .btn-ghost {
+  margin: 10px var(--space-4) 0;
+}
+[data-layout="compact"] .mobile-service-form > .mobile-service-check {
+  padding: var(--space-2) var(--space-4);
+  background: var(--grouped-row);
+}
 
 [data-platform] .plan-empty {
   display: grid;

@@ -295,7 +295,7 @@
 [data-platform] .map-grid-bg { position: absolute; inset: 0; background-image: linear-gradient(var(--chart-grid) 1px, transparent 1px), linear-gradient(90deg, var(--chart-grid) 1px, transparent 1px); background-size: 34px 34px; mask-image: radial-gradient(circle at 50% 50%, var(--n-1000) 30%, transparent 82%); -webkit-mask-image: radial-gradient(circle at 50% 50%, var(--n-1000) 30%, transparent 82%); }
 [data-platform] .map-node {
   position: absolute;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   display: flex;
   flex-direction: column;
   align-items: center;

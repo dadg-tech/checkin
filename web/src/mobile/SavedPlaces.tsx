@@ -241,17 +241,19 @@ function SavedPlaceEditor({ place, parkingPoint, centerHint, onSubmit, onCancel 
       <fieldset className="saved-place-coordinates">
         <legend>{t("SavedPlaces.coordinates")}</legend>
         <div className="saved-place-picker">
-          <button type="button" className="saved-map-pick" aria-label={t("SavedPlaces.mapPickerLabel")} onClick={pick}>
-            {tilesAllowed && !tilesFailed && frame.tiles.map(tile => <img key={tile.url} src={tile.url} alt="" draggable={false}
-              referrerPolicy="origin" onError={() => setTilesFailed(true)}
-              style={{ left: `${100 * tile.left / frame.width}%`, top: `${100 * tile.top / frame.height}%` }} />)}
-            {marker && markerVisible && <span className="saved-map-marker" aria-hidden="true"
-              style={{ left: `${100 * marker.left / frame.width}%`, top: `${100 * marker.top / frame.height}%` }} />}
-          </button>
-          {!tilesAllowed && <div className="saved-map-consent" role="group" aria-label={t("SavedPlaces.mapPickerLabel")}>
-            <p>{t("SavedPlaces.mapConsent")}</p>
-            <button type="button" className="btn-ghost" onClick={() => setTilesAllowed(true)}>{t("SavedPlaces.showMap")}</button>
-          </div>}
+          <div className="saved-map-frame">
+            <button type="button" className="saved-map-pick" aria-label={t("SavedPlaces.mapPickerLabel")} disabled={!tilesAllowed} onClick={pick}>
+              {tilesAllowed && !tilesFailed && frame.tiles.map(tile => <img key={tile.url} src={tile.url} alt="" draggable={false}
+                referrerPolicy="origin" onError={() => setTilesFailed(true)}
+                style={{ left: `${100 * tile.left / frame.width}%`, top: `${100 * tile.top / frame.height}%` }} />)}
+              {marker && markerVisible && <span className="saved-map-marker" aria-hidden="true"
+                style={{ left: `${100 * marker.left / frame.width}%`, top: `${100 * marker.top / frame.height}%` }} />}
+            </button>
+            {!tilesAllowed && <div className="saved-map-consent" role="group" aria-label={t("SavedPlaces.mapPickerLabel")}>
+              <p>{t("SavedPlaces.mapConsent")}</p>
+              <button type="button" className="btn-ghost" onClick={() => setTilesAllowed(true)}>{t("SavedPlaces.showMap")}</button>
+            </div>}
+          </div>
           <div className="saved-map-controls">
             <button type="button" aria-label={t("SavedPlaces.zoomIn")} disabled={frame.zoom >= maxPlaceMapZoom}
               onClick={() => setZoom(frame.zoom + 1)}>+</button>
@@ -585,7 +587,7 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
         {filtered.map((place, index) => {
           const pin = map.pins[index];
           if (!pin) return null;
-          return <button type="button" key={place.id} className={"saved-place-pin " + place.category}
+          return <button type="button" key={place.id} className={"saved-place-pin " + place.category} disabled={!tilesAllowed}
             aria-label={place.name} title={place.name} onClick={() => setSheet({ kind: "detail", id: place.id })}
             style={{ left: `${100 * pin.left / mapWidth}%`, top: `${100 * pin.top / mapHeight}%` }}>
             <Glyph name={categoryGlyph[place.category]} className="sm" />

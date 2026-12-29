@@ -29,6 +29,7 @@ export function GarageOrder({ blocks, editing, onEdit }: {
   const { user, platform } = useMobile();
   const key = "garage-order:" + user.id;
   const [order, setOrder] = useState(() => readOrder(key));
+  const [dragging, setDragging] = useState<Block | null>(null);
   const drag = useRef<Block | null>(null);
   const hold = useLongPress(() => { selectionHaptic(); onEdit(true); });
   if (platform !== "mobile") return defaults.map(id => <Fragment key={id}>{blocks[id]}</Fragment>);
@@ -44,9 +45,9 @@ export function GarageOrder({ blocks, editing, onEdit }: {
   }
   return <>
     {visible.map(id => <div key={id} className="garage-block" {...hold}>{blocks[id]}</div>)}
-    {editing && <MobileSheet title={t("Home.arrange")} onClose={() => onEdit(false)}>
-      <div className="garage-order">
-        {visible.map((id, index) => <div key={id} data-block={id}>
+    {editing && <MobileSheet title={t("Home.arrange")} onClose={() => { drag.current = null; setDragging(null); onEdit(false); }}>
+      <div className="garage-order" role="list">
+        {visible.map((id, index) => <div key={id} data-block={id} data-dragging={dragging === id ? "" : undefined} role="listitem">
           <span>{labels[id]}</span>
           <button type="button" disabled={!index} aria-label={labels[id] + " · " + t("Home.up")} onClick={() => move(id, visible[index - 1])}><Glyph name="chevron-down" /></button>
           <button type="button" disabled={index === visible.length - 1} aria-label={labels[id] + " · " + t("Home.down")} onClick={() => move(id, visible[index + 1])}><Glyph name="chevron-down" /></button>
@@ -54,11 +55,12 @@ export function GarageOrder({ blocks, editing, onEdit }: {
             if (event.button !== 0 || !event.isPrimary) return;
             event.currentTarget.setPointerCapture(event.pointerId);
             drag.current = id;
+            setDragging(id);
           }} onPointerMove={event => {
             if (drag.current !== id || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
             const row = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-block]");
             move(id, visible.find(item => item === row?.getAttribute("data-block")));
-          }} onLostPointerCapture={() => { drag.current = null; }} />
+          }} onLostPointerCapture={() => { drag.current = null; setDragging(null); }} />
         </div>)}
       </div>
     </MobileSheet>}

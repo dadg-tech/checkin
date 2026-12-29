@@ -23,7 +23,11 @@
   }
 
   .app-scroll {
-    padding: 24px 24px 48px;
+    padding: max(var(--space-6), var(--safe-top)) max(var(--space-6), var(--safe-right)) max(48px, var(--safe-bottom)) max(var(--space-6), var(--safe-left));
+  }
+
+  .app-canvas:has(.offline-banner, .access-banner) .app-scroll {
+    padding-top: var(--space-6);
   }
 
   .app-scroll-inner {
@@ -38,9 +42,9 @@
 
   .toast-pill {
     left: auto;
-    right: 24px;
+    right: max(var(--space-6), var(--safe-right));
     top: auto;
-    bottom: 24px;
+    bottom: max(var(--space-6), var(--safe-bottom));
     width: auto;
     min-width: 260px;
     max-width: 420px;

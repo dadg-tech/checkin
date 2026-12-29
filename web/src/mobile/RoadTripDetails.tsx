@@ -5,7 +5,7 @@ import "../components/TripsSheet.css";
 import { getErrorMessage } from "../lib/api.ts";
 import { todayIso } from "../lib/date.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
-import { locale, t } from "../lib/i18n.ts";
+import { t } from "../lib/i18n.ts";
 import { formatLiters, formatOdometerKm, formatWrappableKopecks as money } from "../lib/money.ts";
 import { useTripExpensesQuery, useTripsQuery } from "../lib/queries.ts";
 import { distanceFactor, regional } from "../lib/regional.ts";
@@ -15,8 +15,6 @@ import { isMoneyRefund, moneyCategories, moneyDay, signedMoneyAmount } from "./M
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { Glyph, MobileSheet } from "./ui.tsx";
 import "./RoadAdaptive.css";
-
-const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 
 export function tripCostPerDistance(trip: Trip) {
   return trip.costPerKmKopecks === null ? "—" : money(Math.round(trip.costPerKmKopecks * distanceFactor), { alwaysShowKopecks: true });
@@ -112,7 +110,7 @@ function TripDetail({ trip, onClose, onBack }: { trip: Trip; onClose: () => void
     footer={onBack && <button className="btn-ghost wide" type="button" onClick={onBack}>{t("RoadTripDetails.backToExpense")}</button>}>
     <div className="trip-past-detail">
       <p className="mobile-trip-meta">{tripDates(trip)}</p>
-      {trip.endOdometerKm !== null && <p className="mobile-trip-meta">{t("RoadTripDetails.odometer")} {numberFormat.format(trip.startOdometerKm / distanceFactor)} → {formatOdometerKm(trip.endOdometerKm)}</p>}
+      {trip.endOdometerKm !== null && <p className="mobile-trip-meta">{t("RoadTripDetails.odometer")} {formatOdometerKm(trip.startOdometerKm)} → {formatOdometerKm(trip.endOdometerKm)}</p>}
       <dl className="mobile-metrics">
         <div><dt>{t("RoadTripDetails.travelled")}</dt><dd>{formatOdometerKm(trip.distanceKm)}</dd></div>
         <div><dt>{t("RoadTripDetails.spent")}</dt><dd>{money(trip.totalKopecks)}</dd></div>

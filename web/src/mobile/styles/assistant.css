@@ -12,14 +12,15 @@
 [data-platform] .ask-head > div { display: flex; justify-content: flex-end; }
 [data-platform] .ask-head .ic { width: 24px; height: 24px; stroke-width: 2; }
 [data-platform] .ask-conversation { flex: 1; min-height: 0; position: relative; display: flex; }
-[data-platform] .ask-conversation .chat-scroll { margin: 0; padding: 6px 0 12px; gap: 15px; scrollbar-width: none; overscroll-behavior: contain; }
+[data-platform] .ask-conversation .chat-scroll { margin: 0; padding: 6px 0 12px; gap: 15px; scroll-behavior: auto; scrollbar-width: none; overscroll-behavior: contain; }
 [data-platform] .ask-mark { position: absolute; inset: 0; margin: auto; width: 92px; height: 92px; color: var(--brand); opacity: .38; stroke-width: 1.6; pointer-events: none; }
 [data-platform] .ask-conversation:has(.bubble) .ask-mark, [data-platform] .ask-conversation:has(.bubble) + .ask-ideas { display: none; }
 [data-platform] .ask-conversation .bubble { flex: none; overflow-wrap: anywhere; white-space: pre-wrap; font-size: var(--fs-15); line-height: 1.48; font-weight: 400; }
 [data-platform] .ask-conversation .bubble.user { padding: 10px 15px; max-width: 86%; color: var(--ink-1); background: var(--brand-soft); border: 0; border-radius: var(--radius-lg); }
 [data-platform] .ask-conversation .bubble.bot { max-width: 100%; padding: 2px 3px; border: none; background: none; }
 [data-platform] .ask-conversation .who { display: none; }
-[data-platform] .ask-conversation .bubble-chip { font-size: var(--fs-13); height: auto; padding: 8px 12px; white-space: normal; }
+[data-platform] .ask-conversation .bubble-chip { max-width: 100%; height: auto; padding: 8px 12px; white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-13); background: var(--surface-1); }
+@media (hover: hover) { [data-platform] .ask-conversation .bubble-chip:hover { background: var(--surface-3); } }
 [data-layout="compact"] .ask-ideas {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

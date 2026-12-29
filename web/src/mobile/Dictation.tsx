@@ -330,12 +330,13 @@ export function Dictation(props: Props) {
         <span className="ci-dictation__timer" role="timer" aria-label={t("Dictation.dictationTime")}>{digital}</span>
       </header>
       <div className="ci-dictation__wave" ref={recorder.meterRef} aria-hidden="true">{bars.map((bar) => <span key={bar} />)}</div>
-      <div className="ci-dictation__transcript" ref={transcript} role="region" aria-label={t("Dictation.recognizedText")}>
+      <div className="ci-dictation__transcript" ref={transcript} role="region" aria-label={t("Dictation.recognizedText")}
+        aria-busy={busy || stopping}>
         {pendingAudio && status?.externalHost ? <p>{t("Dictation.yourRecordingWillBeSentToExternalHostFor", { externalHost: status.externalHost })}</p> : <>
           <span className="ci-dictation__placeholder" hidden={Boolean(lines.final || lines.interim)}>
             {stopping ? t("Dictation.transcribing") : t("Dictation.startSpeaking")}
           </span>
-          <span className="ci-dictation__final">{lines.final}</span>
+          <span className="ci-dictation__final" aria-live="polite" aria-atomic="true">{lines.final}</span>
           <span className="ci-dictation__interim">{lines.final && lines.interim ? " " : ""}{lines.interim}</span>
         </>}
       </div>

@@ -89,11 +89,11 @@ export function RoadTripForm({ trip, offline, blocked, onRetry, onClose, onSaved
             placeholder={t("RoadTripForm.moscowKazan")} autoComplete="off" disabled={save.isPending || !!retryStart} onChange={() => clearError("route")} {...hints("route")} />
         </label>
         <label>{ledgerLabel(t("RoadTripForm.budget"))}
-          <input className="input" name="budget" inputMode="decimal" required placeholder="12 000" disabled={save.isPending || !!retryStart} onChange={() => clearError("budget")} {...hints("budget")} />
+          <input className="input" name="budget" inputMode="decimal" autoComplete="off" required placeholder="12 000" disabled={save.isPending || !!retryStart} onChange={() => clearError("budget")} {...hints("budget")} />
         </label>
       </>}
       <label>{distanceLabel(trip ? t("RoadTripForm.finalOdometerKm") : t("RoadTripForm.startingOdometerKm"))}
-        <ReadingInput className="input" name="km" unit={regional.distance} required value={kmReading}
+        <ReadingInput className="input" name="km" unit={regional.distance} autoComplete="off" required value={kmReading}
           onReading={value => { setOdometer(value); clearError("km"); }} disabled={save.isPending || !!retryStart} {...hints("km")} />
       </label>
       {!trip && <p>{t("RoadTripForm.selectThisTripWhenRecordingAnExpenseTo")}</p>}

@@ -49,7 +49,7 @@ export function GarageEmptyState({
             <main className="app-scroll">
               <div className="app-scroll-inner garage-empty">
                 <h1 className="chrome-title">{t("App.garage")}</h1>
-                {showLinkError && <p role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p>}
+                {showLinkError && <p className="garage-notice" role="status">{t("App.thisCarIsUnavailableInYourGarage")}</p>}
                 {!carsQuery.data && (!isOnline || carsQuery.isError) ? (
                   <section className="empty-state" aria-labelledby="garage-unavailable">
                     <h2 className="empty-state-title" id="garage-unavailable">

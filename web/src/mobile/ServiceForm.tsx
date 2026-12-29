@@ -35,7 +35,7 @@ export function ServiceForm({ title, sub, onClose, onSubmit, submitLabel, busy, 
     submitAction={<button className="btn-primary" type="submit" form={formId} disabled={busy || disabled}>
       {busy ? t("ServiceForm.saving") : submitLabel}
     </button>}>
-    <form className="mobile-service-form" id={formId} autoComplete="off" onSubmit={onSubmit}>{children}</form>
+    <form className="mobile-service-form" id={formId} autoComplete="off" aria-busy={busy} onSubmit={onSubmit}>{children}</form>
     <dialog ref={confirmation} className="record-discard" aria-labelledby={confirmId}
       onClose={() => setConfirming(false)}>
       <h2 id={confirmId}>{t("ServiceForm.closeWithoutSaving")}</h2>

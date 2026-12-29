@@ -261,14 +261,18 @@
   margin: auto;
   padding: 0;
   width: min(300px, 90vw, calc(100vw - 40px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
   border: 0;
   border-radius: var(--radius-lg);
+  box-shadow: var(--elev-2);
   color: var(--ink-1);
   background: var(--surface-sheet);
   text-align: center;
 }
 [data-platform] .record-discard::backdrop { background: color-mix(in srgb, var(--n-1000) 38%, transparent); }
-[data-platform] .record-discard h2 { font-size: var(--fs-17); padding: 22px 14px; }
+[data-platform] .record-discard h2 { font-size: var(--fs-17); padding: 22px 14px; overflow-wrap: anywhere; }
 [data-platform] .record-discard button {
   width: 100%;
   min-height: 50px;
