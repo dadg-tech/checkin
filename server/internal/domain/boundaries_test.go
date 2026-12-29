@@ -41,13 +41,13 @@ func TestBackendImportBoundaries(t *testing.T) {
 				return err
 			}
 			local, ok := strings.CutPrefix(name, "checkin/server/internal/")
-			if from == "app" {
-				// Application scenarios may depend on domain and each other,
-				// but not persistence, transport packages or external SDKs.
+			if from == "app" || from == "domain" {
+				// Application and domain code must not depend on persistence,
+				// transport packages or external SDKs.
 				first, _, _ := strings.Cut(name, "/")
 				if strings.HasPrefix(name, "database/sql") || strings.HasPrefix(name, "net/http") ||
 					(!ok && (strings.Contains(first, ".") || first == "checkin")) {
-					t.Errorf("%s: forbidden application dependency %s", files.Position(spec.Pos()), name)
+					t.Errorf("%s: forbidden %s dependency %s", files.Position(spec.Pos()), from, name)
 				}
 			}
 			if !ok {

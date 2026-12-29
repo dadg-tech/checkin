@@ -121,20 +121,6 @@ func (s *MaintenanceRepo) Tires(ctx context.Context) (domain.Tires, error) {
 	return tires, tx.Commit()
 }
 
-func (s *carCore) accrueActiveTireSetTx(ctx context.Context, tx *sql.Tx, odometerKm int64) error {
-	var season domain.TireSeason
-	err := tx.QueryRowContext(ctx, `
-		SELECT season FROM tire_changeovers WHERE car_id = ?
-		ORDER BY date DESC, odometer_km DESC LIMIT 1`, s.scope.CarID).Scan(&season)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return s.accrueTireSetToTx(ctx, tx, season, odometerKm)
-}
-
 func (s *carCore) accrueTireSetToTx(ctx context.Context, tx *sql.Tx, season domain.TireSeason, odometerKm int64) error {
 	var tracked int64
 	var last sql.NullInt64

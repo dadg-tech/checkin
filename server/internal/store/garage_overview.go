@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"checkin/server/internal/domain"
-	"checkin/server/internal/market"
 )
 
 type GarageOverviewQuery struct {
@@ -747,6 +746,3 @@ func queryCarSparklineTx(ctx context.Context, tx *sql.Tx, carID domain.CarID, an
 	}
 	return points, rows.Err()
 }
-
-// Unused import guard for market.Point if needed.
-var _ = market.Point{}

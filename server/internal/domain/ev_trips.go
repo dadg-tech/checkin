@@ -97,16 +97,6 @@ func (c ChargingType) Valid() bool {
 	return c == ChargingHomeDay || c == ChargingHomeNight || c == ChargingDCFast || c == ChargingACPublic
 }
 
-func ValidateChargingType(c *ChargingType) error {
-	if c == nil || *c == "" {
-		return nil
-	}
-	if !c.Valid() {
-		return &ValidationError{Field: "chargingType", Message: "Укажите тип зарядки: home_day, home_night, dc_fast или ac_public."}
-	}
-	return nil
-}
-
 type EVStatsEntry struct {
 	Date          string
 	Category      Category

@@ -406,23 +406,6 @@ func ratCeil(value *big.Rat) int64 {
 	return quotient.Int64()
 }
 
-func ratRoundHalfUp(value *big.Rat) int64 {
-	numerator := new(big.Int).Set(value.Num())
-	denominator := new(big.Int).Set(value.Denom())
-	negative := numerator.Sign() < 0
-	if negative {
-		numerator.Neg(numerator)
-	}
-	quotient, remainder := new(big.Int).QuoRem(numerator, denominator, new(big.Int))
-	if new(big.Int).Lsh(remainder, 1).Cmp(denominator) >= 0 {
-		quotient.Add(quotient, big.NewInt(1))
-	}
-	if negative {
-		quotient.Neg(quotient)
-	}
-	return quotient.Int64()
-}
-
 func annuityPayment(principal, annualRateBps int64, termMonths int) int64 {
 	if annualRateBps == 0 {
 		payment := ratCeil(new(big.Rat).SetFrac(big.NewInt(principal), big.NewInt(int64(termMonths))))

@@ -182,10 +182,6 @@ func (s *Service) actionLink(carID domain.CarID, action string) string {
 	return link.String()
 }
 
-func monthlyReportText(r *store.MonthlyReport, currency string) string {
-	return monthlyReportHTML(r, currency, monthlyReportLinks{})
-}
-
 func monthlyReportHTML(r *store.MonthlyReport, currency string, links monthlyReportLinks) string {
 	for _, limit := range []int{min(len(r.Plan.Items), 100), 10, 5, 3, 1, 0} {
 		text := renderMonthlyReport(r, currency, links, limit)

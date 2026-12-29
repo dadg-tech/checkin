@@ -502,3 +502,7 @@ func TestMaintenanceDigestAmbiguousTimeoutPreventsDuplicate(t *testing.T) {
 		t.Fatalf("uncertain digest should not duplicate: %+v, %v, sends=%d", res, err, len(healthy.sends))
 	}
 }
+
+func reminderText(item domain.MaintenanceItem, car domain.Car, today string) string {
+	return maintenanceItemText(item, car, today, "", "")
+}

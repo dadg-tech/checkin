@@ -112,10 +112,6 @@ func maintenanceItemText(item domain.MaintenanceItem, car domain.Car, today, sup
 	return text.String()
 }
 
-func reminderText(item domain.MaintenanceItem, car domain.Car, today string) string {
-	return maintenanceItemText(item, car, today, "", "")
-}
-
 type digestLine struct {
 	Title  string
 	Detail string

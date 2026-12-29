@@ -159,10 +159,6 @@ func (s *Service) Gate() *access.Gate {
 	return s.config.Access
 }
 
-func (s *Service) OwnerTelegramID() int64 {
-	return s.config.OwnerTelegramID
-}
-
 func (s *Service) DevEnabled() bool {
 	return s.config.DevBypass
 }
