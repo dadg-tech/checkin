@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { CreateExpenseRequest, EntrySource, ExpenseCategory } from "@shared/types";
+import type { CreateExpenseRequest, EntrySource, Expense, ExpenseCategory } from "@shared/types";
+import { useSaveExpense } from "../features/expenses/useSaveExpense.ts";
 import { getErrorMessage, isRetryableWriteError } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { generateIdempotencyKey } from "../lib/draft.ts";
+import type { ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
 import { t } from "../lib/i18n.ts";
 import { formatOdometerKm, parseLitersToMilliLiters, parseRublesToKopecks } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import {
-  queryKeys, useCreateExpenseMutation, useCreateMaintenanceItemMutation, useCreateOdometerMutation,
+  queryKeys, useCreateMaintenanceItemMutation, useCreateOdometerMutation,
   useParkingMutation, useSaveTripMutation, useParkingQuery,
 } from "../lib/queries.ts";
 import { useMobile, type MobilePage } from "./context.ts";
@@ -31,12 +33,13 @@ interface SaveInput {
   odometerKm?: number;
   utcOffsetMinutes: number;
   label: string;
+  confirmedAnomalySignature?: string | null;
+  recentExpenses?: readonly Expense[] | null;
 }
 
-interface Outcome {
-  destination?: MobilePage;
-  message: string;
-}
+type Outcome =
+  | { kind?: "saved"; destination?: MobilePage; message: string }
+  | { kind: "needsConfirmation"; warnings: ExpenseAnomalyWarning[]; signature: string };
 
 interface Attempt {
   input: SaveInput;
@@ -66,7 +69,7 @@ export function useComposerSave() {
   const { car, expenses } = useMobile();
   const queue = useOfflineQueue();
   const queryClient = useQueryClient();
-  const createExpense = useCreateExpenseMutation();
+  const saveExpense = useSaveExpense();
   const createOdometer = useCreateOdometerMutation();
   const createReminder = useCreateMaintenanceItemMutation();
   const parking = useParkingQuery(carId);
@@ -132,22 +135,43 @@ export function useComposerSave() {
         liters: milliliters !== null ? milliliters / 1000 : undefined,
         source: file ? "photo" : source, tripId,
       };
-      if (offline) {
-        await queue.enqueueExpense({ ...enqueue, body });
-        return queued();
-      }
-      const saved = await createExpense.mutateAsync({ body, file, idempotencyKey: attempt.key }).catch(async (error: unknown) => {
-        if (!retainPrimaryOnFailure(error) || file) throw error;
-        await queue.enqueueExpense({ ...enqueue, body, afterFailure: error });
-        return null;
+      const result = await saveExpense.save({
+        mode: "add",
+        body,
+        file,
+        idempotencyKey: attempt.key,
+        carId,
+        carName: car.name,
+        queueable: !file,
+        confirmedAnomalySignature: input.confirmedAnomalySignature,
+        tankVolumeLiters: car.fuelStats.tankVolumeLiters,
+        recentExpenses: input.recentExpenses,
       });
-      if (!saved) return queued();
-      expenses.handleExpenseSaved(saved, true);
-      return { message: "" };
+      switch (result.kind) {
+        case "needsConfirmation":
+          return { kind: "needsConfirmation", warnings: result.warnings, signature: result.signature };
+        case "saved":
+          setPending(null);
+          expenses.handleExpenseSaved(result.expense, true);
+          return { kind: "saved", message: "" };
+        case "queued":
+          setPending(null);
+          return queued();
+        case "offlineBlocked":
+          throw new ComposerSaveError(t("ComposerSave.connectToTheInternetToSaveTheAttachment"));
+        case "retryable":
+          setPending({ phase: "replay", attempt });
+          throw result.error;
+        case "rejected":
+          setPending(null);
+          throw result.error;
+      }
     }
 
-    let result: Outcome = committed ?? { destination: "garage",
-      message: kind === "issue" ? t("ComposerSave.issueAdded") : t("ComposerSave.noteSaved") };
+    let result: Extract<Outcome, { kind?: "saved" }> = committed && committed.kind !== "needsConfirmation"
+      ? committed
+      : { destination: "garage",
+          message: kind === "issue" ? t("ComposerSave.issueAdded") : t("ComposerSave.noteSaved") };
     if (!committed) {
       switch (kind) {
         case "odometer": {

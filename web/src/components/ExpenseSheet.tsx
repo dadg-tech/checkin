@@ -13,7 +13,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { lazy, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelStats, RetentionDraftEvent } from "@shared/types";
-import { ApiError, getErrorMessage, isConnectionError, isRetryableWriteError } from "../lib/api.ts";
+import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { CATEGORIES, getCategoryMeta } from "../lib/categories.ts";
@@ -29,7 +29,7 @@ import {
   type ExpenseDraft,
 } from "../lib/draft.ts";
 import { hasDraftInput, removeExpenseDraft, restoreFields, type StoredExpenseDraft } from "../lib/expense-drafts.ts";
-import { computeFuelRefuelInsight, detectExpenseAnomalies, type ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
+import { computeFuelRefuelInsight, type ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
 import type { OfflineOperation } from "../lib/offline-queue-model.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import {
@@ -42,14 +42,13 @@ import {
   volumeUnit,
 } from "../lib/money.ts";
 import {
-  useCreateExpenseMutation,
   useCreateTemplateMutation,
   useDeleteExpenseMutation,
   useServiceLogsQuery,
   useTemplatesQuery,
   useWorkOrderQuery,
-  useUpdateExpenseMutation,
 } from "../lib/queries.ts";
+import { useSaveExpense } from "../features/expenses/useSaveExpense.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
 import { validateTemplateDraft } from "../lib/templates.ts";
 import { tripDates } from "../lib/trips.ts";
@@ -226,16 +225,14 @@ export function ExpenseSheet({
   const [litersEdit, setLitersEdit] = useState<{ raw: string; metric: string; unit: typeof regional.volume }>();
   const submitting = useRef(false);
 
-  const createMutation = useCreateExpenseMutation();
-  const updateMutation = useUpdateExpenseMutation();
+  const saveExpense = useSaveExpense();
   const deleteMutation = useDeleteExpenseMutation();
   const createTemplateMutation = useCreateTemplateMutation();
 
   const inboundDraftId = sheetState?.mode === "add" ? sheetState.inboundDraftId : undefined;
 
   const isBusy =
-    createMutation.isPending ||
-    updateMutation.isPending ||
+    saveExpense.isPending ||
     deleteMutation.isPending ||
     createTemplateMutation.isPending;
 
@@ -565,127 +562,119 @@ export function ExpenseSheet({
 
     const anomalyAmountKopecks = validation.payload.amountKopecks;
     const anomalyLiters = validation.payload.liters ?? null;
-    const warnings = detectExpenseAnomalies({
-      category: draft.category,
-      amountKopecks: anomalyAmountKopecks,
-      date: draft.date,
-      liters: anomalyLiters,
-      tankVolumeLiters,
-      recentExpenses,
-      editingExpenseId,
-    });
-    const signature = anomalySignature(draft.category, anomalyAmountKopecks, draft.date, anomalyLiters);
-    if (warnings.length > 0 && anomalyConfirmedRef.current !== signature) {
-      setAnomalyWarnings(warnings);
-      return;
-    }
-
-    setAnomalyWarnings(null);
-    setCheckedField(null);
     setErrorText(null);
     submitting.current = true;
     const session = local.session.current;
     const offlineNow = !queue.isOnline || (typeof navigator !== "undefined" && navigator.onLine === false);
     const queueableAdd = sheetState.mode === "add" &&
-      !pendingFile && receipt.status.kind === "idle" && !splitReceipt && !splitDraft && !bankMatches.length;
+      !pendingFile && receipt.status.kind === "idle" && !splitReceipt && !splitDraft && !bankMatches.length && Boolean(onQueued);
 
     try {
-      if (sheetState.mode === "add") {
-        const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
-        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId, inboundDraftId: sheetState.inboundDraftId };
-        if (offlineNow && queueableAdd && onQueued) {
-          const operation = await queue.enqueueExpense({
-            id: sheetState.idempotencyKey,
+      const result = sheetState.mode === "add"
+        ? await saveExpense.save({
+            mode: "add",
+            body: {
+              ...validation.payload,
+              templateId: session?.templateId ?? null,
+              source: pendingFile && draft.source !== "qr" ? "photo" : draft.source,
+              tripId: addTripId,
+              inboundDraftId: sheetState.inboundDraftId,
+            },
+            idempotencyKey: sheetState.idempotencyKey,
             carId,
             carName,
-            body,
-          });
+            queueable: queueableAdd,
+            confirmedAnomalySignature: anomalyConfirmedRef.current,
+            tankVolumeLiters,
+            recentExpenses,
+            beforeCreate: () => {
+              const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
+              lastSentTripId.current = addTripId;
+              session?.sending({ ...draft, source }, false, addTripId);
+            },
+          })
+        : await (() => {
+            const updatePayload = { ...validation.updatePayload };
+            if (tripChanged) updatePayload.tripId = selectedTripId;
+            if (sheetState.expense.exchange && !draft.exchange) updatePayload.exchange = null;
+            if (sheetState.expense.category === "fuel" && sheetState.expense.tankStatus === "unknown" &&
+              updatePayload.isFullTank === false) {
+              updatePayload.tankStatus = "unknown";
+            }
+            const { liters, odometerKm, isFullTank, missedPrevious, comment } = updatePayload;
+            return saveExpense.save({
+              mode: "edit",
+              id: sheetState.expense.id,
+              body: completion && sheetState.fuelMonth ? {
+                liters, odometerKm, isFullTank, missedPrevious, ledgerCurrency: currency,
+                ...(draft.comment !== completion.comment && { comment }),
+                fuelCompletion: {
+                  month: sheetState.fuelMonth, updatedAt: completion.updatedAt, reconciled: completion.reconciled,
+                },
+              } : updatePayload,
+              anomalyCheck: {
+                category: draft.category,
+                amountKopecks: anomalyAmountKopecks,
+                date: draft.date,
+                liters: anomalyLiters,
+              },
+              confirmedAnomalySignature: anomalyConfirmedRef.current,
+              tankVolumeLiters,
+              recentExpenses,
+            });
+          })();
+
+      switch (result.kind) {
+        case "needsConfirmation":
+          setAnomalyWarnings(result.warnings);
+          return;
+        case "saved":
+          setAnomalyWarnings(null);
+          setCheckedField(null);
+          if (sheetState.mode === "add") {
+            session?.discard();
+            onSaved(result.expense, true, undefined, pendingFile && result.expense.attachmentCount === 0
+              ? { file: pendingFile, idempotencyKey: sheetState.idempotencyKey }
+              : undefined);
+          } else {
+            onSaved(result.expense, false);
+          }
+          return;
+        case "queued":
+          setAnomalyWarnings(null);
+          setCheckedField(null);
           local.session.current?.discard();
           setPaused(null);
-          onQueued(operation);
+          onQueued?.(result.operation);
           return;
-        }
-        if (offlineNow) {
+        case "offlineBlocked":
           trackDraft("expense_save_failed");
           telegramHaptic("error");
           setCanRetry(false);
           setErrorText(t("ExpenseSheet.receiptProcessingQRCodesAndSplitsNeedInternet"));
           return;
-        }
-        lastSentTripId.current = addTripId;
-        session?.sending({ ...draft, source }, false, addTripId);
-        const created = await createMutation.mutateAsync({
-          body,
-          idempotencyKey: sheetState.idempotencyKey,
-        });
-        session?.discard();
-        onSaved(created, true, undefined, pendingFile && created.attachmentCount === 0
-          ? { file: pendingFile, idempotencyKey: sheetState.idempotencyKey }
-          : undefined);
-      } else {
-        const updatePayload = { ...validation.updatePayload };
-        if (tripChanged) updatePayload.tripId = selectedTripId;
-        if (sheetState.expense.exchange && !draft.exchange) updatePayload.exchange = null;
-        if (sheetState.expense.category === "fuel" && sheetState.expense.tankStatus === "unknown" &&
-          updatePayload.isFullTank === false) {
-          updatePayload.tankStatus = "unknown";
-        }
-        const { liters, odometerKm, isFullTank, missedPrevious, comment } = updatePayload;
-        const updated = await updateMutation.mutateAsync({
-          id: sheetState.expense.id,
-          body: completion && sheetState.fuelMonth ? {
-            liters, odometerKm, isFullTank, missedPrevious, ledgerCurrency: currency,
-            ...(draft.comment !== completion.comment && { comment }),
-            fuelCompletion: {
-              month: sheetState.fuelMonth, updatedAt: completion.updatedAt, reconciled: completion.reconciled,
-            },
-          } : updatePayload,
-        });
-        onSaved(updated, false);
-      }
-    } catch (err) {
-      trackDraft("expense_save_failed");
-      telegramHaptic("error");
-      const retryable = isRetryableWriteError(err);
-      if (sheetState.mode === "add" && retryable && queueableAdd && onQueued) {
-        const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
-        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId, inboundDraftId: sheetState.inboundDraftId };
-        try {
-          const operation = await queue.enqueueExpense({
-            id: sheetState.idempotencyKey,
-            carId,
-            carName,
-            body,
-            afterFailure: err,
-          });
-          local.session.current?.discard();
-          setPaused(null);
-          onQueued(operation);
-          return;
-        } catch (queueError) {
+        case "retryable":
+          trackDraft("expense_save_failed");
+          telegramHaptic("error");
           setCanRetry(true);
-          setErrorText(getErrorMessage(queueError));
+          setErrorText(
+            sheetState.mode === "add"
+              ? offlineNow
+                ? t("ExpenseSheet.offlineRetryWhenConnectedThisWillNotCreate")
+                : t("ExpenseSheet.serverUnavailableRetryWithoutCreatingADuplicate")
+              : offlineNow
+                ? t("ExpenseSheet.offlineSaveAgainWhenConnected")
+                : t("ExpenseSheet.serverUnavailableCheckTheConnectionAndRetry"),
+          );
           return;
-        }
+        case "rejected":
+          trackDraft("expense_save_failed");
+          telegramHaptic("error");
+          session?.rejected(draft, tripChoice);
+          setCanRetry(false);
+          setErrorText(getErrorMessage(result.error));
+          return;
       }
-      const connectionErr = sheetState.mode === "add"
-        ? retryable
-        : err instanceof ApiError
-          ? err.status >= 500
-          : isConnectionError(err);
-      if (!connectionErr) session?.rejected(draft, tripChoice);
-      setCanRetry(connectionErr);
-      setErrorText(
-        connectionErr
-          ? sheetState.mode === "add"
-            ? offlineNow
-              ? t("ExpenseSheet.offlineRetryWhenConnectedThisWillNotCreate")
-              : t("ExpenseSheet.serverUnavailableRetryWithoutCreatingADuplicate")
-            : offlineNow
-              ? t("ExpenseSheet.offlineSaveAgainWhenConnected")
-              : t("ExpenseSheet.serverUnavailableCheckTheConnectionAndRetry")
-          : getErrorMessage(err),
-      );
     } finally {
       submitting.current = false;
     }
@@ -927,7 +916,7 @@ export function ExpenseSheet({
     );
   }
 
-  const saving = createMutation.isPending || updateMutation.isPending;
+  const saving = saveExpense.isPending;
   const odometerNext = compact ? (showDetails ? "comment" : undefined) : "comment";
   const renderDetails = !mobileEntry || detailsMounted;
   const odometerField = renderDetails && (

@@ -2,6 +2,8 @@ import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useStat
 import { createPortal } from "react-dom";
 import { ReadingInput } from "../components/ReadingInput.tsx";
 import { SheetHost } from "../components/SheetHost.ts";
+import { ExpenseAnomalyGuard } from "../features/expenses/sheet/ExpenseAnomalyGuard.tsx";
+import type { ExpenseAnomalyWarning } from "../lib/expense-anomaly-guard.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { repeatExpense } from "../lib/draft.ts";
@@ -95,6 +97,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const [invalid, setInvalid] = useState<ReviewField | null>(null);
   const [discard, setDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [anomalyWarnings, setAnomalyWarnings] = useState<{ warnings: ExpenseAnomalyWarning[]; signature: string } | null>(null);
+  const anomalyConfirmed = useRef<string | null>(null);
+  const anomalyBox = useRef<HTMLDivElement>(null);
   const [workSheet, setWorkSheet] = useState<WorkSheet | null>(null);
   const activeSave = useRef(false);
   const startedPicker = useRef(false);
@@ -104,7 +109,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const form = useRef<HTMLFormElement>(null);
   const persistence = useComposerSave();
   const { currency } = useCarScope();
-  const history = useExpenseHistoryQuery(entered && !review && mobile.isOnline);
+  const history = useExpenseHistoryQuery(entered && mobile.isOnline);
   const recent = history.data?.items.slice(0, 50).filter(expense => !isMoneyRefund(expense)) ?? [];
   const counts = new Map<string, number>();
   for (const { category } of recent) counts.set(category, (counts.get(category) ?? 0) + 1);
@@ -155,6 +160,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     setReview({ draft, repeated, kind: override ?? (raw.trim() ? draft.kind : "expense") });
     setMessage("");
     setInvalid(null);
+    setAnomalyWarnings(null);
+    anomalyConfirmed.current = null;
   }
 
   function repeatLastExpense() {
@@ -244,6 +251,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     });
     setMessage("");
     setInvalid(current => current === field ? null : current);
+    setAnomalyWarnings(null);
+    anomalyConfirmed.current = null;
   }
 
   function changeKind(kind: ComposeKind) {
@@ -252,6 +261,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     setReview({ ...review, kind });
     setMessage("");
     setInvalid(null);
+    setAnomalyWarnings(null);
+    anomalyConfirmed.current = null;
   }
 
   function back() {
@@ -266,6 +277,8 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     setReview(null);
     setMessage("");
     setInvalid(null);
+    setAnomalyWarnings(null);
+    anomalyConfirmed.current = null;
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -325,8 +338,20 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
         } });
         return;
       }
-      const result = await persistence.save(replay?.input ?? { kind, values, file, tripId: tripMembership, date: entryDate, odometerKm,
-        utcOffsetMinutes: -now.getTimezoneOffset(), source: voiceUsed ? "voice" : "manual", label: kindLabel(kind) });
+      const savePayload = replay?.input ?? { kind, values, file, tripId: tripMembership, date: entryDate, odometerKm,
+        utcOffsetMinutes: -now.getTimezoneOffset(), source: voiceUsed ? "voice" : "manual", label: kindLabel(kind) };
+      const result = await persistence.save({
+        ...savePayload,
+        confirmedAnomalySignature: anomalyConfirmed.current,
+        recentExpenses: history.data?.items,
+      });
+      if (result.kind === "needsConfirmation") {
+        setAnomalyWarnings({ warnings: result.warnings, signature: result.signature });
+        requestAnimationFrame(() => anomalyBox.current?.scrollIntoView({ block: "nearest" }));
+        return;
+      }
+      setAnomalyWarnings(null);
+      anomalyConfirmed.current = null;
       onClose();
       if (result.destination === "service" && mobile.page === "service") {
         void import("./Service.tsx").then(({ selectServicePlan }) => selectServicePlan());
@@ -462,6 +487,21 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
           setMessage("");
         }}><Glyph name="xmark" /></button>
       </div>}
+      <ExpenseAnomalyGuard
+        warnings={anomalyWarnings?.warnings ?? null}
+        boxRef={anomalyBox}
+        isBusy={saving}
+        onConfirm={() => {
+          if (!anomalyWarnings) return;
+          anomalyConfirmed.current = anomalyWarnings.signature;
+          setAnomalyWarnings(null);
+          form.current?.requestSubmit();
+        }}
+        onDismiss={() => {
+          setAnomalyWarnings(null);
+          anomalyConfirmed.current = null;
+        }}
+      />
       <p id="compose-message" className="compose-message" role="status">{message || blocked}</p>
     </div>
     <footer className="compose-tools" hidden={Boolean(review) && !canCorrectNote}>
