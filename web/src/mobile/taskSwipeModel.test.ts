@@ -5,6 +5,7 @@ import {
   TASK_SWIPE_THRESHOLD_PX,
   TASK_UNDO_WINDOW_MS,
   cancelPendingTask,
+  claimPendingTask,
   enqueuePendingTask,
   flushPendingTasks,
   isEdgeBlocked,
@@ -89,6 +90,19 @@ test("cancelPendingTask removes a pending task without touching others", () => {
   const missing = cancelPendingTask(cancelled.pending, 1);
   assert.equal(missing.entry, null);
   assert.equal(missing.pending, cancelled.pending);
+});
+
+test("claimPendingTask prevents a claimed task from being flushed again", () => {
+  const first = enqueuePendingTask(new Map(), 1, "done", () => "key-1");
+  const second = enqueuePendingTask(first.pending, 2, "later", () => "key-2");
+  const claimed = claimPendingTask(second.pending, 1);
+  assert.deepEqual(claimed.entry, first.entry);
+  assert.deepEqual(flushPendingTasks(claimed.pending), [second.entry]);
+
+  const again = claimPendingTask(claimed.pending, 1);
+  assert.equal(again.entry, null);
+  assert.equal(again.pending, claimed.pending);
+  assert.deepEqual(flushPendingTasks(again.pending), [second.entry]);
 });
 
 test("flushPendingTasks returns every queued entry once", () => {

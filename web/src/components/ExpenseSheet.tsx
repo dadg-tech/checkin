@@ -217,6 +217,7 @@ export function ExpenseSheet({
   const [litersEdit, setLitersEdit] = useState<{ raw: string; metric: string; unit: typeof regional.volume }>();
   const submitting = useRef(false);
   const pendingReceiptLift = useRef<AppliedReceiptField[] | null>(null);
+  const receiptLitersBaseline = useRef("");
   const receiptLiftFrame = useRef<number | null>(null);
   const receiptLiftHandle = useRef<SharedElementHandle | null>(null);
 
@@ -329,6 +330,7 @@ export function ExpenseSheet({
     setVoiceError("");
     templateNote.current = sheetState?.mode === "add" ? sheetState.template?.comment : undefined;
     setLitersEdit(undefined);
+    receiptLitersBaseline.current = "";
     if (!sheetState) {
       // An old alert must not take focus when the next expense opens.
       setErrorText(null);
@@ -773,7 +775,7 @@ export function ExpenseSheet({
     }
   }
 
-  function startReceiptApply(baseline: ExpenseDraft) {
+  function startReceiptApply(baseline: ExpenseDraft, baselineLiters = "") {
     return async (recognized: RecognizedReceiptFields, signal: AbortSignal) => {
       const { date, amountKopecks } = recognized;
       if (!inboundDraftId && date && amountKopecks !== null) {
@@ -791,7 +793,7 @@ export function ExpenseSheet({
         }
       }
       setDraft((current) => {
-        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized, baseline.litersInput);
+        const next = applyRecognizedDraft(current, baseline.amountInput, baseline.date, recognized, baselineLiters);
         const ai = recognized.ai;
         let updated = next;
         if (ai && current.source !== "qr") {
@@ -807,6 +809,7 @@ export function ExpenseSheet({
           };
         }
         const applied = detectAppliedReceiptFields(current, updated);
+        if (applied.includes("liters")) receiptLitersBaseline.current = updated.litersInput;
         if (applied.length) {
           const pending = pendingReceiptLift.current;
           pendingReceiptLift.current = pending ? [...new Set([...pending, ...applied])] : applied;
@@ -836,7 +839,7 @@ export function ExpenseSheet({
 
   function refineReceipt(text: string) {
     cancelReceiptLift();
-    void receipt.refine(text, startReceiptApply(draft));
+    void receipt.refine(text, startReceiptApply(draft, receiptLitersBaseline.current));
   }
 
   function keepAmountFocus(event: MouseEvent<HTMLButtonElement>) {

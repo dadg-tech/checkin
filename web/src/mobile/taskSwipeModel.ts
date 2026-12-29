@@ -44,7 +44,7 @@ export function enqueuePendingTask(
   return { pending: next, entry, deduped: false };
 }
 
-export function cancelPendingTask(
+export function claimPendingTask(
   pending: PendingTaskMap,
   taskId: number,
 ): { pending: PendingTaskMap; entry: PendingTaskEntry | null } {
@@ -53,6 +53,13 @@ export function cancelPendingTask(
   const next = new Map(pending);
   next.delete(taskId);
   return { pending: next, entry };
+}
+
+export function cancelPendingTask(
+  pending: PendingTaskMap,
+  taskId: number,
+): { pending: PendingTaskMap; entry: PendingTaskEntry | null } {
+  return claimPendingTask(pending, taskId);
 }
 
 export function flushPendingTasks(pending: PendingTaskMap): PendingTaskEntry[] {

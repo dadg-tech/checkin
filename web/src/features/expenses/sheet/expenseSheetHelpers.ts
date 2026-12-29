@@ -63,7 +63,8 @@ export function extractReceiptLiters(ocrText?: string): string | null {
     const raw = match[1];
     if (!raw) continue;
     const start = match.index ?? 0;
-    if (/[-−]\s*$/.test(ocrText.slice(Math.max(0, start - 4), start))) continue;
+    const lineStart = start === 0 ? 0 : ocrText.lastIndexOf("\n", start - 1) + 1;
+    if (/[-−–]\s*$/.test(ocrText.slice(lineStart, start))) continue;
     const normalized = raw.replace(",", ".");
     const value = Number(normalized);
     if (!Number.isFinite(value)) continue;

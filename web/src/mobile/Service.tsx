@@ -25,6 +25,7 @@ import {
 import { syncTelegramBackButton } from "../lib/telegram.ts";
 import {
   cancelPendingTask,
+  claimPendingTask,
   enqueuePendingTask,
   flushPendingTasks,
   isEdgeBlocked,
@@ -445,6 +446,8 @@ export default function Service() {
   const postponeTask = usePostponeMaintenanceItemMutation();
   const pendingRef = useRef<PendingTaskMap>(new Map());
   const [pending, setPending] = useState<PendingTaskMap>(pendingRef.current);
+  const inFlightEntries = useRef(new Map<number, PendingTaskEntry>());
+  const [inFlightIds, setInFlightIds] = useState<ReadonlySet<number>>(() => new Set());
   const pendingTimers = useRef(new Map<number, number>());
   const mounted = useRef(false);
   const completeRef = useRef(completeTask);
@@ -463,25 +466,31 @@ export default function Service() {
     pendingTimers.current.delete(taskId);
   }
 
-  async function flushPendingEntry(entry: PendingTaskEntry, silent = false) {
+  async function flushPendingEntry(entry: PendingTaskEntry) {
+    const claimed = claimPendingTask(pendingRef.current, entry.taskId);
+    if (!claimed.entry) return;
     clearPendingTimer(entry.taskId);
+    pendingRef.current = claimed.pending;
+    if (mounted.current) setPending(claimed.pending);
+    const current = claimed.entry;
+    inFlightEntries.current.set(current.taskId, current);
+    if (mounted.current) setInFlightIds(new Set(inFlightEntries.current.keys()));
     try {
-      if (entry.action === "done") {
+      if (current.action === "done") {
         await completeRef.current.mutateAsync({
-          id: entry.taskId,
+          id: current.taskId,
           body: { doneDate: todayIso(), odometerKm: carRef.current.odometerKm || undefined },
-          idempotencyKey: entry.idempotencyKey,
+          idempotencyKey: current.idempotencyKey,
           file: null,
         });
       } else {
-        await postponeRef.current.mutateAsync({ id: entry.taskId, body: { postponeDays: 7 } });
+        await postponeRef.current.mutateAsync({ id: current.taskId, body: { postponeDays: 7 } });
       }
     } catch (error) {
-      if (!silent && mounted.current) showToastRef.current({ message: getErrorMessage(error) }, 3600);
+      showToastRef.current({ message: getErrorMessage(error) }, 3600);
     } finally {
-      const next = cancelPendingTask(pendingRef.current, entry.taskId).pending;
-      pendingRef.current = next;
-      if (mounted.current) setPending(next);
+      inFlightEntries.current.delete(current.taskId);
+      if (mounted.current) setInFlightIds(new Set(inFlightEntries.current.keys()));
     }
   }
 
@@ -515,8 +524,8 @@ export default function Service() {
       for (const timer of pendingTimers.current.values()) window.clearTimeout(timer);
       pendingTimers.current.clear();
       const entries = flushPendingTasks(pendingRef.current);
-      pendingRef.current = new Map();
-      for (const entry of entries) void flushPendingEntry(entry, true);
+      if (entries.length) showToastRef.current(null);
+      for (const entry of entries) void flushPendingEntry(entry);
     };
   }, []);
   const freshMileage = hasFreshMileage(car.odometerUpdatedAt);
@@ -592,7 +601,7 @@ export default function Service() {
           />
           {tasks.length ? <div className="r-list mobile-flat-list service-rows">{tasks.map(({ task, warn, right, rhythm, estimate }) => <PlanTaskRow key={task.id}
             task={task} warn={warn} right={right} rhythm={rhythm} estimate={estimate}
-            pending={pending.get(task.id)}
+            pending={pending.get(task.id) ?? (inFlightIds.has(task.id) ? inFlightEntries.current.get(task.id) : undefined)}
             onAction={action => queueTaskAction(task, action)}
             onOpen={() => setSheet({ kind: "work", task })} />)}</div>
             : planEmptyState === "loading" || planEmptyState === "error" || planEmptyState === "offline_unavailable"

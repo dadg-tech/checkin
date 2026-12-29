@@ -47,6 +47,7 @@ test("extractReceiptLiters rejects negative values and rounds to two decimals", 
   assert.equal(extractReceiptLiters("-42 л"), null);
   assert.equal(extractReceiptLiters("−42,5 л"), null);
   assert.equal(extractReceiptLiters("- 42 л"), null);
+  assert.equal(extractReceiptLiters("-    42 л"), null);
   assert.equal(extractReceiptLiters("42.5555 л"), "42.56");
   assert.equal(extractReceiptLiters("42,5549 л"), "42.55");
   assert.equal(extractReceiptLiters("0.001 л"), null);
@@ -96,6 +97,19 @@ test("applyRecognizedDraft refreshes OCR liters when baseline matches but preser
   );
   assert.equal(edited.litersInput, "40");
   assert.equal(edited, editedDraft);
+});
+
+test("applyRecognizedDraft keeps pre-entered liters when baselineLiters is empty", () => {
+  const manual = draft({ litersInput: "40" });
+  const next = applyRecognizedDraft(
+    manual,
+    manual.amountInput,
+    manual.date,
+    recognized({ ocrText: "42.75 л" }),
+    "",
+  );
+  assert.equal(next.litersInput, "40");
+  assert.equal(next, manual);
 });
 
 test("applyRecognizedDraft fills amount, date, and liters from receipt OCR", () => {
