@@ -95,7 +95,7 @@ func (s *ReminderRepo) PrepareReminderBatch(ctx context.Context, lease string, c
 	return s.transitionReminderBatch(ctx, car, now, lease, chatID, pending, true)
 }
 
-func (s *carCore) transitionReminderBatch(ctx context.Context, car domain.Car, now time.Time, lease string, chatID int64, attempts []*ReminderAttempt, claim bool) ([]*ReminderAttempt, error) {
+func (s *ReminderRepo) transitionReminderBatch(ctx context.Context, car domain.Car, now time.Time, lease string, chatID int64, attempts []*ReminderAttempt, claim bool) ([]*ReminderAttempt, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -191,7 +191,7 @@ func (s *carCore) transitionReminderBatch(ctx context.Context, car domain.Car, n
 	return ready, nil
 }
 
-func (s *carCore) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.Car, settings domain.NotificationSettings, now time.Time, today string, i ReminderIntent) (bool, error) {
+func (s *ReminderRepo) reminderCurrent(ctx context.Context, tx *sql.Tx, car domain.Car, settings domain.NotificationSettings, now time.Time, today string, i ReminderIntent) (bool, error) {
 	var valid bool
 	switch {
 	case i.Weather != nil:

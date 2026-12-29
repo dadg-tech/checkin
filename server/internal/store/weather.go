@@ -38,7 +38,7 @@ func (s *ReminderJobRepo) WakeWeatherReminders(ctx context.Context, code string)
 	return err
 }
 
-func (s *carCore) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigger domain.WeatherTrigger, now time.Time) (bool, error) {
+func (s *ReminderRepo) weatherReminderCurrent(ctx context.Context, tx *sql.Tx, trigger domain.WeatherTrigger, now time.Time) (bool, error) {
 	city, ok := weather.Lookup(trigger.CityCode)
 	if !ok || city.LocalTime(now).Format(time.DateOnly) != trigger.LocalDate {
 		return false, nil
@@ -82,7 +82,7 @@ func recordWeatherDelivery(ctx context.Context, tx *sql.Tx, userID domain.UserID
 	return err
 }
 
-func (s *carCore) snoozeWeatherKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
+func (s *ReminderRepo) snoozeWeatherKey(ctx context.Context, tx *sql.Tx, key, target string) (string, bool, bool, error) {
 	trigger, ok := domain.ParseWeatherKey(key)
 	if !ok {
 		return "", false, false, nil

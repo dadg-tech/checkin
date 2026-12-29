@@ -93,9 +93,9 @@ func recordRetentionWrite(ctx context.Context, tx *sql.Tx, userID domain.UserID,
 	return err
 }
 
-func (s *carCore) recordRetentionWrite(ctx context.Context, tx *sql.Tx, event string, id int64, target, at string) error {
+func recordCarRetentionWrite(ctx context.Context, tx *sql.Tx, carID domain.CarID, event string, id int64, target, at string) error {
 	if userID, ok := actorID(ctx); ok {
-		return recordRetentionWrite(ctx, tx, userID, s.scope.CarID, event, id, target, at)
+		return recordRetentionWrite(ctx, tx, userID, carID, event, id, target, at)
 	}
 	return nil
 }

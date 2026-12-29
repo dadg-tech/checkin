@@ -114,7 +114,7 @@ func (s *CarRepo) FinishOnboarding(ctx context.Context, input domain.OnboardingI
 			Kind: domain.LogService, Title: domain.ScheduledService,
 			DoneDate: last.Date, OdometerKm: last.OdometerKm, MaintenanceItemID: itemID,
 		}
-		if _, err = maintenance.AppendLog(ctx, workTx{s.carCore, tx, "", "onboarding"}, log, nil, domain.Service, nil); err != nil {
+		if _, err = maintenance.AppendLog(ctx, workTx{&MaintenanceRepo{s.carCore}, tx, "", "onboarding"}, log, nil, domain.Service, nil); err != nil {
 			return err
 		}
 	}

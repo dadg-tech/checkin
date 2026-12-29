@@ -54,7 +54,7 @@ func (s *TelegramRepo) SaveTelegramIntake(ctx context.Context, chatID int64, mes
 
 		additionalIDs := []int64{}
 		ctx := withImportWebhooks(ctx)
-		batch := expenseBatch{tx: tx, car: s.owner}
+		batch := expenseBatch{tx: tx, car: s.carCore}
 		for i, draft := range expenses {
 			expense, err := batch.insert(ctx, draft, "")
 			if err != nil {
@@ -177,7 +177,7 @@ func (s *TelegramRepo) SaveTelegramIntake(ctx context.Context, chatID int64, mes
 			if err := s.writeMaintenance(ctx, tx, &item); err != nil {
 				return err
 			}
-			if err := s.recordRetentionWrite(ctx, tx, RetentionMaintenanceComplete, log.ID, retentionRecordTarget(item.ID), log.CreatedAt); err != nil {
+			if err := recordCarRetentionWrite(ctx, tx, s.scope.CarID, RetentionMaintenanceComplete, log.ID, retentionRecordTarget(item.ID), log.CreatedAt); err != nil {
 				return err
 			}
 			result.UpdatedMaintenance = append(result.UpdatedMaintenance, domain.MaintenanceUpdate{Item: item})
@@ -193,7 +193,7 @@ func (s *TelegramRepo) SaveTelegramIntake(ctx context.Context, chatID int64, mes
 			logIDs[i] = log.ID
 			// Paid intakes count the expense as the legacy useful action.
 			if len(expenses) > 0 {
-				if err := s.recordRetentionWrite(ctx, tx, "service_saved", log.ID, retentionRecordTarget(log.ID), log.CreatedAt); err != nil {
+				if err := recordCarRetentionWrite(ctx, tx, s.scope.CarID, "service_saved", log.ID, retentionRecordTarget(log.ID), log.CreatedAt); err != nil {
 					return err
 				}
 			}
@@ -329,7 +329,7 @@ func (s *TelegramRepo) UndoTelegramIntake(ctx context.Context, chatID, batchID i
 	return result, err
 }
 
-func (s *carCore) undoTelegramIntakeTx(ctx context.Context, tx *sql.Tx, chatID, batchID int64) (domain.UndoIntakeResult, error) {
+func (s *TelegramRepo) undoTelegramIntakeTx(ctx context.Context, tx *sql.Tx, chatID, batchID int64) (domain.UndoIntakeResult, error) {
 	carID := s.scope.CarID
 	var result domain.UndoIntakeResult
 	var expenseID, readingID *int64
@@ -501,7 +501,7 @@ func laterIntakeSnapshotItems(ctx context.Context, tx *sql.Tx, carID domain.CarI
 
 // IDs stored in batch JSON can outlive rows deleted individually in the app.
 // telegramCarWrite has already verified access to the active car.
-func (s *carCore) checkIntakeRow(ctx context.Context, tx *sql.Tx, query string, id int64, authorize func(context.Context, *sql.Tx, int64) error) error {
+func (s *TelegramRepo) checkIntakeRow(ctx context.Context, tx *sql.Tx, query string, id int64, authorize func(context.Context, *sql.Tx, int64) error) error {
 	var carID domain.CarID
 	err := tx.QueryRowContext(ctx, query, id).Scan(&carID)
 	if errors.Is(err, sql.ErrNoRows) {

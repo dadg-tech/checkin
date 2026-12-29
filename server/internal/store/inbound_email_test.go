@@ -187,11 +187,12 @@ func TestConfirmInboundFuelDraftMarksTankUnknown(t *testing.T) {
 
 func TestInboundEmailUndoProtectsChangesLinksAndExpiration(t *testing.T) {
 	t.Parallel()
-	car := openMigratedStore(t)
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 123456789)
 	ctx := t.Context()
 	create := func(fingerprint string) InboundEmailDraft {
 		t.Helper()
-		draft, created, err := car.account.CreateBankNoticeDraft(ctx, InboundEmailDraftInput{
+		draft, created, err := db.CreateBankNoticeDraft(ctx, InboundEmailDraftInput{
 			CarID: car.scope.CarID, UserID: car.scope.UserID, Fingerprint: fingerprint,
 			Date: "2026-11-08", AmountKopecks: 120000, Category: domain.Wash, SourceLabel: BankNoticeSourceLabel,
 		}, time.Now())
@@ -252,11 +253,12 @@ func TestInboundEmailUndoProtectsChangesLinksAndExpiration(t *testing.T) {
 
 func TestInboundEmailStaleUndoAndStaleLinks(t *testing.T) {
 	t.Parallel()
-	car := openMigratedStore(t)
+	db := openStoreForCarTest(t)
+	car := provisionTestCar(t, db, 123456789)
 	ctx := t.Context()
 	create := func(fingerprint string) InboundEmailDraft {
 		t.Helper()
-		draft, created, err := car.account.CreateBankNoticeDraft(ctx, InboundEmailDraftInput{
+		draft, created, err := db.CreateBankNoticeDraft(ctx, InboundEmailDraftInput{
 			CarID: car.scope.CarID, UserID: car.scope.UserID, Fingerprint: fingerprint,
 			Date: "2026-11-08", AmountKopecks: 120000, Category: domain.Wash, SourceLabel: BankNoticeSourceLabel,
 		}, time.Now())

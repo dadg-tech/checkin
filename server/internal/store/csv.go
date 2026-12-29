@@ -61,9 +61,9 @@ func (s *ExpenseRepo) ImportExpenses(ctx context.Context, items []domain.Expense
 	return result, tx.Commit()
 }
 
-func (s *carCore) insertCSVExpenses(ctx context.Context, tx *sql.Tx, items []domain.Expense) error {
+func (s *ExpenseRepo) insertCSVExpenses(ctx context.Context, tx *sql.Tx, items []domain.Expense) error {
 	ctx = withImportWebhooks(ctx)
-	batch := expenseBatch{tx: tx, car: s.owner}
+	batch := expenseBatch{tx: tx, car: s.carCore}
 	for _, e := range items {
 		if _, err := batch.insert(ctx, e, ""); err != nil {
 			return err
@@ -297,7 +297,7 @@ func csvMonths(ctx context.Context, tx *sql.Tx, carID domain.CarID, records []do
 
 // bank_months revisions cover all journal writers, including Telegram,
 // family edits and deletes. The batch also changes for a mark-only review.
-func (s *carCore) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFile) (domain.CSVPreview, error) {
+func (s *ExpenseRepo) reviewCSV(ctx context.Context, tx *sql.Tx, file domain.CSVFile) (domain.CSVPreview, error) {
 	p := domain.CSVPreview{CarID: s.scope.CarID, Columns: file.Columns, HeaderErrors: file.HeaderErrors, NeedsUnits: file.NeedsUnits,
 		Total: len(file.Rows), Reconciled: []string{}, Rows: []domain.CSVPreviewRow{}}
 	if len(p.HeaderErrors) != 0 {

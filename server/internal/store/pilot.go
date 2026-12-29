@@ -14,12 +14,12 @@ import (
 )
 
 type PilotStore struct {
-	car      *CarStore
+	car      *ClubRepo
 	partners []pilot.Partner
 }
 
 func (s *ClubRepo) Pilot(partners []pilot.Partner) PilotStore {
-	return PilotStore{s.owner, partners}
+	return PilotStore{s, partners}
 }
 
 // Family members can read the garage, but only its owner talks to partners.
@@ -189,7 +189,7 @@ func validatePilotDraft(d pilot.Draft, key string) error {
 	return nil
 }
 
-func (s *carCore) pilotStock(ctx context.Context, tx *sql.Tx, needs []pilot.Need) error {
+func (s *ClubRepo) pilotStock(ctx context.Context, tx *sql.Tx, needs []pilot.Need) error {
 	for _, n := range needs {
 		if n.FromStock == 0 {
 			continue
@@ -207,7 +207,7 @@ func (s *carCore) pilotStock(ctx context.Context, tx *sql.Tx, needs []pilot.Need
 	return nil
 }
 
-func (s *carCore) pilotSource(ctx context.Context, tx *sql.Tx, d pilot.Draft) (title, version string, err error) {
+func (s *ClubRepo) pilotSource(ctx context.Context, tx *sql.Tx, d pilot.Draft) (title, version string, err error) {
 	switch d.Kind {
 	case "maintenance":
 		item, err := maintenanceByID(ctx, tx, s.scope.CarID, d.SourceID)
@@ -228,7 +228,7 @@ func (s *carCore) pilotSource(ctx context.Context, tx *sql.Tx, d pilot.Draft) (t
 	}
 }
 
-func (s *carCore) pilotIssueWithVersion(ctx context.Context, tx *sql.Tx, id int64) (domain.CarIssue, string, error) {
+func (s *ClubRepo) pilotIssueWithVersion(ctx context.Context, tx *sql.Tx, id int64) (domain.CarIssue, string, error) {
 	issue, err := issueByID(ctx, tx, s.scope.CarID, id)
 	if err != nil {
 		return issue, "", err

@@ -24,7 +24,7 @@ type MediaUsage struct {
 // Set it at startup, before serving requests or starting workers.
 func (s *GarageRepo) SetMediaFiles(files uploads.Store) { s.mediaFiles = files }
 
-func (s *carCore) CarMediaUsage(ctx context.Context) (MediaUsage, error) {
+func (s *AttachmentRepo) CarMediaUsage(ctx context.Context) (MediaUsage, error) {
 	return s.carMediaUsage(ctx, s.DB, false, true)
 }
 

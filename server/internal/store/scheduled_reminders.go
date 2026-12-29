@@ -34,7 +34,7 @@ func (s *ReminderRepo) CreateTelegramReminder(ctx context.Context, chatID int64,
 	})
 }
 
-func (s *carCore) insertReminder(ctx context.Context, tx *sql.Tx, title, date, today string) (int64, error) {
+func (s *ReminderRepo) insertReminder(ctx context.Context, tx *sql.Tx, title, date, today string) (int64, error) {
 	if err := validateReminderTitle(title); err != nil {
 		return 0, err
 	}
@@ -65,7 +65,7 @@ func validateReminderDate(date, today string) error {
 	return nil
 }
 
-func (s *carCore) reminderForWrite(ctx context.Context, tx *sql.Tx, id int64) (ScheduledReminder, *string, error) {
+func (s *MCPRepo) reminderForWrite(ctx context.Context, tx *sql.Tx, id int64) (ScheduledReminder, *string, error) {
 	if err := s.requireAuthor(ctx, tx, "scheduled_reminders", id); err != nil {
 		return ScheduledReminder{}, nil, err
 	}

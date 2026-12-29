@@ -8,9 +8,10 @@ import (
 )
 
 func TestTelemetryIdempotencyAndLatest(t *testing.T) {
-	s := openMigratedStore(t)
+	db := openStoreForCarTest(t)
+	s := provisionTestCar(t, db, 123456789)
 	ctx := t.Context()
-	empty, err := s.account.LatestTelemetry(ctx, s.scope)
+	empty, err := db.LatestTelemetry(ctx, s.scope)
 	if err != nil || empty != nil {
 		t.Fatalf("empty latest = %+v, %v", empty, err)
 	}
@@ -35,7 +36,7 @@ func TestTelemetryIdempotencyAndLatest(t *testing.T) {
 			t.Fatalf("independent event = %v, %v", created, err)
 		}
 	}
-	latest, err := s.account.LatestTelemetry(ctx, s.scope)
+	latest, err := db.LatestTelemetry(ctx, s.scope)
 	if err != nil || latest.ID != first.ID {
 		t.Fatalf("latest = %+v, %v", latest, err)
 	}
@@ -47,7 +48,7 @@ func TestTelemetryIdempotencyAndLatest(t *testing.T) {
 	if err != nil || car.OdometerKm != 600 {
 		t.Fatalf("car = %+v, %v", car, err)
 	}
-	other := provisionTestCar(t, s.account, 912345)
+	other := provisionTestCar(t, db, 912345)
 	otherEvent, created, err := other.IngestTelemetry(ctx, event)
 	if err != nil || !created || otherEvent.CarID != other.scope.CarID {
 		t.Fatalf("other car = %+v, %v, %v", otherEvent, created, err)

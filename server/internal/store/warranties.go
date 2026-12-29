@@ -27,18 +27,17 @@ func (s *MaintenanceRepo) SaveWarranty(ctx context.Context, id string, w domain.
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return err
 	}
-	if err = s.saveWarrantyTx(ctx, tx, id, w, today); err != nil {
+	if err = saveWarrantyTx(ctx, tx, s.scope.CarID, id, w, today); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-func (s *carCore) saveWarrantyTx(ctx context.Context, tx *sql.Tx, id string, w domain.WarrantyInput, today string) error {
+func saveWarrantyTx(ctx context.Context, tx *sql.Tx, carID domain.CarID, id string, w domain.WarrantyInput, today string) error {
 	if err := w.Validate(id, today); err != nil {
 		return err
 	}
 	var err error
-	carID := s.scope.CarID
 	if w.ExpenseID != nil {
 		err = checkAttachmentTarget(ctx, tx, carID, "expenses", *w.ExpenseID)
 	} else {

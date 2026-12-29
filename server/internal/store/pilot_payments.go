@@ -13,7 +13,7 @@ import (
 // When splitting a payment, the first receipt goes through insertWork just as
 // it does for an existing standalone payment. The other receipts belong to
 // this same job and must not create more jobs, mileage readings or schedules.
-func (s *carCore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot.Request, work *domain.WorkInput, payments []pilot.Payment) ([]int64, error) {
+func (s *ClubRepo) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot.Request, work *domain.WorkInput, payments []pilot.Payment) ([]int64, error) {
 	var remaining int64
 	if work.Amount != nil {
 		remaining = int64(*work.Amount)
@@ -87,7 +87,7 @@ func (s *carCore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot.
 			}
 			ids[i] = e.ID
 		} else if i != primary {
-			if err := s.protectTelegramVisit(ctx, tx, ids[i]); err != nil {
+			if err := protectTelegramVisit(ctx, tx, s.isPG(), s.scope.CarID, ids[i]); err != nil {
 				return nil, err
 			}
 		}
@@ -97,7 +97,7 @@ func (s *carCore) preparePilotPayments(ctx context.Context, tx *sql.Tx, r pilot.
 	return ids[1:], nil
 }
 
-func (s *carCore) linkPilotPayments(ctx context.Context, tx *sql.Tx, logID int64, additional []int64, total *domain.Kopecks) error {
+func (s *ClubRepo) linkPilotPayments(ctx context.Context, tx *sql.Tx, logID int64, additional []int64, total *domain.Kopecks) error {
 	if len(additional) == 0 {
 		return nil
 	}

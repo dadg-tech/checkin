@@ -321,7 +321,7 @@ func reconcileBankMonth(ctx context.Context, tx *sql.Tx, pg bool, carID domain.C
 	return err
 }
 
-func (s *carCore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64, item domain.BankItem) (skipped bool, err error) {
+func (s *ExpenseRepo) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64, item domain.BankItem) (skipped bool, err error) {
 	carID := s.scope.CarID
 	// Compare against the original purchase, even if its expense was later edited.
 	var matches bool

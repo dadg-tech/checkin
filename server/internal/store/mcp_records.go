@@ -124,18 +124,18 @@ func snapshotRecordRow(ctx context.Context, tx *sql.Tx, table string, carID doma
 	return rows[0], nil
 }
 
-func (s *carCore) auditActorID(ctx context.Context) domain.UserID {
+func auditActorID(ctx context.Context, scope domain.CarScope) domain.UserID {
 	if id, ok := actorID(ctx); ok {
 		return id
 	}
-	if s.scope.ActorID > 0 {
-		return s.scope.ActorID
+	if scope.ActorID > 0 {
+		return scope.ActorID
 	}
-	return s.scope.UserID
+	return scope.UserID
 }
 
 func (s *carCore) recordAuditTx(ctx context.Context, tx *sql.Tx, recordType string, id int64, action string, changes []RecordChange, at string) error {
-	actor := s.auditActorID(ctx)
+	actor := auditActorID(ctx, s.scope)
 	name := ""
 	if actor > 0 {
 		_ = tx.QueryRowContext(ctx, `SELECT display_name FROM users WHERE id = ?`, actor).Scan(&name)
@@ -190,7 +190,7 @@ func (s *carCore) archiveRecordTx(ctx context.Context, tx *sql.Tx, recordType st
 		return err
 	}
 	at := domain.Timestamp()
-	actor := s.auditActorID(ctx)
+	actor := auditActorID(ctx, s.scope)
 	if _, err = tx.ExecContext(ctx, `
 		INSERT INTO record_archives(car_id, record_type, record_id, author_user_id, payload,
 		    archived_by_user_id, archived_at, restored_by_user_id, restored_at)
@@ -318,7 +318,7 @@ func valuesToChanges(fields []auditField, oldToNil bool) []RecordChange {
 	return changes
 }
 
-func (s *carCore) requireStandaloneServiceLogTx(ctx context.Context, tx *sql.Tx, id int64) error {
+func (s *MCPRepo) requireStandaloneServiceLogTx(ctx context.Context, tx *sql.Tx, id int64) error {
 	var linked bool
 	err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS (
@@ -434,7 +434,7 @@ func (s *MCPRepo) MCPUpdateServiceLog(ctx context.Context, id int64, patch Servi
 	})
 }
 
-func (s *carCore) syncServiceReadingTx(ctx context.Context, tx *sql.Tx, logID int64, doneDate string, odometer sql.NullInt64, at string) error {
+func (s *MCPRepo) syncServiceReadingTx(ctx context.Context, tx *sql.Tx, logID int64, doneDate string, odometer sql.NullInt64, at string) error {
 	if s.scope.Role == string(domain.RoleEditor) {
 		var forbidden bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM odometer_readings WHERE car_id=? AND service_log_id=? AND created_by_user_id IS DISTINCT FROM ?)`, s.scope.CarID, logID, s.scope.ActorID).Scan(&forbidden); err != nil {
@@ -672,7 +672,7 @@ func (s *MCPRepo) MCPRestoreRecord(ctx context.Context, recordType string, id in
 			}
 		}
 		at := domain.Timestamp()
-		actor := s.auditActorID(ctx)
+		actor := auditActorID(ctx, s.scope)
 		if _, err = tx.ExecContext(ctx, `
 			UPDATE record_archives SET restored_by_user_id = NULLIF(?, 0), restored_at = ?
 			WHERE car_id = ? AND record_type = ? AND record_id = ?`,
@@ -804,7 +804,7 @@ func (s *MCPRepo) MCPRecordHistory(ctx context.Context, recordType string, id in
 	return result, tx.Commit()
 }
 
-func (s *carCore) recordAuthorByID(ctx context.Context, tx *sql.Tx, id domain.UserID, fallback string) *domain.RecordAuthor {
+func (s *MCPRepo) recordAuthorByID(ctx context.Context, tx *sql.Tx, id domain.UserID, fallback string) *domain.RecordAuthor {
 	if id <= 0 {
 		if fallback == "" {
 			return nil

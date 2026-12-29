@@ -336,7 +336,7 @@ func (s *MCPRepo) MCPRestoreAttachment(ctx context.Context, id int64, key string
 	return s.mcpAttachmentDeleteState(ctx, id, key, false)
 }
 
-func (s *carCore) mcpAttachmentDeleteState(ctx context.Context, id int64, key string, deleting bool) (int64, bool, error) {
+func (s *MCPRepo) mcpAttachmentDeleteState(ctx context.Context, id int64, key string, deleting bool) (int64, bool, error) {
 	if key == "" {
 		return 0, false, &domain.ValidationError{Field: "idempotencyKey", Message: "Укажите ключ запроса."}
 	}

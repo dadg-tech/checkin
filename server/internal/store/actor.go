@@ -195,7 +195,7 @@ func (s *carCore) requireCarTx(ctx context.Context, tx *sql.Tx, activeOnly bool)
 	return nil
 }
 
-func (s *carCore) deleteLinkedRecord(ctx context.Context, table string, id int64) error {
+func (s *MaintenanceRepo) deleteLinkedRecord(ctx context.Context, table string, id int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err

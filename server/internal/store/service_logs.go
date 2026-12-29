@@ -84,7 +84,7 @@ func (s *MaintenanceRepo) CreateServiceLog(ctx context.Context, input domain.Cre
 	if replay || err != nil {
 		return result, false, err
 	}
-	result, err = maintenance.CreateServiceLog(ctx, workTx{s.carCore, tx, key, scope}, input)
+	result, err = maintenance.CreateServiceLog(ctx, workTx{s, tx, key, scope}, input)
 	if err != nil {
 		return result, false, err
 	}
@@ -176,7 +176,7 @@ func (s *carCore) workExpense(ctx context.Context, tx *sql.Tx, id int64) (domain
 
 // workTx binds service writes to the caller's transaction and replay scope.
 type workTx struct {
-	*carCore
+	*MaintenanceRepo
 	tx            *sql.Tx
 	key, scopeKey string
 }
@@ -186,7 +186,7 @@ func (s workTx) CheckMaintenanceLink(ctx context.Context, id *int64) error {
 }
 
 func (s workTx) SetLogZones(ctx context.Context, id int64, zones []domain.ServiceZone) error {
-	return s.setServiceZones(ctx, s.tx, "log", id, zones)
+	return setServiceZones(ctx, s.tx, s.isPG(), s.scope.CarID, "log", id, zones)
 }
 
 func (s workTx) ClaimPayment(ctx context.Context, id int64) (domain.Kopecks, error) {
@@ -194,7 +194,7 @@ func (s workTx) ClaimPayment(ctx context.Context, id int64) (domain.Kopecks, err
 	if err != nil {
 		return 0, err
 	}
-	if err := s.protectTelegramVisit(ctx, s.tx, expense.ID); err != nil {
+	if err := protectTelegramVisit(ctx, s.tx, s.isPG(), s.scope.CarID, expense.ID); err != nil {
 		return 0, err
 	}
 	return expense.Amount, nil
@@ -304,7 +304,7 @@ type serviceLogSnapshot struct {
 	PhotoUpdatedAt *string
 }
 
-func (s *carCore) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, input domain.WorkInput, result any, work *ServiceLogResult) (bool, error) {
+func (s *MaintenanceRepo) replayServiceLog(ctx context.Context, tx *sql.Tx, scope, key string, input domain.WorkInput, result any, work *ServiceLogResult) (bool, error) {
 	if key == "" {
 		return false, nil
 	}

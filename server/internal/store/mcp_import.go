@@ -252,7 +252,7 @@ const importLookupChunk = 400 // Two parameters per input plus the car ID.
 const importTrimmedExternalID = "TRIM(e.external_transaction_id, '\t\n\v\f\r \u0085\u00a0\u1680" +
 	"\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000')"
 
-func (s *carCore) loadImportExisting(ctx context.Context, tx *sql.Tx, carID domain.CarID, expenses []domain.Expense) (mcpImportMatchIndex, error) {
+func (s *MCPRepo) loadImportExisting(ctx context.Context, tx *sql.Tx, carID domain.CarID, expenses []domain.Expense) (mcpImportMatchIndex, error) {
 	index := mcpImportMatchIndex{
 		exact: make(map[string]int64), external: make(map[string]int64), possible: make(map[string]int64),
 	}
@@ -582,7 +582,7 @@ type importQuerier interface {
 	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
 }
 
-func (s *carCore) loadMCPImportStatus(ctx context.Context, db importQuerier, importID int64, deriveExpiry bool) (MCPImportStatus, error) {
+func (s *MCPRepo) loadMCPImportStatus(ctx context.Context, db importQuerier, importID int64, deriveExpiry bool) (MCPImportStatus, error) {
 	var result MCPImportStatus
 	actor := importActor(s.scope)
 	var rolledBackAt sql.NullString
@@ -682,7 +682,7 @@ type importStoredRow struct {
 	err           *MCPImportRowError
 }
 
-func (s *carCore) validateImportDuplicateMatch(ctx context.Context, tx *sql.Tx, row importStoredRow) error {
+func (s *MCPRepo) validateImportDuplicateMatch(ctx context.Context, tx *sql.Tx, row importStoredRow) error {
 	current, err := scanExpenseWithCount(tx.QueryRowContext(ctx,
 		"SELECT "+expenseSelectCols(s.isPG())+" FROM expenses e WHERE e.car_id = ? AND e.id = ?", s.scope.CarID, row.matchID))
 	if errors.Is(err, ErrNotFound) {
@@ -737,7 +737,7 @@ func (s *MCPRepo) MCPCommitImport(ctx context.Context, importID int64, skipRows 
 	return status, created, err
 }
 
-func (s *carCore) commitImportTx(ctx context.Context, tx *sql.Tx, importID int64, skipRows []int) error {
+func (s *MCPRepo) commitImportTx(ctx context.Context, tx *sql.Tx, importID int64, skipRows []int) error {
 	actor := importActor(s.scope)
 	var status, expiresAt string
 	err := tx.QueryRowContext(ctx, `SELECT status, expires_at FROM mcp_imports WHERE car_id = ? AND id = ? AND actor_id = ?`,
@@ -823,7 +823,7 @@ func (s *carCore) commitImportTx(ctx context.Context, tx *sql.Tx, importID int64
 		saved   *domain.Expense
 	}
 	ctx = withImportWebhooks(ctx)
-	batch := expenseBatch{tx: tx, car: s.owner}
+	batch := expenseBatch{tx: tx, car: s.carCore}
 	evaluate := func(e domain.Expense, rowKey string) (importCommitOutcome, error) {
 		if err := domain.ValidateExpense(e); err != nil {
 			rowErr := importRowError(err)
@@ -932,7 +932,7 @@ func (s *MCPRepo) MCPRollbackImport(ctx context.Context, importID int64, key str
 	return status, created, err
 }
 
-func (s *carCore) rollbackImportTx(ctx context.Context, tx *sql.Tx, importID int64) error {
+func (s *MCPRepo) rollbackImportTx(ctx context.Context, tx *sql.Tx, importID int64) error {
 	actor := importActor(s.scope)
 	var status string
 	err := tx.QueryRowContext(ctx, `SELECT status FROM mcp_imports WHERE car_id = ? AND id = ? AND actor_id = ?`,

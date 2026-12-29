@@ -12,7 +12,7 @@ import (
 
 // FamilyBudget returns the stored shared budget for this car, or an equal-split
 // default when no budget has been saved yet.
-func (s *carCore) FamilyBudget(ctx context.Context) (domain.FamilyBudget, error) {
+func (s *FamilyRepo) FamilyBudget(ctx context.Context) (domain.FamilyBudget, error) {
 	budget := domain.FamilyBudget{CarID: s.scope.CarID, SplitMode: domain.FamilySplitEqual}
 	currency, err := s.currency(ctx, s.DB)
 	if err != nil {
@@ -42,7 +42,7 @@ func (s *carCore) FamilyBudget(ctx context.Context) (domain.FamilyBudget, error)
 	return budget, nil
 }
 
-func (s *carCore) SaveFamilyBudget(ctx context.Context, input domain.FamilyBudgetInput) (domain.FamilyBudget, error) {
+func (s *FamilyRepo) SaveFamilyBudget(ctx context.Context, input domain.FamilyBudgetInput) (domain.FamilyBudget, error) {
 	mode := input.SplitMode
 	if mode == "" {
 		mode = domain.FamilySplitEqual
@@ -119,7 +119,7 @@ func (s *carCore) SaveFamilyBudget(ctx context.Context, input domain.FamilyBudge
 	return budget, nil
 }
 
-func (s *carCore) FamilySettlement(ctx context.Context, from, to string) (domain.FamilySettlement, error) {
+func (s *FamilyRepo) FamilySettlement(ctx context.Context, from, to string) (domain.FamilySettlement, error) {
 	if err := domain.ValidateDate("from", from); err != nil {
 		return domain.FamilySettlement{}, err
 	}

@@ -198,7 +198,7 @@ func (s *CarRepo) PromoteDTCDraft(ctx context.Context, id int64) (domain.DTCDraf
 	if draft.Status == domain.DTCDraftPromoted {
 		var symptom *domain.Symptom
 		if draft.SymptomID != nil {
-			existing, err := s.symptomByID(ctx, tx, *draft.SymptomID)
+			existing, err := symptomByID(ctx, tx, s.scope.CarID, *draft.SymptomID)
 			if err == nil {
 				symptom = &existing
 			} else if !errors.Is(err, ErrNotFound) {

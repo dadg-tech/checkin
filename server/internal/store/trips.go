@@ -19,7 +19,7 @@ func sameTripAssignment(a, b *int64) bool {
 	return a == b || a != nil && b != nil && *a == *b
 }
 
-func (s *carCore) validateTripAssignment(ctx context.Context, tx *sql.Tx, id *int64, activeOnly bool) error {
+func validateTripAssignment(ctx context.Context, tx *sql.Tx, carID domain.CarID, id *int64, activeOnly bool) error {
 	if id == nil || *id == 0 {
 		return nil
 	}
@@ -27,7 +27,7 @@ func (s *carCore) validateTripAssignment(ctx context.Context, tx *sql.Tx, id *in
 		var found bool
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
 			SELECT 1 FROM trips WHERE car_id = ? AND id = ? AND (NOT ? OR finished_at IS NULL)
-		)`, s.scope.CarID, *id, activeOnly).Scan(&found); err != nil {
+		)`, carID, *id, activeOnly).Scan(&found); err != nil {
 			return err
 		}
 		if found {
@@ -151,7 +151,7 @@ func scanTrip(row scanner) (tripRow, error) {
 	return r, err
 }
 
-func (s *carCore) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
+func (s *CarRepo) tripExpenseRows(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time, columns, order string) (Trip, *sql.Rows, error) {
 	trip := row.trip
 	trip.CreatedBy = decodeAuthor(row.author)
 	trip.DistanceKm = max(0, row.km-trip.StartOdometerKm)
@@ -196,7 +196,7 @@ func (s *CarRepo) TripExpenses(ctx context.Context, id int64) ([]domain.Expense,
 	return scanExpenseList(rows)
 }
 
-func (s *carCore) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time) (Trip, error) {
+func (s *CarRepo) readTrip(ctx context.Context, tx *sql.Tx, row tripRow, now time.Time) (Trip, error) {
 	// Recompute after journal edits, including edits to finished trips.
 	trip, rows, err := s.tripExpenseRows(ctx, tx, row, now, "category, amount_kopecks, liters_ml, 0 AS future, refund_of_expense_id IS NOT NULL", "e.id")
 	if err != nil {
@@ -240,7 +240,7 @@ func (s *CarRepo) Trips(ctx context.Context, activeOnly bool) ([]Trip, error) {
 	return items, nil
 }
 
-func (s *carCore) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
+func (s *CarRepo) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time.Time) (Trip, error) {
 	row, err := scanTrip(tx.QueryRowContext(ctx, tripSelect(s.isPG())+" AND t.id = ?", s.scope.CarID, id))
 	if err != nil {
 		return Trip{}, err
@@ -252,7 +252,7 @@ func (s *carCore) commitTrip(ctx context.Context, tx *sql.Tx, id int64, now time
 	return trip, tx.Commit()
 }
 
-func (s *carCore) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64, now time.Time) error {
+func (s *CarRepo) recordTripOdometer(ctx context.Context, tx *sql.Tx, km int64, now time.Time) error {
 	var current int64
 	var lastDate string
 	if err := tx.QueryRowContext(ctx, "SELECT odometer_km, COALESCE(odometer_updated_at, '') FROM cars WHERE id = ?", s.scope.CarID).Scan(&current, &lastDate); err != nil {
@@ -490,7 +490,7 @@ func (s *CarRepo) FinishTrip(ctx context.Context, id, km int64, offsetMinutes *i
 	return s.finishTripTx(ctx, tx, id, km, offsetMinutes)
 }
 
-func (s *carCore) finishTripStateTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (time.Time, error) {
+func (s *CarRepo) finishTripStateTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (time.Time, error) {
 	var start int64
 	var end *int64
 	err := tx.QueryRowContext(ctx, `
@@ -527,7 +527,7 @@ func (s *carCore) finishTripStateTx(ctx context.Context, tx *sql.Tx, id, km int6
 	return now, nil
 }
 
-func (s *carCore) finishTripTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (Trip, error) {
+func (s *CarRepo) finishTripTx(ctx context.Context, tx *sql.Tx, id, km int64, offsetMinutes *int) (Trip, error) {
 	now, err := s.finishTripStateTx(ctx, tx, id, km, offsetMinutes)
 	if err != nil {
 		return Trip{}, err

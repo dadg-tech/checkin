@@ -57,11 +57,11 @@ func (s *SymptomRepo) Symptoms(ctx context.Context) ([]domain.Symptom, error) {
 }
 
 func (s *SymptomRepo) Symptom(ctx context.Context, id int64) (domain.Symptom, error) {
-	return s.symptomByID(ctx, s.DB, id)
+	return symptomByID(ctx, s.DB, s.scope.CarID, id)
 }
 
-func (s *carCore) symptomByID(ctx context.Context, db rowQuerier, id int64) (domain.Symptom, error) {
-	return scanSymptom(db.QueryRowContext(ctx, "SELECT "+symptomColumns+" FROM symptoms WHERE car_id = ? AND id = ?", s.scope.CarID, id))
+func symptomByID(ctx context.Context, db rowQuerier, carID domain.CarID, id int64) (domain.Symptom, error) {
+	return scanSymptom(db.QueryRowContext(ctx, "SELECT "+symptomColumns+" FROM symptoms WHERE car_id = ? AND id = ?", carID, id))
 }
 
 type SymptomPatch struct {
@@ -84,7 +84,7 @@ func (s *SymptomRepo) UpdateSymptom(ctx context.Context, id int64, patch Symptom
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return domain.Symptom{}, err
 	}
-	entry, err := s.symptomByID(ctx, tx, id)
+	entry, err := symptomByID(ctx, tx, s.scope.CarID, id)
 	if err != nil {
 		return domain.Symptom{}, err
 	}
@@ -222,7 +222,7 @@ func (s *SymptomRepo) CreateSymptomWithReceipt(ctx context.Context, entry domain
 	return s.createSymptom(ctx, entry, key, &requestHash, size, zones...)
 }
 
-func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key string, requestHash *[32]byte, size int64, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
+func (s *SymptomRepo) createSymptom(ctx context.Context, entry domain.Symptom, key string, requestHash *[32]byte, size int64, zones ...domain.ServiceZone) (domain.Symptom, bool, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Symptom{}, false, err
@@ -237,7 +237,7 @@ func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key s
 			return domain.Symptom{}, false, err
 		}
 		if found {
-			saved, err := s.symptomByID(ctx, tx, receipt.RecordID)
+			saved, err := symptomByID(ctx, tx, s.scope.CarID, receipt.RecordID)
 			return saved, false, err
 		}
 		existing, err := scanSymptom(tx.QueryRowContext(ctx, "SELECT "+symptomColumns+" FROM symptoms WHERE car_id = ? AND idempotency_key = ?", s.scope.CarID, key))
@@ -286,7 +286,7 @@ func (s *carCore) createSymptom(ctx context.Context, entry domain.Symptom, key s
 		return saved, false, nil
 	}
 	if len(zones) > 0 {
-		if err = s.setServiceZones(ctx, tx, "symptom", saved.ID, zones); err != nil {
+		if err = setServiceZones(ctx, tx, s.isPG(), s.scope.CarID, "symptom", saved.ID, zones); err != nil {
 			return domain.Symptom{}, false, err
 		}
 	}

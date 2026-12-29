@@ -72,7 +72,7 @@ func (s *MaintenanceRepo) RecentAgreedEstimate(ctx context.Context) (AgreedEstim
 	return item, true, nil
 }
 
-func (s *carCore) validateEstimateLinks(ctx context.Context, tx *sql.Tx, maintenanceID, issueID *int64, requireOpen bool) error {
+func (s *MaintenanceRepo) validateEstimateLinks(ctx context.Context, tx *sql.Tx, maintenanceID, issueID *int64, requireOpen bool) error {
 	if issueID != nil {
 		if maintenanceID != nil {
 			return &domain.ValidationError{Field: "issueId", Message: "Выберите одно дело или одну проблему."}

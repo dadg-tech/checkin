@@ -145,6 +145,8 @@ func TestStoreAndCarStoreDoNotAccumulateMethods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const maxCarCoreMethods = 55
+	carCoreMethods := 0
 	allowedStoreMethods := map[string]bool{
 		"Dialect":            true,
 		"IsPostgres":         true,
@@ -173,18 +175,26 @@ func TestStoreAndCarStoreDoNotAccumulateMethods(t *testing.T) {
 				if filepath.Base(path) != "store_core_repos.go" || !allowedStoreMethods[fn.Name.Name] {
 					t.Errorf("%s: method %s on *Store is not an allowlisted nil-safe forwarder; add it to a domain repository", files.Position(fn.Pos()), fn.Name.Name)
 				}
+			case "carCore":
+				carCoreMethods++
+				if fn.Name.IsExported() {
+					t.Errorf("%s: exported method %s on carCore is not allowed; add it to a domain repository", files.Position(fn.Pos()), fn.Name.Name)
+				}
 			case "CarStore":
 				t.Errorf("%s: method %s on *CarStore is not allowed; add it to a domain repository", files.Position(fn.Pos()), fn.Name.Name)
 			}
 		}
 	}
+	if carCoreMethods > maxCarCoreMethods {
+		t.Errorf("carCore has %d methods, limit is %d; move domain-specific methods to their repositories", carCoreMethods, maxCarCoreMethods)
+	}
 }
 
 func receiverName(expr ast.Expr) string {
-	if star, ok := expr.(*ast.StarExpr); ok {
+	if star, ok := ast.Unparen(expr).(*ast.StarExpr); ok {
 		expr = star.X
 	}
-	if id, ok := expr.(*ast.Ident); ok {
+	if id, ok := ast.Unparen(expr).(*ast.Ident); ok {
 		return id.Name
 	}
 	return ""
@@ -205,30 +215,22 @@ func TestNoStoreOrCarStoreEmbeddingLeaks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, decl := range file.Decls {
-			gen, ok := decl.(*ast.GenDecl)
-			if !ok || gen.Tok != token.TYPE {
-				continue
+		ast.Inspect(file, func(node ast.Node) bool {
+			st, ok := node.(*ast.StructType)
+			if !ok {
+				return true
 			}
-			for _, spec := range gen.Specs {
-				ts, ok := spec.(*ast.TypeSpec)
-				if !ok || ts.Name.Name == "Store" || ts.Name.Name == "CarStore" {
-					continue
-				}
-				st, ok := ts.Type.(*ast.StructType)
-				if !ok {
-					continue
-				}
-				for _, field := range st.Fields.List {
-					if len(field.Names) != 0 {
-						continue
-					}
-					name := receiverName(field.Type)
-					if name == "Store" || name == "CarStore" {
-						t.Errorf("%s: %s must not embed %s", files.Position(field.Pos()), ts.Name.Name, name)
+			for _, field := range st.Fields.List {
+				switch receiverName(field.Type) {
+				case "CarStore":
+					t.Errorf("%s: struct must not hold CarStore; use a domain repository or carCore", files.Position(field.Pos()))
+				case "Store":
+					if len(field.Names) == 0 {
+						t.Errorf("%s: struct must not embed Store", files.Position(field.Pos()))
 					}
 				}
 			}
-		}
+			return true
+		})
 	}
 }

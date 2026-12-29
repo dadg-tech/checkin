@@ -24,7 +24,7 @@ func (s *MCPRepo) MCPUpdateTireSet(ctx context.Context, season domain.TireSeason
 		Details domain.TireSetDetails
 	}{season, details}
 	return s.mcpAction(ctx, key, 0, input, func(tx *sql.Tx) (int64, error) {
-		if err := s.updateTireSet(ctx, tx, season, details); err != nil {
+		if err := updateTireSet(ctx, tx, s.isPG(), s.scope.CarID, s.scope.UserID, season, details); err != nil {
 			return 0, err
 		}
 		return int64(s.scope.CarID), nil

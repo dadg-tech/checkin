@@ -75,21 +75,21 @@ func (s *WrappedRepo) AnnualWrappedInput(ctx context.Context, year int) (domain.
 	if year < 2000 || year > 9999 {
 		return domain.AnnualWrappedInput{}, &domain.ValidationError{Field: "year", Message: "Укажите год с 2000 по 9999."}
 	}
-	currency, err := s.owner.Currency(ctx)
+	currency, err := s.currency(ctx, s.DB)
 	if err != nil {
 		return domain.AnnualWrappedInput{}, err
 	}
 	from := formatYearStart(year - 1)
 	to := formatYearEnd(year)
-	expenses, err := s.owner.ExpensesForExport(ctx, "", from, to, nil)
+	expenses, err := expensesForExport(ctx, s.DB, s.isPG(), s.scope.CarID, "", from, to, nil)
 	if err != nil {
 		return domain.AnnualWrappedInput{}, err
 	}
-	readings, err := s.owner.Readings(ctx)
+	readings, err := listReadings(ctx, s.DB, s.scope.CarID)
 	if err != nil {
 		return domain.AnnualWrappedInput{}, err
 	}
-	book, err := s.owner.ServiceBook(ctx)
+	book, err := buildServiceBook(ctx, s.DB, s.isPG(), s.scope.CarID)
 	if err != nil {
 		return domain.AnnualWrappedInput{}, err
 	}
