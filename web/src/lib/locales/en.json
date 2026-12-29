@@ -1455,6 +1455,7 @@
   "EstimateReview.findingLine": "Line {{line}}",
   "EstimateReview.findingLines": "Lines {{first}} and {{second}}",
   "EstimateReview.findings": "Estimate findings",
+  "EstimateReview.incomplete": "Check incomplete",
   "EstimateReview.inputSummary": "Items: {{count}} · {{amount}}",
   "EstimateReview.lineTotal": "Line items total",
   "EstimateReview.noFindings": "No issues found",

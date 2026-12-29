@@ -1455,6 +1455,7 @@
   "EstimateReview.findingLine": "Строка {{line}}",
   "EstimateReview.findingLines": "Строки {{first}} и {{second}}",
   "EstimateReview.findings": "Замечания по смете",
+  "EstimateReview.incomplete": "Проверка неполная",
   "EstimateReview.inputSummary": "Позиций: {{count}} · {{amount}}",
   "EstimateReview.lineTotal": "Сумма по строкам",
   "EstimateReview.noFindings": "Замечаний не найдено",

@@ -179,3 +179,22 @@ test("estimate links open the selected garage once without writing an expense", 
   await expect(page.getByRole("dialog", { name: "Прогноз расходов", exact: true })).toBeVisible();
   expect(await expenses()).toEqual(before);
 });
+
+test("an unfinished check is not reported as a clean estimate", async ({ page }) => {
+  await expect(await page.request.post("/api/v1/auth/dev-login", {
+    data: { telegramId: 973300 + page.viewportSize()!.width },
+  })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  let available = false;
+  await page.route(`**${path}/warranties`, route => available ? route.continue()
+    : route.fulfill({ status: 400, json: { error: { code: "validation_error", message: "Unavailable" } } }));
+  await page.goto("/?action=estimate");
+  const dialog = page.getByRole("dialog", { name: "Проверка сметы" });
+  await dialog.getByLabel("Строки сметы").fill("Фильтр 1400\nИтого 1400");
+  await dialog.getByRole("button", { name: "Проверить смету", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Проверка неполная" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Замечаний не найдено" })).toHaveCount(0);
+  available = true;
+  await dialog.getByRole("button", { name: "Повторить загрузку" }).click();
+  await expect(dialog.getByRole("heading", { name: "Замечаний не найдено" })).toBeVisible();
+});

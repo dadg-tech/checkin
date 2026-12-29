@@ -426,8 +426,8 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
       {review && (
         <>
           <EstimateResults key={flow.draftId} review={review} headingRef={resultHeading} aiItems={aiItems} today={today} onAsk={pending || unavailable || busy ? undefined : onAsk}
-            source={source} discussed={discussed} onDiscussed={setDiscussed}
-            details={<>
+            source={source} discussed={discussed} onDiscussed={setDiscussed} historyPending={pending}
+            incomplete={Boolean(unavailable)} details={<>
               {pending && <p role="status">{t("Estimate.loadingCarHistory")}</p>}
               {unavailable && <div className="own-stack">
                 <span className="own-error" role="alert">{t("Estimate.reviewIncompleteUnavailable")} {unavailable}.</span>
@@ -665,7 +665,7 @@ const findingPriority: Record<WorkshopFinding["kind"], number> = {
   total: 0, duplicate: 1, calculation: 2, warranty: 3, recent: 4, scope: 5, price: 6,
 };
 
-function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterials, source, discussed, onDiscussed, details, children }: {
+function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterials, source, discussed, onDiscussed, historyPending, incomplete, details, children }: {
   review: EstimateReview;
   headingRef: Ref<HTMLHeadingElement>;
   aiItems?: EstimateAIItem[];
@@ -675,6 +675,8 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterial
   source?: EstimateSource;
   discussed: string[];
   onDiscussed: (values: string[]) => void;
+  historyPending: boolean;
+  incomplete: boolean;
   details: ReactNode;
   children: ReactNode;
 }) {
@@ -687,12 +689,16 @@ function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterial
   const report = compare && club.isSuccess && club.data.variant ? club.data : undefined;
   const findings = workshopFindings(review, report)
     .sort((a, b) => findingPriority[a.kind] - findingPriority[b.kind] || (a.line ?? 0) - (b.line ?? 0));
+  // An unfinished check must not read as a clean result.
+  const emptyVerdict = historyPending ? t("Estimate.loadingCarHistory")
+    : incomplete || review.skipped.length > 0 || review.warning ? t("EstimateReview.incomplete")
+      : t("EstimateReview.noFindings");
   return (
     <>
       <div className="own-card own-stack">
         {review.rows.length > 0 && <>
           <h3 ref={headingRef} tabIndex={-1}>{findings.length
-            ? t("EstimateReview.findingCount", { count: findings.length }) : t("EstimateReview.noFindings")}</h3>
+            ? t("EstimateReview.findingCount", { count: findings.length }) : emptyVerdict}</h3>
           <div className="own-row"><span>{t("EstimateReview.lineTotal")}</span><strong>{money(review.totalKopecks)}</strong></div>
         </>}
         {review.quotedKopecks != null && <div className="own-row"><span>{t("Estimate.inEstimate")}</span><strong>{money(review.quotedKopecks)}</strong></div>}
