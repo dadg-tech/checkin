@@ -1,9 +1,12 @@
+import { lazy, Suspense } from "react";
 import type { Expense, FuelStats } from "@shared/types";
 import { ExpenseSheet } from "../../components/ExpenseSheet.tsx";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { ExpenseForms } from "./useExpenseForms.ts";
 import type { MaintenanceForms } from "../maintenance/useMaintenanceForms.ts";
+
+const ExpenseRecovery = lazy(() => import("./ExpenseRecovery.tsx"));
 
 interface ExpenseFormProps {
   sheets: GarageSheetsState;
@@ -26,7 +29,7 @@ export function ExpenseForm({
   const { readOnly } = useGarageAccess();
   const { expenseSheet, setExpenseSheet, expenseBack } = sheets;
   const {
-    receiptPicker, recoveryPicker, uploadRecoveredReceipt, pausedExpense, setPausedExpense,
+    receiptPicker, recovery, pausedExpense, setPausedExpense,
     handleOpenAddExpense, handleOpenEditExpense,
     handleExpenseSaved, handleExpenseDeleted, showToast,
   } = expenses;
@@ -38,12 +41,9 @@ export function ExpenseForm({
           event.currentTarget.value = "";
           if (file) handleOpenAddExpense("fuel", false, undefined, file, "full");
         }} />}
-      {!readOnly && <input hidden ref={recoveryPicker} type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
-        onChange={event => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = "";
-          if (file) uploadRecoveredReceipt(file);
-        }} />}
+      {recovery && <Suspense fallback={null}>
+        <ExpenseRecovery key={recovery.entry.idempotencyKey} {...recovery} />
+      </Suspense>}
       <ExpenseSheet
         onVisit={expense => openMaintenanceSheet({ kind: "ownership", section: "visit", expense })}
         paused={pausedExpense}

@@ -1,13 +1,8 @@
 import { createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Expense } from "@shared/types";
-import { ApiError, getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { getCategoryMeta } from "../lib/categories.ts";
-import {
-  forgetExpenseRecovery, loadExpenseRecoveries, rememberExpenseRecovery, type ExpenseRecovery,
-} from "../lib/expense-recovery.ts";
-import { useGarageAccess } from "../lib/garage-access.tsx";
-import { t } from "../lib/i18n.ts";
+import { forgetExpenseRecovery, loadExpenseRecoveries, rememberExpenseRecovery } from "../lib/expense-recovery.ts";
 import { formatKopecks } from "../lib/money.ts";
 import { useUploadAttachmentMutation } from "../lib/queries.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
@@ -50,13 +45,9 @@ interface AttachmentJob extends ReceiptUpload {
 // Saving an expense and attaching its receipt have separate outcomes. Keep the
 // file only in this car's live workspace until success or explicit dismissal.
 export function useExpenseFeedback(edit: (expense: Expense) => void) {
-  const { api, userId, carId } = useCarScope();
-  const { readOnly } = useGarageAccess();
+  const { userId, carId } = useCarScope();
   const [feedback] = useState(createFeedbackStore);
   const [recoveries, setRecoveries] = useState(() => loadExpenseRecoveries(userId, carId));
-  const recoveryPicker = useRef<HTMLInputElement>(null);
-  const recoveryTarget = useRef<ExpenseRecovery | null>(null);
-  const checkingRecovery = useRef(false);
   const revision = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   const showToast = useCallback((next: ToastState | null, duration = 2600) => {
@@ -157,58 +148,6 @@ export function useExpenseFeedback(edit: (expense: Expense) => void) {
     }
   }, [attach, edit, showToast]);
 
-  const resolveRecovery = useCallback(async (entry: ExpenseRecovery, file?: File) => {
-    if (checkingRecovery.current) return;
-    checkingRecovery.current = true;
-    try {
-      const expense = entry.expenseId === undefined
-        ? await api.getExpenseByKey(entry.idempotencyKey)
-        : await api.getExpense(entry.expenseId);
-      if (!file) clearRecovery(entry.idempotencyKey);
-      if (mounted.current) confirm(expense, true, undefined, file && { file, idempotencyKey: entry.idempotencyKey });
-    } catch (error) {
-      if (!mounted.current) return;
-      if (error instanceof ApiError && error.status === 404) {
-        if (entry.expenseId !== undefined) clearRecovery(entry.idempotencyKey);
-        else {
-          showToast({ message: t("ExpenseFeedback.expenseNotFoundYet") });
-          return;
-        }
-      }
-      showToast({ message: getErrorMessage(error) });
-    } finally {
-      checkingRecovery.current = false;
-    }
-  }, [api, clearRecovery, confirm, showToast]);
-
-  function uploadRecoveredReceipt(file: File) {
-    const entry = recoveryTarget.current;
-    recoveryTarget.current = null;
-    if (entry !== null && !readOnly) void resolveRecovery(entry, file);
-  }
-
-  const recovery = recoveries[0];
-  const recoveryStatus = useMemo<ToastState | null>(() => {
-    if (!recovery) return null;
-    if (recovery.expenseId === undefined) {
-      return {
-        message: t("ExpenseFeedback.expenseAwaitingConfirmation"),
-        actionLabel: t("ExpenseFeedback.checkExpense"),
-        onAction: () => void resolveRecovery(recovery),
-        onDismiss: () => clearRecovery(recovery.idempotencyKey),
-      };
-    }
-    return {
-      message: t("ExpenseFeedback.reattachReceipt"),
-      actionLabel: t("ExpenseFeedback.chooseReceipt"),
-      onAction: readOnly ? undefined : () => {
-        recoveryTarget.current = recovery;
-        recoveryPicker.current?.click();
-      },
-      onDismiss: () => clearRecovery(recovery.idempotencyKey),
-    };
-  }, [clearRecovery, readOnly, recovery, resolveRecovery]);
-
   const active = jobs.find((job) => job.failed) ?? jobs[0];
   const uploadStatus = useMemo<ToastState | null>(() => {
     if (!active) return null;
@@ -223,8 +162,8 @@ export function useExpenseFeedback(edit: (expense: Expense) => void) {
   useLayoutEffect(() => {
     feedback.set("upload", uploadStatus);
   }, [feedback, uploadStatus]);
-  useLayoutEffect(() => {
-    feedback.set("recovery", recoveryStatus);
-  }, [feedback, recoveryStatus]);
-  return { freshId, confirm, forgetExpense, showToast, feedback, recoveryPicker, uploadRecoveredReceipt };
+  const setRecoveryToast = useCallback((toast: ToastState | null) => feedback.set("recovery", toast), [feedback]);
+  const entry = recoveries[0];
+  const recovery = entry && { entry, confirm, clearRecovery, setRecoveryToast, showToast };
+  return { freshId, confirm, forgetExpense, showToast, feedback, recovery };
 }

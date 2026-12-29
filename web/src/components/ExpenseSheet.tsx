@@ -6,7 +6,7 @@ import { readingFormat, regional, toMetric } from "../lib/regional.ts";
 import { useOptionalWorkspaceSession } from "../lib/workspace-session.ts";
 import { ExchangeAmount } from "./ExchangeAmount.tsx";
 import { locale, t } from "../lib/i18n.ts";
-import { lazy, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import type { BankEntry, Expense, ExpenseCategory, ExpenseTemplate, FuelStats, RetentionDraftEvent } from "@shared/types";
 import { getErrorMessage } from "../lib/api.ts";
@@ -48,7 +48,6 @@ import { tripDates } from "../lib/trips.ts";
 import { useExpenseTrips } from "../lib/useExpenseTrips.ts";
 import { useExpenseDrafts } from "./useExpenseDrafts.ts";
 import { CategoryIcon, Icon } from "./Icons.tsx";
-import { ReceiptBankMatch } from "./ReceiptBankMatch.tsx";
 import type { ReceiptUpload } from "./ExpenseFeedback.ts";
 import { LazySheet } from "./LazySheet.tsx";
 import type { SplitDraft } from "./ReceiptExpensesSheet.tsx";
@@ -77,7 +76,6 @@ import {
   ExpenseOdometerField,
   type ExpenseFieldProps,
 } from "../features/expenses/sheet/ExpenseReadingsFields.tsx";
-import { ExpenseTemplatePanel } from "../features/expenses/sheet/ExpenseTemplatePanel.tsx";
 import { DesktopExpenseSheetView } from "../features/expenses/sheet/DesktopExpenseSheetView.tsx";
 import { MobileExpenseSheetView } from "../features/expenses/sheet/MobileExpenseSheetView.tsx";
 
@@ -86,6 +84,9 @@ import "../features/expenses/sheet/ExpenseMobileEntry.css";
 
 export type { ExpensePreset, ExpenseSheetState, PausedExpense };
 
+const ExpenseTemplatePanel = lazy(() => import("../features/expenses/sheet/ExpenseTemplatePanel.tsx")
+  .then(m => ({ default: m.ExpenseTemplatePanel })));
+const ReceiptBankMatch = lazy(() => import("./ReceiptBankMatch.tsx").then(m => ({ default: m.ReceiptBankMatch })));
 const ReceiptExpensesSheet = lazy(() => import("./ReceiptExpensesSheet.tsx").then(m => ({ default: m.ReceiptExpensesSheet })));
 const fuelReadingFormat = readingFormat(locale);
 const mobileFieldIds = { ...fieldIds, amount: "rec-amount", liters: "rec-liters", fuelPrice: "rec-price", date: "rec-day", comment: "rec-note" };
@@ -943,8 +944,12 @@ export function ExpenseSheet({
   const captureExpanded = Boolean(templateKey || pendingFile || receipt.selectionError || receipt.status.kind !== "idle");
 
   if (sheetState?.mode === "add" && bankMatches.length) {
-    return <ReceiptBankMatch entries={bankMatches} file={pendingFile} back={back}
-      onEdit={onEdit} onNew={() => setBankMatches([])} />;
+    const continueWithNewExpense = () => setBankMatches([]);
+    return (
+      <LazySheet open title={t("ReceiptBankMatch.similarExpense")} onClose={continueWithNewExpense}>
+        <ReceiptBankMatch entries={bankMatches} file={pendingFile} back={back} onEdit={onEdit} onNew={continueWithNewExpense} />
+      </LazySheet>
+    );
   }
 
   if (splitReceipt && sheetState?.mode === "add") {
@@ -1206,29 +1211,31 @@ export function ExpenseSheet({
   );
 
   const templateAction = !readOnly && !completion && (
-    <ExpenseTemplatePanel
-      templateKey={templateKey}
-      templateName={templateName}
-      templateError={templateError}
-      templateNamePlaceholder={selectedCategory.templateNamePlaceholder}
-      isBusy={isBusy}
-      pending={createTemplateMutation.isPending}
-      draftComment={draft.comment}
-      onBegin={(initialName) => {
-        setTemplateName(initialName);
-        setTemplateError(null);
-        setTemplateKey(generateIdempotencyKey());
-      }}
-      onCancel={() => {
-        setTemplateKey(null);
-        setTemplateError(null);
-      }}
-      onNameChange={(name) => {
-        setTemplateName(name);
-        setTemplateError(null);
-      }}
-      onSave={() => void handleSaveAsTemplate()}
-    />
+    <Suspense fallback={null}>
+      <ExpenseTemplatePanel
+        templateKey={templateKey}
+        templateName={templateName}
+        templateError={templateError}
+        templateNamePlaceholder={selectedCategory.templateNamePlaceholder}
+        isBusy={isBusy}
+        pending={createTemplateMutation.isPending}
+        draftComment={draft.comment}
+        onBegin={(initialName) => {
+          setTemplateName(initialName);
+          setTemplateError(null);
+          setTemplateKey(generateIdempotencyKey());
+        }}
+        onCancel={() => {
+          setTemplateKey(null);
+          setTemplateError(null);
+        }}
+        onNameChange={(name) => {
+          setTemplateName(name);
+          setTemplateError(null);
+        }}
+        onSave={() => void handleSaveAsTemplate()}
+      />
+    </Suspense>
   );
 
   const capturePanel = isAdd ? (
