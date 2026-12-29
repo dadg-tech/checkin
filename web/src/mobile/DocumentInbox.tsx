@@ -73,7 +73,8 @@ export default function DocumentInbox({ records, close, onNote }: {
   const page = visible.slice(0, limit);
   const failures = [inbox, warranties, estimates, map].filter(query => query.isError);
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
-  const empty = !inbox.isLoading && failures.length === 0 && page.length === 0 &&
+  const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading;
+  const empty = !loading && failures.length === 0 && page.length === 0 &&
     (history || (due.length === 0 && !(canReview && drafts.length > 0)));
   function button(item: Review, titleId?: string) {
     return <button key={item.key} type="button" className="r-row" onClick={() => { close(); item.open(); }}>
@@ -94,10 +95,12 @@ export default function DocumentInbox({ records, close, onNote }: {
           <span className="r-main"><span className="r-title">{item.title}</span><span className="r-meta">{t("DocumentInbox.expiring")} · {(item.estimatedDate ? t("Warranties.byMileage") + " " + formatDateRu(item.estimatedDate, 0) : formatDateRu(item.endDate, 0))}</span></span>
           <Glyph name="chevron-right" className="sm chev" />
         </button>
-        {expanded === item.id && <div id={disclosureId(item.id)} className="mobile-inbox-warranty">
-          <p className="maintenance-meta">{item.attachmentCount ? t("Warranties.reviewTerms") : t("Warranties.findReceipt")}</p>
-          <AttachmentSection target={"expenseId" in item ? { expenseId: item.expenseId } : { serviceLogId: item.serviceLogId }} onNotify={mobile.notify} />
-        </div>}
+        <div id={disclosureId(item.id)} className="mobile-inbox-warranty" hidden={expanded !== item.id}>
+          {expanded === item.id && <>
+            <p className="maintenance-meta">{item.attachmentCount ? t("Warranties.reviewTerms") : t("Warranties.findReceipt")}</p>
+            <AttachmentSection target={"expenseId" in item ? { expenseId: item.expenseId } : { serviceLogId: item.serviceLogId }} onNotify={mobile.notify} />
+          </>}
+        </div>
       </div>)}
       {!history && canReview && drafts.length > 0 && button({ key: "drafts", title: t("DocumentInbox.drafts") + " · " + drafts.length,
         detail: t("DocumentInbox.thisDevice"), open: () => mobile.openExpense() })}

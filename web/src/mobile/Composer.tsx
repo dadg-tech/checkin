@@ -407,10 +407,11 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       </div>}
       {review && <form className="compose-review" ref={form} onSubmit={(event) => void submit(event)} aria-busy={saving}
         aria-describedby="compose-message" onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing && event.target instanceof HTMLInputElement) {
-            event.preventDefault();
-            form.current?.requestSubmit();
-          }
+          const target = event.target;
+          if (event.key !== "Enter" || event.nativeEvent.isComposing || !(target instanceof HTMLInputElement)) return;
+          if (target.type === "checkbox" || target.type === "radio" || target.type === "date" || target.type === "file") return;
+          event.preventDefault();
+          form.current?.requestSubmit();
         }}>
         <label>{t("Composer.category")}<select name="kind" value={review.kind} disabled={!editing} onChange={(event) => changeKind(event.target.value as ComposeKind)}>
           <KindOptions />

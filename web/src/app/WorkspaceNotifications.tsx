@@ -31,6 +31,8 @@ export function WorkspaceToast({ feedback, sheetOpen }: NotificationProps) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.key !== "Escape") return;
       if (document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"], :popover-open')) return;
+      const active = document.activeElement;
+      if (!(active instanceof Element) || !active.closest(".toast-pill")) return;
       event.preventDefault();
       onDismiss();
     };

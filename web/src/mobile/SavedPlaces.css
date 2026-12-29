@@ -72,6 +72,10 @@
   cursor: crosshair;
 }
 
+[data-platform] .saved-map-frame:has(.saved-map-pick:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
 [data-platform] :is(.saved-places-map, .saved-map-pick) img {
   pointer-events: none;
   position: absolute;

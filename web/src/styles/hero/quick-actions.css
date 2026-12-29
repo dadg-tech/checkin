@@ -147,20 +147,6 @@
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .quick-chip-tray {
-    background: var(--surface-sheet);
-    border-color: var(--line-strong);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-
-  .quick-action-orb {
-    background: var(--surface-2);
-    border-color: var(--line-strong);
-  }
-}
-
 .quick-action-orb {
   display: grid;
   place-items: center;
@@ -173,6 +159,20 @@
     var(--glass-bg);
   border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--glass-border));
   box-shadow: var(--glass-specular), 0 7px 15px -8px var(--accent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .quick-chip-tray {
+    background: var(--surface-sheet);
+    border-color: var(--line-strong);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .quick-action-orb {
+    background: var(--surface-2);
+    border-color: var(--line-strong);
+  }
 }
 
 .quick-actions svg {
