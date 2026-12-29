@@ -40,21 +40,40 @@ function PortfolioSparkline({
   sharedMax,
   label,
   currency,
+  hoveredMonth,
+  selectedMonth,
+  onHoverMonth,
+  onSelectMonth,
 }: {
   points: GarageSparklinePoint[];
   sharedMax: number;
   label: string;
   currency: string;
+  hoveredMonth: string | null;
+  selectedMonth: string;
+  onHoverMonth: (month: string | null) => void;
+  onSelectMonth: (month: string) => void;
 }) {
   const money = currencyFormatter(currency);
   const width = 128;
   const height = 34;
   const padY = 3;
   const innerH = height - padY * 2;
+  const hoveredPoint = hoveredMonth ? points.find((pt) => pt.month === hoveredMonth) : undefined;
+  const readout = hoveredMonth ? (
+    <>
+      {formatMonthRu(hoveredMonth)}: {hoveredPoint ? money(hoveredPoint.cashKopecks) : "—"}
+    </>
+  ) : (
+    <>&nbsp;</>
+  );
   if (!points.length || sharedMax <= 0) {
     return (
-      <div className="gp-spark-empty" aria-label={`${label}: ${t("GaragePortfolioView.noData")}`}>
-        —
+      <div className="gp-spark">
+        <div className="gp-spark-empty" aria-label={`${label}: ${t("GaragePortfolioView.noData")}`}>
+          —
+        </div>
+        <div className="gp-spark-readout tnum">{readout}</div>
       </div>
     );
   }
@@ -62,43 +81,63 @@ function PortfolioSparkline({
   const step = points.length > 1 ? (width - barW) / (points.length - 1) : 0;
 
   return (
-    <svg
-      className="gp-spark-svg"
-      viewBox={`0 0 ${width} ${height}`}
-      width={width}
-      height={height}
-      role="img"
-      aria-label={`${label}, ${t("GaragePortfolioView.scaleUpTo")} ${money(sharedMax)}`}
-    >
-      <line x1={0} y1={height - 1} x2={width} y2={height - 1} className="gp-spark-axis" />
-      {points.map((pt, idx) => {
-        const val = Math.max(0, pt.cashKopecks);
-        const h = val > 0 ? Math.max(2, Math.round((val / sharedMax) * innerH)) : 0;
-        const x = Math.round(idx * step);
-        const y = height - padY - h;
-        return (
-          <rect
-            key={pt.month}
-            x={x}
-            y={y}
-            width={barW}
-            height={h}
-            rx={1.5}
-            className="gp-spark-bar"
-          >
-            <title>
-              {formatMonthRu(pt.month)}: {money(pt.cashKopecks)}
-            </title>
-          </rect>
-        );
-      })}
-    </svg>
+    <div className="gp-spark">
+      <svg
+        className="gp-spark-svg"
+        viewBox={`0 0 ${width} ${height}`}
+        width={width}
+        height={height}
+        role="group"
+        aria-label={`${label}, ${t("GaragePortfolioView.scaleUpTo")} ${money(sharedMax)}`}
+      >
+        <line x1={0} y1={height - 1} x2={width} y2={height - 1} className="gp-spark-axis" />
+        {points.map((pt, idx) => {
+          const val = Math.max(0, pt.cashKopecks);
+          const h = val > 0 ? Math.max(2, Math.round((val / sharedMax) * innerH)) : 0;
+          const x = Math.round(idx * step);
+          const y = height - padY - h;
+          const monthLabel = `${formatMonthRu(pt.month)}: ${money(pt.cashKopecks)}`;
+          return (
+            <rect
+              key={pt.month}
+              x={x}
+              y={y}
+              width={barW}
+              height={h}
+              rx={1.5}
+              className="gp-spark-bar"
+              role="button"
+              tabIndex={0}
+              aria-label={monthLabel}
+              aria-pressed={pt.month === selectedMonth}
+              data-hovered={pt.month === hoveredMonth ? "" : undefined}
+              data-selected={pt.month === selectedMonth ? "" : undefined}
+              onMouseEnter={() => onHoverMonth(pt.month)}
+              onMouseLeave={() => onHoverMonth(null)}
+              onFocus={() => onHoverMonth(pt.month)}
+              onBlur={() => onHoverMonth(null)}
+              onClick={() => onSelectMonth(pt.month)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onSelectMonth(pt.month);
+                }
+              }}
+            >
+              <title>{monthLabel}</title>
+            </rect>
+          );
+        })}
+      </svg>
+      <div className="gp-spark-readout tnum" role="status" aria-live="off">{readout}</div>
+    </div>
   );
 }
 
 export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: GaragePortfolioViewProps) {
   const maxMonth = currentMonthIso();
   const [month, setMonth] = useState(maxMonth);
+  const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<GarageRoleFilter>("all");
   const [cohortMode, setCohortMode] = useState<GarageCohortMode>("all");
   const [basis, setBasis] = useState<"cash" | "accrual">("accrual");
@@ -668,6 +707,10 @@ export function GaragePortfolioView({ userId, cars, onBack, onSelectCar }: Garag
                             sharedMax={sharedSparkMax ?? computeSharedSparklineMax([car])}
                             currency={currency}
                             label={car.carName}
+                            hoveredMonth={hoveredMonth}
+                            selectedMonth={month}
+                            onHoverMonth={setHoveredMonth}
+                            onSelectMonth={setMonth}
                           />
                         </td>
                       </tr>

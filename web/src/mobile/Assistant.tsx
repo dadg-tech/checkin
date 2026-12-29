@@ -13,22 +13,28 @@ import { generateIdempotencyKey } from "../lib/draft.ts";
 import { copyText } from "../lib/host-bridge.ts";
 import { t } from "../lib/i18n.ts";
 import { useModuleFeatures } from "../lib/module-features.ts";
+import { prefersReducedMotion } from "../lib/motion.ts";
 import { zoneNames } from "../lib/service-map.ts";
 import { stopResponse, useAssistantSession, type ChatTurn } from "./AssistantSession.ts";
+import { followUpKeys, type FollowUpKey } from "./assistant-followups.ts";
 import { useMobile } from "./context.ts";
 import { Dictation } from "./Dictation.tsx";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
 import "./AssistantAdaptive.css";
 
 function followUps(answer: GarageAnswer) {
-  if (answer.estimateText != null) return [];
-  const maintenance = t("Assistant.whatMaintenanceIsDue");
-  const annual = t("Assistant.yearlyExpenses");
-  if (answer.source.startsWith(t("assistant.expenses"))) return [maintenance, t("Assistant.whatSMyMileage")];
-  if (answer.source === t("assistant.maintenanceAndDocumentSchedule") || answer.source.startsWith(t("assistant.nextItemsDueBy"))) {
-    return [annual];
-  }
-  return [maintenance, annual];
+  const labels: Record<FollowUpKey, string> = {
+    maintenance: t("Assistant.whatMaintenanceIsDue"),
+    annual: t("Assistant.yearlyExpenses"),
+    mileage: t("Assistant.whatSMyMileage"),
+    costEstimate: t("Assistant.howMuchToSetAsideForService"),
+  };
+  return followUpKeys(answer, {
+    expenses: t("assistant.expenses"),
+    maintenanceSchedule: t("assistant.maintenanceAndDocumentSchedule"),
+    nextItemsPrefix: t("assistant.nextItemsDueBy"),
+    maintenancePlan: t("assistant.maintenancePlan"),
+  }).map(key => labels[key]);
 }
 
 const recordOptions = [
@@ -66,7 +72,8 @@ function Chat() {
   const [reviewErrorState, setReviewErrorState] = useState<{ turnId: string; message: string }>();
   const [action, setAction] = useState<AssistantActionDraft>();
   const [copyStatus, setCopyStatus] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [isFollowing, setIsFollowing] = useState(true);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const last = current.at(-1);
@@ -77,8 +84,27 @@ function Chat() {
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
-    if (scroll && (!wide || following.current)) scroll.scrollTop = scroll.scrollHeight;
+    if (scroll && (!wide || following.current)) {
+      scroll.scrollTop = scroll.scrollHeight;
+      following.current = true;
+      setIsFollowing(true);
+    }
   }, [current, wide]);
+
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+  }, [question]);
+
+  function scrollToLatest() {
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    following.current = true;
+    setIsFollowing(true);
+    scroll.scrollTo({ top: scroll.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
@@ -106,6 +132,7 @@ function Chat() {
     if (!next) return;
     if (index !== undefined || state.current.length) {
       following.current = true;
+      setIsFollowing(true);
       const history = index === undefined ? state.history : state.history.filter((_, i) => i !== index);
       setQuestion("");
       update(previous => ({
@@ -133,6 +160,7 @@ function Chat() {
     if (!prompt || !state || pending(state.current.at(-1))) return;
     const turn: ChatTurn = { id: generateIdempotencyKey(), question, ...(question === prompt ? {} : { prompt }) };
     following.current = true;
+    setIsFollowing(true);
     if (wide || keyboardPrompt) focusInput();
     setQuestion("");
     update(previous => ({ ...previous, current: [...previous.current, turn], draft: "" }));
@@ -225,9 +253,12 @@ function Chat() {
         <p>{t("Assistant.forExampleWhenWereTheSparkPlugsChanged")}</p>
       </div>}
       <div className="chat-scroll" data-chat-scroll ref={scrollRef} role="log" tabIndex={current.length ? 0 : undefined}
-        aria-label={t("Assistant.assistantChat")} onScroll={wide ? ({ currentTarget }) => {
-          following.current = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 32;
-        } : undefined}>
+        aria-label={t("Assistant.assistantChat")} onScroll={({ currentTarget }) => {
+          if (!current.length) return;
+          const atBottom = currentTarget.scrollHeight - currentTarget.clientHeight - currentTarget.scrollTop <= 48;
+          following.current = atBottom;
+          setIsFollowing(atBottom);
+        }}>
         {current.map(turn => {
           const { answer } = turn;
           const latest = turn === last;
@@ -271,6 +302,9 @@ function Chat() {
           </Fragment>;
         })}
       </div>
+      {current.length > 0 && !isFollowing && <button type="button" className="chat-latest" onClick={scrollToLatest}>
+        {t("Assistant.jumpToLatest")}
+      </button>}
     </div>
     <div className="ask-ideas" role="group" aria-label={t("Assistant.quickQuestions")}>
       {starters.map(starter => <button type="button" key={starter.id} data-prompt={starter.prompt} disabled={busy}
@@ -280,9 +314,16 @@ function Chat() {
       <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"
         disabled={mobile.readOnly} onClick={() => setPanel("record")}><Glyph name="plus" /></button>
       <div className="ask-field" data-pending={busy || undefined}>
-        <input id="chat-input" ref={inputRef} type="text" enterKeyHint="send" maxLength={maxQuestionLength}
+        <textarea id="chat-input" ref={inputRef} rows={1} enterKeyHint="send" maxLength={maxQuestionLength}
           placeholder={t("Assistant.askAboutYourCar")} aria-label={t("Assistant.messageForTheAssistant")}
-          value={question} onChange={event => changeQuestion(event.target.value)} />
+          value={question} onChange={event => changeQuestion(event.target.value)}
+          onKeyDown={event => {
+            if (!wide) return;
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              ask(question);
+            }
+          }} />
         <button type="button" data-chat-voice aria-label={t("Assistant.dictateAQuestion")} aria-haspopup="dialog" onClick={() => setPanel("voice")}>
           <Glyph name="waveform" />
         </button>

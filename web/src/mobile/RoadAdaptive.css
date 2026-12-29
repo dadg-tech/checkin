@@ -51,6 +51,21 @@
   overflow-wrap: anywhere;
 }
 
+[data-platform] .road-parking-action .road-time {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--fs-17);
+  color: var(--ink-1);
+  white-space: nowrap;
+}
+
+[data-platform] .road-parking-action .road-time[data-urgent] { color: var(--warning); }
+
+@media (max-width: 380px) {
+  [data-platform] .road-parking-action { flex-wrap: wrap; row-gap: 2px; }
+  [data-platform] .road-parking-action .road-time { margin-inline-start: 29px; font-size: var(--fs-15); }
+}
+
 [data-layout="wide"] .view .road-parking-action .road-time {
   flex: none;
   max-width: 36%;

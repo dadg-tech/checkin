@@ -106,6 +106,27 @@
   border-radius: var(--radius-sm);
 }
 
+[data-platform] .ask-conversation .chat-latest {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 2;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sheet);
+  color: var(--ink-1);
+  font: inherit;
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--elev-2);
+  cursor: pointer;
+}
+
 [data-layout="wide"] .ask-conversation .ask-mark {
   position: absolute;
   inset: 0;
@@ -206,9 +227,9 @@
 [data-layout="wide"] .ask-form {
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
-  height: 52px;
+  min-height: 52px;
   margin-bottom: 2px;
 }
 
@@ -224,11 +245,12 @@
 
 [data-layout="wide"] .ask-field,
 [data-layout="wide"] .ask-form [data-chat-add] {
-  height: 100%;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: var(--surface-1);
 }
+[data-layout="wide"] .ask-form [data-chat-add] { height: 52px; }
+[data-layout="wide"] .ask-field { min-height: 52px; height: auto; }
 
 [data-layout="wide"] .ask-form [data-chat-add] {
   width: 52px;
@@ -243,13 +265,17 @@
   padding: 0 3px 0 16px;
 }
 
-[data-layout="wide"] .ask-field input {
+[data-layout="wide"] .ask-field textarea {
   flex: 1;
   width: 0;
   min-width: 0;
-  height: 100%;
-  padding: 0;
+  max-height: 120px;
+  padding: 14px 0;
+  resize: none;
+  overflow-y: auto;
+  font: inherit;
   font-size: var(--fs-15);
+  line-height: 1.35;
   background: transparent;
   color: var(--ink-1);
   border: 0;
@@ -257,7 +283,7 @@
   box-shadow: none;
 }
 
-[data-layout="wide"] .ask-field input::placeholder {
+[data-layout="wide"] .ask-field textarea::placeholder {
   color: var(--ink-2);
 }
 
@@ -310,7 +336,7 @@
 
 [data-platform] .ask-conversation .chat-scroll .bubble.user { background: var(--accent); color: var(--on-accent); }
 [data-platform] .ask-conversation .chat-scroll .bubble.bot { background: var(--surface-2); color: var(--ink-1); padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg); }
-[data-platform] .ask-field[data-pending] input ~ .send-btn { display: grid; place-items: center; }
+[data-platform] .ask-field[data-pending] textarea ~ .send-btn { display: grid; place-items: center; }
 [data-platform] .ask-field[data-pending] [data-chat-voice] { display: none; }
 [data-platform] .stop-response { width: 13px; height: 13px; border-radius: 3px; background: var(--on-accent); }
 @media (prefers-reduced-motion: no-preference) {

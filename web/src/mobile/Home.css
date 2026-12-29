@@ -318,6 +318,56 @@
 [data-platform] .home-coverage[data-tone="warning"] > .ic:first-child { color: var(--warning); }
 [data-platform] .home-dashboard .home-setup { padding-inline: 10px; }
 [data-platform] .road-parking .home-parking-cached { font-size: var(--fs-13); }
+[data-platform] .home-dashboard .road-now .road-parking {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: stretch;
+  gap: 8px;
+}
+[data-platform] .home-dashboard .road-now .road-parking:active { opacity: 1; }
+[data-platform] .home-dashboard .road-parking-main {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+[data-platform] .home-dashboard .road-parking-main:active { opacity: .62; }
+[data-platform] .home-dashboard .road-parking-main > .ic {
+  position: absolute;
+  right: 10px;
+  top: calc(50% - 10px);
+  width: 20px;
+  height: 20px;
+}
+[data-platform] .road-parking-actions {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+[data-platform] .road-parking-actions button {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--n-0) 22%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--n-0) 10%, transparent);
+  color: var(--n-0);
+  font: inherit;
+  font-size: var(--fs-13);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+[data-platform] .road-parking-actions button:not(:disabled):active { background: color-mix(in srgb, var(--n-0) 22%, transparent); }
+[data-platform] .road-parking-actions button:disabled { opacity: .5; }
 [data-platform] .home-attention { display: grid; gap: 8px; margin-bottom: 8px; }
 [data-platform] .home-attention .home-attention-row { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface-1); }
 [data-layout="compact"] .home-attention { margin-bottom: var(--space-3); }

@@ -68,11 +68,17 @@ function MoneyLoadError({ error, offline, retry }: { error: unknown; offline?: b
   </div>;
 }
 
-const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency }: { points: MonthlyExpensePoint[]; month: string; currency: string }) {
+const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency, onOpenMonth }: {
+  points: MonthlyExpensePoint[];
+  month: string;
+  currency: string;
+  onOpenMonth: (month: string) => void;
+}) {
   const [selected, setSelected] = useState(month);
   const [preview, setPreview] = useState<string | null>(null);
   const pointer = useRef<number | null>(null);
   const plotRect = useRef<DOMRect | null>(null);
+  const previewedMonth = useRef<string | null>(null);
   const active = points.find(point => point.month === (preview ?? selected)) ?? points.at(-1);
 
   function periodAt(event: PointerEvent<HTMLDivElement>) {
@@ -81,9 +87,18 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
     return points[Math.max(0, Math.min(index, points.length - 1))]?.month ?? month;
   }
 
+  function previewPeriod(period: string, haptic: boolean) {
+    if (previewedMonth.current !== period) {
+      previewedMonth.current = period;
+      if (haptic) selectionHaptic();
+    }
+    setPreview(period);
+  }
+
   function cancelPreview() {
     pointer.current = null;
     plotRect.current = null;
+    previewedMonth.current = null;
     setPreview(null);
   }
 
@@ -106,6 +121,9 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
     {active && <div className="chart-readout" role="status" aria-atomic="true">
       <span>{moneyMonth(active.month, "heading")}</span>
       <strong>{money(active.totalKopecks)}</strong>
+      <button type="button" className="chart-open-month" onClick={() => onOpenMonth(active.month)}>
+        {t("Expenses.openMonth")}
+      </button>
     </div>}
     <div className="chart-wrap" role="group" aria-label={t("Expenses.expensesOverSevenMonths")}>
       <div className="chart-y" aria-hidden="true"><span>{axisLabel.format(max)}</span><span>{axisLabel.format((max + min) / 2)}</span><span>{axisLabel.format(min)}</span></div>
@@ -118,10 +136,13 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
           pointer.current = event.pointerId;
           plotRect.current = event.currentTarget.getBoundingClientRect();
           event.currentTarget.setPointerCapture(event.pointerId);
-          setPreview(periodAt(event));
+          previewPeriod(periodAt(event), true);
         }}
         onPointerMove={event => {
-          if (pointer.current === event.pointerId || (event.pointerType === "mouse" && !event.buttons)) {
+          if (pointer.current === event.pointerId) {
+            previewPeriod(periodAt(event), true);
+          } else if (event.pointerType === "mouse" && !event.buttons) {
+            previewedMonth.current = null;
             setPreview(periodAt(event));
           }
         }}
@@ -134,7 +155,7 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
         onLostPointerCapture={event => {
           if (event.target === event.currentTarget) cancelPreview();
         }}
-        onPointerLeave={() => { if (pointer.current === null) setPreview(null); }}>
+        onPointerLeave={() => { if (pointer.current === null) { previewedMonth.current = null; setPreview(null); } }}>
         <div className="chart-grid-lines" aria-hidden="true"><i /><i /><i /></div>
         {points.map(({ month: period, totalKopecks }, index) => <button type="button" key={period}
           className={`chart-col${period === active?.month ? " cur" : ""}`}
@@ -463,7 +484,8 @@ const ExpenseOverview = memo(function ExpenseOverview({
         <div className="auto-section-title"><h2>{t("Expenses.trends")}</h2>
           <button type="button" data-report="annual" aria-haspopup="dialog" onClick={() => setReport(true)}>{t("Expenses.annualReport")} <Glyph name="chevron-right" className="sm" /></button>
         </div>
-        {hasChart && months ? <ExpenseTimeline key={month} points={months} month={month} currency={currency} />
+        {hasChart && months ? <ExpenseTimeline key={month} points={months} month={month} currency={currency}
+          onOpenMonth={period => { setMonth(period); openJournal(); }} />
           : analytics.isError || analytics.isPaused ? <MoneyLoadError error={analytics.error} retry={() => void analytics.refetch()} />
           : months ? <p className="mobile-empty">{t("Expenses.noExpensesInTheLastSevenMonths")}</p>
           : <p className="mobile-empty" role="status">{loading}</p>}

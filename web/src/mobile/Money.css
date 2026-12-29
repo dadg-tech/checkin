@@ -255,6 +255,20 @@
   font-size: var(--fs-13);
 }
 [data-platform] .chart-readout strong { font-size: var(--fs-17); font-variant-numeric: tabular-nums; color: var(--brand); overflow-wrap: anywhere; }
+[data-platform] .chart-open-month {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  color: var(--brand);
+  font: inherit;
+  font-size: var(--fs-13);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-platform] .chart-open-month:active { opacity: .62; }
 .app-viewport[data-platform] .m-chart .chart-plot {
   gap: 0;
   padding-inline: 0;

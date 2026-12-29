@@ -3,10 +3,12 @@ import { StaggerList } from "../lib/motion/StaggerList.tsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { displayCarName } from "../lib/car-name.ts";
 import { t } from "../lib/i18n.ts";
+import { isEditableShortcutTarget, resolveWorkspaceShortcut } from "../lib/keyboard-shortcuts.ts";
 import type { TabId } from "../lib/tab-memory.ts";
 import { useMobile, type MobilePage } from "../mobile/context.ts";
 import { moneyMonth } from "../mobile/MoneyData.ts";
 import { AvatarImage, Glyph, MobileSheet } from "../mobile/ui.tsx";
+import "./WorkspaceChrome.css";
 
 export type PrimaryTabId = Exclude<TabId, "journal" | "car">;
 
@@ -109,22 +111,37 @@ export function CommandSearch({ close }: { close: () => void }) {
 }
 
 export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; disabled: boolean }) {
-  const { platform, page, onChangeTheme, journal } = useMobile();
+  const { platform, page, onChangeTheme, journal, navigate, openComposer, openExpense, readOnly } = useMobile();
   const [search, setSearch] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const mac = platform === "mac";
   const title = sections.find(item => item.page === sectionFor(page))!.name;
   useEffect(() => {
     if (disabled) return;
-    const show = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
-          !(mac ? event.metaKey : event.ctrlKey) || event.code !== "KeyK" ||
-          document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"]')) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || isEditableShortcutTarget(event.target)) return;
+      if (shortcuts) {
+        if (event.key === "?" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+          event.preventDefault();
+          setShortcuts(false);
+        }
+        return;
+      }
+      const overlayOpen = Boolean(document.querySelector('dialog[open], [role="menu"], [role="dialog"][data-open="true"]'));
+      const shortcut = resolveWorkspaceShortcut(event, {
+        readOnly, mac, sectionCount: sections.length, overlayOpen,
+      });
+      if (!shortcut) return;
       event.preventDefault();
-      setSearch(true);
+      if (shortcut.kind === "section") navigate(sections[shortcut.index]!.page);
+      else if (shortcut.kind === "search") setSearch(true);
+      else if (shortcut.kind === "new-record") openComposer();
+      else if (shortcut.kind === "new-expense") openExpense();
+      else setShortcuts(true);
     };
-    window.addEventListener("keydown", show);
-    return () => window.removeEventListener("keydown", show);
-  }, [disabled, mac]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [disabled, mac, readOnly, shortcuts, navigate, openComposer, openExpense]);
   return <header className="workspace-toolbar">
     <div><h1>{title}</h1>{page === "expenses" && <p>{moneyMonth(journal.month, "heading")}</p>}</div>
     <button type="button" className="workspace-find" title={t("WorkspaceChrome.searchTheApp")}
@@ -142,5 +159,14 @@ export function WorkspaceToolbar({ children, disabled }: { children: ReactNode; 
     {page === "garage" && <div id="toolbar-events" />}
     {children}
     {search && <CommandSearch close={() => setSearch(false)} />}
+    {shortcuts && <MobileSheet className="shortcut-sheet" title={t("WorkspaceChrome.keyboardShortcuts")} onClose={() => setShortcuts(false)}>
+      <dl className="shortcut-list">
+        <div className="shortcut-row"><dt>{t("WorkspaceChrome.searchTheApp")}</dt><dd><kbd>{mac ? "⌘K" : "Ctrl+K"}</kbd></dd></div>
+        <div className="shortcut-row"><dt>{t("WorkspaceChrome.newRecord")}</dt><dd><kbd>N</kbd></dd></div>
+        <div className="shortcut-row"><dt>{t("WorkspaceChrome.newExpense")}</dt><dd><kbd>E</kbd></dd></div>
+        <div className="shortcut-row"><dt>{t("WorkspaceChrome.sectionsShortcut")}</dt><dd><kbd>1–5</kbd></dd></div>
+        <div className="shortcut-row"><dt>{t("WorkspaceChrome.shortcutsHelp")}</dt><dd><kbd>?</kbd></dd></div>
+      </dl>
+    </MobileSheet>}
   </header>;
 }

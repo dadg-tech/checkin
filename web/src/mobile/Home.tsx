@@ -13,7 +13,8 @@ import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { shouldShowStandaloneGoalActivation } from "../lib/onboarding.ts";
 import { useParkingClock } from "../lib/use-parking-clock.ts";
 import { volumeFactor } from "../lib/regional.ts";
-import { useCarPassportQuery, useExpenseHistoryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
+import { useCarPassportQuery, useExpenseHistoryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingMutation, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
+import { getErrorMessage } from "../lib/api.ts";
 import { ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
 import { useMobile } from "./context.ts";
 import { resolveHomeEmptyState } from "./empty-states.ts";
@@ -41,22 +42,49 @@ const RoadTripDetails = lazy(() => import("./RoadTripDetails.tsx").then(m => ({ 
 const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
 const timestamp = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-function ParkingCard({ parking, offline, onOpen }: { parking: ParkingSession; offline: boolean; onOpen: () => void }) {
+function ParkingCard({ parking, offline, canWrite, onOpen }: { parking: ParkingSession; offline: boolean; canWrite: boolean; onOpen: () => void }) {
+  const { notify } = useMobile();
+  const mutation = useParkingMutation();
   const now = useParkingClock(!offline);
   const timed = Boolean(parking.expiresAt);
   const seconds = parking.expiresAt ? Math.ceil((Date.parse(parking.expiresAt) - now) / 1000) : Math.floor((now - Date.parse(parking.startedAt)) / 1000);
   const value = Math.max(0, seconds);
   const parts = [Math.floor(value / 60) % 60, value % 60].map(part => String(part).padStart(2, "0"));
   if (value >= 3600) parts.unshift(String(Math.floor(value / 3600)));
-  return <button className="road-parking" type="button" onClick={onOpen}>
-    <span className="road-place"><Glyph name="parking" /> {parking.spotNote || parking.zoneCode || t("Home.parking")}</span>
-    <span className={offline ? "road-time home-parking-cached" : "road-time"} data-urgent={!offline && timed && seconds <= 600 ? "" : undefined} aria-live="off">
-      {offline ? t("Home.lastKnownLocation") : <>
-        {timed ? seconds > 0 ? t("Home.parking") : t("Home.timeExpired") : t("Home.parked")}{!timed || seconds > 0 ? " " + parts.join(":") : ""}
-      </>}
-    </span>
-    <span className="road-pin" aria-hidden="true" /><Glyph name="chevron-right" className="sm" />
-  </button>;
+  const pending = mutation.isPending;
+  const quick = canWrite && !offline;
+  function extend() {
+    if (pending) return;
+    mutation.mutate(
+      { kind: "update", id: parking.id, body: parking.expiresAt ? { extendMinutes: 15 } : { durationMinutes: 15 } },
+      {
+        onSuccess: () => notify(t("Home.parkingExtended")),
+        onError: error => notify(getErrorMessage(error)),
+      },
+    );
+  }
+  function finish() {
+    if (pending) return;
+    mutation.mutate({ kind: "finish", id: parking.id }, {
+      onSuccess: () => notify(t("Parking.parkingEnded")),
+      onError: error => notify(getErrorMessage(error)),
+    });
+  }
+  return <div className="road-parking">
+    <button className="road-parking-main" type="button" onClick={onOpen}>
+      <span className="road-place"><Glyph name="parking" /> {parking.spotNote || parking.zoneCode || t("Home.parking")}</span>
+      <span className={offline ? "road-time home-parking-cached" : "road-time"} data-urgent={!offline && timed && seconds <= 600 ? "" : undefined} aria-live="off">
+        {offline ? t("Home.lastKnownLocation") : <>
+          {timed ? seconds > 0 ? t("Home.parking") : t("Home.timeExpired") : t("Home.parked")}{!timed || seconds > 0 ? " " + parts.join(":") : ""}
+        </>}
+      </span>
+      <span className="road-pin" aria-hidden="true" /><Glyph name="chevron-right" className="sm" />
+    </button>
+    {quick && <div className="road-parking-actions" role="group" aria-label={t("Home.parkingQuickActions")}>
+      <button type="button" disabled={pending} onClick={extend}>{t("Home.extendParking15Min")}</button>
+      <button type="button" disabled={pending} onClick={finish}>{t("Home.finishParking")}</button>
+    </div>}
+  </div>;
 }
 
 function homeTaskStatus(task: MaintenanceItem, hasMileage: boolean, staleMileage: boolean) {
@@ -260,7 +288,7 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       : homeState.status === "error" ? <section className="auto-start home-data-status" data-status="error"><div className="home-data-status-copy"><Glyph name="alert" className="sm" /><p role="status">{!month && summary.isError ? t("Home.couldnTLoadTheSpendingSummary") : t("Home.couldnTLoadAllRecords")}</p></div><button type="button" className="btn-ghost" onClick={() => { for (const query of retry) void query.refetch(); }}>{t("Home.tryAgain")}</button></section>
       : homeState.status === "loading" && <section className="auto-start home-data-status" data-status="loading"><div className="home-data-status-copy"><Glyph name="clock" className="sm" /><p role="status">{t("Home.loadingRecords")}</p></div></section>}
     {(activeParking || trip) && <section className="road-now" aria-label={t("Home.now")}>
-      {activeParking && <ParkingCard parking={activeParking} offline={!isOnline} onOpen={mobile.openParking} />}
+      {activeParking && <ParkingCard parking={activeParking} offline={!isOnline} canWrite={canWrite} onOpen={mobile.openParking} />}
       {trip && <button className="auto-row road-trip" type="button" onClick={() => mobile.navigate("road")}><Glyph name="map" /><span><b>{trip.name || t("Home.currentTrip")}</b><small>{canWrite ? t("Home.continueTrip") : t("Home.openTrip")}</small></span><Glyph name="chevron-right" className="sm" /></button>}
     </section>}
     {homeState.empty === "first_write" ? <section className="auto-start home-first"><h2>{t("Home.firstRecord")}</h2>
