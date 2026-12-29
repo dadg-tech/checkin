@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
-	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -17,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"checkin/server/internal/domain"
+	"checkin/server/internal/store"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	jose "github.com/go-jose/go-jose/v4"
@@ -161,9 +160,9 @@ func (s *Service) StartDADGLinkHandoff(ctx context.Context, returnTo, baseURL st
 		(u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.Path != "" {
 		return "", ErrDADGUnavailable
 	}
-	epoch, _, err := s.sessionAccount(ctx, userID)
+	account, err := s.garage.SessionAccount(ctx, userID)
 	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+		if errors.Is(err, store.ErrNotFound) {
 			return "", ErrDADGInvalidLogin
 		}
 		return "", err
@@ -176,14 +175,10 @@ func (s *Service) StartDADGLinkHandoff(ctx context.Context, returnTo, baseURL st
 	token := base64.RawURLEncoding.EncodeToString(raw)
 	sum := sha256.Sum256([]byte(token))
 	tokenHash := hex.EncodeToString(sum[:])
-	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_link_handoffs WHERE expires_at <= ?", now); err != nil {
-		return "", err
-	}
-	if _, err := s.garage.Database().ExecContext(ctx, `
-		INSERT INTO dadg_link_handoffs (token_hash, user_id, return_to, local_auth_time, expires_at, session_epoch)
-		VALUES (?, ?, ?, ?, ?, ?)`,
-		tokenHash, int64(userID), s.returnToOrDefault(returnTo), s.localAuthTime(ctx),
-		now+int64(dadgLinkHandoffTTL/time.Second), epoch); err != nil {
+	if err := s.garage.CreateDADGLinkHandoff(ctx, tokenHash, now, store.DADGLinkHandoff{
+		UserID: userID, ReturnTo: s.returnToOrDefault(returnTo), LocalAuthTime: s.localAuthTime(ctx),
+		ExpiresAt: now + int64(dadgLinkHandoffTTL/time.Second), SessionEpoch: account.Epoch,
+	}); err != nil {
 		return "", err
 	}
 	return baseURL + "/api/v1/auth/dadg/link-handoff?token=" + url.QueryEscape(token), nil
@@ -200,32 +195,27 @@ func (s *Service) FinishDADGLinkHandoff(ctx context.Context, token string) (stri
 	}
 	sum := sha256.Sum256([]byte(token))
 	tokenHash := hex.EncodeToString(sum[:])
-	var userID, localAuthTime, expiresAt, sessionEpoch int64
-	var returnTo string
-	err := s.garage.Database().QueryRowContext(ctx, `
-		DELETE FROM dadg_link_handoffs WHERE token_hash = ?
-		RETURNING user_id, return_to, local_auth_time, expires_at, session_epoch`,
-		tokenHash).Scan(&userID, &returnTo, &localAuthTime, &expiresAt, &sessionEpoch)
-	if errors.Is(err, sql.ErrNoRows) {
+	handoff, err := s.garage.ConsumeDADGLinkHandoff(ctx, tokenHash)
+	if errors.Is(err, store.ErrNotFound) {
 		return "", ErrDADGInvalidLogin
 	}
 	if err != nil {
 		return "", err
 	}
-	if userID <= 0 || time.Now().Unix() >= expiresAt {
+	if handoff.UserID <= 0 || time.Now().Unix() >= handoff.ExpiresAt {
 		return "", ErrDADGInvalidLogin
 	}
-	currentEpoch, _, err := s.sessionAccount(ctx, domain.UserID(userID))
-	if errors.Is(err, sql.ErrNoRows) {
+	account, err := s.garage.SessionAccount(ctx, handoff.UserID)
+	if errors.Is(err, store.ErrNotFound) {
 		return "", ErrDADGInvalidLogin
 	}
 	if err != nil {
 		return "", err
 	}
-	if currentEpoch != sessionEpoch {
+	if account.Epoch != handoff.SessionEpoch {
 		return "", ErrDADGInvalidLogin
 	}
-	return s.startDADGAuth(ctx, "link_handoff", userID, s.returnToOrDefault(returnTo), true, localAuthTime, sessionEpoch)
+	return s.startDADGAuth(ctx, "link_handoff", handoff.UserID, s.returnToOrDefault(handoff.ReturnTo), true, handoff.LocalAuthTime, handoff.SessionEpoch)
 }
 
 // FinishDADGLinkConfirm completes the DADG ID hub dual-proof link confirmation
@@ -256,69 +246,53 @@ func (s *Service) FinishDADGLinkConfirm(ctx context.Context, query url.Values) (
 		return invalid, ErrDADGInvalidLogin
 	}
 
-	var userID, sessionEpoch int64
-	var issuer, subject, returnTo string
-	var fromHandoff int
-	var expiresAt int64
-	err := s.garage.Database().QueryRowContext(ctx, `
-		DELETE FROM dadg_link_confirmations WHERE state = ? AND browser_key = ?
-		RETURNING user_id, issuer, subject, return_to, from_handoff, expires_at, session_epoch`,
-		state, browserKey).Scan(&userID, &issuer, &subject, &returnTo, &fromHandoff, &expiresAt, &sessionEpoch)
-	if errors.Is(err, sql.ErrNoRows) {
+	confirmation, err := s.garage.ConsumeDADGLinkConfirmation(ctx, state, browserKey)
+	if errors.Is(err, store.ErrNotFound) {
 		return invalid, ErrDADGInvalidLogin
 	}
 	if err != nil {
 		return invalid, err
 	}
-	if userID <= 0 || time.Now().Unix() >= expiresAt {
+	if confirmation.UserID <= 0 || time.Now().Unix() >= confirmation.ExpiresAt {
 		return invalid, ErrDADGInvalidLogin
 	}
-	if fromHandoff == 0 && s.UserID(ctx) != domain.UserID(userID) {
+	if !confirmation.FromHandoff && s.UserID(ctx) != confirmation.UserID {
 		return invalid, ErrDADGInvalidLogin
 	}
-	if fromHandoff != 0 {
-		currentEpoch, _, err := s.sessionAccount(ctx, domain.UserID(userID))
-		if errors.Is(err, sql.ErrNoRows) {
+	if confirmation.FromHandoff {
+		account, err := s.garage.SessionAccount(ctx, confirmation.UserID)
+		if errors.Is(err, store.ErrNotFound) {
 			return invalid, ErrDADGInvalidLogin
 		}
 		if err != nil {
 			return invalid, err
 		}
-		if currentEpoch != sessionEpoch {
+		if account.Epoch != confirmation.SessionEpoch {
 			return invalid, ErrDADGInvalidLogin
 		}
 	}
 	expectedIssuer := s.dadgIssuer()
-	if issuer != expectedIssuer {
+	if confirmation.Issuer != expectedIssuer {
 		return invalid, ErrDADGInvalidLogin
 	}
-	result := DADGResult{ReturnTo: s.returnToOrDefault(returnTo), Linked: true}
-	jti, proofExpiry, err := s.verifyDADGLinkProof(ctx, linkProof, expectedIssuer, subject, state, linkID, linkGen)
+	result := DADGResult{ReturnTo: s.returnToOrDefault(confirmation.ReturnTo), Linked: true}
+	jti, proofExpiry, err := s.verifyDADGLinkProof(ctx, linkProof, expectedIssuer, confirmation.Subject, state, linkID, linkGen)
 	if err != nil {
 		return result, ErrDADGInvalidLogin
 	}
 	now := time.Now().Unix()
-	if _, err := s.garage.Database().ExecContext(ctx, "DELETE FROM dadg_link_proof_jtis WHERE expires_at <= ?", now); err != nil {
-		return result, err
-	}
-	res, err := s.garage.Database().ExecContext(ctx, `
-		INSERT INTO dadg_link_proof_jtis (issuer, jti, expires_at) VALUES (?, ?, ?)
-		ON CONFLICT DO NOTHING`, expectedIssuer, jti, proofExpiry)
+	claimed, err := s.garage.ClaimDADGLinkProofJTI(ctx, expectedIssuer, jti, now, proofExpiry)
 	if err != nil {
 		return result, err
 	}
-	affected, err := res.RowsAffected()
-	if err != nil {
-		return result, err
-	}
-	if affected != 1 {
+	if !claimed {
 		return result, ErrDADGInvalidLogin
 	}
-	if err := s.garage.LinkDADGIdentityWithLink(ctx, domain.UserID(userID), issuer, subject, linkID, linkGen); err != nil {
+	if err := s.garage.LinkDADGIdentityWithLink(ctx, confirmation.UserID, confirmation.Issuer, confirmation.Subject, linkID, linkGen); err != nil {
 		return result, err
 	}
-	if fromHandoff != 0 {
-		if err := s.setUser(ctx, domain.UserID(userID), ""); err != nil {
+	if confirmation.FromHandoff {
+		if err := s.setUser(ctx, confirmation.UserID, ""); err != nil {
 			return result, err
 		}
 	}
