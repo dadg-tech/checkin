@@ -40,7 +40,9 @@ test("прогноз и помощник показывают один план,
   await dialog.getByRole("button", { name: "Закрыть" }).click();
   await openCarTab(page);
   await page.getByRole("button", { name: "Спросить о моей BMW" }).click();
-  await dialog.getByRole("button", { name: "Сколько отложить на 3 месяца?" }).click();
+  await expect(dialog.getByRole("button", { name: /Замена масла/ })).toBeVisible();
+  await dialog.getByLabel("Вопрос о машине").fill("Сколько отложить на 3 месяца?");
+  await dialog.getByRole("button", { name: "Спросить", exact: true }).click();
   await expect(dialog).toContainText(/Резерв в месяц — 3\s000\s₽/);
   await dialog.getByRole("button", { name: "Проверить смету" }).click();
   const draft = "Замена масла 1800\nЗамена масла 2000\nИтого 4000";

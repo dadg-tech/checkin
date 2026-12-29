@@ -38,40 +38,81 @@ func (s *CarRepo) savedPlaces(ctx context.Context, db carQuerier) ([]domain.Save
 	if places == nil {
 		places = []domain.SavedPlace{}
 	}
-	normalizeSavedPlaceIDs(places)
+	domain.NormalizeSavedPlaceIDs(places)
 	return places, &updatedAt, nil
 }
 
-func normalizeSavedPlaceIDs(places []domain.SavedPlace) {
-	for index := range places {
-		if places[index].ExpenseIDs == nil {
-			places[index].ExpenseIDs = []int64{}
-		}
-		if places[index].ServiceLogIDs == nil {
-			places[index].ServiceLogIDs = []int64{}
-		}
+// SavedPlaceHistory includes the most recent records and any older records
+// linked by this actor. The final car filter also applies to client-supplied IDs.
+func (s *CarRepo) SavedPlaceHistory(ctx context.Context) (domain.SavedPlaceHistory, error) {
+	saved, err := s.SavedPlaces(ctx)
+	if err != nil {
+		return domain.SavedPlaceHistory{}, err
 	}
+	expenseIDs, logIDs := []int64{}, []int64{}
+	for _, place := range saved.Places {
+		expenseIDs = append(expenseIDs, place.ExpenseIDs...)
+		logIDs = append(logIDs, place.ServiceLogIDs...)
+	}
+	expenses, err := querySavedPlaceHistory(ctx, s, expenseIDs, `
+		SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e
+		WHERE e.car_id = ?1 AND e.id IN (
+			SELECT id FROM (SELECT id FROM expenses WHERE car_id = ?1
+				AND category IN ('fuel', 'service', 'parking')
+				ORDER BY entry_date DESC, id DESC LIMIT 200) AS recent
+			UNION ALL `+sqlJSONInInts(s.isPG(), "?2")+`
+		)
+		ORDER BY e.entry_date DESC, e.id DESC`, scanExpenseList)
+	if err != nil {
+		return domain.SavedPlaceHistory{}, err
+	}
+	logs, err := querySavedPlaceHistory(ctx, s, logIDs, `
+		SELECT `+logSelectCols(s.isPG())+` FROM service_logs sl
+		WHERE sl.car_id = ?1 AND sl.id IN (
+			SELECT id FROM (SELECT id FROM service_logs WHERE car_id = ?1
+				ORDER BY done_date DESC, id DESC LIMIT 200) AS recent
+			UNION ALL `+sqlJSONInInts(s.isPG(), "?2")+`
+		)
+		ORDER BY sl.done_date DESC, sl.id DESC`, scanServiceLogList)
+	if err != nil {
+		return domain.SavedPlaceHistory{}, err
+	}
+	return domain.SavedPlaceHistory{Expenses: expenses, ServiceLogs: logs}, nil
+}
+
+func querySavedPlaceHistory[T any](ctx context.Context, s *CarRepo, ids []int64, query string, scan func(*sql.Rows) ([]T, error)) ([]T, error) {
+	// A single JSON parameter keeps the query within both engines' bind limits.
+	linked, err := json.Marshal(ids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, query, s.scope.CarID, string(linked))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scan(rows)
 }
 
 // SaveSavedPlaces replaces the caller's private list, or performs a three-way
 // merge when base is supplied. Independent edits, additions and deletions are
-// preserved; same-pin conflicts are returned with the server version kept.
+// preserved; conflicts keep the server's pin or record link.
 func (s *CarRepo) SaveSavedPlaces(ctx context.Context, places, base []domain.SavedPlace, merge bool) (domain.SavedPlaces, error) {
 	if places == nil {
 		places = []domain.SavedPlace{}
 	}
-	normalizeSavedPlaceIDs(places)
 	if err := domain.ValidateSavedPlaces(places); err != nil {
 		return domain.SavedPlaces{}, err
 	}
+	domain.NormalizeSavedPlaceIDs(places)
 	if merge {
 		if base == nil {
 			base = []domain.SavedPlace{}
 		}
-		normalizeSavedPlaceIDs(base)
 		if err := domain.ValidateSavedPlaces(base); err != nil {
 			return domain.SavedPlaces{}, err
 		}
+		domain.NormalizeSavedPlaceIDs(base)
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -81,12 +122,15 @@ func (s *CarRepo) SaveSavedPlaces(ctx context.Context, places, base []domain.Sav
 	if err := s.requireActiveCarTx(ctx, tx); err != nil {
 		return domain.SavedPlaces{}, err
 	}
+	current, _, err := s.savedPlaces(ctx, tx)
+	if err != nil {
+		return domain.SavedPlaces{}, err
+	}
+	if err := domain.ValidateSavedPlaceLinks(places, current); err != nil {
+		return domain.SavedPlaces{}, err
+	}
 	var conflicts []domain.SavedPlaceConflict
 	if merge {
-		current, _, err := s.savedPlaces(ctx, tx)
-		if err != nil {
-			return domain.SavedPlaces{}, err
-		}
 		places, conflicts = domain.MergeSavedPlaces(base, places, current)
 		if len(places) > domain.MaxSavedPlaces {
 			return domain.SavedPlaces{}, &domain.ValidationError{

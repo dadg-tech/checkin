@@ -4,6 +4,11 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Add a Russian translation of the local demo walkthrough (`docs/demo.ru.md`) linked both ways with `docs/demo.md` and `README.md`.
+- Remove BMW Club and club repair-shop screens from the app; `COMMUNITY_TELEGRAM_URL` now surfaces only as an optional Telegram channel link in sign-in, profile and settings when configured at deployment.
+- Fix saved places history truncation past 100 records, exclude records linked to other pins, allow dismissing uncertain matches, allow `fuel_only` members to save private pins, and align account-scoped empty-state copy.
+- Add the `viewer` household role, maintenance task assignment with assignee reminders, unified inbound email and bank notice review in Document Inbox (category override, mileage, matching, batch confirm and undo), inline mileage capture in statement review, Home/Expenses parity with mobile action search and record-based assistant starters, and Service Visit symptom/task/brief linking with approved-only invoice diffs.
+- Harden the disabled-by-default fuel checkout sandbox (optional empty-body reconcile, existing `ofdFiscalKey` linking, rune-length validation, updated webhook and pilot docs).
 - Enter expenses and completed work in Russian or English, then review the amount, date and mileage before saving. Fuel totals can be calculated from liters and unit price.
 - Fill the public demo garage with twelve months of fictional history, a complete previous-month report, a service plan with due-soon and overdue work, documents, a warranty, an open issue and a sample quote.
 - Transfer car ownership with a single-use buyer link, a redacted preview and optional history. The seller’s car moves to the archive after acceptance. The repeat-fault notice now follows the app language.

@@ -1,5 +1,5 @@
 import { t } from "./i18n.ts";
-import type { BmwClubReport, InstalledPart, ServiceLog, Warranty } from "@shared/types";
+import type { InstalledPart, ServiceLog, Warranty } from "@shared/types";
 import { daysBetweenIsoDates, formatDateRu } from "./date.ts";
 import { currentCurrency, formatOdometerKm, formatWrappableKopecks as money, parseRublesToKopecks } from "./money.ts";
 import { matchOperation, suggestOperation } from "./operations.ts";
@@ -335,44 +335,15 @@ export function estimateFindings(row: EstimateRow): string[] {
   return notes;
 }
 
-// Prefer a local sample for each cost basis. Never compare a labor-only
-// quote with the combined price of labor and materials.
-export function estimatePrices(report: BmwClubReport, title: string, selected?: boolean) {
-  const operation = matchOperation(title);
-  if (!operation || !report.variant) return [];
-  const basis = selected ?? operation.withMaterials;
-  const matching = report.prices?.filter(p => p.operation === operation.code && p.owners >= 10) ?? [];
-  return [false, true].flatMap(withMaterials => {
-    if (basis != null && basis !== withMaterials) return [];
-    const group = matching.filter(p => p.withMaterials === withMaterials);
-    const price = group.find(p => p.city === report.city) ?? group.find(p => !p.city);
-    return price ? [price] : [];
-  });
-}
-
-export function medianDeviation(amount: number, median: number) {
-  if (median <= 0) return;
-  const percent = Math.round(Math.abs(amount - median) * 100 / median);
-  return (percent === 0 ? "" : amount > median ? "+" : "−") + percent + "%";
-}
-
-// For an unspecified quote keep the conservative workshop question only
-// when the line exceeds every available range, including materials.
-export function aboveClubRange(report: BmwClubReport, row: EstimateRow) {
-  const prices = estimatePrices(report, row.name, row.withMaterials);
-  return prices.length > 0 && (row.withMaterials != null || prices.some(p => p.withMaterials))
-    && prices.every(p => p.total.highKopecks > 0 && row.amountKopecks > p.total.highKopecks);
-}
-
 export interface WorkshopFinding {
-  kind: "scope" | "total" | "duplicate" | "calculation" | "recent" | "warranty" | "price";
+  kind: "scope" | "total" | "duplicate" | "calculation" | "recent" | "warranty";
   line?: number;
   question: string;
   evidence: string;
 }
 
 // Keep local evidence separate from questions copied or sent to an assistant.
-export function workshopFindings(review: EstimateReview, report?: BmwClubReport): WorkshopFinding[] {
+export function workshopFindings(review: EstimateReview): WorkshopFinding[] {
   if (!review.rows.length) return [];
   const findings: WorkshopFinding[] = [];
   for (const row of review.rows) {
@@ -415,13 +386,6 @@ export function workshopFindings(review: EstimateReview, report?: BmwClubReport)
       question: t("estimate.canTheWorkOnLineLineBeCovered", { line }),
       evidence: t("EstimateReview.warranty", { title: row.warranty.title, date: formatDateRu(row.warranty.endDate, 0) }),
     });
-    if (report && aboveClubRange(report, row)) {
-      findings.push({
-        kind: "price", line,
-        question: t("estimate.lineLineWhatAdditionalLaborOrMaterialsDoes", { line }),
-        evidence: t("EstimateReview.price", { amount: money(row.amountKopecks) }),
-      });
-    }
   }
   return findings;
 }
@@ -434,9 +398,9 @@ export function workshopChecklist(findings: WorkshopFinding[]) {
   ];
 }
 
-export function mechanicQuestions(review: EstimateReview, report?: BmwClubReport) {
+export function mechanicQuestions(review: EstimateReview) {
   if (!review.rows.length) return [];
-  return workshopChecklist(workshopFindings(review, report)).slice(0, 4).map(item => item.question);
+  return workshopChecklist(workshopFindings(review)).slice(0, 4).map(item => item.question);
 }
 
 // Keep pasted names, addresses, contact data and unparsed OCR text out of the assistant context.

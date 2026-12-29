@@ -13,6 +13,7 @@ const (
 	RoleOwner    AccessRole = "owner"
 	RoleEditor   AccessRole = "editor"
 	RoleFuelOnly AccessRole = "fuel_only"
+	RoleViewer   AccessRole = "viewer"
 )
 
 // RecordAuthor is the person who added a garage record.
@@ -34,7 +35,7 @@ type CarScope struct {
 // IsMember reports whether the actor is a granted family member rather than
 // the car owner. Empty roles are legacy owner scopes.
 func (s CarScope) IsMember() bool {
-	return s.Role == string(RoleEditor) || s.Role == string(RoleFuelOnly)
+	return ValidMemberRole(s.Role)
 }
 
 func (s CarScope) IsFuelOnly() bool {

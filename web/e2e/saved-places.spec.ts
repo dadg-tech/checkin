@@ -1,5 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
-import type { CreateCarResponse, Expense, ParkingSession, ParkingStateResponse, SavedPlacesResponse, SessionResponse } from "../../shared/types.ts";
+import type { CreateCarResponse, Expense, ParkingSession, ParkingStateResponse, SavedPlaceHistoryResponse, SavedPlacesResponse, SessionResponse } from "../../shared/types.ts";
 import { expect, expenseAmount, expenseSave, getActiveCar, openProfile, test } from "./garage.ts";
 
 const fixedTime = new Date("2026-12-27T12:00:00Z");
@@ -189,13 +189,58 @@ test("сохранённое место работает без геолокац
   expect((await stillThere.json()).amountKopecks).toBe(250000);
 });
 
+test("совпадение можно скрыть, а связанные с другой меткой записи исключаются", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(fixedTime);
+  const telegramId = 745957000 + page.viewportSize()!.width;
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const linked = await seedExpense(page, path, "Лукойл АИ-95");
+  const uncertain = { ...linked, id: linked.id + 1000, comment: "Лукойл АИ-98" };
+  const first = { ...apiPlace("11111111-1111-4111-8111-111111111111", "Лукойл на Ленина"), expenseIds: [linked.id] };
+  const second = apiPlace("22222222-2222-4222-8222-222222222222", "Лукойл на Мира", 55.76, 37.62);
+  await expect(await page.request.put(`${path}/saved-places`, { data: { places: [first, second] } })).toBeOK();
+  const history: SavedPlaceHistoryResponse = { expenses: [linked, uncertain], serviceLogs: [] };
+  await page.route(`**${path}/saved-places/history`, route => route.fulfill({ json: history }));
+  await page.goto("/");
+  await openRoad(page);
+
+  const openPin = async (name: string) => {
+    await page.locator(".saved-place-row").filter({ hasText: name }).locator(".saved-place-open").click();
+    return page.getByRole("dialog", { name });
+  };
+  const detail = await openPin(second.name);
+  const suggestions = detail.locator(".saved-place-records-section").filter({ hasText: "Возможные совпадения" });
+  await expect(suggestions).toContainText("Лукойл АИ-98");
+  await expect(suggestions).not.toContainText("Лукойл АИ-95");
+  await expect(detail.getByLabel("Связать существующую запись").locator("option")).toHaveCount(2);
+  await suggestions.getByRole("button", { name: "Скрыть", exact: true }).click();
+  await expect(suggestions).toHaveCount(0);
+  await expect.poll(async () => {
+    const response = await page.request.get(`${path}/saved-places`);
+    const saved: SavedPlacesResponse = await response.json();
+    return saved.places.find(place => place.id === second.id)?.dismissedExpenseIds;
+  }).toEqual([uncertain.id]);
+
+  await page.reload();
+  await openRoad(page);
+  const reloaded = await openPin(second.name);
+  await expect(reloaded).toContainText("Нет подходящих записей для связи");
+  await reloaded.getByRole("button", { name: "Закрыть" }).click();
+  await expect(reloaded).toBeHidden();
+  const other = await openPin(first.name);
+  await expect(other.locator(".saved-place-records-section").filter({ hasText: "Возможные совпадения" })).toContainText("Лукойл АИ-98");
+});
+
 test("история saved places обновляется после правки и удаления связанного расхода", async ({ page }) => {
   await page.route("https://telegram.org/**", route => route.abort());
   await page.route("https://tile.openstreetmap.org/**", route => route.abort());
   await page.clock.setFixedTime(fixedTime);
   const expenseReads: string[] = [];
+  const historyReads: string[] = [];
   page.on("request", request => {
     if (request.method() === "GET" && new URL(request.url()).pathname.endsWith("/expenses")) expenseReads.push(request.url());
+    if (request.method() === "GET" && new URL(request.url()).pathname.endsWith("/saved-places/history")) historyReads.push(request.url());
   });
   const telegramId = 745955000 + page.viewportSize()!.width;
   await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId } })).toBeOK();
@@ -235,6 +280,7 @@ test("история saved places обновляется после правки
   await expect(afterDelete).not.toContainText("75,00");
   expect((await page.request.get(`${path}/expenses/${expense.id}`)).status()).toBe(404);
   expect(expenseReads.length).toBeGreaterThan(0);
+  expect(historyReads.length).toBeGreaterThan(0);
   expect(expenseReads.some(url => url.includes("/expenses/export/all"))).toBe(false);
 });
 

@@ -19,7 +19,7 @@ import {
   useUploadAttachmentMutation, useWorkOrderQuery,
 } from "../../lib/queries.ts";
 import { suggestedWarrantyMonths } from "../../lib/warranty-review.ts";
-import { supplementWorks } from "../../lib/visit-works.ts";
+import { approvedEstimateBaseline, supplementWorks } from "../../lib/visit-works.ts";
 import { orderFileError } from "../ReceiptFilePicker.tsx";
 import { availablePayments, paymentLabel } from "../WorkPaymentField.tsx";
 import { PickupChecklistSheet, usePickupChecklist } from "./PickupChecklistSheet.tsx";
@@ -226,7 +226,10 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     const body: CommitWorkOrderRequest = retry ?? {
       expenseId: expense.id, paidKopecks: paid, paidDate: expense.date,
       aiMetricId: aiWorks ? payment.aiMetricId : undefined,
-      estimateId: selected?.id, odometerKm: intake ? undefined : odometerKm, text, works,
+      estimateId: selected?.id, odometerKm: intake ? undefined : odometerKm, text,
+      works: works.map(work => work.priceBreakdown?.share
+        ? { ...work, priceBreakdown: { ...work.priceBreakdown, share: false } }
+        : work),
       warranty: months ? { title: t("WorkOrderCommitSheet.workOrderDated") + formatDateRu(expense.date, 0), months: Number(months), distanceKm } : undefined,
     };
     submitting.current = true;
@@ -273,7 +276,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
     return <div className="own-stack">
       <h3 role="status">{t("WorkOrderCommitSheet.visitRecorded")}</h3>
       <p>{paymentLabel(expense)}</p>
-      <OrderComparison estimateText={plan?.revisions.at(-1)?.text ?? agreed?.text} orderText={record.data?.text ?? text}
+      <OrderComparison estimateText={approvedEstimateBaseline(plan?.revisions.at(-1), agreed?.text)} orderText={record.data?.text ?? text}
         paidKopecks={paid} useLedgerCurrency={!!plan} />
       {plan && <>
         {plan.symptoms && <p><strong>{t("ServiceVisit.symptoms")}</strong><br />{plan.symptoms}</p>}
@@ -289,7 +292,7 @@ export default function WorkOrderCommitSheet({ payment, estimate, installation, 
             <span>{log.title}</span>{log.amountKopecks != null && <strong>{money(log.amountKopecks)}</strong>}
           </div>
           {price && <>
-            <p className="own-note">{operationTitle(price.operation)}{manageCar && (price.share ? t("WorkOrderCommitSheet.sharedWithBMWClub") : t("WorkOrderCommitSheet.garageOnly"))}</p>
+            <p className="own-note">{operationTitle(price.operation)}</p>
             <p>{t("WorkOrderCommitSheet.labour")} {money(price.laborKopecks)}<br />{t("WorkOrderCommitSheet.materials")} {money(price.materialsKopecks)}</p>
           </>}
         </div>;

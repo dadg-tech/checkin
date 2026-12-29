@@ -22,7 +22,7 @@ const secondaryGroups = [
 type Change = (rows: ReviewRow[], patch: Partial<BankChoice>) => void;
 
 function Purchase({ value, change }: { value: ReviewRow; change: Change }) {
-  const { candidate, merchant, selected, category, link, remember } = value;
+  const { candidate, merchant, selected, category, link, remember, mileage } = value;
   const { row, existing, state, reason } = candidate;
   const locked = state === "duplicate" || state === "changed" || state === "refund";
   const update = (patch: Partial<BankChoice>) => change([value], patch);
@@ -58,6 +58,11 @@ function Purchase({ value, change }: { value: ReviewRow; change: Change }) {
             <option value="" disabled>{t("BankReviewList.selectACategory")}</option>
             {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
+          <label>
+            {t("BankReviewList.mileage")}
+            <input type="number" inputMode="numeric" min={1} max={9999999} step={1} value={mileage ?? ""}
+              onChange={e => update({ mileage: e.target.value })} />
+          </label>
           <details className="bank-edit">
             <summary>{t("BankReviewList.merchantAndRule")}</summary>
             <input aria-label={t("BankReviewList.merchant")} value={merchant} maxLength={120}

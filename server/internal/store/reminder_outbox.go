@@ -44,7 +44,6 @@ type ReminderAttempt struct {
 	intent ReminderIntent
 	token  string
 	carID  domain.CarID
-	chatID int64
 }
 
 func (a *ReminderAttempt) Intent() ReminderIntent { return a.intent }
@@ -87,7 +86,7 @@ func (s *ReminderRepo) PrepareReminderBatch(ctx context.Context, lease string, c
 	}
 	candidates := make([]*ReminderAttempt, len(intents))
 	for idx, i := range intents {
-		candidates[idx] = &ReminderAttempt{intent: i, token: lease, carID: s.scope.CarID, chatID: chatID}
+		candidates[idx] = &ReminderAttempt{intent: i, token: lease, carID: s.scope.CarID}
 	}
 	pending, err := s.transitionReminderBatch(ctx, car, now, lease, chatID, candidates, false)
 	if err != nil || len(pending) == 0 {
@@ -112,8 +111,10 @@ func (s *carCore) transitionReminderBatch(ctx context.Context, car domain.Car, n
 		return nil, err
 	}
 	err = tx.QueryRowContext(ctx, `SELECT u.notify_due_soon,u.notify_overdue FROM cars c JOIN users u ON u.id=c.user_id
-		WHERE c.id=? AND c.user_id=? AND c.archived_at IS NULL AND u.telegram_id=?
-		AND c.name=? AND c.odometer_km=? AND c.odometer_updated_at IS NOT DISTINCT FROM ?`, s.scope.CarID, s.scope.UserID, chatID, car.Name, car.OdometerKm, car.OdometerUpdatedAt).Scan(&settings.DueSoon, &settings.Overdue)
+		WHERE c.id=? AND c.user_id=? AND c.archived_at IS NULL
+        AND (u.telegram_id=? OR ? <> 0)
+		AND c.name=? AND c.odometer_km=? AND c.odometer_updated_at IS NOT DISTINCT FROM ?`,
+		s.scope.CarID, s.scope.UserID, chatID, attempts[0].intent.RecipientID, car.Name, car.OdometerKm, car.OdometerUpdatedAt).Scan(&settings.DueSoon, &settings.Overdue)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -127,7 +128,22 @@ func (s *carCore) transitionReminderBatch(ctx context.Context, car domain.Car, n
 		if i.MileageFor != "" && (prompted == i.MileageFor || !domain.StaleMileage(car, today) || *car.OdometerUpdatedAt != i.MileageFor) {
 			continue
 		}
-		valid, err := s.reminderCurrent(ctx, tx, car, settings, now, today, i)
+		recipientSettings := settings
+		if i.RecipientID != 0 {
+			err := tx.QueryRowContext(ctx, `SELECT u.notify_due_soon, u.notify_overdue
+                FROM maintenance_items m JOIN car_members a ON a.car_id = m.car_id AND a.owner_user_id = ?
+                    AND a.member_user_id = m.assigned_user_id AND a.revoked_at IS NULL
+                JOIN users u ON u.id = a.member_user_id
+                WHERE m.car_id = ? AND m.id = ? AND u.id = ? AND u.telegram_id = ?`,
+				s.scope.UserID, s.scope.CarID, i.Item.ID, i.RecipientID, chatID).Scan(&recipientSettings.DueSoon, &recipientSettings.Overdue)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+		valid, err := s.reminderCurrent(ctx, tx, car, recipientSettings, now, today, i)
 		if err != nil {
 			return nil, err
 		}
@@ -285,8 +301,8 @@ func (s *ReminderRepo) FinishReminderBatch(ctx context.Context, attempts []*Remi
 		i := a.intent
 		res, err := tx.ExecContext(ctx, `UPDATE reminder_outbox SET state=?,updated_at=?,telegram_message_id=NULLIF(?,0)
 			WHERE car_id=? AND dedup_key=? AND attempt=? AND state IN ('sending','uncertain')
-			AND EXISTS (SELECT 1 FROM cars c JOIN users u ON u.id=c.user_id
-			WHERE c.id=? AND c.user_id=? AND u.telegram_id=?)`, state, nowUnix, messageID, s.scope.CarID, i.Key(), a.token, s.scope.CarID, s.scope.UserID, a.chatID)
+			AND EXISTS (SELECT 1 FROM cars c WHERE c.id=? AND c.user_id=?)`,
+			state, nowUnix, messageID, s.scope.CarID, i.Key(), a.token, s.scope.CarID, s.scope.UserID)
 		if err != nil {
 			return err
 		}

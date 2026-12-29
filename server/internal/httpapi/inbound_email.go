@@ -34,10 +34,11 @@ type InboundEmailConfirmationNotifier interface {
 type inboundEmailDraftResponse struct {
 	store.InboundEmailDraft
 	Liters *float64 `json:"liters"`
+	Source string   `json:"source"`
 }
 
 func inboundDraftJSON(draft store.InboundEmailDraft) inboundEmailDraftResponse {
-	return inboundEmailDraftResponse{InboundEmailDraft: draft, Liters: domain.Liters(draft.LitersMilli)}
+	return inboundEmailDraftResponse{InboundEmailDraft: draft, Liters: domain.Liters(draft.LitersMilli), Source: draft.Source()}
 }
 
 type inboundEmailStatusResponse struct {
@@ -171,12 +172,106 @@ func (a *integrationsAPI) confirmInboundEmailDraft(w http.ResponseWriter, r *htt
 	if !ok {
 		return
 	}
-	expense, created, err := scope.integrations.ConfirmInboundDraft(r.Context(), id)
+	var options store.InboundDraftConfirmOptions
+	if !decodeOptionalJSON(w, r, &options) {
+		return
+	}
+	result, err := scope.integrations.ReviewInboundDraft(r.Context(), id, options)
 	if err != nil {
 		handleError(w, r, err)
 		return
 	}
-	sendJSON(w, creationStatus(created), expenseJSON(expense))
+	sendJSON(w, creationStatus(result.Created && !result.Replayed), struct {
+		expenseResponse
+		inboundDraftConfirmation
+		Created bool `json:"created"`
+	}{expenseJSON(result.Expense), inboundDraftConfirmation{result.ConfirmationID, result.UndoExpiresAt}, result.Created})
+}
+
+type inboundDraftConfirmation struct {
+	ConfirmationID string     `json:"confirmationId"`
+	UndoExpiresAt  *time.Time `json:"undoExpiresAt,omitempty"`
+}
+
+type inboundDraftBatchResult struct {
+	*inboundDraftConfirmation
+	DraftID int64            `json:"draftId"`
+	Status  string           `json:"status"`
+	Expense *expenseResponse `json:"expense,omitempty"`
+	Error   *errorDetail     `json:"error,omitempty"`
+}
+
+func (a *integrationsAPI) confirmInboundEmailDraftBatch(w http.ResponseWriter, r *http.Request) {
+	scope := carRequest(r)
+	if err := requireInboundOwner(scope.CarScope); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	var body itemList[struct {
+		DraftID int64 `json:"draftId"`
+		store.InboundDraftConfirmOptions
+	}]
+	if !decodeJSON(w, r, &body) {
+		return
+	}
+	if len(body.Items) < 1 || len(body.Items) > 100 {
+		sendError(w, http.StatusBadRequest, "validation_error", "Выберите от 1 до 100 черновиков.", "items")
+		return
+	}
+	results := make([]inboundDraftBatchResult, len(body.Items))
+	for i, item := range body.Items {
+		result, err := scope.integrations.ReviewInboundDraft(r.Context(), item.DraftID, item.InboundDraftConfirmOptions)
+		output := &results[i]
+		output.DraftID = item.DraftID
+		if err != nil {
+			output.Status = "error"
+			output.Error = inboundDraftBatchError(r, err)
+			continue
+		}
+		output.Status = "linked"
+		if result.Created {
+			output.Status = "created"
+		}
+		expense := expenseJSON(result.Expense)
+		output.Expense = &expense
+		output.inboundDraftConfirmation = &inboundDraftConfirmation{result.ConfirmationID, result.UndoExpiresAt}
+	}
+	sendJSON(w, http.StatusOK, struct {
+		Results []inboundDraftBatchResult `json:"results"`
+	}{results})
+}
+
+func inboundDraftBatchError(r *http.Request, err error) *errorDetail {
+	var validation *domain.ValidationError
+	switch {
+	case errors.As(err, &validation):
+		return &errorDetail{Code: "validation_error", Message: validation.Message, Field: validation.Field}
+	case errors.Is(err, store.ErrNotFound):
+		return &errorDetail{Code: "not_found", Message: "Запись не найдена."}
+	case errors.Is(err, store.ErrInboundDraftClosed):
+		return &errorDetail{Code: "draft_closed", Message: "Этот черновик чека уже обработан или скрыт."}
+	default:
+		slog.ErrorContext(r.Context(), "inbound draft batch item could not be confirmed", "route", r.Pattern)
+		return &errorDetail{Code: "internal_error", Message: "Не удалось подтвердить черновик. Повторите попытку."}
+	}
+}
+
+func (a *integrationsAPI) undoInboundEmailDraft(w http.ResponseWriter, r *http.Request) {
+	id, ok := recordID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		ConfirmationID string `json:"confirmationId"`
+	}
+	if !decodeOptionalJSON(w, r, &body) {
+		return
+	}
+	if err := carRequest(r).integrations.UndoInboundDraft(r.Context(), id, body.ConfirmationID); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *integrationsAPI) dismissInboundEmailDraft(w http.ResponseWriter, r *http.Request) {

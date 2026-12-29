@@ -13,3 +13,13 @@ export function useSavedPlacesQuery(enabled = true) {
     refetchOnReconnect: true,
   });
 }
+
+export function useSavedPlaceHistoryQuery(enabled: boolean) {
+  const { api, key } = useCarScope();
+  return useQuery({
+    queryKey: key(queryKeys.savedPlaceHistory),
+    queryFn: ({ signal }) => api.getSavedPlaceHistory(signal),
+    enabled,
+    staleTime: 15_000,
+  });
+}

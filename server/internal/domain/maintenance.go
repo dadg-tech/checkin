@@ -41,6 +41,8 @@ const (
 )
 
 type MaintenanceItem struct {
+	AssignedUserID        *UserID           `json:"assignedUserId"`
+	AssignedUserName      *string           `json:"assignedUserName"`
 	ID                    int64             `json:"id"`
 	Kind                  MaintenanceKind   `json:"kind"`
 	Title                 string            `json:"title"`
@@ -71,6 +73,7 @@ type ServiceCompletion struct {
 }
 
 type MaintenanceOverview struct {
+	Assignees         []RecordAuthor           `json:"assignees"`
 	ServiceHistory    []ServiceCompletion      `json:"serviceHistory"`
 	OdometerKm        int64                    `json:"odometerKm"`
 	OdometerUpdatedAt *string                  `json:"odometerUpdatedAt"`

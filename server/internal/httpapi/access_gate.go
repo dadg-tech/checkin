@@ -49,6 +49,10 @@ func (a *accessGate) withAuthorizedCar(w http.ResponseWriter, r *http.Request, c
 		handleError(w, r, err)
 		return
 	}
+	if scope.Role == string(domain.RoleViewer) && r.Method != http.MethodGet && r.Method != http.MethodHead {
+		handleError(w, r, store.ErrCarForbidden)
+		return
+	}
 	ctx := store.WithActor(r.Context(), scope.ActorID)
 	ctx = context.WithValue(ctx, carRequestKey{}, a.requestScope(scope))
 	next(w, r.WithContext(ctx))
@@ -88,7 +92,8 @@ func carPerm(r *http.Request) store.CarPerm {
 		strings.HasPrefix(rest, "/family/members/") || strings.HasPrefix(rest, "/automation-tokens/")) {
 		return store.PermRead
 	}
-	if (rest == "/expenses" && r.Method == http.MethodPost) ||
+	if (rest == "/saved-places" && r.Method == http.MethodPut) ||
+		(rest == "/expenses" && r.Method == http.MethodPost) ||
 		(rest == "/receipts/expenses" && r.Method == http.MethodPost) ||
 		(strings.HasPrefix(rest, "/expenses/") && !strings.Contains(rest, "/csv/") &&
 			(r.Method == http.MethodPatch || r.Method == http.MethodDelete)) {

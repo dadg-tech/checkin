@@ -76,7 +76,7 @@ export function GarageSheets({
     cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
   } = sheets;
   const { car, carSheetEverOpened, carSheetOpen, carSheetFocus, odometerQuery, closeCarSheet } = details;
-  const { templatesSheetEverOpened, templatesSheetOpen, templatesQuery, closeTemplates } = journal;
+  const { templatesSheetEverOpened, templatesSheetOpen, templatesQuery, templateEditId, closeTemplates } = journal;
   const { showToast, handleSelectTemplate } = expenses;
   const { userId, carId } = useCarScope();
   const carName = displayCarName(car?.name ?? selectedCar.name);
@@ -177,6 +177,7 @@ export function GarageSheets({
         <LazySheet open={templatesSheetOpen} keepMounted title={t("GarageSheets.templates")} loadingLabel={t("GarageSheets.loadingTemplates")} onClose={closeTemplates}>
           <TemplatesSheet
             open={templatesSheetOpen}
+            initialTemplateId={templateEditId}
             templates={templates}
             isLoading={templatesQuery.isLoading}
             error={templatesQuery.error}

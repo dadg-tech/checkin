@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { InstalledPart, Supply, WorkOrderLine } from "@shared/types";
-import { retainVisitDecisions, stockForWork, supplementWorks, visitWorksFromText } from "./visit-works.ts";
+import type { InstalledPart, Supply, VisitRevision, WorkOrderLine } from "@shared/types";
+import { approvedEstimateBaseline, retainVisitDecisions, stockForWork, supplementWorks, visitWorksFromText } from "./visit-works.ts";
+import { compareOrder } from "./work-order.ts";
 
 const item = { id: 10, title: "Замена масла" };
 const issue = { id: 15, title: "Скрип тормозов" };
@@ -17,6 +18,48 @@ test("a revision retains decisions on unchanged, identifiable estimate lines", (
     { line: 3, title: "Belt", status: "deferred" },
   ]);
   assert.deepEqual(retainVisitDecisions(draft, "Filter 1400\nBelt 2000\nBelt 2000"), [draft.decisions[0]]);
+});
+
+const revision: VisitRevision = {
+  text: "Диагностика 2000\nКолодки 4000\nИтого 6000",
+  decisions: [
+    { line: 1, title: "Диагностика", status: "approved" },
+    { line: 2, title: "Колодки", status: "deferred" },
+  ],
+};
+
+test("the baseline keeps approved lines, or the full revision when there are no decisions", () => {
+  assert.equal(approvedEstimateBaseline({ ...revision, decisions: [] }), revision.text);
+  assert.equal(approvedEstimateBaseline(revision), "Диагностика 2000");
+  assert.equal(approvedEstimateBaseline({
+    text: "Filter 1400; Belt 2000\nLabour 800",
+    decisions: [{ line: 2, title: "Belt", status: "approved" }],
+  }), "Belt 2000");
+});
+
+test("an all-deferred revision has a zero baseline and invoice rows are additions", () => {
+  const baseline = approvedEstimateBaseline({
+    ...revision,
+    decisions: revision.decisions.map(decision => ({ ...decision, status: "deferred" })),
+  }, revision.text);
+  const comparison = compareOrder(baseline, "Диагностика 1800", 180_000);
+  assert.equal(comparison.estimated, 0);
+  assert.equal(comparison.difference, 180_000);
+  assert.deepEqual(comparison.rows.map(({ before, after }) => [before?.name, after?.name]), [[undefined, "Диагностика"]]);
+  assert.equal(compareOrder(baseline, "", 180_000).difference, 180_000);
+  assert.equal(compareOrder(approvedEstimateBaseline(), "", 180_000).difference, null);
+});
+
+test("the saved revision compares against the same approved work as the editor", () => {
+  const revisions: VisitRevision[] = JSON.parse(JSON.stringify([{ text: "Диагностика 1700", decisions: [] }, revision]));
+  const invoice = "Диагностика 1800\nИтого 1800";
+  const editor = compareOrder(approvedEstimateBaseline(revision), invoice, 180_000);
+  const saved = compareOrder(approvedEstimateBaseline(revisions.at(-1), revision.text), invoice, 180_000);
+  assert.deepEqual(saved, editor);
+  assert.equal(saved.estimated, 200_000);
+  assert.equal(saved.difference, -20_000);
+  assert.deepEqual(saved.rows.map(({ before, after }) => [before?.name, after?.name]), [["Диагностика", "Диагностика"]]);
+  assert.equal(approvedEstimateBaseline(undefined, revision.text), revision.text);
 });
 
 test("Для работ из бота оставляем исходные записи и однозначно сопоставленные дополнения", () => {

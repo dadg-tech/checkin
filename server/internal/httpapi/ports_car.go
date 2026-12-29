@@ -137,6 +137,8 @@ type maintenanceCarRepo interface {
 	UpdateIncidentCase(ctx context.Context, id int64, input domain.IncidentCaseInput) (domain.IncidentCase, error)
 	Issues(ctx context.Context, status string) ([]domain.CarIssue, error)
 	Maintenance(ctx context.Context, today string) (domain.Car, []domain.MaintenanceItem, error)
+	AssignMaintenance(ctx context.Context, id int64, assignedUserID *domain.UserID, today string) (domain.MaintenanceItem, error)
+	MaintenanceAssignees(ctx context.Context) ([]domain.RecordAuthor, error)
 	MaintenanceServiceHistory(ctx context.Context, today string) ([]domain.ServiceCompletion, error)
 	Parts(ctx context.Context) ([]store.InstalledPart, error)
 	PartsPlan(ctx context.Context) ([]store.PartCandidate, error)
@@ -216,7 +218,8 @@ type integrationsCarRepo interface {
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
 	Benchmarks(ctx context.Context, now time.Time) (store.BenchmarkReport, error)
 	CloseWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) error
-	ConfirmInboundDraft(ctx context.Context, id int64) (domain.Expense, bool, error)
+	ReviewInboundDraft(ctx context.Context, id int64, options store.InboundDraftConfirmOptions) (store.InboundDraftConfirmation, error)
+	UndoInboundDraft(ctx context.Context, id int64, confirmationID string) error
 	ConfirmWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) (store.WatchReceipt, error)
 	CreateAutomationFuel(ctx context.Context, e domain.Expense, key string) (domain.Expense, bool, error)
 	CreateAutomationReading(ctx context.Context, km int64, date, key string) (domain.Reading, bool, error)
@@ -243,6 +246,7 @@ type integrationsCarRepo interface {
 
 type savedPlacesRepo interface {
 	SavedPlaces(context.Context) (domain.SavedPlaces, error)
+	SavedPlaceHistory(context.Context) (domain.SavedPlaceHistory, error)
 	SaveSavedPlaces(context.Context, []domain.SavedPlace, []domain.SavedPlace, bool) (domain.SavedPlaces, error)
 }
 

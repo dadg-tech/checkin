@@ -14,6 +14,9 @@ import (
 // bankReceipt uses the expense alias e in the history and link queries.
 const bankReceipt = `(e.source IN ('qr', 'photo') OR EXISTS (
 	SELECT 1 FROM attachments a WHERE a.car_id = e.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL
+) OR EXISTS (
+	SELECT 1 FROM inbound_email_drafts d WHERE d.car_id = e.car_id AND d.expense_id = e.id
+	AND d.status = 'saved' AND d.source_label <> '` + BankNoticeSourceLabel + `'
 ))`
 
 func lastBankBatch(ctx context.Context, db rowQuerier, carID domain.CarID) (*domain.BankBatch, error) {
@@ -338,9 +341,12 @@ func (s *carCore) importBankItem(ctx context.Context, tx *sql.Tx, batchID int64,
 
 	expenseID := item.LinkExpenseID
 	if expenseID == 0 {
+		if err := checkImportedMileage(ctx, tx, carID, item.Date, item.OdometerKm); err != nil {
+			return false, err
+		}
 		expense := domain.Expense{
 			Date: item.Date, Amount: item.AmountKopecks, Category: item.Category, Comment: item.Merchant,
-			Source: domain.EntrySource(item.Bank), ExternalTransactionID: &item.Fingerprint,
+			Source: domain.EntrySource(item.Bank), ExternalTransactionID: &item.Fingerprint, OdometerKm: item.OdometerKm,
 		}
 		if item.Category == domain.Fuel {
 			expense.TankStatus = domain.TankUnknown
@@ -441,7 +447,7 @@ func (s *ExpenseRepo) UndoBank(ctx context.Context, id int64) error {
 		AND NOT (`+expenseHasRecurringConfirmation+`)
 		AND NOT (`+expenseHasOutgoingLinks+`)
 		AND NOT (`+expenseHasAttachments+`)
-		AND NOT EXISTS (SELECT 1 FROM odometer_readings WHERE car_id = ?1 AND expense_id = expenses.id)
+		AND NOT EXISTS (SELECT 1 FROM inbound_email_drafts WHERE car_id = ?1 AND expense_id = expenses.id)
 		AND NOT EXISTS (SELECT 1 FROM telegram_intake_batches WHERE car_id = ?1 AND expense_id = expenses.id)
 		AND NOT EXISTS (SELECT 1 FROM bank_operations WHERE car_id = ?1 AND expense_id = expenses.id AND created_expense = 0)`, carID, id)
 	if err != nil {
@@ -469,6 +475,11 @@ func (s *ExpenseRepo) UndoBank(ctx context.Context, id int64) error {
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE bank_imports SET undone = 1 WHERE car_id = ? AND id = ?`, carID, id); err != nil {
 		return err
+	}
+	if deleted > 0 {
+		if err := reconcileOdometer(ctx, tx, carID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

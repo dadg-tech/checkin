@@ -58,7 +58,7 @@ func TestDispatchPersistsOutcomeAfterCancellation(t *testing.T) {
 			spy := &deliverySpy{cancel: cancel, id: tc.id, sendErr: tc.sendErr, saveErr: tc.saveErr}
 			d := Delivery{Sender: spy, Check: Check{Clock: func() time.Time { return now }, InSendWindow: func(time.Time) bool { return true }}}
 			intent := ReminderIntent{Scheduled: &domain.ScheduledReminder{ID: 1}}
-			sent, sendErr, saveErr := dispatchBatch(ctx, spy, d, Message{Intents: []ReminderIntent{intent}}, []testAttempt{{intent}})
+			sent, sendErr, saveErr, _ := dispatchBatch(ctx, spy, d, Message{Intents: []ReminderIntent{intent}}, []testAttempt{{intent}})
 			if sent != tc.sent || !errors.Is(sendErr, tc.wantErr) || !errors.Is(saveErr, tc.saveErr) {
 				t.Fatalf("sent=%d sendErr=%v saveErr=%v", sent, sendErr, saveErr)
 			}

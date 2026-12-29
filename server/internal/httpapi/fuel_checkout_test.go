@@ -1,8 +1,12 @@
 package httpapi_test
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"checkin/server/internal/httpapi"
@@ -11,6 +15,18 @@ import (
 
 type fuelCheckoutOrdersResponse struct {
 	Items []pilot.FuelCheckoutOrder `json:"items"`
+}
+
+type failingFuelCheckoutAdapter struct{}
+
+func (failingFuelCheckoutAdapter) Provider() string { return pilot.FuelCheckoutSandboxProvider }
+
+func (failingFuelCheckoutAdapter) Init(_ context.Context, _ string, _ pilot.FuelCheckoutInit) (pilot.FuelCheckoutInitResult, error) {
+	return pilot.FuelCheckoutInitResult{ExternalOrderID: "fail-1", Status: pilot.FuelCheckoutStatusAuthorized}, nil
+}
+
+func (failingFuelCheckoutAdapter) Reconcile(_ context.Context, _ pilot.FuelCheckoutOrder, _ *pilot.FuelCheckoutObservation) (pilot.FuelCheckoutObservation, error) {
+	return pilot.FuelCheckoutObservation{}, errors.New("provider offline")
 }
 
 func TestFuelCheckoutDisabledReturns503(t *testing.T) {
@@ -27,6 +43,135 @@ func TestFuelCheckoutDisabledReturns503(t *testing.T) {
 		http.StatusServiceUnavailable, "fuel_checkout_disabled", "")
 	requireErrorCode(t, request(api, "POST", car+"/fuel-checkout/orders/1/reconcile", "{}", alice),
 		http.StatusServiceUnavailable, "fuel_checkout_disabled", "")
+}
+
+func TestFuelCheckoutReconcileEmptyBodiesAndProgression(t *testing.T) {
+	cfg := httpapi.Config{DataDir: t.TempDir(), FuelCheckout: pilot.NewSandboxFuelCheckout()}
+	fixture := openGarageWithConfig(t, devConfig(), cfg)
+	api := fixture.handler
+	alice := loginAs(t, api, 9841)
+	car := carPath(listCars(t, api, alice)[0].ID)
+	path := car + "/fuel-checkout"
+	initBody := `{"stationName":"Benzuber Sandbox","fuelGrade":"АИ-95","authorizedMinor":250000,"volumeMl":50000}`
+	initOrder := func(key string) pilot.FuelCheckoutOrder {
+		t.Helper()
+		return response[pilot.FuelCheckoutOrder](t, request(api, "POST", path+"/init", initBody, alice, "Idempotency-Key", key), http.StatusCreated)
+	}
+
+	emptyOrder := initOrder("fc-empty")
+	completed := response[pilot.FuelCheckoutOrder](t, request(api, "POST", fmt.Sprintf("%s/orders/%d/reconcile", path, emptyOrder.ID), "", alice), http.StatusOK)
+	if completed.Status != pilot.FuelCheckoutStatusCompleted || completed.LinkedExpenseID == nil {
+		t.Fatalf("empty body reconcile = %+v", completed)
+	}
+
+	chunkedOrder := initOrder("fc-chunked")
+	r := httptest.NewRequest("POST", fmt.Sprintf("%s/orders/%d/reconcile", path, chunkedOrder.ID), strings.NewReader(""))
+	r.ContentLength = -1
+	r.Header.Set("Content-Type", "application/json; charset=utf-8")
+	r.AddCookie(alice)
+	w := httptest.NewRecorder()
+	api.ServeHTTP(w, r)
+	chunked := response[pilot.FuelCheckoutOrder](t, w, http.StatusOK)
+	if chunked.Status != pilot.FuelCheckoutStatusCompleted || chunked.LinkedExpenseID == nil {
+		t.Fatalf("chunked empty body reconcile = %+v", chunked)
+	}
+
+	progressOrder := initOrder("fc-progress")
+	reconcilePath := fmt.Sprintf("%s/orders/%d/reconcile", path, progressOrder.ID)
+	dispensing := response[pilot.FuelCheckoutOrder](t, request(api, "POST", reconcilePath, `{"status":"dispensing"}`, alice), http.StatusOK)
+	if dispensing.Status != pilot.FuelCheckoutStatusDispensing || dispensing.LinkedExpenseID != nil {
+		t.Fatalf("dispensing = %+v", dispensing)
+	}
+	finished := response[pilot.FuelCheckoutOrder](t, request(api, "POST", reconcilePath, `{"status":"completed","settledMinor":250000,"volumeMl":50000}`, alice), http.StatusOK)
+	if finished.Status != pilot.FuelCheckoutStatusCompleted || finished.LinkedExpenseID == nil {
+		t.Fatalf("completed after dispensing = %+v", finished)
+	}
+}
+
+func TestFuelCheckoutFamilyRolesForbidden(t *testing.T) {
+	ctx := t.Context()
+	cfg := httpapi.Config{DataDir: t.TempDir(), FuelCheckout: pilot.NewSandboxFuelCheckout()}
+	fixture := openGarageWithConfig(t, devConfig(), cfg)
+	api := fixture.handler
+	owner, editor, fuel := loginAs(t, api, 9850), loginAs(t, api, 9851), loginAs(t, api, 9852)
+	carID := listCars(t, api, owner)[0].ID
+	car := carPath(carID)
+	ownerUser := memberID(t, fixture.db, 9850)
+	grant := func(telegramID int64, key, role string) {
+		t.Helper()
+		invite, _, err := fixture.db.CreateFamilyInviteRole(ctx, ownerUser, carID, key, role)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fixture.db.AdmitGarageMember(ctx, telegramID, "", inviteCode(t, invite)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	grant(9851, "family:editor", "editor")
+	grant(9852, "family:fuel", "fuel_only")
+	body := `{"stationName":"Benzuber Sandbox","fuelGrade":"АИ-95","authorizedMinor":250000,"volumeMl":50000}`
+	for _, tc := range []struct {
+		name   string
+		cookie *http.Cookie
+	}{{"editor", editor}, {"fuel_only", fuel}} {
+		t.Run(tc.name, func(t *testing.T) {
+			requireErrorCode(t, request(api, "POST", car+"/fuel-checkout/init", body, tc.cookie, "Idempotency-Key", "role-"+tc.name),
+				http.StatusForbidden, "forbidden", "")
+			requireErrorCode(t, request(api, "GET", car+"/fuel-checkout/orders", "", tc.cookie),
+				http.StatusForbidden, "forbidden", "")
+			requireErrorCode(t, request(api, "POST", car+"/fuel-checkout/orders/1/reconcile", "{}", tc.cookie),
+				http.StatusForbidden, "forbidden", "")
+		})
+	}
+}
+
+func TestFuelCheckoutReadOnlyOwner(t *testing.T) {
+	cfg := httpapi.Config{DataDir: t.TempDir(), FuelCheckout: pilot.NewSandboxFuelCheckout()}
+	fixture := openGarageWithConfig(t, devConfig(), cfg)
+	api := fixture.handler
+	owner := devLogin(t, api)
+	carID := listCars(t, api, owner)[0].ID
+	path := carPath(carID) + "/fuel-checkout"
+	body := `{"stationName":"Benzuber Sandbox","fuelGrade":"АИ-95","authorizedMinor":250000,"volumeMl":50000}`
+	created := response[pilot.FuelCheckoutOrder](t, request(api, "POST", path+"/init", body, owner, "Idempotency-Key", "ro-existing"), http.StatusCreated)
+	if _, err := fixture.db.DB.ExecContext(t.Context(), `DELETE FROM beta_invites`); err != nil {
+		t.Fatal(err)
+	}
+	requireErrorCode(t, request(api, "POST", path+"/init", body, owner, "Idempotency-Key", "ro-new"),
+		http.StatusForbidden, "READ_ONLY", "")
+	requireErrorCode(t, request(api, "POST", fmt.Sprintf("%s/orders/%d/reconcile", path, created.ID), "{}", owner),
+		http.StatusForbidden, "READ_ONLY", "")
+	list := response[fuelCheckoutOrdersResponse](t, request(api, "GET", path+"/orders", "", owner), http.StatusOK)
+	if len(list.Items) != 1 || list.Items[0].ID != created.ID {
+		t.Fatalf("read-only orders = %+v", list.Items)
+	}
+}
+
+func TestFuelCheckoutArchivedCarNotFound(t *testing.T) {
+	cfg := httpapi.Config{DataDir: t.TempDir(), FuelCheckout: pilot.NewSandboxFuelCheckout()}
+	fixture := openGarageWithConfig(t, devConfig(), cfg)
+	api := fixture.handler
+	owner := loginAs(t, api, 9860)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	requireStatus(t, request(api, "POST", car+"/archive", "", owner), http.StatusNoContent)
+	body := `{"stationName":"Benzuber Sandbox","fuelGrade":"АИ-95","authorizedMinor":250000,"volumeMl":50000}`
+	requireErrorCode(t, request(api, "GET", car+"/fuel-checkout/orders", "", owner), http.StatusNotFound, "not_found", "")
+	requireErrorCode(t, request(api, "POST", car+"/fuel-checkout/init", body, owner, "Idempotency-Key", "archived"),
+		http.StatusNotFound, "not_found", "")
+	requireErrorCode(t, request(api, "POST", car+"/fuel-checkout/orders/1/reconcile", "{}", owner),
+		http.StatusNotFound, "not_found", "")
+}
+
+func TestFuelCheckoutAdapterFailureReturns502(t *testing.T) {
+	cfg := httpapi.Config{DataDir: t.TempDir(), FuelCheckout: failingFuelCheckoutAdapter{}}
+	fixture := openGarageWithConfig(t, devConfig(), cfg)
+	api := fixture.handler
+	owner := loginAs(t, api, 9870)
+	car := carPath(listCars(t, api, owner)[0].ID)
+	body := `{"stationName":"Benzuber Sandbox","fuelGrade":"АИ-95","authorizedMinor":250000,"volumeMl":50000}`
+	created := response[pilot.FuelCheckoutOrder](t, request(api, "POST", car+"/fuel-checkout/init", body, owner, "Idempotency-Key", "failed-provider"), http.StatusCreated)
+	requireErrorCode(t, request(api, "POST", fmt.Sprintf("%s/fuel-checkout/orders/%d/reconcile", car, created.ID), "{}", owner),
+		http.StatusBadGateway, "fuel_checkout_unavailable", "")
 }
 
 func TestFuelCheckoutHTTPInitListReconcileAndIsolation(t *testing.T) {

@@ -206,8 +206,8 @@ func (s *Service) openChat(ctx context.Context, sender models.User, code string,
 // Keep digital checkout outside Telegram. Existing subscribers can retry
 // immediately even when new subscriptions are unavailable on the website.
 const (
-	accessRequiredText = "Войти можно по приглашению или как участник DADG Garage. Уже оформили подписку? Вступите в закрытый канал по ссылке из Tribute и отправьте /start с того же аккаунта."
-	readOnlyText       = "Гараж открыт только для просмотра и экспорта. Если вы уже продлили подписку, вернитесь в закрытый канал DADG Garage и отправьте /start с того же аккаунта."
+	accessRequiredText = "Войти можно по приглашению или по подписке. Если подписка уже есть, отправьте /start с того же аккаунта Telegram, чтобы проверить доступ."
+	readOnlyText       = "Гараж открыт только для просмотра и экспорта. Если вы уже продлили подписку, отправьте /start с того же аккаунта Telegram, чтобы проверить доступ."
 )
 
 func (s *chatSession) activeCar(id domain.CarID) domain.CarOption {
@@ -220,7 +220,7 @@ func (s *chatSession) activeCar(id domain.CarID) domain.CarOption {
 }
 
 func stateOwner(actor domain.UserID, car domain.CarOption) domain.UserID {
-	if car.AccessRole == domain.RoleEditor && car.OwnerUserID != 0 {
+	if (car.AccessRole == domain.RoleEditor || car.AccessRole == domain.RoleViewer) && car.OwnerUserID != 0 {
 		return car.OwnerUserID
 	}
 	if actor == 0 {
@@ -230,6 +230,9 @@ func stateOwner(actor domain.UserID, car domain.CarOption) domain.UserID {
 }
 
 func (s *chatSession) carWritable(ctx context.Context) bool {
+	if s.active.AccessRole == domain.RoleViewer {
+		return false
+	}
 	if s.access == nil {
 		return true
 	}
@@ -246,6 +249,9 @@ func (s *chatSession) carWritable(ctx context.Context) bool {
 }
 
 func (s *chatSession) readOnlyNotice() string {
+	if s.active.AccessRole == domain.RoleViewer {
+		return "У вас доступ только для просмотра этого автомобиля."
+	}
 	if s.active.AccessRole == domain.RoleEditor {
 		return "Машина доступна только для просмотра. Чтобы снова вносить записи, попросите владельца проверить подписку."
 	}
@@ -255,9 +261,9 @@ func (s *chatSession) readOnlyNotice() string {
 func (s *chatSession) useCar(car domain.CarOption) {
 	s.active = car
 	scope := domain.CarScope{UserID: stateOwner(s.user.ID, car), CarID: car.ID}
-	if car.AccessRole == domain.RoleEditor && car.OwnerUserID != 0 {
+	if scope.UserID != s.user.ID {
 		scope.ActorID = s.user.ID
-		scope.Role = string(domain.RoleEditor)
+		scope.Role = string(car.AccessRole)
 		scope.OwnerName = car.OwnerDisplayName
 		scope.WritesAllowed = car.WritesAllowed
 	}

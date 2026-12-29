@@ -4,10 +4,6 @@ import type {
   BillingAction,
   BillingDuration,
   BillingResponse,
-  ClubServicesResponse,
-  ServiceReviewInput,
-  ClubPollResponse,
-  ClubVoteRequest,
   AdminOpsResponse,
   ErrorIssueListResponse,
   AdminInvitesResponse,
@@ -119,24 +115,6 @@ export const api = {
 
   refreshAccess(): Promise<SessionResponse> {
     return request<SessionResponse>("/api/v1/access/recheck", { method: "POST" });
-  },
-
-  clubServices(signal: AbortSignal) {
-    return request<ClubServicesResponse>("/api/v1/club/services", { signal });
-  },
-
-  reviewService(id: string, review: ServiceReviewInput | null) {
-    const path = `/api/v1/club/services/${encodeURIComponent(id)}/review`;
-    return review ? jsonRequest<ClubServicesResponse>(path, "PUT", review)
-      : request<ClubServicesResponse>(path, { method: "DELETE" });
-  },
-
-  clubPoll(signal: AbortSignal) {
-    return request<ClubPollResponse>("/api/v1/club/poll", { signal });
-  },
-
-  voteForFeature(body: ClubVoteRequest) {
-    return jsonRequest<ClubPollResponse>("/api/v1/club/poll", "POST", body);
   },
 
   adminInvites(offset: number, signal: AbortSignal) {

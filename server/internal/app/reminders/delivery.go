@@ -34,7 +34,7 @@ type DeliveryStore[A Attempt] interface {
 
 type RecipientStore interface {
 	User(context.Context, domain.UserID) (domain.User, error)
-	RecordMaintenanceSent(ctx context.Context, scope domain.CarScope, ref, target string, messageID int64, now time.Time)
+	RecordMaintenanceSent(ctx context.Context, userID domain.UserID, carID domain.CarID, ref, target string, messageID int64, now time.Time)
 }
 
 type Message struct {
@@ -54,12 +54,13 @@ type Dispatcher interface {
 
 type Delivery struct {
 	Check
-	Scope           domain.CarScope
-	Recipients      RecipientStore
-	Sender          Dispatcher
-	PerItem         bool
-	PilotAvailable  func(context.Context) bool
-	WeatherTriggers func(domain.User, time.Time) []domain.WeatherTrigger
+	Scope               domain.CarScope
+	Recipients          RecipientStore
+	Sender              Dispatcher
+	PerItem             bool
+	AssigneeUnavailable func(error) bool
+	PilotAvailable      func(context.Context) bool
+	WeatherTriggers     func(domain.User, time.Time) []domain.WeatherTrigger
 }
 
 func DeliverCandidates[A Attempt](ctx context.Context, repo DeliveryStore[A], d Delivery, b Candidates) (domain.ReminderCheckResult, error) {
@@ -78,32 +79,44 @@ func DeliverCandidates[A Attempt](ctx context.Context, repo DeliveryStore[A], d 
 		}
 		return supplies
 	})
-	send := func(intents ...ReminderIntent) error {
-		attempts, err := repo.PrepareReminderBatch(ctx, b.Lease, b.Car, user.TelegramID, d.Clock(), intents)
+	sendBatch := func(recipient domain.User, intents ...ReminderIntent) (bool, error) {
+		if recipient.TelegramID <= 0 {
+			result.Skipped += len(intents)
+			return false, nil
+		}
+		attempts, err := repo.PrepareReminderBatch(ctx, b.Lease, b.Car, recipient.TelegramID, d.Clock(), intents)
 		if err != nil {
-			return errors.Join(sendErrors, err)
+			return false, errors.Join(sendErrors, err)
 		}
 		result.Skipped += len(intents) - len(attempts)
 		if len(attempts) == 0 {
-			return nil
+			return false, nil
 		}
-		msg := Message{User: user, Car: b.Car, Today: b.Today}
+		msg := Message{User: recipient, Car: b.Car, Today: b.Today}
 		for _, attempt := range attempts {
 			msg.Intents = append(msg.Intents, attempt.Intent())
 		}
-		if item := msg.Intents[0].Item; len(attempts) == 1 && pilotAvailable && item != nil && item.Kind == domain.MaintenanceService {
+		if item := msg.Intents[0].Item; len(attempts) == 1 && recipient.ID == user.ID && pilotAvailable && item != nil && item.Kind == domain.MaintenanceService {
 			msg.Organize = true
 			msg.Supplies = loadSupplies()
 		}
-		sent, sendErr, saveErr := dispatchBatch(ctx, repo, d, msg, attempts)
+		sent, sendErr, saveErr, rejected := dispatchBatch(ctx, repo, d, msg, attempts)
+		if saveErr == nil && rejected && recipient.ID != user.ID &&
+			d.AssigneeUnavailable != nil && d.AssigneeUnavailable(sendErr) {
+			return true, nil
+		}
 		if sendErr != nil {
 			sendErrors = errors.Join(sendErrors, fmt.Errorf("send reminder: %w", sendErr))
 		}
 		if saveErr != nil {
-			return errors.Join(sendErrors, saveErr)
+			return false, errors.Join(sendErrors, saveErr)
 		}
 		result.Sent += sent
-		return nil
+		return false, nil
+	}
+	send := func(intents ...ReminderIntent) error {
+		_, err := sendBatch(user, intents...)
+		return err
 	}
 
 	for _, template := range b.Recurring {
@@ -149,7 +162,7 @@ func DeliverCandidates[A Attempt](ctx context.Context, repo DeliveryStore[A], d 
 	if err != nil {
 		return result, errors.Join(sendErrors, err)
 	}
-	notices := digestIntents(b, user, states, prompt, &result)
+	notices, assigned := digestIntents(b, user, states, prompt, d.InSendWindow(d.Clock()), &result)
 	if d.CheckWeather && d.InSendWindow(d.Clock()) {
 		for _, trigger := range d.WeatherTriggers(user, d.Clock()) {
 			result.Checked++
@@ -159,6 +172,30 @@ func DeliverCandidates[A Attempt](ctx context.Context, repo DeliveryStore[A], d 
 	size := maxDigestItems
 	if d.PerItem {
 		size = 1
+	}
+	for _, group := range assigned {
+		for chunk := range slices.Chunk(group.intents, size) {
+			unreachable, err := sendBatch(group.user, chunk...)
+			if err != nil {
+				return result, err
+			}
+			if unreachable {
+				var fallback []ReminderIntent
+				for _, intent := range chunk {
+					if user.Notifications.Allows(intent.Item.Status) {
+						intent.RecipientID = 0
+						fallback = append(fallback, intent)
+					} else {
+						result.Skipped++
+					}
+				}
+				if len(fallback) != 0 {
+					if err := send(fallback...); err != nil {
+						return result, err
+					}
+				}
+			}
+		}
 	}
 	for chunk := range slices.Chunk(notices, size) {
 		if err := send(chunk...); err != nil {
@@ -171,8 +208,15 @@ func DeliverCandidates[A Attempt](ctx context.Context, repo DeliveryStore[A], d 
 	return result, errors.Join(sendErrors, repo.PruneReminderOutbox(ctx, b.Lease))
 }
 
-func digestIntents(b Candidates, user domain.User, states []MaintenanceReminderState, prompt bool, result *domain.ReminderCheckResult) []ReminderIntent {
+type recipientIntents struct {
+	user    domain.User
+	intents []ReminderIntent
+}
+
+func digestIntents(b Candidates, user domain.User, states []MaintenanceReminderState, prompt, inSendWindow bool, result *domain.ReminderCheckResult) ([]ReminderIntent, []recipientIntents) {
 	var notices []ReminderIntent
+	var assigned []recipientIntents
+	groupIndex := make(map[domain.UserID]int)
 	notifyMileage := user.Notifications.DueSoon || user.Notifications.Overdue
 	needsMileage := false
 	for i, item := range b.Items {
@@ -183,11 +227,27 @@ func digestIntents(b Candidates, user domain.User, states []MaintenanceReminderS
 			// A snoozed reminder that is no longer urgent still belongs to due soon.
 			item.Status = domain.MaintenanceDueSoon
 		}
-		if states[i].Key == "" || !user.Notifications.Allows(item.Status) {
+		if states[i].Key == "" || (item.AssignedUserID != nil && !inSendWindow) {
 			result.Skipped++
 			continue
 		}
 		intent := ReminderIntent{Item: &item, MaintenanceKey: states[i].Key, Stage: reminderStage(item.Status)}
+		assignee := states[i].Assignee
+		if assignee.TelegramID > 0 && assignee.Notifications.Allows(item.Status) {
+			idx, exists := groupIndex[assignee.ID]
+			if !exists {
+				idx = len(assigned)
+				groupIndex[assignee.ID] = idx
+				assigned = append(assigned, recipientIntents{user: assignee})
+			}
+			intent.RecipientID = assignee.ID
+			assigned[idx].intents = append(assigned[idx].intents, intent)
+			continue
+		}
+		if !user.Notifications.Allows(item.Status) {
+			result.Skipped++
+			continue
+		}
 		if prompt && byMileage {
 			intent.MileageFor = *b.Car.OdometerUpdatedAt
 			prompt = false
@@ -207,7 +267,7 @@ func digestIntents(b Candidates, user domain.User, states []MaintenanceReminderS
 		result.Checked++
 		notices = append(notices, ReminderIntent{MileageFor: *b.Car.OdometerUpdatedAt})
 	}
-	return notices
+	return notices, assigned
 }
 
 func reminderStage(status domain.MaintenanceStatus) domain.ReminderStage {
@@ -219,12 +279,12 @@ func reminderStage(status domain.MaintenanceStatus) domain.ReminderStage {
 
 // A send failure is collected while later batches continue. A persistence
 // failure stops the scan so that pending events are not pruned.
-func dispatchBatch[A Attempt](ctx context.Context, repo DeliveryStore[A], d Delivery, msg Message, attempts []A) (sent int, sendErr, saveErr error) {
+func dispatchBatch[A Attempt](ctx context.Context, repo DeliveryStore[A], d Delivery, msg Message, attempts []A) (sent int, sendErr, saveErr error, rejected bool) {
 	if !d.InSendWindow(d.Clock()) && slices.ContainsFunc(msg.Intents, ReminderIntent.RequiresSendHours) {
 		// The window closed during this check. No request went out.
 		saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		return 0, nil, repo.FinishReminderBatch(saveCtx, attempts, 0, "", true)
+		return 0, nil, repo.FinishReminderBatch(saveCtx, attempts, 0, "", true), false
 	}
 	var target string
 	for _, intent := range msg.Intents {
@@ -254,10 +314,10 @@ func dispatchBatch[A Attempt](ctx context.Context, repo DeliveryStore[A], d Deli
 	}
 	saveErr = repo.FinishReminderBatch(saveCtx, attempts, messageID, sentAt, retry)
 	if saveErr != nil || sendErr != nil {
-		return 0, sendErr, saveErr
+		return 0, sendErr, saveErr, retry
 	}
 	if msg.Reference != "" {
-		d.Recipients.RecordMaintenanceSent(saveCtx, d.Scope, msg.Reference, target, messageID, now)
+		d.Recipients.RecordMaintenanceSent(saveCtx, msg.User.ID, d.Scope.CarID, msg.Reference, target, messageID, now)
 	}
-	return len(attempts), nil, nil
+	return len(attempts), nil, nil, false
 }

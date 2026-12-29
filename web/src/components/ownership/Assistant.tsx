@@ -5,6 +5,7 @@ import type { AssistantActionDraft, AssistantTurn } from "@shared/types";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
 import { garageAnswer, type GarageAnswer } from "../../lib/assistant.ts";
+import { useAssistantStarters } from "../../lib/assistant-starters.ts";
 import { useCarScope } from "../../lib/car-scope.ts";
 import { todayIso } from "../../lib/date.ts";
 import { zoneNames } from "../../lib/service-map.ts";
@@ -16,14 +17,6 @@ interface Props {
   onEstimate: (text?: string) => void;
 }
 
-const examples = [
-  ["Что предстоит по ТО?", "What's coming up for maintenance?"],
-  ["Сколько отложить на 3 месяца?", "How much should I set aside for 3 months?"],
-  ["Когда меняли масло?", "When was the oil changed?"],
-  ["Что на гарантии?", "What's under warranty?"],
-  ["Расходы за месяц", "Monthly expenses"],
-] as const;
-const bmwExample = ["Слабые места моей BMW", "Common issues with my BMW"] as const;
 const estimatePrompt = t("Assistant.whatShouldIClarifyAboutTheEstimate");
 type Turn = GarageAnswer & { question: string; reply?: string; actions?: AssistantActionDraft[] };
 const draftLabels = { reminder: t("Assistant.reminder"), symptom: t("Assistant.observation"), part_plan: t("Assistant.partsPurchasePlan") } as const;
@@ -123,6 +116,7 @@ function Conversation({ estimate, onEstimate }: Props) {
   const { bmw } = useModuleFeatures();
   const { api } = useCarScope();
   const provider = useAssistantProvider();
+  const starters = useAssistantStarters();
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>(() => estimate
     ? [{ source: t("Assistant.estimateReview"), question: estimatePrompt, text: estimate, estimateText: "" }] : []);
@@ -196,10 +190,8 @@ function Conversation({ estimate, onEstimate }: Props) {
           </div>
         </form>
         {!latest && <div className="own-actions">
-          {(bmw ? [...examples, bmwExample] : examples).map(([prompt, english]) => {
-            const label = t(prompt, english);
-            return <button key={prompt} type="button" disabled={busy} onClick={() => ask(prompt, label)}>{label}</button>;
-          })}
+          {starters.map(starter => <button key={starter.id} type="button" data-prompt={starter.prompt} disabled={busy}
+            onClick={() => ask(starter.prompt, starter.label)}>{starter.label}</button>)}
         </div>}
       </>}
       {busy && <div role="status" className="own-note">{review ? t("Assistant.waitingForTheAIResponse") : t("Assistant.checkingYourRecords")}</div>}

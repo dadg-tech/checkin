@@ -70,7 +70,8 @@ export function compareOrder(estimateText: string, orderText: string, paidKopeck
   const actualRows = groupRows(order?.rows ?? [], codes);
   alignArticles(agreedRows, actualRows, codes);
   // A payment or an OCR total on its own says nothing about omitted items.
-  const keys = agreedRows.size && actualRows.size ? new Set([...actualRows.keys(), ...agreedRows.keys()]) : [];
+  const keys = (agreedRows.size || estimate?.quotedKopecks === 0) && actualRows.size
+    ? new Set([...actualRows.keys(), ...agreedRows.keys()]) : [];
   const rows = Array.from(keys, key => {
     const before = agreedRows.get(key);
     const after = actualRows.get(key);

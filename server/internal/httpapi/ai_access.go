@@ -68,7 +68,7 @@ func (a *aiAccess) requireAIClub(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	if !allowed {
-		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна участникам клуба.", "")
+		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна по подписке.", "")
 	}
 	return allowed
 }
@@ -116,9 +116,9 @@ func (a *aiAccess) requireDocumentAIClub(w http.ResponseWriter, r *http.Request,
 	case err != nil:
 		handleError(w, r, err)
 	case !club:
-		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна участникам клуба.", "")
+		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна по подписке.", "")
 	case ownerOnly && scope.ActorID != scope.UserID:
-		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна владельцу автомобиля с доступом в клуб.", "")
+		sendError(w, http.StatusForbidden, "club_required", "Эта функция ИИ доступна владельцу автомобиля с подпиской.", "")
 	default:
 		return true
 	}

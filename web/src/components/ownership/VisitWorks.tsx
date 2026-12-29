@@ -1,14 +1,12 @@
 import { ledgerLabel } from "../../lib/money.ts";
 import { t } from '../../lib/i18n.ts';
-import { useModuleFeatures } from "../../lib/module-features.ts";
 import { useMemo, useState, type ReactNode } from "react";
 import type { AgreedEstimate, InstalledPart, PriceBreakdown, ServiceMapLog, ServiceZone, Supply, SupplyUse, WorkOrderLine } from "@shared/types";
 import { formatDateRu } from "../../lib/date.ts";
-import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { formatWrappableKopecks, kopecksToInputString, parseRublesToKopecks } from "../../lib/money.ts";
 import { discOperation, includesBrakePads, operations, suggestOperation } from "../../lib/operations.ts";
 import { partHistories, partPositionLabel } from "../../lib/parts.ts";
-import { useBmwClubQuery, useServiceMapQuery, useSuppliesQuery } from "../../lib/queries.ts";
+import { useServiceMapQuery, useSuppliesQuery } from "../../lib/queries.ts";
 import { zoneIds, zoneNames } from "../../lib/service-map.ts";
 import { formatSupplyQuantity, parseSupplyQuantity, SUPPLY_LOCATIONS, supplyQuantityInput } from "../../lib/supplies.ts";
 import { stockForWork, visitWorksFromText } from "../../lib/visit-works.ts";
@@ -89,38 +87,30 @@ function NumberField({ label, value, supply, required, validation, onChange }: {
   </label>;
 }
 
-// Changing the confirmed figures or operation always clears permission to share.
 function splitPrice(total: number, operation: string, laborKopecks = 0): PriceBreakdown {
   return { operation, laborKopecks, materialsKopecks: Math.max(0, total - laborKopecks), share: false };
 }
 
-function OperationPrice({ title, amount, value, parts, club, bmwClub, duplicate, onChange }: {
+function OperationPrice({ title, amount, value, parts, onChange }: {
   title: string;
   amount: number;
   value?: PriceBreakdown;
   parts?: VisitPart[];
-  club: ReturnType<typeof useBmwClubQuery>;
-  bmwClub: boolean;
-  duplicate: boolean;
   onChange: (price?: PriceBreakdown) => void;
 }) {
-  const { manageCar } = useGarageAccess();
   if (!value) {
     if (!amount) return null;
     return <button type="button" onClick={() => onChange(splitPrice(amount, suggestOperation(title) ?? ""))}>
       {t("VisitWorks.splitLabourAndMaterials")}
     </button>;
   }
-  const { operation, laborKopecks, materialsKopecks, share } = value;
+  const { operation, laborKopecks, materialsKopecks } = value;
   const scope = operations.find(item => item.code === operation)?.scope;
   const includesPads = discOperation(operation) && (includesBrakePads(title) || parts?.some(part => includesBrakePads(part.name)));
   const invalid = !amount ? t("VisitWorks.enterTheTotalCostIncludingPartsFirst")
     : includesPads ? t("VisitWorks.separateBrakePadsFromDiscReplacementOrRemove")
     : laborKopecks > amount ? t("VisitWorks.labourExceedsTheTotalCost")
     : laborKopecks + materialsKopecks !== amount ? t("VisitWorks.thePriceChangedCheckTheLabourCost") : "";
-  const enrolled = bmwClub && manageCar && club.isSuccess && !!club.data.variant;
-  const ready = !!operation && laborKopecks > 0 && !invalid;
-  const warning = share && !enrolled ? t("VisitWorks.couldNotConfirmClubMembershipUncheckTheBox") : "";
   return <div className="own-stack">
     <label>{t("VisitWorks.job")}
       <select value={operation} required onChange={event => onChange(splitPrice(amount, event.target.value, laborKopecks))}>
@@ -139,26 +129,6 @@ function OperationPrice({ title, amount, value, parts, club, bmwClub, duplicate,
         ? t("VisitWorks.materials") + formatWrappableKopecks(materialsKopecks)
         : t("VisitWorks.weDeductLabourFromTheTotalAndRecord")}
     </p>
-    {bmwClub && manageCar && club.isPending && <p className="own-note" role="status">{t("VisitWorks.checkingBMWClubMembership")}</p>}
-    {bmwClub && manageCar && club.isError && <p className="own-note">
-      {t("VisitWorks.bmwClubIsUnavailableYouCanSaveThe")}{" "}
-      <button type="button" onClick={() => void club.refetch()}>{t("VisitWorks.retryRequest")}</button>
-    </p>}
-    {bmwClub && manageCar && club.isSuccess && !enrolled && <p className="own-note">
-      {t("VisitWorks.weLlSaveTheBreakdownInYourGarage")}
-    </p>}
-    {(enrolled || share) && <>
-      <label>
-        <input type="checkbox" checked={share} disabled={!share && (!ready || duplicate)}
-          ref={node => { node?.setCustomValidity(warning); }}
-          onChange={event => onChange({ ...value, share: event.target.checked })} />
-        {t("VisitWorks.shareThisJobSPriceWithBMWClub")}
-      </label>
-      {warning && <p className="own-error" role="alert">{warning}</p>}
-      <p className="own-note">{duplicate
-        ? t("VisitWorks.youCanShareOnePricePerJobType")
-        : t("VisitWorks.weUseThePriceOfThisJobAnd")}</p>
-    </>}
     <button type="button" onClick={() => onChange()}>{t("VisitWorks.removeBreakdown")}</button>
   </div>;
 }
@@ -260,9 +230,6 @@ export function VisitWorks({ works, existingLogs, onChange }: {
   const { calendar, open, parts, items, issues, history } = useVisitTargets();
   const stock = useSuppliesQuery();
   const map = useServiceMapQuery();
-  const { manageCar } = useGarageAccess();
-  const { bmwClub } = useModuleFeatures();
-  const club = useBmwClubQuery(bmwClub && manageCar && works.some(work => !!work.priceBreakdown));
   const supplement = works.some(work => work.serviceLogId != null);
   const positions = useMemo(() => partHistories(history ?? [], null).map(row => row.current), [history]);
   const queries = [[t("VisitWorks.maintenancePlan"), calendar], [t("VisitWorks.issues"), open], [t("VisitWorks.inventory"), stock], [t("VisitWorks.partNumbers"), parts]] as const;
@@ -303,7 +270,6 @@ export function VisitWorks({ works, existingLogs, onChange }: {
               ? t("VisitWorks.maintenanceTitle", { title: item.title })
               : t("VisitWorks.updateMaintenanceTitle", { title: item.title })),
             issue && t("VisitWorks.closeIssueTitle", { title: issue.title }),
-            bmwClub && work.priceBreakdown?.share && t("VisitWorks.bmwClubPrice"),
             work.parts?.length && t("VisitWorks.parts") + work.parts.length, work.supplies?.length && t("VisitWorks.stockDeductions") + work.supplies.length,
           ].filter(Boolean).map(label => " · " + label)}</span>
         </summary>
@@ -319,8 +285,7 @@ export function VisitWorks({ works, existingLogs, onChange }: {
               onChange={amountKopecks => change({ amountKopecks, priceBreakdown: work.priceBreakdown &&
                 splitPrice(amountKopecks ?? 0, work.priceBreakdown.operation, work.priceBreakdown.laborKopecks) })} />
           </>}
-          <OperationPrice title={title} amount={amount ?? 0} value={work.priceBreakdown} parts={work.parts} club={club} bmwClub={bmwClub}
-            duplicate={others.some(other => other.priceBreakdown?.share && other.priceBreakdown.operation === work.priceBreakdown?.operation)}
+          <OperationPrice title={title} amount={amount ?? 0} value={work.priceBreakdown} parts={work.parts}
             onChange={priceBreakdown => change({ priceBreakdown })} />
           {!recorded && <>
             <Zone zone={zone} onChange={zone => change({ zones: zone ? [zone] : undefined })} />

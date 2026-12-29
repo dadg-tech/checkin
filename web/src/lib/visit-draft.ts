@@ -1,5 +1,25 @@
 export const workshopDraftPrefix = "checkin:workshop-draft:";
 
+export interface VisitDraftSelection {
+  selectedSymptomIds?: number[];
+  selectedTaskIds?: number[];
+}
+
+function visitSelectionIds(value: unknown): number[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is number =>
+    typeof id === "number" && Number.isSafeInteger(id) && id > 0))];
+}
+
+// Older stored drafts have no selection fields. Read them as empty and keep
+// only positive integer IDs so a corrupted draft cannot poison queries.
+export function normalizeVisitSelection(selection: VisitDraftSelection) {
+  return {
+    selectedSymptomIds: visitSelectionIds(selection.selectedSymptomIds),
+    selectedTaskIds: visitSelectionIds(selection.selectedTaskIds),
+  };
+}
+
 export function workshopDraftKey(
   { userId, carId, currency }: { userId: number; carId: number; currency: string },
   kind: "visit" | "estimate" | "estimate:assistant" | `estimate:${number}`,

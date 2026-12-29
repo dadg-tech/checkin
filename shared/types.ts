@@ -125,9 +125,9 @@ export interface User {
   notifications: NotificationSettings;
 }
 
-export type AccessRole = "owner" | "editor" | "fuel_only";
+export type AccessRole = "owner" | FamilyMemberRole;
 
-export type FamilyMemberRole = "editor" | "fuel_only";
+export type FamilyMemberRole = "editor" | "fuel_only" | "viewer";
 
 export interface RecordAuthor {
   id: number;
@@ -1096,6 +1096,8 @@ export interface SavedPlace {
   favorite: boolean;
   expenseIds: number[];
   serviceLogIds: number[];
+  dismissedExpenseIds?: number[];
+  dismissedServiceLogIds?: number[];
   parking?: SavedPlaceParking;
   createdAt: number;
   updatedAt: number;
@@ -1124,6 +1126,11 @@ export interface SavedPlacesResponse {
   places: SavedPlace[];
   updatedAt: string | null;
   conflicts?: SavedPlaceConflict[];
+}
+
+export interface SavedPlaceHistoryResponse {
+  expenses: Expense[];
+  serviceLogs: ServiceLog[];
 }
 
 export interface ParkingSession {
@@ -1454,6 +1461,8 @@ export type MaintenanceKind = "service" | "document";
 export type MaintenanceStatus = "overdue" | "due_soon" | "ok";
 
 export interface MaintenanceItem {
+  assignedUserId?: number | null;
+  readonly assignedUserName?: string | null;
   id: number;
   kind: MaintenanceKind;
   title: string;
@@ -1499,6 +1508,7 @@ export interface ServiceCompletion {
 }
 
 export interface MaintenanceOverviewResponse {
+  assignees?: RecordAuthor[];
   serviceHistory?: ServiceCompletion[];
   odometerKm: number;
   odometerUpdatedAt: string | null;
@@ -1509,6 +1519,7 @@ export interface MaintenanceOverviewResponse {
 }
 
 export interface CreateMaintenanceItemRequest {
+  assignedUserId?: number | null;
   kind: MaintenanceKind;
   /** Explicitly create a one-time service task without a date or mileage target. */
   unscheduled?: boolean;
@@ -1527,6 +1538,7 @@ export interface CreateMaintenanceItemRequest {
 }
 
 export interface UpdateMaintenanceItemRequest {
+  assignedUserId?: number | null;
   kind?: MaintenanceKind;
   title?: string;
   notes?: string;
@@ -2604,6 +2616,15 @@ export interface AutomationWidgetSummaryResponse {
 
 export type InboundEmailDraftStatus = "pending" | "saved" | "dismissed";
 
+export interface InboundDraftMatch {
+  expenseId: number;
+  date: string;
+  category: ExpenseCategory;
+  description: string;
+  merchantMatch: boolean;
+  ambiguous: boolean;
+}
+
 export interface InboundEmailDraft {
   id: number;
   carId: number;
@@ -2614,9 +2635,41 @@ export interface InboundEmailDraft {
   liters: number | null;
   comment: string;
   sourceLabel: string;
+  source?: "email" | "bank_notice";
+  candidateMatches?: InboundDraftMatch[];
   status: InboundEmailDraftStatus;
   expenseId?: number | null;
   createdAt: string;
+}
+
+export interface InboundDraftConfirmOptions {
+  category?: ExpenseCategory;
+  odometerKm?: number;
+  linkExpenseId?: number;
+}
+
+interface InboundDraftConfirmation {
+  confirmationId: string;
+  undoExpiresAt?: string;
+}
+
+export interface InboundDraftConfirmResponse extends Expense, InboundDraftConfirmation {
+  created: boolean;
+}
+
+export interface InboundDraftUndoRequest {
+  confirmationId: string;
+}
+
+export interface InboundDraftBatchItem extends InboundDraftConfirmOptions {
+  draftId: number;
+}
+
+export interface InboundDraftBatchResponse {
+  results: ({ draftId: number } & (
+    | ({ status: "created" | "linked"; expense: Expense } & InboundDraftConfirmation)
+    | { status: "error"; error: { code: string; message: string; field?: string } }
+  ))[];
 }
 
 export interface InboundEmailStatusResponse {
@@ -2718,6 +2771,7 @@ export interface BankItem {
   category: ExpenseCategory;
   remember?: boolean;
   linkExpenseId?: number;
+  odometerKm?: number;
 }
 
 export interface BankEntry {

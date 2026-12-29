@@ -5,6 +5,7 @@ import {
 } from "../components/ownership/Assistant.tsx";
 import "../components/ownership/OwnershipSheet.css";
 import { garageAnswer, type GarageAnswer } from "../lib/assistant.ts";
+import { useAssistantStarters } from "../lib/assistant-starters.ts";
 import { displayCarName } from "../lib/car-name.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { todayIso } from "../lib/date.ts";
@@ -18,13 +19,6 @@ import { useMobile } from "./context.ts";
 import { Dictation } from "./Dictation.tsx";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
 import "./AssistantAdaptive.css";
-
-const starters = [
-  ["wrench", "Когда следующее ТО?", "When is my next service?"],
-  ["chart", "Расходы за месяц", "Monthly expenses"],
-  ["gauge", "Какой пробег?", "What's my mileage?"],
-  ["receipt", "Расходы за год", "Yearly expenses"],
-] as const;
 
 function followUps(answer: GarageAnswer) {
   if (answer.estimateText != null) return [];
@@ -63,6 +57,7 @@ function Chat() {
   const { api } = useCarScope();
   const { bmw } = useModuleFeatures();
   const provider = useAssistantProvider();
+  const starters = useAssistantStarters();
   const { session, read, update, updateTurn, run } = useAssistantSession();
   const { current, history } = session;
   const [question, setQuestion] = useState(session.draft);
@@ -121,20 +116,21 @@ function Chat() {
     else focusInput();
   }
 
-  async function answerTurn({ id, question }: ChatTurn) {
+  async function answerTurn({ id, question, prompt }: ChatTurn) {
     try {
-      const answer = await run(id, signal => garageAnswer(question, api, todayIso(), signal, undefined, bmw));
+      const answer = await run(id, signal => garageAnswer(prompt ?? question, api, todayIso(), signal, undefined, bmw));
       updateTurn(id, previous => ({ ...previous, answer }));
     } catch (reason) {
       updateTurn(id, previous => ({ ...previous, error: reason instanceof DOMException && reason.name === "AbortError" ? t("Assistant.responseStopped") : assistantRequestError(reason) }));
     }
   }
 
-  function ask(value: string, keyboardPrompt = false) {
+  function ask(value: string, keyboardPrompt = false, label = value.trim()) {
     const prompt = value.trim();
+    const question = label.trim() || prompt;
     const state = read();
     if (!prompt || !state || pending(state.current.at(-1))) return;
-    const turn = { id: generateIdempotencyKey(), question: prompt };
+    const turn: ChatTurn = { id: generateIdempotencyKey(), question, ...(question === prompt ? {} : { prompt }) };
     following.current = true;
     if (wide || keyboardPrompt) focusInput();
     setQuestion("");
@@ -272,11 +268,8 @@ function Chat() {
       </div>
     </div>
     <div className="ask-ideas" role="group" aria-label={t("Assistant.quickQuestions")}>
-      {starters.map(([icon, russian, english]) => {
-        const prompt = t(russian, english);
-        return <button type="button" key={icon} data-prompt={prompt} disabled={busy}
-          onClick={event => ask(prompt, event.detail === 0)}><Glyph name={icon} />{prompt}</button>;
-      })}
+      {starters.map(starter => <button type="button" key={starter.id} data-prompt={starter.prompt} disabled={busy}
+        onClick={event => ask(starter.prompt, event.detail === 0, starter.label)}><Glyph name={starter.icon} />{starter.label}</button>)}
     </div>
     <form className="ask-form" data-chat-form autoComplete="off" onSubmit={event => { event.preventDefault(); ask(question); }}>
       <button type="button" data-chat-add aria-label={t("Assistant.addAJournalEntry")} aria-haspopup="dialog"

@@ -10,5 +10,4 @@ export const ownershipTitles = {
   workshops: t("titles.myWorkshopsAndMechanics"),
   retrofits: t("titles.retrofitProjects"),
   estimate: t("titles.estimateReview"),
-  club: "BMW Club",
 };

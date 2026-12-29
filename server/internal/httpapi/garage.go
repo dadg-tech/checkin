@@ -56,8 +56,6 @@ func isRecordPath(method, rest string) bool {
 		return true
 	case rest == "/parking" || strings.HasPrefix(rest, "/parking/"):
 		return true
-	case rest == "/saved-places" && method == http.MethodPut:
-		return true
 	case strings.HasPrefix(rest, "/recall-checks/") && (method == http.MethodPut || method == http.MethodDelete):
 		return true
 	case method == http.MethodPut && strings.HasPrefix(rest, "/trips/") && strings.HasSuffix(rest, "/split"):

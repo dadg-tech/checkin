@@ -7,9 +7,6 @@ import type {
   AssistantScenarioResult,
   AssistantScenarioRunRequest,
   AssistantStatus,
-  BmwClubConsent,
-  BmwClubMileageConsent,
-  BmwClubReport,
   EstimateDraft,
   RecognizeOrderFileRequest,
   AgreedEstimate,
@@ -176,23 +173,6 @@ export function createCarOwnershipApi(path: string) {
       body.append("file", file);
       body.append("consent", "1");
       return request(`${path}/estimates/recognize-vision`, { method: "POST", body, timeoutMs: UPLOAD_TIMEOUT_MS, signal });
-    },
-
-    getClub(signal: AbortSignal): Promise<BmwClubReport> {
-      return request(`${path}/bmw-club`, { signal });
-    },
-
-    joinClub(body: BmwClubConsent): Promise<void> {
-      return jsonRequest(`${path}/bmw-club`, "PUT", body);
-    },
-
-    setClubIssueMileage(body: BmwClubMileageConsent | null): Promise<void> {
-      const endpoint = `${path}/bmw-club/issue-mileage`;
-      return body ? jsonRequest(endpoint, "PUT", body) : request(endpoint, { method: "DELETE" });
-    },
-
-    leaveClub(): Promise<void> {
-      return request(`${path}/bmw-club`, { method: "DELETE" });
     },
 
     getMarket(signal: AbortSignal): Promise<MarketResponse> {

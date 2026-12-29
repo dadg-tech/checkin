@@ -32,12 +32,13 @@ export function HomeReserve({
   staleMileage,
   hideWhenEmpty = false,
 }: HomeReserveProps) {
-  const { maintenance, forms, sheets, navigate, readOnly, isArchived, isOnline } = useMobile();
+  const { maintenance, forms, sheets, journal, navigate, readOnly, isArchived, isOnline } = useMobile();
   const { carId, currency } = useCarScope();
   const odometer = useOdometerQuery(true);
   const items = maintenance.maintenanceQuery.data?.items;
   const readings = odometer.data?.items;
   const templates = templateQuery.isPlaceholderData ? undefined : templateQuery.data?.items;
+  const templateById = new Map((templates ?? []).map(template => [template.id, template]));
   const model = useMemo(
     () => buildHomeReserve({ serverForecast, items, readings, templates, today }),
     [serverForecast, items, readings, templates, today],
@@ -179,6 +180,7 @@ export function HomeReserve({
                 const item = entry.source === "recurring" ? undefined : itemById.get(entry.itemId);
                 const overdue = entry.source !== "recurring" && entry.reason === "overdue";
                 const unpriced = entry.amountKopecks == null;
+                const template = entry.source === "recurring" ? templateById.get(entry.templateId) : undefined;
                 const content = (
                   <>
                     <span className="home-reserve-row-main">
@@ -188,16 +190,20 @@ export function HomeReserve({
                     <span className="home-reserve-row-amount tnum" data-unpriced={unpriced ? "" : undefined}>
                       {entry.amountKopecks == null ? t("Forecast.noPrice") : money(entry.amountKopecks, { currency })}
                     </span>
-                    {item && <Glyph name="chevron-right" className="sm" />}
+                    {(item || template) && <Glyph name="chevron-right" className="sm" />}
                   </>
                 );
                 return (
                   <li key={`${carId}:${entry.key}`} className="home-reserve-item">
-                    {item
-                      ? <button type="button" className="home-reserve-row" data-overdue={overdue ? "" : undefined} onClick={() => forms.openMaintenanceItem(item)}>
+                    {template
+                      ? <button type="button" className="home-reserve-row" onClick={() => journal.openTemplates(template.canManage === false ? undefined : template.id)}>
                           {content}
                         </button>
-                      : <div className="home-reserve-row" data-overdue={overdue ? "" : undefined}>{content}</div>}
+                      : item
+                        ? <button type="button" className="home-reserve-row" data-overdue={overdue ? "" : undefined} onClick={() => forms.openMaintenanceItem(item)}>
+                            {content}
+                          </button>
+                        : <div className="home-reserve-row" data-overdue={overdue ? "" : undefined}>{content}</div>}
                   </li>
                 );
               })}

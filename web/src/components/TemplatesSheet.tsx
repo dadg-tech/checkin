@@ -39,6 +39,7 @@ type TemplateField = Extract<TemplateValidationResult, { ok: false }>["field"];
 
 interface TemplatesSheetProps {
   open: boolean;
+  initialTemplateId?: number;
   templates: ExpenseTemplate[];
   isLoading: boolean;
   error: unknown;
@@ -50,6 +51,7 @@ interface TemplatesSheetProps {
 
 export function TemplatesSheet({
   open,
+  initialTemplateId,
   templates,
   isLoading,
   error,
@@ -66,6 +68,7 @@ export function TemplatesSheet({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const requestedTemplate = useRef<number | undefined>(undefined);
 
   const createMutation = useCreateTemplateMutation();
   const updateMutation = useUpdateTemplateMutation();
@@ -75,12 +78,29 @@ export function TemplatesSheet({
     createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
 
   useEffect(() => {
-    if (open) {
-      setView({ kind: "list" });
-      setFormError(null);
-      setConfirmDelete(false);
+    if (!open) {
+      requestedTemplate.current = undefined;
+      return;
     }
-  }, [open]);
+    setFormError(null);
+    setConfirmDelete(false);
+    if (initialTemplateId === undefined) {
+      requestedTemplate.current = undefined;
+      setView({ kind: "list" });
+    }
+  }, [open, initialTemplateId]);
+
+  useEffect(() => {
+    if (!open || initialTemplateId === undefined || requestedTemplate.current === initialTemplateId) return;
+    const template = templates.find(item => item.id === initialTemplateId);
+    if (!template) return;
+    requestedTemplate.current = initialTemplateId;
+    setDraft(draftFromTemplateRecord(template));
+    setFormError(null);
+    setConfirmDelete(false);
+    setView({ kind: "edit", template });
+    requestAnimationFrame(() => nameInputRef.current?.focus());
+  }, [open, initialTemplateId, templates]);
 
   useLayoutEffect(() => {
     if (!open || !formError) {

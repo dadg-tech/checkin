@@ -32,10 +32,25 @@ const savedPlaceSchema = z.strictObject({
   favorite: z.boolean(),
   expenseIds: z.array(z.number().int().positive()).max(500),
   serviceLogIds: z.array(z.number().int().positive()).max(500),
+  dismissedExpenseIds: z.array(z.number().int().positive()).max(500).optional(),
+  dismissedServiceLogIds: z.array(z.number().int().positive()).max(500).optional(),
   parking: parkingSchema.optional(),
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
+}).transform(({ dismissedExpenseIds, dismissedServiceLogIds, ...place }) => {
+  const expenses = normalizeDismissedIds(dismissedExpenseIds, place.expenseIds);
+  const logs = normalizeDismissedIds(dismissedServiceLogIds, place.serviceLogIds);
+  return {
+    ...place,
+    ...(expenses.length > 0 ? { dismissedExpenseIds: expenses } : {}),
+    ...(logs.length > 0 ? { dismissedServiceLogIds: logs } : {}),
+  };
 });
+
+function normalizeDismissedIds(dismissed: number[] | undefined, linked: number[]) {
+  const linkedIds = new Set(linked);
+  return [...new Set(dismissed)].filter(id => !linkedIds.has(id)).sort((a, b) => a - b);
+}
 const savedPlacesSchema = z.array(savedPlaceSchema).max(500);
 const conflictReasons = ["edited_both", "deleted_locally_edited_server", "edited_locally_deleted_server", "added_both"] as const satisfies readonly SavedPlaceConflictReason[];
 const savedPlaceConflictSchema = z.strictObject({
@@ -59,6 +74,28 @@ export function parseSavedPlaces(value: unknown): SavedPlace[] | null {
 export function parseSavedPlaceConflicts(value: unknown): SavedPlaceConflict[] | null {
   const parsed = savedPlaceConflictsSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
+}
+
+export function keepLocalSavedPlaceConflicts(
+  places: readonly SavedPlace[],
+  conflicts: readonly SavedPlaceConflict[],
+  now = Date.now(),
+): SavedPlace[] {
+  let next = [...places];
+  for (const { id, local } of conflicts) {
+    next = next.filter(place => place.id !== id);
+    if (!local) continue;
+    const expenses = new Set(local.expenseIds);
+    const logs = new Set(local.serviceLogIds);
+    next = next.map(place => {
+      const expenseIds = place.expenseIds.filter(recordId => !expenses.has(recordId));
+      const serviceLogIds = place.serviceLogIds.filter(recordId => !logs.has(recordId));
+      if (expenseIds.length === place.expenseIds.length && serviceLogIds.length === place.serviceLogIds.length) return place;
+      return { ...place, expenseIds, serviceLogIds, updatedAt: now };
+    });
+    next.push(local);
+  }
+  return next;
 }
 
 export interface SavedPlaceInput {
@@ -331,10 +368,6 @@ export function sameSavedPlaceCoordinates(
     roundSavedPlaceCoordinate(a.longitude) === roundSavedPlaceCoordinate(b.longitude);
 }
 
-export function canManageSavedPlaces({ readOnly, archived }: { readOnly: boolean; archived: boolean }) {
-  return !readOnly && !archived;
-}
-
 export interface SavedPlaceFilterState {
   category: SavedPlaceFilter;
   favoritesOnly: boolean;
@@ -466,18 +499,31 @@ function suggestionId(suggestion: SavedPlaceSuggestion) {
   return suggestion.kind === "expense" ? suggestion.expense.id : suggestion.log.id;
 }
 
+type SavedPlaceLinkIDs = Pick<SavedPlace, "expenseIds" | "serviceLogIds">;
+type SavedPlaceLinkTarget = SavedPlaceLinkIDs & Pick<SavedPlace, "category" | "dismissedExpenseIds" | "dismissedServiceLogIds">;
+
+function excludedSavedPlaceLinks(place: SavedPlaceLinkTarget, places: readonly SavedPlaceLinkIDs[]) {
+  const expenses = new Set(place.dismissedExpenseIds);
+  const logs = new Set(place.dismissedServiceLogIds);
+  for (const pin of [place, ...places]) {
+    for (const id of pin.expenseIds) expenses.add(id);
+    for (const id of pin.serviceLogIds) logs.add(id);
+  }
+  return { expenses, logs };
+}
+
 export function suggestSavedPlaceLinks(
-  place: Pick<SavedPlace, "category" | "name" | "address" | "note" | "expenseIds" | "serviceLogIds">,
+  place: SavedPlaceLinkTarget & Pick<SavedPlace, "name" | "address" | "note">,
   expenses: readonly Expense[],
   serviceLogs: readonly ServiceLog[],
+  places: readonly SavedPlaceLinkIDs[],
 ): SavedPlaceSuggestion[] {
-  const linkedExpenses = new Set(place.expenseIds);
-  const linkedLogs = new Set(place.serviceLogIds);
+  const excluded = excludedSavedPlaceLinks(place, places);
   const brand = detectFuelStationBrand(`${place.name} ${place.address} ${place.note}`);
   const suggestions: SavedPlaceSuggestion[] = [];
   if (place.category === "fuel") {
     for (const expense of expenses) {
-      if (expense.category !== "fuel" || !activeExpense(expense) || linkedExpenses.has(expense.id)) continue;
+      if (expense.category !== "fuel" || !activeExpense(expense) || excluded.expenses.has(expense.id)) continue;
       if (brand && parseFuelStationBrand(expense) === brand) {
         suggestions.push({ kind: "expense", expense, matchedBy: "brand" });
       } else if (textMatchesPlace(place, expenseText(expense))) {
@@ -486,16 +532,16 @@ export function suggestSavedPlaceLinks(
     }
   } else if (place.category === "service") {
     for (const log of serviceLogs) {
-      if (linkedLogs.has(log.id)) continue;
+      if (excluded.logs.has(log.id)) continue;
       if (textMatchesPlace(place, serviceLogText(log))) suggestions.push({ kind: "service", log, matchedBy: "name" });
     }
     for (const expense of expenses) {
-      if (expense.category !== "service" || !activeExpense(expense) || linkedExpenses.has(expense.id)) continue;
+      if (expense.category !== "service" || !activeExpense(expense) || excluded.expenses.has(expense.id)) continue;
       if (textMatchesPlace(place, expenseText(expense))) suggestions.push({ kind: "expense", expense, matchedBy: "name" });
     }
   } else {
     for (const expense of expenses) {
-      if (expense.category !== "parking" || !activeExpense(expense) || linkedExpenses.has(expense.id)) continue;
+      if (expense.category !== "parking" || !activeExpense(expense) || excluded.expenses.has(expense.id)) continue;
       if (textMatchesPlace(place, expenseText(expense))) suggestions.push({ kind: "expense", expense, matchedBy: "name" });
     }
   }
@@ -508,21 +554,20 @@ export type SavedPlaceRecordCandidate =
   | { kind: "service"; log: ServiceLog };
 
 export function savedPlaceLinkCandidates(
-  place: Pick<SavedPlace, "category" | "expenseIds" | "serviceLogIds">,
+  place: SavedPlaceLinkTarget,
   expenses: readonly Expense[],
   serviceLogs: readonly ServiceLog[],
+  places: readonly SavedPlaceLinkIDs[],
 ): SavedPlaceRecordCandidate[] {
-  const linkedExpenses = new Set(place.expenseIds);
-  const linkedLogs = new Set(place.serviceLogIds);
-  const expenseCategory = place.category === "fuel" ? "fuel" : place.category === "service" ? "service" : "parking";
+  const excluded = excludedSavedPlaceLinks(place, places);
   const candidates: SavedPlaceRecordCandidate[] = [];
   for (const expense of expenses) {
-    if (expense.category !== expenseCategory || !activeExpense(expense) || linkedExpenses.has(expense.id)) continue;
+    if (expense.category !== place.category || !activeExpense(expense) || excluded.expenses.has(expense.id)) continue;
     candidates.push({ kind: "expense", expense });
   }
   if (place.category === "service") {
     for (const log of serviceLogs) {
-      if (!linkedLogs.has(log.id)) candidates.push({ kind: "service", log });
+      if (!excluded.logs.has(log.id)) candidates.push({ kind: "service", log });
     }
   }
   return candidates.sort((left, right) => {
@@ -536,6 +581,14 @@ export function savedPlaceLinkCandidates(
 
 export function withSavedPlaceFavorite(place: SavedPlace, favorite: boolean, now = Date.now()): SavedPlace {
   return savedPlaceSchema.parse({ ...place, favorite, updatedAt: now });
+}
+
+export function withSavedPlaceDismissal(place: SavedPlace, kind: "expense" | "service", id: number, now = Date.now()): SavedPlace | null {
+  const key = kind === "expense" ? "dismissedExpenseIds" : "dismissedServiceLogIds";
+  const ids = new Set(place[key]);
+  ids.add(id);
+  const updated = savedPlaceSchema.safeParse({ ...place, [key]: [...ids], updatedAt: now });
+  return updated.success ? updated.data : null;
 }
 
 export function withSavedPlaceLink(

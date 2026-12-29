@@ -10,6 +10,7 @@ import {
   type ServicePlanPeriod,
   type ServicePlanPreset,
 } from "./empty-states.ts";
+import { MaintenanceAssigneeField } from "../components/MaintenanceAssigneeField.tsx";
 import { ServiceForm } from "./ServiceForm.tsx";
 
 export type { ServicePlanPreset };
@@ -21,14 +22,17 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const { car, isOnline } = useMobile();
+  const { car, isOnline, maintenance } = useMobile();
   const access = useGarageAccess();
-  const locked = !isOnline || access.readOnly || (task !== undefined && !access.canChangeRecord(task.createdBy));
+  const locked = !isOnline || !access.canAssignMaintenance || (task !== undefined && !access.canChangeRecord(task.createdBy));
   const create = useCreateMaintenanceItemMutation();
   const update = useUpdateMaintenanceItemMutation();
   const initialPeriod: ServicePlanPeriod = preset?.period ?? (!task && defaultUnknownHistory ? "months" : "once");
   const initialMonths = preset?.months ?? (!task && defaultUnknownHistory ? "12" : "");
   const initialKm = preset?.km ?? "";
+  const [assignee, setAssignee] = useState(task?.assignedUserId ?? null);
+  const assignees = maintenance.maintenanceQuery.data?.assignees;
+  const assignmentChanged = assignee !== (task?.assignedUserId ?? null);
   const [title, setTitle] = useState(task?.title ?? preset?.title ?? "");
   const [period, setPeriod] = useState<ServicePlanPeriod>(initialPeriod);
   const [km, setKm] = useState(initialKm);
@@ -79,8 +83,9 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
     setSaving(true);
     setError(undefined);
     try {
-      if (task) await update.mutateAsync({ id: task.id, body: prepared.body });
-      else await create.mutateAsync(prepared.body);
+      const body = { ...prepared.body, ...(assignmentChanged && { assignedUserId: assignee }) };
+      if (task) await update.mutateAsync({ id: task.id, body });
+      else await create.mutateAsync(body);
       onSaved(task ? t("ServicePlan.taskUpdated") : t("ServicePlan.taskAddedToThePlan"));
     } catch (err) {
       setError(getErrorMessage(err));
@@ -94,12 +99,14 @@ export function ServicePlanSheet({ task, preset, defaultUnknownHistory = false, 
     onClose={onClose} onSubmit={event => void submit(event)}
     submitLabel={task ? t("ServicePlan.saveTask") : t("ServicePlan.addToPlan")}
     busy={saving} disabled={locked || needsMileage}
-    dirty={title !== (task?.title ?? preset?.title ?? "") || period !== initialPeriod || months !== initialMonths || km !== initialKm || Boolean(dueDate) || unknownHistory !== (preset?.unknownHistory ?? defaultUnknownHistory)}>
+    dirty={title !== (task?.title ?? preset?.title ?? "") || period !== initialPeriod || months !== initialMonths || km !== initialKm || Boolean(dueDate) || assignmentChanged || unknownHistory !== (preset?.unknownHistory ?? defaultUnknownHistory)}>
     <label className="mobile-service-field">{t("ServicePlan.name")}
       <input className="input" name="taskName" maxLength={80} value={title} required pattern={".*\\S.*"}
         placeholder={t("ServicePlan.forExampleReplaceTheWipers")}
         readOnly={saving} onChange={event => { setTitle(event.target.value); setError(undefined); }} />
     </label>
+    <MaintenanceAssigneeField value={assignee} assignees={assignees ?? []}
+      disabled={locked || saving || !assignees} onChange={setAssignee} />
     {!task && <>
       <label className="mobile-service-field">{t("ServicePlan.repeat")}
         <select className="input" name="period" value={period} disabled={saving} onChange={event => handlePeriodChange(event.target.value as ServicePlanPeriod)}>

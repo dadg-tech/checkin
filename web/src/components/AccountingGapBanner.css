@@ -15,6 +15,16 @@
   overflow-wrap: anywhere;
 }
 
+[data-layout="compact"] .accounting-gap-banner {
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--r-card);
+  background: var(--grouped-row);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .accounting-gap-head {
   display: flex;
   align-items: center;

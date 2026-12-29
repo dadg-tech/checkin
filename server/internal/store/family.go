@@ -98,7 +98,7 @@ func (s *AccountRepo) AuthorizeCar(ctx context.Context, actorID domain.UserID, c
 	}
 	scope := domain.CarScope{
 		UserID: ownerID, CarID: carID, ActorID: actorID, Role: string(role),
-		OwnerName: ownerName, WritesAllowed: owner.Access.AllowsWrite(),
+		OwnerName: ownerName, WritesAllowed: role != domain.RoleViewer && owner.Access.AllowsWrite(),
 	}
 	return caraccess.CheckScope(scope, perm)
 }
@@ -199,7 +199,7 @@ func (s *AccountRepo) CreateFamilyInvite(ctx context.Context, ownerID domain.Use
 
 func (s *AccountRepo) CreateFamilyInviteRole(ctx context.Context, ownerID domain.UserID, carID domain.CarID, key, role string) (FamilyInvite, FamilyStatus, error) {
 	if !domain.ValidMemberRole(role) {
-		return FamilyInvite{}, FamilyStatus{}, &domain.ValidationError{Field: "role", Message: "Выберите роль участника: editor или fuel_only."}
+		return FamilyInvite{}, FamilyStatus{}, &domain.ValidationError{Field: "role", Message: "Выберите роль участника: editor, fuel_only или viewer."}
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -295,17 +295,61 @@ func (s *AccountRepo) RevokeFamilyInvite(ctx context.Context, ownerID domain.Use
 }
 
 func (s *AccountRepo) RemoveFamilyMember(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID) error {
-	result, err := s.DB.ExecContext(ctx, `
-		UPDATE car_members SET revoked_at = COALESCE(revoked_at, ?)
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx, carID); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `
+        UPDATE car_members SET revoked_at = COALESCE(revoked_at, ?)
 		WHERE owner_user_id = ? AND member_user_id = ? AND car_id = ?`, domain.Timestamp(), ownerID, memberID, carID)
 	if err != nil {
 		return err
 	}
 	count, err := result.RowsAffected()
-	if err == nil && count == 0 {
+	if err != nil {
+		return err
+	}
+	if count == 0 {
 		return ErrNotFound
 	}
-	return err
+	if _, err := tx.ExecContext(ctx, `UPDATE maintenance_items SET assigned_user_id = NULL
+        WHERE car_id = ? AND assigned_user_id = ?`, carID, memberID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *AccountRepo) UpdateFamilyMemberRole(ctx context.Context, ownerID, memberID domain.UserID, carID domain.CarID, role string) error {
+	if !domain.ValidMemberRole(role) {
+		return &domain.ValidationError{Field: "role", Message: "Выберите роль участника: editor, fuel_only или viewer."}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx, carID); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `UPDATE car_members SET role = ?
+        WHERE owner_user_id = ? AND member_user_id = ? AND car_id = ? AND revoked_at IS NULL
+        AND EXISTS (SELECT 1 FROM cars WHERE id = car_members.car_id AND archived_at IS NULL)`,
+		role, ownerID, memberID, carID)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrNotFound
+	}
+	return tx.Commit()
 }
 
 func (s *AccountRepo) AdmitGarageMember(ctx context.Context, telegramID int64, name, code string) (domain.User, error) {

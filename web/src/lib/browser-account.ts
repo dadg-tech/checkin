@@ -18,6 +18,64 @@ const accountDataPrefixes = [
   workshopDraftPrefix,
 ];
 
+export type InboundUndoEntry = {
+  draftId: number;
+  confirmationId: string;
+  expenseId: number;
+  created: boolean;
+  label: string;
+  expiresAt: number;
+};
+
+// Keep Undo tokens in memory across page navigation within this account and car.
+function createInboundUndoStore() {
+  let entries: InboundUndoEntry[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cleared = false;
+  const listeners = new Set<() => void>();
+
+  function update(next: InboundUndoEntry[]) {
+    const now = Date.now();
+    entries = next.filter(entry => entry.expiresAt > now);
+    clearTimeout(timer);
+    if (entries.length) {
+      timer = setTimeout(() => update(entries), Math.min(...entries.map(entry => entry.expiresAt)) - now);
+    }
+    listeners.forEach(listener => listener());
+  }
+
+  return {
+    snapshot: () => entries,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    add(added: InboundUndoEntry[]) {
+      if (cleared || !added.length) return;
+      update([...entries.filter(entry => !added.some(item => item.draftId === entry.draftId)), ...added]);
+    },
+    remove(confirmationId: string) {
+      if (!cleared) update(entries.filter(entry => entry.confirmationId !== confirmationId));
+    },
+    clear() {
+      cleared = true;
+      update([]);
+    },
+  };
+}
+
+const inboundUndoStores = new Map<string, ReturnType<typeof createInboundUndoStore>>();
+
+export function inboundUndoStore(userId: number, carId: number) {
+  const key = `${userId}:${carId}`;
+  let store = inboundUndoStores.get(key);
+  if (!store) {
+    store = createInboundUndoStore();
+    inboundUndoStores.set(key, store);
+  }
+  return store;
+}
+
 export function loadBrowserAccounts(): number[] {
   const accounts = new Set<number>();
   for (const name of accountStores) {
@@ -44,6 +102,11 @@ export function rememberBrowserAccount(userId: number | null) {
 }
 
 export function clearBrowserAccount(userId: number) {
+  for (const [key, store] of inboundUndoStores) {
+    if (!key.startsWith(`${userId}:`)) continue;
+    inboundUndoStores.delete(key);
+    store.clear();
+  }
   clearBudgetSnapshotsForUser(userId);
   setDraftConsent(userId, false);
   forgetRememberedCar(userId);

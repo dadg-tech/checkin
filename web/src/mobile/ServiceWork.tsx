@@ -62,7 +62,7 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
   const { currency } = useCarScope();
   const { car, maintenance, isOnline } = useMobile();
   const access = useGarageAccess();
-  const writable = !access.readOnly && (!fixedTask || access.canChangeRecord(fixedTask.createdBy));
+  const writable = access.canAssignMaintenance && (!fixedTask || access.canChangeRecord(fixedTask.createdBy));
   const paymentMap = useServiceMapQuery(writable);
   const trips = useTripsQuery(true);
   const complete = useCompleteMaintenanceItemMutation();
@@ -259,9 +259,11 @@ export function ServiceWorkSheet({ draft, task: fixedTask, onEdit, onPostpone, o
     {error && <p className="mobile-service-hint mobile-service-error" role="alert">{error}</p>}
     {attachmentRetry && <button type="button" className="btn-ghost" disabled={busy}
       onClick={() => onSaved(workSaved(attachmentRetry.payment))}>{t("ServiceWork.finishWithoutTheAttachment")}</button>}
-    {fixedTask && writable && (onEdit || onPostpone) && <div className="service-task-tools">
-      {onEdit && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onEdit}>{t("ServiceWork.edit")}</button>}
-      {onPostpone && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onPostpone}>{t("ServiceWork.postpone")}</button>}
+    {fixedTask && (onEdit || (writable && onPostpone)) && <div className="service-task-tools">
+      {onEdit && <button type="button" className="btn-ghost" disabled={busy} onClick={onEdit}>
+        {writable ? t("ServiceWork.edit") : t("MaintenanceAssigneeField.taskDetails")}
+      </button>}
+      {writable && onPostpone && <button type="button" className="btn-ghost" disabled={formLocked || !isOnline} onClick={onPostpone}>{t("ServiceWork.postpone")}</button>}
     </div>}
   </ServiceForm>;
 }

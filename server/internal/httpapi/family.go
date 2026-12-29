@@ -85,6 +85,30 @@ func (a *authAPI) removeFamilyMember(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (a *authAPI) updateFamilyMemberRole(w http.ResponseWriter, r *http.Request) {
+	scope := carRequest(r)
+	if err := invitations.RequireOwner(scope.CarScope); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("userId"), 10, 64)
+	if err != nil || id <= 0 {
+		handleError(w, r, store.ErrNotFound)
+		return
+	}
+	var input struct {
+		Role string `json:"role"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if err := a.store.UpdateFamilyMemberRole(r.Context(), scope.ActorID, domain.UserID(id), scope.CarID, input.Role); err != nil {
+		handleError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (a *authAPI) redeemFamilyInvite(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Code string `json:"code"`

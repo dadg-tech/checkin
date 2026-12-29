@@ -35,6 +35,19 @@ export function retainVisitDecisions(previous: VisitRevision, text: string): Vis
   });
 }
 
+// With line decisions present, compare only approved work. Keeping the raw
+// line text preserves parsed quantities and prices; totals are dropped so the
+// comparison recomputes the approved subtotal instead of using the full quote.
+// A zero total keeps an all-deferred revision distinct from a missing estimate.
+export function approvedEstimateBaseline(revision?: VisitRevision, fallbackText = ""): string {
+  if (!revision) return fallbackText;
+  const { text, decisions } = revision;
+  if (!decisions?.length) return text;
+  const approved = new Set(decisions.filter(decision => decision.status === "approved").map(decision => decision.line));
+  const lines = estimateInputLines(text).filter((_, index) => approved.has(index + 1)).map(line => line.trim());
+  return lines.join("\n") || "Total 0";
+}
+
 // Keep only actual charges in the service book. Discounts and printed totals
 // remain available in the comparison, never as additional work or a payment.
 export function visitWorksFromText(text: string, paid: number, { estimate, items, issues, history }: Suggestions) {

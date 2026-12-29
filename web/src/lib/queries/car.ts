@@ -171,19 +171,6 @@ export function useBmwCoversQuery(enabled: boolean) {
   });
 }
 
-export function useBmwClubQuery(enabled: boolean) {
-  const { api, key } = useCarScope();
-  return useQuery({
-    queryKey: key(["bmw-club"]),
-    queryFn: ({ signal }) => api.getClub(signal),
-    enabled,
-    retry: false,
-    staleTime: 0,
-    gcTime: 0,
-    networkMode: "always",
-  });
-}
-
 export function useUpdateCarMutation() {
   const { userId, api: carApi, key } = useCarScope();
   const qc = useQueryClient();

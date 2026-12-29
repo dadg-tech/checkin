@@ -31,10 +31,9 @@ fi
 
 # Ignore deployment settings and tokens from the caller's environment.
 server_bin=${CHECKIN_E2E_BINARY:-$web_dir/.e2e-bin/server}
-club_services='[{"id":"sample1","name":"Тестовый сервис","address":"Казань, Тестовая, 1","location":{"latitude":55.8,"longitude":49.1}},{"id":"sample2","name":"Второй сервис","address":"Казань, Примерная, 2","location":{"latitude":55.78,"longitude":49.15}}]'
 env -i TZ=UTC ADDR="127.0.0.1:$port" DATA_DIR="$test_dir/data" WEB_DIST_DIR="$dist" \
   APP_PUBLIC_URL=https://garage.example MCP_SITES_REDIRECT_URL=https://sites.example/oauth/return \
   SUPPORT_BOT_URL=https://t.me/checkin_test_support_bot COMMUNITY_TELEGRAM_URL=https://t.me/checkin_test_channel \
-  CLUB_SERVICES="$club_services" DEV_ALLOW_BYPASS=1 COOKIE_SECURE=0 "$@" "$server_bin" serve &
+  DEV_ALLOW_BYPASS=1 COOKIE_SECURE=0 "$@" "$server_bin" serve &
 server_pid=$!
 wait "$server_pid"

@@ -371,7 +371,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/work-orders/{id}", route{"GET", a.workOrder})
 	registerCar("", route{"GET", a.car}, route{"PATCH", a.updateCar}, route{"DELETE", a.deleteCar})
 	registerCar("/family/invites", route{"POST", a.createFamilyInvite})
-	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember})
+	registerCar("/family/members/{userId}", route{"DELETE", a.removeFamilyMember}, route{"PATCH", a.updateFamilyMemberRole})
 	registerCar("/family/budget", route{"GET", a.familyBudget}, route{"PUT", a.saveFamilyBudget})
 	registerCar("/family/settlement", route{"GET", a.familySettlement})
 	registerCar("/onboarding", route{"PUT", a.onboarding})
@@ -486,6 +486,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/inspection-templates/{id}", route{"PUT", a.updateInspectionTemplate}, route{"DELETE", a.deleteInspectionTemplate})
 	registerCar("/inspections", route{"GET", a.inspections}, route{"POST", a.createInspection})
 	registerCar("/saved-places", route{"GET", a.savedPlaces}, route{"PUT", a.saveSavedPlaces})
+	registerCar("/saved-places/history", route{"GET", a.savedPlaceHistory})
 	registerCar("/parking", route{"GET", a.parking}, route{"POST", a.startParking})
 	registerCar("/parking/{id}", route{"PATCH", a.updateParking})
 	registerCar("/parking/{id}/photo", route{"GET", a.parkingPhoto}, route{"POST", a.setParkingPhoto})
@@ -526,6 +527,8 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/automation-tokens/{id}", route{"DELETE", a.revokeAutomationToken})
 	registerCar("/inbound-email", route{"GET", a.inboundEmailStatus}, route{"POST", a.issueInboundEmailAddress}, route{"DELETE", a.revokeInboundEmailAddress})
 	registerCar("/inbound-email/drafts/{id}/confirm", route{"POST", a.confirmInboundEmailDraft})
+	registerCar("/inbound-email/confirm-drafts", route{"POST", a.confirmInboundEmailDraftBatch})
+	registerCar("/inbound-email/drafts/{id}/undo", route{"POST", a.undoInboundEmailDraft})
 	registerCar("/inbound-email/drafts/{id}", route{"DELETE", a.dismissInboundEmailDraft})
 	hooksMux := http.NewServeMux()
 	register(hooksMux, prefix+"/hooks/fuel", route{"POST", a.withAutomationScope(domain.AutomationFuel, a.hookFuel)})
@@ -1171,7 +1174,7 @@ func (a *authAPI) authError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, access.ErrAccessRequired):
 		sendAccessRequired(w, a.auth.Gate())
 	case errors.Is(err, access.ErrMembershipUnavailable):
-		sendError(w, http.StatusServiceUnavailable, "access_unavailable", "Не удалось проверить участие в клубе. Попробуйте ещё раз через минуту.", "")
+		sendError(w, http.StatusServiceUnavailable, "access_unavailable", "Не удалось проверить доступ. Попробуйте ещё раз через минуту.", "")
 	default:
 		internalError(w, r, err)
 	}
@@ -1184,7 +1187,7 @@ func sendAccessRequired(w http.ResponseWriter, gate *access.Gate) {
 	}
 	sendJSON(w, http.StatusForbidden, map[string]any{
 		"error": map[string]string{
-			"code": "access_required", "message": "Вступите в закрытый канал обновлений или воспользуйтесь приглашением.",
+			"code": "access_required", "message": "Воспользуйтесь приглашением или проверьте подписку.",
 			"tributeUrl": tributeURL,
 		},
 		"access": map[string]any{"role": "no_access", "read_only": true, "max_cars": 0, "invites_left": 0, "subscribe_url": tributeURL},
@@ -1199,7 +1202,7 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrNotFound):
 		sendError(w, http.StatusNotFound, "not_found", "Запись не найдена.", "")
 	case errors.Is(err, domain.ErrAccessReadOnly):
-		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку и вступите в закрытый канал, чтобы снова менять данные.", "")
+		sendError(w, http.StatusForbidden, "READ_ONLY", "Гараж сейчас только для просмотра. Продлите подписку, чтобы снова менять данные.", "")
 	case errors.Is(err, store.ErrMediaQuotaExceeded):
 		sendError(w, http.StatusRequestEntityTooLarge, "media_quota_exceeded", "Достигнут лимит хранилища для этого автомобиля. Удалите лишние файлы и попробуйте снова.", "file")
 	case errors.Is(err, store.ErrCarForbidden):
@@ -1256,6 +1259,8 @@ func handleError(w http.ResponseWriter, r *http.Request, err error) {
 		sendError(w, http.StatusConflict, "template_occurrence_unavailable", "Этот платёж уже обработан или срок ещё не наступил.", "dueDate")
 	case errors.Is(err, store.ErrIdempotencyConflict):
 		sendError(w, http.StatusBadRequest, "validation_error", "Ключ уже использован для другой операции.", "Idempotency-Key")
+	case errors.Is(err, store.ErrInboundDraftUndoUnavailable):
+		sendError(w, http.StatusConflict, "draft_undo_unavailable", "Срок отмены истёк или расход уже изменён или связан.", "")
 	case errors.Is(err, store.ErrInboundDraftClosed):
 		sendError(w, http.StatusConflict, "draft_closed", "Этот черновик чека уже обработан или скрыт.", "")
 	case errors.Is(err, reminders.ErrUnavailable):

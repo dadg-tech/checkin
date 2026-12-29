@@ -4,7 +4,7 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
-import type { MaintenanceItem, MaintenanceKind, ServiceZone } from "@shared/types";
+import type { MaintenanceItem, MaintenanceKind, RecordAuthor, ServiceZone } from "@shared/types";
 import { useGarageAccess } from "../lib/garage-access.tsx";
 import { maintenanceItemSchema, formatMaintenanceRemaining } from "../lib/maintenance.ts";
 import { formatKopecks, kopecksToInputString } from "../lib/money.ts";
@@ -15,6 +15,7 @@ import {
 } from "../lib/queries.ts";
 import { MaintenanceField, MaintenanceFormSheet, DistanceInput, MaintenanceInput } from "./MaintenanceFormSheet.tsx";
 import { MaintenanceForecastDate, MaintenanceStatusPill } from "./MaintenanceRows.tsx";
+import { MaintenanceAssigneeField } from "./MaintenanceAssigneeField.tsx";
 import { OptionalZones } from "./bmw/ZoneSheets.tsx";
 
 type ItemForm = z.input<typeof maintenanceItemSchema>;
@@ -22,6 +23,8 @@ type ItemValues = z.output<typeof maintenanceItemSchema>;
 
 interface BaseProps {
   bmw?: boolean;
+  assignees?: RecordAuthor[];
+  isOnline?: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
   onOrganize?: (id: number) => void;
@@ -37,8 +40,11 @@ type MaintenanceItemSheetProps = BaseProps & (
 export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
   const { onClose, onSaved, onComplete, onPostpone } = props;
   const item = props.mode === "edit" ? props.item : null;
-  const { canChangeRecord } = useGarageAccess();
-  const canChange = !item || canChangeRecord(item.createdBy);
+  const { canAssignMaintenance, canChangeRecord } = useGarageAccess();
+  const canChange = canAssignMaintenance && (!item || canChangeRecord(item.createdBy));
+  const [assignee, setAssignee] = useState(item?.assignedUserId ?? null);
+  const assignmentChanged = assignee !== (item?.assignedUserId ?? null);
+  const canAssign = canAssignMaintenance && props.isOnline !== false && props.assignees !== undefined;
   const create = useCreateMaintenanceItemMutation();
   const update = useUpdateMaintenanceItemMutation();
   const remove = useDeleteMaintenanceItemMutation();
@@ -69,16 +75,18 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
     });
   const kind = useWatch({ control, name: "kind" });
   const showMileage = kind === "service" || showDocumentMileage;
-  const busy = isSubmitting || remove.isPending;
+  const busy = isSubmitting || update.isPending || remove.isPending;
 
   const save = handleSubmit(async ({ expectedAmountKopecks, ...fields }) => {
-    if (busy) {
+    if (busy || !canChange) {
       return;
     }
     setError(null);
-    const body = expectedAmountKopecks === (item?.expectedAmountKopecks ?? null)
-      ? fields
-      : { ...fields, expectedAmountKopecks };
+    const body = {
+      ...fields,
+      ...(expectedAmountKopecks !== (item?.expectedAmountKopecks ?? null) && { expectedAmountKopecks }),
+      ...(assignmentChanged && canAssign && { assignedUserId: assignee }),
+    };
     try {
       if (item) {
         await update.mutateAsync({ id: item.id, body });
@@ -94,6 +102,17 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
       setShowDocumentMileage(true);
     }
   });
+
+  async function saveAssignment() {
+    if (!item || !canAssign || !assignmentChanged || busy) return;
+    setError(null);
+    try {
+      await update.mutateAsync({ id: item.id, body: { assignedUserId: assignee } });
+      onSaved(t("MaintenanceItemSheet.taskUpdated"));
+    } catch (err) {
+      setError(err);
+    }
+  }
 
   async function deleteItem() {
     if (!item || busy) {
@@ -133,6 +152,14 @@ export function MaintenanceItemSheet(props: MaintenanceItemSheetProps) {
           </div>
         </div>
       ) : null}
+
+      <MaintenanceAssigneeField value={assignee} assignees={props.assignees ?? []}
+        disabled={busy || !canAssign} onChange={setAssignee} />
+      {item && canAssign && !canChange && (
+        <button type="button" className="sheet-primary-btn" disabled={busy || !assignmentChanged} onClick={() => void saveAssignment()}>
+          {t("MaintenanceAssigneeField.saveAssignment")}
+        </button>
+      )}
 
       <fieldset className="form-group maintenance-fields" disabled={busy || !canChange}>
         <MaintenanceField label={t("MaintenanceItemSheet.taskType")} error={errors.kind?.message}>

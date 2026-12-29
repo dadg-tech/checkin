@@ -251,3 +251,26 @@ func writeExpenseReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, e 
 	}
 	return err
 }
+
+// Imported purchases can be backdated. Compare with readings on both sides of
+// the purchase date. Readings on the same day have no reliable order.
+func checkImportedMileage(ctx context.Context, tx *sql.Tx, carID domain.CarID, date string, km *int64) error {
+	if km == nil {
+		return nil
+	}
+	if err := domain.ValidateReading(*km, date); err != nil {
+		return err
+	}
+	var conflict bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+  SELECT 1 FROM odometer_readings WHERE car_id = ?1
+  AND ((recorded_date < ?2 AND odometer_km > ?3) OR (recorded_date > ?2 AND odometer_km < ?3))
+ )`, carID, date, *km).Scan(&conflict)
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return &domain.ValidationError{Field: "odometerKm", Message: "Пробег не согласуется с показаниями на другие даты."}
+	}
+	return nil
+}

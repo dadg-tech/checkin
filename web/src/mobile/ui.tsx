@@ -34,6 +34,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   action?: ReactNode;
   onSwipe?: (step: number) => void;
 }) {
+  const { platform, openSearch } = useMobile();
   const swipe = useHorizontalSwipe(Boolean(onSwipe), step => onSwipe?.(step), true);
   return (
     <header className={onBack ? "m-head has-back" : "m-head"}>
@@ -48,7 +49,11 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
           </div>
         </div>
       </div>
-      {action === undefined && !onBack ? <div className="m-actions"><MobileAvatar /></div> : action}
+      {action === undefined && !onBack ? <div className="m-actions">
+        {platform === "mobile" && <button type="button" className="m-icon" aria-label={t("WorkspaceChrome.searchTheApp")}
+          title={t("WorkspaceChrome.searchTheApp")} onClick={openSearch}><Glyph name="search" /></button>}
+        <MobileAvatar />
+      </div> : action}
     </header>
   );
 }

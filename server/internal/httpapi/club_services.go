@@ -17,7 +17,7 @@ func (a *integrationsAPI) clubServices(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := a.store.ClubServices(r.Context(), a.auth.UserID(r.Context()), a.directory, r.PathValue("serviceId"), review)
 	if errors.Is(err, store.ErrClubRequired) {
-		sendError(w, http.StatusForbidden, "club_required", "Карта СТО доступна только участникам клуба.", "")
+		sendError(w, http.StatusForbidden, "club_required", "Карта СТО доступна по подписке.", "")
 		return
 	}
 	if err != nil {

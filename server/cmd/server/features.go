@@ -26,7 +26,7 @@ func moduleFeatures(getenv func(string) string) (httpapi.ModuleFeatures, error) 
 	if err != nil {
 		return httpapi.ModuleFeatures{}, err
 	}
-	club, err := moduleFlag(getenv, "ENABLE_CLUB", true)
+	club, err := moduleFlag(getenv, "ENABLE_CLUB", false)
 	if err != nil {
 		return httpapi.ModuleFeatures{}, err
 	}

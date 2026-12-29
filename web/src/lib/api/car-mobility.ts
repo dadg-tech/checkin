@@ -10,10 +10,14 @@ import type {
   AutomationTokenListResponse,
   InboundEmailAddressResponse,
   InboundEmailStatusResponse,
+  InboundDraftBatchItem,
+  InboundDraftBatchResponse,
+  InboundDraftConfirmOptions,
+  InboundDraftConfirmResponse,
+  InboundDraftUndoRequest,
   CreateAutomationTokenRequest,
   CreateAutomationTokenResponse,
   FinishTripRequest,
-  Expense,
   ExpenseListResponse,
   StartTripRequest,
   AutoStartTripRequest,
@@ -132,8 +136,16 @@ export function createCarMobilityApi(path: string) {
       return request<void>(`${path}/inbound-email`, { method: "DELETE" });
     },
 
-    confirmInboundEmailDraft(id: number): Promise<Expense> {
-      return jsonRequest<Expense>(`${path}/inbound-email/drafts/${id}/confirm`, "POST", {});
+    confirmInboundEmailDraft(id: number, options: InboundDraftConfirmOptions = {}): Promise<InboundDraftConfirmResponse> {
+      return jsonRequest<InboundDraftConfirmResponse>(`${path}/inbound-email/drafts/${id}/confirm`, "POST", options);
+    },
+
+    confirmInboundEmailDraftBatch(items: InboundDraftBatchItem[]): Promise<InboundDraftBatchResponse> {
+      return jsonRequest<InboundDraftBatchResponse>(`${path}/inbound-email/confirm-drafts`, "POST", { items });
+    },
+
+    undoInboundEmailDraft(id: number, body: InboundDraftUndoRequest): Promise<void> {
+      return jsonRequest<void>(`${path}/inbound-email/drafts/${id}/undo`, "POST", body);
     },
 
     dismissInboundEmailDraft(id: number): Promise<void> {

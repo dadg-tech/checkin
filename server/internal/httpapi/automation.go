@@ -412,7 +412,7 @@ func (a *integrationsAPI) hookBankNotice(w http.ResponseWriter, r *http.Request)
 		AmountKopecks: notice.Amount,
 		Category:      category,
 		Merchant:      notice.Merchant,
-		SourceLabel:   "Уведомление банка",
+		SourceLabel:   store.BankNoticeSourceLabel,
 	}, now)
 	if err != nil {
 		handleError(w, r, err)

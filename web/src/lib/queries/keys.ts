@@ -37,6 +37,7 @@ export const queryKeys = {
   calendarFeed: ["calendarFeed"] as const,
   inboundEmail: ["inboundEmail"] as const,
   savedPlaces: ["saved-places"] as const,
+  savedPlaceHistory: ["saved-places", "history"] as const,
   expenses: (month?: string) => (month ? (["expenses", month] as const) : (["expenses"] as const)),
   expenseHistory: ["expenses", "history"] as const,
   expense: (id: number | null) => ["expenses", "detail", id] as const,
@@ -132,7 +133,7 @@ export const odometerQueries = [queryKeys.history, queryKeys.car, queryKeys.odom
 
 export const expenseQueries = [
   ...odometerQueries, queryKeys.serviceMap, queryKeys.retrofitProjects, queryKeys.expenses(), queryKeys.trips, ["search"], queryKeys.analytics,
-  ["monthlyReport"], queryKeys.recommendations,
+  ["monthlyReport"], queryKeys.recommendations, queryKeys.savedPlaceHistory,
 ];
 export const deleteExpenseQueries = [...expenseQueries, queryKeys.serviceLogs, queryKeys.supplies, queryKeys.tires, queryKeys.serviceBook, ["estimates"], queryKeys.parts, ["workOrders"]];
 
@@ -146,6 +147,7 @@ export const workQueries = [
   ["search"],
   queryKeys.issues,
   queryKeys.serviceLogs,
+  queryKeys.savedPlaceHistory,
   queryKeys.expenses(),
   ["summary"],
   queryKeys.analytics,
@@ -156,7 +158,7 @@ export const workQueries = [
 ];
 
 export const maintenanceQueries = [queryKeys.maintenance, queryKeys.reminders, ["summary"], queryKeys.recommendations];
-export const attachmentQueries = [["attachments"], queryKeys.history, queryKeys.serviceBook, queryKeys.warranties, queryKeys.expenses(), ["summary"], queryKeys.serviceLogs, ["search"]];
+export const attachmentQueries = [["attachments"], queryKeys.history, queryKeys.serviceBook, queryKeys.warranties, queryKeys.expenses(), ["summary"], queryKeys.serviceLogs, queryKeys.savedPlaceHistory, ["search"]];
 
 export const bankQueries = [...expenseQueries, ["bankImports"]];
 
