@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useGarageAccess } from "../../lib/garage-access.tsx";
 import { useIssuesQuery, useMaintenanceQuery, usePartsQuery } from "../../lib/queries.ts";
 
@@ -8,9 +9,18 @@ export function useVisitTargets() {
   const calendar = useMaintenanceQuery();
   const open = useIssuesQuery("open");
   const parts = usePartsQuery();
-  const items = (calendar.data?.items ?? []).filter(item => item.kind === "service" && canChangeRecord(item.createdBy));
-  const issues = (open.data?.items ?? []).filter(issue => issue.status === "open" && canChangeRecord(issue.createdBy)
-    && (issue.maintenanceItemId === null || items.some(item => item.id === issue.maintenanceItemId)));
-  const history = manageCar ? parts.data?.items ?? [] : undefined;
+  const items = useMemo(
+    () => (calendar.data?.items ?? []).filter(item => item.kind === "service" && canChangeRecord(item.createdBy)),
+    [calendar.data?.items, canChangeRecord],
+  );
+  const issues = useMemo(
+    () => (open.data?.items ?? []).filter(issue => issue.status === "open" && canChangeRecord(issue.createdBy)
+      && (issue.maintenanceItemId === null || items.some(item => item.id === issue.maintenanceItemId))),
+    [open.data?.items, canChangeRecord, items],
+  );
+  const history = useMemo(
+    () => (manageCar ? parts.data?.items ?? [] : undefined),
+    [manageCar, parts.data?.items],
+  );
   return { calendar, open, parts, items, issues, history };
 }

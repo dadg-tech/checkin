@@ -1,5 +1,5 @@
 import { t } from "../../lib/i18n.ts";
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import type { CarIssue, MaintenanceItem } from "@shared/types";
 import type { GarageSheetsState } from "../garage/useGarageSheets.ts";
 import type { ExpenseForms } from "../expenses/useExpenseForms.ts";
@@ -22,40 +22,40 @@ export function useMaintenanceForms({
   const { linkedItemId, setLinkedItemId, rememberSheetOpener, handleCloseSheets, handleOpenServiceLog } = sheets;
   const { setMaintenanceSheet, maintenanceQuery, issuesQuery } = maintenance;
 
-  function openMaintenanceSheet(sheet: MaintenanceSheetState) {
+  const openMaintenanceSheet = useCallback((sheet: MaintenanceSheetState) => {
     rememberSheetOpener();
     handleCloseSheets();
     setMaintenanceSheet(sheet);
-  }
+  }, [rememberSheetOpener, handleCloseSheets, setMaintenanceSheet]);
 
-  function openMaintenanceItem(item: MaintenanceItem) {
+  const openMaintenanceItem = useCallback((item: MaintenanceItem) => {
     openMaintenanceSheet({ kind: "editItem", item });
-  }
+  }, [openMaintenanceSheet]);
 
-  function openSupply() {
+  const openSupply = useCallback(() => {
     openMaintenanceSheet({ kind: "addSupply", idempotencyKey: generateIdempotencyKey() });
-  }
+  }, [openMaintenanceSheet]);
 
-  function openWork(target: WorkTarget) {
+  const openWork = useCallback((target: WorkTarget) => {
     openMaintenanceSheet({ kind: "work", target, idempotencyKey: generateIdempotencyKey() });
-  }
+  }, [openMaintenanceSheet]);
 
-  function openCompletion(item: MaintenanceItem) {
+  const openCompletion = useCallback((item: MaintenanceItem) => {
     openWork({ kind: "maintenance", item });
-  }
+  }, [openWork]);
 
-  function openPostpone(item: MaintenanceItem) {
+  const openPostpone = useCallback((item: MaintenanceItem) => {
     openMaintenanceSheet({ kind: "postpone", item });
-  }
+  }, [openMaintenanceSheet]);
 
-  function openResolve(issue: CarIssue) {
+  const openResolve = useCallback((issue: CarIssue) => {
     openWork({ kind: "issue", issue });
-  }
+  }, [openWork]);
 
-  function handleMaintenanceSaved(message: string) {
+  const handleMaintenanceSaved = useCallback((message: string) => {
     setMaintenanceSheet(null);
     showToast({ message });
-  }
+  }, [setMaintenanceSheet, showToast]);
 
   useEffect(() => {
     if (linkedItemId === null || !maintenanceQuery.data) {
@@ -70,7 +70,7 @@ export function useMaintenanceForms({
     }
   }, [linkedItemId, maintenanceQuery.data, showToast, setLinkedItemId, setMaintenanceSheet]);
 
-  const serviceControls: Omit<ServiceMapProps, "car" | "garage"> = {
+  const serviceControls: Omit<ServiceMapProps, "car" | "garage"> = useMemo(() => ({
     maintenance: maintenanceQuery,
     issues: issuesQuery,
     isOffline: !isOnline,
@@ -85,12 +85,18 @@ export function useMaintenanceForms({
       rememberSheetOpener();
       setLinkedExpenseId(id);
     },
-  };
+  }), [
+    maintenanceQuery, issuesQuery, isOnline, handleOpenServiceLog,
+    openMaintenanceSheet, openMaintenanceItem, rememberSheetOpener, setLinkedExpenseId,
+  ]);
 
-  return {
+  return useMemo(() => ({
     openMaintenanceSheet, openMaintenanceItem, openCompletion, openPostpone, openResolve, openSupply,
     handleMaintenanceSaved, serviceControls,
-  };
+  }), [
+    openMaintenanceSheet, openMaintenanceItem, openCompletion, openPostpone, openResolve, openSupply,
+    handleMaintenanceSaved, serviceControls,
+  ]);
 }
 
 export type MaintenanceForms = ReturnType<typeof useMaintenanceForms>;

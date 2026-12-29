@@ -42,10 +42,16 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
   const [error, setError] = useState("");
   const beforeImg = useRef<HTMLImageElement>(null);
   const afterImg = useRef<HTMLImageElement>(null);
-  const activePointer = useRef<number | null>(null);
+  const dragRef = useRef<{ pointerId: number; rect: DOMRect } | null>(null);
+  const rafRef = useRef(0);
+  const pendingSplitRef = useRef<number | null>(null);
   const signature = JSON.stringify([before?.url, after?.url, split, title, carName, dateLabel]);
   const file = exported?.signature === signature ? exported.file : undefined;
   const { beforeClipWidth, handleX } = computeBeforeAfterLayout(100, 1, split);
+
+  useEffect(() => () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+  }, []);
 
   useEffect(() => {
     if (!file) { setExportUrl(""); return; }
@@ -63,9 +69,37 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
     setError("");
   }
 
-  function position(event: PointerEvent<HTMLInputElement>) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    if (bounds.width > 0) setSplit(Math.round(computeBeforeAfterLayout(100, 1, (event.clientX - bounds.left) / bounds.width * 100).handleX));
+  function splitAt(clientX: number, bounds: DOMRect) {
+    return Math.round(computeBeforeAfterLayout(100, 1, (clientX - bounds.left) / bounds.width * 100).handleX);
+  }
+
+  function scheduleSplit(next: number) {
+    pendingSplitRef.current = next;
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      if (pendingSplitRef.current !== null) {
+        setSplit(pendingSplitRef.current);
+        pendingSplitRef.current = null;
+      }
+    });
+  }
+
+  function endDrag(event: PointerEvent<HTMLInputElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (pendingSplitRef.current !== null) {
+      setSplit(pendingSplitRef.current);
+      pendingSplitRef.current = null;
+    }
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
   }
 
   async function prepareExport() {
@@ -142,15 +176,22 @@ export function BeforeAfterSlider({ images, title, carName, dateLabel, allowLoca
             aria-label={t("BeforeAfterSlider.beforeAndAfterComparison")} aria-valuetext={t("BeforeAfterSlider.beforeSplitAfterValue", { split: split, value: 100 - split })}
             onChange={event => setSplit(Number(event.target.value))}
             onPointerDown={event => {
-              if (event.button !== 0 || activePointer.current !== null) return;
+              if (event.button !== 0 || dragRef.current !== null) return;
+              const bounds = event.currentTarget.getBoundingClientRect();
+              if (bounds.width <= 0) return;
               event.preventDefault();
               event.currentTarget.focus({ preventScroll: true });
               event.currentTarget.setPointerCapture(event.pointerId);
-              activePointer.current = event.pointerId;
-              position(event);
+              dragRef.current = { pointerId: event.pointerId, rect: bounds };
+              setSplit(splitAt(event.clientX, bounds));
             }}
-            onPointerMove={event => { if (activePointer.current === event.pointerId) position(event); }}
-            onLostPointerCapture={() => { activePointer.current = null; }} />
+            onPointerMove={event => {
+              const drag = dragRef.current;
+              if (drag && drag.pointerId === event.pointerId) scheduleSplit(splitAt(event.clientX, drag.rect));
+            }}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag} />
         </div>
         <div className="before-after-actions">
           <button type="button" onClick={() => { setPair([after.id, before.id]); setError(""); }}>{t("BeforeAfterSlider.swapPhotos")}</button>

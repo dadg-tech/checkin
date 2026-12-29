@@ -1,5 +1,5 @@
-import type { CarOption, SessionAccess, User } from "@shared/types";
-import { lazy, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
+import type { CarOption, ExpenseCategory, SessionAccess, User } from "@shared/types";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { AccessBanner } from "../components/AccessBanner.tsx";
 import { OfflineQueueBanner } from "../components/OfflineBanner.tsx";
@@ -122,14 +122,14 @@ export function CarWorkspace({
   const openServiceBook = useCallback((opener?: HTMLElement, origin: ServiceBookOrigin = "service") => {
     handleOpenServiceBook(opener ?? scrollRef.current ?? document.body, origin);
   }, [handleOpenServiceBook]);
-  const openParking = () => {
+  const openParking = useCallback(() => {
     rememberSheetOpener();
     setParkingOpen(true);
-  };
-  const openSetup = manageCar && selectedCar.onboardingPending && !isArchived ? () => {
+  }, [rememberSheetOpener, setParkingOpen]);
+  const openSetup = useMemo(() => manageCar && selectedCar.onboardingPending && !isArchived ? () => {
     rememberSheetOpener();
     setOnboarding("setup");
-  } : undefined;
+  } : undefined, [manageCar, selectedCar.onboardingPending, isArchived, rememberSheetOpener, setOnboarding]);
 
   const imports = useExpenseImports({ sheets, journal, isArchived, closeCarSheet, handleTabChange,
     onImportedJournal: navigation.openImportedJournal });
@@ -145,7 +145,7 @@ export function CarWorkspace({
 
   const expenseForms = useExpenseForms(sheets, journal, sessionDrafts);
   const { showToast, feedback, handleOpenAddExpense, handleSelectTemplate } = expenseForms;
-  const notify = (message: string) => showToast({ message });
+  const notify = useCallback((message: string) => showToast({ message }), [showToast]);
   const maintenanceForms = useMaintenanceForms({ sheets, maintenance, isOnline, showToast, setLinkedExpenseId });
   const actions = useOnboardingActions({
     sheets, selectedCar, isOnline, handleOpenBank, handleImportCsv: imports.handleImportCsv,
@@ -159,7 +159,7 @@ export function CarWorkspace({
     hasJournalEntries: !journal.expensesQuery.isPlaceholderData && (journal.expensesQuery.data?.items.length ?? 0) > 0,
     hasMaintenance: maintenance.maintenanceQuery.data && maintenance.maintenanceQuery.data.items.length > 0,
   });
-  const goalActivation = {
+  const goalActivation = useMemo(() => ({
     options: onboarding.goalOptions,
     state: onboarding.goalState,
     selected: onboarding.selectedGoal,
@@ -168,29 +168,48 @@ export function CarWorkspace({
     onSkipGoal: onboarding.handleSkipGoal,
     onResumeGoal: onboarding.handleResumeGoal,
     onToggleUnknownHistory: onboarding.handleToggleUnknownHistory,
-  };
+  }), [
+    onboarding.goalOptions,
+    onboarding.goalState,
+    onboarding.selectedGoal,
+    isOnline,
+    onboarding.handleSelectGoal,
+    onboarding.handleSkipGoal,
+    onboarding.handleResumeGoal,
+    onboarding.handleToggleUnknownHistory,
+  ]);
   const openCsvImport = imports.allowed && isOnline ? imports.handleImportCsv : undefined;
-  const openReceipt = !readOnly && !isArchived && isOnline && (selectedCar.currency ?? "RUB") === "RUB"
-    ? () => maintenanceForms.openMaintenanceSheet({ kind: "ownership", section: "receipt" })
-    : undefined;
-  const openLastOrder = manageCar && !isArchived && isOnline
-    ? () => maintenanceForms.openMaintenanceSheet({ kind: "ownership", section: "lastOrder" })
-    : undefined;
-  const openEstimate = !readOnly && !isArchived && isOnline
-    ? () => maintenanceForms.openMaintenanceSheet({ kind: "ownership", section: "estimate" })
-    : undefined;
+  const openMaintenanceSheet = maintenanceForms.openMaintenanceSheet;
+  const openReceipt = useMemo(() => !readOnly && !isArchived && isOnline && (selectedCar.currency ?? "RUB") === "RUB"
+    ? () => openMaintenanceSheet({ kind: "ownership", section: "receipt" })
+    : undefined, [readOnly, isArchived, isOnline, selectedCar.currency, openMaintenanceSheet]);
+  const openLastOrder = useMemo(() => manageCar && !isArchived && isOnline
+    ? () => openMaintenanceSheet({ kind: "ownership", section: "lastOrder" })
+    : undefined, [manageCar, isArchived, isOnline, openMaintenanceSheet]);
+  const openEstimate = useMemo(() => !readOnly && !isArchived && isOnline
+    ? () => openMaintenanceSheet({ kind: "ownership", section: "estimate" })
+    : undefined, [readOnly, isArchived, isOnline, openMaintenanceSheet]);
+  const openProfileAction = useCallback(() => navigate("profile"), [navigate]);
+  const openGarageAction = useCallback(() => setGarageOpen(true), []);
+  const openServiceBookAction = useCallback(() => openServiceBook(), [openServiceBook]);
+  const openExpenseAction = useCallback((tripId?: number) => handleOpenAddExpense("fuel", false, undefined, undefined, "full", tripId), [handleOpenAddExpense]);
+  const openExpenseCategoryAction = useCallback((category: ExpenseCategory) => handleOpenAddExpense(category, false, undefined, undefined, "full"), [handleOpenAddExpense]);
+  const openSearchAction = useCallback(() => setSearchOpen(true), []);
 
   const [serviceTabRequest, setServiceTabRequest] = useState<ServiceTabRequest | null>(null);
   const selectServiceTab = useCallback((tab: ServiceTab) => {
     setServiceTabRequest((prev) => ({ tab, seq: (prev?.seq ?? 0) + 1 }));
   }, []);
 
-  const workspaceSession: WorkspaceSession | null = car ? {
+  const workspaceSession: WorkspaceSession | null = useMemo(() => car ? {
     platform, car, selectedCar, user, isOnline, inMiniApp, readOnly, manageCar, isArchived,
     themePref, onChangeTheme, openComposer,
-  } : null;
+  } : null, [
+    car, platform, selectedCar, user, isOnline, inMiniApp, readOnly, manageCar, isArchived,
+    themePref, onChangeTheme, openComposer,
+  ]);
 
-  const workspaceNavigation: WorkspaceNavigation | null = car ? {
+  const workspaceNavigation: WorkspaceNavigation | null = useMemo(() => car ? {
     page, profileRef, scrollRef, serviceTabRequest, selectServiceTab,
     journalMemory: navigation.journalMemory,
     journalRevision: navigation.journalRevision,
@@ -200,23 +219,34 @@ export function CarWorkspace({
     openJournal: navigation.openJournal,
     openTools: navigation.openTools,
     openVehicleView: navigation.openVehicleView,
-    openProfile: () => navigate("profile"),
-    openGarage: () => setGarageOpen(true),
+    openProfile: openProfileAction,
+    openGarage: openGarageAction,
     openParking,
-    openServiceBook: () => openServiceBook(),
+    openServiceBook: openServiceBookAction,
     openComposer,
-    openExpense: tripId => handleOpenAddExpense("fuel", false, undefined, undefined, "full", tripId),
-    openExpenseCategory: category => handleOpenAddExpense(category, false, undefined, undefined, "full"),
+    openExpense: openExpenseAction,
+    openExpenseCategory: openExpenseCategoryAction,
     openExpenseTemplate: handleSelectTemplate,
     openSetup, openBank, openCsvImport, openReceipt, openLastOrder, openEstimate,
-    openSearch: () => setSearchOpen(true), notify,
-  } : null;
+    openSearch: openSearchAction, notify,
+  } : null, [
+    car, page, profileRef, serviceTabRequest, selectServiceTab,
+    navigation.journalMemory, navigation.journalRevision, navigation.journalOrigin,
+    navigate, back, navigation.openHistory, navigation.openJournal, navigation.openTools, navigation.openVehicleView,
+    openProfileAction, openGarageAction, openParking, openServiceBookAction, openComposer,
+    openExpenseAction, openExpenseCategoryAction, handleSelectTemplate,
+    openSetup, openBank, openCsvImport, openReceipt, openLastOrder, openEstimate,
+    openSearchAction, notify,
+  ]);
 
-  const workspaceFeatures: WorkspaceFeatures | null = car ? {
+  const workspaceFeatures: WorkspaceFeatures | null = useMemo(() => car ? {
     journal, expenses: expenseForms, maintenance, forms: maintenanceForms, sheets,
     goalActivation,
     runOnboardingAction: actions.handleOnboardingAction,
-  } : null;
+  } : null, [
+    car, journal, expenseForms, maintenance, maintenanceForms, sheets,
+    goalActivation, actions.handleOnboardingAction,
+  ]);
 
   const hasWorkspace = Boolean(workspaceSession && workspaceNavigation && workspaceFeatures);
 

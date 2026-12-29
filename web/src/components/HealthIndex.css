@@ -23,8 +23,6 @@
   background: radial-gradient(ellipse at 85% 0%, var(--health-soft), transparent 66%), var(--glass-bg);
   border: 1px solid color-mix(in srgb, var(--health-accent) 23%, var(--glass-border));
   box-shadow: var(--glass-specular), var(--elev-1);
-  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-  backdrop-filter: var(--glass-blur, blur(16px));
   font-variant-numeric: tabular-nums;
 }
 

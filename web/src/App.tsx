@@ -1,4 +1,4 @@
-import { Suspense, lazy, useLayoutEffect, useState } from "react";
+import { Suspense, lazy, useLayoutEffect, useMemo, useState } from "react";
 import { LazyPanel } from "./components/ChunkBoundary.tsx";
 import { CarWorkspace, type WorkspaceSessionProps } from "./app/CarWorkspace.tsx";
 import { GarageEmptyState, loadingShell } from "./app/GarageEmptyState.tsx";
@@ -49,11 +49,32 @@ export default function GarageWorkspace({ startParam, onOpenAdmin, invitationsEn
     return () => setWorkspaceCurrency("RUB");
   }, [currency, selectedId]);
   const personalReadOnly = accountReadOnly(props.access);
-  const accessValue = {
-    ...inheritedAccess,
-    ...carAccessState(selectedCar, personalReadOnly),
+  const carAccess = carAccessState(selectedCar, personalReadOnly);
+  const accessValue = useMemo(() => ({
+    canSubscribe: inheritedAccess.canSubscribe,
+    invitationsEnabled: inheritedAccess.invitationsEnabled,
+    onRefresh: inheritedAccess.onRefresh,
+    refreshing: inheritedAccess.refreshing,
+    refreshMessage: inheritedAccess.refreshMessage,
+    onDismissCheckoutError: inheritedAccess.onDismissCheckoutError,
+    readOnly: carAccess.readOnly,
+    manageCar: carAccess.manageCar,
+    editor: carAccess.editor,
+    canWriteSavedPlaces: carAccess.canWriteSavedPlaces,
     userId: user.id,
-  };
+  }), [
+    inheritedAccess.canSubscribe,
+    inheritedAccess.invitationsEnabled,
+    inheritedAccess.onRefresh,
+    inheritedAccess.refreshing,
+    inheritedAccess.refreshMessage,
+    inheritedAccess.onDismissCheckoutError,
+    carAccess.readOnly,
+    carAccess.manageCar,
+    carAccess.editor,
+    carAccess.canWriteSavedPlaces,
+    user.id,
+  ]);
   const activeCar = selectedCar && selectedCar.archivedAt === null ? selectedCar : null;
   const renderProfile = (onClose?: () => void, section?: ProfileSection) => (
     <Suspense fallback={loadingShell}>

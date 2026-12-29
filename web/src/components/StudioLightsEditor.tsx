@@ -1,5 +1,5 @@
 import { t } from "../lib/i18n.ts";
-import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { StudioLight } from "@shared/types";
 import {
   clampStudioPoint,
@@ -20,17 +20,40 @@ interface StudioLightsEditorProps {
 export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsEditorProps) {
   const [lit, setLit] = useState(true);
   const stageRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ pointerId: number; index: number; offsetX: number; offsetY: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; index: number; offsetX: number; offsetY: number; rect: DOMRect } | null>(null);
+  const lightsRef = useRef(lights);
+  lightsRef.current = lights;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const rafRef = useRef(0);
+  const pendingMoveRef = useRef<{ index: number; point: Pick<StudioLight, "x" | "y"> } | null>(null);
+
+  useEffect(() => () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+  }, []);
 
   function moveLight(index: number, point: Pick<StudioLight, "x" | "y">) {
-    onChange(lights.map((light, i) => (i === index ? { ...light, ...point } : light)));
+    const next = lightsRef.current.map((light, i) => (i === index ? { ...light, ...point } : light));
+    lightsRef.current = next;
+    onChangeRef.current(next);
+  }
+
+  function flushPendingMove() {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    const pending = pendingMoveRef.current;
+    if (!pending) return;
+    pendingMoveRef.current = null;
+    moveLight(pending.index, pending.point);
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLButtonElement>, index: number) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const light = lights[index];
     const rect = stageRef.current?.getBoundingClientRect();
-    if (!light || !rect) return;
+    if (!light || !rect || rect.width <= 0 || rect.height <= 0) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -40,22 +63,32 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
       index,
       offsetX: light.x - pointerPoint.x,
       offsetY: light.y - pointerPoint.y,
+      rect,
     };
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
     const drag = dragRef.current;
-    const rect = stageRef.current?.getBoundingClientRect();
-    if (!drag || drag.pointerId !== event.pointerId || !rect) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
     event.stopPropagation();
-    const pointerPoint = studioPointFromClient(event.clientX, event.clientY, rect);
-    moveLight(drag.index, clampStudioPoint(pointerPoint.x + drag.offsetX, pointerPoint.y + drag.offsetY));
+    const pointerPoint = studioPointFromClient(event.clientX, event.clientY, drag.rect);
+    pendingMoveRef.current = {
+      index: drag.index,
+      point: clampStudioPoint(pointerPoint.x + drag.offsetX, pointerPoint.y + drag.offsetY),
+    };
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0;
+        flushPendingMove();
+      });
+    }
   }
 
   function handlePointerEnd(event: ReactPointerEvent<HTMLButtonElement>) {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     event.stopPropagation();
+    flushPendingMove();
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -120,6 +153,7 @@ export function StudioLightsEditor({ src, alt, lights, onChange }: StudioLightsE
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerEnd}
                   onPointerCancel={handlePointerEnd}
+                  onLostPointerCapture={handlePointerEnd}
                   onKeyDown={(event) => handleKeyDown(event, index)}
                 />
               ))}

@@ -13,8 +13,6 @@
   background: var(--glass-bg);
   border: 1px solid var(--line);
   box-shadow: var(--glass-specular);
-  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-  backdrop-filter: var(--glass-blur, blur(16px));
   border-radius: var(--radius-group);
   overflow-wrap: anywhere;
 }
@@ -116,11 +114,8 @@
   min-width: 0;
   padding: 3px;
   background: var(--glass-bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--glass-border);
   box-shadow: var(--glass-specular);
-  -webkit-backdrop-filter: var(--glass-blur, blur(16px));
-  backdrop-filter: var(--glass-blur, blur(16px));
-  border-color: var(--glass-border);
   border-radius: var(--radius-pill);
 }
 

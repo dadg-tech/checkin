@@ -232,6 +232,8 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
   let failed = false;
   let disposed = false;
   let paused = false;
+  let contextLost = false;
+  let contextLostTimer: number | null = null;
   let compiling = false;
   let ready = false;
   let pausedAt = -Infinity;
@@ -239,9 +241,26 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
   let backgroundToken = 0;
   let backgroundActive = false;
 
+  function clearContextLostTimer() {
+    if (contextLostTimer !== null) {
+      window.clearTimeout(contextLostTimer);
+      contextLostTimer = null;
+    }
+  }
+
+  function armContextLostFallback() {
+    if (!contextLost || disposed || failed || paused || document.hidden || contextLostTimer !== null) return;
+    contextLostTimer = window.setTimeout(() => {
+      contextLostTimer = null;
+      if (contextLost && !disposed && !failed && !paused && !document.hidden) unavailable();
+    }, 5000);
+  }
+
   function unavailable() {
     if (failed) return;
     failed = true;
+    contextLost = false;
+    clearContextLostTimer();
     cancelAnimationFrame(frame);
     frame = 0;
     backgroundToken += 1;
@@ -278,17 +297,24 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     return targets;
   }
 
+  function warmupTargets(): Array<Group | Mesh> {
+    const targets: Array<Group | Mesh> = [];
+    if (groups) targets.push(groups.body, groups.wheels);
+    if (mask) targets.push(mask);
+    return targets;
+  }
+
   async function compileTarget(target: Group | Mesh): Promise<boolean> {
-    if (!renderer || !camera || !scene) return false;
+    if (!renderer || !camera || !scene || contextLost) return false;
     try {
       if (renderer.extensions.has("KHR_parallel_shader_compile")) {
         await renderer.compileAsync(target as unknown as Scene, camera, scene);
       } else {
         renderer.compile(target as unknown as Scene, camera, scene);
       }
-      return !failed && !disposed;
+      return !failed && !disposed && !contextLost;
     } catch {
-      unavailable();
+      if (!contextLost) unavailable();
       return false;
     }
   }
@@ -338,7 +364,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
 
   function render(now: number) {
     frame = 0;
-    if (!ready || failed || paused || compiling || disposed || !renderer || !scene || !camera) return;
+    if (!ready || failed || paused || contextLost || compiling || disposed || !renderer || !scene || !camera) return;
     const keepAnimating = stepSprings(now);
     applyZoneMaterials();
     const yaw = yawSpring.value;
@@ -366,7 +392,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
   }
 
   function redraw() {
-    if (ready && !frame && !failed && !paused && !compiling && !disposed) {
+    if (ready && !frame && !failed && !paused && !contextLost && !compiling && !disposed && !document.hidden) {
       frame = requestAnimationFrame(render);
     }
   }
@@ -374,52 +400,61 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
   let warmupDone = false;
 
   function scheduleDeferredCompile() {
-    if (!ready || disposed || failed || backgroundActive || warmupDone) return;
+    if (!ready || disposed || failed || paused || contextLost || document.hidden || backgroundActive || warmupDone) return;
     if (deferredTimer !== null) window.clearTimeout(deferredTimer);
     deferredTimer = window.setTimeout(() => {
       deferredTimer = null;
-      if (disposed || failed || !ready || warmupDone) return;
+      if (disposed || failed || paused || contextLost || document.hidden || !ready || warmupDone) return;
       void runBackgroundCompile();
     }, deferredCompileDelayMs);
   }
 
   // Warm the alternate opaque/transparent shader variants after the first frame
-  // settles, one zone group per task, without blocking the open transition.
+  // settles, one transparency-toggling group per task, without blocking the open transition.
   async function runBackgroundCompile() {
-    if (disposed || failed || !ready || backgroundActive || warmupDone || !renderer || !camera || !scene || !parts || !mask) return;
+    if (disposed || failed || paused || contextLost || document.hidden || !ready || backgroundActive || warmupDone || !renderer || !camera || !scene || !parts || !mask) return;
     const token = ++backgroundToken;
     backgroundActive = true;
     compiling = true;
-    for (const amount of [0, 0.76]) {
-      if (token !== backgroundToken || disposed || failed) return;
-      mask.visible = amount > 0 && amount < 1;
-      for (const part of parts) part.update("brakes", amount);
-      lastAppliedZone = "brakes";
-      lastAppliedTransparency = amount;
-      await yieldToMain();
-      for (const target of compileTargets()) {
-        if (token !== backgroundToken || disposed || failed) return;
-        if (!await compileTarget(target)) return;
-        if (token !== backgroundToken || disposed || failed) return;
-        await yieldTask();
+    try {
+      const dynamicParts = parts.filter((part) => part.zone === "body" || part.zone === "wheels");
+      for (const amount of [0, 0.76]) {
+        if (token !== backgroundToken || disposed || failed || paused || contextLost || document.hidden) return;
+        mask.visible = amount > 0 && amount < 1;
+        for (const part of dynamicParts) part.update("brakes", amount);
+        lastAppliedZone = "brakes";
+        lastAppliedTransparency = amount;
+        await yieldToMain();
+        for (const target of warmupTargets()) {
+          if (token !== backgroundToken || disposed || failed || paused || contextLost || document.hidden) return;
+          if (!await compileTarget(target)) return;
+          if (token !== backgroundToken || disposed || failed || paused || contextLost || document.hidden) return;
+          await yieldTask();
+        }
+      }
+      if (token !== backgroundToken || disposed || failed || paused || contextLost || document.hidden) return;
+      warmupDone = true;
+    } finally {
+      if (token === backgroundToken) {
+        backgroundActive = false;
+        compiling = false;
+        if (!disposed && !failed && ready) {
+          lastAppliedZone = null;
+          lastAppliedTransparency = -1;
+          applyZoneMaterials();
+          if (!paused && !contextLost && !document.hidden) redraw();
+        }
       }
     }
-    if (token !== backgroundToken || disposed || failed) return;
-    warmupDone = true;
-    backgroundActive = false;
-    compiling = false;
-    lastAppliedZone = null;
-    lastAppliedTransparency = -1;
-    applyZoneMaterials();
-    redraw();
   }
 
   let bufferWidth = 0;
   let bufferHeight = 0;
   function resize() {
-    if (!ready || failed || paused || disposed || !renderer || !camera) return;
+    if (!ready || failed || paused || contextLost || disposed || !renderer || !camera) return;
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height || (width === bufferWidth && height === bufferHeight)) return;
+    cancelBackgroundCompile();
     bufferWidth = width;
     bufferHeight = height;
     camera.aspect = width / height;
@@ -430,7 +465,56 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     redraw();
   }
 
-  canvas.addEventListener("webglcontextlost", unavailable);
+  function handleContextLost(event: Event) {
+    event.preventDefault();
+    if (disposed || failed) return;
+    contextLost = true;
+    cancelBackgroundCompile();
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    lastFrameTime = null;
+    armContextLostFallback();
+  }
+
+  function handleContextRestored() {
+    if (disposed || failed || !contextLost) return;
+    contextLost = false;
+    clearContextLostTimer();
+    warmupDone = false;
+    lastAppliedZone = null;
+    lastAppliedTransparency = -1;
+    bufferWidth = 0;
+    bufferHeight = 0;
+    if (shadow?.material.map) shadow.material.map.needsUpdate = true;
+    if (ready && !paused) {
+      syncTheme();
+      resize();
+      redraw();
+    }
+  }
+
+  function handleVisibilityChange() {
+    if (disposed || failed) return;
+    if (document.hidden) {
+      cancelBackgroundCompile();
+      clearContextLostTimer();
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      lastFrameTime = null;
+    } else if (contextLost) {
+      armContextLostFallback();
+    } else if (ready && !paused) {
+      redraw();
+    }
+  }
+
+  canvas.addEventListener("webglcontextlost", handleContextLost);
+  canvas.addEventListener("webglcontextrestored", handleContextRestored);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   const highlight = new Color();
   function syncTheme() {
     const style = getComputedStyle(document.documentElement);
@@ -456,7 +540,9 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
       return;
     }
     renderer = nextRenderer;
-    renderer.debug.onShaderError = unavailable;
+    renderer.debug.onShaderError = () => {
+      if (!contextLost) unavailable();
+    };
     await yieldToMain();
     if (disposed || failed) return;
 
@@ -489,14 +575,21 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     applyZoneMaterials();
     for (const target of compileTargets()) {
       if (disposed || failed) return;
-      if (!await compileTarget(target)) return;
+      if (contextLost) {
+        ready = true;
+        return;
+      }
+      if (!await compileTarget(target)) {
+        if (contextLost && !disposed && !failed) ready = true;
+        return;
+      }
       if (disposed || failed) return;
       await yieldTask();
     }
     if (disposed || failed) return;
 
     ready = true;
-    if (!paused) {
+    if (!paused && !contextLost) {
       resize();
       if (frame) {
         cancelAnimationFrame(frame);
@@ -603,6 +696,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
     },
     pause() {
       cancelBackgroundCompile();
+      clearContextLostTimer();
       if (!paused) pausedAt = performance.now();
       paused = true;
       lastFrameTime = null;
@@ -617,11 +711,15 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
         paused = false;
         lastFrameTime = null;
       }
+      if (contextLost) {
+        armContextLostFallback();
+        return;
+      }
       resize();
       redraw();
     },
     renderNow() {
-      if (failed || paused || disposed) return;
+      if (failed || paused || contextLost || disposed) return;
       if (!ready) return;
       cancelBackgroundCompile();
       resize();
@@ -635,7 +733,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
       await initTask;
     },
     pick(x: number, y: number) {
-      if (!ready || failed || !camera || !parts) return;
+      if (!ready || failed || contextLost || !camera || !parts) return;
       // The first tap can precede the initial RAF on a busy mobile device.
       if (frame && !rendered) {
         cancelAnimationFrame(frame);
@@ -663,6 +761,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
       disposed = true;
       failed = true;
       paused = true;
+      clearContextLostTimer();
       backgroundToken += 1;
       backgroundActive = false;
       compiling = false;
@@ -674,7 +773,9 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
       frame = 0;
       themeObserver.disconnect();
       observer.disconnect();
-      canvas.removeEventListener("webglcontextlost", unavailable);
+      canvas.removeEventListener("webglcontextlost", handleContextLost);
+      canvas.removeEventListener("webglcontextrestored", handleContextRestored);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (scene) {
         shadow?.material.map?.dispose();
         // The depth mask shares the body geometries. Dispose them only once.
@@ -688,7 +789,7 @@ export function createStage(canvas: HTMLCanvasElement, initialOnUnavailable: () 
       }
       if (renderer) {
         renderer.dispose();
-        if (!canvas.isConnected && !renderer.getContext().isContextLost()) renderer.forceContextLoss();
+        if (!contextLost && !canvas.isConnected && !renderer.getContext().isContextLost()) renderer.forceContextLoss();
       }
       renderer = null;
       scene = null;

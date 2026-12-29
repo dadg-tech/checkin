@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ServiceLog } from "@shared/types";
 import type { ExpenseSheetState } from "../../components/ExpenseSheet.tsx";
 import type { useExpenseJournal } from "../expenses/useExpenseJournal.ts";
@@ -155,11 +155,11 @@ export function useGarageSheets({
     openCarSheet(focus);
   }, [handleCloseSheets, openCarSheet, rememberSheetOpener]);
 
-  function handleOpenProfile() {
+  const handleOpenProfile = useCallback(() => {
     rememberSheetOpener();
     handleCloseSheets();
     setProfileOpen(true);
-  }
+  }, [rememberSheetOpener, handleCloseSheets]);
 
   const handleOpenServiceLog = useCallback((log: ServiceLog) => {
     rememberSheetOpener();
@@ -179,11 +179,11 @@ export function useGarageSheets({
     [handleCloseSheets, scrollRef],
   );
 
-  function handleOpenQueue() {
+  const handleOpenQueue = useCallback(() => {
     rememberSheetOpener();
     handleCloseSheets();
     setQueueOpen(true);
-  }
+  }, [rememberSheetOpener, handleCloseSheets]);
 
   const handleOpenVoice = useCallback((mode: "capture" | "manual" = "manual") => {
     rememberSheetOpener();
@@ -191,16 +191,16 @@ export function useGarageSheets({
     setVoiceSheetOpen(mode);
   }, [handleCloseSheets, rememberSheetOpener]);
 
-  function handleOpenWrapped(card: WrappedCard) {
+  const car = details.car;
+  const handleOpenWrapped = useCallback((card: WrappedCard) => {
     rememberSheetOpener();
-    const { car } = details;
     const photo = car?.coverShareUrl
       ? { url: car.coverShareUrl, focalY: car.photoFocalY, custom: car.coverSource === "custom" }
       : null;
     setWrapped({ card, photo });
-  }
+  }, [rememberSheetOpener, car]);
 
-  return {
+  return useMemo(() => ({
     anySheetOpen, rememberSheetOpener, sheetOpenerRef, handleCloseSheets, closeHistory,
     expenseBack, expenseSheet, setExpenseSheet, voiceBack, voiceSheetOpen, setVoiceSheetOpen, handleOpenVoice,
     linkedItemId, setLinkedItemId,
@@ -210,7 +210,17 @@ export function useGarageSheets({
     onboarding, setOnboarding, bankSession, setBankSession, csvOpen, setCsvOpen,
     profileOpen, handleOpenProfile, queueOpen, setQueueOpen, handleOpenQueue,
     wrapped, handleOpenWrapped, handleOpenCarSheet,
-  };
+  }), [
+    anySheetOpen, rememberSheetOpener, handleCloseSheets, closeHistory,
+    expenseSheet, voiceSheetOpen, handleOpenVoice,
+    linkedItemId,
+    serviceLogSheet, serviceLogEverOpened, handleOpenServiceLog,
+    serviceBookOpen, serviceBookOrigin, handleOpenServiceBook, handleCloseServiceBook,
+    cheatSheetOpen, closeCheatSheet, handleOpenCheatSheet,
+    onboarding, bankSession, csvOpen,
+    profileOpen, handleOpenProfile, queueOpen, handleOpenQueue,
+    wrapped, handleOpenWrapped, handleOpenCarSheet,
+  ]);
 }
 
 export type GarageSheetsState = ReturnType<typeof useGarageSheets>;

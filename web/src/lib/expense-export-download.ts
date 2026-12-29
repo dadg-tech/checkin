@@ -1,6 +1,6 @@
 import type { Expense } from "@shared/types";
 import { todayIso } from "./date.ts";
-import { buildExpensesCsv, buildExpensesXlsx, type ExpenseExportFormat } from "./expenses-export.ts";
+import { buildExpensesCsv, buildExpensesXlsxAsync, type ExpenseExportFormat } from "./expenses-export.ts";
 
 export async function downloadExpensesExport(
   load: (signal: AbortSignal) => Promise<{ items: Expense[] }>,
@@ -8,7 +8,7 @@ export async function downloadExpensesExport(
 ): Promise<void> {
   const { items } = await load(new AbortController().signal);
   const xlsx = format === "xlsx";
-  const payload = xlsx ? buildExpensesXlsx(items) : buildExpensesCsv(items);
+  const payload = xlsx ? await buildExpensesXlsxAsync(items) : buildExpensesCsv(items);
   const blob = new Blob([payload as BlobPart], {
     type: xlsx
       ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

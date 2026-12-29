@@ -3,8 +3,6 @@
   position: absolute;
   inset: 0;
   background: var(--backdrop);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--duration-sheet) var(--ease-out);

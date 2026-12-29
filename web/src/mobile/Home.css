@@ -105,11 +105,11 @@
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 4px;
+  gap: 8px;
   pointer-events: none;
 }
-[data-platform] .car-position i { width: 5px; height: 5px; background: var(--showroom-label); opacity: .5; border-radius: var(--radius-pill); }
-[data-platform] .car-position [data-current] { background: var(--sky); opacity: 1; width: 14px; }
+[data-platform] .car-position i { width: 5px; height: 5px; background: var(--showroom-label); opacity: .5; border-radius: var(--radius-pill); transform: scaleX(1); }
+[data-platform] .car-position [data-current] { background: var(--sky); opacity: 1; transform: scaleX(2.8); }
 [data-platform] .auto-id { grid-area: 1 / 1; min-width: 0; }
 [data-platform] .auto-id h1 { font-size: clamp(1.375rem, 6.2vw, 1.75rem); font-weight: var(--weight-semibold); line-height: 1.2; letter-spacing: -.025em; }
 [data-platform] .auto-id p { font-size: var(--fs-13); color: var(--showroom-label); font-weight: var(--fw-medium); }
@@ -653,7 +653,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-platform] .car-position i { transition: width var(--duration-state) var(--ease-out), opacity var(--duration-state) var(--ease-out); }
+  [data-platform] .car-position i { transition: transform var(--duration-state) var(--ease-out), opacity var(--duration-state) var(--ease-out); }
   [data-platform] .home-viewer-actions button,
   [data-platform] .home-attention .home-attention-row,
   [data-platform] .home-vehicle-viewer .map-node i {

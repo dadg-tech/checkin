@@ -47,12 +47,24 @@ export function BillingSection({ isOnline }: { isOnline: boolean }) {
       }
       timer = window.setTimeout(() => void reload(), 30_000);
     };
+    const maxTimeoutMs = 2_147_483_647;
+    const expireOffline = () => {
+      if (controller.signal.aborted || !expiresAt) return;
+      const left = Date.parse(expiresAt) - Date.now();
+      if (left > 0) {
+        timer = window.setTimeout(expireOffline, Math.min(left, maxTimeoutMs));
+        return;
+      }
+      if (Date.parse(expiresAt) <= Date.now()) {
+        setStatus((current) => current ? { ...current, premiumUntil: undefined, entitlements: undefined } : current);
+      }
+    };
     timer = window.setTimeout(
       () => {
         if (isOnline) void reload();
-        else setStatus((current) => current ? { ...current, premiumUntil: undefined, entitlements: undefined } : current);
+        else expireOffline();
       },
-      isOnline ? Math.max(0, Math.min(remaining, 30_000)) : Math.max(0, remaining),
+      isOnline ? Math.max(0, Math.min(remaining, 30_000)) : Math.min(Math.max(0, remaining), maxTimeoutMs),
     );
     return () => {
       controller.abort();

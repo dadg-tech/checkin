@@ -140,9 +140,9 @@ export default function CsvImportSheet({ carName, tgReadyTick, onClose, onOpenJo
     setLoading(true);
     try {
       if (/\.xlsx$/i.test(file.name)) {
-        const { expenseCsv } = await import("../lib/expense-xlsx.ts");
+        const { expenseCsvAsync } = await import("../lib/expense-xlsx.ts");
         try {
-          file = expenseCsv(new Uint8Array(await file.arrayBuffer()));
+          file = await expenseCsvAsync(new Uint8Array(await file.arrayBuffer()));
         } catch (err) {
           if (!signal.aborted) setError(err instanceof Error ? err.message : t("CsvImportSheet.couldNotReadTheExcelSpreadsheet"));
           return;

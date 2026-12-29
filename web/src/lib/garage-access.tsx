@@ -1,5 +1,5 @@
 import { displayCarName } from "./car-name.ts";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useCallback, useContext, type ReactNode } from "react";
 import type { CarOption, MaintenanceItem, RecordAuthor, SessionAccess } from "@shared/types";
 import { canCompleteTask } from "./maintenance-permissions.ts";
 
@@ -40,17 +40,24 @@ export function GarageAccessProvider({ value, children }: { value: GarageAccessV
 export function useGarageAccess() {
   const value = useContext(GarageAccessContext);
   const canAssignMaintenance = !value.readOnly && (value.manageCar || value.editor);
+  const { readOnly, editor, userId } = value;
+  const canCompleteMaintenance = useCallback(
+    (item: MaintenanceItem) => canCompleteTask({ canAssignMaintenance, editor, userId }, item),
+    [canAssignMaintenance, editor, userId],
+  );
+  const canChangeRecord = useCallback(
+    (author?: RecordAuthor | null) => {
+      if (readOnly) return false;
+      if (!editor) return true;
+      return author?.id === userId;
+    },
+    [readOnly, editor, userId],
+  );
   return {
     ...value,
     canAssignMaintenance,
-    canCompleteMaintenance(item: MaintenanceItem) {
-      return canCompleteTask({ ...value, canAssignMaintenance }, item);
-    },
-    canChangeRecord(author?: RecordAuthor | null) {
-      if (value.readOnly) return false;
-      if (!value.editor) return true;
-      return author?.id === value.userId;
-    },
+    canCompleteMaintenance,
+    canChangeRecord,
   };
 }
 

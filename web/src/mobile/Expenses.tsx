@@ -72,16 +72,18 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
   // The chart is a local preview. Only the period picker changes journal filters.
   const [preview, setPreview] = useState<string | null>(null);
   const pointer = useRef<number | null>(null);
+  const plotRect = useRef<DOMRect | null>(null);
   const active = points.find(point => point.month === (preview ?? selected)) ?? points.at(-1);
 
   function periodAt(event: PointerEvent<HTMLDivElement>) {
-    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const { left, width } = plotRect.current ?? event.currentTarget.getBoundingClientRect();
     const index = Math.floor((event.clientX - left) / width * points.length);
     return points[Math.max(0, Math.min(index, points.length - 1))]?.month ?? month;
   }
 
   function cancelPreview() {
     pointer.current = null;
+    plotRect.current = null;
     setPreview(null);
   }
 
@@ -113,6 +115,7 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
           if (!event.isPrimary) { cancelPreview(); return; }
           if (event.button !== 0 || event.clientX < 24 || event.clientX > window.innerWidth - 24) return;
           pointer.current = event.pointerId;
+          plotRect.current = event.currentTarget.getBoundingClientRect();
           event.currentTarget.setPointerCapture(event.pointerId);
           setPreview(periodAt(event));
         }}
@@ -216,14 +219,15 @@ export default function Expenses() {
   }, [maintenanceItems, forms.openMaintenanceItem]);
   const hasMileage = car.odometerKm > 0 || car.odometerUpdatedAt != null;
   const staleMileage = !hasFreshMileage(car.odometerUpdatedAt);
-  const openOdometer = useCallback(() => sheets.handleOpenCarSheet("odometer"), [sheets]);
+  const openOdometer = useCallback(() => sheets.handleOpenCarSheet("odometer"), [sheets.handleOpenCarSheet]);
+  const addExpense = useCallback(() => openExpense(), [openExpense]);
   return <ExpenseOverview carId={selectedCar.id} month={journal.month} overviewMonth={journal.overviewMonth}
     items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
     templates={journal.templatesQuery.data?.items}
     setMonth={journal.setMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
     hasMileage={hasMileage} staleMileage={staleMileage} onOpenOdometer={openOdometer}
     onOpenExpense={openExpenseSource} onOpenMaintenanceItem={openMaintenanceSource}
-    onAddExpense={role !== "guest" && !isArchived ? () => openExpense() : undefined}
+    onAddExpense={role !== "guest" && !isArchived ? addExpense : undefined}
     openJournal={openJournal}
     openExpenseCategory={openExpenseCategory} openExpenseTemplate={openExpenseTemplate}
     openReceipt={openReceipt} openBank={openBank} openCsvImport={openCsvImport} openLastOrder={openLastOrder} />;

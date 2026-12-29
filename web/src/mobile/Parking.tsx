@@ -21,10 +21,11 @@ function parkingDate(item: DeferredParking) {
   return new Date(item.endedAt).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
 }
 
-function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
+function ParkingExpense({ session, mutation, writable, expenseRecorded, onFinish, onSaved }: {
   session: ParkingSession | DeferredParking;
   mutation: ParkingMutation;
   writable: boolean;
+  expenseRecorded?: boolean;
   onFinish?: () => void;
   onSaved: (amount: number, finish: boolean) => void;
 }) {
@@ -42,12 +43,14 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
   const errorId = useId();
   const costInput = useRef<HTMLInputElement>(null);
   const attempt = useRef<{ signature: string; key: string } | null>(null);
+  const recordedRef = useRef(false);
+  const hasExpense = active?.expenseId != null || Boolean(expenseRecorded);
   const tripId = activeTrip && selectedTrip === activeTrip.id ? activeTrip.id : 0;
   const canSave = writable && !pending && !!trips.data && !trips.isError;
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSave || active?.expenseId != null) return;
+    if (!canSave || hasExpense || recordedRef.current) return;
     const amountKopecks = parseRublesToKopecks(cost);
     if (amountKopecks === null) {
       setError(t("ParkingSheet.enterAnAmountAboveZero"));
@@ -62,7 +65,7 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: generateIdempotencyKey() };
     const date = session.endedAt ? todayIso(new Date(session.endedAt)) : undefined;
     mutation.mutate({ kind: "expense", id: session.id, body: { amountKopecks, finish, tripId, date }, key: attempt.current.key },
-      { onSuccess: () => onSaved(amountKopecks, finish) });
+      { onSuccess: () => { recordedRef.current = true; onSaved(amountKopecks, finish); } });
   }
   return <form className="home-form" id="parking-end" onSubmit={submit} noValidate>
     {active && <>
@@ -72,7 +75,7 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
         kind: "update", id: session.id, body: active.expiresAt ? { extendMinutes: 60 } : { durationMinutes: 60 },
       })}>{active.expiresAt ? t("Parking.extendTimerByAnHour") : t("Parking.setAOneHourTimer")}</button>}
     </>}
-    {active?.expenseId != null ? <p className="parking-recorded">{t("ParkingSheet.expenseRecorded")}</p> : writable && <>
+    {hasExpense ? <p className="parking-recorded">{t("ParkingSheet.expenseRecorded")}</p> : writable && <>
       <label>{ledgerLabel(t("Parking.expense"))}
         <input ref={costInput} className="input" name="cost" inputMode="decimal" required value={cost} disabled={pending}
           aria-invalid={!!error || undefined} aria-describedby={error ? errorId : undefined}
@@ -94,7 +97,7 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
       </button>
     </>}
     {writable && onFinish && <button type="button" className="btn-ghost" data-action="parking-free" disabled={pending} onClick={onFinish}>
-      {!active ? t("Parking.skipExpense") : active.expenseId === null ? t("Parking.iLeftWithoutAnExpense") : t("ParkingSheet.iLeft")}
+      {!active ? t("Parking.skipExpense") : !hasExpense ? t("Parking.iLeftWithoutAnExpense") : t("ParkingSheet.iLeft")}
     </button>}
   </form>;
 }
@@ -107,6 +110,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   const [photo, setPhoto] = useState<{ id: number; url: string }>();
   const [deferred, setDeferred] = useState(() => loadDeferredParking(user.id, car.id));
   const [finished, setFinished] = useState<DeferredParking>();
+  const [expenseRecordedId, setExpenseRecordedId] = useState<number | null>(null);
   const remember = (items: DeferredParking[]) => {
     setDeferred(items);
     if (!saveDeferredParking(user.id, car.id, items)) {
@@ -150,6 +154,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
       onClose();
       notify(t("Parking.parkingEndedMoneyAddedToTheJournal", { money: money(amount) }));
     } else {
+      if (active) setExpenseRecordedId(active.id);
       notify(t("ParkingSheet.expenseRecorded"));
     }
   };
@@ -174,6 +179,7 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
       {session && <>
         {session.endedAt && <p>{t("ParkingSheet.parkingEndedRecordTheExpense")}</p>}
         <ParkingExpense key={session.id} session={session} mutation={mutation} writable={canEdit}
+          expenseRecorded={!finished && active != null && expenseRecordedId === active.id}
           onFinish={finished ? dismiss : () => onFinish(false)} onSaved={onExpenseSaved} />
       </>}
       {active && !finished && <ActiveParkingTools key={active.id} session={active} car={car} canEdit={canEdit} canSavePlace={canSavePlace} mutation={mutation}

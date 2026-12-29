@@ -88,10 +88,14 @@ export function isActiveUser(qc: QueryClient, userId: number | undefined): boole
   return qc.getQueryData<SessionResponse>(queryKeys.session)?.user?.id === userId;
 }
 
+export const lastMileageCaptureByCar = new Map<string, number | null>();
+
 export function clearAccountQueries(qc: QueryClient) {
   const userId = qc.getQueryData<SessionResponse>(queryKeys.session)?.user?.id;
   if (userId) clearWorkshopDrafts(userId);
+  lastMileageCaptureByCar.clear();
   qc.removeQueries({ queryKey: ["account"] });
+  qc.removeQueries({ queryKey: queryKeys.calendarFeed });
 }
 
 export function prepareSession(qc: QueryClient, { cars, ...session }: SessionResponse): SessionResponse {

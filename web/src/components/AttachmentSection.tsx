@@ -32,7 +32,8 @@ interface AttachmentSectionProps {
 }
 
 export function AttachmentPreview({ attachment, onClose }: { attachment: Attachment; onClose: () => void }) {
-  const [failed, setFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const failed = failedUrl === attachment.fileUrl;
   const closeButton = useRef<HTMLButtonElement>(null);
   const downloadLink = useRef<HTMLAnchorElement>(null);
   const onCloseRef = useRef(onClose);
@@ -137,7 +138,7 @@ export function AttachmentPreview({ attachment, onClose }: { attachment: Attachm
         <p className="att-lightbox-status" role="status">{t("AttachmentSection.previewUnavailable")}</p>
       ) : (
         <img src={attachment.fileUrl} alt={attachment.originalName} className="att-lightbox-img"
-          onClick={(event) => event.stopPropagation()} onError={() => setFailed(true)} />
+          onClick={(event) => event.stopPropagation()} onError={() => setFailedUrl(attachment.fileUrl)} />
       )}
     </div>,
     document.body,
@@ -336,7 +337,7 @@ export function AttachmentSection({
         </div>
       ) : null}
 
-      {preview && <AttachmentPreview attachment={preview} onClose={closePreview} />}
+      {preview && <AttachmentPreview key={preview.id} attachment={preview} onClose={closePreview} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { locale, t } from '../lib/i18n.ts';
 import "../styles/garage.css";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { keepPreviousData, useInfiniteQuery, useIsFetching, useMutation, useQuery, useQueryClient, type UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { AdminIdentity, AdminInvite, AdminSummary, AdminUser, SessionResponse } from "@shared/types";
 import { api, getErrorMessage } from "../lib/api.ts";
@@ -232,7 +232,10 @@ function Members({ userId, enabled }: ViewProps) {
     enabled,
     placeholderData: keepPreviousData,
   });
-  const users = uniqueRows(result.data?.pages.flatMap((page) => page.users) ?? []);
+  const users = useMemo(
+    () => uniqueRows(result.data?.pages.flatMap((page) => page.users) ?? []),
+    [result.data],
+  );
   const changing = search.trim() !== q || result.isPlaceholderData;
   const busy = changing || result.isFetching;
 
@@ -372,7 +375,10 @@ function Invitations({ userId, enabled, invitationsEnabled }: ViewProps & { invi
     getNextPageParam: (page, _, offset) => page.hasMore ? offset + page.invites.length : undefined,
     enabled,
   });
-  const invites = uniqueRows(result.data?.pages.flatMap((page) => page.invites) ?? []);
+  const invites = useMemo(
+    () => uniqueRows(result.data?.pages.flatMap((page) => page.invites) ?? []),
+    [result.data],
+  );
   return (
     <>
       {invitationsEnabled ? (

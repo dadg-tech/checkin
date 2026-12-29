@@ -12,7 +12,7 @@ import "./BmwXray.css";
 
 export { prewarmStage } from "./stage.ts";
 
-type Drag = { id: number; x: number; y: number; moved: boolean };
+type Drag = { id: number; x: number; y: number; width: number; height: number; moved: boolean };
 
 const statusText = { none: "", soon: t("BmwXray.serviceDueSoon"), urgent: t("BmwXray.needsAttention") };
 const defaultXray = 76;
@@ -53,7 +53,14 @@ export function BmwXray({
     if (event.button !== 0) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
     canvas.setPointerCapture(event.pointerId);
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    drag.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+      moved: false,
+    };
   });
 
   const handlePointerMove = useEffectEvent((event: PointerEvent) => {
@@ -65,10 +72,8 @@ export function BmwXray({
     pointer.moved = true;
     pointer.x = event.clientX;
     pointer.y = event.clientY;
-    const canvas = event.currentTarget as HTMLCanvasElement;
-    const { clientWidth, clientHeight } = canvas;
-    if (!clientWidth || !clientHeight) return;
-    stageEntry.current?.stage.rotate(dx * Math.PI * 1.6 / clientWidth, dy * 2 / clientHeight);
+    if (!pointer.width || !pointer.height) return;
+    stageEntry.current?.stage.rotate(dx * Math.PI * 1.6 / pointer.width, dy * 2 / pointer.height);
   });
 
   const handlePointerEnd = useEffectEvent((event: PointerEvent) => {

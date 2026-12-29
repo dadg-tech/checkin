@@ -103,10 +103,10 @@ function ExpenseDetail({ expense, confirmDelete, onClose, onBack, onEdit, backLa
   async function remove() {
     setError("");
     try {
-      const tripId = await deleteExpense.mutateAsync(expense);
+      const { tripId, canUndo } = await deleteExpense.mutateAsync(expense);
       if (onBack) onBack();
       else onClose();
-      expenses.handleExpenseDeleted({ ...expense, tripId });
+      expenses.handleExpenseDeleted({ ...expense, tripId }, canUndo);
     } catch (err) {
       setError(getErrorMessage(err));
     }

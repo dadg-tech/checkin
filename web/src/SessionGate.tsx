@@ -5,6 +5,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -93,7 +94,7 @@ export function SessionGate() {
   const authenticated = sessionData?.authenticated;
   useRobotsMeta(authenticated, transfer);
 
-  function refreshAccess() {
+  const refreshAccess = useCallback(() => {
     const userId = sessionQuery.data?.user?.id;
     if (refreshingAccess || !userId) return;
     setAccessNotice(undefined);
@@ -109,7 +110,7 @@ export function SessionGate() {
         userId, text: getErrorMessage(error), unavailable: error instanceof ApiError && error.code === "access_unavailable",
       }))
       .finally(() => setRefreshingAccess(false));
-  }
+  }, [sessionQuery.data?.user?.id, refreshingAccess, queryClient]);
 
   const miniAppLoginMutation = useMiniAppLoginMutation(transfer?.kind === "history");
   const devLoginMutation = useDevLoginMutation();
@@ -176,12 +177,30 @@ export function SessionGate() {
     [miniAppLoginAsync],
   );
 
+  const telegramMiniAppAuth = sessionData?.authModes.telegramMiniApp;
   useEffect(() => {
     if (browserAccountReady && !user && !loggedOutManually && miniAppInitData &&
-        sessionData?.authModes.telegramMiniApp && attemptedInitData.current !== miniAppInitData) {
+        telegramMiniAppAuth && attemptedInitData.current !== miniAppInitData) {
       void runMiniAppLogin(miniAppInitData);
     }
-  }, [browserAccountReady, user, loggedOutManually, miniAppInitData, sessionQuery.data, runMiniAppLogin]);
+  }, [browserAccountReady, user, loggedOutManually, miniAppInitData, telegramMiniAppAuth, runMiniAppLogin]);
+
+  const dismissCheckoutError = useCallback(() => setBrowserLoginResult(null), [setBrowserLoginResult]);
+  const accountIsReadOnly = accountReadOnly(sessionData?.access);
+  const invitationsEnabled = sessionData?.authModes.invitations === true;
+  const activeUserId = user?.id ?? 0;
+  const refreshMessage = notice?.text;
+  const onDismissCheckoutError = checkoutFailed ? dismissCheckoutError : undefined;
+  const accessValue = useMemo(() => ({
+    ...carAccessState(undefined, accountIsReadOnly),
+    userId: activeUserId,
+    canSubscribe,
+    invitationsEnabled,
+    refreshing: refreshingAccess,
+    refreshMessage,
+    onDismissCheckoutError,
+    onRefresh: refreshAccess,
+  }), [accountIsReadOnly, activeUserId, canSubscribe, invitationsEnabled, refreshingAccess, refreshMessage, onDismissCheckoutError, refreshAccess]);
 
   const handleRetryConnection = useCallback(() => {
     void queryClient.invalidateQueries();
@@ -310,16 +329,7 @@ export function SessionGate() {
   return (
     <ModuleFeaturesContext.Provider value={sessionData.features}>
     <OfflineQueueProvider key={user.id} userId={user.id} isOnline={isOnline} canSync={canSyncOfflineQueue}>
-    <GarageAccessProvider value={{
-      ...carAccessState(undefined, accountReadOnly(sessionData.access)),
-      userId: user.id,
-      canSubscribe,
-      invitationsEnabled: sessionData.authModes.invitations === true,
-      refreshing: refreshingAccess,
-      refreshMessage: notice?.text,
-      onDismissCheckoutError: checkoutFailed ? () => setBrowserLoginResult(null) : undefined,
-      onRefresh: refreshAccess,
-    }}>
+    <GarageAccessProvider value={accessValue}>
       {dadgNotice && (
         <DadgNoticeBanner notice={dadgNotice} onDismiss={() => setDadgNotice(null)} />
       )}

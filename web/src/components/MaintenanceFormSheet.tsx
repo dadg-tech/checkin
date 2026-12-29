@@ -65,7 +65,7 @@ export function MaintenanceFormSheet({
       rightAction={footerSave ? cancel : save}
       bottomAction={footerSave && save}
     >
-      <form id={formId} className="maintenance-form" noValidate onSubmit={readOnly ? (event) => event.preventDefault() : onSubmit} aria-busy={busy}>
+      <form id={formId} className="maintenance-form" noValidate onSubmit={readOnly || busy ? (event) => event.preventDefault() : onSubmit} aria-busy={busy}>
         {shownError ? <div ref={errorRef} className="sheet-error-box" role="alert">{shownError}</div> : null}
         {children}
       </form>

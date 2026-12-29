@@ -1,5 +1,4 @@
 import { createPortal } from "react-dom";
-import { SelectionPill } from "../lib/motion/SelectionPill.tsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { InsurancePolicy, MaintenanceItem, MobileRecords, ParkingSession, Trip } from "@shared/types";
@@ -7,6 +6,7 @@ import { queryKeys, useWarrantiesQuery } from "../lib/queries.ts";
 import { useCarScope } from "../lib/car-scope.ts";
 import { daysBetweenIsoDates, todayIso } from "../lib/date.ts";
 import { locale, t } from "../lib/i18n.ts";
+import { prefersReducedMotion } from "../lib/motion.ts";
 import { useMobile } from "./context.ts";
 import { currentOsago } from "./DocumentsPolicy.ts";
 import { Glyph, MobileSheet } from "./ui.tsx";
@@ -43,7 +43,9 @@ function usePull(open: boolean, onOpen: () => void) {
         drag.active = true;
         button?.setAttribute("data-pulling", "");
       }
-      button?.style.setProperty("--events-pull", Math.min(80, Math.max(0, dy * .8)) + "px");
+      if (!prefersReducedMotion()) {
+        button?.style.setProperty("--events-pull", Math.min(80, Math.max(0, dy * .8)) + "px");
+      }
       return true;
     }
     function finish(x: number, y: number) {
@@ -63,7 +65,10 @@ function usePull(open: boolean, onOpen: () => void) {
     function touchStart(event: TouchEvent) {
       if (event.touches.length !== 1) { reset(); return; }
       const touch = event.touches[0];
-      if (!touch || !button || !canPull() || touch.clientX < 24 || touch.clientX > window.innerWidth - 24 || touch.clientY > button.getBoundingClientRect().bottom) return;
+      if (!touch || !button || !canPull() || touch.clientX < 24 || touch.clientX > window.innerWidth - 24 || touch.clientY > button.getBoundingClientRect().bottom) {
+        reset();
+        return;
+      }
       drag = { x: touch.clientX, y: touch.clientY, id: touch.identifier, touch: true, active: false };
     }
     function touchMove(event: TouchEvent) {
@@ -75,7 +80,10 @@ function usePull(open: boolean, onOpen: () => void) {
     function touchEnd(event: TouchEvent) {
       if (!drag?.touch) return;
       const touch = Array.from(event.changedTouches).find(item => item.identifier === drag?.id);
-      if (!touch) return;
+      if (!touch) {
+        if (!Array.from(event.touches).some(item => item.identifier === drag?.id)) reset();
+        return;
+      }
       if (drag.active && event.cancelable) event.preventDefault();
       finish(touch.clientX, touch.clientY);
     }
@@ -106,11 +114,9 @@ function EventPanel({ events, unread, failed, pending, busy, error, canMark, clo
   events: EventRow[]; unread: Set<string>; failed: boolean; pending: boolean; busy: boolean; error: boolean; canMark: boolean;
   close: () => void; mark: (keys: string[]) => void; retry: () => void;
 }) {
-  const { platform } = useMobile();
   return <MobileSheet title={t("Events.events")} className="events-panel" onClose={close} sub={events.length ? unread.size ? t("Events.unread") + unread.size : t("Events.allEventsRead") : undefined}
     footer={unread.size > 0 && canMark ? <button className="btn-primary wide" type="button" disabled={busy} onClick={() => mark([...unread])}>{t("Events.markAllAsRead")}</button> : undefined}>
     <div>
-      {platform === "mobile" && <SelectionPill id="events" />}
       {pending && <p role="status">{t("Events.loadingEvents")}</p>}
       {failed && <p role="status">{t("Events.couldnTLoadEvents")} <button className="btn-ghost" type="button" onClick={retry}>{t("Events.tryAgain")}</button></p>}
       {error && <p role="alert">{t("Events.couldnTMarkEventsAsRead")}</p>}
@@ -193,7 +199,6 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
   const trigger = <button type="button" className={"events-trigger" + (unread.size ? "" : " read")} ref={ref} data-events-trigger="" aria-haspopup="dialog" aria-expanded={open}
     title={title} aria-description={toolbar ? undefined : t("Events.pullDownOrTapToOpen")}
     onClick={event => { if (suppressClick.current && event.detail > 0) { suppressClick.current = false; return; } setOpen(true); }}>
-    {!toolbar && !open && <SelectionPill id="events" />}
     <Glyph name="bell" />
     <span className={toolbar || (!unread.size && !recordsFailed && isOnline) ? "sr-only" : "events-trigger-summary"}><span className="events-trigger-label">{t("Events.events")}</span>{" "}<span className="events-trigger-title">{title}</span></span>
     {unread.size > 0 && <span className="events-trigger-count"><span className="sr-only">{t("Events.unread")}</span>{unread.size}</span>}

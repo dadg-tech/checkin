@@ -63,7 +63,7 @@ function Chat() {
   const [question, setQuestion] = useState(session.draft);
   const [panel, setPanel] = useState<"history" | "record" | "voice" | null>(null);
   const [reviewDraft, setReview] = useState<Review>();
-  const [reviewError, setReviewError] = useState("");
+  const [reviewErrorState, setReviewErrorState] = useState<{ turnId: string; message: string }>();
   const [action, setAction] = useState<AssistantActionDraft>();
   const [copyStatus, setCopyStatus] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -72,6 +72,7 @@ function Chat() {
   const last = current.at(-1);
   const busy = pending(last);
   const review = provider && reviewDraft?.provider === provider && reviewDraft.turnId === last?.id ? reviewDraft : undefined;
+  const reviewError = review && reviewErrorState?.turnId === review.turnId ? reviewErrorState.message : "";
   const carName = displayCarName(mobile.car.name);
 
   useLayoutEffect(() => {
@@ -156,7 +157,7 @@ function Chat() {
 
   function startReview(turn: ChatTurn) {
     if (!provider || !turn.answer) return;
-    setReviewError("");
+    setReviewErrorState(undefined);
     setReview({
       turnId: turn.id,
       provider,
@@ -169,19 +170,23 @@ function Chat() {
   async function explain() {
     const latest = read()?.current.at(-1);
     if (!review || !provider || !mobile.isOnline || !latest || latest.id !== review.turnId || pending(latest) || !review.question.trim()) return;
-    setReviewError("");
-    updateTurn(review.turnId, previous => ({ ...previous, explaining: true }));
+    const turnId = review.turnId;
+    setReviewErrorState(undefined);
+    updateTurn(turnId, previous => ({ ...previous, explaining: true }));
     try {
-      const explanation = await run(review.turnId, signal => api.askAssistant({
+      const explanation = await run(turnId, signal => api.askAssistant({
         consent: true, question: review.question, facts: review.facts,
         ...(review.includeHistory && historyToSend.length ? { history: historyToSend } : {}),
       }, signal));
-      updateTurn(review.turnId, previous => ({ ...previous, explanation: { ...explanation, question: review.question } }));
-      setReview(undefined);
+      updateTurn(turnId, previous => ({ ...previous, explanation: { ...explanation, question: review.question } }));
+      setReview(current => current?.turnId === turnId ? undefined : current);
     } catch (reason) {
-      setReviewError(reason instanceof DOMException && reason.name === "AbortError" ? t("Assistant.responseStopped") : assistantRequestError(reason));
+      if (read()?.current.at(-1)?.id === turnId) {
+        const message = reason instanceof DOMException && reason.name === "AbortError" ? t("Assistant.responseStopped") : assistantRequestError(reason);
+        setReviewErrorState(current => current && current.turnId !== turnId ? current : { turnId, message });
+      }
     } finally {
-      updateTurn(review.turnId, previous => ({ ...previous, explaining: false }));
+      updateTurn(turnId, previous => ({ ...previous, explaining: false }));
     }
   }
 

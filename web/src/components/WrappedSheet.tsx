@@ -1,6 +1,6 @@
 import { t } from "../lib/i18n.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DURATION, drawFrame, drawScene, preparePoster, reveal, type Poster, type WrappedPhoto } from "../lib/draw-wrapped.ts";
+import { DURATION, disposePoster, drawFrame, drawPhoto, drawScene, preparePoster, reveal, type Poster, type WrappedPhoto } from "../lib/draw-wrapped.ts";
 import type { WrappedCard } from "../lib/wrapped.ts";
 import { recordWrapped, videoFormat } from "../lib/wrapped-video.ts";
 import { DraggableSheet } from "./DraggableSheet.tsx";
@@ -22,12 +22,19 @@ type Props = {
 async function renderPhoto(card: WrappedCard, photo: WrappedPhoto | null) {
   const poster = await preparePoster(card, photo);
   const canvas = Object.assign(document.createElement("canvas"), { width: 1080, height: 1350 });
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas unavailable");
-  drawFrame(ctx, poster, DURATION, false);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("PNG unavailable");
-  return { poster, png: new File([blob], card.filename, { type: blob.type }) };
+  let completed = false;
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    drawFrame(ctx, poster, DURATION, false);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("PNG unavailable");
+    completed = true;
+    return { poster, png: new File([blob], card.filename, { type: blob.type }) };
+  } finally {
+    canvas.width = canvas.height = 0;
+    if (!completed) disposePoster(poster);
+  }
 }
 
 function PosterView({ poster, text, playing, onEnd }: {
@@ -43,8 +50,14 @@ function PosterView({ poster, text, playing, onEnd }: {
     const start = performance.now();
     let frame = 0;
     let lastPaint = 0;
+    let backgroundDrawn = false;
     function paint(ms: number) {
-      drawScene(ctx, poster, ms, animate);
+      if (!backgroundDrawn) {
+        drawScene(ctx, poster, ms, animate);
+        backgroundDrawn = true;
+      } else if (animate) {
+        drawPhoto(ctx, poster, ms, true);
+      }
       poster.lines.forEach((line, i) => {
         const progress = animate ? reveal(ms, line.delay) : 1;
         if (animate && reveal(lastPaint, line.delay) === 1) return;
@@ -168,9 +181,17 @@ export default function WrappedSheet({ card, photo, onClose }: Props) {
   const [withPhoto, setWithPhoto] = useState(true);
   const [preview, setPreview] = useState<Preview>({ status: "loading" });
   useEffect(() => {
+    if (preview.status !== "ready") return;
+    return () => disposePoster(preview.poster);
+  }, [preview]);
+  useEffect(() => {
     let disposed = false;
     renderPhoto(card, withPhoto ? photo : null).then((result) => {
-      if (!disposed) setPreview({ status: "ready", ...result });
+      if (disposed) {
+        disposePoster(result.poster);
+        return;
+      }
+      setPreview({ status: "ready", ...result });
     }).catch(() => {
       if (!disposed) setPreview({ status: "failed" });
     });

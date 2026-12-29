@@ -379,6 +379,7 @@ export function useSaveTiresMutation() {
   const { api: carApi, key } = useCarScope();
   const qc = useQueryClient();
   return useMutation({
+    networkMode: "always",
     mutationFn: (input:
       | { season: TireSeason; details: TireSetDetails }
       | { changeover: TireChangeoverInput; id?: number },

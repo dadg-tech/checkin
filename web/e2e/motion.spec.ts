@@ -269,10 +269,10 @@ test("touch gestures open the journal and reveal actions without changing tabs",
   const y = before.y + before.height / 2;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 238, y }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 195, y }] });
-  await expect.poll(async () => (await row.boundingBox())!.width).toBeLessThan(before.width - 20);
+  await expect.poll(async () => (await row.boundingBox())!.x).toBeLessThan(before.x - 20);
   await expect(page.getByRole("button", { name: "Изменить", exact: true })).toHaveCount(0);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
-  await expect.poll(async () => (await row.boundingBox())!.width).toBeCloseTo(before.width, 0);
+  await expect.poll(async () => (await row.boundingBox())!.x).toBeCloseTo(before.x, 0);
   await expect(page.locator(".journal-item[data-revealed]")).toHaveCount(0);
   async function revealActions() {
     await row.scrollIntoViewIfNeeded();

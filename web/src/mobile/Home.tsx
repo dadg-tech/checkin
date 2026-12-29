@@ -1,6 +1,6 @@
 import { AnimatedNumber } from "../lib/motion/AnimatedNumber.tsx";
 import { StaggerList } from "../lib/motion/StaggerList.tsx";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useHorizontalSwipe } from "./useHorizontalSwipe.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import type { CarNote, CarOption, Expense, MaintenanceItem, ParkingSession } from "@shared/types";
@@ -11,6 +11,7 @@ import { locale, t } from "../lib/i18n.ts";
 import { formatKopecks, formatLiters, formatOdometerKm, volumeUnit } from "../lib/money.ts";
 import { useOfflineQueue } from "../lib/offline-queue-context.tsx";
 import { shouldShowStandaloneGoalActivation } from "../lib/onboarding.ts";
+import { useParkingClock } from "../lib/use-parking-clock.ts";
 import { volumeFactor } from "../lib/regional.ts";
 import { useCarPassportQuery, useExpenseHistoryQuery, useMobileRecordsQuery, useOdometerQuery, useParkingQuery, useServiceLogsQuery, useSummaryQuery, useTemplatesQuery, useTripsQuery } from "../lib/queries.ts";
 import { ActivationGoalPanel } from "../components/ProgressiveOnboarding.tsx";
@@ -27,8 +28,6 @@ import { hasTelemetryReadings, HomeTelemetryReadings } from "./HomeTelemetry.tsx
 import { homeReserveUntil } from "./home-reserve-range.ts";
 import { isMoneyRefund, moneyDay } from "./MoneyData.ts";
 import { detectAccountingGaps } from "../lib/accounting-gaps.ts";
-import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
-import { RoadTripDetails } from "./RoadTripDetails.tsx";
 import { hasFreshMileage, isPlanTask, serviceDay } from "./ServiceData.ts";
 import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileAvatar, MobileSheet } from "./ui.tsx";
@@ -36,17 +35,14 @@ import { VehicleViewer, homeVehicleImage, useDefaultStudio } from "./VehicleView
 import "./Home.css";
 
 const HomeReserve = lazy(() => import("./HomeReserve.tsx").then(m => ({ default: m.HomeReserve })));
+const MoneyExpenseDetails = lazy(() => import("./MoneyExpenseDetails.tsx").then(m => ({ default: m.MoneyExpenseDetails })));
+const RoadTripDetails = lazy(() => import("./RoadTripDetails.tsx").then(m => ({ default: m.RoadTripDetails })));
 
 const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
 const timestamp = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function ParkingCard({ parking, offline, onOpen }: { parking: ParkingSession; offline: boolean; onOpen: () => void }) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (offline) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [offline]);
+  const now = useParkingClock(!offline);
   const timed = Boolean(parking.expiresAt);
   const seconds = parking.expiresAt ? Math.ceil((Date.parse(parking.expiresAt) - now) / 1000) : Math.floor((now - Date.parse(parking.startedAt)) / 1000);
   const value = Math.max(0, seconds);
@@ -357,9 +353,11 @@ export default function Home({ cars, onSelectCar }: { cars: CarOption[]; onSelec
       </div>
     </MobileSheet>}
     {showTelemetry && <VehicleViewer initialNode="obd" onClose={() => setShowTelemetry(false)} />}
-    {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeRefuel(true)} onBack={() => setLinkedTrip(null)} />
-      : refuel && <MoneyExpenseDetails expense={refuel} trip={trip && refuel.tripId === trip.id ? trip : undefined} onClose={() => closeRefuel(true)}
-        onEdit={() => closeRefuel(false)} onOpenTrip={linked => setLinkedTrip(linked.id)} />}
+    {(linkedTrip != null || refuel) && <Suspense fallback={null}>
+      {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeRefuel(true)} onBack={() => setLinkedTrip(null)} />
+        : refuel && <MoneyExpenseDetails expense={refuel} trip={trip && refuel.tripId === trip.id ? trip : undefined} onClose={() => closeRefuel(true)}
+          onEdit={() => closeRefuel(false)} onOpenTrip={linked => setLinkedTrip(linked.id)} />}
+    </Suspense>}
     {note && <MobileSheet title={note.kind === "issue" ? t("Home.issue2") : t("Home.note")} sub={timestamp.format(new Date(note.createdAt))} onClose={() => setNote(null)}>
       <div>{note.text && <p className="compose-details home-note-text">{note.text}</p>}{note.fileName && (
         note.mimeType.startsWith("image/") ? <figure className="operation-receipt"><a href={api.noteFileUrl(note.id) + "?download=1"} download={note.fileName}><img src={api.noteFileUrl(note.id)} alt={note.fileName} /></a></figure> :

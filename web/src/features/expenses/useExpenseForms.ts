@@ -204,9 +204,13 @@ export function useExpenseForms(
   }
 
   const handleExpenseDeleted = useCallback(
-    (deleted: Expense) => {
+    (deleted: Expense, canUndo = true) => {
       forgetExpense(deleted.id);
       setExpenseSheet(null);
+      if (!canUndo) {
+        showToast({ message: t("useExpenseForms.entryDeleted") }, 4000);
+        return;
+      }
       showToast(
         {
           message: t("useExpenseForms.entryDeleted"),

@@ -361,39 +361,49 @@ export async function renderCheatSheetCardCanvas(model: CheatSheetCardModel): Pr
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error(t("cheat-sheet-card.couldNotCreateTheCardCanvas"));
+  let completed = false;
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error(t("cheat-sheet-card.couldNotCreateTheCardCanvas"));
 
-  if (typeof document !== "undefined" && document.fonts) {
-    if (typeof document.fonts.load === "function") {
-      await document.fonts.load("800 28px Manrope", "Чек-ин Check-in").catch(() => []);
+    if (typeof document !== "undefined" && document.fonts) {
+      if (typeof document.fonts.load === "function") {
+        await document.fonts.load("800 28px Manrope", "Чек-ин Check-in").catch(() => []);
+      }
+      await document.fonts.ready?.catch?.(() => {});
     }
-    await document.fonts.ready?.catch?.(() => {});
-  }
-  ctx.textBaseline = "middle";
-  drawBackground(ctx);
-  const panelTop = drawHeader(ctx, model);
-  drawPanels(ctx, model.groups, panelTop);
+    ctx.textBaseline = "middle";
+    drawBackground(ctx);
+    const panelTop = drawHeader(ctx, model);
+    drawPanels(ctx, model.groups, panelTop);
 
-  ctx.strokeStyle = HAIRLINE;
-  line(ctx, MARGIN, 1848, WIDTH - MARGIN, 1848);
-  ctx.fillStyle = MUTED;
-  font(ctx, 20, 650);
-  ctx.fillText(t("cheat-sheet-card.checkInAvailableOffline"), MARGIN, 1881);
-  ctx.textAlign = "right";
-  ctx.fillText(model.generatedDate, WIDTH - MARGIN, 1881);
-  return canvas;
+    ctx.strokeStyle = HAIRLINE;
+    line(ctx, MARGIN, 1848, WIDTH - MARGIN, 1848);
+    ctx.fillStyle = MUTED;
+    font(ctx, 20, 650);
+    ctx.fillText(t("cheat-sheet-card.checkInAvailableOffline"), MARGIN, 1881);
+    ctx.textAlign = "right";
+    ctx.fillText(model.generatedDate, WIDTH - MARGIN, 1881);
+    completed = true;
+    return canvas;
+  } finally {
+    if (!completed) canvas.width = canvas.height = 0;
+  }
 }
 
 export async function renderCheatSheetCardPng(model: CheatSheetCardModel): Promise<File> {
   const canvas = await renderCheatSheetCardCanvas(model);
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((png) => {
-      if (png) resolve(png);
-      else reject(new Error(t("cheat-sheet-card.couldNotCreateThePNG")));
-    }, "image/png");
-  });
-  return new File([blob], model.filename, { type: "image/png" });
+  try {
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((png) => {
+        if (png) resolve(png);
+        else reject(new Error(t("cheat-sheet-card.couldNotCreateThePNG")));
+      }, "image/png");
+    });
+    return new File([blob], model.filename, { type: "image/png" });
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
 }
 
 export async function exportCheatSheetCard(

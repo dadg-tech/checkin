@@ -171,12 +171,20 @@ export function createMcpBridge(main: HTMLElement): McpBridgePort {
           emit({ kind: "tool-name", name: String(result.toolInfo.name) });
         }
         send("ui/notifications/initialized", {});
+        let lastHeight = -1;
+        let resizeFrame = 0;
         new ResizeObserver(() => {
-          const height = Math.max(
-            main.offsetHeight,
-            document.documentElement.scrollHeight,
-          );
-          send("ui/notifications/size-changed", { height });
+          if (resizeFrame) return;
+          resizeFrame = requestAnimationFrame(() => {
+            resizeFrame = 0;
+            const height = Math.max(
+              main.offsetHeight,
+              document.documentElement.scrollHeight,
+            );
+            if (height === lastHeight) return;
+            lastHeight = height;
+            send("ui/notifications/size-changed", { height });
+          });
         }).observe(main);
       }
       if (msg.method === undefined) {
