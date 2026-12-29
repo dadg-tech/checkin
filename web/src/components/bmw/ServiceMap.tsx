@@ -379,16 +379,22 @@ function MapContent({ data, controls, bmw, localMotion, setLocalMotion }: {
         </div>
         {zone && !readOnly && (
           <div className="map-zone-actions" role="group" aria-label={t("ServiceMap.zoneActions")}>
-            <button type="button" className="map-zone-action primary" onClick={() => onZoneSheet({
+            <button type="button" className="map-zone-action primary"
+              aria-label={t("ServiceMap.logARepair")} title={t("ServiceMap.logARepair")}
+              onClick={() => onZoneSheet({
               kind: "repair", zone, odometerKm: car.odometerKm, idempotencyKey: generateIdempotencyKey(),
-            })}><PlusIcon size={15} /><span>{t("ServiceMap.logARepair")}</span></button>
+            })}><PlusIcon size={15} /><span>{t("ServiceMap.actionRepair")}</span></button>
             {manageCar && !readOnly && (
-              <button type="button" className="map-zone-action" onClick={() => controls.onOpenSymptoms(zone, true)}>
-                <Icon name="alert" size={15} /><span>{t("ServiceMap.addSymptom")}</span>
+              <button type="button" className="map-zone-action"
+                aria-label={t("ServiceMap.addSymptom")} title={t("ServiceMap.addSymptom")}
+                onClick={() => controls.onOpenSymptoms(zone, true)}>
+                <Icon name="alert" size={15} /><span>{t("ServiceMap.actionSymptom")}</span>
               </button>
             )}
-            <button type="button" className="map-zone-action" onClick={() => controls.onParts(zone)}>
-              <Icon name="history" size={15} /><span>{t("ServiceMap.partsAndPartNumbers")}</span>
+            <button type="button" className="map-zone-action"
+              aria-label={t("ServiceMap.partsAndPartNumbers")} title={t("ServiceMap.partsAndPartNumbers")}
+              onClick={() => controls.onParts(zone)}>
+              <Icon name="history" size={15} /><span>{t("ServiceMap.actionParts")}</span>
             </button>
           </div>
         )}

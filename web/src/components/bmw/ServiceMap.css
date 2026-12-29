@@ -749,30 +749,29 @@
 }
 
 .map-zone-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .map-zone-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 1 1 auto;
   min-width: 0;
   min-height: var(--tap-size);
-  padding: 6px 12px;
-  gap: 6px;
+  padding: 6px 8px;
+  gap: 5px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--ink-1);
   font: inherit;
-  font-size: var(--text-meta);
+  font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
   line-height: 1.25;
+  white-space: nowrap;
   cursor: pointer;
-  overflow-wrap: anywhere;
 }
 
 .map-zone-action.primary {
