@@ -38,7 +38,9 @@ For bank statements, use the separate statement importer. Expense exports omit g
 
 Open the app online before using it offline. A minimal garage and a queue for supported entries remain available when connectivity drops. Reconnect to sync, inspect failed entries and retry them. Full history, spreadsheet transfers and some attachments require a connection.
 
-A [personal calendar subscription](../shared/api-contract.md#personal-calendar-feed) can deliver alerts through a calendar app. Creating the feed requires a fresh login with Telegram or your personal key. Keep the subscription URL private. Your calendar client controls synchronization and alerts. Check-in includes reminder alarms seven days and one day before the event. There is no separate browser push service.
+Open **Settings → Reminders** to see active channels and [manage delivery on this device](notification-channels.png). You can also enable Web Push when you schedule maintenance, start a parking timer or install the app. If your browser blocks notifications, allow them in site settings, then return to Reminders. Parking warnings use Telegram and Web Push.
+
+A [personal calendar subscription](../shared/api-contract.md#personal-calendar-feed) can deliver alerts through a calendar app. Creating the feed requires a fresh login with Telegram or your personal key. Keep the subscription URL private. Your calendar client controls synchronization and alerts. Check-in includes reminder alarms seven days and one day before the event.
 
 ## Monthly reports and recommendations
 
