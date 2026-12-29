@@ -34,6 +34,7 @@ const schema = z.strictObject({
   updatedAt: z.int().nonnegative(),
   templateId: id.nullable(),
   tripId: z.int().nonnegative().optional(),
+  inboundDraftId: id.optional(),
   status: z.enum(["editing", "retry", "check"]),
   fields: z.strictObject({
     category,
@@ -47,6 +48,7 @@ const schema = z.strictObject({
     gallons: z.strictObject({ unit: z.enum(["us", "uk"]), quantity: z.number().nonnegative().max(10000).optional() }).optional(),
     odometerInput: numberInput.refine(value => /^\d{0,7}$/.test(value.replace(/\s/g, ""))),
     isFullTank: z.boolean(),
+    tankStatus: z.literal("unknown").optional(),
     missedPrevious: z.boolean(),
     fuelType: grade.nullable(),
     source: z.enum(["manual", "qr", "photo", "voice", "sber", "tbank", "alfa", "vtb", "ozon", "yandex_pay", "raiffeisen", "notice", "bank"]),
@@ -72,6 +74,7 @@ export function draftFields(draft: ExpenseDraft): StoredExpenseDraft["fields"] {
     fuelPriceInput: fuel ? draft.fuelPriceInput : null,
     ...(fuel && draft.gallons && { gallons: draft.gallons }),
     isFullTank: fuel ? draft.isFullTank : true,
+    ...(fuel && !draft.isFullTank && draft.tankStatus && { tankStatus: draft.tankStatus }),
     missedPrevious: fuel && draft.missedPrevious,
     odometerInput: draft.odometerInput,
     fuelType,

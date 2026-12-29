@@ -120,6 +120,20 @@ export function useWorkspaceNavigation({ tab, primaryTab, setTab, scrollRef, jou
     handleTabChange(tools, false, { page: mobilePage(tools), tools, previous: route });
   }, [handleTabChange, route]);
 
+  useEffect(() => {
+    function openLinkedTools() {
+      const url = new URL(window.location.href);
+      const tools = url.searchParams.get("tools");
+      if (tools !== "overview" && tools !== "maintenance" && tools !== "expenses" && tools !== "journal") return;
+      url.searchParams.delete("tools");
+      window.history.replaceState(window.history.state, "", url);
+      openTools(tools);
+    }
+    openLinkedTools();
+    window.addEventListener("popstate", openLinkedTools);
+    return () => window.removeEventListener("popstate", openLinkedTools);
+  }, [openTools]);
+
   function openVehicleView(view: "xray" | "diagram", zone: ServiceZone | null) {
     filters.garageView = view;
     filters.garageZone = zone;

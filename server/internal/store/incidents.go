@@ -310,6 +310,9 @@ func (s *MaintenanceRepo) AddIncidentCaseFile(ctx context.Context, caseID int64,
 	if err = requireIncidentCase(ctx, tx, carID, s.scope.UserID, caseID); err != nil {
 		return domain.IncidentCaseFile{}, err
 	}
+	if err := s.checkMediaQuota(ctx, tx, file.SizeBytes, 1, false); err != nil {
+		return domain.IncidentCaseFile{}, err
+	}
 	file.CaseID = caseID
 	file.CarID = int64(carID)
 	file.CreatedAt = domain.Timestamp()

@@ -38,7 +38,7 @@ function startSession(
     return {
       version: 1, userId, carId, ...(currency && currency !== "RUB" && { currency }), idempotencyKey: form.idempotencyKey,
       initialCategory: defaults.category,
-      updatedAt: updatedAt ?? Date.now(), templateId, tripId, status, fields: draftFields(draft),
+      updatedAt: updatedAt ?? Date.now(), templateId, tripId, inboundDraftId: form.inboundDraftId, status, fields: draftFields(draft),
     };
   }
 

@@ -197,6 +197,9 @@ export function useCreateExpenseMutation() {
       if (body.templateId != null) {
         void qc.invalidateQueries({ queryKey: key(queryKeys.templates) });
       }
+      if (body.inboundDraftId != null) {
+        void qc.invalidateQueries({ queryKey: key(queryKeys.inboundEmail) });
+      }
       void invalidateCarQueries(qc, key, expenseQueries);
     },
   });

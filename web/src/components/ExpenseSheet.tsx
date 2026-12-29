@@ -231,6 +231,8 @@ export function ExpenseSheet({
   const deleteMutation = useDeleteExpenseMutation();
   const createTemplateMutation = useCreateTemplateMutation();
 
+  const inboundDraftId = sheetState?.mode === "add" ? sheetState.inboundDraftId : undefined;
+
   const isBusy =
     createMutation.isPending ||
     updateMutation.isPending ||
@@ -257,6 +259,7 @@ export function ExpenseSheet({
       setPaused({
         mode: "add", category: draft.category, expandDetails: mobileEntry ? recordPanel === "details" : showDetails,
         tripId: canRetry ? lastSentTripId.current : tripChoice,
+        inboundDraftId: sheetState.inboundDraftId,
         preset: fullForm ? "full" : sheetState.preset,
         template: activeTemplate, idempotencyKey: sheetState.idempotencyKey,
         resume: {
@@ -293,8 +296,9 @@ export function ExpenseSheet({
     onOpen({
       mode: "add", category: entry.fields.category, preset: "full", expandDetails: true, tripId: entry.tripId,
       idempotencyKey: entry.idempotencyKey,
+      inboundDraftId: entry.inboundDraftId,
       resume: {
-        draft: restoreFields(entry), stored: entry, file: null, status: { kind: "idle" },
+        draft: restoreFields(entry), stored: entry, file: null, status: { kind: "idle" }, templateId: entry.templateId,
         retryError: entry.status === "retry" ? t("ExpenseSheet.noServerConfirmationRetryWithoutCreatingADuplicate") : undefined,
       },
     });
@@ -588,7 +592,7 @@ export function ExpenseSheet({
     try {
       if (sheetState.mode === "add") {
         const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
-        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId };
+        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId, inboundDraftId: sheetState.inboundDraftId };
         if (offlineNow && queueableAdd && onQueued) {
           const operation = await queue.enqueueExpense({
             id: sheetState.idempotencyKey,
@@ -645,7 +649,7 @@ export function ExpenseSheet({
       const retryable = isRetryableWriteError(err);
       if (sheetState.mode === "add" && retryable && queueableAdd && onQueued) {
         const source = pendingFile && draft.source !== "qr" ? "photo" : draft.source;
-        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId };
+        const body = { ...validation.payload, templateId: session?.templateId ?? null, source, tripId: addTripId, inboundDraftId: sheetState.inboundDraftId };
         try {
           const operation = await queue.enqueueExpense({
             id: sheetState.idempotencyKey,
@@ -735,7 +739,7 @@ export function ExpenseSheet({
   function startReceiptApply(baseline: ExpenseDraft) {
     return async (recognized: RecognizedReceiptFields, signal: AbortSignal) => {
       const { date, amountKopecks } = recognized;
-      if (date && amountKopecks !== null) {
+      if (!inboundDraftId && date && amountKopecks !== null) {
         try {
           const { entries } = await carApi.bankHistory(signal, { from: date, to: date });
           if (signal.aborted) return;
@@ -763,7 +767,7 @@ export function ExpenseSheet({
         };
       });
       if (recognized.ai?.litersMl || recognized.ai?.odometerKm || recognized.ai?.comment) setShowDetails(true);
-      setSplitReceipt(needsReceiptSplit(recognized));
+      setSplitReceipt(!inboundDraftId && needsReceiptSplit(recognized));
     };
   }
 
@@ -946,7 +950,7 @@ export function ExpenseSheet({
     <ExpenseFullTankToggle
       lockedRecord={lockedRecord}
       checked={draft.isFullTank}
-      onChange={(isFullTank) => setDraft((prev) => ({ ...prev, isFullTank }))}
+      onChange={(isFullTank) => setDraft((prev) => ({ ...prev, isFullTank, tankStatus: undefined }))}
     />
   );
 
@@ -1145,7 +1149,7 @@ export function ExpenseSheet({
               {isAdd && <ReceiptFilePicker mobileRecord label={t("ExpenseSheet.receiptOrEstimate")} receipt={receipt}
                 disabled={isBusy} reviewCategory onSelect={selectReceipt}
                 onRefine={currency === "RUB" ? (text) => void receipt.refine(text, startReceiptApply(draft)) : undefined}
-                onSplit={currency === "RUB" ? () => setSplitReceipt(true) : undefined}
+                onSplit={currency === "RUB" && !inboundDraftId ? () => setSplitReceipt(true) : undefined}
                 onScanQr={currency === "RUB" && canScanQr ? scanReceiptQr : undefined} />}
               {editingExpense && <AttachmentSection mobileRecord target={{ expenseId: editingExpense.id }}
                 label={t("ExpenseSheet.receiptOrFile")} onNotify={onNotify}
@@ -1303,7 +1307,7 @@ export function ExpenseSheet({
         reviewCategory
         onSelect={selectReceipt}
         onRefine={(text) => void receipt.refine(text, startReceiptApply(draft))}
-        onSplit={() => setSplitReceipt(true)}
+        onSplit={inboundDraftId ? undefined : () => setSplitReceipt(true)}
         onScanQr={canScanQr ? scanReceiptQr : undefined}
       />}
       {templateAction}

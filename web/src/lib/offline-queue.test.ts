@@ -106,6 +106,14 @@ test("queued expenses retain explicit trip membership and exclusion", () => {
   })).success, false);
 });
 
+test("queued inbound edits keep the draft ID and unknown tank status", () => {
+  const operation = baseOperation({
+    payload: { kind: "fuel", body: { ...fuelBody, inboundDraftId: 54, isFullTank: false, tankStatus: "unknown" } },
+  });
+  const restored = parseOfflineOperation(JSON.parse(JSON.stringify(operation)));
+  assert.deepEqual(restored.payload, operation.payload);
+});
+
 test("queued expenses retain the scanned receipt fiscal key", () => {
   const key = "9960440300123456:12345:987654321";
   const restored = parseOfflineOperation(JSON.parse(JSON.stringify(baseOperation({

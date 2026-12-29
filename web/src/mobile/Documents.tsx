@@ -12,7 +12,7 @@ import { Glyph, MobileSheet } from "./ui.tsx";
 const DocumentInbox = lazy(() => import("./DocumentInbox.tsx"));
 
 type DateKind = "osago" | "license";
-export type DocumentsRequest = { kind: DateKind | "list" };
+export type DocumentsRequest = { kind: DateKind | "list" | "inbox" };
 const kinds = {
   osago: { title: t("Documents.osago"), short: t("Documents.osago"), icon: "shield", tint: "teal" },
   license: { title: t("Documents.driverSLicense"), short: t("Documents.license"), icon: "license", tint: "violet" },
@@ -73,7 +73,7 @@ function DateEditor({ kind, date, canEdit, onClose }: { kind: DateKind; date: st
   </MobileSheet>;
 }
 
-type DocumentPanel = { kind: "list" } | { kind: "date"; dateKind: DateKind; fromList: boolean } | { kind: "policy"; policy: InsurancePolicy; fromList: boolean };
+type DocumentPanel = { kind: "list" } | { kind: "inbox" } | { kind: "date"; dateKind: DateKind; fromList: boolean } | { kind: "policy"; policy: InsurancePolicy; fromList: boolean };
 
 export function Documents({ onNote, records, policies, documents, passportPending, passportFailed, request, clearRequest }: {
   onNote: (note: CarNote) => void; records?: MobileRecords; policies?: InsurancePolicy[]; documents: MaintenanceItem[]; passportPending: boolean; passportFailed: boolean; request: DocumentsRequest | null; clearRequest: () => void;
@@ -87,7 +87,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   const canEdit = (kind: DateKind) => Boolean(records && isOnline && !readOnly && !isArchived && (kind === "license" || manageCar && !passportFailed && !passportPending));
   const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status " + value}>{statuses[value]}</span>;
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
-  const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : kindPanel(request.kind, false);
+  const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? { kind: "inbox" } : kindPanel(request.kind, false);
   const setPanel = (next: DocumentPanel | null) => { clearRequest(); setLocalPanel(next); };
   const listOpener = useRef<HTMLButtonElement | null>(null);
   const returnRow = useRef<string | null>(null);
@@ -110,7 +110,7 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   }
   const openKind = (kind: DateKind, fromList: boolean) => setPanel(kindPanel(kind, fromList));
   const closeDetail = () => {
-    if (!panel || panel.kind === "list" || !panel.fromList) return setPanel(null);
+    if (!panel || panel.kind === "list" || panel.kind === "inbox" || !panel.fromList) return setPanel(null);
     returnRow.current = panel.kind === "date" ? panel.dateKind : `policy-${panel.policy.id}`;
     setPanel({ kind: "list" });
   };
@@ -134,12 +134,12 @@ export function Documents({ onNote, records, policies, documents, passportPendin
           <strong>{kinds[kind].short}</strong><span className="mobile-doc-card-date">{info.text}</span>
         </button>;
       })}</div>
+      <button className="auto-row" type="button" data-documents-inbox="" onClick={event => { listOpener.current = event.currentTarget; setPanel({ kind: "inbox" }); }}>
+        <Glyph name="doc" /><span>{t("Documents.inbox")}</span><Glyph name="chevron-right" className="sm" />
+      </button>
     </section>
     {panel?.kind === "list" && <MobileSheet title={t("Documents.documents")} onClose={closeList} className="mobile-documents-sheet">
       <div ref={list} className="mobile-documents-list">
-        {records && <Suspense fallback={<p className="mobile-empty" role="status">{t("Events.loading")}</p>}>
-          <DocumentInbox records={records} onNote={onNote} close={() => setPanel(null)} />
-        </Suspense>}
         <section><h3>{t("Documents.driver")}</h3><div className="r-list mobile-flat-list">{dateRow("license")}</div></section>
         <section><h3>{t("Documents.vehicle")}</h3><div className="r-list mobile-flat-list">
           {dateRow("osago")}
@@ -157,6 +157,13 @@ export function Documents({ onNote, records, policies, documents, passportPendin
           {row(t("Documents.vehicleCard"), "", "car", "teal", null, passportAction)}
           {passportFailed && <p role="status">{t("Documents.couldnTLoadPolicies")}</p>}
         </div></section>
+      </div>
+    </MobileSheet>}
+    {panel?.kind === "inbox" && <MobileSheet title={t("Documents.inbox")} onClose={closeList} className="mobile-documents-sheet">
+      <div ref={list} className="mobile-documents-list">
+        {records ? <Suspense fallback={<p className="mobile-empty" role="status">{t("Events.loading")}</p>}>
+          <DocumentInbox records={records} onNote={onNote} close={() => setPanel(null)} />
+        </Suspense> : <p className="mobile-empty" role="status">{t("Events.loading")}</p>}
       </div>
     </MobileSheet>}
     {panel?.kind === "date" && <DateEditor key={panel.dateKind} kind={panel.dateKind} date={dates[panel.dateKind] ?? null} canEdit={canEdit(panel.dateKind)} onClose={closeDetail} />}

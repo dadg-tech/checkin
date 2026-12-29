@@ -25,11 +25,13 @@ const integrations = {
   },
   notice: {
     name: t("AutomationAccessSection.bankNotifications"), access: t("AutomationAccessSection.bankNotificationsAccess"),
-    file: "", filename: "", download: "", issue: t("AutomationAccessSection.createNoticeKey"),
+    file: "/checkin-notice.shortcut", filename: t("AutomationAccessSection.checkInBankNoticeShortcut"),
+    download: t("AutomationAccessSection.downloadBankNoticeShortcut"), issue: t("AutomationAccessSection.createNoticeKey"),
   },
   widget: {
     name: t("AutomationAccessSection.widget"), access: t("AutomationAccessSection.widgetAccess"),
-    file: "", filename: "", download: "", issue: t("AutomationAccessSection.createWidgetKey"),
+    file: "/checkin-widget.shortcut", filename: t("AutomationAccessSection.checkInQuickSummaryShortcut"),
+    download: t("AutomationAccessSection.downloadQuickSummaryShortcut"), issue: t("AutomationAccessSection.createWidgetKey"),
   },
 } as const satisfies Record<AutomationTokenScope, {
   name: string; access: string; file: string; filename: string; download: string; issue: string;
@@ -81,7 +83,7 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const config = integrations[scope];
   const fuel = scope === "fuel";
-  const downloadable = fuel || scope === "watch" || scope === "odometer";
+  const downloadable = Boolean(config.file);
   const hookPath = scope === "notice" ? "bank-notice" : scope === "widget" ? "widget-summary" : scope;
   const endpoint = new URL(`/api/v1/hooks/${hookPath}`, window.location.origin).href;
   const items = list && "items" in list ? list.items : null;
@@ -249,7 +251,13 @@ function AutomationTokenPanel({ car, isOnline, readOnly }: Props) {
         onConfirmCancel={() => { setAction(null); setError(""); }}
         onRevoke={(item) => void revoke(item)}
         getConfirmText={(item) => t("AutomationAccessSection.disableNameThisKeyWillNoLongerWork", { name: item.name })}
-        renderBadge={(item) => <p>{integrations[item.scope].access}</p>}
+        renderBadge={(item) => {
+          const remaining = Date.parse(item.expiresAt) - Date.now();
+          return <>
+            <p>{integrations[item.scope].access}</p>
+            {remaining > 0 && remaining <= 7 * 86_400_000 && <p className="mcp-expiring">{t("AutomationAccessSection.accessExpiresWithinAWeek")}</p>}
+          </>;
+        }}
       />}
     </div>
   );

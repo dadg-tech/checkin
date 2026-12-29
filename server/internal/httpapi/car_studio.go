@@ -229,7 +229,7 @@ func (a *garageAPI) studioCoverApply(p *studioPreviewCache, w http.ResponseWrite
 
 	var car domain.Car
 	err = a.media.applyPhoto(scope.CarScope, &name, &preview, func() (*string, bool, error) {
-		updated, previous, err := scope.garage.ReplaceStudioPhoto(r.Context(), name, "image/png", lights)
+		updated, previous, err := scope.garage.ReplaceStudioPhoto(r.Context(), name, "image/png", lights, int64(len(entry.pngData)))
 		car = updated
 		return previous, err == nil, err
 	})

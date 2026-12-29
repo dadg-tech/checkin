@@ -150,6 +150,34 @@ test("другая покупка на 1 800 ₽ не наследует дан�
   expect(await drafts(page)).toEqual([]);
 });
 
+test("прерванный расход с заметкой требует проверки журнала в очереди черновиков", async ({ page }) => {
+  const { path, fuel, note, save } = await setup(page, 742311000);
+  await fuel();
+  await note.fill("Частная заметка");
+  await page.route(`${path}/expenses`, route => {
+    if (route.request().method() !== "POST") return route.continue();
+  });
+  const sending = page.waitForRequest(request => request.method() === "POST" && request.url().endsWith(`${path}/expenses`));
+  await save.click();
+  await sending;
+  const reopened = await page.context().newPage();
+  await page.close();
+  await reopened.route("https://telegram.org/**", route => route.abort());
+  await reopened.clock.install({ time: new Date(time.getTime() + 60_000) });
+  await reopened.goto("/");
+  const queue = reopened.getByRole("region", { name: "Черновики" });
+  await expect(queue).toBeVisible();
+  await expect(queue.getByRole("button", { name: "Изменить" })).toHaveCount(0);
+  await expect(queue.getByRole("button", { name: "Подтвердить" })).toBeDisabled();
+  await expect(queue).toContainText("Проверьте журнал");
+  await reopened.locator("[data-documents-inbox]").click();
+  const inbox = reopened.getByRole("region", { name: "Входящие документы" });
+  await expect(inbox).toContainText("Проверьте журнал");
+  await expect(inbox).not.toContainText("Все документы проверены");
+  await inbox.getByRole("button", { name: "Убрать" }).click();
+  await expect(inbox).toContainText("Все документы проверены");
+});
+
 test("после потери ответа простая запись уходит в очередь и повторяется с тем же ключом", async ({ page }) => {
   const { path, add, form, amount, save, offer, records } = await setup(page, 742310000);
   const endpoint = `${path}/expenses`;

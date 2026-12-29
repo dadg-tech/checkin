@@ -147,7 +147,7 @@ func (s *TelegramRepo) SaveTelegramIntake(ctx context.Context, chatID int64, mes
 			default:
 				return &domain.ValidationError{Field: "attachment", Message: "Для вложения нужны расход или работа."}
 			}
-			saved, err := createAttachment(ctx, tx, s.scope.CarID, file)
+			saved, err := s.createAttachment(ctx, tx, file)
 			if err != nil {
 				return err
 			}

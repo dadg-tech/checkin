@@ -29,9 +29,6 @@ import type {
   InterfaceTourRequest,
   InviteStatus,
   FamilyAccess,
-  FleetOverviewResponse,
-  FleetProfile,
-  FleetProfileInput,
   IssuedInvite,
   McpTokenListResponse,
   NotificationSettings,
@@ -219,27 +216,6 @@ export const api = {
     if (params.cohort) query.set("cohort", params.cohort);
     const qs = query.toString();
     return request<GarageOverviewResponse>(`/api/v1/garage/overview${qs ? `?${qs}` : ""}`, { signal });
-  },
-
-  getFleetOverview(signal?: AbortSignal): Promise<FleetOverviewResponse> {
-    return request<FleetOverviewResponse>("/api/v1/fleet/overview", { signal });
-  },
-
-  getFleetProfile(signal?: AbortSignal): Promise<FleetProfile> {
-    return request<FleetProfile>("/api/v1/fleet/profile", { signal });
-  },
-
-  saveFleetProfile(body: FleetProfileInput): Promise<FleetProfile> {
-    return jsonRequest<FleetProfile>("/api/v1/fleet/profile", "PUT", body);
-  },
-
-  fleetExportCsvUrl(params?: { from?: string; to?: string; carId?: number }): string {
-    const query = new URLSearchParams();
-    if (params?.from) query.set("from", params.from);
-    if (params?.to) query.set("to", params.to);
-    if (params?.carId !== undefined) query.set("carId", String(params.carId));
-    const qs = query.toString();
-    return `/api/v1/fleet/export.csv${qs ? `?${qs}` : ""}`;
   },
 
   getBmwCovers(signal?: AbortSignal): Promise<BmwCoverManifest> {

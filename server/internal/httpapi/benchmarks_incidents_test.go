@@ -120,7 +120,7 @@ func TestIncidentArchivedCarCannotUploadFiles(t *testing.T) {
 	if _, err := g.db.DB.ExecContext(t.Context(), `UPDATE cars SET archived_at = '2026-12-02' WHERE id = ?`, carID); err != nil {
 		t.Fatal(err)
 	}
-	requireStatus(t, multipartRequest(t, api, itemPath+"/files", owner, "file", "act.pdf", []byte("%PDF-1.4 archived"), nil), http.StatusNotFound)
+	requireStatus(t, multipartRequest(t, api, itemPath+"/files", owner, "file", "act.jpg", jpegWithGPS(t, 8, 8), nil), http.StatusNotFound)
 	files := response[struct {
 		Items []domain.IncidentCaseFile `json:"items"`
 	}](t, request(api, "GET", itemPath+"/files", "", owner), http.StatusOK)
@@ -193,9 +193,11 @@ func TestIncidentCaseHTTPLifecycleFilesAndDossier(t *testing.T) {
 		t.Fatalf("updated = %+v", updated)
 	}
 
-	pdf := []byte("%PDF-1.4 incident evidence")
-	uploaded := response[domain.IncidentCaseFile](t, multipartRequest(t, api, itemPath+"/files", owner, "file", "act.pdf", pdf, nil), http.StatusCreated)
-	if uploaded.ID == 0 || uploaded.OriginalName != "act.pdf" || uploaded.MimeType != "application/pdf" {
+	requireErrorCode(t, multipartRequest(t, api, itemPath+"/files", owner, "file", "act.pdf", []byte("%PDF-1.4 incident evidence"), nil),
+		http.StatusUnsupportedMediaType, "invalid_attachment", "file")
+	photo := jpegWithGPS(t, 16, 8)
+	uploaded := response[domain.IncidentCaseFile](t, multipartRequest(t, api, itemPath+"/files", owner, "file", "act.jpg", photo, nil), http.StatusCreated)
+	if uploaded.ID == 0 || uploaded.OriginalName != "act.jpg" || uploaded.MimeType != "image/jpeg" {
 		t.Fatalf("upload = %+v", uploaded)
 	}
 	files := response[struct {
@@ -207,7 +209,8 @@ func TestIncidentCaseHTTPLifecycleFilesAndDossier(t *testing.T) {
 	fileURL := fmt.Sprintf("%s/files/%d", itemPath, uploaded.ID)
 	download := request(api, "GET", fileURL, "", owner)
 	requireStatus(t, download, http.StatusOK)
-	if !bytes.Equal(download.Body.Bytes(), pdf) || download.Header().Get("Cache-Control") != "private, no-store" {
+	if bytes.Equal(download.Body.Bytes(), photo) || bytes.Contains(download.Body.Bytes(), []byte("Exif\x00\x00")) ||
+		download.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatalf("download = %q %v", download.Body.String(), download.Header())
 	}
 	requireStatus(t, request(api, "GET", fileURL, "", other), http.StatusNotFound)
@@ -234,7 +237,7 @@ func TestIncidentCaseHTTPLifecycleFilesAndDossier(t *testing.T) {
 
 	requireStatus(t, request(api, "DELETE", fileURL, "", owner), http.StatusNoContent)
 	requireStatus(t, request(api, "GET", fileURL, "", owner), http.StatusNotFound)
-	multipartRequest(t, api, itemPath+"/files", owner, "file", "act2.pdf", pdf, nil)
+	multipartRequest(t, api, itemPath+"/files", owner, "file", "act2.jpg", photo, nil)
 	requireStatus(t, request(api, "DELETE", itemPath, "", owner), http.StatusNoContent)
 	requireStatus(t, request(api, "GET", itemPath, "", owner), http.StatusNotFound)
 }

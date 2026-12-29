@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"net/netip"
@@ -416,6 +417,22 @@ func (a *integrationsAPI) hookBankNotice(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		handleError(w, r, err)
 		return
+	}
+	if created && a.inboundEmailNotifier != nil {
+		car, carErr := carRequest(r).vehicle.Car(r.Context())
+		owner, ownerErr := a.store.User(r.Context(), scope.UserID)
+		if carErr != nil {
+			slog.Warn("load car for bank notice draft notification", "error", carErr)
+		} else if ownerErr != nil {
+			slog.Warn("load owner for bank notice draft notification", "error", ownerErr)
+		} else if owner.TelegramID > 0 {
+			notifyCtx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+			err = a.inboundEmailNotifier.NotifyInboundEmailDraft(notifyCtx, owner.TelegramID, scope.CarID, car.Name, draft)
+			cancel()
+			if err != nil {
+				slog.Warn("send bank notice draft notification", "error", err)
+			}
+		}
 	}
 	mapped := inboundDraftJSON(draft)
 	status := http.StatusOK

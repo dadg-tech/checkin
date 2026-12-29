@@ -223,13 +223,13 @@ func TestSymptomSummaryVisibleLengthWithEscapedHTML(t *testing.T) {
 	// 250 "&" characters expand to 1,250 raw HTML bytes ("&amp;"), well over 1024 raw,
 	// while the visible UTF-16 text is ~330 units and must stay inline with media caption preserved.
 	note := "🔧 " + strings.Repeat("&", 250)
-	msg.files["photo-esc"] = []byte{0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01}
+	msg.files["photo-esc"] = albumJPEG(0)
 	photo := &models.Update{Message: &models.Message{
 		ID:      901,
 		Chat:    models.Chat{ID: 777, Type: models.ChatTypePrivate},
 		From:    &models.User{ID: 777},
 		Caption: "/symptom " + note,
-		Photo:   []models.PhotoSize{{FileID: "photo-esc", FileSize: 12}},
+		Photo:   []models.PhotoSize{{FileID: "photo-esc", FileSize: len(msg.files["photo-esc"])}},
 	}}
 	svc.HandleUpdate(ctx, photo)
 	svc.HandleUpdate(ctx, textUpdate(777, 777, "/sto"))

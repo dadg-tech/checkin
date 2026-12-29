@@ -27,6 +27,7 @@ const Expenses = lazy(() => import("./Expenses.tsx"));
 const Journal = lazy(() => import("./Journal.tsx"));
 const Service = lazy(() => import("./Service.tsx"));
 const ServiceMenu = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceMenu })));
+const ServiceTools = lazy(() => import("./Service.tsx").then(m => ({ default: m.ServiceTools })));
 const Assistant = lazy(() => import("./Assistant.tsx"));
 const Road = lazy(() => import("./Road.tsx"));
 const TripStart = lazy(() => import("./Road.tsx").then(m => ({ default: m.TripStart })));
@@ -87,6 +88,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
   const mobile = useMobile();
   const { page, navigate, platform, maintenance, scrollRef } = mobile;
   const [quick, setQuick] = useState<typeof tabs[number] | null>(null);
+  const [serviceTools, setServiceTools] = useState(false);
   const hold = useLongPress(target => {
     const item = tabs.find(tab => target.id === "tab-" + tab.id);
     if (item) {
@@ -166,7 +168,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
         </>}
         {quick.page === "service" && <>
           {action("layers", t("ServiceMap.map"), () => mobile.openVehicleView("diagram", null))}
-          {action("wrench", t("Workspace.tools"), () => mobile.openTools("maintenance"))}
+          {action("wrench", t("Service.serviceTools"), () => setServiceTools(true))}
         </>}
         {quick.page === "assistant" && <>
           {action("sparkles", t("Assistant.askAboutYourCar"), () => navigate("assistant"))}
@@ -183,6 +185,7 @@ function Tabs({ tabRefs }: { tabRefs: TabRefs }) {
         </>}
       </div>
     </MobileSheet>}
+    {serviceTools && <Suspense fallback={null}><ServiceTools onClose={() => setServiceTools(false)} /></Suspense>}
   </>;
 
   function action(icon: string, label: string, run: () => void) {

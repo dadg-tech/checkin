@@ -20,11 +20,11 @@ func TestLegacyRecordReplaysIntoReceipt(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("legacy expense: created=%t err=%v", created, err)
 	}
-	replayed, created, err := car.CreateExpenseWithReceipt(ctx, expense, "legacy-expense", nil, nil, nil, hash)
+	replayed, created, err := car.CreateExpenseWithReceipt(ctx, expense, "legacy-expense", nil, nil, nil, hash, nil)
 	if err != nil || created || replayed.ID != saved.ID {
 		t.Fatalf("legacy expense replay: %+v created=%t err=%v", replayed, created, err)
 	}
-	if _, _, err := car.CreateExpenseWithReceipt(ctx, expense, "legacy-expense", nil, nil, nil, otherHash); !errors.Is(err, ErrIdempotencyConflict) {
+	if _, _, err := car.CreateExpenseWithReceipt(ctx, expense, "legacy-expense", nil, nil, nil, otherHash, nil); !errors.Is(err, ErrIdempotencyConflict) {
 		t.Fatalf("legacy expense different payload: %v", err)
 	}
 	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM idempotency_receipts WHERE operation = ? AND idempotency_key = ?", IdempotencyExpenseCreate, "legacy-expense"); count != 1 {
@@ -37,13 +37,13 @@ func TestLegacyRecordReplaysIntoReceipt(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("legacy symptom: created=%t err=%v", created, err)
 	}
-	replayedSymptom, created, err := car.CreateSymptomWithReceipt(ctx, symptom, "legacy-symptom", hash, "engine")
+	replayedSymptom, created, err := car.CreateSymptomWithReceipt(ctx, symptom, "legacy-symptom", hash, 0, "engine")
 	if err != nil || created || replayedSymptom.ID != savedSymptom.ID {
 		t.Fatalf("legacy symptom replay: %+v created=%t err=%v", replayedSymptom, created, err)
 	}
 	changed := symptom
 	changed.Note = "Другой"
-	if _, _, err := car.CreateSymptomWithReceipt(ctx, changed, "legacy-symptom", otherHash, "engine"); !errors.Is(err, ErrIdempotencyConflict) {
+	if _, _, err := car.CreateSymptomWithReceipt(ctx, changed, "legacy-symptom", otherHash, 0, "engine"); !errors.Is(err, ErrIdempotencyConflict) {
 		t.Fatalf("legacy symptom changed note: %v", err)
 	}
 	if count := migrationValue[int](t, db, "SELECT COUNT(*) FROM idempotency_receipts WHERE operation = ? AND idempotency_key = ?", IdempotencySymptomCreate, "legacy-symptom"); count != 1 {

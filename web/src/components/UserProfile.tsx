@@ -73,7 +73,7 @@ export function ProfileAvatar({ user }: { user: User }) {
   );
 }
 
-export type ProfileSection = "garage" | "family" | "invite" | "reminders" | "language" | "region" | "calendar" | "mail" | "mcp" | "security";
+export type ProfileSection = "garage" | "family" | "invite" | "reminders" | "language" | "region" | "calendar" | "mail" | "shortcuts" | "mcp" | "security";
 
 interface UserProfileProps {
   section?: ProfileSection;
@@ -337,7 +337,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
         </div>}
         {show("security") && <ExpenseDraftPreference userId={user.id} />}
       </ProfileGroup>}
-      {(show("mcp") || section === "mail") && <ProfileGroup title={t("UserProfile.integrations")}>
+      {(show("mcp") || show("shortcuts") || section === "mail") && <ProfileGroup title={t("UserProfile.integrations")}>
         <div className="profile-integrations">
           {!section && <><div className="form-group">
             <button
@@ -356,7 +356,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           <div id={advancedPanelId} hidden={!section && !advancedOpen} className="profile-integrations">
             {(section || advancedOpen) && (
               <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingConnectionSettings")}</div>}>
-                {show("mcp") && activeCar?.accessRole === "owner" && (
+                {show("shortcuts") && activeCar?.accessRole === "owner" && (
                   <AutomationAccessSection
                     key={`${user.id}:${activeCar.id}`}
                     car={activeCar}

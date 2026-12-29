@@ -101,6 +101,24 @@ func TestInboundEmailDraftNotificationAndCallbacks(t *testing.T) {
 	}
 }
 
+func TestInboundDraftNoticeBankHeading(t *testing.T) {
+	t.Parallel()
+	bank := store.InboundEmailDraft{
+		Date: "2026-12-10", AmountKopecks: 235040, Category: domain.Fuel,
+		Merchant: "Татнефть", SourceLabel: "Уведомление банка",
+	}
+	text := inboundDraftNotice("Авто", bank)
+	if !strings.Contains(text, "Покупка из банка") || strings.Contains(text, "Новый чек по почте") || !strings.Contains(text, "2 350,40") {
+		t.Fatalf("unexpected bank notice: %q", text)
+	}
+	receipt := bank
+	receipt.SourceLabel = "Платформа ОФД"
+	text = inboundDraftNotice("Авто", receipt)
+	if !strings.Contains(text, "Новый чек по почте") || strings.Contains(text, "Покупка из банка") {
+		t.Fatalf("unexpected email notice: %q", text)
+	}
+}
+
 func TestInboundDraftCallbackUsesDraftCarPermissions(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

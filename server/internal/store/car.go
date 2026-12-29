@@ -180,12 +180,15 @@ func (s *CarRepo) Photo(ctx context.Context) (path, contentType *string, err err
 	return
 }
 
-func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string) (domain.Car, *string, error) {
+func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string, sizes ...int64) (domain.Car, *string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return domain.Car{}, nil, err
+	}
 	var previous *string
 	if err = tx.QueryRowContext(ctx, "SELECT photo_path FROM cars WHERE id = ?", s.scope.CarID).Scan(&previous); errors.Is(err, sql.ErrNoRows) {
 		return domain.Car{}, nil, ErrNotFound
@@ -195,12 +198,21 @@ func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string) (
 
 	now := domain.Timestamp()
 	var photoUpdatedAt *string
+	var photoSize *int64
 	if path != nil {
 		photoUpdatedAt = &now
+		var size int64
+		if len(sizes) > 0 {
+			size = sizes[0]
+			photoSize = &size
+		}
+		if err := s.checkMediaQuota(ctx, tx, size, 1, true); err != nil {
+			return domain.Car{}, nil, err
+		}
 	}
 	_, err = tx.ExecContext(ctx, `
-		UPDATE cars SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?, studio_lights_json = NULL, updated_at = ?
-		WHERE id = ?`, path, contentType, photoUpdatedAt, now, s.scope.CarID)
+		UPDATE cars SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?, photo_size_bytes = ?, studio_lights_json = NULL, updated_at = ?
+		WHERE id = ?`, path, contentType, photoUpdatedAt, photoSize, now, s.scope.CarID)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
@@ -217,12 +229,15 @@ func (s *CarRepo) ReplacePhoto(ctx context.Context, path, contentType *string) (
 	return car, previous, nil
 }
 
-func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight) (domain.Car, *string, error) {
+func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight, size int64) (domain.Car, *string, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return domain.Car{}, nil, err
+	}
 	var previous *string
 	if err = tx.QueryRowContext(ctx, "SELECT photo_path FROM cars WHERE id = ?", s.scope.CarID).Scan(&previous); errors.Is(err, sql.ErrNoRows) {
 		return domain.Car{}, nil, ErrNotFound
@@ -230,6 +245,9 @@ func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType stri
 		return domain.Car{}, nil, err
 	}
 
+	if err := s.checkMediaQuota(ctx, tx, size, 1, true); err != nil {
+		return domain.Car{}, nil, err
+	}
 	var lightsParam *string
 	if len(lights) > 0 {
 		raw, err := json.Marshal(lights)
@@ -242,9 +260,9 @@ func (s *CarRepo) ReplaceStudioPhoto(ctx context.Context, path, contentType stri
 	now := domain.Timestamp()
 	_, err = tx.ExecContext(ctx, `
 		UPDATE cars
-		SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?,
+		SET photo_path = ?, photo_content_type = ?, photo_updated_at = ?, photo_size_bytes = ?,
 		    photo_style = 'studio', photo_focal_y = 50, studio_lights_json = ?, updated_at = ?
-		WHERE id = ?`, path, contentType, now, lightsParam, now, s.scope.CarID)
+		WHERE id = ?`, path, contentType, now, size, lightsParam, now, s.scope.CarID)
 	if err != nil {
 		return domain.Car{}, nil, err
 	}

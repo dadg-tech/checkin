@@ -9,9 +9,10 @@ import { locale, t } from "../lib/i18n.ts";
 import { resolveOnboardingRole, type OnboardingRole } from "../lib/onboarding.ts";
 import { selectionHaptic } from "../lib/telegram.ts";
 import { formatKopecks, formatLiters, formatOdometerKm } from "../lib/money.ts";
-import { useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
+import { useCarPassportQuery, useMarketQuery, useMonthlyAnalyticsQuery, useSummaryQuery } from "../lib/queries.ts";
 import { distanceFactor, regional, volumeFactor } from "../lib/regional.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { PendingDraftsQueue } from "./PendingDraftsQueue.tsx";
 import { type MobileWorkspace, useMobile } from "./context.ts";
 import {
   buildEmptyExpenseTemplates,
@@ -23,6 +24,8 @@ import { isMoneyRefund, moneyCategories, moneyMonth } from "./MoneyData.ts";
 import "./Money.css";
 
 const MonthlyReportPanel = lazy(() => import("../components/MonthlyReportPanel.tsx").then(m => ({ default: m.MonthlyReportPanel })));
+
+const OwnershipCostView = lazy(() => import("../components/OwnershipCostView.tsx").then(m => ({ default: m.OwnershipCostView })));
 
 const percent = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
 const axisLabel = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 });
@@ -151,9 +154,44 @@ const ExpenseTimeline = memo(function ExpenseTimeline({ points, month, currency 
   </>;
 });
 
+function OwnershipCostSheet({ month, onClose }: { month: string; onClose: () => void }) {
+  const { car, user, forms, isOnline } = useMobile();
+  const summary = useSummaryQuery(month);
+  const market = useMarketQuery();
+  const passport = useCarPassportQuery(isOnline);
+  const report = summary.data?.month === month ? summary.data : undefined;
+  return <MobileSheet title={t("ExpensesTab.ownershipCost")} sub={moneyMonth(month)} onClose={onClose}>
+    {!report && (summary.isError || summary.isPaused) ? <MoneyLoadError error={summary.error} offline={!isOnline} retry={() => void summary.refetch()} />
+      : !report ? <p role="status">{loading}</p>
+      : <Suspense fallback={<p role="status">{loading}</p>}>
+        <OwnershipCostView cost={report.ownershipCost} watch={market.data?.watch} serverForecast={report.forecast}
+          onOpenMaintenanceItem={item => { onClose(); forms.openMaintenanceItem(item); }}
+          carId={car.id} carSpec={car.spec} engineSpec={passport.data?.engine}
+          cityCode={user.cityCode || user.suggestedCityCode} fuelStats={car.fuelStats} isOffline={!isOnline} />
+      </Suspense>}
+  </MobileSheet>;
+}
+
+function AnalyticsTools({ onClose, onOpenOwnershipCost, month }: { onClose: () => void; onOpenOwnershipCost: () => void; month: string }) {
+  const { forms, openBank, openCsvImport } = useMobile();
+  const actions = [
+    { title: t("ExpensesTab.ownershipCost"), icon: "chart", run: onOpenOwnershipCost },
+    { title: t("Service.serviceForecast"), icon: "calendar", run: () => forms.openMaintenanceSheet({ kind: "ownership", section: "forecast" }) },
+    { title: t("Expenses.bankStatementReconciliation"), icon: "receipt", run: openBank },
+    { title: t("Expenses.importSpreadsheet"), icon: "upload", run: openCsvImport },
+  ];
+  return <MobileSheet title={t("Expenses.analyticsAndStatements")} sub={moneyMonth(month)} onClose={onClose}>
+    <div className="car-actions">
+      {actions.map(({ title, icon, run }) => run && <button className="auto-row" type="button" key={title} onClick={() => { onClose(); run(); }}>
+        <Glyph name={icon} /><span>{title}</span><Glyph name="chevron-right" className="sm" />
+      </button>)}
+    </div>
+  </MobileSheet>;
+}
+
 export default function Expenses() {
   const {
-    selectedCar, journal, openJournal, openTools, readOnly, manageCar, isArchived, isOnline, platform,
+    selectedCar, journal, openJournal, readOnly, manageCar, isArchived, isOnline, platform,
     openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
   } = useMobile();
   const role = resolveOnboardingRole({
@@ -166,13 +204,13 @@ export default function Expenses() {
     items={journal.expensesQuery.isPlaceholderData ? undefined : journal.expensesQuery.data?.items}
     templates={journal.templatesQuery.data?.items}
     setMonth={journal.setMonth} role={role} isArchived={isArchived} isOnline={isOnline} compact={platform === "mobile"}
-    openJournal={openJournal} openTools={openTools}
+    openJournal={openJournal}
     openExpenseCategory={openExpenseCategory} openExpenseTemplate={openExpenseTemplate}
     openReceipt={openReceipt} openBank={openBank} openCsvImport={openCsvImport} openLastOrder={openLastOrder} />;
 }
 
 type OverviewProps = Pick<MobileWorkspace,
-  "openJournal" | "openTools" | "openExpenseCategory" | "openExpenseTemplate" | "openReceipt" | "openBank" | "openCsvImport" | "openLastOrder"
+  "openJournal" | "openExpenseCategory" | "openExpenseTemplate" | "openReceipt" | "openBank" | "openCsvImport" | "openLastOrder"
 > & {
   carId: number;
   items?: readonly Expense[];
@@ -189,9 +227,10 @@ type OverviewProps = Pick<MobileWorkspace,
 // Keep the report mounted without redrawing it when a sheet opens over it.
 const ExpenseOverview = memo(function ExpenseOverview({
   carId, month, overviewMonth, items, templates, setMonth, role, isArchived, isOnline, compact,
-  openJournal, openTools, openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
+  openJournal, openExpenseCategory, openExpenseTemplate, openReceipt, openBank, openCsvImport, openLastOrder,
 }: OverviewProps) {
   const { currency } = useCarScope();
+  const [tools, setTools] = useState<"analytics" | "ownership" | null>(null);
   const previousMonth = useRef(month);
   const totalBlock = useRef<HTMLDivElement>(null);
   const query = useSummaryQuery(month);
@@ -269,6 +308,7 @@ const ExpenseOverview = memo(function ExpenseOverview({
       : moneyMonth(month, "heading")}
       onSwipe={compact ? changePeriod : undefined} />
     <div className="money-overview">
+      <PendingDraftsQueue />
       <div className="money-overview-summary">
         {!compact && picker}
         <div className="money-overview-total" ref={totalBlock}>
@@ -372,8 +412,10 @@ const ExpenseOverview = memo(function ExpenseOverview({
           <MonthlyReportPanel month={month} onSelectMonth={setMonth} isOffline={!isOnline} compact />
         </Suspense>
       </section>
-      <button type="button" className="auto-row money-tools" onClick={() => openTools("expenses")}><Glyph name="chart" /><span>{t("Expenses.advancedAnalytics")}</span><Glyph name="chevron-right" className="sm" /></button>
+      <button type="button" className="auto-row money-tools" aria-haspopup="dialog" onClick={() => setTools("analytics")}><Glyph name="chart" /><span>{t("Expenses.analyticsAndStatements")}</span><Glyph name="chevron-right" className="sm" /></button>
     </div>
+    {tools === "analytics" && <AnalyticsTools month={month} onClose={() => setTools(null)} onOpenOwnershipCost={() => setTools("ownership")} />}
+    {tools === "ownership" && <OwnershipCostSheet month={month} onClose={() => setTools(null)} />}
     {report && <AnnualSheet month={month} onClose={() => setReport(false)} />}
   </>;
 });

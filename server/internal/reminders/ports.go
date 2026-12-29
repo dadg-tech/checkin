@@ -24,6 +24,8 @@ type StorePort interface {
 	GetAIDigestInsight(ctx context.Context, carID domain.CarID, kind, periodKey string) (string, error)
 	NextReminderRun(ctx context.Context, job store.ReminderJob, now, reportAt time.Time) (time.Time, error)
 	PruneAIDigestInsights(ctx context.Context, olderThanISO string) (int64, error)
+	DueTokenExpiryWarnings(ctx context.Context, now time.Time) ([]store.TokenExpiryWarning, error)
+	RecordTokenExpiryWarningSent(ctx context.Context, warning store.TokenExpiryWarning, now time.Time) error
 	RecordRetentionNotificationSent(ctx context.Context, userID domain.UserID, carID domain.CarID, kind, ref, target string, messageID int64, now time.Time)
 	ReleaseParkingWarning(ctx context.Context, id int64, claimToken string) error
 	ReleaseReminderJob(ctx context.Context, job store.ReminderJob) error

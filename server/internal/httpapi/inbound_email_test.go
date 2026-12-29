@@ -394,3 +394,49 @@ type expenseTest struct {
 type expenseTestList struct {
 	Items []expenseTest `json:"items"`
 }
+
+func TestEditedInboundDraftSaveLinksExpenseAndReplays(t *testing.T) {
+	t.Parallel()
+	garage, _ := openInboundGarage(t, nil)
+	api := garage.handler
+	cookie := devLogin(t, api)
+	car := carPath(listCars(t, api, cookie)[0].ID)
+	inbound := car + "/inbound-email"
+	address := response[inboundAddress](t, request(api, "POST", inbound, "{}", cookie), http.StatusCreated)
+	receipt := "Платформа ОФД\nДата: 15.12.2026\nАЗС Лукойл\nАИ-95 42,5 л\nСумма: 2 550,50 ₽"
+	newDraft := func(messageID string) *inboundDraftView {
+		return response[inboundIngest](t,
+			postInboundWebhook(api, address.Address, "noreply@platformaofd.ru", "Чек", messageID, receipt, ""),
+			http.StatusCreated).Draft
+	}
+	draft := newDraft("edited-inbound")
+	expenseBody := func(id int64) string {
+		return fmt.Sprintf(`{"inboundDraftId":%d,"category":"fuel","amountKopecks":258000,"date":"2026-12-15","liters":43,"isFullTank":false}`, id)
+	}
+	save := func(draftID int64, key string) *httptest.ResponseRecorder {
+		return request(api, "POST", car+"/expenses", expenseBody(draftID), cookie, "Idempotency-Key", key)
+	}
+
+	saved := response[testExpense](t, save(draft.ID, "edit"), http.StatusCreated)
+	replayed := response[testExpense](t, save(draft.ID, "edit"), http.StatusOK)
+	if saved.Amount != 258000 || saved.IsFullTank || replayed.ID != saved.ID {
+		t.Fatalf("saved = %+v, replayed = %+v", saved, replayed)
+	}
+	confirm := func(id int64) *httptest.ResponseRecorder {
+		return request(api, "POST", fmt.Sprintf("%s/drafts/%d/confirm", inbound, id), "{}", cookie)
+	}
+	linked := response[testExpense](t, confirm(draft.ID), http.StatusOK)
+	if linked.ID != saved.ID {
+		t.Fatalf("linked expense = %d, want %d", linked.ID, saved.ID)
+	}
+	requireErrorCode(t, save(draft.ID, "new-key"), http.StatusConflict, "inbound_draft_closed", "inboundDraftId")
+
+	draft = newDraft("already-confirmed")
+	requireStatus(t, confirm(draft.ID), http.StatusCreated)
+	requireErrorCode(t, save(draft.ID, "too-late"), http.StatusConflict, "inbound_draft_closed", "inboundDraftId")
+	requireErrorCode(t, save(draft.ID, "edit"), http.StatusBadRequest, "validation_error", "Idempotency-Key")
+	expenses := response[expensesList](t, request(api, "GET", car+"/expenses", "", cookie), http.StatusOK)
+	if len(expenses.Items) != 2 {
+		t.Fatalf("expense count = %d, want 2", len(expenses.Items))
+	}
+}

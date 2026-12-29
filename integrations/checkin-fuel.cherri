@@ -21,13 +21,13 @@ const endpoint = getFirstItem(fields)
 const token = getLastItem(fields)
 
 const volume = prompt("Сколько литров залили?", "Number")
-const total = prompt("Сколько заплатили, ₽?", "Number")
+const total = prompt("Сколько заплатили в валюте автомобиля?", "Number")
 const km = prompt("Пробег на одометре, км", "Number")
 const liters = replaceText('[\s\u00a0\u202f]', "", "{volume}", true, true)
 const amount = replaceText('[\s\u00a0\u202f]', "", "{total}", true, true)
 const odometer = replaceText('[\s\u00a0\u202f]', "", "{km}", true, true)
 @tank = "full"
-menu "{liters} л · {amount} ₽ · {odometer} км" {
+menu "{liters} л · {amount} · {odometer} км" {
     item "До полного бака":
         @tank = "full"
     item "Частичная заправка":

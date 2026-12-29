@@ -26,14 +26,17 @@ test("в режиме просмотра можно отключить инте�
   });
   await page.goto("/");
   const profile = await openMcpSettings(page);
-  await profile.getByRole("button", { name: "Быстрые команды и умный дом" }).click();
   await expect(profile.getByRole("button", { name: /Создать ключ|Создать токен/ })).toHaveCount(0);
   await profile.getByRole("button", { name: "Отключить «Assistant»" }).click();
   await profile.getByRole("button", { name: "Подтвердить отключение" }).click();
   await expect(profile.getByText("Доступ для «Assistant» отключён")).toBeVisible();
-  await profile.getByRole("button", { name: "Отключить «iOS»" }).click();
-  await profile.getByRole("button", { name: "Подтвердить отключение" }).click();
-  await expect(profile.getByText("Подключение «iOS» отключено")).toBeVisible();
+  await closeProfile(page);
+  const shortcuts = await openProfile(page, "shortcuts");
+  await shortcuts.getByRole("button", { name: "Быстрые команды и умный дом" }).click();
+  await expect(shortcuts.getByRole("button", { name: /Создать ключ|Создать токен/ })).toHaveCount(0);
+  await shortcuts.getByRole("button", { name: "Отключить «iOS»" }).click();
+  await shortcuts.getByRole("button", { name: "Подтвердить отключение" }).click();
+  await expect(shortcuts.getByText("Подключение «iOS» отключено")).toBeVisible();
 });
 
 test("владелец выпускает токен, пишет через MCP и отзывает доступ", { tag: "@smoke" }, async ({ page, request, baseURL }, testInfo) => {
@@ -275,11 +278,31 @@ test("Помощник заполняет карточку и ставит со�
   await expect(upload).toBeOK();
   const saved = await (await page.request.get(path)).json();
   expect(saved).toMatchObject({ name: "Мой седан", spec: "2022", studioCover: true, photoStyle: "studio", coverSource: "custom" });
-  const originalURL = new URL(saved.photoUrl, baseURL);
-  originalURL.searchParams.set("download", "1");
-  const original = await page.request.get(originalURL.href);
-  await expect(original).toBeOK();
-  expect((await original.body()).equals(file), "Скачанный оригинал совпадает с загруженным WebP").toBe(true);
+  const downloadURL = new URL(saved.photoUrl, baseURL);
+  downloadURL.searchParams.set("download", "1");
+  const download = await page.request.get(downloadURL.href);
+  await expect(download).toBeOK();
+  expect(download.headers()["content-type"]).toBe("image/png");
+  expect(download.headers()["content-disposition"]).toContain("car.png");
+  const alphaMatches = await page.evaluate(async ([source, stored]) => {
+    async function pixels(url: string) {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return context.getImageData(0, 0, canvas.width, canvas.height);
+    }
+    const before = await pixels(source);
+    const after = await pixels(stored);
+    // WebKit rounds some alpha values by one level when decoding WebP and PNG.
+    return before.width === after.width && before.height === after.height &&
+      before.data.every((value, index) => index % 4 !== 3 || Math.abs(value - after.data[index]!) <= 1);
+  }, [`data:image/webp;base64,${file.toString("base64")}`, `data:image/png;base64,${(await download.body()).toString("base64")}`] as const);
+  expect(alphaMatches).toBe(true);
 
   await page.goto("/");
   const hero = await openVehicleView(page);

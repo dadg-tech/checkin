@@ -222,6 +222,9 @@ func (s *Service) checkJobs(ctx context.Context, hours Hours, jobs []store.Remin
 	}
 	var result domain.ReminderCheckResult
 	var checkErrors error
+	if err := s.sendTokenExpiryWarnings(ctx, hours); err != nil {
+		checkErrors = errors.Join(checkErrors, fmt.Errorf("token expiry warnings: %w", err))
+	}
 	for len(jobs) > 0 {
 		job := jobs[0]
 		jobs = jobs[1:]

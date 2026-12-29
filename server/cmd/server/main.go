@@ -144,6 +144,7 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 		return err
 	}
 	defer db.Close()
+	db.SetMediaFiles(files)
 	if command == "pilot-status" {
 		return pilotStatus(ctx, db, os.Stdout, getenv)
 	}
@@ -516,8 +517,8 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 	}
 	runReminders := jobs.interval > 0 && reminderService.Available()
 	runWebhooks := mode.jobs && webhookCipher != nil
-	if command == "worker" && !runReminders && len(pilotRuntime.partners) == 0 && !runWebhooks {
-		return errors.New("worker has no jobs: configure a positive REMINDER_CHECK_INTERVAL, enable partner notifications or configure WEBHOOK_SECRET_KEY")
+	if mode.jobs {
+		workers.Go(func() { runAnalyticsRetention(ctx, db.OpsRepo) })
 	}
 	if runReminders {
 		workers.Go(func() {

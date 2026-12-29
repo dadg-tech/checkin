@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -191,6 +192,8 @@ func (a *garageAPI) createSymptom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := carRequest(r)
+	var size int64
+	var inputContentType string
 	if len(files) == 1 {
 		header := files[0]
 		if header.Size > domain.MaxAttachmentBytes {
@@ -215,10 +218,27 @@ func (a *garageAPI) createSymptom(w http.ResponseWriter, r *http.Request) {
 			sendError(w, http.StatusUnsupportedMediaType, "invalid_attachment", "Поддерживаются фото JPEG, PNG, WebP, а также OGG, MP3, WAV, M4A и MP4.", "file")
 			return
 		}
+		inputContentType = contentType
+		hash := sha256.New()
+		var src io.Reader = io.TeeReader(reader, hash)
+		if isPreviewImage(contentType) {
+			data, err := io.ReadAll(src)
+			if err != nil {
+				internalError(w, r, err)
+				return
+			}
+			data, contentType, err = photopreview.StripMetadata(r.Context(), data, contentType)
+			if err != nil {
+				sendError(w, http.StatusUnprocessableEntity, "invalid_attachment", "Не удалось обработать изображение.", "file")
+				return
+			}
+			ext = uploads.ExtensionForContentType(contentType)
+			src = bytes.NewReader(data)
+		}
 		entry.ContentType = contentType
 		entry.FilePath = carUploadPath(scope.CarScope, "symptoms/"+rand.Text()+ext)
-		hash := sha256.New()
-		if _, err := a.media.put(entry.FilePath, io.TeeReader(reader, hash), domain.MaxAttachmentBytes); err != nil {
+		size, err = a.media.put(entry.FilePath, src, domain.MaxAttachmentBytes)
+		if err != nil {
 			if errors.Is(err, uploads.ErrTooLarge) {
 				attachmentTooLarge(w)
 			} else {
@@ -232,8 +252,10 @@ func (a *garageAPI) createSymptom(w http.ResponseWriter, r *http.Request) {
 	for _, zone := range r.PostForm["zone"] {
 		zones = append(zones, domain.ServiceZone(zone))
 	}
-	digest := symptomRequestDigest(entry, providedDate, providedOdometer, zones)
-	saved, created, err := scope.garage.CreateSymptomWithReceipt(r.Context(), entry, key, digest, zones...)
+	fingerprintEntry := entry
+	fingerprintEntry.ContentType = inputContentType
+	digest := symptomRequestDigest(fingerprintEntry, providedDate, providedOdometer, zones)
+	saved, created, err := scope.garage.CreateSymptomWithReceipt(r.Context(), entry, key, digest, size, zones...)
 	if !created {
 		a.media.removeFiles(carRequest(r).CarScope, []string{entry.FilePath})
 	}

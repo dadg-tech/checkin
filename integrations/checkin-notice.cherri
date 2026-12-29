@@ -3,7 +3,7 @@
 
 #define name Чек-ин • Уведомление банка
 #define color blue
-#define glyph creditcard
+#define glyph creditCard
 #define version 18
 
 #question connection "Вставьте настройки iOS из профиля Чек-ина. Откройте «Команды и вебхуки» и скопируйте настройки iOS." ""
@@ -18,14 +18,21 @@ const fields = splitText(settings, " ")
 const endpoint = getFirstItem(fields)
 const token = getLastItem(fields)
 
-const raw = prompt("Вставьте текст уведомления банка", nil, "")
-const notice = trimWhitespace("{raw}")
-if !notice {
+@notice = ""
+if ShortcutInput {
+    const provided = getText(ShortcutInput)
+    @notice = trimWhitespace("{provided}")
+}
+if !@notice {
+    const raw = prompt("Вставьте текст уведомления банка", nil, "")
+    @notice = trimWhitespace("{raw}")
+}
+if !@notice {
     show("Текст уведомления пуст.")
     stop()
 }
 const response = jsonRequest("{endpoint}", "POST", {
-    "text": "{notice}"
+    "text": "{@notice}"
 }, {
     "Authorization": "Bearer {token}"
 })

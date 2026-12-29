@@ -26,7 +26,7 @@ type garageCarRepo interface {
 	CarCheatSheet(ctx context.Context) (domain.CarCheatSheet, error)
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
 	CreateReadingIdempotent(ctx context.Context, km int64, date, key string, requestHash [32]byte) (domain.Reading, bool, error)
-	CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, zones ...domain.ServiceZone) (domain.Symptom, bool, error)
+	CreateSymptomWithReceipt(ctx context.Context, entry domain.Symptom, key string, requestHash [32]byte, size int64, zones ...domain.ServiceZone) (domain.Symptom, bool, error)
 	DeleteAttachment(ctx context.Context, id int64) (string, error)
 	DeleteRecallCheck(ctx context.Context, campaignID string) error
 	DeleteSymptom(ctx context.Context, id int64) (string, error)
@@ -39,8 +39,8 @@ type garageCarRepo interface {
 	Photo(ctx context.Context) (path, contentType *string, err error)
 	Readings(ctx context.Context) ([]domain.Reading, error)
 	RecallChecks(ctx context.Context) ([]domain.CarRecallCheck, error)
-	ReplacePhoto(ctx context.Context, path, contentType *string) (domain.Car, *string, error)
-	ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight) (domain.Car, *string, error)
+	ReplacePhoto(ctx context.Context, path, contentType *string, sizes ...int64) (domain.Car, *string, error)
+	ReplaceStudioPhoto(ctx context.Context, path, contentType string, lights []domain.StudioLight, size int64) (domain.Car, *string, error)
 	SaveAttachment(ctx context.Context, a domain.Attachment, key string, digest []byte) (domain.Attachment, bool, error)
 	SaveCarCheatSheet(ctx context.Context, sheet domain.CarCheatSheet) (domain.CarCheatSheet, error)
 	SaveCarPassportDocument(ctx context.Context, passport domain.CarPassport, patch domain.CarPassportDetailsChanges, ownership *domain.CarOwnership, profile *domain.CarProfileInput) error
@@ -72,7 +72,7 @@ type financeCarRepo interface {
 	Car(ctx context.Context) (domain.Car, error)
 	CompareExpenses(ctx context.Context, from, to, compareFrom, compareTo string, categoryFilter *domain.Category) (domain.CompareResult, error)
 	ConfirmCSV(ctx context.Context, file domain.CSVFile, choice domain.CSVConfirmation) (domain.CSVReport, error)
-	CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte) (domain.Expense, bool, error)
+	CreateExpenseWithReceipt(ctx context.Context, e domain.Expense, key string, templateID *int64, file *domain.Attachment, expectedServicePayments *int, requestHash [32]byte, inboundDraftID *int64) (domain.Expense, bool, error)
 	CreateReceiptExpenses(ctx context.Context, key string, digest [sha256.Size]byte, expenses []domain.Expense) ([]domain.Expense, bool, error)
 	Currency(ctx context.Context) (string, error)
 	DeleteExpenseWithAttachments(ctx context.Context, id int64) ([]string, error)
@@ -212,7 +212,7 @@ type sharingCarRepo interface {
 // integrationsCarRepo is the persistence port consumed by automation, MCP,
 // club, watch, market and inbound email handlers.
 type integrationsCarRepo interface {
-	ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, now time.Time) (*string, bool, error)
+	ApplyMCPCover(ctx context.Context, ticket, hash []byte, path, mime string, size int64, now time.Time) (*string, bool, error)
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
 	Benchmarks(ctx context.Context, now time.Time) (store.BenchmarkReport, error)
 	CloseWatchEntry(ctx context.Context, tokenID int64, key string, now time.Time) error

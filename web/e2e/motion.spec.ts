@@ -166,7 +166,7 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   await expect(actions).toBeVisible();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(page.locator("body")).toHaveAttribute("data-pulse", "12");
-  await actions.getByRole("button", { name: "Документы" }).tap();
+  await actions.getByRole("button", { name: "Полисы и сроки" }).tap();
   await expect(page.locator(".mobile-documents-sheet")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -182,7 +182,7 @@ test("touch gestures keep car and month actions separate from tab navigation", a
     return menu;
   }
   const order = await hold(".auto-highlights", "Порядок блоков");
-  await order.getByRole("button", { name: "Документы · Выше" }).tap();
+  await order.getByRole("button", { name: "Полисы и сроки · Выше" }).tap();
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator(".garage-block:has(.mobile-documents) + .garage-block .auto-highlights")).toBeVisible();
@@ -254,7 +254,7 @@ test("touch gestures open the journal and reveal actions without changing tabs",
   await expect(row).toBeVisible();
   await page.getByRole("button", { name: "Инструменты журнала" }).tap();
   const tools = page.getByRole("dialog", { name: "Инструменты журнала" });
-  await expect(tools.getByRole("button", { name: "Поиск расходов и ремонтов" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Сверка банковской выписки" })).toBeVisible();
   await tools.getByRole("button", { name: "История автомобиля" }).tap();
   await page.getByRole("button", { name: "К операциям" }).tap();
   await expect(row).toBeVisible();

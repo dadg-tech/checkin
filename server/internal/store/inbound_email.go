@@ -279,6 +279,9 @@ func (s *carCore) dismissInboundDraft(ctx context.Context, selector string, key 
 		return err
 	}
 	defer tx.Rollback()
+	if err := s.lockCarForWrite(ctx, tx); err != nil {
+		return err
+	}
 	var id int64
 	var status string
 	err = tx.QueryRowContext(ctx, `
@@ -378,24 +381,51 @@ func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key 
 	if err != nil {
 		return domain.Expense{}, false, err
 	}
-	result, err := tx.ExecContext(ctx, `
-		UPDATE inbound_email_drafts SET status = 'saved', expense_id = ?
-		WHERE id = ? AND car_id = ? AND user_id = ? AND status = 'pending'`,
-		saved.ID, id, s.scope.CarID, s.scope.UserID)
-	if err != nil {
+	if err := s.linkInboundDraftToExpense(ctx, tx, id, saved.ID); err != nil {
 		return domain.Expense{}, false, err
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return domain.Expense{}, false, err
-	}
-	if affected != 1 {
-		return domain.Expense{}, false, ErrInboundDraftClosed
 	}
 	if err := tx.Commit(); err != nil {
 		return domain.Expense{}, false, err
 	}
 	return saved, created, nil
+}
+
+func (s *carCore) requirePendingInboundDraft(ctx context.Context, tx *sql.Tx, id int64) error {
+	if err := s.requireOwner(ctx); err != nil {
+		return err
+	}
+	var status string
+	err := tx.QueryRowContext(ctx, `
+		SELECT status FROM inbound_email_drafts WHERE id = ? AND car_id = ? AND user_id = ?
+	`, id, s.scope.CarID, s.scope.UserID).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if status != "pending" {
+		return ErrInboundDraftClosed
+	}
+	return nil
+}
+
+func (s *carCore) linkInboundDraftToExpense(ctx context.Context, tx *sql.Tx, id, expenseID int64) error {
+	result, err := tx.ExecContext(ctx, `
+		UPDATE inbound_email_drafts SET status = 'saved', expense_id = ?
+		WHERE id = ? AND car_id = ? AND user_id = ? AND status = 'pending'`,
+		expenseID, id, s.scope.CarID, s.scope.UserID)
+	if err != nil {
+		return err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected != 1 {
+		return ErrInboundDraftClosed
+	}
+	return nil
 }
 
 // deleteInboundEmailDataTx removes a car's inbound address and drafts.

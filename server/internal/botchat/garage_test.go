@@ -204,8 +204,6 @@ func TestBotSwitchAndAddressedExpenseKeepDraftOnItsCar(t *testing.T) {
 
 func TestBotReceiptRecognitionDoesNotBlockOtherChats(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
 	svc, db, msg, uploadDir := setupBotTest(t)
 	msg.files["receipt"] = albumJPEG(0)
 	started, release, firstDone := make(chan struct{}), make(chan struct{}), make(chan struct{})
@@ -222,6 +220,7 @@ func TestBotReceiptRecognitionDoesNotBlockOtherChats(t *testing.T) {
 
 	photo := textUpdate(777, 777, "")
 	photo.Message.Photo = []models.PhotoSize{{FileID: "receipt"}}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	go func() {
 		defer close(firstDone)
 		svc.HandleUpdate(ctx, photo)

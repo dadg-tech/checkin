@@ -802,6 +802,9 @@ func (s *chatSession) saveIntake(ctx context.Context, chatID int64, messageID in
 		if flow != "" && !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
 		}
+		if s.replyMediaQuota(ctx, err) {
+			return false
+		}
 		var validation *domain.ValidationError
 		if errors.As(err, &validation) && validation.Field == "receiptItems" {
 			s.reply(ctx, chatID, OutgoingMessage{Text: validation.Message})
@@ -1585,6 +1588,9 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 		}
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
+			if s.replyMediaQuota(ctx, err) {
+				return false
+			}
 			slog.Error("create expense from telegram", "error", err)
 			s.reply(ctx, state.ChatID, OutgoingMessage{Text: "Не удалось сохранить расход. Попробуйте ещё раз."})
 		}
@@ -1697,6 +1703,9 @@ func (s *chatSession) attachPendingFile(ctx context.Context, state domain.Telegr
 	}
 	att, err := s.car.AttachTelegramFile(ctx, state, file)
 	if err != nil {
+		if s.replyMediaQuota(ctx, err) {
+			return
+		}
 		slog.Error("attach telegram file", "error", err)
 		s.reply(ctx, state.ChatID, OutgoingMessage{Text: "Не удалось прикрепить файл. Попробуйте ещё раз."})
 		return
@@ -1719,6 +1728,14 @@ func (s *chatSession) attachPendingFile(ctx context.Context, state domain.Telegr
 		msg.Text += "\n<i>" + escapeHTML(s.active.Name) + "</i>"
 	}
 	s.publish(ctx, state.ChatID, promptID, msg)
+}
+
+func (s *chatSession) replyMediaQuota(ctx context.Context, err error) bool {
+	if !errors.Is(err, store.ErrMediaQuotaExceeded) {
+		return false
+	}
+	s.reply(ctx, s.state.ChatID, OutgoingMessage{Text: "Достигнут лимит хранилища для этого автомобиля. Удалите лишние файлы в гараже и попробуйте снова."})
+	return true
 }
 
 func (s *chatSession) cancelPending(ctx context.Context, chatID int64, messageID, promptID int) {

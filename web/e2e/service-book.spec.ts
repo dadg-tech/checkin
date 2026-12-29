@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, getActiveCar, openServiceSection, test } from "./garage.ts";
 import type { CarsResponse, CreateServiceLogResponse, HistoryTransferPreview, ServiceBookResponse, SessionResponse } from "../../shared/types.ts";
 
@@ -304,7 +305,7 @@ test("отдельная ссылка для СТО собирает выбра�
       note: "Стук на холодную",
       file: {
         name: "noise.png", mimeType: "image/png",
-        buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nH0AAAAASUVORK5CYII=", "base64"),
+        buffer: readFileSync(new URL("../public/icons/icon-192.png", import.meta.url)),
       },
     },
     headers: { "Idempotency-Key": "sto-link-symptom" },

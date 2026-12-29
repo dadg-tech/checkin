@@ -55,7 +55,8 @@ export function WorkspaceSidebar({ children, onOpenPortfolio }: { children: Reac
 }
 
 function CommandSearch({ close }: { close: () => void }) {
-  const { navigate, openTools, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived } = useMobile();
+  const { navigate, openJournal, openParking, openExpense, openComposer, openGarage, readOnly, isArchived,
+    sheets, forms, openServiceBook, openEstimate, openBank } = useMobile();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -71,10 +72,11 @@ function CommandSearch({ close }: { close: () => void }) {
     { name: t("WorkspaceChrome.marketplace"), icon: "box", run: () => navigate("market") },
     { name: t("WorkspaceChrome.myCars"), icon: "car", run: openGarage },
     { name: t("WorkspaceChrome.profileAndSettings"), icon: "person", run: () => navigate("profile") },
-    { name: t("WorkspaceChrome.vehicleTools"), icon: "sliders", run: () => openTools("overview") },
-    { name: t("WorkspaceChrome.serviceTools"), icon: "wrench", run: () => openTools("maintenance") },
-    { name: t("WorkspaceChrome.advancedAnalytics"), icon: "chart", run: () => openTools("expenses") },
-    { name: t("WorkspaceChrome.advancedJournal"), icon: "receipt", run: () => openTools("journal") },
+    { name: t("CarPassportSection.vehiclePassport"), icon: "doc", run: () => sheets.handleOpenCarSheet("passport") },
+    { name: t("App.serviceBook"), icon: "journal", run: openServiceBook },
+    ...(openEstimate ? [{ name: t("Service.checkEstimate"), icon: "wrench", run: openEstimate }] : []),
+    { name: t("Service.serviceForecast"), icon: "chart", run: () => forms.openMaintenanceSheet({ kind: "ownership", section: "forecast" }) },
+    ...(openBank ? [{ name: t("Expenses.bankStatement"), icon: "receipt", run: openBank }] : []),
   ];
   const term = query.trim().toLocaleLowerCase();
   const results = term ? choices.filter(item => item.name.toLocaleLowerCase().includes(term)) : choices;

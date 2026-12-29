@@ -142,16 +142,64 @@ for (const size of sizes) {
       await tab("Ещё").click();
       await expect(page.locator(".more-grid button")).toHaveCount(5);
       await capture("more");
-      for (const name of ["В пути", "Маркетплейс", "Настройки"]) {
+      for (const name of ["В пути", "Настройки"]) {
         await page.locator(".more-grid").getByRole("button", { name: new RegExp("^" + name) }).click();
         await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
         if (name === "Настройки") await expect(page.locator(".settings-groups")).toBeVisible();
         await capture(name === "Настройки" ? "profile" : name);
         await page.getByRole("button", { name: "Назад", exact: true }).click();
       }
+      await page.locator(".more-grid").getByRole("button", { name: /^Маркетплейс/ }).click();
+      await expect(page).toHaveURL(/\/parts\/\?car=\d+/);
     });
   }
 }
+
+test("инструменты открываются поверх текущего раздела", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-320", "Compact tools");
+  await seedGarage(page, 749312401);
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  const dialog = (name: string) => page.getByRole("dialog", { name, exact: true });
+  async function close(name: string) {
+    await dialog(name).getByRole("button", { name: "Закрыть", exact: true }).click();
+    await expect(dialog(name)).toBeHidden();
+  }
+
+  await tab("Ещё").click();
+  await page.locator(".more-grid").getByRole("button", { name: /^Мои авто/ }).click();
+  await dialog("Автомобили").getByRole("button", { name: "Шпаргалка", exact: true }).click();
+  await close("Шпаргалка по машине");
+  await expect(tab("Ещё")).toHaveAttribute("aria-selected", "true");
+
+  await tab("Сервис").click();
+  await tab("Диагностика").click();
+  await page.getByRole("button", { name: "Инструменты сервиса" }).click();
+  const service = dialog("Инструменты сервиса");
+  await expect(service.getByRole("button", { name: "Сервисная книжка и QR для покупателя" })).toBeVisible();
+  await service.getByRole("button", { name: "Шины", exact: true }).click();
+  await expect(dialog("Шины").getByRole("heading", { name: "Сезонные шины" })).toBeVisible();
+  await close("Шины");
+  await expect(tab("Диагностика")).toHaveAttribute("aria-selected", "true");
+
+  await tab("Расходы").click();
+  await page.getByRole("button", { name: "Аналитика и выписки" }).click();
+  const analytics = dialog("Аналитика и выписки");
+  await expect(analytics.getByRole("button", { name: "Сверка банковской выписки" })).toBeVisible();
+  await analytics.getByRole("button", { name: "Стоимость владения" }).click();
+  await close("Стоимость владения");
+  await page.getByRole("button", { name: "Журнал операций" }).click();
+  await page.getByRole("button", { name: "Инструменты журнала" }).click();
+  const journal = dialog("Инструменты журнала");
+  await expect(journal.getByRole("button", { name: "Импорт CSV / Excel" })).toBeVisible();
+  await journal.getByRole("button", { name: "Прогноз обслуживания" }).click();
+  await close("Прогноз расходов");
+  await expect(page.getByRole("heading", { name: "Операции", exact: true })).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]tools=/);
+
+  await page.goto("/?tools=overview");
+  await expect(page.locator('.mobile-tools .tab-panel[data-tab="overview"]')).toBeVisible();
+  await expect(page.getByRole("region", { name: "Последние операции" })).toContainText("АИ-95");
+});
 
 test("стрелки переключают разделы вдоль оси панели", async ({ page }) => {
   await seedGarage(page, 749312000 + page.viewportSize()!.width);

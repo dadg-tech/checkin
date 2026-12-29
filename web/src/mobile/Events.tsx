@@ -129,7 +129,7 @@ function EventPanel({ events, unread, failed, pending, busy, error, canMark, clo
 
 export function Events({ records, recordsFailed, recordsPending, retryRecords, parking, trip, policies, items, onOpenDocument }: {
   records?: MobileRecords; recordsFailed: boolean; recordsPending: boolean; retryRecords: () => void;
-  parking?: ParkingSession | null; trip?: Trip | null; policies?: InsurancePolicy[]; items?: MaintenanceItem[]; onOpenDocument: (kind: "osago" | "license" | "list") => void;
+  parking?: ParkingSession | null; trip?: Trip | null; policies?: InsurancePolicy[]; items?: MaintenanceItem[]; onOpenDocument: (kind: "osago" | "license" | "list" | "inbox") => void;
 }) {
   const { platform, navigate, openParking, forms, maintenance, isOnline, isArchived, readOnly, notify } = useMobile();
   const { api, key } = useCarScope();
@@ -157,7 +157,7 @@ export function Events({ records, recordsFailed, recordsPending, retryRecords, p
     events.push({
       key: "warranty:" + warranty.id + ":" + warranty.endDate + ":" + (warranty.endKm ?? ""),
       title: warranty.title, meta: t("DocumentInbox.expiring"), icon: "shield", tint: "amber",
-      when: dateFormat.format(new Date(end)), open: () => onOpenDocument("list"),
+      when: dateFormat.format(new Date(end)), open: () => onOpenDocument("inbox"),
     });
   }
   const osago = currentOsago(policies, today);

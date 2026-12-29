@@ -105,8 +105,12 @@ func TestPrivateCarPreview(t *testing.T) {
 	}
 	full := request(api, "GET", saved.URL+"&download=1", "", owner)
 	requireStatus(t, full, http.StatusOK)
-	if !bytes.Equal(full.Body.Bytes(), original) || !strings.HasPrefix(full.Header().Get("Content-Disposition"), "attachment;") {
-		t.Fatal("the original JPEG changed")
+	if bytes.Equal(full.Body.Bytes(), original) || bytes.Contains(full.Body.Bytes(), []byte("Exif\x00\x00")) ||
+		bytes.Contains(full.Body.Bytes(), []byte("private")) || !strings.HasPrefix(full.Header().Get("Content-Disposition"), "attachment;") {
+		t.Fatal("the stored JPEG was not sanitized")
+	}
+	if fullCfg, err := jpeg.DecodeConfig(bytes.NewReader(full.Body.Bytes())); err != nil || fullCfg.Width != 810 || fullCfg.Height != 1620 {
+		t.Fatalf("stored cover orientation = %+v, %v", fullCfg, err)
 	}
 	// Two rendered copies (card and sidebar) can ask for a cold preview together.
 	results := make(chan *httptest.ResponseRecorder, 2)
