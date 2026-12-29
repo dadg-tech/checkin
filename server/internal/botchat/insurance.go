@@ -18,7 +18,7 @@ func (s *chatSession) renewInsurance(ctx context.Context, cb *models.CallbackQue
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Кнопка устарела.")
 		return
 	}
-	policy, err := s.car.RenewInsurancePolicy(ctx, id, end)
+	policy, err := s.finance.RenewInsurancePolicy(ctx, id, end)
 	switch {
 	case errors.Is(err, store.ErrCarForbidden):
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Продлить полис может только владелец.")

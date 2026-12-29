@@ -149,7 +149,7 @@ func TestStoreAndCarStoreDoNotAccumulateMethods(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const maxCarCoreMethods = 55
+	const maxCarCoreMethods = 54
 	carCoreMethods := 0
 	allowedStoreMethods := map[string]bool{
 		"Dialect":            true,
@@ -292,8 +292,8 @@ func TestBackendConfigurationIsInjected(t *testing.T) {
 func TestAppCalendarUsesDefaultLocation(t *testing.T) {
 	t.Cleanup(func() { domain.SetDefaultLocation(nil) })
 	domain.SetDefaultLocation(nil)
-	if got := domain.AppLocation(); got != time.Local {
-		t.Fatalf("AppLocation() = %v, want time.Local", got)
+	if got := domain.AppLocation(); got != domain.MoscowLocation {
+		t.Fatalf("AppLocation() = %v, want %v", got, domain.MoscowLocation)
 	}
 
 	zone := time.FixedZone("test", -11*60*60)

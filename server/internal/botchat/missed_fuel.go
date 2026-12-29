@@ -21,8 +21,7 @@ func (s *chatSession) fuelReminderCar(car domain.CarOption) (*chatSession, bool)
 		return nil, false
 	}
 	routed := *s
-	routed.active = car
-	routed.car = s.forCar(domain.CarScope{UserID: s.user.ID, CarID: car.ID})
+	routed.bindCar(car, domain.CarScope{UserID: s.user.ID, CarID: car.ID})
 	return &routed, true
 }
 
@@ -49,7 +48,7 @@ func (s *chatSession) handleFuelReminder(ctx context.Context, cb *models.Callbac
 	ctx = s.store.RecordRetentionNotificationOpened(ctx, s.user.ID, s.active.ID, "", int64(prompt), s.clock())
 	switch action {
 	case "other":
-		reminder, err := s.car.MissedFuel(ctx, id)
+		reminder, err := s.finance.MissedFuel(ctx, id)
 		if err != nil {
 			answer(fuelReminderError(err))
 			return
@@ -76,7 +75,7 @@ func (s *chatSession) handleFuelReminder(ctx context.Context, cb *models.Callbac
 				quoteBlock("Напишите сумму в рублях, например <code>2 450,50</code>. Для отмены нажмите /cancel."),
 		})
 	case "no":
-		if err := s.car.DismissMissedFuel(ctx, id, s.clock()); err != nil {
+		if err := s.finance.DismissMissedFuel(ctx, id, s.clock()); err != nil {
 			answer(fuelReminderError(err))
 			return
 		}
@@ -87,7 +86,7 @@ func (s *chatSession) handleFuelReminder(ctx context.Context, cb *models.Callbac
 				quoteBlock("Сегодня заправки не было. Следующие 7 дней не буду напоминать о пропущенной заправке этой машины."),
 		})
 	case "save":
-		expense, created, err := s.car.SaveMissedFuel(ctx, id, nil, chatID, 0)
+		expense, created, err := s.finance.SaveMissedFuel(ctx, id, nil, chatID, 0)
 		if err != nil {
 			answer(fuelReminderError(err))
 			return
@@ -106,7 +105,7 @@ func (s *chatSession) handleFuelReminder(ctx context.Context, cb *models.Callbac
 func (s *chatSession) handleFuelAmount(ctx context.Context, msg *models.Message, draft domain.MissedFuelDraft) {
 	chatID := s.state.ChatID
 	cancel := func(text string) {
-		if err := s.car.SaveTelegramDraft(ctx, s.state.WithoutDraft(), msg.ID); err != nil {
+		if err := s.intake.SaveTelegramDraft(ctx, s.state.WithoutDraft(), msg.ID); err != nil {
 			text = fuelReminderError(err)
 		}
 		s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "⛽ <b>Заправка</b>\n<i>" + escapeHTML(text) + "</i>"})
@@ -133,7 +132,7 @@ func (s *chatSession) handleFuelAmount(ctx context.Context, msg *models.Message,
 		return
 	}
 	ctx = s.store.RecordRetentionNotificationOpened(ctx, s.user.ID, routed.active.ID, "", int64(draft.PromptMessageID), s.clock())
-	expense, created, err := routed.car.SaveMissedFuel(ctx, draft.ReminderID, &amount, chatID, msg.ID)
+	expense, created, err := routed.finance.SaveMissedFuel(ctx, draft.ReminderID, &amount, chatID, msg.ID)
 	switch {
 	case errors.Is(err, store.ErrTelegramMessageProcessed):
 	case errors.Is(err, store.ErrStaleReminder), errors.Is(err, store.ErrNotFound):

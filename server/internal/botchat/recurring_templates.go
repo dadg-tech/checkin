@@ -44,9 +44,9 @@ func (s *chatSession) handleRecurringTemplate(ctx context.Context, cb *models.Ca
 		if !s.allowRubleCallback(ctx, cb.ID) {
 			return
 		}
-		_, _, err = s.car.ConfirmRecurringTemplate(ctx, id, "telegram:"+due+":"+revision, due, revision, s.clock())
+		_, _, err = s.finance.ConfirmRecurringTemplate(ctx, id, "telegram:"+due+":"+revision, due, revision, s.clock())
 	} else {
-		_, err = s.car.SkipRecurringTemplate(ctx, id, due, revision, s.clock())
+		_, err = s.finance.SkipRecurringTemplate(ctx, id, due, revision, s.clock())
 		message = "Платёж пропущен."
 	}
 	var match *store.RecurringPaymentMatchError

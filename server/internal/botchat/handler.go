@@ -78,7 +78,7 @@ type Service struct {
 	messenger      Messenger
 	clock          func() time.Time
 	receipts       receipts.Recognizer
-	intake         *intake.Engine
+	intakeEngine   *intake.Engine
 	invites        *store.Invitations
 	access         *access.Gate
 	locks          chatLocks
@@ -142,7 +142,7 @@ func (s *Service) SetAccess(gate *access.Gate) {
 }
 
 func (s *Service) SetIntake(engine *intake.Engine) {
-	s.intake = engine
+	s.intakeEngine = engine
 }
 
 func (s *Service) SetPartsAppURL(link string) {
@@ -492,7 +492,7 @@ func (s *chatSession) handleEntryTextAt(ctx context.Context, text string, messag
 	amountOnly := incoming.Amount > 0 && !incoming.Category.Valid() && incoming.Comment == ""
 	if !amountOnly {
 		parsed := intake.ParseLocal(text, domain.Manual, now)
-		if parsed.IsItemizedReceipt() || (s.intake != nil && state.Mode == domain.ChatModeIdle && useStructuredEntry(incoming, parsed)) {
+		if parsed.IsItemizedReceipt() || (s.intakeEngine != nil && state.Mode == domain.ChatModeIdle && useStructuredEntry(incoming, parsed)) {
 			s.saveIntake(ctx, state.ChatID, messageID, parsed, nil)
 			return
 		}
@@ -551,7 +551,7 @@ func (s *chatSession) handleOdometer(ctx context.Context, chatID int64, raw stri
 		})
 		return
 	}
-	reading, car, err := s.car.SaveTelegramReading(ctx, chatID, messageID, km, today)
+	reading, car, err := s.telegram.SaveTelegramReading(ctx, chatID, messageID, km, today)
 	if err != nil {
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			slog.Error("create reading from telegram", "error", err)
@@ -563,11 +563,11 @@ func (s *chatSession) handleOdometer(ctx context.Context, chatID int64, raw stri
 }
 
 func (s *chatSession) handleVoiceMessage(ctx context.Context, chatID int64, msg *models.Message) {
-	if !s.intake.CanTranscribe() {
+	if !s.intakeEngine.CanTranscribe() {
 		s.sendExamples(ctx, "Сейчас не могу разобрать голосовое. Напишите текстом. Чтобы сохранить звук машины, нажмите /symptom и пришлите запись ещё раз.")
 		return
 	}
-	if host, key := s.intake.VoiceDisclosure(); key != "" {
+	if host, key := s.intakeEngine.VoiceDisclosure(); key != "" {
 		s.reply(ctx, chatID, OutgoingMessage{
 			Text:    "Для расшифровки отправим весь аудиофайл в " + host + ". Подпись и данные гаража останутся в Чек-ине. Вы можете вместо этого написать текстом.",
 			ReplyTo: msg.ID,
@@ -585,7 +585,7 @@ func (s *chatSession) confirmVoiceTransfer(ctx context.Context, cb *models.Callb
 	prompt := cb.Message.Message
 	original := prompt.ReplyToMessage
 	action, key, _ := strings.Cut(strings.TrimPrefix(cb.Data, "voice:"), ":")
-	_, expected := s.intake.VoiceDisclosure()
+	_, expected := s.intakeEngine.VoiceDisclosure()
 	age := s.clock().Sub(time.Unix(int64(prompt.Date), 0))
 	if expected == "" || key != expected || (action != "send" && action != "decline") ||
 		prompt.ID <= 0 || age < 0 || age > 15*time.Minute || original == nil || original.ID <= 0 ||
@@ -637,14 +637,14 @@ func (s *chatSession) processVoiceMessage(ctx context.Context, chatID int64, msg
 	var text string
 	aiTranscript := ""
 	if consentKey != "" {
-		raw, transcribeErr := s.intake.TranscribeExternalVoice(ctx, consentKey, data, contentType, "", s.ai.RecordExternalMetric)
+		raw, transcribeErr := s.intakeEngine.TranscribeExternalVoice(ctx, consentKey, data, contentType, "", s.ai.RecordExternalMetric)
 		if transcribeErr == nil {
 			aiTranscript = strings.TrimSpace(raw)
 			text = appendLocalCaption(aiTranscript, msg.Caption)
 		}
 		err = transcribeErr
 	} else {
-		text, err = s.intake.TranscribeVoice(ctx, data, contentType, msg.Caption)
+		text, err = s.intakeEngine.TranscribeVoice(ctx, data, contentType, msg.Caption)
 	}
 	if err != nil {
 		slog.Error("transcribe telegram voice", "error", err)
@@ -797,7 +797,7 @@ func (s *chatSession) saveIntake(ctx context.Context, chatID int64, messageID in
 		flow = expenseFlow(draft, messageID)
 		ctx = s.startExpenseTracking(ctx, flow)
 	}
-	result, err := s.car.SaveTelegramIntake(ctx, chatID, messageID, data, attachment)
+	result, err := s.intake.SaveTelegramIntake(ctx, chatID, messageID, data, attachment)
 	if err != nil {
 		if flow != "" && !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			s.trackRetention(ctx, store.RetentionExpenseSaveFailed, flow, "")
@@ -986,9 +986,9 @@ func (s *chatSession) handleFiles(ctx context.Context, chatID int64, msgs []*mod
 		var pageText string
 		var err error
 		if panel {
-			pageText, err = s.intake.DashboardText(ctx, file.data)
+			pageText, err = s.intakeEngine.DashboardText(ctx, file.data)
 		} else {
-			pageText, err = s.intake.DocumentText(ctx, file.data, file.contentType)
+			pageText, err = s.intakeEngine.DocumentText(ctx, file.data, file.contentType)
 		}
 		if ctx.Err() != nil {
 			return
@@ -1086,7 +1086,7 @@ func (s *chatSession) handleFiles(ctx context.Context, chatID int64, msgs []*mod
 		finishDraft(s.publishExpensePreviewWithReceiptAI(ctx, state, draft, "", messageID, sanitized, useVision))
 		return true
 	}
-	if s.intake != nil && state.Mode != domain.ChatModeConfirmTemplate && extractErr == nil {
+	if s.intakeEngine != nil && state.Mode != domain.ChatModeConfirmTemplate && extractErr == nil {
 		if caption != "" {
 			text += "\n" + caption
 		}
@@ -1314,7 +1314,7 @@ func (s *chatSession) handleCallback(ctx context.Context, cb *models.CallbackQue
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Машина недоступна.")
 		return
 	}
-	if !ok || s.car == nil || carKey != callbackCarKey(s.active.ID) {
+	if !ok || s.parking == nil || carKey != callbackCarKey(s.active.ID) {
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Кнопка недоступна. Проверьте выбранную машину в /cars.")
 		return
 	}
@@ -1578,7 +1578,7 @@ func (s *chatSession) saveDraft(ctx context.Context, state domain.TelegramChatSt
 	attempted := false
 	created, _, err := expenses.CreateExpense(ctx, cmd, func(ctx context.Context, expense domain.Expense) (domain.Expense, bool, error) {
 		attempted = true
-		return s.car.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, cmd.Key, cmd.TemplateID, receipt, nextStateArg)
+		return s.finance.SaveTelegramExpenseWithStatus(ctx, state, messageID, expense, cmd.Key, cmd.TemplateID, receipt, nextStateArg)
 	})
 	if err != nil {
 		if !attempted {
@@ -1692,16 +1692,16 @@ func (s *chatSession) attachPendingFile(ctx context.Context, state domain.Telegr
 	var err error
 	if target == "exp" {
 		file.ExpenseID = &id
-		exp, err = s.car.ExpenseByID(ctx, id)
+		exp, err = s.finance.ExpenseByID(ctx, id)
 	} else {
 		file.ServiceLogID = &id
-		logItem, err = s.car.ServiceLogByID(ctx, id)
+		logItem, err = s.service.ServiceLogByID(ctx, id)
 	}
 	if err != nil {
 		s.reply(ctx, state.ChatID, OutgoingMessage{Text: "Запись не найдена. Выберите другую или создайте расход."})
 		return
 	}
-	att, err := s.car.AttachTelegramFile(ctx, state, file)
+	att, err := s.telegram.AttachTelegramFile(ctx, state, file)
 	if err != nil {
 		if s.replyMediaQuota(ctx, err) {
 			return
@@ -1750,7 +1750,7 @@ func (s *chatSession) cancelPending(ctx context.Context, chatID int64, messageID
 		promptID = draft.PromptMessageID
 	}
 	idle := state.WithoutDraft()
-	if err := s.car.SaveTelegramDraft(ctx, idle, messageID); err != nil {
+	if err := s.intake.SaveTelegramDraft(ctx, idle, messageID); err != nil {
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			slog.Error("cancel telegram draft", "error", err)
 			s.reply(ctx, chatID, OutgoingMessage{Text: "Не удалось закрыть черновик. Попробуйте ещё раз."})
@@ -1776,7 +1776,7 @@ func (s *chatSession) undoLast(ctx context.Context, chatID int64) {
 			quoteBlock("Удалю данные и файлы из этого сообщения. Если менялись сроки ТО или пробег, пересчитаю их.")
 		button = InlineButton{Text: "Отменить запись", Style: "danger", CallbackData: fmt.Sprintf("undo:intake:%d", *state.LastIntakeBatchID)}
 	case state.LastAttachmentID != nil:
-		att, err := s.car.Attachment(ctx, *state.LastAttachmentID)
+		att, err := s.telegram.Attachment(ctx, *state.LastAttachmentID)
 		if err != nil {
 			s.reply(ctx, chatID, OutgoingMessage{Text: "Вложение недоступно."})
 			return
@@ -1784,7 +1784,7 @@ func (s *chatSession) undoLast(ctx context.Context, chatID int64) {
 		msg.Text = "📄 <b>Удалить прикреплённый файл?</b>\n" + quoteBlock(escapeHTML(att.OriginalName))
 		button = InlineButton{Text: "Удалить файл", Style: "danger", CallbackData: fmt.Sprintf("undo:att:%d", att.ID)}
 	case state.LastExpenseID != nil:
-		exp, err := s.car.ExpenseByID(ctx, *state.LastExpenseID)
+		exp, err := s.finance.ExpenseByID(ctx, *state.LastExpenseID)
 		if err != nil {
 			s.reply(ctx, chatID, OutgoingMessage{Text: "Расход недоступен."})
 			return
@@ -1813,7 +1813,7 @@ func undoConflictMessage(err error) string {
 }
 
 func (s *chatSession) undoIntakeByID(ctx context.Context, chatID, batchID int64, promptID int) {
-	result, err := s.car.UndoTelegramIntake(ctx, chatID, batchID)
+	result, err := s.intake.UndoTelegramIntake(ctx, chatID, batchID)
 	if !s.finishRecordUndo(ctx, chatID, promptID, result.DeletedFiles, err, "undo telegram intake", "Запись уже была отменена.") {
 		return
 	}
@@ -1830,7 +1830,7 @@ func (s *chatSession) undoIntakeByID(ctx context.Context, chatID, batchID int64,
 }
 
 func (s *chatSession) undoExpenseByID(ctx context.Context, chatID, expenseID int64, promptID int) {
-	paths, err := s.car.DeleteTelegramExpense(ctx, chatID, expenseID)
+	paths, err := s.finance.DeleteTelegramExpense(ctx, chatID, expenseID)
 	if !s.finishRecordUndo(ctx, chatID, promptID, paths, err, "undo expense from telegram", "Запись уже была удалена.") {
 		return
 	}
@@ -1858,7 +1858,7 @@ func (s *chatSession) finishRecordUndo(ctx context.Context, chatID int64, prompt
 }
 
 func (s *chatSession) undoAttachmentByID(ctx context.Context, chatID, attID int64, promptID int) {
-	filePath, err := s.car.DeleteTelegramAttachment(ctx, chatID, attID)
+	filePath, err := s.telegram.DeleteTelegramAttachment(ctx, chatID, attID)
 	if errors.Is(err, store.ErrNotFound) {
 		s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "<i>Вложение уже удалено.</i>"})
 		return
@@ -1909,7 +1909,7 @@ func (s *chatSession) sendTemplatePicker(ctx context.Context, chatID int64) {
 	if !s.allowRubleInput(ctx) {
 		return
 	}
-	templates, err := s.car.Templates(ctx)
+	templates, err := s.finance.Templates(ctx)
 	if err != nil {
 		slog.Error("load templates for telegram", "error", err)
 		s.reply(ctx, chatID, OutgoingMessage{HTML: true, Text: "📄 <b>Шаблоны</b>\n<i>Не удалось загрузить шаблоны. Попробуйте ещё раз.</i>"})
@@ -1961,7 +1961,7 @@ func (s *chatSession) pickTemplate(ctx context.Context, chatID, templateID int64
 			return
 		}
 	}
-	tpl, err := s.car.TemplateByID(ctx, templateID)
+	tpl, err := s.finance.TemplateByID(ctx, templateID)
 	if errors.Is(err, store.ErrNotFound) {
 		s.reply(ctx, chatID, OutgoingMessage{Text: "Шаблон не найден. Откройте /templates для актуального списка."})
 		return
@@ -2135,7 +2135,7 @@ func (s *chatSession) savePreview(ctx context.Context, state *domain.TelegramCha
 	draft.AnalyticsID = expenseFlow(*draft, messageID)
 	raw, _ := json.Marshal(draft)
 	state.DraftJSON = string(raw)
-	if err := s.car.SaveTelegramDraft(ctx, *state, messageID); err != nil {
+	if err := s.intake.SaveTelegramDraft(ctx, *state, messageID); err != nil {
 		if !errors.Is(err, store.ErrTelegramMessageProcessed) {
 			slog.Error("save telegram preview", "error", err)
 			s.reply(ctx, state.ChatID, OutgoingMessage{Text: "Не удалось обновить черновик. Попробуйте ещё раз."})
@@ -2156,7 +2156,7 @@ func (s *chatSession) publishPreview(ctx context.Context, state domain.TelegramC
 		draft.PromptMessageID = messageID
 		raw, _ := json.Marshal(draft)
 		state.DraftJSON = string(raw)
-		if err := s.car.SaveTelegramDraft(ctx, state, 0); err != nil {
+		if err := s.intake.SaveTelegramDraft(ctx, state, 0); err != nil {
 			slog.Error("save telegram card ID", "error", err)
 		}
 	}

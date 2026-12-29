@@ -112,7 +112,7 @@ func (s *chatSession) recordSymptom(ctx context.Context, msg *models.Message, no
 			now = time.Unix(int64(msg.Date), 0).In(now.Location())
 		}
 		draft.Date = now.Format(time.DateOnly)
-		car, err := s.car.Car(ctx)
+		car, err := s.parking.Car(ctx)
 		if err != nil {
 			s.symptomError(ctx, err)
 			return
@@ -125,7 +125,7 @@ func (s *chatSession) recordSymptom(ctx context.Context, msg *models.Message, no
 	if note == "" || tooLong {
 		raw, _ := json.Marshal(draft)
 		s.state.Mode, s.state.DraftJSON = domain.ChatModeSymptom, string(raw)
-		if err := s.car.SaveTelegramDraft(ctx, s.state, msg.ID); err != nil {
+		if err := s.intake.SaveTelegramDraft(ctx, s.state, msg.ID); err != nil {
 			s.symptomError(ctx, err)
 			return
 		}
@@ -146,7 +146,7 @@ func (s *chatSession) recordSymptom(ctx context.Context, msg *models.Message, no
 			return
 		}
 	}
-	saved, err := s.car.SaveTelegramSymptom(ctx, s.state, msg.ID, entry, storedSize)
+	saved, err := s.intake.SaveTelegramSymptom(ctx, s.state, msg.ID, entry, storedSize)
 	if err != nil {
 		if entry.FilePath != "" {
 			s.removeFile(entry.FilePath)
@@ -163,7 +163,7 @@ func (s *chatSession) recordSymptom(ctx context.Context, msg *models.Message, no
 }
 
 func (s *chatSession) symptomRecurrence(ctx context.Context, entry domain.Symptom) string {
-	serviceMap, err := s.car.ServiceMap(ctx)
+	serviceMap, err := s.service.ServiceMap(ctx)
 	if err != nil {
 		slog.Warn("load symptom recurrence history", "error", err)
 		return ""
@@ -182,7 +182,7 @@ func (s *chatSession) symptomRecurrence(ctx context.Context, entry domain.Sympto
 		}
 		logs = append(logs, domain.RecurrenceLog{ServiceLog: log, Zones: zones[log.ID]})
 	}
-	issues, err := s.car.Issues(ctx, string(domain.IssueResolved))
+	issues, err := s.service.Issues(ctx, string(domain.IssueResolved))
 	if err != nil {
 		slog.Warn("load resolved issues for symptom recurrence", "error", err)
 	}
@@ -191,7 +191,7 @@ func (s *chatSession) symptomRecurrence(ctx context.Context, entry domain.Sympto
 	if len(domain.FindRecurrences(input, logs, issues, nil)) == 0 {
 		return ""
 	}
-	warranties, err := s.car.Warranties(ctx, today)
+	warranties, err := s.service.Warranties(ctx, today)
 	if err != nil {
 		slog.Warn("load warranties for symptom recurrence", "error", err)
 	}
@@ -293,7 +293,7 @@ func telegramVisibleLength(htmlText string) int {
 }
 
 func (s *chatSession) sendSymptomSummary(ctx context.Context) {
-	entries, err := s.car.Symptoms(ctx)
+	entries, err := s.service.Symptoms(ctx)
 	if err != nil {
 		slog.Error("list telegram symptoms", "error", err)
 		s.reply(ctx, s.state.ChatID, OutgoingMessage{HTML: true, Text: "📄 <b>Дневник симптомов</b>\n<i>Не удалось открыть дневник. Попробуйте ещё раз.</i>"})

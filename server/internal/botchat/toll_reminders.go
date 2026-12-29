@@ -59,7 +59,7 @@ func (s *chatSession) createTollReminder(ctx context.Context, toll freeFlowToll,
 	deadlineDate := domain.AddCalendarDays(today, toll.DeadlineDays)
 	title := fmt.Sprintf("Оплатить проезд %s (для поездки %s — без штрафа до %s)", toll.Name, dateLabel(today), dateLabel(deadlineDate))
 	msg := OutgoingMessage{HTML: true}
-	err := s.car.CreateTelegramReminder(ctx, s.state.ChatID, messageID, title, remindDate, today)
+	err := s.telegram.CreateTelegramReminder(ctx, s.state.ChatID, messageID, title, remindDate, today)
 	var validation *domain.ValidationError
 	switch {
 	case err == nil:

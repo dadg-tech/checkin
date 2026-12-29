@@ -19,3 +19,15 @@ func TestBotchatCarPortMethodLimits(t *testing.T) {
 		}
 	}
 }
+
+func TestChatSessionUsesNarrowPorts(t *testing.T) {
+	t.Parallel()
+	session := reflect.TypeFor[chatSession]()
+	wide := reflect.TypeFor[botchatCar]()
+	for i := range session.NumField() {
+		field := session.Field(i)
+		if count := field.Type.NumMethod(); field.Type == wide || count > 25 {
+			t.Errorf("chatSession.%s has type %s with %d methods, want a narrow port with at most 25 methods", field.Name, field.Type, count)
+		}
+	}
+}

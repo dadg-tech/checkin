@@ -149,7 +149,7 @@ func (s *chatSession) queryCard(ctx context.Context, query garageQuery, now time
 			month = month.AddDate(0, -1, 0)
 			other = thisMonth.button("Этот месяц")
 		}
-		summary, err := s.car.SummaryForPeriod(ctx, month.Format("2006-01"), domain.SummaryMonth)
+		summary, err := s.finance.SummaryForPeriod(ctx, month.Format("2006-01"), domain.SummaryMonth)
 		if err != nil {
 			return msg, err
 		}
@@ -168,7 +168,7 @@ func (s *chatSession) queryCard(ctx context.Context, query garageQuery, now time
 		}
 		msg.Buttons = [][]InlineButton{{other}, {recent.button("Последние расходы")}}
 	case recent:
-		expenses, err := s.car.RecentExpenses(ctx, 5)
+		expenses, err := s.finance.RecentExpenses(ctx, 5)
 		if err != nil {
 			return msg, err
 		}
@@ -194,7 +194,7 @@ func (s *chatSession) queryCard(ctx context.Context, query garageQuery, now time
 			msg.Buttons[0] = append(msg.Buttons[0], appButton("Открыть журнал", link, ""))
 		}
 	case mileage:
-		car, err := s.car.Car(ctx)
+		car, err := s.parking.Car(ctx)
 		if err != nil {
 			return msg, err
 		}
@@ -210,7 +210,7 @@ func (s *chatSession) queryCard(ctx context.Context, query garageQuery, now time
 		msg.Buttons = [][]InlineButton{{upcoming.button("Ближайшие дела")}}
 	case upcoming:
 		today := now.Format(time.DateOnly)
-		car, items, err := s.car.Maintenance(ctx, today)
+		car, items, err := s.service.Maintenance(ctx, today)
 		if err != nil {
 			return msg, err
 		}

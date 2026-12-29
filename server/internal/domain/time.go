@@ -5,20 +5,20 @@ import (
 	"time"
 )
 
-// MoscowLocation is the fixed UTC+3 zone used by Moscow-specific rules.
+// MoscowLocation is the fixed UTC+3 zone used by default and by Moscow-specific rules.
 var MoscowLocation = time.FixedZone("MSK", 3*60*60)
 
 var defaultLocation atomic.Pointer[time.Location]
 
-// AppLocation returns the configured application zone, or time.Local by default.
+// AppLocation returns the configured application zone, or MoscowLocation by default.
 func AppLocation() *time.Location {
 	if location := defaultLocation.Load(); location != nil {
 		return location
 	}
-	return time.Local
+	return MoscowLocation
 }
 
-// SetDefaultLocation sets the application zone. Pass nil to use time.Local.
+// SetDefaultLocation sets the application zone. Pass nil to use MoscowLocation.
 func SetDefaultLocation(location *time.Location) {
 	defaultLocation.Store(location)
 }

@@ -23,7 +23,7 @@ func (s *chatSession) handleRecommendationCallback(ctx context.Context, cb *mode
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, truncateRunes(s.readOnlyNotice(), 200))
 		return
 	}
-	list, err := s.car.Recommendations(ctx, s.clock())
+	list, err := s.service.Recommendations(ctx, s.clock())
 	if err != nil {
 		slog.Error("load recommendations", "error", err)
 		_ = s.messenger.AnswerCallback(ctx, cb.ID, "Не удалось загрузить рекомендации. Попробуйте ещё раз.")
@@ -51,7 +51,7 @@ func (s *chatSession) handleRecommendationCallback(ctx context.Context, cb *mode
 		s.publishAnswer(ctx, messageID, s.recommendationCard(rec, "", true))
 	case "done", "snooze", "dismiss":
 		recommendationAction := domain.RecommendationAction(action)
-		if err := s.car.ActRecommendation(ctx, rec.Key, recommendationAction, s.clock()); err != nil {
+		if err := s.service.ActRecommendation(ctx, rec.Key, recommendationAction, s.clock()); err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				_ = s.messenger.AnswerCallback(ctx, cb.ID, "Рекомендация уже неактуальна.")
 				return

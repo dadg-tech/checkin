@@ -9,18 +9,16 @@ import (
 	"checkin/server/internal/store"
 )
 
-var reportMoscow = domain.MoscowLocation
-
 // latestCompletedReportMonth is the authoritative report month: the previous
-// Moscow calendar month, regardless of the browser's or server process's zone.
+// calendar month in the configured application zone.
 func latestCompletedReportMonth(now time.Time) time.Time {
-	local := now.In(reportMoscow)
+	local := now.In(domain.AppLocation())
 	return time.Date(local.Year(), local.Month()-1, 1, 0, 0, 0, 0, time.UTC)
 }
 
 func (a *financeAPI) monthlyReport(w http.ResponseWriter, r *http.Request) {
 	scope := carRequest(r)
-	local := time.Now().In(reportMoscow)
+	local := domain.Now()
 	latest := latestCompletedReportMonth(local)
 	raw := strings.TrimSpace(r.URL.Query().Get("month"))
 	month := latest
@@ -30,7 +28,7 @@ func (a *financeAPI) monthlyReport(w http.ResponseWriter, r *http.Request) {
 			handleError(w, r, err)
 			return
 		}
-		// A report never presents an open Moscow month as completed.
+		// A report only presents completed months.
 		if !parsed.After(latest) {
 			month = parsed
 		}

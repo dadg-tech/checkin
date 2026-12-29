@@ -73,6 +73,7 @@ type botchatFinanceRepo interface {
 type botchatServiceRepo interface {
 	ActRecommendation(ctx context.Context, key string, action domain.RecommendationAction, now time.Time) error
 	BMWClub(ctx context.Context, now time.Time) (store.BMWClubReport, error)
+	Car(ctx context.Context) (domain.Car, error)
 	CarPassport(ctx context.Context) (domain.CarPassport, error)
 	CompleteMaintenanceVersion(ctx context.Context, id int64, input domain.CompleteMaintenanceInput, key, version string) (store.CompleteMaintenanceResult, bool, error)
 	CreateStoLink(ctx context.Context, input store.StoLinkInput) (store.StoLink, error)
