@@ -166,6 +166,31 @@
   max-inline-size: 68rem;
   container: money-journal / inline-size;
 }
+[data-layout="wide"] .view .money-journal-master {
+  display: grid;
+  gap: var(--money-gap);
+  min-inline-size: 0;
+  align-content: start;
+}
+[data-layout="compact"] .money-journal-master { display: contents; }
+[data-layout="wide"] .view .money-journal.money-journal-split {
+  max-inline-size: 84rem;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
+  align-items: start;
+}
+[data-layout="wide"] .view .money-journal.money-journal-split .money-journal-facets {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-layout="wide"] .view .money-journal.money-journal-split .mobile-journal-filters { grid-column: auto; }
+[data-layout="wide"] .view .money-journal-split .money-day-group {
+  display: block;
+}
+[data-layout="wide"] .view .money-journal-split .money-day { margin-block: 10px 2px; }
+[data-layout="wide"] .view .journal-item .op-row.is-selected,
+[data-layout="wide"] .view .journal-item .op-row[aria-current="true"] {
+  background: color-mix(in srgb, var(--brand) 10%, transparent);
+  border-radius: var(--radius-sm);
+}
 [data-layout="wide"] .view .money-journal-facets {
   display: grid;
   gap: 8px var(--money-gap);
@@ -599,7 +624,7 @@
 [data-platform] .journal-check[data-checked] {
   border-color: var(--brand);
   background: var(--brand);
-  color: var(--on-brand, #fff);
+  color: var(--on-brand, var(--n-0));
 }
 [data-platform] .journal-check .ic { width: 14px; height: 14px; }
 [data-platform] .batch-category-list .auto-row { width: 100%; }

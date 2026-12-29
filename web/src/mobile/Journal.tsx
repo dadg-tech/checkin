@@ -25,7 +25,9 @@ import {
 } from "./journal-batch-model.ts";
 import { MoneyExpenseDetails } from "./MoneyExpenseDetails.tsx";
 import { RoadTripDetails } from "./RoadTripDetails.tsx";
+import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
 import "./Money.css";
+import "./master-detail.css";
 
 const filterKeys = ["fuel", "service", "wash", "parking", "insurance", "other"] as const;
 const allCategories: ExpenseCategory[] = ["fuel", "service", "wash", "parking", "insurance", "tires", "other"];
@@ -69,9 +71,9 @@ function combineMonthQueries(results: UseQueryResult<ExpenseListResponse>[]) {
   };
 }
 
-function JournalOperation({ entry, today, currency, work, fresh, revealed, selectionMode, selected, onReveal, onSelect, onToggleSelect }: {
+function JournalOperation({ entry, today, currency, work, fresh, revealed, selectionMode, selected, active, onReveal, onSelect, onToggleSelect }: {
   entry: Operation; today: string; currency: string; work?: string; fresh: boolean; revealed: boolean;
-  selectionMode: boolean; selected: boolean;
+  selectionMode: boolean; selected: boolean; active: boolean;
   onReveal: (id: number | null) => void;
   onSelect: (opener: HTMLButtonElement, action?: "edit" | "delete") => void;
   onToggleSelect: () => void;
@@ -107,7 +109,8 @@ function JournalOperation({ entry, today, currency, work, fresh, revealed, selec
     data-selectable={selectionMode ? (selectable ? "true" : "false") : undefined}
     data-selected={selectionMode && selected || undefined}
     {...swipe} onPointerDown={event => { cancelMorph(); swipe.onPointerDown(event); }}>
-    <button ref={row} type="button" className="op-row" data-op={entry.id}
+    <button ref={row} type="button" className={`op-row${active ? " is-selected" : ""}`} data-op={entry.id}
+      aria-current={active ? "true" : undefined}
       aria-haspopup={selectionMode ? undefined : "dialog"}
       aria-pressed={selectionMode && selectable ? selected : undefined}
       disabled={selectionMode && !selectable}
@@ -172,6 +175,7 @@ function JournalEmpty({ type, readOnly }: { type: "first" | "period" | "category
 export default function Journal() {
   const { journal, journalOrigin, journalMemory, back, openHistory, openBank, openCsvImport, forms, sheets, expenses, maintenance, readOnly, isOnline, isArchived, scrollRef, platform } = useMobile();
   const compact = platform === "mobile";
+  const masterDetail = useWideMasterDetail(platform);
   const scope = useCarScope();
   const { carId, currency, userId } = scope;
   const { canChangeRecord } = useGarageAccess();
@@ -389,6 +393,21 @@ export default function Journal() {
   const categories = hasTires ? [...filterKeys, "tires" as const] : filterKeys;
   const [toolsVisible, setToolsVisible] = useState(false);
 
+  useEffect(() => {
+    if (!masterDetail || !selected) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
+      if (linkedTrip != null || batchCategoryOpen || batchConfirmDelete || toolsVisible) return;
+      if (hasOpenDialog(typeof document === "undefined" ? undefined : document)) return;
+      if (!shouldCloseDetailOnEscape(event.key, false)) return;
+      setSelected(null);
+      setConfirmDelete(false);
+      setLinkedTrip(null);
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [masterDetail, selected, linkedTrip, batchCategoryOpen, batchConfirmDelete, toolsVisible]);
+
   const batchCandidates = useMemo(() => {
     const seen = new Set<number>();
     const list: Expense[] = [];
@@ -542,7 +561,8 @@ export default function Journal() {
         </button>
       </div>
     </MobileSheet>}
-    <div className="money-journal">
+    <div className={`money-journal${masterDetail ? " money-journal-split" : ""}`}>
+      <div className="money-journal-master">
       <div className="money-journal-facets">
         <label className="mobile-journal-search"><Glyph name="search" className="sm" />
           <input type="search" data-journal-search="" value={query} onChange={event => setQuery(event.target.value)} placeholder={searchLabel} aria-label={searchLabel} autoComplete="off" />
@@ -615,7 +635,7 @@ export default function Journal() {
                   sheets.rememberSheetOpener(opener);
                 }} /> : <JournalOperation key={entry.id} entry={entry} today={today} currency={currency} work={works.get(entry.id)}
                 fresh={expenses.freshId === entry.id} revealed={revealed === entry.id} selectionMode={selectionMode}
-                selected={selectedIds.has(entry.id)} onReveal={setRevealed}
+                selected={selectedIds.has(entry.id)} active={masterDetail && selected?.id === entry.id} onReveal={setRevealed}
                 onToggleSelect={() => toggleBatchSelection(entry.id)}
                 onSelect={(opener, action) => {
                   setRevealed(null);
@@ -636,6 +656,20 @@ export default function Journal() {
         </div>
       </section>
       {!compact && <button type="button" className="mobile-text-button money-tools" aria-haspopup="dialog" onClick={() => setToolsVisible(true)}>{t("Journal.journalTools")}</button>}
+      </div>
+      {masterDetail && (selectedLinkedExpense
+        ? linkedTrip != null
+          ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
+          : <MoneyExpenseDetails mode="inline" expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {
+            setTracked({ id: before.id, before });
+            closeDetails(false);
+          }} onOpenTrip={trip => setLinkedTrip(trip.id)} />
+        : <aside className="master-detail-pane master-detail-empty-pane" aria-label={t("Journal.operationDetails")}>
+          <div className="master-detail-empty" role="status">
+            <Glyph name="receipt" />
+            <p>{t("Journal.selectOperationToViewDetails")}</p>
+          </div>
+        </aside>)}
     </div>
     {batchCategoryOpen && <MobileSheet title={t("Journal.chooseCategory")} onClose={() => { if (!batchBusy) setBatchCategoryOpen(false); }} busy={batchBusy}>
       <div className="car-actions batch-category-list">
@@ -656,10 +690,10 @@ export default function Journal() {
       {selectedEntries.some(entry => entry.attachmentCount > 0) && <p className="batch-confirm-text">{t("Journal.batchDeleteAttachmentsWarning")}</p>}
       {!isOnline && <p className="batch-confirm-text" role="status">{t("MoneyExpenseDetails.anInternetConnectionIsNeededToDeleteAn")}</p>}
     </MobileSheet>}
-    {linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
+    {!masterDetail && (linkedTrip != null ? <RoadTripDetails tripId={linkedTrip} onClose={() => closeDetails(true)} onBack={() => setLinkedTrip(null)} />
       : selectedLinkedExpense && <MoneyExpenseDetails expense={selectedLinkedExpense} confirmDelete={confirmDelete} onClose={() => closeDetails(true)} onEdit={before => {
         setTracked({ id: before.id, before });
         closeDetails(false);
-      }} onOpenTrip={trip => setLinkedTrip(trip.id)} />}
+      }} onOpenTrip={trip => setLinkedTrip(trip.id)} />)}
   </>;
 }

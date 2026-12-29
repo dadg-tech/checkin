@@ -49,7 +49,9 @@ import { ServicePlanSheet, type ServicePlanPreset } from "./ServicePlan.tsx";
 import { ServiceWorkSheet } from "./ServiceWork.tsx";
 import { useLatestTelemetry } from "./telemetry.ts";
 import { Glyph, MobileHead, MobileSheet } from "./ui.tsx";
+import { hasOpenDialog, shouldCloseDetailOnEscape, useWideMasterDetail } from "./master-detail.ts";
 import "./Service.css";
+import "./master-detail.css";
 
 export { ServiceWorkSheet } from "./ServiceWork.tsx";
 
@@ -116,7 +118,7 @@ function Status({ pending, error, offline, retry, empty, icon = "history" }: {
   </div> : null;
 }
 
-function Row({ title, meta, right, warn, soft, tint, icon, onOpen }: {
+function Row({ title, meta, right, warn, soft, tint, icon, onOpen, selected }: {
   title: string;
   meta: ReactNode;
   right: ReactNode;
@@ -125,6 +127,7 @@ function Row({ title, meta, right, warn, soft, tint, icon, onOpen }: {
   tint: string;
   icon: string;
   onOpen?: () => void;
+  selected?: boolean;
 }) {
   const content = <>
     <span className={`op-ico tint-${tint}`}><Glyph name={icon} /></span>
@@ -132,11 +135,12 @@ function Row({ title, meta, right, warn, soft, tint, icon, onOpen }: {
     <span className={`r-val${warn ? " warn" : soft ? " soft" : ""}`}>{right}</span>
     {onOpen && <Glyph name="chevron-right" className="sm chev" />}
   </>;
-  return onOpen ? <button className="r-row" type="button" onClick={onOpen}>{content}</button>
+  return onOpen ? <button className={`r-row${selected ? " is-selected" : ""}`} type="button"
+    aria-current={selected ? "true" : undefined} onClick={onOpen}>{content}</button>
     : <div className="r-row">{content}</div>;
 }
 
-function WorkHistory({ onOpen, onRecordWork }: { onOpen: (log: ServiceMapLog) => void; onRecordWork: () => void }) {
+function WorkHistory({ onOpen, onRecordWork, selectedId }: { onOpen: (log: ServiceMapLog) => void; onRecordWork: () => void; selectedId?: number }) {
   const { currency } = useCarScope();
   const { manageCar, editor, canAssignMaintenance } = useGarageAccess();
   const { isOnline, isArchived, openLastOrder, openEstimate } = useMobile();
@@ -160,7 +164,7 @@ function WorkHistory({ onOpen, onRecordWork }: { onOpen: (log: ServiceMapLog) =>
       return <Row key={log.id} title={log.title} tint={log.kind === "repair" ? "amber" : "teal"} icon="wrench"
         meta={[serviceDay(log.doneDate), log.odometerKm ? serviceKm(log.odometerKm) : ""].filter(Boolean).join(" · ")}
         right={paid ? <span className="mobile-service-money">{formatKopecks(log.amountKopecks!, { currency })}</span> : t("Service.noExpense")}
-        soft={!paid} onOpen={hasDetails ? () => onOpen(log) : undefined} />;
+        soft={!paid} selected={selectedId === log.id} onOpen={hasDetails ? () => onOpen(log) : undefined} />;
     })}</div>
       : emptyState === "error" || emptyState === "loading" || emptyState === "offline_unavailable"
         ? <Status pending={emptyState === "loading"} error={emptyState === "error"} offline={emptyState === "offline_unavailable"} retry={() => void logs.refetch()} />
@@ -186,7 +190,7 @@ function Media({ name, mime, url }: { name: string; mime: string; url: string })
     : <a className="compose-document" href={url} download={name}>{t("Service.download")} · {name}</a>;
 }
 
-function WorkDetail({ log, onClose }: { log: ServiceMapLog; onClose: () => void }) {
+function WorkDetail({ log, onClose, mode = "sheet" }: { log: ServiceMapLog; onClose: () => void; mode?: "sheet" | "inline" }) {
   const { api, currency } = useCarScope();
   const { forms } = useMobile();
   const expenseId = log.expenseId ?? log.receipt?.expenseId ?? null;
@@ -196,11 +200,7 @@ function WorkDetail({ log, onClose }: { log: ServiceMapLog; onClose: () => void 
   const files = [...(workFiles.data?.items ?? []), ...(paymentFiles.data?.items ?? [])];
   const paymentText = expense.data?.comment;
   const otherText = paymentText && paymentText !== log.title && paymentText !== log.comment && paymentText !== `${log.title} · ${log.comment}`;
-  return <MobileSheet title={log.title} sub={serviceDay(log.doneDate)} onClose={onClose}
-    footer={expenseId && expense.data ? <button className="btn-ghost" type="button" onClick={() => {
-      onClose();
-      forms.serviceControls.onOpenReceipt(expenseId);
-    }}>{t("Service.openExpense")}</button> : undefined}>
+  const body = <>
     {log.amountKopecks != null && <div className="info-amount">{formatKopecks(log.amountKopecks, { currency })}</div>}
     {log.odometerKm ? <p className="expense-link">{t("Service.odometer")} · {serviceKm(log.odometerKm)}</p> : null}
     {log.comment && <p className="compose-details">{log.comment}</p>}
@@ -214,6 +214,26 @@ function WorkDetail({ log, onClose }: { log: ServiceMapLog; onClose: () => void 
       if (paymentFiles.isError) void paymentFiles.refetch();
       if (expense.isError) void expense.refetch();
     }} />}
+  </>;
+  const footer = expenseId && expense.data ? <button className="btn-ghost wide" type="button" onClick={() => {
+    onClose();
+    forms.serviceControls.onOpenReceipt(expenseId);
+  }}>{t("Service.openExpense")}</button> : undefined;
+  if (mode === "inline") return <aside className="master-detail-pane" aria-label={t("Service.workDetails")}>
+    <header className="master-detail-head">
+      <div className="master-detail-titles">
+        <h2>{log.title}</h2>
+        <p>{serviceDay(log.doneDate)}</p>
+      </div>
+      <button type="button" className="master-detail-close" onClick={onClose} aria-label={t("ui.close")}>
+        <Glyph name="xmark" className="sm" />
+      </button>
+    </header>
+    <div className="master-detail-body">{body}</div>
+    {footer && <footer className="master-detail-foot">{footer}</footer>}
+  </aside>;
+  return <MobileSheet title={log.title} sub={serviceDay(log.doneDate)} onClose={onClose} footer={footer}>
+    {body}
   </MobileSheet>;
 }
 
@@ -440,6 +460,8 @@ export default function Service() {
   const { currency } = useCarScope();
   const [tab, setTab] = useState<Tab>("plan");
   const [sheet, setSheet] = useState<OpenSheet>(null);
+  const masterDetail = useWideMasterDetail(platform);
+  const historyLog = masterDetail && sheet?.kind === "history" ? sheet.log : null;
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const query = maintenance.maintenanceQuery;
   const completeTask = useCompleteMaintenanceItemMutation();
@@ -552,6 +574,23 @@ export default function Service() {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [scrollRef, serviceTabRequest]);
 
+  useEffect(() => {
+    if (tab === "history") return;
+    setSheet(current => current?.kind === "history" ? null : current);
+  }, [tab]);
+
+  useEffect(() => {
+    if (!masterDetail || sheet?.kind !== "history") return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
+      if (hasOpenDialog(typeof document === "undefined" ? undefined : document)) return;
+      if (!shouldCloseDetailOnEscape(event.key, false)) return;
+      setSheet(null);
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [masterDetail, sheet]);
+
   function select(index: number) {
     const selected = tabs[index];
     if (!selected) return;
@@ -573,7 +612,7 @@ export default function Service() {
 
   return <>
     <MobileHead title={t("Service.service")} />
-    <div className="service-sections">
+    <div className={`service-sections${masterDetail && tab === "history" ? " service-sections-split" : ""}`}>
       <div className="service-tabs" role="tablist" aria-label={t("Service.serviceSections")}>
         {tabs.map(([key, title], index) => <button key={key} type="button" role="tab" id={`svc-tab-${key}`} data-service-tab={key}
           ref={button => { tabButtons.current[index] = button; }} aria-controls={`m-svc-${key}`} aria-selected={key === tab}
@@ -584,6 +623,7 @@ export default function Service() {
             if (next !== null) { event.preventDefault(); select(next); }
           }}>{key === tab && <SelectionPill id="service-tab" />}{title}</button>)}
       </div>
+      <div className={masterDetail && tab === "history" ? "service-panels service-split" : "service-panels"}>
       {tabs.map(([key], index) => <div key={key} data-back={index < previous.current || undefined} className="service-panel" role="tabpanel" id={`m-svc-${key}`}
         aria-labelledby={`svc-tab-${key}`} tabIndex={0} hidden={key !== tab}>
         {key === tab && (key === "plan" ? <section className="auto-section">
@@ -638,8 +678,17 @@ export default function Service() {
                 </div>
               </>}
             </div>}
-        </section> : key === "history" ? <WorkHistory onOpen={log => setSheet({ kind: "history", log })} onRecordWork={() => setSheet({ kind: "work" })} /> : <Diagnostics />)}
+        </section> : key === "history" ? <WorkHistory selectedId={historyLog?.id} onOpen={log => setSheet({ kind: "history", log })} onRecordWork={() => setSheet({ kind: "work" })} /> : <Diagnostics />)}
       </div>)}
+      {masterDetail && tab === "history" && (historyLog
+        ? <WorkDetail mode="inline" log={historyLog} onClose={close} />
+        : <aside className="master-detail-pane master-detail-empty-pane" aria-label={t("Service.workDetails")}>
+          <div className="master-detail-empty" role="status">
+            <Glyph name="history" />
+            <p>{t("Service.selectWorkToViewDetails")}</p>
+          </div>
+        </aside>)}
+      </div>
     </div>
     {menu && <ServiceMenu opener="[data-plan-add]" onClose={() => setMenu(false)} />}
     {sheet?.kind === "work" && <ServiceWorkSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "history")}
@@ -649,7 +698,7 @@ export default function Service() {
       } : undefined} onPostpone={sheet.task ? () => { close(); forms.openPostpone(sheet.task!); } : undefined} />}
     {sheet?.kind === "edit" && <ServicePlanSheet task={sheet.task} onClose={close} onSaved={message => saved(message, "plan")} />}
     {sheet?.kind === "plan" && <ServicePlanSheet preset={sheet.preset} defaultUnknownHistory={goalActivation.state.unknownHistory} onClose={close} onSaved={message => saved(message, "plan")} />}
-    {sheet?.kind === "history" && <WorkDetail log={sheet.log} onClose={close} />}
+    {sheet?.kind === "history" && !masterDetail && <WorkDetail log={sheet.log} onClose={close} />}
   </>;
 }
 

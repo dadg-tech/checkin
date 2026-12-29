@@ -1,0 +1,107 @@
+/* Wide master-detail panes shared by the journal and service history. */
+[data-layout="wide"] .master-detail-pane {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  min-width: 0;
+  min-height: 0;
+  max-height: calc(100dvh - 8rem);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface-1);
+}
+
+[data-layout="wide"] .master-detail-pane:not(.master-detail-empty-pane) {
+  position: sticky;
+  top: var(--space-4);
+}
+
+[data-layout="wide"] .master-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex: none;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+[data-layout="wide"] .master-detail-titles {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+[data-layout="wide"] .master-detail-titles h2 {
+  margin: 0;
+  font-size: var(--fs-17);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+[data-layout="wide"] .master-detail-titles p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-13);
+  overflow-wrap: anywhere;
+}
+
+[data-layout="wide"] .master-detail-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-size);
+  height: var(--tap-size);
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+[data-layout="wide"] .master-detail-close:disabled {
+  opacity: 0.45;
+}
+
+[data-layout="wide"] .master-detail-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 14px 18px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-layout="wide"] .master-detail-foot {
+  flex: none;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+
+[data-layout="wide"] .master-detail-empty-pane {
+  min-height: 16rem;
+}
+
+[data-layout="wide"] .master-detail-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  color: var(--ink-2);
+  text-align: center;
+}
+
+[data-layout="wide"] .master-detail-empty .ic {
+  width: 36px;
+  height: 36px;
+  color: var(--ink-3);
+}
+
+[data-layout="wide"] .master-detail-empty p {
+  margin: 0;
+  font-size: var(--fs-15);
+}
