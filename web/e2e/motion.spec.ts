@@ -161,6 +161,10 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   const car = (await photo.boundingBox())!;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart",
     touchPoints: [{ x: car.x + car.width / 2, y: car.y + car.height / 2 }] });
+  await page.waitForFunction(() => {
+    const photo = document.querySelector(".auto-photo")!;
+    return Number(getComputedStyle(photo).scale) < 1 && getComputedStyle(photo, "::after").content !== "none";
+  });
   const actions = page.getByRole("dialog", { name: "Быстрые действия" });
   await expect(actions).toBeVisible();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -204,6 +208,11 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   await expect(photo).toBeVisible();
 
   const active = page.getByRole("tablist", { name: "Разделы гаража" }).getByRole("tab", { selected: true });
+  const panel = page.locator("#mobile-view");
+  await swipe(cdp, 220, 165, -26);
+  expect(await panel.evaluate(el => parseFloat(getComputedStyle(el).translate))).toBeLessThan(0);
+  await expect(panel).toHaveCSS("translate", "none");
+  await expect(active).toHaveAccessibleName("Авто");
   await swipe(cdp, 220, 165, -120);
   await expect(active).toHaveAccessibleName("Сервис");
   await settle(page.locator("#mobile-view"));
@@ -229,6 +238,17 @@ test("touch gestures keep car and month actions separate from tab navigation", a
   await expect(total).toContainText("520");
   await swipeMonth(1, "2026-11", "370");
   await swipeMonth(-1, "2026-12", "520");
+  const summary = (await total.boundingBox())!;
+  await swipe(cdp, 95, summary.y + summary.height / 2, 115);
+  await expect(month).toHaveValue("2026-11");
+  await expect(total).toContainText("370");
+  const plot = page.locator(".chart-plot");
+  await plot.scrollIntoViewIfNeeded();
+  const chart = (await plot.boundingBox())!;
+  await swipe(cdp, chart.x + chart.width * .8, chart.y + chart.height / 2, -110);
+  await expect(month).toHaveValue("2026-12");
+  await expect(total).toContainText("520");
+  await expect(active).toHaveAccessibleName("Расходы");
   await page.getByRole("button", { name: "Журнал операций" }).click();
   await expect(page.locator(".app-viewport")).toHaveAttribute("data-route", "journal");
   await expect(page.locator(".op-row[data-op]")).toContainText("520");
@@ -271,6 +291,7 @@ test("touch gestures open the journal and reveal actions without changing tabs",
   await expect.poll(async () => (await row.boundingBox())!.x).toBeLessThan(before.x - 20);
   await expect(page.getByRole("button", { name: "Изменить", exact: true })).toHaveCount(0);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+  expect((await row.boundingBox())!.x).toBeLessThan(before.x - 1);
   await expect.poll(async () => (await row.boundingBox())!.x).toBeCloseTo(before.x, 0);
   await expect(page.locator(".journal-item[data-revealed]")).toHaveCount(0);
   async function revealActions() {
@@ -305,6 +326,78 @@ test("touch gestures open the journal and reveal actions without changing tabs",
     await expect(dialog).toHaveCount(0);
     await expect(row).toHaveCount(confirm ? 0 : 1);
   }
+});
+
+test("pulling at the top refreshes the current car on Home, Service and Journal", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-320", "Native touch input requires Chromium CDP");
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749923320 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "City car", odometerKm: 42000 } })).toBeOK();
+  await page.goto("/");
+  const cdp = await page.context().newCDPSession(page);
+  await expect(page.locator(".auto-id")).toContainText("City car");
+  await expect(await page.request.patch(path, { data: { name: "New name" } })).toBeOK();
+  await swipe(cdp, 145, 118, 0, 32);
+  await expect(page.locator(".auto-id")).toContainText("City car");
+  async function refresh(endpoint: string) {
+    await settle(page.locator("#mobile-view"));
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === path + endpoint && r.request().method() === "GET");
+    const title = (await page.locator(".m-title").first().boundingBox())!;
+    await swipe(cdp, 130, title.y + title.height / 2, 0, 110);
+    expect((await response).ok()).toBe(true);
+    await expect(page.locator(".pull-refresh")).toHaveCSS("opacity", "0");
+  }
+  const bell = (await page.locator(".events-trigger").boundingBox())!;
+  await swipe(cdp, bell.x + bell.width / 2, bell.y + bell.height / 2, 0, 100);
+  await expect(page.locator(".events-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".events-panel")).toHaveCount(0);
+  await refresh("/telemetry/latest");
+  await expect(page.locator(".auto-id")).toContainText("New name");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator("#tab-maintenance").tap();
+  await expect(page.locator(".m-title").first()).toContainText("Сервис");
+  await refresh("/maintenance");
+  await page.locator("#tab-expenses").tap();
+  await page.getByRole("button", { name: "Журнал операций", exact: true }).tap();
+  await expect(page.locator(".money-journal")).toBeVisible();
+  await refresh("/expenses");
+});
+
+test("mobile sheets and the vehicle stage expand from their openers", async ({ page }, info) => {
+  test.skip(info.project.name !== "chromium-320");
+  await page.route("https://telegram.org/**", route => route.abort());
+  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00Z"));
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 749924320 } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  await expect(await page.request.put(path + "/onboarding", { data: { name: "BMW 530i", odometerKm: 84312 } })).toBeOK();
+  await expect(await page.request.post(path + "/expenses", {
+    data: { date: "2026-12-11", category: "fuel", amountKopecks: 300000, liters: 50 },
+  })).toBeOK();
+  await page.goto("/");
+  async function morph(trigger: string, target: string, grows: boolean) {
+    await page.locator(trigger).tap();
+    await page.waitForFunction(({ target, grows }) => {
+      const element = document.querySelector(target);
+      if (!element) return false;
+      const matrix = new DOMMatrix(getComputedStyle(element).transform);
+      return grows ? matrix.a < .995 : matrix.a > 1.005;
+    }, { target, grows }, { timeout: 2500 });
+    await settle(page.locator(target));
+    await expect(page.locator(target)).toHaveCSS("transform", "none");
+  }
+  await morph(".auto-photo", ".map-stage-viewport", true);
+  await morph(".hero-back", ".auto-photo", false);
+  await morph(".last-refuel", ".panel-sheet", true);
+  await page.keyboard.press("Escape");
+  await morph(".tab-plus", ".compose-sheet", true);
+  await page.keyboard.press("Escape");
+  await page.locator("#tab-expenses").tap();
+  await morph(".tab-plus", ".mobile-record-sheet", true);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Журнал операций", exact: true }).tap();
+  await morph(".op-row[data-op]", ".panel-sheet", true);
 });
 
 test("long mobile sheets stop midway, expand and dismiss", async ({ page }) => {
