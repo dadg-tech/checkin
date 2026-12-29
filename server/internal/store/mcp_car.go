@@ -4,10 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"slices"
-	"strings"
 	"time"
 
+	"checkin/server/internal/app/garage"
 	"checkin/server/internal/domain"
 )
 
@@ -22,62 +21,31 @@ func (s *MCPRepo) MCPUpdateCar(ctx context.Context, patch MCPCarChanges, key str
 	if err := s.requireOwner(ctx); err != nil {
 		return 0, false, err
 	}
-	if patch.Name == nil && patch.Spec == nil && patch.Plate == nil && patch.VIN == nil && len(patch.Items) == 0 {
-		return 0, false, &domain.ValidationError{Field: "carId", Message: "Укажите данные машины для заполнения."}
-	}
-	for field, v := range map[string]*string{"name": patch.Name, "spec": patch.Spec, "plate": patch.Plate, "vin": patch.VIN} {
-		if v != nil {
-			*v = strings.TrimSpace(*v)
-			if *v == "" {
-				return 0, false, &domain.ValidationError{Field: field, Message: "Укажите непустое значение."}
-			}
-		}
-	}
-	change := domain.CarPassport{Items: patch.Items}
-	if patch.VIN != nil {
-		change.VIN = *patch.VIN
-	}
-	if err := domain.NormalizeCarPassport(&change); err != nil {
+	profile, items, err := garage.PrepareMCPCarPatch(garage.ProfilePatch{
+		Name: patch.Name, Spec: patch.Spec, Plate: patch.Plate, VIN: patch.VIN,
+	}, patch.Items)
+	if err != nil {
 		return 0, false, err
 	}
-	if patch.VIN != nil {
-		patch.VIN = &change.VIN
-	}
+	patch = MCPCarChanges{Name: profile.Name, Spec: profile.Spec, Plate: profile.Plate, VIN: profile.VIN, Items: items}
 	id := s.scope.CarID
 	return s.mcpAction(ctx, key, int64(id), patch, func(tx *sql.Tx) (int64, error) {
 		car, err := queryCar(ctx, tx, id)
 		if err != nil {
 			return 0, err
 		}
-		if patch.Name != nil {
-			car.Name = *patch.Name
-		}
-		if patch.Spec != nil {
-			car.Spec = *patch.Spec
-		}
-		if patch.Plate != nil {
-			car.Plate = *patch.Plate
-		}
-		if patch.VIN != nil {
-			car.VIN = *patch.VIN
+		if err := garage.ApplyProfilePatch(&car, profile); err != nil {
+			return 0, err
 		}
 		if err := domain.ValidateCar(car); err != nil {
 			return 0, err
 		}
-		if len(change.Items) > 0 {
+		if len(items) > 0 {
 			passport, err := queryCarPassport(ctx, tx, s.isPG(), id)
 			if err != nil {
 				return 0, err
 			}
-			for _, item := range change.Items {
-				i := slices.IndexFunc(passport.Items, func(row domain.CarPassportItem) bool { return strings.EqualFold(row.Key, item.Key) })
-				if i < 0 {
-					passport.Items = append(passport.Items, item)
-				} else {
-					passport.Items[i].Value = item.Value
-				}
-			}
-			if err := domain.NormalizeCarPassport(&passport); err != nil {
+			if err := garage.MergePassportItems(&passport, items); err != nil {
 				return 0, err
 			}
 			if err := savePassportItems(ctx, tx, id, passport.Items); err != nil {

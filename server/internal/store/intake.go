@@ -266,22 +266,8 @@ func insertIntakeLog(ctx context.Context, tx *sql.Tx, pg bool, carID domain.CarI
 	}); err != nil {
 		return log, err
 	}
-	log.CreatedAt = domain.Timestamp()
-	log.UpdatedAt = log.CreatedAt
-	err := tx.QueryRowContext(ctx, `
-		INSERT INTO service_logs (car_id, kind, title, done_date, odometer_km, amount_kopecks, comment,
-			maintenance_item_id, created_by_user_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		carID, log.Kind, log.Title, log.DoneDate, log.OdometerKm, log.Amount, log.Comment,
-		log.MaintenanceItemID, actorArg(ctx), log.CreatedAt, log.UpdatedAt,
-	).Scan(&log.ID)
-	if err != nil {
-		return log, err
-	}
-	if err := enqueueRecordWebhook(ctx, tx, carID, domain.WebhookEventServiceCompleted, log.ID); err != nil {
-		return log, err
-	}
-	return log, inheritServiceZones(ctx, tx, pg, carID, log)
+	err := insertServiceLogTx(ctx, tx, pg, carID, &log, nil, "", "")
+	return log, err
 }
 
 func expenseIntakeReading(ctx context.Context, tx *sql.Tx, carID domain.CarID, expenseID int64) (domain.Reading, error) {
