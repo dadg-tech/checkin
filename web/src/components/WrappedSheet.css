@@ -72,11 +72,11 @@
 
 .wrapped-actions .wrapped-play {
   flex: 0 0 44px;
-  transition: transform 120ms var(--ease-out);
+  transition: scale 120ms var(--ease-out);
 }
 
 .wrapped-play:active {
-  transform: scale(.94);
+  scale: .94;
 }
 
 .wrapped-actions .wrapped-link {

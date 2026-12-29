@@ -365,6 +365,6 @@
   }
 
   .sheet-primary-btn.cheat-export-btn:active {
-    transform: none;
+    scale: none;
   }
 }

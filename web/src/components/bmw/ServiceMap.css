@@ -625,8 +625,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .map-list-switch, .map-add, .map-tools button { transition: transform var(--duration-state) var(--ease-out); }
-  :is(.map-list-switch, .map-add, .map-tools button):active { transform: scale(.975); }
+  .map-list-switch, .map-add, .map-tools button { transition: scale var(--duration-state) var(--ease-out); }
+  :is(.map-list-switch, .map-add, .map-tools button):active { scale: .975; }
 
   .map-stage-viewport[data-from] [data-layer-state="active"] :is(.bmw-car, .bmw-xray-view) {
     animation: garage-body-in 145ms var(--ease-out) both;

@@ -63,7 +63,7 @@
   font-weight: var(--weight-medium);
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--duration-press) var(--ease-out), transform var(--duration-press) var(--ease-spring);
+  transition: background-color var(--duration-press) var(--ease-out), scale var(--duration-press) var(--ease-spring);
 }
 
 .ownership button.own-fact-chip span:first-child {
@@ -123,7 +123,7 @@
   font-size: var(--text-label);
   font-weight: var(--weight-semibold);
   overflow-wrap: anywhere;
-  transition: transform var(--duration-press) var(--ease-spring), background-color var(--duration-state) var(--ease-out), filter var(--duration-state) var(--ease-out);
+  transition: scale var(--duration-press) var(--ease-spring), background-color var(--duration-state) var(--ease-out);
 }
 
 .ownership .own-danger { background: var(--danger-soft); color: var(--danger); }
@@ -134,7 +134,7 @@
   box-shadow: var(--glass-specular), var(--elev-2);
 }
 .ownership button:disabled { opacity: .48; cursor: default; box-shadow: none; }
-.ownership button:enabled:active { transform: scale(.975); }
+.ownership button:enabled:active { scale: .975; }
 .ownership :where(label:not([class])) {
   color: var(--ink-2);
   font-size: var(--text-label);

@@ -134,7 +134,7 @@
   font-size: var(--text-meta);
   font-weight: var(--weight-medium);
   cursor: pointer;
-  transition: transform var(--duration-press) var(--ease-spring);
+  transition: scale var(--duration-press) var(--ease-spring);
 }
 
 .tco-simulator-segment button[aria-pressed="true"] {
@@ -246,7 +246,7 @@
 }
 
 .tco-simulator-segment button:active {
-  transform: scale(0.98);
+  scale: 0.98;
 }
 
 @container expenses-dashboard (min-width: 45rem) {
@@ -273,6 +273,6 @@
   }
 
   .tco-simulator-segment button:active {
-    transform: none;
+    scale: none;
   }
 }

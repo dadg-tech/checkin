@@ -16,6 +16,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ### Changes
 
+- Buttons and icons now shrink together on press. Expandable sections fade in unless you prefer reduced motion. The Expenses heading stays on one line at double text size on narrow phones.
 - Show estimate totals and prioritized findings immediately after checking, with the original quote available to edit.
 - The mobile garage keeps service map details clear of the tabs. The assistant input and navigation now transition together and respect reduced motion.
 - Home shows a single prompt when a car has no service plan. In Expenses, trends come before the monthly report, and a month without expenses takes one line.

@@ -119,7 +119,6 @@
   border-radius: 5px 5px 2px 2px;
   width: min(60%, 26px);
   min-height: 6px;
-  transition: height var(--duration-tab) var(--ease-out);
 }
 
 .history-months button:disabled {
