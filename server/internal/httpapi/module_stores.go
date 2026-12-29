@@ -97,6 +97,7 @@ type integrationsStore interface {
 	RevokeMCPToken(ctx context.Context, userID domain.UserID, id int64) error
 	UpdateCalendarFeedFilters(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedState, error)
 	UpsertCalendarFeed(ctx context.Context, userID domain.UserID, patch store.CalendarFeedPatch) (store.CalendarFeedCreated, error)
+	User(ctx context.Context, userID domain.UserID) (domain.User, error)
 }
 
 // webhookStore is the user webhook persistence port consumed by its handlers.

@@ -220,8 +220,14 @@ func (s *Service) checkJobs(ctx context.Context, hours Hours, jobs []store.Remin
 	if _, err := s.store.PruneAIDigestInsights(ctx, cutoff); err != nil {
 		slog.Warn("prune AI digest insights", "error", err)
 	}
+	if _, err := s.store.PruneAnalyticsRetention(ctx, s.clock()); err != nil {
+		slog.Warn("prune analytics retention", "error", err)
+	}
 	var result domain.ReminderCheckResult
 	var checkErrors error
+	if err := s.sendTokenExpiryWarnings(ctx, hours); err != nil {
+		checkErrors = errors.Join(checkErrors, fmt.Errorf("token expiry warnings: %w", err))
+	}
 	for len(jobs) > 0 {
 		job := jobs[0]
 		jobs = jobs[1:]

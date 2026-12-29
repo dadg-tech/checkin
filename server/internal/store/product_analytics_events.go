@@ -69,7 +69,13 @@ func recordUsefulAction(ctx context.Context, tx *sql.Tx, carID domain.CarID, kin
 	if err != nil {
 		return err
 	}
-	return recordRetentionWrite(ctx, tx, userID, carID, kind+"_saved", id, retentionRecordTarget(id), occurredAt)
+	if err := recordRetentionWrite(ctx, tx, userID, carID, kind+"_saved", id, retentionRecordTarget(id), occurredAt); err != nil {
+		return err
+	}
+	if kind == "expense" {
+		return recordFirstCaptureMilestone(ctx, tx, userID, carID, id, occurredAt)
+	}
+	return nil
 }
 
 func (s *OpsRepo) RecordOnboardingEvent(ctx context.Context, userID domain.UserID, input domain.OnboardingEventInput, now time.Time) error {
