@@ -4,6 +4,7 @@ Release tags use [Semantic Versioning](https://semver.org/) in the form `vMAJOR.
 
 ## Unreleased
 
+- Transfer car ownership with a single-use buyer link, a redacted preview and optional history. The seller’s car moves to the archive after acceptance. The repeat-fault notice now follows the app language.
 - See catalog prices and trial terms before selecting Pro. Existing installations with an explicit Pay opt-out keep it. New installations can configure Pay directly with its private origin and credentials.
 - Try an example before signing in. Review documents, track warranty evidence, compare recurring costs to prior estimates, and share buyer links with locally generated QR codes.
 - Link directly to an estimate or forecast, review workshop questions with supporting evidence, and plan a year of expenses. Warranty suggestions require confirmation. Printed passports describe the source of supporting evidence.

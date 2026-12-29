@@ -23,6 +23,7 @@ import { CarCover } from "./CarCover.tsx";
 import { CarPassportSection } from "./CarPassportSection.tsx";
 import { Icon } from "./Icons.tsx";
 import { ServiceBookLinks } from "./ServiceBookLinks.tsx";
+import { OwnershipTransferOffers } from "./OwnershipTransferOffers.tsx";
 import { StoLinkSection } from "./StoLinkSection.tsx";
 import "./ServiceBook.css";
 
@@ -256,20 +257,21 @@ export function ServiceBook({ compact, isOffline, inMiniApp, archived, backLabel
           </div>
         ) : report ? (
           <>
-            {!editor && !archived && (
+            {!editor && (
               <section className="service-book-section service-book-share-section" aria-labelledby="service-book-share-heading">
                 <div className="service-book-section-head">
                   <h2 id="service-book-share-heading" className="service-book-section-title">
-                    {t("ServiceBook.publicVehicleDossierAndBuyerTransfer")}
+                    {t(archived ? "OwnershipTransfer.title" : "ServiceBook.publicVehicleDossierAndBuyerTransfer")}
                   </h2>
                 </div>
-                <ServiceBookLinks
+                <OwnershipTransferOffers archived={archived} isOffline={isOffline} />
+                {!archived && <ServiceBookLinks
                   isOffline={isOffline}
                   inMiniApp={inMiniApp}
                   redactionGuarantees={readModel.redactionGuarantees}
                   maskedVin={readModel.maskedVin}
                   report={report}
-                />
+                />}
               </section>
             )}
 

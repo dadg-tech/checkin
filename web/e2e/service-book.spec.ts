@@ -219,7 +219,7 @@ test("выборочная передача доступна только выб
     await page.goto("/");
     await openServiceSection(page, "История");
     await page.getByRole("button", { name: /^Сервисная книжка/ }).click();
-    const transfer = page.getByRole("button", { name: "Передать историю покупателю" });
+    const transfer = page.getByRole("button", { name: "Скопировать выбранные записи истории" });
     const create = page.getByRole("button", { name: "Создать одноразовую ссылку" });
     const singleUse = page.getByRole("textbox", { name: "Одноразовая ссылка для покупателя" });
 
@@ -236,7 +236,7 @@ test("выборочная передача доступна только выб
       return singleUse.inputValue();
     }
 
-    await page.getByRole("button", { name: "Передача ожидает подтверждения" }).click();
+    await page.getByRole("button", { name: "Передача истории ожидает подтверждения" }).click();
     await expect(page.getByText(/Первый, кто примет её.*перейдёт в архив/)).toBeVisible();
     await page.getByRole("button", { name: "Отменить передачу" }).click();
     await expect(transfer).toBeVisible();
