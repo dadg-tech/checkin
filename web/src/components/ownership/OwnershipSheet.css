@@ -97,6 +97,13 @@
 .own-row { justify-content: space-between; }
 .own-stack > *, .own-actions > *, .own-row > * { min-width: 0; }
 .own-actions a { display: inline-flex; align-items: center; min-height: var(--tap-size); }
+.estimate-summary { scroll-margin-block-start: var(--space-3); }
+.estimate-findings {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
 .own-note { color: var(--ink-2); font-size: var(--text-meta); }
 .club-range { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-top: 1px solid var(--line-strong); }
 .club-delta { color: var(--ink-1); font-size: var(--text-label); }

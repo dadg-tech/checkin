@@ -130,9 +130,9 @@ test("estimate retains SKU order for duplicates and joins multiword SKUs at whol
 
 for (const fixture of fixtures) {
   test("Единый разбор в Telegram и Mini App · " + fixture.name, () => {
-    const actual = checkEstimate(fixture.text, [], [], today);
-    const rows = actual.rows.map(({ markupFlags: _markupFlags, ...row }) => row);
-    assert.deepEqual(JSON.parse(JSON.stringify({ ...actual, rows })), fixture.expected);
+    const { quotedLine: _quotedLine, rows, ...actual } = checkEstimate(fixture.text, [], [], today);
+    const sharedRows = rows.map(({ markupFlags: _markupFlags, ...row }) => row);
+    assert.deepEqual(JSON.parse(JSON.stringify({ ...actual, rows: sharedRows })), fixture.expected);
   });
 }
 

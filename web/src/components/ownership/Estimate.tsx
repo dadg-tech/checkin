@@ -1,7 +1,7 @@
 import { formatOdometerKm, ledgerLabel } from "../../lib/money.ts";
 import { locale, t } from '../../lib/i18n.ts';
 import { useModuleFeatures } from "../../lib/module-features.ts";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { AgreedEstimate, BmwClubReport, EstimateAIItem, EstimateDraft, EstimateSource, Expense, SaveEstimateRequest } from "@shared/types";
 import { ApiError, getErrorMessage } from "../../lib/api.ts";
@@ -94,6 +94,10 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   const upload = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const visionInput = useRef<HTMLInputElement>(null);
+  const textInput = useRef<HTMLTextAreaElement>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  const inputSummary = useRef<HTMLDivElement>(null);
+  const returningToInput = useRef(false);
   const [text, setText] = useState(local?.text ?? initialText);
   const [source, setSource] = useState<EstimateSource | undefined>(local ? local.source : initialText ? undefined : "entered");
   const [discussed, setDiscussed] = useState<string[]>(local?.discussed ?? []);
@@ -107,6 +111,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   const reviewedText = aiItems ? estimateAIText(aiItems, aiDraft.aiTotalKopecks) : text;
   const [error, setError] = useState("");
   const [checked, setChecked] = useState(local?.checked ?? Boolean(initialText));
+  const [showSummary, setShowSummary] = useState(false);
   const [inviteMoment, setInviteMoment] = useState<FriendInviteMoment | null>(() =>
     (initialText.trim() ? "estimate_review" : null));
   const [flow, setFlow] = useState(createEstimateReview);
@@ -142,6 +147,16 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
   }, [readOnly, storageKey, text, reviewedText, checked, unknownCurrency, target, selected, materials, discussed, source]);
   const hasText = Boolean(text.trim());
   const reportShown = !tenderMode && Boolean(review?.rows.length);
+  const collapsed = showSummary && reportShown;
+  useEffect(() => {
+    if (collapsed) {
+      resultHeading.current?.focus({ preventScroll: true });
+      inputSummary.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    } else if (returningToInput.current) {
+      returningToInput.current = false;
+      textInput.current?.focus();
+    }
+  }, [collapsed]);
   useEffect(() => {
     if (!hasText) return;
     const started = flow.observe(carId, "estimate_started");
@@ -176,10 +191,11 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
     save.reset();
     setText(value);
     setAIDraft(undefined);
-    setSourceFile(null);
+    if (replace || !value.trim()) setSourceFile(null);
     setSource("entered");
     setError("");
     setChecked(false);
+    setShowSummary(false);
     setInviteMoment(null);
     onEdit?.();
   }
@@ -240,7 +256,6 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
       const confirmed = flow.observe(carId, "estimate_save_confirmed");
       if (confirmed) api.recordRetentionEvent(confirmed);
       setSelected(estimate);
-      if (!aiItems) setText(estimate.text);
       if (visit && estimate.expenseId == null) handoff(estimate);
     } });
   }
@@ -270,6 +285,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
         setAIDraft(draft);
         setSource("ai");
         setChecked(true);
+        setShowSummary(true);
         return;
       }
       const invalid = await orderFileError(file);
@@ -311,6 +327,7 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
       setAIDraft(draft);
       setSource("ai");
       setChecked(true);
+      setShowSummary(true);
     } catch (reason) {
       if (!controller.signal.aborted) setError(getErrorMessage(reason));
     } finally {
@@ -321,7 +338,6 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
 
   const singleEstimate = (
     <div className="own-stack">
-      <div className="own-note">{t("Estimate.weLlCheckTotalsDuplicatesAndMatchesAgainst")}</div>
       {estimates.isError && <div className="own-row">
         <span role="alert" className="own-error">{t("Estimate.couldNotLoadEstimates")}</span>
         <button type="button" onClick={() => void estimates.refetch()}>{t("Estimate.retry")}</button>
@@ -340,82 +356,94 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
           })}
         </select>
       </label>}
-      {!readOnly && (
-        <>
-          <input ref={input} hidden type="file" disabled={busy} aria-label={t("Estimate.estimateFile")} accept="image/jpeg,image/png,image/webp,application/pdf"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void recognize(file);
-            }} />
-          <button type="button" disabled={busy} onClick={() => input.current?.click()}>
-            {uploading ? t("Estimate.extractingText") : text.trim() ? t("Estimate.addLinesFromFile") : t("Estimate.uploadAPhotoOrPDF")}
-          </button>
-          <div className="own-note">{t("Estimate.upTo10MBWeReadTheFirst")}</div>
-          {manageCar && assistant.data?.visionAvailable && <details>
-            <summary>{t("Estimate.readAnEstimatePhotoWithAI")}</summary>
-            <p className="own-note">{t("Estimate.thePhotoWillBeSentToTheAI")}{assistant.data.provider}{t("Estimate.coverTheNameContactDetailsVINAndRegistration")}</p>
-            <input ref={visionInput} hidden type="file" disabled={busy} aria-label={t("Estimate.readAnEstimatePhotoWithAI")}
-              accept="image/jpeg,image/png,image/webp" onChange={event => {
+      {error && <div role="alert" className="own-error">{error}</div>}
+      <div className="own-stack" hidden={collapsed}>
+        <div className="own-note">{t("Estimate.weLlCheckTotalsDuplicatesAndMatchesAgainst")}</div>
+        {!readOnly && (
+          <>
+            <input ref={input} hidden type="file" disabled={busy} aria-label={t("Estimate.estimateFile")} accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = "";
-                if (file) void recognize(file, true);
+                if (file) void recognize(file);
               }} />
-            <button type="button" disabled={busy} onClick={() => visionInput.current?.click()}>
-              {t("Estimate.chooseAndSendPhoto")}
+            <button type="button" disabled={busy} onClick={() => input.current?.click()}>
+              {uploading ? t("Estimate.extractingText") : text.trim() ? t("Estimate.addLinesFromFile") : t("Estimate.uploadAPhotoOrPDF")}
             </button>
-          </details>}
-        </>
-      )}
-      {error && <div role="alert" className="own-error">{error}</div>}
-      <label>{t("Estimate.estimateLines")}
-        <textarea rows={5} value={text} readOnly={busy} spellCheck={false}
-          placeholder={t("Estimate.pasteEstimateLinesOrEnterThemManually")}
-          onChange={event => edit(event.target.value)} />
-      </label>
-      <span className="own-note">{ledgerLabel(t("Estimate.enterOneItemPerLineWithThePrice"))}</span>
-      {!editor && <details>
-        <summary>{t("Estimate.jobsComparedByBMWClub")}</summary>
-        <p className="own-note">{t("Estimate.useANameFromTheListBeforeThe")}</p>
-        <ul className="own-note">{operations.map(item => <li key={item.code}>{item.title}</li>)}</ul>
-        <p className="own-note">{t("Estimate.comparisonsAreAvailableToClubMembersReviewingAn")}</p>
-      </details>}
-      <div className="own-actions">
-        <button type="button" className={review ? undefined : "own-primary"} disabled={busy || !text.trim()} onClick={() => {
-          setChecked(true);
-          setInviteMoment("estimate_review");
-        }}>{t("Estimate.reviewEstimate")}</button>
-        {manageCar && !readOnly && assistant.data?.available && <button type="button"
-          disabled={busy || !text.trim() || !!aiItems} onClick={() => void parseWithAI()}>
-          {parsing ? t("Estimate.readingEstimate") : t("Estimate.readWithAI")}
-        </button>}
-        {text && <button type="button" disabled={busy} onClick={() => openEstimate()}>{t("Estimate.clear")}</button>}
+            <div className="own-note">{t("Estimate.upTo10MBWeReadTheFirst")}</div>
+            {manageCar && assistant.data?.visionAvailable && <details>
+              <summary>{t("Estimate.readAnEstimatePhotoWithAI")}</summary>
+              <p className="own-note">{t("Estimate.thePhotoWillBeSentToTheAI")}{assistant.data.provider}{t("Estimate.coverTheNameContactDetailsVINAndRegistration")}</p>
+              <input ref={visionInput} hidden type="file" disabled={busy} aria-label={t("Estimate.readAnEstimatePhotoWithAI")}
+                accept="image/jpeg,image/png,image/webp" onChange={event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (file) void recognize(file, true);
+                }} />
+              <button type="button" disabled={busy} onClick={() => visionInput.current?.click()}>
+                {t("Estimate.chooseAndSendPhoto")}
+              </button>
+            </details>}
+          </>
+        )}
+        <label>{t("Estimate.estimateLines")}
+          <textarea ref={textInput} rows={5} value={text} readOnly={busy} spellCheck={false}
+            placeholder={t("Estimate.pasteEstimateLinesOrEnterThemManually")}
+            onChange={event => edit(event.target.value)} />
+        </label>
+        <span className="own-note">{ledgerLabel(t("Estimate.enterOneItemPerLineWithThePrice"))}</span>
+        {!editor && <details>
+          <summary>{t("Estimate.jobsComparedByBMWClub")}</summary>
+          <p className="own-note">{t("Estimate.useANameFromTheListBeforeThe")}</p>
+          <ul className="own-note">{operations.map(item => <li key={item.code}>{item.title}</li>)}</ul>
+          <p className="own-note">{t("Estimate.comparisonsAreAvailableToClubMembersReviewingAn")}</p>
+        </details>}
+        <div className="own-actions">
+          <button type="button" className={review ? undefined : "own-primary"} disabled={busy || !text.trim()} onClick={() => {
+            setChecked(true);
+            setShowSummary(true);
+            setInviteMoment("estimate_review");
+          }}>{t("Estimate.reviewEstimate")}</button>
+          {manageCar && !readOnly && assistant.data?.available && <button type="button"
+            disabled={busy || !text.trim() || !!aiItems} onClick={() => void parseWithAI()}>
+            {parsing ? t("Estimate.readingEstimate") : t("Estimate.readWithAI")}
+          </button>}
+          {text && <button type="button" disabled={busy} onClick={() => openEstimate()}>{t("Estimate.clear")}</button>}
+        </div>
+        {manageCar && !readOnly && assistant.data?.available && !aiItems && text.trim() &&
+          <p className="own-note">{t("Estimate.weLlMaskDetectedVINsRegistrationNumbersAnd")}</p>}
       </div>
-      {manageCar && !readOnly && assistant.data?.available && !aiItems && text.trim() &&
-        <p className="own-note">{t("Estimate.weLlMaskDetectedVINsRegistrationNumbersAnd")}</p>}
-      {aiItems && (aiDraft.aiDate || aiDraft.aiOdometerKm != null) && <p className="own-note">{[
-        aiDraft.aiDate && formatDateRu(aiDraft.aiDate, 0),
-        aiDraft.aiOdometerKm != null && formatOdometerKm(aiDraft.aiOdometerKm),
-      ].filter(Boolean).join(" · ")}</p>}
-      {aiDraft?.aiWarnings?.map((warning, index) =>
-        <p key={index} className="own-note" role="status">{warning}</p>)}
-      {!readOnly && !editor && assistant.data?.estimateAuditAvailable && text.trim() && (
-        <EstimateAuditPanel key={JSON.stringify([carId, text])} text={text.trim()} provider={assistant.data.provider} />
-      )}
+      {collapsed && review && <div ref={inputSummary} className="own-row estimate-summary">
+        <span className="own-note">{t("EstimateReview.inputSummary", {
+          count: review.rows.length, amount: money(review.quotedKopecks ?? review.totalKopecks),
+        })}</span>
+        <button type="button" disabled={busy} onClick={() => {
+          returningToInput.current = true;
+          setShowSummary(false);
+        }}>{t("EstimateReview.editInput")}</button>
+      </div>}
       {unknownCurrency && <p role="alert">{t("Estimate.checkTheDocumentCurrencyAndEnterTheAmounts")}</p>}
       {review && (
         <>
-          {pending && <p role="status">{t("Estimate.loadingCarHistory")}</p>}
-          {unavailable && <div className="own-stack">
-            <span className="own-error" role="alert">{t("Estimate.reviewIncompleteUnavailable")} {unavailable}.</span>
-            <button type="button" onClick={() => {
-              if (book.isError) void book.refetch();
-              if (warranties.isError) void warranties.refetch();
-              if (parts.isError) void parts.refetch();
-            }}>{t("Estimate.retryLoading")}</button>
-          </div>}
-          <EstimateResults key={flow.draftId} review={review} aiItems={aiItems} today={today} onAsk={pending || unavailable || busy ? undefined : onAsk}
-            source={source} discussed={discussed} onDiscussed={setDiscussed}
+          <EstimateResults key={flow.draftId} review={review} headingRef={resultHeading} aiItems={aiItems} today={today} onAsk={pending || unavailable || busy ? undefined : onAsk}
+            source={source} discussed={discussed} onDiscussed={setDiscussed} historyPending={pending}
+            incomplete={Boolean(unavailable)} details={<>
+              {pending && <p role="status">{t("Estimate.loadingCarHistory")}</p>}
+              {unavailable && <div className="own-stack">
+                <span className="own-error" role="alert">{t("Estimate.reviewIncompleteUnavailable")} {unavailable}.</span>
+                <button type="button" onClick={() => {
+                  if (book.isError) void book.refetch();
+                  if (warranties.isError) void warranties.refetch();
+                  if (parts.isError) void parts.refetch();
+                }}>{t("Estimate.retryLoading")}</button>
+              </div>}
+              {aiItems && (aiDraft.aiDate || aiDraft.aiOdometerKm != null) && <p className="own-note">{[
+                aiDraft.aiDate && formatDateRu(aiDraft.aiDate, 0),
+                aiDraft.aiOdometerKm != null && formatOdometerKm(aiDraft.aiOdometerKm),
+              ].filter(Boolean).join(" · ")}</p>}
+              {aiDraft?.aiWarnings?.map((warning, index) =>
+                <p key={index} className="own-note" role="status">{warning}</p>)}
+            </>}
             onMaterials={(row, included) => setMaterials(prev => ({ ...prev, [priceKey(row)]: included }))}>
             {unchanged && saved?.expenseId && (visit.isError
               ? <p role="alert">{t("Estimate.couldNotOpenTheVisit")} <button type="button" onClick={() => void visit.refetch()}>{t("Estimate.retry")}</button></p>
@@ -460,6 +488,9 @@ function EstimateEditor({ today, initialText = "", initialEstimateId, onVisit, o
             </>}
           </EstimateResults>
         </>
+      )}
+      {!readOnly && !editor && assistant.data?.estimateAuditAvailable && text.trim() && (
+        <EstimateAuditPanel key={JSON.stringify([carId, text])} text={text.trim()} provider={assistant.data.provider} />
       )}
       {review && <FriendInvitePrompt moment={inviteMoment} />}
     </div>
@@ -630,8 +661,13 @@ function QuotePrices({ row, report, onMaterials }: {
   </section>;
 }
 
-function EstimateResults({ review, aiItems, today, onAsk, onMaterials, source, discussed, onDiscussed, children }: {
+const findingPriority: Record<WorkshopFinding["kind"], number> = {
+  total: 0, duplicate: 1, calculation: 2, warranty: 3, recent: 4, scope: 5, price: 6,
+};
+
+function EstimateResults({ review, headingRef, aiItems, today, onAsk, onMaterials, source, discussed, onDiscussed, historyPending, incomplete, details, children }: {
   review: EstimateReview;
+  headingRef: Ref<HTMLHeadingElement>;
   aiItems?: EstimateAIItem[];
   today: string;
   onAsk?: EstimateProps["onAsk"];
@@ -639,6 +675,9 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, source, d
   source?: EstimateSource;
   discussed: string[];
   onDiscussed: (values: string[]) => void;
+  historyPending: boolean;
+  incomplete: boolean;
+  details: ReactNode;
   children: ReactNode;
 }) {
   const byLine = new Map(review.rows.map(row => [row.line, row]));
@@ -648,37 +687,52 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, source, d
   const compare = useModuleFeatures().bmwClub && currency === "RUB" && !editor && review.rows.some(row => suggestOperation(row.name));
   const club = useBmwClubQuery(compare);
   const report = compare && club.isSuccess && club.data.variant ? club.data : undefined;
-  const findings = workshopFindings(review, report);
+  const findings = workshopFindings(review, report)
+    .sort((a, b) => findingPriority[a.kind] - findingPriority[b.kind] || (a.line ?? 0) - (b.line ?? 0));
+  // An unfinished check must not read as a clean result.
+  const emptyVerdict = historyPending ? t("Estimate.loadingCarHistory")
+    : incomplete || review.skipped.length > 0 || review.warning ? t("EstimateReview.incomplete")
+      : t("EstimateReview.noFindings");
   return (
     <>
       <div className="own-card own-stack">
-        <div className="own-stack" role="status">
-          <p className="own-note">{source === "ai" ? t("EstimateReview.aiSource") :
-            source === "document" ? t("EstimateReview.documentSource") :
-              source === "entered" ? t("EstimateReview.enteredSource") : t("EstimateReview.unknownSource")}</p>
-          {review.warning && <p className="own-error">{review.warning}</p>}
-          {review.skipped.length > 0 && <p className="own-error">{t("Estimate.excludedLines")} {review.skipped.slice(0, 10).join(", ")}{review.skipped.length > 10 ? "…" : ""}{t("Estimate.checkThatAllItemsAreIncluded")}</p>}
-          {review.rows.length > 0 && (
-            <div>
-              <span className="own-note">{t("Estimate.recognisedItems")} {review.rows.length}</span>
-              <div className="own-value">{money(review.totalKopecks)}</div>
-              {findings.length > 0 && <span className="own-note">{t("EstimateReview.discuss", { count: findings.length })}</span>}
-            </div>
-          )}
-          {review.quotedKopecks != null && <div className="own-row"><span>{t("Estimate.inEstimate")}</span><strong>{money(review.quotedKopecks)}</strong></div>}
-          {diff != null && review.rows.length > 0 && (diff === 0 ? <span>{uncertainOrderTotal(review)
-            ? t("OrderComparison.recognizedTotalsMatch") : t("Estimate.theAmountsMatch")}</span> :
-            <strong className="own-error">{t("Estimate.theEstimateAmountIs")} {diff > 0 ? t("Estimate.higher") : t("Estimate.lower")} {t("Estimate.by")} {money(Math.abs(diff))}.</strong>)}
-        </div>
+        {review.rows.length > 0 && <>
+          <h3 ref={headingRef} tabIndex={-1}>{findings.length
+            ? t("EstimateReview.findingCount", { count: findings.length }) : emptyVerdict}</h3>
+          <div className="own-row"><span>{t("EstimateReview.lineTotal")}</span><strong>{money(review.totalKopecks)}</strong></div>
+        </>}
+        {review.quotedKopecks != null && <div className="own-row"><span>{t("Estimate.inEstimate")}</span><strong>{money(review.quotedKopecks)}</strong></div>}
+        {diff != null && review.rows.length > 0 && (diff === 0 ? <span>{uncertainOrderTotal(review)
+          ? t("OrderComparison.recognizedTotalsMatch") : t("Estimate.theAmountsMatch")}</span> :
+          <strong className="own-error">{t("Estimate.theEstimateAmountIs")} {diff > 0 ? t("Estimate.higher") : t("Estimate.lower")} {t("Estimate.by")} {money(Math.abs(diff))}.</strong>)}
+        {!review.rows.length && review.warning && <p className="own-error" role="status">{review.warning}</p>}
+      </div>
+      {findings.length > 0 && <section className="own-card own-stack" aria-label={t("EstimateReview.findings")}>
+        <ul className="estimate-findings">
+          {findings.map(({ kind, line, evidence, question }) => {
+            const duplicateOf = kind === "duplicate" && line != null ? byLine.get(line)?.duplicateOf : undefined;
+            return <li key={question}>
+              {line != null && <strong>{duplicateOf
+                ? t("EstimateReview.findingLines", { first: duplicateOf, second: line })
+                : t("EstimateReview.findingLine", { line })}{" · "}</strong>}
+              {evidence}
+            </li>;
+          })}
+        </ul>
+      </section>}
+      {review.rows.length > 0 && review.warning && <p className="own-error">{review.warning}</p>}
+      {review.skipped.length > 0 && <p className="own-error">{t("Estimate.excludedLines")} {review.skipped.slice(0, 10).join(", ")}{review.skipped.length > 10 ? "…" : ""}{t("Estimate.checkThatAllItemsAreIncluded")}</p>}
+      {review.rows.length > 0 && <WorkshopQuestions findings={findings} discussed={discussed} onDiscussed={onDiscussed} />}
+      <div className="own-stack">
+        {details}
+        <p className="own-note">{source === "ai" ? t("EstimateReview.aiSource") :
+          source === "document" ? t("EstimateReview.documentSource") :
+            source === "entered" ? t("EstimateReview.enteredSource") : t("EstimateReview.unknownSource")}</p>
         {compare && club.isError && <p className="own-note">{t("Estimate.bmwClubPricesAreUnavailable")}{" "}
           <button type="button" onClick={() => void club.refetch()}>{t("Estimate.retryComparison")}</button></p>}
         {compare && club.isSuccess && !club.data.variant &&
           <p className="own-note">{t("Estimate.joinBMWClubInTheGarageToCompare")}</p>}
-        {(review.rows.length > 0 || review.quotedKopecks != null || aiItems?.length) ? children : null}
-        {review.rows.length > 0 && onAsk && <button type="button" onClick={() => onAsk(formatEstimateReview(review))}>{t("Estimate.discussWithAssistant")}</button>}
-        {review.rows.length > 0 && <CopyForAdvisor review={review} today={today} />}
       </div>
-      {review.rows.length > 0 && <WorkshopQuestions findings={findings} discussed={discussed} onDiscussed={onDiscussed} />}
       {aiItems?.map((item, index) => {
         const row = byLine.get(index + 1);
         return (
@@ -710,6 +764,11 @@ function EstimateResults({ review, aiItems, today, onAsk, onMaterials, source, d
         </div>
       ))}
       {review.rows.length > 0 && <p className="own-note">{t("Estimate.weCompareJobNamesAndPartNumbersDifferent")}</p>}
+      {(review.rows.length > 0 || review.quotedKopecks != null || aiItems?.length) ? <div className="own-card own-stack">
+        {review.rows.length > 0 && onAsk && <button type="button" onClick={() => onAsk(formatEstimateReview(review))}>{t("Estimate.discussWithAssistant")}</button>}
+        {review.rows.length > 0 && <CopyForAdvisor review={review} today={today} />}
+        {children}
+      </div> : null}
     </>
   );
 }
