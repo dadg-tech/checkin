@@ -669,9 +669,13 @@ export function ExpenseSheet({
         case "needsConfirmation":
           setAnomalyWarnings(result.warnings);
           return;
-        case "saved":
+        case "saved": {
           setAnomalyWarnings(null);
           setCheckedField(null);
+          const savedEl = document.getElementById(formId)
+            ?? document.getElementById("rec-submit")
+            ?? document.querySelector<HTMLElement>(".mobile-record-sheet, .ios-sheet");
+          if (savedEl) captureAnchor("saved-entry", savedEl);
           if (sheetState.mode === "add") {
             session?.discard();
             onSaved(result.expense, true, undefined, pendingFile && result.expense.attachmentCount === 0
@@ -681,6 +685,7 @@ export function ExpenseSheet({
             onSaved(result.expense, false);
           }
           return;
+        }
         case "queued":
           setAnomalyWarnings(null);
           setCheckedField(null);
@@ -966,6 +971,8 @@ export function ExpenseSheet({
           onSubmitting={(tripId) => local.session.current?.sending(draft, true, tripId)}
           onSaveFailed={() => trackDraft("expense_save_failed")}
           onSaved={(...args) => {
+            const savedEl = document.querySelector<HTMLElement>(".mobile-record-sheet, .ios-sheet");
+            if (savedEl) captureAnchor("saved-entry", savedEl);
             local.session.current?.discard();
             onSaved(...args);
           }}
@@ -1027,6 +1034,7 @@ export function ExpenseSheet({
     return (
       <MobileExpenseSheetView
         formId={formId}
+        sharedOriginKey={isAdd ? "record-entry" : undefined}
         carLabelId={carLabelId}
         carName={carName}
         carOdometerKm={carOdometerKm}
@@ -1267,6 +1275,7 @@ export function ExpenseSheet({
       open={open}
       title={title}
       formId={formId}
+      sharedOriginKey={isAdd ? "record-entry" : undefined}
       carLabel={carLabel}
       carLabelId={carLabelId}
       warningId={warningId}

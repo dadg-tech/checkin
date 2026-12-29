@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useId, useRef, useState, type PointerEven
 import { Glyph } from "../mobile/Glyph.tsx";
 import { t } from "../lib/i18n.ts";
 import { selectionHaptic, syncTelegramBackButton } from "../lib/telegram.ts";
+import { captureAnchor } from "../lib/motion/sharedElement.ts";
 
 const sources = ["camera", "voice", "file"] as const;
 type Source = typeof sources[number];
@@ -97,6 +98,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
   function choose(source: Source) {
     closeMenu();
     if (disabled || !allowSources) return;
+    if (button.current) captureAnchor("record-entry", button.current);
     onSource(source);
   }
 
@@ -187,6 +189,7 @@ export function RecordButton({ disabled, allowSources, freshId, userId, feedback
             // Safari doesn't focus tapped buttons. Save the same return target as a keyboard activation.
             event.currentTarget.focus({ preventScroll: true });
             setHint(false);
+            if (button.current) captureAnchor("record-entry", button.current);
             onAdd();
           }
         }}>

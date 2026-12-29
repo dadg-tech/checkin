@@ -1,4 +1,4 @@
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode } from "react";
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type SubmitEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ReadingInput } from "../components/ReadingInput.tsx";
 import { SheetHost } from "../components/SheetHost.ts";
@@ -17,6 +17,7 @@ import { regional } from "../lib/regional.ts";
 import { resistance, shouldCommit, trackMotion } from "../lib/gesture.ts";
 import { prefersReducedMotion } from "../lib/motion.ts";
 import { telegramHaptic } from "../lib/telegram.ts";
+import { captureAnchor, consumeAnchor, morphFromRect, type SharedElementHandle } from "../lib/motion/sharedElement.ts";
 import { ComposerDecision, useComposerDialog } from "./ComposerDialog.tsx";
 import { composeAmount, ComposerSaveError, expenseKinds, useComposerSave, type ReviewField, type ReviewFields } from "./ComposerSave.ts";
 import { Dictation } from "./Dictation.tsx";
@@ -107,6 +108,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   const camera = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const root = useRef<HTMLElement>(null);
+  const morph = useRef<SharedElementHandle | null>(null);
+  const morphTried = useRef(false);
   const persistence = useComposerSave();
   const { currency } = useCarScope();
   const history = useExpenseHistoryQuery(entered && mobile.isOnline);
@@ -148,8 +152,26 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  function cancelMorph() {
+    morph.current?.cancel();
+    morph.current = null;
+  }
+
+  useLayoutEffect(() => {
+    if (!entered || morphTried.current || !root.current) return;
+    morphTried.current = true;
+    const anchor = consumeAnchor("record-entry");
+    if (anchor) morph.current = morphFromRect(root.current, anchor, { durationMs: 280 });
+  }, [entered]);
+
+  useEffect(() => () => {
+    morph.current?.cancel();
+    morph.current = null;
+  }, []);
+
   function requestClose() {
     if (activeSave.current) return;
+    cancelMorph();
     if (pending || hasDraft) setDiscard(true);
     else onClose();
   }
@@ -201,7 +223,10 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
 
   function cancelVoice() {
     setVoice(false);
-    if (!entered) onClose();
+    if (!entered) {
+      cancelMorph();
+      onClose();
+    }
   }
 
   function pickFile(picker: "camera" | "file") {
@@ -357,6 +382,9 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
       }
       setAnomalyWarnings(null);
       anomalyConfirmed.current = null;
+      const savedEl = form.current ?? root.current;
+      if (savedEl) captureAnchor("saved-entry", savedEl);
+      cancelMorph();
       onClose();
       if (result.destination === "service" && mobile.page === "service") {
         mobile.selectServiceTab("plan");
@@ -406,7 +434,7 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
     {iconSave ? <Glyph name="check" /> : proceedLabel}
   </button>;
 
-  return <ComposerFrame review={Boolean(review)} onClose={requestClose} onFocusEditor={focusEditor} onOpen={() => {
+  return <ComposerFrame review={Boolean(review)} panelRef={root} onDragStart={cancelMorph} onClose={requestClose} onFocusEditor={focusEditor} onOpen={() => {
     if (source !== "camera" && source !== "file") {
       focusEditor();
       return;
@@ -531,15 +559,17 @@ function ComposerEntry({ source, initialKind, onClose }: Props) {
   </ComposerFrame>;
 }
 
-function ComposerFrame({ review, onClose, onOpen, onFocusEditor, children }: {
+function ComposerFrame({ review, onClose, onOpen, onFocusEditor, panelRef, onDragStart, children }: {
   review: boolean;
   onClose: () => void;
   onOpen: () => void;
   onFocusEditor: () => void;
+  panelRef: RefObject<HTMLElement | null>;
+  onDragStart?: () => void;
   children: ReactNode;
 }) {
   const dialog = useComposerDialog(onClose, 2);
-  const panel = useRef<HTMLElement>(null);
+  const panel = panelRef;
   const swipe = useRef<{ id: number; y: number; motion: ReturnType<typeof trackMotion> } | null>(null);
   function resetSwipe() {
     swipe.current = null;
@@ -569,6 +599,7 @@ function ComposerFrame({ review, onClose, onOpen, onFocusEditor, children }: {
       <div className="panel-grab" aria-hidden="true"
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return;
+          onDragStart?.();
           swipe.current = { id: event.pointerId, y: event.clientY, motion: trackMotion(event.clientY, event.timeStamp) };
           event.currentTarget.setPointerCapture(event.pointerId);
         }} onPointerMove={(event) => {

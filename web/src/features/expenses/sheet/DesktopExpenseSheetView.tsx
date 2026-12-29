@@ -29,6 +29,7 @@ export interface DesktopExpenseSheetViewProps {
   open: boolean;
   title: string;
   formId: string;
+  sharedOriginKey?: string;
   carLabel?: string;
   carLabelId?: string;
   warningId?: string;
@@ -108,7 +109,7 @@ export interface DesktopExpenseSheetViewProps {
 
 export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
   const {
-    open, title, formId, carLabel, carLabelId, warningId, currency, symbol, today, volume,
+    open, title, formId, sharedOriginKey, carLabel, carLabelId, warningId, currency, symbol, today, volume,
     sheetState, draft, setDraft, completion, activeTemplate, selectedCategory,
     isAdd, isEdit, fresh, dirty, readOnly, lockedRecord, compact, compactFuel, compactWash,
     showDetails, setShowDetails, setFullForm, isBusy, saving, deleting, canSubmit,
@@ -131,6 +132,7 @@ export function DesktopExpenseSheetView(props: DesktopExpenseSheetViewProps) {
     <DraggableSheet
       open={open}
       title={title}
+      sharedOriginKey={sharedOriginKey}
       focusOnOpen={lockedRecord}
       formLayout
       swipeToDismiss={!isEdit}

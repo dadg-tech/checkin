@@ -59,7 +59,7 @@ export function MobileHead({ title, sub, onBack, action, onSwipe }: {
   );
 }
 
-export function MobileSheet({ title, sub, onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false }: {
+export function MobileSheet({ title, sub, onClose, children, footer, submitAction, headerAction, className = "", footerClassName = "", registered, busy = false, sharedOriginKey }: {
   title: string;
   sub?: string;
   onClose: () => void;
@@ -71,6 +71,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
   footerClassName?: string;
   registered?: boolean;
   busy?: boolean;
+  sharedOriginKey?: string;
 }) {
   const compact = useOptionalWorkspaceSession()?.platform === "mobile";
   const save = compact && submitAction && cloneElement(submitAction, {
@@ -95,7 +96,7 @@ export function MobileSheet({ title, sub, onClose, children, footer, submitActio
 
   return (
     <DraggableSheet open title={title} mobilePanel={{ className, sub, footerClassName, registered }}
-      dismissDisabled={busy} onClose={onClose} leftAction={save || headerAction}
+      dismissDisabled={busy} sharedOriginKey={sharedOriginKey} onClose={onClose} leftAction={save || headerAction}
       bottomAction={!compact && submitAction ? <>{footer}{submitAction}</> : footer}
       rightAction={<button type="button" className="panel-close" onClick={onClose} disabled={busy} aria-label={t("ui.close")}>
         <Glyph name="xmark" className="sm" />
