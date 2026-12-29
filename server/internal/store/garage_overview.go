@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math/big"
 	"time"
 
@@ -86,312 +85,90 @@ func (s *GarageRepo) GarageOverview(ctx context.Context, userID domain.UserID, q
 
 	metas := make([]garageCarMeta, 0, len(filtered))
 	currenciesByCarID := make(map[domain.CarID]string, len(filtered))
-	activeCurrencies := make(map[string]struct{})
-	comparisonCurrencies := make(map[string]struct{})
+	windows := make([]domain.GarageCohortWindow, 0, len(filtered))
 	for _, opt := range filtered {
 		meta, err := loadGarageCarMeta(ctx, tx, opt, today)
 		if err != nil {
 			return domain.GarageOverview{}, err
 		}
 		metas = append(metas, meta)
-		currency := meta.option.Currency
-		currenciesByCarID[opt.ID] = currency
-		comparisonCurrencies[currency] = struct{}{}
-		if opt.ArchivedAt == nil {
-			activeCurrencies[currency] = struct{}{}
-		}
+		currenciesByCarID[opt.ID] = meta.option.Currency
+		windows = append(windows, domain.GarageCohortWindow{Days: meta.fullDays, DistanceKm: meta.fullDistanceKm})
 	}
 
-	overview := domain.GarageOverview{
+	pg := s.IsPostgres()
+	portfolioCars := make([]domain.GaragePortfolioCar, 0, len(metas))
+	for _, meta := range metas {
+		car, err := queryGaragePortfolioCar(ctx, tx, pg, meta, q.Now, today, currentMonth, monthDates, monthBaseline)
+		if err != nil {
+			return domain.GarageOverview{}, err
+		}
+		portfolioCars = append(portfolioCars, car)
+	}
+	portfolio, calendar := domain.BuildGaragePortfolio(q.Month, today, horizonUntil, portfolioCars)
+
+	targetDays, targetKm := domain.GarageCohortTargets(q.CohortMode, windows)
+	benchmarks := make([]domain.GarageCarTcoBenchmark, 0, len(metas))
+	for _, meta := range metas {
+		bench, err := buildCarBenchmarkTx(pg, ctx, tx, meta, q, today, currentMonth, monthDates, monthBaseline, targetDays, targetKm)
+		if err != nil {
+			return domain.GarageOverview{}, err
+		}
+		benchmarks = append(benchmarks, bench)
+	}
+
+	return domain.GarageOverview{
 		CurrenciesByCarID: currenciesByCarID,
 		AsOf:              today,
 		Month:             q.Month,
 		RoleFilter:        q.RoleFilter,
-		Portfolio: domain.GaragePortfolioRollup{
-			Month:            q.Month,
-			CashTotalKopecks: new(big.Int),
-			Accrual: &domain.GaragePortfolioAccrual{
-				FuelWashKopecks:        new(big.Int),
-				OtherKopecks:           new(big.Int),
-				ServiceKopecks:         new(big.Int),
-				InsuranceKopecks:       new(big.Int),
-				TiresKopecks:           new(big.Int),
-				TotalKopecks:           new(big.Int),
-				TotalWithMarketKopecks: new(big.Int),
-			},
-			SinkingFund: &domain.GaragePortfolioSinkingFund{
-				AsOf:                  today,
-				Until:                 horizonUntil,
-				Maintenance3mKopecks:  new(big.Int),
-				Insurance3mKopecks:    new(big.Int),
-				Total3mKopecks:        new(big.Int),
-				MonthlyReserveKopecks: new(big.Int),
-				IncompleteCarIDs:      []domain.CarID{},
-			},
-			Cars: make([]domain.GaragePortfolioCarRollup, 0, len(filtered)),
-		},
-		Calendar: domain.GarageUnifiedCalendar{
-			AsOf:       today,
-			Until:      horizonUntil,
-			Events:     make([]domain.GarageCalendarEvent, 0),
-			Incomplete: make([]domain.GarageCalendarIncompleteItem, 0),
-		},
-		Comparison: domain.GarageTcoComparison{
-			CohortMode: q.CohortMode,
-			Cars:       make([]domain.GarageCarTcoBenchmark, 0, len(filtered)),
-		},
+		Portfolio:         portfolio,
+		Calendar:          calendar,
+		Comparison:        domain.BuildGarageComparison(q.CohortMode, targetDays, targetKm, benchmarks, currenciesByCarID),
+	}, nil
+}
+
+func queryGaragePortfolioCar(
+	ctx context.Context, tx *sql.Tx, pg bool, meta garageCarMeta, now time.Time,
+	today, currentMonth string, monthDates, monthBaseline summaryDates,
+) (domain.GaragePortfolioCar, error) {
+	car := domain.GaragePortfolioCar{Car: meta.option}
+	if meta.option.ArchivedAt != nil {
+		return car, nil
 	}
-
-	if len(activeCurrencies) > 1 {
-		overview.Portfolio.CashTotalKopecks = nil
-		overview.Portfolio.Accrual = nil
-		overview.Portfolio.SinkingFund = nil
+	car.OdometerKm, car.LastReadingDate = meta.odometerKm, meta.lastReadingDate
+	carID := meta.option.ID
+	monthDays := trackingDays(monthDates, meta.trackingStart, today)
+	cashSummary, err := queryExpenseSummary(ctx, tx, carID, monthDates, today, monthDays)
+	if err != nil {
+		return car, err
 	}
-	accrual := overview.Portfolio.Accrual
-	sinkingFund := overview.Portfolio.SinkingFund
-	for _, meta := range metas {
-		opt := meta.option
-
-		overview.Portfolio.Coverage.TotalAccessibleCars++
-		if opt.ArchivedAt != nil {
-			overview.Portfolio.Coverage.ArchivedCars++
-			overview.Portfolio.Coverage.ExcludedArchivedCars++
-			continue
-		}
-		overview.Portfolio.Coverage.ActiveCars++
-		overview.Portfolio.Coverage.SinkingFundIncludedCars++
-
-		// 1. Monthly Portfolio Roll-up (active cars only)
-		monthDays := trackingDays(monthDates, meta.trackingStart, today)
-		cashSummary, err := queryExpenseSummary(ctx, tx, opt.ID, monthDates, today, monthDays)
+	car.CashKopecks = cashSummary.TotalKopecks
+	if monthDays > 0 && meta.trackingStart != nil {
+		tracked := summaryDates{max(monthDates.first, *meta.trackingStart), min(monthDates.last, today)}
+		dist, err := queryDistance(ctx, tx, carID, tracked, monthBaseline)
 		if err != nil {
-			return domain.GarageOverview{}, err
+			return car, err
 		}
-		if overview.Portfolio.CashTotalKopecks != nil {
-			overview.Portfolio.CashTotalKopecks.Add(overview.Portfolio.CashTotalKopecks, cashSummary.TotalKopecks)
-		}
-		overview.Portfolio.Coverage.CashIncludedCars++
-
-		var carAccrualTotal *big.Int
-		var carMarketDelta *big.Int
-		if monthDays > 0 && meta.trackingStart != nil {
-			tracked := summaryDates{max(monthDates.first, *meta.trackingStart), min(monthDates.last, today)}
-			dist, err := queryDistance(ctx, tx, opt.ID, tracked, monthBaseline)
-			if err != nil {
-				return domain.GarageOverview{}, err
-			}
-			oc, err := queryOwnershipCost(ctx, tx, s.IsPostgres(), opt.ID, tracked, monthDays, dist)
-			if err != nil {
-				return domain.GarageOverview{}, err
-			}
-			if oc != nil {
-				overview.Portfolio.Coverage.AccrualIncludedCars++
-				if accrual != nil {
-					accrual.FuelWashKopecks.Add(accrual.FuelWashKopecks, oc.FuelWashKopecks)
-					accrual.OtherKopecks.Add(accrual.OtherKopecks, oc.OtherKopecks)
-					if oc.ParkingKopecks != nil {
-						accrual.OtherKopecks.Add(accrual.OtherKopecks, oc.ParkingKopecks)
-					}
-					accrual.ServiceKopecks.Add(accrual.ServiceKopecks, oc.ServiceKopecks)
-					accrual.InsuranceKopecks.Add(accrual.InsuranceKopecks, oc.InsuranceKopecks)
-					accrual.TiresKopecks.Add(accrual.TiresKopecks, oc.TiresKopecks)
-				}
-
-				carAccrualTotal = new(big.Int).Add(oc.FuelWashKopecks, oc.OtherKopecks)
-				if oc.ParkingKopecks != nil {
-					carAccrualTotal.Add(carAccrualTotal, oc.ParkingKopecks)
-				}
-				carAccrualTotal.Add(carAccrualTotal, oc.ServiceKopecks)
-				carAccrualTotal.Add(carAccrualTotal, oc.InsuranceKopecks)
-				carAccrualTotal.Add(carAccrualTotal, oc.TiresKopecks)
-				if accrual != nil {
-					accrual.TotalKopecks.Add(accrual.TotalKopecks, carAccrualTotal)
-				}
-
-				if mc := marketChangeForWatch(oc, meta.marketWatch, q.Now, currentMonth, false); mc != nil && mc.AmountKopecks != nil {
-					carMarketDelta = new(big.Int).Set(mc.AmountKopecks)
-					if accrual != nil {
-						if accrual.MarketKopecks == nil {
-							accrual.MarketKopecks = new(big.Int)
-						}
-						accrual.MarketKopecks.Add(accrual.MarketKopecks, carMarketDelta)
-					}
-					overview.Portfolio.Coverage.MarketIncludedCars++
-				}
-			}
-		}
-
-		// 2. Unified Dual-Trigger Calendar + Sinking Fund (active cars only)
-		forecast, pace, err := queryForecastWithPace(ctx, tx, opt.ID, meta.odometerKm, meta.odometerUpdated, today)
+		car.Ownership, err = queryOwnershipCost(ctx, tx, pg, carID, tracked, monthDays, dist)
 		if err != nil {
-			return domain.GarageOverview{}, err
+			return car, err
 		}
-
-		staleOdo, staleDetail := domain.IsOdometerStale(meta.odometerKm, meta.lastReadingDate, today)
-		if staleOdo {
-			overview.Portfolio.Coverage.MissingOdometerCars++
-			overview.Calendar.Incomplete = append(overview.Calendar.Incomplete, domain.GarageCalendarIncompleteItem{
-				CarID:      opt.ID,
-				CarName:    opt.Name,
-				AccessRole: opt.AccessRole,
-				Kind:       domain.IncompleteStaleOdometer,
-				Title:      "Устаревший или отсутствующий одометр",
-				Detail:     staleDetail,
-			})
-		}
-
-		for _, entry := range forecast.Entries {
-			trigger := domain.CalendarTriggerDate
-			switch entry.Reason {
-			case "overdue":
-				trigger = domain.CalendarTriggerOverdue
-			case "mileage":
-				trigger = domain.CalendarTriggerMileage
-			}
-			daysLeft := domain.CalendarDaysBetween(today, entry.Date)
-			overview.Calendar.Events = append(overview.Calendar.Events, domain.GarageCalendarEvent{
-				ID:            fmt.Sprintf("maint:%d:%d:%s", opt.ID, entry.ItemID, entry.Date),
-				CarID:         opt.ID,
-				CarName:       opt.Name,
-				AccessRole:    opt.AccessRole,
-				Source:        domain.CalendarSourceMaintenance,
-				Trigger:       trigger,
-				Date:          entry.Date,
-				Title:         entry.Title,
-				AmountKopecks: entry.AmountKopecks,
-				AmountSource:  entry.Source,
-				DaysRemaining: &daysLeft,
-			})
-		}
-		for _, title := range forecast.Unscheduled {
-			overview.Calendar.Incomplete = append(overview.Calendar.Incomplete, domain.GarageCalendarIncompleteItem{
-				CarID:      opt.ID,
-				CarName:    opt.Name,
-				AccessRole: opt.AccessRole,
-				Kind:       domain.IncompleteUnscheduled,
-				Title:      title,
-				Detail:     "ТО задано только по пробегу, но темп пробега не определён.",
-			})
-		}
-		for _, title := range forecast.MissingTarget {
-			overview.Calendar.Incomplete = append(overview.Calendar.Incomplete, domain.GarageCalendarIncompleteItem{
-				CarID:      opt.ID,
-				CarName:    opt.Name,
-				AccessRole: opt.AccessRole,
-				Kind:       domain.IncompleteMissingTarget,
-				Title:      title,
-				Detail:     "В плане ТО не указана следующая дата или целевой пробег.",
-			})
-		}
-		for _, title := range forecast.CalendarOnly {
-			overview.Calendar.Incomplete = append(overview.Calendar.Incomplete, domain.GarageCalendarIncompleteItem{
-				CarID:      opt.ID,
-				CarName:    opt.Name,
-				AccessRole: opt.AccessRole,
-				Kind:       domain.IncompleteCalendarOnly,
-				Title:      title,
-				Detail:     "Учтена только календарная дата: нет темпа пробега для пробегового триггера.",
-			})
-		}
-
-		// Tires (seasonal changeover + lifespan wear)
-		currentSeason, tireUsages, err := queryTireUsageForCalendar(ctx, tx, s.IsPostgres(), opt.ID, today)
-		if err != nil {
-			return domain.GarageOverview{}, err
-		}
-		tireEvents, tireIncomplete := domain.BuildUnifiedTireEvents(opt.ID, opt.Name, opt.AccessRole, currentSeason, tireUsages, pace, today, horizonUntil)
-		overview.Calendar.Events = append(overview.Calendar.Events, tireEvents...)
-		overview.Calendar.Incomplete = append(overview.Calendar.Incomplete, tireIncomplete...)
-
-		// Insurance policies (expiring / recently expired)
-		policies, err := queryInsurancePolicies(ctx, tx, opt.ID)
-		if err != nil {
-			return domain.GarageOverview{}, err
-		}
-		insEvents, ins3m, insUnknown := domain.BuildUnifiedInsuranceEvents(opt.ID, opt.Name, opt.AccessRole, policies, today, horizonUntil)
-		overview.Calendar.Events = append(overview.Calendar.Events, insEvents...)
-
-		// Sinking Fund aggregation (active cars only)
-		carSinking3m := new(big.Int).Add(forecast.TotalKopecks, ins3m)
-		carSinkingMonthly := new(big.Int).Add(carSinking3m, big.NewInt(2))
-		carSinkingMonthly.Quo(carSinkingMonthly, big.NewInt(3))
-
-		if sinkingFund != nil {
-			sinkingFund.Maintenance3mKopecks.Add(sinkingFund.Maintenance3mKopecks, forecast.TotalKopecks)
-			sinkingFund.Insurance3mKopecks.Add(sinkingFund.Insurance3mKopecks, ins3m)
-			sinkingFund.Total3mKopecks.Add(sinkingFund.Total3mKopecks, carSinking3m)
-			sinkingFund.UnknownCount += forecast.UnknownCount + insUnknown
-		}
-		if forecast.Incomplete || insUnknown > 0 || staleOdo {
-			if sinkingFund != nil {
-				sinkingFund.IncompleteCarIDs = append(sinkingFund.IncompleteCarIDs, opt.ID)
-			}
-		} else {
-			overview.Portfolio.Coverage.SinkingFundCompleteCars++
-		}
-
-		overview.Portfolio.Cars = append(overview.Portfolio.Cars, domain.GaragePortfolioCarRollup{
-			CarID:                     opt.ID,
-			CarName:                   opt.Name,
-			AccessRole:                opt.AccessRole,
-			CashKopecks:               cashSummary.TotalKopecks,
-			AccrualKopecks:            carAccrualTotal,
-			MarketKopecks:             carMarketDelta,
-			SinkingFund3mKopecks:      carSinking3m,
-			SinkingFundMonthlyKopecks: carSinkingMonthly,
-		})
-	}
-
-	if accrual != nil {
-		accrual.TotalWithMarketKopecks.Set(accrual.TotalKopecks)
-		if accrual.MarketKopecks != nil {
-			accrual.TotalWithMarketKopecks.Add(accrual.TotalWithMarketKopecks, accrual.MarketKopecks)
+		if car.Ownership != nil {
+			car.Market = marketChangeForWatch(car.Ownership, meta.marketWatch, now, currentMonth, false)
 		}
 	}
-	if sinkingFund != nil {
-		reserve := new(big.Int).Add(sinkingFund.Total3mKopecks, big.NewInt(2))
-		sinkingFund.MonthlyReserveKopecks = reserve.Quo(reserve, big.NewInt(3))
+
+	car.Forecast, car.Pace, err = queryForecastWithPace(ctx, tx, carID, meta.odometerKm, meta.odometerUpdated, today)
+	if err != nil {
+		return car, err
 	}
-
-	domain.SortGarageCalendarEvents(overview.Calendar.Events)
-
-	// 3. Lifecycle TCO Benchmarking (active + archived cars, with Cohort Alignment)
-	var targetDays *int64
-	var targetKm *int64
-	if q.CohortMode == domain.GarageCohortEqualDays {
-		for _, m := range metas {
-			if m.fullDays > 0 && (targetDays == nil || m.fullDays < *targetDays) {
-				v := m.fullDays
-				targetDays = &v
-			}
-		}
-		overview.Comparison.CohortTargetDays = targetDays
-	} else if q.CohortMode == domain.GarageCohortEqualKm {
-		for _, m := range metas {
-			if m.fullDistanceKm != nil && *m.fullDistanceKm > 0 && (targetKm == nil || *m.fullDistanceKm < *targetKm) {
-				v := *m.fullDistanceKm
-				targetKm = &v
-			}
-		}
-		overview.Comparison.CohortTargetKm = targetKm
+	car.TireSeason, car.TireUsage, err = queryTireUsageForCalendar(ctx, tx, pg, carID, today)
+	if err != nil {
+		return car, err
 	}
-
-	for _, meta := range metas {
-		bench, err := buildCarBenchmarkTx(s.IsPostgres(), ctx, tx, meta, q, today, currentMonth, monthDates, monthBaseline, targetDays, targetKm)
-		if err != nil {
-			return domain.GarageOverview{}, err
-		}
-		overview.Comparison.Cars = append(overview.Comparison.Cars, bench)
-	}
-
-	if len(comparisonCurrencies) <= 1 {
-		totals := domain.ComputeTcoRatioOfSums(overview.Comparison.Cars)
-		overview.Comparison.Totals = &totals
-		overview.Comparison.SparklineSharedMaxKopecks = domain.SparklineSharedMax(overview.Comparison.Cars)
-	}
-	overview.Comparison.MinYear, overview.Comparison.MaxYear, overview.Comparison.NominalWarning = domain.ComparisonYearBounds(overview.Comparison.Cars)
-
-	return overview, nil
+	car.Policies, err = queryInsurancePolicies(ctx, tx, carID)
+	return car, err
 }
 
 func loadGarageCarMeta(ctx context.Context, tx *sql.Tx, opt domain.CarOption, today string) (garageCarMeta, error) {
