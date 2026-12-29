@@ -93,6 +93,34 @@ test("installer accepts DADG ID sign-in alone and together with Telegram", (t) =
   assert.equal(existsSync(started), false);
 });
 
+test("installer requires OWNER_TELEGRAM_ID when DADG ID and Telegram credentials are configured", (t) => {
+  const { run, envFile, started } = fixture(t);
+  writeFileSync(envFile, "");
+  const dadg = {
+    DADG_ID_ISSUER: "https://id.example",
+    DADG_ID_CLIENT_ID: "checkin",
+    DADG_ID_REDIRECT_URL: "https://garage.example/api/v1/auth/dadg/callback",
+  };
+  const oidc = {
+    TELEGRAM_OIDC_CLIENT_ID: "client",
+    TELEGRAM_OIDC_CLIENT_SECRET: "secret",
+    TELEGRAM_OIDC_REDIRECT_URL: "https://garage.example/callback",
+  };
+  const tokenWithoutOwner = run({ ...dadg, TELEGRAM_BOT_TOKEN: "stub" }, ["--check"]);
+  assert.notEqual(tokenWithoutOwner.status, 0);
+  assert.match(tokenWithoutOwner.output, /OWNER_TELEGRAM_ID is required/);
+  const oidcWithoutOwner = run({ ...dadg, ...oidc }, ["--check"]);
+  assert.notEqual(oidcWithoutOwner.status, 0);
+  assert.match(oidcWithoutOwner.output, /OWNER_TELEGRAM_ID is required/);
+  const alone = run(dadg, ["--check"]);
+  assert.equal(alone.status, 0, alone.output);
+  assert.match(alone.output, /original_garage.*Sign-in: DADG ID\./);
+  const withOwner = run({ ...dadg, TELEGRAM_BOT_TOKEN: "stub", OWNER_TELEGRAM_ID: "12345" }, ["--check"]);
+  assert.equal(withOwner.status, 0, withOwner.output);
+  assert.match(withOwner.output, /original_garage.*Sign-in: Telegram \+ DADG ID\./);
+  assert.equal(existsSync(started), false);
+});
+
 test("installer rejects partial and conflicting DADG ID configuration", (t) => {
   const { run, envFile, started } = fixture(t);
   writeFileSync(envFile, "");
