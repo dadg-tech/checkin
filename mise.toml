@@ -15,6 +15,12 @@ run = [
   "node --test scripts/*.test.ts",
 ]
 
+[tasks.build]
+run = [
+  "cd server && go build ./...",
+  "cd web && npm run build && npm run check:bundle && npm run build:mcp",
+]
+
 [tasks.dev-server]
 run = "cd server && ADDR=127.0.0.1:8080 DATA_DIR=\"$(mktemp -d)\" go run ./cmd/server serve"
 
