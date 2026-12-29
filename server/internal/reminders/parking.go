@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"log/slog"
+	"net/url"
 	"time"
 
 	"checkin/server/internal/domain"
@@ -14,8 +15,22 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
+func (s *Service) parkingChannels() []domain.NotificationChannel {
+	if s == nil {
+		return nil
+	}
+	var channels []domain.NotificationChannel
+	if s.sender != nil {
+		channels = append(channels, domain.ChannelTelegram)
+	}
+	if s.channels != nil && s.channels.push != nil {
+		channels = append(channels, domain.ChannelWebPush)
+	}
+	return channels
+}
+
 func (s *Service) RunParkingTimers(ctx context.Context, interval time.Duration) {
-	if interval <= 0 || s == nil || s.sender == nil {
+	if interval <= 0 || len(s.parkingChannels()) == 0 {
 		return
 	}
 	ticker := time.NewTicker(interval)
@@ -33,11 +48,12 @@ func (s *Service) RunParkingTimers(ctx context.Context, interval time.Duration) 
 }
 
 func (s *Service) CheckDueParkingTimers(ctx context.Context) (int, error) {
-	if s == nil || s.sender == nil {
+	channels := s.parkingChannels()
+	if len(channels) == 0 {
 		return 0, ErrUnavailable
 	}
 	now := s.clock()
-	warnings, err := s.store.ClaimDueParkingWarnings(ctx, now, 25)
+	warnings, err := s.store.ClaimDueParkingWarnings(ctx, now, 25, channels...)
 	if err != nil {
 		return 0, err
 	}
@@ -54,56 +70,111 @@ func (s *Service) CheckDueParkingTimers(ctx context.Context) (int, error) {
 }
 
 func (s *Service) sendParkingWarning(ctx context.Context, w store.DueParkingWarning, now time.Time) (bool, error) {
-	release := func(err error) (bool, error) {
-		retryCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		return false, errors.Join(err, s.store.ReleaseParkingWarning(retryCtx, w.Session.ID, w.ClaimToken))
+	delivered := w.TelegramSent || w.WebPushSent
+	var problems error
+	var uncertain bool
+	for _, channel := range s.parkingChannels() {
+		if channel == domain.ChannelTelegram && w.TelegramSent || channel == domain.ChannelWebPush && w.WebPushSent {
+			continue
+		}
+		err := s.deliverParkingChannel(ctx, w, channel, now)
+		if errors.Is(err, store.ErrNotFound) || errors.Is(err, domain.ErrAccessReadOnly) {
+			return false, problems
+		}
+		if errors.Is(err, ErrChannelNotReady) {
+			continue
+		}
+		if err != nil {
+			problems = errors.Join(problems, err)
+			uncertain = uncertain || errors.Is(err, errChannelUncertain)
+			continue
+		}
+		delivered = true
+		saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		err = s.store.RecordParkingDelivery(saveCtx, w, channel)
+		cancel()
+		if err != nil {
+			problems = errors.Join(problems, err)
+			uncertain = true
+		}
 	}
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if delivered && problems == nil {
+		return true, s.store.ConfirmParkingWarningSent(finishCtx, w.Session.ID, w.ClaimToken, s.clock())
+	}
+	if !uncertain {
+		problems = errors.Join(problems, s.store.ReleaseParkingWarning(finishCtx, w.Session.ID, w.ClaimToken))
+	}
+	return false, problems
+}
+
+func (s *Service) deliverParkingChannel(ctx context.Context, w store.DueParkingWarning, channel domain.NotificationChannel, now time.Time) error {
 	readOnly, err := s.readOnly(ctx, w.OwnerID)
 	if err != nil {
-		return release(err)
+		return err
 	}
 	if readOnly {
-		return false, nil
+		return domain.ErrAccessReadOnly
 	}
 	scope, err := s.store.AuthorizeCar(ctx, w.UserID, w.Session.CarID, store.PermRecord)
-	if errors.Is(err, store.ErrNotFound) || errors.Is(err, domain.ErrAccessReadOnly) {
-		return false, nil
-	}
 	if err != nil {
-		return release(err)
+		return err
 	}
-	active, err := s.forCar(scope).ClaimedParkingWarning(ctx, w.Session.ID, w.ClaimToken)
-	if errors.Is(err, store.ErrNotFound) {
-		return false, nil
-	}
+	repo := s.forCar(scope)
+	w.Session, err = repo.ClaimedParkingWarning(ctx, w.Session.ID, w.ClaimToken)
 	if err != nil {
-		return release(err)
+		return err
 	}
-	currency, err := s.forCar(scope).Currency(ctx)
-	if err != nil {
-		return release(err)
-	}
-	w.Session = active
-	if ctx.Err() != nil {
-		return release(ctx.Err())
+	if channel == domain.ChannelWebPush {
+		msg, err := s.parkingPush(w, s.clock())
+		if err != nil {
+			return err
+		}
+		return s.channels.send(ctx, w.UserID, channel, msg, false, now)
 	}
 	cfg, err := s.garage.NotificationConfig(ctx, w.UserID, now)
+	if err != nil {
+		return err
+	}
 	recipient := domain.User{TelegramID: cfg.TelegramID}
-	if err != nil || !cfg.State.Telegram.Enabled || !recipient.HasTelegramChat() {
-		return release(err)
+	if !cfg.State.Telegram.Enabled || !recipient.HasTelegramChat() {
+		return ErrChannelNotReady
 	}
-	_, err = s.dispatch(ctx, recipient.TelegramID, s.parkingWarning(w, now, currency))
-	if err == nil {
-		confirmCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		return true, s.store.ConfirmParkingWarningSent(confirmCtx, w.Session.ID, w.ClaimToken, s.clock())
+	currency, err := repo.Currency(ctx)
+	if err != nil {
+		return err
 	}
-	if rejectedReminder(s.sender, err) && !errors.Is(err, bot.ErrorBadRequest) &&
-		!errors.Is(err, bot.ErrorForbidden) && !errors.Is(err, bot.ErrorUnauthorized) && !errors.Is(err, bot.ErrorNotFound) {
-		return release(err)
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	return false, err
+	_, err = s.dispatch(ctx, cfg.TelegramID, s.parkingWarning(w, now, currency))
+	if err != nil && (!rejectedReminder(s.sender, err) || errors.Is(err, bot.ErrorBadRequest) ||
+		errors.Is(err, bot.ErrorForbidden) || errors.Is(err, bot.ErrorUnauthorized) || errors.Is(err, bot.ErrorNotFound)) {
+		return errors.Join(err, errChannelUncertain)
+	}
+	return err
+}
+
+func (s *Service) parkingPush(w store.DueParkingWarning, now time.Time) (ChannelMessage, error) {
+	expiry, err := time.Parse(time.RFC3339, *w.Session.ExpiresAt)
+	if err != nil {
+		return ChannelMessage{}, err
+	}
+	if !expiry.After(now) {
+		return ChannelMessage{}, ErrChannelNotReady
+	}
+	base := s.publicURL
+	if base == nil {
+		base = &url.URL{}
+	}
+	return ChannelMessage{
+		Title:   "Парковка скоро закончится",
+		Body:    w.CarName + " · до " + expiry.In(domain.MoscowLocation).Format("15:04") + " МСК",
+		LinkURL: domain.ParkingAppURL(base, w.Session.CarID),
+		Tag:     fmt.Sprintf("checkin-parking-%d", w.Session.ID),
+		ttl:     expiry.Sub(now),
+	}, nil
 }
 
 func (s *Service) parkingWarning(w store.DueParkingWarning, now time.Time, currency string) deliveryMessage {

@@ -47,7 +47,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(soon).toBeChecked();
   await expect(overdue).toBeChecked();
   await expect(missedFuel).toBeChecked();
-  await expect(monthly).toBeChecked();
+  await expect(monthly).not.toBeChecked();
   await page.route("**/api/v1/settings/notifications", (route) => route.fulfill({
     status: 503, json: { error: { code: "unavailable", message: "Unavailable" } },
   }), { times: 1 });
@@ -63,7 +63,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(overdue).toBeChecked();
   await expect(profile.getByRole("alert")).toHaveCount(0);
   await monthly.press("Space");
-  await expect(monthly).not.toBeChecked();
+  await expect(monthly).toBeChecked();
   await expect(missedFuel).toBeChecked();
   await missedFuel.press("Space");
   await expect(missedFuel).not.toBeChecked();
@@ -74,7 +74,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(page.getByRole("main")).toBeFocused();
   await page.reload();
   await openProfile(page, "reminders");
-  await expect(monthly).not.toBeChecked();
+  await expect(monthly).toBeChecked();
   await expect(missedFuel).not.toBeChecked();
   await expect(soon).not.toBeChecked();
   await expect(overdue).toBeChecked();
@@ -83,6 +83,7 @@ test("профиль сохраняет настройки аккаунта, п�
   expect((await disabled).status()).toBe(200);
   await expect(overdue).not.toBeChecked();
   await closeProfile(page);
+  await expect(page.getByRole("tabpanel", { name: "Авто", exact: true })).toBeVisible();
   await openServiceSection(page);
   await expect(page.getByText(/Напоминания о сроках выключены/)).toBeVisible();
   await page.getByRole("button", { name: "Назад", exact: true }).click();
@@ -95,7 +96,7 @@ test("профиль сохраняет настройки аккаунта, п�
   await expect(soon).toBeChecked();
   await expect(overdue).toBeChecked();
   await expect(missedFuel).toBeChecked();
-  await expect(monthly).toBeChecked();
+  await expect(monthly).not.toBeChecked();
 });
 
 test("в Mini App без сети переключатели недоступны, кнопка Telegram возвращает в гараж", async ({ page }) => {

@@ -17,7 +17,7 @@ import { useGarageOnboarding } from "../features/onboarding/useGarageOnboarding.
 import { useOnboardingActions } from "../features/onboarding/useOnboardingActions.ts";
 import { getErrorMessage } from "../lib/api.ts";
 import { useCarScope } from "../lib/car-scope.ts";
-import { useGarageAccess } from "../lib/garage-access.tsx";
+import { accountReadOnly, useGarageAccess } from "../lib/garage-access.tsx";
 import type { GarageDeepLink } from "../lib/garage-link.ts";
 import { t } from "../lib/i18n.ts";
 import { MotionProvider } from "../lib/motion/MotionProvider.tsx";
@@ -276,7 +276,9 @@ export function CarWorkspace({
                       onOpenQueue={sheets.handleOpenQueue} onRetry={onRetryConnection} />
                     {!isArchived && <AccessBanner />}
                     <GarageUpdateNotice deferred={inMiniApp || anySheetOpen || hasConnectionIssue || serviceBookOpen || sessionDrafts[0].size > 0} />
-                    <WorkspaceToast feedback={feedback} sheetOpen={anySheetOpen} />
+                    <WorkspaceToast key={user.id} feedback={feedback} sheetOpen={anySheetOpen}
+                      userId={user.id} canOfferPush={hasWorkspace && !inMiniApp && !accountReadOnly(access) && !hasConnectionIssue}
+                      installed={installState.kind === "installed"} />
                     {hasWorkspace ? (
                       <Suspense fallback={loadingShell}>
                         <MobileShell sheetOpen={anySheetOpen} tabRefs={tabRefs} renderProfile={renderProfile}

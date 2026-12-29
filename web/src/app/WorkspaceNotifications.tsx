@@ -4,6 +4,7 @@ import type { ExpenseFeedbackStore } from "../components/ExpenseFeedback.ts";
 import { ToastPill } from "../components/ToastPill.tsx";
 import { currentMonthIso } from "../lib/date.ts";
 import { monthlyComparison } from "../lib/monthly-norm.ts";
+import { usePushOffer } from "./usePushOffer.ts";
 import { useSummaryQuery } from "../lib/queries.ts";
 
 interface NotificationProps {
@@ -23,8 +24,14 @@ export function WorkspaceSheetNotice({ feedback, sheetOpen, children }: Notifica
   return <SheetNotice.Provider value={notice}>{children}</SheetNotice.Provider>;
 }
 
-export function WorkspaceToast({ feedback, sheetOpen }: NotificationProps) {
-  const toast = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot);
+export function WorkspaceToast({ feedback, sheetOpen, userId, canOfferPush, installed }: NotificationProps & {
+  userId: number;
+  canOfferPush: boolean;
+  installed: boolean;
+}) {
+  const pushOffer = usePushOffer(userId, canOfferPush, installed);
+  const feedbackToast = useSyncExternalStore(feedback.subscribe, feedback.getSnapshot);
+  const toast = feedbackToast ?? pushOffer;
   useEffect(() => {
     const onDismiss = !sheetOpen ? toast?.onDismiss : undefined;
     if (!onDismiss) return;
@@ -41,10 +48,10 @@ export function WorkspaceToast({ feedback, sheetOpen }: NotificationProps) {
   }, [sheetOpen, toast?.onDismiss]);
   // Reuse the overview's refresh without restarting the success message timer.
   const month = currentMonthIso();
-  const compare = toast?.saved?.date.slice(0, 7) === month;
+  const compare = feedbackToast?.saved?.date.slice(0, 7) === month;
   const summary = useSummaryQuery(month, compare);
   const comparison = compare && summary.data &&
-    (!summary.isStale || summary.data.recentExpenses?.some(row => row.id === toast?.saved?.id))
+    (!summary.isStale || summary.data.recentExpenses?.some(row => row.id === feedbackToast?.saved?.id))
     ? monthlyComparison(summary.data) : null;
   const visible = toast && comparison ? { ...toast, message: `${toast.message} · ${comparison}` } : toast;
   return <ToastPill toast={sheetOpen ? null : visible} />;

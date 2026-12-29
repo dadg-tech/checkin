@@ -44,6 +44,7 @@ type ChannelMessage struct {
 	LinkURL string `json:"url,omitempty"`
 	Tag     string `json:"tag"`
 	Silent  bool   `json:"silent"`
+	ttl     time.Duration
 }
 
 type Channels struct {
@@ -165,7 +166,8 @@ func (s *Service) ChannelState(ctx context.Context, id domain.UserID) (domain.No
 	}
 	for _, sub := range subs {
 		state.WebPush.Subscriptions = append(state.WebPush.Subscriptions, domain.WebPushDeviceView{
-			ID: sub.ID, DeviceLabel: sub.DeviceLabel, CreatedAt: sub.CreatedAt, LastSuccessAt: sub.LastSuccessAt,
+			EndpointHash: fmt.Sprintf("%x", sha256.Sum256([]byte(sub.Endpoint))),
+			ID:           sub.ID, DeviceLabel: sub.DeviceLabel, CreatedAt: sub.CreatedAt, LastSuccessAt: sub.LastSuccessAt,
 		})
 	}
 	if s.channels != nil {
@@ -340,7 +342,12 @@ func (c *Channels) sendPush(ctx context.Context, id domain.UserID, msg ChannelMe
 				return
 			}
 			delivery.Auth = auth
-			sendErr := c.push.Send(ctx, delivery, payload, msg.Silent)
+			var sendErr error
+			if msg.ttl > 0 {
+				sendErr = c.push.SendWithTTL(ctx, delivery, payload, msg.Silent, msg.ttl)
+			} else {
+				sendErr = c.push.Send(ctx, delivery, payload, msg.Silent)
+			}
 			saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 			defer cancel()
 			saveErr := c.store.RecordWebPushResult(saveCtx, sub, now.UTC().Format(time.RFC3339Nano),

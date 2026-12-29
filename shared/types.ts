@@ -62,6 +62,7 @@ export interface NotificationChannelState {
 }
 
 export interface WebPushDeviceView {
+  endpointHash: string;
   id: number;
   deviceLabel: string;
   createdAt: string;

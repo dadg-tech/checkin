@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
@@ -215,6 +216,31 @@ const collectShell: Plugin = {
   },
 };
 
+// Store each component prefix once per catalog. Keep the flat lookup keys used by t().
+const compactCatalogs: Plugin = {
+  name: "checkin-compact-catalogs",
+  apply: "build",
+  enforce: "post",
+  async transform(_, id) {
+    if (!/\/src\/lib\/locales\/(ru|en)\.json$/.test(id)) return;
+    const messages: Record<string, string> = JSON.parse(await readFile(id, "utf8"));
+    const groups = new Map<string, [string, string][]>();
+    for (const [key, value] of Object.entries(messages)) {
+      const split = key.indexOf(".") + 1;
+      const prefix = key.slice(0, split);
+      if (!groups.has(prefix)) groups.set(prefix, []);
+      groups.get(prefix)!.push([key.slice(split), value]);
+    }
+    return `
+      const messages = Object.create(null);
+      for (const [prefix, entries] of ${JSON.stringify([...groups])}) {
+        for (const [key, value] of entries) messages[prefix + key] = value;
+      }
+      export default messages;
+    `;
+  },
+};
+
 export default defineConfig({
   plugins: [
     react(),
@@ -223,6 +249,7 @@ export default defineConfig({
       exclude: /\.test\.tsx?$/,
       plugins: [fileURLToPath(import.meta.resolve("babel-plugin-react-compiler"))],
     }),
+    compactCatalogs,
     collectShell,
     radarPacksPlugin(),
     VitePWA({

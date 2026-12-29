@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   detectWebPushSupport,
-  getBrowserPushEndpoint,
+  getBrowserPushDevice,
   guessDeviceLabel,
+  pushEndpointHash,
   unsubscribeBrowserPush,
   urlBase64ToUint8Array,
 } from "./web-push.ts";
@@ -78,25 +79,35 @@ function withNavigator<T>(value: unknown, run: () => Promise<T>): Promise<T> {
   });
 }
 
-test("getBrowserPushEndpoint returns current subscription endpoint or null", async () => {
+test("device matching uses the API fingerprint and keeps other subscriptions intact", async () => {
+  const hash = "65c51f39012f23a72c48f0455dd52cee340784f60db778d07e1076f34a34964f";
+  assert.equal(await pushEndpointHash("https://push.example/device"), hash);
+  const subscription = { endpoint: "https://push.example/other", unsubscribe: () => assert.fail("wrong device") };
+  const nav = { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => subscription } }) } };
+  assert.equal(await withNavigator(nav, () => unsubscribeBrowserPush(hash)), null);
+});
+
+test("browser push distinguishes an unregistered device from an unavailable service worker", async () => {
   const subscription = { endpoint: "https://push.example/current", unsubscribe: async () => true };
   const navigatorLike = {
     serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => subscription } }) },
   };
-  assert.equal(await withNavigator(navigatorLike, getBrowserPushEndpoint), "https://push.example/current");
+  assert.deepEqual(await withNavigator(navigatorLike, getBrowserPushDevice), { hash: await pushEndpointHash(subscription.endpoint) });
 
   const emptyNavigator = {
     serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => null } }) },
   };
-  assert.equal(await withNavigator(emptyNavigator, getBrowserPushEndpoint), null);
+  assert.deepEqual(await withNavigator(emptyNavigator, getBrowserPushDevice), { hash: null });
+  const noWorker = { serviceWorker: { getRegistration: async () => undefined } };
+  assert.equal(await withNavigator(noWorker, getBrowserPushDevice), null);
 
   const failingNavigator = {
     serviceWorker: { getRegistration: async () => { throw new Error("denied"); } },
   };
-  assert.equal(await withNavigator(failingNavigator, getBrowserPushEndpoint), null);
+  assert.equal(await withNavigator(failingNavigator, getBrowserPushDevice), null);
 
   assert.equal(
-    await withNavigator(undefined, getBrowserPushEndpoint),
+    await withNavigator(undefined, getBrowserPushDevice),
     null,
   );
 });

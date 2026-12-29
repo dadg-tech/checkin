@@ -252,7 +252,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
       </section>}
       {(show("reminders") || section === "calendar") && <ProfileGroup title={t("UserProfile.reminders")}>
         {show("reminders") && <section className="profile-notifications" aria-labelledby="notifications-heading">
-          <h3 className="form-group-label" id="notifications-heading">{t("UserProfile.telegramNotifications")}</h3>
+          <h3 className="form-group-label" id="notifications-heading">{t("UserProfile.notificationTypes")}</h3>
           {notifications ? (
             <div className="form-group" aria-busy={update.isPending}>
               {typeof notifications.weatherAlerts === "boolean" && (
@@ -312,7 +312,7 @@ function ProfileContent({ section, user, access, aiInsightsAvailable, onOpenAdmi
           {update.error && <div className="sheet-error-box" role="alert">{getErrorMessage(update.error)}</div>}
         </section>}
         {show("reminders") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingNotifications")}</div>}>
-          <NotificationChannelsSection isOnline={isOnline} readOnly={readOnly} />
+          <NotificationChannelsSection userId={user.id} isOnline={isOnline} readOnly={readOnly} />
         </Suspense>}
         {show("calendar") && <Suspense fallback={<div className="sheet-section-note" role="status">{t("UserProfile.loadingCalendar")}</div>}>
           <CalendarFeedSection isOnline={isOnline} readOnly={readOnly} initiallyOpen={!!section} />

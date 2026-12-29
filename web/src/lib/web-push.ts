@@ -114,7 +114,8 @@ export async function subscribeBrowserPush(vapidPublicKey: string): Promise<Push
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     throw new Error("Service workers are unavailable");
   }
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await navigator.serviceWorker.getRegistration();
+  if (!registration?.pushManager) throw new Error("Service workers are unavailable");
   const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
   const existing = await registration.pushManager.getSubscription();
   if (existing) {
@@ -127,22 +128,29 @@ export async function subscribeBrowserPush(vapidPublicKey: string): Promise<Push
   });
 }
 
-export async function unsubscribeBrowserPush(): Promise<string | null> {
+export async function pushEndpointHash(endpoint: string): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint));
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function unsubscribeBrowserPush(expectedHash?: string): Promise<string | null> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
   if (!subscription) return null;
   const endpoint = subscription.endpoint;
+  if (expectedHash && await pushEndpointHash(endpoint) !== expectedHash) return null;
   await subscription.unsubscribe();
   return endpoint;
 }
 
-export async function getBrowserPushEndpoint(): Promise<string | null> {
+export async function getBrowserPushDevice(): Promise<{ hash: string | null } | null> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
   try {
     const registration = await navigator.serviceWorker.getRegistration();
-    const subscription = await registration?.pushManager.getSubscription();
-    return subscription?.endpoint ?? null;
+    if (!registration?.pushManager) return null;
+    const subscription = await registration.pushManager.getSubscription();
+    return { hash: subscription ? await pushEndpointHash(subscription.endpoint) : null };
   } catch {
     return null;
   }
