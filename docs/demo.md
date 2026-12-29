@@ -1,5 +1,7 @@
 # Try Check-in locally
 
+[Русский](demo.ru.md) · **English**
+
 Use Docker Compose v2.24 or newer with a local Docker Engine 28 or newer. Earlier engines can expose localhost ports to other machines on the same network. From the repository root, start the standalone demo.
 
 ```sh
@@ -24,4 +26,4 @@ Close the private window to clear its session and local drafts. Run the startup 
 
 The demo publishes only on IPv4 loopback. It uses the development sign-in, so anyone able to reach that port can modify the same sample garage. Use fictional data only. Keep the port off public proxies and tunnels. A private window separates local cookies from other Check-in installations.
 
-The standalone configuration mounts no production database, uploads or environment file. Always pass only `-f deploy/compose.demo.yaml` for the demo. For real records, use the [normal deployment](../README.md) with Telegram authentication.
+The standalone configuration mounts no production database, uploads or environment file. Always pass only `-f deploy/compose.demo.yaml` for the demo. For real records, use the [normal deployment](../README.md) with a personal key or Telegram authentication.
