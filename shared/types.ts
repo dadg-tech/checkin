@@ -1096,6 +1096,8 @@ export interface SavedPlace {
   favorite: boolean;
   expenseIds: number[];
   serviceLogIds: number[];
+  dismissedExpenseIds?: number[];
+  dismissedServiceLogIds?: number[];
   parking?: SavedPlaceParking;
   createdAt: number;
   updatedAt: number;
@@ -1124,6 +1126,11 @@ export interface SavedPlacesResponse {
   places: SavedPlace[];
   updatedAt: string | null;
   conflicts?: SavedPlaceConflict[];
+}
+
+export interface SavedPlaceHistoryResponse {
+  expenses: Expense[];
+  serviceLogs: ServiceLog[];
 }
 
 export interface ParkingSession {

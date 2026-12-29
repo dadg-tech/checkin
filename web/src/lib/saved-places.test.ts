@@ -3,13 +3,13 @@ import test, { type TestContext } from "node:test";
 import type { Expense, ParkingSession, ServiceLog } from "@shared/types";
 import { clearBrowserAccount } from "./browser-account.ts";
 import {
-  buildSavedPlaceHistory, canManageSavedPlaces, clearSavedPlaceConflicts, clearSavedPlacesForUser, clearSavedPlacesPending,
+  buildSavedPlaceHistory, clearSavedPlaceConflicts, clearSavedPlacesForUser, clearSavedPlacesPending,
   createSavedPlace, filterSavedPlaces, fuelPricePerLiterKopecks, hasPendingSavedPlaces, hasUnresolvedSavedPlaceConflicts,
   lastSavedPlacePrice, loadSavedPlaceConflicts, loadSavedPlaces, loadSavedPlacesPending, loadSavedPlacesPendingMeta,
   markSavedPlacesPending, parseSavedPlaceConflicts, parseSavedPlaces, saveSavedPlaceConflicts,
   savedPlaceDirections, savedPlaceFromParking, savedPlaceLinkCandidates, savedPlacesConflictsKey, savedPlacesKey,
   savedPlacesPendingKey, saveSavedPlaces, sameSavedPlaceCoordinates, suggestSavedPlaceLinks, updateSavedPlace,
-  withSavedPlaceFavorite, withSavedPlaceLink,
+  withSavedPlaceDismissal, withSavedPlaceFavorite, withSavedPlaceLink,
 } from "./saved-places.ts";
 
 function memoryStorage() {
@@ -159,14 +159,14 @@ test("suggestions stay for review and history labels recorded fuel prices", () =
   const matching = fuelExpense({ id: 1, date: "2026-05-12", amountKopecks: 250000, liters: 40 });
   const otherBrand = fuelExpense({ id: 2, date: "2026-06-10", comment: "Роснефть", amountKopecks: 90000, liters: 15 });
   const refund = fuelExpense({ id: 3, date: "2026-06-12", comment: "Лукойл", isRefund: true, refundOfExpenseId: 1 });
-  const suggestions = suggestSavedPlaceLinks(place, [otherBrand, matching, refund], []);
+  const suggestions = suggestSavedPlaceLinks(place, [otherBrand, matching, refund], [], [place]);
   assert.deepEqual(suggestions.map(item => item.kind === "expense" ? item.expense.id : -1), [1]);
   assert.equal(suggestions[0]?.kind === "expense" ? suggestions[0].matchedBy : "", "brand");
   assert.deepEqual(place.expenseIds, []);
 
   const linked = withSavedPlaceLink(place, "expense", 1, true, 2000);
   assert.deepEqual(linked.expenseIds, [1]);
-  assert.deepEqual(suggestSavedPlaceLinks(linked, [matching, otherBrand], []), []);
+  assert.deepEqual(suggestSavedPlaceLinks(linked, [matching, otherBrand], [], [linked]), []);
   const unlinked = withSavedPlaceLink(linked, "expense", 1, false, 3000);
   assert.deepEqual(unlinked.expenseIds, []);
 
@@ -178,7 +178,7 @@ test("suggestions stay for review and history labels recorded fuel prices", () =
   const price = lastSavedPlacePrice(visits);
   assert.deepEqual(price, { kind: "fuelPerLiter", kopecks: 6250, date: "2026-05-12" });
   assert.equal(lastSavedPlacePrice([{ kind: "service", log: visitLog }])?.kind, "amount");
-  const candidates = savedPlaceLinkCandidates({ ...place, category: "service" }, [otherBrand, fuelExpense({ id: 6, category: "service" })], [visitLog]);
+  const candidates = savedPlaceLinkCandidates({ ...place, category: "service" }, [otherBrand, fuelExpense({ id: 6, category: "service" })], [visitLog], []);
   assert.deepEqual(candidates.map(item => item.kind), ["expense", "service"]);
   assert.deepEqual(withSavedPlaceFavorite(place, true, 4000).favorite, true);
   assert.deepEqual(updateSavedPlace(place, {
@@ -186,11 +186,32 @@ test("suggestions stay for review and history labels recorded fuel prices", () =
   }, 5000).address, "Ленина, 1");
 });
 
-test("directions and permissions expose explicit policy", () => {
+test("suggestions and manual candidates exclude records linked anywhere or dismissed on this pin", () => {
+  const place = createSavedPlace({ name: "СТО Ленина", category: "service", latitude: 55.75, longitude: 37.61 });
+  const other = {
+    ...createSavedPlace({ name: "СТО Ленина 2", category: "service", latitude: 55.76, longitude: 37.62 }),
+    expenseIds: [1], serviceLogIds: [5],
+  };
+  const dismissedExpense = withSavedPlaceDismissal(place, "expense", 2);
+  assert.ok(dismissedExpense);
+  const dismissed = withSavedPlaceDismissal(dismissedExpense, "service", 6);
+  assert.ok(dismissed);
+  const expenses = [1, 2, 3].map(id => fuelExpense({ id, category: "service", comment: "СТО Ленина" }));
+  const logs = [5, 6, 7].map(id => serviceLog({ id }));
+  for (const getMatches of [suggestSavedPlaceLinks, savedPlaceLinkCandidates]) {
+    const ids = (pin: typeof place) => getMatches(pin, expenses, logs, [pin, other])
+      .map(match => match.kind === "expense" ? match.expense.id : match.log.id);
+    assert.deepEqual(ids(dismissed), [7, 3]);
+    assert.deepEqual(ids(other), [7, 6, 3, 2]);
+  }
+  assert.equal(withSavedPlaceLink(dismissed, "expense", 2, true).dismissedExpenseIds, undefined);
+  assert.equal(withSavedPlaceLink(dismissed, "service", 6, true).dismissedServiceLogIds, undefined);
+  assert.deepEqual(parseSavedPlaces([{ ...other, dismissedExpenseIds: [3, 1, 2, 3] }])?.[0]?.dismissedExpenseIds, [2, 3]);
+  assert.equal(parseSavedPlaces([{ ...other, dismissedServiceLogIds: [0] }]), null);
+});
+
+test("directions include the saved coordinates", () => {
   const links = savedPlaceDirections({ latitude: 55.75, longitude: 37.61 });
   assert.match(links.yandex, /rtext=~55\.75,37\.61/);
   assert.match(links.twoGis, /2gis\.ru\/geo\/37\.61,55\.75/);
-  assert.equal(canManageSavedPlaces({ readOnly: false, archived: false }), true);
-  assert.equal(canManageSavedPlaces({ readOnly: true, archived: false }), false);
-  assert.equal(canManageSavedPlaces({ readOnly: false, archived: true }), false);
 });

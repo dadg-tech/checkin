@@ -243,7 +243,7 @@ export function useUpdateMaintenanceItemMutation() {
 export function useDeleteMaintenanceItemMutation() {
   const { api: carApi } = useCarScope();
   return useGarageMutation(carApi.deleteMaintenanceItem, [
-    queryKeys.maintenance, queryKeys.history, queryKeys.issues, queryKeys.serviceLogs, queryKeys.reminders, ["summary"],
+    queryKeys.maintenance, queryKeys.history, queryKeys.issues, queryKeys.serviceLogs, queryKeys.savedPlaceHistory, queryKeys.reminders, ["summary"],
   ]);
 }
 
@@ -326,7 +326,7 @@ export function useUpdateIssueMutation() {
 
 export function useDeleteIssueMutation() {
   const { api: carApi } = useCarScope();
-  return useGarageMutation(carApi.deleteIssue, [queryKeys.issues, queryKeys.history, queryKeys.serviceLogs, queryKeys.serviceMap, queryKeys.maintenance]);
+  return useGarageMutation(carApi.deleteIssue, [queryKeys.issues, queryKeys.history, queryKeys.serviceLogs, queryKeys.savedPlaceHistory, queryKeys.serviceMap, queryKeys.maintenance]);
 }
 
 export function useResolveIssueMutation() {

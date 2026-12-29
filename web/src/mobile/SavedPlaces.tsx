@@ -14,10 +14,10 @@ import {
   placeMapFrame, placeMapLocation, placeMapPixel, savedPlacesMap, type PlacePoint,
 } from "../lib/saved-place-map.ts";
 import {
-  SAVED_PLACE_CATEGORIES, SAVED_PLACE_FILTERS, buildSavedPlaceHistory, canManageSavedPlaces,
+  SAVED_PLACE_CATEGORIES, SAVED_PLACE_FILTERS, buildSavedPlaceHistory,
   createSavedPlace, filterSavedPlaces, fuelPricePerLiterKopecks, lastSavedPlacePrice,
   savedPlaceCategoryLabel, savedPlaceDirections, savedPlaceLinkCandidates,
-  suggestSavedPlaceLinks, updateSavedPlace, withSavedPlaceFavorite, withSavedPlaceLink,
+  suggestSavedPlaceLinks, updateSavedPlace, withSavedPlaceDismissal, withSavedPlaceFavorite, withSavedPlaceLink,
   type SavedPlace, type SavedPlaceCategory, type SavedPlaceFilter, type SavedPlaceFilterState,
   type SavedPlaceInput, type SavedPlacePrice, type SavedPlaceRecordCandidate, type SavedPlaceSuggestion,
   type SavedPlaceVisit,
@@ -311,8 +311,9 @@ function PlaceRecordButton({ title, meta, amount, onOpen }: {
   </button>;
 }
 
-function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, historyError, onRetryHistory, offline, canManage, onClose, onEdit, onRemove, onToggleFavorite, onLink, onOpenExpense, onOpenServiceLog }: {
+function SavedPlaceDetail({ place, places, expenses, serviceLogs, historyLoading, historyError, onRetryHistory, offline, canManage, onClose, onEdit, onRemove, onToggleFavorite, onLink, onDismiss, onOpenExpense, onOpenServiceLog }: {
   place: SavedPlace;
+  places: SavedPlace[];
   expenses: Expense[];
   serviceLogs: ServiceLog[];
   historyLoading: boolean;
@@ -325,25 +326,28 @@ function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, histor
   onRemove: () => void;
   onToggleFavorite: () => void;
   onLink: (kind: "expense" | "service", id: number, linked: boolean) => Promise<boolean>;
+  onDismiss: (kind: "expense" | "service", id: number) => void;
   onOpenExpense: (expense: Expense) => void;
   onOpenServiceLog: (log: ServiceLog) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [linkChoice, setLinkChoice] = useState("");
   const visits = useMemo(() => buildSavedPlaceHistory(place, expenses, serviceLogs), [place, expenses, serviceLogs]);
-  const suggestions = useMemo(() => suggestSavedPlaceLinks(place, expenses, serviceLogs), [place, expenses, serviceLogs]);
-  const candidates = useMemo(() => savedPlaceLinkCandidates(place, expenses, serviceLogs), [place, expenses, serviceLogs]);
+  const suggestions = useMemo(() => suggestSavedPlaceLinks(place, expenses, serviceLogs, places), [place, expenses, serviceLogs, places]);
+  const candidates = useMemo(() => savedPlaceLinkCandidates(place, expenses, serviceLogs, places), [place, expenses, serviceLogs, places]);
   const price = lastSavedPlacePrice(visits);
   const lastVisit = visits[0] ?? null;
   const directions = savedPlaceDirections(place);
   const expenseCandidates = candidates.filter((candidate): candidate is Extract<SavedPlaceRecordCandidate, { kind: "expense" }> => candidate.kind === "expense");
   const serviceCandidates = candidates.filter((candidate): candidate is Extract<SavedPlaceRecordCandidate, { kind: "service" }> => candidate.kind === "service");
+  const selectedCandidate = candidates.find(candidate => linkChoice === (candidate.kind === "expense"
+    ? `expense:${candidate.expense.id}` : `service:${candidate.log.id}`));
 
   async function linkChoiceRecord() {
-    const [kind, rawId] = linkChoice.split(":");
-    const id = Number(rawId);
-    if (!(id > 0)) return;
-    if ((kind === "expense" || kind === "service") && await onLink(kind, id, true)) {
+    if (!selectedCandidate) return;
+    const { kind } = selectedCandidate;
+    const id = kind === "expense" ? selectedCandidate.expense.id : selectedCandidate.log.id;
+    if (await onLink(kind, id, true)) {
       setLinkChoice(current => current === linkChoice ? "" : current);
     }
   }
@@ -397,9 +401,14 @@ function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, histor
               <PlaceRecordButton title={suggestionTitle(suggestion)} meta={`${suggestionDate(suggestion)} · ${reason}`}
                 amount={suggestionAmount(suggestion)}
                 onOpen={() => suggestion.kind === "expense" ? onOpenExpense(suggestion.expense) : onOpenServiceLog(suggestion.log)} />
-              {canManage && <button type="button" className="saved-place-link-btn" onClick={() => onLink(kind, id, true)}>
-                {t("SavedPlaces.link")}
-              </button>}
+              {canManage && <>
+                <button type="button" className="saved-place-link-btn" onClick={() => onLink(kind, id, true)}>
+                  {t("SavedPlaces.link")}
+                </button>
+                <button type="button" className="saved-place-link-btn" onClick={() => onDismiss(kind, id)}>
+                  {t("SavedPlaces.dismiss")}
+                </button>
+              </>}
             </li>;
           })}
         </ul>
@@ -426,7 +435,7 @@ function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, histor
         <h3>{t("SavedPlaces.linkExisting")}</h3>
         {candidates.length > 0 ? <>
           <label>{t("SavedPlaces.linkExisting")}
-            <select className="input" value={linkChoice} onChange={event => setLinkChoice(event.currentTarget.value)}>
+            <select className="input" value={selectedCandidate ? linkChoice : ""} onChange={event => setLinkChoice(event.currentTarget.value)}>
               <option value="">{t("SavedPlaces.chooseRecord")}</option>
               {expenseCandidates.length > 0 && <optgroup label={t("SavedPlaces.expensesGroup")}>
                 {expenseCandidates.map(candidate => {
@@ -442,7 +451,7 @@ function SavedPlaceDetail({ place, expenses, serviceLogs, historyLoading, histor
               </optgroup>}
             </select>
           </label>
-          <button type="button" className="btn-ghost" disabled={!linkChoice} onClick={linkChoiceRecord}>{t("SavedPlaces.link")}</button>
+          <button type="button" className="btn-ghost" disabled={!selectedCandidate} onClick={linkChoiceRecord}>{t("SavedPlaces.link")}</button>
         </> : <p className="saved-place-empty-history">{t("SavedPlaces.noRecordsToLink")}</p>}
       </section>}
 
@@ -467,8 +476,8 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
   onOpenExpense: (expense: Expense) => void;
 }) {
   const { user, car, isOnline, isArchived, notify, sheets } = useMobile();
-  const { readOnly } = useGarageAccess();
-  const canManage = canManageSavedPlaces({ readOnly, archived: isArchived });
+  const { canWriteSavedPlaces } = useGarageAccess();
+  const canManage = canWriteSavedPlaces && !isArchived;
   const { places, conflicts, importFailed, retryImport, save, resolveConflicts } = useSavedPlaces(user.id, car.id, car.name);
   const history = usePlaceHistory(isOnline && places.length > 0);
   const [category, setCategory] = useState<SavedPlaceFilter>("all");
@@ -517,6 +526,13 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
     const saved = await save(places.map(item => item.id === updated.id ? updated : item));
     if (!saved) notify(t("SavedPlaces.storageError"));
     return saved;
+  }
+
+  async function dismissRecord(place: SavedPlace, kind: "expense" | "service", id: number) {
+    const updated = withSavedPlaceDismissal(place, kind, id);
+    if (!updated || !await save(places.map(item => item.id === updated.id ? updated : item))) {
+      notify(t("SavedPlaces.storageError"));
+    }
   }
 
   async function removePlace(place: SavedPlace) {
@@ -634,7 +650,7 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
     {sheet?.kind === "editor" && <SavedPlaceEditor key={editingPlace?.id ?? "new"} place={editingPlace}
       parkingPoint={parkingPoint} centerHint={centerHint} onSubmit={submitEditor}
       onCancel={() => setSheet(editingPlace ? { kind: "detail", id: editingPlace.id } : null)} />}
-    {sheet?.kind === "detail" && selected && <SavedPlaceDetail key={selected.id} place={selected}
+    {sheet?.kind === "detail" && selected && <SavedPlaceDetail key={selected.id} place={selected} places={places}
       expenses={history.expenses} serviceLogs={history.serviceLogs} historyLoading={history.loading}
       historyError={history.error} onRetryHistory={history.retry} offline={!isOnline} canManage={canManage}
       onClose={() => setSheet(null)}
@@ -642,6 +658,7 @@ export default function SavedPlacesSection({ parking, onOpenExpense }: {
       onRemove={() => removePlace(selected)}
       onToggleFavorite={() => toggleFavorite(selected)}
       onLink={(kind, id, linked) => linkRecord(selected, kind, id, linked)}
+      onDismiss={(kind, id) => dismissRecord(selected, kind, id)}
       onOpenExpense={expense => { setSheet(null); onOpenExpense(expense); }}
       onOpenServiceLog={log => { setSheet(null); sheets.handleOpenServiceLog(log); }} />}
   </section>;

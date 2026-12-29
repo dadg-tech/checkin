@@ -54,6 +54,10 @@ func (s *MaintenanceRepo) ServiceLogs(ctx context.Context) ([]domain.ServiceLog,
 		return nil, err
 	}
 	defer rows.Close()
+	return scanServiceLogList(rows)
+}
+
+func scanServiceLogList(rows *sql.Rows) ([]domain.ServiceLog, error) {
 	logs := make([]domain.ServiceLog, 0)
 	for rows.Next() {
 		log, err := scanServiceLogWithCount(rows)

@@ -88,7 +88,8 @@ func carPerm(r *http.Request) store.CarPerm {
 		strings.HasPrefix(rest, "/family/members/") || strings.HasPrefix(rest, "/automation-tokens/")) {
 		return store.PermRead
 	}
-	if (rest == "/expenses" && r.Method == http.MethodPost) ||
+	if (rest == "/saved-places" && r.Method == http.MethodPut) ||
+		(rest == "/expenses" && r.Method == http.MethodPost) ||
 		(rest == "/receipts/expenses" && r.Method == http.MethodPost) ||
 		(strings.HasPrefix(rest, "/expenses/") && !strings.Contains(rest, "/csv/") &&
 			(r.Method == http.MethodPatch || r.Method == http.MethodDelete)) {

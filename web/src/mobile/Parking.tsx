@@ -101,7 +101,7 @@ function ParkingExpense({ session, mutation, writable, onFinish, onSaved }: {
 
 export default function MobileParking({ onClose }: { onClose: () => void }) {
   const { car, user, isArchived, isOnline, notify } = useMobile();
-  const { canChangeRecord, readOnly, editor } = useGarageAccess();
+  const { canChangeRecord, readOnly, editor, canWriteSavedPlaces } = useGarageAccess();
   const parking = useParkingQuery(car.id);
   const mutation = useParkingMutation();
   const [photo, setPhoto] = useState<{ id: number; url: string }>();
@@ -121,8 +121,8 @@ export default function MobileParking({ onClose }: { onClose: () => void }) {
   const session = finished ?? active;
   const viewing = !!photo && photo.id === active?.id;
   const forbidden = mutation.error instanceof ApiError && mutation.error.status === 403;
-  const canSavePlace = !readOnly && !isArchived;
-  const canStart = canSavePlace && !forbidden;
+  const canSavePlace = canWriteSavedPlaces && !isArchived;
+  const canStart = !readOnly && !isArchived && !forbidden;
   const ownsSession = finished ? !editor || finished.authorId === user.id : !!active && canChangeRecord(active.createdBy);
   const canEdit = canStart && ownsSession && isOnline;
   const close = () => {

@@ -486,6 +486,7 @@ func New(db *store.Store, authService *auth.Service, config Config) http.Handler
 	registerCar("/inspection-templates/{id}", route{"PUT", a.updateInspectionTemplate}, route{"DELETE", a.deleteInspectionTemplate})
 	registerCar("/inspections", route{"GET", a.inspections}, route{"POST", a.createInspection})
 	registerCar("/saved-places", route{"GET", a.savedPlaces}, route{"PUT", a.saveSavedPlaces})
+	registerCar("/saved-places/history", route{"GET", a.savedPlaceHistory})
 	registerCar("/parking", route{"GET", a.parking}, route{"POST", a.startParking})
 	registerCar("/parking/{id}", route{"PATCH", a.updateParking})
 	registerCar("/parking/{id}/photo", route{"GET", a.parkingPhoto}, route{"POST", a.setParkingPhoto})

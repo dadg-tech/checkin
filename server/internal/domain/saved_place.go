@@ -28,19 +28,21 @@ type SavedPlaceParking struct {
 }
 
 type SavedPlace struct {
-	ID            string             `json:"id"`
-	Name          string             `json:"name"`
-	Category      SavedPlaceCategory `json:"category"`
-	Address       string             `json:"address"`
-	Note          string             `json:"note"`
-	Latitude      float64            `json:"latitude"`
-	Longitude     float64            `json:"longitude"`
-	Favorite      bool               `json:"favorite"`
-	ExpenseIDs    []int64            `json:"expenseIds"`
-	ServiceLogIDs []int64            `json:"serviceLogIds"`
-	Parking       *SavedPlaceParking `json:"parking,omitempty"`
-	CreatedAt     int64              `json:"createdAt"`
-	UpdatedAt     int64              `json:"updatedAt"`
+	ID                     string             `json:"id"`
+	Name                   string             `json:"name"`
+	Category               SavedPlaceCategory `json:"category"`
+	Address                string             `json:"address"`
+	Note                   string             `json:"note"`
+	Latitude               float64            `json:"latitude"`
+	Longitude              float64            `json:"longitude"`
+	Favorite               bool               `json:"favorite"`
+	ExpenseIDs             []int64            `json:"expenseIds"`
+	ServiceLogIDs          []int64            `json:"serviceLogIds"`
+	DismissedExpenseIDs    []int64            `json:"dismissedExpenseIds,omitempty"`
+	DismissedServiceLogIDs []int64            `json:"dismissedServiceLogIds,omitempty"`
+	Parking                *SavedPlaceParking `json:"parking,omitempty"`
+	CreatedAt              int64              `json:"createdAt"`
+	UpdatedAt              int64              `json:"updatedAt"`
 }
 
 type SavedPlaceConflict struct {
@@ -57,6 +59,11 @@ type SavedPlaces struct {
 	Conflicts []SavedPlaceConflict `json:"conflicts,omitempty"`
 }
 
+type SavedPlaceHistory struct {
+	Expenses    []Expense
+	ServiceLogs []ServiceLog
+}
+
 func savedPlaceEqual(a, b SavedPlace) bool {
 	if a.ID != b.ID || a.Name != b.Name || a.Category != b.Category ||
 		a.Address != b.Address || a.Note != b.Note ||
@@ -64,7 +71,9 @@ func savedPlaceEqual(a, b SavedPlace) bool {
 		a.Favorite != b.Favorite || a.CreatedAt != b.CreatedAt {
 		return false
 	}
-	if !slices.Equal(a.ExpenseIDs, b.ExpenseIDs) || !slices.Equal(a.ServiceLogIDs, b.ServiceLogIDs) {
+	if !slices.Equal(a.ExpenseIDs, b.ExpenseIDs) || !slices.Equal(a.ServiceLogIDs, b.ServiceLogIDs) ||
+		!slices.Equal(a.DismissedExpenseIDs, b.DismissedExpenseIDs) ||
+		!slices.Equal(a.DismissedServiceLogIDs, b.DismissedServiceLogIDs) {
 		return false
 	}
 	if (a.Parking == nil) != (b.Parking == nil) {
@@ -186,6 +195,39 @@ func MergeSavedPlaces(base, local, current []SavedPlace) ([]SavedPlace, []SavedP
 	return merged, conflicts
 }
 
+func NormalizeSavedPlaceIDs(places []SavedPlace) {
+	for i := range places {
+		place := &places[i]
+		if place.ExpenseIDs == nil {
+			place.ExpenseIDs = []int64{}
+		}
+		if place.ServiceLogIDs == nil {
+			place.ServiceLogIDs = []int64{}
+		}
+		place.DismissedExpenseIDs = normalizeDismissedIDs(place.DismissedExpenseIDs, place.ExpenseIDs)
+		place.DismissedServiceLogIDs = normalizeDismissedIDs(place.DismissedServiceLogIDs, place.ServiceLogIDs)
+	}
+}
+
+func normalizeDismissedIDs(dismissed, linked []int64) []int64 {
+	if len(dismissed) == 0 {
+		return nil
+	}
+	excluded := make(map[int64]bool, len(linked)+len(dismissed))
+	for _, id := range linked {
+		excluded[id] = true
+	}
+	var ids []int64
+	for _, id := range dismissed {
+		if !excluded[id] {
+			excluded[id] = true
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
 func ValidateSavedPlaces(places []SavedPlace) error {
 	if len(places) > MaxSavedPlaces {
 		return &ValidationError{Field: "places", Message: "Можно сохранить не больше 500 мест."}
@@ -232,6 +274,16 @@ func ValidateSavedPlaces(places []SavedPlace) error {
 			for _, id := range ids {
 				if id <= 0 {
 					return &ValidationError{Field: "places", Message: "Проверьте связанные записи."}
+				}
+			}
+		}
+		for _, ids := range [][]int64{place.DismissedExpenseIDs, place.DismissedServiceLogIDs} {
+			if len(ids) > 500 {
+				return &ValidationError{Field: "places", Message: "Слишком много скрытых записей."}
+			}
+			for _, id := range ids {
+				if id <= 0 {
+					return &ValidationError{Field: "places", Message: "Проверьте скрытые записи."}
 				}
 			}
 		}

@@ -398,10 +398,13 @@ The five filters cover maintenance and scheduled reminders (`includeMaintenance`
 
 ## Saved places
 
-Routes use the car prefix. Saved places are private to the signed-in caller and car: a family editor and the owner each read and write their own list, and a subsequent account on the same browser never sees another account's coordinates. Active writable cars can save; read-only returns `403 READ_ONLY` and archived cars reject writes with `404`.
+Routes use the car prefix and a normal session. Saved places are private to the signed-in caller and car. The owner, editors and fuel-only members can save their own lists on active writable cars. Read-only access returns `403 READ_ONLY` on writes and archived cars reject writes with `404`.
 
 - `GET /saved-places`: `200` `SavedPlacesResponse` for the caller's own list (`updatedAt` is null before the first save). `Cache-Control: private, no-store`.
+- `GET /saved-places/history`: `200` `SavedPlaceHistoryResponse` with `expenses` and `serviceLogs`. Each list includes the records linked by the caller's saved places for this car, plus the car's 200 most recent relevant expenses (`fuel`, `service`, `parking`) or 200 most recent service logs, respectively. Records appear once per list, newest first by record date and then ID. `Cache-Control: private, no-store`.
 - `PUT /saved-places`: accepts `SavedPlacesRequest` (up to 500 validated places, coordinates within bounds, optional parking metadata only for parking places, optional `basePlaces` from the last server state). With `basePlaces`, the server performs a three-way merge for that caller and car: independent additions, edits and deletions are preserved (server-side deletions of untouched places are not resurrected); when both sides changed the same place differently, the server version is kept and `conflicts` returns a `SavedPlaceConflict` per place for explicit client resolution. Omitting `basePlaces` replaces the list. Returns `200` `SavedPlacesResponse`.
+
+Each place can include `dismissedExpenseIds` and `dismissedServiceLogIds` to hide uncertain matches on that pin. Each field accepts up to 500 positive IDs and is normalized to unique IDs, excluding records linked to the same place.
 
 ## Parking
 

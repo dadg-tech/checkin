@@ -243,6 +243,7 @@ type integrationsCarRepo interface {
 
 type savedPlacesRepo interface {
 	SavedPlaces(context.Context) (domain.SavedPlaces, error)
+	SavedPlaceHistory(context.Context) (domain.SavedPlaceHistory, error)
 	SaveSavedPlaces(context.Context, []domain.SavedPlace, []domain.SavedPlace, bool) (domain.SavedPlaces, error)
 }
 

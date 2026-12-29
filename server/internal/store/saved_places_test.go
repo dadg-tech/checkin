@@ -123,6 +123,84 @@ func TestSavedPlacesValidationRejectsInvalidPayloads(t *testing.T) {
 	}
 }
 
+func TestSavedPlaceHistoryIncludesOldLinksAndRecentRecords(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openStoreForCarTest(t)
+	if err := db.GrantWhitelist(ctx, 101); err != nil {
+		t.Fatal(err)
+	}
+	car := provisionTestCar(t, db, 101)
+	const dates = `WITH RECURSIVE rows(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM rows WHERE n < 205)`
+	migrationExec(t, db, dates+`
+		INSERT INTO expenses (id, car_id, category, entry_date, amount_kopecks, created_at, updated_at)
+		SELECT n, ?, 'parking', '2026-01-01', 100, '', '' FROM rows`, car.scope.CarID)
+	migrationExec(t, db, dates+`
+		INSERT INTO service_logs (id, car_id, kind, title, done_date, created_at, updated_at)
+		SELECT n, ?, 'service', 'Service', '2026-01-01', '', '' FROM rows`, car.scope.CarID)
+	migrationExec(t, db, `
+		INSERT INTO expenses (id, car_id, category, entry_date, amount_kopecks, created_at, updated_at)
+		VALUES (206, ?1, 'other', '2026-02-01', 100, '', ''), (207, ?1, 'other', '2026-02-01', 100, '', '')`, car.scope.CarID)
+	otherCar := provisionTestCar(t, db, 202)
+	migrationExec(t, db, `
+		INSERT INTO expenses (id, car_id, category, entry_date, amount_kopecks, created_at, updated_at)
+		VALUES (208, ?, 'parking', '2026-02-01', 100, '', '')`, otherCar.scope.CarID)
+	migrationExec(t, db, `
+		INSERT INTO service_logs (id, car_id, kind, title, done_date, created_at, updated_at)
+		VALUES (206, ?, 'service', 'Foreign service log', '2026-02-01', '', '')`, otherCar.scope.CarID)
+
+	first := savedPlaceFixture("11111111-1111-4111-8111-111111111111", "First pin")
+	first.ExpenseIDs = []int64{1, 205, 207, 208}
+	first.ServiceLogIDs = []int64{1, 205, 206}
+	second := savedPlaceFixture("22222222-2222-4222-8222-222222222222", "Second pin")
+	second.ExpenseIDs = []int64{1, 2}
+	second.ServiceLogIDs = []int64{1, 2}
+	second.DismissedExpenseIDs = []int64{2, 4, 4}
+	saved, err := car.SaveSavedPlaces(ctx, []domain.SavedPlace{first, second}, nil, false)
+	if err != nil || !slices.Equal(saved.Places[1].DismissedExpenseIDs, []int64{4}) {
+		t.Fatalf("save normalized places = %+v, %v", saved, err)
+	}
+	history, err := car.SavedPlaceHistory(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantExpenses := []int64{207}
+	var wantLogs []int64
+	for id := int64(205); id >= 6; id-- {
+		wantExpenses = append(wantExpenses, id)
+		wantLogs = append(wantLogs, id)
+	}
+	wantExpenses = append(wantExpenses, 2, 1)
+	wantLogs = append(wantLogs, 2, 1)
+	var gotExpenses, gotLogs []int64
+	for _, expense := range history.Expenses {
+		gotExpenses = append(gotExpenses, expense.ID)
+	}
+	for _, log := range history.ServiceLogs {
+		gotLogs = append(gotLogs, log.ID)
+	}
+	if !slices.Equal(gotExpenses, wantExpenses) || !slices.Equal(gotLogs, wantLogs) {
+		t.Fatalf("unexpected history IDs: expenses=%v logs=%v", gotExpenses, gotLogs)
+	}
+
+	invite, _, err := db.CreateFamilyInviteRole(ctx, car.scope.UserID, car.scope.CarID, "saved-history", string(domain.RoleFuelOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	member, err := db.AdmitGarageMember(ctx, 303, "", invite.code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scope, err := db.AuthorizeCar(ctx, member.ID, car.scope.CarID, PermRead)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memberHistory, err := db.ForCar(scope).SavedPlaceHistory(ctx)
+	if err != nil || len(memberHistory.Expenses) != 200 || len(memberHistory.ServiceLogs) != 200 {
+		t.Fatalf("member history has %d expenses and %d logs, error %v", len(memberHistory.Expenses), len(memberHistory.ServiceLogs), err)
+	}
+}
+
 func TestSavedPlacesMergePreservesIndependentEditsAndDeletions(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

@@ -23,8 +23,16 @@ func TestSavedPlacesArePrivatePerAccountAndCar(t *testing.T) {
 	garage := openGarage(t, t.TempDir(), devConfig(), "")
 	api := garage.handler
 	owner, editor, outsider := devLogin(t, api), loginAs(t, api, 501), loginAs(t, api, 502)
+	fuelOnly := loginAs(t, api, 503)
 	carID := listCars(t, api, owner)[0].ID
 	grantCarEditor(t, garage, carID, ownerID, 501)
+	invite, _, err := garage.db.CreateFamilyInviteRole(t.Context(), memberID(t, garage.db, ownerID), carID, "saved-places:fuel", string(domain.RoleFuelOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := garage.db.AdmitGarageMember(t.Context(), 503, "", inviteCode(t, invite)); err != nil {
+		t.Fatal(err)
+	}
 	path := carPath(carID) + "/saved-places"
 
 	requireStatus(t, request(api, "GET", path, "", nil), http.StatusUnauthorized)
@@ -52,6 +60,18 @@ func TestSavedPlacesArePrivatePerAccountAndCar(t *testing.T) {
 		editorSaved.Places[0].Parking.HourlyRateKopecks == nil || *editorSaved.Places[0].Parking.HourlyRateKopecks != 15000 {
 		t.Fatalf("editor saved parking metadata = %+v", editorSaved)
 	}
+	fuelBefore := response[domain.SavedPlaces](t, request(api, "GET", path, "", fuelOnly), http.StatusOK)
+	if len(fuelBefore.Places) != 0 {
+		t.Fatalf("fuel-only member saw foreign places: %+v", fuelBefore)
+	}
+	fuelJSON := strings.Replace(savedPlaceEditorJSON, "22222222-2222-4222-8222-222222222222", "55555555-5555-4555-8555-555555555555", 1)
+	requireStatus(t, request(api, "PUT", path, `{"places":[`+fuelJSON+`]}`, fuelOnly), http.StatusOK)
+	fuelRead := response[domain.SavedPlaces](t, request(api, "GET", path, "", fuelOnly), http.StatusOK)
+	if len(fuelRead.Places) != 1 || fuelRead.Places[0].ID != "55555555-5555-4555-8555-555555555555" {
+		t.Fatalf("fuel-only saved places = %+v", fuelRead)
+	}
+	requireStatus(t, request(api, "GET", path+"/history", "", fuelOnly), http.StatusOK)
+	requireErrorCode(t, request(api, "POST", carPath(carID)+"/parking", "{}", fuelOnly), http.StatusForbidden, "forbidden", "")
 	ownerStill := response[domain.SavedPlaces](t, request(api, "GET", path, "", owner), http.StatusOK)
 	if len(ownerStill.Places) != 1 || ownerStill.Places[0].ID != "11111111-1111-4111-8111-111111111111" {
 		t.Fatalf("editor overwrote owner places: %+v", ownerStill)
@@ -65,6 +85,7 @@ func TestSavedPlacesArePrivatePerAccountAndCar(t *testing.T) {
 	requireErrorCode(t, request(api, "PUT", path, `{"places":[{"id":"33333333-3333-4333-8333-333333333333","name":"Bad","category":"fuel","address":"","note":"","latitude":91,"longitude":0,"favorite":false,"expenseIds":[],"serviceLogIds":[],"createdAt":1,"updatedAt":1}]}`, owner), 400, "validation_error", "latitude")
 	requireErrorCode(t, request(api, "PUT", path, `{"places":[`+savedPlaceEditorJSON+`]}`, outsider), 404, "not_found", "")
 	requireStatus(t, request(api, "GET", path, "", outsider), http.StatusNotFound)
+	requireStatus(t, request(api, "GET", path+"/history", "", outsider), http.StatusNotFound)
 	requireStatus(t, request(api, "PUT", path, `{"places":[{"id":"33333333-3333-4333-8333-333333333333","name":"Owner only","category":"fuel","address":"","note":"","latitude":55.75,"longitude":37.61,"favorite":false,"expenseIds":[],"serviceLogIds":[],"createdAt":1,"updatedAt":1}]}`, editor), http.StatusOK)
 
 	requireStatus(t, request(api, "POST", carPath(carID)+"/archive", "", owner), http.StatusNoContent)
@@ -82,6 +103,7 @@ func TestSavedPlacesWorkOnNormalSessionWithoutFreshReauth(t *testing.T) {
 	api := httpapi.New(db, authService, httpapi.Config{DataDir: dir})
 	cookie := devLogin(t, api)
 	car := carPath(listCars(t, api, cookie)[0].ID)
+	requireStatus(t, request(api, "POST", car+"/expenses", `{"date":"2026-01-01","category":"fuel","amountKopecks":250000,"liters":40}`, cookie), http.StatusCreated)
 
 	ctx, err := authService.Sessions.Load(t.Context(), cookie.Value)
 	if err != nil {
@@ -96,6 +118,15 @@ func TestSavedPlacesWorkOnNormalSessionWithoutFreshReauth(t *testing.T) {
 
 	requireStatus(t, request(api, "GET", car+"/expenses", "", cookie), http.StatusOK)
 	requireStatus(t, request(api, "GET", car+"/saved-places", "", cookie), http.StatusOK)
+	historyResponse := request(api, "GET", car+"/saved-places/history", "", cookie)
+	history := response[struct {
+		Expenses    []struct{ Liters *float64 } `json:"expenses"`
+		ServiceLogs []domain.ServiceLog         `json:"serviceLogs"`
+	}](t, historyResponse, http.StatusOK)
+	if historyResponse.Header().Get("Cache-Control") != "private, no-store" || history.ServiceLogs == nil ||
+		len(history.Expenses) != 1 || history.Expenses[0].Liters == nil || *history.Expenses[0].Liters != 40 {
+		t.Fatalf("normal session history = %+v, headers = %v", history, historyResponse.Header())
+	}
 	requireStatus(t, request(api, "PUT", car+"/saved-places", "{\"places\":["+savedPlaceOwnerJSON+"]}", cookie), http.StatusOK)
 	requireErrorCode(t, request(api, "GET", car+"/expenses/export/all", "", cookie), http.StatusForbidden, "reauth_required", "")
 }

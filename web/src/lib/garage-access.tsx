@@ -8,6 +8,7 @@ export function accountReadOnly(access?: SessionAccess) {
 
 interface GarageAccessValue {
   readOnly: boolean;
+  canWriteSavedPlaces: boolean;
   manageCar: boolean;
   editor: boolean;
   userId: number;
@@ -21,6 +22,7 @@ interface GarageAccessValue {
 
 const GarageAccessContext = createContext<GarageAccessValue>({
   readOnly: false,
+  canWriteSavedPlaces: true,
   manageCar: true,
   editor: false,
   userId: 0,
@@ -46,17 +48,20 @@ export function useGarageAccess() {
   };
 }
 
-export function carAccessState(car: CarOption | undefined, accountReadOnly: boolean): Pick<GarageAccessValue, "readOnly" | "manageCar" | "editor"> {
+export function carAccessState(car: CarOption | undefined, accountReadOnly: boolean): Pick<GarageAccessValue, "readOnly" | "manageCar" | "editor" | "canWriteSavedPlaces"> {
   if (!car) {
-    return { readOnly: accountReadOnly, manageCar: !accountReadOnly, editor: false };
+    return { readOnly: accountReadOnly, manageCar: !accountReadOnly, editor: false, canWriteSavedPlaces: false };
   }
+  const owner = car.accessRole === "owner";
   const editor = car.accessRole === "editor";
-  // Family permissions depend on the owner of the selected car.
-  const writesAllowed = car.archivedAt === null && (editor || !accountReadOnly) && car.writesAllowed !== false;
+  const fuelOnly = car.accessRole === "fuel_only";
+  const carWritable = car.archivedAt === null && car.writesAllowed !== false;
+  const recordsWritable = carWritable && (editor || ((owner || fuelOnly) && !accountReadOnly));
   return {
-    readOnly: !writesAllowed,
-    manageCar: !editor && writesAllowed,
+    readOnly: !recordsWritable,
+    manageCar: owner && recordsWritable,
     editor,
+    canWriteSavedPlaces: carWritable && (editor || fuelOnly || (owner && !accountReadOnly)),
   };
 }
 
