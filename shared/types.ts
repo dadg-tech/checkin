@@ -2648,13 +2648,26 @@ export interface InboundDraftConfirmOptions {
   linkExpenseId?: number;
 }
 
+interface InboundDraftConfirmation {
+  confirmationId: string;
+  undoExpiresAt?: string;
+}
+
+export interface InboundDraftConfirmResponse extends Expense, InboundDraftConfirmation {
+  created: boolean;
+}
+
+export interface InboundDraftUndoRequest {
+  confirmationId: string;
+}
+
 export interface InboundDraftBatchItem extends InboundDraftConfirmOptions {
   draftId: number;
 }
 
 export interface InboundDraftBatchResponse {
   results: ({ draftId: number } & (
-    | { status: "created" | "linked"; expense: Expense }
+    | ({ status: "created" | "linked"; expense: Expense } & InboundDraftConfirmation)
     | { status: "error"; error: { code: string; message: string; field?: string } }
   ))[];
 }

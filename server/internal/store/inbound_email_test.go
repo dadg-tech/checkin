@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -152,6 +153,36 @@ func TestConfirmInboundFuelDraftMarksTankUnknown(t *testing.T) {
 	if err != nil || !created || saved.TankStatus != domain.TankUnknown || saved.IsFullTank {
 		t.Fatalf("confirmed fuel draft = %+v, created=%v, err=%v", saved, created, err)
 	}
+	car := db.ForCar(scope)
+	notice, _, err := db.CreateBankNoticeDraft(ctx, InboundEmailDraftInput{
+		CarID: scope.CarID, UserID: scope.UserID, Fingerprint: "notice",
+		Date: draft.Date, AmountKopecks: draft.AmountKopecks, Category: domain.Fuel,
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noticeExpense, created, err := car.ConfirmInboundDraft(ctx, notice.ID)
+	if err != nil || !created {
+		t.Fatalf("confirm notice: %+v %v", noticeExpense, err)
+	}
+	history, err := car.BankHistory(ctx, draft.Date, "2026-12-17")
+	if err != nil || len(history.Entries) != 2 || history.Entries[0].ExpenseID != saved.ID ||
+		!history.Entries[0].Receipt || history.Entries[1].ExpenseID != noticeExpense.ID || history.Entries[1].Receipt {
+		t.Fatalf("incorrect receipt provenance: %+v %v", history, err)
+	}
+	row := domain.BankItem{
+		Fingerprint: strings.Repeat("a", 64), Bank: "tbank", Date: "2026-12-17",
+		AmountKopecks: draft.AmountKopecks, Category: domain.Fuel, Merchant: "АЗС", LinkExpenseID: noticeExpense.ID,
+	}
+	var validation *domain.ValidationError
+	if _, err := car.ImportBank(ctx, "notice-link", []domain.BankItem{row}); !errors.As(err, &validation) || validation.Field != "linkExpenseId" {
+		t.Fatalf("notice qualified for next-day receipt link: %v", err)
+	}
+	row.LinkExpenseID = saved.ID
+	if result, err := car.ImportBank(ctx, "receipt-link", []domain.BankItem{row}); err != nil || result.Batch.Linked != 1 || result.Batch.Imported != 0 {
+		t.Fatalf("receipt did not link: %+v %v", result, err)
+	}
+
 }
 
 func TestInboundEmailUndoProtectsChangesLinksAndExpiration(t *testing.T) {
@@ -181,38 +212,120 @@ func TestInboundEmailUndoProtectsChangesLinksAndExpiration(t *testing.T) {
 			t.Fatalf("accepted incompatible mileage %d", km)
 		}
 	}
-	original, created, err := car.ConfirmInboundDraft(ctx, draft.ID)
-	if err != nil || !created {
-		t.Fatalf("confirm: %+v %v %v", original, created, err)
+	original, err := car.ReviewInboundDraft(ctx, draft.ID, InboundDraftConfirmOptions{})
+	if err != nil || !original.Created {
+		t.Fatalf("confirm: %+v %v", original, err)
 	}
 	linked := create("linked")
-	if _, err := car.ReviewInboundDraft(ctx, linked.ID, InboundDraftConfirmOptions{LinkExpenseID: &original.ID}); err != nil {
+	link, err := car.ReviewInboundDraft(ctx, linked.ID, InboundDraftConfirmOptions{LinkExpenseID: &original.Expense.ID})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := car.UndoInboundDraft(ctx, draft.ID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
+	if err := car.UndoInboundDraft(ctx, draft.ID, original.ConfirmationID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
 		t.Fatalf("undo deleted an expense with a linked draft: %v", err)
 	}
-	if err := car.UndoInboundDraft(ctx, linked.ID); err != nil {
+	if err := car.UndoInboundDraft(ctx, linked.ID, link.ConfirmationID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := car.UpdateExpense(ctx, original.ID, func(e *domain.Expense) error {
+	if _, err := car.UpdateExpense(ctx, original.Expense.ID, func(e *domain.Expense) error {
 		e.Comment = "Reviewed by owner"
 		return nil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := car.UndoInboundDraft(ctx, draft.ID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
+	if err := car.UndoInboundDraft(ctx, draft.ID, original.ConfirmationID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
 		t.Fatalf("undo deleted an edited expense: %v", err)
 	}
 
-	if _, _, err := car.ConfirmInboundDraft(ctx, linked.ID); err != nil {
+	link, err = car.ReviewInboundDraft(ctx, linked.ID, InboundDraftConfirmOptions{})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := car.DB.ExecContext(ctx, `UPDATE idempotency_receipts SET created_at = ?
 		WHERE car_id = ? AND operation = ?`, time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), car.scope.CarID, inboundConfirmOperation); err != nil {
 		t.Fatal(err)
 	}
-	if err := car.UndoInboundDraft(ctx, linked.ID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
+	if err := car.UndoInboundDraft(ctx, linked.ID, link.ConfirmationID); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
 		t.Fatalf("undo accepted an expired confirmation: %v", err)
+	}
+}
+
+func TestInboundEmailStaleUndoAndStaleLinks(t *testing.T) {
+	t.Parallel()
+	car := openMigratedStore(t)
+	ctx := t.Context()
+	create := func(fingerprint string) InboundEmailDraft {
+		t.Helper()
+		draft, created, err := car.account.CreateBankNoticeDraft(ctx, InboundEmailDraftInput{
+			CarID: car.scope.CarID, UserID: car.scope.UserID, Fingerprint: fingerprint,
+			Date: "2026-11-08", AmountKopecks: 120000, Category: domain.Wash, SourceLabel: BankNoticeSourceLabel,
+		}, time.Now())
+		if err != nil || !created {
+			t.Fatalf("create draft: %+v %v %v", draft, created, err)
+		}
+		return draft
+	}
+	draft := create("two-tabs")
+	confirm := func(km int64) InboundDraftConfirmation {
+		t.Helper()
+		result, err := car.ReviewInboundDraft(ctx, draft.ID, InboundDraftConfirmOptions{OdometerKm: &km})
+		if err != nil || !result.Created || len(result.ConfirmationID) != 32 {
+			t.Fatalf("confirmation: %+v %v", result, err)
+		}
+		return result
+	}
+	first := confirm(5000)
+	if err := car.UndoInboundDraft(ctx, draft.ID, first.ConfirmationID); err != nil {
+		t.Fatal(err)
+	}
+	second := confirm(5100)
+	if first.ConfirmationID == second.ConfirmationID {
+		t.Fatal("reused confirmation ID")
+	}
+	for _, token := range []string{"", first.ConfirmationID} {
+		if err := car.UndoInboundDraft(ctx, draft.ID, token); !errors.Is(err, ErrInboundDraftUndoUnavailable) {
+			t.Fatalf("stale or missing token: %v", err)
+		}
+	}
+	replay := confirm(5100)
+	if !replay.Replayed || replay.ConfirmationID != second.ConfirmationID || replay.Expense.ID != second.Expense.ID ||
+		replay.Expense.OdometerKm == nil || *replay.Expense.OdometerKm != 5100 ||
+		!replay.UndoExpiresAt.Equal(*second.UndoExpiresAt) {
+		t.Fatalf("new confirmation changed: %+v", replay)
+	}
+	current, err := car.Car(ctx)
+	if err != nil || current.OdometerKm != 5100 {
+		t.Fatalf("new car mileage changed: %+v %v", current, err)
+	}
+
+	pending := create("stale-link")
+	drafts, err := car.InboundEmailDrafts(ctx)
+	if err != nil || len(drafts) != 1 || len(drafts[0].CandidateMatches) != 1 ||
+		drafts[0].CandidateMatches[0].ExpenseID != second.Expense.ID {
+		t.Fatalf("expected initial link candidate: %+v %v", drafts, err)
+	}
+	update := func(date string, amount domain.Kopecks) {
+		t.Helper()
+		if _, err := car.UpdateExpense(ctx, second.Expense.ID, func(e *domain.Expense) error {
+			e.Date, e.Amount = date, amount
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, edit := range []struct {
+		date   string
+		amount domain.Kopecks
+	}{{draft.Date, 120001}, {"2026-11-12", 120000}} {
+		update(edit.date, edit.amount)
+		_, err := car.ReviewInboundDraft(ctx, pending.ID, InboundDraftConfirmOptions{LinkExpenseID: &second.Expense.ID})
+		var validation *domain.ValidationError
+		if !errors.As(err, &validation) || validation.Field != "linkExpenseId" {
+			t.Fatalf("stale link accepted: %v", err)
+		}
+	}
+	drafts, err = car.InboundEmailDrafts(ctx)
+	if err != nil || len(drafts) != 1 || drafts[0].ID != pending.ID || len(drafts[0].CandidateMatches) != 0 {
+		t.Fatalf("stale link changed pending draft: %+v %v", drafts, err)
 	}
 }

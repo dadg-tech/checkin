@@ -123,10 +123,12 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
   const read = new Set(records.readEvents);
   const visible = rows.filter(row => read.has(row.key) === history);
   const page = visible.slice(0, limit);
-  const failures = [inbox, warranties, estimates, map, inbound.query].filter(query => query.isError);
+  const owner = mobile.selectedCar.accessRole === "owner";
+  const failures = [inbox, warranties, estimates, map, ...(owner && mobile.isOnline ? [inbound.query] : [])]
+    .filter(query => query.isError);
   const due = warranties.data?.items.filter(item => item.dueSoon && !item.expired) ?? [];
-  const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading;
-  const empty = !loading && failures.length === 0 && page.length === 0 && (history || due.length === 0);
+  const loading = inbox.isLoading || warranties.isLoading || estimates.isLoading || (owner && inbound.query.isLoading);
+  const empty = !loading && failures.length === 0 && page.length === 0 && (history || (due.length === 0 && !(owner && inbound.drafts.length > 0)));
   const emptyState = empty && <p className="mobile-inbox-empty" role="status">
     {history ? t("DocumentInbox.noReviewedRecordsYet") : t("DocumentInbox.youReAllCaughtUp")}
   </p>;
@@ -141,7 +143,7 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
   return <section className="mobile-inbox" aria-label={t("DocumentInbox.title")}>
     {history ? emptyState : <PendingDraftsQueue embedded onBeforeEdit={close} emptyState={emptyState} />}
     <div className="r-list mobile-flat-list">
-      {(inbox.isLoading || inbound.query.isLoading) && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
+      {loading && <p className="mobile-inbox-status" role="status">{t("Events.loading")}</p>}
       {failures.length > 0 && <button type="button" className="r-row" onClick={() => failures.forEach(query => void query.refetch())}>{t("DocumentInbox.retry")}</button>}
       {!history && due.map(item => <div key={item.id} className="mobile-inbox-item">
         <button type="button" className="r-row mobile-inbox-disclosure" aria-expanded={expanded === item.id} aria-controls={disclosureId(item.id)}
@@ -156,16 +158,17 @@ export default function DocumentInbox({ records, close, onNote, inbound, mark }:
           </>}
         </div>
       </div>)}
-      {!history && inbound.drafts.map(draft => <InboundDraftRow key={draft.id} draft={draft} review={inbound} />)}
+      {owner && !history && inbound.drafts.map(draft => <InboundDraftRow key={draft.id} draft={draft} review={inbound} />)}
       {!history && inbound.selected.length > 0 && inbound.canWrite && <button type="button" className="r-row"
         disabled={inbound.busy} onClick={() => void inbound.confirm()}>
         {t("DocumentInbox.confirmSelected")} · {inbound.selected.length}
       </button>}
-      {inbound.undoIds.length > 0 && <div className="inbox-draft-actions">
-        <span role="status">{t("DocumentInbox.confirmed")} · {inbound.undoIds.length}</span>
+      {owner && inbound.undoEntries.map(entry => <div className="inbox-draft-actions" key={entry.confirmationId}>
+        <span role="status">{t("DocumentInbox.confirmed")} · {entry.label}</span>
         <button type="button" className="btn-ghost" disabled={inbound.busy || !inbound.canWrite}
-          onClick={() => void inbound.undoConfirmation()}>{t("DocumentInbox.undoConfirmation")}</button>
-      </div>}
+          aria-label={t("DocumentInbox.undoConfirmation") + " · " + entry.label}
+          onClick={() => void inbound.undoConfirmation(entry)}>{t("DocumentInbox.undoConfirmation")}</button>
+      </div>)}
       {inbound.actionError && <p role="alert">{inbound.actionError}</p>}
       {page.map((row, index) => {
         const titleId = "document-inbox-row-" + index;

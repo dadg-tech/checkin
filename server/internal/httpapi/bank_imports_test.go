@@ -6,8 +6,10 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"checkin/server/internal/domain"
+	"checkin/server/internal/store"
 )
 
 const bankItem = `{"fingerprint":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","bank":"tbank","date":"2026-11-07","time":"13:47:55","amountKopecks":285050,"merchant":"Татнефть","category":"fuel","remember":true}`
@@ -220,4 +222,62 @@ func TestBankImportMileageAndUndo(t *testing.T) {
 	}
 	requireStatus(t, request(api, "DELETE", fmt.Sprintf("%s/%d", path, result.Batch.ID), "", cookie), http.StatusNoContent)
 	requireStatus(t, request(api, "GET", expensePath, "", cookie), http.StatusNotFound)
+}
+
+func TestBankImportLinksNextDayInboundEmailReceipt(t *testing.T) {
+	t.Parallel()
+	garage, db := openInboundGarage(t, nil)
+	api := garage.handler
+	owner := devLogin(t, api)
+	if err := db.GrantWhitelist(t.Context(), ownerID); err != nil {
+		t.Fatal(err)
+	}
+	user, err := db.UserByTelegram(t.Context(), ownerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	carID := listCars(t, api, owner)[0].ID
+	path := carPath(carID)
+	now := time.Now()
+	scope := domain.CarScope{CarID: carID, UserID: user.ID, ActorID: user.ID}
+	const alias = "chk-bank"
+	if _, err := db.IssueInboundEmailAlias(t.Context(), scope, alias, now); err != nil {
+		t.Fatal(err)
+	}
+	input := store.InboundEmailDraftInput{
+		CarID: carID, UserID: user.ID, LocalPart: alias, Fingerprint: "email", Date: "2026-11-06",
+		AmountKopecks: 285050, Merchant: "Татнефть", Category: domain.Fuel, SourceLabel: "ОФД",
+	}
+	email, _, err := db.CreateInboundEmailDraft(t.Context(), input, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.Fingerprint = "notice"
+	notice, _, err := db.CreateBankNoticeDraft(t.Context(), input, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirm := func(draft store.InboundEmailDraft) int64 {
+		t.Helper()
+		url := fmt.Sprintf("%s/inbound-email/drafts/%d/confirm", path, draft.ID)
+		return response[testExpense](t, request(api, "POST", url, "", owner), http.StatusCreated).ID
+	}
+	emailExpense, noticeExpense := confirm(email), confirm(notice)
+	bankPath := path + "/bank-imports"
+	history := response[domain.BankHistory](t, request(api, "GET", bankPath+"?from=2026-11-06&to=2026-11-07", "", owner), http.StatusOK)
+	if len(history.Entries) != 2 || history.Entries[0].ExpenseID != emailExpense || !history.Entries[0].Receipt ||
+		history.Entries[1].ExpenseID != noticeExpense || history.Entries[1].Receipt {
+		t.Fatalf("incorrect receipt provenance: %+v", history.Entries)
+	}
+	link := func(expenseID int64, key string) *httptest.ResponseRecorder {
+		t.Helper()
+		body := `{"items":[` + strings.TrimSuffix(bankItem, "}") + fmt.Sprintf(`,"linkExpenseId":%d}]}`, expenseID)
+		return request(api, "POST", bankPath, body, owner, "Idempotency-Key", key)
+	}
+	requireErrorCode(t, link(noticeExpense, "notice"), http.StatusBadRequest, "validation_error", "linkExpenseId")
+	result := response[domain.BankResult](t, link(emailExpense, "receipt"), http.StatusOK)
+	if result.Batch.Linked != 1 || result.Batch.Imported != 0 {
+		t.Fatalf("email receipt did not link: %+v", result)
+	}
+	requireSummary(t, request(api, "GET", path+"/summary?month=2026-11", "", owner), 570100, 2, 2, 0)
 }

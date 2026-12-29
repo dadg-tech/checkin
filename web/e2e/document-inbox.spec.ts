@@ -132,8 +132,92 @@ test("inbox reviews bank notice drafts alongside receipts with explicit linking,
   const created = results.find((item: { status: string }) => item.status === "created").expense;
   expect(created).toMatchObject({ category: "wash", odometerKm: 84000 });
 
-  await inbox.getByRole("button", { name: "Отменить подтверждение" }).click();
+  await expect(inbox.getByRole("button", { name: /Отменить подтверждение/ })).toHaveCount(2);
+  await inbox.getByRole("button", { name: /Отменить подтверждение.*Татнефть/i }).click();
+  await expect(inbox.locator("summary").filter({ hasText: "Уведомление банка" })).toHaveCount(1);
+  await inbox.getByRole("button", { name: /Отменить подтверждение.*FIT SERVICE/i }).click();
   await expect(inbox.locator("summary").filter({ hasText: "Уведомление банка" })).toHaveCount(2);
   await expect(await page.request.get(path + "/expenses/" + receipt.id)).toBeOK();
   expect((await page.request.get(path + "/expenses/" + created.id)).status()).toBe(404);
 });
+
+test("separate confirmations can each be undone after visiting Expenses", async ({ page }) => {
+  await page.route("https://telegram.org/**", route => route.abort());
+  await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786406000 + page.viewportSize()!.width } })).toBeOK();
+  const { path } = await getActiveCar(page.request);
+  const issued = await page.request.post(path + "/automation-tokens", { data: { name: "Inbox notices", scope: "notice" } });
+  await expect(issued).toBeOK();
+  const { token } = await issued.json();
+  for (const text of ["Покупка, карта *0000. 2350,40 RUB. TATNEFT. Доступно 9000,07 RUB", "Оплата СБП 870 ₽ FIT SERVICE"]) {
+    await expect(await page.request.post("/api/v1/hooks/bank-notice", {
+      headers: { Authorization: `Bearer ${token}` }, data: { text, date: "2026-04-05" },
+    })).toBeOK();
+  }
+  await page.goto("/");
+  const opener = page.locator("[data-documents]");
+  const inbox = page.getByRole("region", { name: "Входящие документы" });
+  await opener.click();
+  const confirmations = [];
+  for (const merchant of [/Татнефть/i, /FIT SERVICE/i]) {
+    const row = inbox.locator("details").filter({ hasText: merchant });
+    await row.locator("summary").click();
+    const confirm = page.waitForResponse(response => /\/drafts\/\d+\/confirm$/.test(response.url()));
+    await row.getByRole("button", { name: "Сохранить" }).click();
+    const response = await confirm;
+    expect(response.status()).toBe(201);
+    const { confirmationId, id } = await response.json();
+    expect(confirmationId).toMatch(/^[a-f0-9]{32}$/);
+    await expect(inbox.getByRole("button", { name: new RegExp(`Отменить подтверждение.*${merchant.source}`, "i") })).toBeVisible();
+    confirmations.push({ confirmationId, id, merchant });
+  }
+  await page.keyboard.press("Escape");
+  await expect(inbox).toBeHidden();
+  await page.locator("#tab-expenses").click();
+  await expect(opener).toHaveCount(0);
+  await page.locator("#tab-overview").click();
+  await opener.click();
+  await expect(inbox.getByRole("button", { name: /Отменить подтверждение/ })).toHaveCount(2);
+
+  for (const { confirmationId, id, merchant } of confirmations) {
+    const undo = page.waitForResponse(response => /\/drafts\/\d+\/undo$/.test(response.url()));
+    await inbox.getByRole("button", { name: new RegExp(`Отменить подтверждение.*${merchant.source}`, "i") }).click();
+    const response = await undo;
+    expect(response.request().postDataJSON()).toEqual({ confirmationId });
+    expect(response.status()).toBe(204);
+    expect((await page.request.get(path + "/expenses/" + id)).status()).toBe(404);
+  }
+  await expect(inbox.getByRole("button", { name: /Отменить подтверждение/ })).toHaveCount(0);
+});
+
+for (const role of ["viewer", "fuel_only", "editor"] as const) {
+  test(`${role} can open Documents without the owner-only inbound email request`, async ({ page }) => {
+    await page.route("https://telegram.org/**", route => route.abort());
+    await expect(await page.request.post("/api/v1/auth/dev-login", { data: { telegramId: 786407000 + page.viewportSize()!.width } })).toBeOK();
+    const { path } = await getActiveCar(page.request);
+    for (const endpoint of ["/api/v1/cars", "/api/v1/auth/session"]) {
+      await page.route(`**${endpoint}`, async route => {
+        const response = await route.fetch();
+        const body = await response.json();
+        for (const car of body.cars ?? []) {
+          car.accessRole = role;
+          car.writesAllowed = role !== "viewer";
+        }
+        await route.fulfill({ response, json: body });
+      });
+    }
+    let inboundRequests = 0;
+    await page.route(`**${path}/inbound-email`, async route => {
+      inboundRequests++;
+      await route.fulfill({ status: 403, json: { error: { code: "forbidden", message: "Owner only" } } });
+    });
+    await page.goto("/");
+    const loaded = page.waitForResponse(`**${path}/mobile-records/inbox`);
+    await page.locator("[data-documents]").click();
+    expect((await loaded).status()).toBe(200);
+    const inbox = page.getByRole("region", { name: "Входящие документы" });
+    await expect(inbox).toBeVisible();
+    await expect(inbox.getByRole("status")).toHaveCount(0);
+    await expect(inbox.getByRole("button", { name: "Часть записей не загрузилась. Повторить" })).toHaveCount(0);
+    expect(inboundRequests).toBe(0);
+  });
+}

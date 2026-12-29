@@ -156,11 +156,12 @@ export function useConfirmInboundEmailDraftBatchMutation(carId: number) {
 export function useUndoInboundEmailDraftMutation(carId: number) {
   const cache = useInboundDraftCache(carId);
   return useMutation({
-    mutationFn: (ids: number[]) => Promise.allSettled(ids.map(id => createCarApi(carId).undoInboundEmailDraft(id))),
+    mutationFn: ({ draftId, confirmationId }: { draftId: number; confirmationId: string }) =>
+      createCarApi(carId).undoInboundEmailDraft(draftId, { confirmationId }),
     networkMode: "always",
-    onSuccess: async (results) => {
+    onSuccess: async () => {
       await cache.updatePending([]);
-      if (results.some(result => result.status === "fulfilled")) cache.refreshJournal();
+      cache.refreshJournal();
     },
   });
 }

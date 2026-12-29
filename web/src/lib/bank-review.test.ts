@@ -206,3 +206,31 @@ test("a charge outside the selected month still makes a nearby receipt link ambi
   assert.equal(review.rows[0]?.candidate.state, "review");
   assert.equal(review.rows[0]?.selected, false);
 });
+
+test("an email receipt backs a next-day statement link and reconciliation", async () => {
+  const statement = parseBankCsv(new TextEncoder().encode(`Дата операции;Валюта;Приход;Расход;Описание операции
+07.04.2026;RUR;;1234,56;TATNEFT`));
+  // Bank history marks confirmed email receipts with receipt; confirmed notices lack it.
+  const receipt = { ...fuel, comment: "ОФД · Татнефть", receipt: true };
+  const notice = { ...fuel, expenseId: 8, comment: "Уведомление банка · Татнефть" };
+  const review = await prepareReview(statement, { ...history, entries: [notice, receipt] });
+  const row = review.rows[0]!;
+  assert.equal(row.candidate.state, "matched");
+  assert.equal(row.selected, true);
+  assert.equal(row.link, true);
+  const selection = summarizeSelection(review.bank, review.rows);
+  assert.equal(selection.amount, 0);
+  assert.equal(selection.items[0]!.linkExpenseId, receipt.expenseId);
+  assert.deepEqual(review.remaining, [notice]);
+
+  const fingerprint = row.candidate.fingerprint;
+  const posted = await prepareReview(statement, {
+    ...history, entries: [{ ...receipt, bank: statement.bank, fingerprint }],
+  });
+  assert.equal(posted.rows[0]!.candidate.state, "duplicate");
+  assert.equal(posted.existing.get("2026-04"), fingerprint);
+
+  const noticeOnly = await prepareReview(statement, { ...history, entries: [notice] });
+  assert.equal(noticeOnly.rows[0]!.candidate.state, "new");
+  assert.equal(noticeOnly.rows[0]!.link, false);
+});

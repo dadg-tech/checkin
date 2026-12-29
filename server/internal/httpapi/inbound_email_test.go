@@ -504,12 +504,26 @@ func TestInboundEmailReviewCandidatesBatchAndUndo(t *testing.T) {
 		`{"category":"unknown"}`, owner), http.StatusBadRequest, "validation_error", "category")
 	requireErrorCode(t, request(api, "POST", draftPath(notice.ID)+"/confirm",
 		`{"odometerKm":0}`, owner), http.StatusBadRequest, "validation_error", "odometerKm")
+	for _, edit := range []string{`{"amountKopecks":40001}`, `{"amountKopecks":40000,"date":"2026-11-05"}`} {
+		requireStatus(t, request(api, "PATCH", fmt.Sprintf("%s/expenses/%d", path, samePrice), edit, owner), http.StatusOK)
+		requireErrorCode(t, request(api, "POST", draftPath(mail.ID)+"/confirm",
+			fmt.Sprintf(`{"linkExpenseId":%d}`, samePrice), owner), http.StatusBadRequest, "validation_error", "linkExpenseId")
+	}
+	stillPending := response[inboundStatus](t, request(api, "GET", base, "", owner), http.StatusOK).PendingDrafts
+	if len(stillPending) != 2 || stillPending[1].ID != mail.ID {
+		t.Fatalf("stale link closed draft: %+v", stillPending)
+	}
+	type confirmedExpense struct {
+		testExpense
+		ConfirmationID string
+	}
 	type batchResponse struct {
 		Results []struct {
-			DraftID int64
-			Status  string
-			Expense testExpense
-			Error   *struct{ Code string }
+			DraftID        int64
+			Status         string
+			Expense        testExpense
+			ConfirmationID string
+			Error          *struct{ Code string }
 		}
 	}
 	batchPath := base + "/confirm-drafts"
@@ -523,11 +537,11 @@ func TestInboundEmailReviewCandidatesBatchAndUndo(t *testing.T) {
 		t.Fatalf("unexpected batch: %+v", batch.Results)
 	}
 	for i, id := range []int64{mail.ID, notice.ID} {
-		saved := response[testExpense](t, request(api, "POST", draftPath(id)+"/confirm", "", owner), http.StatusOK)
-		if saved.ID != batch.Results[2*i].Expense.ID {
+		saved := response[confirmedExpense](t, request(api, "POST", draftPath(id)+"/confirm", "", owner), http.StatusOK)
+		if saved.ID != batch.Results[2*i].Expense.ID || len(saved.ConfirmationID) != 32 || saved.ConfirmationID != batch.Results[2*i].ConfirmationID {
 			t.Fatalf("confirmation replay changed expense: %+v", saved)
 		}
-		requireStatus(t, request(api, "POST", draftPath(id)+"/undo", "", owner), http.StatusNoContent)
+		requireStatus(t, request(api, "POST", draftPath(id)+"/undo", fmt.Sprintf(`{"confirmationId":%q}`, saved.ConfirmationID), owner), http.StatusNoContent)
 	}
 	requireStatus(t, request(api, "GET", fmt.Sprintf("%s/expenses/%d", path, match), "", owner), http.StatusOK)
 	requireStatus(t, request(api, "GET", fmt.Sprintf("%s/expenses/%d", path, batch.Results[2].Expense.ID), "", owner), http.StatusNotFound)
@@ -538,5 +552,23 @@ func TestInboundEmailReviewCandidatesBatchAndUndo(t *testing.T) {
 	var km int64
 	if err := db.DB.QueryRowContext(t.Context(), "SELECT odometer_km FROM cars WHERE id = ?", carID).Scan(&km); err != nil || km != 0 {
 		t.Fatalf("undo left car mileage at %d: %v", km, err)
+	}
+	// A second tab confirms after Undo, then the first tab retries using its old token.
+	confirmPath, undoPath := draftPath(notice.ID)+"/confirm", draftPath(notice.ID)+"/undo"
+	fresh := response[confirmedExpense](t, request(api, "POST", confirmPath, `{"odometerKm":86000}`, owner), http.StatusCreated)
+	if len(fresh.ConfirmationID) != 32 || fresh.ConfirmationID == batch.Results[2].ConfirmationID {
+		t.Fatalf("new confirmation reused old ID: %+v", fresh)
+	}
+	for _, body := range []string{"", `{}`, `{"confirmationId":""}`,
+		fmt.Sprintf(`{"confirmationId":%q}`, batch.Results[2].ConfirmationID)} {
+		requireErrorCode(t, request(api, "POST", undoPath, body, owner), http.StatusConflict, "draft_undo_unavailable", "")
+	}
+	kept := response[testExpense](t, request(api, "GET", fmt.Sprintf("%s/expenses/%d", path, fresh.ID), "", owner), http.StatusOK)
+	replay := response[confirmedExpense](t, request(api, "POST", confirmPath, "", owner), http.StatusOK)
+	if kept.OdometerKm == nil || *kept.OdometerKm != 86000 || replay.ConfirmationID != fresh.ConfirmationID {
+		t.Fatalf("stale Undo changed the current confirmation or expense: %+v %+v", replay, kept)
+	}
+	if err := db.DB.QueryRowContext(t.Context(), "SELECT odometer_km FROM cars WHERE id = ?", carID).Scan(&km); err != nil || km != 86000 {
+		t.Fatalf("stale Undo changed car mileage to %d: %v", km, err)
 	}
 }

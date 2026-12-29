@@ -181,10 +181,20 @@ func (a *integrationsAPI) confirmInboundEmailDraft(w http.ResponseWriter, r *htt
 		handleError(w, r, err)
 		return
 	}
-	sendJSON(w, creationStatus(result.Created && !result.Replayed), expenseJSON(result.Expense))
+	sendJSON(w, creationStatus(result.Created && !result.Replayed), struct {
+		expenseResponse
+		inboundDraftConfirmation
+		Created bool `json:"created"`
+	}{expenseJSON(result.Expense), inboundDraftConfirmation{result.ConfirmationID, result.UndoExpiresAt}, result.Created})
+}
+
+type inboundDraftConfirmation struct {
+	ConfirmationID string     `json:"confirmationId"`
+	UndoExpiresAt  *time.Time `json:"undoExpiresAt,omitempty"`
 }
 
 type inboundDraftBatchResult struct {
+	*inboundDraftConfirmation
 	DraftID int64            `json:"draftId"`
 	Status  string           `json:"status"`
 	Expense *expenseResponse `json:"expense,omitempty"`
@@ -224,6 +234,7 @@ func (a *integrationsAPI) confirmInboundEmailDraftBatch(w http.ResponseWriter, r
 		}
 		expense := expenseJSON(result.Expense)
 		output.Expense = &expense
+		output.inboundDraftConfirmation = &inboundDraftConfirmation{result.ConfirmationID, result.UndoExpiresAt}
 	}
 	sendJSON(w, http.StatusOK, struct {
 		Results []inboundDraftBatchResult `json:"results"`
@@ -250,7 +261,13 @@ func (a *integrationsAPI) undoInboundEmailDraft(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	if err := carRequest(r).integrations.UndoInboundDraft(r.Context(), id); err != nil {
+	var body struct {
+		ConfirmationID string `json:"confirmationId"`
+	}
+	if !decodeOptionalJSON(w, r, &body) {
+		return
+	}
+	if err := carRequest(r).integrations.UndoInboundDraft(r.Context(), id, body.ConfirmationID); err != nil {
 		handleError(w, r, err)
 		return
 	}

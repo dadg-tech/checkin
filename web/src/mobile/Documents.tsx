@@ -79,8 +79,8 @@ type DocumentPanel = { kind: "list" } | { kind: "inbox" } | { kind: "date"; date
 export function Documents({ onNote, records, policies, documents, passportPending, passportFailed, request, clearRequest }: {
   onNote: (note: CarNote) => void; records?: MobileRecords; policies?: InsurancePolicy[]; documents: MaintenanceItem[]; passportPending: boolean; passportFailed: boolean; request: DocumentsRequest | null; clearRequest: () => void;
 }) {
-  const { sheets, forms, isOnline, isArchived } = useMobile();
-  const { readOnly, manageCar, editor } = useGarageAccess();
+  const { sheets, forms, isOnline, isArchived, selectedCar } = useMobile();
+  const { readOnly, manageCar } = useGarageAccess();
   const { carId, api, key } = useCarScope();
   const client = useQueryClient();
   const [localPanel, setLocalPanel] = useState<DocumentPanel | null>(null);
@@ -91,8 +91,9 @@ export function Documents({ onNote, records, policies, documents, passportPendin
   const status = (value: ReturnType<typeof expiry>["status"]) => value && <span className={"mobile-doc-status " + value}>{statuses[value]}</span>;
   const kindPanel = (kind: DateKind, fromList: boolean): DocumentPanel => kind === "osago" && osago ? { kind: "policy", policy: osago, fromList } : { kind: "date", dateKind: kind, fromList };
   const panel: DocumentPanel | null = !request ? localPanel : request.kind === "list" ? { kind: "list" } : request.kind === "inbox" ? { kind: "inbox" } : kindPanel(request.kind, false);
-  const inboundReview = useInboundDraftReview(carId, panel?.kind === "list" && isOnline && !editor,
-    isOnline && manageCar && !isArchived);
+  const owner = selectedCar.accessRole === "owner";
+  const inboundReview = useInboundDraftReview(carId, panel?.kind === "inbox" && isOnline && owner,
+    owner && isOnline && manageCar && !isArchived);
   const mark = useMutation({
     mutationFn: (keys: string[]) => api.markEventsRead(keys),
     onSuccess: async (_, keys) => {

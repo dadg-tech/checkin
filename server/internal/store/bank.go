@@ -14,6 +14,9 @@ import (
 // bankReceipt uses the expense alias e in the history and link queries.
 const bankReceipt = `(e.source IN ('qr', 'photo') OR EXISTS (
 	SELECT 1 FROM attachments a WHERE a.car_id = e.car_id AND a.expense_id = e.id AND a.deleted_at IS NULL
+) OR EXISTS (
+	SELECT 1 FROM inbound_email_drafts d WHERE d.car_id = e.car_id AND d.expense_id = e.id
+	AND d.status = 'saved' AND d.source_label <> '` + BankNoticeSourceLabel + `'
 ))`
 
 func lastBankBatch(ctx context.Context, db rowQuerier, carID domain.CarID) (*domain.BankBatch, error) {

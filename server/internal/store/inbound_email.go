@@ -24,6 +24,7 @@ const (
 	BankNoticeSourceLabel   = "Уведомление банка"
 	inboundConfirmOperation = "inbound_draft.confirm"
 	inboundUndoWindow       = 15 * time.Minute
+	inboundMatchDays        = 3
 )
 
 type InboundEmailAlias struct {
@@ -80,9 +81,11 @@ type InboundDraftConfirmOptions struct {
 }
 
 type InboundDraftConfirmation struct {
-	Expense  domain.Expense
-	Created  bool
-	Replayed bool
+	Expense        domain.Expense
+	Created        bool
+	Replayed       bool
+	ConfirmationID string
+	UndoExpiresAt  *time.Time
 }
 
 type InboundEmailDraftInput struct {
@@ -171,7 +174,7 @@ func (s *IntegrationRepo) InboundEmailAliasByLocalPart(ctx context.Context, loca
 
 const inboundDraftColumns = `id, car_id, callback_token, date, amount_kopecks, category, merchant, liters_milli, comment, source_label, status, expense_id, created_at`
 
-func newInboundCallbackToken() (string, error) {
+func newInboundToken() (string, error) {
 	var random [16]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		return "", err
@@ -205,11 +208,12 @@ func (s *IntegrationRepo) CreateInboundEmailDraft(ctx context.Context, input Inb
 // CreateBankNoticeDraft stores a pending draft from a bank notification
 // without reading or updating any user email alias.
 func (s *IntegrationRepo) CreateBankNoticeDraft(ctx context.Context, input InboundEmailDraftInput, now time.Time) (InboundEmailDraft, bool, error) {
+	input.SourceLabel = BankNoticeSourceLabel
 	return s.createInboundDraft(ctx, input, now, false)
 }
 
 func (s *IntegrationRepo) createInboundDraft(ctx context.Context, input InboundEmailDraftInput, now time.Time, validateAlias bool) (InboundEmailDraft, bool, error) {
-	callbackToken, err := newInboundCallbackToken()
+	callbackToken, err := newInboundToken()
 	if err != nil {
 		return InboundEmailDraft{}, false, err
 	}
@@ -316,8 +320,9 @@ func (s *AutomationRepo) InboundEmailDrafts(ctx context.Context) ([]InboundEmail
       WHERE b.car_id = e.car_id AND b.expense_id = e.id
       ORDER BY b.batch_id DESC, b.fingerprint LIMIT 1), '')
   FROM pending p JOIN expenses e ON e.car_id = p.car_id AND e.amount_kopecks = p.amount_kopecks
-    AND abs(`+sqlDayDifference(s.isPG(), "e.entry_date", "p.date")+`) <= 3
-  ORDER BY e.entry_date DESC, e.id DESC`, s.scope.CarID)
+    AND e.refund_of_expense_id IS NULL
+    AND abs(`+sqlDayDifference(s.isPG(), "e.entry_date", "p.date")+`) <= ?
+  ORDER BY e.entry_date DESC, e.id DESC`, s.scope.CarID, inboundMatchDays)
 	if err != nil {
 		return nil, err
 	}
@@ -446,13 +451,26 @@ func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key 
 		if err != nil {
 			return result, err
 		}
-		// Confirmations made before review support always created the expense.
-		err = tx.QueryRowContext(ctx, `SELECT COALESCE((
-   SELECT created FROM idempotency_receipts
-   WHERE car_id = ? AND operation = ? AND idempotency_key = ? AND record_id = ?
-  ), 1)`, s.scope.CarID, inboundConfirmOperation, receiptKey, *draft.ExpenseID).Scan(&result.Created)
-		if err != nil {
+		// Older receipts use the bare draft ID and have no Undo token.
+		var storedKey, confirmedAt string
+		err = tx.QueryRowContext(ctx, `
+  SELECT idempotency_key, created, created_at FROM idempotency_receipts
+  WHERE car_id = ? AND operation = ? AND (idempotency_key = ? OR idempotency_key LIKE ?) AND record_id = ?`,
+			s.scope.CarID, inboundConfirmOperation, receiptKey, receiptKey+":%", *draft.ExpenseID).
+			Scan(&storedKey, &result.Created, &confirmedAt)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return result, err
+		}
+		if errors.Is(err, sql.ErrNoRows) {
+			// Confirmations made before review support always created the expense.
+			result.Created = true
+		}
+		if _, token, ok := strings.Cut(storedKey, ":"); ok {
+			result.ConfirmationID = token
+			if confirmed, err := time.Parse(time.RFC3339Nano, confirmedAt); err == nil {
+				expiresAt := confirmed.Add(inboundUndoWindow)
+				result.UndoExpiresAt = &expiresAt
+			}
 		}
 		result.Replayed = true
 		return result, tx.Commit()
@@ -465,9 +483,13 @@ func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key 
 		if options.OdometerKm != nil {
 			return result, &domain.ValidationError{Field: "odometerKm", Message: "Пробег можно указать при создании нового расхода."}
 		}
-		result.Expense, err = s.inboundDraftExpense(ctx, tx, *options.LinkExpenseID)
+		result.Expense, err = scanExpenseWithCount(tx.QueryRowContext(ctx, `
+  SELECT `+expenseSelectCols(s.isPG())+` FROM expenses e
+  WHERE e.car_id = ? AND e.id = ? AND e.refund_of_expense_id IS NULL AND e.amount_kopecks = ?
+    AND abs(`+sqlDayDifference(s.isPG(), "e.entry_date", "CAST(? AS text)")+`) <= ?`,
+			s.scope.CarID, *options.LinkExpenseID, draft.AmountKopecks, draft.Date, inboundMatchDays))
 		if errors.Is(err, ErrNotFound) {
-			return result, &domain.ValidationError{Field: "linkExpenseId", Message: "Расход этой машины не найден."}
+			return result, &domain.ValidationError{Field: "linkExpenseId", Message: "Расход не найден или изменился. Обновите список совпадений."}
 		}
 	} else {
 		result.Expense, result.Created, err = s.createExpenseFromInboundDraft(ctx, tx, draft, options)
@@ -484,9 +506,20 @@ func (s *carCore) confirmInboundDraft(ctx context.Context, selector string, key 
 	if err != nil {
 		return result, err
 	}
-	if err := s.saveIdempotencyReceipt(ctx, tx, inboundConfirmOperation, receiptKey, sha256.Sum256(payload), result.Expense.ID, result.Created); err != nil {
+	result.ConfirmationID, err = newInboundToken()
+	if err != nil {
 		return result, err
 	}
+	confirmed := time.Now().UTC()
+	hash := sha256.Sum256(payload)
+	if _, err := tx.ExecContext(ctx, `
+  INSERT INTO idempotency_receipts (car_id, operation, idempotency_key, request_hash, record_id, created, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?)`, s.scope.CarID, inboundConfirmOperation, receiptKey+":"+result.ConfirmationID,
+		hash[:], result.Expense.ID, flagInt(result.Created), confirmed.Format(time.RFC3339Nano)); err != nil {
+		return result, err
+	}
+	expiresAt := confirmed.Add(inboundUndoWindow)
+	result.UndoExpiresAt = &expiresAt
 	return result, tx.Commit()
 }
 
@@ -520,9 +553,12 @@ func (s *carCore) createExpenseFromInboundDraft(ctx context.Context, tx *sql.Tx,
 	return s.createExpenseWithTemplate(ctx, tx, expense, "", nil)
 }
 
-func (s *AutomationRepo) UndoInboundDraft(ctx context.Context, id int64) error {
+func (s *AutomationRepo) UndoInboundDraft(ctx context.Context, id int64, confirmationID string) error {
 	if err := s.requireOwner(ctx); err != nil {
 		return err
+	}
+	if confirmationID == "" {
+		return ErrInboundDraftUndoUnavailable
 	}
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -540,7 +576,7 @@ func (s *AutomationRepo) UndoInboundDraft(ctx context.Context, id int64) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
-	if err != nil || status == "pending" {
+	if err != nil {
 		return err
 	}
 	if status != "saved" || expenseID == nil {
@@ -548,7 +584,7 @@ func (s *AutomationRepo) UndoInboundDraft(ctx context.Context, id int64) error {
 	}
 	var created bool
 	var confirmedAt string
-	receiptKey := strconv.FormatInt(id, 10)
+	receiptKey := strconv.FormatInt(id, 10) + ":" + confirmationID
 	err = tx.QueryRowContext(ctx, `
   SELECT created, created_at FROM idempotency_receipts
   WHERE car_id = ? AND operation = ? AND idempotency_key = ? AND record_id = ?`,
@@ -560,7 +596,7 @@ func (s *AutomationRepo) UndoInboundDraft(ctx context.Context, id int64) error {
 		return err
 	}
 	confirmed, err := time.Parse(time.RFC3339Nano, confirmedAt)
-	if err != nil || time.Since(confirmed) > inboundUndoWindow {
+	if err != nil || !time.Now().Before(confirmed.Add(inboundUndoWindow)) {
 		return ErrInboundDraftUndoUnavailable
 	}
 	if created {
